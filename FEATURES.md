@@ -744,7 +744,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   number next to its own label, all on the same side; a histogram's whole list, in order), and
   the server writes the chart in one of the contract's shapes, in the place of the model's own.
   Finalize waits for it at most 2 s (`chart_wait_seconds`). A reading that adds, drops, changes
-  or mis-pairs a number draws nothing; a pie the server draws leaves out the categories at 0,
+  or mis-pairs a number draws nothing, with one sum the server's own: a bar or pie category
+  the user gives the rest of a total to ("I make 640 a month: food 160, phone 45, the rest to
+  savings") is the total the read names, less every category (one rest; the total written in
+  the message, taken by no category, not beside the rest's own category, every other number
+  left a year; parts and total all amounts or all percentages; a model chart's own sum is
+  never drawn); a pie the server draws leaves out the categories at 0,
   which have no slice, and draws none for a negative one. A model chart taken out with none in
   its place takes its caption with it: the last sentence of the prose line just before it,
   when that sentence names a chart (bold or italic too). A heading, list item, table row,

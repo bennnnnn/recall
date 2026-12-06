@@ -21,6 +21,7 @@ from app.core.aio import settled_result
 from app.core.config import Settings
 from app.core.spend_counter import spend_pause_reason
 from app.gateways.litellm_gateway import ModelUnavailableError
+from app.gateways.stream_signals import CONTENT_FILTER
 from app.models.orm import User
 from app.modules.chat import tool_loop
 from app.modules.chat.control_tokens import until_control_run
@@ -245,6 +246,9 @@ class _ReplyRound:
     # This call, or one before it, asked again a reply that quoted the prompt: no call of
     # this reply is asked again for a quotation once more.
     again: bool = False
+    # A provider's filter cut this call partway: the model it cut, then every other that
+    # failed this turn (``_after_a_filter``).
+    filtered: tuple[str, ...] | None = None
 
 
 async def _denial_retry(
@@ -284,6 +288,8 @@ async def _asked_again(
     With it, the retry tools left: a denial is asked again once; a quoting reply's retry may
     still deny and be asked again (review, #2536), and is itself asked again no more."""
     written, shown_from = round_from
+    if reply_round.filtered is not None:
+        return await _after_a_filter(ctx, reply_round, accum, round_from, on_status), retry_tools
     if retry_tools and await live_denial.asks_again(
         settings, ctx, reply_round.calls, accum, written, should_cancel
     ):
@@ -303,6 +309,31 @@ async def _asked_again(
         tools=list(reply_round.tools), lead="\n\n", require=reply_round.require, again=True
     )
     return retry, retry_tools
+
+
+async def _after_a_filter(
+    ctx: StreamContext,
+    reply_round: _ReplyRound,
+    accum: StreamAccum,
+    round_from: tuple[int, int],
+    on_status: StreamStatusFn | None,
+) -> _ReplyRound:
+    """A provider's filter cut the reply partway: what it streamed is taken back and the
+    turn's next model writes the reply, or the same one once more when it has none. Kept as
+    it was cut, gpt-6-luna's reply was its own scratch work ("$1,800 + (5 x $309) = $3,345?
+    Wait, count months: …"), cut mid-sentence where OpenAI flagged it (jordan#91, round-2
+    chat test, 2026-12-06). Asked again once: a second cut keeps what it streamed."""
+    accum.retract(*round_from)
+    if on_status is not None:
+        await on_status("retract")
+    cut, *failed = reply_round.filtered or (ctx.model,)
+    others = [alias for alias in ctx.fallback_models if alias != cut and alias not in failed]
+    # A model that failed this turn is never asked again (review, #2882).
+    ctx.model, ctx.fallback_models = (others[0], others[1:]) if others else (cut, [])
+    logger.warning("a filter cut the reply; asking again", extra={"model": ctx.model})
+    return _ReplyRound(
+        tools=list(reply_round.tools), lead="\n\n", require=reply_round.require, again=True
+    )
 
 
 async def _announce_composing(
@@ -393,7 +424,8 @@ async def run_llm_token_stream(
                 break
             # A clean filter for the answer: the old one held nothing, or text taken back.
             scaffold = ReplyFilter(accum, ctx.worked, spare_name=spare)
-            reply_round = _ReplyRound(tools=[], lead=reply_round.lead)
+            # A reply asked again already is asked again no more (review, #2882).
+            reply_round = _ReplyRound(tools=[], lead=reply_round.lead, again=reply_round.again)
         if not accum.was_cancelled and (tail := scaffold.flush()):
             accum.shown.append(tail)
             yield tail
@@ -492,6 +524,7 @@ async def _stream_round(
         require_tool=reply_round.require,
     )
     guarded = until_control_run(llm_stream, ctx.user_message_content or "")
+    started = len(accum.parts)
     try:
         async for token in guarded:
             if should_cancel and should_cancel():
@@ -521,6 +554,14 @@ async def _stream_round(
             if should_cancel and should_cancel():
                 accum.mark_user_stop()
                 break
+    except ModelUnavailableError as exc:
+        # Cut partway by a provider's filter: asked again (``_after_a_filter``), once.
+        cut = exc.cause == CONTENT_FILTER and len(accum.parts) > started
+        if not cut or reply_round.again or accum.was_cancelled:
+            raise
+        cut_alias = exc.failed_alias or ctx.model
+        failed = [a.alias for a in hooks.health.attempts if a.failed and a.alias != cut_alias]
+        reply_round.filtered = (cut_alias, *failed)
     except asyncio.CancelledError:
         clear_task_cancellation()
         accum.mark_user_stop()

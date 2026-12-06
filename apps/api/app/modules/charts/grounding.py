@@ -6,6 +6,14 @@ number belongs to its category the way the message writes it: all "Jan 10, Feb 1
 number after its label) or all "10 in Jan, 12 in Feb" (the number before it), never a mix,
 never one number twice. A histogram's values are the whole run of numbers the user listed,
 in order, none left out and none added. Anything else draws nothing.
+
+One sum is the server's own: a bar or pie category the user gives the rest of a total to
+("i make about 640 a month … food 160, phone 45, going out 120, spotify 6, rest goes to the
+car fund") is the total they wrote, less every other category. The read marks the category
+``REST`` and copies the total, and never works it out. Drawn as nothing, the reply still said
+"Here's your monthly budget as a chart" (jordan#46, #48, round-2 chat test, 2026-12-06). A
+model's own chart that wrote such a sum is not drawn: nothing says which of its categories
+the user gave the rest to (review, #2880).
 """
 
 from __future__ import annotations
@@ -25,6 +33,10 @@ _NUMBER = re.compile(
 _LIST_GAP = re.compile(r"^(?:\s*[,;/|]\s*|\s+|\s*,?\s*and\s+)$", re.IGNORECASE)
 # What counts as a label's own spelling: case and runs of spaces aside.
 _SPACES = re.compile(r"\s+")
+# The read's value for the category the rest of a total goes to: the server works it out.
+REST = "rest"
+# The kinds a rest of a total is a part of: a share, never a point in a series.
+_PARTS = frozenset({"bar", "pie"})
 
 
 @dataclass(frozen=True)
@@ -32,6 +44,8 @@ class _Number:
     start: int
     end: int
     value: float
+    # Written with "%": a share, never an amount to take one from (review, #2880).
+    percent: bool = False
 
 
 def number_value(text: str) -> float | None:
@@ -48,7 +62,10 @@ def _value(match: re.Match[str]) -> float:
 
 
 def _numbers(text: str) -> list[_Number]:
-    return [_Number(m.start(), m.end(), _value(m)) for m in _NUMBER.finditer(text)]
+    return [
+        _Number(m.start(), m.end(), _value(m), m.group().endswith("%"))
+        for m in _NUMBER.finditer(text)
+    ]
 
 
 def _occurrences(text: str, label: str) -> list[tuple[int, int]]:
@@ -64,8 +81,11 @@ def grounded_points(request: ChartRequest, text: str) -> list[tuple[str, float]]
     """The chart's (label, value) pairs when every one is the user's, else None."""
     points = request.points
     labels = [_SPACES.sub(" ", point.label).strip() for point in points]
-    values = [number_value(point.value) for point in points]
-    if len(points) < 2 or any(v is None for v in values) or not all(labels):
+    rests = [at for at, point in enumerate(points) if point.value.strip().lower() == REST]
+    values = [None if at in rests else number_value(p.value) for at, p in enumerate(points)]
+    if len(points) < 2 or len(rests) > 1 or not all(labels):
+        return None
+    if any(v is None for at, v in enumerate(values) if at not in rests):
         return None
     if len({label.lower() for label in labels}) != len(labels):
         return None
@@ -75,11 +95,71 @@ def grounded_points(request: ChartRequest, text: str) -> list[tuple[str, float]]
     # A number inside a label ("2019", "Q1") is the label's, not a value.
     taken = [span for found in spans.values() for span in found]
     numbers = [n for n in _numbers(text) if not any(s <= n.start < e for s, e in taken)]
+    if rests:
+        total = number_value(request.total)
+        if request.kind not in _PARTS or total is None:
+            return None
+        return _with_rest(rests[0], labels, values, spans, numbers, total)
     for after in (True, False):
         paired = _pair(labels, values, spans, numbers, after=after)
         if paired is not None and _whole_and_in_order(paired[1], numbers):
             return paired[0]
     return None
+
+
+def _with_rest(
+    at: int,
+    labels: list[str],
+    values: list[float | None],
+    spans: dict[str, list[tuple[int, int]]],
+    numbers: list[_Number],
+    total: float,
+) -> list[tuple[str, float]] | None:
+    """The pairs with ``labels[at]`` given the rest of the user's ``total``: every other
+    category paired as written, in order, and the total the read names written in the message,
+    taken by no category, every other number left a year, and a positive rest. None when any
+    of these fails, and when:
+
+    - the total is written beside the category itself, on either side: its own number
+      ("savings 2000, rent 1200, food 400", "the rest, 2000, goes to savings");
+    - the total and the parts are not all amounts or all shares ("income 3000, rent 40%, food
+      20%": 40 and 20 are no amounts to take from 3000; review, #2880).
+
+    The read names the total, so a number that is something else ("a 10000 trip") is none
+    unless the read takes it for one, and an income of 2000 is no year (review, #2880)."""
+    others = [pair for i, pair in enumerate(zip(labels, values, strict=True)) if i != at]
+    if not others:
+        return None
+    edges = sorted(edge for found in spans.values() for span in found for edge in span)
+    own = {
+        n.start
+        for start, end in spans[labels[at]]
+        for side in (True, False)
+        if (n := _neighbour(numbers, edges, start, end, after=side)) is not None
+    }
+    for after in (True, False):
+        paired = _pair([o[0] for o in others], [o[1] for o in others], spans, numbers, after=after)
+        if paired is None or paired[1] != sorted(paired[1]):
+            continue
+        used = set(paired[1])
+        left = [n for n in numbers if n.start not in used]
+        written = [n for n in left if n.value == total and n.start not in own]
+        if len(written) != 1 or not all(_a_year(n) for n in left if n is not written[0]):
+            continue
+        shares = {n.percent for n in numbers if n.start in used} | {written[0].percent}
+        if len(shares) != 1:
+            return None
+        rest = round(total - sum(value for _label, value in paired[0]), 6)
+        if rest <= 0:
+            return None
+        pairs = list(paired[0])
+        pairs.insert(at, (labels[at], rest))
+        return pairs
+    return None
+
+
+def _a_year(number: _Number) -> bool:
+    return number.value.is_integer() and 1900 <= number.value <= 2099
 
 
 def _whole_and_in_order(used: list[int], numbers: list[_Number]) -> bool:
@@ -91,8 +171,7 @@ def _whole_and_in_order(used: list[int], numbers: list[_Number]) -> bool:
     if used != sorted(used):
         return False
     claimed = set(used)
-    left = [n for n in numbers if n.start not in claimed]
-    return all(n.value.is_integer() and 1900 <= n.value <= 2099 for n in left)
+    return all(_a_year(n) for n in numbers if n.start not in claimed)
 
 
 def _pair(

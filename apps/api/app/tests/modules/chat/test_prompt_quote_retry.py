@@ -5,11 +5,15 @@ answer: it is taken back and asked once more (live, 2026-11-22: a wrong "**42,00
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from app.gateways.litellm_gateway import ModelUnavailableError
+from app.gateways.stream_signals import CONTENT_FILTER
 from app.modules.chat.prompt.prompt_leaks import drop_prompt_leaks, quotes_the_prompt
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.tests.modules.chat.test_reply_search_tool import (
@@ -143,3 +147,158 @@ async def test_a_retried_reply_that_denies_live_facts_is_still_asked_again(
         await _reply(ctx, llm, accum=accum)
     assert accum.reply_text() == _SEARCHED
     assert len(seen) == 4
+
+
+_SCRATCH = (
+    "If you start with **$1,800 now** and save **$309 each month** through May, you'd have "
+    "**$3,654 by June**.\n\n$1,800 + (5 x $309) = $3,345? Wait, count months: December to "
+    "June is six monthly deposits if you save December through May? Actually the calculation"
+)
+_SETTLED = "Six deposits from January through June: $1,800 + (6 x $309) = **$3,654** by June."
+
+
+def _filtered_then(*calls: list[str]) -> tuple[Any, list[dict[str, Any]]]:
+    """A model whose first call streams ``_SCRATCH`` and is cut by the provider's filter,
+    then writes each of ``calls``."""
+    seen: list[dict[str, Any]] = []
+    plays = iter([None, *calls])
+
+    async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
+        seen.append({**kwargs, "messages": list(kwargs["messages"])})
+        tokens = next(plays)
+        if tokens is None:
+            yield _SCRATCH
+            raise ModelUnavailableError.for_alias(kwargs["model_alias"], cause=CONTENT_FILTER)
+        for token in tokens:
+            yield token
+        kwargs["stream_meta"]["model_alias"] = kwargs["model_alias"]
+
+    return SimpleNamespace(stream_chat_completion=stream_chat_completion), seen
+
+
+@pytest.mark.asyncio
+async def test_a_reply_a_filter_cut_partway_is_taken_back_and_the_next_model_writes_it() -> None:
+    """jordan#91 (round-2 chat test, 2026-12-06): OpenAI cut gpt-6-luna's reply where it had
+    begun writing its scratch work, and the cut text was saved as the reply."""
+    ctx = _context("how much should i have saved by june if im at 1800 now and put away 309")
+    ctx.model, ctx.fallback_models = "gpt-6-luna", ["free-chat", "smart-chat"]
+    llm, seen = _filtered_then([_SETTLED])
+    statuses: list[str] = []
+
+    async def on_status(phase: str, *_args: Any, **_kwargs: Any) -> None:
+        statuses.append(phase)
+
+    accum = StreamAccum()
+    await _reply(ctx, llm, accum=accum, on_status=on_status)
+
+    assert [call["model_alias"] for call in seen] == ["gpt-6-luna", "free-chat"]
+    assert seen[1]["fallback_aliases"] == ["smart-chat"]
+    assert accum.retracted == _SCRATCH
+    assert accum.reply_text().strip() == _SETTLED
+    assert "retract" in statuses
+    assert accum.completion == "complete"
+
+
+@pytest.mark.asyncio
+async def test_with_no_other_model_the_same_one_is_asked_once_more() -> None:
+    ctx = _context("how much by june")
+    ctx.model, ctx.fallback_models = "gpt-6-luna", []
+    llm, seen = _filtered_then([_SETTLED])
+    accum = StreamAccum()
+    await _reply(ctx, llm, accum=accum)
+    assert [call["model_alias"] for call in seen] == ["gpt-6-luna", "gpt-6-luna"]
+    assert accum.reply_text().strip() == _SETTLED
+
+
+@pytest.mark.asyncio
+async def test_a_second_cut_keeps_what_it_streamed() -> None:
+    """Asked again once: the retry cut too ends the reply as any provider failure partway
+    does (the pipeline saves what it streamed)."""
+    ctx = _context("how much by june")
+    ctx.model, ctx.fallback_models = "gpt-6-luna", ["free-chat"]
+    seen: list[str] = []
+    with pytest.raises(ModelUnavailableError):
+        await _reply(ctx, _cut_by("content_filter", seen), accum=StreamAccum())
+    assert seen == ["gpt-6-luna", "free-chat"]
+
+
+@pytest.mark.asyncio
+async def test_a_failure_partway_that_is_no_filter_is_not_asked_again() -> None:
+    ctx = _context("how much by june")
+    ctx.model, ctx.fallback_models = "gpt-6-luna", ["free-chat"]
+    seen: list[str] = []
+    with pytest.raises(ModelUnavailableError):
+        await _reply(ctx, _cut_by("server", seen), accum=StreamAccum())
+    assert seen == ["gpt-6-luna"]
+
+
+def _cut_by(cause: str, seen: list[str]) -> Any:
+    """A model every call of which streams ``_SCRATCH`` and then fails for ``cause``."""
+
+    async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
+        seen.append(kwargs["model_alias"])
+        yield _SCRATCH
+        raise ModelUnavailableError.for_alias(kwargs["model_alias"], cause=cause)
+
+    return SimpleNamespace(stream_chat_completion=stream_chat_completion)
+
+
+@pytest.mark.asyncio
+async def test_a_model_that_failed_this_turn_is_not_asked_after_the_cut() -> None:
+    """free-chat failed to open, the gateway handed the reply to smart-chat and a filter cut
+    it: the retry is smart-chat once more, never free-chat's failover again (review, #2882)."""
+    from app.gateways.stream_signals import StreamAttempt
+
+    ctx = _context("how much by june")
+    ctx.model, ctx.fallback_models = "free-chat", ["smart-chat"]
+    seen: list[str] = []
+    plays = iter([True, False])
+
+    async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
+        seen.append(kwargs["model_alias"])
+        if next(plays):
+            kwargs["attempts"].append(StreamAttempt("free-chat", failed=True, cause="server"))
+            yield _SCRATCH
+            raise ModelUnavailableError.for_alias("smart-chat", cause=CONTENT_FILTER)
+        yield _SETTLED
+        kwargs["stream_meta"]["model_alias"] = kwargs["model_alias"]
+
+    accum = StreamAccum()
+    await _reply(ctx, SimpleNamespace(stream_chat_completion=stream_chat_completion), accum=accum)
+    assert seen == ["free-chat", "smart-chat"]
+    assert accum.reply_text().strip() == _SETTLED
+
+
+@pytest.mark.asyncio
+async def test_the_answer_after_a_retrys_search_is_not_asked_a_third_time(
+    web_search_tool: dict[str, Any],  # noqa: F811 - the fixture
+    denial_check: AsyncMock,  # noqa: F811 - the fixture
+) -> None:
+    """A filter cut the first call; the retry searched; a filter cut the answer too: that
+    cut ends the reply, no third call (review, #2882)."""
+    ctx = _retry_context(tool=web_search_tool)
+    ctx.model, ctx.fallback_models = "gpt-6-luna", ["free-chat"]
+    ctx.reply_tools = [web_search_tool]
+    seen: list[str] = []
+    plays = iter(["cut", "search", "cut", "answer"])
+
+    async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
+        seen.append(kwargs["model_alias"])
+        play = next(plays)
+        if play == "cut":
+            yield _SCRATCH
+            raise ModelUnavailableError.for_alias(kwargs["model_alias"], cause=CONTENT_FILTER)
+        if play == "search":
+            kwargs["tool_calls"].append(_SEARCH_CALL)
+            kwargs["stream_meta"]["finish_reason"] = "tool_calls"
+        else:
+            yield _SETTLED
+        kwargs["stream_meta"]["model_alias"] = kwargs["model_alias"]
+
+    search = AsyncMock(return_value=([_HIT], ["q"]))
+    with (
+        patch("app.modules.web_search.tool.run_cached_search", search),
+        pytest.raises(ModelUnavailableError),
+    ):
+        await _reply(ctx, SimpleNamespace(stream_chat_completion=stream_chat_completion))
+    assert len(seen) == 3, seen
