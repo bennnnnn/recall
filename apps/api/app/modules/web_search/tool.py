@@ -35,7 +35,7 @@ from app.modules.web_search.source_tables import tables_as_rows
 from app.services.prompt_safety import wrap_untrusted
 from app.services.quota.messages import reset_on_their_clock
 from app.services.text.number_text import NUMBER_WORDS
-from app.services.time.zone_units import everyday_units
+from app.services.time.zone_units import units_rule
 
 # The tool result the model reads: a search that errored is not one that found nothing.
 _NO_RESULTS = (
@@ -82,16 +82,14 @@ def _requested_news_count(text: str) -> int | None:
 
 
 _SHOWN = 8
-# The units the user reads (``services/time/zone_units``), for figures the pages give in others.
-UNITS_NOTE = "Give this user's figures in {units}, converting the pages' own."
 
 
 def _search_rules(zone_name: str | None) -> str:
     """The app's own rules said before the pages: the turn's one search, then the user's
     units beside pages that state others. Told only in the clock line, a reply to a phone
     in Chicago still gave a forecast page's "6°C to 7°C" first (WS-F live replay, 2026-12-06)."""
-    units = everyday_units(zone_name)
-    return f"{SEARCH_DONE_RULE}\n{UNITS_NOTE.format(units=units)}" if units else SEARCH_DONE_RULE
+    units = units_rule(zone_name)
+    return f"{SEARCH_DONE_RULE}\n{units}" if units else SEARCH_DONE_RULE
 
 
 def _not_searched(budget: TavilyBudget, zone_name: str | None) -> str | None:

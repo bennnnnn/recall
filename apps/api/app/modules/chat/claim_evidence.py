@@ -12,6 +12,7 @@ is never cut: "France ... beat defending champions Brazil" lost its sentence as 
 
 from __future__ import annotations
 
+import math
 import re
 
 from app.gateways.web_search_gateway import SNIPPET_CHARS, WebSearchHit
@@ -36,6 +37,50 @@ def figures(text: str) -> set[str]:
     return found
 
 
+# A measure a page states, for the same measure in the user's units (``zone_units``): a
+# Chicago forecast page's "6° 2°" is the reply's "35°F to 43°F" (review of #2886).
+_MEASURE = re.compile(
+    r"(-?\d+(?:\.\d+)?)\s*(°\s*[CF]?|degrees?(?:\s+[CF]\b)?|km/h|kmh|kph|mph|km|kilomet(?:er|re)s?|"
+    r"mi(?:les?)?|kg|kilograms?|lbs?|pounds?)(?![a-z])",
+    re.IGNORECASE,
+)
+_C_TO_F = (1.8, 32.0)
+_F_TO_C = (5 / 9, -32 * 5 / 9)
+_CONVERSIONS: dict[str, tuple[tuple[float, float], ...]] = {
+    "c": (_C_TO_F,),
+    "f": (_F_TO_C,),
+    "°": (_C_TO_F, _F_TO_C),  # A bare degree: either scale.
+    "km": ((0.621371, 0.0),),
+    "mi": ((1.609344, 0.0),),
+    "kg": ((2.204623, 0.0),),
+    "lb": ((0.453592, 0.0),),
+}
+
+
+def _unit(word: str) -> str:
+    word = re.sub(r"[\s°]|degrees?", "", word.lower()) or "°"
+    if word in ("c", "f", "°"):
+        return word
+    if word in ("km/h", "kmh", "kph") or word.startswith("kilomet") or word == "km":
+        return "km"
+    if word == "mph" or word.startswith("mi"):
+        return "mi"
+    if word.startswith(("kg", "kilogram")):
+        return "kg"
+    return "lb"
+
+
+def converted_figures(text: str) -> set[str]:
+    """Each measure ``text`` states, in the other system's unit, as a reply would round it."""
+    found: set[str] = set()
+    for number, unit in _MEASURE.findall(text):
+        for scale, offset in _CONVERSIONS[_unit(unit)]:
+            value = float(number) * scale + offset
+            found |= {str(round(value)), str(math.floor(value)), str(math.ceil(value))}
+            found.add(f"{value:.1f}")
+    return found
+
+
 def costs_its_sentence(quote: str, kind: str, pages: list[WebSearchHit]) -> bool:
     """A legal standing, or a figure no page states: what a reader would act on. An
     attribution or a detail beside the answer is not worth the sentence that carries it."""
@@ -51,4 +96,8 @@ def costs_its_sentence(quote: str, kind: str, pages: list[WebSearchHit]) -> bool
 
 def any_on_a_page(wanted: set[str], pages: list[WebSearchHit]) -> bool:
     """Whether some page holds one of the figures in ``wanted``."""
-    return any(wanted & figures(f"{page.title}\n{page.snippet[:SNIPPET_CHARS]}") for page in pages)
+    for page in pages:
+        text = f"{page.title}\n{page.snippet[:SNIPPET_CHARS]}"
+        if wanted & (figures(text) | converted_figures(text)):
+            return True
+    return False

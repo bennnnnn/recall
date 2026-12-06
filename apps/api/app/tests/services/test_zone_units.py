@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.time.time_context import EVERYDAY_UNITS_RULE, format_now_awareness
+from app.services.time.time_context import format_now_awareness
 from app.services.time.zone_units import (
+    EVERYDAY_UNITS_RULE,
     IMPERIAL_UNITS,
     METRIC_UNITS,
     UK_UNITS,
@@ -26,6 +27,8 @@ from app.services.time.zone_units import (
         ("Pacific/Honolulu", IMPERIAL_UNITS),
         ("America/Puerto_Rico", IMPERIAL_UNITS),
         ("US/Eastern", IMPERIAL_UNITS),
+        ("America/Cayman", IMPERIAL_UNITS),
+        ("Pacific/Palau", IMPERIAL_UNITS),
         ("Europe/London", UK_UNITS),
         # Canada and Mexico share the continent, not the units.
         ("America/Toronto", METRIC_UNITS),
@@ -68,7 +71,7 @@ async def test_the_search_result_names_the_user_s_units(
 
     from app.core.config import Settings
     from app.gateways.web_search_gateway import WebSearchHit
-    from app.modules.web_search.tool import UNITS_NOTE, WebSearchAdapter
+    from app.modules.web_search.tool import WebSearchAdapter
     from app.tests.tool_context import tool_context
 
     page = WebSearchHit(
@@ -87,7 +90,7 @@ async def test_the_search_result_names_the_user_s_units(
         result = await WebSearchAdapter(Settings()).invoke(
             {"query": "Chicago weather Monday December 7 2026"}, ctx
         )
-    note = UNITS_NOTE.format(units=IMPERIAL_UNITS)
+    note = EVERYDAY_UNITS_RULE.format(units=IMPERIAL_UNITS)
     if units:
         assert result.content.index(note) < result.content.index("[BEGIN UNTRUSTED")
     else:
