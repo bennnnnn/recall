@@ -140,13 +140,9 @@ def in_working_form(reply: str, answer_body: str, *, antiderivative: bool) -> st
     its operation says: a "+ C" of the user's own letter ("Expand A(A + 2) + C") is no
     constant of integration. Runs in the SymPy pool, as the fence pass does."""
     value = answer_fence_value(answer_body)
-    if not antiderivative or not value or not CONSTANT.search(value):
+    server = server_antiderivative(value) if antiderivative and value else None
+    if server is None:
         return answer_body
-    if _NOT_ONE_EXPRESSION.search(_SPACING.sub(" ", value)) is not None:
-        return answer_body
-    server = read_tex(CONSTANT.sub("", value))
-    if server is None or "C" in {str(symbol) for symbol in server.free_symbols}:
-        return answer_body  # C is one of the question's own letters
     answer, working = stated_answers(reply)
     for stated in (answer, working):
         shown = _right_side(stated) if stated else None
@@ -159,6 +155,17 @@ def in_working_form(reply: str, answer_body: str, *, antiderivative: bool) -> st
             continue  # the Answer copies the server's form: the working says it the reply's way
         return card_maths(shown) if same_antiderivative(shown, server) else answer_body
     return answer_body
+
+
+def server_antiderivative(value: str) -> Any | None:
+    """The server's antiderivative ``value`` (its "+ C" written) as SymPy reads it without its
+    constant; None when it is not one expression, or C is one of the question's own letters."""
+    if not CONSTANT.search(value) or _NOT_ONE_EXPRESSION.search(_SPACING.sub(" ", value)):
+        return None
+    server = read_tex(CONSTANT.sub("", value))
+    if server is None or "C" in {str(symbol) for symbol in server.free_symbols}:
+        return None
+    return server
 
 
 def _as_written(shown: str) -> Any | None:

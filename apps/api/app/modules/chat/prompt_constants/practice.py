@@ -81,8 +81,8 @@ NAMED_OPTION = (
 # working that reaches no option makes the card wrong, so a right 5.18 m/s² that is none of
 # the options is graded right (p-a#33, kept in review of #2877).
 KEY_STANDS = (
-    "The key is the answer the card was written with. An answer that is the keyed option is "
-    'right: open with "Correct!". One that is not is wrong: open with "Not quite", then '
+    "The key is the answer the card was written with. An answer that is the keyed option, or "
+    'means it rounded or reworded, is right: open with "Correct!". One that is not is wrong: open with "Not quite", then '
     "the one fix. Only your own working of the question, from its own numbers, overrides the "
     "key: when it reaches another option, the key is wrong, said plainly, and the answer is "
     "graded against that option; when it reaches none, the card is wrong, said plainly, and an "
@@ -95,8 +95,8 @@ KEY_STANDS = (
 # the verdict, never the key it names wrong (review of #2877: "A ($7$) is wrong … The card's
 # key, A ($7$), is wrong" beside "the keyed option is right").
 APP_LINES_STAND = (
-    "A line that says the app worked its question out is the verdict on that card, whatever "
-    "the card was keyed to. For a card the app has not worked out:"
+    "A line that does not say the app has not worked its question out is the app's verdict on "
+    "that card, whatever the card was keyed to. For a card the app has not worked out:"
 )
 
 

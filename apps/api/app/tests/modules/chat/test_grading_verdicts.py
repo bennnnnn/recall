@@ -222,9 +222,28 @@ def test_one_value_both_cards_list_is_one_answer() -> None:
 def test_the_apps_line_stands_over_a_key_it_found_wrong() -> None:
     # m-a#42: the app worked the remainder out as 3; the card was keyed 7, the learner sent 7.
     card = PracticeCard("Exercise 1", "Remainder?", ("$7$", "$3$"), 0)
-    item = AnsweredCard(card, "a", Verdict(1))
-    note = str(grading_note([item]))
+    note = str(grading_note([AnsweredCard(card, "a", Verdict(1))]))
     assert "the answer given, A ($7$), is wrong; the right answer is B ($3$)" in note
-    assert APP_LINES_STAND in note
-    unsolved = str(grading_note([AnsweredCard(card, "a", None)]))
-    assert APP_LINES_STAND not in unsolved and KEY_STANDS in unsolved
+    assert note.startswith("Grade this message's answer") and KEY_STANDS not in note
+    # Beside a card the app has not worked out, its line still stands (review of #2877).
+    other = PracticeCard("Exercise 2", "Osmolality?", ("274", "278.5"), 1)
+    mixed = str(grading_note([AnsweredCard(card, "a", Verdict(1)), AnsweredCard(other, "b")]))
+    assert APP_LINES_STAND in mixed and KEY_STANDS in mixed
+    alone = str(grading_note([AnsweredCard(other, "b")]))
+    assert APP_LINES_STAND not in alone and KEY_STANDS in alone
+
+
+@pytest.mark.asyncio
+async def test_a_question_asking_for_the_wrong_option_is_never_keyed() -> None:
+    # The option that is the answer is the one such a card does not want (review of #2877).
+    negated = {
+        "question": "Which of these is NOT an antiderivative of $2x$?",
+        "options": ["$x^2 + C$", "$x + C$", "$2x^2 + C$"],
+        "answer": 1,
+    }
+    aluminium = {
+        **_as_dict(_ALUMINIUM),
+        "question": "Balance Al + O2 -> Al2O3. Which set of coefficients, left to right, is "
+        "NOT correct?",
+    }
+    assert await server_verdicts([negated, aluminium], _SETTINGS) == [None, None]

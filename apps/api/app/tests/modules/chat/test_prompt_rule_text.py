@@ -232,8 +232,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # round-2 live chat, 2026-12-05), a card whose working reaches no option, and the app's lines
 # over a key it found wrong (APP_LINES_STAND; review of #2877).
 _RULES = 268
-_RULE_GRAMS = 21623
-_RULE_GRAMS_SHA = "aee80e2cc30a2739"
+_RULE_GRAMS = 21632
+_RULE_GRAMS_SHA = "c9e160cc973528d5"
 
 
 def _rules() -> list[str]:

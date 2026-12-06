@@ -19,7 +19,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from app.modules.math.card_form import CONSTANT, read_tex, same_antiderivative
+from app.modules.math.card_form import (
+    CONSTANT,
+    read_tex,
+    same_antiderivative,
+    server_antiderivative,
+)
 from app.services.solving import VerifiedMathBlock
 
 
@@ -34,11 +39,9 @@ def option_holding(block: VerifiedMathBlock, options: Sequence[str]) -> int | No
     answer = block.canonical_answer
     if not block.antiderivative or not answer or len(options) < 2:
         return None
-    if not CONSTANT.search(answer):
+    server = server_antiderivative(answer)
+    if server is None:
         return None
-    server = read_tex(CONSTANT.sub("", answer))
-    if server is None or "C" in {str(symbol) for symbol in server.free_symbols}:
-        return None  # C is one of the question's own letters
     written = [_antiderivative(option) for option in options]
     if any(text is None or read_tex(CONSTANT.sub("", text)) is None for text in written):
         return None  # an option in words, or one with no constant, is no antiderivative

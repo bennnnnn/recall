@@ -136,12 +136,15 @@ def _said(item: AnsweredCard) -> str:
 def grading_note(answered: Sequence[AnsweredCard]) -> str | None:
     """The note beside the message, its verdict on each card: the app's, or the key's claim
     beside the app's lines on what it did work out. None when no card has a line."""
-    verdicts = [found for item in answered if (found := verdict_line(item))]
-    if not verdicts:
+    lined = [(item, found) for item in answered if (found := verdict_line(item))]
+    if not lined:
         return None
-    checked = all(item.checked for item in answered)
-    solved = any(item.server is not None for item in answered)
-    return quiz_verdict_note(verdicts, checked=checked, solved=solved)
+    # The app's lines alone, a key it found wrong among them, are graded as it checked them
+    # (m-a#42: "A ($7$) is wrong" beside "the keyed option is right", review of #2877).
+    unsolved = any(item.server is None for item, _ in lined)
+    solved = any(item.server is not None for item, _ in lined)
+    verdicts = [line for _, line in lined]
+    return quiz_verdict_note(verdicts, checked=not unsolved, solved=solved)
 
 
 def _named(card: PracticeCard, index: int) -> str:

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
@@ -89,6 +90,10 @@ async def _server_verdict(
         return valued
     # Options that are no values (antiderivatives, a balance's coefficients): the subject
     # reads them, in the pool, and names the one that says its answer (``option_holding``).
+    # Never for a question asking which option is not the answer: the one that is would be
+    # named its key (review of #2877).
+    if _NEGATED.search(question):
+        return None
     holding = await read_aside(
         option_holding_of,
         solved,
@@ -97,6 +102,13 @@ async def _server_verdict(
         timeout=settings.subject_read_timeout_seconds,
     )
     return Verdict(holding) if holding is not None else None
+
+
+# A question that asks for the option that is not the answer: "Which is NOT an
+# antiderivative of 2x?", "Which set of coefficients is incorrect?".
+_NEGATED = re.compile(
+    r"\b(?:not|cannot|incorrect|except|false|wrong|untrue|never)\b|n['\u2019]t\b", re.IGNORECASE
+)
 
 
 def option_holding_of(solved: VerifiedSolveBlock, question: str, options: list[str]) -> int | None:

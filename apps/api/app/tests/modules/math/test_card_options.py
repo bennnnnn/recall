@@ -117,6 +117,9 @@ def test_a_balances_coefficients(
         "Balance: N2 + H2 -> NH3. Give the coefficients from right to left.",
         "Balance N2 + H2 -> NH3, products first.",
         "Balance it and give the coefficients of NH3, H2 and N2 in that order.",
+        "Balance N2 + H2 -> NH3. What are the coefficients of NH3, N2 and H2?",
+        "Balance N2 + H2 -> NH3 and give the coefficients from right-to-left.",
+        "Balance N2 + H2 -> NH3, left to right. What is the ratio of NH3 to N2?",
     ],
 )
 def test_a_balance_asked_in_another_order_is_never_read(question: str) -> None:
