@@ -36,6 +36,7 @@ from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.modules.chat.quiz_check import server_verdicts
 from app.modules.chat.quiz_hold import judged
 from app.modules.chat.quiz_values import Verdict
+from app.modules.chat.written_numbers import any_numbers
 
 if TYPE_CHECKING:
     from app.core.config import Settings
@@ -133,18 +134,48 @@ def _said(item: AnsweredCard) -> str:
     return options[index].strip().casefold() if 0 <= index < len(options) else item.pick
 
 
-def grading_note(answered: Sequence[AnsweredCard]) -> str | None:
+def grading_note(answered: Sequence[AnsweredCard], message: str = "") -> str | None:
     """The note beside the message, its verdict on each card: the app's, or the key's claim
-    beside the app's lines on what it did work out. None when no card has a line."""
+    beside the app's lines on what it did work out. None when no card has a line. A
+    ``message`` that writes no number beyond the options it gives is an answer alone, and
+    the note says so (``ANSWER_ALONE``)."""
     lined = [(item, found) for item in answered if (found := verdict_line(item))]
     if not lined:
         return None
+    if message and answer_alone(message, [item for item, _ in lined]):
+        lined[-1] = (lined[-1][0], f"{lined[-1][1]} {ANSWER_ALONE}")
     # The app's lines alone, a key it found wrong among them, are graded as it checked them
     # (m-a#42: "A ($7$) is wrong" beside "the keyed option is right", review of #2877).
     unsolved = any(item.server is None for item, _ in lined)
     solved = any(item.server is not None for item, _ in lined)
     verdicts = [line for _, line in lined]
     return quiz_verdict_note(verdicts, checked=not unsolved, solved=solved)
+
+
+# Beside a verdict on an answer given alone: "8.20" was told "the subtraction slipped: 41 - 6
+# = 35, not 47", "9 ft" "Recheck the subtraction … not the value you took under the root",
+# and "20 km" "comes from dividing by 1,000 instead of 100,000", which gives 200 (ravi#14,
+# #26, #86; STEM round, 2026-12-06), beside a rule against just that (``THEIR_SLIPS_ONLY``).
+# Told that this message holds no working, a reply has none of theirs to name a slip in.
+ANSWER_ALONE = (
+    "The message gives the answer alone, no working: say nothing of how they reached it and "
+    "name no slip of theirs; a fix is the right working."
+)
+
+
+def answer_alone(message: str, answered: Sequence[AnsweredCard]) -> bool:
+    """The message writes no number beyond those of the options it gives ("8.20", "C", "IMA 4
+    effort 320 N" for "IMA = 4, effort = 320 N"): an answer, and no working. A value none of
+    the options is stands alone when it is the message's one number ("5.18")."""
+    written = any_numbers(message)
+    options: set[str] = set()
+    for item in answered:
+        index = ord(item.pick[:1].lower() or "?") - ord("a")
+        if item.pick != OTHER_ANSWER and 0 <= index < len(item.card.options):
+            options |= any_numbers(item.card.options[index])
+        elif len(written) > 1:
+            return False
+    return not (written - options) or (len(written) == 1 and not options)
 
 
 def _named(card: PracticeCard, index: int) -> str:

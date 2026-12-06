@@ -454,7 +454,13 @@ def drop_recap_tail(text: str, question: str = "", *, decimal_comma: bool = Fals
     states no number the reply above it or the question lacks is that recap, and goes,
     save a closing sentence that sums it up in one line, which the owner wants
     (2026-11-12); a picture stays. A question asking for a proof or an explanation keeps
-    what follows (``asks_reasoning``): it may be what was asked."""
+    what follows (``asks_reasoning``): it may be what was asked.
+
+    A paragraph naming a number the question writes and the working above never does is
+    the verdict on the student's own result ("Your 83 is close but not quite: 3 + 19 x 4 =
+    79" under the cards of a question sent with "I got 83"), and stays: the pass took it
+    from every such reply that ran past a line (lena#48, ravi#55, #95; STEM round,
+    2026-12-06)."""
     cards = list(answer_cards(text))
     if not cards or asks_reasoning(question):
         return text
@@ -464,9 +470,16 @@ def drop_recap_tail(text: str, question: str = "", *, decimal_comma: bool = Fals
     if not prose or (len(prose) == 1 and is_one_line_summary(prose[0])):
         return text
     comma = decimal_comma
+    worked = _plain_numbers(head, comma)
     said = set().union(*(_plain_numbers(piece, comma) for piece in prose))
-    if said - (_plain_numbers(head, comma) | _plain_numbers(question, comma)):
+    if said - (worked | _plain_numbers(question, comma)):
         return text
+    theirs = _plain_numbers(question, comma) - worked
     summary = prose[-1] if is_one_line_summary(prose[-1]) else None
-    keep = [not is_prose or piece is summary for piece, is_prose in pieces]
+    keep = [
+        not is_prose or piece is summary or bool(_plain_numbers(piece, comma) & theirs)
+        for piece, is_prose in pieces
+    ]
+    if all(keep):
+        return text
     return "\n\n".join([head, *_kept(pieces, keep)]) + ("\n" if text.endswith("\n") else "")

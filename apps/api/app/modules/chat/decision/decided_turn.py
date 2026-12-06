@@ -104,6 +104,7 @@ from app.modules.chat.prompt_constants.list_reference import OPTION_PICK_MARK
 from app.modules.chat.prompt_constants.practice import QUIZ_WHICH_NOTE
 from app.modules.chat.quiz_cards import PracticeCard, last_reply_cards, option_letter
 from app.modules.chat.steps_turn import lay_out_the_steps
+from app.modules.chat.their_answer import note_their_answer
 from app.modules.chat.todos_list import load_the_list
 from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.chat.turn_trace import note_decision, note_prompt_rule, note_route
@@ -167,6 +168,7 @@ async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
     open_with_the_photo(ctx, settings, read)
     await load_the_list(ctx, settings, read)
     await _apply_the_read(ctx, settings, read, deadline)
+    note_their_answer(ctx, read)  # the student's own answer beside a calculation laid out
     # Last, once the worked layout is settled: one procedure done in order gets the ```steps
     # card beside the message, and a calculation laid out never does (``steps_turn``); an
     # answer that recommends named things gets their links asked for there (``names_turn``).
@@ -584,7 +586,7 @@ def _grades_the_card(ctx: StreamContext, answered: list[AnsweredCard], *, unplac
         note_prompt_rule("read.quiz_which")
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, QUIZ_WHICH_NOTE)
         return True
-    if (note := grading_note(answered)) is not None:
+    if (note := grading_note(answered, ctx.user_message_content or "")) is not None:
         note_prompt_rule("read.quiz_answer")
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)
     return True

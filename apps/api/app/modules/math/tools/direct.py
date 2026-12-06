@@ -32,6 +32,7 @@ from app.modules.math.tools.lesson import (
 )
 from app.modules.math.tools.school.complex import without_form_clause
 from app.services.solving import VerifiedMathBlock
+from app.services.stem.student_claim import has_stated_result
 
 
 def _plain_prime_factorization_request(text: str) -> bool:
@@ -411,6 +412,13 @@ def maybe_direct_math_reply(
     verified_request_text: str | None = None,
 ) -> str | None:
     if verified is None:
+        return None
+    # A result of theirs beside the question is the model's to grade (``chat.their_answer``):
+    # the server's working alone answered "Find the area under y = 3x² from x = 1 to x = 3. I
+    # got 27, is that right?" with 26 and no word on their 27 (lena#68, 2026-12-06). Physics'
+    # reply says its claim verdict and chemistry's declines as this does; a work check's own
+    # reply grades the working.
+    if not verified.grades_work and has_stated_result(user_text):
         return None
     from app.modules.turn_reading.readable import equation_beside_instruction, other_language
 

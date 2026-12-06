@@ -133,14 +133,19 @@ def lesson_retry_contract(number: int) -> str:
 def lesson_judge_contract(number: int, *, words: bool = False, unchecked: bool = False) -> str:
     """What the reply holds when the message answers Lesson ``number``'s card with a value
     none of its options is: right when it means the right one, else tried again; ``unchecked``,
-    any answer to a card whose key the app has not confirmed, judged on its merits. Read back
+    any answer to a card whose key the app has not confirmed, graded by the card's note
+    (``card_grading``), which holds the key unless the reply's own working reaches another
+    option. Read back
     as the retry is (``lesson_layout``): either way the reply is a titled lesson with a card."""
     nxt = number + 1
     sections = _NEXT_WORDS if words else _NEXT_SECTIONS
+    # The card's own note beside this message gives the verdict (``KEY_STANDS``). Told here
+    # to judge "whatever the card was keyed to", free-chat on the lesson lane opened "Correct!"
+    # on B (18.00) for a card keyed C (9.00), and "Correct! … Wait, I need to correct myself"
+    # on 243 for a card keyed 5 (lena#102, #137; STEM round, 2026-12-06).
     judged = (
-        f"{LESSON_RETRY_OPENING}{number} is judged on its merits: work the card's question "
-        "out from its own numbers first. If the answer is right for the question as written, "
-        "whatever the card was keyed to"
+        f"{LESSON_RETRY_OPENING}{number} is graded as the note on its card says. If the "
+        "note grades it right"
         if unchecked
         else f"{LESSON_RETRY_OPENING}{number} is none of its options. If it means the right "
         "one (the same value, rounded or reworded)"
@@ -149,7 +154,8 @@ def lesson_judge_contract(number: int, *, words: bool = False, unchecked: bool =
         f'{judged}, open with "Correct!" and why in one sentence, then teach Lesson {nxt}: '
         f"the title `### Lesson {nxt}: <topic>`, "
         f"{sections}, an unnumbered `### Your turn` heading holding one new ```quiz card, and "
-        f"one sentence previewing the next lesson. If it does not, it is wrong: {_retry(number)}"
+        f"one sentence previewing the next lesson. If "
+        f"{'it grades it wrong' if unchecked else 'it does not, it is wrong'}: {_retry(number)}"
     )
 
 
