@@ -1299,7 +1299,7 @@ var names.
    Then attach the store products to `recall_pro` and the offering, and put the
    real `appl_`/`goog_` SDK keys in the EAS environment.
 4. **Google Play:**
-   - upload the first AAB, which subscriptions need first; then create the
+   - upload the first AAB (step 7's Android production build comes first); then create the
      subscription with monthly and yearly base plans and a 3-day trial;
    - run a closed test with 12 or more testers for 14 days, which a personal
      account needs before production;
@@ -1316,7 +1316,10 @@ var names.
    - the production builds (iOS and Android);
    - `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` (`ubyte`) and
      `SENTRY_PROJECT` (`recall-mobile`) (§5);
-   - `EXPO_PUBLIC_EAS_PROJECT_ID`, which is not set yet.
+   - `EXPO_PUBLIC_EAS_PROJECT_ID` (not set yet), plus the values the release config
+     guard requires (`easBuildConfig.js`): `EXPO_PUBLIC_API_URL`,
+     `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and, for iOS, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`
+     (the Raylem iOS client; today only in the local `.env`).
 8. **Deploy:** the remaining Fly secrets (`SUPPORT_EMAIL`, `REVENUECAT_SECRET_KEY`,
    `APPLE_*`), then the deploy and `/health/ready`, then on-device QA.
 9. **Optional:** to show a company name in the stores instead of a personal one,
