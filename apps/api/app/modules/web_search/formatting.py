@@ -109,6 +109,15 @@ SEARCH_DONE_RULE = (
 )
 
 
+# Said in the block read just before the reply: the free model opened its gaps with "The
+# results don't give an hourly forecast" and "The search results don't give a clear top
+# story" (WS-F live replay, 2026-12-06).
+SEARCH_GAP_RULE = (
+    "Never make the results, the search, the sources or the pages the subject of a sentence "
+    '("The results don\'t give…", "from what I found").'
+)
+
+
 def format_search_block(
     hits: list[WebSearchHit],
     *,
@@ -143,9 +152,7 @@ def format_search_block(
             "Required: answer the user's question from the results above, stating the "
             "facts themselves as what you know. If none of them answers it, say you couldn't "
             "find it (\"I couldn't find today's line-up\") — do not fill the gap from memory or "
-            "stretch an unrelated result. Never make the results, the search, the sources or "
-            'the pages the subject of a sentence ("The results don\'t give…", "from what I '
-            'found"). '
+            f"stretch an unrelated result. {SEARCH_GAP_RULE} "
             "If they named a team or country, only use snippets about that entity — never "
             "attribute generic tournament results to them unless they appear in the snippet. "
             "If snippets show they did not qualify for a tournament, say so. "

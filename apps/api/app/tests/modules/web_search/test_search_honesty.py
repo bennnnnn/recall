@@ -18,6 +18,7 @@ from app.modules.web_search import (
     format_search_block,
     format_search_empty_block,
 )
+from app.modules.web_search.formatting import SEARCH_GAP_RULE
 from app.modules.web_search.search_cache import _run_search, _search_with_cache
 from app.modules.web_search.source_quality import rank_by_source, source_tier
 from app.modules.web_search.tool import WebSearchAdapter
@@ -155,7 +156,7 @@ def test_results_that_miss_may_say_so_and_facts_are_stated() -> None:
     model couldn't find, never "The results don't give …" (WS-F live replay, 2026-12-06).
     """
     block = format_search_block([WebSearchHit(title="T", url="https://a.example", snippet="s")])
-    assert "say you couldn't find it" in block
+    assert SEARCH_GAP_RULE in block
     assert "do not fill the gap from memory" in block
     assert "Do NOT say search failed or came up dry" not in block
     assert "you MUST answer from those results" not in WEB_SEARCH_HINT
