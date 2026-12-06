@@ -134,6 +134,7 @@ _SPANISH_PROBLEM = (
 )
 
 
+# "ok thanks", "Lol" and "Bet" were never read as English: guards that they stay noteless.
 @pytest.mark.parametrize("query", ["yes", "thanks", "ok thanks", "yes please", "Lol", "Bet"])
 def test_a_short_line_after_another_language_gets_no_app_language_note(query: str) -> None:
     prior = [("user", _SPANISH_PROBLEM), ("assistant", "Sí, está bien. ¿Quieres otro?")]
@@ -199,3 +200,24 @@ def test_saying_the_reply_was_missed_in_english_asks_for_english(query: str) -> 
     """The reply-missed note asks for English, and so does this one: no two orders."""
     prior = [("user", _SPANISH_PROBLEM), ("assistant", "Sí, está bien.")]
     assert reply_language_hint(query, prior, "en", None)
+
+
+@pytest.mark.parametrize(
+    "earlier",
+    [
+        "Can you help me rewrite my résumé summary for a nurse job?",
+        "How do I make a good café latte at home?",
+        "I need a plan for my trip to Los Angeles and San Diego",
+    ],
+)
+def test_an_english_line_with_a_foreign_word_keeps_the_note(earlier: str) -> None:
+    """One accented or borrowed word is no other language (review of #2873)."""
+    prior = [("user", earlier), ("assistant", "Sure.")]
+    assert reply_language_hint("thanks", prior, "en", None)
+
+
+def test_a_hindi_word_is_one_word() -> None:
+    """ "धन्यवाद" after an English line, on a Hindi app: a word any chat uses (review of
+    #2873)."""
+    prior = [("user", "What is the derivative of x squared and why?"), ("assistant", "2x.")]
+    assert reply_language_hint("धन्यवाद", prior, "hi", None) is None

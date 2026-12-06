@@ -125,7 +125,8 @@ _CHAT_WORDS = 2
 
 
 def _words_in(text: str) -> int:
-    return len(_WORD.findall(straighten_apostrophes(without_fences(text, " "))))
+    """Words split at spaces: Devanagari's vowel signs are no \\w, and "धन्यवाद" is one word."""
+    return sum(any(char.isalpha() for char in token) for token in without_fences(text, " ").split())
 
 
 def _names_a_language(*texts: str | None) -> bool:
@@ -165,13 +166,24 @@ def message_reply_language(
     return None if before is not None and _another_language(before, found) else found
 
 
+# Below this share of English's common words, a line with marks or words English does not
+# write is in another language: sofia's Spanish lines hold 0-5 %, an English line with a
+# "résumé" or a "café" in it 20 % and more (review of #2873).
+_FOREIGN_SHARE = 0.1
+
+
 def _another_language(text: str, code: str) -> bool:
     """``text`` is plainly in a language other than ``code``, or, for English, writes marks or
-    words English does not ("me piden preparar … una solución")."""
+    words English does not and few of its common words ("me piden preparar … una
+    solución")."""
     found = _plainly(text)
     if found is not None:
         return found != code
-    return code == "en" and bool(_NOT_ENGLISH_MARK.search(text) or language_evidence(text))
+    if code != "en" or not (_NOT_ENGLISH_MARK.search(text) or language_evidence(text)):
+        return False
+    words = [word.casefold() for word in _WORD.findall(straighten_apostrophes(text))]
+    common = sum(word in _ENGLISH for word in words)
+    return common < _FOREIGN_SHARE * len(words)
 
 
 def reply_language_hint(
