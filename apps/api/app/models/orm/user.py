@@ -73,10 +73,10 @@ class User(Base):
     response_tone: Mapped[str] = mapped_column(
         String, default="professional", server_default="professional"
     )
-    # How many emoji replies use (Settings → Personalization): off, some or more.
+    # How many emoji replies use (Settings → Response preferences): off, some or more.
     emoji_use: Mapped[str] = mapped_column(String, default="more", server_default="more")
     memory_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
-    # Three tappable follow-up questions under a reply (Settings → Personalization).
+    # Three tappable follow-up questions under a reply (Settings → Response preferences).
     follow_up_suggestions_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )

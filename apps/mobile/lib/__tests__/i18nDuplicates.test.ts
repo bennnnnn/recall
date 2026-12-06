@@ -36,6 +36,7 @@ const KEPT_APART: Record<string, string> = {
   "chat.math_converter_cat_time rich.motion_quantity_time": "a converter's unit group, and a motion graph's axis the server names by its key",
   "settings.appearance settings.field_appearance": "a Settings row, and a field a settings card names by its id",
   "settings.chat share.default_title": "a Settings section, and a shared chat's default title",
+  "notifications.updates_channel settings.push_engagement": "the Android channel's name, and its switch in Settings",
 };
 
 /** Groups of keys whose text is the same in every language, each as its keys in order. */
