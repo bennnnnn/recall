@@ -1,22 +1,25 @@
-"""Read one user's saved facts again; mute a fact about the world or a passing one, label a
-sexual one private, file old area facts.
+"""Read one user's saved facts again; mute a fact about the world, label a sexual one private,
+file old area facts.
 
 By default it is gentle: the memory model reads each saved fact's own sentence twice
 (``world_facts``), and only a fact both reads call about the world, not the user ("Lake
 Tana becomes muddy in winter"), is muted; a read that disagrees keeps the fact. Two more
-reads of the sentence (``lasting_facts``) mute a fact both call passing, a mood or a line
-said to provoke, and label one both call sexual private, so that with Include sensitive
-topics off it is not used. The facts an old area page held are filed under a fixed topic
-(``refile``).
+reads of the sentence (``lasting_facts``) label a fact both call sexual private, so that with
+Include sensitive topics off it is not used. Those reads also call some facts passing (a mood,
+a line said to provoke), but on the dev database they called 74 of 1,439 saved facts passing,
+some plainly lasting ("User works at a hospital and is currently starting their shift",
+"User drinks instant coffee around 7 AM and again after lunch"), so the gentle pass mutes
+none for it (2026-12-06); ``--strict`` does. The facts an old area page held are filed under a
+fixed topic (``refile``).
 
 The quote's shape (short, a question or a story, not found) is never held against a saved
 fact by default: on the owner's dev account those checks would have muted 14 of 21 facts,
 many plainly true ("User speaks Amharic", "User grew up on the Zege peninsula"), and two
 runs disagreed (2026-11-30). They hold every new extraction (``grounding``). ``--strict``
 applies them here too: it reads each fact's source chat twice, asks the model to quote the
-words that state it and say how they were said, keeps a fact only when both reads do, and
-writes its source message and slot back. A muted fact can be unmuted on its Memory page.
-Nothing is deleted.
+words that state it and say how they were said, keeps a fact only when both reads do, mutes
+one the sentence reads both call passing, and writes its source message and slot back. A
+muted fact can be unmuted on its Memory page. Nothing is deleted.
 
     python -m app.modules.memory.recheck --email someone@example.com          # dry run
     python -m app.modules.memory.recheck --email someone@example.com --apply
@@ -436,8 +439,8 @@ async def recheck_user(settings: Settings, user_id: UUID, *, strict: bool = Fals
 
 async def _gentle_verdicts(settings: Settings, facts: Sequence[SavedFact]) -> list[Verdict]:
     """The gentle pass: a fact is muted only when every read of its own sentence calls it
-    about the world (``world_facts``) or passing (``lasting_facts``), and labelled private
-    when every read calls it sexual."""
+    about the world (``world_facts``), and labelled private when every read calls it sexual
+    (``lasting_facts``)."""
     texts = [fact.text for fact in facts]
     worldly = await world_facts.about_the_world(settings, texts)
     kinds = await lasting_facts.read_kinds(settings, texts)
@@ -448,16 +451,15 @@ async def _gentle_verdicts(settings: Settings, facts: Sequence[SavedFact]) -> li
 
 
 def gentle_verdict(fact: SavedFact, world: bool, kind: lasting_facts.FactKind) -> Verdict:
-    """One fact's gentle verdict from what every read agreed on."""
+    """One fact's gentle verdict from what every read agreed on. A fact read as passing is
+    kept: that read mutes too many lasting facts to run unasked (module docstring)."""
     if world:
         return Verdict(fact, keep=False, reason="about the world, not the user, in every read")
-    if kind.passing:
-        return Verdict(fact, keep=False, reason="passing, not a lasting fact, in every read")
     if kind.sexual and _labelled_normal(fact):
         return Verdict(
             fact, keep=True, reason="sexual in every read; labelled private", private=True
         )
-    return Verdict(fact, keep=True, reason="not read as about the world or passing in every read")
+    return Verdict(fact, keep=True, reason="not read as about the world in every read")
 
 
 def _labelled_normal(fact: SavedFact) -> bool:
@@ -539,8 +541,8 @@ async def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--strict",
         action="store_true",
-        help="hold saved facts to every check a new extraction gets (default: world facts, "
-        "passing and sexual ones only)",
+        help="hold saved facts to every check a new extraction gets, passing facts muted "
+        "(default: world facts muted and sexual ones labelled private only)",
     )
     args = parser.parse_args(argv)
     user_id = await _user_id(args.email, args.user_id)

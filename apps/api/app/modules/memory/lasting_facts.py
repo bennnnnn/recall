@@ -13,9 +13,10 @@ read that disagrees, or none at all, leaves it as it is.
 
 Every fact a pass would write is read (``screen_writes``): a passing one is not saved, and a
 sexual one is held to the sensitive-topics rule like any private fact. The recheck reads
-saved facts the same way (``recheck``): a passing one is muted, a sexual one labelled
-private, so that with Include sensitive topics off, every account's default, it is not used
-(``facts.without_unasked_private``). What the user asked to keep is never read.
+saved facts the same way (``recheck``): a sexual one is labelled private, so that with
+Include sensitive topics off, every account's default, it is not used
+(``facts.without_unasked_private``); only ``--strict`` mutes a passing one. What the user
+asked to keep is never read.
 """
 
 from __future__ import annotations

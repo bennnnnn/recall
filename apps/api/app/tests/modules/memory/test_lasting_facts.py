@@ -198,12 +198,18 @@ def _saved(text: str, sensitivity: str = "normal") -> SavedFact:
     )
 
 
-def test_the_gentle_recheck_mutes_a_passing_fact_and_labels_a_sexual_one_private() -> None:
+def test_the_gentle_recheck_labels_a_sexual_fact_private_and_mutes_none_as_passing() -> None:
+    """The owner's fact is labelled private, so it is not used with the switch off; a fact
+    read as passing is kept, since that read also calls lasting facts passing."""
     passing = gentle_verdict(_saved(_OWNERS), False, FactKind(passing=True, sexual=True))
     sexual = gentle_verdict(_saved(_FEET), False, FactKind(sexual=True))
     world = gentle_verdict(_saved("Lake Tana becomes muddy in winter"), True, FactKind())
     lasting = gentle_verdict(_saved(_VEGETARIAN), False, FactKind())
-    assert verdict_values(passing) == {"status": "muted"}
+    assert verdict_values(passing) == {"sensitivity": SEXUAL_SENSITIVITY}
+    assert (
+        verdict_values(gentle_verdict(_saved("User is sleepy"), False, FactKind(passing=True)))
+        == {}
+    )
     assert verdict_values(world) == {"status": "muted"}
     assert verdict_values(sexual) == {"sensitivity": SEXUAL_SENSITIVITY}
     assert (lasting.keep, lasting.private, verdict_values(lasting)) == (True, False, {})
