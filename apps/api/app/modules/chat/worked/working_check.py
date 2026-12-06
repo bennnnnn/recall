@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass, field, replace
 
 from app.modules.chat.prose_arithmetic import statement_spans
+from app.modules.chat.worked.question_values import question_decimals, stated_pi, states_pi
 from app.modules.chat.worked.statement_sides import names_a_value as names_a_value
 
 # statement_parts is re-exported: the chain reader takes it with NAME and OPERATOR.
@@ -35,6 +36,7 @@ from app.modules.chat.worked.tex_arithmetic import (
     log_readings,
     plain_arithmetic,
     plain_branches,
+    taking_pi_as,
 )
 from app.modules.chat.worked.tex_spread import half_place, spread
 from app.modules.chat.worked.working_align import Piece, pieces
@@ -198,7 +200,7 @@ class _Memory:
         return key in self.results or key in self.rounded or not given
 
     def givens_and_question(self) -> set[str]:
-        return self.givens | set(_DECIMAL_NUMBER.findall(self.question))
+        return self.givens | question_decimals(self.question)
 
     def note_givens(self, parts: list[str]) -> None:
         """A statement's givens: "m = 3.2 kg", and each coefficient of an equation ("4.9" of
@@ -227,8 +229,7 @@ class _Memory:
                 self.rounded[_key(plain)] = value
 
 
-# A decimal as the question writes it, and one written before a letter in maths ("4.9t").
-_DECIMAL_NUMBER = re.compile(r"(?<![\d.])\d+\.\d+(?![\d])")
+# A decimal written before a letter in maths ("4.9t").
 _COEFFICIENT = re.compile(r"(?<![\d.])(\d+\.\d+)\s*(?=[A-Za-z])")
 # A unit after a given's number: "\\ \\text{m/s}^2", "\\,\\mathrm{kg}".
 _UNIT_TAIL = re.compile(r"(?:\\[,; ]|\s)*\\(?:text|mathrm)\s*\{[^{}]*\}(?:\^\{?-?\d\}?)?\s*$")
@@ -272,7 +273,13 @@ def _note_rounded(left_tex: str, left: str | None, right: str | None, memory: _M
 
 def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
     """The steps in ``reply`` whose arithmetic does not hold, in reading order; a number of
-    the ``question`` is a given, exact as written."""
+    the ``question`` is a given, exact as written, and π its own approximation of π where it
+    states one (``question_values``)."""
+    with taking_pi_as(stated_pi(question)):
+        return _wrong_steps(reply, question)
+
+
+def _wrong_steps(reply: str, question: str) -> list[WrongStep]:
     found: list[WrongStep] = []
     memory = _Memory(question=question)
     # 0.8660 written for cos 30° is cos 30° (``working_exact``): a line right on it is right.
@@ -297,7 +304,7 @@ def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
             left_tex, right_tex = parts[index].strip(), parts[index + 1].strip()
             left, right = plain_arithmetic(left_tex), plain_arithmetic(right_tex)
             _note_rounded(left_tex, left, right, memory)
-            if right is None or left == right:
+            if right is None or left == right or states_pi(left, right):
                 continue
             step = _slip_branches(left_tex, right_tex, relations[index] != "=", memory)
             if step is not None:

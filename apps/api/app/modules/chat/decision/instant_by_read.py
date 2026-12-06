@@ -24,6 +24,15 @@ got a checked "x = 0.5, y = 2.04e9" under a right trend line (500-turn chat test
 2026-12-03). A follow-up the subjects rewrote into the problem it points back to ("why?" after
 a projectile) keeps its solve: that answers the problem the reply explains.
 
+The same goes for a line the read says answers the last reply (``answer``, ``pick``): it is the
+student's answer to the question or card the reply set, never a problem of its own. "x ≥ 12",
+answering a practice card on 3x + 7 ≥ 19, was solved as the inequality x ≥ 12: a checked card
+of x ≥ 12 stood under working that ends at x ≥ 4, its number line under it, and the solve kept
+the card's grading from running, so the reply said "The first option was correct" (lena#11,
+STEM round, 2026-12-06). Its solve goes when the reply set a practice card or ended on a
+maths question, whatever numbers the answer writes, or when every number in it is the
+reply's; the card is graded and the posed question keyed as for any answer (``decided_turn``).
+
 The read is waited for at most ``live_read_wait_seconds``; with no read both stand, as before.
 """
 
@@ -34,29 +43,35 @@ import re
 
 from app.core.aio import settled_result
 from app.core.config import Settings
+from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.message_notes import lays_out_its_own, with_reader_note
+from app.modules.chat.posed_answer import poses_a_question
 from app.modules.chat.prompt.prompt_repeats import REPLY_POLICIES
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.web_search import LOCATION_ASK_OPENING
 
-# The read's kinds that ask the last answer talked through, never worked again.
-TALKED_THROUGH = frozenset({"explain", "more"})
-
 
 def _solved_its_own_words(ctx: StreamContext) -> bool:
-    """A subject solved the line itself, not a problem it points back to, after earlier turns,
-    and every number in the line is the last reply's: the solve the read may say the line never
-    asked for. A new problem the read takes for a follow-up keeps its check: "how do I solve
-    3x + 4 = 19 step by step?" after a reply about something else, or "2x + 5 = 21" after one
-    that solved 2x + 5 = 17 (review of #2746)."""
-    if ctx.verified_subject is None or ctx.followup_problem is not None or ctx.prior_count <= 0:
-        return False
+    """A subject solved the line itself, not a problem it points back to, after earlier turns:
+    the solve the read may say the line never asked for."""
+    return ctx.verified_subject is not None and ctx.followup_problem is None and ctx.prior_count > 0
+
+
+def _says_the_reply_back(ctx: StreamContext) -> bool:
+    """Every number in the line is the last reply's: a line about that reply. A new problem
+    the read takes for a follow-up keeps its check: "how do I solve 3x + 4 = 19 step by step?"
+    after a reply about something else, or "2x + 5 = 21" after one that solved 2x + 5 = 17
+    (review of #2746)."""
     said = _NUMBER.findall(ctx.user_message_content or "")
+    shown = set(_NUMBER.findall(_last_reply(ctx)))
+    return bool(said) and all(number in shown for number in said)
+
+
+def _last_reply(ctx: StreamContext) -> str:
     replies = [row for row in _exchange(ctx) if getattr(row, "role", None) == "assistant"]
     last = getattr(replies[-1], "content", "") if replies else ""
-    shown = set(_NUMBER.findall(last if isinstance(last, str) else ""))
-    return bool(said) and all(number in shown for number in said)
+    return last if isinstance(last, str) else ""
 
 
 # A number as written in a line or a reply: "3.33", "10", the 2.4 of "2.4\,\Omega", the 6 of
@@ -82,7 +97,7 @@ def _exchange(ctx: StreamContext) -> list[object]:
     return [row for row in rows if getattr(row, "id", None) != redone or redone is None]
 
 
-def _without_the_solve(ctx: StreamContext) -> None:
+def _without_the_solve(ctx: StreamContext, rule: str) -> None:
     """The line's solve goes: no card, no picture, and no result told to the reply. The
     subject's reply policy the block carried stays (the rules message gave its copy up for
     it), the scan-layout note the solve took away comes back, and the tool loop is not offered
@@ -110,7 +125,7 @@ def _without_the_solve(ctx: StreamContext) -> None:
     ctx.prompt_messages = messages
     ctx.verified_subject = None
     ctx.solve_set_aside = True
-    note_prompt_rule("read.explain_not_solved")
+    note_prompt_rule(rule)
 
 
 async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
@@ -121,8 +136,10 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
     if task is None or task.cancelled():
         return
     location_ask = bool(reply) and str(reply).startswith(LOCATION_ASK_OPENING)
-    own_solve = not location_ask and _solved_its_own_words(ctx)
-    if not location_ask and not own_solve and not (reply and ctx.verified_subject is not None):
+    own = not location_ask and _solved_its_own_words(ctx)
+    said_back = own and _says_the_reply_back(ctx)
+    answered = own and (said_back or poses_a_question(_last_reply(ctx)))
+    if not location_ask and not answered and not (reply and ctx.verified_subject is not None):
         return
     if not task.done():
         await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
@@ -137,10 +154,15 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
             ctx.instant_reply = None
             note_prompt_rule("read.place_named")
         return
+    if read.follow in ANSWERS_IT and answered:
+        # The student's answer to the reply's card or question: graded, never solved.
+        ctx.instant_reply = None
+        _without_the_solve(ctx, "read.answer_not_solved")
+        return
     if read.follow not in TALKED_THROUGH:
         return
     if reply:
         ctx.instant_reply = None
         note_prompt_rule("read.explain_not_instant")
-    if own_solve:
-        _without_the_solve(ctx)
+    if said_back:
+        _without_the_solve(ctx, "read.explain_not_solved")

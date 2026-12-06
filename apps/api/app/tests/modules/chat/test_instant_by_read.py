@@ -238,12 +238,25 @@ def test_a_solve_set_aside_is_not_offered_to_the_tool_loop() -> None:
 @pytest.mark.parametrize(
     ("follow", "fields"),
     [
-        # A new problem, a change to the last one, an answer: the solve answers the line.
+        # A new problem, a change to the last one: the solve answers the line.
         ("none", {}),
         ("change", {}),
-        ("answer", {}),
-        # "why?" after a projectile: the subjects solved the problem it points back to.
+        # "why?" after a projectile, "5 kg" after "what is its mass?": the subjects solved
+        # the problem it points back to.
         ("explain", {"followup_problem": "A ball is thrown up at 20 m/s."}),
+        ("answer", {"followup_problem": "A 5 kg block slides down a 30° slope."}),
+        # An answer of its own numbers to a reply that set no question: "What equation would
+        # you like to solve?", then "2x + 5 = 21".
+        (
+            "answer",
+            {
+                "user_message_content": "2x + 5 = 21",
+                "recent_messages": [
+                    SimpleNamespace(role="assistant", content="What would you like to solve?"),
+                    SimpleNamespace(role="user", content="2x + 5 = 21"),
+                ],
+            },
+        ),
     ],
 )
 @pytest.mark.asyncio
@@ -261,3 +274,51 @@ async def test_without_a_read_in_time_the_solve_stands() -> None:
     ctx = _turn(late)
     await instant_reply_by_read(ctx, settings)
     assert ctx.verified_subject is _BLOCK
+
+
+# lena#11 (STEM round, 2026-12-06): a practice card on 3x + 7 ≥ 19, answered "x ≥ 12".
+_CARD = (
+    "Here's one to try, building on the inequality we just solved.\n\n```quiz\n"
+    '{"label": "Exercise 1", "question": "Solve the inequality $3x + 7 \\\\ge 19$.", '
+    '"options": ["$x \\\\ge 4$", "$x \\\\ge \\\\frac{26}{3}$", "$x \\\\ge 12$", '
+    '"$x \\\\le 4$"], "answer": 0, "explanation": "Subtract 7, then divide by 3.", '
+    '"plain": true}\n```\n'
+)
+_POSED = "Now try one yourself: solve $5x - 3 = 2x + 9$. What do you get?"
+
+
+@pytest.mark.parametrize(
+    ("last", "line", "follow"),
+    [
+        (_CARD, "x ≥ 12", "answer"),
+        (_CARD, "x ≥ 4", "pick"),
+        # A free answer, its number not the reply's, to a question the reply set as text.
+        (_POSED, "x = 5", "answer"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_the_student_s_answer_is_never_solved_as_a_problem(
+    last: str, line: str, follow: str
+) -> None:
+    """The line answers the reply's card or question: its own solve goes, card, picture and
+    all, so the card is graded and the posed question keyed (``decided_turn``)."""
+    chat = [
+        SimpleNamespace(role="assistant", content=last),
+        SimpleNamespace(role="user", content=line),
+    ]
+    ctx = _turn(_read(follow=follow), user_message_content=line, recent_messages=chat)
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert ctx.verified_subject is None and ctx.solve_set_aside is True
+    assert _BLOCK.text not in " ".join(m["content"] for m in ctx.prompt_messages)
+
+
+@pytest.mark.asyncio
+async def test_a_verified_instant_reply_to_the_answer_goes_too() -> None:
+    chat = [
+        SimpleNamespace(role="assistant", content=_CARD),
+        SimpleNamespace(role="user", content="x ≥ 12"),
+    ]
+    ctx = _turn(_read(follow="answer"), user_message_content="x ≥ 12", recent_messages=chat)
+    ctx.instant_reply = "**Answer**\n\n```answer\nx \\ge 12\n```"
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert ctx.instant_reply is None and ctx.verified_subject is None

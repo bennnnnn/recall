@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 from app.core.readings import reads_aside
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
-from app.modules.chat.quiz_cards import QUIZ_LANG
+from app.modules.chat.quiz_cards import QUIZ_LANG, practice_cards
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.whole_question import answers_with
 from app.modules.chat.worked.tex_arithmetic import INLINE_MATH
@@ -80,6 +80,13 @@ def posed_question(reply: str | None) -> tuple[str, str] | None:
         (found.start() for found in _SENTENCE.finditer(last) if maths in found.group(0)), 0
     )
     return _LABEL.sub("", last[start:]).strip(), maths
+
+
+def poses_a_question(reply: str | None) -> bool:
+    """The reply set a practice card or ended on a maths question: a line answering it is the
+    student's answer, whatever numbers it writes. A reply that asks which problem to work
+    ("What equation would you like to solve?") poses none."""
+    return bool(practice_cards(reply)) or posed_question(reply) is not None
 
 
 def problem_of(maths: str) -> str:

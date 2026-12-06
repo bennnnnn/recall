@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.modules.physics.constants import EPSILON_0
+from app.modules.physics.constants import EPSILON_0, stated
 from app.modules.physics.display import latex_given, latex_unit
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.arithmetic import latex_num
@@ -22,15 +22,15 @@ def solve_circuit(intent: PhysicsIntent) -> PhysicsResult:
 def _parallel_plate_capacitance(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
     if p["area"] <= 0 or p["d"] <= 0:
         raise SolveServiceError("parallel-plate capacitance needs positive area and spacing")
-    value = EPSILON_0 * p["area"] / p["d"]
+    value = stated(EPSILON_0) * p["area"] / p["d"]
     return PhysicsResult(
         answer=(
             rf"C = \frac{{\epsilon_0 A}}{{d}} = "
-            rf"\frac{{{EPSILON_0:.5g} \cdot {p['area']:g}}}{{{p['d']:g}}} "
+            rf"\frac{{{stated(EPSILON_0):.5g} \cdot {p['area']:g}}}{{{p['d']:g}}} "
             rf"\approx {value:.4g} \text{{ F}}"
         ),
         formulas=(r"C = \frac{\epsilon_0 A}{d}",),
-        substitutions=(rf"C = \frac{{{EPSILON_0:.5g} \cdot {p['area']:g}}}{{{p['d']:g}}}",),
+        substitutions=(rf"C = \frac{{{stated(EPSILON_0):.5g} \cdot {p['area']:g}}}{{{p['d']:g}}}",),
         quantities=(QuantityResult("", value, "F"),),
     )
 

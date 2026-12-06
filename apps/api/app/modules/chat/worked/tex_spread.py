@@ -16,7 +16,14 @@ import ast
 import math
 from collections.abc import Callable
 
-from app.modules.chat.worked.tex_arithmetic import CALLS, CONSTANTS, evaluate, in_domain, power
+from app.modules.chat.worked.tex_arithmetic import (
+    CALLS,
+    CONSTANTS,
+    constant,
+    evaluate,
+    in_domain,
+    power,
+)
 from app.modules.chat.worked.working_numbers import half_last_place
 
 Range = tuple[float, float]
@@ -56,7 +63,7 @@ def _walk(
         width = half_place(text) if "." in text and rounded(text) else 0.0
         return float(node.value) - width, float(node.value) + width
     if isinstance(node, ast.Name) and node.id in CONSTANTS:
-        return CONSTANTS[node.id], CONSTANTS[node.id]
+        return constant(node.id), constant(node.id)
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
         inner = _walk(node.operand, source, rounded, natural_log)
         if inner is None or isinstance(node.op, ast.UAdd):

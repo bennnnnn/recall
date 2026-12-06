@@ -17,7 +17,11 @@ from app.modules.chat.figure_turn import _figure_wanted
 
 
 def _wanted(
-    follow: str, subject: str = "maths", picture: str = "none", answers: bool | None = None
+    follow: str,
+    subject: str = "maths",
+    picture: str = "none",
+    answers: bool | None = None,
+    **given: bool,
 ) -> object:
     async def read() -> TurnDecision:
         return TurnDecision.model_validate(
@@ -33,7 +37,7 @@ def _wanted(
     async def run() -> object:
         task = asyncio.ensure_future(read())
         await task
-        return _figure_wanted(task)
+        return _figure_wanted(task, **given)
 
     return asyncio.run(run())
 
@@ -51,3 +55,25 @@ def test_a_value_the_reply_asked_for_keeps_its_figure() -> None:
 
 def test_a_new_question_still_gets_its_teaching_figure() -> None:
     assert _wanted("none") == ("math", "teach")
+
+
+@pytest.mark.parametrize("subject", ["maths", "physics"])
+@pytest.mark.parametrize("follow", ["explain", "more"])
+def test_a_line_about_the_last_reply_gets_no_teaching_figure(follow: str, subject: str) -> None:
+    """lena#12 (STEM round, 2026-12-06): "wait so is x ≥ 12 right or not?", after a reply that
+    marked x ≥ 12 wrong for 3x + 7 ≥ 19, got a number line of x ≥ 12."""
+    assert _wanted(follow, subject) is None
+
+
+@pytest.mark.parametrize("follow", ["answer", "pick"])
+def test_an_answer_to_a_posed_question_gets_no_teaching_figure(follow: str) -> None:
+    """An answer to the question the reply set as text, no card ("x = 5" after "solve
+    5x - 3 = 2x + 9"), draws the student's answer no more than a card's answer does."""
+    assert _wanted(follow, asked_back=True) is None
+    # Its problem read back in (``followup_problem``), or one it poses itself, is drawn.
+    assert _wanted(follow, asked_back=True, reworked=True) == ("math", "teach")
+    assert _wanted(follow, asked_back=True, own=True) == ("math", "teach")
+
+
+def test_a_picture_asked_of_the_last_reply_still_comes() -> None:
+    assert _wanted("explain", picture="graph") == ("math", "asked")

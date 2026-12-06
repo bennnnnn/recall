@@ -34,11 +34,13 @@ from dataclasses import dataclass, field
 
 from app.modules.chat.formula_inputs import aligned_names
 from app.modules.chat.worked.card_walk import answer_cards
+from app.modules.chat.worked.question_values import key_of, question_numbers, stated_pi
 from app.modules.chat.worked.tex_arithmetic import (
     evaluate,
     is_unit_word,
     math_statement_spans,
     plain_arithmetic,
+    taking_pi_as,
 )
 from app.modules.chat.worked.tex_spread import half_place, spread
 from app.modules.chat.worked.working_cards import card_value
@@ -183,14 +185,6 @@ class _Env:
         return values[0]
 
 
-def key_of(written: str) -> str:
-    """A plain number as a key: "50.560", "(50.56)" and "5.056e1" are one number."""
-    try:
-        return repr(float(written.strip("()")))
-    except ValueError:
-        return written
-
-
 def figures(written: str) -> int:
     """Significant figures as written: "2.00" has 3, "2" and "200" have 1, "0.0417" has 3."""
     digits = written.strip("()-+−").lower().partition("e")[0].replace(".", "").lstrip("0")
@@ -199,24 +193,6 @@ def figures(written: str) -> int:
 
 def _carried(written: str) -> bool:
     return figures(written) >= CARRIED_FIGURES
-
-
-def question_numbers(question: str) -> frozenset[str]:
-    """The question's numbers as keys: each is a given, exact as written."""
-    found: set[str] = set()
-    for match in _QUESTION_NUMBER.finditer(question):
-        found.add(key_of(match.group(1)))
-        if match.group(2):
-            power = match.group(2).translate(_SUPERSCRIPT_DIGITS)
-            if re.fullmatch(r"-?\d+", power):
-                found.add(key_of(f"{match.group(1)}e{int(power)}"))
-    return frozenset(found)
-
-
-_QUESTION_NUMBER = re.compile(
-    r"(?<![\d.])(\d+(?:\.\d+)?)(?:\s*[×x*]\s*10\s*\^?\s*([⁻\-−]?\d+|[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+))?"
-)
-_SUPERSCRIPT_DIGITS = str.maketrans("⁻⁰¹²³⁴⁵⁶⁷⁸⁹−", "-0123456789-")
 
 
 @dataclass
@@ -239,7 +215,13 @@ class _Walk:
 
 def read_chains(reply: str, question: str = "") -> Reading:
     """Every chain and card of ``reply``'s working, in reading order, and every claim its
-    own values contradict (the module docstring)."""
+    own values contradict (the module docstring). π is the question's own approximation of
+    it where it states one (``question_values.stated_pi``)."""
+    with taking_pi_as(stated_pi(question)):
+        return _read_chains(reply, question)
+
+
+def _read_chains(reply: str, question: str) -> Reading:
     env = _Env(question_numbers(question), standard_values(reply, question))
     unknowns = solved_for(reply)
     reading = Reading([], [], [])
