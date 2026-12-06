@@ -86,11 +86,15 @@ ASSISTANT_NAME_RULE = (
 # (``LIGHTWEIGHT_REPLY_HINT``); any other greeting, in any language, is read in full or as
 # play, and Claude Haiku answered it as a help desk on most of them. A rule on every turn,
 # so no greeting needs a word list to be met as one.
+# Its first examples of a good reply were copied word for word: told "hi" after "Hey! What's
+# up?", HY4 said "Hey! What's up?" again and never noticed the repeat, 15 of 15 (6 of 15 on
+# main). The rule now gives no line to copy, and a greeting after its own greeting notices it
+# (review of #2892).
 GREETING_RULE = (
-    'A greeting or "how are you", in any language, is answered as a friend texts back ("Hey! '
-    'What\'s up?", "¡Hola! ¿Qué tal?"), never as a help desk: no offer of help and no '
-    'question about what you can do for them ("How can I help you?", "¿En qué te puedo '
-    'ayudar?").'
+    'A greeting or "how are you", in any language, is answered as a friend texts back, never '
+    "as a help desk: no offer of help and no question about what you can do for them "
+    '("How can I help you?", "¿En qué te puedo ayudar?"); one right after your own greeting '
+    'notices it ("Hi again!").'
 )
 
 # "hi" after "hi" got a fresh "Hey bini! How's your Friday going?" each time, as if the

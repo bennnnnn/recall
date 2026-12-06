@@ -230,8 +230,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then any greeting, in any language and on any path, met as a friend texts back, never as a
 # help desk (GREETING_RULE; sofia#90, #1, jordan#1, 2026-12-06).
 _RULES = 265
-_RULE_GRAMS = 21437
-_RULE_GRAMS_SHA = "0d5d407b0481e94a"
+_RULE_GRAMS = 21444
+_RULE_GRAMS_SHA = "e3a0205cd454b87b"
 
 
 def _rules() -> list[str]:

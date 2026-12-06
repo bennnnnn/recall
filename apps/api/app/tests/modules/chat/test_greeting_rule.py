@@ -22,6 +22,15 @@ def test_the_rule_is_its_own_line_for_greetings_in_any_language() -> None:
     assert GREETING_RULE not in TONE_RULES
     assert "in any language" in GREETING_RULE
     assert "help desk" in GREETING_RULE
+    assert "Hi again!" in GREETING_RULE
+
+
+@pytest.mark.asyncio
+async def test_a_greeting_after_a_greeting_carries_the_rule_with_its_repeat() -> None:
+    history = (("user", "hi"), ("assistant", "Hey! What's up?"))
+    messages: list[dict[str, Any]] = await _real_prompt("hi", history)
+    assert GREETING_RULE in messages[0]["content"]
+    assert "What's up?" not in GREETING_RULE
 
 
 @pytest.mark.asyncio
