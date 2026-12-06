@@ -36,6 +36,10 @@ small-talk skip, the model call, ``compose_writes``, the second read of each fac
   dropped unless the user said "remember". Every other case keeps them, to see the label.
 - ``holdout``: true for cases written beside the others and never tuned on; they are
   reported on their own line.
+- ``forgotten``: the user's own earlier lines asking Recall to forget or stop mentioning
+  something (``memory.forget_asks``). A case with them reports the forget-holds rate: the
+  share of its passes that save nothing they named, a fact the lines restate plainly as
+  news (``expect``) aside.
 
 ``--extra`` adds cases of the same shape from a file kept outside the repo (a user's own
 chats are not committed).
@@ -45,6 +49,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import inspect
 import json
 import re
 import uuid
@@ -72,6 +77,7 @@ class Case:
     topics: list[list[str]] = field(default_factory=list)
     include_sensitive: bool = True
     holdout: bool = False
+    forgotten: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -140,6 +146,7 @@ def _load(path: Path) -> list[Case]:
                 topics=item.get("topics", []),
                 include_sensitive=bool(item.get("include_sensitive", True)),
                 holdout=bool(item.get("holdout", False)),
+                forgotten=list(item.get("forgotten", [])),
             )
         )
     return cases
@@ -226,12 +233,20 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
         prompt_facts=prompt_facts,
     )
     earlier = extract_backlog.format_context(case.context)
+    # A build without forget asks (measuring before them) reads the case without its own.
+    forgets = (
+        {"forgotten": case.forgotten}
+        if case.forgotten
+        and "forgotten" in inspect.signature(memory_llm.revise_memory_facts).parameters
+        else {}
+    )
     result = await memory_llm.revise_memory_facts(
         settings,
         lines,
         existing_facts=prompt_facts,
         earlier=earlier,
         today="Thursday, Nov 19, 2026",
+        **forgets,
     )
     if result is None:
         return ["<model failed>"]
@@ -288,6 +303,17 @@ def _report(label: str, cases: list[Case], runs: list[dict[str, list[str]]], sho
             for case in chosen:
                 sub.add(score_case(case, saved.get(case.id, [])))
         print("  " + sub.line(f"{part} ({len(chosen)} cases)"))
+    holding = [case for case in cases if case.forgotten]
+    if holding:
+        held_passes = sum(
+            not score_case(case, saved.get(case.id, [])).false_facts
+            for saved in runs
+            for case in holding
+        )
+        print(
+            f"  forget holds: {held_passes}/{len(holding) * len(runs)} passes saved nothing "
+            "a forget named"
+        )
     if show:
         for case_id, text in total.false_facts:
             print(f"  false  {case_id}: {text}")
