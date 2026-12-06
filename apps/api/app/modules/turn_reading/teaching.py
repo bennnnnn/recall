@@ -322,6 +322,32 @@ def teaching_reason(text: str) -> TeachingReason:
     return "procedure" if _asks_for_a_procedure(cleaned) else "teach"
 
 
+# A teach verb that also means "show" (Spanish "enseñar") with the picture itself as what it
+# shows: "enséñame una foto de la plaza mayor" (sofia#37, 2026-12-06),
+# "enséñame fotos de…", "enséñame cómo es…"; never "enséñame sobre los volcanes con fotos".
+_SHOWS_A_PICTURE = re.compile(
+    r"\bens[eé]ñ(?:ame|anos|arme)\s+(?:(?:una?|unas|unos|las?|los|el|algun[oa]s?|algún)\s+)?"
+    r"(?:\d+\s+)?"
+    r"(?:fotos?|fotograf[ií]as?|im[aá]gen(?:es)?|dibujos?|v[ií]deos?|c[oó]mo\s+(?:es|son|se\s+ve))\b",
+    re.IGNORECASE,
+)
+
+
+def teaches_only_by_showing(text: str) -> bool:
+    """The message's teach verb shows a picture ("enséñame una foto de…") and nothing in it
+    asks to be taught: a message the read says asks for a picture asks only to see it."""
+    cleaned = unify_devanagari(straighten_apostrophes(collapse_ws(text)))
+    if _SHOWS_A_PICTURE.search(cleaned) is None:
+        return False
+    # Another "enséñame" ("… y también enséñame la historia de Roma") still teaches.
+    return _TEACH_TURN.search(_SHOWS_A_PICTURE.sub(" ", cleaned)) is None
+
+
+def teach_cue(text: str) -> re.Match[str] | None:
+    """Where ``text`` asks to be taught, in any app language ("teach me", "enséñame")."""
+    return _TEACH_TURN.search(text)
+
+
 def is_teaching_request(text: str) -> bool:
     """True for interactive tutoring, not a procedure or full learning roadmap."""
     return teaching_reason(text) == "teach"

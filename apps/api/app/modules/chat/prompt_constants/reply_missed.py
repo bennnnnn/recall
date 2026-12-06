@@ -60,12 +60,19 @@ _PLAINER = re.compile(
 )
 
 
+def says_it_missed_in_english(query: str) -> bool:
+    """English words that say the last reply was missed ("What?", "I'm lost"): the reply
+    comes again in English, whatever language the chat was in."""
+    text = collapse_ws(straighten_apostrophes(query)).strip()
+    return bool(_ENGLISH.match(text) or _LOST_LEAD.match(text) or _PLAINER.match(text))
+
+
 def reply_missed_hint(query: str, prior: Sequence[tuple[str, str]]) -> str | None:
     """The note for "What?" and its kind right after a reply, or None."""
     if not any(role == "assistant" and text.strip() for role, text in prior):
         return None
     text = collapse_ws(straighten_apostrophes(query)).strip()
-    if _ENGLISH.match(text) or _LOST_LEAD.match(text) or _PLAINER.match(text):
+    if says_it_missed_in_english(text):
         return f"{REPLY_MISSED_HINT} {_IN_ENGLISH}"
     return REPLY_MISSED_HINT if _ANY_LANGUAGE.match(text) else None
 

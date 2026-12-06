@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.reply_language import reply_language_hint
+from app.modules.chat.reply_language import message_reply_language, reply_language_hint
 
 
 @pytest.mark.parametrize(
@@ -124,3 +124,100 @@ def test_other_custom_instructions_leave_the_note() -> None:
 def test_a_language_word_as_an_adjective_names_no_language(earlier: str) -> None:
     prior = [("user", earlier), ("assistant", "Here you go.")]
     assert reply_language_hint("Teach me how to improve recall", prior, "en", None)
+
+
+# Round 2 (2026-12-06): an English app, a Spanish chat. "yes" after a Spanish problem got the
+# English note and an English reply (sofia#150).
+_SPANISH_PROBLEM = (
+    "check my work porfa: me piden preparar 500 mL de una solución 0,5 M de glucosa "
+    "(180 g/mol), he calculado 45 g, está bien?"
+)
+
+
+# "ok thanks", "Lol" and "Bet" were never read as English: guards that they stay noteless.
+@pytest.mark.parametrize("query", ["yes", "thanks", "ok thanks", "yes please", "Lol", "Bet"])
+def test_a_short_line_after_another_language_gets_no_app_language_note(query: str) -> None:
+    prior = [("user", _SPANISH_PROBLEM), ("assistant", "Sí, está bien. ¿Quieres otro?")]
+    assert reply_language_hint(query, prior, "en", None) is None
+
+
+@pytest.mark.parametrize("query", ["yes", "thanks"])
+def test_a_short_line_after_the_app_s_language_keeps_the_note(query: str) -> None:
+    prior = [("user", "What is the derivative of x^2?"), ("assistant", "It is 2x.")]
+    assert reply_language_hint(query, prior, "en", None)
+
+
+def test_a_short_first_line_keeps_the_note() -> None:
+    assert reply_language_hint("thanks", [], "en", None)
+
+
+def test_a_full_english_line_after_spanish_keeps_the_note() -> None:
+    """Only a word or two is the chat's: a whole English question is English."""
+    prior = [("user", _SPANISH_PROBLEM), ("assistant", "Sí, está bien.")]
+    query = "What is the molar mass of glucose and how do you work it out?"
+    assert reply_language_hint(query, prior, "en", None)
+
+
+def test_a_window_ending_on_the_turn_s_own_line_reads_the_line_before_it() -> None:
+    """``layout_language`` passes the chat's recent rows, which end on the turn's own line:
+    the line before it is the one that holds the language (review of #2873)."""
+    prior = [("user", _SPANISH_PROBLEM), ("assistant", "Sí, está bien."), ("user", "yes")]
+    assert message_reply_language("yes", prior, None) is None
+
+
+def test_a_short_line_after_a_short_line_reads_the_conversation() -> None:
+    """A Spanish problem, "yes", a Spanish card, then "thanks": "yes" holds no language, so
+    the Spanish problem is the conversation's (review of #2873)."""
+    prior = [
+        ("user", _SPANISH_PROBLEM),
+        ("assistant", "Sí, está bien. ¿Quieres otro?"),
+        ("user", "yes"),
+        ("assistant", "Necesitas preparar 250 mL de una disolución 0,2 M…"),
+    ]
+    assert reply_language_hint("thanks", prior, "en", None) is None
+
+
+def test_a_short_line_after_a_plainly_other_language_gets_no_note() -> None:
+    prior = [
+        ("user", "Hola, ¿me puedes explicar por qué el cielo es azul durante el día?"),
+        ("assistant", "Claro: la luz azul se dispersa más."),
+    ]
+    assert reply_language_hint("yes", prior, "en", None) is None
+
+
+@pytest.mark.parametrize(
+    "query", ["What is entropy?", "why is that so?", "Explain it again", "I don’t know"]
+)
+def test_three_words_of_english_are_english(query: str) -> None:
+    """A question of its own is no word any chat uses, curly apostrophe or not (review of
+    #2873)."""
+    prior = [("user", _SPANISH_PROBLEM), ("assistant", "Sí, está bien.")]
+    assert reply_language_hint(query, prior, "en", None)
+
+
+@pytest.mark.parametrize("query", ["What?", "what?"])
+def test_saying_the_reply_was_missed_in_english_asks_for_english(query: str) -> None:
+    """The reply-missed note asks for English, and so does this one: no two orders."""
+    prior = [("user", _SPANISH_PROBLEM), ("assistant", "Sí, está bien.")]
+    assert reply_language_hint(query, prior, "en", None)
+
+
+@pytest.mark.parametrize(
+    "earlier",
+    [
+        "Can you help me rewrite my résumé summary for a nurse job?",
+        "How do I make a good café latte at home?",
+        "I need a plan for my trip to Los Angeles and San Diego",
+    ],
+)
+def test_an_english_line_with_a_foreign_word_keeps_the_note(earlier: str) -> None:
+    """One accented or borrowed word is no other language (review of #2873)."""
+    prior = [("user", earlier), ("assistant", "Sure.")]
+    assert reply_language_hint("thanks", prior, "en", None)
+
+
+def test_a_hindi_word_is_one_word() -> None:
+    """ "धन्यवाद" after an English line, on a Hindi app: a word any chat uses (review of
+    #2873)."""
+    prior = [("user", "What is the derivative of x squared and why?"), ("assistant", "2x.")]
+    assert reply_language_hint("धन्यवाद", prior, "hi", None) is None

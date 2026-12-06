@@ -346,7 +346,7 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         lambda s: drop_guessed_lead(
             s.text,
             laid_out=getattr(getattr(s, "ctx", None), "worked", None) is not None,
-            decimal_comma=reply_writes_decimal_comma(getattr(s, "ctx", None)),
+            decimal_comma=reply_writes_decimal_comma(getattr(s, "ctx", None), s.text),
             question=getattr(getattr(s, "ctx", None), "user_message_content", None) or "",
             photo=sent_a_picture(getattr(s, "ctx", None)),
         ),
