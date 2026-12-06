@@ -130,3 +130,28 @@ async def test_a_fact_the_user_asked_to_remember_is_never_muted_as_the_worlds() 
     # Not even read: the user's ask decides.
     assert world.await_args is not None
     assert world.await_args.args[1] == []
+
+
+@pytest.mark.asyncio
+async def test_the_gentle_pass_labels_a_fact_every_read_calls_sexual_private() -> None:
+    facts = [_saved("User wants to bust a nut"), _saved("User speaks Amharic")]
+
+    async def complete(**call: Any) -> _Abouts | _Kinds:
+        if call["schema"] is _Kinds:
+            return _Kinds.model_validate(
+                {
+                    "facts": [
+                        {"fact": 1, "lasting": "lasting", "sexual": True},
+                        {"fact": 2, "lasting": "lasting"},
+                    ]
+                }
+            )
+        return _abouts("user", "user")
+
+    with patch.object(litellm_gateway, "complete_structured", AsyncMock(side_effect=complete)):
+        verdicts = await _gentle_verdicts(Settings(), facts)
+
+    by_text = {verdict.fact.text: verdict for verdict in verdicts}
+    assert by_text["User wants to bust a nut"].private is True
+    assert by_text["User wants to bust a nut"].keep is True
+    assert by_text["User speaks Amharic"].private is False

@@ -501,7 +501,7 @@ def _update(slot: str | None, text: str, new_slot: str | None) -> str | None:
 
     from app.modules.memory.writes_repository import _apply_update
 
-    fact = SimpleNamespace(text="old", topic="profile", slot=slot)
+    fact = SimpleNamespace(text="old", topic="profile", slot=slot, sensitivity="normal")
     write = SimpleNamespace(
         topic="profile", type="profile", confidence=0.9, sensitivity="normal", importance=3,
         source_chat_id=None, source_message_id=None, slot=new_slot,
