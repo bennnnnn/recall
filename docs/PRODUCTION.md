@@ -423,11 +423,11 @@ the app shows the store's localized price from the RevenueCat offering.
 ### What to create (owner)
 
 1. **App Store Connect** — one subscription group (e.g. "Raylem") holding two
-   auto-renewable subscriptions to Pro: a monthly one (e.g. `recall_pro_monthly`)
-   and a yearly one (e.g. `recall_pro_yearly`), at the same level, so a switch
+   auto-renewable subscriptions to Pro: a monthly one (e.g. `raylem_pro_monthly`)
+   and a yearly one (e.g. `raylem_pro_yearly`), at the same level, so a switch
    between them is a crossgrade. If a Pro product already exists, keep it as the
    monthly one.
-2. **Play Console** — one subscription (e.g. `recall_pro`) with two base plans,
+2. **Play Console** — one subscription (e.g. `raylem_pro`) with two base plans,
    monthly and yearly.
 3. **Free trial** — a 3-day free trial as an introductory offer on both store
    products: in App Store Connect, an introductory offer (free, 3 days) on each
@@ -1248,6 +1248,79 @@ ORDER BY date;
 Note: `input_tokens` / `output_tokens` on `usage_daily` are **quota-weighted**;
 `est_cost_usd` is independent of the quota multiplier. Compare log lines
 (`turn_cost`) to catalog prices when validating the 3.5× R1 weight.
+
+---
+
+## Launch status (2026-12-06, after the rename to Raylem)
+
+The app is Raylem: bundle id and package `com.raylem.app`, URL scheme `raylem`
+(#2893). These names stay as they are: the Expo slug `recall`, the RevenueCat
+entitlement `recall_pro`, the Fly app, the database, the Redis keys and the env
+var names.
+
+### Done
+
+- [x] **Google Cloud** (project ID `recall-500819`, display name "Raylem"):
+  - the iOS OAuth client for `com.raylem.app`, set as
+    `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` in the local mobile `.env`;
+  - the Android OAuth client for the debug keystore;
+  - on the consent screen, the app name Raylem and the app icon as its logo;
+  - the Play Developer API and Pub/Sub turned on;
+  - the service account `revenuecat-play@…` (Pub/Sub Admin, Monitoring Viewer).
+- [x] **Google Play:** the app Raylem (`com.raylem.app`) created in the personal
+  developer account. The RevenueCat service account is invited with access to
+  Raylem only.
+- [x] **RevenueCat:**
+  - the project is renamed Raylem and has its icon;
+  - the Play app `com.raylem.app` is created, and its service-account JSON is uploaded;
+  - the entitlement `recall_pro` exists, with `$rc_monthly` and `$rc_annual`;
+  - the Test Store keys are in the local `.env`.
+- [x] **Apple Developer Program:** enrolled as an Individual, Team ID `F239H5G86A`.
+  The App ID `com.raylem.app` is registered with Sign in with Apple, Push
+  Notifications, Associated Domains and In-App Purchase.
+- [x] **Sentry:** the projects `recall-api` and `recall-mobile` exist; the API DSN
+  is staged as a Fly secret (§8).
+- [x] **Fly** app `recall-learn-api` is created and its secrets are staged.
+  Neon, Upstash and R2 are checked against production (§1–§4).
+
+### Left (in order)
+
+1. **Apple, owner:**
+   - accept the App Store Connect Terms of Service;
+   - sign the Paid Apps agreement, with bank and tax details;
+   - create the Sign in with Apple key (.p8) and set `APPLE_TEAM_ID`,
+     `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` and `APPLE_CLIENT_ID=com.raylem.app` on Fly;
+   - create the In-App Purchase key (.p8) and upload it in RevenueCat, which
+     saves the App Store app there.
+2. **Apple, after the terms:**
+   - the App Store Connect app record;
+   - the subscription group, monthly and yearly, each with a 3-day free trial (§4b).
+3. **RevenueCat:** confirm the Play credentials turned valid (it can take up to 36 hours).
+   Then attach the store products to `recall_pro` and the offering, and put the
+   real `appl_`/`goog_` SDK keys in the EAS environment.
+4. **Google Play:**
+   - upload the first AAB, which subscriptions need first; then create the
+     subscription with monthly and yearly base plans and a 3-day trial;
+   - run a closed test with 12 or more testers for 14 days, which a personal
+     account needs before production;
+   - declare trader status (due by February 2027);
+   - review the public developer name.
+5. **Domain `getraylem.com`, owner:** register it, then publish:
+   - the landing page, support email, privacy policy and terms (§7);
+   - the share host (§7, Shared links).
+
+   It unblocks publishing the OAuth consent screen, which needs Google's brand
+   verification because of the logo.
+6. **Android OAuth clients** for the EAS upload key and the Play app-signing key (§6).
+7. **EAS:**
+   - the production builds (iOS and Android);
+   - `EXPO_PUBLIC_SENTRY_DSN` and `SENTRY_AUTH_TOKEN`;
+   - `EXPO_PUBLIC_EAS_PROJECT_ID`, which is not set yet.
+8. **Deploy:** the remaining Fly secrets (`SUPPORT_EMAIL`, `REVENUECAT_SECRET_KEY`,
+   `APPLE_*`), then the deploy and `/health/ready`, then on-device QA.
+9. **Optional:** to show a company name in the stores instead of a personal one,
+   convert to an Organization. That needs a legal entity and a D-U-N-S number,
+   and Apple Support takes a few days to 2 weeks.
 
 ---
 
