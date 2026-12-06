@@ -13,6 +13,7 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawing_turn import ReplyDrawing
 from app.modules.chat.owed_picture import (
     held_to_the_ask,
+    into_its_section,
     mermaid_stands_in,
     not_drawn_line,
     shows_a_picture,
@@ -252,3 +253,40 @@ async def test_a_request_to_see_the_problem_loses_the_lead_to_its_missing_pictur
     reply = "Here is the diagram of the circuit:\n\nCurrent flows clockwise."
     text = held_to_the_ask(reply, _ctx("show me a diagram", read), "en")
     assert text == "I couldn't draw this diagram.\n\nCurrent flows clockwise.\n"
+
+
+# Lena n19 (STEM round, 2026-12-06): the reply's description went, "### Graph" stood empty
+# and the graph came at the reply's end.
+_N19 = (
+    "### Graph\n\n---\n\n### Asymptote\n\nThe asymptote of $y = 2^x - 1$ is a horizontal "
+    "line.\n\n**Answer**\n\n$y = -1$"
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "placed"),
+    [
+        (_N19, f"### Graph\n\n{_GRAPH}\n\n---\n\n### Asymptote"),
+        # A heading straight over one of its rank, or the reply's end.
+        ("## Steps\n\n### Graph\n\n### Working\n\nx = 2", f"### Graph\n\n{_GRAPH}\n\n### Working"),
+        ("The curve rises.\n\n### Sketch", f"### Sketch\n\n{_GRAPH}\n"),
+    ],
+)
+def test_a_picture_goes_under_the_empty_heading_that_names_it(text: str, placed: str) -> None:
+    out = into_its_section(text, _GRAPH)
+    assert out is not None and placed in out and out.count(_GRAPH) == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # The section has its words: the picture keeps its place at the end.
+        "### Graph\n\nThe curve rises through (0, 0).\n\n### Answer\n\ny = -1",
+        # An empty heading that names no picture, or a sub-heading under it.
+        "### Working\n\n---\n\nx = 2",
+        "## Graph\n\n### Shape\n\nIt rises.",
+        "No heading at all.",
+    ],
+)
+def test_no_empty_picture_heading_places_nothing(text: str) -> None:
+    assert into_its_section(text, _GRAPH) is None

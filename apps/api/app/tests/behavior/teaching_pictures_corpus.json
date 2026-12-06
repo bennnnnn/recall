@@ -102,6 +102,21 @@
    "draw": false
   },
   {
+   "id": "diff-chain",
+   "prompt": "Differentiate y = (3x² − 1)^5",
+   "draw": false
+  },
+  {
+   "id": "diff-product",
+   "prompt": "Differentiate y = x² e^(3x)",
+   "draw": false
+  },
+  {
+   "id": "diff-quotient",
+   "prompt": "Differentiate y = sin x / x",
+   "draw": false
+  },
+  {
    "id": "fractions",
    "prompt": "Simplify 3/4 + 5/6.",
    "draw": false

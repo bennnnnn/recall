@@ -45,6 +45,7 @@ from app.modules.chat.figure_turn import (
     solve_graphed,
 )
 from app.modules.chat.finalize.finalize_subjects import fallback_text
+from app.modules.chat.owed_picture import into_its_section
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.turn import current_turn_reading
@@ -522,7 +523,9 @@ async def attach_drawing(state: FinalizeState) -> str:
     else:
         text = text.rstrip()
         pictures = "\n\n".join(fences)
-        text = f"{text}\n\n{pictures}\n" if text else f"{pictures}\n"
+        # Under the heading the reply gave its picture, when the description left it empty.
+        placed = into_its_section(text, pictures)
+        text = placed or (f"{text}\n\n{pictures}\n" if text else f"{pictures}\n")
     # Beside the pictures, what stood in for them goes: a sketch, a Mermaid diagram, a
     # solve's graph of a curve the checked graph draws (round 3's c009 showed both). A
     # solver's number line, inequality or points graph stays (2026-11-15 review).

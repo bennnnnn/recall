@@ -341,6 +341,35 @@ def without_orphan_leads(text: str) -> str:
     return "\n\n".join(block for block, _fenced in reversed(kept)).strip() + "\n"
 
 
+_RULE = re.compile(r"(?:[-*_][ \t]*){3,}")
+
+
+def into_its_section(text: str, pictures: str) -> str | None:
+    """``text`` with ``pictures`` under the first heading that names a picture and has
+    nothing under it ("### Graph" straight over "---" or the next heading): the section the
+    reply wrote its picture's description in, which went. None when there is none. "Graph
+    y = 2^x - 1" got an empty "### Graph" with the graph at the reply's end (STEM round,
+    2026-12-06)."""
+    blocks = _blocks(text)
+    for at, (block, fenced) in enumerate(blocks):
+        own = _HEADING.match(block) if not fenced and "\n" not in block else None
+        if own is None or _NAMES_A_PICTURE.search(block) is None:
+            continue
+        after, after_fenced = blocks[at + 1] if at + 1 < len(blocks) else ("", False)
+        heading = _HEADING.match(after) if not after_fenced else None
+        empty = (
+            not after
+            or (not after_fenced and _RULE.fullmatch(after.strip()) is not None)
+            or (heading is not None and len(heading[1]) <= len(own[1]))
+        )
+        if not empty:
+            continue
+        kept = [b for b, _fenced in blocks]
+        kept.insert(at + 1, pictures.strip())
+        return "\n\n".join(kept).strip() + "\n"
+    return None
+
+
 def _presents(block: str) -> bool:
     lead = block.strip()
     return len(lead) < _SHORT and lead.endswith(":") and _NAMES_A_PICTURE.search(lead) is not None
