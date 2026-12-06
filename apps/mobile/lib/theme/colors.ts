@@ -91,6 +91,8 @@ export type Theme = {
    * on the light pill; in dark, where the pill is that grey, a step lighter so the well shows.
    */
   composerWell: string;
+  /** The drawer's initials circle when there is no photo: a quiet grey, not the accent. */
+  avatarFill: string;
   inputBg: string;
 
   // Copyable / content panels
@@ -186,6 +188,7 @@ export const lightTheme: Theme = {
 
   composerBg: "#FFFFFF",
   composerWell: "#F1F1F3",
+  avatarFill: "#E4E4E7",
   inputBg: "#F7F7F8",
 
   contentSurface: "#F7F7F8",
@@ -251,6 +254,7 @@ export const darkTheme: Theme = {
 
   composerBg: "#323238",
   composerWell: "#48484F",
+  avatarFill: "#3A3A40",
   inputBg: "#171719",
 
   contentSurface: "#202023",

@@ -100,3 +100,12 @@ it("updates the photo and its credentials when the account changes", async () =>
     headers: { Authorization: "Bearer refreshed-token" },
   });
 });
+
+// The owner's choice (2026-12-05): the drawer's initials sit on a quiet grey, not the accent.
+it("draws the initials on the grey circle, not the accent", async () => {
+  const view = await render(<DrawerFooter {...props} />);
+
+  const circle = StyleSheet.flatten(view.getByTestId("avatar-initials").props.style);
+  expect(circle.backgroundColor).toBe(lightTheme.avatarFill);
+  expect(circle.backgroundColor).not.toBe(lightTheme.primary);
+});
