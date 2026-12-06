@@ -410,7 +410,7 @@ async def test_a_stream_filtered_partway_is_cut_as_any_provider_failure_partway(
     assert not attempts[0].model_failed
     assert not _errors(caplog)
     assert _filter_lines(caplog) == [
-        "provider_content_filter alias=qwen-3.7-flash call=stream outcome=asked again"
+        "provider_content_filter alias=qwen-3.7-flash call=stream outcome=partway"
     ]
 
 
