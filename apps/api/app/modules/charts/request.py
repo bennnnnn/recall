@@ -30,6 +30,8 @@ class ChartRequest(BaseModel):
     points: list[ChartPoint] = Field(default_factory=list, max_length=MAX_POINTS)
     # histogram: the raw values, in the order written.
     values: list[str] = Field(default_factory=list, max_length=MAX_VALUES)
+    # The number a "rest" category is the rest of, as written ("640"), or "" (``grounding``).
+    total: str = Field(default="", max_length=24)
 
     @field_validator("kind", mode="before")
     @classmethod
