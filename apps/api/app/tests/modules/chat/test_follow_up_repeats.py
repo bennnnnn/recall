@@ -373,6 +373,9 @@ def test_one_set_sets_each_unit_once() -> None:
             "What if m₂ = 8 kg?",
         ),
         ("What if v₀ = 30 m/s?", "What if v = 20 m/s?"),
+        # Review round 3: a symbol and words name two quantities.
+        ("What if $v_0$ was 30 m/s?", "What if the final speed was 5 m/s?"),
+        ("What if propane was 11 g?", "What if O₂ was 50 g?"),
         (
             "What if the car cost $12,000?",
             "What if I put $4,000 down?",
@@ -419,3 +422,19 @@ def test_a_symbol_written_as_characters_is_changed_once(candidate: str, kept: st
     """Review round 2 (2026-12-06): the chips write a₁ now, and "What if a₁ = 5?" beside
     "What if a₁ = 7?" (a sequence with a_1 = 2) is the 2026-11-07 repeat again."""
     assert changes_a_kept_symbol(candidate, [kept])
+
+
+def test_two_equation_what_ifs_in_plain_text_both_stay() -> None:
+    """Review round 3: written bare, "y = 2x - 4" sets no value, so it changes no symbol."""
+    assert accepted_questions(
+        "Find the slope and intercept of y = 3x + 1",
+        [
+            "What if $y = 2x - 4$?",
+            "What if $y = -x + 1$?",
+            "Why is the slope 3 here?",
+        ],
+    ) == ["What if y = 2x - 4?", "What if y = -x + 1?", "Why is the slope 3 here?"]
+
+
+def test_a_what_if_naming_nothing_repeats_the_one_before() -> None:
+    assert changes_a_kept_unit("What if it was 10 m/s?", ["What if v₀ = 30 m/s?"])

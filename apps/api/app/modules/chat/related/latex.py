@@ -17,7 +17,9 @@ command in the words outside maths and code is source, and leaves the chip out.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
+from app.modules.chat.math_padding import maths_pair_end
 from app.services.stem.latex_markup import GREEK_LETTERS, SIGN_GLYPHS, without_markup
 from app.services.text.glyphs import SUBSCRIPT_GLYPHS, SUPERSCRIPT_GLYPHS
 
@@ -46,9 +48,6 @@ _NAMED_COMMAND = re.compile(r"\\([A-Za-z]+)(?![A-Za-z])([ \t]+(?=\w))?")
 # reply: no digit follows its closer ("$150 instead of $100": the second dollar opens a sum),
 # and a dollar after a digit opens nothing ("20$/month").
 MATH_SPAN = re.compile(r"(?<![\\$\d])\$(?![\s$])([^$\n]*?[^\s$\\])\$(?![\d$])")
-# A span padded on both sides, "$ x^2 $", read without its padding; a padded opener before a
-# digit is a sum of money ("$ 5 and $ 6").
-_PADDED_SPAN = re.compile(r"(?<![\\$\d])\$[ \t]+(?=[^\d\s$])([^$\n]*?[^\s$\\])[ \t]+\$(?![\d$])")
 # An inline code span, kept whole (its backticks included) when the question is split on it.
 _CODE_SPAN = re.compile(r"(`+[^`\n]*`+)")
 # A script: its mark, then a group with no group inside, a bracketed run (the converter
@@ -157,6 +156,23 @@ def plain_maths(tex: str) -> str | None:
     return None if not text or _MARKUP.search(text) else text
 
 
+def _map_spans(text: str, write: Callable[[str], str]) -> str:
+    """``text`` with each ``$…$`` span's body written by ``write``, the dollars paired left
+    to right as the phone pairs them (``maths_pair_end``, held to ``readInlineMathSpan``), so
+    the words between two spans are never one. A pair both of whose dollars follow a number
+    ("20$/month and 5$/day") is two prices."""
+    out: list[str] = []
+    done = at = 0
+    while (at := text.find("$", at)) >= 0:
+        end = maths_pair_end(text, at)
+        if end is None or (text[at - 1 : at].isdigit() and text[end - 2 : end - 1].isdigit()):
+            at += 1
+            continue
+        out += [text[done:at], write(text[at + 1 : end - 1])]
+        done = at = end
+    return "".join([*out, text[done:]])
+
+
 def chip_text(question: str) -> str | None:
     """``question`` with every maths span written as plain text, and the powers its prose
     writes with a caret (``x^2``) raised; None when some maths has no plain form, or the
@@ -164,18 +180,17 @@ def chip_text(question: str) -> str | None:
     "How do I use `\\frac` in LaTeX?"."""
     unclear = False
 
-    def span(match: re.Match[str]) -> str:
+    def span(body: str) -> str:
         nonlocal unclear
-        plain = plain_maths(match.group(1))
+        plain = plain_maths(body.strip())
         unclear = unclear or plain is None
-        return plain or match.group(0)
+        return plain or f"${body}$"
 
     def prose(piece: str) -> str:
         nonlocal unclear
-        piece = _PADDED_SPAN.sub(r"$\1$", piece)
         # A command outside maths is LaTeX source the model left in the words.
-        unclear = unclear or _COMMAND.search(MATH_SPAN.sub(" ", piece)) is not None
-        text = MATH_SPAN.sub(span, piece) if "$" in piece else piece
+        unclear = unclear or _COMMAND.search(_map_spans(piece, lambda _: " ")) is not None
+        text = _map_spans(piece, span)
         if "^" not in text:
             return text
         text = _scripts(text, _POWERS)

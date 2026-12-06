@@ -52,6 +52,12 @@ _INCLINE = "A 2 kg block slides down a frictionless 30 degree incline. Find its 
         ("What does e^-x look like?", "What does e⁻ˣ look like?"),
         ("How does 2^-x decay?", "How does 2⁻ˣ decay?"),
         (r"What is $\partial f/\partial x$ here?", "What is ∂f/∂x here?"),
+        # Review round 3: dollars pair left to right, as the phone pairs them; the words
+        # between two spans are never one.
+        (r"What if $\theta$ was $\pi/4$ instead?", "What if θ was π/4 instead?"),
+        ("How does $F$ relate to $a$ here?", "How does F relate to a here?"),
+        (r"Why is 2$\pi$ the period?", "Why is 2π the period?"),
+        (r"What if $\theta $ was 30 degrees?", "What if θ was 30 degrees?"),
     ],
 )
 def test_a_chip_writes_its_maths_as_characters(written: str, shown: str) -> None:

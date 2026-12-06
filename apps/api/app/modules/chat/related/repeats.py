@@ -218,6 +218,11 @@ def changed_symbol(text: str) -> str | None:
             return _symbol_key(span.group(1))
         setting = _SETS_A_VALUE.match(span.group(1))
         return _symbol_key(setting.group(1)) if setting is not None else None
+    # Written bare (the chips' plain form): "v₀ = 30 m/s" sets v0, "y = 2x - 4" sets nothing.
+    clause = rest.split("?", 1)[0]
+    if _RELATION.search(clause):
+        setting = _SETS_A_VALUE.match(clause)
+        return _symbol_key(setting.group(1)) if setting is not None else None
     bare = _SYMBOL_AFTER.match(rest)
     return _symbol_key(bare.group(1)) if bare is not None else None
 
@@ -254,10 +259,20 @@ def changes_a_kept_unit(candidate: str, kept: Iterable[str]) -> bool:
     symbol = changed_symbol(candidate)
     for line in kept:
         their_units, theirs = _unit_change(line)
-        if not units & their_units or (words and theirs and words != theirs):
-            continue
-        # m₁ and m₂ in one unit are two quantities, named apart by their symbols.
-        their_symbol = changed_symbol(line)
-        if symbol is None or their_symbol is None or symbol == their_symbol:
+        if units & their_units and _one_quantity((symbol, words), (changed_symbol(line), theirs)):
             return True
     return False
+
+
+def _one_quantity(
+    mine: tuple[str | None, frozenset[str]], theirs: tuple[str | None, frozenset[str]]
+) -> bool:
+    """Two what-ifs in one unit change one quantity unless they name two: a what-if naming
+    nothing ("What if it was 10 m/s?") is the other's again; m₁ and m₂, a symbol and words
+    ("$v_0$" and "the final speed"), or two names in words are two."""
+    (symbol, words), (their_symbol, their_words) = mine, theirs
+    if (symbol is None and not words) or (their_symbol is None and not their_words):
+        return True
+    if symbol is not None or their_symbol is not None:
+        return symbol == their_symbol
+    return words == their_words
