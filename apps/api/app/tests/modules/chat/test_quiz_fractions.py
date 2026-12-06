@@ -22,7 +22,7 @@ from app.modules.chat.quiz_check import server_verdicts
 from app.modules.chat.quiz_hold import LEFT_OUT, held_cards, judged
 from app.modules.chat.quiz_values import Verdict, reached_option, read_value, verdict
 from app.modules.chat.quiz_working import unlettered
-from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
+from app.modules.chat.worked.tex_arithmetic import evaluate, improper, plain_arithmetic
 from app.modules.chat.worked.working_check import wrong_steps
 
 _LESSON_CARDS = json.loads(
@@ -254,3 +254,45 @@ async def test_the_server_confirms_a_fraction_card() -> None:
     assert confirmed == Verdict(0) and judged(right, confirmed) == right
     assert refused == Verdict(0) and judged(wrong, refused) is not None
     assert judged(wrong, refused)["answer"] == 0  # type: ignore[index]
+
+
+# Review of #2895: a fraction the working only adds is no answer it reaches; a mixed number
+# ending a sentence is one value; a line ending in a number and the next starting with a
+# fraction stay two lines; a power's digit before a fraction is no mixed number.
+_SUM = _card(
+    "What is 1/2 + 1/4?",
+    ["1/2", "3/4", "1/4", "2/6"],
+    1,
+    "1/2 + 1/4 = 2/4 + 1/4 = 3/4",
+)
+_WHOLE_AND = _card(
+    "What is 1 + 3/4?",
+    ["3/4", "1 3/4", "1 1/4", "3/7"],
+    1,
+    "Write the whole beside the fraction: 1 + 3/4 = 1 3/4.",
+)
+
+
+@pytest.mark.parametrize("card", [_SUM, _WHOLE_AND], ids=["sum", "whole-and"])
+def test_only_the_value_the_working_comes_to_is_its_answer(card: dict[str, Any]) -> None:
+    assert judged(card, None) == card
+    for key in range(len(card["options"])):
+        if key != card["answer"]:
+            assert judged({**card, "answer": key}, None) is None
+
+
+def test_a_line_of_working_ending_on_a_number_stays_its_own() -> None:
+    card = _card(
+        "A triangle has base 4 cm and height 1 cm. What is its area in cm²?",
+        ["2", "4", "8", "1"],
+        0,
+        "Area = 2 + 2 = 4\n1/2 × 4 = 2",
+    )
+    assert judged(card, None) == card
+
+
+def test_only_a_mixed_number_is_read_as_one() -> None:
+    assert improper("x^2\\frac{1}{2}") == "x^2\\frac{1}{2}"
+    assert improper("2\\frac{5}{4}") == "2\\frac{5}{4}"
+    assert improper("so it makes 1 3/4.") == "so it makes \\frac{7}{4}."
+    assert improper("4\n1/2") == "4\n1/2"

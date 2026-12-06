@@ -24,13 +24,8 @@ import re
 from typing import Any
 
 from app.modules.chat.quiz_tex import tex_roots
-from app.modules.chat.quiz_values import (
-    Value,
-    improper,
-    reached_option,
-    read_value,
-    written_values,
-)
+from app.modules.chat.quiz_values import Value, reached_option, read_value, written_values
+from app.modules.chat.worked.tex_arithmetic import improper
 from app.modules.chat.worked.working_check import wrong_steps
 from app.modules.chat.worked.working_numbers import rounds_to
 
@@ -169,11 +164,11 @@ def _rounds_it(option: Value, written: str) -> bool:
 
 
 def named_options(working: str, options: list[str]) -> set[int]:
-    """The options whose one value the working writes, a fraction ("\\frac{4}{6}") as one
-    value too; its last value names, too, the one option that rounds to it (``_rounds_it``)."""
+    """The options whose one value the working writes, or a fraction it states
+    (``stated_values``); its last value names, too, the one option that rounds to it
+    (``_rounds_it``)."""
     values = [read_value(option) for option in options]
-    plain = _UNIT_POWER.sub("", _GROUPED.sub("", working))
-    numbers = numbers_in(working) + [number for number, _ in written_values(plain)]
+    numbers = numbers_in(working) + stated_values(working)
     named = {
         index
         for number in numbers
@@ -206,7 +201,7 @@ def writes_option(card: dict[str, Any], working: str, index: int) -> bool:
         # numbers merely appear in its steps ("5 - 2" beside x = 2, y = 5; STEM round,
         # 2026-12-06).
         return {i for i, value in enumerate(values) if _gives(value, assigned)} == {index}
-    numbers = numbers_in(working) + [number for number, _ in written_values(working)]
+    numbers = numbers_in(working) + stated_values(working)
     whole = {
         i
         for i, value in enumerate(values)
@@ -219,6 +214,21 @@ def writes_option(card: dict[str, Any], working: str, index: int) -> bool:
 
 # Where a value given to a name ends: a clause, a sentence, the maths around it.
 _ASSIGNED_END = re.compile(r"[,;$\n]|\s(?:so|and|then|which|giving)\b|\.(?!\d)")
+_RELATION = re.compile(r"=|\\approx|≈")
+
+
+def stated_values(working: str) -> list[float]:
+    """The values the working states: each side an equation comes to, read whole ("1/2 +
+    1/4 = 3/4" states 3/4, never its operands 1/2 and 1/4, the usual distractors), and the
+    last value it writes ("so the fraction left is \\frac{4}{6}")."""
+    plain = improper(_UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-"))
+    stated: list[float] = []
+    for side in _RELATION.split(plain)[1:]:
+        value = read_value(_ASSIGNED_END.split(side, maxsplit=1)[0])
+        if value is not None:
+            stated += value.numbers
+    written = written_values(plain)
+    return [*stated, written[-1][0]] if written else stated
 
 
 def _last_assigned(working: str, chosen: Value) -> dict[str, float] | None:

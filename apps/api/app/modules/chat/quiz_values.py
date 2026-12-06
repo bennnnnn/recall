@@ -15,12 +15,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.modules.chat.worked.tex_arithmetic import (
-    PLAIN_MIXED_NUMBER,
-    evaluate,
-    is_proper,
-    plain_branches,
-)
+from app.modules.chat.worked.tex_arithmetic import evaluate, improper, plain_branches
 from app.modules.chat.worked.working_numbers import rounds_to
 
 # What a value is written with that is no part of it: maths dollars, a thin space, a sign
@@ -53,11 +48,6 @@ _WHOLE = re.compile(r"[-+]?\d+")
 _NEAR = 0.005
 # Two values this close are one, whatever either is written to.
 _SAME = 1e-9
-# A mixed number set as TeX: "1\\frac{3}{4}", one and three quarters.
-_TEX_MIXED = re.compile(
-    r"(?<![\w.])(?P<whole>\d+)\s*\\[dt]?frac\s*\{\s*(?P<num>[1-9]\d*)\s*\}\s*"
-    r"\{\s*(?P<den>[1-9]\d*)\s*\}"
-)
 # A value as working writes it: a fraction, "\\frac{3}{8}", "-\\frac{2}{3}" or "3/8", is one
 # value, never its two numbers; else a number. A minus after a value subtracts ("1 -
 # \\frac{3}{8}"): no sign of the fraction's.
@@ -113,20 +103,6 @@ def _one(text: str) -> tuple[list[float], list[str], str, str] | None:
         written = [branch.replace("−", "-") for branch in branches]
         return [n for n in numbers if n is not None], written, unit, name
     return None
-
-
-def improper(text: str) -> str:
-    """``text`` with each mixed number as one fraction: "1 3/4" and "1\\frac{3}{4}" are
-    "\\frac{7}{4}". Read whole, "1 3/4" was 13/4, and a card on 7/4 had no right option
-    (STEM round, 2026-12-06)."""
-
-    def one(mixed: re.Match[str]) -> str:
-        if not is_proper(mixed):
-            return mixed[0]
-        den = int(mixed["den"])
-        return f"\\frac{{{int(mixed['whole']) * den + int(mixed['num'])}}}{{{den}}}"
-
-    return PLAIN_MIXED_NUMBER.sub(one, _TEX_MIXED.sub(one, text))
 
 
 def written_values(text: str) -> list[tuple[float, str]]:
