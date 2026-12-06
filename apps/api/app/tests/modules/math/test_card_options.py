@@ -107,4 +107,20 @@ def _balance(answer: str, op: str = "balance", target: str | None = None) -> Any
 def test_a_balances_coefficients(
     block: Any, options: tuple[str, ...], expected: int | None
 ) -> None:
-    assert coefficients_holding(block, options) == expected
+    question = "Balance the equation. What are the coefficients from left to right?"
+    assert coefficients_holding(block, question, options) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Balance: N2 + H2 -> NH3. Give the coefficients from right to left.",
+        "Balance N2 + H2 -> NH3, products first.",
+        "Balance it and give the coefficients of NH3, H2 and N2 in that order.",
+    ],
+)
+def test_a_balance_asked_in_another_order_is_never_read(question: str) -> None:
+    # Right to left, N2 + 3 H2 -> 2 NH3 is "2, 3, 1": "1, 3, 2" would key the wrong one
+    # (review of #2877).
+    block = _balance("N2 + 3 H2 -> 2 NH3")
+    assert coefficients_holding(block, question, ("1, 3, 2", "2, 3, 1")) is None

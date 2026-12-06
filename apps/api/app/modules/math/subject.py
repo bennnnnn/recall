@@ -219,7 +219,9 @@ class MathFence:
     ) -> Precision | None:
         return None  # the one rule
 
-    def option_holding(self, verified: VerifiedSolveBlock, options: Sequence[str]) -> int | None:
+    def option_holding(
+        self, verified: VerifiedSolveBlock, question: str, options: Sequence[str]
+    ) -> int | None:
         from app.modules.math.card_options import option_holding
 
         block = _math_block(verified)

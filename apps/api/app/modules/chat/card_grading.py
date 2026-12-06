@@ -1,5 +1,5 @@
 """An answer to a practice card graded against the server's own solve of its question; the
-card's key, when nothing confirms it, only as the card's claim.
+card's key, when nothing confirms it, as what stands unless the reply's working says otherwise.
 
 The STEM chat (2026-12-03/04): a card keyed 5.35 m/s² for a block sliding down a 40° slope
 with μk = 0.15 (5.18 is right) was answered "for the exercise i get 5.18 m/s², 9.81 x 0.5279.
@@ -15,10 +15,11 @@ So each card the message answers is solved by the checked solvers, as it was whe
   card's key named wrong (a lesson's retry follows the server's option too);
 - the server finds no option right: the reply is told so and works the question out;
 - the server has no word, or the card stands against it on its own working (the finalize
-  pass keeps such a card: two readings, ``quiz_hold.judged``): the key is given as what the
-  card was keyed to, never as the truth, and the reply works the question out and judges the
-  answer, and any working, on its merits; a lesson's card is judged so too, never retried on
-  that key.
+  pass keeps such a card: two readings, ``quiz_hold.judged``): the line says whether the
+  answer is the option the card was keyed to, and that key stands unless the reply's own
+  working of the question reaches another option or none (``KEY_STANDS``; kebede#21, #95,
+  #141, 2026-12-05); a lesson's card is judged by that working too, never retried on the key
+  alone.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from app.modules.chat.decision.decider_read import OTHER_ANSWER
+from app.modules.chat.prompt_constants.practice import quiz_verdict_note
 from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.modules.chat.quiz_check import server_verdicts
 from app.modules.chat.quiz_hold import judged
@@ -118,8 +120,28 @@ def asks_which(answered: Sequence[AnsweredCard]) -> bool:
     (sofia#53, round-2 live chat, 2026-12-05); a "B" there is still asked about, since B is
     another value on each (review of #2877)."""
     questions = {(item.card.question, item.card.code) for item in answered}
-    lettered = [item for item in answered if item.pick != OTHER_ANSWER]
-    return len(answered) > 1 and (len(questions) > 1 or len(lettered) > 1)
+    # The options' words, not their letters: "278.5" on two cards that both list it, at B
+    # and C, is one answer (review of #2877).
+    named = {_said(item) for item in answered if item.pick != OTHER_ANSWER}
+    return len(answered) > 1 and (len(questions) > 1 or len(named) > 1)
+
+
+def _said(item: AnsweredCard) -> str:
+    """The words of the option ``item``'s pick names, or the pick when it names none."""
+    index = ord(item.pick[:1].lower() or "?") - ord("a")
+    options = item.card.options
+    return options[index].strip().casefold() if 0 <= index < len(options) else item.pick
+
+
+def grading_note(answered: Sequence[AnsweredCard]) -> str | None:
+    """The note beside the message, its verdict on each card: the app's, or the key's claim
+    beside the app's lines on what it did work out. None when no card has a line."""
+    verdicts = [found for item in answered if (found := verdict_line(item))]
+    if not verdicts:
+        return None
+    checked = all(item.checked for item in answered)
+    solved = any(item.server is not None for item in answered)
+    return quiz_verdict_note(verdicts, checked=checked, solved=solved)
 
 
 def _named(card: PracticeCard, index: int) -> str:

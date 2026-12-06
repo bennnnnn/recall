@@ -17,10 +17,17 @@ from typing import Any
 import pytest
 
 from app.modules.chat import card_grading
-from app.modules.chat.card_grading import AnsweredCard, answered_cards, verdict_line
+from app.modules.chat.card_grading import (
+    AnsweredCard,
+    answered_cards,
+    asks_which,
+    grading_note,
+    verdict_line,
+)
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.prompt_constants.conversation import CHECK_BEFORE_VERDICT, FOLLOW_NOTES
 from app.modules.chat.prompt_constants.practice import (
+    APP_LINES_STAND,
     KEY_STANDS,
     NAMED_OPTION,
     THEIR_SLIPS_ONLY,
@@ -184,6 +191,9 @@ async def test_sofia_53_one_answer_to_two_cards_of_one_question_is_graded(
     assert "read.quiz_which" not in trace.prompt_rules
     assert "read.quiz_answer" in trace.prompt_rules
     note = str(ctx.prompt_messages[-2]["content"])
+    assert (
+        "Exercise 1: the answer given is none of the options; the card was keyed to C (283 " in note
+    )
     assert "the answer given, D (278.5 mOsm/kg), is the option the card was keyed to" in note
 
 
@@ -199,3 +209,22 @@ async def test_a_letter_on_two_cards_of_one_question_is_asked_about(
     await decide_from_the_read(ctx, _SETTINGS)
     assert "read.quiz_which" in trace.prompt_rules
     assert "read.quiz_answer" not in trace.prompt_rules
+
+
+def test_one_value_both_cards_list_is_one_answer() -> None:
+    # sofia#52's duplicate cards: "278.5" read as B on one and C on the other names one value.
+    first = PracticeCard("Exercise 1", "Osmolality?", ("274", "278.5", "283"), 1)
+    second = PracticeCard("Exercise 2", "Osmolality?", ("271.5", "288.5", "278.5"), 2)
+    assert not asks_which([AnsweredCard(first, "b"), AnsweredCard(second, "c")])
+    assert asks_which([AnsweredCard(first, "b"), AnsweredCard(second, "b")])
+
+
+def test_the_apps_line_stands_over_a_key_it_found_wrong() -> None:
+    # m-a#42: the app worked the remainder out as 3; the card was keyed 7, the learner sent 7.
+    card = PracticeCard("Exercise 1", "Remainder?", ("$7$", "$3$"), 0)
+    item = AnsweredCard(card, "a", Verdict(1))
+    note = str(grading_note([item]))
+    assert "the answer given, A ($7$), is wrong; the right answer is B ($3$)" in note
+    assert APP_LINES_STAND in note
+    unsolved = str(grading_note([AnsweredCard(card, "a", None)]))
+    assert APP_LINES_STAND not in unsolved and KEY_STANDS in unsolved

@@ -91,7 +91,18 @@ KEY_STANDS = (
 )
 
 
-def quiz_verdict_note(verdicts: Sequence[str], *, checked: bool = True) -> str:
+# Beside KEY_STANDS when the app did work some card out and found its key wrong: its line is
+# the verdict, never the key it names wrong (review of #2877: "A ($7$) is wrong … The card's
+# key, A ($7$), is wrong" beside "the keyed option is right").
+APP_LINES_STAND = (
+    "A line that says the app worked its question out is the verdict on that card, whatever "
+    "the card was keyed to. For a card the app has not worked out:"
+)
+
+
+def quiz_verdict_note(
+    verdicts: Sequence[str], *, checked: bool = True, solved: bool = False
+) -> str:
     """Beside a message that answers the last reply's cards: the verdict on each.
 
     "1.2 times 10 to the 24?" answered a lesson's card on the molecules in 2 mol of water; the
@@ -107,13 +118,15 @@ def quiz_verdict_note(verdicts: Sequence[str], *, checked: bool = True) -> str:
     and "Correct … the card's key was wrong, not you … hold on … Your pick was wrong" of a
     wrong one whose key was right (round-2 live chat, kebede#21, #95, #141, 2026-12-05): each
     line now says whether the answer is the keyed option, and the key stands unless the
-    working reaches another."""
+    working reaches another. ``solved``: the app worked at least one card out, so its line
+    on that card stands over the card's key (``APP_LINES_STAND``)."""
     listed = "\n".join(f"- {verdict}" for verdict in verdicts)
     if not checked:
+        stands = f"{APP_LINES_STAND} {KEY_STANDS}" if solved else KEY_STANDS
         return (
             "This message answers the practice card in your last reply:\n"
             f"{listed}\n"
-            f"{KEY_STANDS} {THEIR_SLIPS_ONLY} {NAMED_OPTION} No Given, Required or worked "
+            f"{stands} {THEIR_SLIPS_ONLY} {NAMED_OPTION} No Given, Required or worked "
             "layout and no answer card. Then go on as the conversation does."
         )
     return (

@@ -258,11 +258,13 @@ class SubjectFence(Protocol):
         for the one rule's (chemistry's is the data's figures)."""
         ...
 
-    def option_holding(self, verified: VerifiedSolveBlock, options: Sequence[str]) -> int | None:
-        """The one option of a practice card that says ``verified``'s answer where a value's
-        numbers cannot tell (an expression equal to it, an antiderivative up to its constant,
-        a balance's coefficients), or None: no option, several, or one the subject cannot
-        read. Runs in the SymPy pool, beside chat's comparison of values (``quiz_values``)."""
+    def option_holding(
+        self, verified: VerifiedSolveBlock, question: str, options: Sequence[str]
+    ) -> int | None:
+        """The one option of a practice card asking ``question`` that says ``verified``'s
+        answer where a value's numbers cannot tell (an antiderivative up to its constant, a
+        balance's coefficients), or None: no option, several, or one the subject cannot read.
+        Runs in the SymPy pool, beside chat's comparison of values (``quiz_values``)."""
         ...
 
 

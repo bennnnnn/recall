@@ -8,6 +8,7 @@ learner's right D was graded by a model alone, "Not quite — … so option D is
 
 So, for a balance the app solved, an option that is only the whole numbers, one per species,
 left to right, is read as those coefficients; the one equal to the balance's is the right one.
+A question that asks for them in another order, or names its own, is never read.
 """
 
 from __future__ import annotations
@@ -26,6 +27,13 @@ _CHECK = "check"
 _TERM = re.compile(r"(?:(\d+)\s*)?[A-Z(\[][^\s]*")
 _ARROW = re.compile(r"\s*(?:->|→|⟶|=)\s*")
 _PLUS = re.compile(r"\s+\+\s+")
+# The order the coefficients are read in, as the equation writes them; any other order, or
+# a list of species of the question's own, is never read here ("give the coefficients from
+# right to left" over "1, 3, 2" and "2, 3, 1" keyed the wrong one, review of #2877).
+_LEFT_TO_RIGHT = re.compile(r"\b(?:from\s+)?left\s+to\s+right\b", re.IGNORECASE)
+_OTHER_ORDER = re.compile(
+    r"\b(?:order|right\s+to\s+left|first|last|reverse|respectively|of\s+each)\b", re.IGNORECASE
+)
 # An option of bare whole numbers: "4, 3, 2", "4:3:2", "4 3 2".
 _COEFFICIENTS = re.compile(r"^\s*\d+(?:\s*[,:;]\s*\d+|\s+\d+)+\s*\.?\s*$")
 
@@ -45,8 +53,12 @@ def _coefficients(equation: str) -> tuple[int, ...] | None:
     return tuple(found)
 
 
-def option_holding(verified: VerifiedSolveBlock, options: Sequence[str]) -> int | None:
+def option_holding(
+    verified: VerifiedSolveBlock, question: str, options: Sequence[str]
+) -> int | None:
     """The module's rule: the one option that is the balance's coefficients, or None."""
+    if _OTHER_ORDER.search(_LEFT_TO_RIGHT.sub(" ", question)):
+        return None  # "from right to left", "products first": an order this never reads
     intent = getattr(verified, "intent", None)
     if getattr(intent, "chemistry_op", None) != _BALANCE or not verified.canonical_answer:
         return None

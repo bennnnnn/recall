@@ -90,14 +90,18 @@ async def _server_verdict(
     # Options that are no values (antiderivatives, a balance's coefficients): the subject
     # reads them, in the pool, and names the one that says its answer (``option_holding``).
     holding = await read_aside(
-        option_holding_of, solved, options, timeout=settings.subject_read_timeout_seconds
+        option_holding_of,
+        solved,
+        question,
+        options,
+        timeout=settings.subject_read_timeout_seconds,
     )
     return Verdict(holding) if holding is not None else None
 
 
-def option_holding_of(solved: VerifiedSolveBlock, options: list[str]) -> int | None:
+def option_holding_of(solved: VerifiedSolveBlock, question: str, options: list[str]) -> int | None:
     """The one option the solve's subject reads as its answer, or None. Run in the pool."""
-    return fence_owner(solved).fence.option_holding(solved, options)
+    return fence_owner(solved).fence.option_holding(solved, question, options)
 
 
 async def server_verdicts(
