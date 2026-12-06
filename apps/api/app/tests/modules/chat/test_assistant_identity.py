@@ -15,7 +15,9 @@ from typing import Any
 
 import pytest
 
+from app.modules.chat.prompt_constants.capabilities import CAPABILITIES_FORMAT_HINT
 from app.modules.chat.prompt_constants.conversation import ASSISTANT_IDENTITY
+from app.modules.chat.prompt_constants.privacy import PRIVACY_HINT
 from app.modules.speech.live_talk import _REALTIME_INSTRUCTIONS
 from app.tests.modules.chat.test_prompt_cache_layout import _real_prompt
 
@@ -34,8 +36,14 @@ def test_the_identity_says_other_chats_are_kept_though_unseen() -> None:
     assert "never guess" in ASSISTANT_IDENTITY
 
 
+def test_who_are_you_and_what_can_you_do_lead_with_learning() -> None:
+    assert "persistent memory" not in CAPABILITIES_FORMAT_HINT
+    assert "Lead with learning" in CAPABILITIES_FORMAT_HINT
+    assert "learning app" in PRIVACY_HINT
+
+
 def test_live_talk_is_the_same_learning_app() -> None:
-    assert _REALTIME_INSTRUCTIONS.startswith("You are Recall, the voice of a learning app")
+    assert "learning app" in _REALTIME_INSTRUCTIONS
     assert "personal voice assistant" not in _REALTIME_INSTRUCTIONS
 
 

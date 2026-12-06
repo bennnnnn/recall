@@ -231,8 +231,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # user's other chats kept though unseen, never denied or guessed (ASSISTANT_IDENTITY; jordan#2,
 # #51, sofia#100, 2026-12-06).
 _RULES = 265
-_RULE_GRAMS = 21509
-_RULE_GRAMS_SHA = "d1c05bca242b78fc"
+_RULE_GRAMS = 21529
+_RULE_GRAMS_SHA = "42e1a38c13095981"
 
 
 def _rules() -> list[str]:
