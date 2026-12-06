@@ -249,3 +249,94 @@ async def test_a_query_naming_its_day_keeps_its_news_but_no_year_filter(fake_red
         )
 
     assert sorted(asked) == [("general", False), ("news", False)]
+
+
+# An ask for the news itself (round 2, 2026-12-05): "whats going on in the news today, anything
+# big" was searched with today's date in its words and read "How long until December 6,
+# 2026?", a Belfast Christmas show and a Bay Area events calendar (jordan#113); "What is the
+# latest US news?" read a clickbait "US NEWS STORY" store beside them (#115).
+
+
+@pytest.mark.asyncio
+async def test_a_search_for_the_news_asks_tavily_for_that_range_s_news_pages() -> None:
+    settings = Settings(tavily_api_key="test-key", web_search_fallback_enabled=False)
+    client = _tavily(
+        [
+            {
+                "title": "Trump says pilot of F-16 jet downed near Strait of Hormuz in good shape",
+                "url": "https://www.aljazeera.com/news/f16",
+                "content": "The jet crashed off the coast of Oman.",
+                "published_date": "Sat, 05 Dec 2026 21:10:00 GMT",
+            }
+        ]
+    )
+    with patch("app.gateways.web_search_gateway.get_pooled_client", return_value=client):
+        hits = await search_web(settings, "top news today", news_range="day")
+    sent = client.post.await_args.kwargs["json"]
+    assert (sent["topic"], sent["time_range"]) == ("news", "day")
+    assert hits[0].published == "2026-12-05T21:10:00+00:00"
+
+
+@pytest.mark.asyncio
+async def test_a_search_for_the_news_falls_back_as_any_search() -> None:
+    """Unlike the news pages beside a general search, it is the turn's own search: with no
+    Tavily, DuckDuckGo answers it."""
+    settings = Settings(mock_llm_enabled=True, tavily_api_key="", web_search_fallback_enabled=True)
+    assert await search_web(settings, "top news today", news_range="day")
+
+
+@pytest.mark.asyncio
+async def test_a_search_for_the_news_is_the_turn_s_one_search(fake_redis) -> None:
+    settings = Settings(web_search_max_results=5)
+    asked: list[dict[str, object]] = []
+
+    async def search(_settings, query, *, max_results, skip_tavily=False, **kind):
+        asked.append(kind)
+        return [_hit("news-page", "2026-12-05T21:10:00+00:00")]
+
+    with patch("app.modules.web_search.search_cache.web_search_gateway.search_web", search):
+        merged, _ = await _run_search(
+            settings, ["latest US news"], redis=fake_redis, dated=True, news_range="week"
+        )
+    assert asked == [{"news_range": "week"}]
+    assert [hit.title for hit in merged] == ["news-page"]
+    assert _search_cache_key("q", 5, user_id="u", news_range="week") != _search_cache_key(
+        "q", 5, user_id="u", recent=True
+    )
+
+
+def test_today_s_news_is_the_last_day_s_on_any_clock() -> None:
+    """At 1:30 on a Sunday in Chicago, Saturday evening's stories are today's news."""
+    from app.modules.web_search.query_builders import filter_hits_to_today
+
+    evening = _hit("saturday-evening", "2026-12-06T03:10:00+00:00")  # 21:10 Saturday, Chicago
+    old = _hit("thursday", "2026-12-03T15:00:00+00:00")
+    with patch("app.modules.web_search.query_builders.datetime") as clock:
+        clock.now.return_value = datetime(2026, 12, 6, 7, 32, tzinfo=UTC)  # 01:32 Sunday
+        kept = filter_hits_to_today([evening, old], "America/Chicago")
+    assert [hit.title for hit in kept] == ["saturday-evening"]
+
+
+@pytest.mark.parametrize(
+    ("message", "news_range"),
+    [
+        ("ok cool. whats going on in the news today, anything big", "day"),
+        ("What is the latest US news?", "week"),
+        ("what are the bulls playing tonight and what time", None),
+    ],
+)
+@pytest.mark.asyncio
+async def test_the_tool_searches_news_asks_for_news_pages_with_the_read_s_words(
+    fake_redis, message: str, news_range: str | None
+) -> None:
+    from app.modules.web_search.tool import WebSearchAdapter
+    from app.tests.tool_context import tool_context
+
+    cached = AsyncMock(return_value=([], ["q"]))
+    ctx = tool_context(redis=fake_redis, user_query=message, user_timezone="America/Chicago")
+    with patch("app.modules.web_search.tool.run_cached_search", cached):
+        await WebSearchAdapter(Settings()).invoke({"query": "top news"}, ctx)
+    call = cached.await_args
+    assert call is not None
+    assert call.args[1] == ["top news"]
+    assert call.kwargs["news_range"] == news_range

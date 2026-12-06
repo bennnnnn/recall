@@ -16,7 +16,6 @@ from app.modules.web_search.formatting import (
 )
 from app.modules.web_search.geo_intent import is_geo_query
 from app.modules.web_search.query_builders import (
-    anchor_news_query_to_today,
     anchor_to_location,
     filter_hits_to_today,
     is_current_news_request,
@@ -81,6 +80,9 @@ def _requested_news_count(text: str) -> int | None:
 
 
 _SHOWN = 8
+# How far back an ask for the news searches: today's news, or the latest.
+_NEWS_RANGE_TODAY = "day"
+_NEWS_RANGE = "week"
 
 
 def _not_searched(budget: TavilyBudget, zone_name: str | None) -> str | None:
@@ -162,8 +164,6 @@ class WebSearchAdapter:
             query = without_saved_facts(query, ctx.saved_facts, said)
         current_news = is_current_news_request(user_query)
         news_today = is_news_today_request(user_query)
-        if current_news:
-            query = anchor_news_query_to_today(query, ctx.user_timezone)
         if ctx.user_location and is_geo_query(user_query):
             query = anchor_to_location(query, ctx.user_location)
         # One search per turn: a repeat call gets the first call's result.
@@ -188,6 +188,12 @@ class WebSearchAdapter:
             # year's filter, which a turn about now put back and which dropped the undated
             # pages that forecast that day (QA walk, 2026-12-02); its news search stays.
             recent=args.get("recent") is not False,
+            # An ask for the news itself searches news pages from the last day (today's) or
+            # week (the latest). Today's date written into the words found pages about the
+            # date: "How long until December 6, 2026?", a Belfast Christmas show and a Bay
+            # Area events calendar for "whats going on in the news today" (jordan#113,
+            # 2026-12-05), and a clickbait "US NEWS STORY" store for "the latest US news".
+            news_range=_NEWS_RANGE_TODAY if news_today else _NEWS_RANGE if current_news else None,
         )
         if not hits and (refused := _not_searched(ctx.tavily_budget, ctx.user_timezone)):
             result = ToolResult(name=self.name, content=refused)
@@ -232,7 +238,7 @@ class WebSearchAdapter:
             if current_news:
                 lines.insert(
                     0,
-                    "The search was anchored to the user's current local date. "
+                    "The search was for the latest news pages. "
                     f"Only {len(shown)} matching result(s) were verified. Only describe an item "
                     "as today's when its result explicitly supports that date, and do not invent "
                     "extra items to satisfy a requested count.",

@@ -219,6 +219,7 @@ async def _search_tavily(
     *,
     topic: str = "general",
     recent: bool = False,
+    news_range: str | None = None,
 ) -> list[WebSearchHit]:
     payload: dict[str, object] = {
         "api_key": settings.tavily_api_key,
@@ -232,7 +233,10 @@ async def _search_tavily(
     }
     if topic != "general":
         payload["topic"] = topic
-    if recent:
+    if news_range:
+        payload["topic"] = "news"
+        payload["time_range"] = news_range
+    elif recent:
         payload["time_range"] = _RECENT_RANGE
 
     try:
@@ -278,13 +282,16 @@ async def search_web(
     skip_tavily: bool = False,
     topic: str = "general",
     recent: bool = False,
+    news_range: str | None = None,
 ) -> list[WebSearchHit]:
     """Hits for ``query``: Tavily, then DuckDuckGo when Tavily has none.
 
     ``topic="news"`` asks Tavily alone for news pages, each with the day it was
     published; with no Tavily it finds nothing, since the turn's own search runs beside it.
     ``recent`` keeps to pages from the last year (an ask about the latest or how things
-    stand now); a page with no date it can read is kept.
+    stand now); a page with no date it can read is kept. ``news_range`` ("day", "week") is
+    a search for the news itself: Tavily's news pages from that range, then DuckDuckGo as
+    for any search.
     Raises ``WebSearchUnavailableError`` when the search failed rather than found nothing.
     """
     cleaned = query.strip()
@@ -312,7 +319,9 @@ async def search_web(
         return await _search_tavily(settings, cleaned, limit, topic=topic) if tavily_tried else []
     if tavily_tried:
         try:
-            hits = await _search_tavily(settings, cleaned, limit, recent=recent)
+            hits = await _search_tavily(
+                settings, cleaned, limit, recent=recent, news_range=news_range
+            )
         except WebSearchUnavailableError:
             primary_failed = True
         else:
