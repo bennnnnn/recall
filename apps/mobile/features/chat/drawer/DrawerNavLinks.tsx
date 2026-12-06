@@ -17,6 +17,7 @@ type Props = {
   onGallery: () => void;
 };
 
+/** To-do and Library above the chats, in the chat titles' weight and ink: they read as navigation. */
 export function DrawerNavLinks({
   styles: s,
   showIndicator,
@@ -37,6 +38,7 @@ export function DrawerNavLinks({
           </View>
         }
         title={t("drawer.reminders")}
+        strong
         accessibilityLabel={
           showIndicator
             ? t("reminders.badge_accessibility", { count: unseenCount })
@@ -52,6 +54,7 @@ export function DrawerNavLinks({
         appearance="plain"
         icon="image"
         title={t("gallery.title")}
+        strong
         onPress={() => {
           tap();
           onGallery();

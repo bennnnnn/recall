@@ -1,10 +1,5 @@
 import type { Chat, ChatList } from "@/lib/api";
-import {
-  activeChatsFromGroups,
-  CHAT_DATE_SECTIONS,
-  PINNED_CHAT_SECTION,
-  type ChatListSectionKey,
-} from "@/features/chat/model/listSections";
+import { activeChatsFromGroups } from "@/features/chat/model/listSections";
 
 export function toggleChatSelection(selected: ReadonlySet<string>, chatId: string): Set<string> {
   const next = new Set(selected);
@@ -29,16 +24,6 @@ export function chatsFromSelection(groups: ChatList, selectedIds: ReadonlySet<st
 
 export function archiveBulkTargets(chats: readonly Chat[]): Chat[] {
   return chats.filter((chat) => !chat.archived);
-}
-
-/** What "Select all" picks: the chats on screen, never archived ones or a collapsed section. */
-export function selectableChats(
-  groups: ChatList,
-  isSectionCollapsed: (key: ChatListSectionKey) => boolean,
-): Chat[] {
-  return [PINNED_CHAT_SECTION, ...CHAT_DATE_SECTIONS].flatMap((key) =>
-    isSectionCollapsed(key) ? [] : groups[key],
-  );
 }
 
 /** The server takes at most this many chats per bulk request. */

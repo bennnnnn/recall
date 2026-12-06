@@ -144,11 +144,12 @@ plugs in.
     `CHAT_HISTORY_RAG_SEARCH_WINDOW` to save reads, because it is also how many chunks are
     kept (`prune_beyond_window` deletes older ones). Seams:
     `modules/conversation/chunks_repository.py`, `modules/attachments/` chunk search.
-13. **Narrow the message-search trigram index** if finalize inserts stall on its pending
-    list: `ix_messages_user_content_trgm` (migration 0118) covers every message body,
-    assistant replies included. A partial index on user messages only, and a tuned
-    `gin_pending_list_limit` (or `fastupdate = off`), keep each insert's index work small.
-    Needs a migration. Seam: the messages search (`modules/search/`).
+13. **Drop the message-search trigram index.** The drawer's search is gone (owner,
+    2026-12-05), and nothing reads `ix_messages_user_search_text_trgm` (migration 0124),
+    `ix_chats_title_trgm` or the computed `messages.search_text`; every insert still pays
+    for the GIN index. Needs a migration (`DROP INDEX CONCURRENTLY`, then the column).
+    The Library's search does not use them; an index for it is its own
+    ([COMPLEXITY_TICKETS](./COMPLEXITY_TICKETS.md) DB-10).
 14. **Share web-search results across users only for queries known not to be personal.**
     The cache is per user (`websearch:{user}:…`), so a popular query costs one Tavily call
     per user. A shared entry keyed by the query alone would let one account learn, from a
@@ -237,4 +238,4 @@ it after a change to the chat path, the pools or `fly.toml`.
 | `chats` with no message | `ABANDONED_DRAFT_CHAT_HOURS` (168) | Never listed; the hourly data-retention cycle (`background/data_retention_scheduler.py`) deletes them in batches |
 | `usage_daily` | `USAGE_DAILY_RETENTION_DAYS` (400) | Quota reads today's row; the same cycle deletes older ones |
 | `product_events` | `ANALYTICS_EVENT_RETENTION_DAYS` (90) | An hourly worker cycle counts each older day into `product_event_daily` (events and distinct accounts per bucket, no user ids), then deletes it in batches |
-| `messages` search | Kept | Substring match through a trigram index that leads with `user_id`; three characters at least; "has more" from one extra row, never a count |
+| `messages` search | Removed (2026-12-05) | Nothing reads it: the drawer's search and `GET /search` are gone. Its trigram index and `messages.search_text` wait for a later migration (item 13 above) |

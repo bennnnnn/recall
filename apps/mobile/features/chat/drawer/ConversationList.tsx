@@ -17,7 +17,6 @@ import { useDrawerChatList } from "@/features/chat/drawer/useDrawerChatList";
 import { useDrawerChatSelection } from "@/features/chat/drawer/useDrawerChatSelection";
 import { useDrawerNavigation } from "@/features/chat/drawer/useDrawerNavigation";
 import { useReminderBadgeCount } from "@/features/todos/hooks/useReminderBadgeCount";
-import { useDrawerSearch } from "@/features/search/hooks/useDrawerSearch";
 import { Chat } from "@/lib/api";
 import {
   bottomChromeFadeColors,
@@ -25,8 +24,7 @@ import {
   drawerHeaderFade,
 } from "@/features/chat/components/chromeFade";
 import { tap } from "@/lib/haptics";
-import { useKeyboardHeight } from "@/ui/hooks/useKeyboardHeight";
-import { chatsFromSelection, selectableChats } from "@/features/chat/drawer/drawerChatSelection";
+import { chatsFromSelection } from "@/features/chat/drawer/drawerChatSelection";
 import { ChatRowActions } from "@/features/chat/drawer/ConversationRow";
 import { DrawerChatFlashList } from "@/features/chat/drawer/DrawerChatFlashList";
 import { DrawerListHeader } from "@/features/chat/drawer/DrawerListHeader";
@@ -64,25 +62,6 @@ export function ConversationList() {
   const insets = useSafeAreaInsets();
 
   const {
-    searchOpen,
-    searchQuery,
-    searchResults,
-    searchLoading,
-    searchError,
-    hasSearchQuery,
-    hasMore,
-    loadingMore,
-    loadingMoreError,
-    loadMore,
-    retrySearch,
-    isCurrentSearch,
-    searchInputRef,
-    openSearch,
-    closeSearch,
-    onSearchChange,
-  } = useDrawerSearch({ token, isDrawerOpen: isOpen });
-
-  const {
     loading,
     error,
     refreshing,
@@ -92,14 +71,9 @@ export function ConversationList() {
     handleRefresh,
     patchChatInGroups,
     insertChatInGroups,
-    isSectionCollapsed,
-    toggleSectionCollapsed,
     removeChatFromGroupsById,
-    hasOlderChats,
-    loadOlderChats,
-    hasMoreArchived,
-    loadMoreArchivedChats,
-    archivedPaging,
+    hasOlderChats, loadOlderChats, olderPaging,
+    hasMoreArchived, loadMoreArchivedChats, archivedPaging,
     patchChatsInGroups, insertChatsInGroups, removeChatsFromGroupsById,
   } = useDrawerChatList({ isDrawerOpen: isOpen });
 
@@ -128,11 +102,6 @@ export function ConversationList() {
   });
 
   const listedChats = useMemo(() => [...allChats, ...groups.archived], [allChats, groups.archived]);
-  // "Select all" picks what is on screen: it used to take archived chats and collapsed sections too.
-  const selectable = useMemo(
-    () => selectableChats(groups, isSectionCollapsed),
-    [groups, isSectionCollapsed],
-  );
 
   const {
     selectionMode,
@@ -146,7 +115,8 @@ export function ConversationList() {
     token,
     isDrawerOpen: isOpen,
     listedChats,
-    selectableChats: selectable,
+    // "Select all" picks the pinned and dated chats, never archived ones.
+    selectableChats: allChats,
   });
 
   const { unseenCount, showIndicator } = useReminderBadgeCount({
@@ -154,26 +124,15 @@ export function ConversationList() {
   });
 
   const openChat = useCallback(
-    (id: string, messageId?: string | null) => {
+    (id: string) => {
       clearChatHighlightGlobal();
       closeDrawer();
-      closeSearch();
-      router.setParams({
-        chatId: id,
-        ...(messageId ? { highlightMessage: messageId } : { highlightMessage: undefined }),
-      });
+      router.setParams({ chatId: id, highlightMessage: undefined });
     },
-    [closeSearch, router],
+    [router],
   );
 
-  const openSearchResult = useCallback(
-    (id: string, messageId?: string | null) => {
-      if (isCurrentSearch()) openChat(id, messageId);
-    },
-    [isCurrentSearch, openChat],
-  );
-
-  const { newChat, openSettings, openReminders, openGallery } = useDrawerNavigation(token);
+  const { newChat, openSettings, openPlans, openReminders, openGallery } = useDrawerNavigation(token);
 
   const { menuPoint, onShowRowMenu } = useRowMenuAt(showRowMenu);
 
@@ -195,16 +154,13 @@ export function ConversationList() {
   const handleSelectFromMenu = useCallback(() => {
     const chatId = menuChat?.id;
     closeMenu();
-    closeSearch();
     if (chatId) enterSelectionMode(chatId);
-  }, [menuChat?.id, closeMenu, closeSearch, enterSelectionMode]);
+  }, [menuChat?.id, closeMenu, enterSelectionMode]);
 
-  // Only the top bar (Recall, search) and the bottom bar (account, new chat) are fixed;
+  // Only the top bar (Recall, new chat) and the bottom bar (account, Settings) are fixed;
   // To-do scrolls with the titles.
   const topInset = insets.top + 8 + TOP_CHROME;
-  // While search types, the keyboard covers the bottom bar: the results end just above it.
-  const searchKeyboard = useKeyboardHeight(searchOpen);
-  const bottomInset = searchKeyboard > 0 ? searchKeyboard + 8 : insets.bottom + 8 + FOOTER_CHROME;
+  const bottomInset = insets.bottom + 8 + FOOTER_CHROME;
   const topFadeHeight = topInset + FADE_EXTRA;
   const bottomFadeHeight = bottomInset + FADE_EXTRA;
 
@@ -229,13 +185,7 @@ export function ConversationList() {
           loading={loading}
           error={error}
           activeChatCount={allChats.length}
-          searchOpen={searchOpen}
           onRetry={onRetryLoad}
-          onRetrySearch={retrySearch}
-          hasSearchQuery={hasSearchQuery}
-          searchLoading={searchLoading}
-          searchError={searchError}
-          searchResultCount={searchResults.length}
         />
       </>
     ),
@@ -248,13 +198,7 @@ export function ConversationList() {
       loading,
       error,
       allChats.length,
-      searchOpen,
       onRetryLoad,
-      retrySearch,
-      hasSearchQuery,
-      searchLoading,
-      searchError,
-      searchResults.length,
     ],
   );
 
@@ -291,11 +235,8 @@ export function ConversationList() {
           activeChatCount={allChats.length}
           loading={loading}
           error={error}
-          isSectionCollapsed={isSectionCollapsed}
-          toggleSectionCollapsed={toggleSectionCollapsed}
           activeChatId={activeChatId}
           onOpenChat={openChat}
-          onOpenSearchResult={openSearchResult}
           onShowRowMenu={onShowRowMenu}
           selectionMode={selectionMode}
           selectedIds={selectedIds}
@@ -305,15 +246,8 @@ export function ConversationList() {
           contentPaddingBottom={bottomInset}
           refreshing={refreshing}
           onRefresh={handleRefresh}
-          searchOpen={searchOpen}
-          searching={searchOpen && hasSearchQuery}
-          searchQuery={searchQuery}
-          searchResults={searchResults}
-          searchHasMore={hasMore}
-          searchLoadingMore={loadingMore}
-          searchLoadingMoreError={loadingMoreError}
-          onSearchLoadMore={loadMore}
           onLoadOlderChats={hasOlderChats ? loadOlderChats : undefined}
+          olderPaging={olderPaging}
           onLoadMoreArchived={hasMoreArchived ? loadMoreArchivedChats : undefined}
           archivedPaging={archivedPaging}
         />
@@ -337,12 +271,7 @@ export function ConversationList() {
         styles={s}
         theme={theme}
         paddingTop={insets.top + 8}
-        searchOpen={searchOpen}
-        searchQuery={searchQuery}
-        searchInputRef={searchInputRef}
-        onSearchChange={onSearchChange}
-        onOpenSearch={openSearch}
-        onCloseSearch={closeSearch}
+        onNewChat={newChat}
         selectionMode={selectionMode}
         selectedCount={selectedCount}
         onExitSelection={exitSelectionMode}
@@ -362,10 +291,9 @@ export function ConversationList() {
       ) : (
         <DrawerFooter
           styles={s}
-          theme={theme}
           paddingBottom={insets.bottom + 8}
-          onAccount={openSettings}
-          onNewChat={newChat}
+          onPlans={openPlans}
+          onSettings={openSettings}
         />
       )}
 

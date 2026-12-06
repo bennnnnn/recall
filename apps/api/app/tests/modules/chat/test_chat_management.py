@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.models.orm import Chat, Message
-from app.models.schemas import ChatOut, SearchResultItem
+from app.models.schemas import ChatOut
 from app.modules.chat import service as chats_service
 from app.modules.chat import titles as topic
 from app.modules.conversation import chats_repository as chats_repo
@@ -234,13 +234,8 @@ async def test_pin_unpin_archive_and_unarchive(metadata_session):
 
 
 @pytest.mark.parametrize("title", ["AI", "A", "Chat", "New chat"])
-def test_manual_title_survives_chat_and_search_responses(title):
+def test_manual_title_survives_chat_responses(title):
     now = datetime.now(UTC)
-    chat_id = uuid4()
-    chat = ChatOut(id=chat_id, title=title, model="auto", created_at=now, updated_at=now)
-    result = SearchResultItem(
-        chat_id=chat_id, chat_title=title, content="hello", role="user", created_at=now
-    )
+    chat = ChatOut(id=uuid4(), title=title, model="auto", created_at=now, updated_at=now)
 
     assert chat.title == title
-    assert result.chat_title == title

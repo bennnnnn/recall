@@ -2,6 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { View } from "react-native";
 
 import { lightTheme } from "@/lib/theme/colors";
+import { Weight } from "@/lib/theme/type";
 import { ListGroup, ListSeparator } from "../ListGroup";
 import { ListRow } from "../ListRow";
 
@@ -20,6 +21,18 @@ describe("ListRow", () => {
     expect(row).toHaveStyle({ minHeight: 56, backgroundColor: lightTheme.settingsSurface });
     await fireEvent.press(row);
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  // The drawer's To-do and Library read as navigation, in the chat titles' weight and ink.
+  it("sets a strong row's title at medium weight in the text ink", async () => {
+    const view = await render(
+      <>
+        <ListRow appearance="plain" title="To-do" strong onPress={jest.fn()} />
+        <ListRow appearance="plain" title="Library" onPress={jest.fn()} />
+      </>,
+    );
+    expect(view.getByText("To-do")).toHaveStyle({ ...Weight.medium, color: lightTheme.text });
+    expect(view.getByText("Library")).toHaveStyle({ ...Weight.regular, color: lightTheme.text });
   });
 
   it("toggles as a switch from the whole row", async () => {

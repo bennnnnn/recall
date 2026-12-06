@@ -1,48 +1,36 @@
 import { useCallback, useMemo } from "react";
-import { Pressable, RefreshControl, Text } from "react-native";
+import { RefreshControl, Text } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
 
-import { Icon } from "@/ui/icons/Icon";
 import { StateView } from "@/ui/feedback/StateView";
 import {
   ConversationRow,
   makeConversationRowStyles,
 } from "@/features/chat/drawer/ConversationRow";
-import {
-  DrawerSearchLoadMore,
-  DrawerSearchResultRow,
-} from "@/features/search/components/DrawerSearchResults";
+import { DrawerLoadMore, DrawerPageEnd } from "@/features/chat/drawer/DrawerLoadMore";
 import { makeConversationListStyles } from "@/features/chat/drawer/conversationListStyles";
 import {
   ARCHIVED_CHAT_SECTION,
   CHAT_DATE_SECTIONS,
   drawerSectionTitleKey,
-  isCollapsibleChatSection,
   PINNED_CHAT_SECTION,
   type ChatListSectionKey,
 } from "@/features/chat/model/listSections";
 import { isChatTitleGenerating } from "@/features/chat/drawer/drawer";
 import type { DrawerChatListItem } from "@/features/chat/drawer/drawerListItems";
-import { useDrawerSearchItems } from "@/features/chat/drawer/useDrawerSearchItems";
-import { displayChatTitle } from "@/features/chat/model/title";
-import { Chat, ChatList, type SearchResult } from "@/lib/api";
+import type { DrawerPaging } from "@/features/chat/drawer/useDrawerPaging";
+import { Chat, ChatList } from "@/lib/api";
 import { useTheme } from "@/lib/theme/colors";
-import { IconSize } from "@/ui/icons/sizes";
-
-const SEARCH_POSITION = { disabled: true };
 
 type Props = {
   groups: ChatList;
   activeChatCount: number;
   loading: boolean;
   error: boolean;
-  isSectionCollapsed: (key: ChatListSectionKey) => boolean;
-  toggleSectionCollapsed: (key: ChatListSectionKey) => void;
   /** Chat currently open on the home screen (drawer active indicator). */
   activeChatId?: string | null;
-  onOpenChat: (id: string, messageId?: string | null) => void;
-  onOpenSearchResult: (id: string, messageId?: string | null) => void;
+  onOpenChat: (id: string) => void;
   onShowRowMenu: (chat: Chat, point: { x: number; y: number }) => void;
   selectionMode?: boolean;
   selectedIds?: ReadonlySet<string>;
@@ -52,21 +40,12 @@ type Props = {
   contentPaddingBottom: number;
   refreshing: boolean;
   onRefresh: () => void;
-  searchOpen?: boolean;
-  /** A query is being searched: the list holds its results alone, or nothing while they load. */
-  searching?: boolean;
-  /** What was searched: the results highlight it. */
-  searchQuery?: string;
-  searchResults?: SearchResult[];
-  searchHasMore?: boolean;
-  searchLoadingMore?: boolean;
-  searchLoadingMoreError?: boolean;
-  onSearchLoadMore?: () => void;
   /** Read the next page of older chats; omitted when the list holds them all. */
   onLoadOlderChats?: () => void;
+  olderPaging?: DrawerPaging;
   /** Read more archived chats; omitted when the archived section holds them all. */
   onLoadMoreArchived?: () => void;
-  archivedPaging?: "idle" | "loading" | "failed";
+  archivedPaging?: DrawerPaging;
 };
 
 export function DrawerChatFlashList({
@@ -74,11 +53,8 @@ export function DrawerChatFlashList({
   activeChatCount,
   loading,
   error,
-  isSectionCollapsed,
-  toggleSectionCollapsed,
   activeChatId = null,
   onOpenChat,
-  onOpenSearchResult,
   onShowRowMenu,
   selectionMode = false,
   selectedIds,
@@ -88,15 +64,8 @@ export function DrawerChatFlashList({
   contentPaddingBottom,
   refreshing,
   onRefresh,
-  searchOpen = false,
-  searching = false,
-  searchQuery = "",
-  searchResults = [],
-  searchHasMore = false,
-  searchLoadingMore = false,
-  searchLoadingMoreError = false,
-  onSearchLoadMore,
   onLoadOlderChats,
+  olderPaging = "idle",
   onLoadMoreArchived,
   archivedPaging = "idle",
 }: Props) {
@@ -105,25 +74,15 @@ export function DrawerChatFlashList({
   const s = useMemo(() => makeConversationListStyles(theme), [theme]);
   const rowStyles = useMemo(() => makeConversationRowStyles(theme), [theme]);
 
-  const { searchItems, listRef } = useDrawerSearchItems({
-    searchOpen,
-    searchQuery,
-    searchResults,
-    searchHasMore,
-    searchLoadingMore,
-    searchLoadingMoreError,
-    onOpenSearchResult,
-    onSearchLoadMore,
-  });
-
   const chatItems = useMemo<DrawerChatListItem[]>(() => {
     const items: DrawerChatListItem[] = [];
-    if (activeChatCount === 0 && groups.archived.length === 0) return items;
-
+    // Archived waits until every dated page is read: the next page joins the dated sections,
+    // so the list's end must be theirs, or it would load out of sight above the archived rows.
+    const datedPending = Boolean(groups.next_cursor);
     const sections: { key: ChatListSectionKey; chats: Chat[] }[] = [
       { key: PINNED_CHAT_SECTION, chats: groups.pinned },
       ...CHAT_DATE_SECTIONS.map((key) => ({ key, chats: groups[key] })),
-      { key: ARCHIVED_CHAT_SECTION, chats: groups.archived },
+      { key: ARCHIVED_CHAT_SECTION, chats: datedPending ? [] : groups.archived },
     ];
 
     for (const section of sections) {
@@ -132,10 +91,7 @@ export function DrawerChatFlashList({
         type: "sectionHeader",
         key: section.key,
         title: t(drawerSectionTitleKey(section.key)),
-        count: section.chats.length,
-        collapsible: isCollapsibleChatSection(section.key),
       });
-      if (isSectionCollapsed(section.key)) continue;
       for (const chat of section.chats) {
         items.push({ type: "row", key: chat.id, chat });
       }
@@ -143,37 +99,19 @@ export function DrawerChatFlashList({
         items.push({ type: "archivedMore", key: "archived-more" });
       }
     }
+    // While a page remains the list has not ended (nor is it empty): its end row reads the next.
+    if (groups.next_cursor) items.push({ type: "olderMore", key: "older-more", cursor: groups.next_cursor });
     return items;
-  }, [activeChatCount, groups, isSectionCollapsed, onLoadMoreArchived, t]);
-
-  // A search shows what it found, not the chat list under it; an empty search says so in
-  // the list header's chrome.
-  const chatListData = searching || searchItems.length > 0 ? searchItems : chatItems;
+  }, [groups, onLoadMoreArchived, t]);
 
   const renderChatItem = useCallback(
     ({ item }: { item: DrawerChatListItem }) => {
-      if (item.type === "searchRow") {
-        return (
-          <DrawerSearchResultRow
-            result={item.result}
-            title={displayChatTitle(item.result.chat_title, {}, t)}
-            query={item.query}
-            onOpenChat={item.onOpen}
-          />
-        );
-      }
-      if (item.type === "searchLoadMore") {
-        return (
-          <DrawerSearchLoadMore
-            loadingMore={item.loadingMore}
-            loadingMoreError={item.loadingMoreError}
-            onLoadMore={item.onLoadMore}
-          />
-        );
+      if (item.type === "olderMore") {
+        return <DrawerPageEnd paging={olderPaging} cursor={item.cursor} onLoadMore={onLoadOlderChats} />;
       }
       if (item.type === "archivedMore") {
         return (
-          <DrawerSearchLoadMore
+          <DrawerLoadMore
             label={t("drawer.archived_show_more")}
             loadingMore={archivedPaging === "loading"}
             loadingMoreError={archivedPaging === "failed"}
@@ -182,27 +120,8 @@ export function DrawerChatFlashList({
         );
       }
       if (item.type === "sectionHeader") {
-        if (!item.collapsible) {
-          return (
-            <Text style={[s.sectionTitle, s.section]} accessibilityRole="header">{item.title}</Text>
-          );
-        }
-        const collapsed = isSectionCollapsed(item.key);
         return (
-          <Pressable
-            style={[s.sectionHeader, s.section]}
-            onPress={() => toggleSectionCollapsed(item.key)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: !collapsed }}
-          >
-            <Text style={s.sectionTitle}>{item.title}</Text>
-            <Text style={s.sectionCount}>{item.count}</Text>
-            <Icon
-              name={collapsed ? "chevron-down" : "chevron-up"}
-              size={IconSize.xs}
-              color={theme.textTertiary}
-            />
-          </Pressable>
+          <Text style={[s.sectionTitle, s.section]} accessibilityRole="header">{item.title}</Text>
         );
       }
       return (
@@ -223,14 +142,13 @@ export function DrawerChatFlashList({
       s,
       rowStyles,
       activeChatId,
-      isSectionCollapsed,
-      toggleSectionCollapsed,
-      theme,
       onOpenChat,
       onShowRowMenu,
       selectionMode,
       selectedIds,
       onToggleSelect,
+      olderPaging,
+      onLoadOlderChats,
       archivedPaging,
       onLoadMoreArchived,
       t,
@@ -238,7 +156,7 @@ export function DrawerChatFlashList({
   );
 
   const listEmpty =
-    !searchOpen && activeChatCount === 0 && !loading && !error ? (
+    activeChatCount === 0 && !loading && !error ? (
       <StateView variant="empty" compact message={t("drawer.no_conversations")} />
     ) : null;
 
@@ -264,9 +182,8 @@ export function DrawerChatFlashList({
 
   return (
     <FlashList
-      ref={listRef}
       style={s.list}
-      data={chatListData}
+      data={chatItems}
       renderItem={renderChatItem}
       keyExtractor={(item) =>
         item.type === "sectionHeader" ? `section-${item.key}` : item.key
@@ -278,9 +195,8 @@ export function DrawerChatFlashList({
       ListHeaderComponent={listHeader}
       ListEmptyComponent={listEmpty}
       refreshControl={refreshControl}
-      onEndReached={searchOpen ? undefined : onLoadOlderChats}
+      onEndReached={onLoadOlderChats}
       onEndReachedThreshold={0.5}
-      maintainVisibleContentPosition={searchOpen ? SEARCH_POSITION : undefined}
     />
   );
 }

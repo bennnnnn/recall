@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useRouter } from "expo-router";
 
 import { prefetchGallery } from "@/features/attachments/model/galleryListCache";
-import { closeDrawer, startNewChatGlobal } from "@/features/chat/drawer/drawer";
+import { closeDrawer, openPlansGlobal, startNewChatGlobal } from "@/features/chat/drawer/drawer";
 
 /** Where the drawer's fixed buttons go: each closes the drawer first. */
 export function useDrawerNavigation(token: string | null) {
@@ -18,6 +18,12 @@ export function useDrawerNavigation(token: string | null) {
     router.push("/settings");
   }, [router]);
 
+  // The plans page is the chat screen's: the drawer closes and the page opens over the chat.
+  const openPlans = useCallback(() => {
+    closeDrawer();
+    openPlansGlobal();
+  }, []);
+
   const openReminders = useCallback(() => {
     closeDrawer();
     router.push("/todos");
@@ -29,5 +35,5 @@ export function useDrawerNavigation(token: string | null) {
     router.push("/gallery");
   }, [router, token]);
 
-  return { newChat, openSettings, openReminders, openGallery };
+  return { newChat, openSettings, openPlans, openReminders, openGallery };
 }

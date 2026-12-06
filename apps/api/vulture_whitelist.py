@@ -56,6 +56,8 @@ follow_messages  # unused variable (app/core/settings/plans.py)
 daily_scanned_document_limit  # unused variable (app/core/settings/plans.py)
 daily_scanned_document_limit_pro  # unused variable (app/core/settings/plans.py)
 follow_messages_pro  # unused variable (app/core/settings/plans.py)
+# Mapped until a migration drops it: nothing reads it since the drawer's search went.
+search_text  # unused variable (app/models/orm/chat.py)
 chunk_index  # unused variable (app/models/orm/message_chunks.py)
 rolled_up_at  # unused variable (app/models/orm/usage.py)
 location_chosen_at  # unused variable (app/models/orm/user.py)

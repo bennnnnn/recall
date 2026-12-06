@@ -2,12 +2,9 @@ import {
   activeChatsFromGroups,
   appendArchivedChats,
   appendOlderChats,
-  defaultChatSectionCollapsed,
   drawerSectionTitleKey,
   emptyChatList,
-  isCollapsibleChatSection,
   keepLoadedPages,
-  PINNED_CHAT_SECTION,
   removeChatFromGroups,
 } from "@/features/chat/model/listSections";
 
@@ -44,14 +41,6 @@ describe("chatListSections", () => {
       updated_at: "",
     });
     expect(activeChatsFromGroups(groups).map((c) => c.id)).toEqual(["t"]);
-  });
-
-  it("pinned is not collapsible; only today starts expanded", () => {
-    expect(isCollapsibleChatSection(PINNED_CHAT_SECTION)).toBe(false);
-    expect(defaultChatSectionCollapsed("today")).toBe(false);
-    expect(defaultChatSectionCollapsed("yesterday")).toBe(true);
-    expect(defaultChatSectionCollapsed("last_7_days")).toBe(true);
-    expect(defaultChatSectionCollapsed("older")).toBe(true);
   });
 
   it("drawerSectionTitleKey maps to i18n keys", () => {

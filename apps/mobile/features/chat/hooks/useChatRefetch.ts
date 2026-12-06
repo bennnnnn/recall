@@ -35,7 +35,7 @@ type RefetchOptions = {
   notePageRead: (chatId: string) => void;
   /** A reply streams or a picture is being made: its own end brings the page. */
   turnBusy: () => boolean;
-  /** The thread is a window around a search hit, not the newest page. */
+  /** The thread is a window around a highlighted message, not the newest page. */
   hasMoreNewer: boolean;
 };
 

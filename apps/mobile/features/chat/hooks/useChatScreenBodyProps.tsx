@@ -49,7 +49,7 @@ type Params = {
     listBottomPadRef: MutableRefObject<number>;
     listScroll?: ChatListScroll;
   };
-  /** Jump to latest: from a search hit's window, the newest page first. */
+  /** Jump to latest: from a highlighted message's window, the newest page first. */
   scrollToLatest: () => void;
   messages: Message[];
   chatTitle: string | null;

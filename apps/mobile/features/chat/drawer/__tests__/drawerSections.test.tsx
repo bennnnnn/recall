@@ -1,0 +1,115 @@
+/**
+ * The drawer's date headings are plain headings (the owner, 2026-12-05): no count, no
+ * chevron, nothing to tap, and every section's chats are listed under it.
+ */
+import { render } from "@testing-library/react-native";
+
+import { DrawerChatFlashList } from "@/features/chat/drawer/DrawerChatFlashList";
+import type { DrawerChatListItem } from "@/features/chat/drawer/drawerListItems";
+import type { Chat, ChatList } from "@/lib/api";
+
+type ListProps = {
+  data: DrawerChatListItem[];
+  renderItem: (info: { item: DrawerChatListItem }) => React.ReactElement;
+  keyExtractor: (item: DrawerChatListItem) => string;
+};
+
+jest.mock("@shopify/flash-list", () => {
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    FlashList: ({ data, renderItem, keyExtractor }: ListProps) => (
+      <View>{data.map((item) => <View key={keyExtractor(item)}>{renderItem({ item })}</View>)}</View>
+    ),
+  };
+});
+jest.mock("@/lib/api", () => ({}));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
+
+const chat = (id: string, extra: Partial<Chat> = {}): Chat =>
+  ({ id, title: `Title ${id}`, model: "auto", pinned: false, archived: false,
+    created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", ...extra }) as Chat;
+
+const groups: ChatList = {
+  pinned: [chat("p", { pinned: true })],
+  today: [chat("t1"), chat("t2")],
+  yesterday: [chat("y")],
+  last_7_days: [chat("w")],
+  this_month: [chat("m")],
+  older: [chat("o1"), chat("o2"), chat("o3")],
+  archived: [chat("a", { archived: true })],
+};
+
+const noop = () => undefined;
+
+type Overrides = Partial<React.ComponentProps<typeof DrawerChatFlashList>>;
+
+async function drawer(overrides: Overrides = {}) {
+  return render(
+    <DrawerChatFlashList
+      groups={groups}
+      activeChatCount={9}
+      loading={false}
+      error={false}
+      onOpenChat={noop}
+      onShowRowMenu={noop}
+      listHeader={<></>}
+      contentPaddingTop={0}
+      contentPaddingBottom={0}
+      refreshing={false}
+      onRefresh={noop}
+      {...overrides}
+    />,
+  );
+}
+
+it("shows each section's title as a plain heading, with no count and no chevron", async () => {
+  const view = await drawer();
+
+  const headings = view.getAllByRole("header").map((heading) => heading.props.children);
+  expect(headings).toEqual([
+    "drawer.pinned",
+    "drawer.today",
+    "drawer.yesterday",
+    "drawer.last_7_days",
+    "drawer.this_month",
+    "drawer.older",
+    "drawer.archived",
+  ]);
+  for (const count of ["1", "2", "3"]) expect(view.queryByText(count)).toBeNull();
+  // An icon's host view names its glyph: no chevron is drawn anywhere in the list.
+  expect(JSON.stringify(view.toJSON())).not.toMatch(/"name":"chevron-/);
+  // Nothing about a heading is tapped: no section opens or closes.
+  for (const heading of view.getAllByRole("header")) expect(heading.props.onPress).toBeUndefined();
+});
+
+it("lists every section's chats, older and archived ones included", async () => {
+  const view = await drawer();
+
+  for (const id of ["p", "t1", "y", "w", "m", "o3", "a"]) {
+    expect(view.getByText(`Title ${id}`)).toBeTruthy();
+  }
+});
+
+it("holds archived chats back until every dated page is read, so the next page loads at the end", async () => {
+  // More than one page (200) of dated chats: the list's end must be the last dated chat.
+  const older = Array.from({ length: 201 }, (_, i) => chat(`o${i}`));
+  const paged: ChatList = { ...groups, older, next_cursor: "after-o200",
+    archived: [chat("a", { archived: true }), chat("b", { archived: true })], archived_next_cursor: "after-b" };
+  const loadOlder = jest.fn();
+  const view = await drawer({ groups: paged, activeChatCount: 207, onLoadOlderChats: loadOlder,
+    onLoadMoreArchived: noop });
+
+  expect(view.getByText("Title o200")).toBeTruthy();
+  expect(view.queryByText("drawer.archived")).toBeNull();
+  expect(view.queryByText("Title a")).toBeNull();
+  expect(view.queryByRole("button", { name: "drawer.archived_show_more" })).toBeNull();
+  const headings = view.getAllByRole("header").map((heading) => heading.props.children);
+  expect(headings[headings.length - 1]).toBe("drawer.older");
+
+  // The last dated page read: Archived follows the dated chats, with its own Show more.
+  const done = await drawer({ groups: { ...paged, next_cursor: null }, activeChatCount: 207,
+    onLoadMoreArchived: noop });
+  expect(done.getByText("drawer.archived")).toBeTruthy();
+  expect(done.getByText("Title b")).toBeTruthy();
+  expect(done.getByRole("button", { name: "drawer.archived_show_more" })).toBeTruthy();
+});

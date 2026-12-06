@@ -45,7 +45,7 @@ type Options = {
   /** A reply is streaming or finalizing. */
   busy: boolean;
   hasMoreOlder: boolean;
-  /** The thread is a window around an older message (a search hit), not the newest page. */
+  /** The thread is a window around an older message (a Library item's), not the newest page. */
   hasMoreNewer: boolean;
   sync: ChatPageSync | null;
   /** Reads the chat and merges it into the view, setting `sync` when it does (`silentRefetchChat`). */

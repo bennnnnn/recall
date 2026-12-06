@@ -29,7 +29,6 @@ from app.models.schemas.chats import (
     MessageOut,
     MessagePageOut,
     PinUpdate,
-    SearchResultItem,
     StreamStopRequest,
 )
 from app.models.schemas.classification import ConversationReference
@@ -70,7 +69,6 @@ __all__ = [
     "PushTokenDeleteIn",
     "PushTokenIn",
     "RefreshRequest",
-    "SearchResultItem",
     "SettingsConfirmOut",
     "StreamStopRequest",
     "UsageOut",

@@ -20,7 +20,7 @@ export type ThreadEditSource =
   | "page_refresh"
   | "older_page"
   | "newer_page"
-  /** The window around one message (a search hit). */
+  /** The window around one message (a highlighted one). */
   | "window_around"
   /** Back from a window to the newest page. */
   | "latest_page"

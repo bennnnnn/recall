@@ -28,8 +28,8 @@ export function makeConversationListStyles(theme: Theme) {
       left: 0,
       right: 0,
       zIndex: 100,
-      // Transparent so the header fade dims titles sliding under Recall's mark and
-      // search, which paint above that veil (the owner, 2026-11-11).
+      // Transparent so the header fade dims titles sliding under "Recall" and New chat,
+      // which paint above that veil (the owner, 2026-11-11).
       backgroundColor: "transparent",
     },
     header: { paddingHorizontal: Space.md, paddingBottom: Space.sm },
@@ -39,7 +39,9 @@ export function makeConversationListStyles(theme: Theme) {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.border,
     },
-    logo: { flexDirection: "row", alignItems: "center", gap: Space.xs },
+    brandBar: { flexDirection: "row", alignItems: "center", gap: Space.sm },
+    // The brand's word in the headings' face: the title role at the headings' bold.
+    wordmark: { flex: 1, ...Type.title, ...Weight.bold, color: theme.text },
     selectionHeader: {
       flexDirection: "row",
       alignItems: "center",
@@ -57,12 +59,6 @@ export function makeConversationListStyles(theme: Theme) {
       paddingVertical: 2,
     },
     selectionHeaderActionText: {
-      ...Type.secondary,
-      ...Weight.semibold,
-      color: theme.primary,
-    },
-    searchCancel: { paddingLeft: Space.xxs },
-    searchCancelText: {
       ...Type.secondary,
       ...Weight.semibold,
       color: theme.primary,
@@ -88,19 +84,6 @@ export function makeConversationListStyles(theme: Theme) {
       paddingHorizontal: Space.md,
       marginBottom: 2,
     },
-    sectionHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: Space.xs,
-      marginTop: Space.md,
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.xxs,
-    },
-    sectionCount: {
-      ...Type.meta,
-      color: theme.textTertiary,
-      marginLeft: "auto",
-    },
     footer: {
       position: "absolute",
       bottom: 0,
@@ -117,16 +100,6 @@ export function makeConversationListStyles(theme: Theme) {
     },
     // The bottom bar is solid: titles scroll under it, never show through.
     chromeBar: { backgroundColor: theme.bg },
-    headerSearch: { flex: 1 },
-    appMark: { width: 32, height: 32, borderRadius: Radius.sm },
-    headerIconBtn: {
-      marginLeft: "auto",
-      width: Space.minTouch,
-      height: Space.minTouch,
-      alignItems: "center",
-      justifyContent: "center",
-      borderRadius: Radius.full,
-    },
     accountRow: {
       flex: 1,
       flexDirection: "row",
@@ -135,6 +108,20 @@ export function makeConversationListStyles(theme: Theme) {
       minHeight: Space.minTouch,
     },
     accountName: { ...Type.body, ...Weight.semibold, color: theme.text, flexShrink: 1 },
+    // The plan beside the name: Free in the quiet control well, Pro in the accent.
+    planBadge: {
+      borderRadius: Radius.full,
+      paddingHorizontal: Space.xs,
+      paddingVertical: 2,
+    },
+    // A hairline keeps the light well visible on the light bar.
+    planBadgeFree: {
+      backgroundColor: theme.control,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: theme.border,
+    },
+    planBadgeText: { ...Type.micro },
+    planBadgeTextFree: { color: theme.textSecondary },
     newChatBtn: {
       width: Space.minTouch,
       height: Space.minTouch,

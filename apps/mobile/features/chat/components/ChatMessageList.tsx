@@ -36,7 +36,7 @@ type Props = {
   listBottomPad: number;
   hasMoreOlder: boolean;
   loadingOlder: boolean;
-  /** A window around a search hit ends before the newest message: its next page. */
+  /** A window around a highlighted message ends before the newest message: its next page. */
   newerPage?: { loading: boolean; load: () => Promise<void> } | null;
   chatLoading: boolean;
   routeChatId?: string;
