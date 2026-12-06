@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
 from app.gateways.mcp.base import TavilyBudget, ToolContext, ToolResult
@@ -34,6 +34,9 @@ from app.modules.web_search.source_tables import tables_as_rows
 from app.services.prompt_safety import wrap_untrusted
 from app.services.quota.messages import reset_on_their_clock
 from app.services.text.number_text import NUMBER_WORDS
+
+if TYPE_CHECKING:
+    from app.gateways.web_search_gateway import WebSearchHit
 
 # The tool result the model reads: a search that errored is not one that found nothing.
 _NO_RESULTS = (
@@ -152,6 +155,36 @@ class WebSearchAdapter:
             },
         }
 
+    async def _search(
+        self, query: str, args: dict[str, Any], ctx: ToolContext, *, news_today: bool, news: bool
+    ) -> list[WebSearchHit]:
+        """The turn's one search, on the same cache and per-user Tavily reservation as the
+        heuristic search path: a call the model makes never bypasses the daily cap."""
+        hits, _tried = await run_cached_search(
+            self.settings,
+            [query],
+            user=ctx.user,
+            redis=ctx.redis,
+            budget=ctx.tavily_budget,
+            # The tool is for what changes, so its pages are from the last year unless the
+            # model says the question is about the past: "who is top of the premier league
+            # table" named no time, was searched with none, and read a mid-October table
+            # (2026-11-05). The news search beside it stays for asks about now in the
+            # user's words ("latest", "right now"); it costs a second search.
+            dated=wants_dated_results(ctx.user_query),
+            # A query dated with its day (``recent`` false) keeps its general search off the
+            # year's filter, which a turn about now put back and which dropped the undated
+            # pages that forecast that day (QA walk, 2026-12-02); its news search stays.
+            recent=args.get("recent") is not False,
+            # An ask for the news itself searches news pages from the last day (today's) or
+            # week (the latest). Today's date written into the words found pages about the
+            # date: "How long until December 6, 2026?", a Belfast Christmas show and a Bay
+            # Area events calendar for "whats going on in the news today" (jordan#113,
+            # 2026-12-05), and a clickbait "US NEWS STORY" store for "the latest US news".
+            news_range=_NEWS_RANGE_TODAY if news_today else _NEWS_RANGE if news else None,
+        )
+        return hits
+
     async def invoke(self, args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         query = str(args.get("query") or "").strip()
         if not query:
@@ -172,29 +205,7 @@ class WebSearchAdapter:
             return first
         # Same cache + per-user Tavily reservation as the heuristic search path
         # — model-initiated calls must not bypass the daily cap.
-        hits, _tried = await run_cached_search(
-            self.settings,
-            [query],
-            user=ctx.user,
-            redis=ctx.redis,
-            budget=ctx.tavily_budget,
-            # The tool is for what changes, so its pages are from the last year unless the
-            # model says the question is about the past: "who is top of the premier league
-            # table" named no time, was searched with none, and read a mid-October table
-            # (2026-11-05). The news search beside it stays for asks about now in the
-            # user's words ("latest", "right now"); it costs a second search.
-            dated=wants_dated_results(user_query),
-            # A query dated with its day (``recent`` false) keeps its general search off the
-            # year's filter, which a turn about now put back and which dropped the undated
-            # pages that forecast that day (QA walk, 2026-12-02); its news search stays.
-            recent=args.get("recent") is not False,
-            # An ask for the news itself searches news pages from the last day (today's) or
-            # week (the latest). Today's date written into the words found pages about the
-            # date: "How long until December 6, 2026?", a Belfast Christmas show and a Bay
-            # Area events calendar for "whats going on in the news today" (jordan#113,
-            # 2026-12-05), and a clickbait "US NEWS STORY" store for "the latest US news".
-            news_range=_NEWS_RANGE_TODAY if news_today else _NEWS_RANGE if current_news else None,
-        )
+        hits = await self._search(query, args, ctx, news_today=news_today, news=current_news)
         if not hits and (refused := _not_searched(ctx.tavily_budget, ctx.user_timezone)):
             result = ToolResult(name=self.name, content=refused)
             ctx.first_results[self.name] = result
