@@ -23,10 +23,12 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
+from redis.exceptions import RedisError
 
 from app.core.aio import settled_result
 from app.core.config import Settings
 from app.core.redis import get_redis_client
+from app.exceptions import RedisUnavailableError
 from app.modules.billing import is_paid
 from app.modules.billing.entitlements import can_use
 from app.modules.chat.decision.referent_read import ask_read, chat_before
@@ -113,9 +115,13 @@ async def paint_what_the_read_asks(ctx: StreamContext, settings: Settings) -> No
     line = ctx.user_message_content or ""
     prompt, label = await _painting_prompt(settings, line, ctx.recent_messages or [])
     language = line_language(line, user.locale)
+    try:
+        refusal = await not_now(settings, user, get_redis_client())
+    except (RedisUnavailableError, RedisError):
+        # The day's pictures or the spend can't be read: no painting, the reply as before.
+        return
     # A painting above the reply, never a looked-up photo beside it.
     ctx.no_answer_photo = True
-    refusal = await not_now(settings, user, get_redis_client())
     if refusal is not None:
         note_prompt_rule("read.paints_not_now")
         ctx.reply_picture = ReplyPicture.refused(label, refusal, language, paid=is_paid(user))

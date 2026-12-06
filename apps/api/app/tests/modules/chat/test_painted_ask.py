@@ -247,3 +247,21 @@ async def test_the_reply_path_paints_only_a_reply_still_to_write(
     ]  # fmt: skip
     assert tokens
     assert painted == ([] if instant else [ctx])
+
+
+async def test_an_outage_paints_nothing_and_leaves_the_reply_alone() -> None:
+    """The day's pictures or the spend can't be read: no painting, no note, the reply as
+    before (``test_spend_cap_outages``)."""
+    from app.exceptions import RedisUnavailableError
+
+    ctx = _ctx("hazme un dibujo de un gato astronauta", _read("everyday", "image"))
+    before = list(ctx.prompt_messages)
+    with (
+        patch.object(painted_ask, "ask_read", AsyncMock(return_value=None)),
+        patch.object(painted_ask, "not_now", AsyncMock(side_effect=RedisUnavailableError())),
+        patch.object(painted_ask, "can_use", lambda *_a: True),
+        patch.object(painted_ask, "get_redis_client", lambda: object()),
+    ):
+        await painted_ask.paint_what_the_read_asks(cast(StreamContext, ctx), Settings())
+    assert ctx.reply_picture is None and not ctx.no_answer_photo
+    assert ctx.prompt_messages == before
