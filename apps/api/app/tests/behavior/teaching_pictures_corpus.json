@@ -103,7 +103,7 @@
   },
   {
    "id": "diff-chain",
-   "prompt": "Differentiate y = (3x² − 1)^5",
+   "prompt": "Find dy/dx if y = √(4x³ + 7)",
    "draw": false
   },
   {

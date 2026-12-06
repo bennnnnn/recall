@@ -4,8 +4,10 @@ Owner decision (2026-11-14): the reply model decides what a picture shows; the s
 checks every item and computes every coordinate; an item that fails its check is left out,
 never drawn wrong. On a maths turn asking to see a picture the reply gets maths' contract
 (a ```draw block in a closed vocabulary) beside the message. The block never reaches the
-phone (``draw_stream``). Finalize draws under the reply one picture of each kind (a figure,
-a graph), each the first description of its kind that checks (``SubjectFigure.described``),
+phone (``draw_stream``). Finalize draws one picture of each kind (a figure, a graph), each
+the first description of its kind that checks (``SubjectFigure.described``), under the
+empty heading the reply gave that kind ("### Graph" over "---", ``picture_section``) or
+else under the reply,
 in place of the figure read's picture of that kind (``figure_turn``) and of any sketch or
 Mermaid diagram the reply drew for it; one that does not check is left out, with no note. A reply that was not asked for one, or whose read says
 the message asks to see no maths picture, keeps no block and gets no picture. Nothing here
@@ -45,7 +47,7 @@ from app.modules.chat.figure_turn import (
     solve_graphed,
 )
 from app.modules.chat.finalize.finalize_subjects import fallback_text
-from app.modules.chat.owed_picture import into_its_section
+from app.modules.chat.picture_section import into_its_section
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.turn import current_turn_reading
@@ -475,8 +477,9 @@ def _sees_a_subject_picture(ctx: StreamContext) -> bool:
 
 
 async def attach_drawing(state: FinalizeState) -> str:
-    """The reply's described picture under it, what stood in for it taken out; in a reply in
-    parts, each part's picture right after that part's answer."""
+    """The reply's described picture under the empty heading the reply gave its kind, else
+    under the reply, what stood in for it taken out; in a reply in parts, each part's
+    picture right after that part's answer."""
     ctx = state.ctx
     text, written = without_draw_blocks(state.text)
     if ctx.drawing is not None or _sees_a_subject_picture(ctx):
@@ -523,8 +526,8 @@ async def attach_drawing(state: FinalizeState) -> str:
     else:
         text = text.rstrip()
         pictures = "\n\n".join(fences)
-        # Under the heading the reply gave its picture, when the description left it empty.
-        placed = into_its_section(text, pictures)
+        # Each under the heading the reply gave its kind, when the description left it empty.
+        placed = into_its_section(text, fences)
         text = placed or (f"{text}\n\n{pictures}\n" if text else f"{pictures}\n")
     # Beside the pictures, what stood in for them goes: a sketch, a Mermaid diagram, a
     # solve's graph of a curve the checked graph draws (round 3's c009 showed both). A
