@@ -80,7 +80,10 @@ class Asks:
         return cls(
             forget=forget,
             correction=is_memory_correction(lines),
-            remember=is_explicit_memory_command(lines) and not forget,
+            # "Remember my blood type is O+, and stop mentioning my job" still asks to keep
+            # the first: a forget beside it drops only what it names (review, #2866).
+            remember=is_explicit_memory_command(lines)
+            and (not forget or bool(remember_requests(lines))),
         )
 
 

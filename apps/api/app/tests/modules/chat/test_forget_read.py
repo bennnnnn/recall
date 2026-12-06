@@ -115,8 +115,10 @@ def _reply(answers: dict[str, float]) -> SimpleNamespace:
 @pytest.mark.parametrize(
     ("capped", "cooling", "reply", "odds"),
     [
-        (False, False, _reply({"forget": 0.93, "mute": 0.05}), 0.93),
-        (False, False, _reply({"forget": 0.02, "mute": 0.97}), 0.02),  # a mute is no forget
+        (False, False, _reply({"forget": 0.93, "mute": 0.05}), pytest.approx(0.98)),
+        # A stop-mentioning is a forget (owner, 2026-12-05).
+        (False, False, _reply({"forget": 0.02, "mute": 0.97}), pytest.approx(0.99)),
+        (False, False, _reply({"none": 0.99}), None),  # neither choice answered
         (True, False, _reply({"forget": 0.93}), None),  # past the day's spend cap
         (False, True, _reply({"forget": 0.93}), None),  # the Decider's breaker is open
         (False, False, _reply({}), None),  # no answer to the question
@@ -134,5 +136,7 @@ async def test_the_decider_call_answers_or_says_nothing(capped, cooling, reply, 
         patch("app.services.model_health.read_breakers", AsyncMock(return_value=breakers)),
         patch("app.gateways.decider_gateway.decide", decide),
     ):
-        got = await memory_odds.decider_odds(Settings(), _NIECE, [], FORGET_QUESTION, "forget")
+        got = await memory_odds.decider_odds(
+            Settings(), _NIECE, [], FORGET_QUESTION, ("forget", "mute")
+        )
     assert got == odds

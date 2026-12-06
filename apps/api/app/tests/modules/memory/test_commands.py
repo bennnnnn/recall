@@ -5,6 +5,7 @@
 import pytest
 
 from app.modules.memory.commands import (
+    asks_only_to_stop_mentioning,
     asks_to_remember,
     forget_requests,
     is_explicit_forget_command,
@@ -70,6 +71,11 @@ def test_remember_requests_name_the_fact():
         ("stop mentioning the weather again", False),
         ("don't mention the disclaimer anymore", False),
         ("never bring up politics again", False),
+        # A writing request's constraint shapes the draft (review, #2866).
+        ("Draft a reply to my landlord. Never mention my kids.", False),
+        ("Write a toast for my brother's wedding. Never mention my ex.", False),
+        # The lasting cue belongs to another sentence.
+        ("Don't mention my name. Can you explain this again?", False),
     ],
 )
 def test_stop_mentioning_is_a_forget_when_it_lasts_and_is_about_the_user(text, forget):
@@ -83,6 +89,24 @@ def test_stop_mentioning_names_the_fact_to_forget():
     assert forget_requests("stop mentioning my job") == ["my job"]
     assert forget_requests("stop using my location in answers") == ["my location in answers"]
     assert forget_requests("how do I stop mentioning my ex?") == []
+    # Only the clauses that ask to forget something of the user's name a fact (review, #2866).
+    assert forget_requests("Stop mentioning my job. Don't mention the weather again.") == ["my job"]
+    assert forget_requests("Never mention my ex again, and stop mentioning sources") == [
+        "my ex again"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "only"),
+    [
+        ("stop mentioning my job", True),
+        ("forget that I use React and stop mentioning my job", False),
+        ("forget my job", False),
+        ("Can you stop mentioning sources in your answers?", False),
+    ],
+)
+def test_a_line_that_only_asks_to_stop_mentioning_is_told_apart(text, only):
+    assert asks_only_to_stop_mentioning(text) is only
 
 
 @pytest.mark.parametrize(
@@ -192,6 +216,7 @@ _LONG_LINES = {
     "withdrawn asks": "forget i asked, ",
     "saved facts": "remember that x, ",
     "stop mentioning": "stop mentioning my job, ",
+    "lasting mentions": "don't mention my job, ",
     "resets": "forget everything, ",
     "memory off": "turn off memory now, ",
     "leads only": "and ",

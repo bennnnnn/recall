@@ -462,9 +462,18 @@ _DRINK = "User's favorite drink is mango juice"
         (
             # A forget in other words (owner, 2026-12-05): the reply says the fact is gone.
             "stop mentioning my job",
-            ChatMemoryDone(command="forget", outcome="removed", facts=("User works as a nurse",)),
+            ChatMemoryDone(
+                command="stop_mentioning", outcome="removed", facts=("User works as a nurse",)
+            ),
             ["just deleted", "User works as a nurse", "you've forgotten it"],
             ["stopped using these saved facts"],
+        ),
+        (
+            # Nothing saved is what it names: the reply still leaves it out (review, #2866).
+            "stop mentioning my typos",
+            ChatMemoryDone(command="stop_mentioning", outcome="nothing"),
+            ["won't bring it up again", "nothing was deleted"],
+            ["isn't in their memory and won't be kept"],
         ),
         (
             "Forget that I live in Paris",

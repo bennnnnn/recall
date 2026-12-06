@@ -62,7 +62,7 @@ async def lock_memory_enabled(session: AsyncSession, user_id: UUID) -> bool:
 
 
 def _revived(fact: Memory, write: MemoryFactWrite, facts: list[Memory], cap: int) -> bool | None:
-    """Whether the user's own "remember …" (or hand edit) brings back a fact recheck muted.
+    """Whether the user's own "remember …" (chat or instruct) brings back a muted fact.
 
     The Memory page shows no muted fact and has no Unmute (owner, 2026-12-05), so the user
     saying it again is the way back: it is used again, unless memory is full (None). A fact

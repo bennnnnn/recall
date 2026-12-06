@@ -905,7 +905,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   React Native") or someone else's ("my sister lives in Nairobi"). "Stop mentioning my job" /
   "don't bring up my divorce again" is a forget: it **deletes** the fact the same way, its
   past-chat snippets with it (owner, 2026-12-05: memory keeps nothing the user asked it to stop
-  using), and nothing new is saved from the line. "Forget
+  using), and nothing new is saved from the line. Only the user's own thing, said to last,
+  counts: "stop mentioning sources in your answers" asks for a style, and "Draft a reply to my
+  landlord. Never mention my kids." shapes the draft; one that names nothing saved only leaves
+  the thing out of the replies and cuts no earlier line off (review, #2866). "Forget
   everything you know about me" and "stop remembering things about me" get a one-line reply
   pointing to Settings → Memory: chat changes no setting but the theme. A forget is done
   before the reply (`modules/memory/chat_command.py`: the memory model names the facts, the

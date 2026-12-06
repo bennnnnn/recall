@@ -172,7 +172,7 @@ LOOKALIKE_HINTS = {
     # "I always forget my keys" and "how do I forget a bad memory?" remove no saved fact.
     "forget lookalike": "memory_forget",
     # "How do I stop mentioning my ex in every conversation?" asks for advice.
-    "mute lookalike": "memory_forget",
+    "mute lookalike": "memory_stop_mentioning",
     # "The best restaurants in Addis Ababa" names its place: no location from the phone.
     "places lookalike": "near_user",
     # "go ahead and make me a plan to learn Spanish", "shell out money": an English word that

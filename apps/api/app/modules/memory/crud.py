@@ -18,7 +18,7 @@ from app.gateways import embedding_gateway
 from app.models.orm import Memory
 from app.modules.memory import cache, locks
 from app.modules.memory import repository as memories_repo
-from app.modules.memory.ops import normalize_memory_text
+from app.modules.memory.ops import is_active_memory, normalize_memory_text
 from app.modules.memory.text import embedding_text_hash, strip_memory_as_of
 
 logger = logging.getLogger(__name__)
@@ -75,13 +75,15 @@ async def update_memory(
     memory_id: UUID,
     text: str,
 ) -> Memory | None:
-    """The user's own edit of one fact's words, re-embedded when the embedding answers."""
+    """The user's own edit of one fact's words, re-embedded when the embedding answers.
+    None (404) for a fact not in use: the page shows no other, and an edit would leave it
+    hidden (a page left open while recheck muted it, review #2866)."""
     clean = normalize_memory_text(strip_memory_as_of(text))
     if not clean:
         raise MemoryEmptyTextError()
     async with _write_locked(user_id):
         memory = await memories_repo.get_by_id(session, user_id, memory_id)
-        if memory is None:
+        if memory is None or not is_active_memory(memory):
             return None
         # End the read before the embedding call (a provider round trip); the write
         # lock keeps the row as read until the writes below.

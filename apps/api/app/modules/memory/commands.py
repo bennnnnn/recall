@@ -11,8 +11,11 @@ and only count at the start of a clause, after nothing but "please", "can you" o
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from itertools import islice, pairwise
 from typing import Literal
+
+from app.modules.turn_reading.writing_kind import writing_ask_start
 
 MemoryReset = Literal["clear", "off"]
 # What the post-turn memory pass does with a chat line: save, delete or update a fact.
@@ -245,6 +248,8 @@ _LEAD_WORDS = _CONNECTIVES | {word for lead in _POLITE_LEADS for word in lead}
 # A word as ``str.split`` cuts one (``\s`` is ``str.isspace``).
 _WORD = re.compile(r"\S+")
 _PHRASE_END = re.compile(r"[.!?;,\n]")
+# Where a sentence ends: a "stop mentioning" cue ("again") counts only in its own.
+_SENTENCE_END = re.compile(r"[.!?;\n]")
 # "Forget about the previous question" drops a turn, not a saved fact.
 _CHAT_PARTS = frozenset(
     {
@@ -278,7 +283,6 @@ _CHAT_PART_LEADS = frozenset(
         "whole",
     }
 )
-_DRAFT_SCOPE_WORDS = 8
 
 
 # Words that name taking something away, in any clause: "ok. also forget the thing about my
@@ -338,33 +342,75 @@ def is_explicit_forget_command(text: str) -> bool:
 def _asks_to_stop_mentioning(lowered: str) -> bool:
     """True for "stop mentioning my job" (``lowered`` by ``_fold_quotes``): a forget of
     something of the user's, said to last."""
-    lasting = any(_has_phrase(lowered, cue) for cue in _STOP_MENTIONING_LASTING)
-    for marker in _STOP_MENTIONING_MARKERS:
+    return bool(_stop_mentioning_names(lowered, lowered))
+
+
+def asks_only_to_stop_mentioning(text: str) -> bool:
+    """A "stop mentioning my job" line that says no "forget …" too: when no saved fact is
+    what it names, it still asks the replies to leave the thing out, and drops nothing
+    the chat said before it (review, #2866)."""
+    lowered = _fold_quotes(text)
+    return _asks_to_stop_mentioning(lowered) and not _named_after(
+        text, _FORGET_MARKERS, forget=True
+    )
+
+
+def _stop_mentioning_names(lowered: str, source: str) -> list[str]:
+    """What each accepted "stop mentioning my …" clause names, sliced from ``source``.
+
+    A clause is accepted when its object is the user's own ("my …") and it says it lasts:
+    an ongoing marker ("stop mentioning", "never bring up") or a lasting cue in its own
+    sentence ("don't mention my name again"; "Don't mention my name. Explain this again?"
+    is not). A message that asks for something written ("Draft a reply to my landlord.
+    Never mention my kids.") shapes the draft, and forgets nothing."""
+    words = {word.strip(".,!?;:\"'()") for word in lowered.split()}
+    if _DRAFT_WORDS.intersection(words) or writing_ask_start(" ".join(lowered.split())) is not None:
+        return []
+    # Where each sentence ends, found once: a 32k line is read in linear time.
+    ends = [match.start() for match in _SENTENCE_END.finditer(lowered)]
+    lasting: dict[int, bool] = {}
+    named: list[str] = []
+    for marker in sorted(_STOP_MENTIONING_MARKERS, key=len, reverse=True):
         for index in _marker_positions(lowered, marker):
             if not _is_command_at(lowered, marker, index):
                 continue
-            words = [
-                word.strip(".,!?;:")
-                for word in _words_from(lowered, index + len(marker), _DRAFT_SCOPE_WORDS)
-            ]
-            if _DRAFT_WORDS.intersection(words):
+            start = index + len(marker)
+            if marker.endswith(" my"):
+                start -= len("my")
+            elif _words_from(lowered, start, 1) != ["my"]:
                 continue
-            mine = marker.endswith(" my") or words[:1] == ["my"]
-            if mine and (lasting or marker in _STOP_MENTIONING_ONGOING):
-                return True
-    return False
+            if marker not in _STOP_MENTIONING_ONGOING and not _lasts(lowered, ends, index, lasting):
+                continue
+            cut = _PHRASE_END.search(source, start)
+            phrase = source[start : cut.start() if cut else len(source)].strip()
+            if phrase and all(phrase not in seen and seen not in phrase for seen in named):
+                named.append(phrase)
+    return named
+
+
+def _lasts(lowered: str, ends: list[int], index: int, seen: dict[int, bool]) -> bool:
+    """Whether the sentence the marker at ``index`` stands in says it lasts ("again"); each
+    sentence is read once (``seen``, by its number)."""
+    after = bisect_left(ends, index)
+    if after not in seen:
+        start = ends[after - 1] + 1 if after else 0
+        end = ends[after] if after < len(ends) else len(lowered)
+        sentence = lowered[start:end]
+        seen[after] = any(_has_phrase(sentence, cue) for cue in _STOP_MENTIONING_LASTING)
+    return seen[after]
 
 
 def forget_requests(text: str) -> list[str]:
     """What each "forget …" instruction names: "forget that I use React" → "I use React",
     "stop mentioning my job" → "my job"."""
     named = _named_after(text, _FORGET_MARKERS, forget=True)
-    if _asks_to_stop_mentioning(_fold_quotes(text)):
-        named.extend(
-            phrase
-            for phrase in _named_after(text, _STOP_MENTIONING_MARKERS, forget=False)
-            if all(phrase not in seen and seen not in phrase for seen in named)
-        )
+    lowered = _fold_quotes(text)
+    source = text if len(text) == len(lowered) else lowered
+    named.extend(
+        phrase
+        for phrase in _stop_mentioning_names(lowered, source)
+        if all(phrase not in seen and seen not in phrase for seen in named)
+    )
     return named
 
 

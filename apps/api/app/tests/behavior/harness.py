@@ -204,10 +204,11 @@ HINTS: dict[str, str] = {
     "broad_self": pc.BROAD_SELF_ANSWER_HINT,
     # What Recall does after the reply with a remember or correction line.
     **{f"memory_{command}": note for command, note in prompt_memory.MEMORY_COMMAND_NOTES.items()},
-    # A forget ("stop mentioning my job" included) is done before the reply; the harness's
-    # store is empty, so its note says nothing saved matched
-    # (``prompt_memory.memory_done_note``).
+    # A forget is done before the reply; the harness's store is empty, so its note says
+    # nothing saved matched (``prompt_memory.memory_done_note``), and a "stop mentioning my
+    # job" that matched nothing says the reply leaves it out.
     "memory_forget": prompt_memory.MEMORY_FORGET_NOTHING_NOTE,
+    "memory_stop_mentioning": prompt_memory.MEMORY_STOP_MENTIONING_NOTHING_NOTE,
 }
 
 USER_NAME = "Bini"

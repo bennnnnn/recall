@@ -156,3 +156,18 @@ async def test_the_memory_model_reads_no_private_fact_the_switch_keeps_out(
     # Every fact stays nameable: "forget my allergy" still finds the row.
     assert set(snapshot.existing_facts.values()) == {row.text for row in _ROWS}
     assert snapshot.include_sensitive is sensitive
+
+
+@pytest.mark.parametrize(
+    ("lines", "forget", "remember"),
+    [
+        # A forget beside a "remember …" drops only what it names (review, #2866).
+        ("remember that my blood type is O+, and stop mentioning my job again", True, True),
+        ("stop mentioning my job", True, False),
+        ("forget my job", True, False),
+        ("remember I like tea", False, True),
+    ],
+)
+def test_a_forget_beside_a_remember_keeps_the_remember(lines, forget, remember):
+    asks = Asks.of(lines)
+    assert (asks.forget, asks.remember) == (forget, remember)

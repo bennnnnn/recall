@@ -136,7 +136,7 @@ async def test_stop_mentioning_deletes_the_fact_as_a_forget_does(model):
     with _memory([_row(_JOB), _row(_REACT)], model=model) as (applied, _):
         done = await _run("stop mentioning my job", said_at=_SAID_AT)
     assert done is not None
-    assert (done.command, done.outcome, done.facts) == ("forget", "removed", (_JOB,))
+    assert (done.command, done.outcome, done.facts) == ("stop_mentioning", "removed", (_JOB,))
     kwargs = applied.await_args.kwargs
     assert [(write.op, write.match_text) for write in kwargs["writes"]] == [("delete", _JOB)]
     # As a forget: a hand edit, cut off just before its own line.
@@ -150,7 +150,7 @@ async def test_stop_mentioning_with_no_model_deletes_what_its_words_name():
     with _memory([_row(dog), _row(_JOB)], model=None) as (applied, _):
         done = await _run("stop mentioning my dog Max")
     assert done is not None
-    assert (done.command, done.outcome, done.facts) == ("forget", "removed", (dog,))
+    assert (done.command, done.outcome, done.facts) == ("stop_mentioning", "removed", (dog,))
     writes = applied.await_args.kwargs["writes"]
     assert [(write.op, write.match_text) for write in writes] == [("delete", dog)]
 
@@ -268,8 +268,8 @@ async def test_a_forget_stamps_the_edit_just_before_its_own_line():
         ("forget that I live in Paris", _SAID_AT, _CUTOFF),
         # The line's time unknown: the edit is stamped now.
         ("forget that I live in Paris", None, None),
-        # "Stop mentioning …" is a forget: one that finds nothing cuts off as one does.
-        ("stop mentioning my car", _SAID_AT, _CUTOFF),
+        # A "forget …" beside a "stop mentioning …" is a forget all the same.
+        ("forget that I live in Paris and stop mentioning my car", _SAID_AT, _CUTOFF),
     ],
 )
 async def test_a_forget_that_finds_nothing_still_cuts_off_the_lines_before_it(line, said_at, stamp):
@@ -305,7 +305,7 @@ async def test_a_forget_records_its_time_for_the_recall_index(line, model, comma
     ):
         done = await _run(line, command=command, said_at=_SAID_AT)
     assert done is not None
-    assert done.command == "forget"
+    assert done.command in {"forget", "stop_mentioning"}
     assert note.await_args.args[1] == _CUTOFF
 
 
@@ -316,4 +316,20 @@ async def test_an_unavailable_forget_records_nothing():
     ):
         done = await _run("forget that I use React")
     assert done is not None and done.outcome == "unavailable"
+    note.assert_not_awaited()
+
+
+async def test_a_stop_mentioning_that_names_nothing_saved_cuts_nothing_off():
+    """ "stop mentioning my typos" names no saved fact: nothing is deleted, the lines before
+    it are still read and indexed, and the reply says it will leave the thing out (review,
+    #2866)."""
+    with (
+        _memory([_row(_JOB)], model=_ops()) as (applied, _),
+        patch.object(chat_command.history_rag, "note_forget", AsyncMock()) as note,
+    ):
+        done = await _run("stop mentioning my typos", said_at=_SAID_AT)
+    assert done is not None
+    assert (done.command, done.outcome, done.facts) == ("stop_mentioning", "nothing", ())
+    applied.assert_not_awaited()
+    applied.stamped.assert_not_awaited()
     note.assert_not_awaited()

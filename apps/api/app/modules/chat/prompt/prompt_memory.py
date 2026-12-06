@@ -110,6 +110,11 @@ MEMORY_FORGET_NOTHING_NOTE = (
     '(their memory is in Settings → Memory); if it only drops a topic ("forget about it"), '
     "just move on. Never say you deleted anything."
 )
+MEMORY_STOP_MENTIONING_NOTHING_NOTE = (
+    "No saved fact is what this message asks you to stop mentioning, so nothing was deleted. "
+    "Say in a few words that you won't bring it up again, and then leave it out. Never say "
+    "you deleted anything."
+)
 MEMORY_CHANGE_UNAVAILABLE_NOTE = (
     "Recall couldn't change their saved memory just now, as asked. Say so in a few words, "
     "and that they can do it in Settings → Memory; never say it was forgotten or changed."
@@ -353,6 +358,8 @@ def memory_done_note(done: ChatMemoryDone) -> str:
     if done.outcome == "full":
         return MEMORY_FULL_NOTE
     if done.outcome == "nothing":
+        if done.command == "stop_mentioning":
+            return MEMORY_STOP_MENTIONING_NOTHING_NOTE
         return MEMORY_FORGET_NOTHING_NOTE
     facts = "; ".join(
         f'"{" ".join(fact.split())[:_FACT_CHARS]}"' for fact in done.facts[:_FACTS_SHOWN]
