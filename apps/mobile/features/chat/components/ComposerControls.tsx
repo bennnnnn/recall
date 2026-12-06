@@ -2,13 +2,14 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { useTranslation } from "react-i18next";
 
 import type { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
-import { COMPOSER_INPUT_LINE_HEIGHT } from "@/features/chat/model/composerLogic";
+import { COMPOSER_CONTROL_SIZE, COMPOSER_INPUT_LINE_HEIGHT } from "@/features/chat/model/composerLogic";
 import { MESSAGE_MAX_CHARS, messageChars } from "@/features/chat/model/messageLimit";
 import { useHomeOnScreen } from "@/features/home/model/homeOnScreen";
 import { selection as hapticSelection } from "@/lib/haptics";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 import { DYNAMIC_TYPE_MAX, Type } from "@/lib/theme/type";
+import { IconButton } from "@/ui/controls/IconButton";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 
@@ -17,7 +18,10 @@ type ComposerStyles = ReturnType<typeof makeChatComposerStyles>;
 /** The row the scan hint adds above the field, so the thread can clear it. */
 export const COMPOSER_SCAN_HINT_HEIGHT = 40;
 
-/** + opens the attach sheet; while voice is active the same slot cancels the take. */
+/**
+ * + opens the attach sheet; while voice is active the same slot cancels the take, as a filled
+ * well the size of Send across the row (owner, 2026-12-05: the X must have a background).
+ */
 export function ComposerAttachButton({
   s,
   voiceActive,
@@ -35,25 +39,32 @@ export function ComposerAttachButton({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  if (voiceActive) {
+    return (
+      <IconButton
+        testID="composer-attachment-button"
+        name="close"
+        size={IconSize.md}
+        color={theme.text}
+        well={COMPOSER_CONTROL_SIZE}
+        wellColor={theme.composerWell}
+        onPress={onPress}
+        accessibilityLabel={t("chat.voice_cancel_a11y")}
+      />
+    );
+  }
   return (
     <Pressable
       testID="composer-attachment-button"
-      style={[s.attachBtn, !voiceActive && disabled && s.controlDisabled]}
+      style={[s.attachBtn, disabled && s.controlDisabled]}
       onPress={onPress}
-      disabled={!voiceActive && disabled}
+      disabled={disabled}
       hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
       accessibilityRole="button"
-      accessibilityLabel={t(voiceActive ? "chat.voice_cancel_a11y" : "chat.attach_a11y")}
-      accessibilityState={{ disabled: !voiceActive && disabled, busy: !voiceActive && picking }}
+      accessibilityLabel={t("chat.attach_a11y")}
+      accessibilityState={{ disabled, busy: picking }}
     >
-      {voiceActive ? (
-        <Icon
-          name="close"
-          size={IconSize.md}
-          color={theme.text}
-          testID="composer-voice-cancel-icon"
-        />
-      ) : picking ? (
+      {picking ? (
         <ActivityIndicator size="small" color={theme.textTertiary} testID="composer-attachment-busy" />
       ) : (
         <Icon

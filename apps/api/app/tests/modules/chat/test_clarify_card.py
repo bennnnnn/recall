@@ -284,6 +284,8 @@ _ASKED = f"{_ASK}\n\n{_fence({'questions': [_PRIORITY, _GOAL]})}"
         {"settings_card": "```settings_proposal\n{}\n```"},
         {"reply_picture": MagicMock()},
         {"answer_photo_ids": [uuid4()]},
+        # Play is answered in kind: "Come" opening a chat got a card (2026-12-05).
+        {"play": True},
     ],
 )
 def test_the_pass_drops_the_card_on_a_turn_that_never_asks(ctx: dict[str, Any]) -> None:

@@ -1,20 +1,16 @@
-import { StyleSheet } from "react-native";
-import { render } from "@testing-library/react-native";
+import { fireEvent, render } from "@testing-library/react-native";
 
-import { COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
 import { VoiceMicButton } from "@/features/speech/components/VoiceMicButton";
-import { lightTheme } from "@/lib/theme/colors";
 
 describe("VoiceMicButton", () => {
-  it("draws the stop mark in the accent on the accent's tint", async () => {
-    const { getByTestId } = await render(
-      <VoiceMicButton size={36} recording transcribing={false} onPress={jest.fn()} />,
-    );
-
-    expect(getByTestId("voice-stop-mark").props.rx).toBe("5");
-    expect(StyleSheet.flatten(getByTestId("voice-mic-surface").props.style)).toMatchObject({
-      backgroundColor: lightTheme.primaryLight,
-      borderRadius: COMPOSER_CONTROL_SIZE / 2,
-    });
+  // During a take Send stands in the mic's row (owner, 2026-12-05): the mic only starts one.
+  it("is the mic, which starts a take", async () => {
+    const onPress = jest.fn();
+    const { getByLabelText, getByTestId } = await render(<VoiceMicButton size={36} onPress={onPress} />);
+    const button = getByLabelText("chat.voice_a11y");
+    expect(button.props.accessibilityHint).toBe("chat.voice_start_hint");
+    expect(getByTestId("voice-mic-icon").props.name).toBe("mic");
+    fireEvent.press(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
   });
 });

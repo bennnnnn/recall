@@ -177,22 +177,16 @@ describe("chatComposerLogic", () => {
       }),
     ).toBe(true);
 
-    // Mid-dictation: mic only (plus cancel), never send.
-    expect(
-      composerShowsMic({
-        voiceAvailable: true,
-        voiceRecording: true,
-        voiceTranscribing: false,
-        hasSendableContent: true,
-      }),
-    ).toBe(true);
-    expect(
-      composerShowsSend({
-        voiceRecording: true,
-        voiceTranscribing: false,
-        hasSendableContent: true,
-      }),
-    ).toBe(false);
+  });
+
+  // Mid-dictation, and while the take's words land: Send in the stop's place, never the mic.
+  it.each([
+    [true, false, false],
+    [true, false, true],
+    [false, true, false],
+  ])("a take (recording %p, transcribing %p, draft %p) shows Send, not the mic", (voiceRecording, voiceTranscribing, hasSendableContent) => {
+    expect(composerShowsMic({ voiceAvailable: true, voiceRecording, voiceTranscribing, hasSendableContent })).toBe(false);
+    expect(composerShowsSend({ voiceRecording, voiceTranscribing, hasSendableContent })).toBe(true);
   });
 
   it("computeChatLayoutMetrics holds composer-gap air only for the in-flight placeholder", () => {
