@@ -72,7 +72,7 @@ def test_saturation_warns_on_loop_lag(caplog: pytest.LogCaptureFixture) -> None:
         (30.1, 30.1, 30000.0),  # so does a long one
         (0.1, 977.0, None),  # the machine slept: the awake clock stopped, the other ran on
         (3.0, 640.0, None),  # it stalled a little, then slept: still a sleep
-        (600.1, 600.1, None),  # minutes late on both clocks: no real stall reaches that
+        (600.1, 600.1, 600000.0),  # a stall of minutes, awake throughout, reports too
     ],
 )
 def test_saturation_tick_lag_ignores_a_sleeping_machine(
@@ -80,6 +80,20 @@ def test_saturation_tick_lag_ignores_a_sleeping_machine(
 ) -> None:
     measured = saturation.tick_lag_ms((100.0, 500.0), (100.0 + awake, 500.0 + running))
     assert measured == (None if lag_ms is None else pytest.approx(lag_ms))
+
+
+def test_saturation_reads_a_clock_that_stops_in_sleep_and_one_that_runs_on() -> None:
+    # macOS's monotonic clock counts sleep and its uptime clock does not; on Linux the
+    # monotonic clock stops in a suspend and boot time counts it. Swapped, a sleep is lag.
+    assert saturation.clock_names("darwin") == ("CLOCK_UPTIME_RAW", "CLOCK_MONOTONIC")
+    assert saturation.clock_names("linux") == ("CLOCK_MONOTONIC", "CLOCK_BOOTTIME")
+    assert saturation.clock_names("win32") is None
+    import time
+
+    names = saturation.clock_names()
+    assert names is None or all(hasattr(time, name) for name in names)
+    awake, running = saturation._now()
+    assert running >= awake  # the running clock has counted at least as long
 
 
 async def test_saturation_monitor_reports_a_stall_and_not_a_sleep() -> None:

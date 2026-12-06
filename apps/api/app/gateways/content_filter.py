@@ -103,7 +103,22 @@ def is_content_filter(exc: BaseException) -> bool:
         body = _as_mapping(getattr(link, "body", None)) or _response_body(link)
         if body is not None and _names_filter(body):
             return True
-    return any(_FILTER_TEXT.search(str(link)) for link in _chain(exc))
+    return any(_FILTER_TEXT.search(_message(link)) for link in _chain(exc) if _may_filter(link))
+
+
+def _may_filter(exc: BaseException) -> bool:
+    """A filter answers with a 4xx (or, mid-stream, with no status at all); a rate limit,
+    a timeout or a server error is never read as one from its text."""
+    status = getattr(exc, "status_code", None)
+    if not isinstance(status, int):
+        return True
+    return 400 <= status < 500 and status not in (408, 429)
+
+
+def _message(exc: BaseException) -> str:
+    """The provider's message (LiteLLM's ``message``), else the error's text."""
+    message = getattr(exc, "message", None)
+    return message if isinstance(message, str) else str(exc)
 
 
 def log_filtered(alias: str, call: str, outcome: str = "") -> None:

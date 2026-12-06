@@ -16,8 +16,9 @@ from typing import Any
 
 from app.core.config import Settings
 from app.gateways import llm_spend, mock_llm, provider_call
+from app.gateways.content_filter import log_filtered
 from app.gateways.provider_call import ModelUnavailableError
-from app.gateways.stream_signals import provider_fault
+from app.gateways.stream_signals import CONTENT_FILTER, provider_fault
 from app.gateways.stream_usage import apply_usage
 
 logger = logging.getLogger(__name__)
@@ -211,6 +212,8 @@ async def complete_with_tools(
         raise
     except Exception as exc:
         cause = provider_fault(exc)
+        if cause == CONTENT_FILTER:
+            log_filtered(model_alias, "tools")
         logger.warning(
             "complete_with_tools failed alias=%s type=%s cause=%s",
             model_alias,

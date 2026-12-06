@@ -137,6 +137,15 @@ def _httpx_403(body: dict[str, Any]) -> Exception:
         ),
         (lambda: _mapped(429, '{"error":{"message":"rate limited","code":429}}'), "rate_limit"),
         (lambda: _mapped(500, '{"error":{"message":"oops","code":500}}'), "server"),
+        # The phrase in a non-4xx error's text (a reply echoed in a parse error) is no filter.
+        (
+            lambda: _mapped(500, '{"error":{"message":"bad chunk: content_policy_violation"}}'),
+            "server",
+        ),
+        (
+            lambda: _mapped(429, '{"error":{"message":"may contain inappropriate content"}}'),
+            "rate_limit",
+        ),
     ],
 )
 def test_error_bodies_map_to_fault_classes(error: Any, fault: str) -> None:
@@ -236,6 +245,52 @@ async def test_a_filtered_side_read_with_no_backup_warns_and_reports_no_error(
     assert any(
         r.levelno == logging.WARNING and "filtered" in r.getMessage() for r in caplog.records
     )
+
+
+@pytest.mark.asyncio
+async def test_a_filtered_text_completion_with_no_backup_warns_and_reports_no_error(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.gateways.text_completion import acompletion_with_fallback
+    from app.models import model_catalog
+
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    # The background fallback itself has no fallback.
+    alias = model_catalog.structured_fallback_alias()
+    with (
+        patch.object(provider_call, "acompletion", AsyncMock(side_effect=_open_filter())),
+        caplog.at_level(logging.INFO),
+    ):
+        response = await acompletion_with_fallback(
+            settings, alias, messages=[{"role": "user", "content": "hi"}], max_tokens=10
+        )
+    assert response is None
+    assert not _errors(caplog)
+    assert any("provider_content_filter" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.asyncio
+async def test_a_filtered_tool_selection_names_its_cause() -> None:
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=_open_filter())):
+        with pytest.raises(litellm_gateway.ModelUnavailableError) as raised:
+            await litellm_gateway.complete_with_tools(
+                settings=settings,
+                model_alias="free-chat",
+                messages=[{"role": "user", "content": "hi"}],
+                tools=[
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": "web_search",
+                            "description": "Search the web.",
+                            "parameters": {"type": "object", "properties": {}},
+                        },
+                    }
+                ],
+                max_tokens=64,
+            )
+    assert raised.value.cause == CONTENT_FILTER
 
 
 # ── the chat stream ────────────────────────────────────────────────────────────

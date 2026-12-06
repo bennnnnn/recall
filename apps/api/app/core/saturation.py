@@ -10,9 +10,8 @@ A machine that sleeps (a laptop lid, a suspended VM) wakes the heartbeat minutes
 with nothing stalled: the loop's clock counted the sleep (600 to 977 s "lag" from a dev
 Mac, Sentry RECALL-API-2). Each tick is timed on two clocks, one that stops while the
 machine sleeps and one that runs on; a tick whose clocks part by more than
-``SUSPEND_GAP_S`` slept, and its lag is none. A tick late by ``SUSPEND_LAG_S`` or more
-is taken for a sleep too, on any clock: no real stall reaches minutes, and a stall that
-long is a dead process the health check already restarts.
+``SUSPEND_GAP_S`` slept, and its lag is none. Lag is measured on the clock that stops,
+so a stall of any length, seconds or minutes, still reports.
 """
 
 from __future__ import annotations
@@ -34,8 +33,6 @@ _REPORT_EVERY_S = 60.0
 LAG_ALERT_MS = 250.0
 # Two clocks parting by this much over one tick: the machine slept through it.
 SUSPEND_GAP_S = 1.0
-# A tick this late is a sleep whatever the clocks say.
-SUSPEND_LAG_S = 120.0
 
 _task: asyncio.Task[None] | None = None
 
@@ -128,26 +125,25 @@ def report(max_lag_ms: float) -> dict[str, object]:
     return values
 
 
-def _awake_clock() -> float:
-    """Seconds that stop while the machine sleeps: macOS's uptime clock, Linux's
-    monotonic one (``CLOCK_BOOTTIME`` is the one that counts a suspend there)."""
-    if sys.platform == "darwin":
-        return time.clock_gettime(time.CLOCK_UPTIME_RAW)
-    return time.monotonic()
+def clock_names(platform: str = sys.platform) -> tuple[str, str] | None:
+    """The ``time`` clocks a tick is timed on: (one that stops while the machine sleeps, one
+    that runs on). macOS: uptime, then monotonic (which counts sleep there). Linux:
+    monotonic (which stops in a suspend there), then boot time. None elsewhere."""
+    if platform == "darwin":
+        return "CLOCK_UPTIME_RAW", "CLOCK_MONOTONIC"
+    if platform.startswith("linux"):
+        return "CLOCK_MONOTONIC", "CLOCK_BOOTTIME"
+    return None
 
 
-def _running_clock() -> float:
-    """Seconds that run on while the machine sleeps: macOS's monotonic clock, Linux's
-    boot time; the wall clock elsewhere."""
-    if sys.platform == "darwin":
-        return time.clock_gettime(time.CLOCK_MONOTONIC)
-    if sys.platform.startswith("linux"):
-        return time.clock_gettime(time.CLOCK_BOOTTIME)
-    return time.time()
+_CLOCK_IDS = tuple(getattr(time, name) for name in clock_names() or ())
 
 
 def _now() -> tuple[float, float]:
-    return _awake_clock(), _running_clock()
+    """(awake, running) seconds now; elsewhere the monotonic and the wall clock."""
+    if _CLOCK_IDS:
+        return time.clock_gettime(_CLOCK_IDS[0]), time.clock_gettime(_CLOCK_IDS[1])
+    return time.monotonic(), time.time()
 
 
 def tick_lag_ms(
@@ -158,7 +154,7 @@ def tick_lag_ms(
     awake = ended[0] - started[0]
     running = ended[1] - started[1]
     lag = awake - tick_s
-    if running - awake > SUSPEND_GAP_S or lag >= SUSPEND_LAG_S:
+    if running - awake > SUSPEND_GAP_S:
         return None
     return max(0.0, lag) * 1000
 
