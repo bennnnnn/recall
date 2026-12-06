@@ -784,3 +784,42 @@ def test_every_pass_reads_the_working_s_decimal_commas() -> None:
     ctx = SimpleNamespace(user=None, user_message_content=_SOFIA_17.replace("hola! ", ""))
     assert reply_writes_decimal_comma(ctx, "$c = 0,9\\,\\%$")
     assert not reply_writes_decimal_comma(ctx, "$x_{1,2} = 3$")
+
+
+@pytest.mark.parametrize(
+    ("working", "comma"),
+    [
+        # sofia's working in TeX: numbers inside \frac's braces stand alone (review of #2872).
+        ("$V = \\frac{0,5}{0,4} = 1,250\\,\\mathrm{L}$", True),
+        ("$n = \\frac{2,25}{58,44} = 0,0385$", True),
+        ("$c = 0{,}9$", True),
+        # An interval, a uniform's range, a vector, an absolute value: no decimal comma.
+        ("$t \\in [0,5]$ and $X \\sim U[0,1]$", False),
+        ("$\\langle 3,4 \\rangle$ and $|0,5|$ and $x^{1,2}$", False),
+    ],
+)
+def test_the_working_s_decimal_commas_are_read_in_tex_too(working: str, comma: bool) -> None:
+    from types import SimpleNamespace
+
+    from app.modules.chat.finalize.finalize_subjects import reply_writes_decimal_comma
+
+    ctx = SimpleNamespace(user=None, user_message_content="what volume?")
+    assert reply_writes_decimal_comma(ctx, working) is comma
+
+
+def test_the_lead_pass_is_handed_the_working_s_decimal_commas() -> None:
+    """The worked_lead pass reads the reply's text, not the question alone (review of #2872)."""
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from app.modules.chat.finalize import finalize_passes
+
+    lead = next(p for p in finalize_passes.FINALIZE_PASSES if p.name == "worked_lead")
+    ctx = SimpleNamespace(user=None, user_message_content="what mass?", worked=None)
+    state = SimpleNamespace(text="$c = 0,9\\,\\%$\n\n" + _card("m = 2,25\\,\\mathrm{g}"), ctx=ctx)
+    with (
+        patch.object(finalize_passes, "drop_guessed_lead", return_value="x") as drop,
+        patch.object(finalize_passes, "sent_a_picture", return_value=False),
+    ):
+        lead.run(state)  # type: ignore[arg-type]
+    assert drop.call_args.kwargs["decimal_comma"] is True

@@ -105,9 +105,14 @@ def writes_decimal_comma(question: str, locale: str | None) -> bool:
     return line_language(question, locale) in DECIMAL_COMMA_LANGUAGES
 
 
-# A decimal comma in a number standing alone, before one or two digits: "0,9 %", "58,44 g/mol";
-# never an index, a point or a name's locants ("x_{1,2}", "(2,3)", "2,4-dinitrophenol").
-_WORKING_DECIMAL_COMMA = re.compile(r"(?<![\w{(,.\\])\d+,\d{1,2}(?![\d}\-,])")
+# A decimal comma in a number standing alone, before one or two digits ("0,9 %", "58,44
+# g/mol", "\frac{2,25}{58,44}"), or TeX's "0{,}5"; never a script's index, a point, an
+# interval, a vector or a name's locants ("x_{1,2}", "(2,3)", "[0,5]", "\langle 3,4
+# \rangle", "2,4-dinitrophenol").
+_WORKING_DECIMAL_COMMA = re.compile(
+    r"(?<![\w(\[|⟨,.\\])(?<!_\{)(?<!\^\{)(?<!\\langle)(?<!\\langle )"
+    r"\d+,\d{1,2}(?![\d\-,])|\d\{,\}\d"
+)
 
 
 def reply_writes_decimal_comma(question: str, locale: str | None, reply: str = "") -> bool:
