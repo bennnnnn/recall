@@ -45,10 +45,7 @@ def _expression(text: str, *, antiderivative: bool) -> Any | None:
         return None
     if _WORDS.search(_MATHS_WORDS.sub(" ", plain)):
         return None
-    try:
-        return read_tex(plain)
-    except Exception:  # an option SymPy cannot read is no answer it can hold
-        return None
+    return read_tex(plain)  # None when SymPy cannot read it, as for the card's own check
 
 
 def option_holding(block: VerifiedMathBlock, options: Sequence[str]) -> int | None:
