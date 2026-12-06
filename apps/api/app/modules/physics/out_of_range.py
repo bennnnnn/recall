@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
+from app.core.config import Settings
 from app.modules.physics.binding import bind_physics_intent, bind_solved_for
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.display import GIVEN_FIGURES, plain_quantity
@@ -23,7 +24,7 @@ from app.modules.physics.solver import solve_physics
 from app.modules.physics.solvers.si import params_in_si
 from app.services.law_binding.domains import input_rule, outside_domain
 from app.services.law_binding.spec import variable_for
-from app.services.solving import ImpossibleProblemError, SolveServiceError
+from app.services.solving import ImpossibleProblemError, NoSuchCaseError, SolveServiceError
 
 
 def stated_out_of_range(text: str) -> str | None:
@@ -49,11 +50,33 @@ def result_out_of_range(text: str) -> str | None:
         return None
     try:
         solve_physics(intent)
+    except NoSuchCaseError:
+        return None
     except ImpossibleProblemError as found:
         return str(found)
     except SolveServiceError:
         return None
     return None
+
+
+def result_without_a_case(text: str, settings: Settings) -> str | None:
+    """The question's law gives a result that says its case does not happen: a negative
+    tension at the top of a vertical circle is a string gone slack (``NoSuchCaseError``).
+    That is the answer, said in words; a card of -2.90 N is none (STEM round, 2026-12-06).
+    The law is read as the readers fill it before the solve refuses it (``_readings``)."""
+    request = read_physics_request(text)
+    if request is None:
+        return None
+    for intent in _readings(request.text):
+        try:
+            solve_physics(intent)
+        except NoSuchCaseError as found:
+            return str(found)
+        except SolveServiceError:
+            continue
+    from app.modules.physics.chain_solve import chain_without_a_case
+
+    return chain_without_a_case(text, settings)
 
 
 def _readings(text: str) -> Iterator[PhysicsIntent]:

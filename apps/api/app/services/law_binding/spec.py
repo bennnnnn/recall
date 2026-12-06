@@ -135,6 +135,11 @@ class Binding:
     # work on or by a gas, friction's work, a magnification): a negative result keeps its
     # minus sign, with ``negative_detail``: "Q = -7700 J (released)" (owner, 2026-11-20).
     keeps_sign: bool = False
+    # What a negative result says happens instead, for a law with ``nonnegative`` whose
+    # negative result is a case it no longer pictures: "the string goes slack" at the top
+    # of a vertical circle (``NoSuchCaseError``). The reply says this, and no card holds
+    # the negative value.
+    negative_means: str | None = None
     # A result above this is not an answer: a floating fraction above 1 sinks.
     at_most: float | None = None
     # Expressions in the variable names that must come out positive for the

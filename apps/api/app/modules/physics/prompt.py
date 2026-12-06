@@ -49,6 +49,17 @@ def _no_answer_note(reason: str) -> str:
     )
 
 
+def _no_case_note(reason: str) -> str:
+    """The law, filled with the question's values, says the case it pictures does not happen
+    (``out_of_range.result_without_a_case``): that is the answer, and no card states the
+    impossible value."""
+    return (
+        f"Physics note: {reason} Answer with that: show the law and its value if it helps, "
+        "then say plainly what happens instead, as the answer. Write no ```worked block, no "
+        "answer card and no ```answer fence: a negative value here is no answer."
+    )
+
+
 def _sign_check_note(reason: str) -> str:
     """The question's law, filled with its values as signed, gives a result no such quantity
     takes. Its signs may only mark directions, so the reply checks them before it answers."""
@@ -207,11 +218,18 @@ def solve_or_say_why(
             return "failed", None, NoAnswer(_no_answer_note(conflict), stated=True)
     if outcome not in ("note", "failed"):
         return outcome, block, None
-    from app.modules.physics.out_of_range import result_out_of_range, stated_out_of_range
+    from app.modules.physics.out_of_range import (
+        result_out_of_range,
+        result_without_a_case,
+        stated_out_of_range,
+    )
 
     stated = stated_out_of_range(user_content)
     if stated is not None:
         return outcome, None, NoAnswer(_no_answer_note(stated), stated=True)
+    no_case = result_without_a_case(user_content, settings)
+    if no_case is not None:
+        return outcome, None, NoAnswer(_no_case_note(no_case), stated=True)
     result = result_out_of_range(user_content)
     if result is not None:
         return outcome, None, NoAnswer(_sign_check_note(result), stated=False)
