@@ -54,6 +54,7 @@ from app.modules.chat.written_numbers import (
     any_numbers,
     first_number,
     power_of,
+    reply_writes_decimal_comma,
 )
 from app.services.stem.answer_check import (
     TRAILING_DOTS,
@@ -95,6 +96,25 @@ _BOLD_LINE = re.compile(r"\*\*[^*\n]+\*\*")
 _CELSIUS_UNIT = re.compile(r"°\s*[CF]|\\circ|deg[CF]|celsius|fahrenheit", re.IGNORECASE)
 # A decimal comma between digits: "10,0 g", "25,0 °C".
 _DECIMAL_COMMA = re.compile(r"\d,\d(?!\d{2})")
+# A decimal comma a card may write bare: "0,154" (no thousands group starts with 0).
+_ZERO_COMMA = re.compile(r"(?<![\d.,])0,\d")
+# The last separator between digits: "1.234,5678" ends on its decimal comma, "1,234.5" on its
+# decimal point.
+_LAST_SEPARATOR = re.compile(r"\d([.,])\d(?!.*\d[.,]\d)")
+
+
+def writes_a_decimal_comma(body: str, comma_language: bool) -> bool:
+    """The card writes its value with a decimal comma, which no rule here reads: "M =
+    0,154 mol/L" read as thousands lost its "0," and showed 154 mol/L (sofia#17). In a reply
+    that writes decimal commas, a value whose last separator is a comma ("2,250 g",
+    "1.234,5678 J") is one too."""
+    _headers, value = answer_header_and_value(body)
+    if _ZERO_COMMA.search(value):
+        return True
+    last = _LAST_SEPARATOR.search(value)
+    return comma_language and last is not None and last.group(1) == ","
+
+
 # How the model's own card of a value (its decimal places, its unit) rounds on the turn's
 # subject; None for the rule's.
 OwnPrecision = Callable[[float, int, str], Precision | None]
@@ -141,8 +161,14 @@ def format_card_numbers(state: FinalizeState) -> str:
     # (``chemistry.sig_figs``), so the data's precision there is the rule's for every card.
     precision = data_precision(asked, verified.data_figures if verified is not None else 0)
     laid_out = getattr(state.ctx, "worked", None) is not None
+    locale = getattr(getattr(state.ctx, "user", None), "locale", None)
+    comma = reply_writes_decimal_comma(
+        question, locale if isinstance(locale, str) else None, state.text
+    )
     if verified is None or not verified.cards_keep_precision:
-        return card_numbers(text, precision, model_cards=not laid_out, own=own, checked=checked)
+        return card_numbers(
+            text, precision, model_cards=not laid_out, own=own, checked=checked, comma=comma
+        )
     # A photo read uncertainly unchecks the solver's card; it is still the solver's, and is
     # known by its numbers. The model's own card there takes its subject's rounding (``own``).
     unchecked: frozenset[str] = frozenset()
@@ -151,7 +177,9 @@ def format_card_numbers(state: FinalizeState) -> str:
         unchecked = frozenset(
             number for block in answers for number in any_numbers(block.canonical_answer or "")
         )
-    return card_numbers(text, precision, keep_checked=True, solver_numbers=unchecked, own=own)
+    return card_numbers(
+        text, precision, keep_checked=True, solver_numbers=unchecked, own=own, comma=comma
+    )
 
 
 def card_numbers(
@@ -163,6 +191,7 @@ def card_numbers(
     model_cards: bool = True,
     own: OwnPrecision | None = None,
     checked: Precision | None = None,
+    comma: bool = False,
 ) -> str:
     """``keep_checked``: a card the server checked keeps its solver's precision, and takes a
     precision the question asks for only when the working knows the value to it (a card of
@@ -172,11 +201,14 @@ def card_numbers(
     own writing, not the worked layout's (``_written_digits``). ``own``: the turn's subject's
     rounding of the model's own unchecked cards (``_subject_precision``). ``checked``: the
     precision a card the server checked takes, when the question asks none (a gas law's
-    data's figures)."""
+    data's figures). ``comma``: the reply's language writes a decimal comma; a card that
+    writes one is left as written (``writes_a_decimal_comma``)."""
     changes: list[tuple[int, int, str]] = []
     for card in answer_cards(text):
         fence = card.fence
         above, body = text[card.since_card : fence.start], card.body(text)
+        if writes_a_decimal_comma(body, comma):
+            continue
         decimals = with_asked_decimals(body, precision)
         if decimals != body:
             # An exact value keeps its form and gains the decimal asked (``card_decimals``).

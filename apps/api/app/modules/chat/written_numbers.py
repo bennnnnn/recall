@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.reply_language import line_language
+from app.services.text.md_fence_scan import without_fences
 
 # The digits of a number: thousands commas, then a decimal part.
 NUMBER_BODY = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
@@ -102,6 +103,27 @@ def writes_decimal_comma(question: str, locale: str | None) -> bool:
     """Whether the reply to ``question`` writes a decimal comma: its language's, the
     message's own when it is plainly one of the app's languages, else the app's."""
     return line_language(question, locale) in DECIMAL_COMMA_LANGUAGES
+
+
+# A decimal comma in a number standing alone, before one or two digits ("0,9 %", "58,44
+# g/mol", "\frac{2,25}{58,44}") or after a leading zero, which no thousands group has
+# ("0,250 L", "0,0385 mol"), or TeX's "0{,}5"; never a script's index, a point, an
+# interval, a set, a vector or a name's locants ("x_{1,2}", "(2,3)", "[0,5]", "\{0,1\}",
+# "\langle 3,4 \rangle", "2,4-dinitrophenol").
+_WORKING_DECIMAL_COMMA = re.compile(
+    r"(?<![\w(\[|⟨,.\\])(?<!_\{)(?<!\^\{)(?<!\\\{)(?<!\\\{-)(?<!\\lbrace)(?<!\\lbrace )"
+    r"(?<!\\langle)(?<!\\langle )"
+    r"(?:\d+,\d{1,2}|0,\d+)(?![\d\-,])|\d\{,\}\d"
+)
+
+
+def reply_writes_decimal_comma(question: str, locale: str | None, reply: str = "") -> bool:
+    """Whether a reply writes decimal commas: its language's (``writes_decimal_comma``), or
+    its own working's, whichever language the word lists miss: "necesito ayuda con
+    molaridad" names none of theirs, and its working wrote "0,9 %" (sofia#17, 2026-12-06)."""
+    if writes_decimal_comma(question, locale):
+        return True
+    return _WORKING_DECIMAL_COMMA.search(without_fences(reply, " ")) is not None
 
 
 def first_number(text: str) -> str | None:
