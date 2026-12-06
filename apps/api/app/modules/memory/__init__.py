@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from app.modules.memory.fact_quality import asks_to_keep as asks_to_keep
     from app.modules.memory.fact_quality import memory_command as memory_command
     from app.modules.memory.facts import SECTION_LABELS as SECTION_LABELS
+    from app.modules.memory.forget_asks import holding_back as holding_back
     from app.modules.memory.retrieval import MemoryLoadReport as MemoryLoadReport
     from app.modules.memory.retrieval import MemoryScope as MemoryScope
     from app.modules.memory.retrieval import get_memory_block as get_memory_block
@@ -55,6 +56,7 @@ _EXPORTS = {
     "exclude_sensitive_for_query": "text",
     "facts_for_export": "crud",
     "get_memory_block": "retrieval",
+    "holding_back": "forget_asks",
     "invalidate_memory_block": "cache",
     "is_explicit_memory_command": "commands",
     "is_food_or_diet_query": "text",

@@ -250,3 +250,32 @@ def test_a_full_memory_is_said_never_added(applied, reply):
     from app.modules.memory.instruct import instruction_reply
 
     assert instruction_reply("Added it.", proposed=len(applied), applied=applied) == reply
+
+
+@pytest.mark.asyncio
+async def test_a_forget_typed_on_the_memory_page_holds_like_a_chat_forget():
+    """ "Forget my job" on the Memory page keeps its line as a chat forget does, so a later
+    line said in passing does not learn it back; an add keeps nothing (review of #2876)."""
+    delete = MemoryFactUpdateResult(
+        ops=[MemoryFactOp(op="delete", type="fact", match_text="User likes tea", confidence=1.0)],
+        reply="Forgot it.",
+    )
+    add = MemoryFactUpdateResult(
+        ops=[MemoryFactOp(op="add", type="fact", text="User likes coffee", confidence=1.0)],
+        reply="Saved.",
+    )
+    # A cleanup that deletes ("merge my two tea facts") forgets nothing (review of #2876).
+    cases = (
+        (delete, "forget the tea", True),
+        (delete, "merge my two tea facts", False),
+        (add, "I like coffee", False),
+    )
+    for result, line, noted in cases:
+        note = AsyncMock()
+        with _patches(result=result), patch.object(instruct_service, "note_forget_ask", note):
+            await instruct_service.apply_memory_instruction(
+                Settings(), user_id=uuid4(), instruction=line
+            )
+        assert note.await_count == (1 if noted else 0)
+        if noted:
+            assert note.await_args.args[1] == line

@@ -203,6 +203,88 @@ async def test_extract_and_store_filters_confidence():
 
 
 @pytest.mark.asyncio
+async def test_a_pass_runs_its_reads_and_holds_its_forgets():
+    """The pass gives the model the user's forget lines, settles its ops, drops a passing
+    restatement, and starts and ends the holds its reads found (``pass_reads``)."""
+    from app.modules.memory.extraction_workflow import extract_and_store_memories
+    from app.modules.memory.pass_reads import ForgetChanges, Restated
+    from app.modules.memory.schemas import MemoryFactOp, MemoryFactUpdateResult
+
+    held = ("deja de mencionar mi trabajo",)
+    extraction = MemoryFactUpdateResult(
+        ops=[
+            MemoryFactOp(op="add", type="fact", text="User works night shifts", confidence=0.9),
+            MemoryFactOp(op="add", type="fact", text="User has an exam", confidence=0.9),
+        ]
+    )
+
+    async def settled(_settings, ops, **_kwargs):
+        return ops
+
+    async def restated(_settings, writes, **kwargs):
+        assert kwargs["forgotten"] == held
+        kept = [w for w in writes if "night" not in w.text]
+        return Restated(kept=kept, gone=1, news=kept)
+
+    revise = AsyncMock(return_value=extraction)
+    apply = AsyncMock()
+    note, retire = AsyncMock(), AsyncMock()
+    changes = ForgetChanges(noted=["olvida lo del banco"], retired=[held[0]])
+    _, session_locals = _memory_extraction_sessions()
+    workflow = "app.modules.memory.extraction_workflow"
+    with (
+        patch(f"{workflow}.SessionLocal", side_effect=session_locals),
+        patch(
+            f"{workflow}.users_repo.get_by_id",
+            AsyncMock(
+                return_value=MagicMock(
+                    memory_enabled=True, memory_include_sensitive=True, memory_edited_at=None
+                )
+            ),
+        ),
+        patch(
+            f"{workflow}.memories_repo.list_for_user",
+            AsyncMock(
+                return_value=[
+                    SimpleNamespace(
+                        id=uuid4(),
+                        type="fact",
+                        topic="notes",
+                        text="User likes tea",
+                        last_confirmed_at=None,
+                        slot=None,
+                        status="active",
+                        sensitivity="normal",
+                        importance=0.5,
+                    )
+                ]
+            ),
+        ),
+        patch(f"{workflow}.forget_asks", AsyncMock(return_value=held)),
+        patch(f"{workflow}.memory_llm.revise_memory_facts", revise),
+        patch(f"{workflow}.settled_ops", AsyncMock(side_effect=settled)) as settle,
+        patch(f"{workflow}.without_restated", AsyncMock(side_effect=restated)),
+        patch(f"{workflow}.forget_changes", AsyncMock(return_value=changes)) as reads,
+        patch(f"{workflow}.note_forget_ask", note),
+        patch(f"{workflow}.retire_forget_ask", retire),
+        patch(f"{workflow}.apply_memory_facts", apply),
+    ):
+        await extract_and_store_memories(
+            Settings(),
+            user_id=uuid4(),
+            chat_id=uuid4(),
+            transcript="tengo examen y mañana entro de noche otra vez",
+        )
+    assert revise.await_args.kwargs["forgotten"] == held
+    settle.assert_awaited_once()
+    assert [w.text for w in apply.await_args.kwargs["writes"]] == ["User has an exam"]
+    # Only the news may end a hold.
+    assert [w.text for w in reads.await_args.args[2]] == ["User has an exam"]
+    assert note.await_args.args[1] == "olvida lo del banco"
+    assert retire.await_args.args[1] == held[0]
+
+
+@pytest.mark.asyncio
 async def test_extract_and_store_swallows_exception():
     from app.modules.memory.extraction_workflow import extract_and_store_memories
 
