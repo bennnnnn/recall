@@ -116,6 +116,10 @@ def _plainly(text: str) -> str | None:
     return code if other >= _LATIN_WORDS and not english_words else None
 
 
+def _words_in(text: str) -> int:
+    return len(_WORD.findall(without_fences(text, " ")))
+
+
 def _names_a_language(*texts: str | None) -> bool:
     return any(
         isinstance(text, str) and _LANGUAGE_NAME.search(unify_devanagari(text)) for text in texts
@@ -139,7 +143,21 @@ def message_reply_language(
         return None
     if _names_a_language(query, *earlier):
         return None
-    return _plainly(query)
+    found = _plainly(query)
+    if found is not None and earlier and _words_in(query) <= _SHORT_WORDS:
+        # "yes" after a Spanish line: a word or two any chat uses is no language of its own,
+        # and the conversation's holds (sofia#150 got English).
+        return None if _another_language(earlier[-1], found) else found
+    return found
+
+
+def _another_language(text: str, code: str) -> bool:
+    """``text`` is plainly in a language other than ``code``, or, for English, writes marks or
+    words English does not ("me piden preparar … una solución")."""
+    found = _plainly(text)
+    if found is not None:
+        return found != code
+    return code == "en" and bool(_NOT_ENGLISH_MARK.search(text) or language_evidence(text))
 
 
 def reply_language_hint(

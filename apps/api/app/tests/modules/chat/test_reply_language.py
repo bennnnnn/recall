@@ -124,3 +124,34 @@ def test_other_custom_instructions_leave_the_note() -> None:
 def test_a_language_word_as_an_adjective_names_no_language(earlier: str) -> None:
     prior = [("user", earlier), ("assistant", "Here you go.")]
     assert reply_language_hint("Teach me how to improve recall", prior, "en", None)
+
+
+# Round 2 (2026-12-06): an English app, a Spanish chat. "yes" after a Spanish problem got the
+# English note and an English reply (sofia#150).
+_SPANISH_PROBLEM = (
+    "check my work porfa: me piden preparar 500 mL de una solución 0,5 M de glucosa "
+    "(180 g/mol), he calculado 45 g, está bien?"
+)
+
+
+@pytest.mark.parametrize("query", ["yes", "thanks", "ok thanks", "yes please"])
+def test_a_short_line_after_another_language_gets_no_app_language_note(query: str) -> None:
+    prior = [("user", _SPANISH_PROBLEM), ("assistant", "Sí, está bien. ¿Quieres otro?")]
+    assert reply_language_hint(query, prior, "en", None) is None
+
+
+@pytest.mark.parametrize("query", ["yes", "thanks"])
+def test_a_short_line_after_the_app_s_language_keeps_the_note(query: str) -> None:
+    prior = [("user", "What is the derivative of x^2?"), ("assistant", "It is 2x.")]
+    assert reply_language_hint(query, prior, "en", None)
+
+
+def test_a_short_first_line_keeps_the_note() -> None:
+    assert reply_language_hint("thanks", [], "en", None)
+
+
+def test_a_full_english_line_after_spanish_keeps_the_note() -> None:
+    """Only a word or two is the chat's: a whole English question is English."""
+    prior = [("user", _SPANISH_PROBLEM), ("assistant", "Sí, está bien.")]
+    query = "What is the molar mass of glucose and how do you work it out?"
+    assert reply_language_hint(query, prior, "en", None)

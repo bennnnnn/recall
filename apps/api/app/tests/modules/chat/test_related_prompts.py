@@ -1431,3 +1431,23 @@ def test_a_subscripted_symbol_is_typeset_as_the_phone_draws_it(candidate: str, s
     assert accepted_questions("A car speeds up to 20 m/s in 8 s, what is a?", [candidate]) == [
         shown
     ]
+
+
+async def test_the_questions_are_asked_in_the_chat_s_language_last() -> None:
+    """sofia#112-#114 (2026-12-06): a Spanish pH problem got "What if HCl was 0.1 M?", and the
+    tapped chip turned the next reply English. The call says the chat's language last."""
+    question = (
+        "ey! pregunta de mi examen: el pH de una solución de HCl 0,01 M y el de NaOH 0,001 M. "
+        "son 2 y 11?"
+    )
+    answer = "**Datos**\n$C_{HCl} = 0,01\\,\\mathrm{M}$\n\n**Respuesta**\n\npH = 2 y pH = 11."
+    with patch(
+        "app.modules.chat.related.related_prompts.complete_structured",
+        new_callable=AsyncMock,
+    ) as complete:
+        complete.return_value = RelatedQuestions(questions=[])
+        await generate_related_questions(Settings(), question, answer)
+    call = complete.await_args
+    assert call is not None
+    sent = call.kwargs["messages"][-1]["content"]
+    assert sent.endswith(related_prompts._SAME_LANGUAGE)

@@ -17,11 +17,13 @@ def locale_display_name(locale: str | None) -> str:
 # The 590-turn live test (2026-12-03): an English chemistry reply went on in Chinese after its
 # first sentence (aisha#80, smart-chat), and lines for a card to English-speaking neighbours,
 # explained in Spanish for a mother-in-law to forward, were translated into Spanish with the
-# explanation (daniel#157).
+# explanation (daniel#157). Round 2 (2026-12-06): a Spanish chat's "yes", "Lol" and "Bet" were
+# each answered in English (sofia#150, #69, #163).
 REPLY_LANGUAGE_ORDER = (
     "A reply language in their custom instructions wins. Otherwise use the language of "
-    "their latest message; one with no language of its own (a number, 'ok', code, a photo) "
-    "keeps the language of their message before it. A saved memory, an earlier chat or an "
+    "their latest message; one with no language of its own (a number, 'ok', code, a photo), "
+    "or a word or two any chat uses ('yes', 'lol', a greeting, a tapped suggestion), keeps "
+    "the language the conversation is in. A saved memory, an earlier chat or an "
     "earlier reply never sets it. Write the whole reply in it, never switching partway; "
     "words to be said or read in another language (a translation, a phrase to learn, lines "
     "for someone else) stay in that language."

@@ -70,6 +70,15 @@ class RelatedQuestions(BaseModel):
     questions: list[str] = Field(default_factory=list, max_length=2 * MAX_QUESTIONS)
 
 
+# Told only "in the language they wrote in", a Spanish worked problem got English questions,
+# and a tapped one turned the next reply English (sofia#112-#114, 2026-12-06): the examples
+# above are English, and a worked reply is mostly maths. Said last, beside what it reads.
+_SAME_LANGUAGE = (
+    "Write every question in the language the user writes in this chat (Spanish questions "
+    "in a Spanish chat), whatever language these instructions and examples are in."
+)
+
+
 async def generate_related_questions(
     settings: Settings,
     question: str,
@@ -121,6 +130,7 @@ async def generate_related_questions(
         lines.append(
             f"Already asked or suggested in this chat (never again, even reworded):\n{listed}"
         )
+    lines.append(_SAME_LANGUAGE)
     messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": "\n\n".join(lines)},
