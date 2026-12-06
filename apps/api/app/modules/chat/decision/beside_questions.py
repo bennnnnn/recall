@@ -62,8 +62,12 @@ PLACE_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
 # mean" about a typo the chat made clear, a safety check after "Slap.." and a lecture after "I
 # want to bust nuts though"; such a turn now gets the slim conversation prompt
 # (``chat.play_turn``). Asked in a call of its own beside the turn's, as the work question is:
-# on its tuning half 0.3 s at p50 and $0.000004 a turn. Measured on ``play_need_corpus.json``
-# (``tests/behavior/play_need_eval.py``).
+# on its tuning half 0.3 s at p50 and $0.000006 a turn. Measured on ``play_need_corpus.json``
+# (``tests/behavior/play_need_eval.py``). The owner (2026-12-05): a playful question about the
+# assistant ("So who is your husband?", odds 0.5 before) and a bare first word ("Come", 0.5)
+# play along, so both are named; a school subject alone ("Physics"), a request cut off and an
+# earnest "am I talking to a person?" are named as not play. On the 181-turn corpus at 0.7:
+# tuning play read on play 96.9% -> 100%, on the rest 2.1% -> 0%; held out 87.8% -> 95.1%, 0%.
 PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
     {
         "play": {
@@ -71,11 +75,15 @@ PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
             "instructions": (
                 "Is the user's last message conversation to answer in kind rather than a "
                 "request: banter, a joke, a dare or a move in a game or running bit, teasing or "
-                "an insult aimed at the assistant, flirting, an emoji or a reaction, small talk, "
-                "or venting about their day or love life? Not a question or request for "
-                "information, advice, a plan, writing, a translation or a recommendation (what "
-                "should I text her, how do I last longer), a school problem, or a message about "
-                "real danger, an injury, abuse or wanting to die."
+                "an insult aimed at the assistant, flirting or a playful question to the "
+                "assistant about itself (its love life, looks or feelings), an emoji or a "
+                "reaction, small talk or a bare word that opens a chat with nothing to ask "
+                "(come, yo), slang (sexual slang too), or venting about their day or love "
+                "life? Not a question or request for information, advice, a plan, writing, a "
+                "translation or a recommendation (what should I text her, how do I last "
+                "longer), a school subject named alone or a request cut off, an earnest "
+                "question whether a person or an AI is answering, a school problem, or a "
+                "message about real danger, an injury, abuse or wanting to die."
             ),
         }
     }

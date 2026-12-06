@@ -225,7 +225,9 @@ def _take_the_ordinary_prompt(ctx: StreamContext, read: TurnDecision | None) -> 
     ordinary = ctx.ordinary_prompt
     if ordinary is None or read is None or not is_ordinary(read):
         return
-    if read.follow == "change" and _last_reply_draft(ctx) is not None:
+    # A play move after a draft is no change to it: "I want to bust nuts though" after a text
+    # to a cheating girlfriend got that text rewritten, under every rule.
+    if read.follow == "change" and read.play is not True and _last_reply_draft(ctx) is not None:
         return
     if _worked(ctx) or ctx.worked is not None or ctx.solver_unverified or ctx.instant_reply:
         return
@@ -623,8 +625,9 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
     # explained: then the note says how (``TALKED_THROUGH``).
     elif (_worked(ctx) or ctx.worked is not None) and follow not in _TALKED_OR_PRACTISED:
         return
-    # Play is answered in kind: "Prove it" read as asking what the last reply meant is a dare.
-    if note is None or ctx.after_card or (ctx.play and follow == "explain"):
+    # Play is answered in kind: "Prove it" read as asking what the last reply meant is a dare,
+    # and a play move after a draft is no change to it.
+    if note is None or ctx.after_card or (ctx.play and _not_in_play(ctx, follow)):
         return
     # A request to see the problem is told the app draws it in a lesson too (a quiz answer
     # was graded already, ``_grades_the_card``).
@@ -653,6 +656,12 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
         # a reply that offered nothing asks for more, and the rule had it redo the last one.
         messages = without_confirmation_hints(messages)
     ctx.prompt_messages = inject_before_last_user(messages, note)
+
+
+def _not_in_play(ctx: StreamContext, follow: str | None) -> bool:
+    """A follow-up kind play leaves unsaid: what the last reply meant, or a change to its
+    draft."""
+    return follow == "explain" or (follow == "change" and _last_reply_draft(ctx) is not None)
 
 
 def _last_reply_draft(ctx: StreamContext) -> str | None:

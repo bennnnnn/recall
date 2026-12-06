@@ -136,6 +136,24 @@ async def test_play_takes_no_steps_card_name_links_or_explain_note(play: bool) -
     assert added == (set() if play else {"read.steps", "read.names", "read.follow_explain"})
 
 
+@pytest.mark.parametrize(("play", "rules"), [(True, "play rules"), (False, "full rules")])
+@pytest.mark.asyncio
+async def test_a_play_move_after_a_draft_is_no_change_to_it(play: bool, rules: str) -> None:
+    """ "I want to bust nuts though" after a text to a cheating girlfriend, read as a change to
+    that text, got it rewritten under every rule (2026-12-05). Read as play, it is a move in
+    the chat: play's prompt and no note to change the draft; a real change keeps every rule."""
+    trace = begin_turn_trace("new")
+    ctx = _ctx(_read(play=play, follow="change"))
+    draft = "Send her this:\n\n```message\nI know about him. We need to talk.\n```"
+    ctx.recent_messages = [
+        SimpleNamespace(role="user", content="What to text to my gf that is cheating"),
+        SimpleNamespace(role="assistant", content=draft),
+    ]
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.prompt_messages[1]["content"] == rules
+    assert ("read.follow_change" in trace.prompt_rules) is not play
+
+
 @pytest.mark.parametrize(
     ("read", "rules"),
     [
