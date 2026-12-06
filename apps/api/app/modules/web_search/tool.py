@@ -83,6 +83,14 @@ def _requested_news_count(text: str) -> int | None:
 _SHOWN = 8
 
 
+def _with_rules(lines: list[str]) -> str:
+    """The pages in their untrusted block, after the app's own rules: the turn's one search
+    and the newest source's. Inside the block a rule reads as page text to ignore, and ESPN's
+    19 points lost to an aggregator's 29 (kebede#38, review of #2884)."""
+    pages = wrap_untrusted("web search", "\n".join(lines))
+    return f"{SEARCH_DONE_RULE}\n{NEWEST_SOURCE_RULE}\n{pages}"
+
+
 def _not_searched(budget: TavilyBudget, zone_name: str | None) -> str | None:
     """Why no search ran, for the model to say: today's searches used up (their reset on the
     user's clock), or this message's one search already made. None when one ran (a failed
@@ -228,7 +236,6 @@ class WebSearchAdapter:
                 f"{stale_note(hit.snippet, today)}{tables_as_rows(mark_dates(hit.snippet, today))}"
                 for hit in shown
             ]
-            lines.insert(0, NEWEST_SOURCE_RULE)
             if current_news:
                 lines.insert(
                     0,
@@ -241,7 +248,7 @@ class WebSearchAdapter:
                 name=self.name,
                 # The turn's one search: said outside the untrusted block, as the app's
                 # own rule (review of #2764).
-                content=f"{SEARCH_DONE_RULE}\n{wrap_untrusted('web search', '\n'.join(lines))}",
+                content=_with_rules(lines),
                 # ``hits`` are the source chips; ``pages`` what the reply read, which the
                 # turn keeps as its sources (``tool_loop.results``): a claim checked against
                 # the chips' 280 characters looked unsupported when the page held it.

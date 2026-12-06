@@ -211,10 +211,21 @@ async def test_official_sources_are_put_first_and_ties_keep_provider_order() -> 
     assert rank_by_source([blog, news]) == [blog, news]
 
 
-def test_both_search_paths_give_a_gap_the_same_way() -> None:
-    """The block read before the reply and the tool's own result say a gap alike: what the
-    model couldn't find, never the results as a sentence's subject (review of #2884)."""
-    from app.modules.web_search.formatting import SEARCH_DONE_RULE
+async def test_the_tool_s_own_rules_come_before_its_untrusted_pages() -> None:
+    """The search tool's result says a gap as the search block does, and its rules, the
+    newest source's included, sit outside the untrusted block, where the model follows them
+    (review of #2884)."""
+    from app.modules.web_search.formatting import NEWEST_SOURCE_RULE, SEARCH_DONE_RULE
 
     block = format_search_block([WebSearchHit(title="T", url="https://a.example", snippet="s")])
     assert SEARCH_GAP_RULE in block and SEARCH_GAP_RULE in SEARCH_DONE_RULE
+    page = WebSearchHit(title="Tottenham", url="https://www.espn.com/t", snippet="5-4-4, 19 PTS")
+    with patch(
+        "app.modules.web_search.tool.run_cached_search", AsyncMock(return_value=([page], ["q"]))
+    ):
+        result = await WebSearchAdapter(Settings()).invoke(
+            {"query": "tottenham league position"}, tool_context()
+        )
+    untrusted = result.content.index("[BEGIN UNTRUSTED")
+    assert -1 < result.content.index(SEARCH_DONE_RULE) < untrusted
+    assert -1 < result.content.index(NEWEST_SOURCE_RULE) < untrusted

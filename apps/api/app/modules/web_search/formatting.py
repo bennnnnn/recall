@@ -95,8 +95,8 @@ NEWEST_SOURCE_RULE = (
 # results don't give an hourly forecast" and "The search results don't give a clear top
 # story" (WS-F live replay, 2026-12-06).
 SEARCH_GAP_RULE = (
-    "Never make the results, the search, the sources or the pages the subject of a sentence "
-    '("The results don\'t give…", "from what I found").'
+    "Saying what you couldn't find, never make the results, the search, the sources or the "
+    'pages the subject of the sentence ("The results don\'t give…", "from what I found").'
 )
 
 
