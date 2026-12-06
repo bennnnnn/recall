@@ -25,9 +25,11 @@ from app.modules.chat.prompt_constants.teaching import (
     TEACH_CONTRACT,
     TEACHING_HINT,
     WALKTHROUGH_HINT,
+    programming_lesson_contract,
 )
 from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.chat.turn_trace import note_prompt_rule
+from app.modules.turn_reading.teaching import teaches_only_by_showing
 
 if TYPE_CHECKING:
     from app.core.config import Settings
@@ -87,28 +89,32 @@ _STAND_INS = frozenset({"photo", "image"})
 def no_lesson_for_a_picture(
     ctx: StreamContext, settings: Settings, read: TurnDecision | None
 ) -> None:
-    """A message the read says asks for a photo or a painting, and nothing else, is no
-    lesson, whatever its words: Spanish "enséñame" is "show me" as well as "teach me", and
-    "enséñame una foto de la plaza mayor de chinchón" got "### Lesson 1" and a quiz in place
-    of the photo (sofia#37, 2026-12-06). With no read, the words stand."""
+    """A message whose only teach verb also means "show", which the read says asks for a
+    photo or a painting and nothing else, is no lesson: "enséñame una foto de la plaza mayor
+    de chinchón" got "### Lesson 1" and a quiz in place of the photo (sofia#37, 2026-12-06).
+    "Teach me about volcanoes with pictures" keeps its lesson; with no read, the words
+    stand."""
     if read is None or read.picture not in _STAND_INS:
         return
     if prompt_lesson_layout(ctx.prompt_messages) not in ("teaching", "walkthrough"):
         return
-    if plan_of(ctx.user_message_content or "", settings).multi:
+    text = ctx.user_message_content or ""
+    if not teaches_only_by_showing(text) or plan_of(text, settings).multi:
         return  # "teach me about Rome and show me the Colosseum": the lesson is a part
     note_prompt_rule("read.no_lesson")
-    ctx.prompt_messages = without_lesson(ctx.prompt_messages)
+    ctx.prompt_messages = without_lesson(ctx.prompt_messages, text)
 
 
-def without_lesson(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The prompt without a lesson's layout and contract; a note left empty goes."""
+def without_lesson(messages: list[dict[str, Any]], query: str = "") -> list[dict[str, Any]]:
+    """The prompt without a lesson's layout and contracts (a programming lesson's for
+    ``query`` too); a note left empty goes."""
+    texts = [*_LESSON_TEXTS, programming_lesson_contract(query)]
     out: list[dict[str, Any]] = []
     for message in messages:
         content = message.get("content")
         if message.get("role") == "system" and isinstance(content, str):
             changed = content
-            for text in _LESSON_TEXTS:
+            for text in filter(None, texts):
                 changed = changed.replace(text, "")
             if changed != content:
                 changed = re.sub(r"\n{3,}", "\n\n", changed).strip()

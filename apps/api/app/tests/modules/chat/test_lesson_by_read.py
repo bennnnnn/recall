@@ -26,6 +26,9 @@ from app.modules.chat.prompt_constants.teaching import TEACH_CONTRACT
 from app.modules.chat.turn_prep.context import StreamContext
 
 _PHOTO_ASK = "enséñame una foto de la plaza mayor de chinchón"
+_TEACH_44 = (
+    "my textbook is in english so lets do this in english. teach me osmolarity vs osmolality"
+)
 
 
 def _ctx(line: str) -> SimpleNamespace:
@@ -81,7 +84,7 @@ def test_without_lesson_drops_a_note_it_empties() -> None:
 
 
 def test_a_teach_me_after_a_disclosure_is_a_lesson() -> None:
-    line = "my textbook is in english so lets do this in english. teach me osmolarity vs osmolality"
+    line = _TEACH_44
     hints = _style_format_hints(query_text=line, is_day_plan=False, minimal_personal_context=False)
     assert TEACHING_HINT in hints
     assert PERSONAL_DISCLOSURE_HINT not in hints
@@ -92,3 +95,44 @@ def test_a_disclosure_alone_keeps_its_pack() -> None:
         query_text="my textbook is in english", is_day_plan=False, minimal_personal_context=False
     )
     assert PERSONAL_DISCLOSURE_HINT in hints
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "teach me about volcanoes with pictures",
+        "teach me about different dog breeds, show me photos",
+        "enséñame la ósmosis y quiero aprender con fotos",
+    ],
+)
+def test_a_teach_verb_that_only_teaches_keeps_its_lesson_beside_a_photo(line: str) -> None:
+    """Only a verb that also means "show" ("enséñame") can ask for the photo alone (review
+    of #2874)."""
+    ctx = _ctx(line)
+    _apply(ctx, _read("photo"))
+    assert prompt_lesson_layout(ctx.prompt_messages) == "teaching"
+
+
+def test_a_programming_lesson_s_contract_goes_with_it() -> None:
+    from app.modules.chat.prompt_constants.teaching import programming_lesson_contract
+
+    line = "enséñame una foto del logo de python"
+    contract = programming_lesson_contract(line)
+    assert contract
+    ctx = _ctx(line)
+    ctx.prompt_messages.insert(-1, {"role": "system", "content": f"Rules.\n\n{contract}"})
+    _apply(ctx, _read("photo"))
+    system = " ".join(m["content"] for m in ctx.prompt_messages if m["role"] == "system")
+    assert contract not in system and "Rules." in system
+
+
+def test_the_disclosure_section_leaves_a_teach_me_alone() -> None:
+    """#44's opening is a disclosure, and the context section that repeats the disclosure
+    hint beside the message held it too (review of #2874)."""
+    from app.modules.chat.prompt.prompt_sections import CONTEXT_SECTIONS
+
+    section = next(rule for rule in CONTEXT_SECTIONS if rule.name == "personal_disclosure")
+    turn = SimpleNamespace(query=_TEACH_44, play=False)
+    assert not section.applies(cast(Any, turn))
+    turn.query = "my textbook is in english so lets do this in english"
+    assert section.applies(cast(Any, turn))

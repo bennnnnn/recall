@@ -573,6 +573,8 @@ CONTEXT_SECTIONS: tuple[PromptSection, ...] = (
             and not t.play
             and is_personal_disclosure_turn(t.query)
             and not is_standing_preference(t.query)
+            # "my textbook is in english … teach me osmolarity" asks for a lesson (sofia#44).
+            and not teaching_of(t.query)
         ),
         lambda _t: [PERSONAL_DISCLOSURE_HINT],
         name="personal_disclosure",
