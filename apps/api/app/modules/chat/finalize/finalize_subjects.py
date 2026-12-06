@@ -383,7 +383,7 @@ def reply_writes_decimal_comma(ctx: object, reply: str = "") -> bool:
     """Whether the turn's reply writes a decimal comma ("3,7 m/s"): its language's, or its
     working's own (``written_numbers.reply_writes_decimal_comma``)."""
     user = getattr(ctx, "user", None)
-    locale = getattr(user, "locale", None)
+    locale = user.locale if user is not None else None
     question = getattr(ctx, "user_message_content", None) or ""
     return writes_comma(question, locale if isinstance(locale, str) else None, reply)
 
