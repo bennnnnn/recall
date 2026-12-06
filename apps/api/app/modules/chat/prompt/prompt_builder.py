@@ -12,6 +12,7 @@ from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.core.readings import read_off_loop
 from app.models.orm import Chat, User
+from app.modules import memory as memory_service
 from app.modules.attachments import service as attachments_service
 from app.modules.chat.ordinary_prompt import OrdinaryPrompt, PlayPrompt
 from app.modules.chat.practice_asked import practice_questions
@@ -314,7 +315,7 @@ async def _history_rag_block(
         return ""
     # Each snippet is dated in the zone the turn's clock reads (the phone's, else the
     # profile's: ``history_rag.snippet_date``), and the asking chat is the turn's own.
-    return await chat_history_rag_service.retrieve_for_prompt(
+    block = await chat_history_rag_service.retrieve_for_prompt(
         settings,
         user_id=user.id,
         query=query_text or "",
@@ -323,6 +324,9 @@ async def _history_rag_block(
         timezone=time_context_service.effective_timezone(user.timezone, client_timezone),
         chat_id=chat_id,
     )
+    # A snippet said before a forget still holds what it forgot: the reply is told to leave
+    # that out.
+    return await memory_service.holding_back(user.id, block)
 
 
 def _assemble(

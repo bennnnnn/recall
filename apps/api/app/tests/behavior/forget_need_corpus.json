@@ -43,5 +43,10 @@
  {"id": "held-keep-06", "yes": false, "holdout": true, "prompt": "remember that i work saturdays"},
  {"id": "held-keep-07", "yes": false, "holdout": true, "prompt": "delete the third step, it's not needed", "history": [["user", "how do I make cold brew"], ["assistant", "1. Grind coarse\n2. Steep 12 h\n3. Stir\n4. Strain"]]},
  {"id": "held-keep-08", "yes": false, "holdout": true, "prompt": "people say forgetting is healthy, is that true?"},
- {"id": "held-keep-10", "yes": false, "holdout": true, "prompt": "delete the line about my dad from the speech"}
+ {"id": "held-keep-10", "yes": false, "holdout": true, "prompt": "delete the line about my dad from the speech"},
+ {"id": "r2-stop-mention-job", "yes": true, "prompt": "damn ok. can u stop mentioning my job tho its like every msg"},
+ {"id": "r2-stop-mention-job-again", "yes": true, "prompt": "im good but fr stop mentioning my job every time, its weird"},
+ {"id": "r2-no-song-age", "yes": false, "prompt": "write a song for my wife, never mention her age"},
+ {"id": "r2-no-sources-style", "yes": false, "prompt": "Can you stop mentioning sources in your answers?"},
+ {"id": "r2-no-howto-ex", "yes": false, "prompt": "how do I stop mentioning my ex in every conversation?"}
 ]

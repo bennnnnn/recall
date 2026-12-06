@@ -139,8 +139,10 @@ async def ask_read[T: BaseModel](
     schema: type[T],
     *,
     max_tokens: int = 30,
+    line_chars: int = 300,
 ) -> T | None:
-    """One small structured read of the chat on the fast lane; None when there is none."""
+    """One small structured read of the chat on the fast lane; None when there is none. The
+    latest message is cut to ``line_chars``."""
     from app.core.redis import get_redis_client
     from app.gateways.structured_completion import complete_structured
     from app.services import quota as quota_service
@@ -155,7 +157,7 @@ async def ask_read[T: BaseModel](
                 {"role": "system", "content": system},
                 {
                     "role": "user",
-                    "content": f"Conversation:\n{conversation}\n\nLatest message: {line[:300]}",
+                    "content": f"Conversation:\n{conversation}\n\nLatest message: {line[:line_chars]}",
                 },
             ],
             schema=schema,

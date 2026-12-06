@@ -16,6 +16,7 @@ from app.core.config import Settings
 from app.gateways.mcp.base import ToolContext, ToolResult
 from app.models.schemas.tools import RecallChatsToolInput
 from app.modules.conversation import history_rag
+from app.modules.memory.forget_asks import holding_back
 from app.modules.memory.switch import memory_switch_on
 
 RECALL_TOOL = "recall_chats"
@@ -80,6 +81,8 @@ class RecallChatsAdapter:
             exclude_chat_id=ctx.chat_id,
             timezone=ctx.user_timezone or ctx.user.timezone,
         )
+        # What the user asked to forget stays out, even where a snippet still holds it.
+        block = await holding_back(ctx.user.id, block)
         result = ToolResult(name=self.name, content=block or _NOTHING_FOUND)
         ctx.first_results[self.name] = result
         return result

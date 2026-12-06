@@ -23,6 +23,12 @@ differ ("the initial speed" and "the final speed", $v_i$ and $v_f$, x and y).
 Live (2026-11-07): "What if $v_0$ was 30 m/s?", "… 40 m/s?" and "… 50 m/s?" were the
 three chips under a thrown ball, though the prompt asks for one what-if per quantity. Within
 one set, a second what-if that changes the same symbol is the same suggestion again.
+
+Round 2 (2026-12-06): "What if mass was 23 g?", "What if propane was 11 g?" and "What if mass
+was 20 g?" under one propane problem: a quantity named in words is no symbol. Within one set,
+a second what-if that sets a value in a unit another already sets, naming the quantity the same
+way or not at all, is the same change again; "the initial speed" and "the final speed" are two,
+and so are m₁ and m₂.
 """
 
 from __future__ import annotations
@@ -32,6 +38,7 @@ from collections.abc import Iterable
 
 from app.modules.chat.follow_up_units import SYMBOLS, quantities
 from app.modules.chat.related.latex import MATH_SPAN
+from app.services.text.glyphs import SUBSCRIPT_GLYPHS
 from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
 # A word of four letters or more, in any script.
@@ -170,9 +177,11 @@ def _same_topic(first: frozenset[str], second: frozenset[str]) -> bool:
     return small <= large and len(large) - len(small) <= 1
 
 
-# The symbol right after "what if", in maths or bare: $v_0$, $v_0 = 10$, v0, v_{0}. Not "a"
-# or "I", which open words ("What if a ball…").
-_SYMBOL_AFTER = re.compile(r"(?![aAI]\b)([A-Za-z](?:_\{?[A-Za-z0-9]{1,3}\}?|\d{1,2})?)(?=\s|=|$)")
+# The symbol right after "what if", in maths or bare: $v_0$, $v_0 = 10$, v0, v_{0}, λ, and
+# a₁ once its subscript is read back. Not "a" or "I", which open words ("What if a ball…").
+_SYMBOL_AFTER = re.compile(r"(?![aAI]\b)([^\W\d_](?:_\{?[A-Za-z0-9]{1,3}\}?|\d{1,2})?)(?=\s|=|$)")
+# A chip writes v₀ where the model once wrote $v_0$: read back, both are one symbol.
+_UNLOWERED = str.maketrans({glyph: "_" + plain for glyph, plain in SUBSCRIPT_GLYPHS.items()})
 
 
 # A value set inside an equation: a number, then nothing, a LaTeX unit or a spaced unit with no
@@ -194,6 +203,7 @@ def changed_symbol(text: str) -> str | None:
     "How high with $v_0 = 30$ m/s?" all change v0. None for a what-if in words ("What if air
     resistance mattered?"), an equation ("What if $y = 3x + 1$?"), a what-if with no number
     ("What if n is even?") or a question that explains a value ("Why is $g = 9.8$ here?")."""
+    text = text.translate(_UNLOWERED)
     opening = _WHAT_IF.match(text)
     if opening is None:
         condition = _CONDITION_SPAN.search(text)
@@ -208,6 +218,11 @@ def changed_symbol(text: str) -> str | None:
             return _symbol_key(span.group(1))
         setting = _SETS_A_VALUE.match(span.group(1))
         return _symbol_key(setting.group(1)) if setting is not None else None
+    # Written bare (the chips' plain form): "v₀ = 30 m/s" sets v0, "y = 2x - 4" sets nothing.
+    clause = rest.split("?", 1)[0]
+    if _RELATION.search(clause):
+        setting = _SETS_A_VALUE.match(clause)
+        return _symbol_key(setting.group(1)) if setting is not None else None
     bare = _SYMBOL_AFTER.match(rest)
     return _symbol_key(bare.group(1)) if bare is not None else None
 
@@ -215,10 +230,49 @@ def changed_symbol(text: str) -> str | None:
 def _symbol_key(name: str) -> str | None:
     """v_{0}, v_0 and v0 as one key; None when ``name`` is no single symbol ("3x + 3")."""
     folded = re.sub(r"[\s{}_]", "", name)
-    return folded if re.fullmatch(r"\\?[A-Za-z][A-Za-z0-9]{0,4}", folded) else None
+    return folded if re.fullmatch(r"\\?[^\W\d_][^\W_]{0,4}", folded) else None
 
 
 def changes_a_kept_symbol(candidate: str, kept: Iterable[str]) -> bool:
     """Whether ``candidate`` is a what-if on a symbol one of ``kept`` already changes."""
     name = changed_symbol(candidate)
     return name is not None and any(changed_symbol(line) == name for line in kept)
+
+
+def _unit_change(text: str) -> tuple[frozenset[str], frozenset[str]]:
+    """The units a what-if's new values carry and its names for what changes, in words:
+    "What if mass was 23 g?" sets grams of "mass"."""
+    if not _WHAT_IF.match(text):
+        return frozenset(), frozenset()
+    units = frozenset(value.unit for value in quantities(text) if value.unit is not None)
+    words = frozenset(w for w in _WORD.findall(text.casefold()) if w not in _FRAME)
+    return units, words
+
+
+def changes_a_kept_unit(candidate: str, kept: Iterable[str]) -> bool:
+    """Whether ``candidate`` is a what-if setting a value in a unit one of ``kept`` sets,
+    naming it the same way or with no word at all. Read on the shown text, whose maths is
+    plain: "What if v₀ = 30 m/s?" sets m/s."""
+    units, words = _unit_change(candidate)
+    if not units:
+        return False
+    symbol = changed_symbol(candidate)
+    for line in kept:
+        their_units, theirs = _unit_change(line)
+        if units & their_units and _one_quantity((symbol, words), (changed_symbol(line), theirs)):
+            return True
+    return False
+
+
+def _one_quantity(
+    mine: tuple[str | None, frozenset[str]], theirs: tuple[str | None, frozenset[str]]
+) -> bool:
+    """Two what-ifs in one unit change one quantity unless they name two: a what-if naming
+    nothing ("What if it was 10 m/s?") is the other's again; m₁ and m₂, a symbol and words
+    ("$v_0$" and "the final speed"), or two names in words are two."""
+    (symbol, words), (their_symbol, their_words) = mine, theirs
+    if (symbol is None and not words) or (their_symbol is None and not their_words):
+        return True
+    if symbol is not None or their_symbol is not None:
+        return symbol == their_symbol
+    return words == their_words

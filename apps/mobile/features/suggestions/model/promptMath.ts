@@ -1,13 +1,15 @@
 /**
  * Turn a follow-up question into text MathText can typeset.
- * The model is asked for `$x^2 = 9$`. A bare `X^2 = 9` still gets dollars
- * so the caret is a superscript, matching the answer above the line.
- * Already-delimited spans are left alone.
+ * The server sends chips as plain text, their maths as characters (x², v₀;
+ * `related.latex.chip_text`): `$…$` reaches the phone only in a chip cached
+ * before that, and a bare `X^2 = 9` still gets dollars so the caret is a
+ * superscript. Already-delimited spans are left alone; a sum of money is no span.
  */
 
 import { markdownToSpeechText } from "@/lib/markdown/plain";
 import { repairLeakedMath } from "@/lib/math/healMathSource";
 import { readGroup } from "@/lib/math/latexGroups";
+import { readInlineMathSpan } from "@/lib/markdown/inlineMath";
 
 const MATH_ISLAND =
   /[A-Za-z](?:\s*[\^_]\s*(?:\{[^{}\n]+\}|\d+))+(?:\s*[-+*/=]\s*(?:[A-Za-z]|\d+(?:\.\d+)?))*/g;
@@ -62,39 +64,34 @@ function spaceMathSpan(span: string): string {
   return out.trim();
 }
 
-function mathStaysApart(text: string): boolean {
-  let i = 0;
-  while (i < text.length) {
-    if (text[i] === "$") {
-      const close = text.indexOf("$", i + 1);
-      if (close > i + 1) {
-        const span = text.slice(i + 1, close);
-        if (GLUED_RADICAL.test(span) || GLUED_VARIABLE.test(span)) return false;
-        i = close + 1;
-        continue;
-      }
-    }
-    i += 1;
-  }
-  return true;
-}
-
-function spaceDelimitedMath(text: string): string {
+/**
+ * Each `$…$` span of `text` mapped by `fn`, paired as the renderer pairs them
+ * (`readInlineMathSpan`): in "$150 instead of $100" both dollars are money, where a
+ * plain pairing read "150 instead of " as maths and closed it up ("of$100", round 2).
+ */
+function mapDelimitedMath(text: string, fn: (span: string) => string): string {
   let out = "";
   let i = 0;
   while (i < text.length) {
-    if (text[i] === "$") {
-      const close = text.indexOf("$", i + 1);
-      if (close > i + 1) {
-        out += `$${spaceMathSpan(text.slice(i + 1, close))}$`;
-        i = close + 1;
-        continue;
-      }
+    const span = text[i] === "$" ? readInlineMathSpan(text, i) : null;
+    if (span) {
+      out += `$${fn(span.value)}$`;
+      i = span.end;
+      continue;
     }
     out += text[i];
     i += 1;
   }
   return out;
+}
+
+function mathStaysApart(text: string): boolean {
+  let apart = true;
+  mapDelimitedMath(text, (span) => {
+    if (GLUED_RADICAL.test(span) || GLUED_VARIABLE.test(span)) apart = false;
+    return span;
+  });
+  return apart;
 }
 
 /**
@@ -110,38 +107,18 @@ export function suggestionToSend(text: string): string | null {
   const longEnough = words >= MIN_QUESTION_WORDS || (/\d/.test(cleaned) && words >= 2);
   if (!cleaned.endsWith("?") || !longEnough) return null;
   if (!mathStaysApart(cleaned)) return null;
-  return spaceDelimitedMath(repairDelimitedMath(cleaned));
-}
-
-function repairDelimitedMath(text: string): string {
-  let out = "";
-  let i = 0;
-  while (i < text.length) {
-    if (text[i] === "$") {
-      const close = text.indexOf("$", i + 1);
-      if (close > i + 1) {
-        out += `$${repairLeakedMath(text.slice(i + 1, close))}$`;
-        i = close + 1;
-        continue;
-      }
-    }
-    out += text[i];
-    i += 1;
-  }
-  return out;
+  return mapDelimitedMath(mapDelimitedMath(cleaned, repairLeakedMath), spaceMathSpan);
 }
 
 export function wrapSuggestionMath(text: string): string {
   let out = "";
   let i = 0;
   while (i < text.length) {
-    if (text[i] === "$") {
-      const close = text.indexOf("$", i + 1);
-      if (close > i + 1) {
-        out += text.slice(i, close + 1);
-        i = close + 1;
-        continue;
-      }
+    const span = text[i] === "$" ? readInlineMathSpan(text, i) : null;
+    if (span) {
+      out += text.slice(i, span.end);
+      i = span.end;
+      continue;
     }
     MATH_ISLAND.lastIndex = i;
     const match = MATH_ISLAND.exec(text);
@@ -151,8 +128,10 @@ export function wrapSuggestionMath(text: string): string {
     }
     const dollar = text.indexOf("$", i);
     if (dollar !== -1 && dollar < match.index) {
-      out += text.slice(i, dollar);
-      i = dollar;
+      // A span may open there; a dollar that opens none is money, read as a word.
+      const next = readInlineMathSpan(text, dollar) ? dollar : dollar + 1;
+      out += text.slice(i, next);
+      i = next;
       continue;
     }
     out += text.slice(i, match.index);

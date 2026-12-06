@@ -12,6 +12,7 @@ from app.modules.memory.commands import (
     is_explicit_memory_command,
     is_memory_correction,
     memory_reset_request,
+    names_a_removal,
     remember_requests,
 )
 
@@ -255,3 +256,40 @@ def test_a_32k_line_is_read_in_linear_time(unit: str) -> None:
 )
 def test_a_reset_reads_what_follows_its_marker(text: str, reset: str | None) -> None:
     assert memory_reset_request(text) == reset
+
+
+@pytest.mark.parametrize(
+    ("line", "named"),
+    [
+        # Live chat round 2: a stop-mentioning mid-line reached no forget read.
+        ("damn ok. can u stop mentioning my job tho its like every msg", True),
+        ("im good but fr stop mentioning my job every time, its weird", True),
+        ("never bring up my ex again", True),
+        # A draft's "don't mention" is the draft's: the read took it for a forget.
+        ("write my boss an email asking for friday off, dont mention my sister in it", False),
+        # A draft's ongoing marker too, and a marker inside another word (review of #2876).
+        ("Draft a reply to my landlord. Never mention my kids.", False),
+        ("write a bio for my linkedin, never mention my age", False),
+        ("you never mentioned the deadline", False),
+        ("what do you know about me", False),
+    ],
+)
+def test_a_stop_mentioning_anywhere_names_a_removal(line, named):
+    assert names_a_removal(line) is named
+
+
+@pytest.mark.parametrize(
+    ("line", "stops"),
+    [
+        # Mid-line, as "stop mentioning my typos" at its start (review of #2876).
+        ("damn ok. can u stop mentioning my typos tho", True),
+        ("im good but fr stop mentioning my job every time, its weird", True),
+        # A forget word makes it a forget.
+        ("forget my job and stop mentioning it", False),
+        ("write a bio for my linkedin, never mention my age", False),
+    ],
+)
+def test_a_stop_mentioning_anywhere_is_a_stop_mentioning(line, stops):
+    from app.modules.memory.commands import stops_mentioning_anywhere
+
+    assert stops_mentioning_anywhere(line) is stops

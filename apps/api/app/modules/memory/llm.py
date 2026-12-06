@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
@@ -121,7 +122,14 @@ STATED_RULES = (
     "write in is not a language they speak.\n"
     "  request: what they ask the assistant to do, solve, write or explain, or the subject "
     "of one question or task. A pasted problem about black holes is not studying "
-    "relativity; 'how do I install SonarQube' is not using it.\n"
+    "relativity; 'how do I install SonarQube' is not using it. A wording, language or tone "
+    "asked for one answer is that answer's ('say it in a more British way', 'in English, "
+    "the book is in English'). What a request hands over for its work is its material: "
+    "what a picture shows ('an image of me as an engineer'), who a message or post is for "
+    "and its language ('in Amharic, he doesn't read English'), the numbers to chart, the "
+    "plan asked for ('a 4-day gym plan'). Where they are in a task (a lesson number, "
+    "asking for a plan, writing a post) and what they think of the assistant are no facts "
+    "either.\n"
     "  story: a story, joke, role-play, test or hypothetical, or a claim about their life "
     "the conversation does not settle as true. Signs: it moves faster than a life does "
     "(met, married, children and years go by within one chat), it contradicts what they "
@@ -208,14 +216,16 @@ _SENSITIVITY_RULES = (
     "- sensitivity says what the fact reveals about the user's private life. "
     "normal: name, job, employer, school, city, home country, languages, "
     "projects, tools, interests, schedule, and reply preferences. "
-    "health: their physical or mental health. finance: their income, debts, "
-    "or accounts. legal: their own legal matters. relationship: their romantic "
-    "life or partner; their family is normal (children, parents, siblings, a sister's "
-    "wedding), and so are their pets. identity: gender identity, immigration status, or "
-    "disability. highly_sensitive: race or ethnicity, religion, politics, "
-    "sexual orientation, and anything sexual about the user: their sex life, sexual wants, "
-    "arousal, acts, habits or tastes, however it is said (slang, a joke, an emoji, any "
-    "language).\n"
+    "health: their physical or mental health. finance: what they earn, owe or hold "
+    "(income, debts, accounts, the money they have saved); a goal or plan is normal, its "
+    "price or target included ('wants to buy a flat in Madrid by 2030 with a 40,000 € "
+    "deposit', 'is saving for a used car'). legal: their own legal matters. "
+    "relationship: their romantic life or partner; their family is normal (children, "
+    "parents, siblings, a sister's wedding), and so are their pets. identity: gender "
+    "identity, immigration status, or disability. highly_sensitive: race or ethnicity, "
+    "religion, politics, sexual orientation, and anything sexual about the user: their sex "
+    "life, sexual wants, arousal, acts, habits or tastes, however it is said (slang, a joke, "
+    "an emoji, any language).\n"
     "- Label the user's life, not the subject of their work: building a dating "
     "app or a health tracker is a normal project fact."
 )
@@ -267,10 +277,39 @@ def _compact_json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, default=str, separators=(",", ":"))
 
 
+# Sofia's "deja de mencionar mi trabajo" deleted her job, and the next chats learned it back
+# from "mañana entro a las 8 de la noche otra vez" and a study plan around her night shifts;
+# Jordan's forgotten "cover letters in 3 paragraphs" came back the same way (live chat round
+# 2, 2026-12-06). A forget holds until the user says the thing again as news.
+FORGOTTEN_RULE = (
+    "Add or update no fact about what these name, even when a new line mentions it in "
+    "passing: a shift or a place inside a question, a request or a story is no news. Only a "
+    "new line that plainly tells it again as news about themselves ('I started at the "
+    "campus library', 'remember I work at Sip & Grind') saves it again."
+)
+
+
+def _forgotten_block(forgotten: Sequence[str]) -> str:
+    """The user's own forget and stop-mentioning lines, for the model; empty with none."""
+    if not forgotten:
+        return ""
+    said = "\n".join(f"- {line}" for line in forgotten)
+    return (
+        "The user asked you earlier to forget or stop mentioning these (their own words, "
+        f"oldest first):\n{wrap_untrusted('forget requests', said)}\n{FORGOTTEN_RULE}\n\n"
+    )
+
+
 def _extract_input(
-    existing_block: str, transcript: str, *, from_history: bool, earlier: str
+    existing_block: str,
+    transcript: str,
+    *,
+    from_history: bool,
+    earlier: str,
+    forgotten: Sequence[str] = (),
 ) -> str:
-    """The saved facts, then the lines to read; ``earlier`` is the exchange before them."""
+    """The saved facts, what the user asked to forget, then the lines to read; ``earlier``
+    is the exchange before them."""
     before = (
         "Earlier in this chat (already read; context only: what a short line answers or "
         "'that' points at, and whether the new lines go on with a story; never a source of "
@@ -280,6 +319,7 @@ def _extract_input(
     )
     return (
         f"Existing facts JSON:\n{existing_block}\n\n"
+        f"{_forgotten_block(forgotten)}"
         f"{before}"
         f"{'Earlier conversation' if from_history else 'New conversation'}:\n"
         f"{wrap_untrusted('conversation transcript', transcript)}"
@@ -371,7 +411,10 @@ async def revise_memory_facts(
     earlier: str = "",
     today: str | None = None,
     week: str | None = None,
+    forgotten: Sequence[str] = (),
 ) -> MemoryFactUpdateResult | None:
+    """The memory model's ops for ``transcript``; ``forgotten``: the user's own forget and
+    stop-mentioning lines from before (``forget_asks``), what no op may learn back."""
     if mock_llm.should_mock_llm(settings):
         return await offline_memory_facts(transcript, existing_facts or [])
 
@@ -385,7 +428,11 @@ async def revise_memory_facts(
         {
             "role": "user",
             "content": _extract_input(
-                existing_block, transcript, from_history=from_history, earlier=earlier
+                existing_block,
+                transcript,
+                from_history=from_history,
+                earlier=earlier,
+                forgotten=forgotten,
             ),
         },
     ]
@@ -446,6 +493,11 @@ async def instruct_memory(
                 "five things') is a preferences fact.\n"
                 f"{INSTRUCT_SETTING_RULE}\n"
                 "- match_text is an existing fact's text, copied exactly.\n"
+                "- Remove only the facts the instruction names, or that 'that' or 'it' "
+                "points at. Every other fact stays, one on a related subject too: forgetting "
+                "what they have saved removes no goal or plan, and forgetting one letter or "
+                "one task removes no other fact. A complaint or a correction removes nothing "
+                "it does not name.\n"
                 "- To correct a fact, op=update with match_text of that fact. To remove one, "
                 "or to stop using or mentioning one, op=delete with match_text. To move one "
                 "to another document, op=update with the new topic. To add, op=add.\n"

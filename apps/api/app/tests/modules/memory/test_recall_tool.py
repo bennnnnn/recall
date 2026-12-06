@@ -118,6 +118,22 @@ async def test_invoke_returns_the_snippets_and_reuses_them() -> None:
     )
 
 
+async def test_invoke_tells_the_reply_what_the_user_asked_to_forget() -> None:
+    """A snippet said before "stop mentioning my job" still holds the job: the tool's block
+    carries the user's forget lines so the reply leaves it out (jordan#152)."""
+    from app.modules.memory.forget_asks import HELD_BACK
+
+    user = SimpleNamespace(id=uuid4(), memory_enabled=True, timezone=None)
+    asks = AsyncMock(return_value=("stop mentioning my job",))
+    with (
+        patch(_RETRIEVE, AsyncMock(return_value=_SNIPPETS)),
+        patch("app.modules.memory.forget_asks.forget_asks", asks),
+    ):
+        result = await RecallChatsAdapter(_SETTINGS).invoke({"query": "job"}, _ctx(user))
+    assert result.content == f"{_SNIPPETS}\n\n{HELD_BACK}\n- stop mentioning my job"
+    asks.assert_awaited_once_with(user.id)
+
+
 async def test_invoke_says_when_nothing_matches_or_memory_is_off() -> None:
     with patch(_RETRIEVE, AsyncMock(return_value="")):
         none = await RecallChatsAdapter(_SETTINGS).invoke(
