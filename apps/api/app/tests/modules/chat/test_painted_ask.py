@@ -131,6 +131,25 @@ async def test_a_day_whose_pictures_are_used_says_so_and_paints_nothing() -> Non
         ("everyday", "image", {"picture_declined": True}),
         ("everyday", "image", {"reply_picture": "multi-part"}),
         ("everyday", "image", {"user": None}),
+        # A selfie an earlier turn sent, put back into its own message (review of #2875).
+        (
+            "everyday",
+            "image",
+            {
+                "prompt_messages": [
+                    {"role": "system", "content": "Rules."},
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": "aquí estoy"},
+                            {"type": "image_url", "image_url": {"url": "data:image/png;base64,"}},
+                        ],
+                    },
+                    {"role": "assistant", "content": "¡Hola!"},
+                    {"role": "user", "content": "ahora conviérteme en un superhéroe"},
+                ]
+            },
+        ),
         # A selfie sent with "conviérteme en un superhéroe" (review of #2875).
         (
             "everyday",
@@ -186,3 +205,45 @@ async def test_not_now_reads_the_day_s_pictures_and_the_spend_cap(
         patch.object(quota_service, "user_spend_reached", lambda: False),
     ):
         assert await painted_ask.not_now(Settings(), cast(Any, user), cast(Any, object())) == code
+
+
+@pytest.mark.parametrize("instant", [None, "4"])
+async def test_the_reply_path_paints_only_a_reply_still_to_write(
+    monkeypatch: pytest.MonkeyPatch, instant: str | None
+) -> None:
+    """``stream_pipeline._produce_reply`` asks for the painting after the read is applied,
+    and an instant reply asks for none (review of #2875)."""
+    from redis.asyncio import Redis
+
+    from app.modules.chat.transport import stream_pipeline
+    from app.modules.chat.transport.stream_accum import StreamAccum
+    from app.tests.modules.chat.chat_test_support import turn_deps
+    from app.tests.modules.chat.test_decided_photo_and_draft import _read as _settled
+    from app.tests.modules.chat.test_decided_photo_and_draft import _turn
+
+    painted: list[StreamContext] = []
+
+    async def no_tool_loop(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    async def reply(*_args: Any, **_kwargs: Any) -> Any:
+        yield "Aquí la tienes."
+
+    async def paint(ctx: StreamContext, _settings: Settings) -> None:
+        painted.append(ctx)
+
+    monkeypatch.setattr(stream_pipeline, "run_tool_loop_path", no_tool_loop)
+    monkeypatch.setattr(stream_pipeline, "run_llm_token_stream", reply)
+    monkeypatch.setattr(stream_pipeline, "paint_what_the_read_asks", paint)
+    ctx = _turn("hazme un dibujo de un gato astronauta", _settled(picture="image"), "Rules.", [])
+    ctx.instant_reply = instant
+    settings = Settings(image_search_enabled=False)
+    tokens = [
+        token
+        async for token in stream_pipeline._produce_reply(
+            turn_deps(), cast(Redis, None), settings, ctx, usage={}, accum=StreamAccum(),
+            should_cancel=None, outcome=None, on_status=None, on_reasoning=None,
+        )
+    ]  # fmt: skip
+    assert tokens
+    assert painted == ([] if instant else [ctx])
