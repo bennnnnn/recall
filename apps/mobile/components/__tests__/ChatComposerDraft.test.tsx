@@ -483,26 +483,6 @@ describe("ChatComposer math keyboard", () => {
     expect(view.getByTestId("chat-composer-input").props.value).toBe("half a thought");
     expect(view.getByLabelText("chat.attach_a11y")).toBeTruthy();
   });
-
-  it.each([true, false])("replaces attach with cancel while voice is active (recording: %s)", async (recording) => {
-    const onCancelVoice = jest.fn();
-    const onPickAttachment = jest.fn();
-    const { getByLabelText, getByTestId, queryByTestId } = await render(
-      <ChatComposer
-        {...baseProps}
-        voiceRecording={recording}
-        voiceTranscribing={!recording}
-        onCancelVoice={onCancelVoice}
-        onPickAttachment={onPickAttachment}
-      />,
-    );
-
-    expect(queryByTestId("composer-attachment-add-icon")).toBeNull();
-    expect(getByTestId("composer-voice-cancel-icon").props.name).toBe("close");
-    fireEvent.press(getByLabelText("chat.voice_cancel_a11y"));
-    expect(onCancelVoice).toHaveBeenCalledTimes(1);
-    expect(onPickAttachment).not.toHaveBeenCalled();
-  });
 });
 
 describe("ChatComposer at a larger text size", () => {

@@ -322,16 +322,21 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   connected is lost and nothing is heard twice. That recording is transcribed under the take
   (`/speech/transcribe` with `dictation_call_id`: the take's own slot, `dictation.claim_slot`)
   and its words go before the call's (owner, 2026-12-05: no "Starting…"). The composer's row
-  shows only the full-width wave, never the words (owner, 2026-12-05). The stop commits the
-  last audio, and the whole take lands in the draft about half a second later (after the
-  draft, never over typed text): a cancelled take,
-  a chat left mid-take or a failed send restored never finds half-heard words in a draft. The server mints the session and
+  shows only the full-width wave, never the words (owner, 2026-12-05): a Cancel X in a filled
+  well, the wave, and the composer's own Send where Send always sits. Send ends the take: the
+  last audio is committed, and once the whole take's words land, about half a second later,
+  the draft (typed text first, then the words) is sent, once; Send shows busy meanwhile. A take
+  that heard nothing sends nothing, a failed transcription or a refused send says why and sends
+  nothing, and a take whose start was lost lands in the draft to be checked. The time limit or
+  a dropped call ends a take without sending: its words land in the draft (after the draft,
+  never over typed text). A cancelled take, a chat left mid-take or a failed send restored
+  never finds half-heard words in a draft. The server mints the session and
   keeps its secret (`POST /speech/dictation/session`, `/connect`, `/end`;
   `modules/speech/dictation.py`), charges one `speech_transcription` slot per take (given back
   when nothing was heard, at most 10 times a day on the phone's word), and hangs the call up
   itself `SPEECH_DICTATION_MAX_SECONDS` (45 s, the phone's own limit) + 15 s after the connect by a delayed
   `dictation_hangup` job. Where WebRTC is missing (Expo Go, the iOS Simulator) or the call
-  cannot be made, or the stop comes before the call is up, the recording from the tap is the
+  cannot be made, or the take ends before the call is up, the recording from the tap is the
   take (at most 45 s) and is uploaded to `/speech/transcribe`, charged to the take's slot when
   one was minted. Which
   transcriber writes it follows the app's language (`speech.service.STT_ROUTES`): English,
@@ -1127,10 +1132,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Personalization** — tone labels, emoji and custom instructions. Stored tone ids stay
   `soft` / `casual` / `professional` / `funny`. Emoji (`users.emoji_use`: `off` /
   `some` / `more`, a new account starts at `more`, "Lots", and the tone at `professional`,
-  the owner's defaults of 2026-11-11, migration 0130) is the one emoji rule in the prompt
+  the owner's defaults of 2026-11-11, migration 0130) is the emoji rule in the prompt
   (`modules/chat/response_tone.emoji_hint`): a few lead headings and list labels, never in
   numbers, maths, code, cards, a worked solution, a draft or a painful reply; no tone
-  speaks about emoji. The finalize pass `emoji_use` (`modules/chat/emoji_placement.py`)
+  speaks about emoji. Beside the message, when one of the last two replies ended a sentence
+  on an emoji, one line names it and asks for a different one or none
+  (`modules/chat/emoji_repeat.repeat_notes`; not with Emoji off, in a lesson or on a school
+  question, and dropped once the read makes the turn one, `drop_on_school_turn`); the reply
+  is never cut for repeating one (owner, 2026-12-05). The finalize pass `emoji_use` (`modules/chat/emoji_placement.py`)
   keeps it whatever the model wrote: at A few an emoji moves to the front of its label
   and any in a sentence goes; at None they all go unless the user wrote one. There is no response-length setting:
   each message sets its own ("briefly", "in detail"), and how hard a turn thinks is

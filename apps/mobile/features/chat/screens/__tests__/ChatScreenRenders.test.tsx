@@ -183,8 +183,10 @@ const mockDictation = {
   voiceInputAvailable: false,
   voiceRecording: false,
   voiceTranscribing: false,
+  voiceSending: false,
   voiceMeterLevel: { value: 0 } as SharedValue<number>,
   toggleVoiceInput: mockAsyncNoop,
+  sendVoiceTake: mockAsyncNoop,
   cancelVoiceInput: mockNoop,
 };
 const mockDraft = { activeChatId: null, draftChatId: null };

@@ -72,6 +72,8 @@ function Composer() {
     user: proUser,
     routeChatId: "chat-1",
     setInput: jest.fn(),
+    inputRef: { current: "" },
+    sendDraft: jest.fn(),
     openUpgrade: jest.fn(),
     t: (key) => key,
   });
