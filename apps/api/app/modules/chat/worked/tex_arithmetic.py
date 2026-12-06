@@ -21,7 +21,21 @@ from app.services.text.md_fence_scan import iter_fences
 from app.services.text.text_match import parens_balanced
 
 _INLINE_CODE = re.compile(r"`[^`\n]*`")
+# A digit before a fraction: "1\\frac{1}{2}" is a mixed number, never one times a half.
 _MIXED_NUMBER = re.compile(r"\d\s*\\[dt]?frac\b")
+# A mixed number read as one value: a whole and a proper fraction, as TeX ("1\\frac{3}{4}") or
+# plainly on one line ("1 3/4"); never a power's or an index's digit ("x^2\\frac{1}{2}"), and a
+# sentence's full stop may follow it. Run together, "1 3/4" read as 13/4 (STEM round,
+# 2026-12-06).
+_NOT_AFTER = r"(?<![\w.^_{])"
+_TEX_MIXED_NUMBER = re.compile(
+    rf"{_NOT_AFTER}(?P<whole>\d+)[^\S\n]*\\[dt]?frac\s*\{{\s*(?P<num>[1-9]\d*)\s*\}}\s*"
+    r"\{\s*(?P<den>[1-9]\d*)\s*\}"
+)
+_PLAIN_MIXED_NUMBER = re.compile(
+    rf"{_NOT_AFTER}(?P<whole>\d+)[^\S\n]+(?P<num>[1-9]\d*)[^\S\n]*/[^\S\n]*(?P<den>[1-9]\d*)"
+    r"(?!\w|\.\d)"
+)
 INLINE_MATH = re.compile(r"(?<![\\$])\$(?!\$)([^$\n]+?)(?<!\\)\$(?!\$)")
 # 3.98 \times 10^{-19} is one number: "a * 10^-19 / b * 10^-19" divides two of them.
 # A closing brace is the power's only after its opening one: "\\frac{6.245 \\times 10^7}{…}"
@@ -124,8 +138,8 @@ MAX_EXPONENT = 64
 def plain_arithmetic(tex: str) -> str | None:
     """A LaTeX side as a Python arithmetic expression, or None when it is not numbers."""
     # "1\\frac{1}{2}" is a mixed number, one and a half, never one times a half: no
-    # arithmetic is read for it (review, #2520).
-    if _MIXED_NUMBER.search(tex):
+    # arithmetic is read for it (review, #2520), nor for "1 1/2".
+    if _MIXED_NUMBER.search(tex) or any(_proper(m) for m in _PLAIN_MIXED_NUMBER.finditer(tex)):
         return None
     text = tex.replace("\\left", "").replace("\\right", "")
     text = _SCIENTIFIC.sub(lambda m: f"({m[1]}e{m[2] or m[3]})", text)
@@ -171,6 +185,24 @@ def plain_arithmetic(tex: str) -> str | None:
         text,
     )
     return text
+
+
+def _proper(mixed: re.Match[str]) -> bool:
+    """A mixed number's match is one: its fraction proper ("12 500/25" is 12500/25)."""
+    return int(mixed["num"]) < int(mixed["den"])
+
+
+def improper(text: str) -> str:
+    """``text`` with each mixed number as one fraction: "1 3/4" and "1\\frac{3}{4}" are
+    "\\frac{7}{4}". ``plain_arithmetic`` reads none (above); a reader of values reads this."""
+
+    def one(mixed: re.Match[str]) -> str:
+        if not _proper(mixed):
+            return mixed[0]
+        den = int(mixed["den"])
+        return f"\\frac{{{int(mixed['whole']) * den + int(mixed['num'])}}}{{{den}}}"
+
+    return _PLAIN_MIXED_NUMBER.sub(one, _TEX_MIXED_NUMBER.sub(one, text))
 
 
 # A log of any number base: "\log_{5} 20", "\log_3(50)".
