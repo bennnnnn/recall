@@ -29,6 +29,7 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
@@ -476,6 +477,19 @@ def _sees_a_subject_picture(ctx: StreamContext) -> bool:
     return decision.picture not in _NO_SUBJECT_PICTURE or shows_it(decision)
 
 
+def _under_its_heading(text: str, fences: Sequence[str]) -> str:
+    """``text``, its drawn ``fences`` at its end, with each moved under the empty heading
+    the reply gave its kind (``picture_section``); as it is when none has one, or when a
+    fence is no longer there whole."""
+    body = text
+    for fence in fences:
+        at = body.rfind(fence)
+        if at < 0:
+            return text
+        body = body[:at] + body[at + len(fence) :]
+    return into_its_section(body.strip(), fences) or text
+
+
 async def attach_drawing(state: FinalizeState) -> str:
     """The reply's described picture under the empty heading the reply gave its kind, else
     under the reply, what stood in for it taken out; in a reply in parts, each part's
@@ -526,13 +540,15 @@ async def attach_drawing(state: FinalizeState) -> str:
     else:
         text = text.rstrip()
         pictures = "\n\n".join(fences)
-        # Each under the heading the reply gave its kind, when the description left it empty.
-        placed = into_its_section(text, fences)
-        text = placed or (f"{text}\n\n{pictures}\n" if text else f"{pictures}\n")
+        text = f"{text}\n\n{pictures}\n" if text else f"{pictures}\n"
     # Beside the pictures, what stood in for them goes: a sketch, a Mermaid diagram, a
     # solve's graph of a curve the checked graph draws (round 3's c009 showed both). A
     # solver's number line, inequality or points graph stays (2026-11-15 review).
     text = figure.without_drawn_substitutes(text, line)
+    if parted is None:
+        # Then each picture goes under the heading the reply gave its kind, when the
+        # description and what stood in for it left it empty (review of #2897).
+        text = _under_its_heading(text, fences)
     # Committed, so a later pass that falls back keeps the picture.
     state.committed = fallback_text(text, server_text=state.server_text)
     return text
