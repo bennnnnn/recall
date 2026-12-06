@@ -58,6 +58,12 @@ async def test_delete_account_leaves_nothing_of_the_user_behind(world: World) ->
     from app.modules.account import tokens
 
     c, a, b, data, redis = world.client, world.a, world.b, world.a_data, world.redis
+    # A fact recheck muted is on no Memory page, and the account's deletion erases it too.
+    async with SessionLocal() as session:
+        session.add(
+            Memory(user_id=a.id, type="fact", topic="notes", text="Muted fact", status="muted")
+        )
+        await session.commit()
     # What a signed-in, active account leaves in Redis besides the two cards
     # the fixture created: a refresh session, caches with memory and reply
     # text, today's usage, and the follow-up questions under a reply.

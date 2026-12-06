@@ -79,6 +79,55 @@ async def test_new_section_conflict_preserves_existing_memory(memory_sql):
     assert {row.text for row in rows} == {"First fact", "Stale generated fact"}
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("cap", "full"), [(150, False), (1, True)])
+async def test_the_users_own_remember_brings_back_a_fact_recheck_muted(memory_sql, cap, full):
+    """The Memory page has no Unmute (owner, 2026-12-05): "remember I speak Amharic" said of
+    a fact recheck muted uses it again, though the pass's snapshot never held it; memory
+    full, it stays muted and the turn hears memory is full."""
+    from app.modules.memory.ops import EXPLICIT_IMPORTANCE, MEMORY_FULL
+    from app.modules.memory.writes_repository import MemoryFactWrite, apply_fact_ops
+
+    sync_session, session = memory_sql
+    user_id = uuid4()
+    kept = Memory(user_id=user_id, type="fact", text="User likes tea", status="active")
+    muted = Memory(user_id=user_id, type="fact", text="User speaks Amharic", status="muted")
+    sync_session.add_all([kept, muted])
+    sync_session.commit()
+
+    def remember(importance: float) -> list[MemoryFactWrite]:
+        return [
+            MemoryFactWrite(
+                op="add",
+                type="fact",
+                text="User speaks Amharic",
+                confidence=0.9,
+                importance=importance,
+            )
+        ]
+
+    # The model alone saying it again leaves recheck's verdict standing.
+    await apply_fact_ops(session, user_id, remember(0.5), None, active_cap=cap)
+    sync_session.flush()
+    sync_session.refresh(muted)
+    assert muted.status == "muted"
+
+    done: list[str] = []
+    await apply_fact_ops(
+        session,
+        user_id,
+        remember(EXPLICIT_IMPORTANCE),
+        # The pass's snapshot: the facts in use only.
+        {kept.id: kept.text},
+        active_cap=cap,
+        applied=done,
+    )
+    sync_session.flush()
+    sync_session.refresh(muted)
+    assert muted.status == ("muted" if full else "active")
+    assert done == ([MEMORY_FULL] if full else ["add"])
+
+
 @pytest.mark.parametrize(
     ("saved", "written", "kept"),
     [

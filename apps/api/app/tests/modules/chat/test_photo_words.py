@@ -59,7 +59,7 @@ def test_photo_words_memory_reads_none_of_the_photo(caption: str, reading: str) 
     assert memory_extract_user_text(stored) == caption
     lines = format_user_memory_transcript([stored])
     asks = Asks.of(lines)
-    assert not (asks.remember or asks.forget or asks.mute or asks.correction)
+    assert not (asks.remember or asks.forget or asks.correction)
     assert not memory_extraction_due(
         memory_extract_user_text(stored), turn_number=5, every_n_turns=0
     )

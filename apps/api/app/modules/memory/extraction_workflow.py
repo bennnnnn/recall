@@ -281,7 +281,7 @@ async def _locked_pass(
             memories=memories_repo,
             # A history add that matches a saved fact leaves it as it is.
             expected_facts={} if from_history else read.snapshot.existing_facts,
-            manual_edit=(asks.forget or asks.mute or asks.correction) and not from_history,
+            manual_edit=(asks.forget or asks.correction) and not from_history,
             new_wins=not from_history,
         )
         logger.info(

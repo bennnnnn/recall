@@ -115,14 +115,13 @@ def test_documents_endpoint_lists_documents_and_starts_the_history_scan():
     assert request_scan.await_args.args[1] is user
 
 
-def test_document_facts_say_if_muted_and_read_no_chat_titles():
-    """Each fact carries its status and its source chat's id; the pages show no "From" line,
-    so the chats' titles are not read for them."""
+def test_document_facts_read_no_chat_titles():
+    """Each fact carries its source chat's id; the pages show no "From" line, so the chats'
+    titles are not read for them."""
     client, _user = _client()
     document = _document()
     chat_id = uuid4()
     document.facts[0].source_chat_id = chat_id
-    document.facts[0].status = "muted"
     titles = AsyncMock(return_value={chat_id: "Planning the Lalibela trip"})
     with (
         patch(
@@ -139,10 +138,47 @@ def test_document_facts_say_if_muted_and_read_no_chat_titles():
         response = client.get("/memories/documents")
 
     [fact] = response.json()["documents"][0]["facts"]
-    assert fact["status"] == "muted"
     assert fact["source_chat_id"] == str(chat_id)
     assert fact.get("source_chat_title") is None
     titles.assert_not_awaited()
+
+
+async def test_the_pages_read_only_the_facts_in_use():
+    """Owner, 2026-12-05: no muted fact on a page, and a page with none in use is gone."""
+    from app.modules.memory import documents
+
+    listed = AsyncMock(return_value=[])
+    with patch.object(documents.memories_repo, "list_for_user", listed):
+        assert await documents.list_documents(AsyncMock(), uuid4()) == []
+    assert listed.await_args.kwargs == {"include_muted": False}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"status": "active"},
+        {"status": "muted"},
+        {"text": "User prefers long answers", "status": "active"},
+    ],
+)
+def test_a_fact_edit_takes_no_status(body):
+    """The Memory page neither mutes nor unmutes: a body naming ``status`` is refused."""
+    client, _ = _client()
+    with patch.object(crud, "update_memory", AsyncMock()) as update:
+        response = client.patch(f"/memories/{uuid4()}", json=body)
+    assert response.status_code == 422
+    update.assert_not_awaited()
+
+
+def test_a_fact_edit_changes_its_words():
+    client, user = _client()
+    fact = _document().facts[0]
+    memory_id = uuid4()
+    with patch.object(crud, "update_memory", AsyncMock(return_value=fact)) as update:
+        response = client.patch(f"/memories/{memory_id}", json={"text": "Short answers"})
+    assert response.status_code == 200
+    assert update.await_args.args[2:] == (user.id, memory_id, "Short answers")
+    assert update.await_args.kwargs == {}
 
 
 @pytest.mark.parametrize(

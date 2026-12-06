@@ -186,13 +186,13 @@ describe("useMemoryDocuments deletes", () => {
     expect(shown()).toEqual([["interests", ["b"]]]);
   });
 
-  it.each(["edit", "mute"] as const)("takes away a fact deleted on another device on its %s, and says it is gone", async (change) => {
+  it("takes away a fact deleted on another device on its edit, and says it is gone", async () => {
     (api.updateMemory as jest.Mock).mockRejectedValue(new ApiRequestError(404, JSON.stringify({ detail: "Memory not found" })));
     const { result } = await renderHook(() => useMemoryDocuments("token"));
 
     let done: MemoryChange = { ok: true };
     await act(async () => {
-      done = change === "edit" ? await result.current.editFact("c", "New words") : await result.current.setFactMuted("c", true);
+      done = await result.current.editFact("c", "New words");
     });
 
     expect(done).toEqual({ ok: false, failure: "gone" });

@@ -47,7 +47,7 @@ async def apply_memory_facts(
     ``manual_edit`` marks writes the user asked for (a plain-words edit, a "forget ...").
     When they change or remove saved facts, the edit is stamped (at ``edited_at``, else
     now) in the same transaction so no pass can bring the old facts back, and a removed
-    fact's past-chat snippets go with it. A background delete or mute (extraction
+    fact's past-chat snippets go with it. A background delete (extraction
     housekeeping, consolidation) keeps chat history.
 
     ``embed_timeout_seconds`` bounds the embedding step for a caller someone waits on: past

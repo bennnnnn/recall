@@ -166,7 +166,7 @@ async def _system_prompt(
     with (
         patch("app.modules.chat.prompt.prompt_builder._load_context_blocks", blocks),
         patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=capped)),
-        # What a forget or mute did before the reply (``memory.chat_command``).
+        # What a forget did before the reply (``memory.chat_command``).
         patch(
             "app.modules.memory.chat_command.apply_chat_command",
             apply or AsyncMock(return_value=done),
@@ -460,10 +460,20 @@ _DRINK = "User's favorite drink is mango juice"
             [],
         ),
         (
+            # A forget in other words (owner, 2026-12-05): the reply says the fact is gone.
             "stop mentioning my job",
-            ChatMemoryDone(command="mute", outcome="removed", facts=("User works as a nurse",)),
-            ["stopped using", "won't bring it up"],
-            [],
+            ChatMemoryDone(
+                command="stop_mentioning", outcome="removed", facts=("User works as a nurse",)
+            ),
+            ["just deleted", "User works as a nurse", "you've forgotten it"],
+            ["stopped using these saved facts"],
+        ),
+        (
+            # Nothing saved is what it names: the reply still leaves it out (review, #2866).
+            "stop mentioning my typos",
+            ChatMemoryDone(command="stop_mentioning", outcome="nothing"),
+            ["won't bring it up again", "nothing was deleted"],
+            ["isn't in their memory and won't be kept"],
         ),
         (
             "Forget that I live in Paris",

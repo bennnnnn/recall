@@ -1,13 +1,17 @@
-"""What a chat line tells memory to do: remember, mute, reset, correct (M10, M11, M9)."""
+"""What a chat line tells memory to do: remember, forget, reset, correct (M10, M11, M9).
+
+"Stop mentioning my job" is a forget: it deletes the fact (owner, 2026-12-05)."""
 
 import pytest
 
 from app.modules.memory.commands import (
+    asks_only_to_stop_mentioning,
+    asks_to_remember,
+    forget_requests,
+    is_explicit_forget_command,
     is_explicit_memory_command,
-    is_explicit_mute_command,
     is_memory_correction,
     memory_reset_request,
-    mute_requests,
     remember_requests,
 )
 
@@ -44,7 +48,7 @@ def test_remember_requests_name_the_fact():
 
 
 @pytest.mark.parametrize(
-    ("text", "mute"),
+    ("text", "forget"),
     [
         ("stop mentioning my job", True),
         ("Please stop bringing up my weight", True),
@@ -55,24 +59,54 @@ def test_remember_requests_name_the_fact():
         # The draft in hand, not memory.
         ("Don't mention my name in the email, just sign it from the team", False),
         ("don't mention my name", False),
-        # Talk about muting, not an instruction.
+        # Talk about not mentioning something, not an instruction.
         ("how do I stop mentioning my ex in every conversation?", False),
         ("My mom keeps telling me to stop bringing up politics at dinner", False),
         ("Write a scene where she says 'don't bring up my past again'", False),
         ("Never mention the war, Basil", False),
         ("stop using my phone before bed is hard, any tips?", False),
         ("Please don't bring up the budget in the meeting", False),
+        # A style for the replies, nothing of the user's to forget (review, #2866).
+        ("Can you stop mentioning sources in your answers?", False),
+        ("stop mentioning the weather again", False),
+        ("don't mention the disclaimer anymore", False),
+        ("never bring up politics again", False),
+        # A writing request's constraint shapes the draft (review, #2866).
+        ("Draft a reply to my landlord. Never mention my kids.", False),
+        ("Write a toast for my brother's wedding. Never mention my ex.", False),
+        # The lasting cue belongs to another sentence.
+        ("Don't mention my name. Can you explain this again?", False),
     ],
 )
-def test_mute_commands_are_lasting_instructions_about_the_user(text, mute):
-    assert is_explicit_mute_command(text) is mute
-    assert is_explicit_memory_command(text) is mute
+def test_stop_mentioning_is_a_forget_when_it_lasts_and_is_about_the_user(text, forget):
+    assert is_explicit_forget_command(text) is forget
+    assert is_explicit_memory_command(text) is forget
+    # A forget, never a "remember".
+    assert not asks_to_remember(text)
 
 
-def test_mute_requests_name_the_fact():
-    assert mute_requests("stop mentioning my job") == ["my job"]
-    assert mute_requests("stop using my location in answers") == ["my location in answers"]
-    assert mute_requests("how do I stop mentioning my ex?") == []
+def test_stop_mentioning_names_the_fact_to_forget():
+    assert forget_requests("stop mentioning my job") == ["my job"]
+    assert forget_requests("stop using my location in answers") == ["my location in answers"]
+    assert forget_requests("how do I stop mentioning my ex?") == []
+    # Only the clauses that ask to forget something of the user's name a fact (review, #2866).
+    assert forget_requests("Stop mentioning my job. Don't mention the weather again.") == ["my job"]
+    assert forget_requests("Never mention my ex again, and stop mentioning sources") == [
+        "my ex again"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "only"),
+    [
+        ("stop mentioning my job", True),
+        ("forget that I use React and stop mentioning my job", False),
+        ("forget my job", False),
+        ("Can you stop mentioning sources in your answers?", False),
+    ],
+)
+def test_a_line_that_only_asks_to_stop_mentioning_is_told_apart(text, only):
+    assert asks_only_to_stop_mentioning(text) is only
 
 
 @pytest.mark.parametrize(
@@ -123,7 +157,7 @@ def test_corrections_are_read_anywhere_in_the_line(text, correction):
     [
         ("Forget my favorite drink", "forget"),
         ("forget that I use React", "forget"),
-        ("stop mentioning my job", "mute"),
+        ("stop mentioning my job", "forget"),
         ("Remember I'm vegetarian", "keep"),
         ("I don't work at Uber anymore, I'm at Stripe now", "correct"),
         # A reset is Settings' to apply; an errand is not memory; talk is no command.
@@ -181,7 +215,8 @@ def test_forget_tells_a_dropped_request_from_a_saved_fact(text, forget):
 _LONG_LINES = {
     "withdrawn asks": "forget i asked, ",
     "saved facts": "remember that x, ",
-    "mutes": "stop mentioning my job, ",
+    "stop mentioning": "stop mentioning my job, ",
+    "lasting mentions": "don't mention my job, ",
     "resets": "forget everything, ",
     "memory off": "turn off memory now, ",
     "leads only": "and ",
@@ -193,14 +228,11 @@ _LONG_LINES = {
 def test_a_32k_line_is_read_in_linear_time(unit: str) -> None:
     import time
 
-    from app.modules.memory.commands import asks_to_remember, forget_requests
-
     text = (unit * (32_000 // len(unit) + 1))[:32_000]
     started = time.perf_counter()
     asks_to_remember(text)
     forget_requests(text)
     remember_requests(text)
-    mute_requests(text)
     memory_reset_request(text)
     seconds = time.perf_counter() - started
     assert seconds < 0.5, f"{seconds:.3f}s on 32k characters"

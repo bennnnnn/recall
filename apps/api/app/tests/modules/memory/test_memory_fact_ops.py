@@ -91,7 +91,11 @@ async def test_an_edit_whose_ops_were_all_dropped_says_nothing_changed() -> None
     apply.assert_not_awaited()
 
 
-def test_a_fact_cannot_be_set_to_superseded_by_hand() -> None:
+@pytest.mark.parametrize("status", ["superseded", "muted", "active"])
+def test_a_fact_status_cannot_be_set_by_hand(status: str) -> None:
+    """The Memory page neither mutes nor unmutes (owner, 2026-12-05): an edit is words only."""
     with pytest.raises(ValidationError):
-        MemoryUpdate.model_validate({"status": "superseded"})
-    assert MemoryUpdate.model_validate({"status": "muted"}).status == "muted"
+        MemoryUpdate.model_validate({"status": status})
+    with pytest.raises(ValidationError):
+        MemoryUpdate.model_validate({"text": "User likes tea", "status": status})
+    assert MemoryUpdate.model_validate({"text": "User likes tea"}).text == "User likes tea"

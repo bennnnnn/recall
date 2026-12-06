@@ -61,7 +61,7 @@ def documents_guide() -> str:
 
 
 _OP_FIELDS = (
-    '"op": "add|update|supersede|delete|mute", '
+    '"op": "add|update|supersede|delete", '
     '"topic": "profile|preferences|interests|tech-stack|schedule|recent-work|goals|'
     'side-projects|notes", '
     '"type": "profile|preference|project|fact|focus", '
@@ -103,7 +103,7 @@ STATED_RULES = (
     "useful in a later chat. Facts come only from the User lines of the new conversation; "
     "the earlier chat is context.\n"
     "- quote: the user's own words that state the fact, copied exactly from one User line "
-    "(the shortest part that says it). Every op has one: a delete or mute quotes the "
+    "(the shortest part that says it). Every op has one: a delete quotes the "
     "words that ask for it or say the fact is no longer true ('forget that I use React', "
     "'I sold my car').\n"
     "- stated_as: how the user said it.\n"
@@ -343,10 +343,8 @@ def _extract_system_message(today: str | None, week: str | None, *, from_history
         "match_text of that fact, copied exactly from the existing facts. A bare "
         "'forget that' means the fact the exchange just before stated or used.\n"
         "- If the User line asks you to stop using or mentioning a saved fact "
-        "('stop mentioning my job', 'don't bring up my divorce again'), op=mute "
-        "with match_text of each fact it covers; muting keeps the fact but stops "
-        "its use. If no saved fact matches, add a preferences fact saying what not "
-        "to bring up.\n"
+        "('stop mentioning my job', 'don't bring up my divorce again'), it is a "
+        "forget: op=delete with match_text of each fact it covers, and add nothing.\n"
         "- When the user says what they are working on, building, or focusing on, "
         "add that project or focus fact. Do not drop it and do not treat it as "
         "the Learning projects feature.\n"
@@ -449,9 +447,8 @@ async def instruct_memory(
                 f"{INSTRUCT_SETTING_RULE}\n"
                 "- match_text is an existing fact's text, copied exactly.\n"
                 "- To correct a fact, op=update with match_text of that fact. To remove one, "
-                "op=delete with match_text. To stop using one without deleting it, op=mute "
-                "with match_text. To move one to another document, op=update with the new "
-                "topic. To add, op=add.\n"
+                "or to stop using or mentioning one, op=delete with match_text. To move one "
+                "to another document, op=update with the new topic. To add, op=add.\n"
                 "- Each op is ONE fact in third person ('User prefers ...').\n"
                 "- reply: one short plain sentence saying what changed, or why nothing did "
                 "(for example when the message is not about memory). No markdown.\n"
