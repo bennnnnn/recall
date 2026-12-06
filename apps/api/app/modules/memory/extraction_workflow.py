@@ -24,6 +24,7 @@ from app.modules.memory.extract_backlog import (
 )
 from app.modules.memory.fact_quality import FactView
 from app.modules.memory.facts import without_unasked_private
+from app.modules.memory.lasting_facts import screen_writes
 from app.modules.memory.locks import (
     acquire_memory_write_lock,
     keep_memory_write_lock,
@@ -260,6 +261,12 @@ async def _locked_pass(
         earlier=read.earlier,
         told_story=result is not None and is_story(result),
     )
+    # Each fact's own sentence, read again: no mood or dare is saved, and nothing sexual
+    # the account keeps out (``lasting_facts``).
+    writes, screened = await screen_writes(
+        settings, writes, include_sensitive=read.snapshot.include_sensitive
+    )
+    skipped += screened
     if writes:
         await apply_memory_facts(
             settings,

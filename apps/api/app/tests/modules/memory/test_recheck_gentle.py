@@ -19,7 +19,8 @@ import pytest
 from app.core.config import Settings
 from app.gateways import litellm_gateway
 from app.modules.memory import world_facts
-from app.modules.memory.recheck import SavedFact, _world_verdicts
+from app.modules.memory.lasting_facts import _Kinds
+from app.modules.memory.recheck import SavedFact, _gentle_verdicts
 from app.modules.memory.world_facts import _Abouts, in_every_read
 
 _NOW = datetime(2026, 11, 30, tzinfo=UTC)
@@ -73,12 +74,17 @@ async def test_the_owners_true_facts_are_kept_and_the_lake_is_muted() -> None:
     facts = [_saved(text) for text in _OWNERS]
     calls: list[dict[str, Any]] = []
 
-    async def complete(**call: Any) -> _Abouts:
+    async def complete(**call: Any) -> _Abouts | _Kinds:
+        if call["schema"] is _Kinds:
+            # The passing-and-sexual read (``lasting_facts``): every fact lasts.
+            return _Kinds.model_validate(
+                {"facts": [{"fact": n, "lasting": "lasting"} for n in range(1, len(facts) + 1)]}
+            )
         calls.append(call)
         return _abouts(*_OWNERS.values())
 
     with patch.object(litellm_gateway, "complete_structured", AsyncMock(side_effect=complete)):
-        verdicts = await _world_verdicts(Settings(), facts)
+        verdicts = await _gentle_verdicts(Settings(), facts)
 
     assert {verdict.fact.text: verdict.keep for verdict in verdicts} == {
         text: about == "user" for text, about in _OWNERS.items()

@@ -1,9 +1,13 @@
-"""Read one user's saved facts again; mute a fact about the world, file old area facts.
+"""Read one user's saved facts again; mute a fact about the world or a passing one, label a
+sexual one private, file old area facts.
 
 By default it is gentle: the memory model reads each saved fact's own sentence twice
 (``world_facts``), and only a fact both reads call about the world, not the user ("Lake
-Tana becomes muddy in winter"), is muted; a read that disagrees keeps the fact. The facts
-an old area page held are filed under a fixed topic (``refile``).
+Tana becomes muddy in winter"), is muted; a read that disagrees keeps the fact. Two more
+reads of the sentence (``lasting_facts``) mute a fact both call passing, a mood or a line
+said to provoke, and label one both call sexual private, so that with Include sensitive
+topics off it is not used. The facts an old area page held are filed under a fixed topic
+(``refile``).
 
 The quote's shape (short, a question or a story, not found) is never held against a saved
 fact by default: on the owner's dev account those checks would have muted 14 of 21 facts,
@@ -34,7 +38,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from uuid import UUID
 
@@ -48,7 +52,7 @@ from app.core.db import SessionLocal
 from app.gateways import litellm_gateway
 from app.models.orm import Chat, Memory, Message, User
 from app.models.routing_lanes import ROUTING
-from app.modules.memory import refile, world_facts
+from app.modules.memory import lasting_facts, refile, world_facts
 from app.modules.memory.cache import invalidate_memory_block
 from app.modules.memory.commands import is_explicit_memory_command
 from app.modules.memory.extract_backlog import answering_lines, format_context, source_lines
@@ -83,6 +87,7 @@ class SavedFact:
     slot: str | None = None
     # ``EXPLICIT_IMPORTANCE``: the user said "remember"; never muted on a reading.
     importance: float | None = None
+    sensitivity: str | None = None
 
 
 @dataclass(frozen=True)
@@ -95,6 +100,8 @@ class Verdict:
     # Read against its chat and found stated; lesson lines, hand edits and facts with no
     # chat are kept as they are and never muted for another fact either.
     read: bool = False
+    # Kept, and labelled private: every read calls it sexual (``lasting_facts``).
+    private: bool = False
 
 
 @dataclass
@@ -256,6 +263,7 @@ async def _load_facts(session: AsyncSession, user_id: UUID) -> list[SavedFact]:
             Memory.source_chat_id,
             Memory.slot,
             Memory.importance,
+            Memory.sensitivity,
         )
         .where(Memory.user_id == user_id, Memory.status == ACTIVE_STATUS)
         .order_by(Memory.created_at)
@@ -412,7 +420,7 @@ async def recheck_user(settings: Settings, user_id: UUID, *, strict: bool = Fals
             else:
                 read.append(fact)
         if not strict:
-            return verdicts + await _world_verdicts(settings, read)
+            return verdicts + await _gentle_verdicts(settings, read)
         by_chat: dict[UUID, list[SavedFact]] = {}
         for fact in read:
             by_chat.setdefault(fact.source_chat_id or fact.id, []).append(fact)
@@ -422,19 +430,58 @@ async def recheck_user(settings: Settings, user_id: UUID, *, strict: bool = Fals
                 batch = chat_facts[start : start + _BATCH]
                 verdicts.extend(await _verdicts_for_chat(settings, session, user, chat_id, batch))
         verdicts = without_older_answers(verdicts)
-        return await _said_again(session, verdicts, settings.memory_near_duplicate_similarity)
+        verdicts = await _said_again(session, verdicts, settings.memory_near_duplicate_similarity)
+    return await _held_to_kinds(settings, verdicts)
 
 
-async def _world_verdicts(settings: Settings, facts: Sequence[SavedFact]) -> list[Verdict]:
+async def _gentle_verdicts(settings: Settings, facts: Sequence[SavedFact]) -> list[Verdict]:
     """The gentle pass: a fact is muted only when every read of its own sentence calls it
-    about the world (``world_facts``)."""
-    worldly = await world_facts.about_the_world(settings, [fact.text for fact in facts])
+    about the world (``world_facts``) or passing (``lasting_facts``), and labelled private
+    when every read calls it sexual."""
+    texts = [fact.text for fact in facts]
+    worldly = await world_facts.about_the_world(settings, texts)
+    kinds = await lasting_facts.read_kinds(settings, texts)
     return [
-        Verdict(fact, keep=False, reason="about the world, not the user, in every read")
-        if world
-        else Verdict(fact, keep=True, reason="not read as about the world in every read")
-        for fact, world in zip(facts, worldly, strict=True)
+        gentle_verdict(fact, world, kind)
+        for fact, world, kind in zip(facts, worldly, kinds, strict=True)
     ]
+
+
+def gentle_verdict(fact: SavedFact, world: bool, kind: lasting_facts.FactKind) -> Verdict:
+    """One fact's gentle verdict from what every read agreed on."""
+    if world:
+        return Verdict(fact, keep=False, reason="about the world, not the user, in every read")
+    if kind.passing:
+        return Verdict(fact, keep=False, reason="passing, not a lasting fact, in every read")
+    if kind.sexual and _labelled_normal(fact):
+        return Verdict(
+            fact, keep=True, reason="sexual in every read; labelled private", private=True
+        )
+    return Verdict(fact, keep=True, reason="not read as about the world or passing in every read")
+
+
+def _labelled_normal(fact: SavedFact) -> bool:
+    """A fact with no private label yet: one labelled health or relationship keeps it."""
+    return (fact.sensitivity or "normal") == "normal"
+
+
+async def _held_to_kinds(settings: Settings, verdicts: list[Verdict]) -> list[Verdict]:
+    """The strict pass's kept facts held to the read a new fact gets (``lasting_facts``):
+    one every read calls passing is muted, one every read calls sexual labelled private."""
+    kept = [verdict for verdict in verdicts if verdict.keep and verdict.read]
+    if not kept:
+        return verdicts
+    kinds = await lasting_facts.read_kinds(settings, [verdict.fact.text for verdict in kept])
+    by_id = {verdict.fact.id: kind for verdict, kind in zip(kept, kinds, strict=True)}
+    held: list[Verdict] = []
+    for verdict in verdicts:
+        kind = by_id.get(verdict.fact.id)
+        if kind is not None and kind.passing:
+            verdict = Verdict(verdict.fact, keep=False, reason="passing, not a lasting fact")
+        elif kind is not None and kind.sexual and _labelled_normal(verdict.fact):
+            verdict = replace(verdict, private=True)
+        held.append(verdict)
+    return held
 
 
 async def apply_verdicts(user_id: UUID, verdicts: Sequence[Verdict]) -> None:
@@ -464,6 +511,8 @@ def verdict_values(verdict: Verdict) -> dict[str, object]:
     if not verdict.keep:
         return {"status": MUTED_STATUS}
     values: dict[str, object] = {}
+    if verdict.private:
+        values["sensitivity"] = lasting_facts.SEXUAL_SENSITIVITY
     if verdict.source_message_id is not None:
         values["source_message_id"] = verdict.source_message_id
     if verdict.read and verdict.slot != verdict.fact.slot:
@@ -490,21 +539,24 @@ async def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--strict",
         action="store_true",
-        help="hold saved facts to every check a new extraction gets (default: world facts only)",
+        help="hold saved facts to every check a new extraction gets (default: world facts, "
+        "passing and sexual ones only)",
     )
     args = parser.parse_args(argv)
     user_id = await _user_id(args.email, args.user_id)
     settings = Settings()
     verdicts = await recheck_user(settings, user_id, strict=args.strict)
     for verdict in sorted(verdicts, key=lambda item: (not item.keep, item.fact.created_at)):
-        mark = "KEEP" if verdict.keep else "MUTE"
+        mark = "PRIV" if verdict.private else "KEEP" if verdict.keep else "MUTE"
         print(f"{mark}  {verdict.fact.text}\n      {verdict.reason}")
     moves = await refile.refilings(settings, user_id)
     for move in moves:
         print(f"FILE  {move.fact.text}\n      {move.fact.area} -> {move.topic}")
     kept = sum(verdict.keep for verdict in verdicts)
+    private = sum(verdict.private for verdict in verdicts)
     print(
-        f"\n{kept} kept, {len(verdicts) - kept} to mute, {len(moves)} to file under a topic"
+        f"\n{kept} kept ({private} to label private), {len(verdicts) - kept} to mute, "
+        f"{len(moves)} to file under a topic"
         f"{'' if args.apply else ' (dry run)'}"
     )
     if args.apply:

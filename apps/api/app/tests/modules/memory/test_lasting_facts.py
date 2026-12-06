@@ -1,0 +1,233 @@
+"""Memory keeps lasting facts, and a sexual one only when the user asked or allows it.
+
+The owner's banter chat ("Come", "Fuck off", "I want to bust a nut", "Lol") saved "User
+stated they want to bust a nut" as a normal fact, and a new chat threw it back at the user
+(2026-12-06). Each fact a pass would write is read again on its own sentence
+(``lasting_facts``); these checks hold the pass to that read.
+"""
+
+from datetime import UTC, datetime
+from typing import Any
+from unittest.mock import AsyncMock, patch
+from uuid import uuid4
+
+import pytest
+
+from app.core.config import Settings
+from app.gateways import litellm_gateway
+from app.modules.memory import llm as memory_llm
+from app.modules.memory.facts import is_private_memory, without_unasked_private
+from app.modules.memory.grounding import SourceLine
+from app.modules.memory.lasting_facts import (
+    READS,
+    SEXUAL_SENSITIVITY,
+    FactKind,
+    _Kinds,
+    in_every_read,
+    screen_writes,
+)
+from app.modules.memory.ops import EXPLICIT_IMPORTANCE
+from app.modules.memory.pass_writes import Asks, MemorySnapshot, compose_writes
+from app.modules.memory.recheck import SavedFact, gentle_verdict, verdict_values
+from app.modules.memory.schemas import MemoryFactOp
+from app.modules.memory.writes_repository import MemoryFactWrite
+
+_NOW = datetime(2026, 12, 6, tzinfo=UTC)
+
+
+def _live() -> Settings:
+    """Settings with a model key: the read runs (mocked at the gateway), not mock mode."""
+    return Settings(mock_llm_enabled=False)
+
+
+def _kinds(*facts: dict[str, Any]) -> _Kinds:
+    return _Kinds.model_validate({"facts": list(facts)})
+
+
+def _reading(labels: dict[str, dict[str, Any]]) -> AsyncMock:
+    """A read that labels each numbered fact by its text; a fact it does not name lasts."""
+
+    async def complete(**call: Any) -> _Kinds:
+        listed = call["messages"][1]["content"]
+        facts = [
+            {"fact": number, **labels.get(text, {"lasting": "lasting"})}
+            for number, text in enumerate(_numbered(listed), start=1)
+        ]
+        return _kinds(*facts)
+
+    return AsyncMock(side_effect=complete)
+
+
+def _numbered(listed: str) -> list[str]:
+    lines = [line for line in listed.splitlines() if line[:1].isdigit() and ". " in line]
+    return [line.split(". ", 1)[1] for line in lines]
+
+
+def _write(text: str, *, op: str = "add", importance: float = 0.5) -> MemoryFactWrite:
+    return MemoryFactWrite(op=op, type="fact", text=text, confidence=0.9, importance=importance)
+
+
+_OWNERS = "User stated they want to bust a nut"
+_FEET = "User is into feet"
+_VEGETARIAN = "User is vegetarian"
+_LABELS = {
+    _OWNERS: {"lasting": "passing", "sexual": "yes"},
+    _FEET: {"lasting": "lasting", "sexual": "yes"},
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("include_sensitive", "kept"),
+    [
+        (False, [(_VEGETARIAN, "normal")]),
+        # A sexual fact is private, kept only on an account that includes sensitive topics;
+        # a passing one is never kept.
+        (True, [(_FEET, SEXUAL_SENSITIVITY), (_VEGETARIAN, "normal")]),
+    ],
+)
+async def test_a_pass_keeps_no_passing_fact_and_holds_a_sexual_one_to_the_switch(
+    include_sensitive: bool, kept: list[tuple[str, str]]
+) -> None:
+    writes = [_write(_OWNERS), _write(_FEET), _write(_VEGETARIAN)]
+    read = _reading(_LABELS)
+    with patch.object(litellm_gateway, "complete_structured", read):
+        screened, dropped = await screen_writes(
+            _live(), writes, include_sensitive=include_sensitive
+        )
+    assert [(write.text, write.sensitivity) for write in screened] == kept
+    assert dropped == len(writes) - len(kept)
+    assert read.await_count == READS
+
+
+@pytest.mark.asyncio
+async def test_what_the_user_asked_to_keep_and_removals_are_not_read() -> None:
+    writes = [
+        _write("User is bisexual", importance=EXPLICIT_IMPORTANCE),
+        MemoryFactWrite(op="delete", type="fact", text="", confidence=1.0, match_text="x"),
+    ]
+    read = _reading({"User is bisexual": {"lasting": "lasting", "sexual": "yes"}})
+    with patch.object(litellm_gateway, "complete_structured", read):
+        screened, dropped = await screen_writes(_live(), writes, include_sensitive=False)
+    assert (screened, dropped) == (writes, 0)
+    read.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", [AsyncMock(return_value=None), AsyncMock(side_effect=OSError)])
+async def test_a_read_that_fails_keeps_every_fact(failure: AsyncMock) -> None:
+    writes = [_write(_OWNERS)]
+    with patch.object(litellm_gateway, "complete_structured", failure):
+        screened, dropped = await screen_writes(_live(), writes, include_sensitive=False)
+    assert (screened, dropped) == (writes, 0)
+
+
+@pytest.mark.asyncio
+async def test_the_owners_banter_saves_nothing() -> None:
+    """The ops the memory model wrote on 2026-12-06, through the whole pass."""
+    said = ["Fuck off", "I want to bust a nut"]
+    lines = "\n".join(f"User: {text}" for text in said)
+    op = MemoryFactOp.model_validate(
+        {
+            "op": "add",
+            "topic": "notes",
+            "type": "fact",
+            "text": _OWNERS,
+            "confidence": 0.9,
+            "sensitivity": "normal",
+            "quote": "I want to bust a nut",
+            "stated_as": "own_life",
+            "about": "user",
+        }
+    )
+    writes, _ = compose_writes(
+        MemorySnapshot(
+            memory_enabled=True, include_sensitive=False, existing_facts={}, prompt_facts=[]
+        ),
+        lines,
+        Asks.of(lines),
+        [op],
+        chat_id=uuid4(),
+        from_history=False,
+        min_confidence=0.5,
+        sources=[SourceLine(text=text, message_id=uuid4()) for text in said],
+    )
+    # Before the second read, the pass would have saved it.
+    assert [write.text for write in writes] == [_OWNERS]
+    with patch.object(litellm_gateway, "complete_structured", _reading(_LABELS)):
+        screened, _ = await screen_writes(_live(), writes, include_sensitive=False)
+    assert screened == []
+
+
+def test_the_extraction_prompt_names_sexual_content_sensitive() -> None:
+    system = memory_llm._extract_system_message(None, None, from_history=False)
+    assert "anything sexual about the user" in system
+
+
+def test_a_fact_is_passing_or_sexual_only_when_every_read_says_so() -> None:
+    both = _kinds(
+        {"fact": 1, "lasting": "passing", "sexual": "yes"},
+        {"fact": 2, "lasting": "passing", "sexual": "no"},
+        {"fact": 3, "lasting": "lasting", "sexual": "yes"},
+    )
+    other = _kinds(
+        {"fact": 1, "lasting": " PASSING ", "sexual": True},
+        {"fact": 2, "lasting": "lasting", "sexual": "no"},
+        {"fact": 3, "lasting": "forever", "sexual": "maybe"},
+    )
+    assert in_every_read(4, [both, other]) == [
+        FactKind(passing=True, sexual=True),
+        FactKind(),
+        FactKind(),
+        # Skipped by both reads: left as it is.
+        FactKind(),
+    ]
+    # A read that failed, or only one read, changes nothing.
+    assert in_every_read(1, [both, None]) == [FactKind()]
+    assert in_every_read(1, [both]) == [FactKind()]
+
+
+def _saved(text: str, sensitivity: str = "normal") -> SavedFact:
+    return SavedFact(
+        id=uuid4(),
+        text=text,
+        created_at=_NOW,
+        confirmed_at=_NOW,
+        source_chat_id=uuid4(),
+        sensitivity=sensitivity,
+    )
+
+
+def test_the_gentle_recheck_mutes_a_passing_fact_and_labels_a_sexual_one_private() -> None:
+    passing = gentle_verdict(_saved(_OWNERS), False, FactKind(passing=True, sexual=True))
+    sexual = gentle_verdict(_saved(_FEET), False, FactKind(sexual=True))
+    world = gentle_verdict(_saved("Lake Tana becomes muddy in winter"), True, FactKind())
+    lasting = gentle_verdict(_saved(_VEGETARIAN), False, FactKind())
+    assert verdict_values(passing) == {"status": "muted"}
+    assert verdict_values(world) == {"status": "muted"}
+    assert verdict_values(sexual) == {"sensitivity": SEXUAL_SENSITIVITY}
+    assert (lasting.keep, lasting.private, verdict_values(lasting)) == (True, False, {})
+
+
+def test_a_fact_with_a_private_label_keeps_it() -> None:
+    """ "User's girlfriend is Hana", labelled relationship, is not relabelled sexual."""
+    verdict = gentle_verdict(
+        _saved("User's girlfriend is Hana", "relationship"), False, FactKind(sexual=True)
+    )
+    assert verdict.keep and not verdict.private
+
+
+class _Row:
+    def __init__(self, text: str, sensitivity: str, importance: float = 0.5) -> None:
+        self.text, self.sensitivity, self.importance = text, sensitivity, importance
+
+
+def test_a_relabelled_fact_is_not_used_unless_the_user_asked_for_it() -> None:
+    """The read side's rule (``without_unasked_private``) holds a fact the recheck labelled
+    private exactly as one the extraction labelled: unused with sensitive topics off,
+    unless the user said "remember" or wrote it."""
+    relabelled = _Row(_OWNERS, SEXUAL_SENSITIVITY)
+    asked = _Row("User is bisexual", SEXUAL_SENSITIVITY, EXPLICIT_IMPORTANCE)
+    plain = _Row(_VEGETARIAN, "normal")
+    assert is_private_memory(relabelled)
+    assert without_unasked_private([relabelled, asked, plain]) == [asked, plain]
