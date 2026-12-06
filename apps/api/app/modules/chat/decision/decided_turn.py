@@ -71,6 +71,7 @@ from app.modules.chat.follow_up_read import note_the_follow_up
 from app.modules.chat.json_output import is_json_request
 from app.modules.chat.lesson.lesson_again import lesson_again
 from app.modules.chat.lesson.lesson_answers import answer_contract
+from app.modules.chat.lesson.lesson_layout import no_lesson_for_a_picture
 from app.modules.chat.model_routing.decided import (
     Effort,
     decided_lane,
@@ -162,6 +163,7 @@ async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
     # First, before any note or hint is added or taken: the swap needs the rules as built.
     _take_the_ordinary_prompt(ctx, read)
     _settle_the_photo(ctx, read)
+    no_lesson_for_a_picture(ctx, settings, read)
     open_with_the_photo(ctx, settings, read)
     await load_the_list(ctx, settings, read)
     await _apply_the_read(ctx, settings, read, deadline)

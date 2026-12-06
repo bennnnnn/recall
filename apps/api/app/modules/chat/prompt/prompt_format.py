@@ -558,7 +558,11 @@ def _exclusive_pack(
             STANDING_PREFERENCE_HINT,
             MATH_FENCE_SAFETY_HINT,
         ]
-    if is_personal_disclosure_turn(query_text) and not (lesson or outline_pick):
+    # "my textbook is in english so lets do this in english. teach me osmolarity" asks for a
+    # lesson (sofia#44, 2026-12-06): a teach-me is never a disclosure only.
+    if is_personal_disclosure_turn(query_text) and not (
+        lesson or outline_pick or teaching_of(query_text)
+    ):
         # A first-person update is not an invitation to generate a guide. Keep
         # the contract small and decisive so the general rich-format pack
         # cannot turn "I work at Uber..." into an unsolicited career plan.

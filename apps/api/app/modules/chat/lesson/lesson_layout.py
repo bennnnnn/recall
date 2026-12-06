@@ -11,8 +11,9 @@ read back the same way.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from app.modules.chat.prompt_constants.format import STEPS_CONTRACT, STEPS_FORMAT_HINT
 from app.modules.chat.prompt_constants.lesson_flow import (
@@ -25,6 +26,13 @@ from app.modules.chat.prompt_constants.teaching import (
     TEACHING_HINT,
     WALKTHROUGH_HINT,
 )
+from app.modules.chat.turn_prep.reading import plan_of
+from app.modules.chat.turn_trace import note_prompt_rule
+
+if TYPE_CHECKING:
+    from app.core.config import Settings
+    from app.modules.chat.decision.turn_decision import TurnDecision
+    from app.modules.chat.turn_prep.context import StreamContext
 
 LessonLayout = Literal["teaching", "walkthrough", "next", "retry"]
 
@@ -68,3 +76,44 @@ def prompt_lesson_layout(prompt_messages: Sequence[dict[str, Any]]) -> LessonLay
             if contract in content:
                 return layout
     return None
+
+
+# What a lesson's words put in the prompt: its layout and the contract beside the message.
+_LESSON_TEXTS = (TEACHING_HINT, WALKTHROUGH_HINT, TEACH_CONTRACT, LESSON_CONTRACT)
+# The pictures a message asks for in place of an answer: a photo to look up, one to paint.
+_STAND_INS = frozenset({"photo", "image"})
+
+
+def no_lesson_for_a_picture(
+    ctx: StreamContext, settings: Settings, read: TurnDecision | None
+) -> None:
+    """A message the read says asks for a photo or a painting, and nothing else, is no
+    lesson, whatever its words: Spanish "enséñame" is "show me" as well as "teach me", and
+    "enséñame una foto de la plaza mayor de chinchón" got "### Lesson 1" and a quiz in place
+    of the photo (sofia#37, 2026-12-06). With no read, the words stand."""
+    if read is None or read.picture not in _STAND_INS:
+        return
+    if prompt_lesson_layout(ctx.prompt_messages) not in ("teaching", "walkthrough"):
+        return
+    if plan_of(ctx.user_message_content or "", settings).multi:
+        return  # "teach me about Rome and show me the Colosseum": the lesson is a part
+    note_prompt_rule("read.no_lesson")
+    ctx.prompt_messages = without_lesson(ctx.prompt_messages)
+
+
+def without_lesson(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The prompt without a lesson's layout and contract; a note left empty goes."""
+    out: list[dict[str, Any]] = []
+    for message in messages:
+        content = message.get("content")
+        if message.get("role") == "system" and isinstance(content, str):
+            changed = content
+            for text in _LESSON_TEXTS:
+                changed = changed.replace(text, "")
+            if changed != content:
+                changed = re.sub(r"\n{3,}", "\n\n", changed).strip()
+                if not changed:
+                    continue
+                message = {**message, "content": changed}
+        out.append(message)
+    return out
