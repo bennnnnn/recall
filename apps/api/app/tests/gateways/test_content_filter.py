@@ -156,13 +156,17 @@ class _Read(BaseModel):
     answer: str
 
 
-async def _side_read(*, allow_fallback: bool, refusal_fallback: bool = True) -> tuple[int, Any]:
+async def _side_read(
+    *, allow_fallback: bool, refusal_fallback: bool = True, backup_error: Exception | None = None
+) -> tuple[int, Any]:
     asked: list[str] = []
 
     async def acompletion(**kwargs: Any) -> MagicMock:
         asked.append(kwargs["model"])
         if len(asked) == 1:
             raise _open_filter()
+        if backup_error is not None:
+            raise backup_error
         response = MagicMock()
         response.choices = [MagicMock(message=MagicMock(content='{"answer": "backup"}'))]
         return response
@@ -196,6 +200,29 @@ async def test_a_filtered_side_read_asks_its_backup(
     assert result == _Read(answer="backup")
     assert not _errors(caplog)
     assert any("provider_content_filter" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("allow_fallback", [True, False])
+async def test_a_backup_that_fails_after_a_filter_is_still_an_error_report(
+    allow_fallback: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    # The backup's failure is raised while the primary's filter is handled: it is no filter.
+    server_error = _mapped(500, '{"error":{"message":"oops","code":500}}')
+    with caplog.at_level(logging.INFO):
+        asked, result = await _side_read(allow_fallback=allow_fallback, backup_error=server_error)
+    assert (asked, result) == (2, None)
+    assert any("also failed" in message for message in _errors(caplog))
+
+
+def test_an_error_raised_while_handling_a_filter_is_no_filter() -> None:
+    try:
+        try:
+            raise _open_filter()
+        except Exception:
+            raise _mapped(400, '{"error":{"message":"bad request","code":400}}')  # noqa: B904
+    except Exception as backup:
+        assert provider_fault(backup) == REQUEST_FAULT
 
 
 @pytest.mark.asyncio

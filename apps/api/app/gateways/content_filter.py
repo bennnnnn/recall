@@ -32,17 +32,19 @@ _FILTER_TEXT = re.compile(
     r"data_inspection_failed|content_policy_violation|may contain inappropriate content",
     re.IGNORECASE,
 )
-# How far down an exception's chain (``__cause__``, ``__context__``) it is read.
+# How far down an exception's ``__cause__`` chain it is read.
 _CHAIN_DEPTH = 4
 
 
 def _chain(exc: BaseException) -> Iterator[BaseException]:
+    """The error and what it was raised ``from``. Never the implicit ``__context__``: a
+    backup's failure raised while handling the primary's filter is not a filter."""
     seen: set[int] = set()
     current: BaseException | None = exc
     while current is not None and id(current) not in seen and len(seen) < _CHAIN_DEPTH:
         seen.add(id(current))
         yield current
-        current = current.__cause__ or current.__context__
+        current = current.__cause__
 
 
 def _as_mapping(value: object) -> Mapping[str, Any] | None:
