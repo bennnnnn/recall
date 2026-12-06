@@ -1001,7 +1001,11 @@ async def test_a_read_nothing_searches_with_stops_its_held_text_read(done_first:
 
 def test_every_card_written_says_its_options_are_bare() -> None:
     from app.modules.chat.lesson import lesson_calls
-    from app.modules.chat.prompt_constants.practice import QUIZ_FORMAT_HINT, QUIZ_OPTIONS_BARE
+    from app.modules.chat.prompt_constants.practice import (
+        PRACTICE_NOT_THE_EXAMPLE,
+        QUIZ_FORMAT_HINT,
+        QUIZ_OPTIONS_BARE,
+    )
     from app.modules.chat.prompt_constants.teaching import LESSON_PRACTICE
 
     for prompt in (
@@ -1011,6 +1015,10 @@ def test_every_card_written_says_its_options_are_bare() -> None:
         LESSON_PRACTICE,
     ):
         assert QUIZ_OPTIONS_BARE in prompt
+    # The lesson's card and the one written in its place never redo its worked example
+    # (kebede#35; review, #2879).
+    for prompt in (lesson_calls._PRACTICE_SYSTEM, LESSON_PRACTICE):
+        assert PRACTICE_NOT_THE_EXAMPLE in prompt
 
 
 @pytest.mark.asyncio
