@@ -12,7 +12,16 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.prompt_constants.worked import RESULT_CHECK_CONTRACT, WORKED_BLOCK_CONTRACT
+from app.modules.chat.prompt_constants.format import (
+    LAYOUT_ONLY_FOR_A_VALUE,
+    UNIVERSAL_FORMAT_BASELINE,
+)
+from app.modules.chat.prompt_constants.worked import (
+    CHILD_HOMEWORK_NO_BLOCK,
+    RESULT_CHECK_CONTRACT,
+    SAID_BACK_NO_BLOCK,
+    WORKED_BLOCK_CONTRACT,
+)
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
 from app.modules.chat.transport.stream_paths import _apply_tool_rounds
 from app.modules.chat.turn_outcome import TurnOutcome
@@ -150,6 +159,40 @@ def test_the_contract_sits_beside_the_message_and_goes_when_a_tool_verifies() ->
     assert with_contract[-2] == {"role": "system", "content": WORKED_BLOCK_CONTRACT}
     assert with_contract[-1]["role"] == "user"
     assert without_worked_contract(with_contract) == prompt
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        # kebede#11 (round-2 chat test, 2026-12-06): a grade-5 sister's sum.
+        "ok cool. btw my little sister has maths homework, she is grade 5. what is 3/4 + 2/3, "
+        "she says 5/7 lol",
+        # sofia#82: an 8-year-old's homework, "muy de mayores" after its Datos and Incógnita.
+        "vale. ahora ayúdame con los deberes de Lucía: un problema dice 'Ana tiene 24 caramelos "
+        "y da 3/8 a su hermano. cuántos le quedan?'",
+    ],
+)
+def test_a_young_childs_sum_keeps_the_contract_that_says_to_talk_it_through(content: str) -> None:
+    """The turn still asks for a value, so it keeps the contract; the contract tells the
+    model a young child's homework is talked through in plain steps, never laid out (the
+    model sees the chat and what it knows about the user; the server cannot)."""
+    kwargs = {"answered": False, "lightweight": False, "several_requests": False}
+    assert worked_layout(content, "math", Settings(), **kwargs) is not None
+    assert CHILD_HOMEWORK_NO_BLOCK in WORKED_BLOCK_CONTRACT
+
+
+def test_a_yes_or_no_on_a_stated_result_is_no_block() -> None:
+    """kebede#165 "so the customer pays 2040 right" and sofia#89 "entonces serían 100 no?"
+    were laid out Given to Answer again: the contract says a yes or no on a result the user
+    says back is answered with the one line that shows it. A question asked with the user's
+    own answer to it still keeps its block (review, #2881)."""
+    assert SAID_BACK_NO_BLOCK in WORKED_BLOCK_CONTRACT
+
+
+def test_the_format_baseline_keeps_the_layout_for_working_a_value_out() -> None:
+    """kebede#60: a study plan after physics answers copied their Given and Required. The
+    stable baseline says the layout is only for working a value out (review, #2881)."""
+    assert LAYOUT_ONLY_FOR_A_VALUE in UNIVERSAL_FORMAT_BASELINE
 
 
 def _ctx(worked: WorkedLayout | None, prompt: str = DISPLACEMENT_ASK) -> StreamContext:

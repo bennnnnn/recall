@@ -308,6 +308,13 @@ MARKDOWN_BOUNDARY_CONTRACT = (
     "prose or a whole paragraph. Never change characters inside code, URLs or math."
 )
 
+# kebede#60 (round-2 chat test, 2026-12-06): a study plan after physics answers copied their
+# Given and Required.
+LAYOUT_ONLY_FOR_A_VALUE = (
+    "that layout is for working out a value only: a plan, an explanation, advice, a yes or "
+    "no on a figure already worked out in the chat or a young child's homework never takes "
+    "it, whatever earlier replies looked like"
+)
 CALCULATION_LAYOUT_CONTRACT = (
     "Calculation layout, every subject (code values stay in `inline code`): one reasoning "
     "state per math row, a formula or evaluation whole on its row ($20 \\div 4 = 5$, "
@@ -321,7 +328,7 @@ CALCULATION_LAYOUT_CONTRACT = (
     "never $t_1 = d/60,\\quad t_2 = d/40$. Trivial one-step arithmetic is one row with no "
     "headings; a longer solution uses the worked-solution layout (Given, Required, Solution, "
     "the formula under its name's heading such as Average speed formula, Substitution or "
-    "Steps, Answer). No HTML line breaks."
+    "Steps, Answer), and " + LAYOUT_ONLY_FOR_A_VALUE + ". No HTML line breaks."
 )
 
 # Statistics has no module yet: chat's continuation_subject names it, so its presentation

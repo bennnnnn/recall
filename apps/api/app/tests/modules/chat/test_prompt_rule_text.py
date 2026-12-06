@@ -219,12 +219,15 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (PAINTING_UNDER_WAY_NOTE, PAINTING_NOT_NOW_NOTE; sofia#127, 2026-12-06).
 # then a lesson's practice card never its worked example again with other numbers, in the
 # lesson's rules and the card written in its place (PRACTICE_NOT_THE_EXAMPLE; kebede#35, 2026-12-06).
+# then the worked layout kept for working a value out: a figure said back, a young child's
+# homework (SAID_BACK_NO_BLOCK, CHILD_HOMEWORK_NO_BLOCK, LAYOUT_ONLY_FOR_A_VALUE; kebede#11,
+# #60, #165, sofia#82, 2026-12-06).
 # then a learner's answer graded on the facts: whether it is the card's keyed option, its
 # letter, and no slip they did not write (KEY_STANDS, THEIR_SLIPS_ONLY, NAMED_OPTION; the
 # round-2 live chat, 2026-12-05), and a card whose working reaches no option (review of #2877).
-_RULES = 264
-_RULE_GRAMS = 21383
-_RULE_GRAMS_SHA = "0d70ebf9fcb21574"
+_RULES = 267
+_RULE_GRAMS = 21541
+_RULE_GRAMS_SHA = "5528621ea1e56137"
 
 
 def _rules() -> list[str]:

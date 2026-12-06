@@ -289,7 +289,9 @@ procedure done in order, when the turn's read says so (`modules/chat/steps_turn.
 steps in words ("step by step"); tips and ways ("how to look handsome") keep the numbered list,
 and no hint names the kind of turn, which a reply repeats ("It's a how-to"; `test_hints_name_no_turn.py`); a message with several requests puts each under its own
 `###` heading (`prompt_constants/multi_part.py`); a lesson lays out its own sections. A one-line
-fact stays a line or two; a conversation stays plain lines; a maths, physics or chemistry
+fact stays a line or two; a conversation stays plain lines; a yes or no on a figure the chat
+already worked out is one line, and a young child's homework plain steps with the answer in
+bold (`prompt_constants/worked.py`); a maths, physics or chemistry
 working keeps its worked layout: no answer above the working, the answer once, at the end, in
 its card (a lead stating a card's value goes, `modules/chat/worked/worked_lead.py`); a worked maths,
 physics or chemistry answer ending on its card then gets one line offering a similar problem (not after a no, nor while one of the last three replies set a practice card or ended on the offer), and a yes to it, or "give me a similar
