@@ -470,3 +470,25 @@ async def test_a_temperature_no_page_gives_in_any_unit_still_costs_its_sentence(
     )
     out = await _run(_state(reply, search_sources=[page]), verdict)
     assert "20°F" not in out
+
+
+@pytest.mark.parametrize(
+    ("snippet", "quote"),
+    [
+        # Below freezing: the page's °F is the reply's "-2°C to -7°C" (review of #2886).
+        ("Chicago tonight: high 28°F, low 20°F, clear.", "-2°C to -7°C"),
+        # A range's hyphen is no minus: "6-8°C" is up to 46°F.
+        ("Madrid this week: highs 6-8°C, light rain.", "up to 46°F"),
+        ("Snow 5 cm, then 12 mm of rain.", "about 2 inches of snow"),
+        ("The summit stands at 4,000 m.", "13,123 feet"),
+    ],
+)
+async def test_a_page_s_measure_converted_keeps_its_sentence(snippet: str, quote: str) -> None:
+    page = WebSearchHit(title="Forecast", url="https://w.example", snippet=snippet)
+    reply = (
+        f"Expect {quote} where you are going. Bring a warm layer and an umbrella, wear "
+        "shoes with good grip on the wet ground, and leave a few minutes early, since the "
+        "morning could leave puddles and ice on the way."
+    )
+    verdict = claim_check._Verdict(unsupported=[claim_check._Claim(quote=quote, kind="figure")])
+    assert await _run(_state(reply, search_sources=[page]), verdict) == reply

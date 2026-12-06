@@ -29,6 +29,7 @@ from app.services.time.zone_units import (
         ("US/Eastern", IMPERIAL_UNITS),
         ("America/Cayman", IMPERIAL_UNITS),
         ("Pacific/Palau", IMPERIAL_UNITS),
+        ("America/Nassau", IMPERIAL_UNITS),
         ("Europe/London", UK_UNITS),
         # Canada and Mexico share the continent, not the units.
         ("America/Toronto", METRIC_UNITS),

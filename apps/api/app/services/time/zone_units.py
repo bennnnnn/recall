@@ -15,13 +15,15 @@ from app.core.timezone import resolve_timezone
 
 # The timezones of the US, its territories and Liberia (``zone.tab``), with the old aliases
 # a phone may still send; and the other places that read the weather in Fahrenheit: the
-# Cayman Islands, Palau, Micronesia and the Marshall Islands (review of #2886).
+# Bahamas, Belize, the Cayman Islands, Palau, Micronesia and the Marshall Islands (review
+# of #2886).
 _IMPERIAL_ZONES = frozenset(
     {
         "Africa/Monrovia",
         "America/Adak",
         "America/Anchorage",
         "America/Atka",
+        "America/Belize",
         "America/Boise",
         "America/Cayman",
         "America/Chicago",
@@ -44,6 +46,7 @@ _IMPERIAL_ZONES = frozenset(
         "America/Louisville",
         "America/Menominee",
         "America/Metlakatla",
+        "America/Nassau",
         "America/New_York",
         "America/Nome",
         "America/North_Dakota/Beulah",
