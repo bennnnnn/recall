@@ -80,7 +80,8 @@ class NoAnswer:
     """Why a declined question has no answer as written, as the note the prompt carries."""
 
     note: str
-    # The question states the value itself (a -5 Ω resistor): the reply works nothing out.
+    # The question states the value itself (a -5 Ω resistor), or its result says its case
+    # does not happen (a string gone slack): the reply works nothing out.
     # A result is only as signed as the reader read it, and may be answered with sizes.
     stated: bool
 
@@ -288,8 +289,9 @@ async def build_physics_augmentation(
     The third value is true only when a matching template was solved and that
     solve failed, or the question has no answer as written. A physics question with
     no template still gets the prompt note, and it is not reported as a failed check.
-    The fourth is true when the question states a value no such quantity takes: the
-    reply works nothing out (``SubjectAugmentation.unanswerable``).
+    The fourth is true when the question states a value no such quantity takes, or its
+    result says its case does not happen (a string gone slack): the reply works nothing
+    out (``SubjectAugmentation.unanswerable``).
     """
     if not settings.physics_enabled:
         return None, None, False, False

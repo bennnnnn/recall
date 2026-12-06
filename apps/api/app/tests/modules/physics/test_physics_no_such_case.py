@@ -71,9 +71,23 @@ def test_a_speed_that_keeps_the_string_taut_is_answered() -> None:
         # A rod pushes: at the top it is in compression, never slack (review of #2901).
         "A 2 kg mass on a light rod of length 0.5 m moves in a vertical circle; at the top its "
         "speed is 1 m/s. Find the tension in the rod at the top.",
+        # Another ask beside it: the case answers one part, the rest is worked (review of
+        # #2901, round 2).
+        "A 1000 kg car goes over a hump of radius 10 m at 15 m/s. Find the normal force at the "
+        "top and the car's kinetic energy.",
     ],
 )
 def test_no_slack_string_where_the_string_would_not_go_slack(text: str) -> None:
     assert result_without_a_case(text, _SETTINGS) is None
     _outcome, _block, no_answer = solve_or_say_why(text, _SETTINGS, None)
     assert no_answer is None or "slack" not in no_answer.note
+
+
+def test_a_name_that_starts_like_rod_is_no_rod() -> None:
+    text = (
+        "Rodrigo swings a 0.5 kg ball on a string in a vertical circle of radius 1 m. At the "
+        "top its speed is 4 m/s. Find the tension at the top."
+    )
+    outcome, block, no_answer = solve_or_say_why(text, _SETTINGS, None)
+    assert outcome == "verified" and no_answer is None
+    assert block is not None and block.display_answer == r"3.10\,\mathrm{N}"

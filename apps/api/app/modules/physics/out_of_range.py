@@ -13,11 +13,13 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from app.core.config import Settings
+from app.modules.physics.ask import QUANTITY, ask_clause
 from app.modules.physics.binding import bind_physics_intent, bind_solved_for
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.display import GIVEN_FIGURES, plain_quantity
 from app.modules.physics.extract import extract_physics_intent, read_physics_request
 from app.modules.physics.glossary import given_meaning
+from app.modules.physics.parts import asks_count
 from app.modules.physics.registry import PHYSICS_EXTRACTORS
 from app.modules.physics.request import complete_physics_intent
 from app.modules.physics.schemas import PhysicsIntent
@@ -66,7 +68,9 @@ def result_without_a_case(text: str, settings: Settings) -> str | None:
     That is the answer, said in words; a card of -2.90 N is none (STEM round, 2026-12-06).
     The law is read as the readers fill it before the solve refuses it (``_readings``)."""
     request = read_physics_request(text)
-    if request is None:
+    # Only a question that asks this one thing: beside another ask ("... and the car's
+    # kinetic energy") the case answers a part, and the rest is still worked (review of #2901).
+    if request is None or asks_count(text) > 1 or len(_asked_quantities(text)) > 1:
         return None
     for reading in _readings(request.text):
         # The reading as the extract would keep it: another body's g, a stated value it
@@ -83,6 +87,13 @@ def result_without_a_case(text: str, settings: Settings) -> str | None:
     from app.modules.physics.chain_solve import chain_without_a_case
 
     return chain_without_a_case(text, settings)
+
+
+def _asked_quantities(text: str) -> set[str]:
+    """The quantities the asked clause names: "the normal force at the top and the car's
+    kinetic energy" names two."""
+    clause = ask_clause(text) or ""
+    return {match.group().lower() for match in QUANTITY.finditer(clause)}
 
 
 def _readings(text: str) -> Iterator[PhysicsIntent]:

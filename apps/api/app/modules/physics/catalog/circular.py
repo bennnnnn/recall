@@ -303,7 +303,8 @@ SPECS: tuple[FormulaSpec, ...] = (
                 "horizontal",
                 "hump",
                 "hill",
-                "rod",
+                # Whole words: "Rodrigo swings a ball on a string" is no rod.
+                r"re:\brods?\b",
                 "rigid",
                 *_SIDE,
             ),
