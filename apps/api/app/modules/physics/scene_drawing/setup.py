@@ -28,11 +28,12 @@ _MAX_READINGS = 17
 # A request to draw, sketch or plot what the question sets up, to the end of its clause: its
 # sentence's end, or an "and" that goes on to ask something else ("Draw the circuit and find
 # the current"). Its object is a few words with no preposition and no colon: "Draw its path
-# on the Moon", "with air drag" or "Draw the circuit: a 6 V battery ..." states the setup,
-# and stays.
+# on the Moon", "with air drag", "including drag" or "Draw the circuit: a 6 V battery ..."
+# states the setup, and stays.
 _CONDITION = (
     r"(?:on|in|into|with|without|at|for|from|to|of|under|over|by|through|across|inside|near"
-    r"|when|if|where|as)"
+    r"|when|if|where|as|including|includes?|ignoring|neglecting|assuming|using|accounting"
+    r"|considering|allowing|taking)"
 )
 _PICTURE_REQUEST = re.compile(
     r"(?:,?[ \t]+(?:and|also|then)[ \t]+)?\b(?:please[ \t]+)?(?:draw|sketch|plot)\b"

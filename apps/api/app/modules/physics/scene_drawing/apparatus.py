@@ -9,7 +9,11 @@ question in parts never reached a solve that draws one. The reply names the setu
 
 - {"kind": "circuit", "arrangement": "series", "supply": "120 V", "resistors": ["40 Ω",
   "40 Ω"]}: every value one the question states, and the circuit the physics readers read
-  in it (``setup_readings``: the whole question, then each of its parts) the same network.
+  in it (``setup_readings``: the whole question, each of its parts, then the question
+  without its requests to draw) the same network. A network no solve reads (a question
+  asking several things, values written as a list) is the circuit reader's own reading of
+  the setup (``extractors.circuits.stated_network``), unless the question changes the
+  circuit. A lamp, meter or switch the question gives no resistance is another circuit.
   The schematic is the solve's own (``circuit_scenes``), labelled with the stated values
   and the current the server works out from them.
 - {"kind": "plane_mirror", "object_distance": "30 cm"} (the distance only when the
@@ -163,13 +167,23 @@ def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     found = None
     if all(_stated(r, stated) for r in resistors if r is not None):
         found = _network_reading(setup_readings(stated.text), described.arrangement, ohms, supply)
-    if found is None:
+    if found is None and _CHANGED.search(stated.text) is None:
         # No solve reads a network whose question asks for several things at once, or one
         # that writes its values as a list ("2, 3 and 5 ohm", whose 2 reads as no
         # resistance): the circuit reader's own reading of the setup, its every resistor the
-        # block's (``stated_network``).
+        # block's (``stated_network``). A question that changes the circuit ("if the voltage
+        # is doubled", "the 5 ohm resistor is removed") asks about another one.
         found = _stated_network(stated.text, described.arrangement, ohms, supply)
     return _drawn(found) if found is not None else []
+
+
+# Words that change the circuit the question sets out: its picture would be the old one.
+_CHANGED = re.compile(
+    r"\b(?:if|suppose|instead|now|new|doubled?|halved?|tripled?|removed?|replaced?"
+    r"|changed?|swapped|increased?|decreased?|reduced?|added|disconnected|shorted"
+    r"|short[\s-]circuit(?:ed)?|bypassed|taken\s+out)\b",
+    re.IGNORECASE,
+)
 
 
 def _stated_network(

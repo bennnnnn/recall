@@ -231,6 +231,19 @@ def test_refused_pictures_refraction_asked_with_its_ray() -> None:
             "A ball is thrown at 20 m/s at 30°. Find its range.",
             "A ball is thrown at 20 m/s at 30°. Find its range.",
         ),
+        # Review of #2898, round 2: a condition the request states stays with it.
+        (
+            "A ball is kicked at 20 m/s at 30° above the horizontal. Find its range and sketch "
+            "its path including drag.",
+            "A ball is kicked at 20 m/s at 30° above the horizontal. Find its range and sketch "
+            "its path including drag.",
+        ),
+        (
+            "A ball is kicked at 20 m/s at 30°. Find its range and draw it ignoring air "
+            "resistance.",
+            "A ball is kicked at 20 m/s at 30°. Find its range and draw it ignoring air "
+            "resistance.",
+        ),
     ],
 )
 def test_refused_pictures_without_picture_requests(text: str, plain: str) -> None:
@@ -474,6 +487,20 @@ _ROUGH_CRATES = (
         "force pulls the rope between them. Draw the free-body diagram of each block.",
         "Two blocks of 4 kg and 6 kg are tied by a light rope on a frictionless floor. The rear "
         "block is pulled by a 50 N force. Draw the free-body diagram of each block.",
+        # Round 2: a spring, pulls both ways, nothing pulling, an angle in words, an edge.
+        "Two blocks of 4 kg and 6 kg are tied by a light rope on a frictionless floor. A 50 N "
+        "force pulls the 6 kg block, and the 4 kg block is attached to a spring fixed to the "
+        "wall. Draw the free-body diagram of each block.",
+        "Two blocks of 4 kg and 6 kg are tied by a light rope on a frictionless floor. One is "
+        "pulled to the right with 20 N and the other is pulled to the left with 10 N. Draw the "
+        "free-body diagram of each block.",
+        "Two blocks of 4 kg and 6 kg are tied by a rope and rest on a rough floor; nothing "
+        "pulls them. Draw the free-body diagram of each block.",
+        "Two blocks are tied by a light rope on a frictionless floor. A force F pulls the front "
+        "block at an angle θ above the horizontal. Draw the free-body diagram of each block.",
+        "Two blocks: a 3 kg block on a smooth table is tied by a string that passes over the "
+        "edge of the table to a 2 kg block, which pulls it. Draw the free-body diagram of each "
+        "block.",
     ],
 )
 def test_refused_pictures_joined_blocks_pulled_another_way(question: str) -> None:
@@ -557,6 +584,17 @@ def test_refused_pictures_the_relation_block_is_offered_only_when_asked() -> Non
                 "to": "24 A",
             },
         ),
+        # Round 2: a non-ohmic part, by its hyphen.
+        (
+            "A non-ohmic component has a resistance of 5 Ω when 10 V is across it. Draw its "
+            "I-V graph.",
+            {
+                "kind": "relation",
+                "law": "ohm",
+                "values": {"resistance": "5 Ω"},
+                "to": "10 V",
+            },
+        ),
         # An axis whose stated start is its end.
         (
             _RESISTOR,
@@ -574,3 +612,132 @@ def test_refused_pictures_a_law_s_curve_against_the_question(
     question: str, block: dict[str, Any]
 ) -> None:
     assert _drawn(question, [], block) == []
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "If the voltage is doubled, find the new current.",
+        "If the 5 Ω resistor is removed, find the new current.",
+        "The 5 Ω resistor is shorted out. Find the current.",
+        "The 5 Ω resistor is replaced by a wire. Find the current.",
+    ],
+)
+def test_refused_pictures_a_question_that_changes_the_circuit(change: str) -> None:
+    """Review of #2898, round 2: the circuit reader's own reading is of the circuit as first
+    set out, not the one asked about."""
+    question = (
+        f"Resistors of 2 Ω, 3 Ω and 5 Ω are in series across 20 V. {change} Draw the circuit."
+    )
+    assert _drawn(question, [], _SERIES_BLOCK) == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A 6 Ω lamp and a 3 Ω resistor are connected in series to a 9 V battery. Find the "
+        "current in the circuit. Draw the circuit with the lamp.",
+        "Two lamps, 6 Ω and 3 Ω, are connected in series to a 9 V battery. Find the current. "
+        "Draw the circuit.",
+    ],
+)
+def test_refused_pictures_a_lamp_with_its_own_resistance_is_drawn(question: str) -> None:
+    """Review of #2898, round 2: a lamp the question gives a resistance is one of the
+    resistors (the base drew both)."""
+    block = {
+        "kind": "circuit",
+        "arrangement": "series",
+        "supply": "9 V",
+        "resistors": ["6 Ω", "3 Ω"],
+    }
+    (circuit,) = _drawn(question, [], block)
+    assert circuit["type"] == "circuit"
+
+
+def test_refused_pictures_a_stop_near_a_place_still_ends_at_rest() -> None:
+    """Review of #2898, round 2: "near the station" is a place, and "stops" still ends the
+    stage at 0."""
+    block = {
+        "kind": "motion",
+        "graphs": ["velocity"],
+        "stages": [{"from": "30 m/s", "to": "0", "time": "20 s"}],
+    }
+    for question in (
+        "A train travelling at 30 m/s near the station stops in 20 s. Draw the velocity-time "
+        "graph.",
+        "A train travelling at 30 m/s close to the platform stops in 20 s. Draw the "
+        "velocity-time graph.",
+    ):
+        (graph,) = _drawn(question, [], block)
+        assert graph["points"][-1] == [20.0, 0.0], question
+
+
+def test_refused_pictures_joined_blocks_keep_the_question_s_names() -> None:
+    """Review of #2898, round 2: "pulls m₁" makes m₁ the pulled front block."""
+    question = (
+        "Two blocks, m₁ = 4 kg and m₂ = 6 kg, are tied by a light rope on a frictionless floor. "
+        "A 50 N force pulls m₁. Draw the free-body diagram of each block."
+    )
+    block = {"kind": "forces", "body": "block", "forces": ["weight", "normal", "tension", "push"]}
+    back, front = _drawn(question, [], block)
+    assert {v["label"] for v in front["vectors"]} == {"m₁g", "N", "T", "F"}
+    assert {v["label"] for v in back["vectors"]} == {"m₂g", "N", "T"}
+
+
+@pytest.mark.parametrize(
+    ("question", "block", "first", "last", "y_label"),
+    [
+        # Round 2: an axis that starts at 0.5 V, not at 0.
+        (
+            "Draw the current-voltage graph for a 5 ohm resistor from 0.5 V to 10 V.",
+            {
+                "kind": "relation",
+                "law": "ohm",
+                "values": {"resistance": "5 ohm"},
+                "x": "voltage",
+                "from": "0.5V",
+                "to": "10 V",
+            },
+            [0.5, 0.1],
+            [10.0, 2.0],
+            "I (A)",
+        ),
+        # A small current is drawn in µA, never a staircase of rounded amperes.
+        (
+            "Draw the current-voltage graph for a 1 MΩ resistor from 0 to 10 V.",
+            {
+                "kind": "relation",
+                "law": "ohm",
+                "values": {"resistance": "1 MΩ"},
+                "x": "voltage",
+                "to": "10 V",
+            },
+            [0.0, 0.0],
+            [10.0, 10.0],
+            "I (µA)",
+        ),
+    ],
+)
+def test_refused_pictures_a_law_s_axis(
+    question: str, block: dict[str, Any], first: list[float], last: list[float], y_label: str
+) -> None:
+    (graph,) = _drawn(question, [], block)
+    assert graph["points"][0] == pytest.approx(first)
+    assert graph["points"][-1] == pytest.approx(last)
+    assert graph["y_label"] == y_label
+
+
+def test_refused_pictures_boyle_s_asked_state_is_on_the_axis() -> None:
+    """Round 2: a state given by its pressure alone puts its volume on the axis."""
+    question = (
+        "A gas at 100 kPa occupies 2 L. At constant temperature it is compressed until its "
+        "pressure is 400 kPa. Find the new volume and sketch the P-V graph."
+    )
+    block = {
+        "kind": "relation",
+        "law": "boyle",
+        "values": {"pressure": "100 kPa", "volume": "2 L", "pressure2": "400 kPa"},
+        "x": "volume",
+    }
+    (graph,) = _drawn(question, [], block)
+    assert graph["x_min"] <= 0.5 and graph["x_max"] >= 2.0

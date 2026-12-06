@@ -50,8 +50,10 @@ _AT_REST = re.compile(
 # Words that bring a body close to rest and no further ("decelerates almost to rest",
 # "nearly stops"): no stage of it ends at 0 (review of #2898).
 _NEAR_REST = re.compile(
-    r"\b(?:almost|nearly|virtually|practically|near|close\s+to)\s+(?:\w+\s+){0,2}?"
-    r"(?:(?:to|at)\s+)?(?:rest|stops?|stopped|stopping|stationary|halts?|halted)\b",
+    r"\b(?:almost|nearly|virtually|practically|close\s+to)\s+"
+    r"(?:(?:comes?|came|coming|brought|slows?|slowed|slowing|down)\s+){0,2}"
+    r"(?:(?:to|at)\s+)?(?:a\s+)?(?:rest|stop|stops|stopped|stopping|standstill|stationary"
+    r"|halts?|halted)\b",
     re.IGNORECASE,
 )
 _OPPOSITE = (("north", "south"), ("east", "west"), ("left", "right"), ("up", "down"))

@@ -12,7 +12,7 @@ The read names the law and the question's values, never a point:
 
 Every value must be one the question states, of its part's kind; the words must name the
 law's setting (a resistor, not a lamp or a diode; a half-life; a constant temperature); and
-the server works every point out from its own law: I = V/R, N = N₀(½)^(t/T), P = P₁V₁/V. A
+the server works every point out from its own law: I = V/R, m = m₀(½)^(t/T), P = P₁V₁/V. A
 block that does not hold draws nothing.
 """
 
@@ -39,7 +39,7 @@ _SAMPLES = 48
 _AGAINST = chr(0x2013)  # the en dash of "I-V"
 _MAX_TEXTS = 4
 # "0", "0 V", "0.0 s": the origin, where an axis starts unless the question says otherwise.
-_ZERO = re.compile(r"0+(?:\.0+)?(?:\s*\S+)?")
+_ZERO = re.compile(r"0+(?:\.0+)?(?:\s*[^\d\s.]\S*)?")
 
 
 class _Relation(BaseModel):
@@ -68,11 +68,12 @@ _SETTING: dict[Law, re.Pattern[str]] = {
 # no resistor's I-V line (review of #2898).
 _NOT_OHMIC = re.compile(
     r"\b(?:lamps?|bulbs?|filaments?|diodes?|LEDs?|thermistors?|LDRs?)\b"
-    r"|\binternal\s+resistance|\be\.?m\.?f\b|\bterminal\s+(?:voltage|p\.?d\b|potential)",
+    r"|\binternal\s+resistance|\be\.?m\.?f\b|\bterminal\s+(?:voltage|p\.?d\b|potential)"
+    r"|\bnon[\s-]?(?:ohmic|linear)\b|\bsemi-?conductors?\b",
     re.IGNORECASE,
 )
 # Each law's parts: the kinds its value may be (sample units), and whether the curve needs it.
-# A decaying amount is a mass, an activity, or a count of nuclei.
+# A decaying amount is a mass or an activity.
 _PARTS: dict[Law, dict[str, tuple[tuple[str, ...], bool]]] = {
     "ohm": {"resistance": (("ohm",), True)},
     "boyle": {
@@ -82,7 +83,7 @@ _PARTS: dict[Law, dict[str, tuple[tuple[str, ...], bool]]] = {
         "volume2": (("m^3",), False),
     },
     "decay": {
-        "amount": (("kg", "Bq", ""), True),
+        "amount": (("kg", "Bq"), True),
         "half_life": (("s",), True),
         "time": (("s",), False),
     },

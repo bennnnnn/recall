@@ -146,7 +146,7 @@ RELATION_VOCABULARY = (
     'only as the question states it>","to":"<where it ends, only as stated>"}. Parts (* the '
     'law needs it): ohm: resistance*, x "voltage" or "current"; boyle: pressure*, '
     'volume* (one state of the gas), pressure2, volume2 (the other state), x "volume"; '
-    "decay: amount* (the starting mass, activity or number of nuclei), half_life*, time (the "
+    "decay: amount* (the starting mass or activity), half_life*, time (the "
     'span the question states), x "time". A filament lamp, a diode, a gas at any other '
     "condition, a heating or cooling curve and any other law get no relation block.\n"
 )

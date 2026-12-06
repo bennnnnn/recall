@@ -754,10 +754,11 @@ nothing.
 A graph of one school law between two quantities, asked to be seen, is its own block,
 `{"kind":"relation","law":"ohm","values":{"resistance":"5 Ω"},"x":"voltage","from":"0 V",
 "to":"10 V"}` (`scene_drawing/relation_graph.py`): Ohm's law (I against V, or V against I, for
-a resistor; never a filament lamp, a diode, a thermistor or a cell's own line, by its internal
-resistance, emf or terminal voltage), Boyle's law (P against V at a constant temperature,
-between the axis's stated ends, or else from half the smallest volume stated to 1.25 times the
-largest; a second state that does not keep PV is another gas) and a decay (the amount left
+a resistor, its current in mA or µA when small; never a filament lamp, a diode, a thermistor,
+a non-ohmic, non-linear or semiconductor part, or a cell's own line, by its internal resistance,
+emf or terminal voltage), Boyle's law (P against V at a constant temperature, between the axis's
+stated ends, or else from half the smallest volume stated, the asked state's P₁V₁/P₂ among them,
+to 1.25 times the largest; a second state that does not keep PV is another gas) and a decay (the mass or activity left
 against time, named by its half-life, to the time stated or four half-lives). Every value and
 each end of the axis the block names is one the question states, a stated value of a kind the
 law takes and the block leaves out (a second state's 300 kPa, an 80 g the curve does not start
@@ -929,9 +930,11 @@ the equivalent resistance, total current and the current in each", or writes its
 a list, "2, 3 and 5 ohm") is the circuit reader's own reading of the setup
 (`extractors/circuits.stated_network`): all in series or all in parallel, its resistors the
 block's, its supply the one voltage stated. On either path every resistance and voltage the
-question states is the block's, and a lamp, a bulb or another device with no value, a meter,
-a switch or an internal resistance beside the resistors makes it another circuit
-(`extractors/circuits.names_another_part`). A question that also asks to draw ("Find the
+question states is the block's, and a lamp, a bulb or another device the question gives no
+resistance, a meter, a switch or an internal resistance beside the resistors makes it another
+circuit (`extractors/circuits.names_another_part`; "a 6 Ω lamp" is one of the resistors). The
+circuit reader's own reading is never taken for a question that changes the circuit ("if the
+voltage is doubled", "the 5 Ω resistor is removed"). A question that also asks to draw ("Find the
 angle of refraction and draw the ray.") is read for its setup without that request
 (`scene_drawing/setup.without_picture_requests`): the picture answers it.
 
@@ -939,8 +942,11 @@ Two blocks joined by a rope on a level floor, one pulled by a force, are drawn o
 diagram each (`force_joined.py`): the back block with m₁g, N and the tension T forward, the
 pulled one with m₂g, N, T backward and F forward (a read may name F a push or the rope's
 tension), and friction f on each unless the floor is smooth or frictionless. Over a pulley, on a
-slope, a pull at an angle, a block hanging over the edge, a pull on the rope or on the rear
-block, or touching with no rope is another situation.
+slope, a pull at an angle (in degrees, θ, "above the horizontal"), a block over the edge,
+hanging or falling, a spring, a second pull, a push, pulls both ways, blocks nothing pulls, a
+pull on the rope or on the rear block, or touching with no rope is another situation. The
+weights are m₁g and m₂g, the pulled block m₂; a question that names the blocks m₁ and m₂ keeps
+its own names, and mg on each when it does not say which is pulled.
 
 A picture made only of the question's own arrows has no scene: two cars meeting at a junction,
 two balls about to collide head-on, forces on one point, a walk in legs, a boat and the current

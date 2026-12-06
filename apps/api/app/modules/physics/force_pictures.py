@@ -184,18 +184,21 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
     if _on_something_else(text):
         return None
     friction = _FRICTION.search(text) is not None and _NO_FRICTION.search(text) is None
-    # Two blocks pulled along a floor rub against it unless it is smooth (``rubs`` below).
-    rough = friction or _NO_FRICTION.search(text) is None
-    joined = joined_blocks(text, rough, hanging=_HANGING.search(text) is not None)
-    if joined is not None:
-        (first, *rest), shows = joined
-        return ForcePicture(first, shows, tuple(rest))
     rig = rig_picture(text, friction)
     several = _SEVERAL.search(text) is not None
     # A rig of several bodies draws each with its own forces: the "free-body diagram for each
     # mass" an Atwood machine is asked for. One body asked for in several diagrams is not.
     if rig is not None and (not several or len(rig[0].bodies) > 1):
         return ForcePicture(*rig)
+    # Two blocks joined by a rope on a floor, which ``_TOO_MANY`` below refuses as two
+    # bodies; they rub against it unless it is smooth (``rubs`` below). ``joined_blocks``
+    # refuses ``_TOO_MANY``'s other setups itself (a spring, a pulley, a second rope).
+    if rig is None:
+        rough = friction or _NO_FRICTION.search(text) is None
+        joined = joined_blocks(text, rough, hanging=_HANGING.search(text) is not None)
+        if joined is not None:
+            (first, *rest), shows = joined
+            return ForcePicture(first, shows, tuple(rest))
     if several or rig is not None or _TOO_MANY.search(text) is not None:
         return None
     # At rest, or sliding at a constant velocity with nothing driving it: a lone friction

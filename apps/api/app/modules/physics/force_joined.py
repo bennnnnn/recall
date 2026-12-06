@@ -31,6 +31,26 @@ _PULLED = re.compile(
     r"\b(?:pull(?:s|ed|ing)?|tow(?:s|ed|ing)?|drag(?:s|ged|ging)?)\b", re.IGNORECASE
 )
 _PULLEY = re.compile(r"\bpulleys?\b", re.IGNORECASE)
+# A pull that is not level ("at 30°", "at an angle θ above the horizontal"), a block over the
+# edge or falling, another body or part (a spring, a pulley, a loop), a second pull or a
+# push, pulls both ways, or blocks nothing pulls: another situation (review of #2898).
+_NOT_LEVEL = re.compile(
+    r"\bat\s+an\s+angle\b|\b(?:above|below)\s+the\s+horizontal\b|θ|\btheta\b"
+    r"|\bedge\b|\bover\s+the\s+side\b|\bdrop(?:s|ped|ping)?\b|\bfall(?:s|ing)?\b",
+    re.IGNORECASE,
+)
+_OTHER_PARTS = re.compile(
+    r"\b(?:springs?|pulleys?|atwood|curve|circle|loop|orbit|wheels?)\b"
+    r"|\b(?:two|three|both|pair\s+of)\s+(?:ropes|strings|cables|cords)\b",
+    re.IGNORECASE,
+)
+_PUSHED = re.compile(r"\bpush(?:es|ed|ing)?\b|\bshov(?:e|es|ed|ing)\b", re.IGNORECASE)
+_BOTH_WAYS = re.compile(r"\bleft\b[^.?!]*\bright\b|\bright\b[^.?!]*\bleft\b", re.I)
+_UNPULLED = re.compile(
+    r"\b(?:nothing|no\s+(?:force|one)|neither)\s+(?:\w+\s+)?pull|\bnot\s+(?:being\s+)?pulled\b"
+    r"|\b(?:at\s+rest|stationary|not\s+moving|remains?\s+still)\b",
+    re.IGNORECASE,
+)
 # A pull on the rope between the blocks, or on the block behind: the front block pulled is
 # the picture's (review of #2898).
 _ROPE_OR_REAR = r"(?:rope|string|cord|cable|chain|thread|rear|back|trailing|middle|behind)"
@@ -57,18 +77,27 @@ def joined_blocks(
         _PAIR.search(text) is not None
         and _JOINED.search(text) is not None
         and _FLOOR.search(text) is not None
-        and _PULLED.search(text) is not None
+        and len(_PULLED.findall(text)) == 1
         and SLOPE.search(text) is None
         and _PULLEY.search(text) is None
         and ANGLE.search(text) is None
+        and _NOT_LEVEL.search(text) is None
+        and _OTHER_PARTS.search(text) is None
         and _PULLED_ELSEWHERE.search(text) is None
+        and _PUSHED.search(text) is None
+        and _BOTH_WAYS.search(text) is None
+        and _UNPULLED.search(text) is None
         and not hanging
     )
     if not joined:
         return None
-    back = ["its weight m₁g and the normal force N", "the tension T in the rope, forward"]
+    back_weight, front_weight = _weights(text)
+    back = [
+        f"its weight {back_weight} and the normal force N",
+        "the tension T in the rope, forward",
+    ]
     front = [
-        "its weight m₂g and the normal force N",
+        f"its weight {front_weight} and the normal force N",
         "the tension T backward",
         THE_PULL,
     ]
@@ -76,8 +105,8 @@ def joined_blocks(
         back.append("friction f backward")
         front.append("friction f backward")
     specs = [
-        _block("m₁g", front=False, friction=friction, forces=back),
-        _block("m₂g", front=True, friction=friction, forces=front),
+        _block(back_weight, front=False, friction=friction, forces=back),
+        _block(front_weight, front=True, friction=friction, forces=front),
     ]
     shows = (
         "two blocks joined by a rope on a floor, each in its own diagram: on the back block "
@@ -86,6 +115,32 @@ def joined_blocks(
         + listed(front)
     )
     return specs, shows
+
+
+# The question's own names for the blocks ("m₁ = 4 kg", "m2"), and the one it says is pulled.
+_MASS = r"\bm\s*_?\{?([12₁₂])\}?(?![\d\w])"
+_NAMED = re.compile(_MASS)
+_PULLED_NAMED = re.compile(
+    rf"\b(?:pull|tow|drag)\w*\s+(?:on\s+)?(?:the\s+)?(?:block\s+|mass\s+|box\s+)?{_MASS}"
+    rf"|{_MASS}[^.?!]{{0,20}}?\b(?:is|gets)\s+(?:being\s+)?(?:pulled|towed|dragged)\b",
+    re.IGNORECASE,
+)
+_SUB = {"1": "₁", "2": "₂", "₁": "₁", "₂": "₂"}
+
+
+def _weights(text: str) -> tuple[str, str]:
+    """The back and the front block's weight labels: m₁g and m₂g, the pulled one m₂; the
+    question's own when it names the blocks m₁ and m₂ and says which is pulled; mg on each
+    when it names them and does not (review of #2898)."""
+    named = {_SUB[m.group(1)] for m in _NAMED.finditer(text)}
+    if named != {"₁", "₂"}:
+        return "m₁g", "m₂g"
+    pulled = _PULLED_NAMED.search(text)
+    if pulled is None:
+        return "mg", "mg"
+    front = _SUB[next(group for group in pulled.groups() if group)]
+    back = "₂" if front == "₁" else "₁"
+    return f"m{back}g", f"m{front}g"
 
 
 def _block(weight: str, *, front: bool, friction: bool, forces: list[str]) -> SimulationBlockSpec:

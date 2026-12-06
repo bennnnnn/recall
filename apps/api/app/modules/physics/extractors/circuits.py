@@ -196,30 +196,53 @@ def _resistor_network(
     return False, None
 
 
-# Parts a network of resistors on one ideal supply leaves out, or a part with no value:
-# the circuit is another one.
+# Parts a network of resistors on one ideal supply leaves out: the circuit is another one.
+# "LED" only in capitals: "led" is a verb.
 _OTHER_PARTS = re.compile(
-    r"\binternal\s+resistance|\be\.?m\.?f\b|\bcapacit|\bswitch|\bdiodes?\b|\bLEDs?\b"
+    r"\binternal\s+resistance|\be\.?m\.?f\b|\bcapacit|\bswitch|\bdiodes?\b|(?-i:\bLEDs?\b)"
     r"|\b(?:am|volt|gal[vw]ano)meters?\b|\bfuses?\b|\bthermistors?\b|\bLDRs?\b"
-    r"|\bvariable\s+resistors?\b|\brheostats?\b|\bpotentiometers?\b"
-    # A part brought in with no value of its own: "in series with a lamp", "the bulb", "two
-    # lamps", "a light bulb", "a kettle".
-    r"|\b(?:a|an|one|another|the|this|that|its|some|two|three|four|five|\d+)\s+"
-    r"(?:(?:light|filament|electric)\s+)?"
-    r"(?:lamps?|(?:light\s*)?bulbs?|motors?|bells?|buzzers?|heaters?|kettles?|toasters?|fans?"
-    r"|irons?|appliances?|devices?)\b"
-    r"(?!\s+(?:of\s+)?(?:resistance\s+)?(?:of\s+)?\d)",
+    r"|\bvariable\s+resistors?\b|\brheostats?\b|\bpotentiometers?\b",
+    re.IGNORECASE,
+)
+# A device the network may hold as a resistance: "a lamp", "the bulb", "two lamps", "a light
+# bulb", "a kettle". Its stem names it again ("the lamp" after "a 6 Ω lamp").
+_DEVICE = r"(?:lamp|(?:light\s*)?bulb|motor|bell|buzzer|heater|kettle|toaster|fan|appliance|device)"
+_DEVICES = re.compile(rf"\b{_DEVICE}s?\b", re.IGNORECASE)
+_OHMS = r"(?<![\d.])\d+(?:\.\d+)?\s*(?:Ω|ω|ohms?\b)"
+# A device with its own resistance: "a 6 Ω lamp", "a 6 ohm filament lamp", "a lamp of
+# resistance 6 Ω", "a lamp has a resistance of 6 Ω", "two lamps, 6 Ω and 3 Ω".
+_VALUED_DEVICE = re.compile(
+    rf"{_OHMS}\s+(?:[a-z]+\s+)?(?P<before>{_DEVICE})s?\b"
+    rf"|\b(?P<after>{_DEVICE})s?\b(?:(?!resistor)[^.?!\n\d]){{0,25}}{_OHMS}",
     re.IGNORECASE,
 )
 
 
+def _stem(device: str) -> str:
+    """A device's name without its plural or "light": "light bulbs" and "the bulb" are one."""
+    return re.sub(r"^light\s*", "", device.lower()).rstrip("s")
+
+
+def _unvalued_device(text: str) -> bool:
+    """The question names a device (a lamp, a kettle) and states no resistance for it."""
+    named = {_stem(m.group(0)) for m in _DEVICES.finditer(text)}
+    if not named:
+        return False
+    valued = {_stem(m.group("before") or m.group("after")) for m in _VALUED_DEVICE.finditer(text)}
+    return not named <= valued
+
+
 def names_another_part(text: str) -> bool:
     """The circuit ``text`` sets out has a part beyond resistors with values and one ideal
-    supply (an internal resistance, a meter, a switch, a lamp with no value): a schematic
-    of its resistors alone would be another circuit."""
+    supply (an internal resistance, a meter, a switch, a lamp the question gives no
+    resistance): a schematic of its resistors alone would be another circuit. A lamp with
+    its own resistance ("a 6 Ω lamp", "the lamp" after it) is one of the resistors."""
     lower = text.lower()
     return (
-        unvalued_part(lower) or "parallel plate" in lower or _OTHER_PARTS.search(text) is not None
+        unvalued_part(lower)
+        or "parallel plate" in lower
+        or _OTHER_PARTS.search(text) is not None
+        or _unvalued_device(text)
     )
 
 
