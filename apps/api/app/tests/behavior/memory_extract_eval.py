@@ -8,8 +8,8 @@ OpenRouter key in the environment, and nothing else (no database, no writes).
 
 Each case of ``memory_extract_corpus.json`` is one live pass: the unread user lines, the
 chat before them and the saved facts. It runs the way ``extraction_workflow`` runs it (the
-small-talk skip, the model call, ``compose_writes``, the second read of each fact's sentence
-``lasting_facts.screen_writes``) and reads the facts it would write.
+small-talk skip, the model call, the reads around ``compose_writes`` in ``pass_reads``, the
+second read of each fact's sentence ``lasting_facts.screen_writes``) and reads the facts it would write.
 
 - ``expect``: keyword sets; each must be matched by a saved fact (every word of the set
   appears in it, any case). Recall is the share matched.
@@ -49,7 +49,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import inspect
 import json
 import re
 import uuid
@@ -216,6 +215,7 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
     from app.modules.memory import llm as memory_llm
     from app.modules.memory.extraction_workflow import _small_talk
     from app.modules.memory.lasting_facts import screen_writes
+    from app.modules.memory.pass_reads import settled_ops, without_restated
     from app.modules.memory.pass_writes import Asks, MemorySnapshot, compose_writes
     from app.modules.memory.topics import FALLBACK_TOPIC, TYPE_DEFAULT_TOPIC
 
@@ -233,39 +233,41 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
         prompt_facts=prompt_facts,
     )
     earlier = extract_backlog.format_context(case.context)
-    # A build without forget asks (measuring before them) reads the case without its own.
-    forgets = (
-        {"forgotten": case.forgotten}
-        if case.forgotten
-        and "forgotten" in inspect.signature(memory_llm.revise_memory_facts).parameters
-        else {}
-    )
     result = await memory_llm.revise_memory_facts(
         settings,
         lines,
         existing_facts=prompt_facts,
         earlier=earlier,
         today="Thursday, Nov 19, 2026",
-        **forgets,
+        forgotten=case.forgotten,
     )
     if result is None:
         return ["<model failed>"]
+    # Each line with the question before it, as a live pass reads it (review, #2539).
+    sources = extract_backlog.lines_after(
+        [(role, text) for role, text in case.context],
+        [(uuid.uuid4(), "user", text) for text in case.lines],
+    )
+    ops = await settled_ops(
+        settings,
+        list(result.ops),
+        sources=sources,
+        include_sensitive=case.include_sensitive,
+        explicit_remember=asks.remember,
+    )
     writes, _ = compose_writes(
         snapshot,
         lines,
         asks,
-        result.ops,
+        ops,
         chat_id=uuid.uuid4(),
         from_history=False,
         min_confidence=settings.memory_min_confidence,
-        # Each line with the question before it, as a live pass reads it (review, #2539).
-        sources=extract_backlog.lines_after(
-            [(role, text) for role, text in case.context],
-            [(uuid.uuid4(), "user", text) for text in case.lines],
-        ),
+        sources=sources,
         earlier=earlier,
     )
     writes, _ = await screen_writes(settings, writes, include_sensitive=case.include_sensitive)
+    writes, _ = await without_restated(settings, writes, forgotten=case.forgotten, sources=sources)
     return [
         write.text
         + ("" if (write.sensitivity or "normal") == "normal" else PRIVATE_MARK)

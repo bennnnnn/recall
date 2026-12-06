@@ -414,6 +414,13 @@ def test_a_single_task_is_not_a_fact_about_the_user(lines, op):
             _add("User builds with Next.js 14 and Postgres 16", "fact", "tech-stack"),
         ),
         ("User: 24/7 on-call", _add("User works 24/7 on-call", "fact", "notes")),
+        # A line in another language is the model's to read: the rules' I, my, we are
+        # English, so Sofia's flat goal read as a bare question (live chat round 2).
+        (
+            "User: no vivo en un piso mío, quiero COMPRAR uno, para la entrada necesito "
+            "40.000. no te lo había dicho?",
+            _add("User wants to buy a flat and needs 40,000 for the deposit", "focus", "goals"),
+        ),
         # How they want replies asks for no task.
         (
             "User: keep replies short from now on",

@@ -58,6 +58,9 @@ class MemorySnapshot:
     profile_name: str | None = None
     # The app's language: in English a Latin-script quote is held to the fact's words.
     locale: str | None = None
+    # The user's own forget and stop-mentioning lines (``forget_asks``): learned back from
+    # nothing but a plain new statement.
+    forgotten: tuple[str, ...] = ()
 
     @property
     def english(self) -> bool:
@@ -263,10 +266,11 @@ def writes_from_ops(
             continue
         text = normalize_memory_text(op.text or "")
         sensitivity = op.sensitivity or classify_memory_sensitivity(text)
+        asked = explicit_remember or _asked_to_keep(op, sources)
         if should_skip_sensitive_persist(
             sensitivity=sensitivity,
             text=text or op.match_text or "",
-            explicit_remember=explicit_remember,
+            explicit_remember=asked,
             include_sensitive=include_sensitive,
         ) and op.op in {"add", "update", "supersede"}:
             logger.info(
@@ -323,7 +327,7 @@ def writes_from_ops(
                 sensitivity=sensitivity,
                 # What the user asked to keep is used even with sensitive topics off.
                 importance=EXPLICIT_IMPORTANCE
-                if explicit_remember and writes_text
+                if asked and writes_text
                 else min(float(op.importance), MODEL_IMPORTANCE_MAX),
                 match_text=op.match_text,
                 source_chat_id=chat_id,
@@ -334,6 +338,20 @@ def writes_from_ops(
             )
         )
     return writes, skipped
+
+
+def _asked_to_keep(op: MemoryFactOp, sources: Sequence[SourceLine] | None) -> bool:
+    """The server's two reads called the op's own line an ask to keep the fact ("guárdalo",
+    "ricordati che": the rules read "remember …" in English only; ``pass_reads``), and that line
+    is one the pass read.
+    "Quiero comprar un piso en Madrid … guárdalo" was dropped as private with sensitive
+    topics off, three times in one evening (live chat round 2, 2026-12-06)."""
+    return (
+        op.remember
+        and sources is not None
+        and op.op in _TEXT_OPS
+        and quoted_line(op.quote, sources) is not None
+    )
 
 
 # A line this short is the user answering for themselves ("Biniam" to "What should I call
@@ -429,6 +447,21 @@ def _named_fact_ops(
         for fact_text in existing_facts.values()
         if any(phrase_names_fact(phrase, fact_text) for phrase in phrases)
     ]
+
+
+def forget_lines(ops: Sequence[MemoryFactOp], sources: Sequence[SourceLine]) -> list[str]:
+    """The user's lines the model's deletes quote: a forget or stop-mentioning the rules do
+    not read ("deja de mencionar mi trabajo"), for ``forget_asks`` to hold. The quote must be
+    in a line the pass read; the line is kept whether or not it named a saved fact, as a
+    forget of something not saved yet still holds."""
+    lines: list[str] = []
+    for op in ops:
+        if op.op != "delete":
+            continue
+        line = quoted_line(op.quote, sources)
+        if line is not None and line.text not in lines:
+            lines.append(line.text)
+    return lines
 
 
 def without_reset_requests(transcript: str) -> str:

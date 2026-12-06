@@ -45,6 +45,7 @@ from app.modules.memory.apply import apply_memory_facts
 from app.modules.memory.commands import MemoryCommand, asks_only_to_stop_mentioning
 from app.modules.memory.fact_quality import memory_command
 from app.modules.memory.facts import without_unasked_private
+from app.modules.memory.forget_asks import note_forget_ask
 from app.modules.memory.ops import normalize_memory_text
 from app.modules.memory.pass_writes import forget_points_back, named_forget_deletes
 from app.modules.memory.schemas import MemoryFactOp
@@ -120,6 +121,8 @@ async def apply_chat_command(
     if done.outcome != "unavailable" and _cuts_off(done):
         # A turn said before this line, its index job still pending, is not indexed now.
         await history_rag.note_forget(user.id, cutoff or datetime.now(UTC))
+        # Nor is what it names learned back from a later line said in passing.
+        await note_forget_ask(user.id, line)
     return done
 
 

@@ -1,0 +1,146 @@
+"""Five yes-or-no reads a pass asks before it writes, each read twice and held only when both
+reads say yes (``sentence_reads``): a read that fails or disagrees leaves things as they were.
+
+The extraction model's own labels did not hold in the second live chat round (2026-12-06):
+
+- ``plans_not_money``: it labelled "User wants to buy a flat in Madrid by 2030 with a
+  40,000 € deposit" finance, so with sensitive topics off (every account's default) Sofia's
+  goal was dropped five times, even when the prompt said a goal is normal. A finance fact is
+  kept as normal when both reads, of its sentence alone, call it a plan or goal and not money
+  the user earns, owes or holds ("User has 8,000 € saved" stays private).
+- ``asks_to_keep``: "guárdalo", "recuérdalo" and "ricordati che" are a "remember …" the rules
+  read only in English. Asked inside the extraction, the model said remember of "I watch porn
+  every night" too, so a line counts as asking to keep a private fact only when both reads,
+  of the line alone, say it asks.
+- ``asks_to_forget``: a delete the extraction model made on a line the rules do not read
+  as a forget ("deja de mencionar mi trabajo") keeps that line as a forget to hold only
+  when both reads say the line asks to forget or stop mentioning; "I sold my car" is news.
+- ``stray_delete``: asked "i told u to stop bringing up my job. and did u save that i hate
+  emojis in homework?", the model deleted "User's girlfriend is Mia" in a third of the
+  calls, on origin/main as well. A model delete goes when both reads say the user's line
+  has nothing to do with the fact it removes; a read that fails leaves the delete.
+- ``restates_forgotten``: told what the user asked to forget, the model still learned "works
+  night shifts Mondays, Wednesdays and Fridays" back from a study-plan request. A new fact
+  goes when both reads say it is about something the user asked to forget, and its line
+  mentions it in passing rather than telling it as news.
+
+Each is asked only when it can change a write: no finance label, no private fact the account
+would drop, or no forget asked, and no call is made.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Sequence
+from functools import partial
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.core.config import Settings
+from app.gateways import litellm_gateway, mock_llm
+from app.models.routing_lanes import ROUTING
+from app.modules.memory.sentence_reads import every_read, numbered_messages, read_twice
+
+logger = logging.getLogger(__name__)
+
+
+class _Answer(BaseModel):
+    item: int
+    yes: bool = False
+
+    @field_validator("yes", mode="before")
+    @classmethod
+    def _plain_yes(cls, raw: object) -> bool:
+        # Only a plain yes counts: "maybe", or nothing, is a no.
+        return raw is True or (isinstance(raw, str) and raw.strip().casefold() in {"yes", "true"})
+
+
+class _Answers(BaseModel):
+    items: list[_Answer] = Field(default_factory=list)
+
+
+_SHAPE = 'Return ONLY JSON (no markdown): {"items": [{"item": 1, "yes": "yes|no"}]} .'
+
+PLANS_NOT_MONEY = (
+    "Each numbered line is a fact saved about the user. For each say yes when it is a goal, "
+    "plan or wish (buying a flat, saving up for a car, a price or a deposit they aim "
+    "for) and states no money they earn, owe or hold now; no when it states their "
+    "income, a debt, a loan, an account, or a sum they have saved or hold ('User has 8,000 "
+    "€ saved', 'User earns 640 a month'). When unsure, no.\n" + _SHAPE
+)
+ASKS_TO_KEEP = (
+    "Each numbered line is one message a user sent to an assistant. For each say yes when "
+    "the message asks the assistant to remember, save, note or keep something about the user "
+    "for later, in any language ('remember that…', 'guárdalo', 'recuérdalo', 'ricordati "
+    "che…'); no when it only tells something without asking to keep it, asks what the "
+    "assistant remembers, or is a story or a joke. When unsure, no.\n" + _SHAPE
+)
+ASKS_TO_FORGET = (
+    "Each numbered line is one message a user sent to an assistant. For each say yes when "
+    "the message asks the assistant to forget, delete, or stop mentioning or bringing up "
+    "something, in any language ('forget that…', 'deja de mencionar mi trabajo', 'smettila "
+    "di parlare di…'); no when it only tells news that changes a fact ('I sold my car', 'I "
+    "quit my job'), corrects one, or asks anything else. When unsure, no.\n" + _SHAPE
+)
+
+# The read names what the message asks about before it answers: asked straight, it never
+# called a delete stray.
+STRAY_DELETE = (
+    "Each numbered item is a fact saved about the user, then a message the user just sent. "
+    "For each, first say what the message asks to forget, stop mentioning or change, then "
+    "answer: is the fact about a different subject from that? Say yes when it is (the "
+    "message asks to stop mentioning their job; the fact is about their girlfriend). Say no "
+    "when the fact is that subject or part of it, when the message makes the fact untrue "
+    "('I sold my car' for 'User owns a car'), or when the message says only 'that' or "
+    "'it'.\n"
+    'Return ONLY JSON (no markdown): {"items": [{"item": 1, "asks_about": "…", '
+    '"yes": "yes|no"}]} .'
+)
+
+
+def restates_forgotten_rules(forgotten: Sequence[str]) -> str:
+    """The rules for ``restates_forgotten``, with the user's own forget lines quoted."""
+    said = "\n".join(f'- "{line}"' for line in forgotten)
+    return (
+        f"The user told the assistant earlier (their own words):\n{said}\n"
+        "So the assistant must not keep or mention what those lines name. Each numbered item "
+        "is a fact read from a later message, and that message. For each, say yes when keeping "
+        "the fact would keep what one of those lines asked to forget or not mention: the same "
+        "thing, or a detail of it (a job's shifts, hours and workplace; a project's "
+        "deadlines), and the message only mentions it on the way to something else. Say "
+        "no when the fact is about anything else, or when the message's point is to tell it "
+        "again as news ('I quit and work at the library now', 'remember I work at Sip & "
+        "Grind'). Answer every item.\n" + _SHAPE
+    )
+
+
+def _agreed(count: int, reads: Sequence[_Answers | None]) -> list[bool]:
+    """For each of ``count`` items, whether every read said yes."""
+    present = every_read(reads)
+    if present is None:
+        return [False] * count
+    answers = [{answer.item: answer.yes for answer in read.items} for read in present]
+    return [all(said.get(index, False) for said in answers) for index in range(1, count + 1)]
+
+
+async def _read(settings: Settings, rules: str, texts: Sequence[str]) -> _Answers | None:
+    """One read; None when it fails, which keeps every item a no."""
+    try:
+        return await litellm_gateway.complete_structured(
+            settings=settings,
+            model_alias=ROUTING.background,
+            messages=numbered_messages(rules, texts),
+            schema=_Answers,
+            max_tokens=1024,
+            fallback_on_invalid=True,
+        )
+    except Exception:
+        logger.warning("Memory yes read failed; nothing changed", exc_info=True)
+        return None
+
+
+async def both_say_yes(settings: Settings, rules: str, texts: Sequence[str]) -> list[bool]:
+    """For each text, whether both reads said yes; all no with nothing to read or offline."""
+    if not texts or mock_llm.should_mock_llm(settings):
+        return [False] * len(texts)
+    return await read_twice(texts, partial(_read, settings, rules), _agreed)

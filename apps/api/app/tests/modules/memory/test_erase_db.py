@@ -96,6 +96,32 @@ async def test_deleting_a_fact_deletes_its_history_and_the_snippets_repeating_it
 
 
 @pytest.mark.asyncio
+async def test_deleting_a_fact_deletes_the_replies_that_name_it_too(db_session):
+    """ "Here's everything I have on you: … Job: Sip & Grind in Pilsen" is far from the fact's
+    vector, and brought a deleted job back as "I can also see from your earlier chats" (live
+    chat round 2, jordan#152): a line of either role that names all of it goes."""
+    user = await _user(db_session)
+    await apply_fact_ops(
+        db_session,
+        user.id,
+        [_write("add", "User works at Sip & Grind in Pilsen on weekends")],
+        None,
+        active_cap=150,
+    )
+    job = (await db_session.execute(select(Memory).where(Memory.user_id == user.id))).scalar_one()
+    job.embedding = _LISBON
+    listing = "Here's everything I have on you: school UIC. Job: weekends at Sip & Grind in Pilsen"
+    await _chunk(db_session, user.id, listing, _FAR, role="assistant")
+    await _chunk(db_session, user.id, "Sip & Grind has good matcha", _FAR, role="assistant")
+    await db_session.flush()
+
+    assert await memories_repo.delete_by_id(db_session, user.id, job.id, commit=False)
+
+    # The listing names Sip, Grind and Pilsen; the matcha line names only two of them.
+    assert await _chunk_texts(db_session, user.id) == ["User: Sip & Grind has good matcha"]
+
+
+@pytest.mark.asyncio
 async def test_clearing_all_memory_empties_past_chat_recall(db_session):
     user = await _user(db_session)
     await apply_fact_ops(

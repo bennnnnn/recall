@@ -299,8 +299,15 @@ _REMOVAL_WORDS = re.compile(
 
 
 def names_a_removal(text: str) -> bool:
-    """The line names taking something away (forget, delete, erase, get rid of …)."""
-    return bool(_REMOVAL_WORDS.search(_fold_quotes(text)))
+    """The line names taking something away (forget, delete, erase, get rid of …), or
+    asks to stop mentioning something anywhere in it ("stop mentioning", "never bring up";
+    not "don't mention", which a draft asks, and the read took for a forget): "damn ok. can
+    u stop mentioning my job tho" reached no forget read, so the reply went on naming the
+    job (live chat round 2, 2026-12-06). The turn's read decides whether it is a forget."""
+    lowered = _fold_quotes(text)
+    return bool(_REMOVAL_WORDS.search(lowered)) or any(
+        marker in lowered for marker in _STOP_MENTIONING_ONGOING
+    )
 
 
 def is_explicit_memory_command(text: str) -> bool:
