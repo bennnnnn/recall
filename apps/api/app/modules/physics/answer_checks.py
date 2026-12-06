@@ -234,8 +234,14 @@ def _readable_time(result: PhysicsResult) -> PhysicsResult:
     )
 
 
+# A time the solve reached in floating point, read to this share of itself: 7200 s worked
+# from 70 km/h and 80 km/h is 7199.999999999999 s, two hours, never "120 min" (STEM round,
+# 2026-12-06, lena n128).
+_FLOAT_SLACK = 1e-9
+
+
 def _with_readable_time(item: QuantityResult) -> QuantityResult:
-    seconds = abs(item.value)
+    seconds = abs(item.value) * (1 + _FLOAT_SLACK)
     for at_least, size, unit in _READABLE_TIMES:
         if seconds >= at_least:
             shown = f"{plain_number(item.value / size)} {unit}"

@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.modules.physics.catalog import formula_spec, select_formula
@@ -196,6 +196,7 @@ def carried_to_answer(
     latex_answer: str | None,
     units: RowUnits | None = None,
     values: Sequence[float] = (),
+    exact: Mapping[float, float] | None = None,
 ) -> list[str]:
     """The solver's rows, each substitution that gives a verified value worked down to it.
 
@@ -203,12 +204,14 @@ def carried_to_answer(
     stands for, and each worked number the unit it reduces to. ``values``: the answer's
     values as the solve reached them, unrounded, in its order: a row past reading closes on
     the one value, never on the card's rounding of it ("v = 17.8" carded 17.80 for 17.76).
+    ``exact``: each given as the rows write it, rounded, and its own value (``exact_givens``),
+    which the arithmetic works with.
     """
     parts = answer_parts(latex_answer)
     worked = _worked_rows(rows)
     unused = list(parts)
     after: dict[int, list[str]] = {}
-    shown_rows, reductions = _labelled(rows, worked, units)
+    shown_rows, reductions = _labelled(rows, worked, units, exact)
     for at in worked:
         match = _ROW.match(rows[at])
         if match is None:
@@ -245,7 +248,10 @@ def carried_to_answer(
 
 
 def _labelled(
-    rows: Sequence[str], worked: list[int], units: RowUnits | None
+    rows: Sequence[str],
+    worked: list[int],
+    units: RowUnits | None,
+    exact: Mapping[float, float] | None = None,
 ) -> tuple[list[str], dict[int, Reduction | None]]:
     """The rows with a unit by every number, in order, and each worked row's reduction.
 
@@ -261,7 +267,7 @@ def _labelled(
                 continue
             lhs, rhs = match.group("lhs").strip(), match.group("rhs").strip()
             leaves = units.leaf_units(lhs) if units is not None else None
-            reduction = reduce_substitution(lhs, rhs, latex_working, leaves)
+            reduction = reduce_substitution(lhs, rhs, latex_working, leaves, exact)
             reductions[at] = reduction
             if units is not None and reduction is not None and reduction.substituted:
                 shown[at] = f"{lhs} = {reduction.substituted}"
@@ -270,6 +276,34 @@ def _labelled(
             following = rows[at + 1] if at + 1 < len(rows) else None
             shown[at] = _stated_row(row, units, following, shown[at - 1] if at else None)
     return shown, reductions
+
+
+def exact_givens(intent: PhysicsIntent) -> dict[float, float]:
+    """Each given in SI that the rows write rounded, as written, with its own value: 70 km/h
+    is written 19.4444 m/s and is 19.444… (``reduce_substitution``). A spelling two givens
+    share stands for neither."""
+    from app.modules.physics.solvers.si import params_in_si
+    from app.services.solving import SolveServiceError
+
+    try:
+        values = params_in_si(intent)
+    except SolveServiceError:
+        return {}
+    found: dict[float, float] = {}
+    shared: set[float] = set()
+    for value in values.values():
+        written = _NUMBER.fullmatch(latex_given(value))
+        if written is None:
+            continue
+        rounded = float(written.group("number")) * 10.0 ** int(written.group("power") or 0)
+        # Only a spelling that rounds the value: 100 µF is 9.999999999999999e-05 F in floating
+        # point, written 0.0001, and worked at 0.0001 (0.125 J, not 0.12499999999999999 J).
+        if math.isclose(rounded, value, rel_tol=1e-12):
+            continue
+        if rounded in found and found[rounded] != value:
+            shared.add(rounded)
+        found[rounded] = value
+    return {rounded: value for rounded, value in found.items() if rounded not in shared}
 
 
 def _stated_row(row: str, units: RowUnits, following: str | None, above: str | None) -> str:

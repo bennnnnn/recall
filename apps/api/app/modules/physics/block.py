@@ -25,7 +25,7 @@ from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solver import PhysicsResult, solve_physics
 from app.modules.physics.solvers.chip import render_quantity, render_quantity_latex
 from app.modules.physics.solvers.results import PartResult, QuantityResult
-from app.modules.physics.working_steps import carried_to_answer, result_units
+from app.modules.physics.working_steps import carried_to_answer, exact_givens, result_units
 from app.services.solving import (
     PhysicsPartWorking,
     SolveServiceError,
@@ -322,7 +322,7 @@ def _verified_lines(
 ) -> list[str]:
     """The verified law, formulas and substitution rows, worked down to the unrounded values."""
     worked = carried_to_answer(
-        result.substitutions, card, result_units(intent, result, card), values
+        result.substitutions, card, result_units(intent, result, card), values, exact_givens(intent)
     )
     return [
         *([f"Verified law: {law}"] if law else []),
