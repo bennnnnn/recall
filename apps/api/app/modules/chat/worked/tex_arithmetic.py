@@ -20,6 +20,12 @@ from app.services.text.text_match import parens_balanced
 
 _INLINE_CODE = re.compile(r"`[^`\n]*`")
 _MIXED_NUMBER = re.compile(r"\d\s*\\[dt]?frac\b")
+# A mixed number written plainly: "1 3/4", a whole and a proper fraction. Run together as one
+# number ("54 000" is 54000) it read as 13/4, and "19/12 = 1 7/12" was a wrong step (STEM
+# round, 2026-12-06).
+PLAIN_MIXED_NUMBER = re.compile(
+    r"(?<![\w.])(?P<whole>\d+)\s+(?P<num>[1-9]\d*)\s*/\s*(?P<den>[1-9]\d*)(?![\w.])"
+)
 INLINE_MATH = re.compile(r"(?<![\\$])\$(?!\$)([^$\n]+?)(?<!\\)\$(?!\$)")
 # 3.98 \times 10^{-19} is one number: "a * 10^-19 / b * 10^-19" divides two of them.
 # A closing brace is the power's only after its opening one: "\\frac{6.245 \\times 10^7}{…}"
@@ -122,8 +128,8 @@ MAX_EXPONENT = 64
 def plain_arithmetic(tex: str) -> str | None:
     """A LaTeX side as a Python arithmetic expression, or None when it is not numbers."""
     # "1\\frac{1}{2}" is a mixed number, one and a half, never one times a half: no
-    # arithmetic is read for it (review, #2520).
-    if _MIXED_NUMBER.search(tex):
+    # arithmetic is read for it (review, #2520), nor for "1 1/2".
+    if _MIXED_NUMBER.search(tex) or any(is_proper(m) for m in PLAIN_MIXED_NUMBER.finditer(tex)):
         return None
     text = tex.replace("\\left", "").replace("\\right", "")
     text = _SCIENTIFIC.sub(lambda m: f"({m[1]}e{m[2] or m[3]})", text)
@@ -169,6 +175,11 @@ def plain_arithmetic(tex: str) -> str | None:
         text,
     )
     return text
+
+
+def is_proper(mixed: re.Match[str]) -> bool:
+    """A ``PLAIN_MIXED_NUMBER`` match is one: its fraction proper ("12 500/25" is 12500/25)."""
+    return int(mixed["num"]) < int(mixed["den"])
 
 
 # A log of any number base: "\log_{5} 20", "\log_3(50)".

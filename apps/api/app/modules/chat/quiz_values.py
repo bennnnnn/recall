@@ -15,7 +15,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.modules.chat.worked.tex_arithmetic import evaluate, plain_branches
+from app.modules.chat.worked.tex_arithmetic import (
+    PLAIN_MIXED_NUMBER,
+    evaluate,
+    is_proper,
+    plain_branches,
+)
 from app.modules.chat.worked.working_numbers import rounds_to
 
 # What a value is written with that is no part of it: maths dollars, a thin space, a sign
@@ -38,7 +43,6 @@ _ONE_LETTER_UNITS = frozenset("msgKAVNJWCFHLTh%°Ω")
 _GOES_ON = re.compile(r"[-+*/^=×÷−\d]")
 # TeX's names for the letters units use.
 _TEX_LETTERS = {"^\\circ": "°", "\\circ": "°", "\\Omega": "Ω", "\\mu": "µ", "\\%": "%"}
-_NUMBER = re.compile(r"(?<![\w.])[-−]?\d+(?:\.\d+)?(?!\w)")
 # A number written to decimal places: one a value may be rounded to. A whole number is
 # exact: 3 is no rounding of √14 - 1 (2.74), the root a card keyed x = 3 missed.
 _DECIMAL = re.compile(r"[-+]?\d+\.\d+")
@@ -49,6 +53,20 @@ _WHOLE = re.compile(r"[-+]?\d+")
 _NEAR = 0.005
 # Two values this close are one, whatever either is written to.
 _SAME = 1e-9
+# A mixed number set as TeX: "1\\frac{3}{4}", one and three quarters.
+_TEX_MIXED = re.compile(
+    r"(?<![\w.])(?P<whole>\d+)\s*\\[dt]?frac\s*\{\s*(?P<num>[1-9]\d*)\s*\}\s*"
+    r"\{\s*(?P<den>[1-9]\d*)\s*\}"
+)
+# A value as working writes it: a fraction, "\\frac{3}{8}", "-\\frac{2}{3}" or "3/8", is one
+# value, never its two numbers; else a number. A minus after a value subtracts ("1 -
+# \\frac{3}{8}"): no sign of the fraction's.
+_WRITTEN = re.compile(
+    r"(?P<tex_sign>(?<![\w)}])(?<![\w)}]\s)-\s*)?\\[dt]?frac"
+    r"\s*\{\s*(?P<tex_num>-?\d+(?:\.\d+)?)\s*\}\s*\{\s*(?P<tex_den>\d+(?:\.\d+)?)\s*\}"
+    r"|(?<![\w.])(?P<num>-?\d+(?:\.\d+)?)\s*/\s*(?P<den>\d+(?:\.\d+)?)(?!\w|\.\d|\s*[/^])"
+    r"|(?<![\w.])-?\d+(?:\.\d+)?(?!\w)"
+)
 
 
 @dataclass(frozen=True)
@@ -97,10 +115,39 @@ def _one(text: str) -> tuple[list[float], list[str], str, str] | None:
     return None
 
 
+def improper(text: str) -> str:
+    """``text`` with each mixed number as one fraction: "1 3/4" and "1\\frac{3}{4}" are
+    "\\frac{7}{4}". Read whole, "1 3/4" was 13/4, and a card on 7/4 had no right option
+    (STEM round, 2026-12-06)."""
+
+    def one(mixed: re.Match[str]) -> str:
+        if not is_proper(mixed):
+            return mixed[0]
+        den = int(mixed["den"])
+        return f"\\frac{{{int(mixed['whole']) * den + int(mixed['num'])}}}{{{den}}}"
+
+    return PLAIN_MIXED_NUMBER.sub(one, _TEX_MIXED.sub(one, text))
+
+
+def written_values(text: str) -> list[tuple[float, str]]:
+    """The values ``text`` writes, in order, each with its text: a fraction or a mixed number
+    one value ("you ate 3/8 of it" writes 0.375, never 3 and 8)."""
+    found: list[tuple[float, str]] = []
+    for match in _WRITTEN.finditer(improper(text.replace("−", "-"))):
+        num, den = match["tex_num"] or match["num"], match["tex_den"] or match["den"]
+        if den is None:
+            found.append((float(match[0]), match[0]))
+        elif float(den):
+            sign = -1.0 if match["tex_sign"] else 1.0
+            found.append((sign * float(num) / float(den), match[0]))
+    return found
+
+
 def read_value(text: str) -> Value | None:
     """``text`` as a value, or None when it is not one: words, a letter, a matrix."""
     for tex, letter in _TEX_LETTERS.items():
         text = text.replace(tex, letter)
+    text = improper(text)
     plain = _TEX_UNIT.sub(
         lambda unit: f" {unit[1].strip()}", _DECOR.sub(" ", text.replace("\\text{ or }", " or "))
     )
@@ -262,14 +309,12 @@ def _negated(value: Value) -> Value:
 
 
 def reached_option(explanation: str, options: list[str], *, first: bool = False) -> int | None:
-    """The option the explanation's working ends on: of the numbers it writes, the last
+    """The option the explanation's working ends on: of the values it writes, the last
     that is an option's value, when it is that one option's alone. ``first``: the first
     instead, for a statement ("the correct answer is 13.2 g, not 17.6 g")."""
     values = [read_value(option) for option in options]
     last: int | None = None
-    for match in _NUMBER.finditer(explanation.replace("−", "-")):
-        written = match.group(0).replace("−", "-")
-        number = float(written)
+    for number, written in written_values(explanation):
         holding = [
             index
             for index, value in enumerate(values)
