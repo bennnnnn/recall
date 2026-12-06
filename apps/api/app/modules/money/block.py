@@ -13,6 +13,7 @@ import math
 from functools import partial
 
 from app.modules.money.catalog import Product
+from app.modules.money.fence import slider_range
 from app.modules.money.numbers import day_text, money_text, percent_text
 from app.modules.money.periods import FREQUENCIES, rate_words
 from app.modules.money.rates import MarketRate
@@ -89,8 +90,11 @@ MONEY_STANDING = (
 MONEY_COMPARED = (
     "Two options, differing only in the {what}: {first} and {second}. "
     "Both are worked below; compare them with these numbers only, never with your own. The "
-    "card under the reply shows the first option; its sliders reach the other."
+    "card under the reply shows the first option."
 )
+# Said only when the second option lies on the first's sliders: a 100k loan beside a 5k one's
+# 1,000-20,000 slider is no value the user can reach (review of #2878).
+MONEY_COMPARED_REACH = "Its sliders reach the other."
 MONEY_RATE_MISSING = (
     "Ask one short question for the interest rate their lender or card quoted: none was "
     "given and no current average was found. Do not guess one."
@@ -245,8 +249,11 @@ def _compared(product: Product, first: Worked, second: Worked, currency: str) ->
             _value_text(name, worked.values[name], product, currency) for name in differ
         )
 
+    compared = MONEY_COMPARED.format(what=what, first=option(first), second=option(second))
+    if _reaches(product, first, second, differ):
+        compared = f"{compared} {MONEY_COMPARED_REACH}"
     lines = [
-        MONEY_COMPARED.format(what=what, first=option(first), second=option(second)),
+        compared,
         f"Results with {what} {option(first)}: "
         + "; ".join(_outputs(product, first, currency))
         + ".",
@@ -267,12 +274,39 @@ def _compared(product: Product, first: Worked, second: Worked, currency: str) ->
         if item.labelled_by == "payments":
             words = f"{FREQUENCIES[_payments(first)].adjective} payment"
         more = "more" if high >= low else "less"
-        gap = abs(high - low)
-        amount = f"{gap:g}" if item.format == "months" else money_text(gap, currency)
+        if item.format == "months":
+            # The gap between the two months as shown, never a third figure: 33.7 and 20.1 are
+            # 13.6 apart, not 13.6763 (review of #2878).
+            amount = _months_text(abs(_shown_months(high) - _shown_months(low)))
+        else:
+            amount = money_text(abs(high - low), currency)
         gaps.append(f"{words} {amount} {more}")
     if gaps:
         lines.append(f"With {what} {option(second)} instead: " + "; ".join(gaps) + ".")
     return lines
+
+
+def _reaches(product: Product, first: Worked, second: Worked, differ: list[str]) -> bool:
+    """Each value the second option changes lies on the slider the card gives the first's."""
+    for name in differ:
+        item = product.input(name)
+        if item is None:
+            return False
+        value = first.values[name]
+        low, high, _ = slider_range(item.span, value, None)
+        if not min(low, value) <= second.values[name] <= max(high, value):
+            return False
+    return True
+
+
+def _shown_months(value: float) -> float:
+    """A count of months as the block shows it: whole, else to one decimal."""
+    return value if float(value).is_integer() else round(value, 1)
+
+
+def _months_text(value: float) -> str:
+    value = _shown_months(value + 0.0)
+    return f"{value:g}" if float(value).is_integer() else f"{value:.1f}"
 
 
 def _missing_line(request: MoneyRequest) -> str:
@@ -383,7 +417,7 @@ def _outputs(product: Product, worked: Worked, currency: str = "") -> list[str]:
             continue
         value += 0.0  # no "-0" for a goal already reached (review of #2878)
         if item.format == "months":
-            parts.append(f"{words} {value:g}" if value.is_integer() else f"{words} {value:.1f}")
+            parts.append(f"{words} {_months_text(value)}")
         else:
             parts.append(f"{words} {money_text(value, currency)}")
     return parts

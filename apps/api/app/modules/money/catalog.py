@@ -297,8 +297,7 @@ _REACH = (
     f"(0 if start >= goal else (log((goal*{_GOAL_R} + deposit)/(start*{_GOAL_R} + deposit))"
     f"/log(1 + {_GOAL_R}) if rate > 0 else (goal - start)/deposit))"
 )
-# "+ 0" turns a goal already reached from -0 into 0 (review of #2878).
-_WHOLE_MONTHS = f"(0 - floor(-{_REACH} + 1e-9) + 0)"
+_WHOLE_MONTHS = f"(0 - floor(-{_REACH} + 1e-9))"
 
 
 def _saved_after(months: str) -> str:
@@ -312,8 +311,9 @@ def _saved_after(months: str) -> str:
 
 # A loan paid off sooner with an extra sum each month on top of its payment: "how much would i
 # actually save w the extra 50" got "roughly $250 to $270 ... about 9 months" where it is
-# $291.73 and 12 (round 2, jordan#10-11). The months are whole payments, the last one smaller;
-# the interest is that schedule's to the cent: every whole payment, then the balance left.
+# $291.73 and 12 (round 2, jordan#10-11). The months are whole payments, the last one may be
+# smaller; the interest is that schedule's to the cent: every whole payment, then the balance
+# left.
 _EXTRA_R = "(rate/1200)"
 _EXTRA_PAYMENT = (
     f"(amount*{_EXTRA_R}/(1 - (1 + {_EXTRA_R})**(-months)) if rate > 0 else amount/months)"
@@ -560,7 +560,9 @@ PRODUCTS: tuple[Product, ...] = (
                 "months",
                 _WHOLE_MONTHS,
                 True,
-                "money.never",
+                # The deposits never reach it (a deposit of 0): no payment to clear (review of
+                # #2878).
+                "money.never_goal",
                 said="monthly deposits until the goal is reached",
             ),
             Output(
@@ -604,7 +606,7 @@ PRODUCTS: tuple[Product, ...] = (
                 "money.months_to_payoff",
                 "months",
                 f"(-floor(-{_PAYOFF} + 1e-9))",
-                said="monthly payments with the extra, the last one smaller",
+                said="monthly payments with the extra, the last one may be smaller",
             ),
             Output(
                 "saved",

@@ -3,10 +3,12 @@
 The model says what the request is (``model_read``); every value it gives must stand in
 the chat as it says: its quote is found in a user's line (or, for an amount the assistant
 proposed, in a reply), and the quote holds that number ("40k" holds 40000, "The interest
-is 6" holds 6). A value that fails, two values for one slot, a rate the product is never
-charged, a share down that is no part of the price, a term off the product's slider, or a
-term or a percent the last line states for a slot the reading left empty (``_left_out``)
-leave no request: the reply's model answers as before. Nothing here calls a model.
+is 6" holds 6). A value that fails, two values for one slot that are no two options the last
+line compares (``_compared``), two slots for one value that disagree (``_disagree``), a rate
+the product is never charged, a share down that is no part of the price, a term off the
+product's slider, or a term or a percent the last line states for a slot the reading left
+empty (``_left_out``) leave no request: the reply's model answers as before. Nothing here calls
+a model.
 """
 
 from __future__ import annotations
@@ -120,8 +122,8 @@ def checked_request(reading: MoneyReading, chat: Chat) -> MoneyRequest | None:
         if item.said_by == "assistant":
             # A proposed price sizes the loan: the amount borrowed is the reply's too.
             proposed.append("amount" if item.name == "price" else item.name)
-    if not stated:
-        return None  # nothing the user said to work from: the reply's model answers
+    if not stated or _disagree(stated):
+        return None  # nothing the user said to work from, or two options in two slots
     if _left_out(found, reading, stated, chat):
         return None
     request = _request(found, stated, tuple(proposed), reading.used, chat)
@@ -431,6 +433,19 @@ def _unsized(
         values.update({name: stated[name] for name in ("start", "deposit") if name in stated})
     variant = _variant(found, used, chat)
     return MoneyRequest(found, values, _currency(chat), variant=variant, price=price)
+
+
+def _disagree(stated: dict[str, float]) -> bool:
+    """Two slots that say one value say two: "30k car, 5k down or 20% down" read as a sum down of
+    5,000 and a share down of 20 (6,000), or a card's APR and its rate apart, is two options no
+    slot holds, and working one would drop the other (review of #2878). Said both ways alike
+    ("5k down, that's 20%" on a 25k car) they stand."""
+    if "apr" in stated and "rate" in stated and not math.isclose(stated["apr"], stated["rate"]):
+        return True
+    price, down, share = (stated.get(name) for name in ("price", "down", "down_percent"))
+    if price is None or down is None or share is None:
+        return False
+    return not math.isclose(down, price * share / 100, rel_tol=0.01)
 
 
 def _income(stated: dict[str, float]) -> float | None:

@@ -142,7 +142,7 @@ no used-car average and got no numbers at all, where the new-car average had wor
   "already"): such a sum may be the start or the goal, and the model's reading says which.
 - **Paying a loan off sooner** (`extra`): the amount, the yearly rate, the term in months and
   an extra the user pays each month on top of the payment → the interest saved, the whole
-  payments with the extra (the last one smaller) and the total interest; the block adds the
+  payments with the extra (the last one may be smaller) and the total interest; the block adds the
   loan's own payment, its interest over the full term and the last payment. The interest is
   that schedule's to the cent: every whole payment, then the balance left with its month's
   interest (`floor` in the tree). No word names it: only the model's reading, of an extra the
@@ -367,8 +367,10 @@ and the reply's model did the sums: $542 for 72 months where the loan costs $530
 
 **Two options compared.** The model's reading gives a value the user compares twice ("compare a
 3yr loan vs 5yr loan on 8k at 8%": `years` 3 and `years` 5); the server works both, says each
-one's results and what the second costs beside the first, and the card shows the first, its
-sliders reaching the other (the reply had worked them itself, $250.73 and $1,732.60 for
+one's results and what the second costs beside the first (a gap in months between the two as
+shown: 33.7 and 20.1 are 13.6 apart), and the card shows the first; the block says its sliders
+reach the other only when the second value lies on the first's slider (a 100k loan is not on a
+5k loan's 1,000-20,000 slider) (the reply had worked them itself, $250.73 and $1,732.60 for
 $250.69 and $1,732.67; jordan#155). Both values must be in the user's last line: a second
 value a later line gives is a change of mind or a misreading ("Down payment is 20 percent"
 read as a rate), never an option. Options that differ in more than one value, a third
@@ -389,7 +391,9 @@ number ("40k", "$1 million", "The interest is 6", "72 months"); an income said b
 is no year's. Only an amount the last reply proposed, which the user asked it to choose ("U come
 up with the loan amount"), may be quoted from a reply; it is said as the reply's in the block.
 A rate or a term only a reply assumed is dropped, and the default or today's average stands
-in, said as assumed. A value that fails, two values for one slot, a rate above the product's
+in, said as assumed. A value that fails, two values for one slot that are no comparison
+(below), two slots for one value that disagree ("30k car, 5k down or 20% down" read as a sum
+down of 5,000 and a share down of 20%, or a card's APR and rate apart), a rate above the product's
 plausible range, a share down outside 0 to 100%, or a term ("for 24 months") or a percent the
 user's last line states for a slot the reading left empty (its default or today's average would
 take the user's own value's place: "780 a month at 4% for 24 months" got a 10-year card) works
@@ -498,7 +502,7 @@ the raw key. Keys the phone has (a server test, `test_money_label_keys.py`, hold
 | `title_key` | `money.title.mortgage`, `money.title.car`, `money.title.personal`, `money.title.student`, `money.title.loan`, `money.title.card`, `money.title.savings`, `money.title.investing`, `money.title.afford`, `money.title.goal` |
 | control `label_key` | `money.amount`, `money.rate` (a rate said by a shorter period: `money.yearly_rate`), `money.term_years`, `money.term_months`, `money.balance`, `money.apr`, `money.payment`, `money.start`, `money.deposit`, `money.income`, `money.debts`, `money.goal`, `money.extra_payment` |
 | readout `label_key` | `money.monthly_payment` (a loan paid otherwise: `money.quarterly_payment`, `money.semiannual_payment`, `money.yearly_payment`, `money.weekly_payment`), `money.total_interest`, `money.total_paid`, `money.months_to_payoff`, `money.final_balance`, `money.total_deposited`, `money.interest_earned`, `money.most_loan`, `money.most_payment`, `money.deposit_needed`, `money.months_to_goal`, `money.interest_saved` |
-| readout `never_key` | `money.never` ("Never at this payment") |
+| readout `never_key` | `money.never` ("Never at this payment"; a loan or card payment that never pays off), `money.never_goal` ("Never at this deposit"; deposits that never reach a goal) |
 | marker `label_key` | `money.average` ("Avg {{value}} · {{date}}"); with no `as_of` the phone uses `money.average_undated` |
 
 The phone's own keys, not sent by the server: `money.average_a11y`, `money.average_a11y_undated`,
@@ -513,7 +517,7 @@ sum, owner 2026-12-02; a currency with no minor unit keeps none). Tapping the ma
 exact value. Where the user left the sliders survives the list recycling the card and is cleared at
 sign-out. Copy and Read aloud leave the card out: the reply's own text states its numbers.
 
-Control names per product: mortgage `amount, rate, years`; car `amount, rate, months`; student `amount, rate, years`; personal `amount, rate, months`; loan `amount, rate, years`; card `balance, apr, payment`; savings and investing `start, deposit, rate, years`; afford `income, debts, rate, years`; goal `goal, start, rate, months`; time to a goal `goal, start, deposit, rate`; a loan paid off sooner `amount, rate, months, extra`. A car or personal loan's and a goal's term is `months`; every other term is `years`.
+Control names per product: mortgage `amount, rate, years`; car `amount, rate, months`; student `amount, rate, years`; personal `amount, rate, months`; loan `amount, rate, years`; card `balance, apr, payment`; savings and investing `start, deposit, rate, years`; afford `income, debts, rate, years`; goal `goal, start, rate, months`; time to a goal `goal, start, deposit, rate`; a loan paid off sooner `amount, rate, months, extra`. A car or personal loan's, a loan paid off sooner's and a goal's term is `months`; time to a goal has no term (it is the readout); every other term is `years`.
 
 ## The formula tree
 

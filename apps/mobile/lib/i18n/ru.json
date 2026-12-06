@@ -531,6 +531,7 @@
   "money.reset": "Сбросить",
   "money.reset_a11y": "Вернуть ползунки к заданным значениям",
   "money.never": "Никогда при таком платеже",
+  "money.never_goal": "Никогда при таком пополнении",
   "money.years_count_one": "{{count}} год",
   "money.years_count_few": "{{count}} года",
   "money.years_count_many": "{{count}} лет",

@@ -517,6 +517,7 @@
   "money.reset": "ዳግም አስጀምር",
   "money.reset_a11y": "ተንሸራታቾቹን ወደ ጠየቁት እሴቶች መልስ",
   "money.never": "በዚህ ክፍያ በጭራሽ አያልቅም",
+  "money.never_goal": "በዚህ ተቀማጭ ግቡ ላይ በጭራሽ አይደረስም",
   "money.years_count_one": "{{count}} ዓመት",
   "money.years_count_other": "{{count}} ዓመታት",
   "money.months_count_one": "{{count}} ወር",
