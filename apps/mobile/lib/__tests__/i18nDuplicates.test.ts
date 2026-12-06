@@ -18,9 +18,7 @@ const BUNDLES: Record<string, string>[] = [en, am, es, fr, hi, pt, ru, tr];
 
 /** Keys with one text in every language that stay apart, and why. */
 const KEPT_APART: Record<string, string> = {
-  "chat.read_aloud_a11y settings.voice_reply": "the Listen button's label, and its voice row in Settings",
   "chat.voice_a11y upgrade.benefit_transcription": "the mic button's label, and its line on the plans page",
-  "chat.live_talk_a11y settings.voice_live": "the Live talk button's label, and its voice row in Settings",
   "chat.attach_file chat.title_file": "the attach sheet's row, and a chat a file opened is titled with",
   "chat.delete chat.delete_confirm_title": "an action, and the title of the dialog it opens",
   "chat.email_card_subject chat.email_card_subject_placeholder": "a field's label, and its placeholder",
@@ -30,7 +28,6 @@ const KEPT_APART: Record<string, string> = {
   "common.you share.role_user": "the profile, a transcript speaker",
   "drawer.reminders notifications.todo_reminder_title": "the drawer's row, and a reminder notification's title",
   "drawer.today picker.today settings.usage_today": "the drawer's day heading, the date picker's button, a usage row",
-  "notifications.updates_channel settings.push_engagement": "the Android channel's name, and its switch in Settings",
   "memory.doc.profile.title settings.profile": "a memory page named by its id, and a Settings page",
   "memory.title settings.memory": "the Memory screen, and Settings → Memory",
   "money.term_months money.term_years": "a loan's term in months, and in years",

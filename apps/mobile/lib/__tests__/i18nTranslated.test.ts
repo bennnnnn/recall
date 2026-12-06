@@ -109,7 +109,6 @@ const SAME_WORD: Record<Locale, readonly string[]> = {
   tr: [
     "rich.chemistry_element",
     "rich.chemistry_ideal_angle",
-    "settings.emoji",
     "settings.plan_label",
   ],
 };

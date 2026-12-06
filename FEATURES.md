@@ -1116,9 +1116,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Choice rows (appearance, accent, language, style, tone, voice, speed, reminder lead)
   open a floating popup — they do **not** expand inside the gray card.
 - ✅ **Experience** — Appearance (System / Light / Dark), Accent color, Language and
-  Haptics, all on the Settings page itself. Appearance, accent and haptics are saved on
-  the device; Haptics off silences every `lib/haptics` call.
-- ✅ **Personalization** — tone labels, emoji and custom instructions. Stored tone ids stay
+  Haptic feedback, all on the Settings page itself. Appearance, accent and haptics are saved on
+  the device; Haptic feedback off silences every `lib/haptics` call.
+- ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency and Instructions for Recall. Stored tone ids stay
   `soft` / `casual` / `professional` / `funny`. Emoji (`users.emoji_use`: `off` /
   `some` / `more`, a new account starts at `more`, "Lots", and the tone at `professional`,
   the owner's defaults of 2026-11-11, migration 0130) is the one emoji rule in the prompt
