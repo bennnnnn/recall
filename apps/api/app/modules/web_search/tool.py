@@ -20,6 +20,7 @@ from app.modules.web_search.query_builders import (
     filter_hits_to_today,
     is_current_news_request,
     is_news_today_request,
+    news_range_of,
     without_today_date,
 )
 from app.modules.web_search.query_privacy import without_saved_facts
@@ -84,9 +85,6 @@ def _requested_news_count(text: str) -> int | None:
 
 
 _SHOWN = 8
-# How far back an ask for the news searches: today's news, or the latest.
-_NEWS_RANGE_TODAY = "day"
-_NEWS_RANGE = "week"
 
 
 def _not_searched(budget: TavilyBudget, zone_name: str | None) -> str | None:
@@ -157,11 +155,11 @@ class WebSearchAdapter:
         }
 
     async def _search(
-        self, query: str, args: dict[str, Any], ctx: ToolContext, *, news_today: bool, news: bool
+        self, query: str, args: dict[str, Any], ctx: ToolContext
     ) -> list[WebSearchHit]:
         """The turn's one search, on the same cache and per-user Tavily reservation as the
         heuristic search path: a call the model makes never bypasses the daily cap."""
-        news_range = _NEWS_RANGE_TODAY if news_today else _NEWS_RANGE if news else None
+        news_range = news_range_of(ctx.user_query)
         if news_range:
             query = without_today_date(query, ctx.user_timezone)
         hits, _tried = await run_cached_search(
@@ -209,7 +207,7 @@ class WebSearchAdapter:
             return first
         # Same cache + per-user Tavily reservation as the heuristic search path
         # — model-initiated calls must not bypass the daily cap.
-        hits = await self._search(query, args, ctx, news_today=news_today, news=current_news)
+        hits = await self._search(query, args, ctx)
         if not hits and (refused := _not_searched(ctx.tavily_budget, ctx.user_timezone)):
             result = ToolResult(name=self.name, content=refused)
             ctx.first_results[self.name] = result
@@ -253,7 +251,7 @@ class WebSearchAdapter:
             if current_news:
                 lines.insert(
                     0,
-                    "The search was for the latest news pages. "
+                    "The search was for the latest pages. "
                     f"Only {len(shown)} matching result(s) were verified. Only describe an item "
                     "as today's when its result explicitly supports that date, and do not invent "
                     "extra items to satisfy a requested count.",

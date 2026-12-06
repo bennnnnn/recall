@@ -358,6 +358,12 @@ def test_today_s_news_is_the_last_day_s_on_any_clock() -> None:
         ("ok cool. whats going on in the news today, anything big", "day"),
         ("What is the latest US news?", "week"),
         ("what are the bulls playing tonight and what time", None),
+        ("What is the top breaking news?", "day"),
+        # Release notes and event calendars come from the general search (review of #2885).
+        ("What's new in the latest iPhone?", None),
+        ("Any updates on the latest Python release?", None),
+        ("What's happening in Chicago today?", None),
+        ("news about the 2008 financial crisis", None),
     ],
 )
 @pytest.mark.asyncio
@@ -406,3 +412,48 @@ def test_a_ranged_news_search_drops_today_s_date(query: str, searched: str) -> N
 
     with patch.object(query_builders, "datetime", _Sunday):
         assert query_builders.without_today_date(query, "America/Chicago") == searched
+
+
+@pytest.mark.asyncio
+async def test_the_tool_searches_a_read_dated_news_query_without_its_date(fake_redis) -> None:
+    """The read closes "What is the latest US news?" with today's date; the ranged news
+    search drops it (review of #2885)."""
+    from app.modules.web_search import query_builders
+    from app.modules.web_search.tool import WebSearchAdapter
+    from app.tests.tool_context import tool_context
+
+    class _Sunday(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> _Sunday:
+            return cls(2026, 12, 6, 1, 32, tzinfo=tz)
+
+    cached = AsyncMock(return_value=([], ["q"]))
+    ctx = tool_context(
+        redis=fake_redis, user_query="What is the latest US news?", user_timezone="America/Chicago"
+    )
+    with (
+        patch.object(query_builders, "datetime", _Sunday),
+        patch("app.modules.web_search.tool.run_cached_search", cached),
+    ):
+        await WebSearchAdapter(Settings()).invoke(
+            {"query": "latest US news Sunday December 6 2026"}, ctx
+        )
+    assert cached.await_args is not None
+    assert cached.await_args.args[1] == ["latest US news"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "published"),
+    [
+        ("2026-12-06T07:00:00+00:00", "2026-12-06T07:00:00+00:00"),
+        ("2026-12-06T01:00:00-06:00", "2026-12-06T07:00:00+00:00"),
+        ("2026-12-06T07:00:00", "2026-12-06"),
+        ("yesterday", ""),
+        (None, ""),
+    ],
+)
+def test_a_duckduckgo_news_date_is_kept_in_utc(raw: object, published: str) -> None:
+    from app.gateways.web_search_gateway import _ddg_item_to_hit
+
+    hit = _ddg_item_to_hit({"title": "T", "url": "https://n.example", "body": "b", "date": raw})
+    assert hit is not None and hit.published == published

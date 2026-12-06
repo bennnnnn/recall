@@ -40,6 +40,28 @@ def is_news_today_request(text: str) -> bool:
     )
 
 
+# An ask for the news itself, and how far back it reaches: today's ("today", "breaking") or
+# the latest ("latest", "top", "what's going on"). Only these search news pages alone:
+# "What's new in the latest iPhone?" and "What's happening in Chicago today?" want release
+# notes and event calendars from the general search (review of #2885), and "What is the top
+# breaking news?" named none of today, current or latest (jordan#114).
+_THE_NEWS = re.compile(r"\b(?:news|headlines?|top stories)\b", re.IGNORECASE)
+_NEWS_TODAY = re.compile(r"\b(?:today|tonight|right now|breaking)\b", re.IGNORECASE)
+_NEWS_LATEST = re.compile(
+    r"\b(?:latest|current|recent|this week|top|big(?:gest)?|going on|happening)\b",
+    re.IGNORECASE,
+)
+
+
+def news_range_of(text: str) -> str | None:
+    """Tavily's news range for an ask for the news itself ("day" or "week"), else None."""
+    if not _THE_NEWS.search(text):
+        return None
+    if _NEWS_TODAY.search(text):
+        return "day"
+    return "week" if _NEWS_LATEST.search(text) else None
+
+
 def _today_date_markers(now: datetime) -> set[str]:
     """Padded and unpadded labels: `October 01 2026` and `October 1 2026`."""
     raw = (

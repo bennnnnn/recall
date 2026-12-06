@@ -83,7 +83,7 @@ async def test_web_search_adapter_searches_today_s_news_pages(fake_redis):
     cached = AsyncMock(return_value=([hit], ["q"]))
     ctx = tool_context(
         redis=fake_redis,
-        user_query="What's happening in the U.S. today?",
+        user_query="What's in the news in the U.S. today?",
         user_timezone="America/Los_Angeles",
     )
 
@@ -116,7 +116,8 @@ async def test_web_search_adapter_rejects_old_results_for_ai_developments_today(
     with patch("app.modules.web_search.tool.run_cached_search", cached):
         result = await adapter.invoke({"query": "AI developments today"}, ctx)
 
-    assert cached.await_args.kwargs["news_range"] == "day"
+    # Developments are no ask for the news: the general search, its old pages still dropped.
+    assert cached.await_args.kwargs["news_range"] is None
     assert "Only 0 independently dated same-day result(s) were found" in result.content
     assert result.data is None
 

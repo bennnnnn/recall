@@ -51,8 +51,8 @@ class WebSearchHit:
     url: str
     snippet: str
     # When the page was published, ISO-8601 in UTC ("2026-10-25T03:30:00+00:00", or a day
-    # alone), when the provider says: Tavily's news search does; its general search and
-    # DuckDuckGo do not.
+    # alone), when the provider says: Tavily's and DuckDuckGo's news searches do; their
+    # general searches do not.
     published: str = ""
     # Who answered: "tavily", "duckduckgo", or "" (a mock, or a cache entry from before).
     # A reader that keeps an answer for everyone keeps only the search of record's
@@ -110,13 +110,15 @@ def _ddg_item_to_hit(item: dict[str, object]) -> WebSearchHit | None:
 
 
 def _ddg_published(raw: object) -> str:
-    """A DuckDuckGo news item's ISO ``date``, or "" when it has none that reads."""
-    text = str(raw or "").strip()
+    """A DuckDuckGo news item's ISO ``date`` in UTC, the day alone when it names no zone, or
+    "" when it has none that reads."""
     try:
-        datetime.fromisoformat(text)
+        moment = datetime.fromisoformat(str(raw or "").strip())
     except ValueError:
         return ""
-    return text
+    if moment.tzinfo is None:
+        return moment.date().isoformat()
+    return moment.astimezone(UTC).isoformat()
 
 
 # A search for the news over a range, as DuckDuckGo's time limit: Tavily's "day" or "week".
