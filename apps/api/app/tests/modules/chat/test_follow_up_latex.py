@@ -37,6 +37,14 @@ _INCLINE = "A 2 kg block slides down a frictionless 30 degree incline. Find its 
         # A name in code and a lone caret are no maths.
         ("What does x_train hold?", "What does x_train hold?"),
         ("What does ^ do in Python?", "What does ^ do in Python?"),
+        # Review (2026-12-06): the blank TeX drops after a name stays dropped.
+        (r"Why is $\Delta H$ negative?", "Why is ΔH negative?"),
+        (r"What if $\Delta t$ doubled?", "What if Δt doubled?"),
+        (r"Why is $\sin^2 x + \cos^2 x = 1$?", "Why is sin² x + cos² x = 1?"),
+        (r"Why is $\log_2 8 = 3$?", "Why is log₂ 8 = 3?"),
+        (r"Why is the area $\pi r^2$?", "Why is the area πr²?"),
+        (r"Why is $2 \times 3 = 6$?", "Why is 2 × 3 = 6?"),
+        (r"Is $\alpha \text{ and } \beta$ one angle?", "Is α and β one angle?"),
     ],
 )
 def test_a_chip_writes_its_maths_as_characters(written: str, shown: str) -> None:
@@ -153,3 +161,34 @@ def test_a_chip_gets_the_reply_body_s_treatment() -> None:
         ],
     )
     assert kept == ["How does tax apply to the discounted price?", "What if price = 50 USD?"]
+
+
+def test_a_chip_is_held_to_the_user_s_words_as_written() -> None:
+    """Review (2026-12-06): read on the chip's x², the user's "x^2" was no repeat and no
+    anchor. Their own question is no chip, and a chip on their x^2 keeps its anchor."""
+    assert accepted_questions(
+        "What is the derivative of x^2 + 3x?",
+        [
+            "What is the derivative of x^2 + 3x?",
+            "What is the derivative of x^3?",
+            "Why is the derivative of 3x just 3?",
+            "How do you find the second derivative?",
+        ],
+    ) == [
+        "What is the derivative of x³?",
+        "Why is the derivative of 3x just 3?",
+        "How do you find the second derivative?",
+    ]
+    kept = accepted_questions(
+        "Solve x^2 + 5x + 6 = 0",
+        [
+            "How do you factor $x^2 + 5x$?",
+            "Why does $x^2$ have two roots here?",
+            "What if the constant was 8 instead of 6?",
+        ],
+    )
+    assert kept == [
+        "How do you factor x² + 5x?",
+        "Why does x² have two roots here?",
+        "What if the constant was 8 instead of 6?",
+    ]

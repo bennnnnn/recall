@@ -39,6 +39,8 @@ _DEGREE = re.compile(r"\^\s*(?:\{\s*)?(?:\\(?:circ|textdegree|degree)(?![A-Za-z]
 _TEXT_GROUP = re.compile(r"\\(?:text|textrm|mathrm|operatorname|mbox)\s*\{([^{}]*)\}")
 _SPACING = re.compile(r"\\(?:quad|qquad|[,;: ])")
 _COMMAND = re.compile(r"\\([A-Za-z]+)(?![A-Za-z])")
+# A command, and the blanks after its name when a letter or a digit follows them.
+_NAMED_COMMAND = re.compile(r"\\([A-Za-z]+)(?![A-Za-z])([ \t]+(?=\w))?")
 # An inline maths span, "$x^2$" (the other follow-up rules read it too). Its opener is
 # followed and its closer preceded by no space, and no digit follows its closer: in "$150
 # instead of $100" the second dollar opens a sum of money, as the phone reads a reply.
@@ -59,6 +61,9 @@ _POWER_LEFT = re.compile(r"[\w)]\^")
 _ROOT = re.compile(r"sqrt\(([^()]*)\)")
 _RAISED = {plain: glyph for glyph, plain in SUPERSCRIPT_GLYPHS.items() if len(glyph) == 1}
 _LOWERED = {plain: glyph for glyph, plain in SUBSCRIPT_GLYPHS.items()}
+_BLANK_BEFORE_SCRIPT = re.compile(
+    "[ \t]+(?=[" + re.escape("".join({*_RAISED.values(), *_LOWERED.values()})) + "])"
+)
 # What only typesetting draws: a command, a group or a script no character writes.
 _MARKUP = re.compile(r"[\\^_{}]")
 
@@ -87,12 +92,23 @@ def repaired_tex(tex: str) -> str:
 
 def _named(tex: str) -> str:
     """Text groups as their words, spacing as a space, each named character as itself."""
-    text = tex
+    # Named characters before the groups open, so a text group's own blank stays a space.
+    text = _NAMED_COMMAND.sub(_character, _DEGREE.sub("°", tex))
     for _ in range(3):  # a text group in a text group
         text = _TEXT_GROUP.sub(r"\1", text)
-    text = _DEGREE.sub("°", text)
-    text = _SPACING.sub(" ", text).replace("\\%", "%")
-    return _COMMAND.sub(lambda m: _SYMBOLS.get(m.group(1), m.group(0)), text)
+    text = _DEGREE.sub("°", text)  # a degree in a group: "45^\\text{\\textdegree}"
+    return _SPACING.sub(" ", text).replace("\\%", "%")
+
+
+def _character(found: re.Match[str]) -> str:
+    """The character a command names. A letter's name ends at the blank TeX drops before
+    the next letter or digit, so that blank goes too: "\\Delta t" is Δt, "\\pi r" is πr;
+    a sign keeps its spaces ("2 \\times 3")."""
+    glyph = _SYMBOLS.get(found.group(1))
+    if glyph is None:
+        return found.group(0)
+    letter = len(glyph) == 1 and glyph.isalpha()  # not "lim x"
+    return glyph if letter else glyph + (found.group(2) or "")
 
 
 def _script(found: re.Match[str]) -> str:
@@ -130,6 +146,8 @@ def plain_maths(tex: str) -> str | None:
     if "\\" in text:
         text = _scripts(without_markup(text))
     text = re.sub(r"[ \t]{2,}", " ", _ROOT.sub(_root, text)).strip()
+    # A function's script stays on its name: "sin² x", "log₂ 8", never "sin ² x".
+    text = _BLANK_BEFORE_SCRIPT.sub("", text)
     return None if not text or _MARKUP.search(text) else text
 
 

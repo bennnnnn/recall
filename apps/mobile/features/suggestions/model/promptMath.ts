@@ -1,8 +1,9 @@
 /**
  * Turn a follow-up question into text MathText can typeset.
- * The model is asked for `$x^2 = 9$`. A bare `X^2 = 9` still gets dollars
- * so the caret is a superscript, matching the answer above the line.
- * Already-delimited spans are left alone.
+ * The server sends chips as plain text, their maths as characters (x², v₀;
+ * `related.latex.chip_text`): `$…$` reaches the phone only in a chip cached
+ * before that, and a bare `X^2 = 9` still gets dollars so the caret is a
+ * superscript. Already-delimited spans are left alone; a sum of money is no span.
  */
 
 import { markdownToSpeechText } from "@/lib/markdown/plain";

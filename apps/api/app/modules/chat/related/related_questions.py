@@ -316,7 +316,8 @@ def accepted_questions(
     kept: list[_Prepared] = []
     for item in raw:
         prepared = _prepare_question(item)
-        if prepared is None or not _keep_question(question, prepared.shown, problem, anchors):
+        # Held to the user's words as written: their x^2, never the chip's x².
+        if prepared is None or not _keep_question(question, prepared.compared, problem, anchors):
             continue
         if _repeats(prepared, earlier, kept) or _changes_a_kept_quantity(prepared, kept):
             continue

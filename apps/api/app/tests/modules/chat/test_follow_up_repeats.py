@@ -28,6 +28,7 @@ from app.modules.chat.related.related_questions import accepted_questions, follo
 from app.modules.chat.related.repeats import (
     changed_symbol,
     changes_a_kept_symbol,
+    changes_a_kept_unit,
     repeats_earlier,
 )
 
@@ -335,8 +336,9 @@ def test_one_set_varies_each_quantity_once() -> None:
 
 
 def test_one_set_sets_each_unit_once() -> None:
-    """Round 2 (2026-12-06, jordan #86): "What if mass was 23 g?", "What if propane was 11 g?"
-    and "What if mass was 20 g?" were one set: a quantity named in words is no symbol."""
+    """Round 2 (2026-12-06, jordan #86): "What if mass was 23 g?" and "What if mass was 20 g?"
+    were one set: a quantity named in words is no symbol. A what-if naming it another way
+    ("propane") may be another quantity, so it stays."""
     question = "how many grams of co2 if i burn 22 g of propane"
     kept = accepted_questions(
         question,
@@ -350,9 +352,33 @@ def test_one_set_sets_each_unit_once() -> None:
     )
     assert kept == [
         "What if mass was 23 g?",
+        "What if propane was 11 g?",
         "Why multiply moles of propane by 3?",
-        "What if oxygen ran out first?",
     ]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (  # under "A car speeds up from 5 m/s to 25 m/s in 4 s"
+            "What if the initial speed was 10 m/s?",
+            "What if the final speed was 30 m/s?",
+        ),
+        (  # under "A $15,000 car loan at 6% for 5 years with 20% down"
+            "What if the rate was 5%?",
+            "What if I put 25% down?",
+        ),
+        (
+            "What if the car cost $12,000?",
+            "What if I put $4,000 down?",
+        ),
+    ],
+)
+def test_two_what_ifs_in_one_unit_on_two_named_quantities_both_stay(
+    first: str, second: str
+) -> None:
+    """Review (2026-12-06): one unit is not one quantity; the names in words tell them apart."""
+    assert not changes_a_kept_unit(second, [first])
 
 
 def test_an_explanation_or_an_equation_never_blocks_a_what_if() -> None:

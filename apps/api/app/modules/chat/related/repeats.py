@@ -26,7 +26,8 @@ one set, a second what-if that changes the same symbol is the same suggestion ag
 
 Round 2 (2026-12-06): "What if mass was 23 g?", "What if propane was 11 g?" and "What if mass
 was 20 g?" under one propane problem: a quantity named in words is no symbol. Within one set,
-a second what-if that sets a value in a unit another already sets is the same change again.
+a second what-if that sets a value in a unit another already sets, naming the quantity the same
+way or not at all, is the same change again; "the initial speed" and "the final speed" are two.
 """
 
 from __future__ import annotations
@@ -228,15 +229,25 @@ def changes_a_kept_symbol(candidate: str, kept: Iterable[str]) -> bool:
     return name is not None and any(changed_symbol(line) == name for line in kept)
 
 
-def _units_set(text: str) -> frozenset[str]:
-    """The units a what-if's new values carry: "What if mass was 23 g?" sets grams."""
+def _unit_change(text: str) -> tuple[frozenset[str], frozenset[str]]:
+    """The units a what-if's new values carry and its names for what changes, in words:
+    "What if mass was 23 g?" sets grams of "mass"."""
     if not _WHAT_IF.match(text):
-        return frozenset()
-    return frozenset(value.unit for value in quantities(text) if value.unit is not None)
+        return frozenset(), frozenset()
+    units = frozenset(value.unit for value in quantities(text) if value.unit is not None)
+    words = frozenset(w for w in _WORD.findall(text.casefold()) if w not in _FRAME)
+    return units, words
 
 
 def changes_a_kept_unit(candidate: str, kept: Iterable[str]) -> bool:
-    """Whether ``candidate`` is a what-if setting a value in a unit one of ``kept`` sets.
-    Read on the shown text, whose maths is plain: "What if v₀ = 30 m/s?" sets m/s."""
-    units = _units_set(candidate)
-    return bool(units) and any(units & _units_set(line) for line in kept)
+    """Whether ``candidate`` is a what-if setting a value in a unit one of ``kept`` sets,
+    naming it the same way or with no word at all. Read on the shown text, whose maths is
+    plain: "What if v₀ = 30 m/s?" sets m/s."""
+    units, words = _unit_change(candidate)
+    if not units:
+        return False
+    for line in kept:
+        their_units, theirs = _unit_change(line)
+        if units & their_units and (not words or not theirs or words == theirs):
+            return True
+    return False
