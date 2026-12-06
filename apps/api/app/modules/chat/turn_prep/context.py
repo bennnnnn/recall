@@ -168,7 +168,8 @@ class StreamContext:
     # when it calls the answer one procedure (``steps_turn``).
     steps_open: bool = False
     # What the reply shows above its text, linked to it when it saves: that photo, or
-    # the picture a multi-part message asked for (``reply_picture``).
+    # the picture a multi-part message asked for, or a painting the read asked for in words
+    # the intercept does not read (``reply_picture``, ``painted_ask``).
     answer_photo_ids: list[UUID] = field(default_factory=list)
     # A multi-part message's settings card and picture: the server's part of the reply.
     settings_card: str | None = None

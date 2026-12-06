@@ -1,4 +1,6 @@
-"""A picture drawn above an answer, for a message that asks for one among other things.
+"""A picture drawn above an answer: for a message that asks for one among other things, or
+for a painting the turn's read asks for in words the intercept does not read
+(``chat.painted_ask``).
 
 "Draw a cat wearing a hat and also explain what a black hole is" used to get
 nothing: the intercept that draws a picture takes a whole turn and declined the
@@ -115,9 +117,10 @@ class ReplyPicture:
         prompt: str,
         language: str | None = None,
         figure: asyncio.Task[bool] | None = None,
+        subject: str | None = None,
     ) -> ReplyPicture:
         """Start drawing once the read says the app does not draw it; a line saying why not
-        is in ``language`` (else the app's)."""
+        is in ``language`` (else the app's) and names ``subject`` (else the prompt)."""
 
         async def drawn() -> UUID | None:
             if figure is not None and await asyncio.shield(figure):
@@ -126,14 +129,22 @@ class ReplyPicture:
 
         task = asyncio.create_task(drawn(), name="reply_picture")
         locale = language or user.locale
-        return cls(prompt, task=task, locale=locale, paid=is_paid(user), figure=figure)
+        return cls(subject or prompt, task=task, locale=locale, paid=is_paid(user), figure=figure)
 
     @classmethod
     def refused(
-        cls, subject: str, code: str, locale: str | None, figure: asyncio.Task[bool] | None = None
+        cls,
+        subject: str,
+        code: str,
+        locale: str | None,
+        figure: asyncio.Task[bool] | None = None,
+        *,
+        paid: bool = False,
     ) -> ReplyPicture:
-        """The picture cannot be drawn (the plan, drawing off): one line, by generation's code."""
-        return cls(subject, task=None, refusal=reason_for_code(code), locale=locale, figure=figure)
+        """The picture cannot be drawn (the plan, drawing off, the day's pictures used): one
+        line, by generation's code."""
+        reason = reason_for_code(code)
+        return cls(subject, task=None, refusal=reason, locale=locale, paid=paid, figure=figure)
 
     async def _is_figure(self) -> bool:
         if self._figure is None or self._figure.cancelled():

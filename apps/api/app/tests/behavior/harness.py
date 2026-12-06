@@ -71,7 +71,6 @@ from app.modules.chat.steps_turn import gives_the_steps_card
 from app.modules.chat.tool_loop.reply_calls import offers_search
 from app.modules.chat.transport.stream_paths import run_tool_loop_path
 from app.modules.chat.turn_deps import default_deps
-from app.modules.chat.turn_intercepts import reply_picture_prompt
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep.context import (
     build_stream_prompt_context,
@@ -637,12 +636,13 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
         if verified
         else "",
         verified_text=verified.text if verified else "",
+        # Painted beside the reply: a multi-part message's picture part, or a painting the
+        # read asks for in words the intercept does not read (``chat.painted_ask``).
         picture=bool(
             not photo
             and not image_gen
             and read_asks(decision, "image")
             and not app_draws(decision, verified)
-            and reply_picture_prompt(text, settings)
             and settings.image_generation_enabled
             and can_use(user, "image_generation", settings)
         ),
