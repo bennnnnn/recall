@@ -54,7 +54,7 @@ from app.modules.billing import plan as plan_service
 from app.modules.billing.entitlements import has_strong_everyday_model
 from app.modules.chat.answer_photo_offer import offers_photo_in, without_answer_photo_hints
 from app.modules.chat.answered_window import answered_window
-from app.modules.chat.card_grading import AnsweredCard, answered_cards, verdict_line
+from app.modules.chat.card_grading import AnsweredCard, answered_cards, asks_which, verdict_line
 from app.modules.chat.decision.decider_read import (
     NO_ANSWER,
     READ_SUBJECTS,
@@ -203,9 +203,8 @@ async def _apply_the_read(
     _follow_the_lane(ctx, settings, subject, effort, by_parts=subject != read.subject)
     # Each answered card with the server's word on it, keyed to the server's option.
     answered = await answered_cards(_answered(ctx, read), settings)
-    # One answer the read places on several questions ("B" after three): which is it for? Two
-    # cards of one question are one: "278.5" got "¿ejercicio 1 o 2?" back (sofia#53, 2026-12-05).
-    unplaced = len({(i.card.question, i.card.code) for i in answered}) > 1 and read.unplaced is True
+    # One answer the read places on several cards ("B" after three): which is it for?
+    unplaced = read.unplaced is True and asks_which(answered)
     _goes_on_with_the_lesson(ctx, read, answered, unplaced=unplaced)
     if _grades_the_card(ctx, answered, unplaced=unplaced):
         return

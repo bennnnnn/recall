@@ -327,10 +327,7 @@ async def test_a_solve_of_part_of_the_question_judges_nothing() -> None:
         "answer": 0,
         "explanation": "Power rule.",
     }
-    found = await server_verdicts([two_asks, falling, derivative], _settings())
-    # A derivative's options are expressions, never values in units of x: maths reads them
-    # as expressions and names the one equal to its solve (``math.card_options``).
-    assert found == [None, None, Verdict(0)]
+    assert await server_verdicts([two_asks, falling, derivative], _settings()) == [None] * 3
 
 
 async def test_a_systems_values_go_name_by_name() -> None:

@@ -45,7 +45,9 @@ _WAIT_SECONDS = 2.0
 # An option's words, cut to this many characters in a verdict.
 OPTION_CHARS = 120
 # An option that is a letter a learner could count to.
-_LETTER_OPTION = re.compile(r"[A-Ha-h]")
+_LETTER_OPTION = re.compile(r"[A-Fa-f]")
+# The letters a plain question shows, A to F (``lib/lesson/lessonFences.ts``).
+_SHOWN_LETTERS = 6
 
 
 @dataclass(frozen=True)
@@ -109,13 +111,27 @@ async def answered_cards(
     ]
 
 
+def asks_which(answered: Sequence[AnsweredCard]) -> bool:
+    """One answer the read places on several cards ("B" after three): which is it for? Not
+    when they ask one question and the message names at most one option: "278.5" after two
+    cards of the same patient's osmolality got "¿ejercicio 1 o 2?" back, not its grade
+    (sofia#53, round-2 live chat, 2026-12-05); a "B" there is still asked about, since B is
+    another value on each (review of #2877)."""
+    questions = {(item.card.question, item.card.code) for item in answered}
+    lettered = [item for item in answered if item.pick != OTHER_ANSWER]
+    return len(answered) > 1 and (len(questions) > 1 or len(lettered) > 1)
+
+
 def _named(card: PracticeCard, index: int) -> str:
-    """An option as the learner counts it, from A, and its words: "D (4, 3, 2)". A model
-    told the words alone matched the learner's "D" against the card's 0-based index and
-    wrote "Option 3" (kebede#36, 2026-12-05). A card whose options are letters themselves
-    (blood types O, AB, A, B) names them by their words alone: "C (A)" would read as two
-    answers."""
+    """An option by its letter, counted from A, and its words: "D (4, 3, 2)". A model told the
+    words alone matched the learner's "D" against the card's 0-based index and wrote "Option
+    3" (kebede#36, 2026-12-05), and graded a "B" that was the keyed 2.0 "Not quite"
+    (kebede#95). A lesson's card shows no letters, so the reply names one only when the
+    message did (``NAMED_OPTION``). Options that are letters themselves (blood types O, AB, A,
+    B), and any past F, the last a plain question shows, go by their words alone."""
     words = card.options[index][:OPTION_CHARS]
+    if index >= _SHOWN_LETTERS:
+        return words
     if any(_LETTER_OPTION.fullmatch(option.strip()) for option in card.options):
         return words
     return f"{option_letter(index)} ({words})"

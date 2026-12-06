@@ -19,8 +19,11 @@ from app.services.solving import VerifiedSolveBlock
 
 # The chemistry operation whose answer is an equation's coefficients.
 _BALANCE = "balance"
-# One species of a balanced equation, its coefficient before it ("3 O2", "Al").
-_TERM = re.compile(r"^\s*(\d+)?\s*\S")
+# A balance asked whether an equation as written balances ("Is Al + O2 -> Al2O3 balanced?").
+_CHECK = "check"
+# One species of a balanced equation, its coefficient before it ("3 O2", "Al"): a formula
+# opens on a capital or a bracket and holds no space.
+_TERM = re.compile(r"(?:(\d+)\s*)?[A-Z(\[][^\s]*")
 _ARROW = re.compile(r"\s*(?:->|→|⟶|=)\s*")
 _PLUS = re.compile(r"\s+\+\s+")
 # An option of bare whole numbers: "4, 3, 2", "4:3:2", "4 3 2".
@@ -35,7 +38,7 @@ def _coefficients(equation: str) -> tuple[int, ...] | None:
     found: list[int] = []
     for side in sides:
         for term in _PLUS.split(side.strip()):
-            match = _TERM.match(term)
+            match = _TERM.fullmatch(term)
             if match is None:
                 return None
             found.append(int(match.group(1)) if match.group(1) else 1)
@@ -47,6 +50,8 @@ def option_holding(verified: VerifiedSolveBlock, options: Sequence[str]) -> int 
     intent = getattr(verified, "intent", None)
     if getattr(intent, "chemistry_op", None) != _BALANCE or not verified.canonical_answer:
         return None
+    if getattr(intent, "target", None) == _CHECK:
+        return None  # its answer is a sentence on whether the equation balances
     balanced = _coefficients(verified.canonical_answer)
     if balanced is None or len(options) < 2:
         return None

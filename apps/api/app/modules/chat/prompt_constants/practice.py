@@ -72,20 +72,22 @@ THEIR_SLIPS_ONLY = (
 # 0-based index is no name of it. "D obviously" was graded "Option 3, 5 m/s² … is right"
 # (kebede#36, 2026-12-05).
 NAMED_OPTION = (
-    "Name an option by its words, with its letter when the message gave one, never by the "
-    "card's 0-based answer index."
+    "Name an option by its words, with its letter only when the message gave one (a lesson's "
+    "card shows no letters), never by the card's 0-based answer index."
 )
 
 
-# A key the app has not confirmed stands, and the verdict follows whether the answer is it.
+# A key the app has not confirmed stands, and the verdict follows whether the answer is it;
+# working that reaches no option makes the card wrong, so a right 5.18 m/s² that is none of
+# the options is graded right (p-a#33, kept in review of #2877).
 KEY_STANDS = (
-    "The key is the answer the card was written with, and it stands unless your own working "
-    "of the question, from its own numbers, reaches another option. So an answer that is the "
-    "keyed option is right, and one that is not is wrong, unless that working says otherwise: "
-    "then the key is wrong, said plainly, with the right option, and the answer is graded "
-    'against it. Settle the verdict before your first word: open with "Correct!" for a '
-    'right answer, and with "Not quite" only for one that differs from the right answer, '
-    "then the one fix. Give it once, never one verdict and then the other."
+    "The key is the answer the card was written with. An answer that is the keyed option is "
+    'right: open with "Correct!". One that is not is wrong: open with "Not quite", then '
+    "the one fix. Only your own working of the question, from its own numbers, overrides the "
+    "key: when it reaches another option, the key is wrong, said plainly, and the answer is "
+    "graded against that option; when it reaches none, the card is wrong, said plainly, and an "
+    "answer that means your value is right. Settle the verdict before your first word and give "
+    "it once, never one verdict and then the other."
 )
 
 

@@ -94,6 +94,17 @@ def test_kebede_36_names_the_pick_by_its_letter_and_words() -> None:
     assert NAMED_OPTION in note
 
 
+def test_a_letter_past_f_or_an_option_of_letters_is_no_name() -> None:
+    blood = PracticeCard("Mixed 1", "Universal recipient?", ("O", "AB", "A", "B"), 1)
+    assert verdict_line(AnsweredCard(blood, "b", Verdict(1))) == (
+        "Mixed 1: the answer given, AB, is right."
+    )
+    many = PracticeCard("Exercise 1", "Pick seven.", tuple(str(n) for n in range(1, 8)), 6)
+    assert verdict_line(AnsweredCard(many, "g", Verdict(6))) == (
+        "Exercise 1: the answer given, 7, is right."
+    )
+
+
 def test_kebede_21_says_the_pick_is_the_keyed_option() -> None:
     # The app has no word: the line says the learner's D is the option the card was keyed
     # to, and the note that such an answer is right unless the working reaches another.
@@ -174,3 +185,17 @@ async def test_sofia_53_one_answer_to_two_cards_of_one_question_is_graded(
     assert "read.quiz_answer" in trace.prompt_rules
     note = str(ctx.prompt_messages[-2]["content"])
     assert "the answer given, D (278.5 mOsm/kg), is the option the card was keyed to" in note
+
+
+@pytest.mark.asyncio
+async def test_a_letter_on_two_cards_of_one_question_is_asked_about(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # "B" is 274 on one card and 271.5 on the other: which it means is asked (review of #2877).
+    monkeypatch.setattr(card_grading, "server_verdicts", _no_word)
+    trace = begin_turn_trace("new")
+    read = _card_read(["b", "b"], unplaced=True)
+    ctx = _turn("B", read, recent_messages=_two_of_one_question())
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert "read.quiz_which" in trace.prompt_rules
+    assert "read.quiz_answer" not in trace.prompt_rules

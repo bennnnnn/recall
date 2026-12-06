@@ -221,10 +221,17 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   card shown again whole gives way to a fresh one (`chat/practice_asked.py`). An answer to
   the last reply's cards (“b”, “the second one”, “35”, “1.2 times 10 to the 24?”) is read
   by the turn's read as the option it names, graded by the server against each card (the
-  verdict names the option by its words, as the card shows it; an option's whole words beat
-  its letter) and never laid out as a calculation; the reply waits for that read. A
-  question that only names an option (“why is 18 wrong?”, “is it 35 or 52?”) is answered,
-  ungraded; one answer after several cards that says not which (“B”) is asked about first.
+  verdict names the option by its letter and words, “D (4, 3, 2)”, and the reply says the
+  letter only when the message did; an option's whole words beat its letter) and
+  never laid out as a calculation; the reply waits for that read. A card the app did not
+  solve is graded by whether the answer is its keyed option, which stands unless the
+  model's own working reaches another option or none; a slip is named only by quoting the
+  learner's own line (`prompt_constants/practice.py`). An antiderivative's options and a
+  balance's coefficients are held to the solve too (`math/card_options.py`,
+  `chemistry/card_options.py`). A question that only names an option (“why is 18 wrong?”,
+  “is it 35 or 52?”) is answered, ungraded; one answer after several cards that says not
+  which (“B”) is asked about first, unless the cards ask one question and it names at most
+  one option.
   An answer or “ok next” after a lesson gets the next lesson's contract (a pick the server
   grades wrong gets the same lesson again, a fresh card on the same idea, instead); a yes to another
   offer, a pick among offered choices or a question of its own gets a note to do that

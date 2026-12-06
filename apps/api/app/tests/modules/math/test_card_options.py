@@ -1,4 +1,4 @@
-"""The option of a practice card that says a verified maths answer in a form of its own
+"""The option of a practice card that says a verified antiderivative in a form of its own
 (``math.card_options``), and a balance's coefficients (``chemistry.card_options``)."""
 
 from __future__ import annotations
@@ -31,17 +31,24 @@ def _block(answer: str, *, antiderivative: bool = False) -> VerifiedMathBlock:
         ("x \\sin{\\left(x \\right)} + \\cos{\\left(x \\right)} + C", _PARTS, True, 1),
         # An antiderivative shifted by a constant is the same one.
         ("\\frac{x^{2}}{2} + C", ("$x^2 + C$", "$\\frac{x^2 + 1}{2} + C$", "$2x + C$"), True, 1),
-        # A derivative: equal expressions.
+        # A thin space in an option is spacing, not a list.
+        (
+            "x \\sin{\\left(x \\right)} + \\cos{\\left(x \\right)} + C",
+            ("$x\\,\\sin x + \\cos x + C$", *_PARTS[2:]),
+            True,
+            0,
+        ),
+        # Any other card's form is its answer: an option equal in value but written otherwise
+        # answers "Expand", "Factor" or "Simplify" not at all (review of #2877).
+        (
+            "x^{2} + 2 x + 1",
+            ("$(x+1)(x+1)$", "$x^2+1$", "$x^2+2x$", "$x^2+x+1$"),
+            False,
+            None,
+        ),
         (
             "6 x \\sin{\\left(x \\right)} + 3 x^{2} \\cos{\\left(x \\right)}",
             ("$6x \\cos x$", "$6x \\sin x + 3x^2 \\cos x$", "$3x^2 \\cos x$"),
-            False,
-            1,
-        ),
-        # Two options of one value: a question of form, never settled here.
-        (
-            "\\left(x - 2\\right) \\left(x - 3\\right)",
-            ("$(x-2)(x-3)$", "$x^2 - 5x + 6$", "$(x+2)(x+3)$"),
             False,
             None,
         ),
@@ -56,6 +63,8 @@ def _block(answer: str, *, antiderivative: bool = False) -> VerifiedMathBlock:
         ("x \\sin{\\left(x \\right)} + C", _PARTS, True, None),
         # A plain number is a value: ``quiz_values`` compares it.
         ("6", ("$6$", "$0$", "$9$"), False, None),
+        # An option with no constant is no antiderivative: no verdict.
+        ("\\frac{x^{2}}{2} + C", ("$\\frac{x^2}{2}$", "$x^2 + C$"), True, None),
     ],
 )
 def test_the_one_option_equal_to_the_answer(
@@ -65,8 +74,9 @@ def test_the_one_option_equal_to_the_answer(
     assert option_holding(block, options) == expected
 
 
-def _balance(answer: str, op: str = "balance") -> Any:
-    return SimpleNamespace(canonical_answer=answer, intent=SimpleNamespace(chemistry_op=op))
+def _balance(answer: str, op: str = "balance", target: str | None = None) -> Any:
+    intent = SimpleNamespace(chemistry_op=op, target=target)
+    return SimpleNamespace(canonical_answer=answer, intent=intent)
 
 
 @pytest.mark.parametrize(
@@ -78,6 +88,18 @@ def _balance(answer: str, op: str = "balance") -> Any:
         # Another operation's answer, or options that are no coefficients: no verdict.
         (_balance("4 Al + 3 O2 -> 2 Al2O3", op="molar_mass"), ("4, 3, 2", "1, 1, 1"), None),
         (_balance("4 Al + 3 O2 -> 2 Al2O3"), ("4 Al", "3 O2"), None),
+        # A check's answer is a sentence: "No, … Balanced: 4 Al" is no coefficient of 1
+        # (review of #2877).
+        (
+            _balance("No, it is not balanced. Balanced: 4 Al + 3 O2 -> 2 Al2O3", target="check"),
+            ("4, 3, 2", "1, 3, 2", "2, 3, 1"),
+            None,
+        ),
+        (
+            _balance("No, it is not balanced. Balanced: 4 Al + 3 O2 -> 2 Al2O3"),
+            ("4, 3, 2", "1, 3, 2", "2, 3, 1"),
+            None,
+        ),
         # A count that is not the equation's species: none holds it.
         (_balance("4 Al + 3 O2 -> 2 Al2O3"), ("4, 3", "2, 1"), None),
     ],

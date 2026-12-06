@@ -215,10 +215,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # "practice"; sofia#150, 2026-12-06).
 # then a learner's answer graded on the facts: whether it is the card's keyed option, its
 # letter, and no slip they did not write (KEY_STANDS, THEIR_SLIPS_ONLY, NAMED_OPTION; the
-# round-2 live chat, 2026-12-05).
+# round-2 live chat, 2026-12-05), and a card whose working reaches no option (review of #2877).
 _RULES = 261
-_RULE_GRAMS = 21238
-_RULE_GRAMS_SHA = "942139bb35e349cf"
+_RULE_GRAMS = 21243
+_RULE_GRAMS_SHA = "37df5116aa722973"
 
 
 def _rules() -> list[str]:
