@@ -748,6 +748,8 @@ _SOFIA_17 = (
         ("what is the molarity?", "M = 0,154\\,\\mathrm{mol/L}"),
         # The working's own decimal commas say the reply writes them ("0,9 %", "58,44").
         ("what mass?", "m = 2,250\\,\\mathrm{g}"),
+        # A decimal-comma language's thousands dot: its last separator is the comma.
+        (_SOFIA_17, "E = 1.234,5678\\,\\mathrm{J}"),
     ],
 )
 def test_a_card_written_with_a_decimal_comma_keeps_it(question: str, value: str) -> None:
@@ -760,6 +762,25 @@ def test_a_card_written_with_a_decimal_comma_keeps_it(question: str, value: str)
 
 
 def test_an_english_card_with_thousands_commas_still_follows_the_rule() -> None:
-    """A comma between digits in an English reply groups thousands, as before."""
-    reply = _card("E = 1,234.5678\\,\\mathrm{J}")
-    assert card_numbers(reply, Precision()) == _card("E = 1234.57\\,\\mathrm{J}")
+    """A comma between digits in an English reply groups thousands, as before: an index, a
+    point or a name's locants in its working ("x_{1,2}", "(2,3)", "2,4-dinitrophenol") are
+    no decimal commas (review of #2872)."""
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+
+    working = "$x_{1,2} = 3$ at the point $(2,3)$, as in 2,4-dinitrophenol"
+    reply = f"{working}\n\n**Answer**\n\n" + _card("A = 12,345\\,\\mathrm{m^2}")
+    question = "Find the area to 2 significant figures."
+    laid = format_card_numbers(_state(reply, question, None))  # type: ignore[arg-type]
+    assert "12,345" not in laid
+    assert _card("A = 12000\\,\\mathrm{m^2}") in laid
+
+
+def test_every_pass_reads_the_working_s_decimal_commas() -> None:
+    """One reading for the card, the working check and the lead (review of #2872)."""
+    from types import SimpleNamespace
+
+    from app.modules.chat.finalize.finalize_subjects import reply_writes_decimal_comma
+
+    ctx = SimpleNamespace(user=None, user_message_content=_SOFIA_17.replace("hola! ", ""))
+    assert reply_writes_decimal_comma(ctx, "$c = 0,9\\,\\%$")
+    assert not reply_writes_decimal_comma(ctx, "$x_{1,2} = 3$")

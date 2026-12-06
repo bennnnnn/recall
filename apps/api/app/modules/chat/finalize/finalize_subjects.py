@@ -23,7 +23,7 @@ from app.modules.chat.simulation_fences import drop_open_fences, strip_model_dra
 from app.modules.chat.verification_claims import strip_verification_claims
 from app.modules.chat.worked.working_check import is_worked_solution
 from app.modules.chat.worked.working_pass import checked_sums, checked_working
-from app.modules.chat.written_numbers import writes_decimal_comma
+from app.modules.chat.written_numbers import reply_writes_decimal_comma as writes_comma
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.part.fences import keep_part_fences
 from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
@@ -342,7 +342,7 @@ async def check_working(state: FinalizeState) -> str:
             checked_working,
             school=school,
             laid_out=getattr(ctx, "worked", None) is not None,
-            decimal_comma=reply_writes_decimal_comma(ctx),
+            decimal_comma=reply_writes_decimal_comma(ctx, text),
         )
     elif school:
         # A school reply with no working of its own (an explanation, "I don't get why it
@@ -379,12 +379,13 @@ def school_question(ctx: object) -> bool:
     return reading is not None and reading.subject is not None
 
 
-def reply_writes_decimal_comma(ctx: object) -> bool:
-    """Whether the turn's reply writes a decimal comma ("3,7 m/s"): its language's."""
+def reply_writes_decimal_comma(ctx: object, reply: str = "") -> bool:
+    """Whether the turn's reply writes a decimal comma ("3,7 m/s"): its language's, or its
+    working's own (``written_numbers.reply_writes_decimal_comma``)."""
     user = getattr(ctx, "user", None)
-    locale = user.locale if user is not None else None
+    locale = getattr(user, "locale", None)
     question = getattr(ctx, "user_message_content", None) or ""
-    return writes_decimal_comma(question, locale if isinstance(locale, str) else None)
+    return writes_comma(question, locale if isinstance(locale, str) else None, reply)
 
 
 def strip_text_plots(state: FinalizeState) -> str:

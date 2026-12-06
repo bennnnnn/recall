@@ -54,7 +54,7 @@ from app.modules.chat.written_numbers import (
     any_numbers,
     first_number,
     power_of,
-    writes_decimal_comma,
+    reply_writes_decimal_comma,
 )
 from app.services.stem.answer_check import (
     TRAILING_DOTS,
@@ -82,7 +82,6 @@ from app.services.stem.rounding_rule import (
 )
 from app.services.stem.school_rounding import round_places, trim_zeros
 from app.services.subjects.registry import subject_adapter
-from app.services.text.md_fence_scan import without_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -97,31 +96,23 @@ _BOLD_LINE = re.compile(r"\*\*[^*\n]+\*\*")
 _CELSIUS_UNIT = re.compile(r"°\s*[CF]|\\circ|deg[CF]|celsius|fahrenheit", re.IGNORECASE)
 # A decimal comma between digits: "10,0 g", "25,0 °C".
 _DECIMAL_COMMA = re.compile(r"\d,\d(?!\d{2})")
-# A decimal comma a card may write bare: "0,154" (no thousands group starts with 0), or any
-# comma between digits in a reply whose language writes one and no decimal point ("2,250 g").
+# A decimal comma a card may write bare: "0,154" (no thousands group starts with 0).
 _ZERO_COMMA = re.compile(r"(?<![\d.,])0,\d")
-_COMMA_DIGIT = re.compile(r"\d,\d")
-_POINT_DIGIT = re.compile(r"\d\.\d")
-
-
-def reply_writes_decimal_comma(state: FinalizeState) -> bool:
-    """The reply writes decimal commas: its language's (``writes_decimal_comma``), or its own
-    working's, a comma before one or two digits ("0,9 %", "58,44 g/mol"), whichever language
-    the word lists miss: "necesito ayuda con molaridad" names none of theirs."""
-    locale = getattr(getattr(state.ctx, "user", None), "locale", None)
-    question = state.ctx.user_message_content or ""
-    if writes_decimal_comma(question, locale if isinstance(locale, str) else None):
-        return True
-    return _DECIMAL_COMMA.search(without_fences(state.text, " ")) is not None
+# The last separator between digits: "1.234,5678" ends on its decimal comma, "1,234.5" on its
+# decimal point.
+_LAST_SEPARATOR = re.compile(r"\d([.,])\d(?!.*\d[.,]\d)")
 
 
 def writes_a_decimal_comma(body: str, comma_language: bool) -> bool:
     """The card writes its value with a decimal comma, which no rule here reads: "M =
-    0,154 mol/L" read as thousands lost its "0," and showed 154 mol/L (sofia#17)."""
+    0,154 mol/L" read as thousands lost its "0," and showed 154 mol/L (sofia#17). In a reply
+    that writes decimal commas, a value whose last separator is a comma ("2,250 g",
+    "1.234,5678 J") is one too."""
     _headers, value = answer_header_and_value(body)
     if _ZERO_COMMA.search(value):
         return True
-    return comma_language and bool(_COMMA_DIGIT.search(value)) and not _POINT_DIGIT.search(value)
+    last = _LAST_SEPARATOR.search(value)
+    return comma_language and last is not None and last.group(1) == ","
 
 
 # How the model's own card of a value (its decimal places, its unit) rounds on the turn's
@@ -170,7 +161,10 @@ def format_card_numbers(state: FinalizeState) -> str:
     # (``chemistry.sig_figs``), so the data's precision there is the rule's for every card.
     precision = data_precision(asked, verified.data_figures if verified is not None else 0)
     laid_out = getattr(state.ctx, "worked", None) is not None
-    comma = reply_writes_decimal_comma(state)
+    locale = getattr(getattr(state.ctx, "user", None), "locale", None)
+    comma = reply_writes_decimal_comma(
+        question, locale if isinstance(locale, str) else None, state.text
+    )
     if verified is None or not verified.cards_keep_precision:
         return card_numbers(
             text, precision, model_cards=not laid_out, own=own, checked=checked, comma=comma
