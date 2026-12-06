@@ -131,5 +131,22 @@ def name_target(name: str, city: str, pages: Sequence[Page]) -> str:
     if site is not None:
         return site
     if city:
-        return maps_search_url(f"{name}, {city}")
+        return maps_search_url(_place_query(name, city))
     return web_search_url(name)
+
+
+def _words(text: str) -> str:
+    """``text`` as plain words, for telling whether two names say the same place."""
+    plain = unicodedata.normalize("NFKD", name_text(text).casefold())
+    plain = "".join(char for char in plain if not unicodedata.combining(char))
+    return " ".join(re.sub(r"[^\w]+", " ", plain).split())
+
+
+def _place_query(name: str, city: str) -> str:
+    """The Maps search for ``name`` in ``city``, the town said once: a town recommended
+    for a day out is its own city, and "Chinchón, Chinchón" searched for it twice (sofia#35,
+    round 2, 2026-12-05). A region after the town stays ("Chinchón, Madrid")."""
+    parts = [part.strip() for part in city.split(",") if part.strip()]
+    if parts and _words(parts[0]) == _words(name):
+        parts = parts[1:]
+    return ", ".join([name, *parts])

@@ -14,6 +14,11 @@ A specific detail is the same class (2026-12-03): a third co-author was invented
 real book (aisha#23), a podcast's host was made up and then a career for the real one
 (aisha#87, #88), and "is The Pulse actually Mass General Brigham? I thought it was Philly
 public radio" got "your memory is mixing it up" when the user was right (aisha#25).
+
+A place's address and its stop are the same class (round 2, 2026-12-05): a free-museums reply
+put the Museo Cerralbo at "Metro: O'Donnell (L6)", which no result said (sofia#93), and told
+"it's by Plaza España", moved it to "calle Ventura de la Vega, 4, junto a la plaza de Son
+Espinosa" with no search at all (#94). The reply's place links open Maps, which knows both.
 """
 
 FACT_GROUNDING_HINT = (
@@ -27,7 +32,10 @@ FACT_GROUNDING_HINT = (
     "documented and what is disputed, even-handedly; never say a well-known figure is not "
     "in your memory. A detail you are unsure of (who wrote or hosts something, a name, a "
     "date) is left out or said as a guess; told such a detail is wrong, never insist on it "
-    "without a source: check the web results or web_search, else say they may be right."
+    "without a source: check the web results or web_search, else say they may be right. "
+    "A place's street address, its metro or bus stop, its phone number or its opening hours "
+    "is given only as web results in this prompt state it for that place, never guessed: "
+    "without one, leave it out, and the place's link opens Maps."
 )
 
 # Search is off on the server (a kill switch), not by the user's choice: nothing to offer,

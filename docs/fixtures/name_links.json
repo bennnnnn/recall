@@ -36,6 +36,18 @@
       "name": "Joe's Pizza",
       "city": "New York (Greenwich Village)",
       "url": "https://www.google.com/maps/search/?api=1&query=Joe's%20Pizza%2C%20New%20York%20%28Greenwich%20Village%29"
+    },
+    {
+      "id": "town-is-its-own-city",
+      "name": "Chinchón",
+      "city": "Chinchón",
+      "url": "https://www.google.com/maps/search/?api=1&query=Chinch%C3%B3n"
+    },
+    {
+      "id": "town-with-its-region",
+      "name": "Patones de Arriba",
+      "city": "Patones de Arriba, Madrid",
+      "url": "https://www.google.com/maps/search/?api=1&query=Patones%20de%20Arriba%2C%20Madrid"
     }
   ],
   "markdown": [
