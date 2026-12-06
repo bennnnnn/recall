@@ -151,10 +151,12 @@ def test_results_that_miss_may_say_so_and_facts_are_stated() -> None:
 
     It states the facts in its own voice: "according to the search results" read as a
     machine talking (2026-10-24), and "ESPN lists Spain as the champion" put the outlet
-    where the fact goes (2026-11-06); the source chips name the sources.
+    where the fact goes (2026-11-06); the source chips name the sources. A gap is what the
+    model couldn't find, never "The results don't give …" (WS-F live replay, 2026-12-06).
     """
     block = format_search_block([WebSearchHit(title="T", url="https://a.example", snippet="s")])
-    assert "couldn't find a source that covers it" in block
+    assert "say you couldn't find it" in block
+    assert "Never make the results, the search, the sources or the pages the subject" in block
     assert "do not fill the gap from memory" in block
     assert "Do NOT say search failed or came up dry" not in block
     assert "you MUST answer from those results" not in WEB_SEARCH_HINT
@@ -162,7 +164,9 @@ def test_results_that_miss_may_say_so_and_facts_are_stated() -> None:
     team = format_search_block(
         [WebSearchHit(title="T", url="https://a.example", snippet="s")], team="Kenya"
     )
-    assert "Do NOT say search failed" not in team and "say so; do not guess" in team
+    assert (
+        "Do NOT say search failed" not in team and "say you couldn't find it; do not guess" in team
+    )
 
 
 @pytest.mark.parametrize(

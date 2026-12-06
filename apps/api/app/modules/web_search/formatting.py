@@ -135,15 +135,17 @@ def format_search_block(
         lines.append(
             f"Required: answer using the results above for **{team}** only. "
             "Include concrete scores and dates when snippets mention them. "
-            f"If none of them gives {team}'s result, say so; do not guess one. "
+            f"If none of them gives {team}'s result, say you couldn't find it; do not guess one. "
             "Do not paste this list — the app shows source cards."
         )
     else:
         lines.append(
             "Required: answer the user's question from the results above, stating the "
-            "facts themselves. If none of them answers it, say you couldn't find a "
-            "source that covers it — do not fill the gap from memory or stretch an unrelated "
-            "result. "
+            "facts themselves as what you know. If none of them answers it, say you couldn't "
+            "find it (\"I couldn't find today's line-up\") — do not fill the gap from memory or "
+            "stretch an unrelated result. Never make the results, the search, the sources or "
+            'the pages the subject of a sentence ("The results don\'t give…", "from what I '
+            'found"). '
             "If they named a team or country, only use snippets about that entity — never "
             "attribute generic tournament results to them unless they appear in the snippet. "
             "If snippets show they did not qualify for a tournament, say so. "

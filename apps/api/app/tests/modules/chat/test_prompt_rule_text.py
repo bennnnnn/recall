@@ -219,9 +219,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (PAINTING_UNDER_WAY_NOTE, PAINTING_NOT_NOW_NOTE; sofia#127, 2026-12-06).
 # then a lesson's practice card never its worked example again with other numbers, in the
 # lesson's rules and the card written in its place (PRACTICE_NOT_THE_EXAMPLE; kebede#35, 2026-12-06).
+# then a reply from web results that states the facts, never the outlet or the searching
+# (READER_NOTE; kebede#43, #149, #168, 2026-12-06).
 _RULES = 261
-_RULE_GRAMS = 21186
-_RULE_GRAMS_SHA = "c039210cf1e73084"
+_RULE_GRAMS = 21191
+_RULE_GRAMS_SHA = "f56cb51352f35888"
 
 
 def _rules() -> list[str]:
