@@ -54,7 +54,7 @@ from app.modules.billing import plan as plan_service
 from app.modules.billing.entitlements import has_strong_everyday_model
 from app.modules.chat.answer_photo_offer import offers_photo_in, without_answer_photo_hints
 from app.modules.chat.answered_window import answered_window
-from app.modules.chat.card_grading import AnsweredCard, answered_cards, verdict_line
+from app.modules.chat.card_grading import AnsweredCard, answered_cards, asks_which, grading_note
 from app.modules.chat.decision.decider_read import (
     NO_ANSWER,
     READ_SUBJECTS,
@@ -101,7 +101,7 @@ from app.modules.chat.prompt_constants.conversation import (
 )
 from app.modules.chat.prompt_constants.lesson_flow import LESSON_ASIDE_NOTE, lesson_next_contract
 from app.modules.chat.prompt_constants.list_reference import OPTION_PICK_MARK
-from app.modules.chat.prompt_constants.practice import QUIZ_WHICH_NOTE, quiz_verdict_note
+from app.modules.chat.prompt_constants.practice import QUIZ_WHICH_NOTE
 from app.modules.chat.quiz_cards import PracticeCard, last_reply_cards, option_letter
 from app.modules.chat.steps_turn import lay_out_the_steps
 from app.modules.chat.todos_list import load_the_list
@@ -204,7 +204,7 @@ async def _apply_the_read(
     # Each answered card with the server's word on it, keyed to the server's option.
     answered = await answered_cards(_answered(ctx, read), settings)
     # One answer the read places on several cards ("B" after three): which is it for?
-    unplaced = len(answered) > 1 and read.unplaced is True
+    unplaced = read.unplaced is True and asks_which(answered)
     _goes_on_with_the_lesson(ctx, read, answered, unplaced=unplaced)
     if _grades_the_card(ctx, answered, unplaced=unplaced):
         return
@@ -584,10 +584,8 @@ def _grades_the_card(ctx: StreamContext, answered: list[AnsweredCard], *, unplac
         note_prompt_rule("read.quiz_which")
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, QUIZ_WHICH_NOTE)
         return True
-    verdicts = [found for item in answered if (found := verdict_line(item))]
-    if verdicts:
+    if (note := grading_note(answered)) is not None:
         note_prompt_rule("read.quiz_answer")
-        note = quiz_verdict_note(verdicts, checked=all(item.checked for item in answered))
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)
     return True
 

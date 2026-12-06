@@ -18,7 +18,7 @@
 Patterns read text passed through ``collapse_ws`` (one space) and lowercased.
 """
 
-from app.modules.chat.prompt_constants.practice import QUIZ_ANSWER_WORKED
+from app.modules.chat.prompt_constants.practice import QUIZ_ANSWER_WORKED, THEIR_SLIPS_ONLY
 from app.services.stem.picture_copy import PICTURE_PLACEMENT_RULE
 
 # Its name, on every chat and live talk turn. Live talk (2026-11-02): told "his name is
@@ -235,12 +235,16 @@ _OPEN_ON_IT = (
 # below (aisha#6); "Not quite — the log signs are flipped", ending "your answer is correct"
 # (aisha#134); "`np.array(x * 2)` still gives 5.0", then worked to 2.5 (aisha#58); "It's 2 Hz",
 # concluding 4 Hz (aisha#151). A verdict written before the check is a guess the check then
-# contradicts: the check comes first, and the verdict where it lands.
+# contradicts: the check comes first, and the verdict where it lands. The round-2 live chat
+# (2026-12-05): "wait if u = x then dv is ln(x) dx so v should be x ln x - x right?", right
+# about a slip of the reply's own, got "No, v is the integral of dv … v = x ln(x) - x"
+# (jordan#135), and "so mine was wrong?" a slip the learner never made (kebede#137), both read
+# as asking what the last reply meant: that note says this too.
 CHECK_BEFORE_VERDICT = (
-    " When it gives their own answer or working to check, check it before you judge: your "
-    "first words never give a verdict your check has not reached. Give the verdict once, "
-    "where the check reaches it (each part right, or its slip and the right value), never "
-    "one verdict and then the other."
+    " When it gives or asks about their own answer or working, check it before you judge: "
+    "your first words never give a verdict your check has not reached. Give the verdict "
+    "once, where the check reaches it (each part right, or its slip and the right value), "
+    f"never one verdict and then the other. {THEIR_SLIPS_ONLY}"
 )
 FOLLOW_NOTES = {
     # A texted reply to the last one ("yap", "nah", "the 2nd", "wdym", "lol ok"), each kind told
@@ -268,7 +272,7 @@ FOLLOW_NOTES = {
     "explain": (
         "Say the point of your last reply again, shorter, plainer and in other words, with "
         "an example if it helps. Don't repeat it as you wrote it, don't ask what was meant, "
-        "and never quote this message back."
+        "and never quote this message back." + CHECK_BEFORE_VERDICT
     ),
     "react": (
         "Answer the way a friend texts back: a few warm words, an emoji only where the Emoji "
