@@ -1017,7 +1017,8 @@
       "label": "car fund",
       "value": "rest"
      }
-    ]
+    ],
+    "total": "640"
    },
    "reply": "",
    "expect": {
@@ -1075,7 +1076,8 @@
       "label": "car fund",
       "value": "rest"
      }
-    ]
+    ],
+    "total": "640"
    },
    "reply": "",
    "expect": {
@@ -1098,29 +1100,13 @@
    "note": "jordan#48: the same budget as a pie"
   },
   {
-   "id": "model-chart-rest-checked-when-no-read",
+   "id": "model-chart-rest-not-drawn-without-a-read",
    "prompt": "ok budget check. i make about 640 a month. rent is covered by my parents. food 160, phone 45, going out 120, spotify 6, rest goes to the car fund. can u make me a chart",
    "earlier": [],
    "reading": null,
    "reply": "Here's your monthly budget as a chart, with the car fund as the remainder.\n\n```chart\n{\"data\": {\"values\": [{\"item\": \"food\", \"amount\": 160}, {\"item\": \"phone\", \"amount\": 45}, {\"item\": \"going out\", \"amount\": 120}, {\"item\": \"spotify\", \"amount\": 6}, {\"item\": \"car fund\", \"amount\": 309}]}, \"mark\": \"bar\", \"encoding\": {\"x\": {\"field\": \"amount\", \"type\": \"quantitative\"}, \"y\": {\"field\": \"item\", \"type\": \"nominal\"}}}\n```",
-   "expect": {
-    "kind": "bar",
-    "labels": [
-     "food",
-     "phone",
-     "going out",
-     "spotify",
-     "car fund"
-    ],
-    "values": [
-     160,
-     45,
-     120,
-     6,
-     309
-    ]
-   },
-   "note": "no read in time: the model's car fund is 640 less the rest, as the server works it out"
+   "expect": null,
+   "note": "with no read nothing says which category the user gave the rest to: a model's worked sum is not drawn (review, #2880)"
   },
   {
    "id": "model-chart-rest-wrong-when-no-read",
@@ -1150,7 +1136,8 @@
       "label": "savings",
       "value": "rest"
      }
-    ]
+    ],
+    "total": ""
    },
    "reply": "",
    "expect": null,
@@ -1175,7 +1162,8 @@
       "label": "food",
       "value": "400"
      }
-    ]
+    ],
+    "total": "2000"
    },
    "reply": "",
    "expect": null,
@@ -1200,7 +1188,8 @@
       "label": "Mar",
       "value": "rest"
      }
-    ]
+    ],
+    "total": "3000"
    },
    "reply": "",
    "expect": null,
@@ -1233,7 +1222,8 @@
       "label": "car fund",
       "value": "rest"
      }
-    ]
+    ],
+    "total": "640"
    },
    "reply": "",
    "expect": null,
@@ -1258,7 +1248,8 @@
       "label": "savings",
       "value": "rest"
      }
-    ]
+    ],
+    "total": ""
    },
    "reply": "",
    "expect": null,
@@ -1266,7 +1257,7 @@
   },
   {
    "id": "reading-rest-of-shares-from-an-amount",
-   "prompt": "My income is 3000. Pie chart: rent 40%, food 20%, the rest is savings",
+   "prompt": "My income is 3000. Make a pie chart: rent 40%, food 20%, the rest is savings",
    "earlier": [],
    "reading": {
     "kind": "pie",
@@ -1283,7 +1274,8 @@
       "label": "savings",
       "value": "rest"
      }
-    ]
+    ],
+    "total": "3000"
    },
    "reply": "",
    "expect": null,
@@ -1308,11 +1300,85 @@
       "label": "savings",
       "value": "rest"
      }
-    ]
+    ],
+    "total": "2000"
    },
    "reply": "",
    "expect": null,
    "note": "2000 is written beside savings, before it: its own number, never a total (review, #2880)"
+  },
+  {
+   "id": "reading-rest-of-an-income-like-a-year",
+   "prompt": "I make 2000 a month. Make a pie chart: rent 1200, food 400, the rest goes to savings",
+   "earlier": [],
+   "reading": {
+    "kind": "pie",
+    "points": [
+     {
+      "label": "rent",
+      "value": "1200"
+     },
+     {
+      "label": "food",
+      "value": "400"
+     },
+     {
+      "label": "savings",
+      "value": "rest"
+     }
+    ],
+    "total": "2000"
+   },
+   "reply": "",
+   "expect": {
+    "kind": "pie",
+    "labels": [
+     "rent",
+     "food",
+     "savings"
+    ],
+    "values": [
+     1200,
+     400,
+     400
+    ]
+   },
+   "note": "the read names 2000 as the total: an income, never taken for a year (review, #2880)"
+  },
+  {
+   "id": "reading-rest-with-no-total-named",
+   "prompt": "Saving up for a 10000 trip. Make a pie chart of my monthly budget: rent 1200, food 400, rest goes to savings",
+   "earlier": [],
+   "reading": {
+    "kind": "pie",
+    "points": [
+     {
+      "label": "rent",
+      "value": "1200"
+     },
+     {
+      "label": "food",
+      "value": "400"
+     },
+     {
+      "label": "savings",
+      "value": "rest"
+     }
+    ],
+    "total": ""
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the trip's price is no total and the read names none: nothing is worked out (review, #2880)"
+  },
+  {
+   "id": "model-chart-leftover-sum-not-a-rest",
+   "prompt": "I earn 3000 a month. Make a bar chart of what I spent: rent 1200, food 400, and I forget what I spent on fun",
+   "earlier": [],
+   "reading": null,
+   "reply": "Here's what you spent.\n\n```chart\n{\"data\": {\"values\": [{\"item\": \"rent\", \"amount\": 1200}, {\"item\": \"food\", \"amount\": 400}, {\"item\": \"fun\", \"amount\": 1400}]}, \"mark\": \"bar\", \"encoding\": {\"x\": {\"field\": \"item\", \"type\": \"nominal\"}, \"y\": {\"field\": \"amount\", \"type\": \"quantitative\"}}}\n```",
+   "expect": null,
+   "note": "1400 is no number the user wrote and nothing gives fun the rest (review, #2880)"
   },
   {
    "id": "lookalike-chemistry",

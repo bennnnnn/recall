@@ -30,8 +30,10 @@ _PROMPT = (
     "Copy every label and every number exactly as the message writes it, in its order. "
     "Never work a number out, total, round, convert or make one up, and never add a "
     "category the message does not name. A category the message gives the rest of a total "
-    'to is listed too, with the word "rest" as its value, and the total itself is no '
-    "category: the app works the rest out (the second example). When the last message only "
+    'to is listed too, with the word "rest" as its value, and the total it is the rest of '
+    "(what they earn, have or spend in all) goes in total, never a category: the app works "
+    "the rest out (the second example). A number that is anything else (a price, a goal, a "
+    "year) is no total. When the last message only "
     'says "chart it" or '
     "names another kind of chart, the data is in the earlier user message.\n"
     "\n"
@@ -46,6 +48,7 @@ _PROMPT = (
     '- values (histogram): every raw value as written, in order (["55", "62", "68"]).\n'
     '- label_name: what the categories are, in the user\'s words ("month"), or "".\n'
     '- value_name: what the numbers measure, in the user\'s words ("sales"), or "".\n'
+    '- total: the total a "rest" is the rest of, as written ("640"), or "".\n'
     "\n"
     'Example: "Make a bar chart of my spending: rent 1200, food 400, transport 150" -> '
     '{"kind": "bar", "points": [{"label": "rent", "value": "1200"}, {"label": "food", '
@@ -54,7 +57,7 @@ _PROMPT = (
     'Example: "I make 640 a month: food 160, phone 45, the rest goes to savings. Pie chart?" '
     '-> {"kind": "pie", "points": [{"label": "food", "value": "160"}, {"label": "phone", '
     '"value": "45"}, {"label": "savings", "value": "rest"}], "label_name": "", '
-    '"value_name": ""}'
+    '"value_name": "", "total": "640"}'
 )
 
 

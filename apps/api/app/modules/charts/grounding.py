@@ -9,10 +9,11 @@ in order, none left out and none added. Anything else draws nothing.
 
 One sum is the server's own: a bar or pie category the user gives the rest of a total to
 ("i make about 640 a month … food 160, phone 45, going out 120, spotify 6, rest goes to the
-car fund") is the one number they wrote that no category takes, less every other category.
-The read marks it ``REST`` and never works it out; a model's own chart that wrote it holds
-when its number is that sum. Drawn as nothing, the reply still said "Here's your monthly
-budget as a chart" (jordan#46, #48, round-2 chat test, 2026-12-06).
+car fund") is the total they wrote, less every other category. The read marks the category
+``REST`` and copies the total, and never works it out. Drawn as nothing, the reply still said
+"Here's your monthly budget as a chart" (jordan#46, #48, round-2 chat test, 2026-12-06). A
+model's own chart that wrote such a sum is not drawn: nothing says which of its categories
+the user gave the rest to (review, #2880).
 """
 
 from __future__ import annotations
@@ -95,16 +96,14 @@ def grounded_points(request: ChartRequest, text: str) -> list[tuple[str, float]]
     taken = [span for found in spans.values() for span in found]
     numbers = [n for n in _numbers(text) if not any(s <= n.start < e for s, e in taken)]
     if rests:
-        return _with_rest(rests[0], labels, values, spans, numbers, request.kind)
+        total = number_value(request.total)
+        if request.kind not in _PARTS or total is None:
+            return None
+        return _with_rest(rests[0], labels, values, spans, numbers, total)
     for after in (True, False):
         paired = _pair(labels, values, spans, numbers, after=after)
         if paired is not None and _whole_and_in_order(paired[1], numbers):
             return paired[0]
-    # A model's chart of the rest wrote the sum it worked out: it holds when it is the server's.
-    for at, value in enumerate(values):
-        found = _with_rest(at, labels, values, spans, numbers, request.kind)
-        if found is not None and found[at][1] == value:
-            return found
     return None
 
 
@@ -114,20 +113,22 @@ def _with_rest(
     values: list[float | None],
     spans: dict[str, list[tuple[int, int]]],
     numbers: list[_Number],
-    kind: str,
+    total: float,
 ) -> list[tuple[str, float]] | None:
-    """The pairs with ``labels[at]`` given the rest of the user's total: every other category
-    paired as written, in order, and the one number they wrote that none takes (a year aside)
-    as the total, which leaves a positive rest. None when any of these fails, and when:
+    """The pairs with ``labels[at]`` given the rest of the user's ``total``: every other
+    category paired as written, in order, and the total the read names written in the message,
+    taken by no category, every other number left a year, and a positive rest. None when any
+    of these fails, and when:
 
-    - a number is written beside the category itself, on either side: its own, never a total
+    - the total is written beside the category itself, on either side: its own number
       ("savings 2000, rent 1200, food 400", "the rest, 2000, goes to savings");
-    - the only number left is a year ("my 2025 budget: rent 1200, …, the rest to savings"
-      has no total; review, #2880);
     - the total and the parts are not all amounts or all shares ("income 3000, rent 40%, food
-      20%": 40 and 20 are no amounts to take from 3000; review, #2880)."""
+      20%": 40 and 20 are no amounts to take from 3000; review, #2880).
+
+    The read names the total, so a number that is something else ("a 10000 trip") is none
+    unless the read takes it for one, and an income of 2000 is no year (review, #2880)."""
     others = [pair for i, pair in enumerate(zip(labels, values, strict=True)) if i != at]
-    if kind not in _PARTS or not others:
+    if not others:
         return None
     edges = sorted(edge for found in spans.values() for span in found for edge in span)
     own = {
@@ -142,13 +143,13 @@ def _with_rest(
             continue
         used = set(paired[1])
         left = [n for n in numbers if n.start not in used]
-        counted = [n for n in left if not _a_year(n)]
-        if len(counted) != 1 or counted[0].start in own:
+        written = [n for n in left if n.value == total and n.start not in own]
+        if len(written) != 1 or not all(_a_year(n) for n in left if n is not written[0]):
             continue
-        shares = {n.percent for n in numbers if n.start in used} | {counted[0].percent}
+        shares = {n.percent for n in numbers if n.start in used} | {written[0].percent}
         if len(shares) != 1:
             return None
-        rest = round(counted[0].value - sum(value for _label, value in paired[0]), 6)
+        rest = round(total - sum(value for _label, value in paired[0]), 6)
         if rest <= 0:
             return None
         pairs = list(paired[0])
