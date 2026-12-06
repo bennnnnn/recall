@@ -13,10 +13,21 @@ from app.services.text.md_fence_scan import iter_fences
 _SAMPLE_RATES = frozenset({"1", "0.5", "0.2", "0.1"})
 
 _ALLOWED_PROPERTIES: dict[str, dict[str, frozenset[str]]] = {
-    # "welcome" is the offer after the first sign-in, "nudge" the one now and then after it.
+    # "welcome" is the offer after the first sign-in, "nudge" the one now and then after it,
+    # "drawer" the account in the drawer on Free. The phone's list is `UpgradeSource`.
     "paywall_viewed": {
         "source": frozenset(
-            {"quota", "model_gate", "settings", "voice", "live_talk", "welcome", "nudge", "other"}
+            {
+                "quota",
+                "model_gate",
+                "settings",
+                "voice",
+                "live_talk",
+                "welcome",
+                "nudge",
+                "drawer",
+                "other",
+            }
         ),
     },
     # The paid plan the purchase was for (plan ids, never display names).

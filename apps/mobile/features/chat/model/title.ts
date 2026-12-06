@@ -89,7 +89,7 @@ function unwrapChatTitle(raw: string): string {
   }
 }
 
-/** Label for chat headers, drawer rows, and search results. */
+/** Label for chat headers, and drawer rows. */
 export function displayChatTitle(
   title: string | null | undefined,
   options: ChatTitleDisplayOptions,

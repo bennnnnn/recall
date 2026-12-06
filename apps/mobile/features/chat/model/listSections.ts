@@ -49,18 +49,6 @@ export function allChatsFromGroups(groups: ChatList): Chat[] {
   return [...activeChatsFromGroups(groups), ...groups.archived];
 }
 
-/** Drawer sections that can collapse (pinned stays open). */
-export function isCollapsibleChatSection(key: ChatListSectionKey): boolean {
-  return key !== PINNED_CHAT_SECTION;
-}
-
-export function defaultChatSectionCollapsed(key: ChatListSectionKey): boolean {
-  if (key === PINNED_CHAT_SECTION || key === "today") {
-    return false;
-  }
-  return true;
-}
-
 export function drawerSectionTitleKey(key: ChatListSectionKey): string {
   return `drawer.${key}`;
 }

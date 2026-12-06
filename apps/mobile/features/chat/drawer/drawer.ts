@@ -64,8 +64,19 @@ export function startNewChatGlobal(opts?: StartNewChatOptions) {
   newChatHandlers.top()?.(opts);
 }
 
-// Selecting a title result can keep the same route/chat id. Explicitly cancel
-// the previous message target even when there is no route change to observe.
+// The chat screen's plans page, which the drawer's account opens on Free.
+const plansOpeners = createInstanceStack<() => void>();
+
+export function registerPlansOpener(open: () => void): () => void {
+  return plansOpeners.push({}, open);
+}
+
+export function openPlansGlobal() {
+  plansOpeners.top()?.();
+}
+
+// Opening a chat from the drawer can keep the same route/chat id. Explicitly cancel
+// the previous message target (a Library item's) even when there is no route change to observe.
 const highlightClearers = createInstanceStack<() => void>();
 
 export function registerChatHighlightClearer(clear: () => void): () => void {

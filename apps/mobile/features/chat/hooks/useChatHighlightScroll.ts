@@ -27,8 +27,8 @@ type Options = {
 const HIGHLIGHT_MS = 3500;
 
 /**
- * Bring a selected search hit into view and highlight it. A hit beyond the loaded
- * thread opens the window around it in one read; it was paged toward 40 messages
+ * Bring a highlighted message (a Library item's) into view and highlight it. One beyond
+ * the loaded thread opens the window around it in one read; it was paged toward 40 messages
  * at a time (code-health audit NET-18).
  */
 export function useChatHighlightScroll({

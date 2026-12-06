@@ -19,7 +19,7 @@ import { selection } from "@/lib/haptics";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { type Theme, useTheme } from "@/lib/theme/colors";
-import { Type } from "@/lib/theme/type";
+import { Type, Weight } from "@/lib/theme/type";
 
 import { Icon } from "../icons/Icon";
 import type { IconName } from "../icons/names";
@@ -54,6 +54,8 @@ type Props = {
   danger?: boolean;
   /** Indigo icon and title, for a row that invites an upgrade or a first step. */
   accent?: boolean;
+  /** A medium-weight title, as the drawer sets its chat titles, for a row read as navigation. */
+  strong?: boolean;
   disabled?: boolean;
   /** For a row that opens a popover: says whether it is open. */
   expanded?: boolean;
@@ -100,8 +102,7 @@ export function ListRow({
   switchValue,
   onSwitchChange,
   busy = false,
-  danger = false,
-  accent = false,
+  danger = false, accent = false, strong = false,
   disabled = false,
   expanded,
   onPress,
@@ -146,7 +147,7 @@ export function ListRow({
       ) : null}
       <View style={s.body}>
         <Text
-          style={[s.title, tint ? { color: tint } : null]}
+          style={[s.title, strong && s.titleStrong, tint ? { color: tint } : null]}
           numberOfLines={numberOfLines}
           ellipsizeMode={ellipsizeMode}
         >
@@ -316,6 +317,7 @@ function makeStyles(t: Theme) {
     pressed: { opacity: 0.65 },
     body: { flex: 1, gap: 2 },
     title: { ...Type.body, color: t.text },
+    titleStrong: { ...Weight.medium },
     secondary: { ...Type.secondary, color: t.textSecondary },
     detailBox: { maxWidth: "52%" },
     detailText: { ...Type.secondary, color: t.textSecondary, textAlign: "right" },

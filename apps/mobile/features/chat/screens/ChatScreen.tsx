@@ -58,7 +58,7 @@ import { useKeyboardInset } from "@/features/chat/hooks/useKeyboardInset";
 import type { FirstReply } from "@/features/chat/model/chatTurnCore";
 
 /**
- * The route's chat and the message a search hit opens it at; anything but one server id names
+ * The route's chat and the message a Library item opens it at; anything but one server id names
  * none, so a crafted link (`recall://?chatId=..%2Fchats`) opens a fresh chat (`routeServerId`).
  */
 function useChatRouteParams() {
@@ -148,7 +148,7 @@ function ChatScreen() {
     streaming: (streaming && !finalizing) || imageGen.generating,
     sendMessage: chat.sendMessage, sendStart: chat.sendStart, editThread, messages, selectedModel, updateUser,
     locationSwitch, t, onStreamBusy: errors.handleStreamBusy, onOfflineBlocked: notifyOfflineBlocked, isOffline, quotaBlocked: quotaNudge.outOfMessages,
-    // A send shows the newest message, scrolled up or not; from an old search hit's window, the newest page first.
+    // A send shows the newest message, scrolled up or not; from an old highlighted message's window, the newest page first.
     beforeSend: newerPage ? () => jumpToLatest().then(scroll.scrollToLatest) : async () => scroll.scrollToLatest(),
     imageGenerating: imageGen.generating,
     onGenerateImage: (request) => void imageGen.submitPrompt(request), reportUploadFailure,

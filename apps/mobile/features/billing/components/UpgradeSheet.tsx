@@ -54,6 +54,7 @@ export type UpgradeSource =
   | "live_talk"
   | "welcome"
   | "nudge"
+  | "drawer"
   | "other";
 
 type Props = {

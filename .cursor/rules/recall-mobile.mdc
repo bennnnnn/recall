@@ -7,7 +7,7 @@ alwaysApply: false
 # Recall Mobile (Expo)
 
 ~50k TS/TSX excluding tests. Migrated product code lives in `features/<feature>/`; Expo `app/`
-files are route adapters. History/search = drawer.
+files are route adapters. History = drawer (no search).
 
 - Functional components + hooks only
 - Feature API slices use `lib/api/client.ts` and compose through `lib/api.ts`; never call LLM providers from mobile

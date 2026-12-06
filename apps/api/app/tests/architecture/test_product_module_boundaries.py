@@ -1,6 +1,7 @@
-"""Ownership checks for subjects, billing, notifications, home, search, and chat."""
+"""Ownership checks for subjects, billing, notifications, home and chat; drawer search is gone."""
 
 import ast
+import importlib
 
 import pytest
 
@@ -86,16 +87,14 @@ def test_the_scan_read_backs_are_gone() -> None:
     assert not (APP_ROOT / "services" / "scan_read.py").exists()
 
 
-def test_search_runtime_code_has_one_owner() -> None:
-    module_root = APP_ROOT / "modules" / "search"
-    expected = {"api.py", "repository.py", "service.py"}
-    assert expected <= {path.name for path in module_root.glob("*.py")}
-    assert {
-        "test_api.py",
-        "test_query.py",
-        "test_repository.py",
-        "test_repository_db.py",
-    } <= {path.name for path in (APP_ROOT / "tests" / "modules" / "search").glob("*.py")}
+def test_drawer_search_is_removed() -> None:
+    """Users scan the drawer's titles; its search, and ``GET /search`` behind it, went
+    (the owner, 2026-12-05)."""
+    with pytest.raises(ModuleNotFoundError):
+        importlib.import_module("app.modules.search")
+    assert "/search" not in served_paths()
+    assert not (MOBILE_ROOT / "features" / "search").exists()
+    assert "features/search" not in (MOBILE_ROOT / "lib" / "api.ts").read_text()
 
 
 def test_analytics_runtime_code_has_one_owner() -> None:
@@ -262,25 +261,6 @@ def test_mobile_home_has_one_feature_home() -> None:
     assert not (MOBILE_ROOT / "lib" / "homeWelcome.ts").exists()
     assert not (MOBILE_ROOT / "lib" / "homeGuidancePrefs.ts").exists()
     assert "getHomeScreen" not in (MOBILE_ROOT / "lib" / "api" / "discover.ts").read_text()
-
-    feature_import_violations = [
-        str(path.relative_to(MOBILE_ROOT))
-        for path in feature_root.rglob("*.ts*")
-        if "__tests__" not in path.parts and "@/app/" in path.read_text()
-    ]
-    assert not feature_import_violations
-
-
-def test_mobile_search_has_one_feature_home() -> None:
-    feature_root = MOBILE_ROOT / "features" / "search"
-    assert (feature_root / "api.ts").is_file()
-    for folder in ("components", "hooks", "model"):
-        assert (feature_root / folder).is_dir()
-
-    assert not (MOBILE_ROOT / "hooks" / "useDrawerSearch.ts").exists()
-    assert not (MOBILE_ROOT / "lib" / "drawerSearchLogic.ts").exists()
-    assert not (MOBILE_ROOT / "components" / "drawer" / "DrawerSearchResults.tsx").exists()
-    assert "search:" not in (MOBILE_ROOT / "lib" / "api" / "discover.ts").read_text()
 
     feature_import_violations = [
         str(path.relative_to(MOBILE_ROOT))

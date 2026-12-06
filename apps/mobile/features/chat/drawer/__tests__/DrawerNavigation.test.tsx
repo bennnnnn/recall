@@ -1,0 +1,83 @@
+import { act, render } from "@testing-library/react-native";
+
+import { ConversationList } from "@/features/chat/drawer/ConversationList";
+
+const mockSetParams = jest.fn();
+const mockPush = jest.fn();
+const mockCloseDrawer = jest.fn();
+const mockClearHighlight = jest.fn();
+const mockOpenPlans = jest.fn();
+const mockStartNewChat = jest.fn();
+let mockHeader: { onNewChat: () => void };
+let mockFooter: { onPlans: () => void; onSettings: () => void };
+let mockList: { onOpenChat: (id: string) => void };
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "token" }));
+jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => true }));
+jest.mock("expo-router", () => ({ useRouter: () => ({ setParams: mockSetParams, push: mockPush }) }));
+jest.mock("expo-linear-gradient", () => ({ LinearGradient: () => null }));
+jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "#ffffff" }), withAlpha: (color: string) => color }));
+jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
+jest.mock("@/lib/api", () => ({ api: {} }));
+jest.mock("@/features/attachments/model/galleryListCache", () => ({ prefetchGallery: jest.fn() }));
+jest.mock("@/features/chat/drawer/drawer", () => ({
+  clearChatHighlightGlobal: () => mockClearHighlight(),
+  closeDrawer: () => mockCloseDrawer(),
+  getActiveChatIdGlobal: () => null,
+  openPlansGlobal: () => mockOpenPlans(),
+  startNewChatGlobal: () => mockStartNewChat(),
+}));
+jest.mock("@/features/chat/drawer/useDrawerChatList", () => ({ useDrawerChatList: () => ({
+  groups: { pinned: [], today: [], yesterday: [], last_7_days: [], this_month: [], older: [], archived: [] },
+  allChats: [], load: jest.fn(),
+}) }));
+jest.mock("@/features/chat/hooks/useChatBulkActions", () => ({ useChatBulkActions: () => ({}) }));
+jest.mock("@/features/chat/hooks/useChatMenuActions", () => ({ useChatMenuActions: () => ({}) }));
+jest.mock("@/features/chat/drawer/useDrawerChatSelection", () => ({ useDrawerChatSelection: () => ({ selectedIds: new Set(), selectedCount: 0 }) }));
+jest.mock("@/features/todos/hooks/useReminderBadgeCount", () => ({ useReminderBadgeCount: () => ({}) }));
+jest.mock("@/ui/feedback/ActionBanner", () => ({ ActionBanner: () => null }));
+jest.mock("@/features/chat/components/ChatActionsMenu", () => ({ ChatActionsMenu: () => null }));
+jest.mock("@/features/chat/components/ChatRenameSheet", () => ({ ChatRenameSheet: () => null }));
+jest.mock("@/features/chat/drawer/DrawerListHeader", () => ({ DrawerListHeader: () => null }));
+jest.mock("@/features/chat/drawer/DrawerFooter", () => ({ DrawerFooter: (props: typeof mockFooter) => { mockFooter = props; return null; } }));
+jest.mock("@/features/chat/drawer/DrawerNavLinks", () => ({ DrawerNavLinks: () => null }));
+jest.mock("@/features/chat/drawer/DrawerSelectionBar", () => ({ DrawerSelectionBar: () => null }));
+jest.mock("@/features/chat/drawer/DrawerHeader", () => ({ DrawerHeader: (props: typeof mockHeader) => { mockHeader = props; return null; } }));
+jest.mock("@/features/chat/drawer/DrawerChatFlashList", () => ({ DrawerChatFlashList: (props: typeof mockList) => { mockList = props; return null; } }));
+
+beforeEach(() => jest.clearAllMocks());
+
+/** Each call happened, the drawer's close first. */
+function closedFirst(call: jest.Mock) {
+  expect(mockCloseDrawer).toHaveBeenCalledTimes(1);
+  expect(call).toHaveBeenCalledTimes(1);
+  expect(mockCloseDrawer.mock.invocationCallOrder[0]).toBeLessThan(call.mock.invocationCallOrder[0]);
+}
+
+it("closes the drawer before opening Settings", async () => {
+  await render(<ConversationList />);
+  await act(async () => { mockFooter.onSettings(); });
+  closedFirst(mockPush);
+  expect(mockPush).toHaveBeenCalledWith("/settings");
+});
+
+it("closes the drawer over the chat's plans page", async () => {
+  await render(<ConversationList />);
+  await act(async () => { mockFooter.onPlans(); });
+  closedFirst(mockOpenPlans);
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
+it("starts a new chat from the top bar", async () => {
+  await render(<ConversationList />);
+  await act(async () => { mockHeader.onNewChat(); });
+  closedFirst(mockStartNewChat);
+});
+
+it("opens a chat with no message highlighted, clearing the last one", async () => {
+  await render(<ConversationList />);
+  await act(async () => { mockList.onOpenChat("chat"); });
+  closedFirst(mockSetParams);
+  expect(mockSetParams).toHaveBeenCalledWith({ chatId: "chat", highlightMessage: undefined });
+  expect(mockClearHighlight).toHaveBeenCalledTimes(1);
+});

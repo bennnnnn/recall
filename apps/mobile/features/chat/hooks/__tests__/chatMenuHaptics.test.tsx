@@ -72,7 +72,7 @@ jest.mock("@/features/chat/drawer/drawer", () => ({
 }));
 jest.mock("@/features/chat/drawer/useDrawerChatList", () => ({ useDrawerChatList: () => ({
   groups: { pinned: [], today: [], yesterday: [], last_7_days: [], this_month: [], older: [], archived: [] },
-  allChats: [], load: jest.fn(), isSectionCollapsed: () => false,
+  allChats: [], load: jest.fn(),
 }) }));
 jest.mock("@/features/chat/hooks/useChatBulkActions", () => ({ useChatBulkActions: () => ({}) }));
 jest.mock("@/features/chat/hooks/useChatMenuActions", () => ({ useChatMenuActions: () => mockMenu }));

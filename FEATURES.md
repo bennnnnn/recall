@@ -35,18 +35,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 ## 2. Conversations (chats)
 - ✅ **New chat** — from the header `＋` and the drawer; created **lazily** on the first message
   (no empty "New chat" rows pile up).
-- ✅ **Chat list** — grouped by **Today / Yesterday / Earlier**, newest first; refreshes when the
-  drawer opens.
+- ✅ **Chat list** — grouped by **Today / Yesterday / Earlier**, newest first, under plain
+  headings (no count, nothing collapses); refreshes when the drawer opens.
 - ✅ **Open & load history** — full message history loads when a chat is opened.
 - ✅ **Rename** — via the in-chat `⋯` menu (modal editor).
 - ✅ **Delete** — via the in-chat `⋯` menu with a confirmation prompt (DB-level cascade removes its
   messages).
-- ✅ **Search** — full-text search across chats and messages via the drawer search bar
-  (backend `/search` with debounce + pagination).
-- ✅ **Search reliability** — account/query changes immediately
-  invalidate old results and requests; first-page and pagination failures offer Retry.
-  Results use stable ordering and a consistent page/count database snapshot, and opening
-  a message cancels obsolete navigation work.
+- ❌ **Search** — removed (owner, 2026-12-05): users scan the drawer's titles. The drawer's
+  search field, the phone's `features/search/` and the API's `GET /search` are gone.
 - ✅ **Pin** — pin/unpin a chat (chat `⋯` menu + drawer long-press); pinned chats show in a
   **Pinned** section at the top of the drawer. At most 20 pinned chats per account
   (`modules/conversation/pins.py`); one more is refused with `pin_limit`, which the phone
@@ -1236,7 +1232,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `INSERT … ON CONFLICT`, so two registrations at once no longer fail one.
 
 ## 11. Navigation & UX
-- ✅ **Drawer** — custom slide-in: search, New chat, chat history, profile + settings.
+- ✅ **Drawer** — custom slide-in: the word "Recall" and New chat at the top; To-do and Library
+  in the chat titles' weight; chat history; at the bottom the account with a Free badge (none on Pro)
+  (Free opens the plans page, Pro opens Settings) and a Settings button.
   A cold start shows the chats the account had last time while the list is read again.
 - ✅ **Opening a chat** — the last page shows at once (kept after every finished turn) and Send
   works on it: a message sent before the server's page lands shows at once and goes out once
@@ -1610,7 +1608,8 @@ A consolidated list of what's intentionally **not** (or only partially) in this 
   reintroduce banned UX.
 - ✅ **Mobile consumer polish (audit 2026-09)** — generic `StateView` errors use
   an alert icon (cloud-offline only for real connectivity); usage on the Settings page;
-  quieter chat-header chrome; drawer profile opens Settings; Home overdue uses warning,
+  quieter chat-header chrome; the drawer's profile opens the plans page on Free and Settings
+  on Pro (2026-12-05); Home overdue uses warning,
   not danger; composer send/stop/dismiss use `Icon`. Web remains a later project.
 - ✅ **One UI kit (2026-09)** — `apps/mobile/ui/` is the single source for controls
   (catalog: `apps/mobile/ui/README.md`; dev gallery at Settings → Help & about → UI kit):
@@ -1848,7 +1847,7 @@ user is one feature that makes the help more personal, not the product's identit
 
 Notes already on `main` (not waiting on v2): Fly api/worker split ✅, attachment RAG ✅,
 chat-history RAG ✅, LiteLLM tool loop **on by default** (ordinary chat skips the pre-stream round) ✅, structured profile ✅,
-drawer FTS search ✅.
+drawer FTS search (removed 2026-12-05: users scan titles).
 
 ### Rich rendering (§4 summary)
 | Capability | Status |

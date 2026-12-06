@@ -247,22 +247,6 @@ def test_sanitize_manual_chat_title(raw: str, expected: str | None):
     assert sanitize_manual_chat_title(raw) == expected
 
 
-def test_search_result_sanitizes_chat_title():
-    from datetime import UTC, datetime
-    from uuid import uuid4
-
-    from app.models.schemas import SearchResultItem
-
-    item = SearchResultItem(
-        chat_id=uuid4(),
-        chat_title='"My Trip Plan".',
-        content="hi",
-        role="user",
-        created_at=datetime.now(UTC),
-    )
-    assert item.chat_title == "My Trip Plan"
-
-
 @pytest.mark.parametrize(
     "raw, expected",
     [
