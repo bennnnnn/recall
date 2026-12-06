@@ -107,7 +107,8 @@ def server_answered(state: FinalizeState) -> bool:
     if ctx.verified_subject is not None and ctx.instant_reply:
         return True
     # A yes to practice gets a card, no offer; a problem of the message's own read as one
-    # (after the last offer: p-a#32, m-b#78, 2026-12-03) is answered, and offered.
+    # (p-a#32, m-b#78, 2026-12-03) is answered, and offered once no offer or card is among
+    # the last three replies (``practising``).
     if read is None or (read.follow == "practice" and not poses_its_own_problem(ctx)):
         return False
     return read.subject in READ_SUBJECTS and read.work is not False
