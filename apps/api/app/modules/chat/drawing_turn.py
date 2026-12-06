@@ -4,8 +4,10 @@ Owner decision (2026-11-14): the reply model decides what a picture shows; the s
 checks every item and computes every coordinate; an item that fails its check is left out,
 never drawn wrong. On a maths turn asking to see a picture the reply gets maths' contract
 (a ```draw block in a closed vocabulary) beside the message. The block never reaches the
-phone (``draw_stream``). Finalize draws under the reply one picture of each kind (a figure,
-a graph), each the first description of its kind that checks (``SubjectFigure.described``),
+phone (``draw_stream``). Finalize draws one picture of each kind (a figure, a graph), each
+the first description of its kind that checks (``SubjectFigure.described``), under the
+empty heading the reply gave that kind ("### Graph" over "---", ``picture_section``) or
+else under the reply,
 in place of the figure read's picture of that kind (``figure_turn``) and of any sketch or
 Mermaid diagram the reply drew for it; one that does not check is left out, with no note. A reply that was not asked for one, or whose read says
 the message asks to see no maths picture, keeps no block and gets no picture. Nothing here
@@ -27,6 +29,7 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
@@ -45,6 +48,7 @@ from app.modules.chat.figure_turn import (
     solve_graphed,
 )
 from app.modules.chat.finalize.finalize_subjects import fallback_text
+from app.modules.chat.picture_section import into_its_section
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.turn import current_turn_reading
@@ -473,9 +477,23 @@ def _sees_a_subject_picture(ctx: StreamContext) -> bool:
     return decision.picture not in _NO_SUBJECT_PICTURE or shows_it(decision)
 
 
+def _under_its_heading(text: str, fences: Sequence[str]) -> str:
+    """``text``, its drawn ``fences`` at its end, with each moved under the empty heading
+    the reply gave its kind (``picture_section``); as it is when none has one, or when a
+    fence is no longer there whole."""
+    body = text
+    for fence in fences:
+        at = body.rfind(fence)
+        if at < 0:
+            return text
+        body = body[:at] + body[at + len(fence) :]
+    return into_its_section(body.strip(), fences) or text
+
+
 async def attach_drawing(state: FinalizeState) -> str:
-    """The reply's described picture under it, what stood in for it taken out; in a reply in
-    parts, each part's picture right after that part's answer."""
+    """The reply's described picture under the empty heading the reply gave its kind, else
+    under the reply, what stood in for it taken out; in a reply in parts, each part's
+    picture right after that part's answer."""
     ctx = state.ctx
     text, written = without_draw_blocks(state.text)
     if ctx.drawing is not None or _sees_a_subject_picture(ctx):
@@ -527,6 +545,10 @@ async def attach_drawing(state: FinalizeState) -> str:
     # solve's graph of a curve the checked graph draws (round 3's c009 showed both). A
     # solver's number line, inequality or points graph stays (2026-11-15 review).
     text = figure.without_drawn_substitutes(text, line)
+    if parted is None:
+        # Then each picture goes under the heading the reply gave its kind, when the
+        # description and what stood in for it left it empty (review of #2897).
+        text = _under_its_heading(text, fences)
     # Committed, so a later pass that falls back keeps the picture.
     state.committed = fallback_text(text, server_text=state.server_text)
     return text

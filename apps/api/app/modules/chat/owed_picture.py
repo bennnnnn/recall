@@ -32,7 +32,8 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawn_picture import DRAWN_PICTURES, answered_read
 from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.finalize.finalize_subjects import fallback_text
-from app.modules.chat.picture_fences import APP_PICTURES
+from app.modules.chat.picture_fences import APP_PICTURES, GRAPH_LANGS
+from app.modules.chat.picture_section import HEADING, NAMES_A_PICTURE, reply_blocks
 from app.modules.chat.picture_talk import Kind as TalkKind
 from app.modules.chat.picture_talk import (
     asks_for_code,
@@ -41,7 +42,7 @@ from app.modules.chat.picture_talk import (
 )
 from app.modules.chat.reply_language import line_language
 from app.modules.turn_reading.diagrams import is_mermaid_question
-from app.services.text.md_fence_scan import iter_fences, line_fences
+from app.services.text.md_fence_scan import iter_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -137,15 +138,8 @@ def shows_a_picture(text: str) -> bool:
     return any(fence.closed and fence.lang in APP_PICTURES for fence in iter_fences(text))
 
 
-# A picture by name: a diagram, a chart, a graph, a figure, a sketch, a setup.
-_NAMES_A_PICTURE = re.compile(
-    r"\b(?:diagrams?|flow\s*charts?|charts?|graphs?|plots?|pictures?|figures?|sketch|setup"
-    r"|structures?|molecules?|representation|illustration|animation|simulation)\b",
-    re.IGNORECASE,
-)
 # The kind of picture each app fence draws, for the line that says one was not drawn.
 _MOLECULE_LANGS = frozenset({"smiles", "chemistry", "molecule", "molecule3d", "mol3d", "3dmol"})
-_GRAPH_LANGS = frozenset({"graph", "plot", "chart", "vega", "vega-lite"})
 
 
 def drawn_kinds(text: str) -> set[TalkKind]:
@@ -155,9 +149,9 @@ def drawn_kinds(text: str) -> set[TalkKind]:
         fence.lang for fence in iter_fences(text) if fence.closed and fence.lang in APP_PICTURES
     }
     kinds: set[TalkKind] = set()
-    if langs & _GRAPH_LANGS:
+    if langs & GRAPH_LANGS:
         kinds.add("graph")
-    if langs - _GRAPH_LANGS:
+    if langs - GRAPH_LANGS:
         kinds.add("diagram")
     return kinds
 
@@ -176,13 +170,13 @@ def dropped_kind(raw: str, text: str) -> Kind | None:
         return None
     if lang in _MOLECULE_LANGS:
         return "molecule"
-    return "graph" if lang in _GRAPH_LANGS else "diagram"
+    return "graph" if lang in GRAPH_LANGS else "diagram"
 
 
 # A short paragraph beside a flowchart that speaks of it ("That diagram is the simplest way
 # to see it", "Here's the setup:"): it goes with the flowchart.
 _SPEAKS_OF_IT = re.compile(
-    rf"{_NAMES_A_PICTURE.pattern}|\b(?:above|below|shown)\b|:\s*$", re.IGNORECASE
+    rf"{NAMES_A_PICTURE.pattern}|\b(?:above|below|shown)\b|:\s*$", re.IGNORECASE
 )
 # What a colon may still lead into once the picture is gone: a list, maths, a table (or a fence).
 _LEADS_INTO = re.compile(r"[-*+]\s|\d+[.)]\s|\$\$|\\\[|\|")
@@ -314,9 +308,6 @@ def with_the_line(text: str, note: str) -> str:
     return f"{text.rstrip()}\n\n{note}\n" if text.strip() else f"{note}\n"
 
 
-_HEADING = re.compile(r"(#{1,6})[ \t]")
-
-
 def without_orphan_leads(text: str) -> str:
     """``text`` without the paragraphs that present a picture and lead into nothing (the
     next block is a heading, another such lead or the end): the sketch, the flowchart or the
@@ -325,14 +316,14 @@ def without_orphan_leads(text: str) -> str:
     2026-12-02). A heading straight over a heading of its own level or above goes too: its
     section was the picture. A lead into prose, maths or a picture stays; fences are never
     read."""
-    blocks = _blocks(text)
+    blocks = reply_blocks(text)
     kept: list[tuple[str, bool]] = []  # (block, is a fence), last first
     for block, fenced in reversed(blocks):
         after, after_fenced = kept[-1] if kept else ("", False)
-        heading = _HEADING.match(after) if not after_fenced else None
+        heading = HEADING.match(after) if not after_fenced else None
         if not fenced and _presents(block) and (not after or heading is not None):
             continue
-        own = _HEADING.match(block) if not fenced and "\n" not in block else None
+        own = HEADING.match(block) if not fenced and "\n" not in block else None
         if own is not None and heading is not None and len(heading[1]) <= len(own[1]):
             continue
         kept.append((block, fenced))
@@ -343,31 +334,7 @@ def without_orphan_leads(text: str) -> str:
 
 def _presents(block: str) -> bool:
     lead = block.strip()
-    return len(lead) < _SHORT and lead.endswith(":") and _NAMES_A_PICTURE.search(lead) is not None
-
-
-def _blocks(text: str) -> list[tuple[str, bool]]:
-    """The text's blocks in order: each fence whole, each run of prose lines between blank
-    lines; with whether it is a fence."""
-    owners = line_fences(text)
-    lines = text.split("\n")
-    blocks: list[tuple[str, bool]] = []
-    current: list[str] = []
-    owner = None
-
-    def close() -> None:
-        if current and any(line.strip() for line in current):
-            blocks.append(("\n".join(current).strip("\n"), owner is not None))
-        current.clear()
-
-    for index, line in enumerate(lines):
-        if owners[index] is not owner or (owner is None and not line.strip()):
-            close()
-            owner = owners[index]
-        if owner is not None or line.strip():
-            current.append(line)
-    close()
-    return blocks
+    return len(lead) < _SHORT and lead.endswith(":") and NAMES_A_PICTURE.search(lead) is not None
 
 
 def in_place_of_the_lead(text: str, note: str) -> str | None:
@@ -379,7 +346,7 @@ def in_place_of_the_lead(text: str, note: str) -> str | None:
         following = parts[at + 2].lstrip() if at + 2 < len(parts) else ""
         # A paragraph that presents a picture ("Here is the v-t graph of the motion:"): it
         # names one and ends on a colon, leading into what is no longer there.
-        presents = lead.endswith(":") and _NAMES_A_PICTURE.search(lead) is not None
+        presents = lead.endswith(":") and NAMES_A_PICTURE.search(lead) is not None
         if len(lead) < _SHORT and presents and not _leads_into(following):
             parts[at] = note
             return "".join(parts).strip() + "\n"
