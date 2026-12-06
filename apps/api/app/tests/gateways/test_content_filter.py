@@ -74,6 +74,14 @@ _RAW_403 = json.dumps(
 )
 
 
+_OPENAI_FLAG = (
+    "Message: Invalid prompt: your prompt was flagged as potentially violating our usage "
+    "policy. Please try again with a different prompt: "
+    "https://platform.openai.com/docs/guides/reasoning#advice-on-prompting, Metadata: "
+    "{'error_type': 'invalid_request'}, User ID: "
+)
+
+
 def _mapped(status: int, message: str, body: dict[str, Any] | None = None) -> Exception:
     """The exception LiteLLM raises for an OpenRouter error, through its own mapping."""
     raw = OpenRouterException(message=message, status_code=status, headers={}, body=body)
@@ -129,6 +137,13 @@ def _httpx_403(body: dict[str, Any]) -> Exception:
         (lambda: _httpx_403({"error": {"code": "data_inspection_failed"}}), CONTENT_FILTER),
         # No structured code: the message text is the fallback.
         (lambda: RuntimeError("Output data may contain inappropriate content."), CONTENT_FILTER),
+        # OpenAI's, through OpenRouter, partway through gpt-6-luna's reply (jordan#91,
+        # 2026-12-05): an invalid_request 400 that names the usage policy.
+        (
+            lambda: _mapped(400, _OPENAI_FLAG, body={"error_type": "invalid_request"}),
+            CONTENT_FILTER,
+        ),
+        (lambda: RuntimeError(_OPENAI_FLAG), CONTENT_FILTER),
         # A bad request of ours stays one.
         (lambda: _mapped(403, '{"error":{"message":"Key not allowed","code":403}}'), REQUEST_FAULT),
         (
@@ -386,8 +401,8 @@ async def test_a_stream_filtered_partway_is_cut_as_any_provider_failure_partway(
                 attempts=attempts,
             ):
                 tokens.append(token)
-    # The text shown stays (the pipeline saves it as an interrupted reply); no second model
-    # joins a second reply onto it.
+    # The gateway joins no second model's reply onto the text shown: chat takes it back and
+    # asks again (``stream_paths._after_a_filter``, test_prompt_quote_retry.py).
     shown = "".join(tokens)
     assert shown and "The first half of it".startswith(shown)
     assert raised.value.cause == CONTENT_FILTER
@@ -395,7 +410,7 @@ async def test_a_stream_filtered_partway_is_cut_as_any_provider_failure_partway(
     assert not attempts[0].model_failed
     assert not _errors(caplog)
     assert _filter_lines(caplog) == [
-        "provider_content_filter alias=qwen-3.7-flash call=stream outcome=cut partway"
+        "provider_content_filter alias=qwen-3.7-flash call=stream outcome=partway"
     ]
 
 
