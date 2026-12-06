@@ -50,7 +50,6 @@ from app.modules.chat.turn_prep import StreamContext, await_user_message_persist
 from app.modules.chat.turn_resources import TurnResources, refund_turn_quota
 from app.modules.chat.turn_settle import charge_unsent_reply, finalize_stream_turn_db
 from app.modules.chat.turn_trace import emit_turn_trace
-from app.modules.chat.worked.worked_language import layout_language, localized_working
 from app.modules.images.answer_photo import AnswerPhoto
 
 logger = logging.getLogger(__name__)
@@ -127,9 +126,7 @@ async def register_and_enqueue_finalize(
                 settings,
                 message_id=str(ctx.assistant_message_id),
                 question=ctx.user_message_content or "",
-                # The layout's headings in the reply's language, as finalize writes them: the
-                # chip call reads the reply's language off them (sofia#113, 2026-12-06).
-                answer=localized_working(assistant_text, layout_language(ctx)),
+                answer=assistant_text,
                 prior=_prior_window(ctx.prompt_messages),
                 allow_general=not ctx.lightweight_turn and ctx.instant_reply is None,
                 completion=outcome.completion,

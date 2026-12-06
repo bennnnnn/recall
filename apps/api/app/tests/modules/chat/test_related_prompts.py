@@ -1460,23 +1460,6 @@ def test_a_reply_with_no_foreign_headings_keeps_the_general_language_line(answer
     assert related_prompts._language_line(answer) == related_prompts._SAME_LANGUAGE
 
 
-def test_the_chip_call_reads_the_layout_in_the_reply_s_language() -> None:
-    """sofia#113 again: the streamed text holds the layout's English headings until finalize
-    writes them in Spanish, so the chip call is handed them as finalize writes them."""
-    from types import SimpleNamespace
-
-    from app.modules.chat.worked.worked_language import layout_language, localized_working
-
-    streamed = (
-        "**Given**\n$C_a = 0.1\\,\\mathrm{M}$\n\n**Required**\n$pH$\n\n**Answer**\n\npH = 5.06"
-    )
-    ctx = SimpleNamespace(
-        worked_language="es", user=None, user_message_content="", recent_messages=[]
-    )
-    handed = localized_working(streamed, layout_language(ctx))  # type: ignore[arg-type]
-    assert related_prompts._language_line(handed).startswith("Write every question in Spanish")
-
-
 @pytest.mark.parametrize(
     ("answer", "language"),
     [
@@ -1489,3 +1472,9 @@ def test_a_heading_two_languages_share_does_not_name_one(answer: str, language: 
     layout with only the shared word names none (review of #2873)."""
     assert related_prompts._language_line(answer).startswith(f"Write every question in {language}")
     assert related_prompts._language_line("**Incógnita**\n$c$") == related_prompts._SAME_LANGUAGE
+
+
+def test_only_a_heading_line_outside_fences_names_the_language() -> None:
+    """A word list's "- **Найти** — to find" is no layout (review of #2873)."""
+    answer = "Russian verbs:\n\n- **Найти** — to find\n\n```text\n**Datos**\n```"
+    assert related_prompts._language_line(answer) == related_prompts._SAME_LANGUAGE

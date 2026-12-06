@@ -14,7 +14,7 @@ weather"; a Cyrillic name in an English line), and whenever a language is named 
 message ("write an email in Spanish", "translate …"), earlier in the chat ("reply in
 Spanish from now on", "Teach me Spanish") or in their custom instructions, in any of the
 app's languages ("responde en inglés", "अंग्रेज़ी में जवाब दो"): that choice is theirs. A
-line of three words or fewer after a user line in another language ("yes" after a Spanish
+line of two words or fewer after a user line in another language ("yes" after a Spanish
 problem, sofia#150) gets none either: a word any chat uses keeps the conversation's language.
 """
 
@@ -25,6 +25,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from app.core.validation import LOCALE_NAMES, normalize_locale_code, unify_devanagari
+from app.modules.chat.prompt_constants.reply_missed import says_it_missed_in_english
 from app.modules.todos import language_evidence
 from app.services.text.md_fence_scan import without_fences
 from app.services.text.text_normalize import straighten_apostrophes
@@ -118,8 +119,13 @@ def _plainly(text: str) -> str | None:
     return code if other >= _LATIN_WORDS and not english_words else None
 
 
+# A line of this many words or fewer is a word or two any chat uses ("yes", "Lol", "Good
+# morning!!"); "What is entropy?" asks a question of its own.
+_CHAT_WORDS = 2
+
+
 def _words_in(text: str) -> int:
-    return len(_WORD.findall(without_fences(text, " ")))
+    return len(_WORD.findall(straighten_apostrophes(without_fences(text, " "))))
 
 
 def _names_a_language(*texts: str | None) -> bool:
@@ -139,20 +145,24 @@ def message_reply_language(
 ) -> str | None:
     """The language the reply to ``query`` follows when the message alone decides it: its
     own, when it is plainly one of the app's languages and nothing names one (the message, the
-    chat, the custom instructions) or asks for a translation; else None."""
+    chat, the custom instructions) or asks for a translation; else None. A word or two any
+    chat uses ("yes") after a user line in another language is None too: the conversation's
+    language holds."""
     earlier = [text for role, text in prior if role == "user"]
     if _instructions_name_a_language(instructions) or _TRANSLATE.search(unify_devanagari(query)):
         return None
     if _names_a_language(query, *earlier):
         return None
     found = _plainly(query)
-    # The line before this one: a caller's window may end on the turn's own line.
-    before = next((text for text in reversed(earlier) if text.strip() != query.strip()), None)
-    if found is not None and before is not None and _words_in(query) <= _SHORT_WORDS:
-        # "yes" after a Spanish line: a word or two any chat uses is no language of its own,
-        # and the conversation's holds (sofia#150 got English).
-        return None if _another_language(before, found) else found
-    return found
+    if found is None or _words_in(query) > _CHAT_WORDS or says_it_missed_in_english(query):
+        return found
+    # "yes" after a Spanish line: a word or two any chat uses is no language of its own, and
+    # the conversation's holds (sofia#150 got English). The conversation's language is the
+    # newest user line long enough to have one ("yes", "thanks" and "45 g" have none; a
+    # caller's window may end on the turn's own line). "What?", English words that say the
+    # reply was missed, keep asking for English (``reply_missed``).
+    before = next((text for text in reversed(earlier) if _words_in(text) > _CHAT_WORDS), None)
+    return None if before is not None and _another_language(before, found) else found
 
 
 def _another_language(text: str, code: str) -> bool:
