@@ -21,6 +21,7 @@ from app.modules.chat import painted_ask
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.prompt_constants.visuals import PAINTING_UNDER_WAY_NOTE
 from app.modules.chat.turn_prep.context import StreamContext
+from app.modules.images.reply_picture import ReplyPicture
 
 _SOFIA_127 = (
     "vale gracias. ahora una tontería: hazme un dibujo de una enfermera superheroína con capa, "
@@ -68,7 +69,7 @@ async def _paint(ctx: SimpleNamespace, written: str | None) -> list[dict[str, An
     answer = None if written is None else painted_ask.PaintingPrompt(prompt=written)
     with (
         patch.object(painted_ask, "ask_read", AsyncMock(return_value=answer)),
-        patch("app.modules.chat.painted_ask.ReplyPicture.start", side_effect=start),
+        patch.object(ReplyPicture, "start", side_effect=start),
         patch.object(painted_ask, "can_use", lambda *_a: True),
     ):
         await painted_ask.paint_what_the_read_asks(cast(StreamContext, ctx), Settings())
@@ -119,6 +120,6 @@ async def test_no_read_paints_nothing() -> None:
 async def test_painting_switched_off_paints_nothing() -> None:
     ctx = _ctx(_SOFIA_128, _read("everyday", "image"))
     settings = Settings(image_generation_enabled=False)
-    with patch("app.modules.chat.painted_ask.ReplyPicture.start") as start:
+    with patch.object(ReplyPicture, "start") as start:
         await painted_ask.paint_what_the_read_asks(cast(StreamContext, ctx), settings)
     start.assert_not_called()
