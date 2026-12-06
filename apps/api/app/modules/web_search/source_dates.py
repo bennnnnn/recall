@@ -228,6 +228,16 @@ def published_note(published: str, today: date, timezone: str | None) -> str:
     day = published_day(published, timezone)
     if day is None:
         return ""
+    return f"[{published_on(published, timezone)} ({_ago((today - day).days)}).] "
+
+
+def published_on(published: str, timezone: str | None) -> str:
+    """The day a page says it was published, in the words the reply read it ("Published or
+    updated Friday, December 4, 2026"), or "" when the page says none. The claim check reads
+    the same words: a reply that dated Yahoo's team news "December 5" from this note lost
+    its sentence, and the answer with it, to a check that never saw the note (kebede#169)."""
+    day = published_day(published, timezone)
+    if day is None:
+        return ""
     month = _MONTH_NAMES[day.month - 1]
-    ago = _ago((today - day).days)
-    return f"[Published or updated {day.strftime('%A')}, {month} {day.day}, {day.year} ({ago}).] "
+    return f"Published or updated {day.strftime('%A')}, {month} {day.day}, {day.year}"

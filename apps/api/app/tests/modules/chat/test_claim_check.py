@@ -437,3 +437,71 @@ def test_the_checker_names_only_a_legal_standing_as_cuttable() -> None:
 
 def test_a_figure_claim_written_in_words_is_never_cut() -> None:
     assert costs_its_sentence("about three million people", "figure", []) is False
+
+
+# kebede#169 (2026-12-05): the pages the reply read, Yahoo's dated by its publication note.
+_SAKA_PAGES = [
+    WebSearchHit(
+        title="Arteta confirms Bukayo Saka out for four more weeks | All Football",
+        url="https://m.dongqiudi.com/en/news/210059",
+        snippet=(
+            "Arsenal are set to be without Bukayo Saka for the first North London derby of "
+            "the season, after Mikel Arteta said the winger needs around four more weeks."
+        ),
+    ),
+    WebSearchHit(
+        title="Arsenal XI vs Tottenham: Confirmed team news, injury latest - Yahoo Sports",
+        url="https://sports.yahoo.com/articles/arsenal-xi-vs-tottenham-confirmed-085232890.html",
+        snippet=(
+            "Predicted Arsenal XI: Raya; Timber, Konsa, Gabriel, Calafiori; Rice, Guimaraes; "
+            "Madueke, Odegaard, Eze; Havertz  Injured: Zubimendi, Saka  Time and date: "
+            "4.30pm GMT on Sunday, December 6, 2026"
+        ),
+        published="2026-12-05T08:52:32+00:00",
+    ),
+]
+
+
+async def test_a_date_the_page_was_published_on_keeps_the_answer() -> None:
+    """ "Will saka play today?" lost "No, Saka is out" over the day Yahoo's team news was
+    published, which the search block told the reply and the check never saw (kebede#169)."""
+    reply = (
+        "The match is Tottenham vs Arsenal today, Sunday, at 4:30 PM GMT at Tottenham Hotspur "
+        "Stadium. No, Saka won't play: Yahoo Sports' team news from December 5 lists him as "
+        "injured. Zubimendi is also doubtful, and Eze is expected to start in the predicted "
+        "XI, with Madueke on the right and Odegaard behind Havertz."
+    )
+    verdict = claim_check._Verdict(
+        unsupported=[
+            claim_check._Claim(
+                quote="team news from December 5",
+                topic="Publication date of Yahoo Sports article",
+                kind="figure",
+            )
+        ]
+    )
+    state = _state(reply, search_sources=_SAKA_PAGES, user_timezone="Africa/Addis_Ababa")
+    assert await _run(state, verdict) == reply
+
+
+async def test_a_day_no_page_was_published_on_still_costs_its_sentence() -> None:
+    reply = (
+        "Yahoo Sports' team news from December 2 lists Saka as injured. Zubimendi is also "
+        "doubtful for the derby, and Eze is expected to start in the predicted XI."
+    )
+    verdict = claim_check._Verdict(
+        unsupported=[claim_check._Claim(quote="team news from December 2", kind="figure")]
+    )
+    out = await _run(_state(reply, search_sources=_SAKA_PAGES), verdict)
+    assert "December 2" not in out
+    assert out.startswith("Zubimendi is also doubtful")
+
+
+async def test_the_checker_reads_each_page_s_publication_day() -> None:
+    ask = _ask(claim_check._Verdict())
+    state = _state("x" * 200, search_sources=_SAKA_PAGES, user_timezone="Africa/Addis_Ababa")
+    with patch.object(claim_check, "complete_structured", ask):
+        await cut_unsupported_claims(state)
+    assert ask.await_args is not None
+    evidence = ask.await_args.kwargs["messages"][1]["content"]
+    assert "Published or updated Saturday, December 5, 2026" in evidence
