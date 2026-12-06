@@ -116,7 +116,7 @@ async def register_and_enqueue_finalize(
         outcome.memory_hints = list(ctx.memory_hints)
         outcome.context_summarized = ctx.context_summarized
         outcome.title_wait = await _title_wait(redis, ctx, assistant_text)
-        # Settings → Personalization can turn the suggestions, and their model call, off.
+        # Settings → Response preferences can turn the suggestions, and their model call, off.
         wants_follow_ups = ctx.user is None or ctx.user.follow_up_suggestions_enabled is not False
         outcome.related_task = (
             None
