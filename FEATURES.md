@@ -320,17 +320,24 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   live from training data.
 - ✅ **Voice input (STT)** — live dictation: in a dev build the composer mic streams over
   **WebRTC** to an OpenAI Realtime transcription-only session (`gpt-live-transcribe`, catalog
-  alias `speech-dictation-model`; no model answers in it), and the words show in the
-  composer's row while the user speaks ("Starting…" while the call connects); a stretch's final
-  text replaces its words. The stop commits the last audio, and the whole take lands in the
-  draft about half a second later (after the draft, never over typed text): a cancelled take,
+  alias `speech-dictation-model`; no model answers in it). The mic records from the tap
+  (`expo-audio`) while the call connects, with the call's mic muted; once the call is up, at a
+  pause, the call's mic goes live and the recorder stops 100 ms later, so nothing said while it
+  connected is lost and nothing is heard twice. That recording is transcribed under the take
+  (`/speech/transcribe` with `dictation_call_id`: the take's own slot, `dictation.claim_slot`)
+  and its words go before the call's (owner, 2026-12-05: no "Starting…"). The composer's row
+  shows only the full-width wave, never the words (owner, 2026-12-05). The stop commits the
+  last audio, and the whole take lands in the draft about half a second later (after the
+  draft, never over typed text): a cancelled take,
   a chat left mid-take or a failed send restored never finds half-heard words in a draft. The server mints the session and
   keeps its secret (`POST /speech/dictation/session`, `/connect`, `/end`;
   `modules/speech/dictation.py`), charges one `speech_transcription` slot per take (given back
   when nothing was heard, at most 10 times a day on the phone's word), and hangs the call up
   itself `SPEECH_DICTATION_MAX_SECONDS` (45 s, the phone's own limit) + 15 s after the connect by a delayed
-  `dictation_hangup` job. Where WebRTC is missing (Expo Go) or the call cannot be made, the mic
-  records a clip (`expo-audio`, at most 45 s) and uploads it to `/speech/transcribe`. Which
+  `dictation_hangup` job. Where WebRTC is missing (Expo Go, the iOS Simulator) or the call
+  cannot be made, or the stop comes before the call is up, the recording from the tap is the
+  take (at most 45 s) and is uploaded to `/speech/transcribe`, charged to the take's slot when
+  one was minted. Which
   transcriber writes it follows the app's language (`speech.service.STT_ROUTES`): English,
   Spanish, French, Portuguese, Russian and Turkish go to Whisper Large V3 Turbo through
   OpenRouter (`speech-stt-model`, `gateways/transcription_gateway.py`; billed per second of
@@ -1865,7 +1872,7 @@ drawer FTS search ✅.
 ### Voice
 | Shipped | Not done |
 |---------|----------|
-| Live dictation: WebRTC → OpenAI Realtime transcription (`gpt-live-transcribe`) → words in the composer as spoken; server-minted secret, one daily slot a take, server hang-up at 45 s + 15 s. Fallback: record → Whisper Large V3 Turbo on OpenRouter for en/es/fr/pt/ru/tr, `gpt-4o-transcribe` for Amharic, `gpt-4o-mini-transcribe` for Hindi, no language and failures (app-language hint, no-speech gate) | Real-phone check of the live path (dev build); Amharic quality on real speech |
+| Live dictation: recorded from the tap, then WebRTC → OpenAI Realtime transcription (`gpt-live-transcribe`) once the call is up, the recording's words first; server-minted secret, one daily slot a take, server hang-up at 45 s + 15 s. Fallback: record → Whisper Large V3 Turbo on OpenRouter for en/es/fr/pt/ru/tr, `gpt-4o-transcribe` for Amharic, `gpt-4o-mini-transcribe` for Hindi, no language and failures (app-language hint, no-speech gate) | Real-phone check of the live path (dev build); Amharic quality on real speech |
 | Live Talk WebRTC + OpenAI `gpt-realtime-2.1` (Pro, 60 min/month; server VAD, physical-device barge-in, bounded read-only tools; Schedule snapshot + clocked reminder persist off audio path). Needs `OPENAI_API_KEY`. | Physical-device echo/interruption checks; heard-word transcript alignment |
 | Device TTS + cloud TTS (`POST /speech/tts` lead/rest JSON; each clip counted by its characters against the day's read-aloud allowance, `daily_speech_tts`) | — |
 

@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 import { speechApi, speechLanguageHint, type DictationSessionCredential } from "@/features/speech/api";
 import {
   applyTranscriptEvent,
@@ -16,6 +18,7 @@ import {
   webRtcMicConstraints,
 } from "@/features/speech/model/realtimePeer";
 import { abortError, untilAborted } from "@/lib/api/deadline";
+import { isPhysicalDevice } from "@/lib/expoRuntime";
 import { meteringLevel } from "@/lib/speech/voiceAudio";
 
 /**
@@ -26,13 +29,23 @@ import { meteringLevel } from "@/lib/speech/voiceAudio";
  * secret reaches the phone. The stop commits the last words and waits for their final text,
  * about half a second, never a re-transcription of the take.
  *
+ * The call starts with its mic muted: the composer has been recording since the tap, and the
+ * take (`liveTake.ts`) hands the mic over (`unmute`) once the call is up, so nothing said
+ * while it connected is lost and nothing is heard twice.
+ *
  * WebRTC needs a dev build: in Expo Go `isLiveDictationAvailable` is false and the composer
  * records a clip and uploads it, as before.
  */
 
 export type LiveDictation = {
+  /** The minted take: its recorded clip is transcribed under it (`transcribeSpeech`). */
+  callId: string;
   /** The take stops by then: the server hangs up soon after. */
   maxMs: number;
+  /** The mic goes live on the call: until then it sends silence. */
+  unmute: () => void;
+  /** Resolves once the call has let the mic go (hung up and closed). */
+  closed: Promise<void>;
   /** Stop: commit the last words, wait for their final text, hang up. The whole text. */
   finish: () => Promise<string>;
   /** Drop the take and hang up, finishing or not; nothing lands in the draft. */
@@ -40,8 +53,14 @@ export type LiveDictation = {
 };
 
 type Handlers = {
-  /** The text so far, each time a word arrives or a stretch's final text replaces its words. */
-  onText: (text: string) => void;
+  /** The server minted the take: its id, before the call is up. */
+  onMinted: (callId: string) => void;
+  /**
+   * The tap's recording heard speech and is sent under this take (`transcribeSpeech`): the
+   * take then keeps its voice input however it ends, and the clip takes it (one charge).
+   * Asked as the take ends: otherwise a take whose call heard nothing gives it back.
+   */
+  recordingHeard: () => boolean;
   /** The mic's level for the waveform, 0 to 1. */
   onLevel: (level: number) => void;
   /** The call failed mid-take; `text` is what was heard, and the take is over. */
@@ -71,7 +90,18 @@ const LEVEL_POLL_MS = 100;
 // The peer closes once the server has hung the call up, or after this at the latest.
 const PEER_CLOSE_GRACE_MS = 1_500;
 
+// The composer's recording from the tap runs on until the take hands the mic over itself.
+const KEEP_RECORDER = { keepRecorder: true };
+
+/**
+ * WebRTC is in this build, and not on the iOS Simulator: the take records from the tap with
+ * expo-audio while the call opens, and on the Simulator expo-audio's session beside
+ * VoiceProcessing IO stalled CoreAudio and aborted the app. There the clip is recorded and
+ * uploaded, as in Expo Go.
+ */
 export function isLiveDictationAvailable(): boolean {
+  // As `webRtcMicConstraints` reads it: a build without ExpoDevice counts as the Simulator.
+  if (Platform.OS === "ios" && isPhysicalDevice() !== true) return false;
   return loadWebRtc() !== null;
 }
 
@@ -86,25 +116,26 @@ function dictationMeterLevel(audioLevel: number): number {
 }
 
 /** A data-channel event: the words grow, and the stop's wait ends once its text is final. */
-function onCallEvent(call: Call, event: Record<string, unknown>, handlers: Handlers): void {
+function onCallEvent(call: Call, event: Record<string, unknown>): void {
   if (call.closed) return;
   // Nothing left to commit is still the stop's answer, but a stretch a server-VAD commit
   // closed just before it may still be on its way: settle once every stretch is final.
   if (call.commitSent && (event.type === "input_audio_buffer.committed" || isEmptyCommitError(event))) {
     call.commitSeen = true;
   }
-  const next = applyTranscriptEvent(call.transcript, event);
-  if (next !== call.transcript) {
-    call.transcript = next;
-    handlers.onText(transcriptText(next));
-  }
+  call.transcript = applyTranscriptEvent(call.transcript, event);
   if (call.commitSeen && transcriptSettled(call.transcript)) call.settle?.();
 }
 
 /** Mint the session while the offer is made, and connect; a failure gives the voice input back. */
-async function connectCall(token: string, peer: Peer, signal: AbortSignal): Promise<DictationSessionCredential> {
+async function connectCall(
+  token: string,
+  peer: Peer,
+  signal: AbortSignal,
+  handlers: Pick<Handlers, "onMinted" | "recordingHeard">,
+): Promise<DictationSessionCredential> {
   const credential = speechApi.createDictationSession(token, { language: speechLanguageHint() });
-  credential.catch(logEndFailure);
+  credential.then(({ call_id: callId }) => handlers.onMinted(callId), logEndFailure);
   try {
     return await untilAborted(
       (async () => {
@@ -121,7 +152,7 @@ async function connectCall(token: string, peer: Peer, signal: AbortSignal): Prom
     peer.closeChannel();
     peer.close();
     void credential
-      .then(({ call_id: callId }) => speechApi.endDictationSession(token, callId, false))
+      .then(({ call_id: callId }) => speechApi.endDictationSession(token, callId, handlers.recordingHeard()))
       .catch(logEndFailure);
     throw error;
   }
@@ -154,7 +185,9 @@ export async function startLiveDictation(options: {
   const { token, signal, handlers } = options;
   const webrtc = loadWebRtc();
   if (!webrtc) throw new Error("webrtc_unavailable");
-  const { stream, audioTracks } = await openRealtimeMicrophone(webrtc, webRtcMicConstraints());
+  const { stream, audioTracks } = await openRealtimeMicrophone(webrtc, webRtcMicConstraints(), KEEP_RECORDER);
+  // Silent until the take hands the mic over: the recording holds everything said till then.
+  for (const track of audioTracks) track.enabled = false;
   if (signal.aborted) {
     closeRealtimeMicrophone(stream);
     throw abortError();
@@ -170,13 +203,13 @@ export async function startLiveDictation(options: {
   };
   const peer = createRealtimePeer(webrtc, stream, {
     onOpen: () => undefined,
-    onMessage: (event) => onCallEvent(call, event, handlers),
+    onMessage: (event) => onCallEvent(call, event),
     onPeerFailed: (message) => call.drop(new Error(message)),
     onChannelFailed: (message) => call.drop(new Error(message)),
   });
   let session: DictationSessionCredential;
   try {
-    session = await connectCall(token, peer, signal);
+    session = await connectCall(token, peer, signal, handlers);
   } catch (error) {
     call.closed = true;
     throw error;
@@ -188,6 +221,10 @@ export async function startLiveDictation(options: {
       if (level != null && !call.closed) handlers.onLevel(dictationMeterLevel(level));
     });
   }, LEVEL_POLL_MS);
+  let markClosed: () => void = () => undefined;
+  const closed = new Promise<void>((resolve) => {
+    markClosed = resolve;
+  });
   const hangUp = () => {
     if (call.closed) return;
     call.closed = true;
@@ -204,9 +241,10 @@ export async function startLiveDictation(options: {
       clearTimeout(grace);
       peer.closeChannel();
       peer.close();
+      markClosed();
     };
     const grace = setTimeout(closePeer, PEER_CLOSE_GRACE_MS);
-    const heard = transcriptText(call.transcript).length > 0;
+    const heard = transcriptText(call.transcript).length > 0 || handlers.recordingHeard();
     void speechApi
       .endDictationSession(token, session.call_id, heard)
       .catch(logEndFailure)
@@ -227,7 +265,13 @@ export async function startLiveDictation(options: {
     return transcriptText(call.transcript);
   };
   return {
+    callId: session.call_id,
     maxMs: Math.max(1, session.max_duration_seconds) * 1000,
+    unmute: () => {
+      if (call.closed || finishing) return;
+      for (const track of audioTracks) track.enabled = true;
+    },
+    closed,
     finish: () => (finishing ??= finish()),
     cancel: hangUp,
   };

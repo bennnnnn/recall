@@ -20,6 +20,10 @@ class SpeechTranscriptionIn(BaseModel):
     audio_base64: str = Field(max_length=SPEECH_MAX_B64_CHARS)
     filename: str = "speech.m4a"
     language: str | None = Field(default=None, max_length=16)
+    # A live dictation's clip (what was said from the tap while its call connected, or the
+    # whole take when the call never came up): transcribed under that take's voice input
+    # while it still holds it (``dictation.claim_slot``), never a second one.
+    dictation_call_id: str | None = Field(default=None, min_length=8, max_length=128)
 
 
 class ListenReading(BaseModel):

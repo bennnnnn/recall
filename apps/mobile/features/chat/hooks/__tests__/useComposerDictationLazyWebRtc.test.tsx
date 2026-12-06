@@ -19,6 +19,10 @@ jest.mock("react-native-webrtc", () => {
     RTCSessionDescription: jest.fn(),
   };
 });
+// A phone: live dictation is off on the iOS Simulator (and in a build without ExpoDevice).
+jest.mock("expo-modules-core", () => ({
+  requireOptionalNativeModule: (name: string) => (name === "ExpoDevice" ? { isDevice: true } : null),
+}));
 jest.mock("react-native-reanimated", () => {
   const { View } = jest.requireActual("react-native");
   return {
@@ -34,7 +38,6 @@ jest.mock("react-native-reanimated", () => {
     },
   };
 });
-jest.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => null }));
 jest.mock("@/lib/api", () => ({ transcribeSpeech: jest.fn() }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthOptional: () => ({ profileValidated: true }) }));

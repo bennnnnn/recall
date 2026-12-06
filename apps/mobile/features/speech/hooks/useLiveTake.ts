@@ -4,9 +4,8 @@ import type { SharedValue } from "react-native-reanimated";
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
 import { useLatestRef } from "@/lib/latestRef";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
-import { createLiveTake, type LiveTake } from "@/features/speech/model/liveTake";
+import { createLiveTake, type LiveTake, type LiveTakeHost } from "@/features/speech/model/liveTake";
 import { dictationFailureKey, dictationNeedsPlan } from "@/features/speech/model/voiceRefusal";
-import { offerSettings } from "@/ui/overlay/dialogs";
 
 type Say = {
   feedback: ActionFeedbackApi | null;
@@ -24,7 +23,11 @@ export function sayDictationFailure(error: unknown, { feedback, t, onPlanRequire
   if (failure) reportRecoverableError(feedback, t(failure));
 }
 
+/** What the composer mic's recorder gives the take (`useVoiceInput`), asked when the take needs it. */
+type Recorder = Pick<LiveTakeHost, "dropRecording" | "meter" | "handOff" | "releaseAudio">;
+
 type Options = Say & {
+  recorder: () => Recorder;
   token: string | null;
   meterLevel: SharedValue<number>;
   setRecording: (on: boolean) => void;
@@ -35,7 +38,7 @@ type Options = Say & {
 /**
  * The composer mic's live take (`liveTake.ts`). Nothing of WebRTC loads here: the take
  * loads its call on the first mic tap, and says "fallback" where the app has none (Expo
- * Go), so the mic records a clip. Ended with the screen.
+ * Go), so the recording made from the tap is the take. Ended with the screen.
  */
 export function useLiveTake(options: Options): LiveTake {
   const latest = useLatestRef(options);
@@ -48,8 +51,10 @@ export function useLiveTake(options: Options): LiveTake {
       onTranscript: (text) => latest.current.onTranscript(text),
       say: (key) => reportRecoverableError(latest.current.feedback, latest.current.t(key)),
       sayRefusal: (error) => sayDictationFailure(error, latest.current),
-      // The OS asks only once; after a denial only Settings can turn it on.
-      micDenied: () => void offerSettings("microphone"),
+      dropRecording: () => latest.current.recorder().dropRecording(),
+      meter: () => latest.current.recorder().meter(),
+      handOff: (afterMs) => latest.current.recorder().handOff(afterMs),
+      releaseAudio: () => latest.current.recorder().releaseAudio(),
     }),
   );
   useEffect(() => () => take.cancel(), [take]);
