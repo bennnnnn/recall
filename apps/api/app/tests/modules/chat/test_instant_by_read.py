@@ -272,6 +272,17 @@ def test_a_solve_set_aside_is_not_offered_to_the_tool_loop() -> None:
                 ],
             },
         ),
+        # A question about no maths of its own asks for no answer (review of #2896).
+        (
+            "answer",
+            {
+                "user_message_content": "is x = 5 right for 2x + 5 = 15?",
+                "recent_messages": [
+                    SimpleNamespace(role="assistant", content="So $x = 4$. Does that make sense?"),
+                    SimpleNamespace(role="user", content="is x = 5 right for 2x + 5 = 15?"),
+                ],
+            },
+        ),
         # A reply that ends on maths it only states asks nothing (review of #2896).
         (
             "answer",

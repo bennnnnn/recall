@@ -71,14 +71,21 @@ def test_a_physics_line_about_the_last_reply_keeps_its_problem_s_picture(follow:
     assert _wanted(follow, "physics") == ("physics", "teach")
 
 
-@pytest.mark.parametrize("follow", ["answer", "pick"])
-def test_an_answer_to_a_posed_question_gets_no_teaching_figure(follow: str) -> None:
+@pytest.mark.parametrize(("follow", "after"), [("answer", "asked_back"), ("pick", "after_card")])
+def test_an_answer_to_a_posed_question_gets_no_teaching_figure(follow: str, after: str) -> None:
     """An answer to the question the reply set as text, no card ("x = 5" after "solve
-    5x - 3 = 2x + 9"), draws the student's answer no more than a card's answer does."""
-    assert _wanted(follow, asked_back=True) is None
+    5x - 3 = 2x + 9"), draws the student's answer no more than a card's answer does; a pick
+    only of a card's options."""
+    flags: dict[str, bool] = {after: True}
+    assert _wanted(follow, "maths", "none", None, **flags) is None
     # Its problem read back in (``followup_problem``), or one it poses itself, is drawn.
-    assert _wanted(follow, asked_back=True, reworked=True) == ("math", "teach")
-    assert _wanted(follow, asked_back=True, own=True) == ("math", "teach")
+    assert _wanted(follow, "maths", "none", None, reworked=True, **flags) == ("math", "teach")
+    assert _wanted(follow, "maths", "none", None, own=True, **flags) == ("math", "teach")
+
+
+def test_a_pick_of_a_listed_problem_is_taught() -> None:
+    """Review of #2896: a pick after a question that set no card picks a problem."""
+    assert _wanted("pick", asked_back=True) == ("math", "teach")
 
 
 def test_a_picture_asked_of_the_last_reply_still_comes() -> None:

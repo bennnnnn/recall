@@ -1079,3 +1079,25 @@ async def test_an_answer_to_the_reply_s_question_draws_no_teaching_figure(
     ctx.figure = figure_turn.start_figure(_settings(), ctx)
     text = await figure_turn.attach_figure(_state(ctx, "Reply."))
     assert (_FENCE in text) is drawn
+
+
+@pytest.mark.asyncio
+async def test_a_pick_of_a_listed_problem_keeps_its_teaching_figure(figure: _Figure) -> None:
+    """Review of #2896: a pick is the student's answer only after a card; "the circle", picked
+    from problems the reply listed, is the problem to teach and draw."""
+    last = (
+        "I can find the area of a triangle with base $6$ and height $4$, or a circle of "
+        "radius $3$. Which one?"
+    )
+    line = "the circle"
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="maths", picture="none", follow="pick"),
+        recent_messages=[
+            SimpleNamespace(role="assistant", content=last),
+            SimpleNamespace(role="user", content=line),
+        ],
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    text = await figure_turn.attach_figure(_state(ctx, "Reply."))
+    assert _FENCE in text

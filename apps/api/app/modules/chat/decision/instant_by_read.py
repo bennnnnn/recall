@@ -29,9 +29,10 @@ student's answer to the question or card the reply set, never a problem of its o
 answering a practice card on 3x + 7 ≥ 19, was solved as the inequality x ≥ 12: a checked card
 of x ≥ 12 stood under working that ends at x ≥ 4, its number line under it, and the solve kept
 the card's grading from running, so the reply said "The first option was correct" (lena#11,
-STEM round, 2026-12-06). Its solve goes when the reply set a practice card or ended on a
-maths question, whatever numbers the answer writes, or when every number in it is the
-reply's; the card is graded and the posed question keyed as for any answer (``decided_turn``).
+STEM round, 2026-12-06). An answer's solve goes when the reply set a practice card or ended
+on a maths question, whatever numbers the answer writes, or when every number in it is the
+reply's; a pick's only after a card, as a pick of a problem the reply listed is that problem.
+The card is graded and the posed question keyed as for any answer (``decided_turn``).
 
 The read is waited for at most ``live_read_wait_seconds``; with no read both stand, as before.
 """

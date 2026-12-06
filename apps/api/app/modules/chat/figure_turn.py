@@ -221,6 +221,7 @@ def _figure_wanted(
     own: bool = False,
     reworked: bool = False,
     asked_back: bool = False,
+    after_card: bool = False,
 ) -> _Wanted | None:
     """The subject whose figure the turn gets, and how: "asked", a maths question asking
     to see a graph or a diagram, or a chemistry one asking to see a molecule; "teach", a
@@ -229,7 +230,8 @@ def _figure_wanted(
     maths shape left to the figure was drawn by no one (review). ``own``: the message poses
     a problem of its own (``practice_asked_for.poses_its_own_problem``). ``reworked``: the
     subjects read the line into the problem it points back to (``followup_problem``).
-    ``asked_back``: the last reply set a card or a maths question (``poses_a_question``)."""
+    ``asked_back``: the last reply set a card or a maths question (``poses_a_question``);
+    ``after_card``: it set a practice card."""
     decision = settled_result(read)
     subject = READ_SUBJECTS.get(decision.subject or "") if decision is not None else None
     # A practice problem is the student's to picture: the earlier problem's figure, drawn
@@ -249,7 +251,10 @@ def _figure_wanted(
     # number line of x ≥ 12 (lena#12, STEM round, 2026-12-06). One asked for still comes,
     # and so does the picture of a problem the line poses itself (a check of its own
     # working). Physics and chemistry draw the chat's problem or compound, and keep theirs.
-    about = decision.follow in TALKED_THROUGH or (decision.follow in ANSWERS_IT and asked_back)
+    # A pick only of a card's option: one of the problems the reply listed is its own
+    # (``instant_by_read``; review of #2896).
+    answered = asked_back if decision.follow == "answer" else after_card
+    about = decision.follow in TALKED_THROUGH or (decision.follow in ANSWERS_IT and answered)
     teaching = teaching and (subject != "math" or reworked or own or not about)
     if subject == "physics":
         # Asked: a diagram or a graph, or the chat's problem ("draw it"). Not asked: the
@@ -299,7 +304,12 @@ async def _draw(
     await asyncio.wait([read])
     teaching = settings.teaching_figures_enabled
     wanted = _figure_wanted(
-        read, teaching=teaching, own=own, reworked=reworked, asked_back=asked_back
+        read,
+        teaching=teaching,
+        own=own,
+        reworked=reworked,
+        asked_back=asked_back,
+        after_card=after_card,
     )
     figure = _figure(wanted[0]) if wanted is not None else None
     # A solved turn gets only its own subject's figure, never another's over its solve; one
@@ -340,6 +350,16 @@ def _own_problem(ctx: StreamContext) -> bool:
     if not poses_its_own_problem(ctx, answering=True):
         return False
     return ctx.verified_subject is not None or not _after_a_practice_card(ctx)
+
+
+def _how_it_answers(ctx: StreamContext) -> dict[str, bool]:
+    """What ``_figure_wanted`` reads of the line against the reply before it."""
+    return {
+        "own": _own_problem(ctx),
+        "reworked": _reworked(ctx),
+        "asked_back": _asked_back(ctx),
+        "after_card": _after_a_practice_card(ctx),
+    }
 
 
 def _reworked(ctx: StreamContext) -> bool:
@@ -576,9 +596,8 @@ async def attach_figure(state: FinalizeState) -> str:
     if task is None:
         return state.text
     read, teaching = ctx.live_read, state.settings.teaching_figures_enabled
-    own, reworked, asked_back = _own_problem(ctx), _reworked(ctx), _asked_back(ctx)
     wanted = (
-        _figure_wanted(read, teaching=teaching, own=own, reworked=reworked, asked_back=asked_back)
+        _figure_wanted(read, teaching=teaching, **_how_it_answers(ctx))
         if read is not None
         else None
     )

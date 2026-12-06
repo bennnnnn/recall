@@ -20,6 +20,10 @@ from app.modules.physics.solver import solve_physics
 _DE_BROGLIE = (
     "Find the de Broglie wavelength of an electron moving at 1e6 m/s. m = 9.11e-31 kg, h = 6.63e-34"
 )
+_FIELD = (
+    "What is the electric field strength 0.20 m from a point charge of 8.0 pC? "
+    "(k = 9.0 × 10⁹ N m²/C²)"
+)
 _GRAVITY = "Find the gravitational force between two 1000 kg masses 2 m apart. G = 6.67e-11"
 
 
@@ -42,6 +46,13 @@ _GRAVITY = "Find the gravitational force between two 1000 kg masses 2 m apart. G
         ("2 mol of an ideal gas at T = 300 K fills V = 8.3 L.", {}),
         ("a mirror d = 3.0e8 m away", {}),
         ("g = 6.67e-11", {}),
+        # A unit of another kind after the value is another quantity (review of #2896).
+        ("A resistor R = 8.3 Ω heats 2 mol of gas", {}),
+        ("radius R = 8.3 cm", {}),
+        ("a spring k = 9.0e9 N/m", {}),
+        ("k = 9.0e9 N m^2/C^2", {"k_e": 9.0e9}),
+        ("R = 8.31 J/mol K", {"R_gas": 8.31}),
+        ("h = 6.63e-34 in this problem", {"h_planck": 6.63e-34}),
     ],
 )
 def test_a_stated_constant_is_read(text: str, found: dict[str, float]) -> None:
@@ -109,3 +120,23 @@ def test_a_stated_constant_holds_only_inside_its_solve() -> None:
         assert constants.stated(constants.BIG_G) == 6.67e-11
     assert evaluate("G_grav", {}) == constants.BIG_G
     assert constants.stated(constants.BIG_G) == constants.BIG_G
+
+
+def test_a_fraction_of_c_is_that_fraction_whatever_c_is_stated() -> None:
+    """Review of #2896: "0.99c" read with CODATA's c, divided by a stated c = 3e8, made v/c
+    0.9893 and gamma 6.859; it is 7.089."""
+    intent = extract_physics_intent("A spaceship moves at 0.99c. Find the Lorentz factor. c = 3e8")
+    assert intent is not None
+    result = solve_physics(intent)
+    assert math.isclose(result.quantities[0].value, 1 / math.sqrt(1 - 0.99**2), rel_tol=1e-9)
+
+
+def test_a_stated_constant_s_row_gets_its_unit() -> None:
+    """pc-field: the working's row under "k = 9.0e9" is k's, in N·m²/C², not a bare number
+    (``row_units._stated``)."""
+    from app.modules.physics.row_units import row_units
+
+    intent = extract_physics_intent(_FIELD)
+    assert intent is not None and intent.stated_constants == {"k_e": 9.0e9}
+    known = row_units(intent, [], []).known
+    assert any(math.isclose(value, 9.0e9) for values in known.values() for value, _ in values)

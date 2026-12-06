@@ -21,6 +21,8 @@ import math
 import pytest
 
 from app.modules.chat.worked.question_values import question_decimals, stated_pi, worked_results
+from app.modules.chat.worked.tex_arithmetic import taking_pi_as
+from app.modules.chat.worked.tex_spread import spread
 from app.modules.chat.worked.working_pass import checked_working
 
 _CYLINDER = "Find the volume of a cylinder with radius 3.5 cm and height 10 cm. Use π = 22/7."
@@ -86,6 +88,11 @@ def _checked(reply: str, question: str) -> str:
         # A 3.14 the question only gives is a length or an angle, never π (review of #2896).
         ("A circle has radius 3.14 cm. Find its area.", None),
         ("Convert 3.14 rad to degrees.", None),
+        # A told value that names no π is no π for the working (review of #2896).
+        ("Take 3.14 m as the circumference; find the radius.", None),
+        # The phone's ² key and a middle dot (review of #2896).
+        ("my work: A = πr² = 3.14 × 5² = 78.5 cm", 3.14),
+        ("my work: A = pi r^2 = 3.14·25 = 78.5 cm", 3.14),
     ],
 )
 def test_the_question_s_own_pi(question: str, pi: float | None) -> None:
@@ -107,6 +114,10 @@ def test_the_question_s_own_pi(question: str, pi: float | None) -> None:
         # "with" or "where" are no results (review of #2896).
         ("a^2 + b^2 = c^2 with a = 3.6 cm, b = 4.8 cm", set()),
         ("E = mc^2 where m = 0.25 kg", set()),
+        # Only the working's own numbers, and none the question also writes as a given.
+        ("F = 2.5 x 9.8 = 24.5 N at an angle of 30.5°", {"24.5"}),
+        ("F = 2.5 x 9.8 = 24.5, a = 24.5/2.5 = 9.8", set()),
+        ("my work: A = πr² = 3.14 × 5² = 78.5 cm", {"78.5"}),
     ],
 )
 def test_the_results_the_question_s_own_working_reaches(question: str, results: set[str]) -> None:
@@ -182,3 +193,72 @@ def test_an_equation_s_givens_stay_exact() -> None:
     )
     checked = _checked(reply, "a^2 + b^2 = c^2 with a = 3.6 cm, b = 4.8 cm. Find c.")
     assert "36.24" not in checked
+
+
+def _plain(reply: str, question: str) -> None:
+    checked = _checked(reply, question)
+    assert "Check" not in checked and "Corrected" not in checked
+    assert checked.strip() == reply.strip()
+
+
+def test_a_line_on_pi_itself_beside_the_stated_pi_is_no_slip() -> None:
+    """Review of #2896: "With π itself: A = π × 25 = 78.54" got "worked again, A = 78.50"."""
+    reply = (
+        "**Solution**\n\n$A = 3.14 \\times 25 = 78.5\\,\\mathrm{cm^2}$\n\n"
+        "With π itself: $A = \\pi \\times 25 = 78.54\\,\\mathrm{cm^2}$\n\n**Answer**\n\n"
+        "```answer\nverified: false\nA = 78.5\\,\\mathrm{cm}^{2}\n```\n"
+    )
+    _plain(reply, _CIRCLE)
+
+
+def test_a_card_on_the_stated_pi_is_no_slip() -> None:
+    """Review of #2896: "A = π × 144" with the card 452.16, under "Use π = 3.14", got "Check
+    the answer: π × 144 = 452.39"."""
+    reply = (
+        "**Solution**\n\n$A = \\pi r^2$  \n$A = \\pi \\times 144$\n\n**Answer**\n\n"
+        "```answer\nverified: false\nA = 452.16\n```\n"
+    )
+    _plain(reply, "Find the area of a circle with radius 12. Use π = 3.14.")
+
+
+@pytest.mark.parametrize(
+    ("reply", "question"),
+    [
+        (
+            "$x = 4\\cos(\\pi/3) = 4 \\times 0.5000 = 2.000$\n",
+            "x = 4 cos(πt/3). Find x at t = 1 s. Use π = 3.14.",
+        ),
+        ("$y = \\sin(\\pi/6) = 0.5000$\n", "y = sin(πt/6). Find y at t = 1. Use π = 22/7."),
+    ],
+)
+def test_an_angle_of_pi_is_pi_itself(reply: str, question: str) -> None:
+    """Review of #2896: cos(π/3) under "Use π = 3.14" was rewritten to 0.5005."""
+    assert "0.500" in _checked(reply, question)
+    _plain(reply, question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["my work: A = πr² = 3.14 × 5² = 78.5 cm", "my work: A = pi r^2 = 3.14·25 = 78.5 cm"],
+)
+def test_ravi_20_written_with_the_phone_s_keys(question: str) -> None:
+    """Review of #2896: ravi#20 with ² or · still got "worked again, A = 78.54"."""
+    checked = _checked(_CIRCLE_REPLY, question)
+    assert "Check" not in checked and "Corrected" not in checked
+
+
+def test_a_card_on_pi_itself_under_a_stated_pi_is_no_slip() -> None:
+    """The other way round: 452.39, π itself's, under "Use π = 3.14" is no slip."""
+    reply = (
+        "**Solution**\n\n$A = \\pi r^2$  \n$A = \\pi \\times 144$  \n$A = 452.39$\n\n"
+        "**Answer**\n\n```answer\nverified: false\nA = 452.39\n```\n"
+    )
+    _plain(reply, "Find the area of a circle with radius 12. Use π = 3.14.")
+
+
+@pytest.mark.parametrize("expression", ["pi*25", "rcos(pi/3)*4"])
+def test_a_range_takes_pi_as_its_value_does(expression: str) -> None:
+    """Review of #2896: the chain's reach (``tex_spread``) took π itself while its value took
+    the question's, and the gap read as rounding."""
+    with taking_pi_as(3.14):
+        assert spread(expression, lambda _number: False) == 0.0

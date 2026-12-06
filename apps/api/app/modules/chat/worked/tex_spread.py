@@ -17,12 +17,14 @@ import math
 from collections.abc import Callable
 
 from app.modules.chat.worked.tex_arithmetic import (
+    ANGLE_CALLS,
     CALLS,
     CONSTANTS,
     constant,
     evaluate,
     in_domain,
     power,
+    taking_pi_as,
 )
 from app.modules.chat.worked.working_numbers import half_last_place
 
@@ -78,7 +80,9 @@ def _walk(
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in CALLS:
         if len(node.args) != 1 or node.keywords:
             return None
-        inner = _walk(node.args[0], source, rounded, natural_log)
+        # An angle's π is π itself (``tex_arithmetic.ANGLE_CALLS``).
+        with taking_pi_as(math.pi if node.func.id in ANGLE_CALLS else None):
+            inner = _walk(node.args[0], source, rounded, natural_log)
         return None if inner is None else _call(node, inner, natural_log)
     return None
 

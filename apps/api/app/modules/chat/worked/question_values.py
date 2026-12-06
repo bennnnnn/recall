@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections import Counter
 from itertools import pairwise
 
 from app.services.stem.stated_pi import stated_pi as stated_value_of_pi
@@ -31,7 +32,7 @@ from app.services.stem.stated_pi import stated_pi as stated_value_of_pi
 # 0.04% off, 3.14 0.05%, 3.1 (1.3%) is too coarse to be one.
 _PI_REACH = 0.001
 # A number the working multiplies by: "3.14 x 25", "2 × 3.14 × sqrt(…)", "\frac{22}{7} \times".
-_TIMES = r"(?:[x×*·]|\\times|\\cdot)"
+_TIMES = r"(?:[x×*·⋅]|\\times|\\cdot)"
 _FACTOR_VALUE = r"(\d+\.\d+|\d+\s*/\s*\d+|\\frac\s*\{\s*\d+\s*\}\s*\{\s*\d+\s*\})"
 _FACTOR = re.compile(
     rf"(?<![\w.]){_FACTOR_VALUE}(?!\d|\.\d)\s*\)?\s*{_TIMES}|{_TIMES}\s*\(?\s*{_FACTOR_VALUE}(?!\d|\.\d)"
@@ -46,7 +47,7 @@ _CLAUSE = re.compile(
 _RELATION = re.compile(r"≈|~=|=")
 # A side that works something out: an operation between numbers, a power, a root, a function.
 _WORKS = re.compile(
-    r"[\d)²³]\s*(?:[x×*/^+−-]|\\times|\\cdot)\s*[\d(.\\]|\^|√|\\sqrt|\\frac|"
+    r"[\d)²³]\s*(?:[x×*·⋅/^+−-]|\\times|\\cdot)\s*[\d(.\\]|\^|√|\\sqrt|\\frac|"
     r"\b(?:sqrt|sin|cos|tan|log|ln)",
     re.IGNORECASE,
 )
@@ -55,21 +56,24 @@ _WORKS = re.compile(
 # works out ("c^2", "mc^2", "volume/mass").
 _NUMERIC_WORDS = re.compile(
     r"\\(?:times|cdot|sqrt|frac|left|right|pi|circ)|\b(?:sqrt|sin|cos|tan|log|ln)|"
-    r"(?<=[\d)\s])x(?=[\s\d(])|\bpi\b|π|°",
+    r"(?<=[\d)\s])x(?=[\s\d(])|\bpi\b|π|°|[⁰¹²³⁴-⁹⁻]",
     re.IGNORECASE,
 )
 _LETTER = re.compile(r"[^\W\d_]")
+_NAMES_PI = re.compile(r"π|\\pi\b|\bpi\b", re.IGNORECASE)
 # A number of the working, never a unit's digit ("cm3").
 _NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?:e[-+]?\d+)?(?!\d)")
 
 
 def stated_pi(question: str) -> float | None:
-    """The question's own value of π: one it names or tells the student to use ("Use π =
-    22/7", "take 3.14", ``services.stem.stated_pi``), or one its own working multiplies by
+    """The question's own value of π: one it states by name ("Use π = 22/7", "take 3.14 for
+    π", ``services.stem.stated_pi``), or one its own working multiplies by
     ("A = pi r^2 = 3.14 x 25", "T = 2 x 3.14 x sqrt(1.5/9.8)"). A 3.14 the question only
     gives ("a radius of 3.14 cm", "3.14 rad") is no π (review of #2896)."""
     told = stated_value_of_pi(question)
-    if told is not None:
+    # Only a statement that names π: "Take 3.14 m as the circumference" tells no π for the
+    # working's every line (review of #2896).
+    if told is not None and _NAMES_PI.search(question[told.start : told.end]):
         return float(told.value) if told.value is not None else None
     found = {
         value
@@ -98,14 +102,29 @@ def _works(side: str) -> bool:
 
 def worked_results(question: str) -> frozenset[str]:
     """Each number the question's own working reaches (the module docstring), as written."""
-    found: set[str] = set()
+    found: Counter[str] = Counter()
     for clause in _CLAUSE.split(question):
         sides = _RELATION.split(clause)
         for before, after in pairwise(sides):
             if _works(before):
-                found.update(_NUMBER.findall(after))
+                found.update(_NUMBER.findall(_leading_working(after)))
+    # A number the question also writes elsewhere is a given there ("…, a = 24.5/2.5 = 9.8"
+    # after "F = 2.5 x 9.8": the 9.8 is g; review of #2896).
+    written = Counter(_NUMBER.findall(question))
     pi = stated_pi(question)
-    return frozenset(number for number in found if pi is None or not _is(number, pi))
+    return frozenset(
+        number
+        for number, times in found.items()
+        if written[number] <= times and (pi is None or not _is(number, pi))
+    )
+
+
+def _leading_working(side: str) -> str:
+    """The side up to its first word: "24.5 N at an angle of 30.5°" works out only 24.5, and
+    "sqrt(285.4)" all of it (review of #2896)."""
+    bare = _NUMERIC_WORDS.sub(lambda match: " " * len(match.group()), side)
+    letter = _LETTER.search(bare)
+    return side if letter is None else side[: letter.start()]
 
 
 def _is(number: str, value: float) -> bool:

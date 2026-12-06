@@ -102,8 +102,13 @@ _ASKS_SOMETHING = re.compile(
 )
 
 
-def _asks(sentence: str) -> bool:
-    return _ASKS_SOMETHING.search(INLINE_MATH.sub(" ", sentence)) is not None
+def _asks(posed: str) -> bool:
+    """A sentence of ``posed`` that asks about maths it writes itself: "So $x = 4$. Does that
+    make sense?" asks about no maths (review of #2896)."""
+    return any(
+        INLINE_MATH.search(sentence) and _ASKS_SOMETHING.search(INLINE_MATH.sub(" ", sentence))
+        for sentence in (found.group(0) for found in _SENTENCE.finditer(posed))
+    )
 
 
 def problem_of(maths: str) -> str:

@@ -34,13 +34,13 @@ from dataclasses import dataclass, field
 
 from app.modules.chat.formula_inputs import aligned_names
 from app.modules.chat.worked.card_walk import answer_cards
-from app.modules.chat.worked.question_values import key_of, question_numbers, stated_pi
+from app.modules.chat.worked.either_pi import reading_on_both
+from app.modules.chat.worked.question_values import key_of, question_numbers
 from app.modules.chat.worked.tex_arithmetic import (
     evaluate,
     is_unit_word,
     math_statement_spans,
     plain_arithmetic,
-    taking_pi_as,
 )
 from app.modules.chat.worked.tex_spread import half_place, spread
 from app.modules.chat.worked.working_cards import card_value
@@ -217,8 +217,7 @@ def read_chains(reply: str, question: str = "") -> Reading:
     """Every chain and card of ``reply``'s working, in reading order, and every claim its
     own values contradict (the module docstring). π is the question's own approximation of
     it where it states one (``question_values.stated_pi``)."""
-    with taking_pi_as(stated_pi(question)):
-        return _read_chains(reply, question)
+    return reading_on_both(lambda: _read_chains(reply, question), question)
 
 
 def _read_chains(reply: str, question: str) -> Reading:

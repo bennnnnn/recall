@@ -31,6 +31,7 @@ from app.modules.physics.constants import (
     stating,
 )
 from app.modules.physics.display import latex_given
+from app.modules.physics.stated_units import is_its_own_kind
 from app.services.law_binding import expression as _shared
 from app.services.law_binding.expression import ExpressionError, Notation, parse
 
@@ -78,22 +79,28 @@ _STATED_REACH = 0.01
 # The names each constant goes by in a question, by the name an expression uses (Wien's b,
 # which no expression names, by its own). A value is the constant's only under one of its
 # names: "V = 8.3 L" is a volume, never R, and "d = 3.0e8 m" a distance, never c (review).
-_STATED_NAMES: Mapping[str, tuple[float, frozenset[str]]] = {
-    "mu_0": (MU_0, frozenset({"μ0", "μ_0", "mu0", "mu_0"})),
-    "epsilon_0": (EPSILON_0, frozenset({"ε0", "ε_0", "ϵ0", "ϵ_0", "epsilon0", "epsilon_0"})),
-    "k_e": (COULOMB_K, frozenset({"k", "K", "k_e", "ke"})),
-    "G_grav": (BIG_G, frozenset({"G"})),
-    "h_planck": (PLANCK_H, frozenset({"h"})),
-    "c_light": (SPEED_OF_LIGHT, frozenset({"c"})),
-    "e_charge": (ELEMENTARY_CHARGE, frozenset({"e", "q_e", "qe"})),
-    "m_e": (ELECTRON_MASS, frozenset({"m", "m_e", "me"})),
-    "R_gas": (GAS_CONSTANT, frozenset({"R"})),
-    "k_B": (BOLTZMANN, frozenset({"k", "k_B", "kB", "k_b"})),
-    "hbar": (HBAR, frozenset({"ħ", "ℏ", "hbar", "h_bar"})),
-    "R_inf": (RYDBERG, frozenset({"R", "R_H", "RH", "R_inf"})),
-    "a_0": (BOHR_RADIUS, frozenset({"a_0", "a0"})),
-    "sigma": (STEFAN_BOLTZMANN, frozenset({"σ", "sigma"})),  # noqa: RUF001 -- sigma is its own Greek name
-    "b_wien": (WIEN_B, frozenset({"b"})),
+# A unit after the value must be the constant's own kind ("R = 8.3 Ω" is a resistance;
+# ``stated_units``).
+_STATED_NAMES: Mapping[str, tuple[float, frozenset[str], str]] = {
+    "mu_0": (MU_0, frozenset({"μ0", "μ_0", "mu0", "mu_0"}), "N/A**2"),
+    "epsilon_0": (
+        EPSILON_0,
+        frozenset({"ε0", "ε_0", "ϵ0", "ϵ_0", "epsilon0", "epsilon_0"}),
+        "F/m",
+    ),
+    "k_e": (COULOMB_K, frozenset({"k", "K", "k_e", "ke"}), "N*m**2/C**2"),
+    "G_grav": (BIG_G, frozenset({"G"}), "N*m**2/kg**2"),
+    "h_planck": (PLANCK_H, frozenset({"h"}), "J*s"),
+    "c_light": (SPEED_OF_LIGHT, frozenset({"c"}), "m/s"),
+    "e_charge": (ELEMENTARY_CHARGE, frozenset({"e", "q_e", "qe"}), "C"),
+    "m_e": (ELECTRON_MASS, frozenset({"m", "m_e", "me"}), "kg"),
+    "R_gas": (GAS_CONSTANT, frozenset({"R"}), "J/(mol*K)"),
+    "k_B": (BOLTZMANN, frozenset({"k", "k_B", "kB", "k_b"}), "J/K"),
+    "hbar": (HBAR, frozenset({"ħ", "ℏ", "hbar", "h_bar"}), "J*s"),
+    "R_inf": (RYDBERG, frozenset({"R", "R_H", "RH", "R_inf"}), "1/m"),
+    "a_0": (BOHR_RADIUS, frozenset({"a_0", "a0"}), "m"),
+    "sigma": (STEFAN_BOLTZMANN, frozenset({"σ", "sigma"}), "W/(m**2*K**4)"),  # noqa: RUF001 -- sigma is its own Greek name
+    "b_wien": (WIEN_B, frozenset({"b"}), "m*K"),
 }
 
 
@@ -106,8 +113,9 @@ def stated_constants(text: str) -> dict[str, float]:
     found: dict[str, float] = {}
     for match in _STATED.finditer(text):
         name, value = match.group(1), float(match.group(2))
-        for key, (constant, names) in _STATED_NAMES.items():
-            if name in names and abs(value - constant) <= _STATED_REACH * constant:
+        for key, (constant, names, unit) in _STATED_NAMES.items():
+            near = name in names and abs(value - constant) <= _STATED_REACH * constant
+            if near and is_its_own_kind(text[match.end() :], unit):
                 found[key] = value
     return found
 

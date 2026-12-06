@@ -29,20 +29,20 @@ def solve_modern(intent: PhysicsIntent) -> PhysicsResult:
 def _relativity(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
     op = intent.physics_op or ""
     speed = abs(p["v"])
-    if speed >= stated(SPEED_OF_LIGHT):
+    # c is CODATA's here, as the extractor and the given scanner read "0.99c" with it: v/c
+    # is the 0.99 written (review of #2896: a stated c made it 0.9893).
+    if speed >= SPEED_OF_LIGHT:
         raise SolveServiceError("special relativity requires a speed below c")
-    gamma = 1 / math.sqrt(1 - (speed / stated(SPEED_OF_LIGHT)) ** 2)
+    gamma = 1 / math.sqrt(1 - (speed / SPEED_OF_LIGHT) ** 2)
     if op == "lorentz_factor":
         return PhysicsResult(
             answer=(
                 rf"\gamma = \frac{{1}}{{\sqrt{{1-v^2/c^2}}}} = "
-                rf"\frac{{1}}{{\sqrt{{1-({speed:g}/{stated(SPEED_OF_LIGHT):g})^2}}}} "
+                rf"\frac{{1}}{{\sqrt{{1-({speed:g}/{SPEED_OF_LIGHT:g})^2}}}} "
                 rf"\approx {gamma:.4g}"
             ),
             formulas=(r"\gamma = \frac{1}{\sqrt{1-v^2/c^2}}",),
-            substitutions=(
-                rf"\gamma = \frac{{1}}{{\sqrt{{1-({speed:g}/{stated(SPEED_OF_LIGHT):g})^2}}}}",
-            ),
+            substitutions=(rf"\gamma = \frac{{1}}{{\sqrt{{1-({speed:g}/{SPEED_OF_LIGHT:g})^2}}}}",),
             quantities=(QuantityResult("", gamma, ""),),
         )
     if op == "time_dilation":
