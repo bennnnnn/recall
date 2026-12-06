@@ -7,10 +7,12 @@ the value it reaches, unrounded, when that value only rounds to the verified ans
 
     a = \\frac{27.7778 - 0}{8}
     a = \\frac{27.7778}{8}
-    a = 3.47223\\,\\mathrm{m/s²}
+    a = 3.47222\\,\\mathrm{m/s²}
 
-and the card states the answer once, rounded (3.47 m/s²): the working never rounds what
-the card rounds (the owner's rule, 2026-11-11). A value already the answer's own (15 cm),
+A given the rows write rounded (100 km/h as 27.7778 m/s) is worked at its own value
+(``exact_givens``), so the working never carries its rounding; and the card states the
+answer once, rounded (3.47 m/s²): the working never rounds what the card rounds (the
+owner's rule, 2026-11-11). A value already the answer's own (15 cm),
 or one the working's typed constants put off by more than rounding (7672.4 for a verified
 7673), closes on the verified answer instead: the working ends on its value above the
 card, as a textbook's does.
