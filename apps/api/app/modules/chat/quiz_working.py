@@ -24,7 +24,8 @@ import re
 from typing import Any
 
 from app.modules.chat.quiz_tex import tex_roots
-from app.modules.chat.quiz_values import Value, reached_option, read_value
+from app.modules.chat.quiz_values import Value, reached_option, read_value, written_values
+from app.modules.chat.worked.tex_arithmetic import improper
 from app.modules.chat.worked.working_check import wrong_steps
 from app.modules.chat.worked.working_numbers import rounds_to
 
@@ -74,6 +75,7 @@ def checkable(explanation: str) -> str:
     plain equation with numbers set as maths."""
     for glyph, fraction in _VULGAR.items():
         explanation = explanation.replace(glyph, fraction)
+    explanation = improper(explanation)  # "19/12 = 1 5/12" checked as 19/12 = 17/12
     explanation = _GROUPED.sub("", explanation)  # "15,400 J" is one number
     out: list[str] = []
     for chunk in _INLINE_MATHS.split(explanation):
@@ -162,12 +164,14 @@ def _rounds_it(option: Value, written: str) -> bool:
 
 
 def named_options(working: str, options: list[str]) -> set[int]:
-    """The options whose one value the working writes; its last value names, too, the one
-    option that rounds to it (``_rounds_it``)."""
+    """The options whose one value the working writes, or a fraction it states
+    (``stated_values``); its last value names, too, the one option that rounds to it
+    (``_rounds_it``)."""
     values = [read_value(option) for option in options]
+    numbers = numbers_in(working) + stated_values(working)
     named = {
         index
-        for number in numbers_in(working)
+        for number in numbers
         for index, value in enumerate(values)
         if value is not None and writes(number, value)
     }
@@ -190,7 +194,14 @@ def writes_option(card: dict[str, Any], working: str, index: int) -> bool:
     if chosen is None or len(chosen.numbers) == 1:
         named = index in named_options(working, options)
         return named or (chosen is not None and "=" in working and _ends_on(working, chosen))
-    numbers = numbers_in(working)
+    assigned = _last_assigned(working, chosen)
+    if assigned is not None:
+        # A system's working names its values ("so x = 5", "y = \\frac{3}{2}"): the option
+        # is the one whose every name has the value the working last gives it, never one whose
+        # numbers merely appear in its steps ("5 - 2" beside x = 2, y = 5; STEM round,
+        # 2026-12-06).
+        return {i for i, value in enumerate(values) if _gives(value, assigned)} == {index}
+    numbers = numbers_in(working) + stated_values(working)
     whole = {
         i
         for i, value in enumerate(values)
@@ -199,6 +210,73 @@ def writes_option(card: dict[str, Any], working: str, index: int) -> bool:
         and all(any(abs(n - v) <= 1e-9 * max(1.0, abs(v)) for n in numbers) for v in value.numbers)
     }
     return whole == {index}
+
+
+# Where a value given to a name ends: a clause, a sentence, the maths around it.
+_ASSIGNED_END = re.compile(r"[,;$\n]|\s(?:so|and|then|which|giving)\b|\.(?!\d)")
+_RELATION = re.compile(r"=|\\approx|≈")
+# A name after an operator is a term of a sum, never the start of what it is given.
+_IN_A_SUM = re.compile(r"(?:[-+*/·×=^(]|\\cdot|\\times)\s*$")
+
+
+def stated_values(working: str) -> list[float]:
+    """The values the working ends on: the side its last equation comes to, read whole ("1/2
+    + 1/4 = 3/4" states 3/4, never its operands, the usual distractors, nor a step's "x/2 =
+    3/4" before "so x = 3/2"), and the last value it writes ("so the fraction left is
+    \\frac{4}{6}")."""
+    plain = improper(_UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-"))
+    sides = _RELATION.split(plain)
+    last = _given(sides[-1]) if len(sides) > 1 else None
+    stated = list(last.numbers) if last is not None else []
+    written = written_values(plain)
+    return [*stated, written[-1][0]] if written else stated
+
+
+def _given(after: str) -> Value | None:
+    """The value a relation gives, from the text after its sign: its chain's last side when
+    every side reads as a value ("x = 2 + 3 = 5"), else the value that starts it ("x = 5 into
+    the first equation: 5 + y = 7" gives 5)."""
+    chunk = _ASSIGNED_END.split(after, maxsplit=1)[0]
+    sides = _RELATION.split(chunk)
+    values = [read_value(side) for side in sides]
+    if all(value is not None for value in values):
+        return values[-1]
+    start = sides[0].strip()
+    written = written_values(start)
+    return read_value(written[0][1]) if written and start.startswith(written[0][1]) else None
+
+
+def _last_assigned(working: str, chosen: Value) -> dict[str, float] | None:
+    """The value the working last gives each of ``chosen``'s names ("x = 5" … "x = 3"
+    gives x = 3), or None when the option's values are not each named once or the working
+    gives one of the names none."""
+    names = chosen.names
+    if len(set(names)) != len(names) or not all(names):
+        return None
+    plain = improper(working.replace("−", "-"))
+    found: dict[str, float] = {}
+    for name in names:
+        given = None
+        for match in re.finditer(rf"(?<![\w\\]){re.escape(name)}\s*=\s*", plain):
+            if _IN_A_SUM.search(plain[: match.start()]):
+                continue  # "x - y = 3" states no y
+            value = _given(plain[match.end() :])
+            if value is not None and len(value.numbers) == 1 and not value.unit:
+                given = value.numbers[0]
+        if given is None:
+            return None
+        found[name] = given
+    return found
+
+
+def _gives(value: Value | None, assigned: dict[str, float]) -> bool:
+    """``value`` names exactly ``assigned``'s names, each with its value."""
+    if value is None or sorted(value.names) != sorted(assigned):
+        return False
+    return all(
+        abs(number - assigned[name]) <= 1e-9 * max(1.0, abs(number))
+        for number, name in zip(value.numbers, value.names, strict=True)
+    )
 
 
 def names_another(card: dict[str, Any]) -> bool:

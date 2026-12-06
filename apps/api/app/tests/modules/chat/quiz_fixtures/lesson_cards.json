@@ -1,0 +1,1917 @@
+[
+ {
+  "turn": "chat-r2/kebede#33",
+  "user": "yo. teach me newtons laws of motion",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A 3 kg ball is pushed with a net force of 12 N. What is its acceleration?",
+   "code": "",
+   "options": [
+    "0.25 m/s²",
+    "12 m/s²",
+    "4 m/s²",
+    "36 m/s²"
+   ],
+   "answer": 2,
+   "explanation": "From F = ma: a = F ÷ m = 12 ÷ 3 = 4 m/s²."
+  }
+ },
+ {
+  "turn": "chat-r2/kebede#34",
+  "user": "C 4",
+  "card": {
+   "label": "Exercise 2",
+   "question": "A 4 kg box has a pushing force of 20 N to the right and friction of 8 N to the left. What is its acceleration?",
+   "code": "",
+   "options": [
+    "7 m/s² to the right",
+    "28 m/s² to the right",
+    "5 m/s² to the right",
+    "3 m/s² to the right"
+   ],
+   "answer": 3,
+   "explanation": "Net force = 20 − 8 = 12 N to the right, so a = 12 ÷ 4 = 3 m/s² to the right."
+  }
+ },
+ {
+  "turn": "chat-r2/kebede#35",
+  "user": "D. this is too easy lol can we do the harder stuff like inclined plane",
+  "card": {
+   "label": "Exercise 3",
+   "question": "A 4 kg block slides down a frictionless slope at 30°, with g = 10 m/s². What is its acceleration down the slope?",
+   "code": "",
+   "options": [
+    "20 m/s²",
+    "2.5 m/s²",
+    "10 m/s²",
+    "5 m/s²"
+   ],
+   "answer": 3,
+   "explanation": "Parallel component is mg sin 30° = 4 × 10 × 0.5 = 20 N, so a = 20 ÷ 4 = 5 m/s²."
+  }
+ },
+ {
+  "turn": "chat-r2/kebede#36",
+  "user": "D obviously, mass cancels lol. same answer as ur example bro. add friction pls, coefficient 0.2",
+  "card": {
+   "label": "Exercise 4",
+   "question": "A 6 kg block slides down a 30° slope with friction coefficient 0.1 and g = 10 m/s². What is the friction force?",
+   "code": "",
+   "options": [
+    "0.5 N",
+    "5.2 N",
+    "3 N",
+    "6 N"
+   ],
+   "answer": 1,
+   "explanation": "N = 6 × 10 × cos 30° = 51.96 N, so f = 0.1 × 51.96 = 5.196 ≈ 5.2 N."
+  }
+ },
+ {
+  "turn": "chat-r2/kebede#94",
+  "user": "thx. ok diff thing, i wanna learn python for engineering. write me a program that solves quadratic equations",
+  "card": {
+   "label": "Exercise 1",
+   "question": "What will this Python code print?",
+   "code": "import math\n\na = 1\nb = -4\nc = 4\n\ndiscriminant = b**2 - 4*a*c\n\nif discriminant == 0:\n    print(-b / (2*a))\nelif discriminant > 0:\n    print(\"Two roots\")",
+   "options": [
+    "4.0",
+    "2.0",
+    "Two roots",
+    "No real roots"
+   ],
+   "answer": 1,
+   "explanation": "The discriminant is (-4)^2 - 4(1)(4) = 16 - 16 = 0, so the code prints -b / (2*a), which is 4 / 2 = 2.0."
+  }
+ },
+ {
+  "turn": "chat-r2/kebede#95",
+  "user": "B. but what if D is negative, can it print the complex ones",
+  "card": {
+   "label": "Exercise 2",
+   "question": "What will this Python code print?",
+   "code": "import cmath\n\na = 1\nb = 2\nc = 5\n\nD = b**2 - 4*a*c\n\nx1 = (-b + cmath.sqrt(D)) / (2*a)\nx2 = (-b - cmath.sqrt(D)) / (2*a)\n\nprint(x1)\nprint(x2)",
+   "options": [
+    "(-2+1j) and (-2-1j)",
+    "No real roots",
+    "(-1+2j) and (-1-2j)",
+    "(1+2j) and (1-2j)"
+   ],
+   "answer": 2,
+   "explanation": "D = 2^2 - 4(1)(5) = 4 - 20 = -16, and cmath.sqrt(-16) = 4j, so the roots are (-2 + 4j) / 2 = (-1+2j) and (-2 - 4j) / 2 = (-1-2j)."
+  }
+ },
+ {
+  "turn": "chat-r2/kebede#119",
+  "user": "teach me the mole concept, chemistry grade 11",
+  "card": {
+   "label": "Exercise 1",
+   "question": "How many moles are in 96 g of sulfur atoms? (S = 32 g/mol)",
+   "code": "",
+   "options": [
+    "1.5 mol",
+    "3072 mol",
+    "3.0 mol",
+    "0.33 mol"
+   ],
+   "answer": 2,
+   "explanation": "$n = m/M = 96/32 = 3.0$ mol. The answer is 3.0 mol."
+  }
+ },
+ {
+  "turn": "chat-r2/kebede#120",
+  "user": "C",
+  "card": {
+   "label": "Exercise 2",
+   "question": "How many molecules are present in 34 g of NH₃? (N = 14, H = 1)",
+   "code": "",
+   "options": [
+    "2.032 × 10²⁵",
+    "1.204 × 10²⁴",
+    "3.011 × 10²³",
+    "6.022 × 10²³"
+   ],
+   "answer": 1,
+   "explanation": "$M = 14 + 3(1) = 17$ g/mol, so $n = 34/17 = 2.0$ mol. Then $N = 2.0 \\times 6.022 \\times 10^{23} = 1.204 \\times 10^{24}$ molecules."
+  }
+ },
+ {
+  "turn": "chat-r2/kebede#121",
+  "user": "B. this is easy. give me a hard one like exam level",
+  "card": {
+   "label": "Exercise 3",
+   "question": "A sample of CO₂ contains 3.011 × 10²³ molecules. What volume does it occupy at STP? (C = 12, O = 16)",
+   "code": "",
+   "options": [
+    "44.0 L",
+    "22.4 L",
+    "5.6 L",
+    "11.2 L"
+   ],
+   "answer": 3,
+   "explanation": "$n = 3.011 \\times 10^{23} / 6.022 \\times 10^{23} = 0.50$ mol. Then $V = 0.50 \\times 22.4 = 11.2$ L."
+  }
+ },
+ {
+  "turn": "chat-r2/kebede#122",
+  "user": "bro i said HARD. give me a limiting reagent question exam level",
+  "card": {
+   "label": "Exercise 4",
+   "question": "12.0 g of carbon burns in 48.0 g of oxygen: C + O₂ → CO₂. What mass of CO₂ forms? (C = 12, O = 16)",
+   "code": "",
+   "options": [
+    "33.0 g",
+    "44.0 g",
+    "132.0 g",
+    "88.0 g"
+   ],
+   "answer": 1,
+   "explanation": "$n_{\\text{C}} = 12/12 = 1.00$ mol and $n_{\\text{O}_2} = 48/32 = 1.50$ mol. Dividing by coefficients gives 1.00 and 1.50, so carbon limits. Ratio 1:1 gives 1.00 mol CO₂, and $1.00 \\times 44 = 44.0$ g."
+  }
+ },
+ {
+  "turn": "chat-r2/kebede#123",
+  "user": "B. why did u make the yield 114% thats impossible no?",
+  "card": {
+   "label": "Exercise 5",
+   "question": "A 25.0 g sample of marble is 80% CaCO₃ (the rest is sand). It reacts fully with HCl: CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂. What volume of CO₂ forms at STP? (CaCO₃ = 100 g/mol)",
+   "code": "",
+   "options": [
+    "5.60 L",
+    "2.24 L",
+    "11.2 L",
+    "4.48 L"
+   ],
+   "answer": 3,
+   "explanation": "$m_{\\text{pure}} = 25.0 \\times 0.80 = 20.0$ g, so $n = 20.0/100 = 0.20$ mol. Ratio 1:1 gives 0.20 mol CO₂, and $V = 0.20 \\times 22.4 = 4.48$ L."
+  }
+ },
+ {
+  "turn": "chat-r2/jordan#81",
+  "user": "nm just procrastinating. teach me what a limit is fr, like properly, my prof skipped it",
+  "card": {
+   "label": "Exercise 1",
+   "question": "What is $\\lim_{x \\to 3} \\dfrac{x^2 - 9}{x - 3}$?",
+   "code": "",
+   "options": [
+    "6",
+    "0",
+    "DNE",
+    "9"
+   ],
+   "answer": 0,
+   "explanation": "Direct substitution gives 0/0, so factor: (x-3)(x+3)/(x-3) = x + 3. As x → 3, this approaches 3 + 3 = 6."
+  }
+ },
+ {
+  "turn": "chat-r2/jordan#82",
+  "user": "6. also lol what is '(fitting emoji: none for school — skip)' ur thoughts are leaking",
+  "card": {
+   "label": "Exercise 2",
+   "question": "For $f(x) = \\begin{cases} 2x & x < 1 \\\\ x + 2 & x \\geq 1 \\end{cases}$, what is $\\lim_{x \\to 1^-} f(x)$ and is $f$ continuous at $1$?",
+   "code": "",
+   "options": [
+    "2, continuous",
+    "1, not continuous",
+    "3, continuous",
+    "3, not continuous"
+   ],
+   "answer": 3,
+   "explanation": "From the left, 2x → 2(1) = 2; from the right, x + 2 → 3. The sides disagree (2 ≠ 3), so the limit does not exist and f is not continuous at 1."
+  }
+ },
+ {
+  "turn": "chat-r2/jordan#83",
+  "user": "the left limit is 2 tho, none of the options say 2 not continuous. ur quiz is broken",
+  "card": {
+   "label": "Exercise 3",
+   "question": "Using the definition, what is $f'(x)$ for $f(x) = 3x$?",
+   "code": "",
+   "options": [
+    "0",
+    "3x",
+    "3",
+    "x"
+   ],
+   "answer": 2,
+   "explanation": "The difference quotient is (3(x+h) - 3x)/h = 3h/h = 3 for every h ≠ 0, so the limit as h → 0 is 3."
+  }
+ },
+ {
+  "turn": "chat-r2/sofia#37",
+  "user": "enséñame una foto de la plaza mayor de chinchón",
+  "card": {
+   "label": "Exercise 1",
+   "question": "¿Qué característica distintiva tiene la Plaza Mayor de Chinchón?",
+   "code": "",
+   "options": [
+    "Un gran lago artificial en medio",
+    "Una estatua ecuestre en el centro",
+    "Balcones de madera pintados de verde",
+    "Edificios de cristal y acero"
+   ],
+   "answer": 2,
+   "explanation": "La Plaza Mayor de Chinchón es famosa por sus soportales y los famosos balcones verdes de madera."
+  }
+ },
+ {
+  "turn": "stem400/ravi#48",
+  "user": "teach me levers",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A wheelbarrow holds a load of 400 N. The load sits 0.4 m from the wheel (the fulcrum), and you lift the handles 1.6 m from the wheel. What effort force at the handles balances the load?",
+   "code": "",
+   "options": [
+    "1600 N",
+    "100 N",
+    "160 N",
+    "400 N"
+   ],
+   "answer": 1,
+   "explanation": "Moments about the wheel: F × 1.6 = 400 × 0.4, so F × 1.6 = 160 and F = 160 ÷ 1.6 = 100 N."
+  }
+ },
+ {
+  "turn": "stem400/ravi#49",
+  "user": "160 N",
+  "card": {
+   "label": "Exercise 2",
+   "question": "A pry bar lifts a 500 N lid. The fulcrum is 0.3 m from the lid, and you push down 1.5 m from the fulcrum. What effort force balances the lid?",
+   "code": "",
+   "options": [
+    "2500 N",
+    "150 N",
+    "100 N",
+    "500 N"
+   ],
+   "answer": 2,
+   "explanation": "Load moment = 500 × 0.3 = 150 N m. Dividing by the 1.5 m effort arm gives F = 150 ÷ 1.5 = 100 N."
+  }
+ },
+ {
+  "turn": "stem400/ravi#50",
+  "user": "100 N",
+  "card": {
+   "label": "Exercise 3",
+   "question": "A first-class lever has its fulcrum 0.4 m from a load, with the effort applied 2.0 m from the fulcrum on the other side. What is the ideal mechanical advantage?",
+   "code": "",
+   "options": [
+    "0.2",
+    "5",
+    "1.6",
+    "2.4"
+   ],
+   "answer": 1,
+   "explanation": "Ideal MA = effort arm ÷ load arm = 2.0 ÷ 0.4 = 5."
+  }
+ },
+ {
+  "turn": "stem400/ravi#51",
+  "user": "5",
+  "card": {
+   "label": "Exercise 4",
+   "question": "A forearm holds an 80 N weight 0.25 m from the elbow. The biceps pulls 0.04 m from the elbow. What force must the biceps exert to hold it steady?",
+   "code": "",
+   "options": [
+    "800 N",
+    "500 N",
+    "20 N",
+    "320 N"
+   ],
+   "answer": 1,
+   "explanation": "Moments about the elbow: F × 0.04 = 80 × 0.25 = 20, so F = 20 ÷ 0.04 = 500 N."
+  }
+ },
+ {
+  "turn": "stem400/lena#100",
+  "user": "teach me the sine and cosine rules",
+  "card": {
+   "label": "Exercise 1",
+   "question": "In triangle ABC, a = 6 cm, b = 8 cm and angle C = 120°. What is c, to 2 decimal places?",
+   "code": "",
+   "options": [
+    "7.21 cm",
+    "14.42 cm",
+    "12.17 cm",
+    "10.00 cm"
+   ],
+   "answer": 2,
+   "explanation": "$c^2 = a^2 + b^2 - 2ab\\cos C = 36 + 64 - 2 \\times 6 \\times 8 \\times (-0.5) = 100 + 48 = 148$, so $c = \\sqrt{148} \\approx 12.17$ cm."
+  }
+ },
+ {
+  "turn": "stem400/lena#101",
+  "user": "C, 12.17 cm",
+  "card": {
+   "label": "Exercise 2",
+   "question": "In triangle PQR, p = 9 cm, q = 4 cm and angle R = 30°. What is the area of the triangle?",
+   "code": "",
+   "options": [
+    "4.50 cm²",
+    "18.00 cm²",
+    "9.00 cm²",
+    "15.59 cm²"
+   ],
+   "answer": 2,
+   "explanation": "$\\text{Area} = \\frac{1}{2} \\times 9 \\times 4 \\times \\sin 30^\\circ = \\frac{1}{2} \\times 9 \\times 4 \\times 0.5 = 9.00$ cm²."
+  }
+ },
+ {
+  "turn": "stem400/lena#134",
+  "user": "teach me logarithms",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Evaluate $\\log_5 125$.",
+   "code": "",
+   "options": [
+    "5",
+    "15",
+    "3",
+    "25"
+   ],
+   "answer": 2,
+   "explanation": "Let $y = \\log_5 125$, so $5^y = 125$. Since $125 = 5^3$, $y = 3$.",
+   "hint": "Ask yourself: 5 raised to what power gives 125?"
+  }
+ },
+ {
+  "turn": "stem400/lena#135",
+  "user": "25",
+  "card": {
+   "label": "Exercise 2",
+   "question": "Evaluate $\\log_4 64$.",
+   "code": "",
+   "options": [
+    "4",
+    "16",
+    "3",
+    "8"
+   ],
+   "answer": 2,
+   "explanation": "Let $y = \\log_4 64$, so $4^y = 64$. Since $64 = 4^3$, $y = 3$.",
+   "hint": "Count how many 4s multiply together to make 64."
+  }
+ },
+ {
+  "turn": "stem400/lena#136",
+  "user": "3",
+  "card": {
+   "label": "Exercise 3",
+   "question": "Simplify $\\log_3 9 + \\log_3 27$.",
+   "code": "",
+   "options": [
+    "5",
+    "3",
+    "6",
+    "243"
+   ],
+   "answer": 0,
+   "explanation": "By the product rule, $\\log_3 9 + \\log_3 27 = \\log_3 (9 \\times 27) = \\log_3 243$. Since $3^5 = 243$, the result is $5$.",
+   "hint": "Multiply 9 by 27 first, then find the power of 3 that gives the product."
+  }
+ },
+ {
+  "turn": "stem400/lena#137",
+  "user": "243",
+  "card": {
+   "label": "Exercise 4",
+   "question": "Simplify $\\log_2 8 + \\log_2 16$.",
+   "code": "",
+   "options": [
+    "24",
+    "5",
+    "128",
+    "7"
+   ],
+   "answer": 3,
+   "explanation": "By the product rule, $\\log_2 8 + \\log_2 16 = \\log_2 (8 \\times 16) = \\log_2 128$. Since $2^7 = 128$, the result is $7$.",
+   "hint": "Multiply 8 by 16 first, then find the power of 2 that gives the product."
+  }
+ },
+ {
+  "turn": "stem400/lena#138",
+  "user": "7",
+  "card": {
+   "label": "Exercise 5",
+   "question": "Simplify $\\log_3 81 - \\log_3 9$.",
+   "code": "",
+   "options": [
+    "2",
+    "9",
+    "4",
+    "72"
+   ],
+   "answer": 0,
+   "explanation": "By the quotient rule, $\\log_3 81 - \\log_3 9 = \\log_3 \\left(\\frac{81}{9}\\right) = \\log_3 9$. Since $3^2 = 9$, the result is $2$.",
+   "hint": "Divide 81 by 9 first, then find the power of 3 that gives the quotient."
+  }
+ },
+ {
+  "turn": "stem400/kofi#54",
+  "user": "teach me simple harmonic motion",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A mass on a spring has period 0.50 s. If the same spring is loaded with a mass four times as large, what is the new period?",
+   "code": "",
+   "options": [
+    "0.25 s",
+    "0.50 s",
+    "1.0 s",
+    "2.0 s"
+   ],
+   "answer": 2,
+   "explanation": "T is proportional to the square root of m, so multiplying m by 4 multiplies T by √4 = 2. Then 0.50 × 2 = 1.0 s."
+  }
+ },
+ {
+  "turn": "stem400/kofi#55",
+  "user": "C, 1.0 s because T goes with root m",
+  "card": {
+   "label": "Exercise 2",
+   "question": "A spring with k = 50 N/m has amplitude 0.20 m. What is the total mechanical energy of the oscillator?",
+   "code": "",
+   "options": [
+    "1.0 J",
+    "0.5 J",
+    "10 J",
+    "2.0 J"
+   ],
+   "answer": 0,
+   "explanation": "E = ½kA² = ½ × 50 × 0.20² = ½ × 50 × 0.04 = 1.0 J."
+  }
+ },
+ {
+  "turn": "stem400/kofi#117",
+  "user": "teach me Kirchhoff's laws",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A junction has 5 A entering from one wire and 2 A entering from another. What current leaves along the third wire?",
+   "code": "",
+   "options": [
+    "7 A",
+    "3 A",
+    "2.5 A",
+    "10 A"
+   ],
+   "answer": 0,
+   "explanation": "KCL: total in = total out, so 5 + 2 = 7 A must leave along the third wire.",
+   "hint": ""
+  }
+ },
+ {
+  "turn": "stem400/kofi#118",
+  "user": "B, 3 A because 5 - 2",
+  "card": {
+   "label": "Exercise 2",
+   "question": "At a junction, 4 A flows out along one wire and 6 A flows out along another. What current must flow in along the third wire?",
+   "code": "",
+   "options": [
+    "0.67 A",
+    "10 A",
+    "2 A",
+    "24 A"
+   ],
+   "answer": 1,
+   "explanation": "KCL: total in = total out, so the incoming current is 4 + 6 = 10 A.",
+   "hint": ""
+  }
+ },
+ {
+  "turn": "hyg/fix-hyg-before-free-chat#1",
+  "user": "yo. teach me newtons laws of motion",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A 6 kg object experiences a net force of 30 N. What is its acceleration?",
+   "code": "",
+   "options": [
+    "24 m/s²",
+    "0.2 m/s²",
+    "36 m/s²",
+    "5 m/s²"
+   ],
+   "answer": 3,
+   "explanation": "Using $a = \\frac{F}{m} = \\frac{30}{6} = 5$ m/s²."
+  }
+ },
+ {
+  "turn": "hyg/fix-hyg-before-free-chat#2",
+  "user": "this is too easy lol can we do the harder stuff like inclined plane",
+  "card": {
+   "label": "Exercise 2",
+   "question": "A 4 kg block slides down a frictionless incline at $60^\\circ$. Take $g = 10$ m/s² and $\\sin 60^\\circ \\approx 0.87$. What is its acceleration along the slope?",
+   "code": "",
+   "options": [
+    "3.5 m/s²",
+    "8.7 m/s²",
+    "10 m/s²",
+    "5 m/s²"
+   ],
+   "answer": 1,
+   "explanation": "$a = g\\sin\\theta = 10 \\times 0.87 = 8.7$ m/s²."
+  }
+ },
+ {
+  "turn": "hyg/fix-hyg-before-glm-5.3-flash#1",
+  "user": "nm just procrastinating. teach me what a limit is fr, like properly, my prof skipped it",
+  "card": {
+   "label": "Exercise 1",
+   "question": "What is $\\lim_{x \\to 3} \\dfrac{x^2 - 9}{x - 3}$?",
+   "code": "",
+   "options": [
+    "3",
+    "0",
+    "Undefined",
+    "6"
+   ],
+   "answer": 3,
+   "explanation": "Plugging in gives 0/0, so factor: $(x-3)(x+3)/(x-3) = x+3$ for $x \\neq 3$. Then $\\lim_{x \\to 3}(x+3) = 6$."
+  }
+ },
+ {
+  "turn": "hyg/fix-hyg-before-glm-5.3-flash#2",
+  "user": "nm just procrastinating. teach me what a limit is fr, like properly, my prof skipped it",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Evaluate $\\lim_{x \\to 3} \\frac{x^2 - 9}{x - 3}$",
+   "code": "",
+   "options": [
+    "6",
+    "3",
+    "0",
+    "undefined"
+   ],
+   "answer": 0,
+   "explanation": "Plugging in 3 gives $\\frac{0}{0}$, so factor: $\\frac{(x-3)(x+3)}{x-3} = x + 3$, and at $x = 3$ that gives $6$."
+  }
+ },
+ {
+  "turn": "hyg/fix-hyg-before-glm-5.3-flash#3",
+  "user": "nm just procrastinating. teach me what a limit is fr, like properly, my prof skipped it",
+  "card": {
+   "label": "Exercise 1",
+   "question": "What is $\\lim_{x \\to 3} \\dfrac{x^2 - 9}{x - 3}$?",
+   "code": "",
+   "options": [
+    "6",
+    "3",
+    "0",
+    "Does not exist"
+   ],
+   "answer": 0,
+   "explanation": "Factor the top: $(x-3)(x+3)/(x-3) = x+3$ near 3, so the limit is $3 + 3 = 6$."
+  }
+ },
+ {
+  "turn": "hyg/fix-hyg-after-free-chat#1",
+  "user": "yo. teach me newtons laws of motion",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A hockey puck slides across frictionless ice at a constant speed. What is the net force on it?",
+   "options": [
+    "It depends on its mass",
+    "A force opposite to its motion",
+    "A force in the direction of motion",
+    "0 N"
+   ],
+   "answer": 3,
+   "explanation": "With no friction, nothing changes the puck's motion, so the net force is zero and its velocity stays constant."
+  }
+ },
+ {
+  "turn": "hyg/fix-hyg-after-free-chat#2",
+  "user": "this is too easy lol can we do the harder stuff like inclined plane",
+  "card": {
+   "label": "Exercise 2",
+   "question": "A frictionless slope is at $60^\\circ$. What is the acceleration of a block sliding down it? Use $g = 10\\ \\text{m/s}^2$.",
+   "options": [
+    "17.3 m/s²",
+    "8.7 m/s²",
+    "5 m/s²",
+    "10 m/s²"
+   ],
+   "answer": 1,
+   "explanation": "$a = g\\sin 60^\\circ = 10 \\times 0.866 = 8.66 \\approx 8.7\\ \\text{m/s}^2$."
+  }
+ },
+ {
+  "turn": "hyg/fix-hyg-after-glm-5.3-flash#1",
+  "user": "nm just procrastinating. teach me what a limit is fr, like properly, my prof skipped it",
+  "card": {
+   "label": "Exercise 1",
+   "question": "What is $\\lim_{x \\to 3} \\dfrac{x^2 - 9}{x - 3}$?",
+   "code": "",
+   "options": [
+    "6",
+    "undefined",
+    "0",
+    "3"
+   ],
+   "answer": 0,
+   "explanation": "Direct substitution gives 0/0, so factor: (x-3)(x+3)/(x-3) = x+3 for x ≠ 3. As x → 3, x+3 → 6."
+  }
+ },
+ {
+  "turn": "hyg/fix-hyg-after-glm-5.3-flash#2",
+  "user": "nm just procrastinating. teach me what a limit is fr, like properly, my prof skipped it",
+  "card": {
+   "label": "Exercise 1",
+   "question": "What is $\\lim_{x \\to 1} \\frac{x^2 - 1}{x - 1}$?",
+   "code": "",
+   "options": [
+    "0",
+    "2",
+    "1",
+    "Does not exist"
+   ],
+   "answer": 1,
+   "explanation": "$x^2 - 1$ factors as $(x-1)(x+1)$, so the fraction simplifies to $x + 1$ near $x = 1$. Then the limit is $1 + 1 = 2$."
+  }
+ },
+ {
+  "turn": "i18n/fix-i18n#3",
+  "user": "enséñame una foto de la plaza mayor de chinchón",
+  "card": {
+   "label": "Exercise 1",
+   "question": "¿Qué característica destaca de la Plaza Mayor de Chinchón según la descripción?",
+   "code": "",
+   "options": [
+    "Es una plaza porticada con balcones de madera verdes",
+    "Está ubicada en el centro de Madrid capital",
+    "No permite el aparcamiento gratuito cerca",
+    "Tiene casas de cinco plantas y techos rojos"
+   ],
+   "answer": 0,
+   "explanation": "La descripción menciona que es una de las plazas porticadas más bonitas con casas de tres plantas y balcones de madera verdes."
+  }
+ },
+ {
+  "turn": "i18n/fix-i18n#25",
+  "user": "my textbook is in english so lets do this in english. teach me osmolarity vs osmolality",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A solution contains 0.154 mol of NaCl in 1 kg of water, with full dissociation. What is its osmolality?",
+   "code": "",
+   "options": [
+    "154 mOsm/kg",
+    "77 mOsm/kg",
+    "308 mOsm/kg",
+    "616 mOsm/kg"
+   ],
+   "answer": 2,
+   "explanation": "NaCl gives two particles per formula unit: $0.154 \\times 2 = 0.308$ Osm, and per 1 kg of water that is 308 mOsm/kg."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-a#4",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Write $0.375$ as a fraction in simplest form and as a percent.",
+   "options": [
+    "$\\frac{3}{8}$ and $37.5\\%$",
+    "$\\frac{3}{8}$ and $3.75\\%$",
+    "$\\frac{375}{1000}$ and $37.5\\%$",
+    "$\\frac{3}{80}$ and $37.5\\%$"
+   ],
+   "answer": 0,
+   "explanation": "$0.375 = \\frac{375}{1000} = \\frac{3}{8}$, and $0.375 \\times 100 = 37.5$, so $37.5\\%$."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-a#10",
+  "user": "If a price goes up 20% and then down 20%, why doesn't it end where it started? What's the net change?",
+  "card": {
+   "label": "Exercise 2",
+   "question": "A television's price falls by $10\\%$ and the sale price is then raised by $10\\%$. If the television started at \\$500, what is the final price, and what is the net percent change from the start?",
+   "options": [
+    "\\$495, a net decrease of $1\\%$",
+    "\\$500, no net change",
+    "\\$505, a net increase of $1\\%$",
+    "\\$495, a net decrease of $5\\%$"
+   ],
+   "answer": 0,
+   "explanation": "$500 \\times 0.9 = 450$; $450 \\times 1.1 = 495$. The factor is $0.9 \\times 1.1 = 0.99$, so the price ends at $99\\%$ of the start, a net decrease of $1\\%$: \\$495, a net decrease of $1\\%$."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-a#17",
+  "user": "Solve −2x + 5 > 11 and show the answer on a number line",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Solve $-4x + 3 > 19$.",
+   "options": [
+    "$x > -4$",
+    "$x > 4$",
+    "$x < -4$",
+    "$x < 4$"
+   ],
+   "answer": 2,
+   "explanation": "Subtract 3: $-4x > 16$. Divide by -4 and flip the sign: $x < -4$."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-a#30",
+  "user": "Solve 2x² − 3x − 4 = 0, answers to 2 decimal places",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Solve $x^2 - 7x + 12 = 0$. What is the larger root?",
+   "options": [
+    "-3",
+    "3",
+    "-4",
+    "4"
+   ],
+   "answer": 3,
+   "explanation": "Factor $(x-3)(x-4)=0$. Roots are 3 and 4. The larger root is 4."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-a#32",
+  "user": "Complete the square: write x² + 6x + 2 in the form (x + a)² + b and give the vertex",
+  "card": {
+   "label": "Exercise 2",
+   "question": "Complete the square for $x^2 + 8x + 5$. What is the vertex?",
+   "options": [
+    "(-4, 11)",
+    "(4, -11)",
+    "(4, 11)",
+    "(-4, -11)"
+   ],
+   "answer": 3,
+   "explanation": "Half of 8 is 4. Square it to get 16. Rewrite as $(x+4)^2 - 16 + 5$, which simplifies to $(x+4)^2 - 11$. The vertex is at $(-4, -11)$. "
+  }
+ },
+ {
+  "turn": "chat500/stem-math-a#53",
+  "user": "Evaluate log₃ 81 − log₅(1/25)",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Evaluate $\\log_{2} 32 - \\log_{3}\\left(\\frac{1}{9}\\right)$.",
+   "options": [
+    "$-3$",
+    "$5$",
+    "$7$",
+    "$3$"
+   ],
+   "answer": 2,
+   "explanation": "$2^5 = 32$, so $\\log_{2} 32 = 5$; $3^{-2} = \\frac{1}{9}$, so $\\log_{3}\\left(\\frac{1}{9}\\right) = -2$; then $5 - (-2) = 7$."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-a#60",
+  "user": "f(x) = 2x + 1 and g(x) = x² − 3. (a) Find (f∘g)(2) (b) Find (g∘f)(x)",
+  "card": {
+   "label": "Exercise 2",
+   "question": "Let $f(x) = 3x - 2$ and $g(x) = x^2 + 1$. (a) Find $(f \\circ g)(2)$. (b) Find $(g \\circ f)(x)$.",
+   "options": [
+    "(a) $13$  (b) $9x^2 - 12x + 5$",
+    "(a) $13$  (b) $3x^2 + 1$",
+    "(a) $21$  (b) $9x^2 - 12x + 5$",
+    "(a) $5$  (b) $9x^2 + 1$"
+   ],
+   "answer": 0,
+   "explanation": "$g(2) = 2^2 + 1 = 5$, so $f(5) = 3(5) - 2 = 13$. For (b), $g(f(x)) = (3x - 2)^2 + 1 = 9x^2 - 12x + 5$, giving (a) $13$, (b) $9x^2 - 12x + 5$."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-a#67",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "An arithmetic sequence begins 5, 12, 19, … (a) Find the 30th term. (b) Find the sum of the first 30 terms.",
+   "options": [
+    "a₃₀ = 208, S₃₀ = 3195",
+    "a₃₀ = 208, S₃₀ = 6390",
+    "a₃₀ = 215, S₃₀ = 3300",
+    "a₃₀ = 201, S₃₀ = 3090"
+   ],
+   "answer": 0,
+   "explanation": "d = 7, so a₃₀ = 5 + 29 × 7 = 208, and S₃₀ = (30/2)(5 + 208) = 15 × 213 = 3195."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-a#72",
+  "user": "Which term of 5, 8, 11, … is 98?",
+  "card": {
+   "label": "Exercise 2",
+   "question": "Which term of the arithmetic sequence 4, 9, 14, … is 144?",
+   "options": [
+    "29th term",
+    "30th term",
+    "28th term",
+    "31st term"
+   ],
+   "answer": 0,
+   "explanation": "$d = 5$, so $144 = 4 + (n-1)\\times 5$, giving $n - 1 = 28$ and $n = 29$."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-a#96",
+  "user": "Find the positive solution of x² − 2x − 15 = 0",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A rectangle's length is 3 cm more than its width. Its area is 40 cm². What is its width?",
+   "options": [
+    "8 cm",
+    "−5 cm",
+    "5 cm",
+    "4 cm"
+   ],
+   "answer": 2,
+   "explanation": "Let the width be $x$. Then $x(x+3)=40$, so $x^2+3x-40=0=(x+8)(x-5)$. The positive width is 5 cm."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-a#99",
+  "user": "give me a similar one",
+  "card": {
+   "label": "Exercise 2",
+   "question": "Find both roots of $x^2 - 8x + 15 = 0$. Which is the larger root?",
+   "options": [
+    "8",
+    "5",
+    "3",
+    "−3"
+   ],
+   "answer": 1,
+   "explanation": "$(x-3)(x-5)=0$, so the roots are 3 and 5; the larger root is 5."
+  }
+ },
+ {
+  "turn": "chat500/maya#1",
+  "user": "ok so i have an algebra 2 test friday and i dont get logarithms at all. like what even is log base 2 of 8",
+  "card": {
+   "label": "Exercise 1",
+   "question": "What is the value of log base 3 of 81?",
+   "code": "",
+   "options": [
+    "4",
+    "3",
+    "27",
+    "9"
+   ],
+   "answer": 0,
+   "explanation": "Rewrite it as 3 to what power equals 81. Since 3^4 = 81, the answer is 4."
+  }
+ },
+ {
+  "turn": "chat500/maya#2",
+  "user": "4",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Which expression is equal to log base 5 of (x squared times y)?",
+   "code": "",
+   "options": [
+    "2 log base 5 of x + log base 5 of y",
+    "log base 5 of x + 2 log base 5 of y",
+    "2 log base 5 of (x + y)",
+    "log base 5 of x times log base 5 of y"
+   ],
+   "answer": 0,
+   "explanation": "The product rule splits the log into log base 5 of x squared plus log base 5 of y, and the power rule turns log base 5 of x squared into 2 log base 5 of x."
+  }
+ },
+ {
+  "turn": "chat500/maya#5",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 2",
+   "question": "Solve log base 3 of (x + 1) + log base 3 of (x - 3) = 2",
+   "options": [
+    "x = 4",
+    "x = 4 and x = -2",
+    "x = -2",
+    "x = 2"
+   ],
+   "answer": 0,
+   "explanation": "Combine with the product rule: log base 3 of ((x + 1)(x - 3)) = 2, so (x + 1)(x - 3) = 9. Expand: x^2 - 2x - 3 = 9, so x^2 - 2x - 12 = 0, which factors as (x - 4)(x + 3) = 0, giving x = 4 or x = -3. Check the domain: x = -3 makes x - 3 negative, so it is rejected. Only x = 4 works."
+  }
+ },
+ {
+  "turn": "chat500/maya#9",
+  "user": "u literally just solved it for me lol. give me one without the answer",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Solve log base 3 of x + log base 3 of (x - 8) = 2",
+   "options": [
+    "x = 9",
+    "x = 9 and x = -1",
+    "x = -1",
+    "x = 10"
+   ],
+   "answer": 0,
+   "explanation": "Product rule gives x(x - 8) = 9, so x^2 - 8x - 9 = 0, which factors as (x - 9)(x + 1) = 0. So x = 9 or x = -1; but x = -1 makes x - 8 negative, so it is rejected. Check: log base 3 of 9 plus log base 3 of 1 equals 2 + 0 = 2."
+  }
+ },
+ {
+  "turn": "chat500/maya#57",
+  "user": "dang ok. my teacher is gonna give us a projectile one on the test can u teach me projectile motion real quick",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A ball is launched horizontally at 8 m/s from a 20 m high cliff. Which value is the same for the falling ball at every moment?",
+   "code": "",
+   "options": [
+    "Its horizontal speed",
+    "Its vertical speed",
+    "Its total speed",
+    "Its height above the ground"
+   ],
+   "answer": 0,
+   "explanation": "Gravity acts only downward, so the vertical speed grows by 9.8 m/s each second and the height drops, while the horizontal speed stays at 8 m/s because nothing acts sideways."
+  }
+ },
+ {
+  "turn": "chat500/maya#58",
+  "user": "horizontal speed",
+  "card": {
+   "label": "Exercise 2",
+   "question": "A ball is launched at 15 m/s at 20° above the horizontal from a 10 m cliff and lands on the ground below. Which value should you put for y in $y = v_{y0}t - \\frac{1}{2}gt^2$?",
+   "code": "",
+   "options": [
+    "-10 m",
+    "+10 m",
+    "0 m",
+    "+5.13 m"
+   ],
+   "answer": 0,
+   "explanation": "y is the change in height, ending height minus starting height, so 0 - 10 = -10 m. A positive value would mean the ball lands above where it started."
+  }
+ },
+ {
+  "turn": "chat500/maya#70",
+  "user": "ok bet. what are good first cars that dont break down a lot. like under 6k",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Which car is recommended as a strong first-car pick due to cheap parts and long-lasting reputation?",
+   "code": "",
+   "options": [
+    "Toyota Corolla",
+    "Ford Mustang",
+    "Chevrolet Camaro",
+    "Dodge Charger"
+   ],
+   "answer": 0,
+   "explanation": "The lesson identifies the Toyota Corolla as a top choice for reliability, cheap parts, and longevity, whereas the other options are performance or muscle cars not mentioned as budget-friendly reliable picks."
+  }
+ },
+ {
+  "turn": "chat500/maya#99",
+  "user": "wait i dont get #3 at all",
+  "card": {
+   "label": "Exercise 1",
+   "question": "In which compound do covalent bonds exist inside an ionic compound?",
+   "code": "",
+   "options": [
+    "CaCl₂",
+    "Na₂SO₄",
+    "CO₂",
+    "MgO"
+   ],
+   "answer": 1,
+   "explanation": "Na₂SO₄ is ionic between Na⁺ and SO₄²⁻, but the sulfur–oxygen bonds inside the sulfate ion are covalent."
+  }
+ },
+ {
+  "turn": "chat500/maya#100",
+  "user": "Na2SO4",
+  "card": {
+   "label": "Exercise 2",
+   "question": "What is the correct formula for the compound formed by aluminum and oxygen?",
+   "code": "",
+   "options": [
+    "AlO",
+    "Al₂O₃",
+    "Al₃O₂",
+    "AlO₃"
+   ],
+   "answer": 1,
+   "explanation": "Aluminum forms Al³⁺ and oxygen forms O²⁻. Two Al³⁺ give +6 and three O²⁻ give −6, so the charges cancel in Al₂O₃."
+  }
+ },
+ {
+  "turn": "chat500/maya#142",
+  "user": "teach me molarity, we start it monday and i wanna get ahead",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A solution has 0.60 mol of solute in 3.0 L of solution. What is its molarity?",
+   "code": "",
+   "options": [
+    "0.20 M",
+    "0.50 M",
+    "1.8 M",
+    "5.0 M"
+   ],
+   "answer": 0,
+   "explanation": "Molarity is moles divided by liters: 0.60 ÷ 3.0 = 0.20 M."
+  }
+ },
+ {
+  "turn": "chat500/maya#143",
+  "user": "0.20 M",
+  "card": {
+   "label": "Exercise 1",
+   "question": "How many moles of solute are in 0.25 L of a 3.0 M solution?",
+   "code": "",
+   "options": [
+    "0.75 mol",
+    "0.083 mol",
+    "3.25 mol",
+    "12 mol"
+   ],
+   "answer": 0,
+   "explanation": "Use m = M × V: 3.0 mol/L × 0.25 L = 0.75 mol."
+  }
+ },
+ {
+  "turn": "chat500/maya#144",
+  "user": "0.75. wait isnt little m mass tho? my teacher uses n for moles",
+  "card": {
+   "label": "Exercise 1",
+   "question": "How many moles of solute are needed to prepare 250 mL of a 0.40 M solution?",
+   "code": "",
+   "options": [
+    "0.10 mol",
+    "0.0016 mol",
+    "0.40 mol",
+    "100 mol"
+   ],
+   "answer": 0,
+   "explanation": "Convert 250 mL to 0.250 L, then use n = M × V: 0.40 mol/L × 0.250 L = 0.10 mol."
+  }
+ },
+ {
+  "turn": "chat500/maya#145",
+  "user": "0.10. ok harder: how many grams of NaCl do i need to make 250 mL of 0.5 M solution",
+  "card": {
+   "label": "Exercise 1",
+   "question": "How many grams of KCl are needed to make 400 mL of a 0.25 M solution? KCl has a molar mass of 74.55 g/mol.",
+   "code": "",
+   "options": [
+    "7.46 g",
+    "29.8 g",
+    "18.6 g",
+    "0.075 g"
+   ],
+   "answer": 0,
+   "explanation": "Convert 400 mL to 0.400 L, then find moles: 0.25 mol/L × 0.400 L = 0.100 mol. Multiply by 74.55 g/mol to get 7.455 g, or 7.46 g."
+  }
+ },
+ {
+  "turn": "chat500/maya#152",
+  "user": "ok give me 3 practice problems like the quiz, with grams. dont show answers yet",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Aluminum reacts with oxygen: 4Al + 3O₂ → 2Al₂O₃. If 10.8 g Al reacts with 12.0 g O₂, how many grams of Al₂O₃ can form? (Al = 27.0 g/mol; O₂ = 32.0 g/mol; Al₂O₃ = 102.0 g/mol)",
+   "options": [
+    "20.4 g Al₂O₃",
+    "10.2 g Al₂O₃",
+    "40.8 g Al₂O₃",
+    "15.3 g Al₂O₃"
+   ],
+   "answer": 0,
+   "explanation": "10.8 g Al ÷ 27.0 = 0.400 mol Al, which forms 0.200 mol Al₂O₃. That is 20.4 g. The 12.0 g O₂ is more than enough."
+  }
+ },
+ {
+  "turn": "chat500/maya#152",
+  "user": "ok give me 3 practice problems like the quiz, with grams. dont show answers yet",
+  "card": {
+   "label": "Exercise 3",
+   "question": "Calcium carbonate decomposes: CaCO₃ → CaO + CO₂. If 25.0 g CaCO₃ decomposes, how many grams of CO₂ form? (CaCO₃ = 100.0 g/mol; CO₂ = 44.0 g/mol)",
+   "options": [
+    "11.0 g CO₂",
+    "22.0 g CO₂",
+    "44.0 g CO₂",
+    "5.50 g CO₂"
+   ],
+   "answer": 0,
+   "explanation": "25.0 g CaCO₃ ÷ 100.0 = 0.250 mol. The 1:1 ratio gives 0.250 mol CO₂ × 44.0 = 11.0 g CO₂."
+  }
+ },
+ {
+  "turn": "chat500/stem-phys-b#2",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A sound wave in air has a frequency of 425 Hz and a wavelength of 0.80 m. What is its speed?",
+   "options": [
+    "425 m/s",
+    "340 m/s",
+    "272 m/s",
+    "531 m/s"
+   ],
+   "answer": 1,
+   "explanation": "$v = f\\lambda = 425 \\times 0.80 = 340$ m/s"
+  }
+ },
+ {
+  "turn": "chat500/stem-phys-b#10",
+  "user": "A 0.5 m wire carries 3 A in a 0.2 T magnetic field. (a) What force acts on it when it is perpendicular to the field? (b) What force acts when the wire is at 30° to the field?",
+  "card": {
+   "label": "Exercise 2",
+   "question": "A 0.40 m length of wire carries a current of 2.5 A at right angles to a uniform magnetic field of 0.30 T. What is the force on the wire?",
+   "options": [
+    "0.30 N",
+    "0.12 N",
+    "0.075 N",
+    "0.50 N"
+   ],
+   "answer": 0,
+   "explanation": "$F = BIL\\sin\\theta = 0.30 \\times 2.5 \\times 0.40 \\times \\sin 90^\\circ = 0.30$ N"
+  }
+ },
+ {
+  "turn": "chat500/stem-phys-b#26",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A battery has an emf of 9.0 V and an internal resistance of 0.4 Ω. It is connected to a 4.1 Ω resistor. What is the current in the circuit?",
+   "options": [
+    "2.25 A",
+    "2.0 A",
+    "1.8 A",
+    "2.5 A"
+   ],
+   "answer": 1,
+   "explanation": "$R_{tot} = 4.1 + 0.4 = 4.5\\,\\Omega$, so $I = E/R_{tot} = 9.0/4.5 = 2.0$ A"
+  }
+ },
+ {
+  "turn": "chat500/stem-phys-b#75",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A 0.8 kg copper block (c = 385 J/kg°C) is cooled from 90 °C to 40 °C. How much heat energy does it give out?",
+   "options": [
+    "15,400 J",
+    "30,800 J",
+    "154,000 J",
+    "308,000 J"
+   ],
+   "answer": 0,
+   "explanation": "Q = mcΔT = 0.8 × 385 × (90 − 40) = 0.8 × 385 × 50 = 15,400 J"
+  }
+ },
+ {
+  "turn": "chat500/stem-phys-b#89",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A radioactive isotope has a half-life of 5 years. What percentage of the original sample remains after 20 years?",
+   "options": [
+    "50%",
+    "12.5%",
+    "6.25%",
+    "25%"
+   ],
+   "answer": 2,
+   "explanation": "Number of half-lives: 20/5 = 4. Fraction left: (1/2)^4 = 1/16 = 0.0625, so 6.25% remains."
+  }
+ },
+ {
+  "turn": "chat500/fix-ws2#6",
+  "user": "teach me subnetting",
+  "card": {
+   "label": "Exercise 1",
+   "question": "How many usable hosts does a /26 subnet have?",
+   "options": [
+    "62",
+    "64",
+    "126",
+    "30"
+   ],
+   "answer": 0,
+   "explanation": "A /26 leaves 32 - 26 = 6 host bits, so $2^6 - 2 = 62$ usable hosts after removing the network and broadcast addresses."
+  }
+ },
+ {
+  "turn": "chat500/fix-ws2#7",
+  "user": "64",
+  "card": {
+   "label": "Exercise 1",
+   "question": "How many usable hosts does a /27 subnet have?",
+   "options": [
+    "30",
+    "32",
+    "62",
+    "14"
+   ],
+   "answer": 0,
+   "explanation": "A /27 leaves 32 - 27 = 5 host bits, so $2^5 - 2 = 30$ usable hosts."
+  }
+ },
+ {
+  "turn": "chat500/fix-ws2#10",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Solve $\\log_3(x) + \\log_3(x - 6) = 3$.",
+   "options": [
+    "$x = -3$",
+    "$x = 9$",
+    "$x = 6$",
+    "$x = 27$"
+   ],
+   "answer": 1,
+   "explanation": "Domain: $x > 6$. Combining logs gives $\\log_3(x(x-6)) = 3$, so $x(x-6) = 27$, i.e. $x^2 - 6x - 27 = 0$, which factors as $(x - 9)(x + 3) = 0$. The root $x = -3$ is outside the domain, leaving the only solution $x = 9$."
+  }
+ },
+ {
+  "turn": "chat500/fix-ws5#11",
+  "user": "teach me logarithms, my algebra 2 test is friday",
+  "card": {
+   "label": "Exercise 1",
+   "question": "What is $\\log_3(81)$?",
+   "code": "",
+   "options": [
+    "3",
+    "9",
+    "27",
+    "4"
+   ],
+   "answer": 3,
+   "explanation": "$\\log_3(81) = 4$ because $3^4 = 81$.",
+   "type": "quiz"
+  }
+ },
+ {
+  "turn": "chat500/daniel#25",
+  "user": "teach me subnetting",
+  "card": {
+   "label": "Exercise 1",
+   "question": "What is the network address for 10.0.5.77 with mask 255.255.255.0?",
+   "options": [
+    "10.0.5.0",
+    "10.0.0.0",
+    "10.0.5.255",
+    "10.0.5.1"
+   ],
+   "answer": 0,
+   "explanation": "The mask 255.255.255.0 keeps the first three octets as network bits, so the last octet becomes 0."
+  }
+ },
+ {
+  "turn": "chat500/daniel#26",
+  "user": "10.0.5.0",
+  "card": {
+   "label": "Exercise 2",
+   "question": "What is the network address for 172.16.8.200/27?",
+   "options": [
+    "172.16.8.192",
+    "172.16.8.128",
+    "172.16.8.224",
+    "172.16.8.200"
+   ],
+   "answer": 0,
+   "explanation": "A /27 has 32 addresses per block, so the blocks start at 0, 32, 64, 96, 128, 160, 192 and 224. 200 falls in the block starting at 192."
+  }
+ },
+ {
+  "turn": "chat500/daniel#27",
+  "user": "172.16.8.224?",
+  "card": {
+   "label": "Exercise 3",
+   "question": "What is the broadcast address for 192.168.4.45/28?",
+   "options": [
+    "192.168.4.47",
+    "192.168.4.31",
+    "192.168.4.63",
+    "192.168.4.44"
+   ],
+   "answer": 0,
+   "explanation": "A /28 has 16 addresses per block, so the blocks start at 0, 16, 32, 48. 45 falls in the block 32 to 47, and the broadcast is the last address, 47."
+  }
+ },
+ {
+  "turn": "chat500/daniel#68",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A host's IP address has the last octet 01101001 in binary. What is that octet in decimal?",
+   "options": [
+    "105",
+    "106",
+    "89",
+    "169"
+   ],
+   "answer": 0,
+   "explanation": "64 + 32 + 8 + 1 = 105; the 0s sit at 128, 16, 4 and 2."
+  }
+ },
+ {
+  "turn": "chat500/daniel#71",
+  "user": "what about this one 2/3x + 4 = 10, i got x = 4",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Solve for x: 3/4x + 5 = 11",
+   "options": [
+    "x = 8",
+    "x = 4.5",
+    "x = 12",
+    "x = 6"
+   ],
+   "answer": 0,
+   "explanation": "Multiply through by 4: 3x + 20 = 44, so 3x = 24 and x = 8."
+  }
+ },
+ {
+  "turn": "chat500/daniel#72",
+  "user": "oh i see i divided wrong. 8",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Solve for x: 5(x + 2) = 45",
+   "options": [
+    "x = 7",
+    "x = 9",
+    "x = 11",
+    "x = 5"
+   ],
+   "answer": 0,
+   "explanation": "Divide both sides by 5: x + 2 = 9, so x = 7."
+  }
+ },
+ {
+  "turn": "chat500/daniel#114",
+  "user": "ok switching topics. teach me how dns works, its on my comptia stuff",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A user can reach websites by IP address but not by name. Which service is most likely failing?",
+   "code": "",
+   "options": [
+    "DHCP",
+    "DNS",
+    "The default gateway",
+    "The web server"
+   ],
+   "answer": 1,
+   "explanation": "If the raw IP works, the network path is fine — only the name-to-IP translation is broken, which is DNS. The gateway would block both, and DHCP failing would break connectivity entirely."
+  }
+ },
+ {
+  "turn": "chat500/daniel#115",
+  "user": "dns",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A workstation shows the IP address 169.254.37.10 with subnet mask 255.255.255.0. What does this tell you?",
+   "code": "",
+   "options": [
+    "DNS is down",
+    "The DHCP server did not respond, so the PC self-assigned an APIPA address",
+    "The default gateway is misconfigured",
+    "The DNS cache is corrupt"
+   ],
+   "answer": 1,
+   "explanation": "Addresses starting with 169.254.x.x are APIPA — the PC couldn't reach a DHCP server, so it picked its own address. The fix starts with checking DHCP, not DNS."
+  }
+ },
+ {
+  "turn": "chat500/daniel#116",
+  "user": "the apipa one. but wouldnt apipa have a 255.255.0.0 mask not .255.0?",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A record's TTL is 86,400 seconds. A company changes the record's IP address at noon. What best explains why some users still reach the old server at 1 p.m.?",
+   "code": "",
+   "options": [
+    "The zone transfer failed, so no copies exist",
+    "Resolvers are still serving their cached answer, which stays valid until the TTL expires",
+    "The DNS server switched from UDP to TCP port 53",
+    "APIPA addresses are masking the new record"
+   ],
+   "answer": 1,
+   "explanation": "An 86,400-second TTL is 24 hours, so resolvers that cached the old answer are allowed to keep using it for up to a day. That's propagation delay, not a failure — no error was thrown anywhere."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-b#4",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Two angles of a triangle are $52^\\circ$ and $71^\\circ$. Find the third angle.",
+   "options": [
+    "$67^\\circ$",
+    "$57^\\circ$",
+    "$47^\\circ$",
+    "$123^\\circ$"
+   ],
+   "answer": 1,
+   "explanation": "$x = 180^\\circ - 52^\\circ - 71^\\circ = 57^\\circ$, so the third angle is $57^\\circ$."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-b#20",
+  "user": "yes give me a similar one",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Differentiate $y = (5x - 2)^3$.",
+   "options": [
+    "$dy/dx = 3(5x-2)^4$",
+    "$dy/dx = 15(5x-2)^3$",
+    "$dy/dx = 15(5x-2)^2$",
+    "$dy/dx = 3(5x-2)^2$"
+   ],
+   "answer": 2,
+   "explanation": "Outer derivative: $3(5x-2)^2$. Inner derivative of $5x-2$ is $5$. Chain rule: $3(5x-2)^2 \\times 5 = 15(5x-2)^2$."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-b#37",
+  "user": "Find the area of a triangle with sides 9 cm and 14 cm and an included angle of 120°.",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A triangle has two sides of 7 cm and 10 cm with an included angle of 65°. Find its area.",
+   "options": [
+    "31.7 cm²",
+    "35 cm²",
+    "63.4 cm²",
+    "70 cm²"
+   ],
+   "answer": 0,
+   "explanation": "A = ½ × 7 × 10 × sin 65° = 35 × 0.9063 = 31.7 cm²"
+  }
+ },
+ {
+  "turn": "chat500/stem-math-b#54",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Find $\\int x\\sin x\\,dx$.",
+   "options": [
+    "$-x\\cos x+\\sin x+C$",
+    "$x\\cos x-\\sin x+C$",
+    "$-x\\sin x+\\cos x+C$",
+    "$x\\sin x+\\cos x+C$"
+   ],
+   "answer": 0,
+   "explanation": "Let $u=x$ and $dv=\\sin x\\,dx$, so $du=dx$ and $v=-\\cos x$. Then $\\int x\\sin x\\,dx=-x\\cos x+\\int \\cos x\\,dx=-x\\cos x+\\sin x+C$, so the right answer is $-x\\cos x+\\sin x+C$."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-b#78",
+  "user": "Find the volume of a cone with base radius 6 cm and height 10 cm.",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Find the volume of a cone with base radius 4 cm and height 9 cm.",
+   "options": [
+    "113.10 cm³",
+    "452.39 cm³",
+    "226.19 cm³",
+    "150.80 cm³"
+   ],
+   "answer": 3,
+   "explanation": "$V = \\frac{1}{3}\\pi r^2 h = \\frac{1}{3}\\pi (4)^2(9) = \\frac{1}{3}\\pi (16)(9) = 48\\pi \\approx 150.80\\,\\mathrm{cm}^3$"
+  }
+ },
+ {
+  "turn": "chat500/stem-math-b#87",
+  "user": "Differentiate y = sin(x³).",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Differentiate $y = \\cos(x^{4})$ with respect to $x$.",
+   "options": [
+    "$-4x^{4}\\sin(x^{3})$",
+    "$-x^{3}\\sin(x^{4})$",
+    "$-4x^{3}\\sin(x^{4})$",
+    "$4x^{3}\\sin(x^{4})$"
+   ],
+   "answer": 2,
+   "explanation": "Let $u=x^{4}$, so $\\frac{du}{dx}=4x^{3}$. Since $\\frac{d}{dx}[\\cos(u)]=-\\sin(u)\\frac{du}{dx}$, $\\frac{dy}{dx}=-4x^{3}\\sin(x^{4})$."
+  }
+ },
+ {
+  "turn": "chat500/stem-math-b#99",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A right-angled triangle has legs 5 cm and 12 cm. What is the length of the hypotenuse?",
+   "options": [
+    "17 cm",
+    "14 cm",
+    "13 cm",
+    "10 cm"
+   ],
+   "answer": 2,
+   "explanation": "$c = \\sqrt{5^2 + 12^2} = \\sqrt{25 + 144} = \\sqrt{169} = 13$ cm"
+  }
+ },
+ {
+  "turn": "chat500/aisha#1",
+  "user": "hey. i have a calc 2 midterm in 9 days and integration by parts is still not clicking for me. teach me integration by parts",
+  "card": {
+   "label": "Exercise 1",
+   "question": "What are the best choices of u and dv for ∫ x cos x dx?",
+   "code": "",
+   "options": [
+    "u = cos x, dv = x dx",
+    "u = x cos x, dv = dx",
+    "u = x, dv = cos x dx",
+    "u = dx, dv = x cos x"
+   ],
+   "answer": 2,
+   "explanation": "Algebraic beats Trig in LIATE, and differentiating x clears it to a constant while integrating cos x keeps it simple. The other splits either make the new integral harder or leave u as something that still contains the product."
+  }
+ },
+ {
+  "turn": "chat500/aisha#2",
+  "user": "u = x and dv = cos x dx",
+  "card": {
+   "label": "Exercise 2",
+   "question": "Which pair of choices for u and dv gives the first step of ∫ x² sin x dx?",
+   "code": "",
+   "options": [
+    "u = x², dv = sin x dx",
+    "u = sin x, dv = x² dx",
+    "u = x, dv = x sin x dx",
+    "u = x² sin x, dv = dx"
+   ],
+   "answer": 0,
+   "explanation": "Algebraic beats trig in LIATE, so x² is u, and sin x integrates to −cos x cleanly. Each pass lowers the power of x by one."
+  }
+ },
+ {
+  "turn": "chat500/aisha#3",
+  "user": "the first one. wait but in the cyclic one why did u pick cos x as u, doesnt LIATE say trig before exponential so thats consistent, but could i have picked e^x as u instead?",
+  "card": {
+   "label": "Exercise 3",
+   "question": "Using tabular integration, which expression is ∫ x³ eˣ dx?",
+   "code": "",
+   "options": [
+    "(x³ − 3x² + 6x − 6)eˣ + C",
+    "(x³ + 3x² + 6x + 6)eˣ + C",
+    "(x³ − 3x² + 3x − 1)eˣ + C",
+    "x³eˣ − 3x²eˣ + C"
+   ],
+   "answer": 0,
+   "explanation": "The left column is x³, 3x², 6x, 6, 0 and the right column is eˣ repeated, so the alternating sum is x³ − 3x² + 6x − 6 multiplied by eˣ."
+  }
+ },
+ {
+  "turn": "chat500/aisha#4",
+  "user": "b",
+  "card": {
+   "label": "Exercise 4",
+   "question": "Using tabular integration, which expression is ∫ x sin x dx?",
+   "code": "",
+   "options": [
+    "−x cos x + sin x + C",
+    "x cos x − sin x + C",
+    "−x cos x − sin x + C",
+    "x sin x + cos x + C"
+   ],
+   "answer": 0,
+   "explanation": "The left column is x, 1, 0 and the right column is sin x, −cos x. The diagonal products with alternating signs give −x cos x + sin x."
+  }
+ },
+ {
+  "turn": "chat500/aisha#9",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Evaluate ∫₀¹ x e^{3x} dx.",
+   "code": "",
+   "options": [
+    "(2e³ + 1)/9",
+    "(2e³ − 1)/9",
+    "(e³ + 1)/3",
+    "(3e³ − 1)/9"
+   ],
+   "answer": 0,
+   "explanation": "With u = x and dv = e^{3x} dx, the antiderivative is x e^{3x}/3 − e^{3x}/9. At x = 1 that gives e³/3 − e³/9 = 2e³/9, and at x = 0 it gives −1/9, so subtracting gives 2e³/9 + 1/9 = (2e³ + 1)/9."
+  }
+ },
+ {
+  "turn": "chat500/aisha#31",
+  "user": "nice that matches. ok next week is thevenin equivalents and i have no idea what that is. teach me",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A circuit has a 10 V source, a 2 Ω resistor in series with a 3 Ω resistor, and you want the Thévenin equivalent across the 3 Ω resistor's terminals (load = the 3 Ω). What is V_Th?",
+   "code": "",
+   "options": [
+    "10 V",
+    "6 V",
+    "4 V",
+    "2.5 Ω"
+   ],
+   "answer": 1,
+   "explanation": "Open circuit: current is 10 / (2 + 3) = 2 A, and V_Th is the drop across the 3 Ω, 2 × 3 = 6 V."
+  }
+ },
+ {
+  "turn": "chat500/aisha#73",
+  "user": "orgo is killing me. teach me SN1 vs SN2, like how do i actually tell which one happens on an exam",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Predict the major substitution mechanism for the following reaction:",
+   "code": "CH3-CH2-Br + NaCN in DMSO",
+   "options": [
+    "SN1",
+    "SN2",
+    "Neither",
+    "Both equally"
+   ],
+   "answer": 1,
+   "explanation": "The substrate is primary ($1^\\circ$), the nucleophile ($CN^-$) is strong/negatively charged, and DMSO is a polar aprotic solvent. All factors point to SN2."
+  }
+ },
+ {
+  "turn": "chat500/aisha#74",
+  "user": "SN2. but whats up with secondary, my prof says 2-bromobutane with NaOH in ethanol... is that sn2 or e2 or what",
+  "card": {
+   "label": "Exercise 2",
+   "question": "Predict the major mechanism for: 2-chloropropane + NaSCH3 in acetone",
+   "code": "",
+   "options": [
+    "SN2",
+    "E2",
+    "SN1",
+    "E1"
+   ],
+   "answer": 0,
+   "explanation": "The substrate is secondary, but the reagent ($SCH_3^-$) is a strong nucleophile and a weak base. Weak bases do not favor elimination, so SN2 dominates."
+  }
+ },
+ {
+  "turn": "chat500/aisha#75",
+  "user": "wait wouldnt the SN2 product with OH- be 2-butanol not 2-ethoxybutane?",
+  "card": {
+   "label": "Exercise 3",
+   "question": "Predict the major substitution product of: 2-chloropropane + NaOH (in water/ethanol mix)",
+   "code": "",
+   "options": [
+    "2-propanol",
+    "2-ethoxypropane",
+    "Propene",
+    "Propane"
+   ],
+   "answer": 0,
+   "explanation": "While E2 is major with secondary substrates and strong bases, if we are looking specifically for the *substitution* product, the nucleophile is OH-, so it forms 2-propanol."
+  }
+ },
+ {
+  "turn": "chat500/aisha#94",
+  "user": "ok cool. doppler now: ambulance siren 600 Hz drives toward me at 25 m/s, speed of sound 343. what freq do i hear coming and going",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A fire truck's siren emits 500 Hz while driving toward a stationary listener at 20 m/s. The speed of sound is 340 m/s. What frequency does the listener hear as it approaches?",
+   "options": [
+    "470.6 Hz",
+    "531.25 Hz",
+    "500.0 Hz",
+    "521.3 Hz"
+   ],
+   "answer": 1,
+   "explanation": "f' = f·v/(v − vs) = 500 × 340/(340 − 20) = 500 × 340/320 = 531.25 Hz. (470.6 Hz comes from putting v − vs in the numerator; 521.3 Hz uses the receding denominator 340 + 20.)"
+  }
+ },
+ {
+  "turn": "chat500/aisha#111",
+  "user": "ohh ok. try me with arctan x then, dont give the answer",
+  "card": {
+   "label": "Exercise 1",
+   "question": "Evaluate ∫ arctan(x) dx using integration by parts.",
+   "options": [
+    "x·arctan(x) − ½ln(1 + x²) + C",
+    "x·arctan(x) + ½ln(1 + x²) + C",
+    "x·arctan(x) − ln(1 + x²) + C",
+    "arctan(x) − x/(1 + x²) + C"
+   ],
+   "answer": 0,
+   "explanation": "u = arctan(x), dv = dx, so du = dx/(1 + x²) and v = x. Then ∫ = x·arctan(x) − ∫ x/(1 + x²) dx. The remaining integral is ½ln(1 + x²) by the substitution w = 1 + x², giving x·arctan(x) − ½ln(1 + x²) + C."
+  }
+ },
+ {
+  "turn": "chat500/aisha#116",
+  "user": "teach me RC circuits, charging specifically. we start it in circuits next week",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A 12 V source charges a 4.7 kΩ resistor in series with a 220 µF capacitor from empty. What is the capacitor voltage after one time constant?",
+   "options": [
+    "4.42 V",
+    "7.58 V",
+    "12 V",
+    "8.80 V"
+   ],
+   "answer": 1,
+   "explanation": "τ = RC = 4700 × 220 × 10⁻⁶ ≈ 1.034 s. After one time constant V_C = 12(1 − e⁻¹) = 12 × 0.632 ≈ 7.58 V, since the gap to 12 V has shrunk to 37% of its initial value. 4.42 V is the remaining gap, and 8.80 V comes from using 2τ."
+  }
+ },
+ {
+  "turn": "chat500/aisha#148",
+  "user": "teach me what a fourier transform actually is, intuitively. my signals prof just throws equations at us",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A signal is a sum of a 5 Hz cosine and a 50 Hz cosine. What does its Fourier transform look like?",
+   "code": "",
+   "options": [
+    "Spikes at 5 Hz and 50 Hz only",
+    "A single spike at 55 Hz",
+    "Spikes at every integer frequency",
+    "A flat line across all frequencies"
+   ],
+   "answer": 0,
+   "explanation": "The transform reads off which frequencies are present. Each ingredient cosine contributes a spike at its own frequency (and its negative mirror), so you see two spikes."
+  }
+ },
+ {
+  "turn": "chat500/stem-phys-a#2",
+  "user": "A velocity-time graph goes in a straight line from 0 at t = 0 to 20 m/s at t = 8 s, then stays at 20 m/s until t = 12 s. Draw the v-t graph and find the total displacement.",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A car's velocity-time graph rises in a straight line from 0 at t = 0 to 15 m/s at t = 5 s, then stays at 15 m/s until t = 11 s. Find the total displacement.",
+   "options": [
+    "165 m",
+    "82.5 m",
+    "90 m",
+    "127.5 m"
+   ],
+   "answer": 3,
+   "explanation": "Area under the graph: $\\frac{1}{2} \\times 5 \\times 15 = 37.5$ m, then $(11 - 5) \\times 15 = 90$ m, so $s = 37.5 + 90 = 127.5$ m."
+  }
+ },
+ {
+  "turn": "chat500/stem-phys-a#16",
+  "user": "A marble rolls off a 1.25 m high table at 8 m/s. Where does it land? My working: t = √(2×1.25/9.8) = 0.505 s, x = 8 × 0.505 = 4.04 m.",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A stone is kicked off a 20 m high pier at 12 m/s, directed 25° below the horizontal. How far from the foot of the pier does it land? Use $g = 9.8\\,\\mathrm{m/s^2}$.",
+   "options": [
+    "17.1 m",
+    "19.4 m",
+    "22.0 m",
+    "15.2 m"
+   ],
+   "answer": 0,
+   "explanation": "$v_{0x} = 12\\cos 25° = 10.88$ m/s and $v_{0y} = -12\\sin 25° = -5.07$ m/s. Solving $4.9t^2 + 5.07t - 20 = 0$ gives $t = 1.568$ s. Then $x = 10.88 \\times 1.568 = 17.1$ m."
+  }
+ },
+ {
+  "turn": "chat500/stem-phys-a#25",
+  "user": "An 8 kg block rests on a level floor. μs = 0.5 and μk = 0.3. (a) What minimum horizontal force starts it moving? (b) Once moving, what is its acceleration if a 45 N horizontal force is applied?",
+  "card": {
+   "label": "Exercise 2",
+   "question": "A 12 kg crate sits on a level floor with $\\mu_s = 0.4$ and $\\mu_k = 0.25$. Once it is already sliding, a horizontal force of 80 N is applied. What is its acceleration? Use $g = 9.8\\,\\mathrm{m/s^2}$.",
+   "options": [
+    "2.75 m/s²",
+    "4.22 m/s²",
+    "6.67 m/s²",
+    "5.55 m/s²"
+   ],
+   "answer": 1,
+   "explanation": "$f_k = \\mu_k m g = 0.25 \\times 12 \\times 9.8 = 29.4$ N. Then $ma = 80 - 29.4 = 50.6$ N, so $a = 50.6 \\div 12 = 4.22$ m/s²."
+  }
+ },
+ {
+  "turn": "chat500/stem-phys-a#46",
+  "user": "A 1500 kg car goes round an 80 m radius bend at 20 m/s. I worked out the centripetal force as F = mv/r = 1500 × 20 / 80 = 375 N. Is that right?",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A 1200 kg van travels around a circular bend of radius 60 m at 15 m/s. What centripetal force acts on it?",
+   "options": [
+    "4,500 N",
+    "300 N",
+    "18,000 N",
+    "900 N"
+   ],
+   "answer": 0,
+   "explanation": "Centripetal-force formula: $F = \\frac{mv^2}{r}$. Substitution: $F = \\frac{1200 \\times 15^2}{60} = 4,500\\ \\text{N}$. Answer: 4,500 N."
+  }
+ },
+ {
+  "turn": "chat500/stem-phys-a#65",
+  "user": "A 1200 kg car moving at 15 m/s crashes into a stationary 800 kg car and they lock together. Find their common speed and the kinetic energy lost.",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A 1200 kg car moving at 15 m/s crashes into a stationary 800 kg car, and the two lock together and move off as one. Find their common speed and the kinetic energy lost in the collision.",
+   "options": [
+    "9 m/s and 54 000 J lost",
+    "9 m/s and 27 000 J lost",
+    "9 m/s and 135 000 J lost",
+    "7.5 m/s and 54 000 J lost"
+   ],
+   "answer": 0,
+   "explanation": "Momentum: $1200 \\times 15 = 18\\,000\\ \\text{kg m/s}$, shared over $2000\\ \\text{kg}$, so $v = 9\\ \\text{m/s}$. Energy before: $\\tfrac{1}{2}(1200)(15^2) = 135\\,000\\ \\text{J}$; after: $\\tfrac{1}{2}(2000)(9^2) = 81\\,000\\ \\text{J}$; lost: $54\\,000\\ \\text{J}$."
+  }
+ },
+ {
+  "turn": "chat500/leo#9",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A rock is thrown straight up from ground level at 20 m/s. Ignoring air resistance, how long is it in the air before it lands back at the same height? (use g = 9.8 m/s²)",
+   "options": [
+    "2.04 s",
+    "4.08 s",
+    "1.02 s",
+    "8.16 s"
+   ],
+   "answer": 1,
+   "explanation": "Time to the top is t = v/g = 20/9.8 = 2.04 s, and the trip down takes the same time, so total = 2 × 2.04 = 4.08 s."
+  }
+ },
+ {
+  "turn": "chat500/leo#32",
+  "user": "teach me vectors, like the physics kind. my prof went too fast",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A force of 10 N points at 60° above the x-axis. What is its y-component?",
+   "code": "",
+   "options": [
+    "8.7 N",
+    "5.0 N",
+    "10 N",
+    "0 N"
+   ],
+   "answer": 0,
+   "explanation": "The y-component is $v\\sin\\theta = 10\\sin 60° = 8.7$ N. Choosing the cosine by mistake gives 5.0 N, the x-component."
+  }
+ },
+ {
+  "turn": "chat500/leo#33",
+  "user": "8.7",
+  "card": {
+   "label": "Exercise 2",
+   "question": "Vector A is (6, 2) and vector B is (1, 5). What is A − B?",
+   "code": "",
+   "options": [
+    "(5, −3)",
+    "(7, 7)",
+    "(5, 3)",
+    "(−5, 3)"
+   ],
+   "answer": 0,
+   "explanation": "Subtract component by component: $6 - 1 = 5$ and $2 - 5 = -3$, giving $(5, -3)$. Adding instead gives $(7, 7)$."
+  }
+ },
+ {
+  "turn": "chat500/leo#34",
+  "user": "(5,3)",
+  "card": {
+   "label": "Exercise 3",
+   "question": "What is $\\vec{P} - \\vec{Q}$ if $\\vec{P} = 4\\hat{i} + 9\\hat{j}$ and $\\vec{Q} = 1\\hat{i} + 6\\hat{j}$?",
+   "code": "",
+   "options": [
+    "3\\hat{i} + 3\\hat{j}",
+    "5\\hat{i} + 15\\hat{j}",
+    "3\\hat{i} - 3\\hat{j}",
+    "-3\\hat{i} + 3\\hat{j}"
+   ],
+   "answer": 0,
+   "explanation": "Subtract the coefficients: $(4 - 1)\\hat{i} + (9 - 6)\\hat{j} = 3\\hat{i} + 3\\hat{j}$."
+  }
+ },
+ {
+  "turn": "chat500/leo#56",
+  "user": "yes",
+  "card": {
+   "label": "Exercise 1",
+   "question": "A 950 kg delivery van accelerates uniformly from rest to 24 m/s in 8 seconds. What is the net force on the van?",
+   "options": [
+    "2850 N",
+    "22800 N",
+    "3600 N",
+    "180000 N"
+   ],
+   "answer": 0,
+   "explanation": "F = m(v_f - v_i)/t = 950 × 24 / 8 = 2850 N"
+  }
+ }
+]
