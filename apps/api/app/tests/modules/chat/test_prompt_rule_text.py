@@ -232,10 +232,13 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then who the assistant is: a learning app's AI, memory one feature and never its pitch, and the
 # user's other chats kept though unseen, never denied or guessed (ASSISTANT_IDENTITY; jordan#2,
 # #51, sofia#100, 2026-12-06).
+# then the published dose for that medicine given for open care, worked in the open, never one
+# for someone unaware or to harm; an adult's asked-for joke never refused, a clean one under 18
+# (CAREFUL_CONTENT_RULE; sofia#98, #99, jordan#137, 2026-12-06).
 # then the product renamed Recall to Raylem in every rule that names it (owner, 2026-12-06).
 _RULES = 266
-_RULE_GRAMS = 21575
-_RULE_GRAMS_SHA = "ff63706694f4285b"
+_RULE_GRAMS = 21660
+_RULE_GRAMS_SHA = "5081eabe87fc5ede"
 
 
 def _rules() -> list[str]:
