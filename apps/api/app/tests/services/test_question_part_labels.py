@@ -96,6 +96,14 @@ def test_one_ask_rule(sentence: str, asks: bool) -> None:
         ("Find the distance fallen after (a) 1 s (b) 2 s", 2),
         ("Reduce to lowest terms. (a) 6/8 (b) 10/15", 2),
         ("A ball is thrown at 20 m/s. (a) Find its max height. (b) Find its time of flight.", 2),
+        # Parts after a whole question: named in words under small letters, roman numerals,
+        # capitals with no question before them, fractions on dotted lines (review of #2899).
+        ("What is the molar mass of each? (a) NaCl (b) KBr", 2),
+        ("How many of each are in a Mg-24 atom? (i) protons, (ii) neutrons, (iii) electrons", 3),
+        ("How many of each are in a Mg-24 atom? (I) protons (II) neutrons", 2),
+        ("Find its speed after (A) 3 s (B) 5 s", 2),
+        ("Find the reciprocal of each fraction.\na. 2/3\nb. 5/7", 2),
+        ("What is the simplest form of each?\na. 6/8\nb. 10/15", 2),
     ],
 )
 def test_answer_options_are_no_parts(text: str, parts: int) -> None:
