@@ -1233,7 +1233,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 
 ## 11. Navigation & UX
 - ✅ **Drawer** — custom slide-in: the word "Recall" and New chat at the top; To-do and Library
-  in the chat titles' weight; chat history; at the bottom the account with a Free or Pro badge
+  in the chat titles' weight; chat history; at the bottom the account with a Free badge (none on Pro)
   (Free opens the plans page, Pro opens Settings) and a Settings button.
   A cold start shows the chats the account had last time while the list is read again.
 - ✅ **Opening a chat** — the last page shows at once (kept after every finished turn) and Send

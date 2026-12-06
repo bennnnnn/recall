@@ -20,16 +20,15 @@ type Props = {
 
 /**
  * The drawer's bottom bar (the owner's layout, 2026-12-05): the account at the left, its
- * picture, name and plan, which opens the plans page on Free and Settings on Pro; Settings
- * at the right.
+ * picture and name, which opens the plans page on Free and Settings on Pro; Settings at the
+ * right. Only Free wears a badge: it is there to invite the upgrade, so Pro shows none.
  */
 export function DrawerFooter({ styles: s, paddingBottom, onPlans, onSettings }: Props) {
   const { t, i18n } = useTranslation();
   const { user, token } = useAuth();
   const name = getDisplayName(user?.name, t("common.you"), i18n.language);
-  const plan = planOf(user);
-  const planName = t(planNameKey(plan));
-  const free = plan === "free";
+  const free = planOf(user) === "free";
+  const freeName = t(planNameKey("free"));
 
   return (
     <View testID="drawer-footer" style={[s.footer, s.chromeBar, { paddingBottom }]}>
@@ -41,7 +40,7 @@ export function DrawerFooter({ styles: s, paddingBottom, onPlans, onSettings }: 
           else onSettings();
         }}
         accessibilityRole="button"
-        accessibilityLabel={`${name}, ${planName}`}
+        accessibilityLabel={free ? `${name}, ${freeName}` : name}
         accessibilityHint={
           free ? t("upgrade.headline", { plan: t(planNameKey("pro")) }) : t("settings.title")
         }
@@ -50,11 +49,13 @@ export function DrawerFooter({ styles: s, paddingBottom, onPlans, onSettings }: 
         <Text style={s.accountName} numberOfLines={1}>
           {name}
         </Text>
-        <View testID="drawer-plan-badge" style={[s.planBadge, free ? s.planBadgeFree : s.planBadgePro]}>
-          <Text style={[s.planBadgeText, free ? s.planBadgeTextFree : s.planBadgeTextPro]} numberOfLines={1}>
-            {planName}
-          </Text>
-        </View>
+        {free ? (
+          <View testID="drawer-plan-badge" style={[s.planBadge, s.planBadgeFree]}>
+            <Text style={[s.planBadgeText, s.planBadgeTextFree]} numberOfLines={1}>
+              {freeName}
+            </Text>
+          </View>
+        ) : null}
       </Pressable>
       <HeaderButton
         variant="plain"

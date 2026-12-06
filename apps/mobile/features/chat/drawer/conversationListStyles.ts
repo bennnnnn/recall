@@ -120,10 +120,8 @@ export function makeConversationListStyles(theme: Theme) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
     },
-    planBadgePro: { backgroundColor: theme.primary },
     planBadgeText: { ...Type.micro },
     planBadgeTextFree: { color: theme.textSecondary },
-    planBadgeTextPro: { color: theme.onPrimary },
     newChatBtn: {
       width: Space.minTouch,
       height: Space.minTouch,

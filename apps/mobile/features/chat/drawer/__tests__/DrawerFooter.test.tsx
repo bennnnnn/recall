@@ -40,13 +40,15 @@ it("shows the account with a Free badge on Free, and opens the plans page", asyn
   expect(props.onSettings).not.toHaveBeenCalled();
 });
 
-it("shows a Pro badge on Pro, and opens Settings", async () => {
+// Only Free wears a badge: it invites the upgrade, so Pro shows none (owner, 2026-12-05).
+it("shows no badge on Pro, and opens Settings", async () => {
   mockUser = { ...mockUser, plan: "pro" };
   const view = await render(<DrawerFooter {...props} />);
 
-  expect(view.getByText("plans.pro")).toBeTruthy();
+  expect(view.queryByTestId("drawer-plan-badge")).toBeNull();
+  expect(view.queryByText("plans.pro")).toBeNull();
   expect(view.queryByText("plans.free")).toBeNull();
-  await fireEvent.press(view.getByRole("button", { name: "Bini Recall, plans.pro" }));
+  await fireEvent.press(view.getByRole("button", { name: "Bini Recall" }));
   expect(props.onSettings).toHaveBeenCalledTimes(1);
   expect(props.onPlans).not.toHaveBeenCalled();
 });
@@ -67,11 +69,10 @@ it.each(["free", "pro"])("opens Settings from the gear at the right on %s", asyn
 });
 
 // The badge is read in both schemes and with every accent the user may pick.
-it.each(SCHEME_ACCENTS)("draws both badges at AA contrast (%s, %s)", (scheme, accent) => {
+it.each(SCHEME_ACCENTS)("draws the Free badge at AA contrast (%s, %s)", (scheme, accent) => {
   const s = makeConversationListStyles(themeFor(scheme, accent));
   const free = contrastRatio(String(s.planBadgeTextFree.color), String(s.planBadgeFree.backgroundColor));
-  const pro = contrastRatio(String(s.planBadgeTextPro.color), String(s.planBadgePro.backgroundColor));
-  expect(Math.min(free, pro)).toBeGreaterThanOrEqual(AA);
+  expect(free).toBeGreaterThanOrEqual(AA);
 });
 
 it("rests on the home indicator as a solid bar", async () => {
