@@ -12,7 +12,7 @@ a check mark or brackets on the verb ("✅ Verified.", "(verified)") and a "Veri
 its result was checked with no checker named ("The solution is verified by substitution:",
 "I've verified the answer:", "x = 6, which I verified.", "x = 6 is verified.", "x = 6 —
 confirmed.", "Double-checked: x = 6"). Only the claim goes, never the value beside it
-("Recall's solver confirmed x = 42." keeps "x = 42."), and a claim's words go only when what
+("Raylem's solver confirmed x = 42." keeps "x = 42."), and a claim's words go only when what
 is left still states a result.
 
 What a tool does is no claim ("SymPy checks equality with simplify", "The server validates
@@ -36,14 +36,14 @@ _CLAIM_VERB = r"(?:verified|checked|confirmed|validated|(?:double|cross)[- ]?che
 # ("Your order was confirmed by the app") nor a checker with no maths in its name ("The
 # checker validates each move").
 _SOLVER = (
-    r"(?:sym\s*py|rdkit|pubchem|recall['\u2019]s\s+(?:\w+\s+)?(?:solver|engine|checker)|"
+    r"(?:sym\s*py|rdkit|pubchem|raylem['\u2019]s\s+(?:\w+\s+)?(?:solver|engine|checker)|"
     r"(?:the|a|our|my)\s+(?:(?:symbolic|math|maths|algebra)\s+)*solver|"
     r"(?:the|a|our|my)\s+(?:(?:symbolic|math|maths|algebra)\s+)+(?:engine|checker)|"
     r"symbolic\s+(?:math|maths|algebra)|(?:a|the)\s+computer\s+algebra\s+system|(?:a|the)\s+cas|"
     r"the\s+server)"
 )
-# A checker after the verb's "by": Recall itself too ("Checked by Recall").
-_AGENT = rf"(?:{_SOLVER}|recall)"
+# A checker after the verb's "by": Raylem itself too ("Checked by Raylem").
+_AGENT = rf"(?:{_SOLVER}|raylem)"
 _BY = r"(?:with|by|using|via|in|through)"
 _BE = r"(?:was|is|were|are|has[ \t]+been|have[ \t]+been|had[ \t]+been|['\u2019]s[ \t]+been)"
 _RESULT_NOUN = r"(?:results?|answers?|solutions?|values?|roots?)"
@@ -73,7 +73,7 @@ _CLAIM_SPANS = tuple(
         # "(,) verified with SymPy", "as confirmed by the solver", "checked this with SymPy"
         rf"(?:[ \t]*[,\u2014\u2013][ \t]*|[ \t]+-[ \t]+|[ \t]*)(?:as[ \t]+|and[ \t]+)?{_CLAIM_VERB}"
         rf"[ \t]+(?:(?:[\w'\u2019]+[ \t]+){{1,2}}(?={_BY}[ \t]+{_SOLVER}))?{_BY}[ \t]+{_AGENT}\b",
-        # "Recall's solver confirmed (that)", "SymPy-verified", "— SymPy agrees"
+        # "Raylem's solver confirmed (that)", "SymPy-verified", "— SymPy agrees"
         rf"(?:[ \t]*[\u2014\u2013-][ \t]*)?\b{_SOLVER}[ \t-]+(?:(?:has|have|also|just)[ \t]+){{0,2}}"
         r"(?:verified|confirmed|checked|validated|agrees|agreed)(?:[ \t]+that)?\b",
         # "I ran it through SymPy (and got)", before its value or nothing more

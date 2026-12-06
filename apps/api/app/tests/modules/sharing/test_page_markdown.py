@@ -113,7 +113,7 @@ def test_maths_goes_to_katex_escaped_and_prices_stay_text() -> None:
 def test_cards_the_page_cannot_draw_point_to_the_app() -> None:
     for lang in ("chart", "graph", "simulation", "geometry", "molecule3d", "calculator", "quiz"):
         rendered = _render(f'```{lang}\n{{"secret": "value"}}\n```')
-        assert rendered == '<div class="in-app">Open in Recall to see this</div>'
+        assert rendered == '<div class="in-app">Open in Raylem to see this</div>'
 
 
 def test_answer_card_shows_its_value_without_headers() -> None:

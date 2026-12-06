@@ -80,7 +80,7 @@ _MEMORY_NOT_TODOS = (
 def _memory_command_note(command: MemoryCommand) -> str:
     asked, does, confirm = _MEMORY_COMMAND_DOES[command]
     note = (
-        f"After your reply, Recall {does}: {asked}. Their memory is in Settings → "
+        f"After your reply, Raylem {does}: {asked}. Their memory is in Settings → "
         f"Memory. Say in a few words that {confirm}. Never say you can't change their memory "
         "from this chat."
     )
@@ -96,7 +96,7 @@ MEMORY_COMMAND_NOTES: dict[MemoryCommand, str] = {
 _FACTS_SHOWN = 5
 _FACT_CHARS = 200
 MEMORY_REMOVED_NOTE = (
-    "Recall has just deleted these saved facts, as this message asked: {facts}. Say in a "
+    "Raylem has just deleted these saved facts, as this message asked: {facts}. Say in a "
     "few words that you've forgotten it. Never say you can't change their memory from "
     "this chat."
 )
@@ -116,7 +116,7 @@ MEMORY_STOP_MENTIONING_NOTHING_NOTE = (
     "you deleted anything."
 )
 MEMORY_CHANGE_UNAVAILABLE_NOTE = (
-    "Recall couldn't change their saved memory just now, as asked. Say so in a few words, "
+    "Raylem couldn't change their saved memory just now, as asked. Say so in a few words, "
     "and that they can do it in Settings → Memory; never say it was forgotten or changed."
 )
 MEMORY_FULL_NOTE = (

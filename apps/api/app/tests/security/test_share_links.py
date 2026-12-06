@@ -203,7 +203,7 @@ async def test_app_link_files_are_served_only_when_configured(
     links = await c.get("/.well-known/assetlinks.json")
 
     assert aasa.status_code == 200 and aasa.headers["content-type"] == "application/json"
-    assert aasa.json()["applinks"]["details"][0]["appIDs"] == ["TEAM123.com.recall.app"]
+    assert aasa.json()["applinks"]["details"][0]["appIDs"] == ["TEAM123.com.raylem.app"]
     assert links.json()[0]["target"]["sha256_cert_fingerprints"] == ["AA:BB"]
 
 

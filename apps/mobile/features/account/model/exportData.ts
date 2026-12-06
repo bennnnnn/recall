@@ -10,7 +10,7 @@ import { newAccountFile } from "@/lib/accountFiles";
 import { localDayKey } from "@/lib/datetime/dayKey";
 import { shareLocalFile } from "@/lib/share/file";
 
-const EXPORT_TITLE = "recall-export.json";
+const EXPORT_TITLE = "raylem-export.json";
 
 /** Pretty-print compact export JSON for sharing when the payload is small enough. */
 export function formatExportJsonForShare(raw: string): string {

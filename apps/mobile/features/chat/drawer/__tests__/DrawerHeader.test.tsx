@@ -17,8 +17,8 @@ const props = {
 
 beforeEach(() => jest.clearAllMocks());
 
-// The owner's layout (2026-12-05): the word "Recall" at the top left, New chat at the top right.
-it("shows the word Recall and a New chat button that starts a new chat", async () => {
+// The owner's layout (2026-12-05): the word "Raylem" at the top left, New chat at the top right.
+it("shows the word Raylem and a New chat button that starts a new chat", async () => {
   const view = await render(<DrawerHeader {...props} />);
 
   expect(view.getByRole("header", { name: "app.name" })).toBeTruthy();

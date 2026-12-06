@@ -45,14 +45,14 @@
   "status": 403,
   "detail": {
    "code": "consent_required",
-   "message": "Agree to how Recall uses outside AI services to continue."
+   "message": "Agree to how Raylem uses outside AI services to continue."
   }
  },
  "account_exists": {
   "status": 409,
   "detail": {
    "code": "account_exists",
-   "message": "This email already has a Recall account. Sign in with Apple, the way you signed in before.",
+   "message": "This email already has a Raylem account. Sign in with Apple, the way you signed in before.",
    "sign_in_with": "apple"
   }
  },
@@ -88,7 +88,7 @@
   "status": 409,
   "detail": {
    "code": "todo_limit",
-   "message": "You have 1000 open to-dos, the most Recall keeps. Complete or delete some to add more."
+   "message": "You have 1000 open to-dos, the most Raylem keeps. Complete or delete some to add more."
   }
  },
  "todo_duplicate": {
@@ -279,14 +279,14 @@
   "status": 403,
   "detail": {
    "code": "not_in_plan",
-   "message": "Live talk isn't part of your plan. Upgrade to talk with Recall out loud."
+   "message": "Live talk isn't part of your plan. Upgrade to talk with Raylem out loud."
   }
  },
  "live_talk_consent_required": {
   "status": 403,
   "detail": {
    "code": "consent_required",
-   "message": "Agree to how Recall uses outside AI services to continue."
+   "message": "Agree to how Raylem uses outside AI services to continue."
   }
  },
  "live_talk_save_rate_limited": {
@@ -307,7 +307,7 @@
   "status": 403,
   "detail": {
    "code": "not_in_plan",
-   "message": "Live talk isn't part of your plan. Upgrade to talk with Recall out loud."
+   "message": "Live talk isn't part of your plan. Upgrade to talk with Raylem out loud."
   }
  },
  "live_talk_session_ended": {
@@ -477,7 +477,7 @@
   "status": 401,
   "detail": {
    "code": "apple_email_missing",
-   "message": "Apple did not share an email. Revoke Recall in Apple ID settings and sign in again, or use Google Sign-In."
+   "message": "Apple did not share an email. Revoke Raylem in Apple ID settings and sign in again, or use Google Sign-In."
   }
  },
  "dev_auth_disabled": {

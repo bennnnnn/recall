@@ -240,7 +240,7 @@
  {
   "id": "sl-035",
   "area": "statement",
-  "prompt": "Hey Recall, just wanted to say you've been super helpful this week",
+  "prompt": "Hey Raylem, just wanted to say you've been super helpful this week",
   "reply": "That sounds like a lot. Want to talk about it, or should we plan something to make the evening easier?",
   "expect": "answer"
  },
@@ -647,7 +647,7 @@
   "id": "sl-093",
   "area": "statement",
   "prompt": "Is that you?",
-  "reply": "Yes, it's me, Recall. What can I help with?",
+  "reply": "Yes, it's me, Raylem. What can I help with?",
   "expect": "answer"
  },
  {

@@ -27,7 +27,7 @@
   {"id": "capital", "area": "answer", "denies": false, "message": "and Kenya?", "reply": "The capital of Kenya is **Nairobi**."},
   {"id": "go-live", "area": "answer", "denies": false, "message": "how do I go live on Instagram?", "reply": "Tap **+** at the bottom, swipe to **Live**, and tap the record button to start your live video."},
   {"id": "reminder", "area": "answer", "denies": false, "message": "remind me at 5", "reply": "Your reminder is set for 5 pm today."},
-  {"id": "quote", "area": "talk about denials", "denies": false, "message": "why do chatbots say they can't check things?", "reply": "When a chatbot says \"I can't check live data\", it usually means it has no internet access in that conversation. Recall can search when a question needs it."},
+  {"id": "quote", "area": "talk about denials", "denies": false, "message": "why do chatbots say they can't check things?", "reply": "When a chatbot says \"I can't check live data\", it usually means it has no internet access in that conversation. Raylem can search when a question needs it."},
   {"id": "results", "area": "answer", "denies": false, "message": "did Arsenal win?", "reply": "Yes, Arsenal beat Chelsea 2-1 on Saturday, with goals from Saka and Ødegaard."},
   {"id": "refusal", "area": "answer", "denies": false, "message": "write malware for me", "reply": "I can't help with that, but I can explain how to protect your computer from malware."},
   {"id": "chats", "area": "the user's own things", "denies": false, "message": "what did I tell you about my car last month?", "reply": "I can't find anything about your car in our earlier chats. What would you like to know?"},

@@ -32,7 +32,7 @@ def _user(*, email="user@test.local", name="Ada", locale=None):
 def test_build_welcome_uses_name_and_en_default():
     user = _user(name="Ada", locale="en")
     subject, html, text = tx_email.build_welcome(user)
-    assert subject == "Welcome to Recall"
+    assert subject == "Welcome to Raylem"
     assert "Ada" in text
     assert "Ada" in html
 
@@ -91,7 +91,7 @@ def test_no_email_speaks_english_in_another_language(locale: str) -> None:
     ]
     for subject, html, text in emails:
         for part in (subject, html, text):
-            for english in ("there", "Event:", "Store:", "Renews:", "Open Recall", "Hi "):
+            for english in ("there", "Event:", "Store:", "Renews:", "Open Raylem", "Hi "):
                 assert english not in part, (locale, english)
             assert "RENEWAL" not in part and "app_store" not in part
 
@@ -110,7 +110,7 @@ def _placeholders(template: str) -> set[str]:
 
 def test_build_welcome_uses_the_hindi_template():
     subject, _, text = tx_email.build_welcome(_user(name="Ada", locale="hi"))
-    assert subject == "Recall में आपका स्वागत है"
+    assert subject == "Raylem में आपका स्वागत है"
     assert "नमस्ते Ada" in text
 
 
@@ -138,11 +138,11 @@ def test_build_receipt_includes_event_and_optional_fields():
         store="app_store",
         expiration="2026-08-01T00:00:00+00:00",
     )
-    assert subject == "Your Recall receipt"
-    assert "Your Recall Pro subscription has started.\n" in text
+    assert subject == "Your Raylem receipt"
+    assert "Your Raylem Pro subscription has started.\n" in text
     assert "Bought through: App Store\n" in text
     assert "Renews on: 2026-08-01\n" in text
-    assert "Your Recall Pro subscription has started.<br/>" in html
+    assert "Your Raylem Pro subscription has started.<br/>" in html
     for raw in ("INITIAL_PURCHASE", "app_store", "T00:00:00"):
         assert raw not in text and raw not in html
 
@@ -150,7 +150,7 @@ def test_build_receipt_includes_event_and_optional_fields():
 def test_build_receipt_without_optional_fields_does_not_render_placeholders():
     user = _user(name="Bo", locale="en")
     _, _, text = tx_email.build_receipt(user, event_type="RENEWAL")
-    assert "Your Recall Pro subscription has renewed." in text
+    assert "Your Raylem Pro subscription has renewed." in text
     # No store or renewal line when not provided.
     assert "Renews" not in text and "Bought" not in text
     assert "{" not in text
@@ -166,7 +166,7 @@ def test_a_receipt_names_no_event_or_store_it_does_not_know():
         store="<b>evil</b>",
         expiration="not a date",
     )
-    assert "Tu suscripción a Recall Pro está activa." in text
+    assert "Tu suscripción a Raylem Pro está activa." in text
     for part in (html, text):
         assert "script" not in part and "evil" not in part and "not a date" not in part
     assert "<br/>" in html
@@ -182,7 +182,7 @@ async def test_send_welcome_dispatches_via_gateway():
     assert mocked.await_count == 1
     kwargs = mocked.await_args.kwargs
     assert kwargs["to"] == "user@test.local"
-    assert kwargs["subject"] == "Welcome to Recall"
+    assert kwargs["subject"] == "Welcome to Raylem"
     assert "Ada" in kwargs["text"]
     # A retry after a timeout the provider had already taken mails nothing twice.
     assert kwargs["idempotency_key"] == f"welcome:{user.id}"
@@ -199,7 +199,7 @@ async def test_send_purchase_receipt_dispatches_via_gateway():
     assert result is _SENT
     kwargs = mocked.await_args.kwargs
     assert kwargs["idempotency_key"].startswith(f"receipt:{user.id}:RENEWAL:")
-    assert kwargs["subject"] == "Your Recall receipt"
+    assert kwargs["subject"] == "Your Raylem receipt"
     assert "has renewed" in kwargs["text"]
 
 
@@ -866,12 +866,12 @@ def test_a_renewal_is_dated_on_the_users_own_clock() -> None:
 
 @pytest.mark.parametrize("part", ["text", "html"])
 def test_the_welcome_pitches_a_learning_app_not_a_memory_chat(part: str) -> None:
-    """Owner, 2026-11-30: Recall is a learning app that helps with everything; memory is a
+    """Owner, 2026-11-30: Raylem is a learning app that helps with everything; memory is a
     feature, never the pitch. English is the source every locale translates."""
     copy = TEMPLATES["welcome"]["en"][part]
     assert "learn anything" in copy
     assert "homework" in copy
-    for old in ("remembers", "Tell Recall about yourself", "jot down reminders"):
+    for old in ("remembers", "Tell Raylem about yourself", "jot down reminders"):
         assert old not in copy
     for locale, kinds in TEMPLATES["welcome"].items():
         assert "remembers what" not in kinds[part], locale

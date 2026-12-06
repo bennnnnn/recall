@@ -78,7 +78,7 @@ def litellm_kwargs(
             "extra_headers",
             {
                 "HTTP-Referer": "https://github.com/bennnnnn/recall",
-                "X-Title": "Recall",
+                "X-Title": "Raylem",
             },
         )
         # OpenRouter's default route is price-weighted. The user-visible token

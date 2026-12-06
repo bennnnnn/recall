@@ -61,7 +61,7 @@ IMAGE_SEARCH_LIMIT_EXCEEDED_MESSAGE_PAID = (
 IMAGE_SEARCH_SPEND_CAP_MESSAGE = "Photo lookup is temporarily unavailable. Try again later."
 
 LIVE_TALK_NOT_IN_PLAN_MESSAGE = (
-    "Live talk isn't part of your plan. Upgrade to talk with Recall out loud."
+    "Live talk isn't part of your plan. Upgrade to talk with Raylem out loud."
 )
 LIVE_TALK_MINUTES_USED_MESSAGE = (
     "You've used your live talk minutes. They renew with your plan's next month."
@@ -77,7 +77,7 @@ VOICE_SPEND_CAP_MESSAGE = "Voice is temporarily unavailable. Try again later."
 # and none of the phone's quota phrases ("daily limit", "today's limit"), which it reads
 # as the user's own limit. Free stops first; Pro keeps working to its own hard cap.
 CHAT_SPEND_CAP_MESSAGE = (
-    "Recall is at capacity for today, so new messages are paused. Try again after midnight UTC."
+    "Raylem is at capacity for today, so new messages are paused. Try again after midnight UTC."
 )
 
 # The user's own daily dollar ceiling (every feature together but live talk): their paid work stops,

@@ -2,7 +2,7 @@
 import { redirectSystemPath } from "@/app/+native-intent";
 import { receiveOpenedDocument } from "@/features/attachments/model/openedDocument";
 
-const INBOX_FILE = "file:///private/var/mobile/Containers/Data/Application/APP/tmp/com.recall.app-Inbox/Lease.pdf";
+const INBOX_FILE = "file:///private/var/mobile/Containers/Data/Application/APP/tmp/com.raylem.app-Inbox/Lease.pdf";
 
 const mockPlatform = { OS: "ios" };
 jest.mock("react-native", () => ({
@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 
 it.each([
-  "recall://chat?chatId=chat-1",
+  "raylem://chat?chatId=chat-1",
   "/settings/profile",
   "https://recall.app/share",
   "exp+recall://expo-development-client/?url=http%3A%2F%2F10.0.0.2%3A8081",
@@ -45,7 +45,7 @@ it("keeps Android's content URL off the router; the opened-document module reads
 
 it("never holds a file URL on Android, where one could name Recall's own files", () => {
   mockPlatform.OS = "android";
-  const path = "FILE:///data/user/0/com.recall.app/files/secret.json";
+  const path = "FILE:///data/user/0/com.raylem.app/files/secret.json";
   expect(redirectSystemPath({ path, initial: true })).toBe("/");
   expect(receiveOpenedDocument).not.toHaveBeenCalled();
 });

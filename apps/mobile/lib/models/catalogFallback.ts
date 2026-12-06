@@ -8,7 +8,7 @@ import type { ModelInfo } from "@/lib/api";
 export const MODEL_CATALOG_FALLBACK: ModelInfo[] = [
   {
     id: "free-chat",
-    label: "Recall",
+    label: "Raylem",
     tier: "fast",
     plan_access: "free",
     description: "Everyday chat.",

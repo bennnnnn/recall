@@ -28,7 +28,7 @@ export function makeConversationListStyles(theme: Theme) {
       left: 0,
       right: 0,
       zIndex: 100,
-      // Transparent so the header fade dims titles sliding under "Recall" and New chat,
+      // Transparent so the header fade dims titles sliding under "Raylem" and New chat,
       // which paint above that veil (the owner, 2026-11-11).
       backgroundColor: "transparent",
     },

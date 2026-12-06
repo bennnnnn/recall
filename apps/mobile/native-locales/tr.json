@@ -1,10 +1,10 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Recall, sohbete eklemek için fotoğraf çekebilmen ve notlarından ya da çalışma kâğıtlarından matematik sorularını tarayabilmen için kamerayı kullanır.",
-    "NSMicrophoneUsageDescription": "Recall, mesajlarını sesle yazdırabilmen ve Live talk'ta Recall ile konuşabilmen için mikrofonu kullanır.",
-    "NSPhotoLibraryUsageDescription": "Recall, sohbete görsel ekleyebilmen için fotoğraflarına erişmek ister.",
-    "NSPhotoLibraryAddUsageDescription": "Recall, İndir'e dokunduğunda oluşturulan ve sohbetteki görselleri fotoğraf arşivine kaydeder.",
-    "NSLocationWhenInUseUsageDescription": "Recall, yerel saat için ve nerede olduğunu yanıtlamak için konumunu kullanır.",
-    "NSUserNotificationsUsageDescription": "Recall, yapılacakların için sana anımsatıcılar gönderir ve ara sıra bir yanıtın hazır olduğunu bildirir."
+    "NSCameraUsageDescription": "Raylem, sohbete eklemek için fotoğraf çekebilmen ve notlarından ya da çalışma kâğıtlarından matematik sorularını tarayabilmen için kamerayı kullanır.",
+    "NSMicrophoneUsageDescription": "Raylem, mesajlarını sesle yazdırabilmen ve Live talk'ta Raylem ile konuşabilmen için mikrofonu kullanır.",
+    "NSPhotoLibraryUsageDescription": "Raylem, sohbete görsel ekleyebilmen için fotoğraflarına erişmek ister.",
+    "NSPhotoLibraryAddUsageDescription": "Raylem, İndir'e dokunduğunda oluşturulan ve sohbetteki görselleri fotoğraf arşivine kaydeder.",
+    "NSLocationWhenInUseUsageDescription": "Raylem, yerel saat için ve nerede olduğunu yanıtlamak için konumunu kullanır.",
+    "NSUserNotificationsUsageDescription": "Raylem, yapılacakların için sana anımsatıcılar gönderir ve ara sıra bir yanıtın hazır olduğunu bildirir."
   }
 }

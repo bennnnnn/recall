@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Recall",
+    "name": "Raylem",
     "slug": "recall",
     "version": "1.0.0",
     "runtimeVersion": {
@@ -8,11 +8,11 @@
     },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "recall",
+    "scheme": "raylem",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.recall.app",
+      "bundleIdentifier": "com.raylem.app",
       "usesAppleSignIn": true,
       "config": {
         "usesNonExemptEncryption": false
@@ -180,7 +180,7 @@
       }
     },
     "android": {
-      "package": "com.recall.app",
+      "package": "com.raylem.app",
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#4F56E5",

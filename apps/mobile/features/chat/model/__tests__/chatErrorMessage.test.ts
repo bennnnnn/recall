@@ -72,7 +72,7 @@ describe("chatErrorMessage", () => {
   // every language. Redis down at the spend read sent spend_cap too ("Recall is at capacity
   // for today… Try again after midnight UTC.").
   it("says the day's spend cap in the phone's language, and an outage as Recall unavailable", () => {
-    const capacity = "Recall is at capacity for today, so new messages are paused for everyone.";
+    const capacity = "Raylem is at capacity for today, so new messages are paused for everyone.";
     expect(resolveChatError({ message: capacity, code: "spend_cap", isPaid: false, t })).toEqual({
       kind: "notice",
       message: "chat.spend_cap",
@@ -108,7 +108,7 @@ describe("chatErrorMessage", () => {
     afterAll(async () => { await ensureLocale("en"); });
 
     it.each([
-      ["spend_cap", undefined, "Recall is at capacity for today, so new messages are paused for everyone.", "chat.spend_cap"],
+      ["spend_cap", undefined, "Raylem is at capacity for today, so new messages are paused for everyone.", "chat.spend_cap"],
       ["spend_cap", "image_generation", "Image generation is temporarily unavailable. Try again later.", "chat.image_spend_cap"],
     ] as const)("says the %s frame (feature %s) in Hindi", (code, feature, english, key) => {
       const hindi = i18n.getFixedT("hi");

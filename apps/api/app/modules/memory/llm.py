@@ -54,8 +54,8 @@ def documents_guide() -> str:
     lines.append(
         "No other topic: a named project, a place or a part of their life is a fact in one "
         "of these, with its name in the fact ('User is building Garden Planner, a "
-        "vegetable garden app, with Expo' in side-projects). Recall is you, the assistant "
-        "they are talking to: using, testing or talking to Recall is not a project of "
+        "vegetable garden app, with Expo' in side-projects). Raylem is you, the assistant "
+        "they are talking to: using, testing or talking to Raylem is not a project of "
         "theirs unless they say they build it."
     )
     return "\n".join(lines)
@@ -205,7 +205,7 @@ INSTRUCT_SETTING_RULE = (
     "theme, the default model) is not memory: add no op for it, and the reply says where to "
     "set it (Settings → Language, Response preferences, Appearance or Models; replies in "
     "a language other than the app's go in Response preferences → Instructions for "
-    "Recall). Save the "
+    "Raylem). Save the "
     "rest of the instruction as usual."
 )
 

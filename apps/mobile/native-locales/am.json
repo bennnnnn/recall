@@ -1,10 +1,10 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Recall በውይይት ውስጥ የሚያያይዟቸውን ፎቶዎች እንዲያነሱ እና ከማስታወሻዎችዎ ወይም ከመልመጃ ወረቀቶችዎ የሂሳብ ጥያቄዎችን እንዲቃኙ ካሜራውን ይጠቀማል።",
-    "NSMicrophoneUsageDescription": "Recall መልዕክቶችን በድምጽ እንዲጽፉ እና በLive talk ከRecall ጋር እንዲነጋገሩ ማይክሮፎኑን ይጠቀማል።",
-    "NSPhotoLibraryUsageDescription": "Recall በውይይት ውስጥ ምስሎችን እንዲያያይዙ ፎቶዎችዎን ማግኘት ያስፈልገዋል።",
-    "NSPhotoLibraryAddUsageDescription": "አውርድን ሲነኩ Recall የተፈጠሩ እና የውይይት ምስሎችን በፎቶ ቤተ-መጽሐፍትዎ ውስጥ ያስቀምጣል።",
-    "NSLocationWhenInUseUsageDescription": "Recall ለአካባቢ ሰዓት እና የት እንዳሉ ለመመለስ አካባቢዎን ይጠቀማል።",
-    "NSUserNotificationsUsageDescription": "Recall ለተግባራትዎ ማስታወሻዎችን ይልካል፤ አልፎ አልፎም መልስ ዝግጁ ሲሆን ያሳውቅዎታል።"
+    "NSCameraUsageDescription": "Raylem በውይይት ውስጥ የሚያያይዟቸውን ፎቶዎች እንዲያነሱ እና ከማስታወሻዎችዎ ወይም ከመልመጃ ወረቀቶችዎ የሂሳብ ጥያቄዎችን እንዲቃኙ ካሜራውን ይጠቀማል።",
+    "NSMicrophoneUsageDescription": "Raylem መልዕክቶችን በድምጽ እንዲጽፉ እና በLive talk ከRaylem ጋር እንዲነጋገሩ ማይክሮፎኑን ይጠቀማል።",
+    "NSPhotoLibraryUsageDescription": "Raylem በውይይት ውስጥ ምስሎችን እንዲያያይዙ ፎቶዎችዎን ማግኘት ያስፈልገዋል።",
+    "NSPhotoLibraryAddUsageDescription": "አውርድን ሲነኩ Raylem የተፈጠሩ እና የውይይት ምስሎችን በፎቶ ቤተ-መጽሐፍትዎ ውስጥ ያስቀምጣል።",
+    "NSLocationWhenInUseUsageDescription": "Raylem ለአካባቢ ሰዓት እና የት እንዳሉ ለመመለስ አካባቢዎን ይጠቀማል።",
+    "NSUserNotificationsUsageDescription": "Raylem ለተግባራትዎ ማስታወሻዎችን ይልካል፤ አልፎ አልፎም መልስ ዝግጁ ሲሆን ያሳውቅዎታል።"
   }
 }

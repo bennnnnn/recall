@@ -58,7 +58,7 @@ def delete_everything(client: httpx.Client, path: str, headers: dict[str, str]) 
 # The API allows 30 chat messages a minute per user; stay under it.
 PACE_SECONDS = 2.2
 TURN_TIMEOUT = 180.0
-MOCK_REPLY_START = "I'm Recall (mock mode)"
+MOCK_REPLY_START = "I'm Raylem (mock mode)"
 MOCK_SEARCH_URL = "https://example.com/mock-search"
 LOCATION_OFF_START = "I don't have your location yet"
 IMAGE_RE = re.compile(r"\[Image: (/attachments/[^\]]+)\]")

@@ -155,7 +155,7 @@ describe("useLiveTalk microphone denial (F8.8)", () => {
   // the API client opens for it.
   it.each([
     [{ code: "not_in_plan", message: "Live talk isn't part of your plan." }, 1],
-    [{ code: "consent_required", message: "Agree to how Recall uses outside AI services to continue." }, 0],
+    [{ code: "consent_required", message: "Agree to how Raylem uses outside AI services to continue." }, 0],
   ])("opens the paywall only for not_in_plan: %j", async (detail, paywalls) => {
     (createRealtimeVoiceSession as jest.Mock).mockRejectedValueOnce(
       new ApiRequestError(403, JSON.stringify({ detail })),
