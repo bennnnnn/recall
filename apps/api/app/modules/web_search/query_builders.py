@@ -3,28 +3,16 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
+
+# The class itself, for reading a page's date: tests stand a clock in for ``datetime``.
+from datetime import datetime as _moment
 
 from app.gateways.web_search_gateway import WebSearchHit
 from app.modules.web_search.patterns import (
     _NEWS,
 )
 from app.services.time import time_context as time_context_service
-
-
-def _today_label(user_timezone: str | None) -> str:
-    tz = time_context_service.resolve_timezone(user_timezone)
-    return datetime.now(tz).strftime("%B %d %Y")
-
-
-def _today_iso(user_timezone: str | None) -> str:
-    tz = time_context_service.resolve_timezone(user_timezone)
-    return datetime.now(tz).strftime("%Y-%m-%d")
-
-
-def anchor_news_query_to_today(query: str, user_timezone: str | None) -> str:
-    """Make a current-news search name the actual local calendar date."""
-    return f"{query.strip()} {_today_label(user_timezone)} {_today_iso(user_timezone)}".strip()
 
 
 def is_current_news_request(text: str) -> bool:
@@ -52,8 +40,30 @@ def is_news_today_request(text: str) -> bool:
     )
 
 
+# An ask for the news itself, and how far back it reaches: today's ("today", "breaking") or
+# the latest ("latest", "top", "what's going on"). Only these search news pages alone:
+# "What's new in the latest iPhone?" and "What's happening in Chicago today?" want release
+# notes and event calendars from the general search (review of #2885), and "What is the top
+# breaking news?" named none of today, current or latest (jordan#114).
+_THE_NEWS = re.compile(r"\b(?:news|headlines?|top stories)\b", re.IGNORECASE)
+_NEWS_TODAY = re.compile(r"\b(?:today|tonight|right now|breaking)\b", re.IGNORECASE)
+_NEWS_LATEST = re.compile(
+    r"\b(?:latest|current|recent|this week|top|big(?:gest)?|going on|happening)\b",
+    re.IGNORECASE,
+)
+
+
+def news_range_of(text: str) -> str | None:
+    """Tavily's news range for an ask for the news itself ("day" or "week"), else None."""
+    if not _THE_NEWS.search(text):
+        return None
+    if _NEWS_TODAY.search(text):
+        return "day"
+    return "week" if _NEWS_LATEST.search(text) else None
+
+
 def _today_date_markers(now: datetime) -> set[str]:
-    """Padded and unpadded labels. `_today_label` emits `October 01 2026`."""
+    """Padded and unpadded labels: `October 01 2026` and `October 1 2026`."""
     raw = (
         now.strftime("%Y-%m-%d"),
         now.strftime("%B %d, %Y"),
@@ -83,17 +93,52 @@ def _blob_has_date_marker(blob: str, marker: str) -> bool:
         start = at + 1
 
 
-def filter_hits_to_today(hits: list[WebSearchHit], user_timezone: str | None) -> list[WebSearchHit]:
-    """Keep only current-news hits that name today's local date or were published today."""
-    from app.modules.web_search.source_dates import published_day
+def without_today_date(query: str, user_timezone: str | None) -> str:
+    """``query`` without the date of today closing it, for a search the provider already keeps
+    to the last day's or week's news. The turn's read ends its query with the day it is about
+    ("… Sunday December 6 2026", ``read_day``), and those words found pages about the date:
+    "December 6" topic pages and a date-named clickbait store beside the day's roundups for
+    "What is the top breaking news?" (WS-F live replay, 2026-12-06). Only a closing date
+    goes: "Cyber Monday news" on a Monday and "Sunday Night Football" keep their words."""
+    now = datetime.now(time_context_service.resolve_timezone(user_timezone))
+    dates = "|".join(
+        re.escape(marker).replace(r"\ ", r",?\s+")
+        for marker in sorted(_today_date_markers(now), key=len, reverse=True)
+    )
+    weekday = re.escape(now.strftime("%A"))
+    closing = re.compile(
+        rf"(?:\s+(?:on|for))?(?:\s*,?\s*\b{weekday},?)?\s*\b(?:{dates})(?:st|nd|rd|th)?(?:,?\s+{now.year})?\W*$",
+        re.IGNORECASE,
+    )
+    left = closing.sub("", query).strip()
+    return left or query
 
+
+# Today's news, by its publication: the last day's, whatever the user's clock. At 1:30 on a
+# Sunday in Chicago, Saturday evening's stories are the news, and none was published "today".
+_TODAY_NEWS = timedelta(days=1)
+
+
+def _published_within(published: str, now: datetime, span: timedelta) -> bool:
+    try:
+        moment = _moment.fromisoformat(published)
+    except ValueError:
+        return False
+    if moment.tzinfo is None:
+        # A day alone: today's or yesterday's.
+        return now.date() - moment.date() <= span
+    return now - moment <= span
+
+
+def filter_hits_to_today(hits: list[WebSearchHit], user_timezone: str | None) -> list[WebSearchHit]:
+    """Keep only current-news hits published in the last day, or that name today's date."""
     tz = time_context_service.resolve_timezone(user_timezone)
     now = datetime.now(tz)
     markers = _today_date_markers(now)
     return [
         hit
         for hit in hits
-        if published_day(hit.published, user_timezone) == now.date()
+        if _published_within(hit.published, now, _TODAY_NEWS)
         or any(
             _blob_has_date_marker(f"{hit.title} {hit.snippet}".casefold(), marker)
             for marker in markers
