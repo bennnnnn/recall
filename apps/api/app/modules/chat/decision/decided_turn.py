@@ -203,11 +203,9 @@ async def _apply_the_read(
     _follow_the_lane(ctx, settings, subject, effort, by_parts=subject != read.subject)
     # Each answered card with the server's word on it, keyed to the server's option.
     answered = await answered_cards(_answered(ctx, read), settings)
-    # One answer the read places on several cards ("B" after three): which is it for? Not
-    # when they ask one question: "278.5" after two cards of the same patient's osmolality got
-    # "¿ejercicio 1 o 2?" back, not its grade (sofia#53, round-2 live chat, 2026-12-05).
-    asked = {(item.card.question, item.card.code) for item in answered}
-    unplaced = len(asked) > 1 and read.unplaced is True
+    # One answer the read places on several questions ("B" after three): which is it for? Two
+    # cards of one question are one: "278.5" got "¿ejercicio 1 o 2?" back (sofia#53, 2026-12-05).
+    unplaced = len({(i.card.question, i.card.code) for i in answered}) > 1 and read.unplaced is True
     _goes_on_with_the_lesson(ctx, read, answered, unplaced=unplaced)
     if _grades_the_card(ctx, answered, unplaced=unplaced):
         return
