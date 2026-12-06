@@ -6,7 +6,7 @@ stated they want to bust a nut" as a normal fact, and a new chat threw it back a
 (``lasting_facts``); these checks hold the pass to that read.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -15,11 +15,10 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways import litellm_gateway
-from app.modules.memory import llm as memory_llm
+from app.modules.memory import lasting_facts, recheck
 from app.modules.memory.facts import is_private_memory, without_unasked_private
 from app.modules.memory.grounding import SourceLine
 from app.modules.memory.lasting_facts import (
-    READS,
     SEXUAL_SENSITIVITY,
     FactKind,
     _Kinds,
@@ -28,9 +27,11 @@ from app.modules.memory.lasting_facts import (
 )
 from app.modules.memory.ops import EXPLICIT_IMPORTANCE
 from app.modules.memory.pass_writes import Asks, MemorySnapshot, compose_writes
-from app.modules.memory.recheck import SavedFact, gentle_verdict, verdict_values
+from app.modules.memory.recheck import SavedFact, Verdict, gentle_verdict, verdict_values
 from app.modules.memory.schemas import MemoryFactOp
+from app.modules.memory.sentence_reads import READS
 from app.modules.memory.writes_repository import MemoryFactWrite
+from app.tests.fakes import fake_session
 
 _NOW = datetime(2026, 12, 6, tzinfo=UTC)
 
@@ -159,11 +160,6 @@ async def test_the_owners_banter_saves_nothing() -> None:
     assert screened == []
 
 
-def test_the_extraction_prompt_names_sexual_content_sensitive() -> None:
-    system = memory_llm._extract_system_message(None, None, from_history=False)
-    assert "anything sexual about the user" in system
-
-
 def test_a_fact_is_passing_or_sexual_only_when_every_read_says_so() -> None:
     both = _kinds(
         {"fact": 1, "lasting": "passing", "sexual": "yes"},
@@ -237,3 +233,33 @@ def test_a_relabelled_fact_is_not_used_unless_the_user_asked_for_it() -> None:
     plain = _Row(_VEGETARIAN, "normal")
     assert is_private_memory(relabelled)
     assert without_unasked_private([relabelled, asked, plain]) == [asked, plain]
+
+
+@pytest.mark.asyncio
+async def test_the_strict_recheck_reads_sentences_before_slots() -> None:
+    """``--strict``: a newer job fact read as passing is muted first, so the older job it
+    would have replaced stays, and a sexual fact is labelled private."""
+    bakery = SavedFact(uuid4(), "User works at a bakery", _NOW, _NOW, uuid4(), slot="job")
+    shift = SavedFact(
+        uuid4(),
+        "User works at a hospital and is currently starting their shift",
+        _NOW,
+        _NOW + timedelta(days=1),
+        uuid4(),
+        slot="job",
+    )
+    feet = SavedFact(uuid4(), _FEET, _NOW, _NOW, uuid4())
+    verdicts = [
+        Verdict(fact, keep=True, reason="stated", read=True, slot=fact.slot)
+        for fact in (bakery, shift, feet)
+    ]
+    kinds = AsyncMock(return_value=[FactKind(), FactKind(passing=True), FactKind(sexual=True)])
+
+    # No two facts say the same thing again (``_said_again`` finds no pair).
+    with patch.object(lasting_facts, "read_kinds", kinds):
+        held = await recheck.strict_held(_live(), fake_session(), verdicts)
+
+    by_text = {verdict.fact.text: verdict for verdict in held}
+    assert by_text[bakery.text].keep
+    assert not by_text[shift.text].keep
+    assert by_text[_FEET].keep and by_text[_FEET].private

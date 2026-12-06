@@ -18,7 +18,7 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways import litellm_gateway
-from app.modules.memory import world_facts
+from app.modules.memory import sentence_reads, world_facts
 from app.modules.memory.lasting_facts import _Kinds
 from app.modules.memory.recheck import SavedFact, _gentle_verdicts
 from app.modules.memory.world_facts import _Abouts, in_every_read
@@ -90,7 +90,7 @@ async def test_the_owners_true_facts_are_kept_and_the_lake_is_muted() -> None:
         text: about == "user" for text, about in _OWNERS.items()
     }
     # Two reads of the facts' own sentences: no chat line is sent.
-    assert len(calls) == world_facts.READS
+    assert len(calls) == sentence_reads.READS
     read = calls[0]["messages"][1]["content"]
     assert all(text in read for text in _OWNERS)
     assert "User:" not in read

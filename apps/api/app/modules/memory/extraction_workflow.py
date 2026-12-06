@@ -262,10 +262,15 @@ async def _locked_pass(
         told_story=result is not None and is_story(result),
     )
     # Each fact's own sentence, read again: no mood or dare is saved, and nothing sexual
-    # the account keeps out (``lasting_facts``).
-    writes, screened = await screen_writes(
-        settings, writes, include_sensitive=read.snapshot.include_sensitive
+    # the account keeps out (``lasting_facts``). A forget waiting on the lock stops it too.
+    finished, screened_writes = await unless_user_waits(
+        user_id,
+        screen_writes(settings, writes, include_sensitive=read.snapshot.include_sensitive),
+        after_seconds=settings.memory_pass_yield_seconds,
     )
+    if not finished or screened_writes is None:
+        return "skipped_lock"
+    writes, screened = screened_writes
     skipped += screened
     if writes:
         await apply_memory_facts(

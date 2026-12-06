@@ -923,6 +923,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   an HTML page with a button") keep none of the model's facts, and a fact repeating the
   numbers a request hands over ("chart my test scores: math 85, chemistry 72 …") is dropped
   unless a clause says them of the user. Reply preferences and "remember …" are kept.
+  Each new fact's own sentence is read twice more (`modules/memory/lasting_facts.py`): one
+  both reads call passing (a mood, a want of the moment, a line said to joke, insult, dare or
+  provoke: "I want to bust a nut", 2026-12-06) is not saved, while ongoing work, study, a
+  course, a project or a job search lasts; one both call sexual is held to Include sensitive
+  topics like any private fact. A read that fails or disagrees keeps the fact.
   A memory job that finds the per-user write lock busy waits its turn in the delayed queue
   (15 s doubling to 5 min, about two hours) rather than being dropped after three tries; past
   that the chat's cursor still holds the lines for its next pass.

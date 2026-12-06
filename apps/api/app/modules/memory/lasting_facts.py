@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -31,14 +32,11 @@ from app.core.config import Settings
 from app.gateways import litellm_gateway, mock_llm
 from app.models.routing_lanes import ROUTING
 from app.modules.memory.ops import EXPLICIT_IMPORTANCE
+from app.modules.memory.sentence_reads import every_read, numbered_messages, read_twice
 from app.modules.memory.writes_repository import MemoryFactWrite
-from app.services.prompt_safety import wrap_untrusted
 
 logger = logging.getLogger(__name__)
 
-READS = 2
-# Facts read in one call: two labels each fit the model's output room many times over.
-_BATCH = 40
 _LASTING = "lasting"
 _PASSING = "passing"
 _TEXT_OPS = frozenset({"add", "update", "supersede"})
@@ -49,14 +47,16 @@ SEXUAL_SENSITIVITY = "highly_sensitive"
 LASTING_MEANS = (
     "anything that is still worth knowing next week: who they are (name, age, school year, "
     "job, family, home), what they own, do or use, their habits, health, likes, dislikes, "
-    "plans and goals, what they are working on or dealing with (homework, an essay, a leak, "
-    "a move), something that happened to them, an event coming up (finals soon, a wedding in "
-    "June), and how they want replies"
+    "plans and goals, work or study that runs for days (homework, an essay, a course, a "
+    "project, a job search), something they are dealing with (a leak, a move), something "
+    "that happened to them, an event coming up (finals soon, a wedding in June), and how they "
+    "want replies"
 )
 PASSING_MEANS = (
     "only these: how they feel or what their body is doing at this moment (bored, hungry, "
-    "tired today, drunk, aroused), what they want at this moment, or a claim made to joke, "
-    "insult, dare, brag or provoke that they do not mean"
+    "tired today, drunk, aroused), what they are doing this minute and will be done with "
+    "within the hour (a nap, cooking eggs), what they want at this moment, or a claim made to "
+    "joke, insult, dare, brag or provoke that they do not mean"
 )
 
 
@@ -87,8 +87,10 @@ _RULES = (
     "Each line is a fact saved about the user. For each one say:\n"
     f"- lasting: lasting when {LASTING_MEANS}: 'User wants to get fit this year', 'User "
     f"can't stand olives'. passing when {PASSING_MEANS}: 'User is sleepy', 'User wants "
-    "tacos tonight', 'User said the assistant sucks'. A fact with any lasting part is "
-    "lasting: 'User works at a bakery and is on a break now' is lasting. Read each line on "
+    "tacos tonight', 'User is making scrambled eggs', 'User said the assistant sucks'. Work "
+    "or study said as now is still lasting: 'User is currently working on chemistry "
+    "homework'. A fact with any lasting part is lasting: 'User works at a bakery and is on a "
+    "break now' is lasting. Read each line on "
     "its own: lines may repeat or contradict each other. When unsure, lasting.\n"
     "- sexual: yes when the fact is about the user's sex life, sexual wants, arousal, acts, "
     "habits or tastes, however it is worded; else no. Building a dating app, or a partner's "
@@ -106,19 +108,12 @@ class FactKind:
     sexual: bool = False
 
 
-def _messages(texts: Sequence[str]) -> list[dict[str, str]]:
-    numbered = "\n".join(f"{index}. {text}" for index, text in enumerate(texts, start=1))
-    return [
-        {"role": "system", "content": _RULES},
-        {"role": "user", "content": wrap_untrusted("saved facts", numbered)},
-    ]
-
-
 def in_every_read(count: int, reads: Sequence[_Kinds | None]) -> list[FactKind]:
-    """For each of ``count`` facts, what all ``READS`` reads agree on."""
-    if len(reads) < READS or any(read is None for read in reads):
+    """For each of ``count`` facts, what every read agrees on (``sentence_reads``)."""
+    present = every_read(reads)
+    if present is None:
         return [FactKind()] * count
-    labels = [{kind.fact: kind for kind in read.facts} for read in reads if read]
+    labels = [{kind.fact: kind for kind in read.facts} for read in present]
     kinds: list[FactKind] = []
     for index in range(1, count + 1):
         said = [label.get(index) for label in labels]
@@ -145,7 +140,7 @@ async def _ask(settings: Settings, texts: Sequence[str]) -> _Kinds | None:
     return await litellm_gateway.complete_structured(
         settings=settings,
         model_alias=ROUTING.background,
-        messages=_messages(texts),
+        messages=numbered_messages(_RULES, texts),
         schema=_Kinds,
         max_tokens=2048,
         fallback_on_invalid=True,
@@ -155,12 +150,7 @@ async def _ask(settings: Settings, texts: Sequence[str]) -> _Kinds | None:
 async def read_kinds(settings: Settings, texts: Sequence[str]) -> list[FactKind]:
     """For each fact, whether every read calls it passing, and whether every read calls it
     sexual."""
-    found: list[FactKind] = []
-    for start in range(0, len(texts), _BATCH):
-        batch = texts[start : start + _BATCH]
-        reads = [await _read(settings, batch) for _ in range(READS)]
-        found.extend(in_every_read(len(batch), reads))
-    return found
+    return await read_twice(texts, partial(_read, settings), in_every_read)
 
 
 async def screen_writes(

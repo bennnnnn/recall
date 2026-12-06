@@ -432,9 +432,18 @@ async def recheck_user(settings: Settings, user_id: UUID, *, strict: bool = Fals
             for start in range(0, len(chat_facts), _BATCH):
                 batch = chat_facts[start : start + _BATCH]
                 verdicts.extend(await _verdicts_for_chat(settings, session, user, chat_id, batch))
-        verdicts = without_older_answers(verdicts)
-        verdicts = await _said_again(session, verdicts, settings.memory_near_duplicate_similarity)
-    return await _held_to_kinds(settings, verdicts)
+        return await strict_held(settings, session, verdicts)
+
+
+async def strict_held(
+    settings: Settings, session: AsyncSession, verdicts: list[Verdict]
+) -> list[Verdict]:
+    """The strict pass's kept facts held to the sentence read first, then to their slots and
+    to each other: a passing fact muted first never mutes the older answer it would have
+    replaced ("works at a bakery" stays when "works at a hospital and is on shift now" goes)."""
+    verdicts = await _held_to_kinds(settings, verdicts)
+    verdicts = without_older_answers(verdicts)
+    return await _said_again(session, verdicts, settings.memory_near_duplicate_similarity)
 
 
 async def _gentle_verdicts(settings: Settings, facts: Sequence[SavedFact]) -> list[Verdict]:
