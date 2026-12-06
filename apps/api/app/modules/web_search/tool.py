@@ -35,6 +35,7 @@ from app.modules.web_search.source_tables import tables_as_rows
 from app.services.prompt_safety import wrap_untrusted
 from app.services.quota.messages import reset_on_their_clock
 from app.services.text.number_text import NUMBER_WORDS
+from app.services.time.zone_units import everyday_units
 
 # The tool result the model reads: a search that errored is not one that found nothing.
 _NO_RESULTS = (
@@ -81,6 +82,8 @@ def _requested_news_count(text: str) -> int | None:
 
 
 _SHOWN = 8
+# The units the user reads (``services/time/zone_units``), for figures the pages give in others.
+UNITS_NOTE = "Give this user's figures in {units}, converting the pages' own."
 
 
 def _not_searched(budget: TavilyBudget, zone_name: str | None) -> str | None:
@@ -237,11 +240,18 @@ class WebSearchAdapter:
                     "as today's when its result explicitly supports that date, and do not invent "
                     "extra items to satisfy a requested count.",
                 )
+            units = everyday_units(ctx.user_timezone)
+            # The user's units beside the pages that state others: told only in the clock
+            # line, a reply to a phone in Chicago still gave a page's "6°C to 7°C" first.
+            in_units = f"{UNITS_NOTE.format(units=units)}\n" if units else ""
             result = ToolResult(
                 name=self.name,
                 # The turn's one search: said outside the untrusted block, as the app's
                 # own rule (review of #2764).
-                content=f"{SEARCH_DONE_RULE}\n{wrap_untrusted('web search', '\n'.join(lines))}",
+                content=(
+                    f"{SEARCH_DONE_RULE}\n{in_units}"
+                    f"{wrap_untrusted('web search', '\n'.join(lines))}"
+                ),
                 # ``hits`` are the source chips; ``pages`` what the reply read, which the
                 # turn keeps as its sources (``tool_loop.results``): a claim checked against
                 # the chips' 280 characters looked unsupported when the page held it.

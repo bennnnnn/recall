@@ -55,3 +55,40 @@ def test_a_spanish_phone_is_told_metric_and_utc_nothing() -> None:
     utc = format_now_awareness("UTC", "en")
     for units in (IMPERIAL_UNITS, UK_UNITS, METRIC_UNITS):
         assert EVERYDAY_UNITS_RULE.format(units=units) not in utc
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("zone", "units"), [("America/Chicago", IMPERIAL_UNITS), ("UTC", None)])
+async def test_the_search_result_names_the_user_s_units(
+    fake_redis, zone: str, units: str | None
+) -> None:
+    """Told only in the clock line, a reply to a phone in Chicago still put a forecast page's
+    "6°C to 7°C" first (WS-F live replay, 2026-12-06): the units come with the pages too."""
+    from unittest.mock import AsyncMock, patch
+
+    from app.core.config import Settings
+    from app.gateways.web_search_gateway import WebSearchHit
+    from app.modules.web_search.tool import UNITS_NOTE, WebSearchAdapter
+    from app.tests.tool_context import tool_context
+
+    page = WebSearchHit(
+        title="Chicago - weather outlook for 7 December 2026",
+        url="https://wisemeteo.com/en/country/united-states-of-america/region/illinois/city/chicago/date/12-07",
+        snippet="Monday Chicago Illinois 6° 2° 10% 0.2 mm 19 kmh NW",
+    )
+    ctx = tool_context(
+        redis=fake_redis,
+        user_query="ok random q whats the weather in chicago tmrw, i gotta walk to work",
+        user_timezone=zone,
+    )
+    with patch(
+        "app.modules.web_search.tool.run_cached_search", AsyncMock(return_value=([page], ["q"]))
+    ):
+        result = await WebSearchAdapter(Settings()).invoke(
+            {"query": "Chicago weather Monday December 7 2026"}, ctx
+        )
+    note = UNITS_NOTE.format(units=IMPERIAL_UNITS)
+    if units:
+        assert result.content.index(note) < result.content.index("[BEGIN UNTRUSTED")
+    else:
+        assert "{units}" not in result.content and note not in result.content
