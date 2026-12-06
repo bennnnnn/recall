@@ -5,6 +5,14 @@ showed only as user-visible timeouts and "Dependency unavailable" lines. A heart
 task sleeps 100 ms at a time and records how late it wakes (the loop's lag); every
 minute the worst lag and the pools' fill are logged at INFO, and at WARNING (with a
 Sentry message) when the loop lagged past 250 ms or the DB pool ran full.
+
+A machine that sleeps (a laptop lid, a suspended VM) wakes the heartbeat minutes late
+with nothing stalled: the loop's clock counted the sleep (600 to 977 s "lag" from a dev
+Mac, Sentry RECALL-API-2). Each tick is timed on two clocks, one that stops while the
+machine sleeps and one that runs on; a tick whose clocks part by more than
+``SUSPEND_GAP_S`` slept, and its lag is none. A tick late by ``SUSPEND_LAG_S`` or more
+is taken for a sleep too, on any clock: no real stall reaches minutes, and a stall that
+long is a dead process the health check already restarts.
 """
 
 from __future__ import annotations
@@ -12,6 +20,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import sys
+import time
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -22,6 +32,10 @@ logger = logging.getLogger(__name__)
 _TICK_S = 0.1
 _REPORT_EVERY_S = 60.0
 LAG_ALERT_MS = 250.0
+# Two clocks parting by this much over one tick: the machine slept through it.
+SUSPEND_GAP_S = 1.0
+# A tick this late is a sleep whatever the clocks say.
+SUSPEND_LAG_S = 120.0
 
 _task: asyncio.Task[None] | None = None
 
@@ -114,18 +128,63 @@ def report(max_lag_ms: float) -> dict[str, object]:
     return values
 
 
-async def _monitor() -> None:
+def _awake_clock() -> float:
+    """Seconds that stop while the machine sleeps: macOS's uptime clock, Linux's
+    monotonic one (``CLOCK_BOOTTIME`` is the one that counts a suspend there)."""
+    if sys.platform == "darwin":
+        return time.clock_gettime(time.CLOCK_UPTIME_RAW)
+    return time.monotonic()
+
+
+def _running_clock() -> float:
+    """Seconds that run on while the machine sleeps: macOS's monotonic clock, Linux's
+    boot time; the wall clock elsewhere."""
+    if sys.platform == "darwin":
+        return time.clock_gettime(time.CLOCK_MONOTONIC)
+    if sys.platform.startswith("linux"):
+        return time.clock_gettime(time.CLOCK_BOOTTIME)
+    return time.time()
+
+
+def _now() -> tuple[float, float]:
+    return _awake_clock(), _running_clock()
+
+
+def tick_lag_ms(
+    started: tuple[float, float], ended: tuple[float, float], tick_s: float = _TICK_S
+) -> float | None:
+    """How late one tick of ``tick_s`` woke, in ms, from its (awake, running) clock
+    readings at the start and end; None when the machine slept through it (the module note)."""
+    awake = ended[0] - started[0]
+    running = ended[1] - started[1]
+    lag = awake - tick_s
+    if running - awake > SUSPEND_GAP_S or lag >= SUSPEND_LAG_S:
+        return None
+    return max(0.0, lag) * 1000
+
+
+async def monitor_loop(
+    now: Callable[[], tuple[float, float]] = _now,
+    tick_s: float = _TICK_S,
+    report_every_s: float = _REPORT_EVERY_S,
+) -> None:
+    """The heartbeat: ticks of ``tick_s`` timed on ``now``'s two clocks, a report every
+    ``report_every_s``."""
     loop = asyncio.get_running_loop()
     max_lag_ms = 0.0
-    next_report = loop.time() + _REPORT_EVERY_S
+    next_report = loop.time() + report_every_s
     while True:
-        started = loop.time()
-        await asyncio.sleep(_TICK_S)
-        max_lag_ms = max(max_lag_ms, (loop.time() - started - _TICK_S) * 1000)
+        started = now()
+        await asyncio.sleep(tick_s)
+        lag_ms = tick_lag_ms(started, now(), tick_s)
+        if lag_ms is None:
+            logger.info("Saturation: the machine slept; that tick is no loop lag")
+        else:
+            max_lag_ms = max(max_lag_ms, lag_ms)
         if loop.time() >= next_report:
             report(max_lag_ms)
             max_lag_ms = 0.0
-            next_report = loop.time() + _REPORT_EVERY_S
+            next_report = loop.time() + report_every_s
 
 
 def start_saturation_monitor(probes: Mapping[str, Callable[[], object]] | None = None) -> None:
@@ -133,7 +192,7 @@ def start_saturation_monitor(probes: Mapping[str, Callable[[], object]] | None =
     global _task
     _extra_probes.update(probes or {})
     if _task is None or _task.done():
-        _task = asyncio.create_task(_monitor(), name="saturation_monitor")
+        _task = asyncio.create_task(monitor_loop(), name="saturation_monitor")
 
 
 async def stop_saturation_monitor() -> None:

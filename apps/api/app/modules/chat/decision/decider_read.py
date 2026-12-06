@@ -647,10 +647,13 @@ def _note_health(
     stopped waiting) says nothing about the provider and leaves none."""
     from app.core.background_tasks import create_background_task
     from app.core.redis import get_redis_client
+    from app.gateways.content_filter import is_content_filter
     from app.services.model_health import HealthSample, record_samples
 
     if not settings.openrouter_api_key:
         return  # No key, no call went out: nothing about the provider to note.
+    if failure is not None and is_content_filter(failure):
+        return  # The provider's content filter says nothing about the model's health.
     sample = HealthSample(
         alias,
         latency_ms=(time.monotonic() - started) * 1000,
