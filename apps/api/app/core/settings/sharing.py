@@ -10,7 +10,7 @@ class SharingSettings(BaseModel):
     # ``/s/*`` and ``/.well-known/*`` (docs/PRODUCTION.md, Shared links). Empty (local dev):
     # the API's own address, as the request reached it.
     public_share_base_url: str = ""
-    # The page's Get Recall button: the App Store listing for an iPhone or iPad, Google Play
+    # The page's Get Raylem button: the App Store listing for an iPhone or iPad, Google Play
     # for anything else; either alone serves both. Neither set: no button.
     share_app_store_url: str = ""
     share_play_store_url: str = ""

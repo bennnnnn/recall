@@ -132,8 +132,7 @@ it("draws the sign-in screen in the phone's language, as a launch with no accoun
 
 it("deletes the account's export, previews, read-aloud audio and PDFs, and nothing else", async () => {
   mockFiles["file:///cache/"] = [
-    "recall-export-1.json",
-    "raylem-export-4.json",
+    "raylem-export-1.json",
     "recall-preview-2.html",
     "recall-tts-3.mp3",
     "cached-user.json",
@@ -153,9 +152,7 @@ it("deletes the account's export, previews, read-aloud audio and PDFs, and nothi
     "file:///cache/Print/0A1B.pdf",
     // expo-sharing's iOS staging folder, deleted whole.
     "file:///cache/expo-sharing-tmp/",
-    "file:///cache/raylem-export-4.json",
-    // An export an earlier version wrote under the old name.
-    "file:///cache/recall-export-1.json",
+    "file:///cache/raylem-export-1.json",
     "file:///cache/recall-preview-2.html",
     "file:///cache/recall-tts-3.mp3",
     // The lists' bodies and ETags kept for the next launch (lib/api/validatorFiles.ts), whole.

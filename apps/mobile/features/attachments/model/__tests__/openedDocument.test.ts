@@ -134,7 +134,7 @@ describe("isOpenedInboxFile", () => {
 
 describe("a file URL iOS opens Recall with", () => {
   it.each([
-    `${CONTAINER}Library/Caches/recall-export-1.json`,
+    `${CONTAINER}Library/Caches/raylem-export-1.json`,
     `${DOCUMENTS}notes.pdf`,
     // Dot segments that climb out of the Inbox into Recall's own files.
     `${DOCUMENTS}Inbox/../../Library/Caches/cached-user.json`,

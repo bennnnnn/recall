@@ -144,10 +144,7 @@ const PICKER_COPY_DIRECTORIES = [
 /** A week: long past any pick a new run could still be handed. */
 const PICKER_COPY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Exports an earlier version wrote under the old name (Recall), still swept at sign-out. */
-const LEGACY_PREFIXES = ["recall-export-"] as const;
-
-const PREFIXES: readonly string[] = [...Object.values(ACCOUNT_FILE_PREFIX), ...LEGACY_PREFIXES];
+const PREFIXES: readonly string[] = Object.values(ACCOUNT_FILE_PREFIX);
 
 async function filesIn(directory: string): Promise<string[]> {
   return readDirectoryAsync(directory).catch(() => [] as string[]);

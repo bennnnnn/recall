@@ -15,7 +15,7 @@ from app.core.config import Settings
 from app.modules.sharing.service import SHARE_PATH
 
 _APP_PATH = f"{SHARE_PATH}/*"
-# Where a page's Get Recall came from, for the stores' install counts.
+# Where a page's Get Raylem came from, for the stores' install counts.
 _GET_APP_REF = "share_page"
 _APPLE_DEVICES = ("iphone", "ipad", "ipod")
 
@@ -68,7 +68,7 @@ def _with_ref(url: str) -> str:
 
 
 def get_app_url(settings: Settings, user_agent: str) -> str | None:
-    """The page's Get Recall: the App Store on an iPhone or iPad, Google Play elsewhere,
+    """The page's Get Raylem: the App Store on an iPhone or iPad, Google Play elsewhere,
     either one alone for every device; None with neither set."""
     app_store = settings.share_app_store_url.strip()
     play = settings.share_play_store_url.strip()

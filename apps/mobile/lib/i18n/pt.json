@@ -914,7 +914,7 @@
   "settings.memory_count_one": "{{count}} salva",
   "settings.memory_count_many": "{{count}} salvas",
   "settings.memory_count_other": "{{count}} salvas",
-  "settings.memory_desc": "Desativada, a Raylem deixa de salvar fatos novos e de usar os salvos e as conversas anteriores nas respostas. Os fatos salvos ficam até você excluí-los.",
+  "settings.memory_desc": "Desativada, o Raylem deixa de salvar fatos novos e de usar os salvos e as conversas anteriores nas respostas. Os fatos salvos ficam até você excluí-los.",
   "settings.memory_include_sensitive": "Incluir temas sensíveis",
   "settings.memory_include_sensitive_desc": "Desativado: fatos de saúde, jurídicos, de dinheiro e similares não são guardados nem usados, a menos que você peça ao Raylem para lembrar de um. Ativado: eles também são guardados e usados.",
   "settings.memory_view": "Memórias salvas",
