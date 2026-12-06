@@ -726,3 +726,106 @@ def test_a_real_charles_law_solve_shows_3_0_litres() -> None:
     )
     shown = format_card_numbers(cast(FinalizeState, _state(reply, question, block)))
     assert shown.endswith(_card("3.0\\,\\mathrm{L}", "true"))
+
+
+# sofia#17 (chat round 2, 2026-12-06): the working reached "M ≈ 0,154 mol/L" and the card,
+# its "0,154" read as thousands, said 154 mol/L.
+_SOFIA_17 = (
+    "hola! necesito ayuda con molaridad, cuántos gramos de NaCl necesito para preparar 250 mL "
+    "de una disolución 0,9%? y cuál sería su molaridad"
+)
+
+
+@pytest.mark.parametrize(
+    ("question", "value"),
+    [
+        (_SOFIA_17, "M = 0,154\\,\\mathrm{mol/L}"),
+        (_SOFIA_17, "m = 2,25\\,\\mathrm{g}"),
+        # Three places after the comma in a decimal-comma reply: a decimal, never thousands.
+        (_SOFIA_17, "m = 2,250\\,\\mathrm{g}"),
+        ("Quelle est la masse de 0,25 mol de NaCl ?", "m = 14,61\\,\\mathrm{g}"),
+        # A leading zero is never a thousands group, whatever the language.
+        ("what is the molarity?", "M = 0,154\\,\\mathrm{mol/L}"),
+        # The working's own decimal commas say the reply writes them ("0,9 %", "58,44").
+        ("what mass?", "m = 2,250\\,\\mathrm{g}"),
+        # A decimal-comma language's thousands dot: its last separator is the comma.
+        (_SOFIA_17, "E = 1.234,5678\\,\\mathrm{J}"),
+    ],
+)
+def test_a_card_written_with_a_decimal_comma_keeps_it(question: str, value: str) -> None:
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+
+    working = "$MM = 58,44\\,\\mathrm{g/mol}$\n$M \\approx 0,154\\,\\mathrm{mol/L}$"
+    reply = f"{working}\n\n**Respuesta**\n\n" + _card(value)
+    state = _state(reply, question, None)
+    assert format_card_numbers(state) == reply  # type: ignore[arg-type]
+
+
+def test_an_english_card_with_thousands_commas_still_follows_the_rule() -> None:
+    """A comma between digits in an English reply groups thousands, as before: an index, a
+    point or a name's locants in its working ("x_{1,2}", "(2,3)", "2,4-dinitrophenol") are
+    no decimal commas (review of #2872)."""
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+
+    working = (
+        "$x_{1,2} = 3$ at the point $(2,3)$, as in 2,4-dinitrophenol, each bit $b_i \\in \\{0,1\\}$"
+    )
+    reply = f"{working}\n\n**Answer**\n\n" + _card("A = 12,345\\,\\mathrm{m^2}")
+    question = "Find the area to 2 significant figures."
+    laid = format_card_numbers(_state(reply, question, None))  # type: ignore[arg-type]
+    assert "12,345" not in laid
+    assert _card("A = 12000\\,\\mathrm{m^2}") in laid
+
+
+def test_every_pass_reads_the_working_s_decimal_commas() -> None:
+    """One reading for the card, the working check and the lead (review of #2872)."""
+    from types import SimpleNamespace
+
+    from app.modules.chat.finalize.finalize_subjects import reply_writes_decimal_comma
+
+    ctx = SimpleNamespace(user=None, user_message_content=_SOFIA_17.replace("hola! ", ""))
+    assert reply_writes_decimal_comma(ctx, "$c = 0,9\\,\\%$")
+    assert not reply_writes_decimal_comma(ctx, "$x_{1,2} = 3$")
+
+
+@pytest.mark.parametrize(
+    ("working", "comma"),
+    [
+        # sofia's working in TeX: numbers inside \frac's braces stand alone (review of #2872).
+        ("$V = \\frac{0,5}{0,4} = 1,250\\,\\mathrm{L}$", True),
+        ("$n = \\frac{2,25}{58,44} = 0,0385$", True),
+        ("$c = 0{,}9$", True),
+        # An interval, a uniform's range, a vector, an absolute value: no decimal comma.
+        ("$t \\in [0,5]$ and $X \\sim U[0,1]$", False),
+        ("$\\langle 3,4 \\rangle$ and $|0,5|$ and $x^{1,2}$", False),
+        # A set (review of #2872).
+        ("each bit $b_i \\in \\{0,1\\}$ and the set $\\{-1,2\\}$", False),
+        # Decimals of three places or more, after a leading zero (review of #2872).
+        ("$V = 0,250\\,\\mathrm{L}$, $n = 0,250 \\cdot 0,154 = 0,0385\\,\\mathrm{mol}$", True),
+    ],
+)
+def test_the_working_s_decimal_commas_are_read_in_tex_too(working: str, comma: bool) -> None:
+    from types import SimpleNamespace
+
+    from app.modules.chat.finalize.finalize_subjects import reply_writes_decimal_comma
+
+    ctx = SimpleNamespace(user=None, user_message_content="what volume?")
+    assert reply_writes_decimal_comma(ctx, working) is comma
+
+
+def test_the_lead_pass_is_handed_the_working_s_decimal_commas() -> None:
+    """The worked_lead pass reads the reply's text, not the question alone (review of #2872)."""
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from app.modules.chat.finalize import finalize_passes
+
+    lead = next(p for p in finalize_passes.FINALIZE_PASSES if p.name == "worked_lead")
+    ctx = SimpleNamespace(user=None, user_message_content="what mass?", worked=None)
+    state = SimpleNamespace(text="$c = 0,9\\,\\%$\n\n" + _card("m = 2,25\\,\\mathrm{g}"), ctx=ctx)
+    with (
+        patch.object(finalize_passes, "drop_guessed_lead", return_value="x") as drop,
+        patch.object(finalize_passes, "sent_a_picture", return_value=False),
+    ):
+        lead.run(state)  # type: ignore[arg-type]
+    assert drop.call_args.kwargs["decimal_comma"] is True

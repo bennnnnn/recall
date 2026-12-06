@@ -28,6 +28,7 @@ from app.modules.chat.context_window import (
 )
 from app.modules.chat.prompt.prompt_context import _load_unsummarized_gap, load_anchored_history
 from app.modules.chat.shown_pictures import ShownPictures
+from app.modules.chat.worked.worked_language import WORKED_WORDS
 from app.services.part.answer_cards import ANSWER_BOLD, ANSWER_CLOSE
 from app.services.prompt_safety import wrap_persisted_attachment_excerpts
 from app.services.stem.answer_fence import answer_fence_value
@@ -183,9 +184,13 @@ def _answer_line(body: str) -> str:
 
 
 # The card's line under its own heading needs no second label: the model copied
-# "**Answer**" then "Answer: …" into its replies, and the reply read Answer twice.
+# "**Answer**" then "Answer: …" into its replies, and the reply read Answer twice. The heading
+# in the reply's language too: under "**Respuesta**" the English "Answer: …" was copied into
+# Spanish replies (sofia#116, #126, 2026-12-06).
+_ANSWER_WORDS = "|".join(re.escape(words["answer"]) for words in WORKED_WORDS.values())
 _LABEL_UNDER_HEADING = re.compile(
-    rf"(?m)^({ANSWER_BOLD}{ANSWER_CLOSE}[ \t]*\n(?:[ \t]*\n)*)Answer: "
+    rf"(?m)^((?:{ANSWER_BOLD}|\*\*(?:{_ANSWER_WORDS})(?: \([a-h]\))?){ANSWER_CLOSE}"
+    r"[ \t]*\n(?:[ \t]*\n)*)Answer: "
 )
 
 

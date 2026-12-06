@@ -134,7 +134,8 @@ def test_the_notes_sit_in_order_and_only_when_they_apply() -> None:
     ]
     assert NO_RECAP_NOTE not in message_notes("hi", [], _EN)
     assert message_notes(rain, [], _EN)[0].startswith(SHARED_NUMBERS_HINT)
-    # The message's language comes last, nearest it.
+    # The message's language comes last, nearest it: "What?" in English after a Spanish line
+    # asks for the reply again in English, a word or two any chat uses does not (sofia#150).
     notes = message_notes("What?", _exchange(*_AFTER_A_REPLY), _EN)
     assert notes[0].startswith(REPLY_MISSED_HINT)
     assert notes[-1].startswith("Write this reply in English,")

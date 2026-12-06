@@ -23,6 +23,7 @@ from redis.asyncio import Redis
 from app.core.background_tasks import create_background_task
 from app.core.config import Settings
 from app.core.readings import read_off_loop
+from app.core.validation import LOCALE_NAMES
 from app.gateways.litellm_gateway import complete_structured
 from app.models.routing_lanes import ROUTING
 from app.modules.chat.decision.self_read import asks_about_self
@@ -40,6 +41,7 @@ from app.modules.chat.related.related_questions import (
 from app.modules.chat.transport.stream_accum import Completion
 from app.modules.chat.transport.stream_events import build_related_prompts_event
 from app.modules.chat.turn_prep.followups import role_content_dicts
+from app.modules.chat.worked.worked_language import headings_language
 from app.modules.notifications.engagement_state import FOLLOW_UP_TTL_SECONDS, follow_up_entry
 from app.services.quota import global_spend_exceeded
 from app.services.stem.problem_followup import message_role_content
@@ -80,6 +82,24 @@ class RelatedQuestions(BaseModel):
     # (round 2, 2026-12-06). Any shape passes: a list written another way never costs the
     # questions.
     told: list[Any] = Field(default_factory=list)
+
+
+# Told only "in the language they wrote in", a Spanish worked problem got English questions,
+# and a tapped one turned the next reply English (sofia#112-#114, 2026-12-06): the examples
+# above are English, and a worked reply is mostly maths. Said last, beside what it reads.
+_SAME_LANGUAGE = (
+    "Write every question in the language the user writes in this chat (Spanish questions "
+    "in a Spanish chat), whatever language these instructions and examples are in."
+)
+
+
+def _language_line(answer: str) -> str:
+    """The language the questions are written in: a worked reply's headings name it ("**Datos**"
+    under a Spanish problem still got "What if $C_a$ was 0.2 M?" told only the line below)."""
+    code = headings_language(answer)
+    if code is None or code == "en":
+        return _SAME_LANGUAGE
+    return f"Write every question in {LOCALE_NAMES[code]}, the language of this chat."
 
 
 async def generate_related_questions(
@@ -136,6 +156,7 @@ async def generate_related_questions(
         lines.append(
             f"Already asked or suggested in this chat (never again, even reworded):\n{listed}"
         )
+    lines.append(_language_line(answer))
     messages = [
         {"role": "system", "content": system},
         {"role": "user", "content": "\n\n".join(lines)},
