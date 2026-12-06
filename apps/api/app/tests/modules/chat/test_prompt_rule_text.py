@@ -217,9 +217,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # "practice"; sofia#150, 2026-12-06).
 # then the notes beside a picture the read asks for, painted in any language, or not today
 # (PAINTING_UNDER_WAY_NOTE, PAINTING_NOT_NOW_NOTE; sofia#127, 2026-12-06).
-_RULES = 260
-_RULE_GRAMS = 21154
-_RULE_GRAMS_SHA = "cb9e83ce278d1d30"
+# then a lesson's practice card never its worked example again with other numbers, in the
+# lesson's rules and the card written in its place (PRACTICE_NOT_THE_EXAMPLE; kebede#35, 2026-12-06).
+_RULES = 261
+_RULE_GRAMS = 21186
+_RULE_GRAMS_SHA = "c039210cf1e73084"
 
 
 def _rules() -> list[str]:

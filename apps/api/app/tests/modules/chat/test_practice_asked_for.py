@@ -199,7 +199,10 @@ def _state(text: str, ctx: Any) -> Any:
 
 
 @pytest.mark.asyncio
-async def test_p_a_32_ends_on_the_offer_not_a_card() -> None:
+async def test_p_a_32_gets_no_card_and_no_second_offer() -> None:
+    """No card nobody asked for; and the last reply's offer still stands, so this answer
+    ends on its own (one offer until it is taken, turned down or three replies old: jordan#27,
+    #129, round-2 chat test, 2026-12-06)."""
     content = (
         "A block starts from rest and slides 5.0 m down a 30° slope with μk = 0.2. Find its "
         "acceleration and its speed at the bottom."
@@ -207,7 +210,7 @@ async def test_p_a_32_ends_on_the_offer_not_a_card() -> None:
     state = _state(_P_A_32, _ctx(content, "solve", _OFFERED))
     state.text = await hold_quiz_cards(state)
     assert "```quiz" not in state.text and "Your turn" not in state.text
-    assert offer_practice(state).rstrip().endswith(OFFERS["en"])
+    assert not offer_practice(state).rstrip().endswith(OFFERS["en"])
 
 
 @pytest.mark.asyncio

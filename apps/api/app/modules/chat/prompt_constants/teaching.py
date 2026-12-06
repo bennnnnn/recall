@@ -12,7 +12,11 @@ projects, and milestones rather than entering the one-step-at-a-time tutor.
 
 from __future__ import annotations
 
-from app.modules.chat.prompt_constants.practice import QUIZ_ANSWER_WORKED, QUIZ_OPTIONS_BARE
+from app.modules.chat.prompt_constants.practice import (
+    PRACTICE_NOT_THE_EXAMPLE,
+    QUIZ_ANSWER_WORKED,
+    QUIZ_OPTIONS_BARE,
+)
 from app.modules.turn_reading.teaching import programming_tag
 
 LEARNING_PLAN_HINT = (
@@ -112,8 +116,10 @@ _LESSON_PRACTICE_CARD = (
     "real mistakes. "
 )
 _LESSON_PRACTICE_CHECKS = (
-    "Ask only what this lesson or an earlier one taught, and never a "
-    "question this chat already asked. Exactly one option is right: check that each wrong "
+    "Ask only what this lesson or an earlier one taught, and never a question this chat "
+    "already asked; "
+    + PRACTICE_NOT_THE_EXAMPLE
+    + ". Exactly one option is right: check that each wrong "
     "option is false for the question as written (asked what two things share, no wrong "
     "option is something else they share). " + QUIZ_ANSWER_WORKED + "Options and the "
     "explanation may use `inline "
