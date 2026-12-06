@@ -88,10 +88,12 @@ async def _without_stray_deletes(
     read: list[int] = []
     items: list[str] = []
     for index, op in enumerate(ops):
-        line = quoted_line(op.quote, sources) if op.op == "delete" and op.match_text else None
+        # A delete names its fact by match_text, or by text as the writer reads it.
+        named = op.match_text or op.text
+        line = quoted_line(op.quote, sources) if op.op == "delete" and named else None
         if line is not None:
             read.append(index)
-            items.append(f"fact: {op.match_text} | message: {' '.join(line.text.split())}")
+            items.append(f"fact: {named} | message: {' '.join(line.text.split())}")
     stray = await both_say_yes(settings, STRAY_DELETE, items)
     gone = {index for index, yes in zip(read, stray, strict=True) if yes}
     return [op for index, op in enumerate(ops) if index not in gone]

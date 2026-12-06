@@ -247,6 +247,8 @@ async def test_a_delete_its_line_has_nothing_to_do_with_goes(monkeypatch):
         )
         for name in ("User's girlfriend is Mia", "User works at Sip & Grind")
     ]
+    # The model may name the fact in ``text``: the writer deletes by it all the same.
+    ops[0] = ops[0].model_copy(update={"match_text": None, "text": "User's girlfriend is Mia"})
     seen: list[list[str]] = []
 
     async def read(_settings, rules, texts):
@@ -263,7 +265,7 @@ async def test_a_delete_its_line_has_nothing_to_do_with_goes(monkeypatch):
         include_sensitive=False,
         explicit_remember=False,
     )
-    assert [op.match_text for op in kept] == ["User works at Sip & Grind"]
+    assert [op.match_text or op.text for op in kept] == ["User works at Sip & Grind"]
     assert seen == [
         [
             f"fact: User's girlfriend is Mia | message: {line}",
