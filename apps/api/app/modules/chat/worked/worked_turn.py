@@ -6,7 +6,9 @@ number, and the readers say it is a question to work: its subject is maths, phys
 chemistry (the subject order, ``services/subjects/order.py``; not when only a word named
 it, "remind me to study chemistry at 7pm"), or it is a school exercise or a science question
 that states a quantity (``turn_reading.school_question``, ``question_kinds``). The model
-still answers a question that asks no calculation in prose; the contract says so.
+still answers in prose a question that asks no calculation, a yes or no on a figure the chat
+already worked out, and a young child's homework (plain steps, the answer in bold); the
+contract says so.
 
 Physics lays the block out as its verified replies are laid out (``WorkedLayout``).
 
