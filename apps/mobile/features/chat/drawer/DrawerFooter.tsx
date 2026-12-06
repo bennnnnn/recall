@@ -45,7 +45,7 @@ export function DrawerFooter({ styles: s, paddingBottom, onPlans, onSettings }: 
           free ? t("upgrade.headline", { plan: t(planNameKey("pro")) }) : t("settings.title")
         }
       >
-        <Avatar name={user?.name ?? null} uri={user?.avatar_url} token={token} size={32} />
+        <Avatar name={user?.name ?? null} uri={user?.avatar_url} token={token} size={32} muted />
         <Text style={s.accountName} numberOfLines={1}>
           {name}
         </Text>
