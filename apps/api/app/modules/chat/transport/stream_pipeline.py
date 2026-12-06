@@ -30,6 +30,7 @@ from app.modules.chat.finalize.finalize_registry import (
 )
 from app.modules.chat.follow_up_read import followed_for_questions
 from app.modules.chat.late_photo import follow_late_photo
+from app.modules.chat.painted_ask import paint_what_the_read_asks
 from app.modules.chat.post_turn import enqueue_post_turn_jobs
 from app.modules.chat.prompt.prompt_inject import conversation_turns
 from app.modules.chat.quality import detect_quality_issues
@@ -274,6 +275,8 @@ async def _produce_reply(
         return
     # Only a reply still to write takes the read's lane and level.
     await decide_from_the_read(ctx, settings)
+    # A painting the read asks for in words the intercept does not read (``painted_ask``).
+    await paint_what_the_read_asks(ctx, settings)
     if settings.image_search_enabled and ctx.user is not None and not ctx.no_answer_photo:
         ctx.answer_photo = AnswerPhoto(settings, ctx.user)
     async for token in run_llm_token_stream(
