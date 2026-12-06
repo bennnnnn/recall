@@ -440,6 +440,61 @@ def test_a_figure_claim_written_in_words_is_never_cut() -> None:
     assert costs_its_sentence("about three million people", "figure", []) is False
 
 
+async def test_a_page_s_figure_in_the_user_s_units_keeps_its_sentence() -> None:
+    """A Chicago forecast page says "6° 2°" and the reply, in the user's units, "35°F to
+    43°F": the same figures converted, not made up (review of #2886)."""
+    page = WebSearchHit(
+        title="Chicago - weather outlook for 7 December 2026",
+        url="https://wisemeteo.com/en/country/united-states-of-america/region/illinois/city/chicago/date/12-07",
+        snippet="Monday Chicago Illinois 6° 2° 10% 0.2 mm 19 kmh NW",
+    )
+    reply = (
+        "Tomorrow in Chicago looks cold and damp for your walk, at about 35°F to 43°F. "
+        "Bring a warm layer and an umbrella, and wear shoes with good grip on wet pavement, "
+        "since the morning could leave puddles on the way to work."
+    )
+    verdict = claim_check._Verdict(
+        unsupported=[claim_check._Claim(quote="about 35°F to 43°F", kind="figure")]
+    )
+    assert await _run(_state(reply, search_sources=[page]), verdict) == reply
+
+
+async def test_a_temperature_no_page_gives_in_any_unit_still_costs_its_sentence() -> None:
+    page = WebSearchHit(title="Chicago weather", url="https://w.example", snippet="6° 2°")
+    reply = (
+        "It will feel like 20°F with the wind chill. Bring a warm layer and an umbrella, "
+        "wear shoes with good grip on the wet pavement, and leave a few minutes early, "
+        "since the morning could leave puddles on the way to work."
+    )
+    verdict = claim_check._Verdict(
+        unsupported=[claim_check._Claim(quote="feel like 20°F", kind="figure")]
+    )
+    out = await _run(_state(reply, search_sources=[page]), verdict)
+    assert "20°F" not in out
+
+
+@pytest.mark.parametrize(
+    ("snippet", "quote"),
+    [
+        # Below freezing: the page's °F is the reply's "-2°C to -7°C" (review of #2886).
+        ("Chicago tonight: high 28°F, low 20°F, clear.", "-2°C to -7°C"),
+        # A range's hyphen is no minus: "6-8°C" is up to 46°F.
+        ("Madrid this week: highs 6-8°C, light rain.", "up to 46°F"),
+        ("Snow 5 cm, then 12 mm of rain.", "about 2 inches of snow"),
+        ("The summit stands at 4,000 m.", "13,123 feet"),
+    ],
+)
+async def test_a_page_s_measure_converted_keeps_its_sentence(snippet: str, quote: str) -> None:
+    page = WebSearchHit(title="Forecast", url="https://w.example", snippet=snippet)
+    reply = (
+        f"Expect {quote} where you are going. Bring a warm layer and an umbrella, wear "
+        "shoes with good grip on the wet ground, and leave a few minutes early, since the "
+        "morning could leave puddles and ice on the way."
+    )
+    verdict = claim_check._Verdict(unsupported=[claim_check._Claim(quote=quote, kind="figure")])
+    assert await _run(_state(reply, search_sources=[page]), verdict) == reply
+
+
 # kebede#169 (2026-12-05): the pages the reply read, Yahoo's dated by its publication note.
 _SAKA_PAGES = [
     WebSearchHit(

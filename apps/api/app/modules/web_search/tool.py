@@ -30,6 +30,7 @@ from app.modules.web_search.source_dates import local_today, page_body, page_not
 from app.services.prompt_safety import wrap_untrusted
 from app.services.quota.messages import reset_on_their_clock
 from app.services.text.number_text import NUMBER_WORDS
+from app.services.time.zone_units import units_rule
 
 if TYPE_CHECKING:
     from app.gateways.web_search_gateway import WebSearchHit
@@ -81,12 +82,15 @@ def _requested_news_count(text: str) -> int | None:
 _SHOWN = 8
 
 
-def _with_rules(lines: list[str]) -> str:
-    """The pages in their untrusted block, after the app's own rules: the turn's one search
-    and the newest source's. Inside the block a rule reads as page text to ignore, and ESPN's
-    19 points lost to an aggregator's 29 (kebede#38, review of #2884)."""
+def _with_rules(lines: list[str], zone_name: str | None) -> str:
+    """The pages in their untrusted block, after the app's own rules: the turn's one search,
+    the newest source's and the user's units. Inside the block a rule reads as page text to
+    ignore, and ESPN's 19 points lost to an aggregator's 29 (kebede#38, review of #2884);
+    told the units only in the clock line, a reply to a phone in Chicago still gave a
+    forecast page's "6°C to 7°C" first (WS-F live replay, 2026-12-06)."""
+    rules = [SEARCH_DONE_RULE, NEWEST_SOURCE_RULE, units_rule(zone_name)]
     pages = wrap_untrusted("web search", "\n".join(lines))
-    return f"{SEARCH_DONE_RULE}\n{NEWEST_SOURCE_RULE}\n{pages}"
+    return "\n".join([*filter(None, rules), pages])
 
 
 def _not_searched(budget: TavilyBudget, zone_name: str | None) -> str | None:
@@ -261,7 +265,7 @@ class WebSearchAdapter:
                 name=self.name,
                 # The turn's one search: said outside the untrusted block, as the app's
                 # own rule (review of #2764).
-                content=_with_rules(lines),
+                content=_with_rules(lines, ctx.user_timezone),
                 # ``hits`` are the source chips; ``pages`` what the reply read, which the
                 # turn keeps as its sources (``tool_loop.results``): a claim checked against
                 # the chips' 280 characters looked unsupported when the page held it.
