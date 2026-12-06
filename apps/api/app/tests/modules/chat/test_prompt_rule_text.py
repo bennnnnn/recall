@@ -222,13 +222,18 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the worked layout kept for working a value out: a figure said back, a young child's
 # homework (SAID_BACK_NO_BLOCK, CHILD_HOMEWORK_NO_BLOCK, LAYOUT_ONLY_FOR_A_VALUE; kebede#11,
 # #60, #165, sofia#82, 2026-12-06).
+# then a reply from web results that states the facts, never the outlet or the searching
+# (READER_NOTE; kebede#43, #149, #168, 2026-12-06).
+# then a place's address, stop, phone or hours only as the user, their memory or files, or web
+# results state it (FACT_GROUNDING_HINT;
+# sofia#93, #94, 2026-12-06).
 # then a learner's answer graded on the facts: whether it is the card's keyed option, its
 # letter, and no slip they did not write (KEY_STANDS, THEIR_SLIPS_ONLY, NAMED_OPTION; the
 # round-2 live chat, 2026-12-05), a card whose working reaches no option, and the app's lines
 # over a key it found wrong (APP_LINES_STAND; review of #2877).
 _RULES = 268
-_RULE_GRAMS = 21569
-_RULE_GRAMS_SHA = "0e7aaf2cc970fab0"
+_RULE_GRAMS = 21623
+_RULE_GRAMS_SHA = "aee80e2cc30a2739"
 
 
 def _rules() -> list[str]:

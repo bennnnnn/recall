@@ -10,6 +10,7 @@ from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 from app.services.time.calendar_facts import calendar_lines
 from app.services.time.calendar_facts import correct_weekday_dates as correct_weekday_dates
 from app.services.time.place_clocks import place_clock_lines
+from app.services.time.zone_units import units_rule
 
 __all__ = ["DEFAULT_TIMEZONE", "resolve_timezone"]
 
@@ -479,10 +480,12 @@ def format_now_awareness(
     month = now.strftime("%B")
     tzname = now.tzname() or ""
     places = place_clock_lines(now, message, lambda there: _clock_text(there, locale))
+    units = units_rule(timezone)
     return (
         f"Current local time: {now.strftime('%A')}, {month} {now.day}, {now.year}, "
         f"{clock} {tzname}. "
         f"{places + ' ' if places else ''}"
+        f"{units + ' ' if units else ''}"
         "Name a date only when asked or when it changes the answer, never as filler or an "
         "opener. Never say you lack a clock; told today is another day, give today's date "
         "once, no apology. "
