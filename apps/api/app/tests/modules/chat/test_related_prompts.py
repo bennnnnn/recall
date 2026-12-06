@@ -1431,3 +1431,50 @@ def test_a_subscripted_symbol_is_typeset_as_the_phone_draws_it(candidate: str, s
     assert accepted_questions("A car speeds up to 20 m/s in 8 s, what is a?", [candidate]) == [
         shown
     ]
+
+
+async def test_the_questions_are_asked_in_the_chat_s_language_last() -> None:
+    """sofia#112-#114 (2026-12-06): a Spanish pH problem got "What if HCl was 0.1 M?", and the
+    tapped chip turned the next reply English. The call says the chat's language last."""
+    question = (
+        "ey! pregunta de mi examen: el pH de una solución de HCl 0,01 M y el de NaOH 0,001 M. "
+        "son 2 y 11?"
+    )
+    answer = "**Datos**\n$C_{HCl} = 0,01\\,\\mathrm{M}$\n\n**Respuesta**\n\npH = 2 y pH = 11."
+    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
+        complete.return_value = RelatedQuestions(questions=[])
+        await generate_related_questions(Settings(), question, answer)
+    call = complete.await_args
+    assert call is not None
+    sent = call.kwargs["messages"][-1]["content"]
+    # Live after the first fix (2026-12-06): the same turn told only "the language the user
+    # writes in" still got "What if $C_a$ was 0.2 M?". The worked headings name Spanish.
+    assert sent.endswith("Write every question in Spanish, the language of this chat.")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["**Given**\n$v = 3$ m/s\n\n**Answer**\n\n$t = 2$ s", "A plain answer with no headings."],
+)
+def test_a_reply_with_no_foreign_headings_keeps_the_general_language_line(answer: str) -> None:
+    assert related_prompts._language_line(answer) == related_prompts._SAME_LANGUAGE
+
+
+@pytest.mark.parametrize(
+    ("answer", "language"),
+    [
+        ("**Dados**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Portuguese"),
+        ("**Datos**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Spanish"),
+    ],
+)
+def test_a_heading_two_languages_share_does_not_name_one(answer: str, language: str) -> None:
+    """Spanish and Portuguese both write "Incógnita": the givens name the language, and a
+    layout with only the shared word names none (review of #2873)."""
+    assert related_prompts._language_line(answer).startswith(f"Write every question in {language}")
+    assert related_prompts._language_line("**Incógnita**\n$c$") == related_prompts._SAME_LANGUAGE
+
+
+def test_only_a_heading_line_outside_fences_names_the_language() -> None:
+    """A word list's "- **Найти** — to find" is no layout (review of #2873)."""
+    answer = "Russian verbs:\n\n- **Найти** — to find\n\n```text\n**Datos**\n```"
+    assert related_prompts._language_line(answer) == related_prompts._SAME_LANGUAGE

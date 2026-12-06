@@ -5,7 +5,8 @@ trip from Fly to Neon, and about 1 ms per Redis command. This drives the real ch
 paths (auth, rate limits, the turn, the mock model) for a few kinds of message, over
 SSE from the request and over the WebSocket from the message frame, and counts until
 the first token is sent: SQL statements, pool checkouts, transactions (each also a
-BEGIN and a COMMIT or ROLLBACK on the wire), checkout pings (one round trip each;
+BEGIN and a COMMIT or ROLLBACK on the wire; a read unit's statements run outside one,
+``pool_liveness.run_read_unit``), checkout pings (one round trip each;
 none for a connection used moments ago, ``core/pool_liveness``) and Redis round
 trips (a pipeline is one). That is everything before the model is called, plus the
 user message's save, which the first token waits for. The app has one fake Redis,
@@ -71,30 +72,30 @@ class Ceiling:
 CEILINGS: dict[str, tuple[str, Ceiling]] = {
     # A greeting reads the chat's recent window like any message: one that skipped it
     # was greeted afresh after a "hi", since its prompt never saw the first one.
-    "greeting": ("hi", Ceiling(sql=2, checkouts=2, transactions=2, redis=16)),
+    "greeting": ("hi", Ceiling(sql=2, checkouts=2, transactions=1, redis=16)),
     # A question reads memory too (the "ambient" scope): on a cold cache, one SELECT of the
     # facts; after it, the cached block (``prompt_builder._context_plan``).
     "question": (
         "What's the capital of France?",
-        Ceiling(sql=3, checkouts=3, transactions=3, redis=16),
+        Ceiling(sql=3, checkouts=3, transactions=2, redis=16),
     ),
     "reminder": (
         "Remind me to call mom tomorrow at 5pm",
-        Ceiling(sql=7, checkouts=7, transactions=7, redis=21),
+        Ceiling(sql=7, checkouts=7, transactions=2, redis=21),
     ),
     "memory line": (
         "Remember that I'm allergic to peanuts",
-        Ceiling(sql=7, checkouts=7, transactions=7, redis=22),
+        Ceiling(sql=7, checkouts=7, transactions=3, redis=22),
     ),
     # The lookup finds no usable photo, so the model answers in words.
     "photo lookup": (
         "Show me a photo of the Eiffel Tower",
-        Ceiling(sql=3, checkouts=3, transactions=3, redis=21),
+        Ceiling(sql=3, checkouts=3, transactions=1, redis=21),
     ),
 }
 # The day's first message: Redis has no usage counter yet, so it is read back from
 # the database before the turn reserves its tokens.
-FIRST_OF_THE_DAY = ("hi", Ceiling(sql=3, checkouts=3, transactions=3, redis=17))
+FIRST_OF_THE_DAY = ("hi", Ceiling(sql=3, checkouts=3, transactions=1, redis=17))
 # Questions on one chat socket, from the message frame to the first token frame (the
 # handshake and auth frame are the socket's, paid once). On a machine that has not
 # read the user yet, the first turn reads the row; the next finds it in the process's
@@ -105,12 +106,12 @@ WS_TURNS: dict[str, tuple[str, Ceiling]] = {
     # cached.
     "first on the socket": (
         "What's the capital of France?",
-        Ceiling(sql=4, checkouts=4, transactions=4, redis=15),
+        Ceiling(sql=4, checkouts=4, transactions=2, redis=15),
     ),
-    "next": ("And of Spain?", Ceiling(sql=2, checkouts=2, transactions=2, redis=15)),
+    "next": ("And of Spain?", Ceiling(sql=2, checkouts=2, transactions=1, redis=15)),
     "after a change elsewhere": (
         "And of Italy?",
-        Ceiling(sql=3, checkouts=3, transactions=3, redis=15),
+        Ceiling(sql=3, checkouts=3, transactions=1, redis=15),
     ),
 }
 
@@ -330,10 +331,17 @@ async def turns(
             trips.statements.append(" ".join(statement.split())[:80])
         count_sql()
 
+    count_transaction = _count(trips, "transactions")
+
+    def transaction(conn: Any) -> None:
+        # SQLAlchemy begins on an AUTOCOMMIT connection too, but sends no BEGIN.
+        if conn.get_execution_options().get("isolation_level") != "AUTOCOMMIT":
+            count_transaction()
+
     listeners = [
         ("before_cursor_execute", sql),
         ("checkout", _count(trips, "checkouts")),
-        ("begin", _count(trips, "transactions")),
+        ("begin", transaction),
     ]
     for name, listener in listeners:
         event.listen(engine.sync_engine, name, listener)

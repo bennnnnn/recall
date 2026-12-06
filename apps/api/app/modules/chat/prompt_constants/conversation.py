@@ -260,10 +260,11 @@ FOLLOW_NOTES = {
         "Write one new problem like the latest problem a reply in this chat worked or set "
         "(never one before it), or as many as the message asks, for them to solve: the "
         "same skill, new values and a new setting. Open on one short, warm line of your own, "
-        "in the reply's language, that hands it over the way a tutor sitting beside them "
-        "would, inviting them to try it (not a description of what follows), never the "
+        'in the language of the conversation (a "yes" keeps it), that hands it over the way '
+        "a tutor sitting beside them would, inviting them to try it (not a description of "
+        "what follows), never the "
         "same words twice in a chat; no heading. Then give each problem as its own ```quiz card, "
-        "the label in the reply's language: "
+        "its label and question in that language: "
         '```quiz alone on its line, then the JSON {"label": '
         '"Exercise 1", "question": "<the problem, every value it needs>", "options": [four '
         'answers with their units], "answer": <0-based index of the right one>, '

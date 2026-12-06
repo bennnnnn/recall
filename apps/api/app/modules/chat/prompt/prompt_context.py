@@ -9,6 +9,7 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+from app.core import pool_liveness
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.core.db import SessionLocal
@@ -347,10 +348,12 @@ async def practice_replies(
     """The chat's last ``limit`` replies holding ``needle`` (a practice card) among its last
     ``scan``, oldest first, the ``exclude`` ones (a reply being regenerated) left out, read in a
     short session of its own like the prompt's other context."""
-    async with SessionLocal() as session:
-        return await conversation_history.replies_with(
+    return await pool_liveness.run_read_unit(
+        SessionLocal,
+        lambda session: conversation_history.replies_with(
             session, chat_id, needle, limit=limit, scan=scan, exclude=exclude
-        )
+        ),
+    )
 
 
 def _persisted_messages(window: list[Any], current_user_message_id: UUID | None) -> list[Any]:
@@ -367,19 +370,39 @@ OlderRows = Callable[[UUID, Any, int], Awaitable[list[Any]]]
 
 
 async def _messages_before(chat_id: UUID, oldest: Any, limit: int) -> list[Any]:
-    async with SessionLocal() as session:
-        return list(
-            await conversation_history.messages_before(session, chat_id, oldest, limit=limit)
-        )
+    rows = await pool_liveness.run_read_unit(
+        SessionLocal,
+        lambda session: conversation_history.messages_before(session, chat_id, oldest, limit=limit),
+    )
+    return list(rows)
 
 
 # How many of a chat's messages come before one of its rows: that row's offset.
 RowOffset = Callable[[UUID, Any], Awaitable[int]]
 
 
+async def _gap_rows(
+    chat_id: UUID, oldest: Any, prior_count: int | None, summarized: int, loaded: int
+) -> list[Any]:
+    """The unsummarized rows just before ``oldest``, as many as the gap holds; the chat is
+    counted first when the turn passed no count. Each read is its own round trip, outside a
+    transaction: the prompt waits for them."""
+    total = prior_count
+    if total is None:
+        total = await pool_liveness.run_read_unit(
+            SessionLocal, lambda session: conversation_history.message_count(session, chat_id)
+        )
+    bounds = unsummarized_gap_bounds(total=total, summarized=summarized, loaded=loaded)
+    if bounds is None:
+        return []
+    _offset, count = bounds
+    return await _messages_before(chat_id, oldest, count)
+
+
 async def _offset_of(chat_id: UUID, row: Any) -> int:
-    async with SessionLocal() as session:
-        return await conversation_history.count_before(session, chat_id, row)
+    return await pool_liveness.run_read_unit(
+        SessionLocal, lambda session: conversation_history.count_before(session, chat_id, row)
+    )
 
 
 async def load_anchored_history(
@@ -483,20 +506,7 @@ async def _load_unsummarized_gap(
         created_at = getattr(oldest, "created_at", None)
         oldest_id = getattr(oldest, "id", None)
         if created_at is not None and oldest_id is not None:
-            async with SessionLocal() as session:
-                total = prior_count
-                if total is None:
-                    total = await conversation_history.message_count(session, chat_id)
-                bounds = unsummarized_gap_bounds(
-                    total=total,
-                    summarized=summarized,
-                    loaded=len(persisted),
-                )
-                if bounds is not None:
-                    _offset, count = bounds
-                    older = await conversation_history.messages_before(
-                        session, chat_id, oldest, limit=count
-                    )
+            older = await _gap_rows(chat_id, oldest, prior_count, summarized, len(persisted))
     return messages_within_token_budget(
         [*older, *dropped],
         token_budget,

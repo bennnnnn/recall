@@ -7,7 +7,7 @@ import logging
 from typing import Any
 from uuid import UUID
 
-from app.core import presence_cache
+from app.core import pool_liveness, presence_cache
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.sympy_executor import WorkerBusyError
@@ -292,8 +292,11 @@ async def chat_has_document_chunks(user_id: UUID, chat_id: UUID) -> bool:
     """Whether this chat has searchable document chunks (remembered; see presence_cache)."""
 
     async def probe() -> bool:
-        async with SessionLocal() as session:
-            return await chunks_repo.has_chunks_for_chat(session, user_id, chat_id)
+        # A long chat's turn asks this before its prompt is built: one round trip, not three.
+        return await pool_liveness.run_read_unit(
+            SessionLocal,
+            lambda session: chunks_repo.has_chunks_for_chat(session, user_id, chat_id),
+        )
 
     return await presence_cache.cached_presence(presence_cache.documents_key(chat_id), probe)
 

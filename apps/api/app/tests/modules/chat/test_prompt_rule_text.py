@@ -211,12 +211,14 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a greeting answered as a friend texts back, never with an offer of help
 # (LIGHTWEIGHT_REPLY_HINT; owner's chat, 2026-12-06), and a short answer keeping the old line
 # (LIGHTWEIGHT_ANSWER_HINT; review of #2865).
+# then a problem to try in the conversation's language, which a "yes" keeps (FOLLOW_NOTES
+# "practice"; sofia#150, 2026-12-06).
 # then a learner's answer graded on the facts: whether it is the card's keyed option, its
 # letter, and no slip they did not write (KEY_STANDS, THEIR_SLIPS_ONLY, NAMED_OPTION; the
 # round-2 live chat, 2026-12-05).
 _RULES = 261
-_RULE_GRAMS = 21231
-_RULE_GRAMS_SHA = "48181cd543f3c12f"
+_RULE_GRAMS = 21238
+_RULE_GRAMS_SHA = "942139bb35e349cf"
 
 
 def _rules() -> list[str]:
