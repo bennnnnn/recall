@@ -836,3 +836,19 @@ def test_the_extra_s_last_payment_is_never_said_to_be_smaller_than_it_is() -> No
     assert "the last one smaller" not in block
     assert "the last one may be smaller 40" in block
     assert "the last payment 150.00" in block
+
+
+def test_months_that_show_alike_state_no_gap() -> None:
+    """19.99 and 19.95 months both show as 20: no "0 more" (review of #2888)."""
+    block = _block_compared(
+        _reading(
+            "card",
+            ("balance", 5000, "5000"),
+            ("apr", 22, "22% apr"),
+            ("payment", 301, "301"),
+            ("payment", 301.5, "301.5"),
+        ),
+        "5000 on my card at 22% apr, paying 301 or 301.5 a month",
+    )
+    assert "months to pay off 20;" in block or "months to pay off 20." in block, block
+    assert "months to pay off 0" not in block

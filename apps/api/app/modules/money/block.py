@@ -270,6 +270,8 @@ def _compared(product: Product, first: Worked, second: Worked, currency: str) ->
             continue
         if math.isclose(low, high, abs_tol=0.005):
             continue
+        if item.format == "months" and _shown_months(low) == _shown_months(high):
+            continue  # 20.04 and 19.96 both show as 20: no "0 more" (review of #2888)
         words = item.said or _OUTPUT_WORDS.get(item.name, item.name)
         if item.labelled_by == "payments":
             words = f"{FREQUENCIES[_payments(first)].adjective} payment"
