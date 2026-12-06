@@ -66,7 +66,7 @@ def format_user_profile_block(
     location_override: str | None = None,
     include_email: bool = False,
 ) -> str:
-    """Basic identity — injected into every chat prompt."""
+    """Basic identity — injected into every chat prompt but a greeting or social turn's."""
     lines = ["User profile (internal — from their account):"]
     if user.name and user.name.strip():
         lines.append(f"- Name: {user.name.strip()}")

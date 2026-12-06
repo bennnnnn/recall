@@ -77,6 +77,7 @@ from app.modules.chat.prompt_constants.privacy import (
 )
 from app.modules.chat.prompt_constants.routing import (
     CONFIRM_FOLLOW_THROUGH_HINT,
+    LIGHTWEIGHT_ANSWER_HINT,
     LIGHTWEIGHT_REPLY_HINT,
     NEW_PROBLEM_HINT,
     PERSONAL_DISCLOSURE_HINT,
@@ -137,6 +138,7 @@ __all__ = [
     "IMAGE_GEN_HONESTY_HINT",
     "IMAGE_GEN_UNAVAILABLE_HINT",
     "LEARNING_PLAN_HINT",
+    "LIGHTWEIGHT_ANSWER_HINT",
     "LIGHTWEIGHT_REPLY_HINT",
     "MATH_FENCE_SAFETY_HINT",
     "MERMAID_FORMAT_HINT",
