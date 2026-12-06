@@ -1,5 +1,8 @@
+from datetime import datetime
+
 import pytest
 
+from app.core.timezone import resolve_timezone
 from app.gateways.web_search_gateway import WebSearchHit, mock_search_results
 from app.modules.web_search import (
     format_location_not_set_answer,
@@ -110,9 +113,9 @@ def test_is_ambiguous_local_places_query():
 
 
 def test_filter_hits_to_today_removes_other_dates():
-    from app.modules.web_search.query_builders import _today_label, filter_hits_to_today
+    from app.modules.web_search.query_builders import filter_hits_to_today
 
-    today = _today_label("America/Los_Angeles")
+    today = datetime.now(resolve_timezone("America/Los_Angeles")).strftime("%B %d %Y")
     hits = [
         WebSearchHit(
             title="Verified today",

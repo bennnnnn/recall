@@ -40,9 +40,8 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import BaseModel, Field
 
 from app.gateways.structured_completion import complete_structured
-from app.gateways.web_search_gateway import SNIPPET_CHARS
 from app.models.routing_lanes import ROUTING
-from app.modules.chat.claim_evidence import costs_its_sentence
+from app.modules.chat.claim_evidence import costs_its_sentence, page_text
 from app.modules.chat.claim_sources import SOURCES_USED_RULE, PagesUsed, pages_used
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.transport.stream_status import announced_if_slow
@@ -78,7 +77,8 @@ _SYSTEM = (
     "regulatory status (licensed, banned, approved, reinstated, safe to use); a named "
     "organisation, product or person said to offer or do something; or an attribution "
     "to a named source or authority.\n\n"
-    "Evidence is ONLY the web results (each one's title, address and text all count; "
+    "Evidence is ONLY the web results (each one's title, address, publication day and text "
+    "all count; "
     + HEADLINE_IS_EVIDENCE
     + "), the user's own messages and saved memory, and THE SERVER'S CLOCK when given (the "
     "time now in a place). "
@@ -111,7 +111,7 @@ class _Verdict(BaseModel):
 def _evidence(state: FinalizeState) -> str:
     ctx = state.ctx
     hits = [
-        f"[{n}] {hit.title}\n{hit.url}\n{hit.snippet[:SNIPPET_CHARS]}"
+        f"[{n}] {hit.url}\n{page_text(hit, ctx.user_timezone)}"
         for n, hit in enumerate(ctx.search_sources[:_MAX_HITS], 1)
     ]
     earlier = [
@@ -441,7 +441,11 @@ async def cut_unsupported_claims(state: FinalizeState) -> str:
         state.sources_used = pages_used(verdict.used, len(pages), len(ctx.search_sources))
     if short:
         return text
-    claims = [c for c in verdict.unsupported if costs_its_sentence(c.quote, c.kind, pages)]
+    claims = [
+        c
+        for c in verdict.unsupported
+        if costs_its_sentence(c.quote, c.kind, pages, ctx.user_timezone)
+    ]
     if not claims:
         return text
     quotes = [claim.quote for claim in claims]

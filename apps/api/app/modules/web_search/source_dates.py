@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from app.core.timezone import resolve_timezone
+from app.modules.web_search.source_tables import tables_as_rows
 from app.services.time.calendar_dates import MONTHS, read_dates
 
 # Words that look ahead: "expected to", "could arrive", "will launch", "slated for". "Was
@@ -228,6 +229,37 @@ def published_note(published: str, today: date, timezone: str | None) -> str:
     day = published_day(published, timezone)
     if day is None:
         return ""
+    return f"[{published_on(published, timezone)} ({_ago((today - day).days)}).] "
+
+
+def published_on(published: str, timezone: str | None) -> str:
+    """The day a page says it was published, in the words the reply read it ("Published or
+    updated Friday, December 4, 2026"), or "" when the page says none. The claim check reads
+    the same words: a reply that dated Yahoo's team news "December 5" from this note lost
+    its sentence, and the answer with it, to a check that never saw the note (kebede#169)."""
+    day = published_day(published, timezone)
+    if day is None:
+        return ""
     month = _MONTH_NAMES[day.month - 1]
-    ago = _ago((today - day).days)
-    return f"[Published or updated {day.strftime('%A')}, {month} {day.day}, {day.year} ({ago}).] "
+    return f"Published or updated {day.strftime('%A')}, {month} {day.day}, {day.year}"
+
+
+def page_note(published: str, snippet: str, today: date, timezone: str | None) -> str:
+    """What a searched reply reads before a page's text: the day it says it was published and
+    how long ago, and any look-ahead it states for a day already past."""
+    return published_note(published, today, timezone) + stale_note(snippet, today)
+
+
+def page_body(snippet: str, today: date) -> str:
+    """A page's text as a searched reply reads it: its dates marked with how long ago they
+    were, and a dated table as one line per row."""
+    return tables_as_rows(mark_dates(snippet, today))
+
+
+def page_as_read(title: str, published: str, snippet: str, timezone: str | None) -> str:
+    """A page as a searched reply reads it (``page_note``, ``page_body``, the pieces the search
+    tool writes its result from), for the claim check: read without them, a "2 days ago" the
+    reply took from the note was a figure no page states (review of #2883)."""
+    today = local_today(timezone)
+    note = page_note(published, snippet, today, timezone).strip()
+    return "\n".join(part for part in (title, note, page_body(snippet, today)) if part)

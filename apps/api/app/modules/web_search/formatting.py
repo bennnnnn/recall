@@ -19,17 +19,33 @@ from app.services.text.md_fence_scan import (
     strip_closed_fences,
 )
 
+# Round 2 of the live chat test (2026-12-05): searched replies talked about the search ("Two
+# burger spots stand out in these results", "The search didn't turn up today's SuperSport
+# channel", "according to Arsenal News 24-7 on Facebook", kebede#43, #149, #168), and one
+# without a search still said "in these results" (#44); "predict the derby" for an Arsenal
+# fan found Atlético v Real Madrid pages and answered with them (#167); "it'll feel like the
+# low 20s" came from no page (jordan#88). The block's "saying which site a fact comes from"
+# had outlived the rule above it (2026-11-06) that the source chips name the sources.
 WEB_SEARCH_HINT = (
     "Live web search results come as a **Web search results** block just before the "
     "user's latest message, or as the web_search tool's result. "
     "When either is present, ground your answer in those results "
     "(scores, dates, headlines, facts). If none of them answers the question, say so "
-    'plainly ("I couldn\'t find a source that covers that") instead of stretching an '
-    "off-topic result or filling in from memory. "
+    'plainly ("I couldn\'t find it") instead of stretching an off-topic result or filling '
+    "in from memory. "
     "State the retrieved facts themselves: the app shows the sources under the reply, so "
     'never write which outlet said what ("ESPN lists", "according to Reuters", "per '
-    'Experian") or "the search results", unless sources disagree. Keep your own '
-    "explanation or background apart from what the sources say. "
+    'Experian"), unless sources disagree. When results came, never talk about the search or '
+    'what it found, in this reply or a later one: no "the results I found", "the sources I found", "the '
+    'forecasts I found", "these results", "the search didn\'t turn up" or "according to my '
+    'search". Write what the pages say as what you know, and what they leave out as what you '
+    "couldn't find (\"I couldn't find today's team sheet\", \"I couldn't find which channel "
+    'shows it"). When the pages are about something other than '
+    "what the user means (another club's derby, a namesake), say in one line you couldn't find "
+    "theirs; never answer with the other one. Every figure you give (a temperature, a "
+    "score, a time, a price) is one a page states, in the user's units when they differ; "
+    "never one no page gives, such as a feels-like temperature or an hour's reading. Keep "
+    "your own explanation or background apart from what the sources say. "
     "Never say search failed or that you cannot browse when results were provided. "
     "For today/current/latest news, use the current local date in the time context and only "
     "call an event today's when a result explicitly supports that date. Older, future, or "
@@ -61,12 +77,26 @@ WEB_SEARCH_HINT = (
 # League" read TNT's table after 6 games (City first) beside ESPN's after 9 (Arsenal first),
 # and the reply named City (2026-11-05). Said with the results, on both search paths. The
 # user never sees this list, so "the most recent price in these results" told them nothing.
+# Pages as recent as each other: ESPN's "5-4-4, 19 PTS" beside a fan aggregator's "eighth on
+# 29 points" for Tottenham, and the reply gave the 29 (kebede#38, 2026-12-05).
 NEWEST_SOURCE_RULE = (
     "When these pages disagree about something that changes (a table or standings, a "
-    "price or rate, a count or toll, the latest version), go by the most recent one, by "
-    "its date or by how far along it is; do not blend them or give the older figure. "
-    'Name the page\'s source, since this list is never shown ("Coinbase shows …"), never '
-    '"these results" or "these pages".'
+    "price or rate, a count or toll, a schedule, the latest version), go by the most recent "
+    "one, by its date or by how far along it is; do not blend them or give the older figure. "
+    "As recent as each other, go by the official source (the league, the team, the agency) "
+    "or a major outlet over a fan page or an aggregator, never by a figure its own page "
+    "contradicts; still unsure, give both and say they differ. Giving one page's figure over "
+    'another\'s, name its source ("Coinbase shows …"), since this list is never shown; never '
+    '"these results", "these pages" or "the search".'
+)
+
+
+# Said in the block read just before the reply: the free model opened its gaps with "The
+# results don't give an hourly forecast" and "The search results don't give a clear top
+# story" (WS-F live replay, 2026-12-06).
+SEARCH_GAP_RULE = (
+    "Saying what you couldn't find, never make the results, the search, the sources or the "
+    'pages the subject of the sentence ("The results don\'t give…", "from what I found").'
 )
 
 
@@ -78,10 +108,12 @@ NEWEST_SOURCE_RULE = (
 # app's own words: inside the untrusted block it would read as text to ignore.
 SEARCH_DONE_RULE = (
     "This search is the one this turn makes: never offer to search, look it up or look "
-    "again. When these pages do not hold what was asked (that day's forecast, a final "
+    "again. Write what the pages say as what you know, never about the search, the pages "
+    'or what you found in them ("the sources I found", "these results"). When these pages '
+    "do not hold what was asked (that day's forecast, a final "
     "score, this week's news), give what they do hold that bears on it, with its date "
     "(today's conditions, the latest result or headline found), and say in one sentence "
-    "what they don't cover."
+    "what you couldn't find (\"I couldn't find the final score\"). " + SEARCH_GAP_RULE
 )
 
 
@@ -111,15 +143,15 @@ def format_search_block(
         lines.append(
             f"Required: answer using the results above for **{team}** only. "
             "Include concrete scores and dates when snippets mention them. "
-            f"If none of them gives {team}'s result, say so; do not guess one. "
+            f"If none of them gives {team}'s result, say you couldn't find it; do not guess one. "
             "Do not paste this list — the app shows source cards."
         )
     else:
         lines.append(
-            "Required: answer the user's question from the results above, saying which "
-            "site a fact comes from. If none of them answers it, say you couldn't find a "
-            "source that covers it — do not fill the gap from memory or stretch an unrelated "
-            "result. "
+            "Required: answer the user's question from the results above, stating the "
+            "facts themselves as what you know. If none of them answers it, say you couldn't "
+            "find it (\"I couldn't find today's line-up\") — do not fill the gap from memory or "
+            f"stretch an unrelated result. {SEARCH_GAP_RULE} "
             "If they named a team or country, only use snippets about that entity — never "
             "attribute generic tournament results to them unless they appear in the snippet. "
             "If snippets show they did not qualify for a tournament, say so. "

@@ -1,18 +1,24 @@
 """MCP adapter tests."""
 
 import asyncio
-import re
+from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
 
 from app.core.config import Settings
+from app.core.timezone import resolve_timezone
 from app.gateways.mcp.registry import get
 from app.modules.math.sympy_tool import SympyAdapter
 from app.modules.web_search import WebSearchAdapter
 from app.process_bootstrap import setup_mcp_adapters
 from app.tests.tool_context import tool_context
+
+
+def _today(zone: str) -> str:
+    """Today on the user's clock, as a page writes it ("December 06 2026")."""
+    return datetime.now(resolve_timezone(zone)).strftime("%B %d %Y")
 
 
 def test_sympy_adapter_shim_is_the_math_tool():
@@ -65,26 +71,27 @@ async def test_web_search_adapter_uses_cached_search_with_the_turn_context(fake_
 
 
 @pytest.mark.asyncio
-async def test_web_search_adapter_date_anchors_current_news(fake_redis):
+async def test_web_search_adapter_searches_today_s_news_pages(fake_redis):
+    """Today's date written into the query found pages about the date ("How long until
+    December 6, 2026?") for "whats going on in the news today" (jordan#113, 2026-12-05):
+    the words stay the read's, and the search is for news pages from the last day."""
     from app.gateways.web_search_gateway import WebSearchHit
-    from app.modules.web_search.query_builders import _today_label
 
     adapter = WebSearchAdapter(Settings(web_search_enabled=True, mock_llm_enabled=True))
-    today = _today_label("America/Los_Angeles")
+    today = _today("America/Los_Angeles")
     hit = WebSearchHit(title="T", url="https://example.com", snippet=f"Reported {today}.")
     cached = AsyncMock(return_value=([hit], ["q"]))
     ctx = tool_context(
         redis=fake_redis,
-        user_query="What's happening in the U.S. today?",
+        user_query="What's in the news in the U.S. today?",
         user_timezone="America/Los_Angeles",
     )
 
     with patch("app.modules.web_search.tool.run_cached_search", cached):
         result = await adapter.invoke({"query": "major U.S. news today"}, ctx)
 
-    searched = cached.await_args.args[1][0]
-    assert searched.startswith("major U.S. news today ")
-    assert re.search(r"\b\d{4}-\d{2}-\d{2}\b", searched)
+    assert cached.await_args.args[1] == ["major U.S. news today"]
+    assert cached.await_args.kwargs["news_range"] == "day"
     assert "Only 1 matching result(s) were verified" in result.content
     assert "do not invent extra items" in result.content
 
@@ -109,8 +116,8 @@ async def test_web_search_adapter_rejects_old_results_for_ai_developments_today(
     with patch("app.modules.web_search.tool.run_cached_search", cached):
         result = await adapter.invoke({"query": "AI developments today"}, ctx)
 
-    searched = cached.await_args.args[1][0]
-    assert re.search(r"\b\d{4}-\d{2}-\d{2}\b", searched)
+    # Developments are no ask for the news: the general search, its old pages still dropped.
+    assert cached.await_args.kwargs["news_range"] is None
     assert "Only 0 independently dated same-day result(s) were found" in result.content
     assert result.data is None
 
@@ -118,10 +125,9 @@ async def test_web_search_adapter_rejects_old_results_for_ai_developments_today(
 @pytest.mark.asyncio
 async def test_web_search_adapter_does_not_expand_one_today_source_into_three_items(fake_redis):
     from app.gateways.web_search_gateway import WebSearchHit
-    from app.modules.web_search.query_builders import _today_label
 
     adapter = WebSearchAdapter(Settings(web_search_enabled=True, mock_llm_enabled=True))
-    today = _today_label("America/Los_Angeles")
+    today = _today("America/Los_Angeles")
     one_hit = WebSearchHit(
         title="AI roundup",
         url="https://example.com/today",
