@@ -43,10 +43,10 @@ def figures(text: str) -> set[str]:
 
 
 def page_text(page: WebSearchHit, timezone: str | None = None) -> str:
-    """``page`` as the reply read it: its title, the day it was published in the user's
-    ``timezone`` (when it says), and its text."""
-    dated = web_search.published_on(page.published, timezone)
-    return "\n".join(part for part in (page.title, dated, page.snippet[:SNIPPET_CHARS]) if part)
+    """``page`` as the reply read it, in the user's ``timezone`` (``web_search.page_as_read``)."""
+    return web_search.page_as_read(
+        page.title, page.published, page.snippet[:SNIPPET_CHARS], timezone
+    )
 
 
 def costs_its_sentence(

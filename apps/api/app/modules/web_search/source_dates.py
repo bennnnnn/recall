@@ -241,3 +241,13 @@ def published_on(published: str, timezone: str | None) -> str:
         return ""
     month = _MONTH_NAMES[day.month - 1]
     return f"Published or updated {day.strftime('%A')}, {month} {day.day}, {day.year}"
+
+
+def page_as_read(title: str, published: str, snippet: str, timezone: str | None) -> str:
+    """A page as a searched reply reads it: its title, the day it says it was published and
+    how long ago, any look-ahead it states for a day already past, and its text with its
+    dates marked. The claim check reads the same, or a "2 days ago" the reply took from the
+    note reads as a figure no page states (review of #2883)."""
+    today = local_today(timezone)
+    note = published_note(published, today, timezone) + stale_note(snippet, today)
+    return "\n".join(part for part in (title, note.strip(), mark_dates(snippet, today)) if part)

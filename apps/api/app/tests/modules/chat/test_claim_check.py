@@ -7,6 +7,7 @@ the pass does with its verdict: it cuts only what the reply says word for word, 
 outside prose, never most of a reply, and never costs the user an answer.
 """
 
+from datetime import date
 from typing import Any, Literal
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -462,7 +463,13 @@ _SAKA_PAGES = [
 ]
 
 
-async def test_a_date_the_page_was_published_on_keeps_the_answer() -> None:
+def _on(day: date) -> Any:
+    """The user's today, for the publication note's "(N days ago)"."""
+    return patch("app.modules.web_search.source_dates.local_today", return_value=day)
+
+
+@_on(date(2026, 12, 6))
+async def test_a_date_the_page_was_published_on_keeps_the_answer(_today: Any) -> None:
     """ "Will saka play today?" lost "No, Saka is out" over the day Yahoo's team news was
     published, which the search block told the reply and the check never saw (kebede#169)."""
     reply = (
@@ -484,7 +491,8 @@ async def test_a_date_the_page_was_published_on_keeps_the_answer() -> None:
     assert await _run(state, verdict) == reply
 
 
-async def test_a_day_no_page_was_published_on_still_costs_its_sentence() -> None:
+@_on(date(2026, 12, 6))
+async def test_a_day_no_page_was_published_on_still_costs_its_sentence(_today: Any) -> None:
     reply = (
         "Yahoo Sports' team news from December 2 lists Saka as injured. Zubimendi is also "
         "doubtful for the derby, and Eze is expected to start in the predicted XI."
@@ -497,7 +505,24 @@ async def test_a_day_no_page_was_published_on_still_costs_its_sentence() -> None
     assert out.startswith("Zubimendi is also doubtful")
 
 
-async def test_the_checker_reads_each_page_s_publication_day() -> None:
+@_on(date(2026, 12, 7))
+async def test_how_long_ago_the_page_was_published_keeps_the_answer(_today: Any) -> None:
+    """The search block says how long ago each page was published, and the check reads the
+    page the same way: "2 days ago" is a figure the note states (review of #2883)."""
+    reply = (
+        "No, Saka won't play: Yahoo Sports' team news, published 2 days ago, lists him as "
+        "injured. Zubimendi is also doubtful, and Eze is expected to start in the predicted "
+        "XI, with Madueke on the right and Odegaard behind Havertz for the derby."
+    )
+    verdict = claim_check._Verdict(
+        unsupported=[claim_check._Claim(quote="published 2 days ago", kind="figure")]
+    )
+    state = _state(reply, search_sources=_SAKA_PAGES, user_timezone="Africa/Addis_Ababa")
+    assert await _run(state, verdict) == reply
+
+
+@_on(date(2026, 12, 6))
+async def test_the_checker_reads_each_page_s_publication_day(_today: Any) -> None:
     ask = _ask(claim_check._Verdict())
     state = _state("x" * 200, search_sources=_SAKA_PAGES, user_timezone="Africa/Addis_Ababa")
     with patch.object(claim_check, "complete_structured", ask):
