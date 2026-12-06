@@ -40,10 +40,11 @@ class PartLabel:
 
 def part_labels(text: str, *, inline: bool = False) -> list[PartLabel]:
     """Every part label of ``text``, in order: "(a)", "b)", "(ii)" anywhere, and "a." where a
-    line or a sentence starts, unless the dotted run is the question's answer options. The one
-    label set every subject reads (structure audit S1-3: physics read "a." and the other
-    readers did not). ``inline``: "a." after any space too, options and all, for a reader
-    that takes only a whole a, b, c run of parts it then solves one by one (physics')."""
+    line or a sentence starts, unless the run is the question's answer options ("a. 2 m/s²"
+    lines, or "P(3 heads)? A) 1/3 B) 1/6" in brackets). The one label set every subject reads
+    (structure audit S1-3: physics read "a." and the other readers did not). ``inline``: "a."
+    after any space too, options and all, for a reader that takes only a whole a, b, c run of
+    parts it then solves one by one (physics')."""
     if inline:
         return [_label(text, match) for match in _INLINE.finditer(text)]
     found: dict[int, PartLabel] = {}
@@ -71,9 +72,9 @@ def _options(text: str, labels: list[PartLabel], *, closed: bool = False) -> boo
 
     ``closed``: bracketed labels, which also run inside a sentence ("Find the distance fallen
     after (a) 1 s (b) 2 s": parts, each a bare value). They are options only after a whole
-    question, its "?" right before the first, lettered from a ("A) … B) …", never "(i)
-    protons, (ii) neutrons"), and each one a bare answer under a capital, a value or a
-    fraction under a small letter ("What is the molar mass of each? (a) NaCl (b) KBr" asks
+    question, its "?" right before the first, not asked of each item, lettered from a ("A) … B)
+    …", never "(i) protons, (ii) neutrons"), and each one a bare answer under a capital, a value
+    or a fraction under a small letter ("What is the molar mass of each? (a) NaCl (b) KBr" asks
     two parts). Read as four parts, a multiple-choice derivative got four workings, one per
     option (STEM round, 2026-12-06)."""
     stem = text[: labels[0].start] if labels else ""
@@ -86,11 +87,16 @@ def _options(text: str, labels: list[PartLabel], *, closed: bool = False) -> boo
     names = [label.name for label in labels]
     if not stem.rstrip().endswith("?") or names != list("abcdefgh"[: len(names)]):
         return False
+    # "What is the simplest form of each? (a) 6/8 (b) 10/15" asks of every item: parts.
+    if _EACH.search(re.split(r"[.!\n]", stem)[-1]):
+        return False
     capitals = all(text[label.start : label.end].lstrip("(")[:1].isupper() for label in labels)
     option = _BARE_OPTION if capitals else _VALUE_OPTION
     return all(option.fullmatch(answer) for answer in answers)
 
 
+# A question asked of every item it lists, not a choice of one (review of #2899).
+_EACH = re.compile(r"\b(?:each|both|every)\b", re.IGNORECASE)
 # Words that ask: a question mark, or a verb that asks ("find", "how much").
 _ASKS = re.compile(rf"\?|{ASK_VERBS.pattern}", re.IGNORECASE)
 # A value: a number with a short unit ("2 m/s²", "11", "-3.5 kJ").

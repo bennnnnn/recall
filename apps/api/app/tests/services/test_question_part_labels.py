@@ -102,6 +102,8 @@ def test_one_ask_rule(sentence: str, asks: bool) -> None:
         ("How many of each are in a Mg-24 atom? (i) protons, (ii) neutrons, (iii) electrons", 3),
         ("How many of each are in a Mg-24 atom? (I) protons (II) neutrons", 2),
         ("Find its speed after (A) 3 s (B) 5 s", 2),
+        ("What is the simplest form of each? (a) 6/8 (b) 10/15", 2),
+        ("A ball falls from rest. What is its speed after each time? (a) 1 s (b) 2 s", 2),
         ("Find the reciprocal of each fraction.\na. 2/3\nb. 5/7", 2),
         ("What is the simplest form of each?\na. 6/8\nb. 10/15", 2),
     ],
