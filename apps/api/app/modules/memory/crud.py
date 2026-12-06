@@ -18,7 +18,7 @@ from app.gateways import embedding_gateway
 from app.models.orm import Memory
 from app.modules.memory import cache, locks
 from app.modules.memory import repository as memories_repo
-from app.modules.memory.ops import normalize_memory_text
+from app.modules.memory.ops import is_active_memory, normalize_memory_text
 from app.modules.memory.text import embedding_text_hash, strip_memory_as_of
 
 logger = logging.getLogger(__name__)
@@ -73,57 +73,46 @@ async def update_memory(
     settings: Settings,
     user_id: UUID,
     memory_id: UUID,
-    text: str | None,
-    *,
-    status: str | None = None,
+    text: str,
 ) -> Memory | None:
-    clean: str | None = None
-    if text is not None:
-        clean = normalize_memory_text(strip_memory_as_of(text))
-        if not clean:
-            raise MemoryEmptyTextError()
-    if clean is None and status is None:
+    """The user's own edit of one fact's words, re-embedded when the embedding answers.
+    None (404) for a fact not in use: the page shows no other, and an edit would leave it
+    hidden (a page left open while recheck muted it, review #2866)."""
+    clean = normalize_memory_text(strip_memory_as_of(text))
+    if not clean:
         raise MemoryEmptyTextError()
     async with _write_locked(user_id):
         memory = await memories_repo.get_by_id(session, user_id, memory_id)
-        if memory is None:
+        if memory is None or not is_active_memory(memory):
             return None
+        # End the read before the embedding call (a provider round trip); the write
+        # lock keeps the row as read until the writes below.
+        await session.commit()
         new_vec: list[float] | None = None
-        if clean is not None:
-            # End the read before the embedding call (a provider round trip); the write
-            # lock keeps the row as read until the writes below.
-            await session.commit()
-            try:
-                new_vec = await embedding_gateway.embed_text(settings, clean)
-            except Exception:
-                logger.warning("Memory re-embed on edit failed", exc_info=True)
-        updated: Memory | None = memory
         try:
-            if status is not None:
-                updated = await memories_repo.update_status(
-                    session, user_id, memory_id, status, commit=False
+            new_vec = await embedding_gateway.embed_text(settings, clean)
+        except Exception:
+            logger.warning("Memory re-embed on edit failed", exc_info=True)
+        updated: Memory | None
+        try:
+            if new_vec is not None:
+                updated = await memories_repo.update_text_and_embedding(
+                    session,
+                    user_id,
+                    memory_id,
+                    clean,
+                    new_vec,
+                    embedding_text_hash=embedding_text_hash(clean),
+                    commit=False,
                 )
-                if updated is None:
-                    return None
-            if clean is not None:
-                if new_vec is not None:
-                    updated = await memories_repo.update_text_and_embedding(
-                        session,
-                        user_id,
-                        memory_id,
-                        clean,
-                        new_vec,
-                        embedding_text_hash=embedding_text_hash(clean),
-                        commit=False,
-                    )
-                else:
-                    updated = await memories_repo.update_text(
-                        session,
-                        user_id,
-                        memory_id,
-                        clean,
-                        commit=False,
-                    )
+            else:
+                updated = await memories_repo.update_text(
+                    session,
+                    user_id,
+                    memory_id,
+                    clean,
+                    commit=False,
+                )
             if updated is not None:
                 await memories_repo.note_manual_edit(session, user_id)
                 await session.commit()

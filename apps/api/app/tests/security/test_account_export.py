@@ -34,6 +34,7 @@ async def test_export_includes_profile_all_memory_and_every_owned_record(world: 
                     status="active",
                 )
             )
+        # Recheck's muted fact is on no Memory page (owner, 2026-12-05); the export holds it.
         session.add(
             Memory(
                 user_id=a.id,

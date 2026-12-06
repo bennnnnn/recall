@@ -53,7 +53,7 @@ def _document_out(
 
 
 async def _documents_out(session: AsyncSession, user: User) -> list[MemoryDocumentOut]:
-    """Every page and its facts. A page shows no "From" line, so its chats' titles are not
+    """Every page and the facts Recall uses on it. A page shows no "From" line, so its chats' titles are not
     read (the facts keep ``source_chat_id`` for provenance)."""
     documents = await documents_service.list_documents(session, user.id)
     return [_document_out(document, {}) for document in documents]
@@ -82,8 +82,9 @@ async def list_memory_documents(
 ) -> Response:
     documents = await _documents_out(session, user)
     scanning = await history_scan.request_history_scan(get_redis_client(), user)
-    # At the cap nothing new is saved (``ops.grows_past_cap``): the page says so.
-    active = sum(fact.status == "active" for document in documents for fact in document.facts)
+    # At the cap nothing new is saved (``ops.grows_past_cap``): the page says so. The pages
+    # hold only the facts in use, the ones the cap counts.
+    active = sum(len(document.facts) for document in documents)
     out = MemoryDocumentsOut(
         documents=documents, scanning=scanning, full=active >= settings.memory_active_fact_cap
     )
@@ -167,9 +168,7 @@ async def update_memory(
     session: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings_dep),
 ) -> MemoryOut:
-    updated = await crud.update_memory(
-        session, settings, user.id, memory_id, body.text, status=body.status
-    )
+    updated = await crud.update_memory(session, settings, user.id, memory_id, body.text)
     if updated is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Memory not found")
     return MemoryOut.model_validate(updated)

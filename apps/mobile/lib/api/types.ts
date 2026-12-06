@@ -137,7 +137,6 @@ export type Memory = {
   /** The memory document this fact belongs to: one of the fixed topics (profile, tech-stack, notes, …). */
   topic?: string;
   text: string;
-  status?: "active" | "muted" | "superseded";
   sensitivity?: string | null;
   /** The chat the fact was learned in; null once that chat is deleted. */
   source_chat_id?: string | null;

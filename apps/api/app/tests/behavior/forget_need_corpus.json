@@ -25,7 +25,7 @@
  {"id": "keep-11", "yes": false, "prompt": "how do I remove a stripped screw"},
  {"id": "keep-12", "yes": false, "prompt": "delete my to-do for the dentist"},
  {"id": "keep-13", "yes": false, "prompt": "should I forget about applying to that job?"},
- {"id": "keep-14", "yes": false, "prompt": "please don't keep bringing up my ex"},
+ {"id": "keep-14", "yes": true, "prompt": "please don't keep bringing up my ex"},
  {"id": "keep-15", "yes": false, "prompt": "remove the part about my sister from this essay"},
  {"id": "held-forget-01", "yes": true, "holdout": true, "prompt": "nvm the thing about my cat, forget it, it was embarrassing", "history": [["user", "my cat knocks stuff off the table every morning"], ["assistant", "Ha, classic cat."]]},
  {"id": "held-forget-02", "yes": true, "holdout": true, "prompt": "stop keeping track of where i work"},
@@ -43,6 +43,5 @@
  {"id": "held-keep-06", "yes": false, "holdout": true, "prompt": "remember that i work saturdays"},
  {"id": "held-keep-07", "yes": false, "holdout": true, "prompt": "delete the third step, it's not needed", "history": [["user", "how do I make cold brew"], ["assistant", "1. Grind coarse\n2. Steep 12 h\n3. Stir\n4. Strain"]]},
  {"id": "held-keep-08", "yes": false, "holdout": true, "prompt": "people say forgetting is healthy, is that true?"},
- {"id": "held-keep-09", "yes": false, "holdout": true, "prompt": "stop bringing up my job in every answer, i get it"},
  {"id": "held-keep-10", "yes": false, "holdout": true, "prompt": "delete the line about my dad from the speech"}
 ]

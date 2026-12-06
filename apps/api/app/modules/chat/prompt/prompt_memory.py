@@ -56,8 +56,9 @@ MEMORY_OFF_HINT = (
 # Nothing told the model: "Remember that I want to try cacio e pepe again" was saved, and
 # the reply called it a to-do (live chat, 2026-10-25); "Forget my favorite drink" was
 # deleted, and the reply said it couldn't remove saved memories from chat (2026-11-02).
-# Each is (what the message asks, what Recall does, what the reply confirms). A forget or
-# mute is done before the reply, which is told what it did (``memory_done_note``).
+# Each is (what the message asks, what Recall does, what the reply confirms). A forget
+# ("stop mentioning my job" included) is done before the reply, which is told what it did
+# (``memory_done_note``).
 _MEMORY_COMMAND_DOES: dict[MemoryCommand, tuple[str, str, str]] = {
     "keep": (
         "what this message asks you to remember",
@@ -89,7 +90,7 @@ def _memory_command_note(command: MemoryCommand) -> str:
 MEMORY_COMMAND_NOTES: dict[MemoryCommand, str] = {
     command: _memory_command_note(command) for command in _MEMORY_COMMAND_DOES
 }
-# What a forget, mute or remember did before the reply (``memory.chat_command``): the
+# What a forget or remember did before the reply (``memory.chat_command``): the
 # reply confirms only that. "Forget …" was answered "done" before anything was deleted,
 # and under the spend cap nothing ever was (pre-launch review H6).
 _FACTS_SHOWN = 5
@@ -98,11 +99,6 @@ MEMORY_REMOVED_NOTE = (
     "Recall has just deleted these saved facts, as this message asked: {facts}. Say in a "
     "few words that you've forgotten it. Never say you can't change their memory from "
     "this chat."
-)
-MEMORY_MUTED_NOTE = (
-    "Recall has just stopped using these saved facts, as this message asked (they stay "
-    "saved, muted, in Settings → Memory): {facts}. Say in a few words that you won't bring "
-    "it up."
 )
 # A forget stamps the edit just before its line (``memory.chat_command``): nothing said
 # before it is read for memory again, so what the last turn asked to remember, not saved
@@ -114,9 +110,10 @@ MEMORY_FORGET_NOTHING_NOTE = (
     '(their memory is in Settings → Memory); if it only drops a topic ("forget about it"), '
     "just move on. Never say you deleted anything."
 )
-MEMORY_MUTE_NOTHING_NOTE = (
-    "No saved fact is what you were asked to stop bringing up, so nothing saved changed; "
-    "say in a few words that you won't bring it up."
+MEMORY_STOP_MENTIONING_NOTHING_NOTE = (
+    "No saved fact is what this message asks you to stop mentioning, so nothing was deleted. "
+    "Say in a few words that you won't bring it up again, and then leave it out. Never say "
+    "you deleted anything."
 )
 MEMORY_CHANGE_UNAVAILABLE_NOTE = (
     "Recall couldn't change their saved memory just now, as asked. Say so in a few words, "
@@ -271,17 +268,17 @@ async def apply_memory_command(
     chat_id: UUID,
     recent_messages: Sequence[Any] | None,
 ) -> ChatMemoryDone | None:
-    """A forget, mute or remember in the user's own words, done before the reply so the
+    """A forget or remember in the user's own words, done before the reply so the
     reply says what happened (``memory.chat_command``). None for any other line, with
     memory off, or for a line that also asks for a reminder (its card answers it)."""
     said = without_photo_reading(query_text or "")
     if not said or not memory_switch_on(user) or query_implies_todos(said):
         return None
     command = memory_service.memory_command(said)
-    if command not in ("forget", "mute", "keep") and await asks_to_forget(settings):
+    if command not in ("forget", "keep") and await asks_to_forget(settings):
         # "ok. also forget the thing about my niece": the forget read, not the rule's words.
         command = "forget"
-    if command not in ("forget", "mute", "keep"):
+    if command not in ("forget", "keep"):
         return None
     capped = await _spend_capped(settings)
     if capped and command == "keep":
@@ -361,12 +358,13 @@ def memory_done_note(done: ChatMemoryDone) -> str:
     if done.outcome == "full":
         return MEMORY_FULL_NOTE
     if done.outcome == "nothing":
-        return MEMORY_FORGET_NOTHING_NOTE if done.command == "forget" else MEMORY_MUTE_NOTHING_NOTE
+        if done.command == "stop_mentioning":
+            return MEMORY_STOP_MENTIONING_NOTHING_NOTE
+        return MEMORY_FORGET_NOTHING_NOTE
     facts = "; ".join(
         f'"{" ".join(fact.split())[:_FACT_CHARS]}"' for fact in done.facts[:_FACTS_SHOWN]
     )
-    note = MEMORY_REMOVED_NOTE if done.command == "forget" else MEMORY_MUTED_NOTE
-    return note.format(facts=facts)
+    return MEMORY_REMOVED_NOTE.format(facts=facts)
 
 
 def memory_status_note(turn: PromptTurn) -> str | None:

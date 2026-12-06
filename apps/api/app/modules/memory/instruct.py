@@ -54,7 +54,6 @@ _OP_WORDS = {
     "update": "changed",
     "supersede": "replaced",
     "delete": "removed",
-    "mute": "muted",
 }
 NOTHING_CHANGED_REPLY = "Nothing in your memory changed. Try saying it another way."
 # The active-fact cap refused an add (``ops.grows_past_cap``).

@@ -463,7 +463,7 @@ def _waits_on_memory[T](request: TurnRequest, prompt: Awaitable[T]) -> Awaitable
     """A "forget …" or "stop mentioning …" is done before the reply and may wait for the
     last turn's memory pass to let go (``memory.chat_command``): when its prompt takes a
     moment, the phone says it is getting ready. No other turn shows that."""
-    if memory_service.memory_command(request.content) not in ("forget", "mute"):
+    if memory_service.memory_command(request.content) != "forget":
         return prompt
     return announced_if_slow(prompt, request.on_status, "preparing")
 

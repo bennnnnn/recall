@@ -173,9 +173,3 @@ it("reads the count again when an edit drops the list, keeping it shown meanwhil
   await act(async () => { resolve(loaded([{}])); });
   expect(mockLink.value).toBe("1 saved");
 });
-
-it("counts the facts in use, as the cap does, not muted ones", async () => {
-  mockFetch.mockResolvedValueOnce(loaded([{ status: "active" }, { status: "muted" }, {}]));
-  await render(<MemorySettingsScreen />);
-  expect(mockLink.value).toBe("2 saved");
-});

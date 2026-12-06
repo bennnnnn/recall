@@ -42,6 +42,7 @@ def _lines(*texts: str) -> list[SourceLine]:
         ("what's a good pasta recipe", "forget that I use React", False),
     ],
 )
+# A model's "mute" is read as a delete (owner, 2026-12-05): it needs the user's words too.
 @pytest.mark.parametrize("op", ["delete", "mute"])
 def test_a_model_removal_needs_the_users_words(said, quote, kept, op):
     writes, skipped = writes_from_ops(
@@ -71,6 +72,7 @@ def test_a_plain_words_edit_needs_no_quote():
 
 
 def test_a_told_story_takes_no_saved_fact_away():
+    """A story's delete, and its "mute" (read as a delete), are both dropped."""
     result = MemoryFactUpdateResult(
         conversation="story",
         ops=[
@@ -154,3 +156,18 @@ async def test_the_memory_model_reads_no_private_fact_the_switch_keeps_out(
     # Every fact stays nameable: "forget my allergy" still finds the row.
     assert set(snapshot.existing_facts.values()) == {row.text for row in _ROWS}
     assert snapshot.include_sensitive is sensitive
+
+
+@pytest.mark.parametrize(
+    ("lines", "forget", "remember"),
+    [
+        # A forget beside a "remember …" drops only what it names (review, #2866).
+        ("remember that my blood type is O+, and stop mentioning my job again", True, True),
+        ("stop mentioning my job", True, False),
+        ("forget my job", True, False),
+        ("remember I like tea", False, True),
+    ],
+)
+def test_a_forget_beside_a_remember_keeps_the_remember(lines, forget, remember):
+    asks = Asks.of(lines)
+    assert (asks.forget, asks.remember) == (forget, remember)

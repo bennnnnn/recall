@@ -7,11 +7,14 @@ missed it: nothing was deleted, and the reply said it could not edit memory from
 sent the user to Settings (live chat, 2026-12-03, daniel#78, #129, #131).
 
 A line that names a removal at all (``memory.commands.names_a_removal``: "forget",
-"delete", "erase", "get rid of" …) and that the rule did not read as a forget or mute gets
+"delete", "erase", "get rid of" …) and that the rule did not read as a forget gets
 this question (forget it, stop bringing it up, or neither), in a call of its own begun beside
 the turn's read; the memory command, done before the reply
-(``prompt.prompt_memory.apply_memory_command``), waits for it, and on "forget" the line is a
-forget. "please don't keep bringing up my ex" reads as a mute, which deletes nothing. Any other line asks nothing and waits for nothing. Measured
+(``prompt.prompt_memory.apply_memory_command``), waits for it, and on "forget" or "mute" the
+line is a forget: "please don't keep bringing up my ex" deletes the fact as "forget my ex"
+does, since a stop-mentioning is a forget (owner, 2026-12-05), and the post-turn pass, told
+the same, deletes it too. The question still asks the two apart, as it was measured; the
+odds of either are the yes. Any other line asks nothing and waits for nothing. Measured
 on ``forget_need_corpus.json`` (``tests/behavior/memory_read_eval.py forget``).
 """
 
@@ -53,8 +56,8 @@ FORGET_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
         }
     }
 )
-# The choice that makes the line a forget.
-FORGET_CHOICE = "forget"
+# The choices that make the line a forget: a "mute" is one too (owner, 2026-12-05).
+FORGET_CHOICES = ("forget", "mute")
 
 
 def start_forget_read(
@@ -62,14 +65,14 @@ def start_forget_read(
 ) -> asyncio.Task[float | None] | None:
     """The Decider's odds that ``text`` asks to forget something about the user, started now
     and kept for the turn; None (nothing asked) when the read or memory is off, the line
-    names no removal, or the rules already read it: a forget or mute they apply, or "forget
+    names no removal, or the rules already read it: a forget they apply, or "forget
     everything you know about me", which waits for the user's tap on its card."""
     # A scan's reading is the photo's text, never the user's ask (``without_photo_reading``,
     # as the memory command reads it).
     text = without_photo_reading(text)
     if not (settings.live_read_enabled and memory_on and memory_service.names_a_removal(text)):
         return None
-    if memory_service.memory_command(text) in ("forget", "mute"):
+    if memory_service.memory_command(text) == "forget":
         return None
     if memory_service.memory_reset_request(text) is not None:
         return None
@@ -79,7 +82,7 @@ def start_forget_read(
         earlier=earlier,
         questions=FORGET_QUESTION,
         kept_as=FORGET_READ,
-        choice=FORGET_CHOICE,
+        choice=FORGET_CHOICES,
     )
 
 

@@ -41,9 +41,13 @@ class MemoryOut(BaseModel):
 
 
 class MemoryUpdate(BaseModel):
-    text: UserText | None = Field(default=None, min_length=1, max_length=MEMORY_TEXT_MAX_LENGTH)
-    # "superseded" is the server's own state: a fact set to it vanished for good.
-    status: Literal["active", "muted"] | None = None
+    """The user's edit of one fact: its words only. A fact's status is the server's own
+    (recheck's verdict): the Memory page neither mutes nor
+    unmutes, so a body naming ``status`` is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: UserText = Field(min_length=1, max_length=MEMORY_TEXT_MAX_LENGTH)
 
 
 class MemorySectionItem(BaseModel):
@@ -178,6 +182,9 @@ class MemoryFactOp(BaseModel):
         if isinstance(data, dict):
             return {
                 **data,
+                # The user's "stop mentioning my job" deletes the fact, as a forget does
+                # (owner, 2026-12-05): a model's "mute" is that delete.
+                **({"op": "delete"} if data.get("op") == "mute" else {}),
                 "type": _op_type(data.get("type"), data.get("topic")),
                 "topic": parse_topic(raw) if isinstance(raw := data.get("topic"), str) else None,
                 "stated_as": _stated_as(data.get("stated_as")),
