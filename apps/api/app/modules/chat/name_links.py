@@ -8,7 +8,8 @@ and the server picks where it goes:
 1. its own site, when one of this turn's search results is on a host that names it
    (zunicafe.com for Zuni Café): an address the search found, not one the model wrote;
 2. else, for a place someone can visit (the model gave its city), a Google Maps search for
-   the name and the city;
+   the name and the city, the town said once: a city that starts with the name drops that
+   part ("Chinchón, Chinchón" searches "Chinchón");
 3. else a Google search for the name.
 
 The phone draws a mark as its words while the reply streams (``lib/markdown/replyLinks.ts``)

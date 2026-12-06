@@ -141,8 +141,9 @@ AMBIGUOUS_NEARBY_HINT = (
 DIRECTIONS_LINK_RULE = (
     "Asked about getting somewhere (can they walk there, how long to drive, how far, which "
     "train), give a Google Maps directions link, such as [Walking directions to <place>]"
-    "(https://www.google.com/maps/dir/?api=1&destination=<the place and its address, "
+    "(https://www.google.com/maps/dir/?api=1&destination=<the place and its city, "
     "URL-encoded>&travelmode=walking), with travelmode walking, driving, transit or bicycling. "
+    "Add its street address only when the user, their memory or a search result states it. "
     "Leave the origin out when they start from where they are: Maps starts from the phone. "
     "Write no travel time and no distance (no minutes, hours, miles or km) unless a search "
     "result in this turn states that number for this route: the link shows the real one, and "
