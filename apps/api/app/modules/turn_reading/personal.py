@@ -8,6 +8,8 @@ import re
 from app.modules.turn_reading.locale_cues import has_any_personal_locale_cue, has_locale_cue
 from app.modules.turn_reading.routing import is_broad_self_question, is_lightweight_chat_turn
 from app.modules.turn_reading.stuck import stuck_on_a_topic
+from app.modules.turn_reading.teaching import teach_cue
+from app.modules.turn_reading.turn import teaching_of
 from app.modules.turn_reading.writing_kind import is_email_or_message_request
 from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
@@ -452,3 +454,42 @@ def is_personal_disclosure_turn(text: str) -> bool:
         return False
     padded = " " + re.sub(r"[^\w']+", " ", cleaned) + " "
     return not any(marker in padded for marker in _PERSONAL_REQUEST_MARKERS)
+
+
+# Where one sentence of a message ends and the next starts.
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?;])\s+|(?<=[।።])\s*|\n+")
+
+
+# What may open a request before its teach verb: "ok,", "so", "please", "can you".
+_REQUEST_OPENER = re.compile(
+    r"^\W*(?:[^\W\d_]+,\s+)?(?:(?:ok(?:ay)?|so|now|and|also|then|please|pls|alright)\s+)*",
+    re.IGNORECASE,
+)
+# A teach verb that closes its sentence, as verb-final languages ask: "मुझे पायथन सिखाओ",
+# "bana kimya öğret", "ኬሚስትሪ አስተምረኝ".
+_CLOSING_ASK = re.compile(r"[\u0900-\u097f\u1200-\u137f]|öğret", re.IGNORECASE)
+
+
+def _asks_to_be_taught(sentence: str) -> bool:
+    """The sentence is the user's own ask: it opens with the teach verb ("teach me…", "can
+    you teach…", "enséñame…") or, in a verb-final language, closes with it. "She wants to
+    teach me Spanish this summer" tells what someone else wants."""
+    if not teaching_of(sentence) or is_personal_disclosure_turn(sentence):
+        return False
+    opener = _REQUEST_OPENER.match(sentence)
+    rest = sentence[opener.end() :] if opener else sentence
+    found = teach_cue(rest)
+    if found is None:
+        return False
+    if found.start() == 0:
+        return True
+    return bool(_CLOSING_ASK.search(found.group())) and not rest[found.end() :].strip(" .!?।")
+
+
+def teach_me_after_a_disclosure(text: str) -> bool:
+    """A sentence of its own, after the first, asks to be taught: "my textbook is in english
+    so lets do this in english. teach me osmolarity vs osmolality" (sofia#44, 2026-12-06).
+    "my brother keeps trying to teach me poker but i hate it" and "My grandma is from
+    Mexico! She wants to teach me Spanish this summer." tell, and ask nothing."""
+    sentences = [part for part in _SENTENCE_BREAK.split(text) if part.strip()]
+    return any(_asks_to_be_taught(part) for part in sentences[1:])
