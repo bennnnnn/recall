@@ -9,8 +9,10 @@ No equations are solved here.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from functools import wraps
+from typing import TYPE_CHECKING, Any
 
 from app.modules.physics.extractors.launch_direction import TWO_WAYS, moving_sense
 from app.modules.physics.extractors.momentum import _COLLISION_SUBJECT_RE, _TWO_DIMENSIONAL_RE
@@ -537,6 +539,28 @@ def _selection_uses_gravity(spec: FormulaSpec, params: dict[str, float]) -> bool
     return True
 
 
+def _taking_stated_constants(
+    complete: Callable[..., PhysicsIntent | None],
+) -> Callable[..., PhysicsIntent | None]:
+    """A completed intent carries the constants its question states ("h = 6.63e-34"), which
+    its solve works with (``expression.stated_constants``)."""
+
+    @wraps(complete)
+    def completed(
+        intent: PhysicsIntent, request: PhysicsRequest, **options: Any
+    ) -> PhysicsIntent | None:
+        from app.modules.physics.expression import stated_constants
+
+        found = complete(intent, request, **options)
+        stated = stated_constants(request.text)
+        if found is None or not stated:
+            return found
+        return found.model_copy(update={"stated_constants": stated})
+
+    return completed
+
+
+@_taking_stated_constants
 def complete_physics_intent(
     intent: PhysicsIntent,
     request: PhysicsRequest,
@@ -561,7 +585,6 @@ def complete_physics_intent(
     )
     from app.modules.physics.catalog import formula_spec
     from app.modules.physics.counted import accounts_for_counted_items, unclear_part_or_count
-    from app.modules.physics.expression import stated_constants
     from app.modules.physics.extractors.surface_gravity import gravity_unit_unread
     from app.modules.physics.law_refusals import refuses
     from app.modules.physics.set_aside import uses_set_aside_part
@@ -611,12 +634,8 @@ def complete_physics_intent(
         return None
     if logged(unread_in_reading(intent, request.text), intent.physics_op):
         return None  # "60 km/h north to 80 m/s south" read as two speeds the same way
-    # "h = 6.63e-34": the question's own value of a constant its law names (``stated_constants``).
-    stated = stated_constants(request.text)
     if step_of is not None:
-        return intent.model_copy(
-            update={"asked": step_of, "asked_unit": None, "stated_constants": stated}
-        )
+        return intent.model_copy(update={"asked": step_of, "asked_unit": None})
     if competing_given(intent, request.text) is not None or time_from_another_event(
         intent, request.text
     ):
@@ -639,9 +658,6 @@ def complete_physics_intent(
                 "requested_ops": list(request.projectile_ops),
                 "asked": asked,
                 "asked_unit": unit,
-                "stated_constants": stated,
             }
         )
-    return intent.model_copy(
-        update={"asked": asked, "asked_unit": unit, "stated_constants": stated}
-    )
+    return intent.model_copy(update={"asked": asked, "asked_unit": unit})
