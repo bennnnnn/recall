@@ -54,7 +54,7 @@
   "features/chat/drawer/ConversationList.tsx::ConversationList": 253,
   "features/chat/drawer/DrawerChatFlashList.tsx::DrawerChatFlashList": 152,
   "features/chat/drawer/DrawerShell.tsx::DrawerShell": 260,
-  "features/chat/drawer/conversationListStyles.ts::makeConversationListStyles": 160,
+  "features/chat/drawer/conversationListStyles.ts::makeConversationListStyles": 158,
   "features/chat/drawer/useDrawerChatList.ts::useDrawerChatList": 137,
   "features/chat/hooks/useChat.ts::useChat": 118,
   "features/chat/hooks/useChatActions.ts::useChatActions": 133,
