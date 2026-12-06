@@ -139,10 +139,13 @@ def clock_names(platform: str = sys.platform) -> tuple[str, str] | None:
 _CLOCK_IDS = tuple(getattr(time, name) for name in clock_names() or ())
 
 
-def _now() -> tuple[float, float]:
-    """(awake, running) seconds now; elsewhere the monotonic and the wall clock."""
-    if _CLOCK_IDS:
-        return time.clock_gettime(_CLOCK_IDS[0]), time.clock_gettime(_CLOCK_IDS[1])
+def _now(
+    read: Callable[[int], float] = time.clock_gettime, ids: tuple[int, ...] = _CLOCK_IDS
+) -> tuple[float, float]:
+    """(awake, running) seconds now, read from the clocks ``ids`` names in that order;
+    elsewhere the monotonic and the wall clock."""
+    if ids:
+        return read(ids[0]), read(ids[1])
     return time.monotonic(), time.time()
 
 

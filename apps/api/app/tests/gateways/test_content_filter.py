@@ -198,6 +198,14 @@ def _errors(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
 
 
+def _filter_lines(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno == logging.WARNING and "provider_content_filter" in r.getMessage()
+    ]
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("allow_fallback", [True, False])
 async def test_a_filtered_side_read_asks_its_backup(
@@ -222,6 +230,15 @@ async def test_a_backup_that_fails_after_a_filter_is_still_an_error_report(
         asked, result = await _side_read(allow_fallback=allow_fallback, backup_error=server_error)
     assert (asked, result) == (2, None)
     assert any("also failed" in message for message in _errors(caplog))
+
+
+@pytest.mark.asyncio
+async def test_a_backup_filtered_too_is_a_warning(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO):
+        asked, result = await _side_read(allow_fallback=True, backup_error=_open_filter())
+    assert (asked, result) == (2, None)
+    assert not _errors(caplog)
+    assert any("outcome=fallback, no answer" in line for line in _filter_lines(caplog))
 
 
 def test_an_error_raised_while_handling_a_filter_is_no_filter() -> None:
@@ -342,6 +359,9 @@ async def test_a_stream_filtered_before_its_first_text_moves_to_the_next_model(
     samples = health_samples(attempts, _healthy_end("free-chat"))
     assert [(s.alias, s.success) for s in samples] == [("free-chat", True)]
     assert not _errors(caplog)
+    assert _filter_lines(caplog) == [
+        "provider_content_filter alias=qwen-3.7-flash call=stream outcome=next model"
+    ]
 
 
 @pytest.mark.asyncio
@@ -374,15 +394,26 @@ async def test_a_stream_filtered_partway_is_cut_as_any_provider_failure_partway(
     assert [(a.alias, a.cause) for a in attempts] == [("qwen-3.7-flash", CONTENT_FILTER)]
     assert not attempts[0].model_failed
     assert not _errors(caplog)
+    assert _filter_lines(caplog) == [
+        "provider_content_filter alias=qwen-3.7-flash call=stream outcome=cut partway"
+    ]
 
 
 @pytest.mark.asyncio
-async def test_the_last_model_filtered_is_not_asked_again() -> None:
+async def test_the_last_model_filtered_is_not_asked_again(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     fake = AsyncMock(side_effect=_open_filter())
-    with pytest.raises(litellm_gateway.ModelUnavailableError) as raised:
+    with (
+        caplog.at_level(logging.INFO),
+        pytest.raises(litellm_gateway.ModelUnavailableError) as raised,
+    ):
         await _reply("qwen-3.7-flash", [], fake, _fast_caps())
     assert raised.value.cause == CONTENT_FILTER
     assert fake.await_count == 1
+    assert _filter_lines(caplog) == [
+        "provider_content_filter alias=qwen-3.7-flash call=stream outcome=no model left"
+    ]
 
 
 def test_a_filtered_attempt_is_no_health_fault() -> None:

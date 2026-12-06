@@ -91,9 +91,10 @@ def test_saturation_reads_a_clock_that_stops_in_sleep_and_one_that_runs_on() -> 
     import time
 
     names = saturation.clock_names()
-    assert names is None or all(hasattr(time, name) for name in names)
-    awake, running = saturation._now()
-    assert running >= awake  # the running clock has counted at least as long
+    assert saturation._CLOCK_IDS == tuple(getattr(time, name) for name in names or ())
+    # Read in that order: (awake, running), each from its own clock.
+    readings = {1: 10.0, 2: 99.0}
+    assert saturation._now(readings.__getitem__, (1, 2)) == (10.0, 99.0)
 
 
 async def test_saturation_monitor_reports_a_stall_and_not_a_sleep() -> None:
