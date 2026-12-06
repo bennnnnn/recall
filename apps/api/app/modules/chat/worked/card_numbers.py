@@ -54,6 +54,7 @@ from app.modules.chat.written_numbers import (
     any_numbers,
     first_number,
     power_of,
+    writes_decimal_comma,
 )
 from app.services.stem.answer_check import (
     TRAILING_DOTS,
@@ -81,6 +82,7 @@ from app.services.stem.rounding_rule import (
 )
 from app.services.stem.school_rounding import round_places, trim_zeros
 from app.services.subjects.registry import subject_adapter
+from app.services.text.md_fence_scan import without_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -95,6 +97,33 @@ _BOLD_LINE = re.compile(r"\*\*[^*\n]+\*\*")
 _CELSIUS_UNIT = re.compile(r"°\s*[CF]|\\circ|deg[CF]|celsius|fahrenheit", re.IGNORECASE)
 # A decimal comma between digits: "10,0 g", "25,0 °C".
 _DECIMAL_COMMA = re.compile(r"\d,\d(?!\d{2})")
+# A decimal comma a card may write bare: "0,154" (no thousands group starts with 0), or any
+# comma between digits in a reply whose language writes one and no decimal point ("2,250 g").
+_ZERO_COMMA = re.compile(r"(?<![\d.,])0,\d")
+_COMMA_DIGIT = re.compile(r"\d,\d")
+_POINT_DIGIT = re.compile(r"\d\.\d")
+
+
+def reply_writes_decimal_comma(state: FinalizeState) -> bool:
+    """The reply writes decimal commas: its language's (``writes_decimal_comma``), or its own
+    working's, a comma before one or two digits ("0,9 %", "58,44 g/mol"), whichever language
+    the word lists miss: "necesito ayuda con molaridad" names none of theirs."""
+    locale = getattr(getattr(state.ctx, "user", None), "locale", None)
+    question = state.ctx.user_message_content or ""
+    if writes_decimal_comma(question, locale if isinstance(locale, str) else None):
+        return True
+    return _DECIMAL_COMMA.search(without_fences(state.text, " ")) is not None
+
+
+def writes_a_decimal_comma(body: str, comma_language: bool) -> bool:
+    """The card writes its value with a decimal comma, which no rule here reads: "M =
+    0,154 mol/L" read as thousands lost its "0," and showed 154 mol/L (sofia#17)."""
+    _headers, value = answer_header_and_value(body)
+    if _ZERO_COMMA.search(value):
+        return True
+    return comma_language and bool(_COMMA_DIGIT.search(value)) and not _POINT_DIGIT.search(value)
+
+
 # How the model's own card of a value (its decimal places, its unit) rounds on the turn's
 # subject; None for the rule's.
 OwnPrecision = Callable[[float, int, str], Precision | None]
@@ -141,8 +170,11 @@ def format_card_numbers(state: FinalizeState) -> str:
     # (``chemistry.sig_figs``), so the data's precision there is the rule's for every card.
     precision = data_precision(asked, verified.data_figures if verified is not None else 0)
     laid_out = getattr(state.ctx, "worked", None) is not None
+    comma = reply_writes_decimal_comma(state)
     if verified is None or not verified.cards_keep_precision:
-        return card_numbers(text, precision, model_cards=not laid_out, own=own, checked=checked)
+        return card_numbers(
+            text, precision, model_cards=not laid_out, own=own, checked=checked, comma=comma
+        )
     # A photo read uncertainly unchecks the solver's card; it is still the solver's, and is
     # known by its numbers. The model's own card there takes its subject's rounding (``own``).
     unchecked: frozenset[str] = frozenset()
@@ -151,7 +183,9 @@ def format_card_numbers(state: FinalizeState) -> str:
         unchecked = frozenset(
             number for block in answers for number in any_numbers(block.canonical_answer or "")
         )
-    return card_numbers(text, precision, keep_checked=True, solver_numbers=unchecked, own=own)
+    return card_numbers(
+        text, precision, keep_checked=True, solver_numbers=unchecked, own=own, comma=comma
+    )
 
 
 def card_numbers(
@@ -163,6 +197,7 @@ def card_numbers(
     model_cards: bool = True,
     own: OwnPrecision | None = None,
     checked: Precision | None = None,
+    comma: bool = False,
 ) -> str:
     """``keep_checked``: a card the server checked keeps its solver's precision, and takes a
     precision the question asks for only when the working knows the value to it (a card of
@@ -172,11 +207,14 @@ def card_numbers(
     own writing, not the worked layout's (``_written_digits``). ``own``: the turn's subject's
     rounding of the model's own unchecked cards (``_subject_precision``). ``checked``: the
     precision a card the server checked takes, when the question asks none (a gas law's
-    data's figures)."""
+    data's figures). ``comma``: the reply's language writes a decimal comma; a card that
+    writes one is left as written (``writes_a_decimal_comma``)."""
     changes: list[tuple[int, int, str]] = []
     for card in answer_cards(text):
         fence = card.fence
         above, body = text[card.since_card : fence.start], card.body(text)
+        if writes_a_decimal_comma(body, comma):
+            continue
         decimals = with_asked_decimals(body, precision)
         if decimals != body:
             # An exact value keeps its form and gains the decimal asked (``card_decimals``).

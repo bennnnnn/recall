@@ -726,3 +726,40 @@ def test_a_real_charles_law_solve_shows_3_0_litres() -> None:
     )
     shown = format_card_numbers(cast(FinalizeState, _state(reply, question, block)))
     assert shown.endswith(_card("3.0\\,\\mathrm{L}", "true"))
+
+
+# sofia#17 (chat round 2, 2026-12-06): the working reached "M ≈ 0,154 mol/L" and the card,
+# its "0,154" read as thousands, said 154 mol/L.
+_SOFIA_17 = (
+    "hola! necesito ayuda con molaridad, cuántos gramos de NaCl necesito para preparar 250 mL "
+    "de una disolución 0,9%? y cuál sería su molaridad"
+)
+
+
+@pytest.mark.parametrize(
+    ("question", "value"),
+    [
+        (_SOFIA_17, "M = 0,154\\,\\mathrm{mol/L}"),
+        (_SOFIA_17, "m = 2,25\\,\\mathrm{g}"),
+        # Three places after the comma in a decimal-comma reply: a decimal, never thousands.
+        (_SOFIA_17, "m = 2,250\\,\\mathrm{g}"),
+        ("Quelle est la masse de 0,25 mol de NaCl ?", "m = 14,61\\,\\mathrm{g}"),
+        # A leading zero is never a thousands group, whatever the language.
+        ("what is the molarity?", "M = 0,154\\,\\mathrm{mol/L}"),
+        # The working's own decimal commas say the reply writes them ("0,9 %", "58,44").
+        ("what mass?", "m = 2,250\\,\\mathrm{g}"),
+    ],
+)
+def test_a_card_written_with_a_decimal_comma_keeps_it(question: str, value: str) -> None:
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+
+    working = "$MM = 58,44\\,\\mathrm{g/mol}$\n$M \\approx 0,154\\,\\mathrm{mol/L}$"
+    reply = f"{working}\n\n**Respuesta**\n\n" + _card(value)
+    state = _state(reply, question, None)
+    assert format_card_numbers(state) == reply  # type: ignore[arg-type]
+
+
+def test_an_english_card_with_thousands_commas_still_follows_the_rule() -> None:
+    """A comma between digits in an English reply groups thousands, as before."""
+    reply = _card("E = 1,234.5678\\,\\mathrm{J}")
+    assert card_numbers(reply, Precision()) == _card("E = 1234.57\\,\\mathrm{J}")
