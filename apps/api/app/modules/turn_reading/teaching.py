@@ -322,18 +322,24 @@ def teaching_reason(text: str) -> TeachingReason:
     return "procedure" if _asks_for_a_procedure(cleaned) else "teach"
 
 
-# A teach verb that also means "show": Spanish "enséñame una foto" asks to see a photo
-# (sofia#37, 2026-12-06), "enséñame química" to be taught.
-_SHOW_OR_TEACH = re.compile(r"\bens[eé]ñ(?:ame|anos|arme)\b", re.IGNORECASE)
+# A teach verb that also means "show" (Spanish "enseñar") with the picture itself as what it
+# shows: "enséñame una foto de la plaza mayor" (sofia#37, 2026-12-06),
+# "enséñame fotos de…", "enséñame cómo es…"; never "enséñame sobre los volcanes con fotos".
+_SHOWS_A_PICTURE = re.compile(
+    r"\bens[eé]ñ(?:ame|anos|arme)\s+(?:(?:una?|unas|unos|las?|los|el|alguna?s?)\s+)?"
+    r"(?:fotos?|fotograf[ií]as?|im[aá]gen(?:es)?|dibujos?|v[ií]deos?|c[oó]mo\s+(?:es|son|se\s+ve))\b",
+    re.IGNORECASE,
+)
 
 
 def teaches_only_by_showing(text: str) -> bool:
-    """Every teach cue in ``text`` is a verb that also means "show" ("enséñame"), so a
-    message the read says asks for a picture asks only to be shown it."""
+    """The message's teach verb shows a picture ("enséñame una foto de…") and nothing in it
+    asks to be taught: a message the read says asks for a picture asks only to see it."""
     cleaned = unify_devanagari(straighten_apostrophes(collapse_ws(text)))
-    if _SHOW_OR_TEACH.search(cleaned) is None:
+    if _SHOWS_A_PICTURE.search(cleaned) is None:
         return False
-    return _TEACH_TURN.search(_SHOW_OR_TEACH.sub(" ", cleaned)) is None
+    # Another "enséñame" ("… y también enséñame la historia de Roma") still teaches.
+    return _TEACH_TURN.search(_SHOWS_A_PICTURE.sub(" ", cleaned)) is None
 
 
 def is_teaching_request(text: str) -> bool:

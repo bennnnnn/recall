@@ -103,6 +103,10 @@ def test_a_disclosure_alone_keeps_its_pack() -> None:
         "teach me about volcanoes with pictures",
         "teach me about different dog breeds, show me photos",
         "enséñame la ósmosis y quiero aprender con fotos",
+        # "enséñame" teaching, not showing a picture (review of #2874).
+        "enséñame sobre los volcanes con fotos",
+        "enséñame la historia de Roma y también una foto del Coliseo",
+        "enséñame una foto del Coliseo y también enséñame la historia de Roma",
     ],
 )
 def test_a_teach_verb_that_only_teaches_keeps_its_lesson_beside_a_photo(line: str) -> None:
@@ -136,3 +140,21 @@ def test_the_disclosure_section_leaves_a_teach_me_alone() -> None:
     assert not section.applies(cast(Any, turn))
     turn.query = "my textbook is in english so lets do this in english"
     assert section.applies(cast(Any, turn))
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "my brother keeps trying to teach me poker but i hate it",
+        "my boss wants to teach me excel this weekend",
+    ],
+)
+def test_a_disclosure_that_mentions_teaching_keeps_its_pack(line: str) -> None:
+    """A teach-me inside the telling asks for nothing (review of #2874): only a sentence of
+    its own after the disclosure (#44) is a request."""
+    from app.modules.chat.prompt.prompt_sections import CONTEXT_SECTIONS
+
+    section = next(rule for rule in CONTEXT_SECTIONS if rule.name == "personal_disclosure")
+    assert section.applies(cast(Any, SimpleNamespace(query=line, play=False)))
+    hints = _style_format_hints(query_text=line, is_day_plan=False, minimal_personal_context=False)
+    assert PERSONAL_DISCLOSURE_HINT in hints

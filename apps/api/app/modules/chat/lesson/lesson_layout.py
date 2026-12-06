@@ -27,7 +27,6 @@ from app.modules.chat.prompt_constants.teaching import (
     WALKTHROUGH_HINT,
     programming_lesson_contract,
 )
-from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.teaching import teaches_only_by_showing
 
@@ -99,8 +98,8 @@ def no_lesson_for_a_picture(
     if prompt_lesson_layout(ctx.prompt_messages) not in ("teaching", "walkthrough"):
         return
     text = ctx.user_message_content or ""
-    if not teaches_only_by_showing(text) or plan_of(text, settings).multi:
-        return  # "teach me about Rome and show me the Colosseum": the lesson is a part
+    if not teaches_only_by_showing(text):
+        return  # "teach me about Rome and show me the Colosseum": a lesson is asked for too
     note_prompt_rule("read.no_lesson")
     ctx.prompt_messages = without_lesson(ctx.prompt_messages, text)
 

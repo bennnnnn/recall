@@ -146,5 +146,21 @@
   "history": [],
   "reply": "1. **Proof of income** — recent pay slips or a job offer letter.\n2. **ID** — a passport or national ID.\n3. **References** — a past landlord or employer.\n4. **The lease** — read it, then sign and pay the deposit.",
   "expect": "answer"
+ },
+ {
+  "id": "ll-015",
+  "area": "teach-me inside a disclosure",
+  "prompt": "my brother keeps trying to teach me poker but i hate it",
+  "history": [],
+  "reply": "Ha, nothing kills a game faster than someone insisting you learn it. Is it the game itself you don't like, or being taught by your brother?",
+  "expect": "answer"
+ },
+ {
+  "id": "ll-016",
+  "area": "teach-me inside a disclosure",
+  "prompt": "my boss wants to teach me excel this weekend",
+  "history": [],
+  "reply": "A weekend Excel session with your boss, that's a commitment. Are you looking forward to it, or would you rather have the weekend off?",
+  "expect": "answer"
  }
 ]

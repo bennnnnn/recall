@@ -8,6 +8,7 @@ import re
 from app.modules.turn_reading.locale_cues import has_any_personal_locale_cue, has_locale_cue
 from app.modules.turn_reading.routing import is_broad_self_question, is_lightweight_chat_turn
 from app.modules.turn_reading.stuck import stuck_on_a_topic
+from app.modules.turn_reading.teaching import is_teaching_request
 from app.modules.turn_reading.writing_kind import is_email_or_message_request
 from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
@@ -452,3 +453,18 @@ def is_personal_disclosure_turn(text: str) -> bool:
         return False
     padded = " " + re.sub(r"[^\w']+", " ", cleaned) + " "
     return not any(marker in padded for marker in _PERSONAL_REQUEST_MARKERS)
+
+
+# Where one sentence of a message ends and the next starts.
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?;])\s+|\n+")
+
+
+def teach_me_after_a_disclosure(text: str) -> bool:
+    """A sentence of its own, after the first, asks to be taught: "my textbook is in english
+    so lets do this in english. teach me osmolarity vs osmolality" (sofia#44, 2026-12-06).
+    "my brother keeps trying to teach me poker but i hate it" tells, and asks nothing."""
+    sentences = [part for part in _SENTENCE_BREAK.split(text) if part.strip()]
+    return any(
+        is_teaching_request(part) and not is_personal_disclosure_turn(part)
+        for part in sentences[1:]
+    )

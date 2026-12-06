@@ -195,9 +195,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   gives the next message what to answer (`chat/clarify_turn.py`).
 - ✅ **Teach-me lessons (ChatGPT's lesson shape)** — “teach me X”, “help me learn X”,
   “I want to learn X” (and the teach verbs in the other app languages) and “help me
-  understand two sum” / “walk me through quicksort”. A teach-me whose only verb also
-  means “show” (Spanish “enséñame una foto de…”) gets no lesson when the turn's read says
-  it asks for a photo or a picture (`chat/lesson/lesson_layout.no_lesson_for_a_picture`). One idea (“teach me Python
+  understand two sum” / “walk me through quicksort”. A teach verb that also means
+  “show”, with the picture as what it shows (Spanish “enséñame una foto de…”), gets no
+  lesson when the turn's read says the message asks for a photo or a picture and nothing in
+  it asks to be taught (`chat/lesson/lesson_layout.no_lesson_for_a_picture`). One idea (“teach me Python
   dictionaries”) gets exactly that lesson; a whole subject (“teach me Python”, “cooking”,
   “English”) first gets 5-8 topics in learning order and one question about where to
   start, and the answer (“3”, “start”, “I'm a beginner”) starts Lesson 1 there. A lesson is
