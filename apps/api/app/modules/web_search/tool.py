@@ -20,6 +20,7 @@ from app.modules.web_search.query_builders import (
     filter_hits_to_today,
     is_current_news_request,
     is_news_today_request,
+    without_today_date,
 )
 from app.modules.web_search.query_privacy import without_saved_facts
 from app.modules.web_search.recency import wants_dated_results
@@ -160,6 +161,9 @@ class WebSearchAdapter:
     ) -> list[WebSearchHit]:
         """The turn's one search, on the same cache and per-user Tavily reservation as the
         heuristic search path: a call the model makes never bypasses the daily cap."""
+        news_range = _NEWS_RANGE_TODAY if news_today else _NEWS_RANGE if news else None
+        if news_range:
+            query = without_today_date(query, ctx.user_timezone)
         hits, _tried = await run_cached_search(
             self.settings,
             [query],
@@ -181,7 +185,7 @@ class WebSearchAdapter:
             # date: "How long until December 6, 2026?", a Belfast Christmas show and a Bay
             # Area events calendar for "whats going on in the news today" (jordan#113,
             # 2026-12-05), and a clickbait "US NEWS STORY" store for "the latest US news".
-            news_range=_NEWS_RANGE_TODAY if news_today else _NEWS_RANGE if news else None,
+            news_range=news_range,
         )
         return hits
 

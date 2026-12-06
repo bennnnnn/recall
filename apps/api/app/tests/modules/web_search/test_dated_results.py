@@ -7,7 +7,7 @@ Brewers", while the series was one game old. No page said when it was written.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, tzinfo
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -340,3 +340,29 @@ async def test_the_tool_searches_news_asks_for_news_pages_with_the_read_s_words(
     assert call is not None
     assert call.args[1] == ["top news"]
     assert call.kwargs["news_range"] == news_range
+
+
+@pytest.mark.parametrize(
+    ("query", "searched"),
+    [
+        ("top breaking news Sunday December 6 2026", "top breaking news"),
+        ("biggest news today Sunday December 6 2026", "biggest news today"),
+        ("latest US news December 06, 2026", "latest US news"),
+        ("news 2026-12-06", "news"),
+        ("news December 16 2026", "news December 16 2026"),
+        ("Sunday", "Sunday"),
+    ],
+)
+def test_a_ranged_news_search_drops_today_s_date(query: str, searched: str) -> None:
+    """The read dates "What is the top breaking news?" with today, and the words found
+    "December 6" topic pages and a date-named clickbait store (WS-F live replay,
+    2026-12-06); the provider's day range already keeps the news to today's."""
+    from app.modules.web_search import query_builders
+
+    class _Sunday(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> _Sunday:
+            return cls(2026, 12, 6, 1, 32, tzinfo=tz)
+
+    with patch.object(query_builders, "datetime", _Sunday):
+        assert query_builders.without_today_date(query, "America/Chicago") == searched
