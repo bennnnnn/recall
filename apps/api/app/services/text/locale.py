@@ -21,10 +21,10 @@ def locale_display_name(locale: str | None) -> str:
 # each answered in English (sofia#150, #69, #163).
 REPLY_LANGUAGE_ORDER = (
     "A reply language in their custom instructions wins. Otherwise use the language of "
-    "their latest message; one with no language of its own (a number, 'ok', code, a photo), "
-    "or a word or two any chat uses ('yes', 'lol', a greeting, a tapped suggestion), keeps "
-    "the language the conversation is in. A saved memory, an earlier chat or an "
-    "earlier reply never sets it. Write the whole reply in it, never switching partway; "
+    "their latest message; one with no language of its own (a number, 'ok', code, a photo) "
+    "keeps the language of their message before it, and so does a word or two any chat "
+    "uses ('yes', 'lol', a greeting, a tapped suggestion). A saved memory, an earlier chat "
+    "or an earlier reply never sets it. Write the whole reply in it, never switching partway; "
     "words to be said or read in another language (a translation, a phrase to learn, lines "
     "for someone else) stay in that language."
 )
