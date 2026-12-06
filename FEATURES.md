@@ -1125,10 +1125,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Personalization** — tone labels, emoji and custom instructions. Stored tone ids stay
   `soft` / `casual` / `professional` / `funny`. Emoji (`users.emoji_use`: `off` /
   `some` / `more`, a new account starts at `more`, "Lots", and the tone at `professional`,
-  the owner's defaults of 2026-11-11, migration 0130) is the one emoji rule in the prompt
+  the owner's defaults of 2026-11-11, migration 0130) is the emoji rule in the prompt
   (`modules/chat/response_tone.emoji_hint`): a few lead headings and list labels, never in
   numbers, maths, code, cards, a worked solution, a draft or a painful reply; no tone
-  speaks about emoji. The finalize pass `emoji_use` (`modules/chat/emoji_placement.py`)
+  speaks about emoji. Beside the message, when one of the last two replies ended a sentence
+  on an emoji, one line names it and asks for a different one or none
+  (`modules/chat/emoji_repeat.repeat_notes`; not with Emoji off, in a lesson or on a school
+  question, and dropped once the read makes the turn one, `drop_on_school_turn`); the reply
+  is never cut for repeating one (owner, 2026-12-05). The finalize pass `emoji_use` (`modules/chat/emoji_placement.py`)
   keeps it whatever the model wrote: at A few an emoji moves to the front of its label
   and any in a sentence goes; at None they all go unless the user wrote one. There is no response-length setting:
   each message sets its own ("briefly", "in detail"), and how hard a turn thinks is

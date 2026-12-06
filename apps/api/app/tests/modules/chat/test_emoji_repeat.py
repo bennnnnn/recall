@@ -8,13 +8,18 @@ prompt names the emoji and the reply picks another or none.
 
 from __future__ import annotations
 
+import asyncio
 from contextvars import copy_context
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
+from uuid import uuid4
 
 import pytest
 
+from app.models.orm import User
 from app.modules.chat import emoji_repeat
+from app.modules.chat.decision.decided_turn import decide_from_the_read
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.emoji_repeat import (
     closing_emoji,
     drop_on_school_turn,
@@ -24,7 +29,9 @@ from app.modules.chat.emoji_repeat import (
 from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
 from app.modules.chat.prompt.prompt_rules import render_rules
 from app.modules.chat.prompt.prompt_sections import CONTEXT_SECTIONS, PromptTurn
+from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
+from app.tests.fakes import isolated_settings
 
 _NOTE = (
     "Your last replies ended a sentence on 😄. Choose a different emoji that fits this reply, "
@@ -173,3 +180,30 @@ def test_a_school_question_after_all_loses_the_note(
     else:
         assert contents == ["Rules.", context, _NOTE, "do it"]
         assert rules == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("subject", "kept"), [("maths", False), ("everyday", True)])
+async def test_the_turns_read_drops_the_note_on_a_school_question(subject: str, kept: bool) -> None:
+    """``decide_from_the_read`` drops the note once the read calls the turn maths."""
+    content = "and the other one?"
+    ctx = StreamContext(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="free-chat",
+        prompt_messages=[
+            {"role": "system", "content": f"Reply in English.\n\n{_NOTE}"},
+            {"role": "user", "content": content},
+        ],
+        run_title=False,
+        user_message_content=content,
+        reserved_tokens=100,
+        max_output_tokens=100,
+    )
+    ctx.user = User(id=uuid4(), email="a@b.c", plan="pro", emoji_use="more")
+    read = TurnDecision.model_validate({"live": False, "subject": subject, "think": False})
+    done: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+    done.set_result(read)
+    ctx.live_read = done  # type: ignore[assignment]
+    await decide_from_the_read(ctx, isolated_settings())
+    assert (_NOTE in ctx.prompt_messages[0]["content"]) is kept
