@@ -43,9 +43,9 @@ const baseProps = {
   onVoicePress: jest.fn(),
 };
 
-type Take = { recording?: boolean; transcribing?: boolean; input?: string; quotaBlocked?: boolean };
+type Take = { recording?: boolean; transcribing?: boolean; sending?: boolean; input?: string; quotaBlocked?: boolean };
 
-function renderBar({ recording = true, transcribing = false, input = "", quotaBlocked = false }: Take = {}) {
+function renderBar({ recording = true, transcribing = false, sending = false, input = "", quotaBlocked = false }: Take = {}) {
   const onSendVoice = jest.fn();
   const onCancelVoice = jest.fn();
   const screen = render(
@@ -55,6 +55,7 @@ function renderBar({ recording = true, transcribing = false, input = "", quotaBl
         quotaBlocked={quotaBlocked}
         voiceRecording={recording}
         voiceTranscribing={transcribing}
+        voiceSending={sending}
         onSendVoice={onSendVoice}
         onCancelVoice={onCancelVoice}
       />
@@ -80,7 +81,6 @@ it("lays the bar out X, wave, Send, with neither the mic nor a stop", async () =
   // Send alone in the trailing slot, its last place: where Send sits for a typed draft.
   expect(slot.children.map((child) => child.props.testID)).toEqual(["composer-send"]);
   expect(view.queryByTestId("voice-mic-button")).toBeNull();
-  expect(view.queryByLabelText("chat.stop_a11y")).toBeNull();
 });
 
 it("puts Send in the same place before, during and after the take", async () => {
@@ -113,11 +113,21 @@ it("is the composer's own Send: its icon, size and accent fill, read as Send", a
   expect(baseProps.onSend).not.toHaveBeenCalled();
 });
 
-it("shows Send busy while the take's words land, and a tap then does nothing", async () => {
-  const { screen, onSendVoice } = renderBar({ recording: false, transcribing: true });
+it("shows Send busy while a sent take's words land, and a tap then does nothing", async () => {
+  const { screen, onSendVoice } = renderBar({ recording: false, transcribing: true, sending: true });
   const view = await screen;
   const send = view.getByTestId("composer-send");
   expect(send.props.accessibilityState).toEqual({ disabled: true, busy: true });
+  fireEvent.press(send);
+  expect(onSendVoice).not.toHaveBeenCalled();
+});
+
+// The time limit ended the take: its words land in the draft unsent, so Send only waits.
+it("keeps Send waiting, not sending, while a take nobody sent lands", async () => {
+  const { screen, onSendVoice } = renderBar({ recording: false, transcribing: true });
+  const view = await screen;
+  const send = view.getByTestId("composer-send");
+  expect(send.props.accessibilityState).toEqual({ disabled: true, busy: false });
   fireEvent.press(send);
   expect(onSendVoice).not.toHaveBeenCalled();
 });

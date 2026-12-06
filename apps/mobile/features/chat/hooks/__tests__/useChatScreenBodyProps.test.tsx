@@ -140,6 +140,7 @@ function useHarness(streaming: boolean, messages: Message[], replySaving = false
         voiceAvailable: true,
         voiceRecording: false,
         voiceTranscribing: false,
+        voiceSending: false,
         voiceMeterLevel: METER,
         toggleVoiceInput,
         sendVoiceTake,

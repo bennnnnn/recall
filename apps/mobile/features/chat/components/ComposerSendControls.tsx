@@ -27,11 +27,25 @@ type Props = {
   showMic: boolean;
   voiceRecording: boolean;
   voiceTranscribing: boolean;
+  /** Send ended the take and its words are landing (a take the time limit ended is not sent). */
+  voiceSending?: boolean;
   onVoicePress?: () => void;
   /** Send during a take: ends it and sends once its words land (the composer's own Send). */
   onSendVoice?: () => void;
   onLiveTalkPress?: () => void;
 };
+
+/** The accent Stop in Send's place: a reply streaming, or a send's file uploading. */
+function StopButton({ s, onPress, label, testID }: Pick<Props, "s"> & { onPress: () => void; label: string; testID?: string }) {
+  const theme = useTheme();
+  return (
+    <View style={s.sendBtnSlot}>
+      <Pressable style={s.sendBtn} onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
+        <Icon name="stop" size={IconSize.xxs} color={theme.onPrimary} />
+      </Pressable>
+    </View>
+  );
+}
 
 /**
  * Stop while a reply streams; otherwise mic, live talk or send, whichever the draft calls for.
@@ -52,6 +66,7 @@ export function ComposerSendControls({
   showMic,
   voiceRecording,
   voiceTranscribing,
+  voiceSending = false,
   onVoicePress,
   onSendVoice,
   onLiveTalkPress,
@@ -59,44 +74,18 @@ export function ComposerSendControls({
   const { t } = useTranslation();
   const theme = useTheme();
   const upload = useSendUpload();
+  // A file on its way: Cancel stops it and gives the draft back.
   if (sendBusy && upload) {
-    // A file on its way: Cancel stops it and gives the draft back.
-    return (
-      <View style={s.sendBtnSlot}>
-        <Pressable
-          style={s.sendBtn}
-          onPress={upload.cancel}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={t("chat.cancel_upload")}
-          testID="composer-cancel-upload"
-        >
-          <Icon name="stop" size={IconSize.xxs} color={theme.onPrimary} />
-        </Pressable>
-      </View>
-    );
+    return <StopButton s={s} onPress={upload.cancel} label={t("chat.cancel_upload")} testID="composer-cancel-upload" />;
   }
-  if (streaming) {
-    return (
-      <View style={s.sendBtnSlot}>
-        <Pressable
-          style={s.sendBtn}
-          onPress={onStop}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={t("chat.stop_a11y")}
-        >
-          <Icon name="stop" size={IconSize.xxs} color={theme.onPrimary} />
-        </Pressable>
-      </View>
-    );
-  }
+  if (streaming) return <StopButton s={s} onPress={onStop} label={t("chat.stop_a11y")} />;
   const voiceActive = voiceRecording || voiceTranscribing;
-  const busy = sendBusy || voiceTranscribing;
+  // Busy only for a Send: a take the time limit ended lands unsent, its Send just waits.
+  const busy = sendBusy || voiceSending;
   const held = isOffline || quotaBlocked || tooLong;
   // Offline, Send looks dimmed but still takes the tap: the send says why, with Retry. A take's
   // Send always ends it: when the send cannot go, the words stay in the draft and it says why.
-  const sendDisabled = busy || (!voiceRecording && (attachBusy || quotaBlocked || tooLong));
+  const sendDisabled = busy || voiceTranscribing || (!voiceRecording && (attachBusy || quotaBlocked || tooLong));
   return (
     <View style={s.sendBtnSlot}>
       {showMic && onVoicePress ? (

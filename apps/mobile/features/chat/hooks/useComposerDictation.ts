@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import { useAuthOptional } from "@/contexts/AuthContext";
 import type { UpgradeSource } from "@/features/billing/components/UpgradeSheet";
@@ -139,16 +139,20 @@ export function useComposerDictation({
     void toggleVoiceInput();
   }, [canDictate, toggleVoiceInput, voiceRecording, voiceTranscribing, openUpgrade, composerThreadRef]);
 
+  /** Send was tapped and the take's words are landing: Send shows busy (not for the time limit). */
+  const [voiceSending, setVoiceSending] = useState(false);
   /** Send during a take: ends it, and sends once its words land. A second tap does nothing. */
   const sendVoiceTake = useCallback(async () => {
     if (!voiceRecording || sendMarkRef.current) return;
     const mark = {};
     sendMarkRef.current = mark;
+    setVoiceSending(true);
     try {
       await finishRecording();
     } finally {
       // Nothing heard, a failed transcription or a cancel: the next take starts unmarked.
       if (sendMarkRef.current === mark) sendMarkRef.current = null;
+      setVoiceSending(false);
     }
   }, [voiceRecording, finishRecording, sendMarkRef]);
 
@@ -156,6 +160,7 @@ export function useComposerDictation({
     voiceInputAvailable,
     voiceRecording,
     voiceTranscribing,
+    voiceSending,
     voiceMeterLevel,
     toggleVoiceInput: handleToggleVoiceInput,
     sendVoiceTake,

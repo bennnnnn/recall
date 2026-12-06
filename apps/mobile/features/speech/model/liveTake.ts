@@ -133,7 +133,9 @@ async function transcribePreRoll(
   const uri = await file;
   try {
     // Quiet until the call was up (the user waited for the wave): nothing to send.
-    if (!uri || !heardSpeech || signal.aborted) return { text: "" };
+    if (!heardSpeech || signal.aborted) return { text: "" };
+    // Speech was heard, but the recording came back with no file: its words are lost.
+    if (!uri) return { text: "", error: new Error("preroll_lost") };
     const text = await transcribeSpeech(token, uri, signal, callId);
     logTake("preroll-text", { text });
     return { text };

@@ -523,6 +523,18 @@ describe("Send during the take", () => {
     expect(sendDraft).not.toHaveBeenCalled();
   });
 
+  it("lands a take unsent, and warns, when the recording that heard speech left no file", async () => {
+    recorder.stop.mockResolvedValue(null as unknown as string);
+    await startTake();
+    await handedOff();
+    await tapSend();
+    await callSays("see you at noon.");
+    await waitFor(() => expect(input).toBe("see you at noon."));
+    expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_preroll_failed");
+    expect(sendDraft).not.toHaveBeenCalled();
+    expect(transcribeSpeech).not.toHaveBeenCalled();
+  });
+
   it("sends nothing for a take cancelled while its words land", async () => {
     (transcribeSpeech as jest.Mock).mockResolvedValue("Hello");
     await startTake();

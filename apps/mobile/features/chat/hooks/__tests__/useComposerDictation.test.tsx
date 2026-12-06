@@ -4,6 +4,7 @@ import { Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { useComposerDictation } from "@/features/chat/hooks/useComposerDictation";
+import { MESSAGE_MAX_CHARS } from "@/features/chat/model/messageLimit";
 import type { User } from "@/lib/api";
 
 // The composer mic as ChatScreen wires it: the take's thread, the plan gate
@@ -14,6 +15,12 @@ let voiceOptions: VoiceOptions;
 const mockToggle = jest.fn(async () => {});
 const mockCancel = jest.fn();
 let mockRecording = false;
+/** What a take's end hands the composer: these words, as the stop's transcription would. */
+let mockTakeWords = "";
+const mockFinish = jest.fn(async () => {
+  voiceOptions.onTranscript(mockTakeWords);
+  return mockTakeWords;
+});
 jest.mock("@/features/speech/hooks/useVoiceInput", () => ({
   useVoiceInput: (options: VoiceOptions) => {
     voiceOptions = options;
@@ -23,6 +30,7 @@ jest.mock("@/features/speech/hooks/useVoiceInput", () => ({
       voiceTranscribing: false,
       voiceMeterLevel: { value: 0.2 } as SharedValue<number>,
       toggleVoiceInput: mockToggle,
+      finishRecording: mockFinish,
       cancelVoiceInput: mockCancel,
     };
   },
@@ -124,4 +132,26 @@ it("opens the plans when the server refuses dictation", async () => {
   await render(<Probe routeChatId="chat-1" />);
   voiceOptions.onPlanRequired?.();
   expect(openUpgrade).toHaveBeenCalledWith("voice");
+});
+
+describe("Send during a take", () => {
+  it("sends the draft with the take's words", async () => {
+    mockRecording = true;
+    mockTakeWords = "and the words";
+    input = "Typed";
+    await render(<Probe routeChatId="chat-1" />);
+    await act(async () => { await current.sendVoiceTake(); });
+    expect(sendDraft).toHaveBeenCalledWith("Typed and the words");
+  });
+
+  // The composer's note says a message is too long: the words wait in the draft for an edit.
+  it("keeps a take that makes the draft too long in the draft, unsent", async () => {
+    mockRecording = true;
+    mockTakeWords = "and one more thing";
+    input = "x".repeat(MESSAGE_MAX_CHARS - 5);
+    await render(<Probe routeChatId="chat-1" />);
+    await act(async () => { await current.sendVoiceTake(); });
+    expect(sendDraft).not.toHaveBeenCalled();
+    expect(input).toBe(`${"x".repeat(MESSAGE_MAX_CHARS - 5)} and one more thing`);
+  });
 });
