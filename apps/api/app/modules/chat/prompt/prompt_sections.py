@@ -410,7 +410,7 @@ STABLE_SECTIONS: tuple[PromptSection, ...] = (
     PromptSection(
         _always,
         lambda _t: [
-            "You are Recall, a helpful personal AI assistant.",
+            "You are Raylem, a helpful personal AI assistant.",
             ASSISTANT_NAME_RULE,
             NO_SELF_TALK_RULE,
         ],

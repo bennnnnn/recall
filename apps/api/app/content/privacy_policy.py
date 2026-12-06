@@ -17,22 +17,22 @@ _PRIVACY_POLICY_MD = """# Privacy Policy
 
 **Effective date: {effective_date}**
 
-This policy explains what Recall collects, who receives it, how long it is kept, and how you control it. Recall is a learning app that also helps with questions, writing, plans and to-dos, and it answers with outside AI models: to answer you, parts of your data must be sent to the outside AI and search services named below. Nothing is sent to them until you agree. In the phone app, the sign-in page says this next to its sign-in buttons, and signing in is your agreement; the web app asks after you sign in.
+This policy explains what Raylem collects, who receives it, how long it is kept, and how you control it. Raylem is a learning app that also helps with questions, writing, plans and to-dos, and it answers with outside AI models: to answer you, parts of your data must be sent to the outside AI and search services named below. Nothing is sent to them until you agree. In the phone app, the sign-in page says this next to its sign-in buttons, and signing in is your agreement; the web app asks after you sign in.
 
 ## What We Collect
 
 - **Account information**: Your name, email address and profile picture from Google or Apple Sign-In, and which of the two you use.
 - **Profile and settings**: What you add in Settings, such as a display name or photo, age, country, job, custom instructions, language, time zone and preferences.
 - **Conversations**: Messages you send, responses from the AI, chat titles, summaries of long chats, and your thumbs-up/thumbs-down feedback. Live talk turns are saved as text in the chat; the audio itself is not stored.
-- **Learned facts**: Information Recall saves to personalize your experience (preferences, projects, facts you share). You can see, edit or delete each fact Recall uses on the Memory screen, or turn memory off; a fact Recall has set aside and no longer uses is in your data export, and is erased when you clear its page, reset memory or delete your account. Health, money, legal and similar private facts are saved and used only if you ask Recall to remember one, or turn on Include sensitive topics in Settings → Memory (off unless you turn it on).
+- **Learned facts**: Information Raylem saves to personalize your experience (preferences, projects, facts you share). You can see, edit or delete each fact Raylem uses on the Memory screen, or turn memory off; a fact Raylem has set aside and no longer uses is in your data export, and is erased when you clear its page, reset memory or delete your account. Health, money, legal and similar private facts are saved and used only if you ask Raylem to remember one, or turn on Include sensitive topics in Settings → Memory (off unless you turn it on).
 - **Reminders**: To-dos and reminders you create or confirm.
-- **Shared links**: When you share a chat as a link, a copy of that chat as it was then: its title, your messages and Recall's replies, and your app language. Photos and files are not copied (the copy only marks where one was), and nothing else about you is in it.
-- **Files and photos**: Images and documents you attach, AI images you create, the text read from them, and numeric search indexes (embeddings) of your messages, memory and files that let Recall find relevant context.
-- **Scanned problems**: A photo you take or pick in the scanner is attached to the chat and kept like any other photo; Recall's server reads the problem from it to solve it, and the text read from it is saved with your message.
-- **Location (optional)**: Off until you turn on Use my location (Settings → Data controls), or allow location when you ask a nearby question, which turns that setting on. Your phone's operating system (Apple or Google) turns the position into a place name, and Recall saves that city, region and country; it never saves your coordinates. For a nearby or "where am I" question, the phone also sends its precise coordinates with that one message (or, when no place name is found, in place of one).
+- **Shared links**: When you share a chat as a link, a copy of that chat as it was then: its title, your messages and Raylem's replies, and your app language. Photos and files are not copied (the copy only marks where one was), and nothing else about you is in it.
+- **Files and photos**: Images and documents you attach, AI images you create, the text read from them, and numeric search indexes (embeddings) of your messages, memory and files that let Raylem find relevant context.
+- **Scanned problems**: A photo you take or pick in the scanner is attached to the chat and kept like any other photo; Raylem's server reads the problem from it to solve it, and the text read from it is saved with your message.
+- **Location (optional)**: Off until you turn on Use my location (Settings → Data controls), or allow location when you ask a nearby question, which turns that setting on. Your phone's operating system (Apple or Google) turns the position into a place name, and Raylem saves that city, region and country; it never saves your coordinates. For a nearby or "where am I" question, the phone also sends its precise coordinates with that one message (or, when no place name is found, in place of one).
 - **Device and session data**: The device name or model and platform of each signed-in session (listed in Settings → Security), your time zone, and, if you allow notifications, a push notification token with an id for this app install.
 - **Usage data**: Token and feature counts for daily quota tracking and a limited set of product events such as paywall views, purchase outcomes, notification permission results and how quickly replies start. Product events do not include prompts, message text, search queries, or attachment names.
-- **Purchases**: Your plan and subscription status, from RevenueCat. Apple or Google handle payment; Recall never sees your card details.
+- **Purchases**: Your plan and subscription status, from RevenueCat. Apple or Google handle payment; Raylem never sees your card details.
 
 ## How We Use Your Data
 
@@ -47,14 +47,14 @@ We do not sell your personal data and do not use it for advertising.
 
 ## AI Processing and Other Services That Receive Your Data
 
-- **AI model providers, through OpenRouter**: Your messages, recent chat history, relevant saved memory and reminders, profile details that help the answer (your name and, when relevant, email address, age, country, job, custom instructions, time zone and location), photos and files you attach with the text read from them, photos you scan in the scanner (math, physics and chemistry), and web search results. OpenRouter forwards each request to a company that runs the chosen model: the model's maker (currently Anthropic, OpenAI, DeepSeek, Alibaba's Qwen, Z.ai, Tencent, Perplexity, Black Forest Labs for AI images, and hexgrad's Kokoro for replies played aloud) or another hosting provider OpenRouter works with. Background work uses the same route: chat titles, memory, follow-up questions, reading photos and scanned PDFs, and the search indexes described above. Every request Recall sends through OpenRouter, voice and images included, asks it to use only providers that do not train on your data or keep it beyond handling the request (OpenRouter's "no data collection" routing); a provider may still keep it for a short time to prevent abuse, under its own terms.
+- **AI model providers, through OpenRouter**: Your messages, recent chat history, relevant saved memory and reminders, profile details that help the answer (your name and, when relevant, email address, age, country, job, custom instructions, time zone and location), photos and files you attach with the text read from them, photos you scan in the scanner (math, physics and chemistry), and web search results. OpenRouter forwards each request to a company that runs the chosen model: the model's maker (currently Anthropic, OpenAI, DeepSeek, Alibaba's Qwen, Z.ai, Tencent, Perplexity, Black Forest Labs for AI images, and hexgrad's Kokoro for replies played aloud) or another hosting provider OpenRouter works with. Background work uses the same route: chat titles, memory, follow-up questions, reading photos and scanned PDFs, and the search indexes described above. Every request Raylem sends through OpenRouter, voice and images included, asks it to use only providers that do not train on your data or keep it beyond handling the request (OpenRouter's "no data collection" routing); a provider may still keep it for a short time to prevent abuse, under its own terms.
 - **Listen, through OpenRouter**: When you tap Listen on a reply in English, Spanish, French, Hindi or Portuguese, its text goes through OpenRouter to a company that hosts hexgrad's Kokoro voice model (currently DeepInfra or Together), which turns it into speech. A reply in another language, one whose language is unclear, or one that service can't answer, goes to OpenAI.
 - **Perplexity, to decide how a message is handled**: Each message you send, with up to four earlier messages of that chat, goes through OpenRouter to Perplexity's Decider model, which reads it to decide whether the answer needs a web search, which model answers it and how long that model thinks. It writes no reply.
-- **OpenAI, for voice**: When you use voice input or live talk, your recorded audio goes to OpenAI, and so does the text of a reply you Listen to that Kokoro does not play (see above). When voice input cannot stream live, the recorded clip goes to OpenAI too, except in English, Spanish, French, Portuguese, Russian and Turkish: those clips go through OpenRouter to a company that hosts OpenAI's Whisper speech model, which writes them down, and to OpenAI only if that fails. During live talk and live voice input your phone streams the audio to OpenAI directly; Recall's server opens each call with a short-lived key that it keeps, so no key reaches your phone. For live talk, OpenAI also receives that conversation's instructions, which include recent messages, relevant memory, your custom instructions and upcoming reminders.
-- **Mathpix, for math photos**: Photos of math problems you scan, or send asking for a solution, go to Mathpix to read the math. Recall asks Mathpix not to keep them to improve its service.
-- **Tavily, for web search and photo lookups**: Search words Recall writes from your message, which can include your city or, for nearby questions, your coordinates. If Tavily has no answer or does not respond, our server sends the same search words to DuckDuckGo instead. When your plan's daily web searches are used up, nothing is searched until the next day. You can turn web search and photo lookups off in Settings → Data controls.
+- **OpenAI, for voice**: When you use voice input or live talk, your recorded audio goes to OpenAI, and so does the text of a reply you Listen to that Kokoro does not play (see above). When voice input cannot stream live, the recorded clip goes to OpenAI too, except in English, Spanish, French, Portuguese, Russian and Turkish: those clips go through OpenRouter to a company that hosts OpenAI's Whisper speech model, which writes them down, and to OpenAI only if that fails. During live talk and live voice input your phone streams the audio to OpenAI directly; Raylem's server opens each call with a short-lived key that it keeps, so no key reaches your phone. For live talk, OpenAI also receives that conversation's instructions, which include recent messages, relevant memory, your custom instructions and upcoming reminders.
+- **Mathpix, for math photos**: Photos of math problems you scan, or send asking for a solution, go to Mathpix to read the math. Raylem asks Mathpix not to keep them to improve its service.
+- **Tavily, for web search and photo lookups**: Search words Raylem writes from your message, which can include your city or, for nearby questions, your coordinates. If Tavily has no answer or does not respond, our server sends the same search words to DuckDuckGo instead. When your plan's daily web searches are used up, nothing is searched until the next day. You can turn web search and photo lookups off in Settings → Data controls.
 - **PubChem, for chemistry**: The names or structures of chemicals in a chemistry question, to look up their properties. No account details are sent.
-- **Expo, Apple and Google, for notifications**: A reminder's title and the text of each notification Recall sends go through Expo's push service to Apple's (on iPhone) or Google's (on Android) push service, which delivers it to your phone.
+- **Expo, Apple and Google, for notifications**: A reminder's title and the text of each notification Raylem sends go through Expo's push service to Apple's (on iPhone) or Google's (on Android) push service, which delivers it to your phone.
 
 Each of these services handles the data under its own terms and privacy policy. Avoid sharing anything you would not want them to process.
 
@@ -72,7 +72,7 @@ Each of these services handles the data under its own terms and privacy policy. 
 - **Cloudflare R2** stores your files and photos.
 - **Neon** hosts the database.
 - **Upstash** hosts the cache, usage counters and background job queue.
-- **Fly.io** hosts Recall's servers.
+- **Fly.io** hosts Raylem's servers.
 - **Resend** delivers email.
 - **Expo** delivers push notifications (through Apple's and Google's push services) and app updates.
 
@@ -80,9 +80,9 @@ Your phone talks to some of these directly: Google or Apple when you sign in, Re
 
 ## Data Storage
 
-Your account data, conversations, memories, and limited product-event metadata are stored in a secure PostgreSQL database run by Neon; files are stored in Cloudflare R2. Connections to Recall and between its services are encrypted. Sign-in tokens on your phone are kept in the device's secure storage, and the phone keeps a copy of recent chats so they open quickly; signing out clears that copy. Our providers may process data in the United States and other countries.
+Your account data, conversations, memories, and limited product-event metadata are stored in a secure PostgreSQL database run by Neon; files are stored in Cloudflare R2. Connections to Raylem and between its services are encrypted. Sign-in tokens on your phone are kept in the device's secure storage, and the phone keeps a copy of recent chats so they open quickly; signing out clears that copy. Our providers may process data in the United States and other countries.
 
-Crash and error reports hold technical details (device type, operating system, app version and where the error happened), and timing records for a sample of requests show which steps were slow. Recall sends them without request bodies, search words, web addresses Recall fetched or program variables, so message text and sign-in tokens stay out of them. An error on Recall's server can carry your account id, so we can find it when you ask for help; crash reports from the phone carry none.
+Crash and error reports hold technical details (device type, operating system, app version and where the error happened), and timing records for a sample of requests show which steps were slow. Raylem sends them without request bodies, search words, web addresses Raylem fetched or program variables, so message text and sign-in tokens stay out of them. An error on Raylem's server can carry your account id, so we can find it when you ask for help; crash reports from the phone carry none.
 
 ## How Long We Keep Data
 
@@ -103,13 +103,13 @@ Crash and error reports hold technical details (device type, operating system, a
 - **Delete chats**: Delete one chat or clear all of them.
 - **Shared links**: Anyone who has a chat's link can read its copy, without an account, until you delete it. Delete one link or all of them in Settings → Data controls → Shared links; deleting the chat or your account deletes its links too.
 - **Turn things off**: Web search, location and notifications each have a switch in Settings.
-- **AI processing**: Recall cannot answer without the AI services above. You agree once: in the phone app by signing in; in the web app, or with an older account, on the screen that asks after sign-in. To stop it, delete your account (Settings → Data controls → Delete your account): nothing more goes to these services, and your data is deleted as described above.
+- **AI processing**: Raylem cannot answer without the AI services above. You agree once: in the phone app by signing in; in the web app, or with an older account, on the screen that asks after sign-in. To stop it, delete your account (Settings → Data controls → Delete your account): nothing more goes to these services, and your data is deleted as described above.
 
 Depending on where you live, you may also have the right to access, correct or delete your data, or to object to how it is used. Contact us to make a request.
 
 ## Children's Privacy
 
-Recall is not intended for users under 13. We do not knowingly collect data from children.
+Raylem is not intended for users under 13. We do not knowingly collect data from children.
 
 ## Changes
 

@@ -29,7 +29,7 @@ from app.modules.turn_reading.turn import TurnReading, keep_turn_reading
         ("Step 3: verified with SymPy: x = 4", "Step 3: x = 4"),
         ("**Verified:** x = 4 and y = 2.", "x = 4 and y = 2."),
         ("x = 4. Verified.", "x = 4."),
-        ("Recall's solver confirmed x = 42.", "x = 42."),
+        ("Raylem's solver confirmed x = 42.", "x = 42."),
         (
             "The answer x = 42 was verified by the server and is final.",
             "The answer x = 42 is final.",
@@ -38,7 +38,7 @@ from app.modules.turn_reading.turn import TurnReading, keep_turn_reading
         ("The answer, which SymPy verified, is x = 42.", "The answer is x = 42."),
         ("x = 42 — SymPy agrees.", "x = 42."),
         ("I ran it through SymPy and got x = 42.", "x = 42."),
-        ("Checked by Recall: x = 42", "x = 42"),
+        ("Checked by Raylem: x = 42", "x = 42"),
         ("Result verified ✅: x = 42", "x = 42"),
         ("Answer (verified): x = 42", "Answer: x = 42"),
         ("The solution is verified: x = 42", "x = 42"),
@@ -237,7 +237,7 @@ def test_a_claim_goes_only_on_a_turn_that_can_show_a_card(
             "There are 86,400 seconds in a day.",
         ),
         ("The answer (verified by SymPy) is x = 42.", "The answer is x = 42."),
-        ("Recall's solver confirmed x = 42.", "x = 42."),
+        ("Raylem's solver confirmed x = 42.", "x = 42."),
         ("x = 4, confirmed by the app.", "x = 4."),
         # Claims naming no checker are a card turn's to strip.
         ("x = 42 is verified.", "x = 42 is verified."),

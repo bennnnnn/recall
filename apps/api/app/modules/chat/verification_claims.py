@@ -36,14 +36,14 @@ _CLAIM_VERB = r"(?:verified|checked|confirmed|validated|(?:double|cross)[- ]?che
 # ("Your order was confirmed by the app") nor a checker with no maths in its name ("The
 # checker validates each move").
 _SOLVER = (
-    r"(?:sym\s*py|rdkit|pubchem|recall['\u2019]s\s+(?:\w+\s+)?(?:solver|engine|checker)|"
+    r"(?:sym\s*py|rdkit|pubchem|raylem['\u2019]s\s+(?:\w+\s+)?(?:solver|engine|checker)|"
     r"(?:the|a|our|my)\s+(?:(?:symbolic|math|maths|algebra)\s+)*solver|"
     r"(?:the|a|our|my)\s+(?:(?:symbolic|math|maths|algebra)\s+)+(?:engine|checker)|"
     r"symbolic\s+(?:math|maths|algebra)|(?:a|the)\s+computer\s+algebra\s+system|(?:a|the)\s+cas|"
     r"the\s+server)"
 )
-# A checker after the verb's "by": Recall itself too ("Checked by Recall").
-_AGENT = rf"(?:{_SOLVER}|recall)"
+# A checker after the verb's "by": Raylem itself too ("Checked by Raylem").
+_AGENT = rf"(?:{_SOLVER}|raylem)"
 _BY = r"(?:with|by|using|via|in|through)"
 _BE = r"(?:was|is|were|are|has[ \t]+been|have[ \t]+been|had[ \t]+been|['\u2019]s[ \t]+been)"
 _RESULT_NOUN = r"(?:results?|answers?|solutions?|values?|roots?)"

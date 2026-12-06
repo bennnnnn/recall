@@ -27,7 +27,7 @@ const EN = en as Bundle;
 const KEPT_EVERYWHERE = new Set([
   "app.name", // the product
   "plans.pro", // the plan's name, as the stores show it
-  "upgrade.plan_title", // "Recall Pro": the product and the plan's name
+  "upgrade.plan_title", // "Raylem Pro": the product and the plan's name
   "chat.live_talk_a11y", // Live talk is the feature's name in every locale
   "share.attachment_pdf",
   "common.ok",
@@ -135,7 +135,7 @@ function untranslated(code: Locale, bundle: Bundle): string[] {
 
 describe("i18n translations", () => {
   it("sees an English value and a dropped placeholder", () => {
-    expect(untranslated("hi", { "chat.stop": "Stop", "app.name": "Recall" })).toEqual(["chat.stop"]);
+    expect(untranslated("hi", { "chat.stop": "Stop", "app.name": "Raylem" })).toEqual(["chat.stop"]);
     expect(placeholders("Open PDF {{fileName}}")).toEqual(["fileName"]);
     expect(placeholders("{{left, number}} of {{total, number}}")).toEqual(["left", "total"]);
     expect(hasWords("{{status}}, {{percent}}")).toBe(false);

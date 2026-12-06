@@ -135,7 +135,7 @@ def test_privacy_policy_says_where_a_scanned_photo_goes() -> None:
     assert "attached to the chat and kept like any other photo" in page  # safety phrase: kept
     assert "is saved with your message" in page  # safety phrase: the reading is kept too
     assert "comes back to you to check" not in page
-    assert "Recall does not keep that photo" not in page
+    assert "Raylem does not keep that photo" not in page
     assert "photos you scan in the scanner (math, physics and chemistry)" in page
 
 
@@ -169,7 +169,7 @@ def test_delete_account_page_is_public_and_explains_both_ways() -> None:
     assert "text/html" in response.headers["content-type"]
     assert response.headers.get("cache-control") == "public, max-age=3600"
     text = response.text
-    assert "<h1>Delete Your Recall Account</h1>" in text
+    assert "<h1>Delete Your Raylem Account</h1>" in text
     assert "<ol>" in text and "Tap Data controls." in text
     assert "Delete your account" in text
     assert "What is deleted" in text and "What is kept, and for how long" in text

@@ -59,7 +59,7 @@ import type { FirstReply } from "@/features/chat/model/chatTurnCore";
 
 /**
  * The route's chat and the message a Library item opens it at; anything but one server id names
- * none, so a crafted link (`recall://?chatId=..%2Fchats`) opens a fresh chat (`routeServerId`).
+ * none, so a crafted link (`raylem://?chatId=..%2Fchats`) opens a fresh chat (`routeServerId`).
  */
 function useChatRouteParams() {
   const params = useLocalSearchParams<{ chatId?: string; highlightMessage?: string }>();

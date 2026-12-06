@@ -81,7 +81,7 @@ const UNREACHABLE = "ServerUnreachableError";
 /** What a caller is told when the server could not be reached in time. Its English is
  * for logs: a screen words it in the phone's language (`isServerUnreachable`). */
 export function serverUnreachableError(): Error {
-  const error = new Error("Could not reach the Recall server. Check your connection and try again.");
+  const error = new Error("Could not reach the Raylem server. Check your connection and try again.");
   error.name = UNREACHABLE;
   return error;
 }

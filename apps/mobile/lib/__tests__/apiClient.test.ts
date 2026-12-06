@@ -237,7 +237,7 @@ describe("api client", () => {
 
     await expect(
       fetchWithTimeout("http://test.local/auth/login", { method: "POST" }),
-    ).rejects.toThrow("Could not reach the Recall server");
+    ).rejects.toThrow("Could not reach the Raylem server");
   });
 
   /** How Expo's native fetch (`expo/fetch`) rejects a request its signal cancelled. */

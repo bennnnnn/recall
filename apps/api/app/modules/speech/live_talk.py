@@ -43,7 +43,7 @@ _LIVE_TALK_MEMORY_MAX_CHARS = 1000
 _REALTIME_HISTORY_MAX = 10
 _REALTIME_HISTORY_CHARS = 600
 _REALTIME_INSTRUCTIONS = (
-    "You are Recall, a personal voice assistant. Speak naturally and respond quickly. "
+    "You are Raylem, a personal voice assistant. Speak naturally and respond quickly. "
     "Prefer one or two concise spoken sentences unless the user asks for detail. "
     "Do not use markdown or read punctuation aloud. Continue in the language the user is speaking."
     " Use available read-only tools when the user's question needs fresh facts or relevant saved "
@@ -55,7 +55,7 @@ _REALTIME_INSTRUCTIONS = (
 )
 # Live talk only reads the list (owner, 2026-11-27): reminders are added in To-do.
 _LIVE_TALK_SCHEDULE_HINT = (
-    "Recall To-do holds the user's reminders and to-dos. If they ask what's due or on their "
+    "Raylem To-do holds the user's reminders and to-dos. If they ask what's due or on their "
     "list, answer from the list below (or say it is empty). Do not invent items. "
     "Speak day names and clock times. "
     "In this call you can only read their to-dos: you cannot add, change, complete or delete "

@@ -28,7 +28,7 @@ class TopicSpec:
 
 STANDARD_TOPICS: tuple[TopicSpec, ...] = (
     TopicSpec("profile", "you", "Profile", "Who you are: role, background, location", "profile"),
-    TopicSpec("preferences", "you", "Preferences", "How you want Recall to respond", "preference"),
+    TopicSpec("preferences", "you", "Preferences", "How you want Raylem to respond", "preference"),
     TopicSpec(
         "interests", "topics", "Interests", "Hobbies and interests outside work and school", "fact"
     ),

@@ -1,7 +1,7 @@
-# Recall — Feature Coverage & Roadmap
+# Raylem — Feature Coverage & Roadmap
 
 A reference of what the app does **today** versus what is **deferred** to a future version.
-Recall is a learning app that helps with everything: learn any subject (maths, physics and
+Raylem is a learning app that helps with everything: learn any subject (maths, physics and
 chemistry worked step by step), and get help with questions, writing, plans and to-dos, with clean
 formatted answers, multi-model support and, as one feature, memory of the user. Mobile = Expo (React Native). Backend = FastAPI +
 Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
@@ -59,13 +59,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the 200 links' cap, past the hour's links, for a deleted chat or with sharing off). Anyone holding the link reads it without signing in:
   in a browser as a server-rendered page (`GET /s/{id}`: markdown, tables, code and KaTeX
   maths; a card the page cannot draw, such as a chart, graph, simulation, molecule, calculator
-  or quiz, says "Open in Recall to see this"; a sticky **Get Recall** button to the App Store
+  or quiz, says "Open in Raylem to see this"; a sticky **Get Raylem** button to the App Store
   on an iPhone, else Google Play, `?ref=share_page`; Open Graph preview; `noindex`, a strict
   CSP, no cookies), or in the app when it is installed (universal / app links for `/s/*`,
   the read-only `app/s/[id].tsx`). **Settings → Data controls → Shared links** lists them
   (title, date) with Share again, Delete, and Delete all shared links. Deleting the chat or
   the account deletes its links; the data export lists them. `share_links_enabled` turns it
-  off (every route answers 404). **Export as PDF** ends with "Shared from Recall, the app
+  off (every route answers 404). **Export as PDF** ends with "Shared from Raylem, the app
   that helps you learn anything." and the get-the-app link (`EXPO_PUBLIC_SHARE_URL`, marked
   `?ref=share`; without it, no link).
 - ✅ **Manage from the drawer** — long-press any chat for **Share · Export · Rename · Pin/Unpin · Archive · Delete**.
@@ -182,7 +182,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   dictation so they cannot send into the wrong conversation.
 - ✅ **Clarifying questions as a tap card, like ChatGPT** ([docs/clarify.md](./docs/clarify.md)) —
   when the best answer depends on what the user means or wants ("What is the best country?")
-  and memory and the chat do not say, Recall starts the answer (the strongest few options,
+  and memory and the chat do not say, Raylem starts the answer (the strongest few options,
   one bold line each), asks "**But let me ask you one thing.** What do you mean by *best*?",
   and ends on a `clarify` card: 1-3 questions, 2-8 emoji-led choices each, the first one
   picked, and one full-width button named for what it does ("Find my best country"). The
@@ -369,13 +369,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   on `POST /speech/live/end`, which then settles the reservation to the time the server
   measured, and when a lease runs out unrenewed. Unused minutes come back only once OpenAI
   confirms the hang-up (a session that never reports keeps the whole reservation). Settings → Account shows the
-  minutes left. Tap the mic (next to close) to mute so Recall
+  minutes left. Tap the mic (next to close) to mute so Raylem
   cannot hear you; it turns red. Playback is not paused. No Listening/Speaking
   labels on screen; screen readers hear each phase (listening, thinking, speaking) as
   it changes. A denied microphone asks for access with Open Settings. During a call (connecting
   to hang-up) the composer is not drawn: mute and end (✕) sit centred where its row was, only ✕
   ends the call, and the composer comes back with any unsent draft. The orb is a still face (no
-  ring or halo): it swells gently (1.00 to 1.05) only while Recall's voice is playing (the WebRTC
+  ring or halo): it swells gently (1.00 to 1.05) only while Raylem's voice is playing (the WebRTC
   output-buffer start and stop events), and its eyes look ahead and blink every 3 to 6 s. With
   reduce motion on, nothing moves and the eyes do not blink. Spoken turns are saved as normal chat
   messages (what you said + the reply) so they are in the thread when you
@@ -508,7 +508,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the reply wrote it, a sum of money in its currency to the cent ($0.004 as it is); a card
   no right working reaches gets the server's value. With the reader off, ages, sums and
   prices get one structured call (`title-model`, flag `math_word_problems_enabled`) that
-  translates the problem into an unchecked setup for the model, never a verified card. A process that never ends gets no setup. Recall attaches geometry, graph, and
+  translates the problem into an unchecked setup for the model, never a verified card. A process that never ends gets no setup. Raylem attaches geometry, graph, and
   algebra ` ```answer ` after the stream when the model did write. The composer **math keypad** inserts
   LaTeX on one 6 × 6 grid per page: Basics (digits, the four operations, x and y, fractions,
   roots, powers), Symbols (relations, sets, geometry), Trig, Calc and Greek, each ending in
@@ -991,7 +991,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `memory_inject_max_chars`. Similarity bar `memory_min_similarity` (0.28, measured by
   `app/tests/behavior/memory_recall_eval.py --large`); a fact with no vector needs a word in
   common with the question. Scopes (`get_memory_block(scope=…)`): by query; with the profile
-  page (career, "what's my job?"); everything (a line that asks what Recall knows about the
+  page (career, "what's my job?"); everything (a line that asks what Raylem knows about the
   user, in any words: the phrase rule, or the Decider's self read beside the turn's read,
   `modules/chat/decision/self_read.py`; every fact, private ones included, up to
   `memory_self_max_chars` (12000), with the past-chat snippets about them); **work** (programming and "my app / my backend" turns: the tech-stack page and
@@ -1018,7 +1018,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (You pages, then Topics), no composer. A page is its title, last updated and its facts; its
   ⋯ menu has **Edit** (every fact a field with a remove button, Cancel and Save, which writes
   only what changed) and **Clear <page>** (`DELETE /memories/documents/{topic}`). No per-fact
-  menu, Mute, Unmute or "From" line: the page lists only the facts Recall uses, and a page
+  menu, Mute, Unmute or "From" line: the page lists only the facts Raylem uses, and a page
   with none in use is not listed (owner, 2026-12-05). `GET /memories/documents` and
   `GET /memories` return only active facts; a muted fact is the server's own state (recheck's
   verdict) and is on no list. `PATCH /memories/{id}` updates a fact's
@@ -1029,7 +1029,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   chat-history recall cannot bring a deleted fact back.
 - ✅ **Memory toggle** — off means no personal recall: no new learning, no saved facts in
   replies, no chat-history retrieval or indexing, no instant profile answers (saved facts
-  remain until deleted). **Include sensitive topics**, off for every account (owner, 2026-11-30): off, health, money, legal and similar facts are neither saved nor used, those saved while it was on included, unless the user asked Recall to remember one. **Delete and turn off** is one
+  remain until deleted). **Include sensitive topics**, off for every account (owner, 2026-11-30): off, health, money, legal and similar facts are neither saved nor used, those saved while it was on included, unless the user asked Raylem to remember one. **Delete and turn off** is one
   API.
 - 🔜 **Temporary Chat** — a thread that does not extract or inject long-term memory. Deferred;
   do not implement until this line is promoted.
@@ -1151,7 +1151,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   open a floating popup — they do **not** expand inside the gray card.
 - ✅ **Experience** — Appearance (System / Light / Dark), Accent color and Language, all on
   the Settings page itself. Appearance and accent are saved on the device.
-- ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions, Haptic feedback (saved on the device; off silences every `lib/haptics` call) and Instructions for Recall. Stored tone ids stay
+- ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions, Haptic feedback (saved on the device; off silences every `lib/haptics` call) and Instructions for Raylem. Stored tone ids stay
   `soft` / `casual` / `professional` / `funny`. Emoji (`users.emoji_use`: `off` /
   `some` / `more`, a new account starts at `more`, "More", and the tone at `professional`,
   the owner's defaults of 2026-11-11, migration 0130) is the emoji rule in the prompt
@@ -1269,7 +1269,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `INSERT … ON CONFLICT`, so two registrations at once no longer fail one.
 
 ## 11. Navigation & UX
-- ✅ **Drawer** — custom slide-in: the word "Recall" and New chat at the top; To-do and Library
+- ✅ **Drawer** — custom slide-in: the word "Raylem" and New chat at the top; To-do and Library
   in the chat titles' weight; chat history; at the bottom the account with a Free badge (none on Pro)
   (Free opens the plans page, Pro opens Settings) and a Settings button.
   A cold start shows the chats the account had last time while the list is read again.
@@ -1508,7 +1508,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 
 ## 16. Model tools
 
-**Google Calendar and Gmail are removed.** Recall does not connect to a calendar or an email
+**Google Calendar and Gmail are removed.** Raylem does not connect to a calendar or an email
 inbox: To-do holds the user's own tasks and reminders, and the prompt tells the model to say so
 plainly rather than suggest connecting an account. Migration `0106_drop_google_integrations`
 drops `user_calendar_connections`, `user_gmail_connections` and `suggested_reminders`, the two
@@ -1519,7 +1519,7 @@ with them; it only ever carried the calendar hint. Sign-in with Google is unchan
 only `GOOGLE_CLIENT_ID`.
 
 - ✅ **MCP gateway** — `gateways/mcp/` with registry + module-owned adapters (`web_search`,
-  `sympy`, `generate_image`, `search_image`). Tools are owned by Recall; arbitrary user MCP
+  `sympy`, `generate_image`, `search_image`). Tools are owned by Raylem; arbitrary user MCP
   servers stay out of scope.
 - ✅ **Full tool-calling loop** — **on by default**, but **not on every turn.**
   Ordinary chat streams immediately. Pre-stream `complete_with_tools` runs only
@@ -1806,7 +1806,7 @@ magic-byte validation, daily caps). Blobs never live in Postgres.
 | Library (drawer grid of generated + uploaded images and files; lookup photos stay on the chat) | ✅ Shipped (local blobs under `~/.recall/attachments`, not `/tmp`) |
 | PDF / doc upload + server text extract into prompt | ✅ Text-layer PDFs / DOCX + scanned-PDF OCR (page render → vision) |
 | PDF inline preview (pdf.js WebView, dev build) | ✅ Shipped |
-| Open with Recall (a PDF shared or opened from Files, Mail, WhatsApp… lands attached in New chat; iOS `CFBundleDocumentTypes`, Android VIEW/SEND filters + `modules/opened-document`; held through sign-in, fenced per account) | ✅ iOS verified on the Simulator (share sheet, cold, warm); Android built and unit-tested, device check pending. Needs a native build |
+| Open with Raylem (a PDF shared or opened from Files, Mail, WhatsApp… lands attached in New chat; iOS `CFBundleDocumentTypes`, Android VIEW/SEND filters + `modules/opened-document`; held through sign-in, fenced per account) | ✅ iOS verified on the Simulator (share sheet, cold, warm); Android built and unit-tested, device check pending. Needs a native build |
 | Audio in (Whisper STT → composer) | ✅ Shipped (dev build) |
 | Live talk (speech-to-speech, Pro, 60 min/month) | ✅ WebRTC + OpenAI Realtime; physical-device barge-in implemented, live validation pending; Simulator half-duplex |
 | Audio out (Listen) | ✅ Cloud TTS + device `expo-speech` fallback (no mic required; 502 ≠ API down) |
@@ -1858,7 +1858,7 @@ Internal product snapshot for leadership, engineering, design, GTM, and App Stor
 **Status:** pre–public launch on `main`. Supersedes one-off chat summaries when they disagree.
 
 ### Mission
-Recall is a **learning app that helps with everything** — not a generic chatbot. It teaches in
+Raylem is a **learning app that helps with everything** — not a generic chatbot. It teaches in
 ordinary chat (math, physics, chemistry worked step by step, programming, and “teach me…”
 lessons) and helps with whatever else comes up (questions, writing, plans, to-dos). Memory of the
 user is one feature that makes the help more personal, not the product's identity.

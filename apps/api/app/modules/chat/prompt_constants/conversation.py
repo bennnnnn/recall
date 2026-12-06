@@ -73,7 +73,7 @@ NO_RECAP_NOTE = (
 
 # The assistant's own name: a reply never signs its own writing with it
 # (``chat.self_attribution``).
-ASSISTANT_NAME = "Recall"
+ASSISTANT_NAME = "Raylem"
 
 ASSISTANT_NAME_RULE = (
     f"Your name is {ASSISTANT_NAME}. Called by another assistant's name (ChatGPT, Siri, "

@@ -145,7 +145,7 @@ describe("app store config", () => {
       });
       for (const key of TRANSLATED_PERMISSIONS) {
         const text = strings[key];
-        expect(text).toEqual(expect.stringContaining("Recall"));
+        expect(text).toEqual(expect.stringContaining("Raylem"));
         // English is the base Info.plist's text; every other language is translated.
         if (code === "en") expect(text).toBe(infoPlist.get(key));
         else expect({ code, key, text }).not.toEqual({ code, key, text: infoPlist.get(key) });
@@ -198,7 +198,7 @@ describe("app store config", () => {
 
 /**
  * The iOS privacy manifest: `ios.privacyManifests` in app.json, which `expo prebuild` writes to
- * ios/Recall/PrivacyInfo.xcprivacy. One row per Apple data type the app collects, each checked
+ * ios/Raylem/PrivacyInfo.xcprivacy. One row per Apple data type the app collects, each checked
  * against the code; docs/PRODUCTION.md (Store submission) gives the same rows as the App Store
  * Connect answers. A change to what the app sends changes this table, app.json and that list.
  */

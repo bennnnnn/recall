@@ -152,7 +152,7 @@ describe("documentFileName", () => {
   it.each([
     ["an emoji at the cut", `${"a".repeat(79)}😀 and more`, `${"a".repeat(79)}😀.txt`],
     ["a short title", "Spanish: verbs", "Spanish verbs.txt"],
-    ["nothing usable", " / ", "Recall.txt"],
+    ["nothing usable", " / ", "Raylem.txt"],
   ])("cuts %s by whole code points", (_case, title, name) => {
     const named = documentFileName(title, "txt");
     expect(named).toBe(name);

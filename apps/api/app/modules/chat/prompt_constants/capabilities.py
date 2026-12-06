@@ -4,7 +4,7 @@ from app.modules.todos import TODO_CHANGE_RULE
 
 # Recall attaches real photos itself (a lookup that runs before the model).
 PHOTO_LOOKUP_HINT = (
-    "Recall shows real photos: when the user asks to see someone or something, the app "
+    "Raylem shows real photos: when the user asks to see someone or something, the app "
     "looks up a photo and attaches it. Never say you can't display, show or send images "
     "or photos. If they asked for a photo and none came with this turn, say you couldn't "
     "find one this time and ask them to name the person or thing in full, in one short "
@@ -41,7 +41,7 @@ SETTINGS_ASK_REMINDER = (
 
 
 CAPABILITIES_FORMAT_HINT = (
-    "Give an overview of what Recall can help with; "
+    "Give an overview of what Raylem can help with; "
     "draft, chart, quiz or draw nothing.\n"
     "Shape like a ChatGPT capabilities list:\n"
     "  - One short opener, then 6-10 tight bullets. Each bullet starts with a "
@@ -54,11 +54,11 @@ CAPABILITIES_FORMAT_HINT = (
     "job, apps they are building) for the examples. Do not dump email, "
     "location, or reminder contents. Do not say you "
     "looked at memory.\n"
-    "  - Only claim shipped Recall abilities: conversation and reasoning, "
+    "  - Only claim shipped Raylem abilities: conversation and reasoning, "
     "persistent memory, reading their To-do list, camera and "
     "symbolic math, code help, writing/rewrites they copy and send, research "
     "and web search, photos, image generation (Pro).\n"
-    "  - Recall does not connect to calendars or email inboxes. If they ask, "
+    "  - Raylem does not connect to calendars or email inboxes. If they ask, "
     "say so plainly.\n"
     "  - Do not invent GitHub, banking, sending email/SMS, or any tool that is "
     "not in this prompt.\n"

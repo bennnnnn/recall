@@ -112,7 +112,7 @@ describe("isOpenedInboxFile", () => {
     SECOND,
     `${DOCUMENTS}Inbox/r%C3%A9sum%C3%A9.pdf`,
     // Newer iOS copies into tmp/ instead.
-    `${CONTAINER}tmp/com.recall.app-Inbox/Lease.pdf`,
+    `${CONTAINER}tmp/com.raylem.app-Inbox/Lease.pdf`,
   ])("knows %s as iOS's Inbox copy", (uri) => {
     expect(isOpenedInboxFile(uri)).toBe(true);
   });
@@ -339,7 +339,7 @@ describe("telling Android a launch's file was handled", () => {
 });
 
 describe("sweepOpenedInboxCopies", () => {
-  const TMP_INBOX = `${CONTAINER}tmp/com.recall.app-Inbox/`;
+  const TMP_INBOX = `${CONTAINER}tmp/com.raylem.app-Inbox/`;
 
   beforeEach(() => {
     mockFolders.set(`${DOCUMENTS}Inbox/`, [OPENED.replace("/private", ""), `${DOCUMENTS}Inbox/old/`]);
