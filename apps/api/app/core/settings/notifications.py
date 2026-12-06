@@ -37,4 +37,4 @@ class NotificationSettings(BaseModel):
     email_enabled: bool = True
     resend_api_key: str = ""
     resend_api_url: str = "https://api.resend.com/emails"
-    email_from: str = "Recall <noreply@recall.app>"
+    email_from: str = "Raylem <noreply@recall.app>"

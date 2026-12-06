@@ -1,4 +1,4 @@
-# Recall — On-Device QA Matrix
+# Raylem — On-Device QA Matrix
 
 Manual QA checklist for iOS and Android before store submission. Run against a **dev build** (not Expo Go) for native features; use **Expo Go + Dev User** for quick smoke only.
 
@@ -40,11 +40,11 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 2.3 | Regenerate last assistant reply | ☐ | ☐ | |
 | 2.4 | User bubble long-press copies only | ☐ | ☐ | No edit / resend (banned UX) |
 | 2.5 | New chat created on first message | ☐ | ☐ | No empty chat rows |
-| 2.6 | No offline banner; a send while offline or with the API unreachable shows "No internet connection" or "Can't reach Recall" over the composer; Retry checks the connection, then sends what the composer holds (a tapped follow-up: that line). The mic and live talk say the same when tapped offline | ☐ | ☐ | |
+| 2.6 | No offline banner; a send while offline or with the API unreachable shows "No internet connection" or "Can't reach Raylem" over the composer; Retry checks the connection, then sends what the composer holds (a tapped follow-up: that line). The mic and live talk say the same when tapped offline | ☐ | ☐ | |
 | 2.7 | Quota exceeded shows plan-aware alert | ☐ | ☐ | Free vs Pro copy |
 | 2.8 | Teach-me lesson, one step at a time | ☐ | ☐ | “Teach me python dictionary step by step”: one line on how it will go, a complete short outline, then only `Step 1/N` with a plain explanation, one small code example, and a low-pressure question/optional check. Right / “ok” / “next” → `Step 2/N`. Plausible wrong → targeted correction with a fresh example, then `Step 2/N` (no retry gate). “I’m confused” / “why?” → keep `Step 1/N`, explain differently, preserve the step heading. Keyboard smash → brief acknowledgment and `Step 2/N`, never replay Step 1. Last step → short recap. “Just give me everything” → full reference. “How to install python step by step” / “Walk me through changing a tire” stay numbered how-tos. |
 | 2.9 | Full named-duration learning roadmap | ☐ | ☐ | Try “Create a 70-day Python plan”, “70-day roadmap for Python”, and “Teach me Python over the next 70 days.” Result is a complete mobile-scannable progression (`Foundations → Core skills → Projects`) with explicit ordered `Day 1` through `Day 70` entries, compact `Topic → Practice/build → Done when` lines, 4–6 tagged runnable examples across phases, checkpoints, milestones, and an honest production-experience caveat. First useful text should normally arrive in the app’s under-6-second telemetry bands. “I studied Python for 70 days and now plan to apply for jobs” must not trigger a new roadmap. |
-| 2.10 | Composer typing | ☐ | ☐ | Empty: “Reply to Recall”, caret level with the middle of + and send. Type a long message: at each wrap the box grows upward by one line and the line being typed stays level with the buttons, with no up-and-down jumps. Delete back to one line, or send: the box returns to one line. Largest text size: nothing clips. |
+| 2.10 | Composer typing | ☐ | ☐ | Empty: “Reply to Raylem”, caret level with the middle of + and send. Type a long message: at each wrap the box grows upward by one line and the line being typed stays level with the buttons, with no up-and-down jumps. Delete back to one line, or send: the box returns to one line. Largest text size: nothing clips. |
 | 2.11 | A reply that stalls mid-stream | ☐ | ☐ | Hold the provider stream after the first words (a proxy breakpoint between the API and OpenRouter; the phone's own network stays up): after 20 s without new text, "Still working on it… Tap Stop to end the reply." shows under the reply; VoiceOver/TalkBack reads it. Stop works. New text clears it. The server gives up after its idle limit (30 s in production) and keeps what arrived. |
 
 ---
@@ -77,7 +77,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 4.7 | Export learning topic as PDF | ☐ | ☐ | Vocab words / trivia facts from project screen |
 | 4.8 | Upload limits | ☐ | ☐ | Free: a chat photo or file with none of the day's messages left is refused with the quota line; a profile photo or a picture's reference photo still uploads. Pro: photos have no daily count; the 101st document of the day is refused ("file uploads"). |
 | 4.9 | Daily speech STT / TTS caps | ☐ | ☐ | Free: no voice input (the mic opens the plans) and read-aloud uses the phone's voice only. Pro: 100 dictations a day (`core/settings/plans.py`); read-aloud has no count, each clip takes its text's tokens from the day's budget; over either shows the limit message. |
-| 4.10 | Dictation with the microphone denied | ☐ | ☐ | Turn Recall's microphone off in system Settings, tap the mic: "Microphone access needed" alert; no recording starts and nothing uploads. Airplane mode after recording: "network" message, not a transcription failure. |
+| 4.10 | Dictation with the microphone denied | ☐ | ☐ | Turn Raylem's microphone off in system Settings, tap the mic: "Microphone access needed" alert; no recording starts and nothing uploads. Airplane mode after recording: "network" message, not a transcription failure. |
 | 4.11 | A geotagged photo leaves without its location | ☐ | ☐ | Attach a photo with GPS (taken with camera location tagging on), small (a screenshot-sized crop under 2048 px) and full size, from the library, the camera and Files; also a scanner capture and a profile photo. Download each stored file (Library → ⋮ → Save, or `GET /attachments/{id}/file`) and run `exiftool -gps:all -xmp:all <file>`: nothing. Portrait photos stay upright; a PNG with transparency keeps it; an animated GIF still animates. |
 
 ---
@@ -104,7 +104,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 |---|------|-----|---------|-------|
 | 6.1 | "Remind me to call mom tomorrow at 6pm" answers with one line and an Open To-do button; nothing is saved, and the reply never says it was | ☐ | ☐ | Same in Spanish and Amharic; live talk says it aloud |
 | 6.2 | "What's on my list today?" lists the saved to-dos; completing, moving or deleting one from chat gets the To-do button and changes nothing | ☐ | ☐ | |
-| 6.3 | "What's on my calendar?" says Recall does not connect to calendars and answers from To-do | ☐ | ☐ | Calendar/Gmail removed |
+| 6.3 | "What's on my calendar?" says Raylem does not connect to calendars and answers from To-do | ☐ | ☐ | Calendar/Gmail removed |
 
 ---
 
@@ -167,7 +167,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 11.1 | Settings proposal card appears (e.g. "switch to dark mode") | ☐ | ☐ | Accept applies; reject dismisses. Only the theme: "use the pro model", "be funnier" or "reply in Spanish from now on" get no card and the reply names the Settings page |
 | 11.2 | Appearance change via chat (dark/light/system incl. "default") | ☐ | ☐ | "default" → system; no "could not update" error |
 | 11.3 | Follow-up questions appear under a real question's answer | ☐ | ☐ | Up to three one-line questions on the same topic; none after small talk, a draft or a reminder; tap sends it |
-| 11.4 | Instructions for Recall in Settings → Response preferences applied to prompts | ☐ | ☐ | Verify via a prompt that reflects them |
+| 11.4 | Instructions for Raylem in Settings → Response preferences applied to prompts | ☐ | ☐ | Verify via a prompt that reflects them |
 
 ---
 
@@ -175,7 +175,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
-| 12.1 | Drawer bars | ☐ | ☐ | Top: the word "Recall" (text ink, light and dark) and New chat at the right, which starts a chat; no search. Bottom: avatar, name and, on Free only, a Free badge (Free opens the plans page; Pro shows no badge and opens Settings) and a Settings gear at the right. To-do and Library read in the chat titles' weight and ink. Date headings are plain: no count, no chevron, nothing collapses. |
+| 12.1 | Drawer bars | ☐ | ☐ | Top: the word "Raylem" (text ink, light and dark) and New chat at the right, which starts a chat; no search. Bottom: avatar, name and, on Free only, a Free badge (Free opens the plans page; Pro shows no badge and opens Settings) and a Settings gear at the right. To-do and Library read in the chat titles' weight and ink. Date headings are plain: no count, no chevron, nothing collapses. |
 | 12.2 | Link preview card under a message with URL | ☐ | ☐ | Domain line + title; tap opens in browser |
 | 12.3 | Drawer open/close via edge pan + hamburger | ☐ | ☐ | No stray taps; mic press doesn't open drawer |
 | 12.4 | New chat from the drawer's top bar; first message creates the chat | ☐ | ☐ | No empty chat rows left behind |
@@ -272,7 +272,7 @@ Use a real model (not `MOCK_LLM_ENABLED`). Memory must be on in Settings.
 | 18.1 | In a new chat say your job, city, a project you are building by name, and "keep answers short" | ☐ | ☐ | Within a minute Memory shows Profile, Preferences and Side projects (or Recent work) as cards, names only; opening one shows today's date and the facts. No page is named after the project. |
 | 18.2 | Open Memory for the first time on an account with older chats | ☐ | ☐ | "Reading your recent chats…" shows, then pages from those chats appear without leaving the screen. |
 | 18.3 | Open a page, ⋯ → Edit, change one fact, remove another, Save | ☐ | ☐ | Each fact is a field with a remove button; Save writes only what changed and the page shows it; Cancel throws the edit away. |
-| 18.4 | Open a page, tap a fact | ☐ | ☐ | Nothing opens: a page has no per-fact menu. No fact says muted and there is no Mute or Unmute: the page lists only the facts Recall uses. |
+| 18.4 | Open a page, tap a fact | ☐ | ☐ | Nothing opens: a page has no per-fact menu. No fact says muted and there is no Mute or Unmute: the page lists only the facts Raylem uses. |
 | 18.5 | Delete a whole page | ☐ | ☐ | Confirm dialog, then back to the list without the page. |
 | 18.6 | Say "I have a peanut allergy", then "I'm building a dating app" | ☐ | ☐ | The allergy is not saved unless you said "remember" or turned on sensitive topics; the dating app is saved as a project. |
 | 18.7 | Edit a long page (Other) and tap a field near the bottom | ☐ | ☐ | The field scrolls above the keyboard, iOS and Android. |
@@ -307,8 +307,8 @@ Checks only a release build shows. A dev build carries dev-launcher keys and dif
 
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
-| 20.1 | First mic use (dictation) | ☐ | ☐ | iOS prompt: "Recall uses the microphone so you can dictate messages and talk with Recall in Live talk." Never "Allow Recall to access your microphone". |
-| 20.2 | First camera use: attach a photo, and the maths scanner | ☐ | ☐ | iOS prompt: "Recall uses the camera so you can take photos to attach in chat and scan math problems from your notes or worksheets." |
+| 20.1 | First mic use (dictation) | ☐ | ☐ | iOS prompt: "Raylem uses the microphone so you can dictate messages and talk with Raylem in Live talk." Never "Allow Raylem to access your microphone". |
+| 20.2 | First camera use: attach a photo, and the maths scanner | ☐ | ☐ | iOS prompt: "Raylem uses the camera so you can take photos to attach in chat and scan math problems from your notes or worksheets." |
 | 20.3 | Location question ("where am I?") | ☐ | ☐ | While-in-use prompt only; iOS never offers "Always". No Face ID or Motion prompt anywhere. |
 | 20.4 | First launch | ☐ | n/a | No "find and connect to devices on your local network" prompt. |
 | 20.5 | Read-aloud, then press Home; start Live Talk, then press Home | ☐ | ☐ | Read-aloud stops; Live Talk hangs up. No audio keeps playing; Android shows no media notification. |
@@ -324,13 +324,13 @@ FEATURES calls device barge-in a release gate. Simulator Live Talk is half-duple
 
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
-| 21.1 | Start | ☐ | ☐ | Pro account: tap the waveform. Start chime, then the orb; say a sentence and Recall answers aloud. Close: both turns are in the chat as messages. |
-| 21.2 | Mute | ☐ | ☐ | Tap the mic: it turns red and Recall does not hear you; tap again and it does. |
-| 21.2a | Call screen | ☐ | ☐ | Type a few words, then start Live Talk: the composer is gone (no field, +, calculator or chips), and mute and ✕ sit centred where its row was. The orb is still while connecting and listening and swells softly only while Recall speaks; the eyes look ahead and blink now and then. Only ✕ ends the call; afterwards the composer is back with the words you typed. With Reduce Motion on, the orb never moves or blinks. |
-| 21.3 | Barge-in | ☐ | ☐ | Talk over Recall while it speaks: playback stops at once, the cut reply reads "Generation stopped.", and your new turn is answered. |
-| 21.4 | Airplane mode mid-session | ☐ | ☐ | Turn airplane mode on while Recall talks: an error shows and no audio keeps playing; close Live Talk. Back online: the turns so far are in the chat, and Settings → Account minutes dropped by at most the session's reservation (15 min; a session whose end never reached the server keeps it). |
-| 21.5 | Microphone denied | ☐ | ☐ | Turn Recall's microphone off in system Settings, start Live Talk: "Microphone access needed" with Open Settings (opens Recall's settings page), never "needs a dev build"; no minutes are used. |
-| 21.6 | VoiceOver / TalkBack | ☐ | ☐ | The orb reads "Live talk, listening" / "Live talk, thinking" (hint "Cancel waiting") / "Live talk, Recall is speaking", and each change is announced. There is still no Listening/Speaking text on screen. |
+| 21.1 | Start | ☐ | ☐ | Pro account: tap the waveform. Start chime, then the orb; say a sentence and Raylem answers aloud. Close: both turns are in the chat as messages. |
+| 21.2 | Mute | ☐ | ☐ | Tap the mic: it turns red and Raylem does not hear you; tap again and it does. |
+| 21.2a | Call screen | ☐ | ☐ | Type a few words, then start Live Talk: the composer is gone (no field, +, calculator or chips), and mute and ✕ sit centred where its row was. The orb is still while connecting and listening and swells softly only while Raylem speaks; the eyes look ahead and blink now and then. Only ✕ ends the call; afterwards the composer is back with the words you typed. With Reduce Motion on, the orb never moves or blinks. |
+| 21.3 | Barge-in | ☐ | ☐ | Talk over Raylem while it speaks: playback stops at once, the cut reply reads "Generation stopped.", and your new turn is answered. |
+| 21.4 | Airplane mode mid-session | ☐ | ☐ | Turn airplane mode on while Raylem talks: an error shows and no audio keeps playing; close Live Talk. Back online: the turns so far are in the chat, and Settings → Account minutes dropped by at most the session's reservation (15 min; a session whose end never reached the server keeps it). |
+| 21.5 | Microphone denied | ☐ | ☐ | Turn Raylem's microphone off in system Settings, start Live Talk: "Microphone access needed" with Open Settings (opens Raylem's settings page), never "needs a dev build"; no minutes are used. |
+| 21.6 | VoiceOver / TalkBack | ☐ | ☐ | The orb reads "Live talk, listening" / "Live talk, thinking" (hint "Cancel waiting") / "Live talk, Raylem is speaking", and each change is announced. There is still no Listening/Speaking text on screen. |
 
 ---
 

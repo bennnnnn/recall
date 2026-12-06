@@ -1720,7 +1720,7 @@ it("checks the connection once for a socket that meets an outage, and shows the 
 });
 
 /**
- * A link can carry any text as its chat (`recall://?chatId=..%2Fchats`, which expo-router
+ * A link can carry any text as its chat (`raylem://?chatId=..%2Fchats`, which expo-router
  * reads as `../chats`). Taken as a chat, its tidy on New chat sent DELETE /chats/../chats,
  * which Android resolves to DELETE /chats: every chat gone; `../memories` every memory
  * (pre-launch review B1, 2026-11-27). Only a server id opens a chat: the rest open a fresh

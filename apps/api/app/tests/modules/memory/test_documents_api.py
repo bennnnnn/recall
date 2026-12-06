@@ -52,7 +52,7 @@ def _document() -> MemoryDocument:
         key="preferences",
         group="you",
         title="Preferences",
-        summary="How you want Recall to respond",
+        summary="How you want Raylem to respond",
         updated_at=now,
         facts=[fact],
     )

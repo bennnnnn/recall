@@ -133,21 +133,21 @@ def _head(title: str, description: str, links: PageLinks, *, gone: bool) -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         '<meta name="robots" content="noindex, nofollow">',
         '<meta name="referrer" content="no-referrer">',
-        f"<title>{html.escape(title)} · Recall</title>",
+        f"<title>{html.escape(title)} · Raylem</title>",
         f'<meta name="description" content="{html.escape(description)}">',
     ]
     if not gone:
         image = html.escape(links.image_url)
         tags += [
             '<meta property="og:type" content="website">',
-            '<meta property="og:site_name" content="Recall">',
+            '<meta property="og:site_name" content="Raylem">',
             f'<meta property="og:title" content="{html.escape(title)}">',
             f'<meta property="og:description" content="{html.escape(description)}">',
             f'<meta property="og:url" content="{html.escape(links.page_url)}">',
             f'<meta property="og:image" content="{image}">',
             f'<meta property="og:image:width" content="{OG_IMAGE_WIDTH}">',
             f'<meta property="og:image:height" content="{OG_IMAGE_HEIGHT}">',
-            '<meta property="og:image:alt" content="Recall">',
+            '<meta property="og:image:alt" content="Raylem">',
             '<meta name="twitter:card" content="summary_large_image">',
             f'<meta name="twitter:title" content="{html.escape(title)}">',
             f'<meta name="twitter:description" content="{html.escape(description)}">',
@@ -174,7 +174,7 @@ def _cta(copy: dict[CopyKey, str], links: PageLinks) -> str:
 
 def _document(lang: str, head: str, body: str) -> str:
     icon = f'<img src="{ASSET_PATH}/{ICON_FILE}" alt="" width="32" height="32">'
-    brand = f'<header class="top"><span class="brand">{icon}<span>Recall</span></span></header>'
+    brand = f'<header class="top"><span class="brand">{icon}<span>Raylem</span></span></header>'
     return f'<!DOCTYPE html>\n<html lang="{lang}" dir="ltr">\n<head>\n{head}\n</head>\n<body>\n{brand}\n{body}\n</body>\n</html>'
 
 
@@ -183,7 +183,7 @@ def _message_html(message: SharedMessageOut, copy: dict[CopyKey, str], words: Pa
     if message.role == "user":
         label = html.escape(copy["you"])
         return f'<section class="msg user" aria-label="{label}"><div class="bubble">{content}</div></section>'
-    return f'<section class="msg assistant"><div class="who">Recall</div><div class="reply">{content}</div></section>'
+    return f'<section class="msg assistant"><div class="who">Raylem</div><div class="reply">{content}</div></section>'
 
 
 def shared_page_html(page: SharedPage, links: PageLinks) -> str:

@@ -19,7 +19,7 @@ describe("benefitColumns", () => {
 
 describe("PlanCard and AllBenefits", () => {
   it("keeps the card to its first two lines", async () => {
-    const screen = await render(<PlanCard title="Recall Pro" features={BENEFITS} />);
+    const screen = await render(<PlanCard title="Raylem Pro" features={BENEFITS} />);
     expect(screen.getByText("Maths help")).toBeOnTheScreen();
     expect(screen.queryByText("Physics help")).toBeNull();
   });

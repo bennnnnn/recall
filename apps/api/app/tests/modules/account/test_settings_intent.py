@@ -79,3 +79,15 @@ def test_a_theme_line_after_a_reply_still_switches_the_theme() -> None:
     assert extract_settings_changes("switch it to dark mode", prior_assistant=prior) == [
         SettingsChange("appearance", "dark")
     ]
+
+
+_DRAFT = "Subject: Friday off\n\nHi Sam,\n\nCould I take Friday off?\n\nThanks,\nBini"
+
+
+def test_a_line_after_a_draft_naming_the_app_changes_the_theme_not_the_draft() -> None:
+    """Right after a draft, "make it dark mode" edits the draft; naming the app (Raylem) asks
+    for the app's theme."""
+    assert extract_settings_changes("make it dark mode", prior_assistant=_DRAFT) == []
+    assert extract_settings_changes("make raylem dark mode", prior_assistant=_DRAFT) == [
+        SettingsChange("appearance", "dark")
+    ]

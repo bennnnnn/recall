@@ -38,7 +38,7 @@ _OG_TAG_RE = re.compile(
 )
 _TITLE_RE = re.compile(r"<title[^>]*>([^<]+)</title>", re.IGNORECASE)
 
-_USER_AGENT = "RecallLinkPreview/1.0"
+_USER_AGENT = "RaylemLinkPreview/1.0"
 # Cap bytes streamed from the upstream — OG/meta tags live near the top; a
 # multi-GB body must not be buffered into API memory (rate limit alone is not
 # enough — each request can still be huge within the timeout).

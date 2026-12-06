@@ -21,7 +21,7 @@ type Props = {
 };
 
 /**
- * The drawer's top bar: the word "Recall" at the left, New chat at the right (the owner's
+ * The drawer's top bar: the word "Raylem" at the left, New chat at the right (the owner's
  * layout, 2026-12-05). Selecting chats, the bar holds Cancel, the count and Select all.
  */
 export function DrawerHeader({

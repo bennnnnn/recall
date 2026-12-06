@@ -46,7 +46,7 @@ async def ensure_room_for_open(session: AsyncSession, user_id: UUID) -> None:
     )
     if isinstance(count, int) and count >= OPEN_TODOS_MAX:
         raise TodoLimitError(
-            f"You have {OPEN_TODOS_MAX} open to-dos, the most Recall keeps. "
+            f"You have {OPEN_TODOS_MAX} open to-dos, the most Raylem keeps. "
             "Complete or delete some to add more."
         )
 

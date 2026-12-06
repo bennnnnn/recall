@@ -1,0 +1,6 @@
+{
+  "$comment": "The app's name and store identity, one copy for the phone (apps/mobile/app.json, lib/__tests__/appStoreConfig.test.ts) and the API's defaults (core/settings/auth.py, core/settings/sharing.py, tests/test_app_identity.py). Owner, 2026-12-06: Recall became Raylem.",
+  "name": "Raylem",
+  "scheme": "raylem",
+  "bundle_id": "com.raylem.app"
+}

@@ -4,7 +4,7 @@ import { copyOpenedDocument, openedFileName } from "@/features/attachments/model
 
 const SHARED = "content://com.whatsapp.provider.media/item/9";
 /** iOS's Inbox copy: a local file. */
-const INBOX = "file:///var/mobile/Containers/Data/Application/APP/tmp/com.recall.app-Inbox/Lease.pdf";
+const INBOX = "file:///var/mobile/Containers/Data/Application/APP/tmp/com.raylem.app-Inbox/Lease.pdf";
 /** What Android's module read from the provider, off the JS thread. */
 const MEASURED = { name: "Lease.pdf", size: 2048, type: "application/pdf" };
 

@@ -4,7 +4,7 @@ Headings, paragraphs, lists (nested by indent), tables, quotes, rules, display m
 code blocks; each line through ``page_inline``. Fences are read with the one grammar
 (``services/text/md_fence_scan``). A card the page can draw is drawn: maths, the answer card,
 and prose cards (a drafted email, a callout, a quote). One it cannot (a chart, a graph,
-a simulation, a molecule, a calculator, a quiz) is a small "Open in Recall to see this"
+a simulation, a molecule, a calculator, a quiz) is a small "Open in Raylem to see this"
 box. Any other fence is code, escaped.
 """
 

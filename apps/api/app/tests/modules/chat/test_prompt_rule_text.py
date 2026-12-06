@@ -239,9 +239,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # letter, and no slip they did not write (KEY_STANDS, THEIR_SLIPS_ONLY, NAMED_OPTION; the
 # round-2 live chat, 2026-12-05), a card whose working reaches no option, and the app's lines
 # over a key it found wrong (APP_LINES_STAND; review of #2877).
+# then the product renamed Recall to Raylem in every rule that names it (owner, 2026-12-06).
 _RULES = 270
 _RULE_GRAMS = 21894
-_RULE_GRAMS_SHA = "251405e9c0c1ac2d"
+_RULE_GRAMS_SHA = "b4376bac432818b2"
 
 
 def _rules() -> list[str]:
