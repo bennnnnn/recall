@@ -226,14 +226,16 @@ def _take_the_ordinary_prompt(ctx: StreamContext, read: TurnDecision | None) -> 
     if ordinary is None or read is None or not is_ordinary(read):
         return
     # A play move after a draft is no change to it: "I want to bust nuts though" after a text
-    # to a cheating girlfriend got that text rewritten, under every rule.
-    if read.follow == "change" and read.play is not True and _last_reply_draft(ctx) is not None:
+    # to a cheating girlfriend got that text rewritten, under every rule. Only play's prompt
+    # taken lets it through: a change to the draft otherwise keeps every rule (review).
+    draft_change = read.follow == "change" and _last_reply_draft(ctx) is not None
+    if draft_change and read.play is not True:
         return
     if _worked(ctx) or ctx.worked is not None or ctx.solver_unverified or ctx.instant_reply:
         return
     if ctx.regenerate_backup is not None or ctx.thinking == "escalate" or _shows_a_picture(ctx):
         return
-    if take_the_play_prompt(ctx, read):
+    if take_the_play_prompt(ctx, read) or draft_change:
         return
     compact = ordinary.apply(ctx.prompt_messages)
     if compact is None:

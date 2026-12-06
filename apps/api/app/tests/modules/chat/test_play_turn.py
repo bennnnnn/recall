@@ -154,6 +154,18 @@ async def test_a_play_move_after_a_draft_is_no_change_to_it(play: bool, rules: s
     assert ("read.follow_change" in trace.prompt_rules) is not play
 
 
+@pytest.mark.asyncio
+async def test_a_draft_change_play_cannot_take_keeps_every_rule() -> None:
+    """Play after a draft with a photo asked for: play's prompt turns it down, and the change to
+    the draft keeps the full rules, never the compact ones without the drafting pack (review)."""
+    ctx = _ctx(_read(play=True, follow="change", picture="photo"))
+    draft = "```message\nI know about him.\n```"
+    ctx.recent_messages = [SimpleNamespace(role="assistant", content=draft)]
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.play is False
+    assert ctx.prompt_messages[1]["content"] == "full rules"
+
+
 @pytest.mark.parametrize(
     ("read", "rules"),
     [
