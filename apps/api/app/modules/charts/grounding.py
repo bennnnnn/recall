@@ -43,6 +43,8 @@ class _Number:
     start: int
     end: int
     value: float
+    # Written with "%": a share, never an amount to take one from (review, #2880).
+    percent: bool = False
 
 
 def number_value(text: str) -> float | None:
@@ -59,7 +61,10 @@ def _value(match: re.Match[str]) -> float:
 
 
 def _numbers(text: str) -> list[_Number]:
-    return [_Number(m.start(), m.end(), _value(m)) for m in _NUMBER.finditer(text)]
+    return [
+        _Number(m.start(), m.end(), _value(m), m.group().endswith("%"))
+        for m in _NUMBER.finditer(text)
+    ]
 
 
 def _occurrences(text: str, label: str) -> list[tuple[int, int]]:
@@ -113,26 +118,36 @@ def _with_rest(
 ) -> list[tuple[str, float]] | None:
     """The pairs with ``labels[at]`` given the rest of the user's total: every other category
     paired as written, in order, and the one number they wrote that none takes (a year aside)
-    as the total, which leaves a positive rest. A number written beside the category itself
-    is its own, never a total ("savings 2000, rent 1200, food 400" has no rest to work out).
-    Anything else: None."""
+    as the total, which leaves a positive rest. None when any of these fails, and when:
+
+    - a number is written beside the category itself, on either side: its own, never a total
+      ("savings 2000, rent 1200, food 400", "the rest, 2000, goes to savings");
+    - the only number left is a year ("my 2025 budget: rent 1200, …, the rest to savings"
+      has no total; review, #2880);
+    - the total and the parts are not all amounts or all shares ("income 3000, rent 40%, food
+      20%": 40 and 20 are no amounts to take from 3000; review, #2880)."""
     others = [pair for i, pair in enumerate(zip(labels, values, strict=True)) if i != at]
     if kind not in _PARTS or not others:
         return None
     edges = sorted(edge for found in spans.values() for span in found for edge in span)
+    own = {
+        n.start
+        for start, end in spans[labels[at]]
+        for side in (True, False)
+        if (n := _neighbour(numbers, edges, start, end, after=side)) is not None
+    }
     for after in (True, False):
-        own = {
-            n.start
-            for start, end in spans[labels[at]]
-            if (n := _neighbour(numbers, edges, start, end, after=after)) is not None
-        }
         paired = _pair([o[0] for o in others], [o[1] for o in others], spans, numbers, after=after)
         if paired is None or paired[1] != sorted(paired[1]):
             continue
-        left = [n for n in numbers if n.start not in set(paired[1])]
-        counted = [n for n in left if not _a_year(n)] or left
+        used = set(paired[1])
+        left = [n for n in numbers if n.start not in used]
+        counted = [n for n in left if not _a_year(n)]
         if len(counted) != 1 or counted[0].start in own:
             continue
+        shares = {n.percent for n in numbers if n.start in used} | {counted[0].percent}
+        if len(shares) != 1:
+            return None
         rest = round(counted[0].value - sum(value for _label, value in paired[0]), 6)
         if rest <= 0:
             return None

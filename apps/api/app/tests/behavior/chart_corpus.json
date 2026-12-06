@@ -1240,6 +1240,81 @@
    "note": "one rest at most"
   },
   {
+   "id": "reading-rest-total-is-a-year",
+   "prompt": "Make a pie chart of my 2025 budget: rent 1200, food 400, the rest goes to savings",
+   "earlier": [],
+   "reading": {
+    "kind": "pie",
+    "points": [
+     {
+      "label": "rent",
+      "value": "1200"
+     },
+     {
+      "label": "food",
+      "value": "400"
+     },
+     {
+      "label": "savings",
+      "value": "rest"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the only number left is a year: no total (review, #2880)"
+  },
+  {
+   "id": "reading-rest-of-shares-from-an-amount",
+   "prompt": "My income is 3000. Pie chart: rent 40%, food 20%, the rest is savings",
+   "earlier": [],
+   "reading": {
+    "kind": "pie",
+    "points": [
+     {
+      "label": "rent",
+      "value": "40%"
+     },
+     {
+      "label": "food",
+      "value": "20%"
+     },
+     {
+      "label": "savings",
+      "value": "rest"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "shares are no amounts to take from 3000 (review, #2880)"
+  },
+  {
+   "id": "reading-rest-written-before-its-category",
+   "prompt": "Pie chart: rent 1200, food 400, and the rest, 2000, goes to savings",
+   "earlier": [],
+   "reading": {
+    "kind": "pie",
+    "points": [
+     {
+      "label": "rent",
+      "value": "1200"
+     },
+     {
+      "label": "food",
+      "value": "400"
+     },
+     {
+      "label": "savings",
+      "value": "rest"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "2000 is written beside savings, before it: its own number, never a total (review, #2880)"
+  },
+  {
    "id": "lookalike-chemistry",
    "prompt": "Our chemistry is off lately, any advice?",
    "earlier": [],
