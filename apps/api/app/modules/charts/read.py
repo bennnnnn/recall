@@ -29,7 +29,10 @@ _PROMPT = (
     "\n"
     "Copy every label and every number exactly as the message writes it, in its order. "
     "Never work a number out, total, round, convert or make one up, and never add a "
-    'category the message does not name. When the last message only says "chart it" or '
+    "category the message does not name. A category the message gives the rest of a total "
+    'to is listed too, with the word "rest" as its value, and the total itself is no '
+    "category: the app works the rest out (the second example). When the last message only "
+    'says "chart it" or '
     "names another kind of chart, the data is in the earlier user message.\n"
     "\n"
     'kind: "bar" (categories compared), "pie" (parts of a whole), "line" (values over '
@@ -47,7 +50,11 @@ _PROMPT = (
     'Example: "Make a bar chart of my spending: rent 1200, food 400, transport 150" -> '
     '{"kind": "bar", "points": [{"label": "rent", "value": "1200"}, {"label": "food", '
     '"value": "400"}, {"label": "transport", "value": "150"}], "label_name": "", '
-    '"value_name": "spending"}'
+    '"value_name": "spending"}\n'
+    'Example: "I make 640 a month: food 160, phone 45, the rest goes to savings. Pie chart?" '
+    '-> {"kind": "pie", "points": [{"label": "food", "value": "160"}, {"label": "phone", '
+    '"value": "45"}, {"label": "savings", "value": "rest"}], "label_name": "", '
+    '"value_name": ""}'
 )
 
 

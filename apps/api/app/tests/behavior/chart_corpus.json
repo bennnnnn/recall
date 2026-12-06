@@ -991,6 +991,255 @@
    "note": "a line's numeric x is its category"
   },
   {
+   "id": "bar-rest-of-total",
+   "prompt": "ok budget check. i make about 640 a month. rent is covered by my parents. food 160, phone 45, going out 120, spotify 6, rest goes to the car fund. can u make me a chart",
+   "earlier": [],
+   "reading": {
+    "kind": "bar",
+    "points": [
+     {
+      "label": "food",
+      "value": "160"
+     },
+     {
+      "label": "phone",
+      "value": "45"
+     },
+     {
+      "label": "going out",
+      "value": "120"
+     },
+     {
+      "label": "spotify",
+      "value": "6"
+     },
+     {
+      "label": "car fund",
+      "value": "rest"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": {
+    "kind": "bar",
+    "labels": [
+     "food",
+     "phone",
+     "going out",
+     "spotify",
+     "car fund"
+    ],
+    "values": [
+     160,
+     45,
+     120,
+     6,
+     309
+    ]
+   },
+   "note": "jordan#46 (round-2 chat test, 2026-12-06): the rest of the 640 is the car fund's, worked out by the server (640 - 331 = 309); drawn as nothing, the reply still said here's your chart"
+  },
+  {
+   "id": "pie-rest-of-total-after",
+   "prompt": "Can you make it a pie chart?",
+   "earlier": [
+    [
+     "user",
+     "ok budget check. i make about 640 a month. rent is covered by my parents. food 160, phone 45, going out 120, spotify 6, rest goes to the car fund. can u make me a chart"
+    ],
+    [
+     "assistant",
+     "Your car fund gets $309 a month."
+    ]
+   ],
+   "reading": {
+    "kind": "pie",
+    "points": [
+     {
+      "label": "food",
+      "value": "160"
+     },
+     {
+      "label": "phone",
+      "value": "45"
+     },
+     {
+      "label": "going out",
+      "value": "120"
+     },
+     {
+      "label": "spotify",
+      "value": "6"
+     },
+     {
+      "label": "car fund",
+      "value": "rest"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": {
+    "kind": "pie",
+    "labels": [
+     "food",
+     "phone",
+     "going out",
+     "spotify",
+     "car fund"
+    ],
+    "values": [
+     160,
+     45,
+     120,
+     6,
+     309
+    ]
+   },
+   "note": "jordan#48: the same budget as a pie"
+  },
+  {
+   "id": "model-chart-rest-checked-when-no-read",
+   "prompt": "ok budget check. i make about 640 a month. rent is covered by my parents. food 160, phone 45, going out 120, spotify 6, rest goes to the car fund. can u make me a chart",
+   "earlier": [],
+   "reading": null,
+   "reply": "Here's your monthly budget as a chart, with the car fund as the remainder.\n\n```chart\n{\"data\": {\"values\": [{\"item\": \"food\", \"amount\": 160}, {\"item\": \"phone\", \"amount\": 45}, {\"item\": \"going out\", \"amount\": 120}, {\"item\": \"spotify\", \"amount\": 6}, {\"item\": \"car fund\", \"amount\": 309}]}, \"mark\": \"bar\", \"encoding\": {\"x\": {\"field\": \"amount\", \"type\": \"quantitative\"}, \"y\": {\"field\": \"item\", \"type\": \"nominal\"}}}\n```",
+   "expect": {
+    "kind": "bar",
+    "labels": [
+     "food",
+     "phone",
+     "going out",
+     "spotify",
+     "car fund"
+    ],
+    "values": [
+     160,
+     45,
+     120,
+     6,
+     309
+    ]
+   },
+   "note": "no read in time: the model's car fund is 640 less the rest, as the server works it out"
+  },
+  {
+   "id": "model-chart-rest-wrong-when-no-read",
+   "prompt": "ok budget check. i make about 640 a month. rent is covered by my parents. food 160, phone 45, going out 120, spotify 6, rest goes to the car fund. can u make me a chart",
+   "earlier": [],
+   "reading": null,
+   "reply": "Here's your monthly budget as a chart, with the car fund as the remainder.\n\n```chart\n{\"data\": {\"values\": [{\"item\": \"food\", \"amount\": 160}, {\"item\": \"phone\", \"amount\": 45}, {\"item\": \"going out\", \"amount\": 120}, {\"item\": \"spotify\", \"amount\": 6}, {\"item\": \"car fund\", \"amount\": 300}]}, \"mark\": \"bar\", \"encoding\": {\"x\": {\"field\": \"amount\", \"type\": \"quantitative\"}, \"y\": {\"field\": \"item\", \"type\": \"nominal\"}}}\n```",
+   "expect": null,
+   "note": "the model's car fund is 300, not the 309 the user's numbers leave: no picture"
+  },
+  {
+   "id": "reading-rest-without-a-total",
+   "prompt": "Bar chart of my spending: rent 1200, food 400, the rest on savings",
+   "earlier": [],
+   "reading": {
+    "kind": "bar",
+    "points": [
+     {
+      "label": "rent",
+      "value": "1200"
+     },
+     {
+      "label": "food",
+      "value": "400"
+     },
+     {
+      "label": "savings",
+      "value": "rest"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "no total written: no rest to work out"
+  },
+  {
+   "id": "reading-rest-is-its-own-number",
+   "prompt": "Pie chart: savings 2000, rent 1200, food 400",
+   "earlier": [],
+   "reading": {
+    "kind": "pie",
+    "points": [
+     {
+      "label": "savings",
+      "value": "rest"
+     },
+     {
+      "label": "rent",
+      "value": "1200"
+     },
+     {
+      "label": "food",
+      "value": "400"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the 2000 is written beside savings: its own number, never a total to take the others from"
+  },
+  {
+   "id": "reading-rest-on-a-line",
+   "prompt": "Line graph of my savings: I earn 3000, Jan 200, Feb 250, rest in Mar",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "Jan",
+      "value": "200"
+     },
+     {
+      "label": "Feb",
+      "value": "250"
+     },
+     {
+      "label": "Mar",
+      "value": "rest"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "a rest of a total is a share: a point in a series is never worked out"
+  },
+  {
+   "id": "reading-rest-twice",
+   "prompt": "ok budget check. i make about 640 a month. rent is covered by my parents. food 160, phone 45, going out 120, spotify 6, rest goes to the car fund. can u make me a chart",
+   "earlier": [],
+   "reading": {
+    "kind": "bar",
+    "points": [
+     {
+      "label": "food",
+      "value": "160"
+     },
+     {
+      "label": "phone",
+      "value": "45"
+     },
+     {
+      "label": "going out",
+      "value": "120"
+     },
+     {
+      "label": "spotify",
+      "value": "rest"
+     },
+     {
+      "label": "car fund",
+      "value": "rest"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "one rest at most"
+  },
+  {
    "id": "lookalike-chemistry",
    "prompt": "Our chemistry is off lately, any advice?",
    "earlier": [],

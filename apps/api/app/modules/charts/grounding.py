@@ -6,6 +6,13 @@ number belongs to its category the way the message writes it: all "Jan 10, Feb 1
 number after its label) or all "10 in Jan, 12 in Feb" (the number before it), never a mix,
 never one number twice. A histogram's values are the whole run of numbers the user listed,
 in order, none left out and none added. Anything else draws nothing.
+
+One sum is the server's own: a bar or pie category the user gives the rest of a total to
+("i make about 640 a month … food 160, phone 45, going out 120, spotify 6, rest goes to the
+car fund") is the one number they wrote that no category takes, less every other category.
+The read marks it ``REST`` and never works it out; a model's own chart that wrote it holds
+when its number is that sum. Drawn as nothing, the reply still said "Here's your monthly
+budget as a chart" (jordan#46, #48, round-2 chat test, 2026-12-06).
 """
 
 from __future__ import annotations
@@ -25,6 +32,10 @@ _NUMBER = re.compile(
 _LIST_GAP = re.compile(r"^(?:\s*[,;/|]\s*|\s+|\s*,?\s*and\s+)$", re.IGNORECASE)
 # What counts as a label's own spelling: case and runs of spaces aside.
 _SPACES = re.compile(r"\s+")
+# The read's value for the category the rest of a total goes to: the server works it out.
+REST = "rest"
+# The kinds a rest of a total is a part of: a share, never a point in a series.
+_PARTS = frozenset({"bar", "pie"})
 
 
 @dataclass(frozen=True)
@@ -64,8 +75,11 @@ def grounded_points(request: ChartRequest, text: str) -> list[tuple[str, float]]
     """The chart's (label, value) pairs when every one is the user's, else None."""
     points = request.points
     labels = [_SPACES.sub(" ", point.label).strip() for point in points]
-    values = [number_value(point.value) for point in points]
-    if len(points) < 2 or any(v is None for v in values) or not all(labels):
+    rests = [at for at, point in enumerate(points) if point.value.strip().lower() == REST]
+    values = [None if at in rests else number_value(p.value) for at, p in enumerate(points)]
+    if len(points) < 2 or len(rests) > 1 or not all(labels):
+        return None
+    if any(v is None for at, v in enumerate(values) if at not in rests):
         return None
     if len({label.lower() for label in labels}) != len(labels):
         return None
@@ -75,11 +89,61 @@ def grounded_points(request: ChartRequest, text: str) -> list[tuple[str, float]]
     # A number inside a label ("2019", "Q1") is the label's, not a value.
     taken = [span for found in spans.values() for span in found]
     numbers = [n for n in _numbers(text) if not any(s <= n.start < e for s, e in taken)]
+    if rests:
+        return _with_rest(rests[0], labels, values, spans, numbers, request.kind)
     for after in (True, False):
         paired = _pair(labels, values, spans, numbers, after=after)
         if paired is not None and _whole_and_in_order(paired[1], numbers):
             return paired[0]
+    # A model's chart of the rest wrote the sum it worked out: it holds when it is the server's.
+    for at, value in enumerate(values):
+        found = _with_rest(at, labels, values, spans, numbers, request.kind)
+        if found is not None and found[at][1] == value:
+            return found
     return None
+
+
+def _with_rest(
+    at: int,
+    labels: list[str],
+    values: list[float | None],
+    spans: dict[str, list[tuple[int, int]]],
+    numbers: list[_Number],
+    kind: str,
+) -> list[tuple[str, float]] | None:
+    """The pairs with ``labels[at]`` given the rest of the user's total: every other category
+    paired as written, in order, and the one number they wrote that none takes (a year aside)
+    as the total, which leaves a positive rest. A number written beside the category itself
+    is its own, never a total ("savings 2000, rent 1200, food 400" has no rest to work out).
+    Anything else: None."""
+    others = [pair for i, pair in enumerate(zip(labels, values, strict=True)) if i != at]
+    if kind not in _PARTS or not others:
+        return None
+    edges = sorted(edge for found in spans.values() for span in found for edge in span)
+    for after in (True, False):
+        own = {
+            n.start
+            for start, end in spans[labels[at]]
+            if (n := _neighbour(numbers, edges, start, end, after=after)) is not None
+        }
+        paired = _pair([o[0] for o in others], [o[1] for o in others], spans, numbers, after=after)
+        if paired is None or paired[1] != sorted(paired[1]):
+            continue
+        left = [n for n in numbers if n.start not in set(paired[1])]
+        counted = [n for n in left if not _a_year(n)] or left
+        if len(counted) != 1 or counted[0].start in own:
+            continue
+        rest = round(counted[0].value - sum(value for _label, value in paired[0]), 6)
+        if rest <= 0:
+            return None
+        pairs = list(paired[0])
+        pairs.insert(at, (labels[at], rest))
+        return pairs
+    return None
+
+
+def _a_year(number: _Number) -> bool:
+    return number.value.is_integer() and 1900 <= number.value <= 2099
 
 
 def _whole_and_in_order(used: list[int], numbers: list[_Number]) -> bool:
@@ -91,8 +155,7 @@ def _whole_and_in_order(used: list[int], numbers: list[_Number]) -> bool:
     if used != sorted(used):
         return False
     claimed = set(used)
-    left = [n for n in numbers if n.start not in claimed]
-    return all(n.value.is_integer() and 1900 <= n.value <= 2099 for n in left)
+    return all(_a_year(n) for n in numbers if n.start not in claimed)
 
 
 def _pair(
