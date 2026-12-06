@@ -213,6 +213,9 @@ def test_every_spend_gate_is_listed() -> None:
         "modules/chat/decision/referent_read.py",
         # The turn's read answers None past the cap: modules/chat/test_turn_decision.py.
         "modules/chat/decision/turn_decision.py",
+        # A painting the read asks for: none in an outage, the reply as before.
+        # modules/chat/test_painted_ask.py.
+        "modules/chat/painted_ask.py",
         # Skips: the turn's jobs. modules/chat/test_post_turn_spend.py.
         "modules/chat/post_turn.py",
         # No "saving is paused" note on an outage. modules/chat/test_prompt_memory.py.
