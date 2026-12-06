@@ -43,6 +43,7 @@ if TYPE_CHECKING:
         turn_search_budget,
     )
     from app.modules.web_search.source_credits import drop_source_credits
+    from app.modules.web_search.source_dates import page_as_read
     from app.modules.web_search.tool import WebSearchAdapter
     from app.modules.web_search.turn_query import points_back_in_chat
 
@@ -67,6 +68,7 @@ _EXPORTS = {
     "is_geo_query": "geo_intent",
     "names_its_place": "geo_intent",
     "points_back_in_chat": "turn_query",
+    "page_as_read": "source_dates",
     "run_cached_search": "search_cache",
     "side_search_budget": "search_cache",
     "SideSearchBudget": "search_cache",
@@ -97,6 +99,7 @@ __all__ = [
     "is_distance_query",
     "is_geo_query",
     "names_its_place",
+    "page_as_read",
     "points_back_in_chat",
     "run_cached_search",
     "side_search_budget",

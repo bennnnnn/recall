@@ -25,13 +25,7 @@ from app.modules.web_search.query_builders import (
 from app.modules.web_search.query_privacy import without_saved_facts
 from app.modules.web_search.recency import wants_dated_results
 from app.modules.web_search.search_cache import run_cached_search
-from app.modules.web_search.source_dates import (
-    local_today,
-    mark_dates,
-    published_note,
-    stale_note,
-)
-from app.modules.web_search.source_tables import tables_as_rows
+from app.modules.web_search.source_dates import local_today, page_body, page_note
 from app.services.prompt_safety import wrap_untrusted
 from app.services.quota.messages import reset_on_their_clock
 from app.services.text.number_text import NUMBER_WORDS
@@ -224,8 +218,8 @@ class WebSearchAdapter:
             shown = hits[:_SHOWN]
             today = local_today(ctx.user_timezone)
             lines = [
-                f"- {hit.title}: {hit.url}\n  {published_note(hit.published, today, ctx.user_timezone)}"
-                f"{stale_note(hit.snippet, today)}{tables_as_rows(mark_dates(hit.snippet, today))}"
+                f"- {hit.title}: {hit.url}\n  {page_note(hit.published, hit.snippet, today, ctx.user_timezone)}"
+                f"{page_body(hit.snippet, today)}"
                 for hit in shown
             ]
             lines.insert(0, NEWEST_SOURCE_RULE)

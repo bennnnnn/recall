@@ -169,7 +169,7 @@ async def test_the_search_tool_result_reads_the_table_the_same_way() -> None:
             "app.modules.web_search.tool.run_cached_search",
             AsyncMock(return_value=([hit], ["iphone release dates"])),
         ),
-        patch("app.modules.web_search.tool.mark_dates", _unmarked),
+        patch("app.modules.web_search.source_dates.mark_dates", _unmarked),
     ):
         result = await adapter.invoke({"query": "iphone release dates"}, tool_context())
     assert "\n".join(_IPHONE_ROWS) in result.content
@@ -177,3 +177,20 @@ async def test_the_search_tool_result_reads_the_table_the_same_way() -> None:
     # The phone's source card keeps the page's own words.
     assert result.data is not None
     assert result.data["hits"][0]["snippet"].startswith("| Release date | Model |")
+
+
+async def test_the_claim_check_reads_a_page_as_the_search_tool_wrote_it() -> None:
+    """The search tool's result and the claim check's evidence come from the same pieces: a
+    table read as rows, its dates marked (review of #2883)."""
+    from app.modules.chat.claim_evidence import page_text
+
+    hit = WebSearchHit("iPhone - Wikipedia", "https://en.wikipedia.org/wiki/IPhone", _IPHONE)
+    adapter = WebSearchAdapter(Settings(web_search_enabled=True, mock_llm_enabled=True))
+    with patch(
+        "app.modules.web_search.tool.run_cached_search",
+        AsyncMock(return_value=([hit], ["iphone release dates"])),
+    ):
+        result = await adapter.invoke({"query": "iphone release dates"}, tool_context())
+    body = page_text(hit).split("\n", 1)[1]
+    assert body in result.content
+    assert "| iPhone 18 Pro Max |" not in body
