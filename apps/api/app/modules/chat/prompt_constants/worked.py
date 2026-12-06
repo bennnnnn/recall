@@ -39,14 +39,17 @@ WORKING_ONCE = (
 SAID_BACK_NO_BLOCK = (
     "a yes or no on a figure already worked out in this chat that the user only says back "
     '("so it\'s 2040, right?": say yes or no, with the one line of arithmetic that shows it; '
-    "a question asked with their own answer to it keeps the block)"
+    "an older student's question asked with their own answer to it keeps the block)"
 )
-# kebede#11, sofia#82: a grade-5 sister's fractions and an 8-year-old's sweets were laid out
-# Given to Answer ("uf esto es muy de mayores").
+# kebede#11, sofia#82: a grade-5 sister's fractions ("she says 5/7") and an 8-year-old's
+# sweets were laid out Given to Answer ("uf esto es muy de mayores"). It wins over the
+# records' rules and a parts note (review, #2881).
 CHILD_HOMEWORK_NO_BLOCK = (
     "a young child's homework, when the chat or what you know about them says the problem "
     "is a child's (primary school, about 11 or younger): short plain steps the child can "
-    "follow, the answer in bold, no Given, Required or formula"
+    "follow, the answer in bold, no Given, Required or formula, also when the child's own "
+    "answer is given (say whether it is right in one plain line); this wins over every rule "
+    "about the block and its records, here and in the notes after it"
 )
 
 WORKED_BLOCK_CONTRACT = (
