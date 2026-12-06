@@ -17,7 +17,7 @@ QUOTED = "> Rain taps the glass in silver thread,  \n> and hums the city off to 
         (f"{QUOTED}\n>\n> — Raylem", POEM),
         (f"{QUOTED}\n> — Raylem", POEM),
         (f"{QUOTED}\n> – *Raylem*", POEM),
-        (f"{QUOTED}\n> -- recall.", POEM),
+        (f"{QUOTED}\n> -- raylem.", POEM),
         # On a quote line a hyphen is a citation too (the phone reads it as one).
         (f"{QUOTED}\n> - Raylem", POEM),
         # The citation on the line under the quote closes it; across a blank line only the

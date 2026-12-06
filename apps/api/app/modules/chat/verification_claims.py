@@ -12,7 +12,7 @@ a check mark or brackets on the verb ("✅ Verified.", "(verified)") and a "Veri
 its result was checked with no checker named ("The solution is verified by substitution:",
 "I've verified the answer:", "x = 6, which I verified.", "x = 6 is verified.", "x = 6 —
 confirmed.", "Double-checked: x = 6"). Only the claim goes, never the value beside it
-("Recall's solver confirmed x = 42." keeps "x = 42."), and a claim's words go only when what
+("Raylem's solver confirmed x = 42." keeps "x = 42."), and a claim's words go only when what
 is left still states a result.
 
 What a tool does is no claim ("SymPy checks equality with simplify", "The server validates
@@ -73,7 +73,7 @@ _CLAIM_SPANS = tuple(
         # "(,) verified with SymPy", "as confirmed by the solver", "checked this with SymPy"
         rf"(?:[ \t]*[,\u2014\u2013][ \t]*|[ \t]+-[ \t]+|[ \t]*)(?:as[ \t]+|and[ \t]+)?{_CLAIM_VERB}"
         rf"[ \t]+(?:(?:[\w'\u2019]+[ \t]+){{1,2}}(?={_BY}[ \t]+{_SOLVER}))?{_BY}[ \t]+{_AGENT}\b",
-        # "Recall's solver confirmed (that)", "SymPy-verified", "— SymPy agrees"
+        # "Raylem's solver confirmed (that)", "SymPy-verified", "— SymPy agrees"
         rf"(?:[ \t]*[\u2014\u2013-][ \t]*)?\b{_SOLVER}[ \t-]+(?:(?:has|have|also|just)[ \t]+){{0,2}}"
         r"(?:verified|confirmed|checked|validated|agrees|agreed)(?:[ \t]+that)?\b",
         # "I ran it through SymPy (and got)", before its value or nothing more
