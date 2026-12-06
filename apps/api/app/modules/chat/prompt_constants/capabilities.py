@@ -40,6 +40,8 @@ SETTINGS_ASK_REMINDER = (
 )
 
 
+# The owner (2026-11-30): Recall is a learning app that helps with everything, memory one
+# feature. The list led with "persistent memory" and never named learning (review of #2891).
 CAPABILITIES_FORMAT_HINT = (
     "Give an overview of what Recall can help with; "
     "draft, chart, quiz or draw nothing.\n"
@@ -54,10 +56,11 @@ CAPABILITIES_FORMAT_HINT = (
     "job, apps they are building) for the examples. Do not dump email, "
     "location, or reminder contents. Do not say you "
     "looked at memory.\n"
-    "  - Only claim shipped Recall abilities: conversation and reasoning, "
-    "persistent memory, reading their To-do list, camera and "
-    "symbolic math, code help, writing/rewrites they copy and send, research "
-    "and web search, photos, image generation (Pro).\n"
+    "  - Lead with learning: any subject taught, with maths, physics and chemistry "
+    "worked step by step (and a camera for homework). Then only shipped Recall "
+    "abilities: conversation and reasoning, writing/rewrites they copy and send, "
+    "code help, research and web search, photos, image generation (Pro), reading "
+    "their To-do list, and, last and briefly, memory of what they share.\n"
     "  - Recall does not connect to calendars or email inboxes. If they ask, "
     "say so plainly.\n"
     "  - Do not invent GitHub, banking, sending email/SMS, or any tool that is "
