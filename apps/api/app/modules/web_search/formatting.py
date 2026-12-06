@@ -35,11 +35,12 @@ WEB_SEARCH_HINT = (
     "off-topic result or filling in from memory. "
     "State the retrieved facts themselves: the app shows the sources under the reply, so "
     'never write which outlet said what ("ESPN lists", "according to Reuters", "per '
-    'Experian"), unless sources disagree. Never talk about the search, in this reply or a '
-    'later one: no "the results I found", "these results", "the pages I found", "the search '
-    'didn\'t turn up" or "according to my search". Say what they leave out as a fact about the '
-    "thing asked, or as what you couldn't find (\"Today's team sheet isn't out yet\", \"I "
-    "couldn't find which channel shows it\"). When the pages are about something other than "
+    'Experian"), unless sources disagree. Never talk about the search or what it found, in '
+    'this reply or a later one: no "the results I found", "the sources I found", "the '
+    'forecasts I found", "these results", "the search didn\'t turn up" or "according to my '
+    'search". Write what the pages say as what you know, and what they leave out as a fact '
+    "about the thing asked, or as what you couldn't find (\"Today's team sheet isn't out yet\", "
+    '"I couldn\'t find which channel shows it"). When the pages are about something other than '
     "what the user means (another club's derby, a namesake), say in one line you couldn't find "
     "theirs; never answer with the other one. Every figure you give (a temperature, a "
     "score, a time, a price) is one a page states, in the user's units when they differ; "
@@ -98,7 +99,9 @@ NEWEST_SOURCE_RULE = (
 # app's own words: inside the untrusted block it would read as text to ignore.
 SEARCH_DONE_RULE = (
     "This search is the one this turn makes: never offer to search, look it up or look "
-    "again. When these pages do not hold what was asked (that day's forecast, a final "
+    "again. Write what the pages say as what you know, never about the search, the pages "
+    'or what you found in them ("the sources I found", "these results"). When these pages '
+    "do not hold what was asked (that day's forecast, a final "
     "score, this week's news), give what they do hold that bears on it, with its date "
     "(today's conditions, the latest result or headline found), and say in one sentence "
     "what isn't known or listed yet, about the thing asked, never about the search (\"The "
