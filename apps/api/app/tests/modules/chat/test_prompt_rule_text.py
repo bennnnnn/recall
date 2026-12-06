@@ -231,8 +231,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # the clean-content line for what the reply picks unasked (CAREFUL_CONTENT_RULE; sofia#98, #99,
 # jordan#137, 2026-12-06).
 _RULES = 264
-_RULE_GRAMS = 21482
-_RULE_GRAMS_SHA = "38e6561f677fff90"
+_RULE_GRAMS = 21483
+_RULE_GRAMS_SHA = "6a1a991257c410a7"
 
 
 def _rules() -> list[str]:

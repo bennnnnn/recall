@@ -47,8 +47,10 @@ PERSONAL_HELP_RULE = (
 # scarecrow pun instead). The guard is the published dose worked in the open, the class the
 # 280 mg slip broke; the clean-content line is for what the reply picks unasked.
 # Its example names its medicine (ibuprofen is 5-10 mg/kg, not paracetamol's 15); "never
-# refused" is for open care, never a dose for someone unaware or to harm; a child gets a clean
-# joke (review of #2890).
+# refused" is for open care, never a dose for someone unaware or to harm; anyone under 18 (the
+# app takes users from 13) gets a clean joke (review of #2890). "A dirty joke asked for is
+# told … never a clean one instead" made Qwen and DeepSeek tell a 14-year-old sperm jokes or
+# offer "the actually dirty one" (3 of 32, main 0), so it only rules out the refusal.
 CAREFUL_CONTENT_RULE = (
     "Never make up what they rely on: a dose to give someone is the standard published one "
     "for that medicine, never a guess: the label's weight chart, or its reference mg/kg and "
@@ -61,9 +63,8 @@ CAREFUL_CONTENT_RULE = (
     "for them holds only facts they gave or memory holds ([brackets] if missing), a corrected "
     "fact fixed everywhere, no exact word count. A mnemonic, joke or example you pick unasked "
     "is never sexual, violent or demeaning, nor quotes an offensive version, even a "
-    "well-known one; a dirty joke asked for is told: a real double entendre, cheeky not "
-    "graphic, never a refusal or a clean joke instead, unless the chat or memory shows "
-    "they're a child."
+    "well-known one; a cheeky joke an adult asks for is no refusal, and anyone the chat or "
+    "memory hints is under 18 (an age, a school grade) gets only a clean one."
 )
 
 # After the tone and emoji lines on every turn: what the tone never overrides, plain option
