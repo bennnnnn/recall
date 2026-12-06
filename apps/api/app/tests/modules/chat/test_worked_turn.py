@@ -152,6 +152,34 @@ def test_the_contract_sits_beside_the_message_and_goes_when_a_tool_verifies() ->
     assert without_worked_contract(with_contract) == prompt
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        # kebede#11 (round-2 chat test, 2026-12-06): a grade-5 sister's sum.
+        "ok cool. btw my little sister has maths homework, she is grade 5. what is 3/4 + 2/3, "
+        "she says 5/7 lol",
+        # sofia#82: an 8-year-old's homework, "muy de mayores" after its Datos and Incógnita.
+        "vale. ahora ayúdame con los deberes de Lucía: un problema dice 'Ana tiene 24 caramelos "
+        "y da 3/8 a su hermano. cuántos le quedan?'",
+    ],
+)
+def test_a_young_childs_sum_keeps_the_contract_that_says_to_talk_it_through(content: str) -> None:
+    """The turn still asks for a value, so it keeps the contract; the contract tells the
+    model a young child's homework is talked through in plain steps, never laid out (the
+    model sees the chat and what it knows about the user; the server cannot)."""
+    kwargs = {"answered": False, "lightweight": False, "several_requests": False}
+    assert worked_layout(content, "math", Settings(), **kwargs) is not None
+    assert "young child's homework" in WORKED_BLOCK_CONTRACT
+    assert "no Given, Required or formula" in WORKED_BLOCK_CONTRACT
+
+
+def test_a_yes_or_no_on_a_stated_result_is_no_block() -> None:
+    """kebede#165 "so the customer pays 2040 right" and sofia#89 "entonces serían 100 no?"
+    were laid out Given to Answer again: the contract says a yes or no on a result the user
+    states is answered with the one line that shows it."""
+    assert "a yes or no on a result the user states" in WORKED_BLOCK_CONTRACT
+
+
 def _ctx(worked: WorkedLayout | None, prompt: str = DISPLACEMENT_ASK) -> StreamContext:
     return StreamContext(
         user_id=uuid4(),

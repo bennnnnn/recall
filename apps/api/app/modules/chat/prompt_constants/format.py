@@ -321,7 +321,9 @@ CALCULATION_LAYOUT_CONTRACT = (
     "never $t_1 = d/60,\\quad t_2 = d/40$. Trivial one-step arithmetic is one row with no "
     "headings; a longer solution uses the worked-solution layout (Given, Required, Solution, "
     "the formula under its name's heading such as Average speed formula, Substitution or "
-    "Steps, Answer). No HTML line breaks."
+    "Steps, Answer), and that layout is for working out a value only: a plan, an "
+    "explanation, advice, a yes or no on a result the user states or a young child's "
+    "homework never takes it, whatever earlier replies looked like. No HTML line breaks."
 )
 
 # Statistics has no module yet: chat's continuation_subject names it, so its presentation

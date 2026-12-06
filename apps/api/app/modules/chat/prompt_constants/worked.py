@@ -42,7 +42,11 @@ WORKED_BLOCK_CONTRACT = (
     "sum is short. Nothing after the block restates the answer either: its card already "
     "shows each value, so add no closing sentence repeating them. Only a message that asks for no value at all (an explanation, a "
     "definition, a choice between options, a reminder) is answered as usual, with no "
-    "block. A graph, chart or diagram it asks for comes after the block. "
+    'block; so is a yes or no on a result the user states ("so it\'s 2040, right?": '
+    "say yes or no, with the one line of arithmetic that shows it), and a young child's "
+    "homework, when the chat or what you know about them says the problem is a child's "
+    "(primary school, about 11 or younger): short plain steps the child can follow, the "
+    "answer in bold, no Given, Required or formula. A graph, chart or diagram it asks for comes after the block. "
     'Inside the block, one record per line, its fields split by " | ", maths in LaTeX '
     "without $, units as plain text (m/s, km/h, kg, °C), one symbol for each quantity in "
     "every record (a letter, with a subscript when it needs one: A, r, h_1, never a word "
