@@ -517,6 +517,7 @@
   "money.reset": "Reset",
   "money.reset_a11y": "Put the sliders back to the values you asked about",
   "money.never": "Never at this payment",
+  "money.never_goal": "Never at this deposit",
   "money.years_count_one": "{{count}} year",
   "money.years_count_other": "{{count}} years",
   "money.months_count_one": "{{count}} month",

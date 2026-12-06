@@ -524,6 +524,7 @@
   "money.reset": "Repor",
   "money.reset_a11y": "Repor os controlos nos valores perguntados",
   "money.never": "Nunca com este pagamento",
+  "money.never_goal": "Nunca com este depósito",
   "money.years_count_one": "{{count}} ano",
   "money.years_count_many": "{{count}} de anos",
   "money.years_count_other": "{{count}} anos",

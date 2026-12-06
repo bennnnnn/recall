@@ -517,6 +517,7 @@
   "money.reset": "Sıfırla",
   "money.reset_a11y": "Kaydırıcıları sorduğunuz değerlere döndür",
   "money.never": "Bu ödemeyle hiç kapanmaz",
+  "money.never_goal": "Bu yatırımla hedefe hiç ulaşılmaz",
   "money.years_count_one": "{{count}} yıl",
   "money.years_count_other": "{{count}} yıl",
   "money.months_count_one": "{{count}} ay",

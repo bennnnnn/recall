@@ -13,6 +13,7 @@ import json
 import math
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 
 import pytest
 
@@ -319,7 +320,12 @@ async def test_a_comparison_gets_no_agreement_line() -> None:
     worked = work(request, None)
     assert worked is not None
     turn = MoneyTurn(request, worked, "", None, None)
-    reply = "The 3-year loan is $250.69 a month; the 5-year loan is $162.21 a month."
+    # The second option's payment alone: on a lone card (the first option, $250.69) it reads
+    # as another loan worked, and the card's figures would open the reply.
+    reply = "Stretch it out and the payment drops to $162.21 a month."
+    alone = MoneyTurn(replace(request, versus=None), worked, "", None, None)
+    lone = await finish_money_reply(alone, reply, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert lone.startswith("**The card's figures:**"), lone
     text = await finish_money_reply(turn, reply, Settings(_env_file=None))  # type: ignore[call-arg]
     assert "The card's figures" not in text
     assert re.search(r"```calculator\n", text)
@@ -679,3 +685,170 @@ def test_a_price_equal_to_the_loan_is_nothing_down() -> None:
         ("years", 5, "5 years"),
     )
     assert checked_request(reading, Chat(user_lines=[line], replies=[])) is not None
+
+
+# --- Review of #2878, follow-ups ------------------------------------------------------------
+
+
+def test_a_goal_never_reached_says_so_on_the_card_in_its_own_words() -> None:
+    """A deposit of 0 never reaches the goal: the card says that, never "Never at this
+    payment", a debt's words in am, hi and tr."""
+    request = checked_request(
+        _reading("goal_time", ("goal", 1000, "1000"), ("deposit", 0, "0 a month")),
+        Chat(user_lines=["i want 1000 and save 0 a month"], replies=[]),
+    )
+    card = checked_request(
+        _reading("card", ("balance", 5000, "5000"), ("apr", 22, "22% apr"), ("payment", 50, "50")),
+        Chat(user_lines=["5000 on my card at 22% apr paying 50 a month"], replies=[]),
+    )
+    assert request is not None and card is not None
+    goal, payoff = work(request, None), work(card, None)
+    assert goal is not None and payoff is not None
+    assert goal.outputs["months"] is None and payoff.outputs["months"] is None
+    goal_card = calculator_fence(goal, None, "")
+    payoff_card = calculator_fence(payoff, None, "")
+    assert goal_card is not None and payoff_card is not None
+    assert '"never_key":"money.never_goal"' in goal_card
+    assert '"never_key":"money.never"' in payoff_card and "never_goal" not in payoff_card
+
+
+@pytest.mark.parametrize(
+    ("line", "values"),
+    [
+        (
+            "30k car, 5k down or 20% down at 6% for 5 years",
+            (("down", 5000, "5k down"), ("down_percent", 20, "20% down")),
+        ),
+        (
+            "5000 on my card, 22% apr or 18% interest if i move it, paying 200 a month",
+            (("apr", 22, "22% apr"), ("rate", 18, "18% interest")),
+        ),
+    ],
+)
+def test_two_slots_for_one_value_that_disagree_are_no_request(
+    line: str, values: tuple[tuple[str, float, str], ...]
+) -> None:
+    """A sum down and a share down apart ("5k down or 20% down") were worked as the sum alone:
+    the other option dropped, unsaid."""
+    if values[0][0] == "down":
+        reading = _reading(
+            "car", ("price", 30000, "30k"), *values, ("rate", 6, "6%"), ("years", 5, "5 years")
+        )
+    else:
+        reading = _reading("card", ("balance", 5000, "5000"), *values, ("payment", 200, "200"))
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
+
+
+@pytest.mark.parametrize(
+    ("line", "price", "share", "amount"),
+    [
+        ("25k car, 5k down so 20% down, at 6% for 5 years", 25000, 20, 20000),
+        # A share rounded to a whole percent: 5,000 of 32,000 is 15.6% (review of #2888).
+        ("32k car, 5k down which is about 15%, at 6% for 5 years", 32000, 15, 27000),
+    ],
+)
+def test_a_sum_down_and_its_share_said_alike_stand(
+    line: str, price: float, share: float, amount: float
+) -> None:
+    reading = _reading(
+        "car",
+        ("price", price, line.split()[0]),
+        ("down", 5000, "5k down"),
+        ("down_percent", share, f"{share}%"),
+        ("rate", 6, "6%"),
+        ("years", 5, "5 years"),
+    )
+    request = checked_request(reading, Chat(user_lines=[line], replies=[]))
+    assert request is not None and request.values["amount"] == amount
+
+
+def test_a_card_s_apr_and_rate_said_roughly_alike_stand() -> None:
+    line = "5000 on my card at 24.99% apr, about 25% interest, paying 200 a month"
+    reading = _reading(
+        "card",
+        ("balance", 5000, "5000"),
+        ("apr", 24.99, "24.99% apr"),
+        ("rate", 25, "25% interest"),
+        ("payment", 200, "200"),
+    )
+    request = checked_request(reading, Chat(user_lines=[line], replies=[]))
+    assert request is not None and request.values["apr"] == 24.99
+
+
+def _block_compared(reading: MoneyReading, line: str) -> str:
+    request = checked_request(reading, Chat(user_lines=[line], replies=[]))
+    assert request is not None and request.versus is not None
+    first, second = work(request, None), work(request.versus, None)
+    assert first is not None and second is not None
+    return money_block(request, first, None, versus=second)
+
+
+def test_the_sliders_reach_the_other_option_only_when_they_do() -> None:
+    """A 5k loan's amount slider runs 1,000-20,000: a 100k loan is on no slider of its card."""
+    far = _block_compared(
+        _reading(
+            "loan",
+            ("amount", 5000, "5k"),
+            ("amount", 100000, "100k"),
+            ("rate", 6, "6%"),
+            ("years", 5, "5 years"),
+        ),
+        "compare a 5k loan vs a 100k loan at 6% for 5 years",
+    )
+    assert "sliders reach" not in far
+    near = _block_compared(*_compared()[:1], _COMPARE)
+    assert "Its sliders reach the other." in near
+
+
+def test_a_gap_in_months_is_the_gap_between_the_months_shown() -> None:
+    """33.7 and 20.1 months are 13.6 apart, not 13.6763."""
+    block = _block_compared(
+        _reading(
+            "card",
+            ("balance", 5000, "5000"),
+            ("apr", 22, "22% apr"),
+            ("payment", 200, "200"),
+            ("payment", 300, "300"),
+        ),
+        "5000 on my card at 22% apr, paying 200 or 300 a month",
+    )
+    assert "33.7" in block and "20.1" in block
+    assert re.search(r"months to pay off 13\.6 less", block), block
+    assert "13.67" not in block
+
+
+def test_the_extra_s_last_payment_is_never_said_to_be_smaller_than_it_is() -> None:
+    """6,000 at 0% with 50 extra ends on a full 150: "the last one smaller" contradicted it."""
+    request = checked_request(
+        _reading(
+            "loan",
+            ("amount", 6000, "6000"),
+            ("rate", 0, "0%"),
+            ("months", 60, "60 months"),
+            ("extra", 50, "extra 50"),
+        ),
+        Chat(user_lines=["6000 loan at 0% for 60 months, i pay an extra 50"], replies=[]),
+    )
+    assert request is not None and request.product.key == "extra"
+    worked = work(request, None)
+    assert worked is not None
+    block = money_block(request, worked, None)
+    assert "the last one smaller" not in block
+    assert "the last one may be smaller 40" in block
+    assert "the last payment 150.00" in block
+
+
+def test_months_that_show_alike_state_no_gap() -> None:
+    """19.99 and 19.95 months both show as 20: no "0 more" (review of #2888)."""
+    block = _block_compared(
+        _reading(
+            "card",
+            ("balance", 5000, "5000"),
+            ("apr", 22, "22% apr"),
+            ("payment", 301, "301"),
+            ("payment", 301.5, "301.5"),
+        ),
+        "5000 on my card at 22% apr, paying 301 or 301.5 a month",
+    )
+    assert "months to pay off 20;" in block or "months to pay off 20." in block, block
+    assert "months to pay off 0" not in block
