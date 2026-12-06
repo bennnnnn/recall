@@ -11,7 +11,7 @@ from pathlib import Path
 from app.core.config import Settings
 from app.modules.chat.prompt_constants import ASSISTANT_NAME
 
-FIXTURE = Path(__file__).resolve().parents[4] / "docs" / "fixtures" / "app_identity.json"
+FIXTURE = Path(__file__).resolve().parents[5] / "docs" / "fixtures" / "app_identity.json"
 
 
 def test_the_api_defaults_name_the_app_the_phone_ships_as() -> None:
