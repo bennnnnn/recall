@@ -26,6 +26,7 @@ from app.models.orm import User
 from app.modules.chat import response_tone as response_tone_service
 from app.modules.chat.clarify_turn import clarify_reply_hint
 from app.modules.chat.continuation_subject import exchange_pairs, is_resume_request
+from app.modules.chat.emoji_repeat import repeat_notes
 from app.modules.chat.json_output import JSON_OUTPUT_HINT, is_json_request
 from app.modules.chat.lesson.lesson_layout import lesson_contract, steps_contract
 from app.modules.chat.lesson.lesson_progress import resumes_course
@@ -541,6 +542,14 @@ CONTEXT_SECTIONS: tuple[PromptSection, ...] = (
             t.query, t.exchange, t.user, t.memory_block, light=t.lightweight, play=t.plays
         ),
         name="message_notes",
+    ),
+    # The emoji the last replies signed off on, named: the reply picks another or none.
+    PromptSection(
+        _always,
+        lambda t: repeat_notes(
+            t.query, t.exchange, t.user.emoji_use, multi=t.multi, followup=t.followup is not None
+        ),
+        name="emoji_repeat",
     ),
     # A turn that only continues a subject's last problem: that subject's follow-up hints.
     *(_followup_section(adapter.name) for adapter in SUBJECTS),
