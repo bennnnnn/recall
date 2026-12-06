@@ -217,9 +217,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # "practice"; sofia#150, 2026-12-06).
 # then the notes beside a picture the read asks for, painted in any language, or not today
 # (PAINTING_UNDER_WAY_NOTE, PAINTING_NOT_NOW_NOTE; sofia#127, 2026-12-06).
-_RULES = 260
-_RULE_GRAMS = 21154
-_RULE_GRAMS_SHA = "cb9e83ce278d1d30"
+# then the worked layout kept for working a value out: a figure said back, a young child's
+# homework (SAID_BACK_NO_BLOCK, CHILD_HOMEWORK_NO_BLOCK, LAYOUT_ONLY_FOR_A_VALUE; kebede#11,
+# #60, #165, sofia#82, 2026-12-06).
+_RULES = 263
+_RULE_GRAMS = 21312
+_RULE_GRAMS_SHA = "a424d855c899f932"
 
 
 def _rules() -> list[str]:
