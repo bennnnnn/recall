@@ -21,7 +21,7 @@ import {
   RESPONSE_TONE_ORDER,
 } from "@/lib/responseTone";
 
-/** Settings → Personalization: how replies sound and how many emoji they use. Length follows each message
+/** Settings → Response preferences: how replies sound and how many emoji they use. Length follows each message
  * ("briefly", "in detail"); there is no account-wide length setting. */
 export default function PreferencesSettingsScreen() {
   const { user, updateUser } = useAuth();

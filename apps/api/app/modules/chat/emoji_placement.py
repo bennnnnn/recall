@@ -1,4 +1,4 @@
-"""Emoji where the user's setting puts them (``users.emoji_use``, Settings → Emoji).
+"""Emoji where the user's setting puts them (``users.emoji_use``, Settings → Response preferences → Emoji frequency).
 
 The prompt says where, and a model does not always listen: at "A few", "what are the
 benefits of drinking water" ended every list line with an emoji ("…the fuel for that

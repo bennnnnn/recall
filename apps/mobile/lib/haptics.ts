@@ -3,7 +3,7 @@ import * as Haptics from "expo-haptics";
 
 import { createListenerSet } from "@/lib/listenerSet";
 
-/** Settings → Haptics. Loaded from the device at start (lib/hapticsPrefs). */
+/** Settings → Response preferences → Haptic feedback. Loaded from the device at start (lib/hapticsPrefs). */
 let enabled = true;
 const listeners = createListenerSet();
 

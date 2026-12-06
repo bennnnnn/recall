@@ -207,9 +207,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # the owner's banter chat, 2026-12-05).
 # then in-character questions and a bare opener played along, slang read by the thread
 # (PLAY_HINT, UNCLEAR_MESSAGE_HINT, CLARIFY_CARD_HINT; owner, 2026-12-05).
+# then the settings hint naming Response preferences, the page the phone shows (owner, 2026-12-05).
 _RULES = 257
-_RULE_GRAMS = 21012
-_RULE_GRAMS_SHA = "2778b22977a7e44b"
+_RULE_GRAMS = 21013
+_RULE_GRAMS_SHA = "f7b98a9964db0d9c"
 
 
 def _rules() -> list[str]:
