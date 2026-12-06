@@ -64,4 +64,22 @@ describe("suggestionToSend", () => {
     expect(suggestionToSend("What is the value of $x5$ here?")).toBeNull();
     expect(suggestionToSend(String.raw`Why does $^5\sqrt{x} = 0^5$ equal zero?`)).toBeNull();
   });
+
+  // Round 2 (2026-12-06): "$150 instead of $100" was paired as one maths span and closed up.
+  it("keeps a sum of money as words", () => {
+    for (const chip of [
+      "What if the monthly payment was $150 instead of $100?",
+      "What if the balance was $600 instead of $1200?",
+      "How much total interest is paid with $100 payments?",
+    ]) {
+      expect(suggestionToSend(chip)).toBe(chip);
+      expect(wrapSuggestionMath(chip)).toBe(chip);
+    }
+  });
+
+  it("still reads maths beside a sum of money", () => {
+    expect(suggestionToSend("Is $5 a lot for $x=2$ apples?")).toBe(
+      "Is $5 a lot for $x = 2$ apples?",
+    );
+  });
 });

@@ -25,6 +25,7 @@ from app.core.config import Settings
 from app.core.readings import read_off_loop
 from app.gateways.litellm_gateway import complete_structured
 from app.models.routing_lanes import ROUTING
+from app.modules.chat.decision.self_read import asks_about_self
 from app.modules.chat.follow_up_thread import Followed
 from app.modules.chat.related.model_prompts import GENERAL_SYSTEM as _GENERAL_SYSTEM
 from app.modules.chat.related.model_prompts import SUBJECT_SYSTEM as _SYSTEM
@@ -33,6 +34,7 @@ from app.modules.chat.related.related_questions import (
     accepted_questions,
     answer_excerpt,
     follow_up_topic,
+    reply_said,
     topic_anchors,
 )
 from app.modules.chat.transport.stream_accum import Completion
@@ -48,8 +50,8 @@ logger = logging.getLogger(__name__)
 RELATED_PROMPTS_TIMEOUT_SECONDS = 6.0
 RELATED_PROMPTS_TTL_SECONDS = 7 * 24 * 60 * 60
 _QUESTION_CHARS = 500
-# Five short questions in JSON; 256 cut the fifth off.
-_CANDIDATE_TOKENS = 384
+# Five short questions in JSON, after the facts the reply told; 256 cut the fifth off.
+_CANDIDATE_TOKENS = 640
 _KEY = "related_prompts:{message_id}"
 _FORGET_BATCH = 500
 # The questions shown in one chat, newest first. It names the user, so the account purge
@@ -59,6 +61,9 @@ _SHOWN_KEY = "related_prompts:shown:{user_id}:{chat_id}"
 _SHOWN_KEPT = 3 * MAX_QUESTIONS
 _EARLIER_USER_LINES = 6
 _EARLIER_LINE_WORDS = 20
+# The replies before this one the chip model reads, each cut to a summary's length.
+_EARLIER_REPLIES = 2
+_EARLIER_CHARS = 600
 
 
 class RelatedQuestions(BaseModel):
@@ -66,6 +71,11 @@ class RelatedQuestions(BaseModel):
     # only to return an empty list for news and corrections, the model wrote chips under 25
     # of 60 such turns (live test turns, 2026-12-03).
     asks: bool | None = None
+    # What the reply and the earlier replies already told, listed before the questions so
+    # none asks it again; read by no code. Told only to ask nothing the reply answers, the
+    # model asked "When does the match start?" under the kickoff time (round 2, 2026-12-06).
+    # Any shape passes: a list written another way never costs the questions.
+    told: list[Any] = Field(default_factory=list)
     # Asked for five; three are shown, so a weak one is dropped, not a failed call.
     questions: list[str] = Field(default_factory=list, max_length=2 * MAX_QUESTIONS)
 
@@ -114,7 +124,10 @@ async def generate_related_questions(
         lines.append(f"Question:\n{collapse_ws(question)[:_QUESTION_CHARS]}")
         system = _GENERAL_SYSTEM
         anchors = topic_anchors(question, answer)
-    lines.append(f"Reply:\n{excerpt}")
+    said = _earlier_replies(prior)
+    if said:
+        lines.append(f"Earlier replies in this chat (already told):\n{said}")
+    lines.append(f"Reply:\n{reply_said(answer) or excerpt}")
     earlier = [*_earlier_user_lines(question, problem, prior), *shown]
     if earlier:
         listed = "\n".join(f"- {collapse_ws(line)[:_QUESTION_CHARS]}" for line in earlier)
@@ -183,6 +196,20 @@ def _earlier_user_lines(
         if len(lines) == _EARLIER_USER_LINES:
             break
     return lines
+
+
+def _earlier_replies(prior: Sequence[Any] | None) -> str:
+    """The chat's last replies before this one, newest first: what it already told the
+    user. Under a car loan's next question the chips asked "What interest rate did you
+    use?" and "How long is the loan term?", both in the reply before (round 2, 2026-12-06)."""
+    replies: list[str] = []
+    for message in reversed(prior or ()):
+        role, content = message_role_content(message)
+        if role == "assistant" and content and (said := reply_said(content, _EARLIER_CHARS)):
+            replies.append(f"- {said}")
+            if len(replies) == _EARLIER_REPLIES:
+                break
+    return "\n".join(replies)
 
 
 async def _ask_for_questions(
@@ -270,6 +297,10 @@ async def _related_prompts_event(
 ) -> dict[str, Any] | None:
     if await global_spend_exceeded(redis, settings):
         return None
+    # A line asking what Recall knows about the user asks nothing to dig into: under the
+    # list of facts the chips asked "Who are my best friends?" (round 2, 2026-12-06). The
+    # turn's self read says so (``decision.self_read``), never a phrase.
+    allow_general = allow_general and not await asks_about_self(settings)
     shown = await shown_in_chat(redis, *chat) if chat is not None else []
     prompts = await generate_related_questions(
         settings,

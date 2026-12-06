@@ -23,6 +23,10 @@ differ ("the initial speed" and "the final speed", $v_i$ and $v_f$, x and y).
 Live (2026-11-07): "What if $v_0$ was 30 m/s?", "… 40 m/s?" and "… 50 m/s?" were the
 three chips under a thrown ball, though the prompt asks for one what-if per quantity. Within
 one set, a second what-if that changes the same symbol is the same suggestion again.
+
+Round 2 (2026-12-06): "What if mass was 23 g?", "What if propane was 11 g?" and "What if mass
+was 20 g?" under one propane problem: a quantity named in words is no symbol. Within one set,
+a second what-if that sets a value in a unit another already sets is the same change again.
 """
 
 from __future__ import annotations
@@ -222,3 +226,17 @@ def changes_a_kept_symbol(candidate: str, kept: Iterable[str]) -> bool:
     """Whether ``candidate`` is a what-if on a symbol one of ``kept`` already changes."""
     name = changed_symbol(candidate)
     return name is not None and any(changed_symbol(line) == name for line in kept)
+
+
+def _units_set(text: str) -> frozenset[str]:
+    """The units a what-if's new values carry: "What if mass was 23 g?" sets grams."""
+    if not _WHAT_IF.match(text):
+        return frozenset()
+    return frozenset(value.unit for value in quantities(text) if value.unit is not None)
+
+
+def changes_a_kept_unit(candidate: str, kept: Iterable[str]) -> bool:
+    """Whether ``candidate`` is a what-if setting a value in a unit one of ``kept`` sets.
+    Read on the shown text, whose maths is plain: "What if v₀ = 30 m/s?" sets m/s."""
+    units = _units_set(candidate)
+    return bool(units) and any(units & _units_set(line) for line in kept)

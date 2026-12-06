@@ -11,15 +11,18 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 from app.modules.chat.clarify_card import CLARIFY_FENCE
 from app.modules.chat.follow_up_thread import Followed, subject_for_related, thread_problem
 from app.modules.chat.follow_up_words import LATIN, STOP_WORDS, TOPIC_WORD, topic_words
-from app.modules.chat.maths_words import upright_words
-from app.modules.chat.related.latex import MATH_SPAN, plain_follow_up
-from app.modules.chat.related.repeats import changes_a_kept_symbol, repeats_earlier
-from app.modules.chat.worked.tex_form import well_formed
+from app.modules.chat.picture_fences import APP_PICTURES
+from app.modules.chat.related.latex import MATH_SPAN, chip_text
+from app.modules.chat.related.repeats import (
+    changes_a_kept_symbol,
+    changes_a_kept_unit,
+    repeats_earlier,
+)
 from app.modules.turn_reading.personal import is_personal_disclosure_turn
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
 from app.modules.turn_reading.writing_kind import writing_request_kind
@@ -30,6 +33,9 @@ from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 # Questions shown under a reply: three, or none.
 MAX_QUESTIONS = 3
 _ANSWER_CHARS = 800
+# A reply as the chip model reads it: a long lesson whole, a picture's data and sources not.
+_REPLY_SAID_CHARS = 2400
+_UNSAID_FENCES = APP_PICTURES | {"sources", "photo"}
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 # "What if it was 5?" does not say what is 5: the 3, the right side, or x.
 _VAGUE_WHAT_IF = re.compile(
@@ -117,18 +123,9 @@ def _symbols_stay_apart(text: str) -> bool:
     return True
 
 
-def _visible_text(text: str) -> str:
-    """What the phone shows: ``$\frac{1}{2}$`` reads as about four characters."""
-
-    def _inner(match: re.Match[str]) -> str:
-        return re.sub(r"\\[A-Za-z]+|[{}]", "", match.group(1))
-
-    return collapse_ws(MATH_SPAN.sub(_inner, text))
-
-
 def _one_short_line(text: str) -> bool:
-    """One question that fits a line or two, not a restated problem."""
-    visible = _visible_text(text)
+    """One question that fits a line or two, not a restated problem (its maths plain)."""
+    visible = collapse_ws(text)
     if len(visible) > _MAX_QUESTION_CHARS or len(visible.split()) > _MAX_QUESTION_WORDS:
         return False
     # "A car travels 120 km in 2 h. What is its speed?" is a problem set,
@@ -136,9 +133,8 @@ def _one_short_line(text: str) -> bool:
     return re.search(r"[.!?:;]\s+\S", visible.rstrip("?")) is None
 
 
-# A symbol with a subscript written bare: "v_f", "v_0", "x_{1}". The phone typesets maths
-# in $...$ and a caret or digit subscript it finds bare; "v_f" it showed as typed (live,
-# 2026-11-02: "What if v_f was 30 m/s?"). Not a name in code ("x_train").
+# A symbol with a subscript written bare: "v_f", "v_0", "x_{1}", read as maths so the chip
+# shows it lowered ("v_f" showed as typed, live 2026-11-02). Not a name in code ("x_train").
 _BARE_SUBSCRIPT = re.compile(r"(?<![\w$\\])[A-Za-z]_(?:\{[^{}\n]+\}|[A-Za-z0-9]{1,3}(?!\w))")
 
 
@@ -152,7 +148,7 @@ def _symbol(match: re.Match[str]) -> str:
 
 
 def _typeset_symbols(text: str) -> str:
-    """Each bare subscripted symbol outside a maths span, in $...$ for the phone."""
+    """Each bare subscripted symbol outside a maths span, in $...$: maths the chip lowers."""
     pieces: list[str] = []
     last = 0
     for span in MATH_SPAN.finditer(text):
@@ -186,32 +182,35 @@ def _a_word(first: re.Match[str]) -> bool:
     return len(first.group(0)) > 1 and after not in set("(=+-*/^_<>≤≥")
 
 
-def _prepare_question(candidate: str) -> str | None:
+class _Prepared(NamedTuple):
+    """A candidate as the rules compare it (its maths in $...$) and as the chip shows it."""
+
+    compared: str
+    shown: str
+
+
+def _prepare_question(candidate: str) -> _Prepared | None:
     """A short full question with a variable and a number kept apart, or none."""
-    # Plain text first: a chip showed the model's "45^\textdegree" (``related.latex``).
-    cleaned = sentence_case(
-        _typeset_symbols(plain_follow_up(collapse_ws(candidate).strip("\"'“”")))
-    )
+    cleaned = sentence_case(_typeset_symbols(collapse_ws(candidate).strip("\"'“”")))
     if not cleaned.endswith("?") and _QUESTION_OPENER.match(cleaned):
         # The model left off the mark ("why does everest grow taller"): the question is whole.
         cleaned = cleaned.rstrip(".") + "?"
-    letter_words = _WORD.findall(cleaned)
+    if not _symbols_stay_apart(cleaned):
+        return None
+    compared = MATH_SPAN.sub(lambda span: f"${_space_math_span(span.group(1))}$", cleaned)
+    # Shown as plain text, its maths in characters (``related.latex``): a chip showed the
+    # model's "45^\textdegree" and "20\ \text{m/s}"; one with no plain form is left out.
+    shown = chip_text(compared)
+    if shown is None:
+        return None
+    letter_words = _WORD.findall(shown)
     # A sum such as "What is 3 + 5?" is short, and it still names the problem.
     # "How" does not.
-    short_with_number = _NUMBER.search(cleaned) is not None and len(letter_words) >= 2
+    short_with_number = _NUMBER.search(shown) is not None and len(letter_words) >= 2
     long_enough = len(letter_words) >= _MIN_QUESTION_WORDS or short_with_number
-    if not cleaned.endswith("?") or not long_enough:
+    if not shown.endswith("?") or not long_enough or not _one_short_line(shown):
         return None
-    if not _one_short_line(cleaned) or not _symbols_stay_apart(cleaned):
-        return None
-
-    def _spaced(match: re.Match[str]) -> str:
-        return f"${upright_words(_space_math_span(match.group(1)))}$"
-
-    # A chip's maths is held to the reply's rules: its words upright (``maths_words``), and
-    # TeX the renderer refuses never shown (``tex_form``): such a chip is left out.
-    shown = MATH_SPAN.sub(_spaced, cleaned)
-    return shown if all(well_formed(span) == span for span in MATH_SPAN.findall(shown)) else None
+    return _Prepared(compared, shown)
 
 
 # "What if it took 10 s?" and "Why does that work?" point back at the
@@ -314,23 +313,52 @@ def accepted_questions(
         anchors = _problem_anchors(question)
         if problem is not None and problem != question:
             anchors |= _problem_anchors(problem)
-    kept: list[str] = []
+    kept: list[_Prepared] = []
     for item in raw:
         prepared = _prepare_question(item)
-        if prepared is None or not _keep_question(question, prepared, problem, anchors):
+        if prepared is None or not _keep_question(question, prepared.shown, problem, anchors):
             continue
-        if repeats_earlier(prepared, [*earlier, *kept]) or changes_a_kept_symbol(prepared, kept):
+        if _repeats(prepared, earlier, kept) or _changes_a_kept_quantity(prepared, kept):
             continue
         kept.append(prepared)
         if len(kept) == MAX_QUESTIONS:
             break
-    return kept
+    return [line.shown for line in kept]
 
 
-def answer_excerpt(answer: str) -> str:
+def _changes_a_kept_quantity(prepared: _Prepared, kept: Sequence[_Prepared]) -> bool:
+    """A second what-if in one set on a symbol, or in a unit, one before it changes."""
+    if changes_a_kept_symbol(prepared.compared, [line.compared for line in kept]):
+        return True
+    return changes_a_kept_unit(prepared.shown, [line.shown for line in kept])
+
+
+def _repeats(prepared: _Prepared, earlier: Sequence[str], kept: Sequence[_Prepared]) -> bool:
+    """Whether the chat asked it already: the user's lines are typed and the chips shown
+    before are plain text, so it is compared both ways."""
+    if repeats_earlier(prepared.compared, [*earlier, *(line.compared for line in kept)]):
+        return True
+    return repeats_earlier(prepared.shown, [*earlier, *(line.shown for line in kept)])
+
+
+def answer_excerpt(answer: str, chars: int = _ANSWER_CHARS) -> str:
     # The fence lines go; a code block's body reads as text.
     lines = [line for line in answer.split("\n") if read_fence_marker(line, lenient=True) is None]
-    return collapse_ws(" ".join(lines).replace("```", " "))[:_ANSWER_CHARS]
+    return collapse_ws(" ".join(lines).replace("```", " "))[:chars]
+
+
+def reply_said(reply: str, chars: int = _REPLY_SAID_CHARS) -> str:
+    """What a reply told the user, for the chip model to ask none of it again: its words
+    and code, without a picture's data or the search results (``APP_PICTURES``). Its first
+    800 characters left out the formulas a projectile lesson listed further down, and the
+    chips asked for them (round 2, 2026-12-06)."""
+    kept, last = [], 0
+    for fence in iter_fences(reply):
+        if fence.lang in _UNSAID_FENCES:
+            kept.append(reply[last : fence.start])
+            last = fence.end
+    kept.append(reply[last:])
+    return answer_excerpt("".join(kept), chars)
 
 
 # A line that asks for something to know: a question, or "explain", "tips for", "pros

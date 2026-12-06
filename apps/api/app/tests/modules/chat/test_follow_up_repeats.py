@@ -149,7 +149,7 @@ def test_a_set_keeps_one_of_two_alike_and_none_asked_before() -> None:
         earlier=["Why use Kelvin not Celsius?"],
     )
     assert kept == [
-        "What if it was $-2x + 5 = 0$?",
+        "What if it was -2x + 5 = 0?",
         "Can a negative answer check out in the equation?",
     ]
 
@@ -328,9 +328,30 @@ def test_one_set_varies_each_quantity_once() -> None:
         ],
     )
     assert kept == [
-        "What if $v_0$ was 30 m/s?",
-        "What if $g$ was $1.6\\text{ m/s}^2$?",
+        "What if v₀ was 30 m/s?",
+        "What if g was 1.6 m/s²?",
         "How long does it take to rise?",
+    ]
+
+
+def test_one_set_sets_each_unit_once() -> None:
+    """Round 2 (2026-12-06, jordan #86): "What if mass was 23 g?", "What if propane was 11 g?"
+    and "What if mass was 20 g?" were one set: a quantity named in words is no symbol."""
+    question = "how many grams of co2 if i burn 22 g of propane"
+    kept = accepted_questions(
+        question,
+        [
+            "What if mass was 23 g?",
+            "What if propane was 11 g?",
+            "What if mass was 20 g?",
+            "Why multiply moles of propane by 3?",
+            "What if oxygen ran out first?",
+        ],
+    )
+    assert kept == [
+        "What if mass was 23 g?",
+        "Why multiply moles of propane by 3?",
+        "What if oxygen ran out first?",
     ]
 
 
