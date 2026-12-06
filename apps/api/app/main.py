@@ -23,7 +23,6 @@ from app.modules.images import api as images
 from app.modules.link_preview import api as link_preview
 from app.modules.memory import api as memories
 from app.modules.notifications import api as users
-from app.modules.search import api as search
 from app.modules.sharing import api as sharing
 from app.modules.sharing import public_api as sharing_page
 from app.modules.speech import api as speech
@@ -131,7 +130,6 @@ def create_app() -> FastAPI:
     app.include_router(memories.router)
     app.include_router(models.router)
     app.include_router(todos.router)
-    app.include_router(search.router)
     app.include_router(attachments.router)
     app.include_router(speech.router)
     app.include_router(speech_realtime.router)

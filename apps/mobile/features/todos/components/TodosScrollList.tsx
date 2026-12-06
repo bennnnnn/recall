@@ -132,7 +132,7 @@ function itemsFromRows(rows: TodoListRow[], completedOpen: boolean, olderHidden:
   return items;
 }
 
-/** Scroll `revealId`'s card to the middle of the list once it is drawn, as a chat search hit is. */
+/** Scroll `revealId`'s card to the middle of the list once it is drawn, as a chat's highlighted message is. */
 function useRevealTodo(
   listRef: RefObject<FlashListRef<TodoListItem> | null>,
   items: TodoListItem[],

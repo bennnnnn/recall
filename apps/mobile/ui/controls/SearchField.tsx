@@ -1,5 +1,4 @@
-import type { ReactNode, Ref } from "react";
-import { Pressable, StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { Icon } from "../icons/Icon";
 import { Radius } from "@/lib/theme/radius";
@@ -13,14 +12,10 @@ type Props = {
   value: string;
   onChangeText: (text: string) => void;
   placeholder: string;
-  inputRef?: Ref<TextInputInstance>;
-  /** Extra control inside the pill, after the field. */
-  trailing?: ReactNode;
   onClear?: () => void;
   clearAccessibilityLabel?: string;
   clearTestID?: string;
   style?: StyleProp<ViewStyle>;
-  clearButtonMode?: TextInputProps["clearButtonMode"];
 };
 
 /** One search pill: white surface, soft shadow, search icon. */
@@ -28,13 +23,10 @@ export function SearchField({
   value,
   onChangeText,
   placeholder,
-  inputRef,
-  trailing,
   onClear,
   clearAccessibilityLabel,
   clearTestID,
   style,
-  clearButtonMode,
 }: Props) {
   const theme = useTheme();
   const s = makeStyles(theme);
@@ -43,7 +35,6 @@ export function SearchField({
     <View style={[s.bar, style]}>
       <Icon name="search" size={IconSize.sm} color={theme.text} />
       <TextInput
-        ref={inputRef}
         style={s.input}
         value={value}
         onChangeText={onChangeText}
@@ -53,7 +44,6 @@ export function SearchField({
         autoCorrect={false}
         spellCheck={false}
         returnKeyType="search"
-        clearButtonMode={clearButtonMode}
       />
       {onClear && value.length > 0 ? (
         <Pressable
@@ -66,7 +56,6 @@ export function SearchField({
           <Icon name="close-circle" size={IconSize.sm} color={theme.textTertiary} />
         </Pressable>
       ) : null}
-      {trailing}
     </View>
   );
 }

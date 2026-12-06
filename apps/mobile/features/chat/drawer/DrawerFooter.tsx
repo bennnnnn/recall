@@ -4,29 +4,31 @@ import { useTranslation } from "react-i18next";
 import { Avatar } from "@/components/Avatar";
 import { useAuth } from "@/contexts/AuthContext";
 import { tap } from "@/lib/haptics";
+import { planNameKey, planOf } from "@/lib/plan";
 import { getDisplayName } from "@/lib/profile";
-import type { Theme } from "@/lib/theme/colors";
-import { Icon } from "@/ui/icons/Icon";
-import { IconSize } from "@/ui/icons/sizes";
+import { HeaderButton } from "@/ui/controls/HeaderButton";
 
 import type { ConversationListStyles } from "./conversationListStyles";
 
 type Props = {
   styles: ConversationListStyles;
-  theme: Theme;
   paddingBottom: number;
-  onAccount: () => void;
-  onNewChat: () => void;
+  /** Free: the plans page. */
+  onPlans: () => void;
+  onSettings: () => void;
 };
 
 /**
- * The drawer's bottom bar (the owner's layout, 2026-11-11): the account at the left, its
- * picture and name, which opens Settings; New chat at the right, in reach of the thumb.
+ * The drawer's bottom bar (the owner's layout, 2026-12-05): the account at the left, its
+ * picture and name, which opens the plans page on Free and Settings on Pro; Settings at the
+ * right. Only Free wears a badge: it is there to invite the upgrade, so Pro shows none.
  */
-export function DrawerFooter({ styles: s, theme, paddingBottom, onAccount, onNewChat }: Props) {
+export function DrawerFooter({ styles: s, paddingBottom, onPlans, onSettings }: Props) {
   const { t, i18n } = useTranslation();
   const { user, token } = useAuth();
   const name = getDisplayName(user?.name, t("common.you"), i18n.language);
+  const free = planOf(user) === "free";
+  const freeName = t(planNameKey("free"));
 
   return (
     <View testID="drawer-footer" style={[s.footer, s.chromeBar, { paddingBottom }]}>
@@ -34,29 +36,36 @@ export function DrawerFooter({ styles: s, theme, paddingBottom, onAccount, onNew
         style={s.accountRow}
         onPress={() => {
           tap();
-          onAccount();
+          if (free) onPlans();
+          else onSettings();
         }}
         accessibilityRole="button"
-        accessibilityLabel={name}
-        accessibilityHint={t("settings.title")}
+        accessibilityLabel={free ? `${name}, ${freeName}` : name}
+        accessibilityHint={
+          free ? t("upgrade.headline", { plan: t(planNameKey("pro")) }) : t("settings.title")
+        }
       >
         <Avatar name={user?.name ?? null} uri={user?.avatar_url} token={token} size={32} />
         <Text style={s.accountName} numberOfLines={1}>
           {name}
         </Text>
+        {free ? (
+          <View testID="drawer-plan-badge" style={[s.planBadge, s.planBadgeFree]}>
+            <Text style={[s.planBadgeText, s.planBadgeTextFree]} numberOfLines={1}>
+              {freeName}
+            </Text>
+          </View>
+        ) : null}
       </Pressable>
-      <Pressable
-        style={s.newChatBtn}
-        hitSlop={6}
+      <HeaderButton
+        variant="plain"
+        icon="settings"
         onPress={() => {
           tap();
-          onNewChat();
+          onSettings();
         }}
-        accessibilityRole="button"
-        accessibilityLabel={t("chat.new_chat")}
-      >
-        <Icon name="edit" size={IconSize.md} color={theme.onPrimary} />
-      </Pressable>
+        accessibilityLabel={t("settings.title")}
+      />
     </View>
   );
 }

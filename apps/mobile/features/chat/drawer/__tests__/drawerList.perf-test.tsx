@@ -57,7 +57,6 @@ const GROUPS: ChatList = {
 };
 
 const noop = () => undefined;
-const expanded = () => false;
 const HEADER = <View />;
 
 function Drawer() {
@@ -74,11 +73,8 @@ function Drawer() {
         activeChatCount={active.reduce((sum, list) => sum + list.length, 0)}
         loading={false}
         error={false}
-        isSectionCollapsed={expanded}
-        toggleSectionCollapsed={noop}
         activeChatId="chat-4"
         onOpenChat={noop}
-        onOpenSearchResult={noop}
         onShowRowMenu={noop}
         listHeader={HEADER}
         contentPaddingTop={0}

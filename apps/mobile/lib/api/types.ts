@@ -181,19 +181,6 @@ export type Subtask = { id: string; content: string; checked: boolean };
 /** A checklist line as the phone sends it: a new line has no id yet (the server gives it one). */
 export type SubtaskInput = { id?: string; content: string; checked: boolean };
 
-export type SearchResult = {
-  /** A chat's title, the name of a file sent in it, or a message's own words. */
-  match_type: "message" | "title" | "file";
-  message_id: string | null;
-  chat_id: string;
-  chat_title: string | null;
-  content: string;
-  role: string;
-  created_at: string;
-  /** The hit is in an archived chat. */
-  archived?: boolean;
-};
-
 export type ChatList = {
   pinned: Chat[];
   today: Chat[];

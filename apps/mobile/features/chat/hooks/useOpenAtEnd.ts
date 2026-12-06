@@ -14,7 +14,7 @@ type Options = {
   chatId: string | null;
   messagesLength: number;
   streamActive: boolean;
-  /** A search hit is being scrolled to: a chat opened for it is not put at its end. */
+  /** A highlighted message is being scrolled to: a chat opened for it is not put at its end. */
   heldRef: MutableRefObject<boolean>;
   scrollToEndNow: () => void;
 };

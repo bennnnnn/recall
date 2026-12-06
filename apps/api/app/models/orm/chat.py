@@ -26,11 +26,12 @@ from app.core.ids import uuid7
 if TYPE_CHECKING:
     from app.models.orm.user import User
 
-# A message as a reader sees it, which the drawer's search matches and quotes: a user
+# A message as a reader sees it, which the drawer's search matched and quoted: a user
 # message up to its first attachment line (the server's ``[File: /attachments/…]`` /
 # ``[Image: /attachments/…]`` markers and the file's extracted text follow the words
 # they typed; a typed "[File a bug]" is theirs), a reply without its ``[Image: …]`` lines.
-# Kept by Postgres (migration 0124), so every writer is covered.
+# Kept by Postgres (migration 0124), so every writer is covered. Nothing reads it since the
+# drawer's search was removed (2026-12-05); a later migration drops it with its index.
 MESSAGE_SEARCH_TEXT_SQL = r"""CASE WHEN role = 'user'
 THEN regexp_replace(content, '(^|\n)\[(File|Image): /attachments/[\s\S]*$', '')
 ELSE regexp_replace(content, '(^|\n)\[Image: /attachments/[^\n]*', '', 'g') END"""
@@ -59,6 +60,7 @@ class Chat(Base):
         ),
         # The hourly delete of abandoned drafts by age (data retention).
         Index("ix_chats_created", "created_at"),
+        # Unread since the drawer's search was removed (2026-12-05); a later migration drops it.
         # DB index (migration 0021) is actually:
         #   CREATE INDEX ix_chats_title_trgm ON chats USING gin (title gin_trgm_ops)
         #   WHERE title IS NOT NULL AND title <> ''
@@ -105,7 +107,8 @@ class Message(Base):
         # DB index (migration 0124) is actually:
         #   CREATE INDEX ix_messages_user_search_text_trgm ON messages
         #   USING gin (user_id, search_text gin_trgm_ops)
-        # (btree_gin), so a search reads one user's trigrams. Plain Index() can't express
+        # (btree_gin), so a search read one user's trigrams; unread since the drawer's search
+        # was removed (2026-12-05), a later migration drops it. Plain Index() can't express
         # the opclass; declared so autogenerate knows an index with this name exists here
         # and won't propose dropping it.
         Index("ix_messages_user_search_text_trgm", "user_id", "search_text"),

@@ -13,7 +13,7 @@ type Params = {
   token: string | null;
   isDrawerOpen: boolean;
   listedChats: Chat[];
-  /** What "Select all" picks: the chats on screen (``selectableChats``). */
+  /** What "Select all" picks: the pinned and dated chats, never archived ones. */
   selectableChats: Chat[];
 };
 
