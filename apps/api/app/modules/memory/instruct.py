@@ -14,6 +14,7 @@ from app.modules.memory import locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
 from app.modules.memory.extraction_workflow import load_memory_snapshot
+from app.modules.memory.forget_asks import note_forget_ask
 from app.modules.memory.ops import MEMORY_FULL
 from app.modules.memory.pass_writes import writes_from_ops
 from app.modules.memory.topics import parse_topic
@@ -136,6 +137,10 @@ async def apply_memory_instruction(
                 # The user waits on this: a slow provider leaves the vectors to a later pass.
                 embed_timeout_seconds=settings.memory_instruct_embed_seconds,
             )
+        if any(write.op == "delete" for write in writes):
+            # "Forget my job" typed on the Memory page holds as a chat forget does: a later
+            # line said in passing does not learn it back (``forget_asks``; review of #2876).
+            await note_forget_ask(user_id, instruction)
         # An op that did not validate was still proposed: "Added it" must not stand.
         proposed = len(result.ops) + result.dropped
         landed = len([op for op in applied if op != MEMORY_FULL])

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -158,12 +159,19 @@ async def delete_mentioning_all(
     names: list[str],
     *,
     role: str,
+    whole_words: bool = False,
 ) -> None:
-    """Drop the user's ``role`` chunks whose text names every one of ``names``; no commit."""
+    """Drop the user's ``role`` chunks whose text names every one of ``names``; no commit.
+    ``whole_words``: each name only as whole words ("React", never "reaction")."""
     if not names:
         return
     filters = [MessageChunk.user_id == user_id, MessageChunk.role == role]
-    filters.extend(MessageChunk.text.icontains(name, autoescape=True) for name in names)
+    if whole_words:
+        filters.extend(
+            MessageChunk.text.regexp_match(rf"\m{re.escape(name)}\M", flags="i") for name in names
+        )
+    else:
+        filters.extend(MessageChunk.text.icontains(name, autoescape=True) for name in names)
     await session.execute(delete(MessageChunk).where(*filters))
 
 

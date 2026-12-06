@@ -368,6 +368,13 @@ def _add(text, type_="fact", topic="notes"):
             "User: x^2 - 5x + 6 = 0",
             _add("User is working on x^2 - 5x + 6 = 0", "focus", "recent-work"),
         ),
+        # English tasks with no question or request word are still tasks (review of #2876).
+        ("User: Create a workout plan", _add("User wants a workout plan", "focus", "goals")),
+        (
+            "User: Describe photosynthesis",
+            _add("User is studying photosynthesis", "focus", "goals"),
+        ),
+        ("User: Define entropy", _add("User is studying entropy", "focus", "goals")),
         (
             "User: I'm Sami, in 10th grade\nUser: solve 2x + 3 = 7",
             _add("User is working on solving 2x + 3 = 7", "focus", "recent-work"),

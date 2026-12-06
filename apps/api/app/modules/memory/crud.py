@@ -181,4 +181,3 @@ async def delete_user_rows(session: AsyncSession, user_id: UUID) -> None:
     take, before the user row goes.
     """
     await memories_repo.delete_all_for_user(session, user_id, commit=False)
-    await clear_forget_asks(user_id)

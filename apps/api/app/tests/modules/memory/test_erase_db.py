@@ -122,6 +122,38 @@ async def test_deleting_a_fact_deletes_the_replies_that_name_it_too(db_session):
 
 
 @pytest.mark.asyncio
+async def test_a_reply_goes_only_by_two_whole_names(db_session):
+    """One short name ("React") would take every reply saying "reaction", and a part of a
+    word is no name: a reply goes only when it names two or more, each whole (review of
+    #2876)."""
+    user = await _user(db_session)
+    await apply_fact_ops(
+        db_session,
+        user.id,
+        [
+            _write("add", "User uses React for frontend work"),
+            _write("add", "User works at Sip & Grind in Pilsen on weekends"),
+        ],
+        None,
+        active_cap=150,
+    )
+    facts = (await db_session.execute(select(Memory).where(Memory.user_id == user.id))).scalars()
+    for fact in facts:
+        fact.embedding = _LISBON
+    kept = ["Balance the reaction first", "Grinding coffee in Pilsen is a Sipsmith thing"]
+    for text in kept:
+        await _chunk(db_session, user.id, text, _FAR, role="assistant")
+    await db_session.flush()
+
+    for fact in (
+        await db_session.execute(select(Memory).where(Memory.user_id == user.id))
+    ).scalars():
+        assert await memories_repo.delete_by_id(db_session, user.id, fact.id, commit=False)
+
+    assert sorted(await _chunk_texts(db_session, user.id)) == sorted(f"User: {t}" for t in kept)
+
+
+@pytest.mark.asyncio
 async def test_clearing_all_memory_empties_past_chat_recall(db_session):
     user = await _user(db_session)
     await apply_fact_ops(

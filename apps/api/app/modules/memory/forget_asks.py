@@ -8,7 +8,8 @@ learns nothing they name unless a new line tells it again as news (``llm.FORGOTT
 
 Kept in Redis beside the forget's cut-off (``history_rag.note_forget``): the newest
 ``_KEEP`` lines, each cut to ``_WORDS_MAX`` characters, for ``_TTL_SECONDS``. Only the user's
-line is kept, never the fact it removed. "Forget everything" clears them with the facts.
+line is kept, never the fact it removed. "Forget everything" clears them with the facts, and
+a line's hold ends when the user tells its subject again as news (``pass_reads``).
 Best effort: Redis down keeps nothing and reads none, as before.
 """
 
@@ -54,6 +55,16 @@ async def forget_asks(user_id: UUID) -> tuple[str, ...]:
         return ()
     said = [item.decode() if isinstance(item, bytes) else str(item) for item in raw or []]
     return tuple(reversed(said))
+
+
+async def retire_forget_ask(user_id: UUID, line: str) -> None:
+    """Stop holding one forget line: the user told its subject again as news."""
+    from app.core.redis import get_redis_client
+
+    try:
+        await get_redis_client().lrem(_KEY.format(user_id), 0, line)
+    except Exception:
+        logger.info("forget ask not retired user_id=%s", user_id, exc_info=True)
 
 
 async def clear_forget_asks(user_id: UUID) -> None:

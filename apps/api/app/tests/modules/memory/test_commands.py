@@ -267,6 +267,10 @@ def test_a_reset_reads_what_follows_its_marker(text: str, reset: str | None) -> 
         ("never bring up my ex again", True),
         # A draft's "don't mention" is the draft's: the read took it for a forget.
         ("write my boss an email asking for friday off, dont mention my sister in it", False),
+        # A draft's ongoing marker too, and a marker inside another word (review of #2876).
+        ("Draft a reply to my landlord. Never mention my kids.", False),
+        ("write a bio for my linkedin, never mention my age", False),
+        ("you never mentioned the deadline", False),
         ("what do you know about me", False),
     ],
 )

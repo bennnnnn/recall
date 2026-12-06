@@ -305,8 +305,25 @@ def names_a_removal(text: str) -> bool:
     u stop mentioning my job tho" reached no forget read, so the reply went on naming the
     job (live chat round 2, 2026-12-06). The turn's read decides whether it is a forget."""
     lowered = _fold_quotes(text)
-    return bool(_REMOVAL_WORDS.search(lowered)) or any(
-        marker in lowered for marker in _STOP_MENTIONING_ONGOING
+    return bool(_REMOVAL_WORDS.search(lowered)) or _asks_to_stop_anywhere(lowered)
+
+
+# The ongoing stop-mentioning markers, each a whole phrase: "you never mentioned the
+# deadline" says none.
+_STOP_ANYWHERE = re.compile(
+    r"\b(?:" + "|".join(re.escape(marker) for marker in _STOP_MENTIONING_ONGOING) + r")\b"
+)
+
+
+def _asks_to_stop_anywhere(lowered: str) -> bool:
+    """An ongoing "stop mentioning" anywhere in a line that asks for nothing written: "Draft
+    a reply to my landlord. Never mention my kids." shapes the draft (review of #2876)."""
+    if _STOP_ANYWHERE.search(lowered) is None:
+        return False
+    words = {word.strip(".,!?;:\"'()") for word in lowered.split()}
+    return (
+        not _DRAFT_WORDS.intersection(words)
+        and writing_ask_start(" ".join(lowered.split())) is None
     )
 
 

@@ -1,5 +1,6 @@
-"""Five yes-or-no reads a pass asks before it writes, each read twice and held only when both
-reads say yes (``sentence_reads``): a read that fails or disagrees leaves things as they were.
+"""Six reads a pass asks around its writes (five yes or no, one naming a line), each read
+twice and held only when both agree (``sentence_reads``): a read that fails or disagrees
+leaves things as they were.
 
 The extraction model's own labels did not hold in the second live chat round (2026-12-06):
 
@@ -19,6 +20,10 @@ The extraction model's own labels did not hold in the second live chat round (20
   emojis in homework?", the model deleted "User's girlfriend is Mia" in a third of the
   calls, on origin/main as well. A model delete goes when both reads say the user's line
   has nothing to do with the fact it removes; a read that fails leaves the delete.
+- ``retires_forget``: a fact told again as news (or asked to be kept) about what a forget
+  line named ends that line's hold: "stop mentioning my job", then "I quit, I work at the
+  campus library now", must not keep the library job out for 400 days (review of #2876).
+  Both reads must name the same line.
 - ``restates_forgotten``: told what the user asked to forget, the model still learned "works
   night shifts Mondays, Wednesdays and Fridays" back from a study-plan request. A new fact
   goes when both reads say it is about something the user asked to forget, and its line
@@ -123,14 +128,16 @@ def _agreed(count: int, reads: Sequence[_Answers | None]) -> list[bool]:
     return [all(said.get(index, False) for said in answers) for index in range(1, count + 1)]
 
 
-async def _read(settings: Settings, rules: str, texts: Sequence[str]) -> _Answers | None:
-    """One read; None when it fails, which keeps every item a no."""
+async def _read[S: BaseModel](
+    settings: Settings, rules: str, schema: type[S], texts: Sequence[str]
+) -> S | None:
+    """One read; None when it fails, which keeps every item as it was."""
     try:
         return await litellm_gateway.complete_structured(
             settings=settings,
             model_alias=ROUTING.background,
             messages=numbered_messages(rules, texts),
-            schema=_Answers,
+            schema=schema,
             max_tokens=1024,
             fallback_on_invalid=True,
         )
@@ -143,4 +150,61 @@ async def both_say_yes(settings: Settings, rules: str, texts: Sequence[str]) -> 
     """For each text, whether both reads said yes; all no with nothing to read or offline."""
     if not texts or mock_llm.should_mock_llm(settings):
         return [False] * len(texts)
-    return await read_twice(texts, partial(_read, settings, rules), _agreed)
+    return await read_twice(texts, partial(_read, settings, rules, _Answers), _agreed)
+
+
+class _Pick(BaseModel):
+    item: int
+    # The forget line's letter ("A"), or "none"; the subject is the read's own note first.
+    line: str = ""
+
+
+class _Picks(BaseModel):
+    items: list[_Pick] = Field(default_factory=list)
+
+
+def retires_forget_rules(forgotten: Sequence[str]) -> str:
+    """The rules for ``retires_forget``, with the user's forget lines lettered (numbers
+    beside the numbered items read as item numbers, and named the wrong line)."""
+    said = "\n".join(f'{_letter(index)}: "{line}"' for index, line in enumerate(forgotten))
+    return (
+        "Earlier the user asked the assistant to forget or stop mentioning something, in these "
+        f"lines (their own words):\n{said}\n"
+        "Each numbered item is a fact the user has now told again, and their message. For each, "
+        "first write the fact's subject in a few words (their job, their pet, their exam), "
+        "then give the letter of the line above that asked to forget or stop mentioning that "
+        'same subject, or "none". A fact that only says they want something left out or not '
+        'mentioned is "none".\n'
+        'Return ONLY JSON (no markdown): {"items": [{"item": 1, "subject": "…", '
+        '"line": "A|B|none"}]} .'
+    )
+
+
+def _letter(index: int) -> str:
+    return chr(ord("A") + index)
+
+
+def _line_number(letter: str) -> int:
+    """1 for "A", 2 for "B"; 0 for "none" or anything else."""
+    letter = letter.strip().upper()
+    return ord(letter) - ord("A") + 1 if len(letter) == 1 and "A" <= letter <= "Z" else 0
+
+
+def _same_line(count: int, reads: Sequence[_Picks | None]) -> list[int]:
+    """For each item, the line every read named; 0 when one named another or none."""
+    present = every_read(reads)
+    if present is None:
+        return [0] * count
+    answers = [{pick.item: _line_number(pick.line) for pick in read.items} for read in present]
+    found = []
+    for index in range(1, count + 1):
+        lines = {said.get(index, 0) for said in answers}
+        found.append(lines.pop() if len(lines) == 1 else 0)
+    return found
+
+
+async def both_name_line(settings: Settings, rules: str, texts: Sequence[str]) -> list[int]:
+    """For each text, the line number both reads named; 0 for none, offline, or none read."""
+    if not texts or mock_llm.should_mock_llm(settings):
+        return [0] * len(texts)
+    return await read_twice(texts, partial(_read, settings, rules, _Picks), _same_line)

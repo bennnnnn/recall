@@ -211,9 +211,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a greeting answered as a friend texts back, never with an offer of help
 # (LIGHTWEIGHT_REPLY_HINT; owner's chat, 2026-12-06), and a short answer keeping the old line
 # (LIGHTWEIGHT_ANSWER_HINT; review of #2865).
+# then each saved preference listed in "what do you know about me", the app's own settings
+# not facts (BROAD_SELF_ANSWER_HINT; live chat round 2, jordan#152, 2026-12-06).
 _RULES = 258
-_RULE_GRAMS = 21039
-_RULE_GRAMS_SHA = "0a49af1faecdbaee"
+_RULE_GRAMS = 21057
+_RULE_GRAMS_SHA = "02da0216179b71e2"
 
 
 def _rules() -> list[str]:

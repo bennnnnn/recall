@@ -9,7 +9,9 @@ forget when it asks for one.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from app.core.config import Settings
 from app.modules.memory.facts import should_skip_sensitive_persist
@@ -23,8 +25,10 @@ from app.modules.memory.yes_reads import (
     ASKS_TO_KEEP,
     PLANS_NOT_MONEY,
     STRAY_DELETE,
+    both_name_line,
     both_say_yes,
     restates_forgotten_rules,
+    retires_forget_rules,
 )
 
 _TEXT_OPS = frozenset({"add", "update", "supersede"})
@@ -93,6 +97,18 @@ async def _without_stray_deletes(
     return [op for index, op in enumerate(ops) if index not in gone]
 
 
+def _source_text(write: MemoryFactWrite, sources: Sequence[SourceLine]) -> str:
+    """The user's line a write was read from, its spaces folded (its quote without one)."""
+    line = quoted_line(write.source_quote, sources)
+    said = line.text if line is not None else write.source_quote or ""
+    return " ".join(said.split())
+
+
+def _item(write: MemoryFactWrite, sources: Sequence[SourceLine]) -> str:
+    """A write and the user's line it was read from, on one line, for a read."""
+    return f"fact: {write.text} | message: {_source_text(write, sources)}"
+
+
 async def without_restated(
     settings: Settings,
     writes: list[MemoryFactWrite],
@@ -109,11 +125,7 @@ async def without_restated(
         for index, write in enumerate(writes)
         if write.op in _TEXT_OPS and write.text and write.importance < EXPLICIT_IMPORTANCE
     ]
-    items = []
-    for index in read:
-        line = quoted_line(writes[index].source_quote, sources)
-        said = line.text if line is not None else writes[index].source_quote or ""
-        items.append(f"fact: {writes[index].text} | message: {' '.join(said.split())}")
+    items = [_item(writes[index], sources) for index in read]
     restated = await both_say_yes(settings, restates_forgotten_rules(forgotten), items)
     gone = {index for index, yes in zip(read, restated, strict=True) if yes}
     kept = [write for index, write in enumerate(writes) if index not in gone]
@@ -128,3 +140,50 @@ async def asked_forgets(
     lines = forget_lines(ops, sources)
     asks = await both_say_yes(settings, ASKS_TO_FORGET, lines)
     return [line for line, asked in zip(lines, asks, strict=True) if asked]
+
+
+async def retired_forgets(
+    settings: Settings,
+    writes: Sequence[MemoryFactWrite],
+    *,
+    forgotten: Sequence[str],
+    sources: Sequence[SourceLine],
+) -> list[str]:
+    """The forget lines a kept write tells again as news, by both reads: their hold ends."""
+    said = {" ".join(line.split()) for line in forgotten}
+    # A fact read from a forget line itself ("does not want their job mentioned") is the
+    # forget, never news about its subject.
+    texts = [
+        write
+        for write in writes
+        if write.op in _TEXT_OPS and write.text and _source_text(write, sources) not in said
+    ]
+    if not forgotten or not texts:
+        return []
+    items = [_item(write, sources) for write in texts]
+    named = await both_name_line(settings, retires_forget_rules(forgotten), items)
+    return list(dict.fromkeys(forgotten[n - 1] for n in named if 0 < n <= len(forgotten)))
+
+
+@dataclass(frozen=True)
+class ForgetChanges:
+    """The forget lines a pass starts holding, and the ones it stops holding."""
+
+    noted: list[str]
+    retired: list[str]
+
+
+async def forget_changes(
+    settings: Settings,
+    ops: Sequence[MemoryFactOp],
+    writes: Sequence[MemoryFactWrite],
+    *,
+    forgotten: Sequence[str],
+    sources: Sequence[SourceLine],
+) -> ForgetChanges:
+    """Both at once (``asked_forgets``, ``retired_forgets``)."""
+    noted, retired = await asyncio.gather(
+        asked_forgets(settings, ops, sources),
+        retired_forgets(settings, writes, forgotten=forgotten, sources=sources),
+    )
+    return ForgetChanges(noted=noted, retired=retired)

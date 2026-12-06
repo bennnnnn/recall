@@ -24,7 +24,7 @@ from app.modules.memory.extract_backlog import (
 )
 from app.modules.memory.fact_quality import FactView
 from app.modules.memory.facts import without_unasked_private
-from app.modules.memory.forget_asks import forget_asks, note_forget_ask
+from app.modules.memory.forget_asks import forget_asks, note_forget_ask, retire_forget_ask
 from app.modules.memory.lasting_facts import screen_writes
 from app.modules.memory.locks import (
     acquire_memory_write_lock,
@@ -33,7 +33,12 @@ from app.modules.memory.locks import (
     stop_keeping,
     unless_user_waits,
 )
-from app.modules.memory.pass_reads import asked_forgets, settled_ops, without_restated
+from app.modules.memory.pass_reads import (
+    ForgetChanges,
+    forget_changes,
+    settled_ops,
+    without_restated,
+)
 from app.modules.memory.pass_writes import (
     Asks,
     MemorySnapshot,
@@ -42,7 +47,7 @@ from app.modules.memory.pass_writes import (
     told_as_story,
     without_reset_requests,
 )
-from app.modules.memory.schemas import MemoryFactUpdateResult
+from app.modules.memory.schemas import MemoryFactOp, MemoryFactUpdateResult
 from app.modules.memory.slots import answered_slot
 from app.modules.memory.switch import memory_switch_on, sensitive_memory_on
 from app.modules.memory.text import is_memory_candidate
@@ -254,8 +259,8 @@ async def _locked_pass(
         # Gave way to a forget: nothing written, the cursor where it was.
         return outcome
     ops = told_as_story(result) if result is not None else []
-    # A plan's finance label settled, and a private fact kept when its line asks to keep it
-    # in any language (``pass_reads``). A forget waiting on the lock stops it.
+    # A stray delete gone, a plan's finance label settled, and a private fact kept when its
+    # line asks to keep it in any language (``pass_reads``). A forget waiting stops it.
     finished, settled = await unless_user_waits(
         user_id,
         settled_ops(
@@ -293,10 +298,7 @@ async def _locked_pass(
         return "skipped_lock"
     writes, screened = screened_writes
     skipped += screened
-    if not from_history:
-        # A forget the rules did not read, that the model's delete did: it holds from now on.
-        for line in await asked_forgets(settings, ops, read.read.sources):
-            await note_forget_ask(user_id, line)
+    changes = None if from_history else await _forget_changes(settings, user_id, ops, writes, read)
     if writes:
         await apply_memory_facts(
             settings,
@@ -314,9 +316,39 @@ async def _locked_pass(
         )
     else:
         logger.info("memory_extract_yield user_id=%s applied=0 skipped=empty", user_id)
+    if changes is not None:
+        await _hold_forgets(user_id, changes)
     if advance:
         await _stamp(user_id, chat_id, read.cursor)
     return outcome
+
+
+async def _forget_changes(
+    settings: Settings,
+    user_id: UUID,
+    ops: list[MemoryFactOp],
+    writes: list[MemoryFactWrite],
+    read: _PassInput,
+) -> ForgetChanges | None:
+    """A forget the rules did not read, that the model's delete did, holds from now on;
+    one whose subject the user told again as news holds no more. A forget waiting on the
+    lock stops these reads (None), and the writes still go."""
+    _, changes = await unless_user_waits(
+        user_id,
+        forget_changes(
+            settings, ops, writes, forgotten=read.snapshot.forgotten, sources=read.read.sources
+        ),
+        after_seconds=settings.memory_pass_yield_seconds,
+    )
+    return changes
+
+
+async def _hold_forgets(user_id: UUID, changes: ForgetChanges) -> None:
+    """Start and end the holds a pass found (``forget_asks``), after its writes."""
+    for line in changes.retired:
+        await retire_forget_ask(user_id, line)
+    for line in changes.noted:
+        await note_forget_ask(user_id, line)
 
 
 async def _screened(

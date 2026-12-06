@@ -68,6 +68,9 @@ async def delete_fact_rows(
     return ids
 
 
+_REPLY_NAMES_MIN = 2
+
+
 async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterable[Memory]) -> None:
     """Drop past-chat snippets that state these facts, so recall cannot bring them back."""
     facts = list(facts)
@@ -87,8 +90,13 @@ async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterabl
             # it. "Here's everything I have on you: … Job: Sip & Grind in Pilsen" is too long
             # to sit near the fact, and brought a deleted job back as "I can also see from
             # your earlier chats" (live chat round 2, 2026-12-06, jordan#152).
-            for role in ("user", "assistant"):
-                await chat_history_rag.forget_snippets_naming(session, user_id, names, role=role)
+            await chat_history_rag.forget_snippets_naming(session, user_id, names, role="user")
+            if len(names) >= _REPLY_NAMES_MIN:
+                # A reply only by two names or more, each a whole word: one short name
+                # ("React") would take every reply that says "reaction" (review of #2876).
+                await chat_history_rag.forget_snippets_naming(
+                    session, user_id, names, role="assistant", whole_words=True
+                )
 
 
 def said_words(quote: str | None) -> str | None:
