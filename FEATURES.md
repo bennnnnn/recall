@@ -776,7 +776,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   link in the normal layout, which the model marks (`[Zuni Café](check "San Francisco")`,
   `NAME_LINK_RULE`) and the server places (`chat/name_links.py`, `chat/reply_links.py`): its
   own site when a search result of the turn is on a host that names it, else a Google Maps
-  search for the name and its city, else a Google search. A web address the model wrote that
+  search for the name and its city (the town said once: a city that starts with the name
+  drops that part), else a Google search. A web address the model wrote that
   no result gave opens the name's own site from the results or keeps only its words, never a
   search; a heading, a kind of thing, a bare URL, a name's second mark and a mark inside a card
   or draft keep only their words, and maths, code and a target that is no web address are left
