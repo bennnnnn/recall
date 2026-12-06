@@ -8,7 +8,8 @@ import re
 from app.modules.turn_reading.locale_cues import has_any_personal_locale_cue, has_locale_cue
 from app.modules.turn_reading.routing import is_broad_self_question, is_lightweight_chat_turn
 from app.modules.turn_reading.stuck import stuck_on_a_topic
-from app.modules.turn_reading.teaching import is_teaching_request, teach_cue
+from app.modules.turn_reading.teaching import teach_cue
+from app.modules.turn_reading.turn import teaching_of
 from app.modules.turn_reading.writing_kind import is_email_or_message_request
 from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
@@ -473,7 +474,7 @@ def _asks_to_be_taught(sentence: str) -> bool:
     """The sentence is the user's own ask: it opens with the teach verb ("teach me…", "can
     you teach…", "enséñame…") or, in a verb-final language, closes with it. "She wants to
     teach me Spanish this summer" tells what someone else wants."""
-    if not is_teaching_request(sentence) or is_personal_disclosure_turn(sentence):
+    if not teaching_of(sentence) or is_personal_disclosure_turn(sentence):
         return False
     opener = _REQUEST_OPENER.match(sentence)
     rest = sentence[opener.end() :] if opener else sentence
