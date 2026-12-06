@@ -285,28 +285,3 @@ async def update_text_and_embedding(
         await session.flush()
     await session.refresh(memory)
     return memory
-
-
-async def update_status(
-    session: AsyncSession,
-    user_id: UUID,
-    memory_id: UUID,
-    status: str,
-    *,
-    commit: bool = True,
-) -> Memory | None:
-    memory = await get_by_id(session, user_id, memory_id)
-    if memory is None:
-        return None
-    if memory.status == "superseded" and status != "superseded":
-        return None
-    if status == MUTED_STATUS and memory.status != MUTED_STATUS:
-        # Muted means not used in replies, past-chat recall included.
-        await erase.purge_fact_chunks(session, user_id, [memory])
-    memory.status = status
-    if commit:
-        await session.commit()
-    else:
-        await session.flush()
-    await session.refresh(memory)
-    return memory

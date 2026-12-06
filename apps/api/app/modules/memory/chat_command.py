@@ -8,6 +8,9 @@ each name to a saved fact exactly, applies it, and the reply is told only what w
 removed. With no model to ask (the spend cap, no key, a failed call) the user's own words
 name them (``pass_writes.named_forget_deletes``), so a forget never waits on a budget.
 
+"Stop mentioning my job" is a forget too: it deletes the fact the same way (owner,
+2026-12-05); memory keeps nothing the user asked it to stop using.
+
 A "remember …" at the active-fact cap is told it can't be saved (``ops.grows_past_cap``).
 Best effort: any failure is "unavailable", and the reply says memory couldn't be changed.
 
@@ -39,15 +42,11 @@ from app.modules.memory import llm as memory_llm
 from app.modules.memory import locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
-from app.modules.memory.commands import MemoryCommand
+from app.modules.memory.commands import MemoryCommand, asks_only_to_stop_mentioning
 from app.modules.memory.fact_quality import memory_command
 from app.modules.memory.facts import without_unasked_private
-from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS, normalize_memory_text
-from app.modules.memory.pass_writes import (
-    forget_points_back,
-    named_forget_deletes,
-    named_mute_ops,
-)
+from app.modules.memory.ops import normalize_memory_text
+from app.modules.memory.pass_writes import forget_points_back, named_forget_deletes
 from app.modules.memory.schemas import MemoryFactOp
 from app.modules.memory.switch import sensitive_memory_on
 from app.modules.memory.topics import fact_topic
@@ -55,7 +54,7 @@ from app.modules.memory.writes_repository import MemoryFactWrite
 
 logger = logging.getLogger(__name__)
 
-# "removed": the facts went (deleted, or muted for a mute). "nothing": no saved fact is
+# "removed": the facts were deleted. "nothing": no saved fact is
 # what the line names. "unavailable": memory couldn't be changed just now. "full": a
 # "remember …" memory has no room for.
 ChatMemoryOutcome = Literal["removed", "nothing", "unavailable", "full"]
@@ -71,9 +70,11 @@ _BEFORE_LINE = timedelta(microseconds=1)
 class ChatMemoryDone:
     """What a chat line's memory command did, for the reply's note."""
 
-    command: Literal["forget", "mute", "keep"]
+    # "stop_mentioning": a "stop mentioning my job" line with no "forget …" in it, which
+    # deletes as a forget does, but with nothing saved still asks the replies to leave it out.
+    command: Literal["forget", "stop_mentioning", "keep"]
     outcome: ChatMemoryOutcome
-    # The saved facts removed or muted, as they read.
+    # The saved facts removed, as they read.
     facts: tuple[str, ...] = ()
 
 
@@ -96,15 +97,18 @@ async def apply_chat_command(
     command = command or memory_command(line)
     if command == "keep":
         return await _keep(settings, user)
-    if command not in ("forget", "mute"):
+    if command != "forget":
         return None
     cutoff = said_at - _BEFORE_LINE if said_at is not None else None
+    asked: Literal["forget", "stop_mentioning"] = (
+        "stop_mentioning" if asks_only_to_stop_mentioning(line) else "forget"
+    )
     try:
         done = await _remove(
             settings,
             user,
             line,
-            command,
+            asked,
             chat_id=chat_id,
             earlier=earlier,
             use_model=not spend_capped,
@@ -112,11 +116,18 @@ async def apply_chat_command(
         )
     except Exception:
         logger.warning("Chat memory %s failed user_id=%s", command, user.id, exc_info=True)
-        return ChatMemoryDone(command=command, outcome="unavailable")
-    if command == "forget" and done.outcome != "unavailable":
+        return ChatMemoryDone(command=asked, outcome="unavailable")
+    if done.outcome != "unavailable" and _cuts_off(done):
         # A turn said before this line, its index job still pending, is not indexed now.
         await history_rag.note_forget(user.id, cutoff or datetime.now(UTC))
     return done
+
+
+def _cuts_off(done: ChatMemoryDone) -> bool:
+    """Whether the lines before this one are read no more: after every forget, but not
+    after a "stop mentioning my typos" that named nothing saved, which keeps no fact out
+    of memory and must not drop the facts the chat said before it (review, #2866)."""
+    return not (done.command == "stop_mentioning" and done.outcome == "nothing")
 
 
 async def _keep(settings: Settings, user: User) -> ChatMemoryDone | None:
@@ -135,29 +146,29 @@ async def _remove(
     settings: Settings,
     user: User,
     line: str,
-    command: Literal["forget", "mute"],
+    asked: Literal["forget", "stop_mentioning"],
     *,
     chat_id: UUID,
     earlier: str,
     use_model: bool,
     cutoff: datetime | None,
 ) -> ChatMemoryDone:
+    """Delete what a forget (or a "stop mentioning …") names, under the write lock."""
     token = await _lock(user.id, settings.memory_chat_command_lock_seconds)
     if token is None:
-        return ChatMemoryDone(command=command, outcome="unavailable")
+        return ChatMemoryDone(command=asked, outcome="unavailable")
     keeper = locks.keep_memory_write_lock(user.id, token)
-    # A forget reaches a muted fact too: muting kept it saved, and "forget …" deletes it.
-    with_muted = command == "forget"
     try:
+        # A forget reaches a muted fact too (one recheck muted): it is deleted all the same.
         async with SessionLocal() as session:
-            rows = await memories_repo.list_for_user(session, user.id, include_muted=with_muted)
+            rows = await memories_repo.list_for_user(session, user.id)
         saved = {row.id: row.text for row in rows}
         # With Include sensitive topics off, the memory model reads no private fact the
         # user did not ask Recall to keep; the user's own words can still name one.
         shown = rows if sensitive_memory_on(user) else without_unasked_private(rows)
-        writes = await _model_writes(settings, line, command, shown, earlier) if use_model else []
+        writes = await _model_writes(settings, line, shown, earlier) if use_model else []
         if not writes:
-            writes = _named_writes(line, command, saved, chat_id=chat_id, earlier=earlier)
+            writes = _named_writes(line, saved, chat_id=chat_id, earlier=earlier)
         if writes:
             await apply_memory_facts(
                 settings,
@@ -170,25 +181,21 @@ async def _remove(
                 edited_at=cutoff,
                 embed_timeout_seconds=settings.memory_instruct_embed_seconds,
             )
-        elif command == "forget":
+        elif _cuts_off(ChatMemoryDone(command=asked, outcome="nothing")):
             # Nothing saved yet: what the line before asked to keep must not be kept now.
             await _stamp_edit(user.id, cutoff)
         if not writes:
-            return ChatMemoryDone(command=command, outcome="nothing")
+            return ChatMemoryDone(command=asked, outcome="nothing")
         async with SessionLocal() as session:
-            after = await memories_repo.list_for_user(session, user.id, include_muted=with_muted)
+            after = await memories_repo.list_for_user(session, user.id)
     finally:
         locks.stop_keeping(keeper)
         await locks.release_memory_write_lock(user.id, token)
     # A fact still there was not removed: a stale name, or a write the snapshot refused.
-    still = {
-        row.text
-        for row in after
-        if row.status == ACTIVE_STATUS or (with_muted and row.status == MUTED_STATUS)
-    }
+    still = {row.text for row in after}
     named = dict.fromkeys(write.match_text or "" for write in writes)
     gone = tuple(text for text in named if text and text not in still)
-    return ChatMemoryDone(command=command, outcome="removed" if gone else "nothing", facts=gone)
+    return ChatMemoryDone(command=asked, outcome="removed" if gone else "nothing", facts=gone)
 
 
 async def _lock(user_id: UUID, wait_seconds: float) -> str | None:
@@ -226,7 +233,6 @@ async def _stamp_edit(user_id: UUID, cutoff: datetime | None) -> None:
 async def _model_writes(
     settings: Settings,
     line: str,
-    command: Literal["forget", "mute"],
     rows: list[Memory],
     earlier: str,
 ) -> list[MemoryFactWrite]:
@@ -247,36 +253,33 @@ async def _model_writes(
         return []
     if result is None:
         return []
-    op = "delete" if command == "forget" else "mute"
-    return removal_writes(result.ops, op, [row.text for row in rows])
+    return removal_writes(result.ops, [row.text for row in rows])
 
 
-def removal_writes(ops: list[MemoryFactOp], op: str, saved: list[str]) -> list[MemoryFactWrite]:
-    """The model's ``op`` ops whose ``match_text`` is a saved fact, exactly; the fact's own
+def removal_writes(ops: list[MemoryFactOp], saved: list[str]) -> list[MemoryFactWrite]:
+    """The model's deletes whose ``match_text`` is a saved fact, exactly; the fact's own
     text. Any other op (an add, a guess at a fact that isn't saved) is left out."""
     by_key = {normalize_memory_text(text).casefold(): text for text in saved}
     names = (
         by_key.get(normalize_memory_text(item.match_text or "").casefold())
         for item in ops
-        if item.op == op
+        if item.op == "delete"
     )
     return [
-        MemoryFactWrite(op=op, type="fact", text="", confidence=1.0, match_text=text)
+        MemoryFactWrite(op="delete", type="fact", text="", confidence=1.0, match_text=text)
         for text in dict.fromkeys(name for name in names if name)
     ]
 
 
 def _named_writes(
     line: str,
-    command: Literal["forget", "mute"],
     saved: dict[UUID, str],
     *,
     chat_id: UUID,
     earlier: str,
 ) -> list[MemoryFactWrite]:
-    """The facts the user's own words name ("forget that I use React"), with no model."""
-    if command == "mute":
-        return named_mute_ops(line, existing_facts=saved, chat_id=chat_id)
+    """The facts the user's own words name ("forget that I use React", "stop mentioning my
+    job"), with no model."""
     return named_forget_deletes(line, existing_facts=saved, chat_id=chat_id) or (
         forget_points_back(line, earlier, saved, chat_id)
     )

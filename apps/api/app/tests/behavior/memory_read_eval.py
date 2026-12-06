@@ -46,8 +46,8 @@ class Read:
 
     corpus: Path
     answer: str
-    # A choice question's choice that is the yes; None for a noul.
-    choice: str | None = None
+    # A choice question's choices that are the yes; None for a noul.
+    choice: tuple[str, ...] | None = None
 
     def questions(self) -> Mapping[str, dict[str, Any]]:
         from app.modules.chat.decision.forget_read import FORGET_QUESTION
@@ -58,7 +58,7 @@ class Read:
 
 READS: dict[str, Read] = {
     "self": Read(_HERE / "self_need_corpus.json", "about_me"),
-    "forget": Read(_HERE / "forget_need_corpus.json", "memory", "forget"),
+    "forget": Read(_HERE / "forget_need_corpus.json", "memory", ("forget", "mute")),
 }
 
 
@@ -134,7 +134,11 @@ async def measure_read(
             outcome = outcomes[turn.id]
             outcome.seconds.append(time.monotonic() - started)
             answer = reply.answers[read.answer]
-            odds = answer.probabilities.get(read.choice) if read.choice else answer.noul
+            odds = (
+                sum(answer.probabilities.get(name, 0.0) for name in read.choice)
+                if read.choice
+                else answer.noul
+            )
             outcome.odds.append(float(odds or 0.0))
             costs.append(reply.usage.cost)
 

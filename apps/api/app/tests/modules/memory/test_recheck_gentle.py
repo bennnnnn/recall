@@ -18,8 +18,9 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways import litellm_gateway
-from app.modules.memory import world_facts
-from app.modules.memory.recheck import SavedFact, _world_verdicts
+from app.modules.memory import sentence_reads, world_facts
+from app.modules.memory.lasting_facts import _Kinds
+from app.modules.memory.recheck import SavedFact, _gentle_verdicts
 from app.modules.memory.world_facts import _Abouts, in_every_read
 
 _NOW = datetime(2026, 11, 30, tzinfo=UTC)
@@ -73,18 +74,23 @@ async def test_the_owners_true_facts_are_kept_and_the_lake_is_muted() -> None:
     facts = [_saved(text) for text in _OWNERS]
     calls: list[dict[str, Any]] = []
 
-    async def complete(**call: Any) -> _Abouts:
+    async def complete(**call: Any) -> _Abouts | _Kinds:
+        if call["schema"] is _Kinds:
+            # The passing-and-sexual read (``lasting_facts``): every fact lasts.
+            return _Kinds.model_validate(
+                {"facts": [{"fact": n, "lasting": "lasting"} for n in range(1, len(facts) + 1)]}
+            )
         calls.append(call)
         return _abouts(*_OWNERS.values())
 
     with patch.object(litellm_gateway, "complete_structured", AsyncMock(side_effect=complete)):
-        verdicts = await _world_verdicts(Settings(), facts)
+        verdicts = await _gentle_verdicts(Settings(), facts)
 
     assert {verdict.fact.text: verdict.keep for verdict in verdicts} == {
         text: about == "user" for text, about in _OWNERS.items()
     }
     # Two reads of the facts' own sentences: no chat line is sent.
-    assert len(calls) == world_facts.READS
+    assert len(calls) == sentence_reads.READS
     read = calls[0]["messages"][1]["content"]
     assert all(text in read for text in _OWNERS)
     assert "User:" not in read
@@ -124,3 +130,28 @@ async def test_a_fact_the_user_asked_to_remember_is_never_muted_as_the_worlds() 
     # Not even read: the user's ask decides.
     assert world.await_args is not None
     assert world.await_args.args[1] == []
+
+
+@pytest.mark.asyncio
+async def test_the_gentle_pass_labels_a_fact_every_read_calls_sexual_private() -> None:
+    facts = [_saved("User wants to bust a nut"), _saved("User speaks Amharic")]
+
+    async def complete(**call: Any) -> _Abouts | _Kinds:
+        if call["schema"] is _Kinds:
+            return _Kinds.model_validate(
+                {
+                    "facts": [
+                        {"fact": 1, "lasting": "lasting", "sexual": True},
+                        {"fact": 2, "lasting": "lasting"},
+                    ]
+                }
+            )
+        return _abouts("user", "user")
+
+    with patch.object(litellm_gateway, "complete_structured", AsyncMock(side_effect=complete)):
+        verdicts = await _gentle_verdicts(Settings(), facts)
+
+    by_text = {verdict.fact.text: verdict for verdict in verdicts}
+    assert by_text["User wants to bust a nut"].private is True
+    assert by_text["User wants to bust a nut"].keep is True
+    assert by_text["User speaks Amharic"].private is False

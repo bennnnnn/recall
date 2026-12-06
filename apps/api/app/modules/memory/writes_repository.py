@@ -15,6 +15,7 @@ from app.models.orm import Memory, Message, User
 from app.modules.memory.fact_quality import is_learning_line
 from app.modules.memory.ops import (
     ACTIVE_STATUS,
+    EXPLICIT_IMPORTANCE,
     MEMORY_FULL,
     MUTED_STATUS,
     SUPERSEDED_STATUS,
@@ -27,7 +28,7 @@ from app.modules.memory.slots import answered_slot
 from app.modules.memory.topics import LEGACY_AREA_PREFIX, TYPE_DEFAULT_TOPIC, fact_topic
 
 # The ops that take a fact away; each names it exactly (``_matched``).
-_REMOVING_OPS = frozenset({"delete", "mute"})
+_REMOVING_OPS = frozenset({"delete"})
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,20 @@ async def lock_memory_enabled(session: AsyncSession, user_id: UUID) -> bool:
     return bool(result.scalar_one_or_none())
 
 
+def _revived(fact: Memory, write: MemoryFactWrite, facts: list[Memory], cap: int) -> bool | None:
+    """Whether the user's own "remember …" (chat or instruct) brings back a muted fact.
+
+    The Memory page shows no muted fact and has no Unmute (owner, 2026-12-05), so the user
+    saying it again is the way back: it is used again, unless memory is full (None). A fact
+    the model alone says again stays muted, recheck's verdict standing."""
+    if fact.status != MUTED_STATUS or write.importance < EXPLICIT_IMPORTANCE:
+        return False
+    if grows_past_cap(facts, answered_slot(write.slot, fact.text), cap):
+        return None
+    fact.status = ACTIVE_STATUS
+    return True
+
+
 def _snapshot_ok(fact: Memory, expected_facts: dict[UUID, str] | None) -> bool:
     if expected_facts is None:
         return True
@@ -77,13 +92,15 @@ async def apply_fact_ops(
     applied: list[str] | None = None,
     purge_history: bool = False,
 ) -> list[UUID]:
-    """Apply add/update/supersede/delete/mute. Returns ids whose text changed.
+    """Apply add/update/supersede/delete. Returns ids whose text changed.
 
     The caller owns commit and rollback. When ``expected_facts`` is set, a
     late background write is skipped if the matched row's text changed.
     ``applied`` collects the op of every write that took effect, and ``MEMORY_FULL`` for
     an add the active-fact cap refused (``ops.grows_past_cap``).
-    ``purge_history``: the user removed these facts (``_remove_fact``).
+    ``purge_history``: the user removed these facts ("forget ...", a hand edit): the
+    past-chat snippets that repeat each go too. The memory model's own housekeeping keeps
+    chat history; the snippets near a routine fact are often a whole unrelated chat.
     """
     if not writes:
         return []
@@ -105,9 +122,12 @@ async def apply_fact_ops(
                 continue
             existing = exact_fact(facts, clean)
             if existing is not None:
-                if not _snapshot_ok(existing, expected_facts):
+                revived = _revived(existing, write, facts, active_cap)
+                if revived is None:
+                    _note(applied, MEMORY_FULL)
                     continue
-                # A muted fact said again stays muted: only the user unmutes it.
+                if not revived and not _snapshot_ok(existing, expected_facts):
+                    continue
                 _apply_update(existing, write, clean)
                 _retire_same_slot(facts, existing)
                 touched.append(existing.id)
@@ -129,9 +149,9 @@ async def apply_fact_ops(
         matched = _matched(facts, write, needle)
         if matched is None or not _snapshot_ok(matched, expected_facts):
             continue
-        if op in {"delete", "mute"}:
+        if op == "delete":
             purge = purge_history and not write.stale
-            removed = await _remove_fact(session, user_id, matched, op, purge=purge)
+            removed = await erase.delete_fact_rows(session, user_id, matched.id, purge=purge)
             facts = [fact for fact in facts if fact.id not in removed]
             _note(applied, op)
             continue
@@ -163,7 +183,7 @@ async def apply_fact_ops(
 
 
 def _matched(facts: list[Memory], write: MemoryFactWrite, needle: str) -> Memory | None:
-    """The fact a write names. A delete or mute names one exactly: "User uses React" must
+    """The fact a write names. A delete names one exactly: "User uses React" must
     never remove "User uses React Native and FastAPI", as a match inside its text did
     (pre-launch review). A change may name it by part of its text, its own type first."""
     if write.op in _REMOVING_OPS:
@@ -171,23 +191,6 @@ def _matched(facts: list[Memory], write: MemoryFactWrite, needle: str) -> Memory
     return match_fact(facts, memory_type=write.type, match_text=needle) or match_fact(
         facts, memory_type=None, match_text=needle
     )
-
-
-async def _remove_fact(
-    session: AsyncSession, user_id: UUID, fact: Memory, op: str, *, purge: bool
-) -> set[UUID]:
-    """Delete or mute ``fact``. Returns the ids deleted.
-
-    ``purge`` when the user removed it ("forget ...", a hand edit): the past-chat
-    snippets that repeat it go too. The memory model's own housekeeping keeps chat
-    history; the snippets near a routine fact are often a whole unrelated chat.
-    """
-    if op == "delete":
-        return await erase.delete_fact_rows(session, user_id, fact.id, purge=purge)
-    fact.status = MUTED_STATUS
-    if purge:
-        await erase.purge_fact_chunks(session, user_id, [fact])
-    return set()
 
 
 def _new_fact(user_id: UUID, write: MemoryFactWrite, clean: str, topic: str) -> Memory:
@@ -247,6 +250,16 @@ def _write_topic(write: MemoryFactWrite) -> str:
     return write.topic or TYPE_DEFAULT_TOPIC.get(write.type, "notes")
 
 
+def _kept_sensitivity(saved: str | None, written: str) -> str:
+    """A private label is never undone by a rewrite of the fact: the memory model that writes
+    it again cannot see a private fact with the switch off, so its ``normal`` would put the
+    fact back in use (review, #2868). ``highly_sensitive`` is never lowered to another topic."""
+    saved = saved or "normal"
+    if saved == "highly_sensitive" or (saved != "normal" and written == "normal"):
+        return saved
+    return written
+
+
 def _apply_update(fact: Memory, write: MemoryFactWrite, clean: str) -> None:
     if clean != fact.text:
         fact.embedding = None
@@ -257,7 +270,7 @@ def _apply_update(fact: Memory, write: MemoryFactWrite, clean: str) -> None:
         fact.type = write.type
     fact.text = clean
     fact.confidence = write.confidence
-    fact.sensitivity = write.sensitivity
+    fact.sensitivity = _kept_sensitivity(fact.sensitivity, write.sensitivity)
     fact.importance = write.importance
     fact.last_confirmed_at = datetime.now(UTC)
     if write.source_chat_id is not None:

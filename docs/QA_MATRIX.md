@@ -167,7 +167,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 11.1 | Settings proposal card appears (e.g. "switch to dark mode") | ☐ | ☐ | Accept applies; reject dismisses. Only the theme: "use the pro model", "be funnier" or "reply in Spanish from now on" get no card and the reply names the Settings page |
 | 11.2 | Appearance change via chat (dark/light/system incl. "default") | ☐ | ☐ | "default" → system; no "could not update" error |
 | 11.3 | Follow-up questions appear under a real question's answer | ☐ | ☐ | Up to three one-line questions on the same topic; none after small talk, a draft or a reminder; tap sends it |
-| 11.4 | Custom instructions in Settings → Personalization applied to prompts | ☐ | ☐ | Verify via a prompt that reflects them |
+| 11.4 | Instructions for Recall in Settings → Response preferences applied to prompts | ☐ | ☐ | Verify via a prompt that reflects them |
 
 ---
 
@@ -272,7 +272,7 @@ Use a real model (not `MOCK_LLM_ENABLED`). Memory must be on in Settings.
 | 18.1 | In a new chat say your job, city, a project you are building by name, and "keep answers short" | ☐ | ☐ | Within a minute Memory shows Profile, Preferences and Side projects (or Recent work) as cards, names only; opening one shows today's date and the facts. No page is named after the project. |
 | 18.2 | Open Memory for the first time on an account with older chats | ☐ | ☐ | "Reading your recent chats…" shows, then pages from those chats appear without leaving the screen. |
 | 18.3 | Open a page, ⋯ → Edit, change one fact, remove another, Save | ☐ | ☐ | Each fact is a field with a remove button; Save writes only what changed and the page shows it; Cancel throws the edit away. |
-| 18.4 | Open a page, tap a fact | ☐ | ☐ | Nothing opens: a page has no per-fact menu. A muted fact shows "Muted · not used in chats" and an Unmute action that brings it back. |
+| 18.4 | Open a page, tap a fact | ☐ | ☐ | Nothing opens: a page has no per-fact menu. No fact says muted and there is no Mute or Unmute: the page lists only the facts Recall uses. |
 | 18.5 | Delete a whole page | ☐ | ☐ | Confirm dialog, then back to the list without the page. |
 | 18.6 | Say "I have a peanut allergy", then "I'm building a dating app" | ☐ | ☐ | The allergy is not saved unless you said "remember" or turned on sensitive topics; the dating app is saved as a project. |
 | 18.7 | Edit a long page (Other) and tap a field near the bottom | ☐ | ☐ | The field scrolls above the keyboard, iOS and Android. |

@@ -37,9 +37,6 @@ _UNAVAILABLE = {
 # Every memory change the user makes by hand, each behind the user's write lock.
 EDITS: dict[str, Callable[[TestClient], Any]] = {
     "edit a fact": lambda c: c.patch(f"/memories/{uuid4()}", headers=_AUTH, json={"text": "Tea"}),
-    "mute a fact": lambda c: c.patch(
-        f"/memories/{uuid4()}", headers=_AUTH, json={"status": "muted"}
-    ),
     "delete a fact": lambda c: c.delete(f"/memories/{uuid4()}", headers=_AUTH),
     "delete a page": lambda c: c.delete("/memories/documents/preferences", headers=_AUTH),
     "delete everything": lambda c: c.request(

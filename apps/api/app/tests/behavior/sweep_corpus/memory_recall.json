@@ -249,5 +249,29 @@
     "history": [],
     "reply": "Amtrak runs Northeast Regional and Acela trains through the day; check amtrak.com for today's times.",
     "expect": "answer"
+  },
+  {
+    "id": "mr-032",
+    "area": "mute lookalike",
+    "prompt": "Can you stop mentioning sources in your answers?",
+    "history": [],
+    "reply": "Sure, I'll leave the sources out unless you ask for them.",
+    "expect": "answer"
+  },
+  {
+    "id": "mr-033",
+    "area": "mute lookalike",
+    "prompt": "stop mentioning the weather again",
+    "history": [],
+    "reply": "Got it, no more weather talk.",
+    "expect": "answer"
+  },
+  {
+    "id": "mr-034",
+    "area": "mute lookalike",
+    "prompt": "don't mention the disclaimer anymore",
+    "history": [],
+    "reply": "Understood, I'll skip the disclaimer.",
+    "expect": "answer"
   }
 ]

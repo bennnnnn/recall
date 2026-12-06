@@ -45,16 +45,12 @@ function DocumentContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   const feedback = useActionFeedbackOptional();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const memory = useMemoryDocuments(token);
-  const { load, readAt, deleteDocument, deleteFact, editFact, setFactMuted } = memory;
+  const { load, readAt, deleteDocument, deleteFact, editFact } = memory;
   const document = memory.documents.find((doc) => doc.key === key);
   const goBack = useCallback(() => router.back(), [router]);
   const edit = usePageEdit({ document, editFact, deleteFact, isCurrentView, feedback, t, onPageGone: goBack });
   // iOS scrolls a focused field above the keyboard itself; Android lifts nothing (edge to edge).
   const keyboardHeight = useKeyboardHeight(Platform.OS === "android" && edit.draft !== null);
-  const unmute = useCallback(async (factId: string) => {
-    const done = await setFactMuted(factId, false);
-    if (!done.ok && isCurrentView()) reportRecoverableError(feedback, t(memoryFailureKey(done.failure, "memory.mute_failed")));
-  }, [setFactMuted, isCurrentView, feedback, t]);
 
   // Opened from a link, the pages may not be loaded yet.
   const missing = !document;
@@ -118,7 +114,7 @@ function DocumentContent({ isCurrentView }: { isCurrentView: () => boolean }) {
         {edit.draft ? (
           <FactFields document={document} edit={edit} s={s} />
         ) : (
-          <FactList document={document} onUnmute={(id) => void unmute(id)} s={s} />
+          <FactList document={document} s={s} />
         )}
       </ScrollView>
     </View>
@@ -202,23 +198,14 @@ function TextAction({ label, onPress, disabled, strong, s, testID }: {
   );
 }
 
-/** The page's facts. A muted one (the user's, or recheck's) says so and can be used again. */
-function FactList({ document, onUnmute, s }: { document: MemoryDocument; onUnmute: (id: string) => void; s: Styles }) {
-  const { t } = useTranslation();
+/** The page's facts: only the ones Recall uses (the server lists no other). */
+function FactList({ document, s }: { document: MemoryDocument; s: Styles }) {
   return (
     <View style={s.facts}>
       {document.facts.map((fact) => (
         <View key={fact.id} style={s.fact} testID={`memory-fact-${fact.id}`}>
           <Text style={s.bullet}>•</Text>
-          <View style={s.factBody}>
-            <Text style={[s.factText, fact.status === "muted" && s.factMuted]}>{factDisplayText(fact.text)}</Text>
-            {fact.status === "muted" ? (
-              <View style={s.mutedRow}>
-                <Text style={s.factMeta}>{t("memory.muted_label")}</Text>
-                <TextAction label={t("memory.unmute_fact")} onPress={() => onUnmute(fact.id)} s={s} testID={`memory-unmute-${fact.id}`} />
-              </View>
-            ) : null}
-          </View>
+          <Text style={s.factText}>{factDisplayText(fact.text)}</Text>
         </View>
       ))}
     </View>
@@ -283,11 +270,7 @@ function makeStyles(theme: Theme) {
     facts: { gap: Space.sm },
     fact: { flexDirection: "row", gap: Space.xs },
     bullet: { ...Type.body, ...Weight.semibold, color: theme.textSecondary },
-    factBody: { flex: 1, gap: Space.xxs },
-    factText: { ...Type.body, color: theme.text },
-    factMuted: { color: theme.textSecondary },
-    factMeta: { ...Type.caption, color: theme.textSecondary },
-    mutedRow: { flexDirection: "row", alignItems: "center", gap: Space.sm },
+    factText: { ...Type.body, flex: 1, color: theme.text },
     fieldRow: { flexDirection: "row", alignItems: "center", gap: Space.sm },
     field: {
       ...Type.body,

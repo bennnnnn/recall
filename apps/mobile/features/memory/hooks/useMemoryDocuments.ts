@@ -168,22 +168,6 @@ export function useMemoryDocuments(token: string | null) {
     }
   }, [token]);
 
-  /** Mute keeps a fact but stops Recall using it in chats; unmute brings it back. */
-  const setFactMuted = useCallback(async (factId: string, muted: boolean): Promise<MemoryChange> => {
-    if (!token) return NOT_SIGNED_IN;
-    const session = getSessionGeneration();
-    try {
-      const updated = await api.updateMemory(token, factId, {
-        status: muted ? "muted" : "active",
-      });
-      updateMemoryDocuments((documents) => withFact(documents, updated), session);
-      invalidateMemoriesCache();
-      return { ok: true };
-    } catch (error) {
-      return changeFailed(factId, error, session);
-    }
-  }, [token]);
-
   return {
     documents: data?.documents ?? [],
     ...pageNotices(data),
@@ -195,6 +179,5 @@ export function useMemoryDocuments(token: string | null) {
     deleteDocument,
     deleteFact,
     editFact,
-    setFactMuted,
   };
 }

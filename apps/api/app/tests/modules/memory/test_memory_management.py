@@ -119,6 +119,25 @@ async def test_manual_memory_change_invalidates_home_after_commit(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("status", ["muted", "superseded"])
+async def test_a_fact_not_in_use_takes_no_edit(memory_session, memory_services, status):
+    """The page shows only the facts in use: an edit of one recheck muted (a page left open)
+    finds no fact (404) and changes nothing (review, #2866)."""
+    sync_session, session = memory_session
+    row = _memory(sync_session)
+    row.status = status
+    sync_session.commit()
+    with patch("app.gateways.embedding_gateway.embed_text", AsyncMock(return_value=None)) as embed:
+        assert (
+            await crud.update_memory(session, Settings(), row.user_id, row.id, "Owns a scooter.")
+            is None
+        )
+    embed.assert_not_awaited()
+    sync_session.refresh(row, attribute_names=["text", "status"])
+    assert (row.text, row.status) == ("Owns a bicycle. Likes hiking.", status)
+
+
+@pytest.mark.asyncio
 async def test_memory_edit_rejects_a_date_stamp_without_facts(memory_session, memory_services):
     sync_session, session = memory_session
     row = _memory(sync_session)

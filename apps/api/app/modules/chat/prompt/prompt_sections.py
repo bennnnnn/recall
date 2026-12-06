@@ -170,7 +170,7 @@ class PromptTurn:
     memory_status: str = "ok"
     # Saving to memory is paused (spend cap) on a "remember …" turn.
     memory_paused: bool = False
-    # What this line's forget, mute or remember did before the reply
+    # What this line's forget or remember did before the reply
     # (``prompt_memory.apply_memory_command``); None when it holds none of them.
     memory_done: ChatMemoryDone | None = None
     # "What did we decide last time": an earlier chat may answer this turn.

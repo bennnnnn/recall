@@ -17,9 +17,9 @@ SETTINGS_IN_APP_HINT = (
     "Settings: from chat you can switch only the app theme (light, dark or system), and the "
     "app adds a card for it. Any other setting (model, tone, emoji, language, memory, voice, "
     "notifications) you cannot change: say in one short line where they change it (Settings "
-    "→ Models, Personalization, Language, Memory, Voice or Notifications), never that you "
-    "changed it. Writing differently in this chat (more casual, another language) needs no "
-    "setting: just do it."
+    "→ Models, Response preferences, Language, Memory, Voice or Notifications), never "
+    "that you changed it. Writing differently in this chat (more casual, another "
+    "language) needs no setting: just do it."
 )
 
 # Chat only reads to-dos (owner, 2026-11-27): a model still offered "Want me to set a

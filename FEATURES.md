@@ -75,7 +75,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   at most 400 MB (free) or 4 GiB (Pro) in it, checked at presign
   (`library_storage_bytes`; over it, 409 `storage_full`). A web lookup's reference photos
   are part of their message and not counted; a resend's copy counts (it goes with its chat),
-  so resending a file cannot store without limit. Settings → Account → **Storage**
+  so resending a file cannot store without limit. Settings → Account → **Library storage**
   shows what is kept of that total ("123 MB of 400 MB", `GET /attachments/storage`, the
   sum the presign checks) and opens Library.
   Search is a case-insensitive substring on filename, MIME type, and the **linked message
@@ -402,7 +402,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   in the response, the rest of that reading. On the phone a later clip that fails is asked
   once more; failed again, the reading stops there with a "Couldn't read the rest" toast whose
   Retry goes on from that clip, never from the start, and never in the phone's own voice
-  (which reads only when no cloud clip could play, or by the user's "Phone's voice"). On the
+  (which reads only when no cloud clip could play, or by the user's "Your phone's built-in voice"). On the
   corpus replies (sweep, STEM, replays; 2026-11-24) 98.1% of English clips play on Kokoro, and
   every Spanish, French, Portuguese and Hindi one. Each
   clip records its spend by its characters at its model's catalog rate (Kokoro priced at
@@ -897,16 +897,20 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   corrections are evaluated without requiring phrases such as “I am” or “remember.” Ops can
   raise N to skip intermediate LLM cost. Each pass includes
   user messages not processed by the previous pass (per-chat extract cursor), so a fact
-  on turn 2 is not dropped if the chat ends there. Explicit “remember this” / “forget that”,
-  a mute ("stop mentioning my job") and a correction ("that's wrong, I'm at Stripe now")
+  on turn 2 is not dropped if the chat ends there. Explicit “remember this” / “forget that”
+  ("stop mentioning my job" included) and a correction ("that's wrong, I'm at Stripe now")
   still extract when N>1. No remember/forget chip or confirmation sheet.
-- ✅ **Forget, mute, reset** (`modules/memory/commands.py`) — "forget that I use React"
+- ✅ **Forget, reset** (`modules/memory/commands.py`) — "forget that I use React"
   deletes the fact the phrase names, never a broader one sharing a word ("builds Recall with
   React Native") or someone else's ("my sister lives in Nairobi"). "Stop mentioning my job" /
-  "don't bring up my divorce again" **mutes** the fact (kept, never injected, its past-chat
-  snippets dropped); a do-not-mention preference is kept even when sensitive. "Forget
+  "don't bring up my divorce again" is a forget: it **deletes** the fact the same way, its
+  past-chat snippets with it (owner, 2026-12-05: memory keeps nothing the user asked it to stop
+  using), and nothing new is saved from the line. Only the user's own thing, said to last,
+  counts: "stop mentioning sources in your answers" asks for a style, and "Draft a reply to my
+  landlord. Never mention my kids." shapes the draft; one that names nothing saved only leaves
+  the thing out of the replies and cuts no earlier line off (review, #2866). "Forget
   everything you know about me" and "stop remembering things about me" get a one-line reply
-  pointing to Settings → Memory: chat changes no setting but the theme. A forget or mute is done
+  pointing to Settings → Memory: chat changes no setting but the theme. A forget is done
   before the reply (`modules/memory/chat_command.py`: the memory model names the facts, the
   server holds each to a saved fact exactly; the user's own words when the spend cap is reached),
   and the reply says only what was removed, or that nothing saved matched. At the 150 cap nothing
@@ -923,6 +927,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   an HTML page with a button") keep none of the model's facts, and a fact repeating the
   numbers a request hands over ("chart my test scores: math 85, chemistry 72 …") is dropped
   unless a clause says them of the user. Reply preferences and "remember …" are kept.
+  Each new fact's own sentence is read twice more (`modules/memory/lasting_facts.py`): one
+  both reads call passing (a mood, a want of the moment, a line said to joke, insult, dare or
+  provoke: "I want to bust a nut", 2026-12-06) is not saved, while ongoing work, study, a
+  course, a project or a job search lasts; one both call sexual is held to Include sensitive
+  topics like any private fact. A read that fails or disagrees keeps the fact.
   A memory job that finds the per-user write lock busy waits its turn in the delayed queue
   (15 s doubling to 5 min, about two hours) rather than being dropped after three tries; past
   that the chat's cursor still holds the lines for its next pass.
@@ -944,7 +953,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   records `users.memory_history_scanned_at`; the screen shows "Reading your recent chats…"
   until it finishes. Chats are read newest first and a pass only adds facts memory is
   missing, so an old line never overrules a newer fact. Lines written before the user's last
-  hand edit (`users.memory_edited_at`: a delete, edit, mute, clear, or a "forget …" or
+  hand edit (`users.memory_edited_at`: a delete, edit, clear, or a "forget …" or
   plain-words edit that changed saved facts) are skipped, so a deleted fact cannot come back.
   A chat the model or database could not read is retried on a later pass (30 minutes apart,
   3 passes at most); the chats already read are skipped.
@@ -994,9 +1003,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (You pages, then Topics), no composer. A page is its title, last updated and its facts; its
   ⋯ menu has **Edit** (every fact a field with a remove button, Cancel and Save, which writes
   only what changed) and **Clear <page>** (`DELETE /memories/documents/{topic}`). No per-fact
-  menu, Mute or "From" line. `PATCH /memories/{id}` updates text or status;
-  `DELETE /memories/{id}` deletes one fact with the versions it superseded; `DELETE /memories`
-  clears all. A delete, clear or mute also purges the past-chat snippets that repeat it, so
+  menu, Mute, Unmute or "From" line: the page lists only the facts Recall uses, and a page
+  with none in use is not listed (owner, 2026-12-05). `GET /memories/documents` and
+  `GET /memories` return only active facts; a muted fact is the server's own state (recheck's
+  verdict) and is on no list. `PATCH /memories/{id}` updates a fact's
+  text only (a body naming `status` is refused, 422); `DELETE /memories/{id}` deletes one fact
+  with the versions it superseded; `DELETE /memories` clears all, Clear <page> deletes every
+  fact the page files, and account deletion every fact, muted ones included; the export
+  holds every fact. A delete or clear also purges the past-chat snippets that repeat it, so
   chat-history recall cannot bring a deleted fact back.
 - ✅ **Memory toggle** — off means no personal recall: no new learning, no saved facts in
   replies, no chat-history retrieval or indexing, no instant profile answers (saved facts
@@ -1120,12 +1134,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   stay in accessibility hints. Nested screens omit row icons except connected-app marks.
   Choice rows (appearance, accent, language, style, tone, voice, speed, reminder lead)
   open a floating popup — they do **not** expand inside the gray card.
-- ✅ **Experience** — Appearance (System / Light / Dark), Accent color, Language and
-  Haptics, all on the Settings page itself. Appearance, accent and haptics are saved on
-  the device; Haptics off silences every `lib/haptics` call.
-- ✅ **Personalization** — tone labels, emoji and custom instructions. Stored tone ids stay
+- ✅ **Experience** — Appearance (System / Light / Dark), Accent color and Language, all on
+  the Settings page itself. Appearance and accent are saved on the device.
+- ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions, Haptic feedback (saved on the device; off silences every `lib/haptics` call) and Instructions for Recall. Stored tone ids stay
   `soft` / `casual` / `professional` / `funny`. Emoji (`users.emoji_use`: `off` /
-  `some` / `more`, a new account starts at `more`, "Lots", and the tone at `professional`,
+  `some` / `more`, a new account starts at `more`, "More", and the tone at `professional`,
   the owner's defaults of 2026-11-11, migration 0130) is the emoji rule in the prompt
   (`modules/chat/response_tone.emoji_hint`): a few lead headings and list labels, never in
   numbers, maths, code, cards, a worked solution, a draft or a painful reply; no tone
@@ -1158,7 +1171,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   another language than the app's plays in that language's voice, and a clip Kokoro fails to
   play twice is played by tts-1 (the rest of that reading stays on tts-1). **Live talk**
   (`users.tts_voice`, the realtime model's voices; Default keeps the server's). **Speed**
-  (0.75×–1.5×, on the device, pitch kept) and **Phone's voice** ("Plays replies offline with your
+  (0.75×–1.5×, on the device, pitch kept) and **Your phone's built-in voice** ("Plays replies offline with your
   phone's built-in voice."). A voice picked in either menu says "Hi, I'm {Name}." in the app's
   language, through the engine that will speak it (`POST /speech/voice-preview`,
   `modules/speech/voice_preview.py`): a TTS voice by Kokoro or tts-1 (never a fallback in
@@ -1168,7 +1181,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Default (the server's live talk voice) says nothing.
 - ✅ **Memory** — on/off, Manage saved memories, clear all (`DELETE /memories`).
 - ✅ **Notifications** — push (On only if pref and OS permission) with its own switch per
-  kind under it: to-do reminders, and Suggestions and updates (the engagement pushes below)
+  kind under it: to-do reminders, and Reply updates and occasional nudges (the engagement pushes below)
   (`users.push_*_enabled`; the scheduler skips a kind that is off, and to-do reminders
   off also stops the on-device ones). Reminder lead, quiet hours. No email reminders: push
   took their place (2026-11-28).
@@ -1222,7 +1235,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   there (owner, 2026-11-30); three in a row with no turn stop them until
   the next turn. A sensitive title, question or subject gets the kind's plain line, and so does
   any outside English (the check reads English words only). Every app
-  language; Settings → Notifications → Suggestions and updates (`push_engagement_enabled`); its
+  language; Settings → Notifications → Reply updates and occasional nudges (`push_engagement_enabled`); its
   own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
   are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`

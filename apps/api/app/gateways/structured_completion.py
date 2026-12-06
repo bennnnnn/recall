@@ -19,8 +19,9 @@ from app.core.config import Settings
 from app.core.redis import get_redis_client, redis_failure_level
 from app.core.redis_counters import hincr_with_ttl
 from app.gateways import llm_spend, mock_llm, provider_call
+from app.gateways.content_filter import log_filtered
 from app.gateways.model_output import parse_model_json
-from app.gateways.stream_signals import provider_fault
+from app.gateways.stream_signals import CONTENT_FILTER, provider_fault
 from app.gateways.stream_usage import apply_usage
 from app.models import model_catalog
 
@@ -32,7 +33,9 @@ _INVALID_COUNT_TIMEOUT_SECONDS = 2.0
 # A provider that refuses (rate-limited upstream, or a server error) answers in about 0.3 s,
 # so even a caller with its own deadline has time for the fallback. Qwen was refused on
 # nearly every follow-up chip, claim check and referent read of the owner's 2026-11-11 test.
-_REFUSALS = frozenset({"rate_limit", "server"})
+# A content filter (Alibaba's 403 on a Qwen reply) answers as fast, and the backup is
+# another provider's model.
+_REFUSALS = frozenset({"rate_limit", "server", CONTENT_FILTER})
 # The fallback answers in about 0.7 s: it is asked only with this much of the budget left.
 _REFUSAL_FALLBACK_MIN_SECONDS = 0.8
 
@@ -76,8 +79,9 @@ def _list_field_name(schema: type[BaseModel]) -> str | None:
 
 
 def _seconds_after_refusal(exc: BaseException, budget: float, started: float) -> float | None:
-    """What is left of a foreground caller's budget after its model refused at once; None
-    when the failure was no refusal (a timeout, a bad request) or too little is left."""
+    """What is left of a foreground caller's budget after its model refused at once (a
+    rate limit, a server error, a content filter); None when the failure was no refusal (a
+    timeout, a bad request) or too little is left."""
     if provider_fault(exc) not in _REFUSALS:
         return None
     left = budget - (time.monotonic() - started)
@@ -206,8 +210,11 @@ async def complete_structured[T: BaseModel](
             # Common in a rate-limit episode, when a refusal left it little time: no traceback.
             logger.info("Background LLM fallback %s ran out of time", alias)
             return None
-        except Exception:
-            logger.exception("Background LLM fallback %s also failed", alias)
+        except Exception as exc:
+            if provider_fault(exc) == CONTENT_FILTER:
+                log_filtered(alias, "structured", "fallback, no answer")
+            else:
+                logger.exception("Background LLM fallback %s also failed", alias)
             return None
 
     try:
@@ -216,9 +223,15 @@ async def complete_structured[T: BaseModel](
         if quiet_timeout and isinstance(exc, TimeoutError):
             logger.info("Background LLM %s ran out of time", model_alias)
             return None
+        fault = provider_fault(exc)
+        if fault == CONTENT_FILTER:
+            log_filtered(model_alias, "structured")
         if fallback is not None and allow_fallback:
             logger.warning(
-                "Background LLM %s unavailable; retrying with fallback %s", model_alias, fallback
+                "Background LLM %s unavailable (%s); retrying with fallback %s",
+                model_alias,
+                fault,
+                fallback,
             )
             return await ask_fallback(fallback)
         refused_left = _seconds_after_refusal(exc, budget, started) if refusal_fallback else None
@@ -226,11 +239,14 @@ async def complete_structured[T: BaseModel](
             logger.warning(
                 "Background LLM %s refused (%s); asking %s in the %.1f s left",
                 model_alias,
-                provider_fault(exc),
+                fault,
                 fallback,
                 left,
             )
             return await ask_fallback(fallback, left)
+        if fault == CONTENT_FILTER:  # the provider's filter, no failure of ours: no error report
+            logger.warning("Background LLM %s filtered; no fallback for this call", model_alias)
+            return None
         logger.exception("Background LLM %s failed; no fallback for this call", model_alias)
         return None
     if result is not None or fallback is None or not fallback_on_invalid:

@@ -115,3 +115,8 @@ If a plan or FEATURES item asks for these, **push back and skip** — they are e
 ## 18. No search in the drawer
 - Users scan the drawer's titles; its search field, `features/search/` and `GET /search` are removed (owner, 2026-12-05).
 - Do **not** restore a search icon or field in the drawer, `modules/search/`, or the date headings' counts and collapse chevrons.
+
+## 19. No mute or unmute on the Memory page
+- A Memory page lists only the facts Recall uses. No fact is shown greyed out or "Muted", and there is no Mute or Unmute action (owner, 2026-12-05).
+- `GET /memories/documents` and `GET /memories` return only active facts, and `PATCH /memories/{id}` takes text only. Do **not** add `status` back to `MemoryUpdate`, a `setFactMuted` hook, or the `memory.muted_label` / `memory.unmute_fact` / `memory.mute_failed` strings.
+- In chat, "stop mentioning my job" is a forget: it deletes the fact. Do **not** bring back a chat mute that keeps the fact hidden.

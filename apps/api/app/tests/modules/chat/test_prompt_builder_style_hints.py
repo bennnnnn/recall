@@ -806,7 +806,7 @@ def test_a_hard_question_without_a_length_word_may_still_go_deep():
 
 
 def test_length_follows_the_message_not_an_account_setting():
-    """The Short / Detailed account setting was retired (FEATURES.md, Personalization)."""
+    """The Short / Detailed account setting was retired (FEATURES.md, Response preferences)."""
     from app.modules.chat.prompt_constants import STYLE_HINTS
 
     system, _ = _turn_prompt("how does Raft work?")

@@ -127,7 +127,7 @@ describe("haptics", () => {
     expect(mockNotificationAsync).toHaveBeenCalledWith("warning");
   });
 
-  it.each(["ios", "android"] as const)("stays silent on %s while Settings → Haptics is off", async (os) => {
+  it.each(["ios", "android"] as const)("stays silent on %s while Settings → Response preferences → Haptic feedback is off", async (os) => {
     onDevice(os);
     const listener = jest.fn();
     const unsubscribe = subscribeHaptics(listener);

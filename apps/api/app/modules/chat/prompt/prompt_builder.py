@@ -419,7 +419,7 @@ async def _memory_asks(
     recent_messages: list[Any] | None,
 ) -> tuple[bool, ChatMemoryDone | None]:
     """Whether saving is paused (spend cap) on a turn that asks to save, with memory on; and
-    what a forget, mute or remember did, done before memory is read, so the read no longer
+    what a forget or remember did, done before memory is read, so the read no longer
     holds a forgotten fact and the reply is told what was removed (``memory_done_note``)."""
     done = await apply_memory_command(
         user, settings, query_text, chat_id=chat_id, recent_messages=recent_messages

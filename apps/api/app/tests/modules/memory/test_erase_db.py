@@ -1,4 +1,4 @@
-"""PostgreSQL: deleting, muting and capping facts end to end (M1, M8, M11, M13)."""
+"""PostgreSQL: deleting and capping facts end to end (M1, M8, M11, M13)."""
 
 from uuid import uuid4
 
@@ -112,41 +112,41 @@ async def test_clearing_all_memory_empties_past_chat_recall(db_session):
 
 
 @pytest.mark.asyncio
-async def test_a_mute_keeps_the_fact_but_stops_its_recall(db_session):
-    """M11: muted, not deleted; past-chat snippets naming it are dropped."""
+async def test_a_forget_deletes_a_fact_recheck_muted(db_session):
+    """A muted fact is on no Memory page (owner, 2026-12-05), but a forget still reaches it:
+    deleted with the past-chat snippets that repeat it, and gone from every list."""
     user = await _user(db_session)
     await apply_fact_ops(
         db_session, user.id, [_write("add", "User works at Uber")], None, active_cap=150
     )
+    fact = (await db_session.execute(select(Memory).where(Memory.user_id == user.id))).scalar_one()
+    fact.status = "muted"
+    fact.embedding = _OTHER
     await _chunk(db_session, user.id, "my Uber shift ran late again", _OTHER)
-    await _chunk(db_session, user.id, "what's a good pasta recipe", _NAIROBI)
 
     applied: list[str] = []
     await apply_fact_ops(
         db_session,
         user.id,
-        [_write("mute", match="User works at Uber")],
+        [_write("delete", match="User works at Uber")],
         None,
         active_cap=150,
         applied=applied,
         purge_history=True,
     )
 
-    assert applied == ["mute"]
-    assert await _facts(db_session, user.id) == [("User works at Uber", "muted")]
-    assert await _chunk_texts(db_session, user.id) == ["User: what's a good pasta recipe"]
-    # Not injected: only active facts are eligible for a prompt.
-    active = await memories_repo.list_for_user(db_session, user.id, include_muted=False)
-    assert active == []
+    assert applied == ["delete"]
+    assert await _facts(db_session, user.id) == []
+    assert await _chunk_texts(db_session, user.id) == []
+    assert await memories_repo.list_for_user(db_session, user.id) == []
 
 
-@pytest.mark.parametrize("op", ["delete", "mute"])
 @pytest.mark.parametrize(("purge_history", "left"), [(False, 2), (True, 1)])
 @pytest.mark.asyncio
 async def test_a_removal_purges_chat_snippets_only_when_the_user_asked(
-    db_session, op, purge_history, left
+    db_session, purge_history, left
 ):
-    """The memory model's own delete or mute keeps chat history; the user's purges it."""
+    """The memory model's own delete keeps chat history; the user's purges it."""
     user = await _user(db_session)
     text = "User is solving x^2 - 5x + 6 = 0"
     await apply_fact_ops(db_session, user.id, [_write("add", text)], None, active_cap=150)
@@ -159,7 +159,7 @@ async def test_a_removal_purges_chat_snippets_only_when_the_user_asked(
     await apply_fact_ops(
         db_session,
         user.id,
-        [_write(op, match=text)],
+        [_write("delete", match=text)],
         None,
         active_cap=150,
         purge_history=purge_history,
@@ -254,9 +254,8 @@ async def test_at_the_cap_a_slots_new_answer_still_replaces_the_old(db_session):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("op", ["delete", "mute"])
-async def test_a_removal_names_its_fact_exactly_never_by_part(db_session, op):
-    """ "User uses React" names no other fact: a delete or mute of it never takes "User
+async def test_a_removal_names_its_fact_exactly_never_by_part(db_session):
+    """ "User uses React" names no other fact: a delete of it never takes "User
     builds Recall with React Native" (a match inside the text did)."""
     user = await _user(db_session)
     rich = "User builds Recall with React Native and FastAPI"
@@ -266,7 +265,10 @@ async def test_a_removal_names_its_fact_exactly_never_by_part(db_session, op):
     await apply_fact_ops(
         db_session,
         user.id,
-        [_write(op, match="User uses React"), _write(op, match="Recall with React Native")],
+        [
+            _write("delete", match="User uses React"),
+            _write("delete", match="Recall with React Native"),
+        ],
         None,
         active_cap=150,
         applied=applied,
