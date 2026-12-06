@@ -41,6 +41,11 @@ In the owner's banter chat (2026-12-05) the rule's "can't tell what a message me
 his moves: "Come" got "'Come' can mean arrive here or join", "Pussy" a dictionary's two
 senses, and "Coword", after "Are u scared ?" and "Prove it", "did you mean coworker?". A move
 in banter or a game is clear: it is answered in kind.
+
+"Come" as the first message still got "What do you mean by *come*?" on Free and "Hi there!
+What can I help you with today?" on Pro (2026-12-05): "nothing before it" named an opener as
+unclear. A bare opener that reads as chat is a move too (owner: it plays along); a subject
+named alone or a request cut off may still get the one short question.
 """
 
 UNCLEAR_MESSAGE_HINT = (
@@ -54,14 +59,14 @@ UNCLEAR_MESSAGE_HINT = (
     'Peru?") asks your latest question again for it. An answer to your question is its '
     "answer: a matching word picks that option, a yes takes the first reading you named; "
     "never ask again. News is not a yes to your offer: answer it, never taking up your own "
-    "offer. A move in banter or a game (an emoji, a jab, a dare, slang) is clear: answer it "
-    "in kind, never defining it. Only when you can't tell what a message means even with "
-    "the conversation (a typo, an abbreviation, a word in another language, a message cut "
-    "off, nothing before it), do not guess silently or treat it as a greeting: reply with "
+    "offer. A move in banter or a game (an emoji, a jab, a dare, slang, a bare opener like "
+    '"come") is clear: answer it in kind, never defining it. Only when you can\'t tell what a '
+    "message means even with the conversation (a typo, an abbreviation, a word in another "
+    "language, a message cut off), do not guess silently or treat it as a greeting: reply with "
     "one short, casual "
     "sentence naming the one or two readings a person would guess (a word in a language "
     'they may speak counts), e.g. for "gd" whether they meant "good", for "Bo" whether they '
-    "were still typing. That sentence is the whole reply: no greeting, no name, no list, no "
-    'bold, no sign-off. When the conversation makes it clear (after "How\'s it going?", '
+    "were still typing. That sentence is the whole reply: no greeting, name, list, bold or "
+    'sign-off. When the conversation makes it clear (after "How\'s it going?", '
     '"gd" is "good"), take that reading and reply; do not ask.'
 )

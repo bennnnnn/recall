@@ -86,6 +86,11 @@ export type Theme = {
   // Composer
   /** The chat composer's pill: pure white on the light page, the control grey in dark. */
   composerBg: string;
+  /**
+   * A round well on the composer's pill (the dictation bar's Cancel): the kit's `control` grey
+   * on the light pill; in dark, where the pill is that grey, a step lighter so the well shows.
+   */
+  composerWell: string;
   inputBg: string;
 
   // Copyable / content panels
@@ -180,6 +185,7 @@ export const lightTheme: Theme = {
   assistantText: "#111113",
 
   composerBg: "#FFFFFF",
+  composerWell: "#F1F1F3",
   inputBg: "#F7F7F8",
 
   contentSurface: "#F7F7F8",
@@ -244,6 +250,7 @@ export const darkTheme: Theme = {
   assistantText: "#F5F5F6",
 
   composerBg: "#323238",
+  composerWell: "#48484F",
   inputBg: "#171719",
 
   contentSurface: "#202023",

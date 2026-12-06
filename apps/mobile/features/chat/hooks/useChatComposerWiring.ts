@@ -49,10 +49,14 @@ export function useChatComposerWiring({
     voiceInputAvailable,
     voiceRecording,
     voiceTranscribing,
+    voiceSending,
     voiceMeterLevel,
     toggleVoiceInput: handleToggleVoiceInput,
+    sendVoiceTake,
     cancelVoiceInput,
-  } = useComposerDictation({ token, user, routeChatId, setInput: send.setInput, openUpgrade, t });
+  } = useComposerDictation({
+    token, user, routeChatId, setInput: send.setInput, inputRef: send.inputRef, sendDraft: send.handleSend, openUpgrade, t,
+  });
 
   // A chat that cannot be made is null: live talk then says so and does not start, since
   // a call with nowhere to save its turns spent minutes and kept nothing.
@@ -109,8 +113,10 @@ export function useChatComposerWiring({
       voiceAvailable: voiceInputAvailable,
       voiceRecording,
       voiceTranscribing,
+      voiceSending,
       voiceMeterLevel,
       toggleVoiceInput: handleToggleVoiceInput,
+      sendVoiceTake,
       cancelVoiceInput,
       onLiveTalkPress: liveTalk.open,
     },

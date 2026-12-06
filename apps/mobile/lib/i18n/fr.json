@@ -313,7 +313,6 @@
   "chat.voice_recording_empty": "L’enregistrement était trop court ou vide. Maintenez le micro un peu plus longtemps et réessayez.",
   "chat.voice_start_failed": "Impossible de démarrer l’enregistrement.",
   "chat.voice_start_hint": "Touchez pour commencer la dictée",
-  "chat.voice_stop_hint": "Touchez pour arrêter et transcrire",
   "chat.voice_transcribe_empty": "Nous n’avons distingué aucune parole. Réessayez un peu plus près du micro.",
   "chat.voice_transcribe_failed": "Impossible de transcrire votre enregistrement.",
   "chat.voice_preroll_failed": "Vos premiers mots n'ont pas pu être transcrits. Vérifiez le début de votre message.",
