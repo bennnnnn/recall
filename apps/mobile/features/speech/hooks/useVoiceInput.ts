@@ -9,6 +9,7 @@ import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import { sayDictationFailure, useLiveTake } from "@/features/speech/hooks/useLiveTake";
 import { realtimeMicOpen } from "@/features/speech/model/openMics";
 import { createTapRecorder } from "@/features/speech/model/tapRecorder";
+import type { TakeLanding } from "@/features/speech/model/liveTake";
 import {
   deleteVoiceRecording,
   isVoiceInputAvailable,
@@ -20,10 +21,15 @@ import {
 } from "@/lib/speech/voiceAudio";
 import { offerSettings } from "@/ui/overlay/dialogs";
 
+export type { TakeLanding };
+
 type Options = {
   token: string | null;
-  /** The take's whole text, once: at the stop, or as a dropped live call ends the take. */
-  onTranscript: (text: string) => void;
+  /**
+   * The take's whole text, once: at the stop, or as a dropped live call ends the take.
+   * `landing.cut`: its start was lost (said so already), so it must not go out unread.
+   */
+  onTranscript: (text: string, landing?: TakeLanding) => void;
   t: (key: string) => string;
   /** The server said the plan has no voice input (403 `not_in_plan`): show the plans. */
   onPlanRequired?: () => void;
