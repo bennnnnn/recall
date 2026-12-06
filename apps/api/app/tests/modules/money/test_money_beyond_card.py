@@ -1,0 +1,384 @@
+"""Money asks the first cards did not cover, worked by the server (round 2 live chat, 2026-12-06).
+
+Each case is a real turn's words: a savings goal's time read as a start balance (kebede#76-78,
+jordan#94), an extra payment the reply guessed at (jordan#10-11), a total with a down payment
+that left it out (jordan#7), two loans compared with the reply's own sums (jordan#155) and a
+savings plan in euros whose totals the reply got wrong (sofia#60-63). The model reads the
+chat; every value is held to the user's words; the server works every number.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from collections.abc import Mapping
+
+import pytest
+
+from app.core.config import Settings
+from app.modules.money.block import MONEY_NO_INVENTED_SUM, money_block
+from app.modules.money.catalog import product
+from app.modules.money.fence import calculator_fence
+from app.modules.money.model_read import MoneyReading
+from app.modules.money.read import read_money_request
+from app.modules.money.read_check import Chat, checked_request
+from app.modules.money.service import MoneyTurn, finish_money_reply
+from app.modules.money.solve import output_value, work
+
+_LAPTOP = (
+    "lol no dares. i wanna save for a laptop, its 45000 birr. i can save 3500 birr a month, "
+    "bank gives 7% interest per year. how long"
+)
+_CAR = (
+    "ok ur not completely mid. im saving for a used car btw, like 9k. if i put 2k down and take "
+    "a loan for the rest at 7.5% for 4 years whats my monthly"
+)
+_EXTRA = "ok so how much would i actually save w the extra 50"
+_COMPARE = "bored. compare a 3yr loan vs 5yr loan on 8k at 8% for me, which is smarter"
+_PISO = (
+    "quiero ahorrar para la entrada de un piso en madrid. necesito unos 40.000 euros, ahora "
+    "tengo 8.000 ahorrados y puedo meter 600 al mes. cuánto tardo?"
+)
+
+
+def _reading(product_key: str, *values: tuple[str, float, str], by: str = "user") -> MoneyReading:
+    return MoneyReading.model_validate(
+        {
+            "calculate": True,
+            "product": product_key,
+            "plain": True,
+            "values": [{"name": n, "value": v, "quote": q, "from": by} for n, v, q in values],
+        }
+    )
+
+
+def _card(values: Mapping[str, float], key: str) -> dict[str, float | None]:
+    """Each output of ``key`` at ``values``, as the card's trees work it."""
+    return {
+        item.name: output_value(item.expression, dict(values)) for item in product(key).outputs_at()
+    }
+
+
+# --- A savings goal: how long, never a start balance -------------------------------------
+
+
+def test_the_word_rule_reads_no_start_from_a_price_beside_a_deposit() -> None:
+    """kebede#76: the laptop's price was the savings card's starting amount."""
+    assert read_money_request(_LAPTOP) is None
+    kept = read_money_request("I have $5,000 in savings and deposit $200 a month at 4%")
+    assert kept is not None and kept.values["start"] == 5000 and kept.values["deposit"] == 200
+
+
+@pytest.mark.parametrize("product_key", ["goal", "goal_time"])
+def test_a_goal_with_a_deposit_and_no_time_is_worked_as_how_long(product_key: str) -> None:
+    """kebede#76: "12.2 months" and then "you have enough after 12 months" (#77); the 13th
+    deposit reaches 45,000, and after 12 the balance is 43,374.05."""
+    reading = _reading(
+        product_key,
+        ("goal", 45000, "45000 birr"),
+        ("deposit", 3500, "3500 birr a month"),
+        ("rate", 7, "7% interest per year"),
+    )
+    request = checked_request(reading, Chat(user_lines=[_LAPTOP], replies=[]))
+    assert request is not None and request.product.key == "goal_time"
+    assert request.currency == "ETB"
+    worked = work(request, None)
+    assert worked is not None
+    assert worked.outputs["months"] == 13
+    assert round(worked.outputs["balance"] or 0, 2) == 47127.06
+    assert round(worked.outputs["before"] or 0, 2) == 43374.05
+    assert worked.outputs["deposited"] == 45500
+    block = money_block(request, worked, None)
+    assert "monthly deposits until the goal is reached 13" in block
+    assert "balance a month before, still short of the goal 43,374.05" in block
+    card = json.loads((calculator_fence(worked, None, "ETB") or "")[len("```calculator\n") : -4])
+    assert card["product"] == "goal_time"
+    assert [item["name"] for item in card["readouts"]] == ["months", "deposited", "balance"]
+
+
+def test_a_later_line_asking_about_12_months_keeps_the_goal() -> None:
+    """kebede#77: "after 12 months do i have enough or not": the read's term is no term of a
+    goal reached by deposits; the block answers it from the month before."""
+    lines = [_LAPTOP, "so 12 months or 13? after 12 months do i have enough or not"]
+    reading = _reading(
+        "goal_time",
+        ("goal", 45000, "45000 birr"),
+        ("deposit", 3500, "3500 birr a month"),
+        ("rate", 7, "7% interest per year"),
+        ("months", 12, "12 months"),
+    )
+    request = checked_request(reading, Chat(user_lines=lines, replies=[]))
+    assert request is not None and request.product.key == "goal_time"
+    assert "months" not in request.values
+
+
+def test_a_spanish_goal_in_euros_counts_whole_deposits() -> None:
+    """sofia#60-61: 32.000 € left at 600 € a month is 54 deposits (53,3 is no "53 y medio"),
+    at 800 € 40; and both put in the same 32.000 €, never "8.000 € menos"."""
+    lines = [_PISO, "¿Puedo subir el ahorro a 800€?"]
+    for deposit, quote, months, deposited in (
+        (600, "600 al mes", 54, 40400),
+        (800, "800€", 40, 40000),
+    ):
+        reading = _reading(
+            "goal_time",
+            ("goal", 40000, "40.000 euros"),
+            ("start", 8000, "8.000 ahorrados"),
+            ("deposit", deposit, quote),
+        )
+        request = checked_request(reading, Chat(user_lines=lines, replies=[]))
+        assert request is not None and request.currency == "EUR"
+        worked = work(request, None)
+        assert worked is not None
+        assert worked.outputs["months"] == months
+        assert worked.outputs["deposited"] == deposited
+        assert "rate" in worked.assumed  # put aside, it earns nothing unless said
+
+
+def test_a_comparison_of_deposits_works_both_in_euros() -> None:
+    line = "¿qué es mejor para llegar a 40.000 €, ahorrar 600 o 800 al mes? tengo 8.000 ahorrados"
+    reading = _reading(
+        "goal_time",
+        ("goal", 40000, "40.000 €"),
+        ("start", 8000, "8.000 ahorrados"),
+        ("deposit", 600, "600"),
+        ("deposit", 800, "800 al mes"),
+    )
+    request = checked_request(reading, Chat(user_lines=[line], replies=[]))
+    assert request is not None and request.versus is not None
+    first, second = work(request, None), work(request.versus, None)
+    assert first is not None and second is not None
+    block = money_block(request, first, None, versus=second)
+    assert "monthly deposits until the goal is reached 54" in block
+    assert "monthly deposits until the goal is reached 40" in block
+
+
+def test_a_goal_reached_already_needs_no_deposit() -> None:
+    reading = _reading(
+        "goal_time", ("goal", 3000, "3000"), ("start", 4000, "4000"), ("deposit", 100, "100")
+    )
+    line = "i have 4000 and want 3000, i save 100 a month, how long"
+    request = checked_request(reading, Chat(user_lines=[line], replies=[]))
+    assert request is not None
+    worked = work(request, None)
+    assert worked is not None and worked.outputs["months"] == 0
+    assert worked.outputs["before"] is None
+    assert "a month before" not in money_block(request, worked, None)
+
+
+def test_a_goal_with_no_deposit_ever_reaches_nothing() -> None:
+    values = {"goal": 1000, "start": 0, "deposit": 0, "rate": 0}
+    assert _card(values, "goal_time")["months"] is None
+
+
+# --- An extra paid each month: the user's own sum, worked to the cent ---------------------
+
+
+def _schedule(amount: float, rate: float, payment: float) -> tuple[int, float, float]:
+    """Payments, interest and the last payment of a loan paid ``payment`` a month, by hand."""
+    r = rate / 1200
+    balance, months, paid, last = amount, 0, 0.0, 0.0
+    while balance > 1e-9:
+        balance *= 1 + r
+        last = min(payment, balance)
+        balance -= last
+        paid += last
+        months += 1
+    return months, paid - amount, last
+
+
+def test_an_extra_the_user_states_is_worked_to_the_cent() -> None:
+    """jordan#10-11: "roughly $250 to $270 ... about 9 months", then "about 39 months" and
+    "roughly $870" defended; it is 36 payments, $832.38 of interest and $291.73 saved."""
+    lines = [_CAR, "anyway can i pay it off early and save", _EXTRA]
+    reading = _reading(
+        "car",
+        ("price", 9000, "like 9k"),
+        ("down", 2000, "2k down"),
+        ("rate", 7.5, "7.5%"),
+        ("years", 4, "4 years"),
+        ("extra", 50, "the extra 50"),
+    )
+    request = checked_request(reading, Chat(user_lines=lines, replies=[]))
+    assert request is not None and request.product.key == "extra"
+    assert request.values == {"extra": 50, "amount": 7000, "rate": 7.5, "months": 48}
+    worked = work(request, None)
+    assert worked is not None
+    months, interest, last = _schedule(7000, 7.5, (worked.outputs["required"] or 0) + 50)
+    assert worked.outputs["months"] == months == 36
+    assert round(worked.outputs["interest"] or 0, 2) == round(interest, 2) == 832.38
+    assert round(worked.outputs["saved"] or 0, 2) == 291.73
+    assert round(worked.outputs["last"] or 0, 2) == round(last, 2)
+    block = money_block(request, worked, None)
+    assert "interest saved by the extra 291.73" in block
+    assert calculator_fence(worked, None, "USD") is not None
+
+
+@pytest.mark.parametrize(
+    ("amount", "rate", "months", "extra"),
+    [(8000, 8, 36, 50), (300000, 6.5, 360, 200), (20000, 6, 60, 100), (5000, 0, 24, 25)],
+)
+def test_the_extra_s_interest_is_its_schedule_s(
+    amount: float, rate: float, months: int, extra: float
+) -> None:
+    values = {"amount": amount, "rate": rate, "months": months, "extra": extra}
+    card = _card(values, "extra")
+    count, interest, last = _schedule(amount, rate, (card["required"] or 0) + extra)
+    assert card["months"] == count
+    assert math.isclose(card["interest"] or 0, interest, abs_tol=0.005)
+    assert math.isclose(card["last"] or 0, last, abs_tol=0.005)
+
+
+def test_an_extra_only_a_reply_named_is_never_worked() -> None:
+    """jordan#9: the reply's own "adding $50 a month" is no extra the user gave."""
+    lines = [_CAR, "anyway can i pay it off early and save"]
+    reading = _reading(
+        "car",
+        ("price", 9000, "like 9k"),
+        ("down", 2000, "2k down"),
+        ("rate", 7.5, "7.5%"),
+        ("years", 4, "4 years"),
+    )
+    with_reply = reading.model_copy(
+        update={
+            "values": [
+                *reading.values,
+                *_reading("car", ("extra", 50, "adding $50 a month"), by="assistant").values,
+            ]
+        }
+    )
+    reply = "For example, adding $50 a month to your $169.25 payment would pay the loan off sooner."
+    request = checked_request(with_reply, Chat(user_lines=lines, replies=[reply]))
+    assert request is not None and request.product.key == "car"
+    assert "extra" not in request.values
+
+
+def test_every_money_reply_is_told_never_to_choose_a_sum() -> None:
+    reading = _reading("loan", ("amount", 8000, "8k"), ("rate", 8, "8%"), ("years", 3, "3yr"))
+    request = checked_request(reading, Chat(user_lines=[_COMPARE], replies=[]))
+    assert request is not None
+    worked = work(request, None)
+    assert MONEY_NO_INVENTED_SUM in money_block(request, worked, None)
+
+
+# --- A down payment: what the thing costs in all ------------------------------------------
+
+
+def test_a_down_payment_is_added_to_what_the_car_costs() -> None:
+    """jordan#7: "Total paid: $8,124.11, including the $2,000.00 down payment"; with it the
+    car costs $10,124.11."""
+    reading = _reading(
+        "car",
+        ("price", 9000, "like 9k"),
+        ("down", 2000, "2k down"),
+        ("rate", 7.5, "7.5%"),
+        ("years", 4, "4 years"),
+    )
+    request = checked_request(reading, Chat(user_lines=[_CAR], replies=[]))
+    assert request is not None
+    worked = work(request, None)
+    assert worked is not None
+    block = money_block(request, worked, None)
+    assert "total paid 8,124.11" in block
+    assert "with it, the car costs 10,124.11 in all" in block
+
+
+# --- Two options compared: both worked, the gap the server's -------------------------------
+
+
+def _compared() -> tuple[MoneyReading, Chat]:
+    reading = _reading(
+        "loan",
+        ("amount", 8000, "8k"),
+        ("rate", 8, "8%"),
+        ("years", 3, "3yr"),
+        ("years", 5, "5yr"),
+    )
+    return reading, Chat(user_lines=[_COMPARE], replies=[])
+
+
+def test_two_terms_compared_are_both_worked() -> None:
+    """jordan#155: the reply's own $250.73 and $1,732.60 where they are $250.69 and
+    $1,732.67."""
+    request = checked_request(*_compared())
+    assert request is not None and request.versus is not None
+    assert request.values["years"] == 3 and request.versus.values["years"] == 5
+    first, second = work(request, None), work(request.versus, None)
+    assert first is not None and second is not None
+    block = money_block(request, first, None, versus=second)
+    assert "Results with term in years 3: monthly payment 250.69; total interest 1,024.87" in block
+    assert "Results with term in years 5: monthly payment 162.21; total interest 1,732.67" in block
+    assert "monthly payment 88.48 less; total interest 707.80 more" in block
+
+
+async def test_a_comparison_gets_no_agreement_line() -> None:
+    """Two payments stated are no misread of the card's one."""
+    request = checked_request(*_compared())
+    assert request is not None and request.versus is not None
+    worked = work(request, None)
+    assert worked is not None
+    turn = MoneyTurn(request, worked, "", None, None)
+    reply = "The 3-year loan is $250.69 a month; the 5-year loan is $162.21 a month."
+    text = await finish_money_reply(turn, reply, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert "The card's figures" not in text
+    assert re.search(r"```calculator\n", text)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        # Three options.
+        (("years", 3, "3yr"), ("years", 5, "5yr"), ("years", 7, "7")),
+        # Two values compared at once.
+        (("years", 3, "3yr"), ("years", 5, "5yr"), ("rate", 8, "8%"), ("rate", 6, "6")),
+    ],
+)
+def test_more_than_one_choice_compared_works_nothing(
+    values: tuple[tuple[str, float, str], ...],
+) -> None:
+    line = "compare a 3yr vs 5yr vs 7 year loan on 8k at 8% or 6 percent"
+    reading = _reading("loan", ("amount", 8000, "8k"), *values)
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
+
+
+def test_a_sum_a_reply_named_that_the_user_says_again_is_theirs() -> None:
+    """The money eval, 2026-12-06: the read marked "the extra 50" as the reply's (it named
+    $50 first), and the extra was dropped; the user's own line says it."""
+    lines = [_CAR, "anyway can i pay it off early and save", _EXTRA]
+    reading = _reading(
+        "car",
+        ("price", 9000, "like 9k"),
+        ("down", 2000, "2k down"),
+        ("rate", 7.5, "7.5%"),
+        ("years", 4, "4 years"),
+    )
+    extra = _reading("car", ("extra", 50, "extra 50"), by="assistant").values
+    reply = "For example, adding $50 a month to your $169.25 payment would pay it off sooner."
+    request = checked_request(
+        reading.model_copy(update={"values": [*reading.values, *extra]}),
+        Chat(user_lines=lines, replies=[reply]),
+    )
+    assert request is not None and request.product.key == "extra"
+    assert request.values["extra"] == 50
+
+
+def test_a_goal_with_no_monthly_deposit_is_left_to_the_reply() -> None:
+    """The money eval (goal-like-01): "120 a weekend" is no monthly deposit; the time to the
+    goal is the reply's, as before."""
+    line = (
+        "ok so im saving for a car. i have 1800 rn and i make like 120 a weekend at the bakery. "
+        "i want like a 6000 used car. how long till i can buy it"
+    )
+    reading = _reading("goal_time", ("goal", 6000, "6000"), ("start", 1800, "1800 rn"))
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
+
+
+def test_one_sum_read_as_two_values_is_no_request() -> None:
+    """The after replay (smart-chat, jordan#94): "im at 1800" read as both the goal and the
+    start worked a goal already reached; one sum said once is never two values."""
+    line = "how much should i have saved by june if im at 1800 and saving 309 a month"
+    reading = _reading(
+        "goal_time", ("goal", 1800, "1800"), ("start", 1800, "at 1800"), ("deposit", 309, "309")
+    )
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None

@@ -129,6 +129,29 @@ no used-car average and got no numbers at all, where the new-car average had wor
   does ("2000 saved by august, how much a month", "20k in 2 years"; saving up for a car or a
   trip is a goal, never a loan). A deadline said as a month ("by August", "by June 2027") is
   the months from this month to that one, which the server counts and holds the reading to.
+- **Time to a savings goal** (`goal_time`): the sum to have, what is already put aside (0
+  unless said), the monthly deposit and a yearly rate (0 unless said) → the whole monthly
+  deposits until the goal is reached, the total put in and the balance then; the block also
+  gives the balance a month before, short of the goal, so "after 12 months do I have enough?"
+  is answered from it. No word names it: the model's reading of a goal named with a monthly
+  deposit and no time to reach it by is one ("a laptop, its 45000 birr. i can save 3500 birr a
+  month, bank gives 7% interest per year. how long" was worked as savings that *started* at
+  45,000, and "12.2 months" then "you have enough after 12 months" where the 13th deposit
+  reaches it; round 2 live chat, 2026-12-06). The savings word rule reads no lump sum beside
+  a monthly deposit unless a word says it is already put aside ("I have", "starting with",
+  "already"): such a sum may be the start or the goal, and the model's reading says which.
+- **Paying a loan off sooner** (`extra`): the amount, the yearly rate, the term in months and
+  an extra the user pays each month on top of the payment → the interest saved, the whole
+  payments with the extra (the last one smaller) and the total interest; the block adds the
+  loan's own payment, its interest over the full term and the last payment. The interest is
+  that schedule's to the cent: every whole payment, then the balance left with its month's
+  interest (`floor` in the tree). No word names it: only the model's reading, of an extra the
+  user states ("how much would i actually save w the extra 50" got "roughly $250 to $270"
+  and then a defended "$250" where it is $291.73; jordan#10-11). A reply never picks an
+  extra, a deposit or a price itself and works figures for it (`MONEY_NO_INVENTED_SUM`).
+- **Down payment**: a loan with money down says, beside the loan's own total, what the thing
+  costs in all with the down payment ("Total paid: $8,124.11, including the $2,000.00 down
+  payment" was the loan's total alone; jordan#7).
 
 **One value per slot.** A request is worked only from what it says once, read whole: one
 sum for each input, one rate, one term, one money down, one compounding. Two rates or two
@@ -339,6 +362,14 @@ one value, or none, and "The interest is 6" has no percent), so every turn was `
 and the reply's model did the sums: $542 for 72 months where the loan costs $530.33, and a
 "correction" of $4,563.29 to a wrong $4,550.63.
 
+**Two options compared.** The model's reading gives a value the user compares twice ("compare a
+3yr loan vs 5yr loan on 8k at 8%": `years` 3 and `years` 5); the server works both, says each
+one's results and what the second costs beside the first, and the card shows the first, its
+sliders reaching the other (the reply had worked them itself, $250.73 and $1,732.60 for
+$250.69 and $1,732.67; jordan#155). Options that differ in more than one value, a third
+option, or a value compared that another product would work, work nothing. A reply that
+compares states two payments, so the agreement line (`agreement.py`) is not added to it.
+
 A turn no word rule reads, whose read (`chat.decision.turn_decision`) says it is about the user's
 money (`subject` money), now has a model write the chat's request down (`model_read`,
 `ROUTING.money_read`, `money_read_enabled`, waited on at most `money_read_timeout_seconds`):
@@ -430,7 +461,9 @@ The server appends it after the reply; the model never writes one. JSON, one obj
 }
 ```
 
-- `product` is the product's family: `loan`, `card_payoff`, `savings`, `afford` or `goal`.
+- `product` is the product's family: `loan`, `card_payoff`, `savings`, `afford`, `goal` or
+  `goal_time`. An output the block says but the card does not show (`Output.on_card`) has no
+  readout.
 - `format` is a closed list: `money`, `percent`, `years`, `months`, `number`.
 - Each readout's `tree` is over the control names only. A value that is not finite (a card
   payment that never pays off) shows the readout's `never_key` text, or a dash.
@@ -455,8 +488,8 @@ the raw key. Keys the phone has (a server test, `test_money_label_keys.py`, hold
 | Use | Keys |
 |-----|------|
 | `title_key` | `money.title.mortgage`, `money.title.car`, `money.title.personal`, `money.title.student`, `money.title.loan`, `money.title.card`, `money.title.savings`, `money.title.investing`, `money.title.afford`, `money.title.goal` |
-| control `label_key` | `money.amount`, `money.rate` (a rate said by a shorter period: `money.yearly_rate`), `money.term_years`, `money.term_months`, `money.balance`, `money.apr`, `money.payment`, `money.start`, `money.deposit`, `money.income`, `money.debts`, `money.goal` |
-| readout `label_key` | `money.monthly_payment` (a loan paid otherwise: `money.quarterly_payment`, `money.semiannual_payment`, `money.yearly_payment`, `money.weekly_payment`), `money.total_interest`, `money.total_paid`, `money.months_to_payoff`, `money.final_balance`, `money.total_deposited`, `money.interest_earned`, `money.most_loan`, `money.most_payment`, `money.deposit_needed` |
+| control `label_key` | `money.amount`, `money.rate` (a rate said by a shorter period: `money.yearly_rate`), `money.term_years`, `money.term_months`, `money.balance`, `money.apr`, `money.payment`, `money.start`, `money.deposit`, `money.income`, `money.debts`, `money.goal`, `money.extra_payment` |
+| readout `label_key` | `money.monthly_payment` (a loan paid otherwise: `money.quarterly_payment`, `money.semiannual_payment`, `money.yearly_payment`, `money.weekly_payment`), `money.total_interest`, `money.total_paid`, `money.months_to_payoff`, `money.final_balance`, `money.total_deposited`, `money.interest_earned`, `money.most_loan`, `money.most_payment`, `money.deposit_needed`, `money.months_to_goal`, `money.interest_saved` |
 | readout `never_key` | `money.never` ("Never at this payment") |
 | marker `label_key` | `money.average` ("Avg {{value}} · {{date}}"); with no `as_of` the phone uses `money.average_undated` |
 
@@ -472,7 +505,7 @@ sum, owner 2026-12-02; a currency with no minor unit keeps none). Tapping the ma
 exact value. Where the user left the sliders survives the list recycling the card and is cleared at
 sign-out. Copy and Read aloud leave the card out: the reply's own text states its numbers.
 
-Control names per product: mortgage `amount, rate, years`; car `amount, rate, months`; student `amount, rate, years`; personal `amount, rate, months`; loan `amount, rate, years`; card `balance, apr, payment`; savings and investing `start, deposit, rate, years`; afford `income, debts, rate, years`; goal `goal, start, rate, months`. A car or personal loan's and a goal's term is `months`; every other term is `years`.
+Control names per product: mortgage `amount, rate, years`; car `amount, rate, months`; student `amount, rate, years`; personal `amount, rate, months`; loan `amount, rate, years`; card `balance, apr, payment`; savings and investing `start, deposit, rate, years`; afford `income, debts, rate, years`; goal `goal, start, rate, months`; time to a goal `goal, start, deposit, rate`; a loan paid off sooner `amount, rate, months, extra`. A car or personal loan's and a goal's term is `months`; every other term is `years`.
 
 ## The formula tree
 
@@ -485,7 +518,7 @@ text:
 | name (a control, or `pi`) | `{"v": "rate"}` |
 | `+ - * / ^` | `{"op": "+", "a": [left, right]}` |
 | unary minus | `{"op": "neg", "a": [x]}` |
-| function (`sqrt sin cos tan asin acos atan exp log abs`) | `{"fn": "log", "a": [x]}` |
+| function (`sqrt sin cos tan asin acos atan exp log abs floor`) | `{"fn": "log", "a": [x]}` |
 | condition | `{"op": "if", "a": [{"cmp": ">", "a": [left, right]}, then, else]}` |
 
 `cmp` is one of `> >= < <= ==`. Division by zero, a negative base to a fractional power or a
