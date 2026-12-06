@@ -267,3 +267,38 @@ async def test_a_model_that_failed_this_turn_is_not_asked_after_the_cut() -> Non
     await _reply(ctx, SimpleNamespace(stream_chat_completion=stream_chat_completion), accum=accum)
     assert seen == ["free-chat", "smart-chat"]
     assert accum.reply_text().strip() == _SETTLED
+
+
+@pytest.mark.asyncio
+async def test_the_answer_after_a_retrys_search_is_not_asked_a_third_time(
+    web_search_tool: dict[str, Any],  # noqa: F811 - the fixture
+    denial_check: AsyncMock,  # noqa: F811 - the fixture
+) -> None:
+    """A filter cut the first call; the retry searched; a filter cut the answer too: that
+    cut ends the reply, no third call (review, #2882)."""
+    ctx = _retry_context(tool=web_search_tool)
+    ctx.model, ctx.fallback_models = "gpt-6-luna", ["free-chat"]
+    ctx.reply_tools = [web_search_tool]
+    seen: list[str] = []
+    plays = iter(["cut", "search", "cut", "answer"])
+
+    async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
+        seen.append(kwargs["model_alias"])
+        play = next(plays)
+        if play == "cut":
+            yield _SCRATCH
+            raise ModelUnavailableError.for_alias(kwargs["model_alias"], cause=CONTENT_FILTER)
+        if play == "search":
+            kwargs["tool_calls"].append(_SEARCH_CALL)
+            kwargs["stream_meta"]["finish_reason"] = "tool_calls"
+        else:
+            yield _SETTLED
+        kwargs["stream_meta"]["model_alias"] = kwargs["model_alias"]
+
+    search = AsyncMock(return_value=([_HIT], ["q"]))
+    with (
+        patch("app.modules.web_search.tool.run_cached_search", search),
+        pytest.raises(ModelUnavailableError),
+    ):
+        await _reply(ctx, SimpleNamespace(stream_chat_completion=stream_chat_completion))
+    assert len(seen) == 3, seen

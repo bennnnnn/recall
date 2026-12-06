@@ -424,7 +424,8 @@ async def run_llm_token_stream(
                 break
             # A clean filter for the answer: the old one held nothing, or text taken back.
             scaffold = ReplyFilter(accum, ctx.worked, spare_name=spare)
-            reply_round = _ReplyRound(tools=[], lead=reply_round.lead)
+            # A reply asked again already is asked again no more (review, #2882).
+            reply_round = _ReplyRound(tools=[], lead=reply_round.lead, again=reply_round.again)
         if not accum.was_cancelled and (tail := scaffold.flush()):
             accum.shown.append(tail)
             yield tail
