@@ -309,3 +309,33 @@ def test_a_system_substituted_back_keeps_its_card() -> None:
     )
     assert judged(card, None) == card
     assert judged({**card, "answer": 2}, None) is None
+
+
+# Review of #2895, round 3: a step's value is no answer, and a name is given the value right
+# after it.
+_STEP = _card(
+    "Solve x/2 + 1 = 7/4.",
+    ["3/2", "3/4", "7/2", "1/2"],
+    0,
+    "Subtract 1: x/2 = 3/4, so x = 3/2.",
+)
+_CHAIN = _card(
+    "What is 1/2 × 3/4 + 1/8?",
+    ["1/2", "3/8", "1/8", "5/8"],
+    0,
+    "1/2 × 3/4 = 3/8, then 3/8 + 1/8 = 1/2",
+)
+_SUBSTITUTED = _card(
+    "Solve the system: x + y = 7 and x - y = 3.",
+    ["x = 5, y = 2", "x = 6, y = 1", "x = 4, y = 3", "x = 7, y = 2"],
+    0,
+    "Adding gives 2x = 10, so x = 5. Substitute x = 5 into the first equation: 5 + y = 7, "
+    "so y = 2.",
+)
+
+
+@pytest.mark.parametrize("card", [_STEP, _CHAIN, _SUBSTITUTED], ids=["step", "chain", "subst"])
+def test_the_value_the_working_ends_on_is_its_answer(card: dict[str, Any]) -> None:
+    assert judged(card, None) == card
+    for key in range(1, len(card["options"])):
+        assert judged({**card, "answer": key}, None) is None

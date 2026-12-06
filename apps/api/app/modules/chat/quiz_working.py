@@ -220,17 +220,30 @@ _IN_A_SUM = re.compile(r"(?:[-+*/·×=^(]|\\cdot|\\times)\s*$")
 
 
 def stated_values(working: str) -> list[float]:
-    """The values the working states: each side an equation comes to, read whole ("1/2 +
-    1/4 = 3/4" states 3/4, never its operands 1/2 and 1/4, the usual distractors), and the
-    last value it writes ("so the fraction left is \\frac{4}{6}")."""
+    """The values the working ends on: the side its last equation comes to, read whole ("1/2
+    + 1/4 = 3/4" states 3/4, never its operands, the usual distractors, nor a step's "x/2 =
+    3/4" before "so x = 3/2"), and the last value it writes ("so the fraction left is
+    \\frac{4}{6}")."""
     plain = improper(_UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-"))
-    stated: list[float] = []
-    for side in _RELATION.split(plain)[1:]:
-        value = read_value(_ASSIGNED_END.split(side, maxsplit=1)[0])
-        if value is not None:
-            stated += value.numbers
+    sides = _RELATION.split(plain)
+    last = _given(sides[-1]) if len(sides) > 1 else None
+    stated = list(last.numbers) if last is not None else []
     written = written_values(plain)
     return [*stated, written[-1][0]] if written else stated
+
+
+def _given(after: str) -> Value | None:
+    """The value a relation gives, from the text after its sign: its chain's last side when
+    every side reads as a value ("x = 2 + 3 = 5"), else the value that starts it ("x = 5 into
+    the first equation: 5 + y = 7" gives 5)."""
+    chunk = _ASSIGNED_END.split(after, maxsplit=1)[0]
+    sides = _RELATION.split(chunk)
+    values = [read_value(side) for side in sides]
+    if all(value is not None for value in values):
+        return values[-1]
+    start = sides[0].strip()
+    written = written_values(start)
+    return read_value(written[0][1]) if written and start.startswith(written[0][1]) else None
 
 
 def _last_assigned(working: str, chosen: Value) -> dict[str, float] | None:
@@ -247,8 +260,7 @@ def _last_assigned(working: str, chosen: Value) -> dict[str, float] | None:
         for match in re.finditer(rf"(?<![\w\\]){re.escape(name)}\s*=\s*", plain):
             if _IN_A_SUM.search(plain[: match.start()]):
                 continue  # "x - y = 3" states no y
-            chunk = _ASSIGNED_END.split(plain[match.end() :], maxsplit=1)[0]
-            value = read_value(re.split(r"=|\\approx|≈", chunk)[-1])
+            value = _given(plain[match.end() :])
             if value is not None and len(value.numbers) == 1 and not value.unit:
                 given = value.numbers[0]
         if given is None:
