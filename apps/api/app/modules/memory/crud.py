@@ -18,6 +18,7 @@ from app.gateways import embedding_gateway
 from app.models.orm import Memory
 from app.modules.memory import cache, locks
 from app.modules.memory import repository as memories_repo
+from app.modules.memory.forget_asks import clear_forget_asks
 from app.modules.memory.ops import is_active_memory, normalize_memory_text
 from app.modules.memory.text import embedding_text_hash, strip_memory_as_of
 
@@ -147,11 +148,14 @@ async def delete_memory_document(session: AsyncSession, user_id: UUID, topic: st
 
 async def delete_all_memories(session: AsyncSession, user_id: UUID) -> int:
     async with _write_locked(user_id):
-        return await _commit_hand_delete(
+        removed = await _commit_hand_delete(
             session,
             user_id,
             lambda: memories_repo.delete_all_for_user(session, user_id, commit=False),
         )
+    # Nothing is left to hold back, and no line of theirs is kept past it.
+    await clear_forget_asks(user_id)
+    return removed
 
 
 async def active_fact_texts(session: AsyncSession, user_id: UUID) -> list[str]:

@@ -201,9 +201,15 @@ async def _prepared(
     if lookup is not None and needs_rate:
         average = await _average(request, lookup, stand_in, _PROMPT_WAIT_SECONDS)
     worked = None if request.rates_only else work(request, average.value if average else None)
+    # The other option of a comparison, worked at the same average.
+    versus = None
+    if worked is not None and request.versus is not None:
+        versus = work(request.versus, average.value if average else None)
     shown = card_values(last_reply).get(rate_name(product)) if request.changed else None
     lesson = lays_out_working(text, request, worked)
-    block = money_block(request, worked, average, shown_rate=shown, worked_problem=lesson)
+    block = money_block(
+        request, worked, average, shown_rate=shown, worked_problem=lesson, versus=versus
+    )
     return MoneyTurn(request, worked, block, average, lookup, stand_in)
 
 
@@ -282,7 +288,9 @@ async def finish_money_reply(
         return text
     if turn.standing:
         return text
-    figures = card_figures(text, turn.request, turn.worked) if english and not turn.multi else None
+    # A comparison states two options' payments: neither is a misread of the card's.
+    alone = not turn.multi and turn.request.versus is None
+    figures = card_figures(text, turn.request, turn.worked) if english and alone else None
     if figures is not None and figures.on_top:
         text = f"{figures.line}\n\n{text.lstrip()}"
     figures_line = figures.line if figures is not None and not figures.on_top else None

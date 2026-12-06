@@ -28,6 +28,7 @@ from app.modules.chat.related.related_questions import accepted_questions, follo
 from app.modules.chat.related.repeats import (
     changed_symbol,
     changes_a_kept_symbol,
+    changes_a_kept_unit,
     repeats_earlier,
 )
 
@@ -149,7 +150,7 @@ def test_a_set_keeps_one_of_two_alike_and_none_asked_before() -> None:
         earlier=["Why use Kelvin not Celsius?"],
     )
     assert kept == [
-        "What if it was $-2x + 5 = 0$?",
+        "What if it was -2x + 5 = 0?",
         "Can a negative answer check out in the equation?",
     ]
 
@@ -328,10 +329,64 @@ def test_one_set_varies_each_quantity_once() -> None:
         ],
     )
     assert kept == [
-        "What if $v_0$ was 30 m/s?",
-        "What if $g$ was $1.6\\text{ m/s}^2$?",
+        "What if v₀ was 30 m/s?",
+        "What if g was 1.6 m/s²?",
         "How long does it take to rise?",
     ]
+
+
+def test_one_set_sets_each_unit_once() -> None:
+    """Round 2 (2026-12-06, jordan #86): "What if mass was 23 g?" and "What if mass was 20 g?"
+    were one set: a quantity named in words is no symbol. A what-if naming it another way
+    ("propane") may be another quantity, so it stays."""
+    question = "how many grams of co2 if i burn 22 g of propane"
+    kept = accepted_questions(
+        question,
+        [
+            "What if mass was 23 g?",
+            "What if propane was 11 g?",
+            "What if mass was 20 g?",
+            "Why multiply moles of propane by 3?",
+            "What if oxygen ran out first?",
+        ],
+    )
+    assert kept == [
+        "What if mass was 23 g?",
+        "What if propane was 11 g?",
+        "Why multiply moles of propane by 3?",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (  # under "A car speeds up from 5 m/s to 25 m/s in 4 s"
+            "What if the initial speed was 10 m/s?",
+            "What if the final speed was 30 m/s?",
+        ),
+        (  # under "A $15,000 car loan at 6% for 5 years with 20% down"
+            "What if the rate was 5%?",
+            "What if I put 25% down?",
+        ),
+        (  # under "Two blocks: m_1 = 2 kg and m_2 = 4 kg" (review round 2)
+            "What if m₁ = 4 kg?",
+            "What if m₂ = 8 kg?",
+        ),
+        ("What if v₀ = 30 m/s?", "What if v = 20 m/s?"),
+        # Review round 3: a symbol and words name two quantities.
+        ("What if $v_0$ was 30 m/s?", "What if the final speed was 5 m/s?"),
+        ("What if propane was 11 g?", "What if O₂ was 50 g?"),
+        (
+            "What if the car cost $12,000?",
+            "What if I put $4,000 down?",
+        ),
+    ],
+)
+def test_two_what_ifs_in_one_unit_on_two_named_quantities_both_stay(
+    first: str, second: str
+) -> None:
+    """Review (2026-12-06): one unit is not one quantity; the names in words tell them apart."""
+    assert not changes_a_kept_unit(second, [first])
 
 
 def test_an_explanation_or_an_equation_never_blocks_a_what_if() -> None:
@@ -353,3 +408,33 @@ def test_two_evaluations_of_one_variable_are_two_chips() -> None:
     assert not changes_a_kept_symbol(
         "What is the sum for $n = 10$?", ["What is the sum for $n = 5$?"]
     )
+
+
+@pytest.mark.parametrize(
+    ("candidate", "kept"),
+    [
+        ("What if a₁ = 7?", "What if a₁ = 5?"),
+        ("What if a₁ = 7?", "What if $a_1 = 5$?"),
+        ("What if λ = 600 nm?", "What if λ = 500 nm?"),
+    ],
+)
+def test_a_symbol_written_as_characters_is_changed_once(candidate: str, kept: str) -> None:
+    """Review round 2 (2026-12-06): the chips write a₁ now, and "What if a₁ = 5?" beside
+    "What if a₁ = 7?" (a sequence with a_1 = 2) is the 2026-11-07 repeat again."""
+    assert changes_a_kept_symbol(candidate, [kept])
+
+
+def test_two_equation_what_ifs_in_plain_text_both_stay() -> None:
+    """Review round 3: written bare, "y = 2x - 4" sets no value, so it changes no symbol."""
+    assert accepted_questions(
+        "Find the slope and intercept of y = 3x + 1",
+        [
+            "What if $y = 2x - 4$?",
+            "What if $y = -x + 1$?",
+            "Why is the slope 3 here?",
+        ],
+    ) == ["What if y = 2x - 4?", "What if y = -x + 1?", "Why is the slope 3 here?"]
+
+
+def test_a_what_if_naming_nothing_repeats_the_one_before() -> None:
+    assert changes_a_kept_unit("What if it was 10 m/s?", ["What if v₀ = 30 m/s?"])

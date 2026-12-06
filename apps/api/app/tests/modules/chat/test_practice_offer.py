@@ -413,3 +413,55 @@ def test_the_offer_comes_back_once_the_cards_are_four_replies_back() -> None:
 
     assert offer_practice(with_card_back(3)) == _ANSWER
     assert offer_practice(with_card_back(4)).rstrip().endswith(OFFERS["en"])
+
+
+_DYDX = "**Answer**\n\n```answer\nverified: true\n- \\frac{x}{y}\n```"
+_NACL = "**Answer**\n\n```answer\nverified: true\nm(\\mathrm{NaCl}) = 146.1\\,\\mathrm{g}\n```"
+_PH = "**Answer**\n\n```answer\nverified: true\n\\mathrm{pH} = 2.00\n```"
+_WEAK = "**Answer**\n\n```answer\nverified: false\n\\mathrm{pH} \\approx 3.37\n```"
+
+
+@pytest.mark.parametrize(
+    ("rows", "line", "reply"),
+    [
+        # jordan#25-27: "no im good. thx calc bot", then the next worked answer offered again.
+        (
+            [
+                _row("user", "last one: find dy/dx if x^2 + y^2 = 25"),
+                _row("assistant", with_practice_offer(_DYDX, "en")),
+                _row("user", "no im good. thx calc bot"),
+                _row("assistant", "Anytime! Good luck with the rest of your homework."),
+            ],
+            "wait actually chem quick. how many grams in 2.5 moles of NaCl",
+            _NACL,
+        ),
+        # jordan#128-129: the offer left untaken, a question on about the same problem got
+        # it again under its answer.
+        (
+            [
+                _row("user", "perfect. quick chem q, whats the ph of 0.01 M HCl"),
+                _row("assistant", with_practice_offer(_PH, "en")),
+            ],
+            "What if the acid was weak instead?",
+            _WEAK,
+        ),
+    ],
+)
+def test_no_second_offer_while_one_is_recent(rows: list[Any], line: str, reply: str) -> None:
+    """Round-2 chat test (2026-12-06): one offer stands until it is taken, turned down or
+    three replies old; the next worked answers end on their own answer."""
+    state = _state(reply, instant=reply, verified=object(), line=line)
+    state.ctx.recent_messages = rows
+    assert offer_practice(state) == reply
+
+
+def test_the_offer_comes_back_once_the_last_one_is_four_replies_back() -> None:
+    def with_offer_back(replies_back: int) -> Any:
+        rows = [_row("assistant", with_practice_offer(_PH, "en"))]
+        rows += [_row("assistant", "Sure.")] * (replies_back - 1)
+        state = _state(_ANSWER, instant=_ANSWER, verified=object())
+        state.ctx.recent_messages = rows
+        return state
+
+    assert offer_practice(with_offer_back(3)) == _ANSWER
+    assert offer_practice(with_offer_back(4)).rstrip().endswith(OFFERS["en"])

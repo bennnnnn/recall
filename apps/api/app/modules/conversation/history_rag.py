@@ -527,10 +527,13 @@ async def forget_snippets_near(
 
 
 async def forget_snippets_naming(
-    session: AsyncSession, user_id: UUID, names: list[str], *, role: str
+    session: AsyncSession, user_id: UUID, names: list[str], *, role: str, whole_words: bool = False
 ) -> None:
-    """Drop the user's ``role`` snippets that name every one of ``names``; no commit."""
-    await chunks_repo.delete_mentioning_all(session, user_id, names, role=role)
+    """Drop the user's ``role`` snippets that name every one of ``names`` (each as whole
+    words with ``whole_words``); no commit."""
+    await chunks_repo.delete_mentioning_all(
+        session, user_id, names, role=role, whole_words=whole_words
+    )
 
 
 async def forget_message_snippets(

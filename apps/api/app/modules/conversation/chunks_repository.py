@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -158,13 +159,27 @@ async def delete_mentioning_all(
     names: list[str],
     *,
     role: str,
+    whole_words: bool = False,
 ) -> None:
-    """Drop the user's ``role`` chunks whose text names every one of ``names``; no commit."""
+    """Drop the user's ``role`` chunks whose text names every one of ``names``; no commit.
+    ``whole_words``: each name only as whole words, its case kept ("React", never
+    "reaction")."""
     if not names:
         return
     filters = [MessageChunk.user_id == user_id, MessageChunk.role == role]
-    filters.extend(MessageChunk.text.icontains(name, autoescape=True) for name in names)
+    if whole_words:
+        filters.extend(MessageChunk.text.regexp_match(_whole(name)) for name in names)
+    else:
+        filters.extend(MessageChunk.text.icontains(name, autoescape=True) for name in names)
     await session.execute(delete(MessageChunk).where(*filters))
+
+
+def _whole(name: str) -> str:
+    """``name`` as a whole word, its case kept: a word edge only beside a word character
+    ("C++" ends on "+", which no edge follows), and "python" in prose is not "Python"."""
+    start = r"\m" if name[:1].isalnum() or name[:1] == "_" else ""
+    end = r"\M" if name[-1:].isalnum() or name[-1:] == "_" else ""
+    return f"{start}{re.escape(name)}{end}"
 
 
 async def delete_of_messages(session: AsyncSession, user_id: UUID, message_ids: list[UUID]) -> None:

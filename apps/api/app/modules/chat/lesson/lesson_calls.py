@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator, model
 
 from app.gateways.structured_completion import complete_structured
 from app.models.routing_lanes import ROUTING
-from app.modules.chat.prompt_constants.practice import QUIZ_OPTIONS_BARE
+from app.modules.chat.prompt_constants.practice import PRACTICE_NOT_THE_EXAMPLE, QUIZ_OPTIONS_BARE
 from app.modules.chat.quiz_cards import PracticeCard
 from app.modules.chat.transport.stream_status import announced_if_slow
 
@@ -71,7 +71,9 @@ class LessonPractice(BaseModel):
 _PRACTICE_SYSTEM = (
     "You write the practice card that ends a lesson. Read the lesson and write ONE "
     "multiple-choice question that checks its key idea, in the language the lesson is "
-    "written in. If the lesson ends by asking the learner a practice question or exercise, "
+    "written in, "
+    + PRACTICE_NOT_THE_EXAMPLE
+    + ". If the lesson ends by asking the learner a practice question or exercise, "
     "turn that one into the card. For code, prefer 'What will this code print?' or 'What "
     "should it return?', with the code it needs in `code` (lines joined with \\n) and never "
     "repeated in the question; otherwise `code` is empty. Give 3 or 4 short options; make "

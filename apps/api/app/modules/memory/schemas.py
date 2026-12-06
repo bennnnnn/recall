@@ -175,6 +175,10 @@ class MemoryFactOp(BaseModel):
     about: str | None = None
     # The one thing a single-valued fact sets ("home", "job"): a newer one replaces it.
     slot: str | None = None
+    # The quoted line asks to keep this fact, in any language ("guárdalo", "ricordati che"): as
+    # the user's "remember …" (``pass_writes``). Set only by the server's two reads of the
+    # line (``pass_reads``), never by the model's own word.
+    remember: bool = False
 
     @model_validator(mode="before")
     @classmethod
@@ -191,6 +195,7 @@ class MemoryFactOp(BaseModel):
                 "about": fact_about(data.get("about")),
                 "slot": memory_slot(data.get("slot")),
                 "quote": _quote(data.get("quote")),
+                "remember": False,
                 **_text_with_its_weekday(data.get("text"), data.get("quote")),
             }
         return data

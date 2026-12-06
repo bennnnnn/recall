@@ -27,9 +27,13 @@ logger = logging.getLogger(__name__)
 FILTER_CODES = frozenset({"data_inspection_failed", "content_policy_violation", "content_filter"})
 # The body fields (top level, or under ``metadata``) a code may sit in.
 _CODE_FIELDS = ("code", "type", "error_type", "provider_code", "provider_error_code")
-# Only when no structured code names a filter.
+# Only when no structured code names a filter. OpenAI's own, through OpenRouter, comes as an
+# ``invalid_request`` 400, partway through a stream too: "Invalid prompt: your prompt was
+# flagged as potentially violating our usage policy" (gpt-6-luna, 2026-12-05, cut where
+# the reply had begun writing out its own scratch work).
 _FILTER_TEXT = re.compile(
-    r"data_inspection_failed|content_policy_violation|may contain inappropriate content",
+    r"data_inspection_failed|content_policy_violation|may contain inappropriate content"
+    r"|flagged as potentially violating our usage policy",
     re.IGNORECASE,
 )
 # How far down an exception's ``__cause__`` chain it is read.

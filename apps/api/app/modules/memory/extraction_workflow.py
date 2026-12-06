@@ -24,6 +24,7 @@ from app.modules.memory.extract_backlog import (
 )
 from app.modules.memory.fact_quality import FactView
 from app.modules.memory.facts import without_unasked_private
+from app.modules.memory.forget_asks import forget_asks, note_forget_ask, retire_forget_ask
 from app.modules.memory.lasting_facts import screen_writes
 from app.modules.memory.locks import (
     acquire_memory_write_lock,
@@ -31,6 +32,13 @@ from app.modules.memory.locks import (
     release_memory_write_lock,
     stop_keeping,
     unless_user_waits,
+)
+from app.modules.memory.pass_reads import (
+    ForgetChanges,
+    Restated,
+    forget_changes,
+    settled_ops,
+    without_restated,
 )
 from app.modules.memory.pass_writes import (
     Asks,
@@ -40,13 +48,14 @@ from app.modules.memory.pass_writes import (
     told_as_story,
     without_reset_requests,
 )
-from app.modules.memory.schemas import MemoryFactUpdateResult
+from app.modules.memory.schemas import MemoryFactOp, MemoryFactUpdateResult
 from app.modules.memory.slots import answered_slot
 from app.modules.memory.switch import memory_switch_on, sensitive_memory_on
 from app.modules.memory.text import is_memory_candidate
 from app.modules.memory.topics import (
     fact_topic,
 )
+from app.modules.memory.writes_repository import MemoryFactWrite
 from app.repositories import users as users_repo
 
 logger = logging.getLogger(__name__)
@@ -95,6 +104,8 @@ async def _snapshot(
     private_ok = all_to_model or sensitive_memory_on(user)
     shown = existing if private_ok else without_unasked_private(existing)
     return MemorySnapshot(
+        # Read with the facts: only lines the model sees need what it must not learn back.
+        forgotten=await forget_asks(user.id) if facts else (),
         memory_enabled=True,
         include_sensitive=sensitive_memory_on(user),
         existing_facts={memory.id: memory.text for memory in existing},
@@ -249,6 +260,22 @@ async def _locked_pass(
         # Gave way to a forget: nothing written, the cursor where it was.
         return outcome
     ops = told_as_story(result) if result is not None else []
+    # A stray delete gone, a plan's finance label settled, and a private fact kept when its
+    # line asks to keep it in any language (``pass_reads``). A forget waiting stops it.
+    finished, settled = await unless_user_waits(
+        user_id,
+        settled_ops(
+            settings,
+            ops,
+            sources=read.read.sources,
+            include_sensitive=read.snapshot.include_sensitive,
+            explicit_remember=asks.remember,
+        ),
+        after_seconds=settings.memory_pass_yield_seconds,
+    )
+    if not finished or settled is None:
+        return "skipped_lock"
+    ops = settled
     writes, skipped = compose_writes(
         read.snapshot,
         read.lines,
@@ -265,13 +292,17 @@ async def _locked_pass(
     # the account keeps out (``lasting_facts``). A forget waiting on the lock stops it too.
     finished, screened_writes = await unless_user_waits(
         user_id,
-        screen_writes(settings, writes, include_sensitive=read.snapshot.include_sensitive),
+        _screened(settings, writes, read),
         after_seconds=settings.memory_pass_yield_seconds,
     )
     if not finished or screened_writes is None:
         return "skipped_lock"
-    writes, screened = screened_writes
+    restated, screened = screened_writes
+    writes = restated.kept
     skipped += screened
+    changes = (
+        None if from_history else await _forget_changes(settings, user_id, ops, restated.news, read)
+    )
     if writes:
         await apply_memory_facts(
             settings,
@@ -289,9 +320,53 @@ async def _locked_pass(
         )
     else:
         logger.info("memory_extract_yield user_id=%s applied=0 skipped=empty", user_id)
+    if changes is not None:
+        await _hold_forgets(user_id, changes)
     if advance:
         await _stamp(user_id, chat_id, read.cursor)
     return outcome
+
+
+async def _forget_changes(
+    settings: Settings,
+    user_id: UUID,
+    ops: list[MemoryFactOp],
+    news: list[MemoryFactWrite],
+    read: _PassInput,
+) -> ForgetChanges | None:
+    """A forget the rules did not read, that the model's delete did, holds from now on;
+    one whose subject the user told again as news holds no more. A forget waiting on the
+    lock stops these reads (None), and the writes still go."""
+    _, changes = await unless_user_waits(
+        user_id,
+        forget_changes(
+            settings, ops, news, forgotten=read.snapshot.forgotten, sources=read.read.sources
+        ),
+        after_seconds=settings.memory_pass_yield_seconds,
+    )
+    return changes
+
+
+async def _hold_forgets(user_id: UUID, changes: ForgetChanges) -> None:
+    """Start and end the holds a pass found (``forget_asks``), after its writes."""
+    for line in changes.retired:
+        await retire_forget_ask(user_id, line)
+    for line in changes.noted:
+        await note_forget_ask(user_id, line)
+
+
+async def _screened(
+    settings: Settings, writes: list[MemoryFactWrite], read: _PassInput
+) -> tuple[Restated, int]:
+    """The writes each fact's own sentence keeps (``lasting_facts``), without a passing
+    restatement of what the user asked to forget (``pass_reads``); how many went."""
+    kept, screened = await screen_writes(
+        settings, writes, include_sensitive=read.snapshot.include_sensitive
+    )
+    restated = await without_restated(
+        settings, kept, forgotten=read.snapshot.forgotten, sources=read.read.sources
+    )
+    return restated, screened + restated.gone
 
 
 def _small_talk(lines: str, asks: Asks) -> bool:
@@ -352,6 +427,7 @@ async def _ask_model(
             # An earlier chat's "next Friday" was said on another day: no date places it.
             today=None if from_history else memory_llm.local_today(read.snapshot.user_timezone),
             week=None if from_history else memory_llm.local_week(read.snapshot.user_timezone),
+            forgotten=read.snapshot.forgotten,
         ),
         after_seconds=settings.memory_pass_yield_seconds,
     )

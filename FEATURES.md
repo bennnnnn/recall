@@ -751,7 +751,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   number next to its own label, all on the same side; a histogram's whole list, in order), and
   the server writes the chart in one of the contract's shapes, in the place of the model's own.
   Finalize waits for it at most 2 s (`chart_wait_seconds`). A reading that adds, drops, changes
-  or mis-pairs a number draws nothing; a pie the server draws leaves out the categories at 0,
+  or mis-pairs a number draws nothing, with one sum the server's own: a bar or pie category
+  the user gives the rest of a total to ("I make 640 a month: food 160, phone 45, the rest to
+  savings") is the total the read names, less every category (one rest; the total written in
+  the message, taken by no category, not beside the rest's own category, every other number
+  left a year; parts and total all amounts or all percentages; a model chart's own sum is
+  never drawn); a pie the server draws leaves out the categories at 0,
   which have no slice, and draws none for a negative one. A model chart taken out with none in
   its place takes its caption with it: the last sentence of the prose line just before it,
   when that sentence names a chart (bold or italic too). A heading, list item, table row,
@@ -918,7 +923,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   using), and nothing new is saved from the line. Only the user's own thing, said to last,
   counts: "stop mentioning sources in your answers" asks for a style, and "Draft a reply to my
   landlord. Never mention my kids." shapes the draft; one that names nothing saved only leaves
-  the thing out of the replies and cuts no earlier line off (review, #2866). "Forget
+  the thing out of the replies and cuts no earlier line off (review, #2866). A forget holds:
+  the line is kept (Redis, the newest 20, 400 days; `modules/memory/forget_asks.py`, a private
+  matter's line never shown to a reply), so a later memory pass does not learn the thing back
+  from a passing mention (two reads call it a restatement; one the user states as news, or
+  asks to keep, is saved and ends the hold), and a past-chat block tells the reply to leave it
+  out. A deleted fact's past-chat snippets go, and so do the replies that name it by two of
+  its whole names (`modules/memory/erase.py`). "Forget
   everything you know about me" and "stop remembering things about me" get a one-line reply
   pointing to Settings → Memory: chat changes no setting but the theme. A forget is done
   before the reply (`modules/memory/chat_command.py`: the memory model names the facts, the

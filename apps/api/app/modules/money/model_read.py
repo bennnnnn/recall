@@ -36,6 +36,7 @@ ProductKey = Literal[
     "investing",
     "afford",
     "goal",
+    "goal_time",
     "none",
 ]
 ValueName = Literal[
@@ -55,6 +56,7 @@ ValueName = Literal[
     "monthly_income",
     "debts",
     "goal",
+    "extra",
 ]
 _PRODUCTS: tuple[str, ...] = get_args(ProductKey)
 _NAMES: tuple[str, ...] = get_args(ValueName)
@@ -69,16 +71,18 @@ _REPLY_CHARS = 500
 PROMPT = (
     "You read a chat for an app that works out the user's own money: loans (a mortgage, a "
     "car, a student, a personal or any other loan), paying off a credit card, savings or "
-    "investments growing, a sum to save by a time, and how big a mortgage an income can "
-    "afford. Read the user's "
+    "investments growing, a sum to save by a time or how long saving takes to reach it, "
+    "paying extra on a loan, and how big a mortgage an income can afford. Read the user's "
     "last message against the chat before it and write down, as JSON, the money request "
     "it makes as the request stands now.\n"
     "\n"
     "calculate: true when the last message asks for a figure worked out from amounts (a "
     "monthly payment, a total, the interest, how long to pay off, what savings grow to, "
-    "what mortgage or home they can afford, what to put away each month to reach a sum), "
+    "what mortgage or home they can afford, what to put away each month to reach a sum, how "
+    "long a monthly saving takes to reach a sum, what paying extra each month saves), "
     "or gives or changes a value of a figure an "
-    "earlier message asked for (a rate, a term, a down payment, a price), or asks why the "
+    "earlier message asked for (a rate, a term, a down payment, a price, a deposit; also "
+    'asked as "can I put 800 instead?"), or asks why the '
     "app's calculator was not used for one. false for advice and opinions (whether a salary "
     "is good, whether to buy something, how much to spend or save), how loans or interest "
     "work, today's rates in general, a fact about the user's money with no figure asked, "
@@ -86,17 +90,24 @@ PROMPT = (
     "product: mortgage (a home), car, student, personal, loan (any other loan), card (a "
     "credit card balance), savings, investing, afford (the user asks what mortgage or home "
     "price their income allows), goal (the user names a sum to have by a time and asks what "
-    "to put away each month; saving up to buy something, a car or a trip, is a goal, never "
-    "a loan; a monthly deposit given is savings), or none.\n"
+    "to put away each month), goal_time (the user names a sum to have and what they put away "
+    "each month, and asks how long it takes or whether they have it by a time); saving up to "
+    "buy something, a car or a trip, is a goal or goal_time, never a loan; a monthly deposit "
+    "with no sum to reach is savings; or none.\n"
     "used: true only when the car bought is used (pre-owned, second-hand).\n"
     "plain: false when the request is not a fixed yearly rate with equal monthly payments "
     "or deposits (interest-only, a balloon, a deferment, simple interest, weekly or yearly "
-    "payments, a rate per month), or when the last message compares options (two rates, "
-    "two terms, two prices); otherwise true.\n"
+    "payments, a rate per month), or when the last message compares options that differ in "
+    "more than one value; otherwise true. Two options that differ in one value (two terms, "
+    "two rates, two amounts, two deposits) are plain: give that name twice, once for each "
+    "option, in the order the user said them.\n"
     "values: each value the request uses, from anywhere in the chat, the latest one when "
-    "the user changed it, one entry per name: name, value (a plain number: 40k is 40000, "
+    "the user changed it, one entry per name (two for a value compared): name, value (a "
+    "plain number: 40k is 40000, "
     "6% is 6), quote (the user's own words that state it, copied exactly from their "
-    "message), from (user). Only an amount an assistant reply proposed, which the user "
+    "message), from (user; a sum a reply first named that the user's own message names "
+    'again, "the extra 50", is the user\'s). Only an amount an assistant reply proposed, '
+    "which the user "
     "asked it to choose or went on with, is quoted from that reply, with from assistant; "
     "never take a rate or a term from a reply. Names:\n"
     "- price: what the thing bought costs; down: money put down, as a sum; down_percent: "
@@ -106,10 +117,15 @@ PROMPT = (
     "- years or months: the term, in the unit the user said it in\n"
     "- balance, apr, payment: a credit card's balance, its APR and the monthly payment "
     "toward it\n"
-    "- start, deposit: savings' starting amount and monthly deposit\n"
+    "- start, deposit: savings' starting amount (money already put aside, never the price "
+    "of what they save for) and monthly deposit\n"
+    "- extra: a sum paid each month on top of a loan's payment, only when a user's message "
+    'states it ("the extra 50", "if I pay $100 more a month")\n'
     "- for goal: goal (the sum to have), start (what is already put aside), and the time "
     'to save it in as years or months; a deadline said as a month ("by August", "by '
     'June 2027") is the months from this month to that one, quoted as said\n'
+    "- for goal_time: goal (the sum to have, the price of what they save for), start, "
+    "deposit (what they put away each month), and no term\n"
     "- for afford only: income (gross income a year) or monthly_income (a month's); "
     "debts (monthly payments on other debts, 0 when they say they have none); price (a "
     "home they ask about)\n"
@@ -122,7 +138,12 @@ PROMPT = (
     'months, what\'s the payment?" -> {"calculate": true, "product": "car", "used": false, '
     '"plain": true, "values": [{"name": "price", "value": 30000, "quote": "30k", "from": '
     '"user"}, {"name": "rate", "value": 5, "quote": "rate is 5", "from": "user"}, {"name": '
-    '"months", "value": 48, "quote": "48 months", "from": "user"}]}'
+    '"months", "value": 48, "quote": "48 months", "from": "user"}]}\n'
+    'Example: "User (last): compare a 3yr vs 5yr loan on 8k at 8%" -> {"calculate": true, '
+    '"product": "loan", "used": false, "plain": true, "values": [{"name": "amount", "value": '
+    '8000, "quote": "8k", "from": "user"}, {"name": "rate", "value": 8, "quote": "8%", '
+    '"from": "user"}, {"name": "years", "value": 3, "quote": "3yr", "from": "user"}, '
+    '{"name": "years", "value": 5, "quote": "5yr", "from": "user"}]}'
 )
 
 

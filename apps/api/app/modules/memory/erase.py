@@ -13,8 +13,8 @@ The snippets go by what the fact was read from: the message it came from
 the user said them again. Similarity alone missed them: recall reads a snippet from 0.30
 against the question, and the purge took only those 0.5 from the fact, so "I'm allergic
 to peanuts, any snack ideas?" stayed and brought a deleted allergy back (pre-launch review
-H5). The fact's names and its vector still catch a restatement in other words, a reply's
-"Noted, no peanuts" among them.
+H5). The fact's names, in any line, and its vector still catch a restatement in other words,
+a reply's "Noted, no peanuts" among them.
 """
 
 from __future__ import annotations
@@ -68,6 +68,9 @@ async def delete_fact_rows(
     return ids
 
 
+_REPLY_NAMES_MIN = 2
+
+
 async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterable[Memory]) -> None:
     """Drop past-chat snippets that state these facts, so recall cannot bring them back."""
     facts = list(facts)
@@ -83,9 +86,17 @@ async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterabl
         )
         names = fact_names(str(getattr(fact, "text", "") or ""))
         if names:
-            # The user's own words that name all of it; an assistant line repeating
-            # it is caught by the vector above.
+            # Any line that names all of it: the user's own, and the assistant's restating
+            # it. "Here's everything I have on you: … Job: Sip & Grind in Pilsen" is too long
+            # to sit near the fact, and brought a deleted job back as "I can also see from
+            # your earlier chats" (live chat round 2, 2026-12-06, jordan#152).
             await chat_history_rag.forget_snippets_naming(session, user_id, names, role="user")
+            if len(names) >= _REPLY_NAMES_MIN:
+                # A reply only by two names or more, each a whole word: one short name
+                # ("React") would take every reply that says "reaction" (review of #2876).
+                await chat_history_rag.forget_snippets_naming(
+                    session, user_id, names, role="assistant", whole_words=True
+                )
 
 
 def said_words(quote: str | None) -> str | None:

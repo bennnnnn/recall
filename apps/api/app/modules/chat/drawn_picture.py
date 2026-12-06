@@ -62,7 +62,8 @@ def read_asks(decision: TurnDecision | None, stand_in: StandIn) -> bool:
     """Whether the turn's read says the message asks for exactly this picture: a real photo
     to look up, or an imagined picture to paint. The one decider of either (owner,
     2026-11-22): the words only say whether a message could ask for a picture at all
-    (``images.intent``). After the app painted a picture for "No you displayed an image",
+    (``images.intent``), and a painting asked in words they miss is painted beside the
+    reply (``chat.painted_ask``). After the app painted a picture for "No you displayed an image",
     a picture each came for "You keep generating an image", "did i ask about an image?"
     and "Man this is so bad", decided by word rules before any model read them. A turn
     whose read has no answer gets neither: a missed picture is far better than one nobody

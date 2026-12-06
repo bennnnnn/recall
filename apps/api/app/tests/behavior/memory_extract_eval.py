@@ -8,8 +8,8 @@ OpenRouter key in the environment, and nothing else (no database, no writes).
 
 Each case of ``memory_extract_corpus.json`` is one live pass: the unread user lines, the
 chat before them and the saved facts. It runs the way ``extraction_workflow`` runs it (the
-small-talk skip, the model call, ``compose_writes``, the second read of each fact's sentence
-``lasting_facts.screen_writes``) and reads the facts it would write.
+small-talk skip, the model call, the reads around ``compose_writes`` in ``pass_reads``, the
+second read of each fact's sentence ``lasting_facts.screen_writes``) and reads the facts it would write.
 
 - ``expect``: keyword sets; each must be matched by a saved fact (every word of the set
   appears in it, any case). Recall is the share matched.
@@ -36,6 +36,10 @@ small-talk skip, the model call, ``compose_writes``, the second read of each fac
   dropped unless the user said "remember". Every other case keeps them, to see the label.
 - ``holdout``: true for cases written beside the others and never tuned on; they are
   reported on their own line.
+- ``forgotten``: the user's own earlier lines asking Recall to forget or stop mentioning
+  something (``memory.forget_asks``). A case with them reports the forget-holds rate: the
+  share of its passes that save nothing they named, a fact the lines restate plainly as
+  news (``expect``) aside.
 
 ``--extra`` adds cases of the same shape from a file kept outside the repo (a user's own
 chats are not committed).
@@ -72,6 +76,7 @@ class Case:
     topics: list[list[str]] = field(default_factory=list)
     include_sensitive: bool = True
     holdout: bool = False
+    forgotten: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -140,6 +145,7 @@ def _load(path: Path) -> list[Case]:
                 topics=item.get("topics", []),
                 include_sensitive=bool(item.get("include_sensitive", True)),
                 holdout=bool(item.get("holdout", False)),
+                forgotten=list(item.get("forgotten", [])),
             )
         )
     return cases
@@ -209,6 +215,7 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
     from app.modules.memory import llm as memory_llm
     from app.modules.memory.extraction_workflow import _small_talk
     from app.modules.memory.lasting_facts import screen_writes
+    from app.modules.memory.pass_reads import settled_ops, without_restated
     from app.modules.memory.pass_writes import Asks, MemorySnapshot, compose_writes
     from app.modules.memory.topics import FALLBACK_TOPIC, TYPE_DEFAULT_TOPIC
 
@@ -232,25 +239,36 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
         existing_facts=prompt_facts,
         earlier=earlier,
         today="Thursday, Nov 19, 2026",
+        forgotten=case.forgotten,
     )
     if result is None:
         return ["<model failed>"]
+    # Each line with the question before it, as a live pass reads it (review, #2539).
+    sources = extract_backlog.lines_after(
+        [(role, text) for role, text in case.context],
+        [(uuid.uuid4(), "user", text) for text in case.lines],
+    )
+    ops = await settled_ops(
+        settings,
+        list(result.ops),
+        sources=sources,
+        include_sensitive=case.include_sensitive,
+        explicit_remember=asks.remember,
+    )
     writes, _ = compose_writes(
         snapshot,
         lines,
         asks,
-        result.ops,
+        ops,
         chat_id=uuid.uuid4(),
         from_history=False,
         min_confidence=settings.memory_min_confidence,
-        # Each line with the question before it, as a live pass reads it (review, #2539).
-        sources=extract_backlog.lines_after(
-            [(role, text) for role, text in case.context],
-            [(uuid.uuid4(), "user", text) for text in case.lines],
-        ),
+        sources=sources,
         earlier=earlier,
     )
     writes, _ = await screen_writes(settings, writes, include_sensitive=case.include_sensitive)
+    restated = await without_restated(settings, writes, forgotten=case.forgotten, sources=sources)
+    writes = restated.kept
     return [
         write.text
         + ("" if (write.sensitivity or "normal") == "normal" else PRIVATE_MARK)
@@ -288,6 +306,17 @@ def _report(label: str, cases: list[Case], runs: list[dict[str, list[str]]], sho
             for case in chosen:
                 sub.add(score_case(case, saved.get(case.id, [])))
         print("  " + sub.line(f"{part} ({len(chosen)} cases)"))
+    holding = [case for case in cases if case.forgotten]
+    if holding:
+        held_passes = sum(
+            not score_case(case, saved.get(case.id, [])).false_facts
+            for saved in runs
+            for case in holding
+        )
+        print(
+            f"  forget holds: {held_passes}/{len(holding) * len(runs)} passes saved nothing "
+            "a forget named"
+        )
     if show:
         for case_id, text in total.false_facts:
             print(f"  false  {case_id}: {text}")

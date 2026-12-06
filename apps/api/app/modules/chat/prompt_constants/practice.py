@@ -154,3 +154,13 @@ def practice_asked_notes(cards: Sequence[str]) -> list[str]:
         "question about one, is answered in prose with no card of its own, unless a lesson's "
         "contract beside this message asks for one:\n" + listed
     ]
+
+
+# Kebede #35 (round-2 chat test, 2026-12-06): "the harder stuff like inclined plane" got the
+# lesson's own worked example with 4 kg for 5 kg, its answer the same. Said by the lesson's
+# rules and by the card written in its place when the reply leaves it out.
+PRACTICE_NOT_THE_EXAMPLE = (
+    "never the worked example again with other numbers: the question takes a step the "
+    "example did not show (another unknown, another case), harder when the learner asked "
+    "for harder"
+)

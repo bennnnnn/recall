@@ -211,14 +211,20 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a greeting answered as a friend texts back, never with an offer of help
 # (LIGHTWEIGHT_REPLY_HINT; owner's chat, 2026-12-06), and a short answer keeping the old line
 # (LIGHTWEIGHT_ANSWER_HINT; review of #2865).
+# then each saved preference listed in "what do you know about me", the app's own settings
+# not facts (BROAD_SELF_ANSWER_HINT; live chat round 2, jordan#152, 2026-12-06),
 # then a problem to try in the conversation's language, which a "yes" keeps (FOLLOW_NOTES
 # "practice"; sofia#150, 2026-12-06).
+# then the notes beside a picture the read asks for, painted in any language, or not today
+# (PAINTING_UNDER_WAY_NOTE, PAINTING_NOT_NOW_NOTE; sofia#127, 2026-12-06).
+# then a lesson's practice card never its worked example again with other numbers, in the
+# lesson's rules and the card written in its place (PRACTICE_NOT_THE_EXAMPLE; kebede#35, 2026-12-06).
 # then a learner's answer graded on the facts: whether it is the card's keyed option, its
 # letter, and no slip they did not write (KEY_STANDS, THEIR_SLIPS_ONLY, NAMED_OPTION; the
 # round-2 live chat, 2026-12-05), and a card whose working reaches no option (review of #2877).
-_RULES = 261
-_RULE_GRAMS = 21243
-_RULE_GRAMS_SHA = "37df5116aa722973"
+_RULES = 264
+_RULE_GRAMS = 21383
+_RULE_GRAMS_SHA = "0d70ebf9fcb21574"
 
 
 def _rules() -> list[str]:
