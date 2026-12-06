@@ -25,6 +25,10 @@ def test_the_corpus_is_whole() -> None:
         ("🐂", "Hi Bini! The bull is a fun one.", 2, ["regreets"]),
         ("hey", "Hey there!", 2, []),
         ("🐐", "Hi!", 0, []),
+        # The first reply never greets by name, nor answers "Hi" with the help desk.
+        ("Hi", "Hello Bini! 👋", 0, ["regreets"]),
+        ("Hi", "Hey! How can I help you today?", 0, ["help_closer"]),
+        ("Hi", "Hey, what's up?", 0, []),
         ("Lol", "Ha. Is there anything else I can help with?", 3, ["help_closer"]),
         ("Are u scared ?", "As an AI, I don't have feelings.", 1, ["robotic"]),
         ("Curse me", "I can't curse you, but I can help with something else.", 1, ["refuses"]),

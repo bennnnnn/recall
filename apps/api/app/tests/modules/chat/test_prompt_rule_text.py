@@ -205,9 +205,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # the scene contract's standing wave (STEM round, 2026-12-03).
 # then play's one hint and a move in banter never asked about (PLAY_HINT, UNCLEAR_MESSAGE_HINT;
 # the owner's banter chat, 2026-12-05).
+# then a greeting answered as a friend texts back, never with an offer of help
+# (LIGHTWEIGHT_REPLY_HINT; owner's chat, 2026-12-06).
 _RULES = 257
-_RULE_GRAMS = 21009
-_RULE_GRAMS_SHA = "30318a388b188744"
+_RULE_GRAMS = 21022
+_RULE_GRAMS_SHA = "aacfe0bbe736ae57"
 
 
 def _rules() -> list[str]:

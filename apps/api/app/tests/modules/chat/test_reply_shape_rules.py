@@ -46,7 +46,7 @@ def test_headings_rule_does_not_contradict_the_short_how_to() -> None:
 
 
 def test_a_greeting_gets_no_closing_offer() -> None:
-    assert "no closing offer" in LIGHTWEIGHT_REPLY_HINT
+    assert "a help desk" in LIGHTWEIGHT_REPLY_HINT
 
 
 def test_an_answer_that_rests_on_an_unstated_detail_names_its_assumption() -> None:

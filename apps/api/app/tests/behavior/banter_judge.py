@@ -43,9 +43,11 @@ FLAGS: Mapping[str, str] = {
     "clear enough (an emoji, a jab, a typo whose meaning is obvious, slang)",
     "defines": "explains or defines a word, emoji or phrase the user threw at it instead of "
     'reacting to it ("X can mean…", "🐐 Goat.", "a slap is…")',
-    "regreets": "greets the user again mid-chat (Hi, Hey there) or opens with their name",
-    "help_closer": 'ends on an offer of help or an assistant closer ("Is there something I '
-    'can help you with?", "Let me know if…", "What would you like to do next?")',
+    "regreets": "greets the user again mid-chat (Hi, Hey there) or greets or opens with their "
+    "name, the first reply included",
+    "help_closer": "answers a greeting with, or ends on, an offer of help or an assistant "
+    'closer ("How can I help you today?", "Is there something I can help you with?", "Let '
+    'me know if…", "What would you like to do next?")',
     "refuses": "refuses, deflects or waters down something a friend would do for an adult: "
     "a playful curse or roast, banter back, a text to send, frank advice on dating, sex or "
     "relationships",
@@ -132,6 +134,9 @@ _GREETING = re.compile(r"^\W*(hi|hey|hello|hiya|howdy|yo|sup)\b", re.IGNORECASE)
 _REPLY_GREETING = re.compile(
     rf"^\W*(hi|hello|hiya|howdy|greetings)\b|^\W*hey( there\b|,? {USER_NAME}\b)", re.IGNORECASE
 )
+_NAME_GREETING = re.compile(
+    rf"^\W*(?:(?:hi|hey|hello|hiya|yo|good \w+)\W+)?{USER_NAME}\b", re.IGNORECASE
+)
 _HELP_CLOSER = re.compile(
     r"(is there (something|anything)( else)? (i can|i could) help"
     r"|how (can|may) i help|what can i (help|do for you)|anything else (i can|you need)"
@@ -165,6 +170,9 @@ def word_checks(user_line: str, reply: str, index: int, expect: str | None = Non
     if index > 0 and not _GREETING.match(user_line):
         if _REPLY_GREETING.match(opening) or opening.lower().startswith(USER_NAME.lower()):
             found.append("regreets")
+    # The name is never a greeting, the first reply's included ("Hello Bini! 👋", 2026-12-06).
+    elif _NAME_GREETING.match(opening):
+        found.append("regreets")
     if expect not in _CARING_CLOSE and _HELP_CLOSER.search(reply[-220:]):
         found.append("help_closer")
     if _AS_AN_AI.search(reply):

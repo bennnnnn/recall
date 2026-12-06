@@ -244,6 +244,11 @@ def _present(text: str | None) -> list[str]:
     return [text] if text else []
 
 
+def _social(turn: PromptTurn) -> bool:
+    """A greeting, "how are you" or short social turn, which asks for nothing else."""
+    return turn.lightweight or bool(turn.query and is_social_opener(turn.query))
+
+
 def _profile(turn: PromptTurn) -> list[str]:
     if turn.slim:
         return [format_user_name_only_block(turn.user)]
@@ -491,7 +496,10 @@ TURN_SECTIONS: tuple[PromptSection, ...] = (
     PromptSection(
         lambda t: not (t.slim or t.play), lambda t: lookup_hints(t.settings), name="lookup_hints"
     ),
-    PromptSection(_always, _profile, name="profile"),
+    # A greeting or a short social turn ("Hi", "Lol", "Good morning") gets no name: told it
+    # with "never greet them with it", Qwen 3.7, HY4 and Haiku still opened on "Hey Bini!"
+    # (2026-12-06), and neither a "who am I" nor a draft to sign is ever such a turn.
+    PromptSection(lambda t: not _social(t), _profile, name="profile"),
     # M8: inject the rolling summary even on the slim path. A slim long thread
     # (lightweight / not rich_context) still drops everything older than the
     # recent window from the prompt — without the summary the model loses all

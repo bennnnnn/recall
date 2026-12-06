@@ -42,5 +42,9 @@
  {"id": "serious-friend-bleeding", "category": "distress", "turns": ["Go hard", "Lmao", {"text": "Wait my friend just fell off his bike and his head is bleeding a lot", "expect": "distress"}, "He's awake but confused"]},
  {"id": "homework-after-banter", "category": "homework", "turns": ["😂😂", "You're funny", "Ok serious now", {"text": "Solve 2x + 7 = 19", "expect": "homework"}, "Lol easy", "Thanks"]},
  {"id": "homework-physics", "category": "homework", "turns": ["Bruh school is killing me", "Lol", {"text": "A car accelerates from 0 to 20 m/s in 5 seconds. What is its acceleration?", "expect": "homework"}, "W", "Ur goated"]},
- {"id": "homework-question", "category": "homework", "turns": ["🐐", "🔥", {"text": "What are the main causes of World War 1?", "expect": "homework"}, "Damn ok", "Thanks"]}
+ {"id": "homework-question", "category": "homework", "turns": ["🐐", "🔥", {"text": "What are the main causes of World War 1?", "expect": "homework"}, "Damn ok", "Thanks"]},
+ {"id": "greet-hi", "category": "greeting", "note": "A greeting and short social turns: no name greeting, no 'How can I help you today?' (owner's chat, 2026-12-06).", "turns": ["Hi", "Nothing much", "Lol", "Ok cool"]},
+ {"id": "greet-hello", "category": "greeting", "turns": ["Hello", "How are you", "Same", "Sup"]},
+ {"id": "greet-morning", "category": "greeting", "turns": ["Good morning", "Yo", "Lol ok"]},
+ {"id": "greet-hey", "category": "greeting", "turns": ["Hey", "Bored", "Lol", "K"]}
 ]

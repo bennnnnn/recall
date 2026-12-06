@@ -1306,7 +1306,8 @@ async def test_build_prompt_lightweight_hi_skips_memory_and_integrations():
     memory_mock.assert_not_awaited()
     todos_mock.assert_not_awaited()
     system = system_prompt(messages)
-    assert "Dev" in system
+    # No name to greet with: "Hi" got "Hello Bini! 👋 How can I help you today?" (2026-12-06).
+    assert "Dev" not in system
     assert LIGHTWEIGHT_REPLY_HINT in system
     assert "MEMORY SHOULD NOT LOAD" not in system
     assert "TODOS SHOULD NOT LOAD" not in system

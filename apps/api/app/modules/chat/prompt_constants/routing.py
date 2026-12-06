@@ -1,9 +1,13 @@
 """Turn classifiers used to pick prompt hints and context load."""
 
+# "Hi" got "Hello Bini! 👋 How can I help you today? 😊" on Qwen 3.7 and "Hi there! What can
+# I help you with today?" on Haiku (2026-12-06): "no closing offer" let the help desk open the
+# reply instead, and Haiku kept it on 16 of 40 greetings until the hint quoted the desk lines
+# (3 of 50 after). A friend texting back asks what's up, never what it can do for them.
 LIGHTWEIGHT_REPLY_HINT = (
-    "Reply in one brief sentence. "
-    "Do not dig into memory, lists, or projects unless the user asked, and make no "
-    "closing offer to help further."
+    'Reply in one brief sentence, the way a friend texts back ("Hey! What\'s up?"), never as '
+    'a help desk ("How can I help you today?", "What can I help you with?"). Do not dig into '
+    "memory, lists or projects unless asked."
 )
 
 PERSONAL_DISCLOSURE_HINT = (
