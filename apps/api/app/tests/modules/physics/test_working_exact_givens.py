@@ -40,6 +40,16 @@ def test_the_trains_meet_after_two_hours_worked_without_rounding() -> None:
     assert r"(\text{2 h})" in reply
 
 
+def test_the_verified_lines_the_model_reads_are_worked_without_rounding() -> None:
+    # The block's own text, which the model is given when it writes the reply (review of #2900).
+    intent = extract_physics_intent(_TRAINS)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None
+    assert r"41.67\,\mathrm{m/s}" in block.text and r"$t = 7200\,\mathrm{s}$" in block.text
+    assert "7200.01" not in block.text and "41.6666" not in block.text
+
+
 def test_a_rounded_spelling_is_worked_at_its_value_and_shown_as_written() -> None:
     exact = {19.4444: 70 / 3.6, 22.2222: 80 / 3.6}
     reduction = reduce_substitution(
