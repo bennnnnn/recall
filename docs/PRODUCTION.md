@@ -740,7 +740,7 @@ every row, and the manifest says `NSPrivacyTracking: false`.
 | Contact Info → Email Address | Yes | No | App Functionality | Google or Apple sign-in; welcome and receipt emails |
 | Contact Info → Name | Yes | No | App Functionality, Product Personalization | Sign-in and profile name; the greeting and the model's answers use it |
 | Location → Precise Location | Yes | No | App Functionality | A nearby or "where am I" message carries the phone's coordinates; when the phone finds no place name, the label sent is the coordinates to four decimals, which reaches the model and the web search |
-| Location → Coarse Location | Yes | No | App Functionality | The city, region and country saved while Use location is on |
+| Location → Coarse Location | Yes | No | App Functionality | The city, region and country saved while Use my location is on |
 | User Content → Photos or Videos | Yes | No | App Functionality | Attached photos, maths scans, the profile photo |
 | User Content → Audio Data | Yes | No | App Functionality | Voice input and Live Talk (sent to OpenAI; Recall keeps the text, not the audio) |
 | User Content → Other User Content | Yes | No | App Functionality, Product Personalization | Messages, chats, memory, to-dos, attached files, custom instructions, thumbs-up/down feedback |
@@ -788,7 +788,7 @@ whenever either changes.
 
 | Play category → type | Collected | Required or optional | Purposes | What and why |
 |---|---|---|---|---|
-| Location → Approximate location | Yes | Optional (Use location) | App functionality | City, region and country saved while Use location is on |
+| Location → Approximate location | Yes | Optional (Use my location) | App functionality | City, region and country saved while Use my location is on |
 | Location → Precise location | Yes | Optional | App functionality | A nearby or "where am I" message carries the phone's coordinates (not saved to the account) |
 | Personal info → Name | Yes | Required | App functionality, Personalization, Account management | Google or Apple sign-in name; profile name |
 | Personal info → Email address | Yes | Required | App functionality, Account management, Developer communications | Sign-in; welcome and receipt emails |

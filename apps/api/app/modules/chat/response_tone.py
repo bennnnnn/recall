@@ -30,7 +30,7 @@ def tone_hint(tone: str | None) -> str:
     return TONE_HINTS[key]
 
 
-# How many emoji a reply uses (Settings → Personalization). The tone never decides it.
+# How many emoji a reply uses (Settings → Response preferences). The tone never decides it.
 DEFAULT_EMOJI_USE: EmojiUse = "some"
 
 # Where an emoji never goes, whatever the setting: it would break what is read there.
