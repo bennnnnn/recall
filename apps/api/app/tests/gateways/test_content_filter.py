@@ -401,8 +401,8 @@ async def test_a_stream_filtered_partway_is_cut_as_any_provider_failure_partway(
                 attempts=attempts,
             ):
                 tokens.append(token)
-    # The text shown stays (the pipeline saves it as an interrupted reply); no second model
-    # joins a second reply onto it.
+    # The gateway joins no second model's reply onto the text shown: chat takes it back and
+    # asks again (``stream_paths._after_a_filter``, test_prompt_quote_retry.py).
     shown = "".join(tokens)
     assert shown and "The first half of it".startswith(shown)
     assert raised.value.cause == CONTENT_FILTER
@@ -410,7 +410,7 @@ async def test_a_stream_filtered_partway_is_cut_as_any_provider_failure_partway(
     assert not attempts[0].model_failed
     assert not _errors(caplog)
     assert _filter_lines(caplog) == [
-        "provider_content_filter alias=qwen-3.7-flash call=stream outcome=cut partway"
+        "provider_content_filter alias=qwen-3.7-flash call=stream outcome=asked again"
     ]
 
 

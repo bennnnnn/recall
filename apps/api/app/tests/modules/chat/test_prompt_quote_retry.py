@@ -241,3 +241,29 @@ def _cut_by(cause: str, seen: list[str]) -> Any:
         raise ModelUnavailableError.for_alias(kwargs["model_alias"], cause=cause)
 
     return SimpleNamespace(stream_chat_completion=stream_chat_completion)
+
+
+@pytest.mark.asyncio
+async def test_a_model_that_failed_this_turn_is_not_asked_after_the_cut() -> None:
+    """free-chat failed to open, the gateway handed the reply to smart-chat and a filter cut
+    it: the retry is smart-chat once more, never free-chat's failover again (review, #2882)."""
+    from app.gateways.stream_signals import StreamAttempt
+
+    ctx = _context("how much by june")
+    ctx.model, ctx.fallback_models = "free-chat", ["smart-chat"]
+    seen: list[str] = []
+    plays = iter([True, False])
+
+    async def stream_chat_completion(**kwargs: Any) -> AsyncIterator[str]:
+        seen.append(kwargs["model_alias"])
+        if next(plays):
+            kwargs["attempts"].append(StreamAttempt("free-chat", failed=True, cause="server"))
+            yield _SCRATCH
+            raise ModelUnavailableError.for_alias("smart-chat", cause=CONTENT_FILTER)
+        yield _SETTLED
+        kwargs["stream_meta"]["model_alias"] = kwargs["model_alias"]
+
+    accum = StreamAccum()
+    await _reply(ctx, SimpleNamespace(stream_chat_completion=stream_chat_completion), accum=accum)
+    assert seen == ["free-chat", "smart-chat"]
+    assert accum.reply_text().strip() == _SETTLED

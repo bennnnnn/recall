@@ -143,9 +143,10 @@ async def stream_chat_completion(
 
 
 def _note_filtered(alias: str, *, started: bool, has_next: bool) -> None:
-    """A content filter withheld this attempt: before its text the next model answers,
-    after it the reply is cut as any provider failure partway cuts it."""
-    outcome = "cut partway" if started else "next model" if has_next else "no model left"
+    """A content filter withheld this attempt: before its text the next model answers;
+    after it the chat takes the text back and asks again, once
+    (``stream_paths._after_a_filter``)."""
+    outcome = "asked again" if started else "next model" if has_next else "no model left"
     log_filtered(alias, "stream", outcome)
 
 

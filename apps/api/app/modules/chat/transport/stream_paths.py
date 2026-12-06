@@ -246,8 +246,9 @@ class _ReplyRound:
     # This call, or one before it, asked again a reply that quoted the prompt: no call of
     # this reply is asked again for a quotation once more.
     again: bool = False
-    # The model whose text a provider's filter cut partway (``_after_a_filter``).
-    filtered: str | None = None
+    # A provider's filter cut this call partway: the model it cut, then every other that
+    # failed this turn (``_after_a_filter``).
+    filtered: tuple[str, ...] | None = None
 
 
 async def _denial_retry(
@@ -325,9 +326,10 @@ async def _after_a_filter(
     accum.retract(*round_from)
     if on_status is not None:
         await on_status("retract")
-    others = [alias for alias in ctx.fallback_models if alias != reply_round.filtered]
-    if others:
-        ctx.model, ctx.fallback_models = others[0], others[1:]
+    cut, *failed = reply_round.filtered or (ctx.model,)
+    others = [alias for alias in ctx.fallback_models if alias != cut and alias not in failed]
+    # A model that failed this turn is never asked again (review, #2882).
+    ctx.model, ctx.fallback_models = (others[0], others[1:]) if others else (cut, [])
     logger.warning("a filter cut the reply; asking again", extra={"model": ctx.model})
     return _ReplyRound(
         tools=list(reply_round.tools), lead="\n\n", require=reply_round.require, again=True
@@ -556,7 +558,9 @@ async def _stream_round(
         cut = exc.cause == CONTENT_FILTER and len(accum.parts) > started
         if not cut or reply_round.again or accum.was_cancelled:
             raise
-        reply_round.filtered = exc.failed_alias or ctx.model
+        cut_alias = exc.failed_alias or ctx.model
+        failed = [a.alias for a in hooks.health.attempts if a.failed and a.alias != cut_alias]
+        reply_round.filtered = (cut_alias, *failed)
     except asyncio.CancelledError:
         clear_task_cancellation()
         accum.mark_user_stop()
