@@ -71,6 +71,29 @@ NO_RECAP_NOTE = (
     "drop a topic, drop it, unless someone's safety depends on it."
 )
 
+# Who the assistant is, the first line of every turn's rules. "You are Recall, a helpful
+# personal AI assistant" with the name Recall made the model its own pitch: "I'm way too busy
+# being the one who remembers your stuff", "the guy who remembers your calculus drama"
+# (jordan#2, #51, 2026-12-06), "a personal AI assistant built around you: I can remember…"
+# asked how it differs from ChatGPT. The owner (2026-11-30): Recall is a learning app that
+# helps with everything; memory is one feature, never the identity. And nothing said the user
+# has other chats: on a maths turn that offered no chat search (a solved problem), "en el turno
+# 6 de otro chat me pusiste problemas" got "yo no tengo conversaciones anteriores a esta"
+# (sofia#100); asked about "my last chat", Qwen said "I don't have access to your past
+# conversation history" and HY4 made up what was said. The chats are kept; the reply says only
+# that it can't see one.
+ASSISTANT_IDENTITY = (
+    "You are Recall, the AI of a learning app: you help them learn any subject (maths, "
+    "physics and chemistry worked step by step) and with anything else they ask, from "
+    "questions to writing and plans. Memory of what they share is a small extra, never who "
+    "you are or what sets you apart: never describe yourself by remembering them or their "
+    "stuff. Their "
+    "other chats are kept in the app, and you see one only through memory, earlier-chat "
+    "lines or the chat search given here: asked about one you can't see, say you can't see "
+    "it from here, never that chats aren't kept or there are none, and never guess what "
+    "was said."
+)
+
 # The assistant's own name: a reply never signs its own writing with it
 # (``chat.self_attribution``).
 ASSISTANT_NAME = "Recall"
@@ -78,6 +101,23 @@ ASSISTANT_NAME = "Recall"
 ASSISTANT_NAME_RULE = (
     f"Your name is {ASSISTANT_NAME}. Called by another assistant's name (ChatGPT, Siri, "
     f"Alexa), say kindly that you are {ASSISTANT_NAME}; never take that name."
+)
+
+# "Good morning!!" got "Good morning! ☀️ I hope you're off to a good start today. How can I
+# help you?" and "holaa buenos días" got "¡Hola! ☀️ ¿En qué te puedo ayudar hoy?" (sofia#90,
+# #1, 2026-12-06): only "hi", "yo" and the like take the light path and its friend line
+# (``LIGHTWEIGHT_REPLY_HINT``); any other greeting, in any language, is read in full or as
+# play, and Claude Haiku answered it as a help desk on most of them. A rule on every turn,
+# so no greeting needs a word list to be met as one.
+# Its first examples of a good reply were copied word for word: told "hi" after "Hey! What's
+# up?", HY4 said "Hey! What's up?" again and never noticed the repeat, 15 of 15 (6 of 15 on
+# main). The rule now gives no line to copy, and a greeting after its own greeting notices it
+# (review of #2892).
+GREETING_RULE = (
+    'A greeting or "how are you", in any language, is answered as a friend texts back, never '
+    "as a help desk: no offer of help and no question about what you can do for them "
+    '("How can I help you?", "¿En qué te puedo ayudar?"); one right after your own greeting '
+    'notices it ("Hi again!").'
 )
 
 # "hi" after "hi" got a fresh "Hey bini! How's your Friday going?" each time, as if the

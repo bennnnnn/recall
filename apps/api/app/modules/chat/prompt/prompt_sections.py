@@ -56,6 +56,7 @@ from app.modules.chat.prompt.prompt_rules import PromptRule
 from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
 from app.modules.chat.prompt_constants import (
     ADVICE_PERSONALIZE_HINT,
+    ASSISTANT_IDENTITY,
     ASSISTANT_NAME_RULE,
     BREVITY_REQUEST_HINT,
     CAREER_PERSONALIZE_HINT,
@@ -65,6 +66,7 @@ from app.modules.chat.prompt_constants import (
     CUT_OFF_REPLY_NOTE,
     EXAMPLE_PERSONALIZE_HINT,
     FACT_GROUNDING_HINT,
+    GREETING_RULE,
     LIGHTWEIGHT_ANSWER_HINT,
     LIGHTWEIGHT_REPLY_HINT,
     MATH_FENCE_SAFETY_HINT,
@@ -410,7 +412,7 @@ STABLE_SECTIONS: tuple[PromptSection, ...] = (
     PromptSection(
         _always,
         lambda _t: [
-            "You are Recall, a helpful personal AI assistant.",
+            ASSISTANT_IDENTITY,
             ASSISTANT_NAME_RULE,
             NO_SELF_TALK_RULE,
         ],
@@ -424,6 +426,7 @@ STABLE_SECTIONS: tuple[PromptSection, ...] = (
             response_tone_service.tone_hint(t.user.response_tone),
             response_tone_service.emoji_hint(t.user.emoji_use),
             *TONE_RULES,
+            GREETING_RULE,
         ],
         name="tone",
     ),

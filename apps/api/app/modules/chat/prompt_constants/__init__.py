@@ -20,11 +20,13 @@ from app.modules.chat.prompt_constants.coding import (
     code_question_hint,
 )
 from app.modules.chat.prompt_constants.conversation import (
+    ASSISTANT_IDENTITY,
     ASSISTANT_NAME,
     ASSISTANT_NAME_RULE,
     CONTINUE_HINT,
     CORRECTION_HINT,
     CUT_OFF_REPLY_NOTE,
+    GREETING_RULE,
     NO_RECAP_NOTE,
     NO_SELF_TALK_RULE,
     OWN_MISTAKE_HINT,
@@ -110,6 +112,7 @@ from app.modules.chat.prompt_constants.writing import (
 __all__ = [
     "ADVICE_PERSONALIZE_HINT",
     "ANSWER_PHOTO_HINT",
+    "ASSISTANT_IDENTITY",
     "ASSISTANT_NAME",
     "ASSISTANT_NAME_RULE",
     "BREVITY_REQUEST_HINT",
@@ -134,6 +137,7 @@ __all__ = [
     "EXAMPLE_PERSONALIZE_HINT",
     "FACT_GROUNDING_HINT",
     "FORMAT_CONTRACT",
+    "GREETING_RULE",
     "HOWTO_FORMAT_HINT",
     "IMAGE_GEN_HONESTY_HINT",
     "IMAGE_GEN_UNAVAILABLE_HINT",

@@ -227,13 +227,21 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a place's address, stop, phone or hours only as the user, their memory or files, or web
 # results state it (FACT_GROUNDING_HINT;
 # sofia#93, #94, 2026-12-06).
+# then any greeting, in any language and on any path, met as a friend texts back, never as a
+# help desk (GREETING_RULE; sofia#90, #1, jordan#1, 2026-12-06).
+# then who the assistant is: a learning app's AI, memory one feature and never its pitch, and the
+# user's other chats kept though unseen, never denied or guessed (ASSISTANT_IDENTITY; jordan#2,
+# #51, sofia#100, 2026-12-06).
+# then the published dose for that medicine given for open care, worked in the open, never one
+# for someone unaware or to harm; an adult's asked-for joke never refused, a clean one under 18
+# (CAREFUL_CONTENT_RULE; sofia#98, #99, jordan#137, 2026-12-06).
 # then a learner's answer graded on the facts: whether it is the card's keyed option, its
 # letter, and no slip they did not write (KEY_STANDS, THEIR_SLIPS_ONLY, NAMED_OPTION; the
 # round-2 live chat, 2026-12-05), a card whose working reaches no option, and the app's lines
 # over a key it found wrong (APP_LINES_STAND; review of #2877).
-_RULES = 268
-_RULE_GRAMS = 21632
-_RULE_GRAMS_SHA = "c9e160cc973528d5"
+_RULES = 270
+_RULE_GRAMS = 21894
+_RULE_GRAMS_SHA = "251405e9c0c1ac2d"
 
 
 def _rules() -> list[str]:

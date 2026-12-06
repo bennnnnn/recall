@@ -20,9 +20,11 @@ from app.modules.chat.prompt.prompt_builder import inject_subject_block
 from app.modules.chat.prompt.prompt_inject import append_after_history, conversation_turns
 from app.modules.chat.prompt.prompt_repeats import REPLY_POLICIES, last_policy_parts, policies_once
 from app.modules.chat.prompt_constants import (
+    ASSISTANT_IDENTITY,
     ASSISTANT_NAME_RULE,
     CLARIFICATION_HINT,
     FACT_GROUNDING_HINT,
+    GREETING_RULE,
     NO_SELF_TALK_RULE,
     OPTION_LETTERS_RULE,
     PERSONAL_DISCLOSURE_HINT,
@@ -52,7 +54,7 @@ from app.tests.modules.chat.chat_test_support import system_prompt
 from app.tests.modules.chat.test_prompt_golden import _DEFAULTS, render, resolve
 
 # The identity section: who it is, and that its name is Recall.
-_IDENTITY = f"You are Recall, a helpful personal AI assistant.\n\n{ASSISTANT_NAME_RULE}\n\n{NO_SELF_TALK_RULE}"
+_IDENTITY = f"{ASSISTANT_IDENTITY}\n\n{ASSISTANT_NAME_RULE}\n\n{NO_SELF_TALK_RULE}"
 _NINE = datetime(2026, 10, 14, 6, 0, tzinfo=UTC)
 _SEVEN_PAST = datetime(2026, 10, 14, 6, 7, tzinfo=UTC)
 _QUERY = "what should I cook tonight?"
@@ -134,6 +136,7 @@ async def test_the_marked_message_is_the_same_on_every_kind_of_turn_for_one_user
                 OPTION_LETTERS_RULE,
                 PERSONAL_HELP_RULE,
                 CAREFUL_CONTENT_RULE,
+                GREETING_RULE,
                 UNCLEAR_MESSAGE_HINT,
                 SETTINGS_IN_APP_HINT,
                 TODO_IN_APP_HINT,

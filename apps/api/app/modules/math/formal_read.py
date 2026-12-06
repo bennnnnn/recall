@@ -38,16 +38,20 @@ PROMPT = (
     'of money is "currency:" followed by the currency exactly as the problem writes it '
     'beside that amount ("currency:$", "currency:€", "currency:ETB", "currency:ብር", '
     '"currency:₹"), and its quote holds that mark; a measure in standard symbols (cm, m^2, '
-    'kg, L, cup, h, min, year, km/h; an age in year); a percentage in "%" (its value as '
-    'written, "15" for 15%); a count of things or a pure number "". A '
-    'count written in words is a given too ("two boxes" -> 2). Never invent a value; when '
-    "a value the answer needs is missing, solvable is false.\n"
+    "kg, L, cup, h, min, year, km/h; an age in year); a rate, dose or concentration in its "
+    'whole unit as written (mg/kg, mcg/kg/min, mg/mL, mL/h; "3 mg x kg" is mg/kg); a count '
+    'per measure as 1 over that measure (20 drops/mL -> "1/mL", 1,200 units/h -> "1/h"); a '
+    'percentage in "%" (its value as written, "15" for 15%); a count of things or a pure '
+    'number "". A count written in words is a given too ("two boxes" -> 2). Never invent a '
+    "value; when a value the answer needs is missing, solvable is false.\n"
     "unknowns: the quantity asked, and every other symbol the equations use that is not a "
     "given, each with its unit (money in the givens' currency).\n"
     'equations: the relations that join them, one per entry, "lhs = rhs" in the symbols, '
     "with * / ** and sqrt. Put no given value into an equation as a number: use its symbol "
     "(small factors like 2, 1 or 1/2 are fine). A percentage given is a fraction by its "
-    "unit, so 25% off is price*(1 - r): never divide it by 100.\n"
+    "unit, so 25% off is price*(1 - r): never divide it by 100. The server converts every "
+    "unit: never write a conversion factor (60 for minutes to hours, 1000 for mg to mcg) "
+    "into an equation, as each symbol keeps the unit it has.\n"
     "asked (always): one entry per value the problem asks for, in order: part (the letter "
     'of a problem asked in labelled parts, a to h, else ""), symbol (the unknown asked '
     "for), unit (as the answer is given: a sum of money in the givens' currency, a count "
