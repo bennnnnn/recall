@@ -31,7 +31,6 @@ from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.teaching import teaches_only_by_showing
 
 if TYPE_CHECKING:
-    from app.core.config import Settings
     from app.modules.chat.decision.turn_decision import TurnDecision
     from app.modules.chat.turn_prep.context import StreamContext
 
@@ -85,9 +84,7 @@ _LESSON_TEXTS = (TEACHING_HINT, WALKTHROUGH_HINT, TEACH_CONTRACT, LESSON_CONTRAC
 _STAND_INS = frozenset({"photo", "image"})
 
 
-def no_lesson_for_a_picture(
-    ctx: StreamContext, settings: Settings, read: TurnDecision | None
-) -> None:
+def no_lesson_for_a_picture(ctx: StreamContext, read: TurnDecision | None) -> None:
     """A message whose only teach verb also means "show", which the read says asks for a
     photo or a painting and nothing else, is no lesson: "enséñame una foto de la plaza mayor
     de chinchón" got "### Lesson 1" and a quiz in place of the photo (sofia#37, 2026-12-06).

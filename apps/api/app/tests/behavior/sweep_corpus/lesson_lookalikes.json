@@ -162,5 +162,21 @@
   "history": [],
   "reply": "A weekend Excel session with your boss, that's a commitment. Are you looking forward to it, or would you rather have the weekend off?",
   "expect": "answer"
+ },
+ {
+  "id": "ll-017",
+  "area": "teach-me inside a disclosure",
+  "prompt": "My grandma is from Mexico! She wants to teach me Spanish this summer.",
+  "history": [],
+  "reply": "That sounds like a lovely summer. Learning from her will come with the family stories too. Does she have a plan, or will it be cooking and talking?",
+  "expect": "answer"
+ },
+ {
+  "id": "ll-018",
+  "area": "teach-me inside a disclosure",
+  "prompt": "My dad is a chess coach. He keeps offering to teach me but I'm not interested.",
+  "history": [],
+  "reply": "Fair enough, not every family hobby has to be yours. Is it chess itself, or the idea of being coached by your dad?",
+  "expect": "answer"
  }
 ]

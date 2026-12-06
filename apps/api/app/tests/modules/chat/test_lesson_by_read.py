@@ -13,7 +13,6 @@ from typing import Any, cast
 
 import pytest
 
-from app.core.config import Settings
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.lesson.lesson_layout import (
     no_lesson_for_a_picture,
@@ -45,18 +44,42 @@ def _read(picture: str) -> TurnDecision:
 
 
 def _apply(ctx: SimpleNamespace, read: TurnDecision | None) -> None:
-    no_lesson_for_a_picture(cast(StreamContext, ctx), Settings(), read)
+    no_lesson_for_a_picture(cast(StreamContext, ctx), read)
 
 
 @pytest.mark.parametrize("picture", ["photo", "image"])
-def test_a_picture_the_read_asks_for_is_no_lesson(picture: str) -> None:
-    ctx = _ctx(_PHOTO_ASK)
+@pytest.mark.parametrize(
+    "line",
+    [
+        _PHOTO_ASK,
+        # Review of #2874: "algunos" and a count before the picture.
+        "enséñame algunos dibujos de dinosaurios",
+        "enséñame 3 fotos de perros",
+    ],
+)
+def test_a_picture_the_read_asks_for_is_no_lesson(picture: str, line: str) -> None:
+    ctx = _ctx(line)
     assert prompt_lesson_layout(ctx.prompt_messages) == "teaching"
     _apply(ctx, _read(picture))
     assert prompt_lesson_layout(ctx.prompt_messages) is None
     system = " ".join(m["content"] for m in ctx.prompt_messages if m["role"] == "system")
     assert TEACHING_HINT not in system and "Rules." in system and "More rules." in system
-    assert ctx.prompt_messages[-1] == {"role": "user", "content": _PHOTO_ASK}
+    assert ctx.prompt_messages[-1] == {"role": "user", "content": line}
+
+
+@pytest.mark.asyncio
+async def test_the_turns_read_takes_the_lesson_away() -> None:
+    """``decide_from_the_read`` runs the check, before anything else reads the layout."""
+    from app.modules.chat.decision.decided_turn import decide_from_the_read
+    from app.tests.fakes import isolated_settings
+    from app.tests.modules.chat.test_decided_photo_and_draft import _read as _settled
+    from app.tests.modules.chat.test_decided_photo_and_draft import _turn
+
+    system = f"Rules.\n\n{TEACHING_HINT}\n\n{TEACH_CONTRACT}\n\nMore rules."
+    ctx = _turn(_PHOTO_ASK, _settled(picture="photo", seen=True), system, [])
+    assert prompt_lesson_layout(ctx.prompt_messages) == "teaching"
+    await decide_from_the_read(ctx, isolated_settings(image_search_enabled=True))
+    assert prompt_lesson_layout(ctx.prompt_messages) is None
 
 
 @pytest.mark.parametrize("read", [None, _read("none"), _read("diagram")])
@@ -147,6 +170,9 @@ def test_the_disclosure_section_leaves_a_teach_me_alone() -> None:
     [
         "my brother keeps trying to teach me poker but i hate it",
         "my boss wants to teach me excel this weekend",
+        # Someone else's "teach me", in a sentence of its own (review of #2874).
+        "My grandma is from Mexico! She wants to teach me Spanish this summer.",
+        "My dad is a chess coach. He keeps offering to teach me but I'm not interested.",
     ],
 )
 def test_a_disclosure_that_mentions_teaching_keeps_its_pack(line: str) -> None:
@@ -158,3 +184,18 @@ def test_a_disclosure_that_mentions_teaching_keeps_its_pack(line: str) -> None:
     assert section.applies(cast(Any, SimpleNamespace(query=line, play=False)))
     hints = _style_format_hints(query_text=line, is_day_plan=False, minimal_personal_context=False)
     assert PERSONAL_DISCLOSURE_HINT in hints
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "I failed my chemistry test. Can you teach me moles?",
+        "Suspendí el examen. Enséñame la ósmosis",
+        "मैं परीक्षा में फेल हो गया। मुझे पायथन सिखाओ",
+        "Sınavdan kaldım. Bana kimya öğret.",
+    ],
+)
+def test_the_users_own_ask_after_a_disclosure_is_a_lesson(line: str) -> None:
+    from app.modules.turn_reading.personal import teach_me_after_a_disclosure
+
+    assert teach_me_after_a_disclosure(line)
