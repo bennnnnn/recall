@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
 from app.gateways.mcp.base import TavilyBudget, ToolContext, ToolResult
@@ -16,26 +16,24 @@ from app.modules.web_search.formatting import (
 )
 from app.modules.web_search.geo_intent import is_geo_query
 from app.modules.web_search.query_builders import (
-    anchor_news_query_to_today,
     anchor_to_location,
     filter_hits_to_today,
     is_current_news_request,
     is_news_today_request,
+    news_range_of,
+    without_today_date,
 )
 from app.modules.web_search.query_privacy import without_saved_facts
 from app.modules.web_search.recency import wants_dated_results
 from app.modules.web_search.search_cache import run_cached_search
-from app.modules.web_search.source_dates import (
-    local_today,
-    mark_dates,
-    published_note,
-    stale_note,
-)
-from app.modules.web_search.source_tables import tables_as_rows
+from app.modules.web_search.source_dates import local_today, page_body, page_note
 from app.services.prompt_safety import wrap_untrusted
 from app.services.quota.messages import reset_on_their_clock
 from app.services.text.number_text import NUMBER_WORDS
 from app.services.time.zone_units import units_rule
+
+if TYPE_CHECKING:
+    from app.gateways.web_search_gateway import WebSearchHit
 
 # The tool result the model reads: a search that errored is not one that found nothing.
 _NO_RESULTS = (
@@ -84,12 +82,15 @@ def _requested_news_count(text: str) -> int | None:
 _SHOWN = 8
 
 
-def _search_rules(zone_name: str | None) -> str:
-    """The app's own rules said before the pages: the turn's one search, then the user's
-    units beside pages that state others. Told only in the clock line, a reply to a phone
-    in Chicago still gave a forecast page's "6°C to 7°C" first (WS-F live replay, 2026-12-06)."""
-    units = units_rule(zone_name)
-    return f"{SEARCH_DONE_RULE}\n{units}" if units else SEARCH_DONE_RULE
+def _with_rules(lines: list[str], zone_name: str | None) -> str:
+    """The pages in their untrusted block, after the app's own rules: the turn's one search,
+    the newest source's and the user's units. Inside the block a rule reads as page text to
+    ignore, and ESPN's 19 points lost to an aggregator's 29 (kebede#38, review of #2884);
+    told the units only in the clock line, a reply to a phone in Chicago still gave a
+    forecast page's "6°C to 7°C" first (WS-F live replay, 2026-12-06)."""
+    rules = [SEARCH_DONE_RULE, NEWEST_SOURCE_RULE, units_rule(zone_name)]
+    pages = wrap_untrusted("web search", "\n".join(lines))
+    return "\n".join([*filter(None, rules), pages])
 
 
 def _not_searched(budget: TavilyBudget, zone_name: str | None) -> str | None:
@@ -159,6 +160,39 @@ class WebSearchAdapter:
             },
         }
 
+    async def _search(
+        self, query: str, args: dict[str, Any], ctx: ToolContext
+    ) -> list[WebSearchHit]:
+        """The turn's one search, on the same cache and per-user Tavily reservation as the
+        heuristic search path: a call the model makes never bypasses the daily cap."""
+        news_range = news_range_of(ctx.user_query)
+        if news_range:
+            query = without_today_date(query, ctx.user_timezone)
+        hits, _tried = await run_cached_search(
+            self.settings,
+            [query],
+            user=ctx.user,
+            redis=ctx.redis,
+            budget=ctx.tavily_budget,
+            # The tool is for what changes, so its pages are from the last year unless the
+            # model says the question is about the past: "who is top of the premier league
+            # table" named no time, was searched with none, and read a mid-October table
+            # (2026-11-05). The news search beside it stays for asks about now in the
+            # user's words ("latest", "right now"); it costs a second search.
+            dated=wants_dated_results(ctx.user_query),
+            # A query dated with its day (``recent`` false) keeps its general search off the
+            # year's filter, which a turn about now put back and which dropped the undated
+            # pages that forecast that day (QA walk, 2026-12-02); its news search stays.
+            recent=args.get("recent") is not False,
+            # An ask for the news itself searches news pages from the last day (today's) or
+            # week (the latest). Today's date written into the words found pages about the
+            # date: "How long until December 6, 2026?", a Belfast Christmas show and a Bay
+            # Area events calendar for "whats going on in the news today" (jordan#113,
+            # 2026-12-05), and a clickbait "US NEWS STORY" store for "the latest US news".
+            news_range=news_range,
+        )
+        return hits
+
     async def invoke(self, args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         query = str(args.get("query") or "").strip()
         if not query:
@@ -171,8 +205,6 @@ class WebSearchAdapter:
             query = without_saved_facts(query, ctx.saved_facts, said)
         current_news = is_current_news_request(user_query)
         news_today = is_news_today_request(user_query)
-        if current_news:
-            query = anchor_news_query_to_today(query, ctx.user_timezone)
         if ctx.user_location and is_geo_query(user_query):
             query = anchor_to_location(query, ctx.user_location)
         # One search per turn: a repeat call gets the first call's result.
@@ -181,23 +213,7 @@ class WebSearchAdapter:
             return first
         # Same cache + per-user Tavily reservation as the heuristic search path
         # — model-initiated calls must not bypass the daily cap.
-        hits, _tried = await run_cached_search(
-            self.settings,
-            [query],
-            user=ctx.user,
-            redis=ctx.redis,
-            budget=ctx.tavily_budget,
-            # The tool is for what changes, so its pages are from the last year unless the
-            # model says the question is about the past: "who is top of the premier league
-            # table" named no time, was searched with none, and read a mid-October table
-            # (2026-11-05). The news search beside it stays for asks about now in the
-            # user's words ("latest", "right now"); it costs a second search.
-            dated=wants_dated_results(user_query),
-            # A query dated with its day (``recent`` false) keeps its general search off the
-            # year's filter, which a turn about now put back and which dropped the undated
-            # pages that forecast that day (QA walk, 2026-12-02); its news search stays.
-            recent=args.get("recent") is not False,
-        )
+        hits = await self._search(query, args, ctx)
         if not hits and (refused := _not_searched(ctx.tavily_budget, ctx.user_timezone)):
             result = ToolResult(name=self.name, content=refused)
             ctx.first_results[self.name] = result
@@ -233,15 +249,14 @@ class WebSearchAdapter:
             shown = hits[:_SHOWN]
             today = local_today(ctx.user_timezone)
             lines = [
-                f"- {hit.title}: {hit.url}\n  {published_note(hit.published, today, ctx.user_timezone)}"
-                f"{stale_note(hit.snippet, today)}{tables_as_rows(mark_dates(hit.snippet, today))}"
+                f"- {hit.title}: {hit.url}\n  {page_note(hit.published, hit.snippet, today, ctx.user_timezone)}"
+                f"{page_body(hit.snippet, today)}"
                 for hit in shown
             ]
-            lines.insert(0, NEWEST_SOURCE_RULE)
             if current_news:
                 lines.insert(
                     0,
-                    "The search was anchored to the user's current local date. "
+                    "The search was for the latest pages. "
                     f"Only {len(shown)} matching result(s) were verified. Only describe an item "
                     "as today's when its result explicitly supports that date, and do not invent "
                     "extra items to satisfy a requested count.",
@@ -250,7 +265,7 @@ class WebSearchAdapter:
                 name=self.name,
                 # The turn's one search: said outside the untrusted block, as the app's
                 # own rule (review of #2764).
-                content=f"{_search_rules(ctx.user_timezone)}\n{wrap_untrusted('web search', '\n'.join(lines))}",
+                content=_with_rules(lines, ctx.user_timezone),
                 # ``hits`` are the source chips; ``pages`` what the reply read, which the
                 # turn keeps as its sources (``tool_loop.results``): a claim checked against
                 # the chips' 280 characters looked unsupported when the page held it.

@@ -8,6 +8,11 @@ a page cleared contradicted ones ("Acme is licensed in Spain" under "Beta is lic
 Spain, but Acme is licensed in France", review of #2301). An attribution or another detail
 is never cut: "France ... beat defending champions Brazil" lost its sentence as a
 "status" (2026-11-05), and the checker now names only a legal standing.
+
+A page is what the reply read of it: its title, the day it says it was published (the search
+block tells the reply that day) and its text. "Will Saka play today?" was answered from
+Yahoo's team news, dated December 5 by that note, and the check, reading only the text, cut
+the sentence over its "5" and the answer with it (kebede#169, 2026-12-05).
 """
 
 from __future__ import annotations
@@ -16,6 +21,7 @@ import math
 import re
 
 from app.gateways.web_search_gateway import SNIPPET_CHARS, WebSearchHit
+from app.modules import web_search
 
 _FIGURE = re.compile(r"\d+(?:[.,]\d+)*")
 _GROUPED = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?")
@@ -98,7 +104,16 @@ def converted_figures(text: str) -> set[str]:
     return found
 
 
-def costs_its_sentence(quote: str, kind: str, pages: list[WebSearchHit]) -> bool:
+def page_text(page: WebSearchHit, timezone: str | None = None) -> str:
+    """``page`` as the reply read it, in the user's ``timezone`` (``web_search.page_as_read``)."""
+    return web_search.page_as_read(
+        page.title, page.published, page.snippet[:SNIPPET_CHARS], timezone
+    )
+
+
+def costs_its_sentence(
+    quote: str, kind: str, pages: list[WebSearchHit], timezone: str | None = None
+) -> bool:
     """A legal standing, or a figure no page states: what a reader would act on. An
     attribution or a detail beside the answer is not worth the sentence that carries it."""
     if kind in _LEGAL:
@@ -108,13 +123,13 @@ def costs_its_sentence(quote: str, kind: str, pages: list[WebSearchHit]) -> bool
     # that a page partly states is sourced: "28°C … until 10 AM" lost the temperature over
     # an hour no page gave, and the weather reply opened "That's the closest thing I have"
     # (2026-11-06). Only a figure no page holds any number of was made up.
-    return kind == "figure" and bool(stated) and not any_on_a_page(stated, pages)
+    return kind == "figure" and bool(stated) and not any_on_a_page(stated, pages, timezone)
 
 
-def any_on_a_page(wanted: set[str], pages: list[WebSearchHit]) -> bool:
+def any_on_a_page(wanted: set[str], pages: list[WebSearchHit], timezone: str | None = None) -> bool:
     """Whether some page holds one of the figures in ``wanted``."""
     for page in pages:
-        text = f"{page.title}\n{page.snippet[:SNIPPET_CHARS]}"
+        text = page_text(page, timezone)
         if wanted & (figures(text) | converted_figures(text)):
             return True
     return False

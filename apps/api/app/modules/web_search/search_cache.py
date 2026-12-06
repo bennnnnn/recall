@@ -249,6 +249,7 @@ async def run_cached_search(
     budget: TavilyBudget | None = None,
     dated: bool = False,
     recent: bool | None = None,
+    news_range: str | None = None,
 ) -> tuple[list[WebSearchHit], list[str]]:
     """Public cached + quota-aware search (heuristic augment and MCP tool loop).
 
@@ -259,10 +260,18 @@ async def run_cached_search(
     pages from the last year, and the first also runs as a news search, on the same
     reservation. *recent*: keep to the last year without the news search; False keeps every
     query off the year's filter, dated or not (a query naming its own day); None follows
-    *dated*.
+    *dated*. *news_range* ("day", "week"): an ask for the news itself, whose queries are
+    news searches over that range (``web_search_gateway.search_web``), with no extra one.
     """
     return await _run_search(
-        settings, queries, user=user, redis=redis, budget=budget, dated=dated, recent=recent
+        settings,
+        queries,
+        user=user,
+        redis=redis,
+        budget=budget,
+        dated=dated,
+        recent=recent,
+        news_range=news_range,
     )
 
 
@@ -275,6 +284,7 @@ async def _run_search(
     budget: TavilyBudget | None = None,
     dated: bool = False,
     recent: bool | None = None,
+    news_range: str | None = None,
 ) -> tuple[list[WebSearchHit], list[str]]:
     limit = max(1, min(settings.web_search_max_results, 10))
     if not queries:
@@ -298,7 +308,7 @@ async def _run_search(
                 topic=_NEWS,
             )
         )
-        if dated
+        if dated and news_range is None
         else None
     )
     try:
@@ -312,6 +322,7 @@ async def _run_search(
                     user=user,
                     redis=redis,
                     recent=dated if recent is None else recent,
+                    news_range=news_range,
                 )
                 for query in queries
             )
@@ -389,10 +400,13 @@ def _search_cache_key(
     user_id: str = "anon",
     topic: str = "general",
     recent: bool = False,
+    news_range: str | None = None,
 ) -> str:
     digest = hashlib.sha256(query.strip().lower().encode()).hexdigest()[:32]
     key = f"websearch:{user_id}:{max_results}:{digest}"
-    if recent:
+    if news_range:
+        key = f"{key}:news-{news_range}"
+    elif recent:
         key = f"{key}:recent"
     return key if topic == "general" else f"{key}:{topic}"
 
@@ -424,13 +438,16 @@ async def _search_with_cache(
     redis: Redis | None = None,
     topic: str = "general",
     recent: bool = False,
+    news_range: str | None = None,
 ) -> list[WebSearchHit]:
     cleaned = query.strip()
     if not cleaned:
         return []
 
     user_id = str(user.id) if user is not None else "anon"
-    cache_key = _search_cache_key(cleaned, max_results, user_id=user_id, topic=topic, recent=recent)
+    cache_key = _search_cache_key(
+        cleaned, max_results, user_id=user_id, topic=topic, recent=recent, news_range=news_range
+    )
     # The dated search goes beside the turn's own: whether the turn's search failed is
     # the general search's to say.
     ledger = budget if topic == "general" else None
@@ -482,7 +499,7 @@ async def _search_with_cache(
                 cleaned,
                 max_results=max_results,
                 skip_tavily=skip_tavily,
-                **_search_kind(topic, recent=recent),
+                **_search_kind(topic, recent=recent, news_range=news_range),
             )
         except WebSearchUnavailableError:
             _record(ledger, failed=True)
@@ -512,10 +529,13 @@ async def _search_with_cache(
                 )
 
 
-def _search_kind(topic: str, *, recent: bool) -> dict[str, Any]:
-    """The gateway's words for a news search, or for a general one kept to the last year."""
+def _search_kind(topic: str, *, recent: bool, news_range: str | None = None) -> dict[str, Any]:
+    """The gateway's words for a news search, a search for the news over a range, or a
+    general one kept to the last year."""
     if topic != "general":
         return {"topic": topic}
+    if news_range:
+        return {"news_range": news_range}
     return {"recent": True} if recent else {}
 
 

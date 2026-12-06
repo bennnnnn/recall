@@ -222,9 +222,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the worked layout kept for working a value out: a figure said back, a young child's
 # homework (SAID_BACK_NO_BLOCK, CHILD_HOMEWORK_NO_BLOCK, LAYOUT_ONLY_FOR_A_VALUE; kebede#11,
 # #60, #165, sofia#82, 2026-12-06).
+# then a reply from web results that states the facts, never the outlet or the searching
+# (READER_NOTE; kebede#43, #149, #168, 2026-12-06).
 _RULES = 264
-_RULE_GRAMS = 21344
-_RULE_GRAMS_SHA = "7fb7cc8f4422181f"
+_RULE_GRAMS = 21349
+_RULE_GRAMS_SHA = "c288b1f753cb12d0"
 
 
 def _rules() -> list[str]:
