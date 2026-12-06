@@ -18,6 +18,7 @@ from app.modules.web_search import (
     format_search_block,
     format_search_empty_block,
 )
+from app.modules.web_search.formatting import SEARCH_GAP_RULE
 from app.modules.web_search.search_cache import _run_search, _search_with_cache
 from app.modules.web_search.source_quality import rank_by_source, source_tier
 from app.modules.web_search.tool import WebSearchAdapter
@@ -151,10 +152,11 @@ def test_results_that_miss_may_say_so_and_facts_are_stated() -> None:
 
     It states the facts in its own voice: "according to the search results" read as a
     machine talking (2026-10-24), and "ESPN lists Spain as the champion" put the outlet
-    where the fact goes (2026-11-06); the source chips name the sources.
+    where the fact goes (2026-11-06); the source chips name the sources. A gap is what the
+    model couldn't find, never "The results don't give …" (WS-F live replay, 2026-12-06).
     """
     block = format_search_block([WebSearchHit(title="T", url="https://a.example", snippet="s")])
-    assert "couldn't find a source that covers it" in block
+    assert SEARCH_GAP_RULE in block
     assert "do not fill the gap from memory" in block
     assert "Do NOT say search failed or came up dry" not in block
     assert "you MUST answer from those results" not in WEB_SEARCH_HINT
@@ -162,7 +164,9 @@ def test_results_that_miss_may_say_so_and_facts_are_stated() -> None:
     team = format_search_block(
         [WebSearchHit(title="T", url="https://a.example", snippet="s")], team="Kenya"
     )
-    assert "Do NOT say search failed" not in team and "say so; do not guess" in team
+    assert (
+        "Do NOT say search failed" not in team and "say you couldn't find it; do not guess" in team
+    )
 
 
 @pytest.mark.parametrize(
@@ -205,3 +209,23 @@ async def test_official_sources_are_put_first_and_ties_keep_provider_order() -> 
     block = format_search_block(merged)
     assert block.index("CDC") < block.index("Farm")
     assert rank_by_source([blog, news]) == [blog, news]
+
+
+async def test_the_tool_s_own_rules_come_before_its_untrusted_pages() -> None:
+    """The search tool's result says a gap as the search block does, and its rules, the
+    newest source's included, sit outside the untrusted block, where the model follows them
+    (review of #2884)."""
+    from app.modules.web_search.formatting import NEWEST_SOURCE_RULE, SEARCH_DONE_RULE
+
+    block = format_search_block([WebSearchHit(title="T", url="https://a.example", snippet="s")])
+    assert SEARCH_GAP_RULE in block and SEARCH_GAP_RULE in SEARCH_DONE_RULE
+    page = WebSearchHit(title="Tottenham", url="https://www.espn.com/t", snippet="5-4-4, 19 PTS")
+    with patch(
+        "app.modules.web_search.tool.run_cached_search", AsyncMock(return_value=([page], ["q"]))
+    ):
+        result = await WebSearchAdapter(Settings()).invoke(
+            {"query": "tottenham league position"}, tool_context()
+        )
+    untrusted = result.content.index("[BEGIN UNTRUSTED")
+    assert -1 < result.content.index(SEARCH_DONE_RULE) < untrusted
+    assert -1 < result.content.index(NEWEST_SOURCE_RULE) < untrusted
