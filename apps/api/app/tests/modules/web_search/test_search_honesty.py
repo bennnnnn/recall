@@ -209,3 +209,12 @@ async def test_official_sources_are_put_first_and_ties_keep_provider_order() -> 
     block = format_search_block(merged)
     assert block.index("CDC") < block.index("Farm")
     assert rank_by_source([blog, news]) == [blog, news]
+
+
+def test_both_search_paths_give_a_gap_the_same_way() -> None:
+    """The block read before the reply and the tool's own result say a gap alike: what the
+    model couldn't find, never the results as a sentence's subject (review of #2884)."""
+    from app.modules.web_search.formatting import SEARCH_DONE_RULE
+
+    block = format_search_block([WebSearchHit(title="T", url="https://a.example", snippet="s")])
+    assert SEARCH_GAP_RULE in block and SEARCH_GAP_RULE in SEARCH_DONE_RULE

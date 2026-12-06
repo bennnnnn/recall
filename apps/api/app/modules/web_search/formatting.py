@@ -31,16 +31,16 @@ WEB_SEARCH_HINT = (
     "user's latest message, or as the web_search tool's result. "
     "When either is present, ground your answer in those results "
     "(scores, dates, headlines, facts). If none of them answers the question, say so "
-    'plainly ("I couldn\'t find a source that covers that") instead of stretching an '
-    "off-topic result or filling in from memory. "
+    'plainly ("I couldn\'t find it") instead of stretching an off-topic result or filling '
+    "in from memory. "
     "State the retrieved facts themselves: the app shows the sources under the reply, so "
     'never write which outlet said what ("ESPN lists", "according to Reuters", "per '
-    'Experian"), unless sources disagree. Never talk about the search or what it found, in '
-    'this reply or a later one: no "the results I found", "the sources I found", "the '
+    'Experian"), unless sources disagree. When results came, never talk about the search or '
+    'what it found, in this reply or a later one: no "the results I found", "the sources I found", "the '
     'forecasts I found", "these results", "the search didn\'t turn up" or "according to my '
-    'search". Write what the pages say as what you know, and what they leave out as a fact '
-    "about the thing asked, or as what you couldn't find (\"Today's team sheet isn't out yet\", "
-    '"I couldn\'t find which channel shows it"). When the pages are about something other than '
+    'search". Write what the pages say as what you know, and what they leave out as what you '
+    "couldn't find (\"I couldn't find today's team sheet\", \"I couldn't find which channel "
+    'shows it"). When the pages are about something other than '
     "what the user means (another club's derby, a namesake), say in one line you couldn't find "
     "theirs; never answer with the other one. Every figure you give (a temperature, a "
     "score, a time, a price) is one a page states, in the user's units when they differ; "
@@ -91,6 +91,15 @@ NEWEST_SOURCE_RULE = (
 )
 
 
+# Said in the block read just before the reply: the free model opened its gaps with "The
+# results don't give an hourly forecast" and "The search results don't give a clear top
+# story" (WS-F live replay, 2026-12-06).
+SEARCH_GAP_RULE = (
+    "Never make the results, the search, the sources or the pages the subject of a sentence "
+    '("The results don\'t give…", "from what I found").'
+)
+
+
 # The turn's one search has run (``web_search.turn_search_budget``), so an offer to search
 # is one the app cannot keep: "I can look up the forecast for Saturday and Sunday if you'd
 # like" (leo#52) and "Want me to look again for the latest?" (aisha#53) came after a search
@@ -104,17 +113,7 @@ SEARCH_DONE_RULE = (
     "do not hold what was asked (that day's forecast, a final "
     "score, this week's news), give what they do hold that bears on it, with its date "
     "(today's conditions, the latest result or headline found), and say in one sentence "
-    "what isn't known or listed yet, about the thing asked, never about the search (\"The "
-    "final score isn't in yet\")."
-)
-
-
-# Said in the block read just before the reply: the free model opened its gaps with "The
-# results don't give an hourly forecast" and "The search results don't give a clear top
-# story" (WS-F live replay, 2026-12-06).
-SEARCH_GAP_RULE = (
-    "Never make the results, the search, the sources or the pages the subject of a sentence "
-    '("The results don\'t give…", "from what I found").'
+    "what you couldn't find (\"I couldn't find the final score\"). " + SEARCH_GAP_RULE
 )
 
 
