@@ -185,6 +185,7 @@ async def test_a_chat_turns_tool_round_is_metered_at_the_selectors_price(model_s
         ({}, 4_000, "rate_limit", None),
         ({}, 4_000, "connection", None),
         ({}, 4_000, "server", None),
+        ({}, 4_000, "content_filter", None),  # a filter's 403 is not charged
     ],
 )
 def test_stream_attempt_billed_tokens(

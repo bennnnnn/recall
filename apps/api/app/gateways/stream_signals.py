@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.config import Settings
+from app.gateways.content_filter import is_content_filter
 from app.gateways.reasoning import thinking_value
 from app.models import model_catalog
 from app.models.model_catalog import ChatModel
@@ -34,6 +35,10 @@ _PROMPT_CHARS_PER_SECOND = 40_000
 # Why an attempt failed, when that was the request or our setup and not the model:
 # a 4xx the provider answered (bad input, too large, a policy, auth), a missing key.
 REQUEST_FAULT = "request"
+# Why an attempt failed when the provider's content filter withheld the reply (Alibaba's
+# 403 ``data_inspection_failed``, ``content_filter``): neither our request nor the model's
+# health is at fault, and another model answers the same request.
+CONTENT_FILTER = "content_filter"
 # Why an attempt failed when its thinking ran out of time or tokens before any answer
 # (``stream_thinking``): the question's fault, not the model's.
 THOUGHT_OUT = "thought"
@@ -153,10 +158,13 @@ class FirstReplyWatch:
 
 def provider_fault(exc: BaseException) -> str:
     """Why a provider call failed: "timeout", "rate_limit", "server", "connection",
-    or ``REQUEST_FAULT`` for a 4xx the provider answered."""
+    ``CONTENT_FILTER`` when a content filter withheld the reply, or ``REQUEST_FAULT``
+    for any other 4xx the provider answered."""
     status = getattr(exc, "status_code", None)
     if isinstance(exc, TimeoutError) or status == 408:
         return "timeout"
+    if is_content_filter(exc):
+        return CONTENT_FILTER
     if not isinstance(status, int):
         return "connection"
     if status == 429:
@@ -173,7 +181,8 @@ class StreamAttempt:
     alias: str
     failed: bool = False
     # Why it failed: a provider fault ("timeout", "server", …), "cap" (it showed
-    # nothing in time), "empty" (it answered nothing), ``THOUGHT_OUT`` or ``REQUEST_FAULT``.
+    # nothing in time), "empty" (it answered nothing), ``THOUGHT_OUT``, ``CONTENT_FILTER``
+    # or ``REQUEST_FAULT``.
     cause: str | None = None
     # From the request to the provider's first reasoning or text; None if none came.
     first_delta_ms: int | None = None
@@ -191,9 +200,9 @@ class StreamAttempt:
 
     @property
     def model_failed(self) -> bool:
-        """It failed, and not over the request or a question it thought on without end:
-        the failure counts against the model."""
-        return self.failed and self.cause not in (REQUEST_FAULT, THOUGHT_OUT)
+        """It failed, and not over the request, a content filter or a question it thought
+        on without end: the failure counts against the model."""
+        return self.failed and self.cause not in (REQUEST_FAULT, THOUGHT_OUT, CONTENT_FILTER)
 
     def delta(self) -> None:
         """The provider sent reasoning or text."""

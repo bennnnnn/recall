@@ -208,9 +208,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then in-character questions and a bare opener played along, slang read by the thread
 # (PLAY_HINT, UNCLEAR_MESSAGE_HINT, CLARIFY_CARD_HINT; owner, 2026-12-05).
 # then the settings hint naming Response preferences, the page the phone shows (owner, 2026-12-05).
-_RULES = 257
-_RULE_GRAMS = 21013
-_RULE_GRAMS_SHA = "f7b98a9964db0d9c"
+# then a greeting answered as a friend texts back, never with an offer of help
+# (LIGHTWEIGHT_REPLY_HINT; owner's chat, 2026-12-06), and a short answer keeping the old line
+# (LIGHTWEIGHT_ANSWER_HINT; review of #2865).
+_RULES = 258
+_RULE_GRAMS = 21039
+_RULE_GRAMS_SHA = "0a49af1faecdbaee"
 
 
 def _rules() -> list[str]:

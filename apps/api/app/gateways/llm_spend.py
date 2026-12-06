@@ -24,7 +24,7 @@ from collections.abc import Mapping
 from app.core.background_tasks import create_background_task
 from app.core.redis import get_redis_client
 from app.core.spend_counter import record_global_spend
-from app.gateways.stream_signals import REQUEST_FAULT, StreamAttempt
+from app.gateways.stream_signals import CONTENT_FILTER, REQUEST_FAULT, StreamAttempt
 from app.gateways.stream_usage import merge_attempt_usage
 from app.models.model_catalog import estimate_cost_usd
 
@@ -34,8 +34,9 @@ logger = logging.getLogger(__name__)
 _RECORD_TIMEOUT_SECONDS = 2.0
 # A rough count for a prompt the provider ran but reported no usage for.
 _CHARS_PER_TOKEN = 4
-# Failures where the provider ran nothing (``stream_signals.provider_fault``).
-_UNBILLED_CAUSES = frozenset({REQUEST_FAULT, "rate_limit", "connection", "server"})
+# Failures where the provider ran nothing (``stream_signals.provider_fault``); a request
+# OpenRouter answers with an error, a content filter's 403 included, is not charged.
+_UNBILLED_CAUSES = frozenset({REQUEST_FAULT, CONTENT_FILTER, "rate_limit", "connection", "server"})
 
 
 def _tokens(value: object) -> int:
