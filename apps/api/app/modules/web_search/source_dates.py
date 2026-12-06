@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from app.core.timezone import resolve_timezone
+from app.modules.web_search.source_tables import tables_as_rows
 from app.services.time.calendar_dates import MONTHS, read_dates
 
 # Words that look ahead: "expected to", "could arrive", "will launch", "slated for". "Was
@@ -243,11 +244,22 @@ def published_on(published: str, timezone: str | None) -> str:
     return f"Published or updated {day.strftime('%A')}, {month} {day.day}, {day.year}"
 
 
+def page_note(published: str, snippet: str, today: date, timezone: str | None) -> str:
+    """What a searched reply reads before a page's text: the day it says it was published and
+    how long ago, and any look-ahead it states for a day already past."""
+    return published_note(published, today, timezone) + stale_note(snippet, today)
+
+
+def page_body(snippet: str, today: date) -> str:
+    """A page's text as a searched reply reads it: its dates marked with how long ago they
+    were, and a dated table as one line per row."""
+    return tables_as_rows(mark_dates(snippet, today))
+
+
 def page_as_read(title: str, published: str, snippet: str, timezone: str | None) -> str:
-    """A page as a searched reply reads it: its title, the day it says it was published and
-    how long ago, any look-ahead it states for a day already past, and its text with its
-    dates marked. The claim check reads the same, or a "2 days ago" the reply took from the
-    note reads as a figure no page states (review of #2883)."""
+    """A page as a searched reply reads it (``page_note``, ``page_body``, the pieces the search
+    tool writes its result from), for the claim check: read without them, a "2 days ago" the
+    reply took from the note was a figure no page states (review of #2883)."""
     today = local_today(timezone)
-    note = published_note(published, today, timezone) + stale_note(snippet, today)
-    return "\n".join(part for part in (title, note.strip(), mark_dates(snippet, today)) if part)
+    note = page_note(published, snippet, today, timezone).strip()
+    return "\n".join(part for part in (title, note, page_body(snippet, today)) if part)

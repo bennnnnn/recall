@@ -530,3 +530,23 @@ async def test_the_checker_reads_each_page_s_publication_day(_today: Any) -> Non
     assert ask.await_args is not None
     evidence = ask.await_args.kwargs["messages"][1]["content"]
     assert "Published or updated Saturday, December 5, 2026" in evidence
+
+
+@_on(date(2026, 12, 6))
+async def test_how_long_ago_a_date_on_the_page_was_keeps_the_answer(_today: Any) -> None:
+    """The search marks each dated day on a page with how long ago it was, and the check reads
+    the page the same way: "4 weeks ago" is the mark beside "November 6, 2026"."""
+    page = WebSearchHit(
+        title="Arsenal injury news",
+        url="https://news.example/arsenal",
+        snippet="Saka was injured in training on November 6, 2026, and is out of the derby.",
+    )
+    reply = (
+        "No, Saka won't play: he was injured in training 4 weeks ago and is out of the derby. "
+        "Zubimendi is also doubtful, and Eze is expected to start in the predicted XI, with "
+        "Madueke on the right and Odegaard behind Havertz."
+    )
+    verdict = claim_check._Verdict(
+        unsupported=[claim_check._Claim(quote="injured in training 4 weeks ago", kind="figure")]
+    )
+    assert await _run(_state(reply, search_sources=[page]), verdict) == reply
