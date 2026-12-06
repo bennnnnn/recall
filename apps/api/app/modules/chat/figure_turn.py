@@ -7,8 +7,9 @@ maths question asking for a graph or a diagram, and no solve drew the whole pict
 read too, told to draw only a figure that helps teach it (a shape it measures, angles,
 points, a number line), so a student need not ask (``teaching_figures_enabled``); a
 chemistry question likewise gets the structure of the one compound it is about. Finalize waits a little for it once the reply
-is done, and adds it under the reply when it shows what the reply's own pictures do not,
-taking the model's own sketch of it out. No read, a read that says no picture, or a picture
+is done, and adds it when it shows what the reply's own pictures do not, under the empty
+heading the reply gave it (``picture_section``) or else under the reply, taking the model's
+own sketch of it out. No read, a read that says no picture, or a picture
 that does not hold: the reply is saved as it is. Nothing here raises into a turn.
 """
 
@@ -31,6 +32,7 @@ from app.modules.chat.answered_window import answered_window
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
+from app.modules.chat.picture_section import into_its_section
 from app.modules.chat.practice_asked_for import poses_its_own_problem
 from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.services.solving import SubjectName, VerifiedPhysicsBlock, VerifiedSolveBlock
@@ -529,7 +531,8 @@ def stop_figure(ctx: StreamContext) -> None:
 
 
 async def attach_figure(state: FinalizeState) -> str:
-    """The picture under the reply, the reply's own sketch of it taken out."""
+    """The picture under the empty heading the reply gave its kind (its sketch there taken
+    out, ``picture_section``), else under the reply; the reply's own sketch of it taken out."""
     ctx = state.ctx
     task = ctx.figure
     if task is None:
@@ -573,8 +576,11 @@ async def attach_figure(state: FinalizeState) -> str:
         return state.text
     fence = "\n\n".join(kept)
     body = figure.without_substitutes(reply, fence, ctx.user_message_content or "").rstrip()
-    # A physics setup's scene goes above the graphs of its motion the reply drew itself.
-    placed = _scene_first(body, kept) if wanted is not None and wanted[0] == "physics" else None
+    # Under the empty heading the reply gave its picture, when its sketch there went; else a
+    # physics setup's scene goes above the graphs of its motion the reply drew itself.
+    placed = into_its_section(body, kept)
+    if placed is None and wanted is not None and wanted[0] == "physics":
+        placed = _scene_first(body, kept)
     text = placed or (f"{body}\n\n{fence}\n" if body else f"{fence}\n")
     # Committed, so a later pass that falls back keeps the picture.
     state.committed = fallback_text(text, server_text=state.server_text)

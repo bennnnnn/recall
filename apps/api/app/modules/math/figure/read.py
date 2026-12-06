@@ -68,7 +68,8 @@ _TEACH = (
     'Not asked, drawn: "A triangle has sides 3, 4 and 5. Is it right-angled?" -> polygon; '
     '"A circle has diameter 10 cm. Find its area." -> circle; "Two angles at a point are '
     '150° and 90°. Find the third." -> lines; "Find the volume of a box 2 m by 3 m by 4 m." '
-    '-> solid. Not asked, none: "Solve 3x - 4 = 8.", "What is 3/5 of 40?".\n'
+    '-> solid. Not asked, none: "Solve 3x - 4 = 8.", "What is 3/5 of 40?", "Differentiate '
+    'y = (3x² - 1)^5.".\n'
 )
 
 # Circles and their theorems (kind circle): each shape names the theorem's figure, and the

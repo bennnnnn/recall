@@ -8,3 +8,5 @@ APP_PICTURES = frozenset(
     {"graph", "geometry", "simulation", "chart", "vega", "vega-lite", "plot", "smiles",
      "chemistry", "chem_scene", "molecule", "molecule3d", "mol3d", "3dmol"}
 )  # fmt: skip
+# The ones that draw a graph: a curve or a chart; every other one draws a diagram.
+GRAPH_LANGS = frozenset({"graph", "plot", "chart", "vega", "vega-lite"})
