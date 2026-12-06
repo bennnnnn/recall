@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
-from typing import Any
+from typing import Any, cast
 
 import asyncpg
 import pytest
@@ -329,3 +329,77 @@ async def test_a_unit_that_dies_twice_raises_the_second_failure(
         await pool_liveness.run_unit(_sessions(engine), work)
 
     assert len(runs) == 2
+
+
+# ── A unit that only reads ──────────────────────────────────────────────────────
+
+
+async def _in_transaction(session: AsyncSession) -> bool:
+    raw = await (await session.connection()).get_raw_connection()
+    return bool(raw.driver_connection.is_in_transaction())
+
+
+async def test_a_read_unit_runs_its_statements_outside_a_transaction(engines) -> None:
+    """No BEGIN before its read and no ROLLBACK after: one round trip, not three."""
+    engine = engines(idle_ping_seconds=60)
+
+    async def work(session: AsyncSession) -> tuple[int, bool]:
+        value = int((await session.execute(text("SELECT 1"))).scalar_one())
+        return value, await _in_transaction(session)
+
+    value, in_transaction = await pool_liveness.run_read_unit(_sessions(engine), work)
+
+    assert value == 1
+    assert not in_transaction
+
+
+async def test_after_a_read_unit_the_pooled_connection_opens_transactions_again(
+    engines,
+) -> None:
+    """The connection goes back to the pool in its own mode: the next unit's writes are
+    one transaction, as before."""
+    engine = engines(idle_ping_seconds=60)
+
+    async def read(session: AsyncSession) -> None:
+        await session.execute(text("SELECT 1"))
+
+    async def write(session: AsyncSession) -> bool:
+        await session.execute(text("SELECT 1"))
+        return await _in_transaction(session)
+
+    await pool_liveness.run_read_unit(_sessions(engine), read)
+
+    assert await pool_liveness.run_unit(_sessions(engine), write)
+
+
+async def test_a_read_unit_whose_first_statement_finds_the_connection_dead_runs_again(
+    engines, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = engines(idle_ping_seconds=60)
+    dead = await _dead_but_trusted(engine, monkeypatch)
+    runs: list[int] = []
+
+    async def work(session: AsyncSession) -> int:
+        runs.append(1)
+        return int((await session.execute(text("SELECT pg_backend_pid()"))).scalar_one())
+
+    pid = await pool_liveness.run_read_unit(_sessions(engine), work)
+
+    assert len(runs) == 2
+    assert pid != dead
+
+
+async def test_a_read_unit_runs_a_session_that_is_not_sqlalchemys_as_given() -> None:
+    """A test's fake session has no connection to set: the work runs on it unchanged."""
+
+    class FakeSession:
+        async def __aenter__(self) -> FakeSession:
+            return self
+
+        async def __aexit__(self, *_exc: object) -> None:
+            return None
+
+    async def work(session: Any) -> str:
+        return type(session).__name__
+
+    assert await pool_liveness.run_read_unit(cast(Any, FakeSession), work) == "FakeSession"

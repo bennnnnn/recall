@@ -66,12 +66,16 @@ def picture_ids(rows: Iterable[Any]) -> list[UUID]:
 
 async def _load(user_id: UUID, ids: list[UUID]) -> dict[UUID, ShownPicture]:
     # Imported here: the turn's read is imported where no database is (the SymPy pool).
+    from app.core import pool_liveness
     from app.core.db import SessionLocal
     from app.modules.attachments import service as attachments_service
 
     try:
-        async with asyncio.timeout(_LOAD_SECONDS), SessionLocal() as session:
-            rows = await attachments_service.get_by_ids(session, ids, user_id)
+        # The turn's read waits for these labels: one round trip, not three.
+        async with asyncio.timeout(_LOAD_SECONDS):
+            rows = await pool_liveness.run_read_unit(
+                SessionLocal, lambda session: attachments_service.get_by_ids(session, ids, user_id)
+            )
     except Exception as exc:  # A label is a hint: without it the line is said by its model.
         logger.info("picture labels not read (%s)", type(exc).__name__)
         return {}
