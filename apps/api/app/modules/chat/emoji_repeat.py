@@ -24,7 +24,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.modules.chat.continuation_subject import exchange_pairs
-from app.modules.chat.emoji_placement import reply_takes_no_emoji
+from app.modules.chat.emoji_placement import reply_takes_no_emoji, whole_school_question
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.message_notes import lays_out_its_own
 from app.modules.chat.prompt.prompt_repeats import without_part
@@ -98,13 +98,19 @@ def repeated_emoji_note(pairs: Sequence[tuple[str, str]]) -> str | None:
 
 
 def repeat_notes(
-    query: str, exchange: list[Any], emoji_use: str | None, *, followup: bool
+    query: str, exchange: list[Any], emoji_use: str | None, *, multi: bool, followup: bool
 ) -> list[str]:
     """The note for this turn, when it may carry an emoji: not with the Emoji setting off, nor
-    on a school question (a textbook exercise, homework a subject's reader claims, a subject's
-    follow-up: ``followup``), whose reply has none (``emoji_placement``), nor in a lesson,
-    which places its own."""
-    if emoji_use == "off" or followup or is_homework(query) or in_textbook_form(query):
+    on a school question by its own readings (a textbook exercise, homework a subject's reader
+    claims, a subject's follow-up: ``followup``), whose reply has none, with the exemptions
+    ``emoji_placement`` gives it (an emoji of the user's, several requests: ``multi``), nor in
+    a lesson, which places its own."""
+    school = whole_school_question(
+        query,
+        multi=lambda: multi,
+        school=lambda: followup or is_homework(query) or in_textbook_form(query),
+    )
+    if emoji_use == "off" or school:
         return []
     if lays_out_its_own(query, exchange):
         return []
@@ -116,7 +122,13 @@ def drop_on_school_turn(ctx: StreamContext, settings: Settings) -> None:
     """The note goes once the read is in and the turn is a school question after all (the
     read's subject, a subject's solve or a worked layout: ``reply_takes_no_emoji``), whose
     reply has no emoji to choose."""
-    if not reply_takes_no_emoji(ctx, settings):
+    noted = any(
+        message.get("role") == "system"
+        and isinstance(content := message.get("content"), str)
+        and _NOTE.search(content)
+        for message in ctx.prompt_messages
+    )
+    if not noted or not reply_takes_no_emoji(ctx, settings):
         return
     kept: list[dict[str, Any]] = []
     for message in ctx.prompt_messages:

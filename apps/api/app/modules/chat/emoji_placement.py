@@ -309,11 +309,18 @@ def reply_takes_no_emoji(ctx: object, settings: Settings) -> bool:
     (``school_turn``) and the user wrote no emoji. The finalize pass holds the saved reply to
     it, and the composing status tells the phone, whose draft holds to it as it streams."""
     asked = getattr(ctx, "user_message_content", None) or ""
-    return (
-        EMOJI.search(asked) is None
-        and not plan_of(asked, settings).multi
-        and school_turn(ctx, asked)
+    return whole_school_question(
+        asked, multi=lambda: plan_of(asked, settings).multi, school=lambda: school_turn(ctx, asked)
     )
+
+
+def whole_school_question(
+    asked: str, *, multi: Callable[[], bool], school: Callable[[], bool]
+) -> bool:
+    """``asked`` is all one school question (``school``) with no emoji of the user's: a
+    message with an emoji, or several requests (``multi``), keeps the user's setting. Each
+    check is asked only when the ones before it hold."""
+    return EMOJI.search(asked) is None and not multi() and school()
 
 
 # The read's subjects that are school subjects.

@@ -539,7 +539,7 @@ CONTEXT_SECTIONS: tuple[PromptSection, ...] = (
     PromptSection(
         _always,
         lambda t: repeat_notes(
-            t.query, t.exchange, t.user.emoji_use, followup=t.followup is not None
+            t.query, t.exchange, t.user.emoji_use, multi=t.multi, followup=t.followup is not None
         ),
         name="emoji_repeat",
     ),

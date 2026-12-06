@@ -117,6 +117,10 @@ def test_no_note_without_a_recent_sign_off(replies: tuple[str, ...]) -> None:
         ("Lol", "off", False, False),
         ("Which is a noble gas? A) Neon B) Iron C) Salt D) Water", "more", False, False),
         ("Lol", "more", True, False),
+        # An emoji of the user's, or an exercise beside another request, keeps the setting:
+        # the reply may carry emoji (``emoji_placement.reply_takes_no_emoji``), so the note.
+        ("Which is a noble gas? A) Neon B) Iron C) Salt D) Water 😅", "more", False, True),
+        ("Lol 😅", "more", True, True),
         # A lesson places its own emoji.
         ("Teach me Python dictionaries", "more", False, False),
     ],
@@ -125,7 +129,8 @@ def test_the_note_only_where_a_reply_may_carry_emoji(
     query: str, emoji_use: str | None, followup: bool, noted: bool
 ) -> None:
     exchange = _exchange("Ouch, that's a rude one 😄 Fair enough.")
-    assert bool(repeat_notes(query, exchange, emoji_use, followup=followup)) is noted
+    noted_now = repeat_notes(query, exchange, emoji_use, multi=False, followup=followup)
+    assert bool(noted_now) is noted
 
 
 def test_the_note_goes_after_the_history_and_is_traced() -> None:
@@ -135,6 +140,7 @@ def test_the_note_goes_after_the_history_and_is_traced() -> None:
         query="Lol",
         exchange=_exchange("Ha, glad that got a laugh 😄 Careful, though."),
         user=SimpleNamespace(emoji_use="more"),
+        multi=False,
         followup=None,
     )
     section = next(rule for rule in CONTEXT_SECTIONS if rule.name == "emoji_repeat")
