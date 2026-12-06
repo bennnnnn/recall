@@ -62,6 +62,7 @@ _IMPERIAL_ZONES = frozenset(
 _UK_ZONES = frozenset(
     {"Europe/London", "Europe/Belfast", "Europe/Guernsey", "Europe/Isle_of_Man", "Europe/Jersey"}
 )
+_UK_ALIASES = frozenset({"GB", "GB-Eire"})
 
 IMPERIAL_UNITS = "°F, miles, mph, pounds, feet and inches"
 UK_UNITS = "°C, miles and mph, kg, metres"
@@ -71,10 +72,13 @@ METRIC_UNITS = "°C, km, km/h, kg, metres"
 def everyday_units(timezone: str | None) -> str | None:
     """The units people read the weather, a trip, a recipe or their weight in where the
     phone is; None when its timezone says nothing of a country (none sent, UTC)."""
-    zone = resolve_timezone(timezone).key
+    # The name as sent first: an alias such as "US/Eastern" is missing from some tz
+    # databases (CI's), where it resolves to UTC.
+    sent = (timezone or "").strip()
+    zone = sent if sent.startswith("US/") or sent in _UK_ALIASES else resolve_timezone(timezone).key
     if zone in _IMPERIAL_ZONES or zone.startswith("US/"):
         return IMPERIAL_UNITS
-    if zone in _UK_ZONES or zone == "GB":
+    if zone in _UK_ZONES or zone in _UK_ALIASES:
         return UK_UNITS
     if "/" not in zone or zone.startswith("Etc/"):
         return None
