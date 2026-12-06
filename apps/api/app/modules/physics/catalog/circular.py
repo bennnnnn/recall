@@ -296,7 +296,17 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("newton",),
             inputs=(frozenset({"m", "v", "r", "g"}),),
             cues=("at the top", "highest point"),
-            excludes=("at the bottom", "lowest point", "horizontal", "hump", "hill", *_SIDE),
+            # A rod pushes as well as pulls: at the top it is in compression, never slack.
+            excludes=(
+                "at the bottom",
+                "lowest point",
+                "horizontal",
+                "hump",
+                "hill",
+                "rod",
+                "rigid",
+                *_SIDE,
+            ),
             nonnegative=True,
             negative_means=(
                 "a string can only pull, so it goes slack: the tension at the top is 0, and "

@@ -19,6 +19,7 @@ from app.modules.physics.display import GIVEN_FIGURES, plain_quantity
 from app.modules.physics.extract import extract_physics_intent, read_physics_request
 from app.modules.physics.glossary import given_meaning
 from app.modules.physics.registry import PHYSICS_EXTRACTORS
+from app.modules.physics.request import complete_physics_intent
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solver import solve_physics
 from app.modules.physics.solvers.si import params_in_si
@@ -67,7 +68,12 @@ def result_without_a_case(text: str, settings: Settings) -> str | None:
     request = read_physics_request(text)
     if request is None:
         return None
-    for intent in _readings(request.text):
+    for reading in _readings(request.text):
+        # The reading as the extract would keep it: another body's g, a stated value it
+        # leaves out, a law the words refuse are no case to say slack about.
+        intent = complete_physics_intent(reading, request)
+        if intent is None:
+            continue
         try:
             solve_physics(intent)
         except NoSuchCaseError as found:

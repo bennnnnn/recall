@@ -113,7 +113,11 @@ flowchart LR
      nothing out and gets no ```worked block (told only that nothing verified, the model
      answered −2 A, live round 2026-11-14); a result outside it depends on the signs as
      read (a braking force given as a size beside a deceleration written negative), so its
-     note asks the reply to check them. A top the motion is said to reach ("reaches a
+     note asks the reply to check them. A result that says its case does not happen
+     (`Binding.negative_means`, `NoSuchCaseError`) is the third note: a negative tension
+     at the top of a vertical circle is a string gone slack, a negative normal force at a
+     hump's crest a car off the road, and the note gives that as the answer, with no
+     ```worked block and no card (`result_without_a_case`). A top the motion is said to reach ("reaches a
      maximum height of 20 m") is a result of it, never a launch height (`stated_peak.py`):
      beside a stated launch speed it is read out of the question and checked against the
      top that launch gives, and values that contradict each other ("thrown straight up at
@@ -1053,7 +1057,8 @@ resistor in series with a parallel group (that one is read, solved and drawn nes
 `extractors/series_parallel.py`), heating through a phase change, a lap's average velocity (zero, not d/t), Doppler with both parties
 moving, a question in parts that needs a law the catalog has no binding for, a plank
 balanced with its own weight
-at the pivot, and a string's tension at the top of a vertical circle.
+at the pivot, and a rod's force at the top of a vertical circle (a string's is the server's:
+a negative tension there is a string gone slack).
 
 ## What it refuses
 
