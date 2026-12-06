@@ -215,9 +215,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # not facts (BROAD_SELF_ANSWER_HINT; live chat round 2, jordan#152, 2026-12-06),
 # then a problem to try in the conversation's language, which a "yes" keeps (FOLLOW_NOTES
 # "practice"; sofia#150, 2026-12-06).
-_RULES = 258
-_RULE_GRAMS = 21064
-_RULE_GRAMS_SHA = "d75506ddfcf32b84"
+# then the notes beside a picture the read asks for, painted in any language, or not today
+# (PAINTING_UNDER_WAY_NOTE, PAINTING_NOT_NOW_NOTE; sofia#127, 2026-12-06).
+_RULES = 260
+_RULE_GRAMS = 21154
+_RULE_GRAMS_SHA = "cb9e83ce278d1d30"
 
 
 def _rules() -> list[str]:
