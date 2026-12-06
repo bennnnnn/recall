@@ -9,6 +9,7 @@ the earlier reply's numbers and was off by dollars (live, 2026-10-25).
 
 from __future__ import annotations
 
+import math
 from functools import partial
 
 from app.modules.money.catalog import Product
@@ -256,13 +257,19 @@ def _compared(product: Product, first: Worked, second: Worked, currency: str) ->
     gaps = []
     for item in product.outputs:
         low, high = first.outputs.get(item.name), second.outputs.get(item.name)
-        if low is None or high is None or item.format != "money":
+        # Months count too (two deposits' time to a goal), and an output the change leaves
+        # alone says nothing (review of #2878).
+        if low is None or high is None or item.format not in ("money", "months"):
+            continue
+        if math.isclose(low, high, abs_tol=0.005):
             continue
         words = item.said or _OUTPUT_WORDS.get(item.name, item.name)
         if item.labelled_by == "payments":
             words = f"{FREQUENCIES[_payments(first)].adjective} payment"
         more = "more" if high >= low else "less"
-        gaps.append(f"{words} {money_text(abs(high - low), currency)} {more}")
+        gap = abs(high - low)
+        amount = f"{gap:g}" if item.format == "months" else money_text(gap, currency)
+        gaps.append(f"{words} {amount} {more}")
     if gaps:
         lines.append(f"With {what} {option(second)} instead: " + "; ".join(gaps) + ".")
     return lines
@@ -355,6 +362,13 @@ def _payments(worked: Worked) -> int:
     return int(worked.settings.get("payments", worked.product.settings.get("payments", 12)))
 
 
+_NEVER = {
+    "loan": "the payment does not cover the interest",
+    "card_payoff": "the payment does not cover the interest",
+    "goal_time": "the deposits never reach the goal",
+}
+
+
 def _outputs(product: Product, worked: Worked, currency: str = "") -> list[str]:
     parts = []
     for item in product.outputs:
@@ -365,8 +379,10 @@ def _outputs(product: Product, worked: Worked, currency: str = "") -> list[str]:
         if value is None and item.never_key is None:
             continue  # no number here (no month before a goal already reached)
         if value is None:
-            parts.append(f"{words}: never, the payment does not cover the interest")
-        elif item.format == "months":
+            parts.append(f"{words}: never, {_NEVER.get(product.family, _NEVER['loan'])}")
+            continue
+        value += 0.0  # no "-0" for a goal already reached (review of #2878)
+        if item.format == "months":
             parts.append(f"{words} {value:g}" if value.is_integer() else f"{words} {value:.1f}")
         else:
             parts.append(f"{words} {money_text(value, currency)}")

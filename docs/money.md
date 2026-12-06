@@ -153,7 +153,7 @@ no used-car average and got no numbers at all, where the new-car average had wor
   costs in all with the down payment ("Total paid: $8,124.11, including the $2,000.00 down
   payment" was the loan's total alone; jordan#7).
 
-**One value per slot.** A request is worked only from what it says once, read whole: one
+**One value per slot.** The word rules work a request only from what it says once, read whole: one
 sum for each input, one rate, one term, one money down, one compounding. Two rates or two
 terms (a comparison, a refinance, "15 or 30 years"), two sums for one input, a sum the reader
 cannot read whole ("5 lakh", "1.2 billion"; digits are read in every grouping: "250,000.50",
@@ -161,7 +161,10 @@ cannot read whole ("5 lakh", "1.2 billion"; digits are read in every grouping: "
 as a round thousand or a short lead and one group, so "250 300 dollars" and "250 300 450"
 may be lists and are no sum); a rate's decimal comma is its decimal point, "3,5%" is 3.5%, and
 "3,125%" could be either, so it is not read), a deposit paid each week, or a compounding word it cannot read
-give no worked numbers and no card: the model answers. "N% down" is always the share of the
+give no worked numbers from the word rules and no card: the model answers. The model's reading
+works one comparison the word rules do not: two values for one slot, both in the user's last
+line, with every other value the same and a rate the user gave when the term is what differs
+(see "Two options compared" below). "N% down" is always the share of the
 price put down, never the rate; a plan's name ("401k", "529 plan") is no sum; interest said
 to be simple ("if interest is simple", "no compounding", "I = PRT") is left to maths.
 
@@ -366,8 +369,12 @@ and the reply's model did the sums: $542 for 72 months where the loan costs $530
 3yr loan vs 5yr loan on 8k at 8%": `years` 3 and `years` 5); the server works both, says each
 one's results and what the second costs beside the first, and the card shows the first, its
 sliders reaching the other (the reply had worked them itself, $250.73 and $1,732.60 for
-$250.69 and $1,732.67; jordan#155). Options that differ in more than one value, a third
-option, or a value compared that another product would work, work nothing. A reply that
+$250.69 and $1,732.67; jordan#155). Both values must be in the user's last line: a second
+value a later line gives is a change of mind or a misreading ("Down payment is 20 percent"
+read as a rate), never an option. Options that differ in more than one value, a third
+option, a value no slider holds (two home prices beside an income), two terms at a rate the
+user did not give (each term has its own average), or a value compared that another product
+would work, work nothing. A reply that
 compares states two payments, so the agreement line (`agreement.py`) is not added to it.
 
 A turn no word rule reads, whose read (`chat.decision.turn_decision`) says it is about the user's

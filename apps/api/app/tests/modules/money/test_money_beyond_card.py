@@ -382,3 +382,207 @@ def test_one_sum_read_as_two_values_is_no_request() -> None:
         "goal_time", ("goal", 1800, "1800"), ("start", 1800, "at 1800"), ("deposit", 309, "309")
     )
     assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
+
+
+# --- Review of #2878 ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("lines", "values"),
+    [
+        # A down payment's percent read as a second rate, a line after the rate.
+        (
+            ["a car for 40k", "The interest is 6", "Down payment is 20 percent"],
+            (("price", 40000, "40k"), ("rate", 6, "The interest is 6"), ("rate", 20, "20 percent")),
+        ),
+        # A change of mind is no comparison.
+        (
+            ["loan 8k at 8% for 3 years", "actually make it 5 years"],
+            (
+                ("amount", 8000, "8k"),
+                ("rate", 8, "8%"),
+                ("years", 3, "3 years"),
+                ("years", 5, "5 years"),
+            ),
+        ),
+    ],
+)
+def test_two_lines_values_for_one_slot_are_no_comparison(
+    lines: list[str], values: tuple[tuple[str, float, str], ...]
+) -> None:
+    reading = _reading("car" if values[0][0] == "price" else "loan", *values)
+    assert checked_request(reading, Chat(user_lines=lines, replies=[])) is None
+
+
+def test_a_rate_a_reply_assumed_is_not_the_users_inside_another_number() -> None:
+    """ "6%" inside the user's "16%" is no rate the user gave the car."""
+    lines = ["my credit card charges 16%", "whats the monthly on a 20k car loan over 5 years"]
+    reading = _reading("car", ("price", 20000, "20k"), ("years", 5, "5 years"))
+    assumed = _reading("car", ("rate", 6, "6%"), by="assistant").values
+    request = checked_request(
+        reading.model_copy(update={"values": [*reading.values, *assumed]}),
+        Chat(user_lines=lines, replies=["At 6% that's about $386.66 a month."]),
+    )
+    assert request is not None and "rate" not in request.values
+
+
+def test_an_extra_a_reply_named_inside_a_bigger_sum_is_not_the_users() -> None:
+    lines = ["8k loan at 8% for 3 years", "i have 500 spare"]
+    reading = _reading("loan", ("amount", 8000, "8k"), ("rate", 8, "8%"), ("years", 3, "3 years"))
+    extra = _reading("loan", ("extra", 50, "50"), by="assistant").values
+    request = checked_request(
+        reading.model_copy(update={"values": [*reading.values, *extra]}),
+        Chat(user_lines=lines, replies=["Paying an extra 50 a month would help."]),
+    )
+    assert request is not None and "extra" not in request.values
+
+
+def test_an_extra_with_no_rate_keeps_the_loans_own_card() -> None:
+    """No average is looked up for the extra: with no rate said, the car loan stands."""
+    lines = ["whats the monthly on a 20k car loan", "what if i pay an extra 50 a month"]
+    reading = _reading("car", ("price", 20000, "20k"), ("extra", 50, "extra 50"))
+    request = checked_request(reading, Chat(user_lines=lines, replies=[]))
+    assert request is not None and request.product.key == "car"
+
+
+def test_an_extra_with_no_term_assumes_the_loans_own() -> None:
+    lines = ["a 20k car loan at 7%", "what if i pay an extra 50 a month"]
+    reading = _reading("car", ("price", 20000, "20k"), ("rate", 7, "7%"), ("extra", 50, "extra 50"))
+    request = checked_request(reading, Chat(user_lines=lines, replies=[]))
+    assert request is not None and request.product.key == "extra"
+    assert request.product.defaults == {"months": 60}
+    worked = work(request, None)
+    assert worked is not None and worked.values["months"] == 60
+
+
+@pytest.mark.parametrize(
+    ("values", "months", "last"),
+    [
+        ({"amount": 6000, "rate": 0, "months": 60, "extra": 50}, 40, 150),
+        ({"amount": 12000, "rate": 0, "months": 24, "extra": 500}, 12, 1000),
+    ],
+)
+def test_a_payoff_in_whole_payments_ends_on_a_full_one(
+    values: dict[str, float], months: float, last: float
+) -> None:
+    card = _card(values, "extra")
+    assert card["months"] == months and card["last"] == pytest.approx(last)
+
+
+def test_two_terms_at_an_assumed_rate_are_no_comparison() -> None:
+    """Each term has its own average: "300k mortgage, 15 vs 30 year" is the reply's."""
+    line = "300k mortgage, 15 vs 30 year, what's the monthly"
+    reading = _reading(
+        "mortgage", ("price", 300000, "300k"), ("years", 15, "15"), ("years", 30, "30 year")
+    )
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
+
+
+def test_two_prices_beside_an_income_drop_neither() -> None:
+    line = "I make 90k, can I afford a 300k or a 400k home?"
+    reading = _reading(
+        "afford", ("income", 90000, "90k"), ("price", 300000, "300k"), ("price", 400000, "400k")
+    )
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "$5,000 in savings plus $200 monthly at 4% APY, how much will I have",
+        "my savings account has $5,000 and I deposit $200 a month at 4%",
+    ],
+)
+def test_a_sum_said_to_be_held_is_the_savings_start(line: str) -> None:
+    request = read_money_request(line)
+    assert request is not None and request.product.family == "savings"
+    assert request.values["start"] == 5000 and request.values["deposit"] == 200
+
+
+@pytest.mark.parametrize(
+    ("line", "key", "values"),
+    [
+        (
+            "8k at 5 for 5 years, monthly?",
+            "loan",
+            (("amount", 8000, "8k"), ("rate", 5, "5"), ("years", 5, "5 years")),
+        ),
+        (
+            "a 20k car, financing all 20k at 6% for 5 years",
+            "car",
+            (
+                ("price", 20000, "20k"),
+                ("amount", 20000, "20k"),
+                ("rate", 6, "6%"),
+                ("years", 5, "5 years"),
+            ),
+        ),
+    ],
+)
+def test_one_number_said_at_two_places_is_two_values(
+    line: str, key: str, values: tuple[tuple[str, float, str], ...]
+) -> None:
+    assert checked_request(_reading(key, *values), Chat(user_lines=[line], replies=[])) is not None
+
+
+def test_a_goal_reached_says_0_and_a_goal_never_reached_says_why() -> None:
+    reached = _reading(
+        "goal_time", ("goal", 45000, "45000"), ("start", 50000, "50000"), ("deposit", 100, "100")
+    )
+    line = "i have 50000 and want 45000, i save 100 a month, how long"
+    request = checked_request(reached, Chat(user_lines=[line], replies=[]))
+    assert request is not None
+    worked = work(request, None)
+    assert worked is not None
+    block = money_block(request, worked, None)
+    assert "reached 0;" in block or "reached 0." in block
+    assert "-0" not in block
+    never = checked_request(
+        _reading("goal_time", ("goal", 1000, "1000"), ("deposit", 0, "0 a month")),
+        Chat(user_lines=["i want 1000 and save 0 a month"], replies=[]),
+    )
+    assert never is not None
+    nothing = work(never, None)
+    assert nothing is not None
+    assert "the deposits never reach the goal" in money_block(never, nothing, None)
+
+
+def test_compared_deposits_state_the_months_between_them() -> None:
+    line = "¿qué es mejor para llegar a 40.000 €, ahorrar 600 o 800 al mes? tengo 8.000 ahorrados"
+    reading = _reading(
+        "goal_time",
+        ("goal", 40000, "40.000 €"),
+        ("start", 8000, "8.000 ahorrados"),
+        ("deposit", 600, "600"),
+        ("deposit", 800, "800 al mes"),
+    )
+    request = checked_request(reading, Chat(user_lines=[line], replies=[]))
+    assert request is not None and request.versus is not None
+    first, second = work(request, None), work(request.versus, None)
+    assert first is not None and second is not None
+    block = money_block(request, first, None, versus=second)
+    assert "monthly deposits until the goal is reached 14 less" in block
+
+
+async def test_a_comparison_turn_is_worked_both_ways_by_the_service(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.money import service
+
+    async def no_average(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(service, "current_average", no_average)
+    request = checked_request(*_compared())
+    assert request is not None
+    turn = await service._prepared(
+        request,
+        _COMPARE,
+        Settings(_env_file=None),  # type: ignore[call-arg]
+        None,
+        user=None,
+        location=None,
+        last_reply="",
+    )
+    assert "Results with term in years 5: monthly payment 162.21" in turn.block
+    assert "monthly payment 88.48 less" in turn.block

@@ -87,7 +87,7 @@ def checked_request(reading: MoneyReading, chat: Chat) -> MoneyRequest | None:
     for item in reading.values:
         if item.name not in _USES[found.family]:
             continue
-        if item.said_by == "assistant" and _quoted_in(item, _theirs(chat)) is not None:
+        if item.said_by == "assistant" and _repeated_by_user(item, chat):
             # A sum a reply named first that the user's own line says again is theirs: "ok so
             # how much would i actually save w the extra 50" (round 2, jordan#10).
             item = item.model_copy(update={"said_by": "user"})
@@ -99,13 +99,15 @@ def checked_request(reading: MoneyReading, chat: Chat) -> MoneyRequest | None:
         held = _holds(item.quote, item.value) or _deadline_holds(item)
         if line is None or not held or _other_period(item):
             return None
-        if _said_twice(item, stated, quotes):
+        if _said_twice(item, stated, quotes, chat):
             return None  # one sum read as two values ("i'm at 1800" as the goal and the start)
         if item.name in stated and not math.isclose(stated[item.name], item.value):
             if other or item.said_by == "assistant":
                 return None  # three options, or two values compared at once
             if not _in_last(chat, item.quote, quotes[item.name]):
-                return None  # two values for one slot over the chat: a misreading, never one
+                # Two values for one slot over the chat: a misreading or a change of mind,
+                # never two options (review of #2878).
+                return None
             other[item.name] = item.value
             continue
         stated[item.name] = item.value
@@ -132,7 +134,15 @@ def _compared(first: MoneyRequest, second: MoneyRequest | None) -> MoneyRequest 
     if second.values.keys() != first.values.keys() or not sized(first):
         return None
     if second.values == first.values:
-        return first
+        # The options differ in what no slider holds ("a 300k or a 400k home" beside an
+        # income): no comparison the card makes, and never one option dropped (review of
+        # #2878).
+        return None
+    changed = {name for name in first.values if first.values[name] != second.values[name]}
+    if changed & {"years", "months"} and rate_name(first.product) not in first.values:
+        # Two terms at a rate the user did not give: each term has its own average ("15 vs 30
+        # year" mortgages), which one lookup does not find (review of #2878).
+        return None
     return replace(first, versus=second)
 
 
@@ -177,30 +187,59 @@ _SAID_RATE = re.compile(
 )
 
 
-def _said_twice(item: StatedValue, stated: dict[str, float], quotes: dict[str, str]) -> bool:
-    """The same number, in the same words, already stands for another value: one sum the user
-    said once is never both ("how much should i have saved by june if im at 1800" read as a
-    goal of 1800 and a start of 1800; round 2, jordan#94)."""
-    quote = _plain(item.quote)
-    return any(
+def _said_twice(
+    item: StatedValue, stated: dict[str, float], quotes: dict[str, str], chat: Chat
+) -> bool:
+    """The same number, at the same place in the user's lines, already stands for another
+    value: one sum the user said once is never both ("how much should i have saved by june if
+    im at 1800" read as a goal of 1800 and a start of 1800; round 2, jordan#94). "8k at 5 for
+    5 years" says 5 twice, at two places, and "financing all 20k" for "a 20k car" names 20k
+    twice: a quote the lines hold more than once is no one place."""
+    here = _number_at(item.quote, chat)
+    return here is not None and any(
         name != item.name
         and math.isclose(value, item.value)
-        and (quote in _plain(quotes[name]) or _plain(quotes[name]) in quote)
+        and _number_at(quotes[name], chat) == here
         for name, value in stated.items()
     )
 
 
-def _theirs(chat: Chat) -> Chat:
-    """The user's lines alone, every quote looked for in them."""
-    return Chat(user_lines=chat.user_lines, replies=chat.user_lines)
+def _number_at(quote: str, chat: Chat) -> tuple[int, int] | None:
+    """Where the quote's first digit stands in the user's lines (the line, the place), when
+    the quote is in them once; None otherwise."""
+    plain = _plain(quote)
+    digit = next((index for index, char in enumerate(plain) if char.isdigit()), None)
+    if not plain or digit is None:
+        return None
+    found = [
+        (line, match.start())
+        for line, text in enumerate(chat.user_lines)
+        for match in re.finditer(re.escape(plain), _plain(text))
+    ]
+    if len(found) != 1:
+        return None
+    line, start = found[0]
+    return line, start + digit
+
+
+def _repeated_by_user(item: StatedValue, chat: Chat) -> bool:
+    """A sum a reply proposed that a user's own line names again, as a whole number: "the extra
+    50" is the user's, but no rate a reply assumed is ("6%" inside "16%"), nor "5 years" inside
+    "15 years" (review of #2878)."""
+    if item.name not in _PROPOSED | {"extra"}:
+        return False
+    plain = _plain(item.quote)
+    pattern = re.compile(rf"(?<![\w.,]){re.escape(plain)}(?![\w]|[.,]\d)")
+    return bool(plain) and any(pattern.search(_plain(line)) for line in chat.user_lines)
 
 
 def _in_last(chat: Chat, *quotes: str) -> bool:
-    """One of the quotes is in the user's last line: a comparison is the last message's ("what
-    about 5 years instead?" after a 3-year loan), never two lines' values for one slot ("The
-    interest is 6", then "Down payment is 20 percent" read as a second rate)."""
+    """Every quote is in the user's last line: a comparison is one message's ("a 3yr vs 5yr
+    loan"), never two lines' values for one slot: "The interest is 6", then "Down payment is
+    20 percent" read as a second rate, or "actually make it 5 years" after 3 years, a change
+    the card's own follow-up reads (review of #2878)."""
     last = _plain(chat.user_lines[-1]) if chat.user_lines else ""
-    return any(_plain(quote) and _plain(quote) in last for quote in quotes)
+    return all(_plain(quote) and _plain(quote) in last for quote in quotes)
 
 
 def _quoted_in(item: StatedValue, chat: Chat) -> str | None:
@@ -284,9 +323,11 @@ def _request(
     """The request from the values that stood, as the word reader builds one."""
     values: dict[str, float] = {}
     price = down = None
-    if found.family == "loan" and stated.get("extra", 0) > 0:
-        # An extra paid each month on the loan, the user's own sum: the loan paid off sooner.
-        found = product("extra")
+    if found.family == "loan" and stated.get("extra", 0) > 0 and "rate" in stated:
+        # An extra paid each month on the loan, the user's own sum: the loan paid off sooner,
+        # at the user's rate (no average is looked up for it; with none said, the loan's own
+        # card stands, as before). A term left out is the loan's own default (review of #2878).
+        found = _with_extra(found)
         values["extra"] = stated["extra"]
     if found.family == "loan":
         borrowed = _loan_amount(stated)
@@ -407,6 +448,16 @@ def _rate_fits(found: Product, values: dict[str, float]) -> bool:
     """A rate the product may be charged: 0 (a promotion) up to its plausible top."""
     rate = values.get("apr", values.get("rate"))
     return rate is None or 0 <= rate <= plausible_rates(found)[1]
+
+
+def _with_extra(found: Product) -> Product:
+    """The loan paid off sooner, its term assumed as ``found``'s is: a car loan's 60 months."""
+    extra = product("extra")
+    if "months" in found.defaults:
+        return replace(extra, defaults={"months": found.defaults["months"]})
+    if "years" in found.defaults:
+        return replace(extra, defaults={"months": found.defaults["years"] * 12})
+    return extra
 
 
 def _fitted(found: Product, stated: dict[str, float]) -> tuple[Product, dict[str, float] | None]:

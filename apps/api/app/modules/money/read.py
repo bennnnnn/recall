@@ -256,7 +256,7 @@ def read_money_request(text: str) -> MoneyRequest | None:
     values.update(term)
     if not any(name in values for name in _principal_names(found)):
         return None
-    if found.family == "savings" and not term and _lump_beside_deposit(sums):
+    if found.family == "savings" and not term and _lump_beside_deposit(sums, text):
         return None
     recurring = _RECURRING.search(text) is not None or _RD.search(text) is not None
     if found.family == "savings" and recurring and "deposit" not in values:
@@ -274,14 +274,22 @@ def read_money_request(text: str) -> MoneyRequest | None:
     )
 
 
-def _lump_beside_deposit(sums: list[Sum]) -> bool:
+# Words that say a sum is already held, anywhere in the line: "$5,000 in savings plus $200
+# monthly", "my savings account has $5,000" (review of #2878).
+_HELD = re.compile(
+    r"\b(?:in\s(?:my\s)?savings|savings\s(?:of|account)|has|have|had|saved|got)\b", re.I
+)
+
+
+def _lump_beside_deposit(sums: list[Sum], text: str) -> bool:
     """A lump sum beside a monthly deposit, no word saying it is already put aside, and no time
     to save for: it may be the start or the sum saved for. "a laptop, its 45000 birr. i can
     save 3500 birr a month ... how long" was worked as ten years of savings that started at
     45,000 (round 2 live chat, 2026-12-06, kebede#76); the model's reading of the chat says
     which (``read_check``: a goal and a deposit with no term is the time to reach it)."""
     once = [item for item in sums if not item.monthly and not item.income]
-    return bool(once) and any(item.monthly for item in sums) and not any(i.start for i in once)
+    held = _HELD.search(text) is not None or any(item.start for item in once)
+    return bool(once) and any(item.monthly for item in sums) and not held
 
 
 def _rate_per(text: str, beside: set[int], own: tuple[str, ...]) -> int:

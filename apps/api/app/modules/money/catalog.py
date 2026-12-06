@@ -297,7 +297,8 @@ _REACH = (
     f"(0 if start >= goal else (log((goal*{_GOAL_R} + deposit)/(start*{_GOAL_R} + deposit))"
     f"/log(1 + {_GOAL_R}) if rate > 0 else (goal - start)/deposit))"
 )
-_WHOLE_MONTHS = f"(-floor(-{_REACH} + 1e-9))"
+# "+ 0" turns a goal already reached from -0 into 0 (review of #2878).
+_WHOLE_MONTHS = f"(0 - floor(-{_REACH} + 1e-9) + 0)"
 
 
 def _saved_after(months: str) -> str:
@@ -326,6 +327,7 @@ _LEFT = (
     f"((amount*(1 + {_EXTRA_R})**{_WHOLE} - {_PAID}*((1 + {_EXTRA_R})**{_WHOLE} - 1)/{_EXTRA_R})"
     f"*(1 + {_EXTRA_R}))"
 )
+_LEFT_OVER = f"({_LEFT} if rate > 0 else amount - {_WHOLE}*{_PAID})"
 _EXTRA_INTEREST = f"({_WHOLE}*{_PAID} + {_LEFT} - amount if rate > 0 else 0)"
 _PLAIN_INTEREST = f"({_EXTRA_PAYMENT}*months - amount)"
 
@@ -639,8 +641,10 @@ PRODUCTS: tuple[Product, ...] = (
                 "last",
                 "money.monthly_payment",
                 "money",
-                f"({_LEFT} if rate > 0 else amount - {_WHOLE}*{_PAID})",
-                said="the last, smaller payment",
+                # A payoff in whole payments leaves nothing over: its last payment is a full
+                # one (review of #2878).
+                f"({_LEFT_OVER} if {_LEFT_OVER} > 0.005 else {_PAID})",
+                said="the last payment",
                 on_card=False,
             ),
         ),
