@@ -84,6 +84,9 @@ def unit_latex(unit: str) -> str:
         return ""
     if text in _UNIT_LATEX:
         return _UNIT_LATEX[text]
+    # A count per measure (drops/min written "1/min") reads "min^{-1}", never "1/min".
+    if text.startswith("1/") and not re.search(r"[/*^ ]", text[2:]):
+        text = f"{text[2:]}^-1"
     text = re.sub(r"\*\*|\^", "^", text)
     text = re.sub(r"\^(-?\d+)", r"^{\1}", text)
     # One backslash: two are a LaTeX line break (N*m showed a break, then "cdot").

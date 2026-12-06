@@ -128,6 +128,16 @@ def test_a_count_per_measure_is_one_over_that_measure(
     assert result["answers"][0]["value"] == pytest.approx(value, rel=1e-4)
 
 
+@pytest.mark.parametrize(
+    ("unit", "card"),
+    [("1/min", "41.67\\ \\mathrm{min^{-1}}"), ("mL/h", "41.67\\ \\mathrm{mL/h}")],
+)
+def test_a_count_per_measure_reads_as_a_power_on_the_card(unit: str, card: str) -> None:
+    """A card the server's value replaces shows drops a minute as min^-1, never "1/min"."""
+    value = FormalValue("", "g", 41.6667, unit, 41.6667, 41.6667, (1000.0, 8.0, 20.0), True)
+    assert value.card_value == card
+
+
 def test_a_conversion_factor_written_into_an_equation_is_refused() -> None:
     """What the reader wrote before it was told the server converts: 60 and 1000 are no
     values of the question, so the setup is refused and the server says nothing."""

@@ -40,7 +40,7 @@ READ_INSTRUCTIONS = (
     'follows ("draw it" after a circuit is physics, "can u show me a picture" after a '
     "percentage problem is maths):\n"
     "- maths, physics or chemistry: that school subject: a problem to work out, a concept, "
-    "a practice question, a molecule to draw; gas laws, heat and density are physics; a "
+    "a practice question, a molecule to draw; gas laws, heat and a body's density are physics; a "
     "nursing exercise's drug volume, pump or drip rate is maths, even called a dilution\n"
     "- money: the user's own money worked out with amounts: a loan, mortgage or card "
     "payment, savings or investment growth, a savings goal (a sum to have by a time)\n"
