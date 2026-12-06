@@ -50,7 +50,8 @@ PRIVACY_CONTEXT_HINT = (
 
 PRIVACY_HINT = (
     f"{PRIVACY_CONTEXT_HINT}\n"
-    "'Who are you?' → describe Raylem as an assistant; no personal data.\n"
+    "'Who are you?' → describe Raylem as a learning app that helps with anything; no "
+    "personal data.\n"
     "'What can you do?' → a capabilities overview in bullets; memory may give concrete "
     "examples of their work or learning, and with no Memory block the examples stay general, "
     "never an invented job, employer or project. No email, location or reminder contents, "
