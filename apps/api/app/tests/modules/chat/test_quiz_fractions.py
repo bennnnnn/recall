@@ -296,3 +296,16 @@ def test_only_a_mixed_number_is_read_as_one() -> None:
     assert improper("2\\frac{5}{4}") == "2\\frac{5}{4}"
     assert improper("so it makes 1 3/4.") == "so it makes \\frac{7}{4}."
     assert improper("4\n1/2") == "4\n1/2"
+
+
+def test_a_system_substituted_back_keeps_its_card() -> None:
+    # Review of #2895: "x - y = 3" gives y no value; "so y = 2" does.
+    card = _card(
+        "Solve the system: x + y = 7 and x - y = 3.",
+        ["x = 5, y = 2", "x = 6, y = 1", "x = 9, y = 3", "x = 8, y = -1"],
+        0,
+        "Subtracting gives 2y = 4, so y = 2. Substituting into x - y = 3 gives x = 5. "
+        "Check: x + y = 7.",
+    )
+    assert judged(card, None) == card
+    assert judged({**card, "answer": 2}, None) is None

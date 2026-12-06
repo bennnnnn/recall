@@ -215,6 +215,8 @@ def writes_option(card: dict[str, Any], working: str, index: int) -> bool:
 # Where a value given to a name ends: a clause, a sentence, the maths around it.
 _ASSIGNED_END = re.compile(r"[,;$\n]|\s(?:so|and|then|which|giving)\b|\.(?!\d)")
 _RELATION = re.compile(r"=|\\approx|≈")
+# A name after an operator is a term of a sum, never the start of what it is given.
+_IN_A_SUM = re.compile(r"(?:[-+*/·×=^(]|\\cdot|\\times)\s*$")
 
 
 def stated_values(working: str) -> list[float]:
@@ -243,6 +245,8 @@ def _last_assigned(working: str, chosen: Value) -> dict[str, float] | None:
     for name in names:
         given = None
         for match in re.finditer(rf"(?<![\w\\]){re.escape(name)}\s*=\s*", plain):
+            if _IN_A_SUM.search(plain[: match.start()]):
+                continue  # "x - y = 3" states no y
             chunk = _ASSIGNED_END.split(plain[match.end() :], maxsplit=1)[0]
             value = read_value(re.split(r"=|\\approx|≈", chunk)[-1])
             if value is not None and len(value.numbers) == 1 and not value.unit:
