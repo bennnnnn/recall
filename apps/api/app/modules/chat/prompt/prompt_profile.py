@@ -106,8 +106,8 @@ def format_user_name_only_block(user: User) -> str:
         )
     first = name.split()[0]
     return (
-        f"User's first name: {first}. Use it in a 'who am I' reply; share no other profile "
-        f"detail. {_SIGN_DRAFTS_WITH.format(first=first)}"
+        f"User's first name: {first}. Use it in a 'who am I' reply, never to greet or address "
+        f"them; share no other profile detail. {_SIGN_DRAFTS_WITH.format(first=first)}"
     )
 
 

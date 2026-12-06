@@ -44,10 +44,21 @@ export function isVoiceInputAvailable(): boolean {
   return loadExpoAudio() !== null;
 }
 
-type MeterListener = (level: number) => void;
+/** The level for the waveform (0 to 1) and the reading it came from, in dBFS (undefined: none). */
+type MeterListener = (level: number, db?: number) => void;
+
+type StopOptions = {
+  /**
+   * Leave the audio session in record mode: the recorder hands the mic to a live call that
+   * keeps capturing. Switching to playback there turned that call's microphone off on iOS,
+   * and on Android reset the audio mode under it.
+   */
+  keepAudioMode?: boolean;
+};
 
 export type VoiceRecorder = {
-  stop: () => Promise<string | null>;
+  /** Stops recording; the clip's file, which the caller deletes (`deleteVoiceRecording`). */
+  stop: (options?: StopOptions) => Promise<string | null>;
   subscribeMetering: (listener: MeterListener) => () => void;
 };
 
@@ -235,8 +246,9 @@ export async function startVoiceRecording(): Promise<VoiceRecorder | null> {
   const tick = setInterval(() => {
     if (!recorder.isRecording) return;
     try {
-      const level = meteringLevel(recorder.getStatus().metering);
-      listeners.forEach((listener) => listener(level));
+      const db = recorder.getStatus().metering;
+      const level = meteringLevel(db);
+      listeners.forEach((listener) => listener(level, db));
     } catch {
       /* best-effort metering */
     }
@@ -250,7 +262,7 @@ export async function startVoiceRecording(): Promise<VoiceRecorder | null> {
   };
 
   return {
-    stop: async () => {
+    stop: async (options?: StopOptions) => {
       clearInterval(tick);
       if (exclusiveMicStop) exclusiveMicStop = null;
       try {
@@ -258,11 +270,7 @@ export async function startVoiceRecording(): Promise<VoiceRecorder | null> {
           await recorder.stop();
         }
       } finally {
-        try {
-          await preparePlaybackAudioMode();
-        } catch {
-          /* best-effort: TTS should not stay in record mode */
-        }
+        if (!options?.keepAudioMode) await preparePlaybackAudioMode();
       }
       const rawUri = recorder.uri;
       // The native recorder is done with; its file is the caller's to delete

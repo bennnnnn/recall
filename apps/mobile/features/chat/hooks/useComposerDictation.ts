@@ -26,9 +26,9 @@ type Options = {
 /**
  * The composer mic: a take lands in the thread it was started in, at the caret where it
  * began (after the draft when the field was not being edited), never over text the user
- * had typed. A live take's words show on the waveform while they are spoken (the field is
- * hidden during a take) and reach the draft once, whole, at the stop: a take cancelled, a
- * chat left mid-take or a failed send restored never finds half-heard words in a draft.
+ * had typed. A take's words reach the draft once, whole, at the stop (the field is hidden
+ * during a take, the waveform in its place): a take cancelled, a chat left mid-take or a
+ * failed send restored never finds half-heard words in a draft.
  * A route change drops the open take, and a plan without dictation opens the plans
  * instead of recording.
  */

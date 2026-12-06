@@ -1,6 +1,7 @@
-"""Questions the Decider's layout call asks beside the steps and names questions
-(``decider_read.LAYOUT_QUESTIONS``): each rides that call, so it costs no call and no wait
-of its own, and each is measured on its corpus with the call's other questions."""
+"""Questions the Decider asks beside the turn's read. The to-dos and place questions ride the
+layout call with the steps and names questions (``decider_read.LAYOUT_QUESTIONS``), so they
+cost no call and no wait of their own, each measured on its corpus with the call's other
+questions; the play question has a call of its own."""
 
 from __future__ import annotations
 
@@ -50,6 +51,31 @@ PLACE_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
                 "Near me, nearby, here, around me, close by, my area and where am I mean where "
                 "the user is now: not a named place, whatever places the conversation "
                 "mentioned."
+            ),
+        }
+    }
+)
+
+# Whether the message is play or conversation to answer in kind, not a request: banter, a dare,
+# a jab at the assistant, an emoji, flirting, slang, venting. Read as an everyday question, the
+# owner's banter chat (2026-12-05) got his words defined ("Pussy can mean a cat"), "did you
+# mean" about a typo the chat made clear, a safety check after "Slap.." and a lecture after "I
+# want to bust nuts though"; such a turn now gets the slim conversation prompt
+# (``chat.play_turn``). Asked in a call of its own beside the turn's, as the work question is:
+# on its tuning half 0.3 s at p50 and $0.000004 a turn. Measured on ``play_need_corpus.json``
+# (``tests/behavior/play_need_eval.py``).
+PLAY_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
+    {
+        "play": {
+            "type": "noul",
+            "instructions": (
+                "Is the user's last message conversation to answer in kind rather than a "
+                "request: banter, a joke, a dare or a move in a game or running bit, teasing or "
+                "an insult aimed at the assistant, flirting, an emoji or a reaction, small talk, "
+                "or venting about their day or love life? Not a question or request for "
+                "information, advice, a plan, writing, a translation or a recommendation (what "
+                "should I text her, how do I last longer), a school problem, or a message about "
+                "real danger, an injury, abuse or wanting to die."
             ),
         }
     }

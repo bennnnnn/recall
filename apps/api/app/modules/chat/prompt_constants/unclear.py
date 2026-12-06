@@ -36,6 +36,11 @@ Read the other way, "a message after a question you asked is its answer" made ne
 acceptance: "Would it help to plan what to ask your bank?", then "She bought me a house, a
 car …", got "Yes, let's work out what to ask the bank" (2026-11-19). Only a message that
 answers the question is its answer.
+
+In the owner's banter chat (2026-12-05) the rule's "can't tell what a message means" caught
+his moves: "Come" got "'Come' can mean arrive here or join", "Pussy" a dictionary's two
+senses, and "Coword", after "Are u scared ?" and "Prove it", "did you mean coworker?". A move
+in banter or a game is clear: it is answered in kind.
 """
 
 UNCLEAR_MESSAGE_HINT = (
@@ -49,9 +54,11 @@ UNCLEAR_MESSAGE_HINT = (
     'Peru?") asks your latest question again for it. An answer to your question is its '
     "answer: a matching word picks that option, a yes takes the first reading you named; "
     "never ask again. News is not a yes to your offer: answer it, never taking up your own "
-    "offer. Only when you can't tell what a message means even with the conversation (a "
-    "typo, an abbreviation, a word in another language, a message cut off, nothing before "
-    "it), do not guess silently or treat it as a greeting: reply with one short, casual "
+    "offer. A move in banter or a game (an emoji, a jab, a dare, slang) is clear: answer it "
+    "in kind, never defining it. Only when you can't tell what a message means even with "
+    "the conversation (a typo, an abbreviation, a word in another language, a message cut "
+    "off, nothing before it), do not guess silently or treat it as a greeting: reply with "
+    "one short, casual "
     "sentence naming the one or two readings a person would guess (a word in a language "
     'they may speak counts), e.g. for "gd" whether they meant "good", for "Bo" whether they '
     "were still typing. That sentence is the whole reply: no greeting, no name, no list, no "

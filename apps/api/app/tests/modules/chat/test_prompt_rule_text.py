@@ -203,9 +203,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a problem to try opens on the model's own line, no "Your turn" heading (owner, 2026-12-04).
 # then a picture's caption holding no other problem's values (DESCRIBED_PICTURE_SPEECH), and
 # the scene contract's standing wave (STEM round, 2026-12-03).
-_RULES = 256
-_RULE_GRAMS = 20742
-_RULE_GRAMS_SHA = "e13485a708dac445"
+# then play's one hint and a move in banter never asked about (PLAY_HINT, UNCLEAR_MESSAGE_HINT;
+# the owner's banter chat, 2026-12-05).
+_RULES = 257
+_RULE_GRAMS = 21009
+_RULE_GRAMS_SHA = "30318a388b188744"
 
 
 def _rules() -> list[str]:

@@ -84,7 +84,7 @@
   "features/scanner/components/MathScannerCropOverlay.tsx::MathScannerCropOverlay": 101,
   "features/scanner/hooks/useMathScannerCrop.ts::useMathScannerCrop": 285,
   "features/speech/hooks/useLiveTalk.ts::useLiveTalk": 324,
-  "features/speech/hooks/useVoiceInput.ts::useVoiceInput": 203,
+  "features/speech/hooks/useVoiceInput.ts::useVoiceInput": 197,
   "features/todos/components/TodoDateFields.tsx::TodoDateFields": 199,
   "features/todos/components/TodoEditorSheet.tsx::TodoEditorSheet": 164,
   "features/todos/components/todosStyles.ts::makeTodosStyles": 167,

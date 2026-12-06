@@ -162,6 +162,8 @@ class StreamContext:
     # The shorter rules message the read takes when it calls the message everyday chat
     # (``ordinary_prompt``); None when the turn's words ask for a shape of their own.
     ordinary_prompt: OrdinaryPrompt | None = None
+    # The read called the message play and the turn took play's prompt (``play_turn``).
+    play: bool = False
     # The turn's words leave its layout open: the read may give the reply the ```steps card
     # when it calls the answer one procedure (``steps_turn``).
     steps_open: bool = False
@@ -292,6 +294,7 @@ def stream_context_from_bundle(
         history_size=bundle.stats.history_size,
         ordinary_prompt=bundle.stats.ordinary,
         steps_open=bundle.stats.steps_open,
+        play=bundle.stats.plays,
         instant_reply=bundle.instant_reply,
         skip_memory_jobs=skip_memory_jobs,
         prior_count=prior_count,

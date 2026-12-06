@@ -11,8 +11,8 @@ class MediaSettings(BaseModel):
     speech_transcription_model: str = ""
     speech_rate_limit_per_minute: int = 10
     # Live dictation: the composer mic streams to an OpenAI transcription session over
-    # WebRTC and the words land as they are spoken (``speech.dictation``). Off, or where
-    # the phone has no WebRTC, it records a clip and uploads it to /speech/transcribe.
+    # WebRTC and the take lands in the draft at the stop (``speech.dictation``). Off, or
+    # where the phone has no WebRTC, it records a clip and uploads it to /speech/transcribe.
     speech_live_dictation_enabled: bool = True
     # Operator override (OpenAI model); empty → catalog alias `speech-dictation-model`.
     speech_dictation_model: str = ""

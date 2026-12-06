@@ -164,9 +164,11 @@ def _jobs_settled(timeout_s: float = 60.0) -> bool | None:
 
 
 class Battery:
-    def __init__(self, api: str, model: str = "auto") -> None:
+    def __init__(self, api: str, model: str = "auto", account: str = "battery") -> None:
         self.api = api.rstrip("/")
         self.model = model
+        # The dev accounts' name: "battery" signs in battery@ and battery-pro@recall.local.
+        self.account = account
         self.client = httpx.Client(base_url=self.api, timeout=30.0)
         self.tokens: dict[bool, str] = {}
         self.location: dict[bool, str | None] = {}
@@ -186,7 +188,7 @@ class Battery:
             )
 
     def login(self, pro: bool) -> None:
-        email = "battery-pro@recall.local" if pro else "battery@recall.local"
+        email = f"{self.account}-pro@recall.local" if pro else f"{self.account}@recall.local"
         response = self.client.post("/auth/dev", json={"email": email, "name": "Bini"})
         if response.status_code in {403, 404}:
             sys.exit("Dev login is off. Set DEV_AUTH_ENABLED=true in apps/api/.env.")
