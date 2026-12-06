@@ -10,6 +10,14 @@ LIGHTWEIGHT_REPLY_HINT = (
     "memory, lists or projects unless asked."
 )
 
+# A short answer that greets no one ("Got it", "ok", "no" after a reply that asked nothing):
+# the friend's "Hey! What's up?" would greet again mid-chat.
+LIGHTWEIGHT_ANSWER_HINT = (
+    "Reply in one brief sentence. "
+    "Do not dig into memory, lists, or projects unless the user asked, and make no "
+    "closing offer to help further."
+)
+
 PERSONAL_DISCLOSURE_HINT = (
     "Take this message as personal context or a goal, not a task. Your entire reply "
     "must be one or two natural sentences with no heading, list, steps, or action plan. "

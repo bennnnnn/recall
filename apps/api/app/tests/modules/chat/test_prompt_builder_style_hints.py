@@ -730,6 +730,7 @@ def _turn_prompt(
     exchange: tuple[tuple[str, str], ...] = (),
     lightweight: bool = False,
     last_completion: str | None = None,
+    holds_attachment: bool = False,
 ) -> tuple[str, str]:
     """(system prompt, nearby contracts) for one turn, from the real section tables."""
     from types import SimpleNamespace
@@ -778,6 +779,7 @@ def _turn_prompt(
             for index, (role, text) in enumerate(exchange)
         ],
         followup=None,
+        holds_attachment=holds_attachment,
     )
     return (
         "\n\n".join(render_rules((*STABLE_SECTIONS, *TURN_SECTIONS), turn)),
@@ -812,6 +814,29 @@ def test_length_follows_the_message_not_an_account_setting():
     assert STYLE_HINTS["short"] not in system
     greeting, _ = _turn_prompt("hi", lightweight=True)
     assert STYLE_HINTS["short"] in greeting
+
+
+def test_a_greeting_gets_the_friend_hint_and_no_name_but_a_short_answer_no_greeting():
+    """ "Hi" got "Hello Bini! 👋 How can I help you today?" (2026-12-06); a mid-chat "Got it"
+    told to text back "Hey! What's up?" would greet again."""
+    from app.modules.chat.prompt_constants import LIGHTWEIGHT_ANSWER_HINT, LIGHTWEIGHT_REPLY_HINT
+
+    greeting, _ = _turn_prompt("hi", lightweight=True)
+    assert LIGHTWEIGHT_REPLY_HINT in greeting
+    assert "Bini" not in greeting
+    answer, _ = _turn_prompt(
+        "got it",
+        exchange=(("user", "what is DNS"), ("assistant", "It maps names.")),
+        lightweight=True,
+    )
+    assert LIGHTWEIGHT_ANSWER_HINT in answer
+    assert LIGHTWEIGHT_REPLY_HINT not in answer
+
+
+def test_a_photo_captioned_hi_keeps_the_profile():
+    """A file captioned "hi" is a full turn, never small talk (``turn_prep/context``)."""
+    assert "Bini" not in _turn_prompt("good morning")[0]
+    assert "Bini" in _turn_prompt("good morning", holds_attachment=True)[0]
 
 
 def test_one_part_capped_and_one_part_detailed_gets_each_its_length():

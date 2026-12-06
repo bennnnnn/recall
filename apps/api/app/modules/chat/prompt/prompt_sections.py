@@ -5,14 +5,15 @@ The prompt is ordered most stable first, so a provider can reuse an earlier turn
 prefix (prompt caching), the chat's history included. ``STABLE_SECTIONS`` is the first
 system message, the same text on every turn for this user: who Recall is, the tone and
 unclear-message rules, their own instructions and language. ``TURN_SECTIONS`` is the
-second: the rules this kind of turn needs (length, style, lookups), the profile and
-the chat's summary; consecutive turns of one kind send it unchanged. The history comes
-next. ``CONTEXT_SECTIONS`` is what changes on every turn (the clock, what memory, files
-and the schedule returned for this message, and the notes that hang on it): it goes in
-a system message after the history, so it never breaks the prefix before it. A section
-whose text can change from one turn to the next never goes before the history. Each is
-every applying section in table order, a blank line between parts. ``NEARBY_CONTRACTS``
-go in one system message just before the user turn, after the context.
+second: the rules this kind of turn needs (length, style, lookups), the profile (none
+on a greeting or social turn) and the chat's summary; consecutive turns of one kind
+send it unchanged. The history comes next. ``CONTEXT_SECTIONS`` is what changes on
+every turn (the clock, what memory, files and the schedule returned for this message,
+and the notes that hang on it): it goes in a system message after the history, so it
+never breaks the prefix before it. A section whose text can change from one turn to
+the next never goes before the history. Each is every applying section in table order,
+a blank line between parts. ``NEARBY_CONTRACTS`` go in one system message just before
+the user turn, after the context.
 """
 
 from __future__ import annotations
@@ -64,6 +65,7 @@ from app.modules.chat.prompt_constants import (
     CUT_OFF_REPLY_NOTE,
     EXAMPLE_PERSONALIZE_HINT,
     FACT_GROUNDING_HINT,
+    LIGHTWEIGHT_ANSWER_HINT,
     LIGHTWEIGHT_REPLY_HINT,
     MATH_FENCE_SAFETY_HINT,
     NO_SELF_TALK_RULE,
@@ -246,7 +248,10 @@ def _present(text: str | None) -> list[str]:
 
 
 def _social(turn: PromptTurn) -> bool:
-    """A greeting, "how are you" or short social turn, which asks for nothing else."""
+    """A greeting, "how are you" or short social turn, which asks for nothing else. A file
+    captioned "hi" is a full turn (``turn_prep/context``), never small talk."""
+    if turn.holds_attachment:
+        return False
     return turn.lightweight or bool(turn.query and is_social_opener(turn.query))
 
 
@@ -437,10 +442,13 @@ STABLE_SECTIONS: tuple[PromptSection, ...] = (
 
 
 def _social_hint(turn: PromptTurn) -> str:
-    """A greeting after a greeting is noticed, not answered as the first one."""
+    """A greeting after a greeting is noticed, not answered as the first one, and a short
+    answer that is no greeting is never answered with one."""
     prior = exchange_pairs(turn.exchange)
     run = greeting_run(turn.query, prior)
-    if run < 2:
+    if run == 0:
+        return LIGHTWEIGHT_ANSWER_HINT
+    if run == 1:
         return LIGHTWEIGHT_REPLY_HINT
     last_reply = next((content for role, content in reversed(prior) if role == "assistant"), None)
     return repeated_greeting_hint(run, last_reply)
@@ -457,10 +465,11 @@ def _followup_section(subject: SubjectName) -> PromptSection:
 
 
 # What the kind of turn needs, steadiest first so consecutive turns share a long
-# prefix: the style the message asks for, the length, the profile (name only on a slim
-# turn, the email on a draft, the device location on a nearby ask), then the chat's
-# summary (rewritten every few turns of a long chat). Nothing here may change from one
-# turn of a kind to the next: the history after it is cached only behind it.
+# prefix: the style the message asks for, the length, the profile (none on a greeting or
+# social turn, name only on a slim turn, the email on a draft, the device location on a
+# nearby ask), then the chat's summary (rewritten every few turns of a long chat).
+# Nothing here may change from one turn of a kind to the next: the history after it is
+# cached only behind it.
 TURN_SECTIONS: tuple[PromptSection, ...] = (
     # Lightweight/chit-chat turns skipped the math guardrails entirely,
     # so incidental `$...$` rendered as raw ```latex. A two-line fence
