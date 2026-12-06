@@ -7,7 +7,7 @@ import { cacheDirectory, deleteAsync, getInfoAsync, makeDirectoryAsync, readDire
  */
 const ACCOUNT_FILE_PREFIX = {
   /** Settings → Data controls: the whole account export (chats, memories). */
-  export: "recall-export-",
+  export: "raylem-export-",
   /** A chat's HTML opened in the system browser, as earlier versions wrote it; it now goes in a share folder. */
   htmlPreview: "recall-preview-",
   /** A reply read aloud; deleted after it plays, unless the app stopped first. */
@@ -144,7 +144,10 @@ const PICKER_COPY_DIRECTORIES = [
 /** A week: long past any pick a new run could still be handed. */
 const PICKER_COPY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-const PREFIXES: readonly string[] = Object.values(ACCOUNT_FILE_PREFIX);
+/** Exports an earlier version wrote under the old name (Recall), still swept at sign-out. */
+const LEGACY_PREFIXES = ["recall-export-"] as const;
+
+const PREFIXES: readonly string[] = [...Object.values(ACCOUNT_FILE_PREFIX), ...LEGACY_PREFIXES];
 
 async function filesIn(directory: string): Promise<string[]> {
   return readDirectoryAsync(directory).catch(() => [] as string[]);
