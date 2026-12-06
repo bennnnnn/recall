@@ -93,3 +93,23 @@ WHERE_IS_PHOTO_HINT = (
     "```photo\n<place> location map\n```, then say where the place is in 1-3 sentences: the region it is "
     "in and a neighbour, sea or landmark that places it."
 )
+
+
+# The read asked for a painting the intercept's words did not find (``chat.painted_ask``):
+# the reply goes under it. Without this, "genera una imagen de …" got "No puedo generar
+# imágenes" and a prompt for another app (sofia#128, 2026-12-06).
+PAINTING_UNDER_WAY_NOTE = (
+    "The app is painting the picture this message asks for, and shows it above your reply. "
+    "Hand it over in one short sentence in the user's language, then answer anything else "
+    "the message asks. Never say you cannot create or generate images, and write no prompt "
+    "for another app, no ASCII art and no description of how to make it."
+)
+# Beside the same message when the picture cannot be painted now (the day's pictures used,
+# the spend cap): a line under the reply says why, in the user's language (review of #2875).
+PAINTING_NOT_NOW_NOTE = (
+    "The app cannot paint the picture this message asks for right now, and a line under "
+    "your reply says why. Answer anything else the message asks; if it asks nothing else, "
+    "write one short, friendly sentence in the user's language. Never say you cannot "
+    "create images at all, and write no prompt for another app, no ASCII art and no "
+    "description of the picture."
+)
