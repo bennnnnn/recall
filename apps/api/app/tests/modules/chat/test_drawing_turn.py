@@ -489,6 +489,46 @@ async def test_a_stopped_reply_draws_nothing() -> None:
     assert out == "The angle is" and not ctx.drawing.drawn
 
 
+async def test_a_drawn_graph_goes_under_the_empty_heading_the_reply_gave_it() -> None:
+    """Lena n19 (STEM round, 2026-12-06): the description under "### Graph" went, and the
+    graph came at the reply's end under an empty heading."""
+    line = "Let f(x) = x^2 - 4. Sketch the graph of f."
+    ctx = _ctx(line, live_read=_read(subject="maths", picture="graph"))
+    plot = {"kind": "plot", "items": [{"item": "curve", "name": "f", "y": "x^2 - 4"}]}
+    ctx.drawing = ReplyDrawing("read", descriptions=[json.dumps(plot)])
+    text = "### Graph\n\n---\n\n### Vertex\n\nThe vertex is (0, -4)."
+    out = await attach_drawing(_state(ctx, text))
+    graph = next(fence for fence in iter_fences(out) if fence.lang == "graph")
+    assert out.startswith("### Graph\n\n```graph") and '"type":"plot"' in out[: graph.end]
+    assert out[graph.end :].lstrip().startswith("---\n\n### Vertex")
+
+
+async def test_a_drawn_graph_goes_under_a_heading_its_stand_in_left_empty() -> None:
+    """Review of #2897: a Mermaid sketch under "### Graph" goes beside the drawn graph,
+    which then takes its place under the heading, not the reply's end."""
+    line = "Let f(x) = x^2 - 4. Sketch the graph of f."
+    ctx = _ctx(line, live_read=_read(subject="maths", picture="graph"))
+    plot = {"kind": "plot", "items": [{"item": "curve", "name": "f", "y": "x^2 - 4"}]}
+    ctx.drawing = ReplyDrawing("read", descriptions=[json.dumps(plot)])
+    mermaid = "```mermaid\ngraph LR\n  A --> B\n```"
+    text = f"### Graph\n\n{mermaid}\n\n---\n\n### Vertex\n\nThe vertex is (0, -4)."
+    out = await attach_drawing(_state(ctx, text))
+    assert "```mermaid" not in out
+    graph = next(fence for fence in iter_fences(out) if fence.lang == "graph")
+    assert out.startswith("### Graph\n\n```graph")
+    assert out[graph.end :].lstrip().startswith("---\n\n### Vertex")
+
+
+async def test_a_read_figure_goes_under_the_empty_heading_the_reply_gave_it() -> None:
+    """The figure pass places its picture the same way (round 1 review)."""
+    ctx = _ctx(live_read=_read(subject="maths", picture="diagram"))
+    figure = '```geometry\n{"type":"figure","shape":"cube"}\n```'
+    ctx.figure = asyncio.ensure_future(asyncio.sleep(0, result=figure))
+    state = _state(ctx, "### Diagram\n\n---\n\n### Answer\n\nThe angle is 70.53°.")
+    out = await figure_turn.attach_figure(state)
+    assert out == f"### Diagram\n\n{figure}\n\n---\n\n### Answer\n\nThe angle is 70.53°.\n"
+
+
 @pytest.mark.parametrize(
     ("read_fence", "both"),
     [
