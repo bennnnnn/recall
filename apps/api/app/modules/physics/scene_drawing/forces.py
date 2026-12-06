@@ -109,11 +109,17 @@ def described_forces(body: str, texts: Sequence[str]) -> list[SimulationBlockSpe
     if picture is None:
         logger.info("described forces not drawn: no situation the server draws")
         return []
-    drawn = _drawn(picture.spec)
+    specs = [picture.spec, *picture.also]
+    drawn: set[Force] | None = set()
+    for spec in specs:
+        forces = _drawn(spec)
+        drawn = None if forces is None or drawn is None else drawn | forces
     if drawn is None or not _agree(drawn, set(described.forces), picture.shows):
         logger.info("described forces not drawn: the server reads other forces")
         return []
-    return [with_weight_parts(picture.spec) if described.components else picture.spec]
+    if described.components:
+        return [with_weight_parts(spec) for spec in specs]
+    return specs
 
 
 # Forces every body on a surface has, which a read that names only the ones along the motion

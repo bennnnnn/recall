@@ -44,7 +44,7 @@ _SAMPLES = 24
 _LETTERS: dict[str, str] = {"speed": "v", "velocity": "v", "acceleration": "a", "distance": "d"}
 # Words that put a body at rest ("from rest", "stopped to talk"), never "the rest of".
 _AT_REST = re.compile(
-    r"\b(?:from|at)\s+rest\b|\b(?:stops?|stopped|stopping|stationary|parked|halts?|halted)\b",
+    r"\b(?:from|at|to)\s+rest\b|\b(?:stops?|stopped|stopping|stationary|parked|halts?|halted)\b",
     re.IGNORECASE,
 )
 _OPPOSITE = (("north", "south"), ("east", "west"), ("left", "right"), ("up", "down"))

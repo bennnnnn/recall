@@ -1,0 +1,413 @@
+"""Pictures a physics student asked for that came back "I couldn't draw this graph/diagram"
+(STEM round, 2026-12-06, kofi n13, 14, 63, 64, 96, 101, 107, 108, 116, 131). Each case is
+the turn's own words and a block the figure read writes for it; each look-alike a picture
+that must stay undrawn, as no picture is better than a wrong one."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+
+from app.modules.physics.scene_drawing.figure_read import normalized, problem_fences
+from app.modules.physics.scene_drawing.setup import without_picture_requests
+
+_CAR = (
+    "A car moving at 10 m/s accelerates uniformly to 30 m/s in 5 s, keeps that speed for 10 s, "
+    "then decelerates uniformly to rest in 6 s. Draw the velocity-time graph and find the total "
+    "distance."
+)
+_SERIES = (
+    "Resistors of 2, 3 and 5 ohm are in series across 20 V. Draw the circuit and find the "
+    "current and the voltage across each."
+)
+_PARALLEL = (
+    "A 6 ohm and a 3 ohm resistor are in parallel across 12 V. Find the equivalent resistance, "
+    "total current and the current in each. Draw the circuit."
+)
+_GLASS = (
+    "Light goes from air into glass (n = 1.5) at 40 degrees incidence. Find the angle of "
+    "refraction and draw the ray."
+)
+_BLOCKS = (
+    "Two blocks of 4 kg and 6 kg are tied by a light rope on a frictionless floor. A 50 N force "
+    "pulls the 6 kg block. Find the acceleration and the rope tension. Draw the free-body "
+    "diagram of each block."
+)
+_RESISTOR = "Draw the current-voltage graph for a 5 ohm resistor from 0 to 10 V."
+_DECAY = (
+    "A sample of 80 g has a half-life of 5 days. How much is left after 20 days? Can you also "
+    "draw the decay graph?"
+)
+_GAS = (
+    "A gas occupies 2 L at 100 kPa. It is compressed at constant temperature to 0.5 L. Find the "
+    "new pressure, and sketch the P-V graph."
+)
+
+_CAR_STAGES = {
+    "kind": "motion",
+    "graphs": ["velocity"],
+    "stages": [
+        {"from": "10 m/s", "to": "30 m/s", "time": "5 s"},
+        {"speed": "30 m/s", "time": "10 s"},
+        {"from": "30 m/s", "to": "0", "time": "6 s"},
+    ],
+}
+_SERIES_BLOCK = {
+    "kind": "circuit",
+    "arrangement": "series",
+    "supply": "20 V",
+    "resistors": ["2 Ω", "3 Ω", "5 Ω"],
+}
+
+
+def _drawn(question: str, earlier: list[str], *blocks: dict[str, Any]) -> list[dict[str, Any]]:
+    fences = problem_fences(
+        [json.dumps(normalized(block)) for block in blocks], question, earlier, True
+    )
+    return [json.loads(fence.split("\n", 1)[1].rsplit("```", 1)[0]) for fence in fences]
+
+
+def test_refused_pictures_a_motion_that_comes_to_rest() -> None:
+    """n13 and n14: "decelerates uniformly to rest" puts the body at rest as "from rest"
+    does: its last stage ends at 0."""
+    (graph,) = _drawn(_CAR, [], _CAR_STAGES)
+    assert graph["type"] == "trajectory"
+    assert graph["x_max"] == 21.0
+    assert graph["points"][0] == [0.0, 10.0]
+    assert graph["points"][-1] == [21.0, 0.0]
+    follow_up = "can you please draw the velocity-time graph for it? my teacher wants the graph"
+    assert _drawn(follow_up, [_CAR], _CAR_STAGES)
+
+
+def test_refused_pictures_a_stop_nobody_states_stays_undrawn() -> None:
+    """A motion whose words never stop the body draws no stage that ends at 0."""
+    question = (
+        "A car speeds up from 10 m/s to 30 m/s in 5 s, then slows to 20 m/s in 4 s. Draw the "
+        "velocity-time graph."
+    )
+    block = {
+        "kind": "motion",
+        "graphs": ["velocity"],
+        "stages": [
+            {"from": "10 m/s", "to": "30 m/s", "time": "5 s"},
+            {"from": "30 m/s", "to": "0", "time": "4 s"},
+        ],
+    }
+    assert _drawn(question, [], block) == []
+
+
+@pytest.mark.parametrize(
+    ("question", "earlier", "block", "alt"),
+    [
+        # n63: a list of values sharing one unit, and a question that asks two things.
+        (_SERIES, [], _SERIES_BLOCK, "A 20 V battery across resistors of 2 Ω, 3 Ω, 5 Ω"),
+        # n64: the follow-up, drawn from the problem it points back to.
+        (
+            "please draw the circuit diagram, battery and the three resistors",
+            [_SERIES],
+            _SERIES_BLOCK,
+            "in series: 10 Ω in total, driving 2 A",
+        ),
+        # n116: three things asked, which no one solve answers.
+        (
+            _PARALLEL,
+            [],
+            {
+                "kind": "circuit",
+                "arrangement": "parallel",
+                "supply": "12 V",
+                "resistors": ["6 ohm", "3 ohm"],
+            },
+            "in parallel: 2 Ω in total, driving 6 A",
+        ),
+    ],
+)
+def test_refused_pictures_a_stated_network(
+    question: str, earlier: list[str], block: dict[str, Any], alt: str
+) -> None:
+    (circuit,) = _drawn(question, earlier, block)
+    assert circuit["type"] == "circuit"
+    assert alt in circuit["alt"]
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        # Wired the other way.
+        {**_SERIES_BLOCK, "arrangement": "parallel"},
+        # A resistor the question does not state.
+        {**_SERIES_BLOCK, "resistors": ["2 Ω", "3 Ω", "6 Ω"]},
+        # A resistor left out.
+        {**_SERIES_BLOCK, "resistors": ["2 Ω", "3 Ω"]},
+        # Another supply.
+        {**_SERIES_BLOCK, "supply": "12 V"},
+        # The supply left out.
+        {key: value for key, value in _SERIES_BLOCK.items() if key != "supply"},
+    ],
+)
+def test_refused_pictures_a_network_that_is_not_the_question_s(block: dict[str, Any]) -> None:
+    assert _drawn(_SERIES, [], block) == []
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        "The battery has an internal resistance.",
+        "An ammeter measures the current.",
+        "A switch is open.",
+        "A 2 µF capacitor is added.",
+    ],
+)
+def test_refused_pictures_a_network_with_another_part_is_another_circuit(part: str) -> None:
+    question = (
+        "Resistors of 2, 3 and 5 ohm are in series across 20 V. "
+        f"{part} Find the current in each and draw the circuit."
+    )
+    assert _drawn(question, [], _SERIES_BLOCK) == []
+
+
+def test_refused_pictures_a_series_parallel_network_is_not_read_as_one_wiring() -> None:
+    question = (
+        "A 4 ohm resistor is in series with a parallel pair of 6 ohm and 12 ohm across 24 V. "
+        "Draw the circuit and find the current in each."
+    )
+    block = {
+        "kind": "circuit",
+        "arrangement": "series",
+        "supply": "24 V",
+        "resistors": ["4 Ω", "6 Ω", "12 Ω"],
+    }
+    assert _drawn(question, [], block) == []
+
+
+def test_refused_pictures_refraction_asked_with_its_ray() -> None:
+    """n96: "Find the angle of refraction and draw the ray." The solve declines the request
+    to draw beside its card; the picture reads the setup without it."""
+    block = {
+        "kind": "scene",
+        "scene": "refraction",
+        "values": {"angle": "40 degrees", "index": "1.5"},
+    }
+    (rays,) = _drawn(_GLASS, [], block)
+    assert rays["type"] == "rays"
+    wrong = {"kind": "scene", "scene": "refraction", "values": {"angle": "30°", "index": "1.5"}}
+    assert _drawn(_GLASS, [], wrong) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "plain"),
+    [
+        (_GLASS, _GLASS.removesuffix(" and draw the ray.") + "."),
+        (
+            _CAR,
+            _CAR.removesuffix("Draw the velocity-time graph and find the total distance.")
+            + "Find the total distance.",
+        ),
+        ("Please draw the free-body diagram. What is the tension?", "What is the tension?"),
+        # A request that states a condition, a span or the setup itself stays.
+        (
+            "A spring. Plot x from t = 0 to 2.5 s and find the period.",
+            "A spring. Plot x from t = 0 to 2.5 s and find the period.",
+        ),
+        (
+            "A ball is kicked at 20 m/s at 30°. Draw its path on the Moon.",
+            "A ball is kicked at 20 m/s at 30°. Draw its path on the Moon.",
+        ),
+        (
+            "Draw the circuit: a 6 V battery with a 2 Ω and a 4 Ω resistor in series.",
+            "Draw the circuit: a 6 V battery with a 2 Ω and a 4 Ω resistor in series.",
+        ),
+        (
+            "A ball is thrown at 20 m/s at 30°. Find its range.",
+            "A ball is thrown at 20 m/s at 30°. Find its range.",
+        ),
+    ],
+)
+def test_refused_pictures_without_picture_requests(text: str, plain: str) -> None:
+    assert without_picture_requests(text) == plain
+
+
+def test_refused_pictures_each_of_two_joined_blocks() -> None:
+    """n108: a free-body diagram of each block, F on the pulled one and the rope's tension
+    toward the other on both."""
+    blocks = (
+        {"kind": "forces", "body": "block", "forces": ["weight", "normal", "tension"]},
+        {"kind": "forces", "body": "block", "forces": ["weight", "normal", "tension", "push"]},
+    )
+    back, front = _drawn(_BLOCKS, [], *blocks)
+    assert {v["label"] for v in back["vectors"]} == {"m₁g", "N", "T"}
+    assert {v["label"] for v in front["vectors"]} == {"m₂g", "N", "T", "F"}
+    tension = next(v for v in back["vectors"] if v["label"] == "T")
+    assert tension["dx"] > 0
+    tension = next(v for v in front["vectors"] if v["label"] == "T")
+    assert tension["dx"] < 0
+    rough = _BLOCKS.replace("frictionless floor", "rough floor")
+    with_friction = (
+        {
+            "kind": "forces",
+            "body": "block",
+            "forces": ["weight", "normal", "tension", "push", "friction"],
+        },
+    )
+    back, front = _drawn(rough, [], *with_friction)
+    assert "f" in {v["label"] for v in back["vectors"]}
+    assert "f" in {v["label"] for v in front["vectors"]}
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Over a pulley: the table rig's, never two blocks on a floor.
+        "Two blocks of 4 kg and 6 kg are tied by a rope over a pulley at the edge of a table. "
+        "A 50 N force pulls the 4 kg block. Draw the free-body diagram of each block.",
+        # On a slope.
+        "Two blocks are tied by a rope on a ramp. A force pulls the top block up the slope. "
+        "Draw the free-body diagram of each block.",
+        # Touching, no rope.
+        "Two blocks of 4 kg and 6 kg sit side by side on a floor. A 50 N force pushes the "
+        "4 kg block. Draw the free-body diagram of each block.",
+    ],
+)
+def test_refused_pictures_joined_blocks_look_alikes(question: str) -> None:
+    block = {"kind": "forces", "body": "block", "forces": ["weight", "normal", "tension", "push"]}
+    assert _drawn(question, [], block) == []
+
+
+@pytest.mark.parametrize(
+    ("question", "block", "first", "last", "title"),
+    [
+        # n107, as the read wrote it: the axis from a bare "0".
+        (
+            _RESISTOR,
+            {
+                "kind": "relation",
+                "law": "ohm",
+                "values": {"resistance": "5 ohm"},
+                "x": "voltage",
+                "from": "0",
+                "to": "10 V",
+            },
+            [0.0, 0.0],
+            [10.0, 2.0],
+            "I–V",
+        ),
+        # n101
+        (
+            _DECAY,
+            {
+                "kind": "relation",
+                "law": "decay",
+                "values": {"amount": "80 g", "half_life": "5 days", "time": "20 days"},
+                "x": "time",
+            },
+            [0.0, 80.0],
+            [20.0, 5.0],
+            "m–t",
+        ),
+        # n107, read again with "x": "current" and its ends in volts: the ends say voltage.
+        (
+            _RESISTOR,
+            {
+                "kind": "relation",
+                "law": "ohm",
+                "values": {"resistance": "5 ohm"},
+                "x": "current",
+                "from": "0",
+                "to": "10 V",
+            },
+            [0.0, 0.0],
+            [10.0, 2.0],
+            "I–V",
+        ),
+        # n131
+        (
+            _GAS,
+            {
+                "kind": "relation",
+                "law": "boyle",
+                "values": {"pressure": "100 kPa", "volume": "2 L", "volume2": "0.5 L"},
+                "x": "volume",
+                "from": "0.5 L",
+                "to": "2 L",
+            },
+            [0.5, 400.0],
+            [2.0, 100.0],
+            "P–V",
+        ),
+    ],
+)
+def test_refused_pictures_a_law_s_curve(
+    question: str, block: dict[str, Any], first: list[float], last: list[float], title: str
+) -> None:
+    (graph,) = _drawn(question, [], block)
+    assert graph["type"] == "trajectory"
+    assert graph["title"] == title
+    assert graph["points"][0] == pytest.approx(first)
+    assert graph["points"][-1] == pytest.approx(last)
+
+
+@pytest.mark.parametrize(
+    ("question", "block"),
+    [
+        # A resistance the question does not state.
+        (
+            _RESISTOR,
+            {"kind": "relation", "law": "ohm", "values": {"resistance": "10 ohm"}, "to": "10 V"},
+        ),
+        # A filament lamp is no ohmic resistor.
+        (
+            "Draw the current-voltage graph for a 5 ohm filament lamp from 0 to 10 V.",
+            {"kind": "relation", "law": "ohm", "values": {"resistance": "5 ohm"}, "to": "10 V"},
+        ),
+        # A gas at no constant temperature is no Boyle's law.
+        (
+            "A gas occupies 2 L at 100 kPa. It is heated to 4 L. Sketch the P-V graph.",
+            {
+                "kind": "relation",
+                "law": "boyle",
+                "values": {"pressure": "100 kPa", "volume": "2 L"},
+            },
+        ),
+        # A second state that does not keep PV.
+        (
+            "At constant temperature a gas goes from 2 L at 100 kPa to 0.5 L at 300 kPa. "
+            "Sketch the P-V graph.",
+            {
+                "kind": "relation",
+                "law": "boyle",
+                "values": {
+                    "pressure": "100 kPa",
+                    "volume": "2 L",
+                    "pressure2": "300 kPa",
+                    "volume2": "0.5 L",
+                },
+            },
+        ),
+        # No half-life in the words.
+        (
+            "A sample of 80 g decays to 5 g in 20 days. Draw the decay graph.",
+            {
+                "kind": "relation",
+                "law": "decay",
+                "values": {"amount": "80 g", "half_life": "5 days"},
+            },
+        ),
+        # An axis end the question does not state.
+        (
+            _RESISTOR,
+            {
+                "kind": "relation",
+                "law": "ohm",
+                "values": {"resistance": "5 ohm"},
+                "from": "0 V",
+                "to": "12 V",
+            },
+        ),
+    ],
+)
+def test_refused_pictures_a_law_s_curve_that_does_not_hold(
+    question: str, block: dict[str, Any]
+) -> None:
+    assert _drawn(question, [], block) == []

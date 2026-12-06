@@ -26,12 +26,13 @@ import json
 import logging
 import math
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.modules.physics.display import GIVEN_FIGURES, plain_number
+from app.modules.physics.extractors.circuits import stated_network
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.numbers import normalize_physics_units
 from app.modules.physics.scene_drawing.setup import setup_readings
@@ -112,7 +113,8 @@ def described_apparatus(body: str, texts: Sequence[str]) -> list[SimulationBlock
 
 
 # The kinds of value a circuit's network carries: its resistances and its supply's voltage.
-_CIRCUIT_KINDS = frozenset(kind for kind in (dimension_of("Ω"), dimension_of("V")) if kind)
+_VOLTS = dimension_of("V")
+_CIRCUIT_KINDS = frozenset(kind for kind in (dimension_of("Ω"), _VOLTS) if kind)
 
 
 def _quantity(written: str, sample: str) -> Given | None:
@@ -144,30 +146,51 @@ def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     stated = Stated.of(normalize_physics_units(text))
     resistors = [_quantity(value, "Ω") for value in described.resistors]
     supply = _quantity(described.supply, "V") if described.supply else None
-    if any(r is None or not _stated(r, stated) for r in resistors):
+    if any(r is None for r in resistors):
         return []
     if described.supply and (supply is None or not _stated(supply, stated)):
         return []
+    ohms = sorted(_si(r) for r in resistors if r is not None)
+    named = [r for r in resistors if r is not None] + ([supply] if supply is not None else [])
+    found = None
     # Every resistance and voltage the words state is the network's: "what if the battery
     # were 12 V?" beside a 6 V block, an 8 Ω replacing the 4 Ω, a source's 0.5 Ω, or a 12 V
     # supply the block leaves out is another circuit (review of #2782).
-    named = [r for r in resistors if r is not None] + ([supply] if supply is not None else [])
-    if not _all_stated_named(stated, named):
-        return []
-    ohms = sorted(_si(r) for r in resistors if r is not None)
-    found = _network_reading(setup_readings(stated.text), described.arrangement, ohms, supply)
+    if all(_stated(r, stated) for r in resistors if r is not None) and _all_stated_named(
+        stated, named
+    ):
+        found = _network_reading(setup_readings(stated.text), described.arrangement, ohms, supply)
+    if found is None and _all_stated_named(stated, named, (_VOLTS,)):
+        # No solve reads a network whose question asks for several things at once, or one
+        # that writes its values as a list ("2, 3 and 5 ohm"): the circuit reader's own
+        # reading of the setup, its every resistor the block's (``stated_network``).
+        found = _stated_network(stated.text, described.arrangement, ohms, supply)
     return _drawn(found) if found is not None else []
 
 
-def _all_stated_named(stated: Stated, named: Sequence[Given]) -> bool:
-    """Each resistance and voltage ``stated`` holds is one of ``named``."""
+def _stated_network(
+    text: str, arrangement: str, ohms: list[float], supply: Given | None
+) -> PhysicsIntent | None:
+    """The network the circuit reader reads in ``text``, whatever the question asks, when
+    it is the described one: the same wiring, resistors and supply."""
+    reading = stated_network(text)
+    if reading is None or reading.physics_op not in _READS.get(arrangement, ()):
+        return None
+    return reading if _same_network(reading, ohms, supply) else None
+
+
+def _all_stated_named(
+    stated: Stated, named: Sequence[Given], kinds: Iterable[str | None] = _CIRCUIT_KINDS
+) -> bool:
+    """Each value of ``kinds`` (a resistance, a voltage) ``stated`` holds is one of ``named``."""
+    of_kinds = frozenset(kinds)
     return all(
         any(
             one.dimension == given.dimension and math.isclose(_si(one), _si(given), rel_tol=1e-9)
             for given in named
         )
         for one in stated.left
-        if one.dimension in _CIRCUIT_KINDS
+        if one.dimension in of_kinds
     )
 
 

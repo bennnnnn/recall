@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass
 
 from app.modules.physics.extractors.cues import NO_FRICTION_RE
+from app.modules.physics.force_joined import joined_blocks
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
 from app.modules.physics.schemas import (
     SimulationAngle,
@@ -170,6 +171,8 @@ class ForcePicture:
 
     spec: SimulationBlockSpec
     shows: str
+    # More diagrams of the same situation, each body on its own (``force_joined``).
+    also: tuple[SimulationBlockSpec, ...] = ()
 
 
 def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
@@ -181,6 +184,10 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
     if _on_something_else(text):
         return None
     friction = _FRICTION.search(text) is not None and _NO_FRICTION.search(text) is None
+    joined = joined_blocks(text, friction)
+    if joined is not None:
+        (first, *rest), shows = joined
+        return ForcePicture(first, shows, tuple(rest))
     rig = rig_picture(text, friction)
     several = _SEVERAL.search(text) is not None
     # A rig of several bodies draws each with its own forces: the "free-body diagram for each
@@ -457,5 +464,6 @@ def force_picture_block(text: str) -> VerifiedPhysicsBlock | None:
         text=_picture_note(picture.shows),
         subject="physics",
         canonical_fence=picture.spec.model_dump(),
+        canonical_fences=[spec.model_dump() for spec in picture.also],
         allow_direct=False,
     )

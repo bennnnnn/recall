@@ -196,6 +196,50 @@ def _resistor_network(
     return False, None
 
 
+# Parts a network of resistors on one ideal supply leaves out: the circuit is another one.
+_OTHER_PARTS = re.compile(
+    r"\binternal\s+resistance|\be\.?m\.?f\b|\bcapacit|\bswitch|\bdiodes?\b|\bLEDs?\b"
+    r"|\b(?:am|volt|gal[vw]ano)meters?\b|\bfuses?\b|\bthermistors?\b|\bLDRs?\b"
+    r"|\bvariable\s+resistors?\b|\brheostats?\b|\bpotentiometers?\b",
+    re.IGNORECASE,
+)
+
+
+def stated_network(cleaned: str) -> PhysicsIntent | None:
+    """The resistor network ``cleaned`` sets out, whatever it asks: two or more resistors
+    all in series or all in parallel, with its supply when it states one voltage and no
+    current. A picture's reading of the setup, never a card: "Find the equivalent
+    resistance, total current and the current in each. Draw the circuit." asks more than
+    one law answers, so no solve read its network and its schematic was never drawn (STEM
+    round, 2026-12-06). A series-parallel network stays ``series_parallel_intent``'s, and a
+    circuit with another part (an internal resistance, a meter, a switch) is none."""
+    readable = _readable_circuit_text(cleaned)
+    if readable is None:
+        return None
+    lower = readable.lower()
+    series, parallel = "series" in lower, "parallel" in lower
+    network = resistor_values(readable)
+    if series == parallel or len(network) < 2 or len(network) > _MAX_COUNTED_RESISTORS:
+        return None
+    if unvalued_part(lower) or "parallel plate" in lower or _OTHER_PARTS.search(readable):
+        return None
+    volts = ordered_values(readable, _VOLT_PATTERN)
+    amps = ordered_values(readable, AMP_PATTERN)
+    supply = len({value for value, _ in volts}) == 1 and not amps
+    op = ("series" if series else "parallel") + ("_current" if supply else "_resistance")
+    params = {f"R{n}": value for n, value in enumerate(network, start=1)}
+    units = dict.fromkeys(params, "ohm")
+    if supply:
+        params["V"], units["V"] = volts[0][0], "volt"
+    return PhysicsIntent(
+        kind="circuit",
+        physics_op=op,
+        physics_params=params,
+        physics_units=units,
+        operation="solve",
+    )
+
+
 def _readable_circuit_text(cleaned: str) -> str | None:
     """The question as the readers below take it: without its "R1 =" labels. None for
     a circuit this does not read (a blocked shape, a network wired by name, algebra)."""

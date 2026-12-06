@@ -746,7 +746,20 @@ the body from rest, and the acceleration is the scene's solver's, from the reade
 of the setup; each graph is drawn from rest (s = ½at², v = at, a), an Atwood machine's two
 masses one graph each, upward positive, titled with the mass. A block its friction holds,
 equal masses, a block moving at the start or a span the question does not give draw no graph.
-The Atwood scene draws each mass's weight beside the tension, sized to each other.
+The Atwood scene draws each mass's weight beside the tension, sized to each other. A stage
+that ends at rest ("decelerates uniformly to rest in 6 s") ends at 0, as "from rest" starts
+there.
+
+A graph of one school law between two quantities, asked to be seen, is its own block,
+`{"kind":"relation","law":"ohm","values":{"resistance":"5 Ω"},"x":"voltage","from":"0 V",
+"to":"10 V"}` (`scene_drawing/relation_graph.py`): Ohm's law (I against V, or V against I, for
+a resistor; never a filament lamp, a diode or a thermistor), Boyle's law (P against V at a
+constant temperature, between the volumes stated; a second state that does not keep PV is
+another gas) and a decay (the amount left against time, named by its half-life, to the time
+stated or four half-lives). Every value and each end of the axis is one the question states,
+the words name the law's setting, and the server works every point out from its own law. A
+heating curve and any other law draw nothing (STEM round, 2026-12-06: the I–V line, the decay
+curve and the P–V curve each got "I couldn't draw this graph").
 
 Beside a picture asked for and drawn, a sentence that only denies or offers it comes off
 (`chat/picture_talk.py`, from the owed-picture pass): one that says the app cannot draw or show
@@ -906,7 +919,18 @@ A circuit block's wiring is the reader's: a pair in parallel in series with a th
 `"arrangement": "series_parallel"`, never three in series, and a circuit is drawn only when
 every resistance and voltage the words state is in its network ("what if the battery were
 12 V?" beside a 6 V block, an 8 Ω replacing the 4 Ω, a 12 V supply the block leaves out, are
-other circuits).
+other circuits). A network no solve reads (a question that asks several things at once, "find
+the equivalent resistance, total current and the current in each", or writes its resistors as
+a list, "2, 3 and 5 ohm") is the circuit reader's own reading of the setup
+(`extractors/circuits.stated_network`): all in series or all in parallel, its resistors the
+block's, its supply the one voltage stated. A question that also asks to draw ("Find the
+angle of refraction and draw the ray.") is read for its setup without that request
+(`scene_drawing/setup.without_picture_requests`): the picture answers it.
+
+Two blocks joined by a rope on a level floor, one pulled by a force, are drawn one free-body
+diagram each (`force_joined.py`): the back block with m₁g, N and the tension T forward, the
+pulled one with m₂g, N, T backward and F forward, and friction f on each on a rough floor.
+Over a pulley, on a slope or touching with no rope is another situation.
 
 A picture made only of the question's own arrows has no scene: two cars meeting at a junction,
 two balls about to collide head-on, forces on one point, a walk in legs, a boat and the current

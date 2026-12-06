@@ -135,6 +135,22 @@ MOTION_DRAW_CONTRACT = (
     "the acceleration and draws each graph, each mass its own."
 )
 
+# Beside a physics message asking to see a graph of one law between two quantities: the law
+# and the question's values, from which the server works every point out (``relation_graph``).
+RELATION_VOCABULARY = (
+    "Graph of one law between two quantities, not against a motion's time: "
+    '{"kind":"relation","law":"ohm" (current against voltage for a resistor), "boyle" '
+    '(pressure against volume at constant temperature) or "decay" (the amount left against '
+    'time for a half-life),"values":{"<part>":"<value with its unit, as the question states '
+    'it>"},"x":"<the quantity along the horizontal axis>","from":"<where that axis starts, '
+    'only as the question states it>","to":"<where it ends, only as stated>"}. Parts (* the '
+    'law needs it): ohm: resistance*, x "voltage" or "current"; boyle: pressure*, '
+    'volume* (one state of the gas), pressure2, volume2 (the other state), x "volume"; '
+    "decay: amount* (the starting mass, activity or number of nuclei), half_life*, time (the "
+    'span the question states), x "time". A filament lamp, a diode, a gas at any other '
+    "condition, a heating or cooling curve and any other law get no relation block.\n"
+)
+
 # A transverse wave by the values the question states (``illustration.described_wave``).
 WAVE_VOCABULARY = (
     "A transverse wave whose wavelength or amplitude the question states: "
@@ -163,7 +179,8 @@ ILLUSTRATION_VOCABULARY = (
     '"arrangement": "series" or "parallel", "parts": "bulb" or "resistor" and "count": '
     '<how many> (circuit), "wave": "transverse", "longitudinal" or "standing" (wave). A '
     "body thrown straight up or down, a diverging lens, a convex mirror, refraction or any "
-    "other situation gets no block; a standing wave's harmonics are the standing_wave "
+    "other situation gets no illustration (refraction with its stated angle and index is the "
+    "refraction scene above); a standing wave's harmonics are the standing_wave "
     "block, its length left out. The app draws it with typical values and titles it an "
     "illustration. Never use it when the question, or the earlier problem a follow-up "
     '("draw it", "show the ray diagram") is about, states a value with a unit (a lens\'s 2F '
