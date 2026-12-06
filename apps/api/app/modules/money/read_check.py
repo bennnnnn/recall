@@ -435,17 +435,24 @@ def _unsized(
     return MoneyRequest(found, values, _currency(chat), variant=variant, price=price)
 
 
+# How far apart one value said two ways may be, in percentage points: a share rounded to a whole
+# percent ("5k down, about 15%" on a 32k car is 15.6%) or a rate said roughly ("24.99% APR,
+# about 25%") is one value (review of #2888).
+_SHARE_SLACK = 1.0
+_RATE_SLACK = 0.5
+
+
 def _disagree(stated: dict[str, float]) -> bool:
     """Two slots that say one value say two: "30k car, 5k down or 20% down" read as a sum down of
     5,000 and a share down of 20 (6,000), or a card's APR and its rate apart, is two options no
     slot holds, and working one would drop the other (review of #2878). Said both ways alike
-    ("5k down, that's 20%" on a 25k car) they stand."""
-    if "apr" in stated and "rate" in stated and not math.isclose(stated["apr"], stated["rate"]):
+    ("5k down, that's 20%" on a 25k car), give or take a rounding, they stand."""
+    if "apr" in stated and "rate" in stated and abs(stated["apr"] - stated["rate"]) > _RATE_SLACK:
         return True
     price, down, share = (stated.get(name) for name in ("price", "down", "down_percent"))
-    if price is None or down is None or share is None:
+    if price is None or down is None or share is None or price <= 0:
         return False
-    return not math.isclose(down, price * share / 100, rel_tol=0.01)
+    return abs(100 * down / price - share) > _SHARE_SLACK
 
 
 def _income(stated: dict[str, float]) -> float | None:

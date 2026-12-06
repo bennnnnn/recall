@@ -739,18 +739,40 @@ def test_two_slots_for_one_value_that_disagree_are_no_request(
     assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
 
 
-def test_a_sum_down_and_its_share_said_alike_stand() -> None:
-    line = "25k car, 5k down so 20% down, at 6% for 5 years"
+@pytest.mark.parametrize(
+    ("line", "price", "share", "amount"),
+    [
+        ("25k car, 5k down so 20% down, at 6% for 5 years", 25000, 20, 20000),
+        # A share rounded to a whole percent: 5,000 of 32,000 is 15.6% (review of #2888).
+        ("32k car, 5k down which is about 15%, at 6% for 5 years", 32000, 15, 27000),
+    ],
+)
+def test_a_sum_down_and_its_share_said_alike_stand(
+    line: str, price: float, share: float, amount: float
+) -> None:
     reading = _reading(
         "car",
-        ("price", 25000, "25k"),
+        ("price", price, line.split()[0]),
         ("down", 5000, "5k down"),
-        ("down_percent", 20, "20% down"),
+        ("down_percent", share, f"{share}%"),
         ("rate", 6, "6%"),
         ("years", 5, "5 years"),
     )
     request = checked_request(reading, Chat(user_lines=[line], replies=[]))
-    assert request is not None and request.values["amount"] == 20000
+    assert request is not None and request.values["amount"] == amount
+
+
+def test_a_card_s_apr_and_rate_said_roughly_alike_stand() -> None:
+    line = "5000 on my card at 24.99% apr, about 25% interest, paying 200 a month"
+    reading = _reading(
+        "card",
+        ("balance", 5000, "5000"),
+        ("apr", 24.99, "24.99% apr"),
+        ("rate", 25, "25% interest"),
+        ("payment", 200, "200"),
+    )
+    request = checked_request(reading, Chat(user_lines=[line], replies=[]))
+    assert request is not None and request.values["apr"] == 24.99
 
 
 def _block_compared(reading: MoneyReading, line: str) -> str:
