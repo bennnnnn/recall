@@ -64,6 +64,9 @@ class Sum:
     # Said to be reached ("to have $20,000 in 10 years", "to accumulate $50,000"): a goal,
     # never the sum saved from.
     goal: bool = False
+    # Said to be held or put in already ("$5,000 in savings", "invest 10k now", "has $5,000"):
+    # a savings start, never the price saved for (review of #2878).
+    held: bool = False
 
 
 # How often a sum is paid, said right after it in the shared vocabulary (``periods``): "200
@@ -132,6 +135,16 @@ _PRICE_BEFORE = re.compile(
     re.I,
 )
 _GOODS_AFTER = re.compile(r"\s?(?:house|home|condo|car|truck|suv|vehicle|apartment|flat)\b", re.I)
+_HELD_BEFORE = re.compile(
+    r"\b(?:invest(?:s|ing|ed)?|savings(?:\s(?:of|account))?|deposit(?:s|ing|ed)?|"
+    r"start(?:s|ing)?(?:\swith)?|got)\s?$",
+    re.I,
+)
+_HELD_AFTER = re.compile(
+    r"\s?(?:in\s(?:my\s|the\s)?(?:savings|bank|account)|saved|now|today|up\s?front|"
+    r"to\sstart)\b",
+    re.I,
+)
 _PAID_BEFORE = re.compile(
     r"\b(?:pays?|paid|paying|put(?:s|ting)?\sin|saved(?:\sup)?|has|have|had|contribut\w+|"
     r"brings?|bringing|uses?|using)\s?$",
@@ -281,6 +294,7 @@ def _sum(value: float, before: str, rest: str, clause: str, lead: str, period: i
         borrowed=_BORROWED_BEFORE.search(before) is not None,
         price=_PRICE_BEFORE.search(before) is not None or _GOODS_AFTER.match(rest) is not None,
         paid=_PAID_BEFORE.search(before) is not None,
+        held=_HELD_BEFORE.search(before) is not None or _HELD_AFTER.match(rest) is not None,
         income=_INCOME_BEFORE.search(before) is not None or _INCOME_AFTER.match(rest) is not None,
         payment=_PAYMENT_BEFORE.search(before) is not None,
         goal=_GOAL_BEFORE.search(before) is not None,

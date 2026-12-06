@@ -206,16 +206,21 @@ def test_a_monthly_deposit_read_as_a_goal_is_savings_growing() -> None:
     assert request.values == {"deposit": 780, "rate": 4, "years": 2}
 
 
-def test_a_goal_named_beside_a_deposit_stays_a_goal() -> None:
+def test_a_goal_named_beside_a_deposit_asks_how_long() -> None:
     """Review of #2758: "how long till i can buy it" with a goal and a deposit is no savings
-    card of 10 years; the goal reading with no term goes to the reply."""
+    card of 10 years. Round 2 (2026-12-06, kebede#76): it is the time to reach the goal, which
+    the server works (``goal_time``): 4,200 left at 300 a month is 14 deposits."""
     line = (
         "i have 1800 and want a 6000 car, i can put 300 a month aside, how long till i can buy it"
     )
     reading = _goal(
         [line], ("goal", 6000, "6000"), ("start", 1800, "1800"), ("deposit", 300, "300 a month")
     )
-    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
+    request = checked_request(reading, Chat(user_lines=[line], replies=[]))
+    assert request is not None and request.product.key == "goal_time"
+    assert request.values == {"goal": 6000, "start": 1800, "deposit": 300}
+    worked = work(request, None)
+    assert worked is not None and worked.outputs["months"] == 14
 
 
 def test_a_deposit_with_no_term_asks_how_long() -> None:

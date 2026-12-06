@@ -26,6 +26,7 @@ const FUNCTIONS = {
   exp: Math.exp,
   log: Math.log,
   abs: Math.abs,
+  floor: Math.floor,
 } as const;
 
 type FunctionName = keyof typeof FUNCTIONS;

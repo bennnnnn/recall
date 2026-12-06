@@ -179,6 +179,9 @@ class MoneyRequest:
     # Inputs an earlier reply proposed, which the user asked it to choose or went on with
     # (``read_check``): said as the reply's, never as the user's.
     proposed: tuple[str, ...] = ()
+    # The other option of a comparison ("a 3yr loan vs 5yr loan on 8k at 8%"): this request
+    # with the one value the user compares changed (``read_check``). Both are worked.
+    versus: MoneyRequest | None = None
 
 
 def bare_year(text: str) -> bool:
@@ -253,6 +256,8 @@ def read_money_request(text: str) -> MoneyRequest | None:
     values.update(term)
     if not any(name in values for name in _principal_names(found)):
         return None
+    if found.family == "savings" and not term and _lump_beside_deposit(sums):
+        return None
     recurring = _RECURRING.search(text) is not None or _RD.search(text) is not None
     if found.family == "savings" and recurring and "deposit" not in values:
         return None
@@ -267,6 +272,20 @@ def read_money_request(text: str) -> MoneyRequest | None:
         settings=settings,
         rate_per=rate_per,
     )
+
+
+def _lump_beside_deposit(sums: list[Sum]) -> bool:
+    """A lump sum beside a monthly deposit, no word saying it is already put aside, and no time
+    to save for: it may be the start or the sum saved for. "a laptop, its 45000 birr. i can
+    save 3500 birr a month ... how long" was worked as ten years of savings that started at
+    45,000 (round 2 live chat, 2026-12-06, kebede#76); the model's reading of the chat says
+    which (``read_check``: a goal and a deposit with no term is the time to reach it)."""
+    once = [item for item in sums if not item.monthly and not item.income]
+    # Held is each sum's own words ("$5,000 in savings", "invest 10k now", "has $5,000"),
+    # never a word elsewhere in the line ("how long until i have enough"); a price is never
+    # held (review of #2878).
+    held = any((item.start or item.paid or item.held) and not item.price for item in once)
+    return bool(once) and any(item.monthly for item in sums) and not held
 
 
 def _rate_per(text: str, beside: set[int], own: tuple[str, ...]) -> int:
@@ -444,6 +463,7 @@ def _principal_names(product: Product) -> tuple[str, ...]:
         "savings": ("start", "deposit"),
         "afford": ("income",),
         "goal": ("goal",),
+        "goal_time": ("goal",),
     }[product.family]
 
 

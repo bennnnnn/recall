@@ -9,6 +9,7 @@ the earlier reply's numbers and was off by dollars (live, 2026-10-25).
 
 from __future__ import annotations
 
+import math
 from functools import partial
 
 from app.modules.money.catalog import Product
@@ -22,9 +23,17 @@ from app.services.stem.workout import WORKOUT_PROMPT_RULE
 
 # Every money block opens with this: the turn's numbers are the app's.
 MONEY_HEADER = "Money, worked by the app"
+# A sum nobody gave is never worked into the answer: "adding $50 a month ... would save you
+# part of the interest" grew into "about $250 to $270" and then a defended "$250" where the
+# extra the user took up saves $291.73 (round 2 live chat, 2026-12-06, jordan#9-11).
+MONEY_NO_INVENTED_SUM = (
+    "Never choose a sum the user did not give (an extra payment, a deposit, a price) and "
+    "work figures for it: ask for the sum, and the app works it."
+)
 MONEY_REPLY_RULES = (
     "Answer in a few short lines: the main result first, then the other results, and say "
-    "which values were assumed. Copy these numbers exactly; never recompute them. Under "
+    "which values were assumed. Copy these numbers exactly; never recompute them. "
+    f"{MONEY_NO_INVENTED_SUM} Under "
     "your reply the app adds a calculator card with sliders and, when it found one, a "
     "note with today's average rate: do not write your own calculator, scenario table, "
     "chart or market-rate note, and do not state any average or market rate yourself."
@@ -38,6 +47,7 @@ MONEY_WORKED_RULES = (
     "(`**Compound interest formula**`), in LaTeX, and **Answer** gives the result in words "
     "that answer the question. Copy every number from Inputs and Results exactly; never "
     "work out an intermediate value or a result yourself. Say which values were assumed. "
+    f"{MONEY_NO_INVENTED_SUM} "
     "Under your reply the app adds a calculator card with sliders and, when it found one, "
     "a note with today's average rate: do not write your own calculator, scenario table, "
     "chart or market-rate note, and do not state any average or market rate yourself."
@@ -71,7 +81,15 @@ MONEY_STANDING = (
     "If your reply states a payment, interest or total for it, copy them from "
     "here exactly; never compute one yourself. For a term or rate not listed here, say the "
     "calculator on the earlier reply gives it with its sliders; do not estimate it. "
+    f"{MONEY_NO_INVENTED_SUM} "
     "Do not repeat the figures unless the message asks about them."
+)
+# Two options that differ in one value ("a 3yr loan vs 5yr loan on 8k at 8%"): both worked,
+# with what one costs beside the other, so the reply never subtracts (round 2, jordan#155).
+MONEY_COMPARED = (
+    "Two options, differing only in the {what}: {first} and {second}. "
+    "Both are worked below; compare them with these numbers only, never with your own. The "
+    "card under the reply shows the first option; its sliders reach the other."
 )
 MONEY_RATE_MISSING = (
     "Ask one short question for the interest rate their lender or card quoted: none was "
@@ -111,6 +129,7 @@ _INPUT_WORDS = {
     "income": "yearly gross income",
     "debts": "monthly payments on other debts",
     "goal": "goal",
+    "extra": "extra paid each month on top of the payment",
 }
 # How often savings compound (``per_year``), in the reply's words.
 _COMPOUNDING_WORDS = {
@@ -141,9 +160,10 @@ def money_block(
     *,
     shown_rate: float | None = None,
     worked_problem: bool = False,
+    versus: Worked | None = None,
 ) -> str:
     product = request.product
-    kind = " ".join(word for word in (request.variant, product.key.replace("_", " ")) if word)
+    kind = _kind(request)
     head = f"{MONEY_HEADER}: {kind}."
     if request.rates_only:
         return "\n".join((head, _rates_line(request, average)))
@@ -159,16 +179,15 @@ def money_block(
         )
     if request.currency:
         lines.append(f"Currency: {request.currency}.")
-    cash = partial(money_text, currency=request.currency)
     if request.price is not None and request.down is not None and not request.changed:
-        lines.append(
-            f"Price {cash(request.price)}; down payment {cash(request.down)}; "
-            f"so the amount borrowed is {cash(worked.values['amount'])}."
-        )
+        lines.append(_bought(request, worked))
     lines.append(
         "Inputs: " + "; ".join(_inputs(product, worked, request.proposed, request.currency)) + "."
     )
-    lines.append("Results: " + "; ".join(_outputs(product, worked, request.currency)) + ".")
+    if versus is not None:
+        lines += _compared(product, worked, versus, request.currency)
+    else:
+        lines.append("Results: " + "; ".join(_outputs(product, worked, request.currency)) + ".")
     if product.basis:
         lines.append(product.basis)
     if product.family == "afford" and request.price is not None:
@@ -186,6 +205,74 @@ def money_block(
         )
     lines.append(MONEY_WORKED_RULES if worked_problem else MONEY_REPLY_RULES)
     return "\n".join(lines)
+
+
+def _kind(request: MoneyRequest) -> str:
+    """What the block calls the request: "used car", "savings goal"."""
+    product = request.product
+    name = product.said or product.key.replace("_", " ")
+    return " ".join(word for word in (request.variant, name) if word)
+
+
+def _bought(request: MoneyRequest, worked: Worked) -> str:
+    """The price, the money down and the loan, and what the thing costs with the loan paid:
+    "Total paid: $8,124.11, including the $2,000.00 down payment" was the loan's total alone
+    (round 2 live chat, 2026-12-06, jordan#7)."""
+    cash = partial(money_text, currency=request.currency)
+    line = (
+        f"Price {cash(request.price or 0)}; down payment {cash(request.down or 0)}; "
+        f"so the amount borrowed is {cash(worked.values['amount'])}."
+    )
+    total = worked.outputs.get("total")
+    if total is None or request.down is None:
+        return line
+    return (
+        f"{line} The total paid on the loan leaves the down payment out; with it, the "
+        f"{request.product.goods_word or 'purchase'} costs {cash(total + request.down)} in all."
+    )
+
+
+def _compared(product: Product, first: Worked, second: Worked, currency: str) -> list[str]:
+    """Two options that differ in some inputs: each one's results, and the second's less the
+    first's, so the reply compares the server's numbers."""
+    differ = [
+        item.name for item in product.inputs if first.values[item.name] != second.values[item.name]
+    ]
+    what = " and ".join(_INPUT_WORDS.get(name, name) for name in differ)
+
+    def option(worked: Worked) -> str:
+        return ", ".join(
+            _value_text(name, worked.values[name], product, currency) for name in differ
+        )
+
+    lines = [
+        MONEY_COMPARED.format(what=what, first=option(first), second=option(second)),
+        f"Results with {what} {option(first)}: "
+        + "; ".join(_outputs(product, first, currency))
+        + ".",
+        f"Results with {what} {option(second)}: "
+        + "; ".join(_outputs(product, second, currency))
+        + ".",
+    ]
+    gaps = []
+    for item in product.outputs:
+        low, high = first.outputs.get(item.name), second.outputs.get(item.name)
+        # Months count too (two deposits' time to a goal), and an output the change leaves
+        # alone says nothing (review of #2878).
+        if low is None or high is None or item.format not in ("money", "months"):
+            continue
+        if math.isclose(low, high, abs_tol=0.005):
+            continue
+        words = item.said or _OUTPUT_WORDS.get(item.name, item.name)
+        if item.labelled_by == "payments":
+            words = f"{FREQUENCIES[_payments(first)].adjective} payment"
+        more = "more" if high >= low else "less"
+        gap = abs(high - low)
+        amount = f"{gap:g}" if item.format == "months" else money_text(gap, currency)
+        gaps.append(f"{words} {amount} {more}")
+    if gaps:
+        lines.append(f"With {what} {option(second)} instead: " + "; ".join(gaps) + ".")
+    return lines
 
 
 def _missing_line(request: MoneyRequest) -> str:
@@ -218,7 +305,7 @@ def _changes(request: MoneyRequest, worked: Worked) -> list[str]:
 def _stand_in(request: MoneyRequest, average: MarketRate | None) -> str:
     if average is None or not average.caveat:
         return ""
-    kind = " ".join((request.variant, request.product.key.replace("_", " ")))
+    kind = _kind(request)
     return MONEY_STAND_IN.format(name=average.name, kind=kind, caveat=average.caveat)
 
 
@@ -275,17 +362,28 @@ def _payments(worked: Worked) -> int:
     return int(worked.settings.get("payments", worked.product.settings.get("payments", 12)))
 
 
+_NEVER = {
+    "loan": "the payment does not cover the interest",
+    "card_payoff": "the payment does not cover the interest",
+    "goal_time": "the deposits never reach the goal",
+}
+
+
 def _outputs(product: Product, worked: Worked, currency: str = "") -> list[str]:
     parts = []
     for item in product.outputs:
         value = worked.outputs.get(item.name)
-        words = _OUTPUT_WORDS.get(item.name, item.name)
+        words = item.said or _OUTPUT_WORDS.get(item.name, item.name)
         if item.labelled_by == "payments":
             words = f"{FREQUENCIES[_payments(worked)].adjective} payment"
+        if value is None and item.never_key is None:
+            continue  # no number here (no month before a goal already reached)
         if value is None:
-            parts.append(f"{words}: never, the payment does not cover the interest")
-        elif item.format == "months":
-            parts.append(f"{words} {value:.1f}")
+            parts.append(f"{words}: never, {_NEVER.get(product.family, _NEVER['loan'])}")
+            continue
+        value += 0.0  # no "-0" for a goal already reached (review of #2878)
+        if item.format == "months":
+            parts.append(f"{words} {value:g}" if value.is_integer() else f"{words} {value:.1f}")
         else:
             parts.append(f"{words} {money_text(value, currency)}")
     return parts
@@ -296,7 +394,7 @@ def standing_block(
 ) -> str:
     """The chat's loan for a turn that talks about it: its figures, and at other terms."""
     product = worked.product
-    kind = " ".join(word for word in (request.variant, product.key.replace("_", " ")) if word)
+    kind = _kind(request)
     lines = [f"{MONEY_STANDING_HEADER}: {kind}.", MONEY_STANDING.format(kind=kind)]
     cash = partial(money_text, currency=request.currency)
     if request.price is not None and request.down is not None:
