@@ -47,9 +47,10 @@ SEARCH_UNAVAILABLE_HINT = (
     "up. This overrides the rule above against saying you cannot check: here it is true."
 )
 
-# The user turned web search off (Settings → Data controls): there is nothing to offer.
+# The user turned web search off (Settings → Data controls): there is nothing to offer. Photo
+# lookups have their own switch (Image search), so this names the web alone.
 WEB_SEARCH_OFF_HINT = (
-    "This user turned web search off in Settings, so you cannot look anything up. For a "
+    "This user turned web search off in Settings, so you cannot search the web. For a "
     "fact that may have changed, say you may be out of date and that turning web search "
     "on in Settings, Data controls lets you check. Never offer to search. This overrides the "
     "rule above against saying you cannot check: here it is true."

@@ -61,6 +61,7 @@ class UserOut(BaseModel):
     follow_up_suggestions_enabled: bool = True
     memory_include_sensitive: bool = False
     web_search_enabled: bool = True
+    image_search_enabled: bool = True
     # When the user agreed to what is sent to outside AI services; null until then.
     ai_data_consent_at: datetime | None = None
     push_notifications_enabled: bool = True
@@ -171,13 +172,14 @@ class UserUpdate(BaseModel):
     follow_up_suggestions_enabled: bool | None = None
     memory_include_sensitive: bool | None = None
     web_search_enabled: bool | None = None
+    image_search_enabled: bool | None = None
     # true records agreement to the outside-AI disclosure at the server's clock;
     # false withdraws it. The client never sends the time itself.
     ai_data_consent: bool | None = None
     push_notifications_enabled: bool | None = None
     push_reminders_enabled: bool | None = None
     push_engagement_enabled: bool | None = None
-    # Live talk's voice; null puts the server default back.
+    # Live talk's voice; null puts back the first voice (``voice_catalog.DEFAULT_LIVE_VOICE``).
     tts_voice: UserVoice | None = None
     # A reply's voice (``voice_catalog``); null follows the live talk voice again.
     reply_voice: ReplyVoice | None = None
@@ -206,6 +208,7 @@ class UserUpdate(BaseModel):
         "follow_up_suggestions_enabled",
         "memory_include_sensitive",
         "web_search_enabled",
+        "image_search_enabled",
         "push_notifications_enabled",
         "push_reminders_enabled",
         "push_engagement_enabled",

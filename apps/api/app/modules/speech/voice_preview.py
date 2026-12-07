@@ -26,15 +26,13 @@ from redis.asyncio import Redis
 from app.core.config import Settings
 from app.gateways import openrouter_speech_gateway, speech_gateway
 from app.models import model_catalog
-from app.models.voice_catalog import voices_of
+from app.models.voice_catalog import LIVE_VOICES, voices_of
 
 logger = logging.getLogger(__name__)
 
 PreviewKind = Literal["reply", "live"]
 PREVIEW_ALIAS = "speech-voice-preview-model"
-_LIVE_VOICES = frozenset(
-    {"marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"}
-)
+_LIVE_VOICES = frozenset(LIVE_VOICES)
 # Bump to make every kept clip again (a new phrase, a new model).
 _CACHE_VERSION = 1
 _CACHE_TTL_SECONDS = 30 * 24 * 3600

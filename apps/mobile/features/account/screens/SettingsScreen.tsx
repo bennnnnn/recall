@@ -73,7 +73,7 @@ export default function SettingsScreen() {
       : Boolean(user?.push_notifications_enabled) && osPushGranted
         ? t("settings.on")
         : t("settings.off");
-  const voiceValue = heardVoiceLabel(user) ?? t("settings.voice_default");
+  const voiceValue = heardVoiceLabel(user) ?? undefined;
 
   return (
     <SettingsPage ownBarTitle={t("settings.title")}>

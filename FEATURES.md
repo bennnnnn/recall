@@ -1090,7 +1090,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   acknowledgements stay on the zero-retrieval fast path; “good morning!” or “how are you?”
   (an opener that asks for nothing) gets the compact format and no photo offer, while
   “good morning, what's the capital of Peru?” is answered in full.
-- ✅ **Prompt token budgeting UI** — Settings → Account → Usage shows how much of
+- ✅ **Prompt token budgeting UI** — Settings → Account → Usage (Free only) shows how much of
   today's limit is left. The composer
   shows a local draft estimate when the text is large enough to matter.
 - 🔜 Response caching.
@@ -1105,8 +1105,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 
 ## 9. Quotas & usage
 - ✅ **Daily messages** — what each plan offers: Free **10** chat messages a day, Pro
-  **unlimited** (`DAILY_MESSAGE_LIMIT` / `_PRO`, None for no cap; Settings → Usage shows
-  "Unlimited messages"). A turn takes one before its reply (counted on Pro too) and gets it
+  **unlimited** (`DAILY_MESSAGE_LIMIT` / `_PRO`, None for no cap; Pro has no Usage row in
+  Settings, owner 2026-12-06). A turn takes one before its reply (counted on Pro too) and gets it
   back when no reply is saved; an account deleted and made again keeps the day's.
 - ✅ **Free counts only messages** (owner, 2026-11-24) — Free's photo and document uploads,
   web searches and photo lookups have no daily count (`FOLLOW_MESSAGES`): an upload is
@@ -1135,7 +1135,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Plan-aware enforcement** — every cap reads the plan through
   `modules/billing/entitlements.py` (`allowance`, `can_use`); each number is a
   `core/config.py` setting with a `_pro` variant.
-- ✅ **Usage meter** — today's messages left ("8 of 10 messages left today"), as the Usage row's value in Settings → Account; the chat's banner says the same near the end.
+- ✅ **Usage meter** — today's messages left ("8 of 10 messages left today"), on the Usage page Settings → Account opens (Free only); the chat's banner says the same near the end.
 - ✅ **Real token accounting** — uses the provider's reported usage when available.
 - ✅ **Pro** — higher daily limits when entitled; see [§12 Monetization](#12-monetization).
 
@@ -1145,7 +1145,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   previews a photo; Save profile persists both). Profile also holds age / country / job and
   use current location. There is no username. Settings → Account shows the email (with how
   you sign in under it), the plan (free opens the upgrade sheet, which also restores a
-  purchase; Pro manages the subscription in the store) and today's usage. Persisted on
+  purchase; Pro manages the subscription in the store) and, on Free, today's usage. Age shows
+  13+, the app's minimum age, until the user enters their own (nothing is saved for it: the
+  server reads no age then). Persisted on
   `users` and injected into the chat system prompt (see [§6](#6-memory-remembering-the-user)).
 - ✅ **Settings chrome** — Account / Experience / Assistant / Notifications & Connected apps /
   Data & privacy / Help & about / Sign out. Every page builds from one kit in
@@ -1154,7 +1156,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   app's `ListRow` / `ListGroup`. Rows that open a page show a chevron. Groups carry
   sentence-case headings; current values sit beneath row titles; overview explanations
   stay in accessibility hints. Nested screens omit row icons except connected-app marks.
-  Choice rows (appearance, accent, language, style, tone, voice, speed, reminder lead)
+  Choice rows (appearance, accent, language, style, tone, voice, reminder lead)
   open a floating popup — they do **not** expand inside the gray card.
 - ✅ **Experience** — Appearance (System / Light / Dark), Accent color and Language, all on
   the Settings page itself. Appearance and accent are saved on the device.
@@ -1184,7 +1186,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   model the user picked with Auto off keeps the regenerate. The old `users.response_style` column is
   dropped (migration `0134`).
 - ✅ **Voice** — two voices, what you pick is what you hear; short rows, no subtitles under
-  the voice and speed rows. **TTS** (`users.reply_voice`) lists only the voices of the model that plays replies in the app's
+  the voice rows. **TTS** (`users.reply_voice`) lists only the voices of the model that plays replies in the app's
   language (Kokoro's for en/es/fr/hi/pt, tts-1's for ru/tr/am: `models/voice_catalog.py`, the
   phone's `features/speech/model/voices.ts`, both held to `docs/fixtures/reply_voices.json`);
   never picked, it is the list's first voice (Heart in English); there is no "Same as live
@@ -1192,15 +1194,16 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (`reply_voice_heard`). Two swaps remain, each to the voice of the same gender: a reply in
   another language than the app's plays in that language's voice, and a clip Kokoro fails to
   play twice is played by tts-1 (the rest of that reading stays on tts-1). **Live talk**
-  (`users.tts_voice`, the realtime model's voices; Default keeps the server's). **Speed**
-  (0.75×–1.5×, on the device, pitch kept) and **Your phone's built-in voice** ("Plays replies offline with your
+  (`users.tts_voice`, the realtime model's voices, `voice_catalog.LIVE_VOICES`, held to the
+  same fixture): never picked, the list's first voice (Marin), ticked by name; there is no
+  "Default" entry (owner, 2026-12-06). There is no speed setting: read-aloud plays at normal
+  speed (removed 2026-12-06). **Your phone's built-in voice** ("Plays replies offline with your
   phone's built-in voice."). A voice picked in either menu says "Hi, I'm {Name}." in the app's
   language, through the engine that will speak it (`POST /speech/voice-preview`,
   `modules/speech/voice_preview.py`): a TTS voice by Kokoro or tts-1 (never a fallback in
   another voice), a live talk voice by gpt-4o-mini-tts, which has every voice gpt-realtime
   speaks. Each clip is made once per voice and language and kept in Redis for 30 days; the
-  phone keeps it for the run. A preview takes no Listen tokens, only the speech rate limit, and
-  Default (the server's live talk voice) says nothing.
+  phone keeps it for the run. A preview takes no Listen tokens, only the speech rate limit.
 - ✅ **Memory** — on/off, Manage saved memories, clear all (`DELETE /memories`).
 - ✅ **Notifications** — push (On only if pref and OS permission) with its own switch per
   kind under it: to-do reminders, and Reply updates and occasional nudges (the engagement pushes below)
@@ -1208,8 +1211,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   off also stops the on-device ones). Reminder lead, quiet hours. No email reminders: push
   took their place (2026-11-28).
 - ✅ **Models** — Auto and model toggles. Developer diagnostics are omitted from this screen.
-- ✅ **Data controls** — archived chats, archive all, delete all chats (Library stays),
-  export, delete account.
+- ✅ **Data controls** — Web search and Image search, two switches (`users.web_search_enabled`,
+  `users.image_search_enabled`, split 2026-12-06, migration 0146; each narrows its own server
+  switch for the user's turns, `account.settings_for_user`), Use my location, archived chats,
+  archive all, delete all chats (Library stays), export, delete account.
 - ✅ **Security** — session list + revoke + sign out of all devices. Removing a device stops its
   access token at once (the session id is revoked), not when the token expires. No MFA.
 - ✅ **Help & about** — Contact support, the one way to reach help (an email with version,
@@ -1367,8 +1372,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   benefits" under the button, what is paid today and on which day, a 3-day free trial
   where the store gives one (with a reminder two days before it ends). A purchase whose server
   refresh fails says the plan will update (never "purchase failed"). Settings → Account shows
-  the email, the plan and its own Manage subscription row (paid); Usage shows only the
-  messages left today (2026-11-24).
+  the email, the plan and its own Manage subscription row (paid); Usage, on Free only, shows
+  the messages left today (2026-11-24; hidden on Pro, 2026-12-06).
 - ✅ **Dev plan toggle** — the plans page shows **Enable Pro (dev only)** and example prices
   (development builds only; `POST /auth/me/pro-dev?plan=pro`).
 - 🔜 App Store / Play billing polish, promotional offers, family plans.

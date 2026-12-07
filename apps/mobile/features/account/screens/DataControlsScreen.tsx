@@ -180,7 +180,8 @@ export default function DataControlsScreen() {
   );
 }
 
-/** What leaves the phone besides the chat: web searches and the device location. */
+/** What leaves the phone besides the chat: web searches, photo lookups and the device
+ * location. Web and image search are separate switches (owner, 2026-12-06). */
 function SearchAndLocationGroup() {
   const { user } = useAuth();
   const { t } = useTranslation();
@@ -194,6 +195,13 @@ function SearchAndLocationGroup() {
         subtitle={t("settings.web_search_desc")}
         value={user?.web_search_enabled !== false}
         onValueChange={(next) => save({ web_search_enabled: next })}
+      />
+      <SettingsSwitchRow
+        icon="image"
+        title={t("settings.image_search")}
+        subtitle={t("settings.image_search_desc")}
+        value={user?.image_search_enabled !== false}
+        onValueChange={(next) => save({ image_search_enabled: next })}
       />
       <SettingsSwitchRow
         icon="map-pin"

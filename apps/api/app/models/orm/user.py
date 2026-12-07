@@ -86,8 +86,11 @@ class User(Base):
     memory_include_sensitive: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false"
     )
-    # Web search and photo lookups (Settings → Data controls). Off: no search leaves the server.
+    # Web search (Settings → Data controls). Off: no web search leaves the server.
     web_search_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # Image search: reference-photo lookups and the photo above an answer (Settings → Data
+    # controls), its own switch since migration 0146. Off: no photo lookup leaves the server.
+    image_search_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     # When memory last read the user's recent chats in one pass (history scan).
     memory_history_scanned_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

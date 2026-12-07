@@ -123,7 +123,6 @@ describe("settings home", () => {
     ["settings.model", "/settings/models"],
     ["settings.voice", "/settings/voice"],
     ["settings.notifications", "/settings/notifications"],
-    ["settings.usage_group", "/settings/usage"],
     ["settings.data_controls", "/settings/data-controls"],
     ["settings.help", "/settings/help"],
     ["settings.about", "/settings/about"],
@@ -209,5 +208,18 @@ describe("settings home", () => {
     expect(getByText("plans.free")).toBeTruthy();
     expect(queryByText("settings.manage_subscription")).toBeNull();
     expect(getByText("settings.usage_group")).toBeTruthy();
+  });
+
+  // The owner, 2026-12-06: Usage is for Free, to see what is left today; Pro has no row.
+  it("opens Usage on a free plan only", async () => {
+    mockIsPro = false;
+    const free = await render(<SettingsScreen />);
+    await fireEvent.press(free.getByText("settings.usage_group"));
+    expect(mockPush).toHaveBeenCalledWith("/settings/usage");
+    free.unmount();
+
+    mockIsPro = true;
+    const pro = await render(<SettingsScreen />);
+    expect(pro.queryByText("settings.usage_group")).toBeNull();
   });
 });

@@ -87,10 +87,6 @@ jest.mock("@/features/speech/model/ttsPreference", () => ({
   TTS_FAST_MODEL: "speech-tts-fast-model",
   getTtsModel: async () => mockTtsModel,
 }));
-jest.mock("@/features/speech/model/speechRate", () => ({
-  getSpeechRate: async () => 1,
-  currentSpeechRate: () => 1,
-}));
 
 async function flush(): Promise<void> {
   for (let i = 0; i < 60; i += 1) await Promise.resolve();
