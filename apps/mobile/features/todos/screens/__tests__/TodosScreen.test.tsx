@@ -23,7 +23,7 @@ let mockList: {
   completedOpen: boolean; onToggleCompleted: () => void; revealId?: string | null; onRevealed?: () => void;
   onShowOlder?: () => void; highlight?: string; onToggle: (todo: (typeof mockTodos)[number]) => void;
 };
-let mockHeader: { onRetry: () => void; showEmpty: boolean; allDone?: boolean };
+let mockHeader: { onRetry: () => void; showEmpty: boolean; allDone?: boolean; stale?: boolean };
 let mockOlderCompleted = false;
 let mockEditingTodo: { id: string } | null = null;
 let mockListMenu: { onSelect: () => void; onClearDone: () => void; hasDone: boolean } | undefined;
@@ -475,4 +475,13 @@ it("reads the page's to-do again after Mark done from its menu", async () => {
   await act(async () => {});
   expect(mockToggle).toHaveBeenCalledWith(before);
   expect(mockOpenTodo).toHaveBeenLastCalledWith(moved);
+});
+
+it("calls a failed read over a loaded page a refresh, even with no to-dos listed", async () => {
+  mockLoaded = true;
+  await render(<TodosScreen />);
+  expect(mockHeader.stale).toBe(true);
+  mockLoaded = false;
+  await render(<TodosScreen />);
+  expect(mockHeader.stale).toBe(false);
 });

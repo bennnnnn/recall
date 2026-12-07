@@ -129,7 +129,7 @@ export default function ArchivedChatsScreen() {
   }
 
   if (loadError && chats.length === 0) {
-    return <StateView variant="error" title={t("common.error")} onRetry={() => void load()} />;
+    return <StateView variant="error" title={t("common.load_failed")} onRetry={() => void load()} />;
   }
 
   if (!loading && chats.length === 0) {

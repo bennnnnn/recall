@@ -97,7 +97,7 @@ export default function ModelsSettingsScreen() {
     void updateUser({ enabled_models: buildModelPreferences(auto, pending.models) }).catch(() => {
       // Back to the account's saved switches, unless a later tap has moved them since.
       setDraft((current) => (current === pending ? null : current));
-      reportRecoverableError(feedback, t("common.error"));
+      reportRecoverableError(feedback, t("settings.proposal_failed"));
     });
   };
 

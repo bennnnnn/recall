@@ -232,6 +232,13 @@ describe("image generation submit steps", () => {
     expect(replay().at(-1)).toMatchObject({ id: "image-gen-failed", image_gen_failure: "failed", image_gen_error: "Could not create chat" });
   });
 
+  it("says the picture failed when no chat comes back to hold it", async () => {
+    const { submit, replay } = await setup({ ensureChatId: jest.fn(async (): Promise<string | null> => null) });
+    await submit({ prompt: "cat", userMessage: "Draw a cat" });
+    expect(api.generateImage).not.toHaveBeenCalled();
+    expect(replay().at(-1)).toMatchObject({ image_gen_failure: "failed", image_gen_error: "chat.image_gen_failed" });
+  });
+
   it("words a failure the way the chat does", async () => {
     (api.generateImage as jest.Mock).mockRejectedValueOnce(new Error("raw provider text"));
     const describeFailure = jest.fn(() => ({ message: "chat.error_generic", retryable: true }));

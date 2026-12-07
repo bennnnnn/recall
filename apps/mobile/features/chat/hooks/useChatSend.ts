@@ -306,7 +306,7 @@ export function useChatSend({
         else setPendingSend({ chatId: id, session, originViewVersion: send.version, ...pending });
       } catch {
         giveBack();
-        if (send.isCurrentView()) feedback?.error(t("chat.error_generic"));
+        if (send.isCurrentView()) feedback?.error(t("chat.not_sent"));
       }
     },
     [ensureChatId, discardEmptyChat, adoptComposerThread, session, feedback, t],

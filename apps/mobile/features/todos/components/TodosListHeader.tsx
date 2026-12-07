@@ -4,6 +4,9 @@ import { StateView } from "@/ui/feedback/StateView";
 
 type Props = {
   error: boolean;
+  /** To-dos from an earlier read are listed: a failed read is a refresh that failed, not a page
+   * that did not load. */
+  stale?: boolean;
   onRetry: () => void;
   /** No to-dos at all: "No to-dos yet". */
   showEmpty: boolean;
@@ -15,6 +18,7 @@ type Props = {
 /** Compact list state; the To-do page intentionally has no calendar wall. */
 export function TodosListHeader({
   error,
+  stale = false,
   onRetry,
   showEmpty,
   allDone = false,
@@ -26,7 +30,7 @@ export function TodosListHeader({
       {error ? (
         <StateView
           variant="error"
-          title={t("common.error")}
+          title={t(stale ? "common.refresh_failed" : "common.load_failed")}
           onRetry={onRetry}
           retryLabel={t("common.retry")}
         />

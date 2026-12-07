@@ -166,6 +166,19 @@ describe("spend caps", () => {
   });
 });
 
+// A picture made in a chat turn (Regenerate on a picture, a send read as a picture) that failed:
+// the server names it a picture's, and the card says what the composer's pictures say.
+it("words a chat turn's failed picture as the picture's, and any other failure as the reply's", () => {
+  const t = (key: string) => key;
+  const code = (feature?: string) => refusalCode("failed", feature);
+  expect(resolveChatError({ message: "x", code: code("image_generation"), isPaid: false, t })).toEqual({
+    kind: "generic", message: "chat.image_gen_failed",
+  });
+  expect(resolveChatError({ message: "x", code: code(), isPaid: false, t })).toEqual({
+    kind: "generic", message: "chat.error_generic",
+  });
+});
+
 // A refusal of POST /images/generate: what the card says, and whether its Retry could succeed.
 describe("picture refusals", () => {
   const t = (key: string) => key;
@@ -180,6 +193,11 @@ describe("picture refusals", () => {
     // The account's own ceiling: the day is used up, as for a send.
     ["user_spend_cap", { message: "chat.user_spend_cap", retryable: false, outOfMessages: true }],
     ["daily_limit", { message: "chat.image_daily_limit_free", retryable: false }],
+    // The chat's catch-all names a reply; a picture says its own line (a reference photo gone, a
+    // failure with no words, a code the phone does not know).
+    ["not_found", { message: "chat.image_gen_failed", retryable: true }],
+    ["failed", { message: "chat.image_gen_failed", retryable: true }],
+    ["something_new", { message: "chat.image_gen_failed", retryable: true }],
   ])("%s", (code, expected) => {
     expect(resolvePictureRefusal({ message: "server words", code, isPaid: false, t })).toEqual(expected);
   });

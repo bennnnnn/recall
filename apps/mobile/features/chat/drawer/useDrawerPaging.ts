@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useReadFailureReport } from "@/hooks/useReadFailureReport";
 import { isExpectedReadFailure } from "@/lib/cache/sessionResource";
 
 /** A "next page" read's state: reading, or failed and waiting for Retry. */
@@ -9,7 +10,6 @@ type Deps = {
   session: number;
   /** True while the drawer still shows the account the read started for. */
   current: () => boolean;
-  reportFailure: (error: Error) => void;
 };
 
 /**
@@ -17,7 +17,9 @@ type Deps = {
  * latest read settles the state: one the last account started lands nowhere, and a fresh list
  * read while a page reads leaves its spinner alone.
  */
-export function useDrawerPaging({ session, current, reportFailure }: Deps) {
+export function useDrawerPaging({ session, current }: Deps) {
+  // A next page that failed is no refresh: the toast says what its row says.
+  const reportFailure = useReadFailureReport("common.load_more_failed");
   const [paging, setPaging] = useState<DrawerPaging>("idle");
   const nextId = useRef(0);
   const activeId = useRef(0);

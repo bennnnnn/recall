@@ -124,7 +124,7 @@ it("keeps security load errors distinct and retryable", async () => {
     .mockResolvedValueOnce({ sessions: [] });
   const ui = await render(<SecuritySettingsScreen />);
 
-  expect(ui.getByText("common.error")).toBeTruthy();
+  expect(ui.getByText("common.load_failed")).toBeTruthy();
   expect(ui.queryByTestId("settings-loading-skeleton")).toBeNull();
   await fireEvent.press(ui.getByText("common.retry"));
   expect(mockListSessions).toHaveBeenCalledTimes(2);

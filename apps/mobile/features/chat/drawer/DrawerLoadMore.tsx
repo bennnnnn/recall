@@ -23,7 +23,7 @@ export function DrawerLoadMore({ label, loadingMore, loadingMoreError, onLoadMor
   const s = makeStyles(theme);
 
   if (loadingMoreError && !loadingMore) {
-    return <StateView variant="error" compact message={t("common.error")} onRetry={onLoadMore} />;
+    return <StateView variant="error" compact message={t("common.load_more_failed")} onRetry={onLoadMore} />;
   }
 
   return (
@@ -66,7 +66,7 @@ export function DrawerPageEnd({ paging, cursor, onLoadMore }: PageEndProps) {
   }, [cursor, latest]);
 
   if (paging === "failed") {
-    return <StateView variant="error" compact message={t("common.error")} onRetry={onLoadMore} />;
+    return <StateView variant="error" compact message={t("common.load_more_failed")} onRetry={onLoadMore} />;
   }
   return (
     <View style={s.loadMore}>
