@@ -4,10 +4,10 @@
 # Two processes: `app` serves HTTP/WebSocket (PROCESS_ROLE=api); `worker` runs
 # Redis-stream jobs + schedulers (PROCESS_ROLE=worker). Scale each independently.
 
-# PLACEHOLDER: production has no Fly app yet. `recall-api` belongs to an unrelated
-# app, so create ours (`fly apps create <name>`) and put its name here: this line is
-# the only place it is set. scripts/fly-app-name.sh reads it for the deploy scripts,
-# the Deploy workflow and the runbooks, and refuses while it says change-me-.
+# The production Fly app (org personal, created 2026-12-01; `recall-api` belongs to an
+# unrelated app). This line is the only place the name is set: scripts/fly-app-name.sh
+# reads it for the deploy scripts, the Deploy workflow and the runbooks, and refuses
+# while it says change-me-.
 app = "recall-learn-api"
 primary_region = "iad" # beside Neon (AWS us-east-1); production Redis (Upstash) belongs in us-east-1 too
 # A deploy or restart stops a Machine with kill_signal (SIGINT, Fly's default;
