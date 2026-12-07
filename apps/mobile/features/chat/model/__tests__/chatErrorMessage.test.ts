@@ -180,6 +180,11 @@ describe("picture refusals", () => {
     // The account's own ceiling: the day is used up, as for a send.
     ["user_spend_cap", { message: "chat.user_spend_cap", retryable: false, outOfMessages: true }],
     ["daily_limit", { message: "chat.image_daily_limit_free", retryable: false }],
+    // The chat's catch-all names a reply; a picture says its own line (a reference photo gone, a
+    // failure with no words, a code the phone does not know).
+    ["not_found", { message: "chat.image_gen_failed", retryable: true }],
+    ["failed", { message: "chat.image_gen_failed", retryable: true }],
+    ["something_new", { message: "chat.image_gen_failed", retryable: true }],
   ])("%s", (code, expected) => {
     expect(resolvePictureRefusal({ message: "server words", code, isPaid: false, t })).toEqual(expected);
   });
