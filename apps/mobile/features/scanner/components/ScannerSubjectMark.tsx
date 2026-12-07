@@ -57,8 +57,25 @@ export function ShutterSubjectDisc({ subject }: { subject: ScannerSubject }) {
 
 type MarkProps = { subject: ScannerSubject; size: number; primary: string; ink: string };
 
-/** A subject's line drawing: Σ for maths, an atom, a flask. */
+/** A subject's line drawing: Σ for maths, an atom, a flask, and a page for Other. */
 function SubjectMark({ subject, size, primary, ink }: MarkProps) {
+  if (subject === "other") {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 64 64">
+        <Path
+          d="M18 8h20l10 10v36a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4zM38 8v10h10"
+          fill="none"
+          stroke={ink}
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <Path d="M22 30h18M22 38h18" stroke={ink} strokeWidth={3} strokeLinecap="round" />
+        <Path d="M22 46h11" stroke={primary} strokeWidth={3} strokeLinecap="round" />
+      </Svg>
+    );
+  }
+
   if (subject === "physics") {
     return (
       <Svg width={size} height={size} viewBox="0 0 64 64">

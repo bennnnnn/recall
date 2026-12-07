@@ -9,7 +9,6 @@ import { Space } from "@/lib/theme/space";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 
 export type AttachmentSource =
-  | "camera"
   | "photo"
   | "file"
   | "solve_math_camera"
@@ -23,7 +22,10 @@ type Props = {
   bottomOffset?: number;
 };
 
-/** Attach / math-scan / math keyboard picker — same floating Sheet chrome as chat actions. */
+/**
+ * Attach / scan / math keyboard picker — same floating Sheet chrome as chat actions. Scan is
+ * the one camera entry: its Other tab attaches a photo of any page without solving it.
+ */
 export function AttachmentSourceSheet({ visible, onClose, onSelect, bottomOffset }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -58,13 +60,6 @@ export function AttachmentSourceSheet({ visible, onClose, onSelect, bottomOffset
         icon="calculator"
         title={t("chat.math_keyboard_show")}
         onPress={() => pick("math_keyboard")}
-        style={s.row}
-      />
-      <ListRow
-        appearance="plain"
-        icon="camera"
-        title={t("chat.attach_camera")}
-        onPress={() => pick("camera")}
         style={s.row}
       />
       <ListRow

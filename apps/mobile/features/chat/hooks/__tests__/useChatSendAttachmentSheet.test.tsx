@@ -9,7 +9,6 @@ import {
   NativePickerTimeoutError,
   PhotoLibraryPermissionError,
   pickDocument,
-  pickFromCamera,
   pickFromPhotoLibrary,
 } from "@/features/attachments/model/attachments";
 
@@ -36,7 +35,6 @@ jest.mock("@/contexts/ActionFeedbackContext", () => ({
 jest.mock("expo-router", () => ({ useRouter: () => ({ setParams: jest.fn() }) }));
 jest.mock("@/features/attachments/model/attachments", () => ({
   pickDocument: jest.fn(),
-  pickFromCamera: jest.fn(),
   pickFromPhotoLibrary: jest.fn(),
   uploadChatAttachment: jest.fn(),
   messageTextForSend: jest.fn((text: string) => text),
@@ -106,7 +104,6 @@ beforeEach(() => {
 });
 
 it.each([
-  ["camera", pickFromCamera],
   ["photo", pickFromPhotoLibrary],
   ["file", pickDocument],
 ] as const)("the %s source runs its picker and queues the pick", async (source, picker) => {
@@ -124,7 +121,8 @@ it("opens the math scanner instead of a picker", async () => {
   await select("solve_math_camera");
   expect(current.mathScannerOpen).toBe(true);
   expect(current.attachSheetOpen).toBe(false);
-  expect(pickFromCamera).not.toHaveBeenCalled();
+  expect(pickFromPhotoLibrary).not.toHaveBeenCalled();
+  expect(pickDocument).not.toHaveBeenCalled();
 });
 
 it("asks the composer for its math keyboard and closes the sheet", async () => {
@@ -138,7 +136,8 @@ it("asks the composer for its math keyboard and closes the sheet", async () => {
   expect(opened).toHaveBeenCalledTimes(1);
   expect(current.attachSheetOpen).toBe(false);
   expect(current.mathScannerOpen).toBe(false);
-  expect(pickFromCamera).not.toHaveBeenCalled();
+  expect(pickFromPhotoLibrary).not.toHaveBeenCalled();
+  expect(pickDocument).not.toHaveBeenCalled();
 });
 
 it.each([

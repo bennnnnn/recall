@@ -7,6 +7,7 @@ import {
   SCANNER_SUBJECT_SWITCHER_PX,
   SCANNER_SUBJECT_TAB_PX,
 } from "@/features/scanner/model/scannerRegion";
+import type { ScannerSubject } from "@/lib/scanner/subjects";
 import { Space } from "@/lib/theme/space";
 
 const INSETS = { top: 47, bottom: 34, left: 0, right: 0 };
@@ -15,16 +16,20 @@ const BOTTOM_PAD = Math.max(INSETS.bottom, Space.md) + Space.sm;
 /** The camera's controls as drawn at the default text size: the shutter row, its gap, the tabs. */
 const CONTROLS_AT_DEFAULT_SIZE = BOTTOM_PAD + SCANNER_SHUTTER_PX + Space.sm + SCANNER_SUBJECT_SWITCHER_PX;
 
-function chrome(error: string | null, capturing = false) {
+function chrome(
+  error: string | null,
+  capturing = false,
+  { subject = "math", preview = false }: { subject?: ScannerSubject; preview?: boolean } = {},
+) {
   return (
     <MathScannerChrome
       insets={INSETS}
       granted
-      preview={false}
+      preview={preview}
       busy={false}
       capturing={capturing}
       torchOn={false}
-      subject="math"
+      subject={subject}
       error={error}
       onClose={jest.fn()}
       onSubjectChange={jest.fn()}
@@ -50,6 +55,22 @@ describe("MathScannerChrome", () => {
     // No spinner replaces the mark: the disc and its subject's mark are still drawn.
     expect(view.getByTestId("math-scanner-shutter-disc")).toBeTruthy();
     expect(view.getByTestId("scanner-subject-mark-math")).toBeTruthy();
+  });
+
+  it.each(["math", "physics", "chemistry"] as const)("offers Solve on a %s shot", async (subject) => {
+    const view = await render(chrome(null, false, { subject, preview: true }));
+    expect(view.getByText("chat.math_scan_solve")).toBeTruthy();
+    expect(view.queryByText("chat.math_scan_ask")).toBeNull();
+    expect(view.getByTestId("math-scanner-preview-solve").props.accessibilityHint).toBeUndefined();
+  });
+
+  it("offers Ask on an Other shot, which says it adds the photo to the message", async () => {
+    const view = await render(chrome(null, false, { subject: "other", preview: true }));
+    expect(view.getByText("chat.math_scan_ask")).toBeTruthy();
+    expect(view.queryByText("chat.math_scan_solve")).toBeNull();
+    const ask = view.getByTestId("math-scanner-preview-solve");
+    expect(ask.props.accessibilityLabel).toBe("chat.math_scan_ask");
+    expect(ask.props.accessibilityHint).toBe("chat.math_scan_ask_hint");
   });
 
   it("gives the photos button the same glassy disc as the torch", async () => {

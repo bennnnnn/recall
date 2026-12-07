@@ -15,7 +15,7 @@ jest.mock("@/lib/haptics", () => ({
 }));
 
 describe("AttachmentSourceSheet", () => {
-  it("offers scan math, the math keyboard, camera, photo, and file", async () => {
+  it("offers scan, the math keyboard, photo, and file: Scan is the one camera", async () => {
     const onSelect = jest.fn();
     const { queryByText, getByText } = await render(
       <AttachmentSourceSheet visible onClose={jest.fn()} onSelect={onSelect} />,
@@ -23,12 +23,20 @@ describe("AttachmentSourceSheet", () => {
 
     expect(queryByText("chat.attach_generate_image")).toBeNull();
     expect(queryByText("chat.attach_library")).toBeNull();
-    expect(getByText("chat.attach_solve_math_camera")).toBeTruthy();
+    // The scanner's Other tab took the Camera row's place (owner, 2026-12-06).
+    expect(queryByText("chat.attach_camera")).toBeNull();
 
-    await fireEvent.press(getByText("chat.math_keyboard_show"));
-    expect(onSelect).toHaveBeenCalledWith("math_keyboard");
-    await fireEvent.press(getByText("chat.attach_camera"));
-    expect(onSelect).toHaveBeenCalledWith("camera");
+    const picks = [
+      ["chat.attach_solve_math_camera", "solve_math_camera"],
+      ["chat.math_keyboard_show", "math_keyboard"],
+      ["chat.attach_photo", "photo"],
+      ["chat.attach_file", "file"],
+    ] as const;
+    for (const [label, source] of picks) {
+      await fireEvent.press(getByText(label));
+      expect(onSelect).toHaveBeenLastCalledWith(source);
+    }
+    expect(onSelect).toHaveBeenCalledTimes(picks.length);
   });
 
   it("sits on the bottom edge and stacks above the composer", async () => {

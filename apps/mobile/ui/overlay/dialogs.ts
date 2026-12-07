@@ -135,7 +135,7 @@ export function alertDialog(options: AlertOptions): Promise<void> {
 }
 
 /** A permission the OS asks for once; after a refusal only Settings can turn it back on. */
-export type SettingsPermission = "camera" | "microphone" | "photos" | "location" | "notifications";
+export type SettingsPermission = "microphone" | "photos" | "location" | "notifications";
 
 /**
  * Offer Settings for a permission that is off: a dialog that names it, with Not now and

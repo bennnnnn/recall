@@ -30,7 +30,7 @@ import {
 import { Motion, motionMs, useReduceMotion } from "@/lib/theme/motion";
 import { Radius } from "@/lib/theme/radius";
 import type { ScannerCameraStatus } from "@/features/scanner/model/cameraStatus";
-import type { ScannerSubject } from "@/lib/scanner/subjects";
+import { isSolveSubject, type ScannerSubject } from "@/lib/scanner/subjects";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
@@ -63,6 +63,7 @@ type Props = {
   onOpenFiles: () => void;
   onCapture: () => void;
   onRetake: () => void;
+  /** The preview's primary button: Solve sends the crop, or for Other, Ask attaches it. */
   onSolve: () => void;
 };
 
@@ -96,6 +97,7 @@ export function MathScannerChrome({
     transform: [{ scale: shutterScale.value }],
   }));
 
+  const solves = isSolveSubject(subject);
   const cameraReady = camera === "ready";
   const cameraStarting = camera === "starting";
   const cameraOff = camera === "unavailable";
@@ -137,34 +139,7 @@ export function MathScannerChrome({
       ) : null}
 
       {preview ? (
-        <View style={[s.previewActions, { paddingBottom: bottomPad }]}>
-          <GHPressable
-            style={s.previewSecondary}
-            onPress={onRetake}
-            disabled={busy}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: busy }}
-            testID="math-scanner-preview-retake"
-            accessibilityLabel={t("chat.math_scan_retake")}
-          >
-            <Text style={s.previewSecondaryText}>{t("chat.math_scan_retake")}</Text>
-          </GHPressable>
-          <GHPressable
-            style={s.previewPrimary}
-            onPress={onSolve}
-            disabled={busy}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: busy, busy }}
-            testID="math-scanner-preview-solve"
-            accessibilityLabel={t("chat.math_scan_solve")}
-          >
-            {busy ? (
-              <ActivityIndicator color={theme.onPrimary} />
-            ) : (
-              <Text style={s.previewPrimaryText}>{t("chat.math_scan_solve")}</Text>
-            )}
-          </GHPressable>
-        </View>
+        <PreviewActions subject={subject} busy={busy} bottomPad={bottomPad} onRetake={onRetake} onSolve={onSolve} />
       ) : granted ? (
         <View style={[s.bottom, { paddingBottom: bottomPad }]} onLayout={errorBanner.onControlsLayout} testID="math-scanner-controls">
           <View style={s.bottomScrim} pointerEvents="none" />
@@ -199,7 +174,7 @@ export function MathScannerChrome({
               testID="math-scanner-shutter"
               accessibilityRole="button"
               accessibilityState={{ disabled: busy || !cameraReady, busy: busy || cameraStarting }}
-              accessibilityLabel={t("chat.math_scan_capture_a11y")}
+              accessibilityLabel={solves ? t("chat.math_scan_capture_a11y") : t("chat.math_scan_capture_photo_a11y")}
               accessibilityHint={cameraStarting ? t("chat.math_scan_camera_starting") : undefined}
             >
               <Animated.View
@@ -233,6 +208,54 @@ export function MathScannerChrome({
           </View>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+type PreviewActionsProps = {
+  subject: ScannerSubject;
+  busy: boolean;
+  bottomPad: number;
+  onRetake: () => void;
+  onSolve: () => void;
+};
+
+/** The crop screen's Retake, and Solve: on Other it reads Ask, and puts the crop in the composer. */
+function PreviewActions({ subject, busy, bottomPad, onRetake, onSolve }: PreviewActionsProps) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const s = useMemo(() => makeStyles(theme), [theme]);
+  const solves = isSolveSubject(subject);
+  const primaryLabel = solves ? t("chat.math_scan_solve") : t("chat.math_scan_ask");
+  return (
+    <View style={[s.previewActions, { paddingBottom: bottomPad }]}>
+      <GHPressable
+        style={s.previewSecondary}
+        onPress={onRetake}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: busy }}
+        testID="math-scanner-preview-retake"
+        accessibilityLabel={t("chat.math_scan_retake")}
+      >
+        <Text style={s.previewSecondaryText}>{t("chat.math_scan_retake")}</Text>
+      </GHPressable>
+      <GHPressable
+        style={s.previewPrimary}
+        onPress={onSolve}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: busy, busy }}
+        testID="math-scanner-preview-solve"
+        accessibilityLabel={primaryLabel}
+        accessibilityHint={solves ? undefined : t("chat.math_scan_ask_hint")}
+      >
+        {busy ? (
+          <ActivityIndicator color={theme.onPrimary} />
+        ) : (
+          <Text style={s.previewPrimaryText}>{primaryLabel}</Text>
+        )}
+      </GHPressable>
     </View>
   );
 }

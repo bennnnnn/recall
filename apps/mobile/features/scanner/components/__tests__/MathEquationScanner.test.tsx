@@ -469,6 +469,127 @@ describe("MathEquationScanner", () => {
     );
   });
 
+  it("takes an Other shot, frame untouched, whole to the crop screen, where Ask hands it over", async () => {
+    jest.mocked(readTextLines).mockClear();
+    const onCaptured = jest.fn();
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={onCaptured} />,
+    );
+    await act(async () => {
+      fireEvent.press(view.getByTestId("scanner-subject-other"));
+    });
+    expect(within(view.getByTestId("math-scanner-shutter")).getByTestId("scanner-subject-mark-other")).toBeTruthy();
+    // Any page, not a problem: the shutter takes a photo.
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_capture_photo_a11y"));
+    });
+    expect(onCaptured).not.toHaveBeenCalled();
+    expect(view.queryByText("chat.math_scan_solve")).toBeNull();
+    // A page, not a strip: the cut is the whole photo, and the frame is not moved onto its text.
+    const [, cutFor] = jest.mocked(cropScanImage).mock.calls.at(-1)!;
+    expect(cutFor({ width: 800, height: 1200 })).toEqual({ originX: 0, originY: 0, width: 800, height: 1200 });
+    expect(readTextLines).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.press(view.getByText("chat.math_scan_ask"));
+    });
+    expect(onCaptured).toHaveBeenCalledTimes(1);
+    expect(onCaptured).toHaveBeenCalledWith(
+      expect.objectContaining({ localUri: "file:///cropped.jpg", kind: "image" }),
+      "other",
+    );
+  });
+
+  it("cuts an Other shot to the live frame once the student has moved it", async () => {
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
+    );
+    await act(async () => {
+      fireEvent.press(view.getByTestId("scanner-subject-other"));
+    });
+    // The student shrinks the frame around one paragraph: that frame decides the cut.
+    await act(async () => {
+      fireEvent(view.getByLabelText("chat.math_scan_frame_a11y"), "accessibilityAction", {
+        nativeEvent: { actionName: "decrement" },
+      });
+    });
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_capture_photo_a11y"));
+    });
+    const [, cutFor] = jest.mocked(cropScanImage).mock.calls.at(-1)!;
+    const cut = cutFor({ width: 800, height: 1200 });
+    expect(cut.width * cut.height).toBeLessThan(800 * 1200);
+    expect(cut).not.toEqual({ originX: 0, originY: 0, width: 800, height: 1200 });
+  });
+
+  it("keeps the whole page again after Retake puts the moved frame back", async () => {
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
+    );
+    await act(async () => {
+      fireEvent.press(view.getByTestId("scanner-subject-other"));
+    });
+    await act(async () => {
+      fireEvent(view.getByLabelText("chat.math_scan_frame_a11y"), "accessibilityAction", {
+        nativeEvent: { actionName: "increment" },
+      });
+    });
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_capture_photo_a11y"));
+    });
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_retake"));
+    });
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_capture_photo_a11y"));
+    });
+    const [, cutFor] = jest.mocked(cropScanImage).mock.calls.at(-1)!;
+    expect(cutFor({ width: 800, height: 1200 })).toEqual({ originX: 0, originY: 0, width: 800, height: 1200 });
+  });
+
+  it("keeps a shot's own tab when the tab changes while it is taken", async () => {
+    let finishShot: (photo: { uri: string }) => void = () => undefined;
+    mockTakePictureAsync.mockImplementationOnce(() => new Promise((resolve) => { finishShot = resolve; }));
+    const onCaptured = jest.fn();
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={onCaptured} />,
+    );
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_capture_a11y"));
+    });
+    await act(async () => {
+      fireEvent.press(view.getByTestId("scanner-subject-other"));
+    });
+    await act(async () => {
+      finishShot({ uri: "file:///shot.jpg" });
+    });
+    // Taken on Math: the crop screen says Solve, and Solve sends it as maths.
+    expect(view.queryByText("chat.math_scan_ask")).toBeNull();
+    await act(async () => {
+      fireEvent.press(view.getByText("chat.math_scan_solve"));
+    });
+    expect(onCaptured).toHaveBeenCalledWith(expect.objectContaining({ kind: "image" }), "math");
+  });
+
+  it("brings a chosen image to the crop screen on Other, with Ask", async () => {
+    jest.mocked(pickFromPhotoLibrary).mockResolvedValueOnce({
+      localUri: "file:///landscape.png", contentType: "image/png", fileName: "page.png", kind: "image",
+    });
+    const onCaptured = jest.fn();
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={onCaptured} />,
+    );
+    await act(async () => {
+      fireEvent.press(view.getByTestId("scanner-subject-other"));
+    });
+    await act(async () => {
+      fireEvent.press(view.getByTestId("math-scanner-photos"));
+    });
+    await act(async () => {
+      fireEvent.press(view.getByText("chat.math_scan_ask"));
+    });
+    expect(onCaptured).toHaveBeenCalledWith(expect.objectContaining({ kind: "image" }), "other");
+  });
+
   it("shows chemistry's mark in the shutter when chemistry is selected", async () => {
     const { getByTestId } = await render(
       <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,

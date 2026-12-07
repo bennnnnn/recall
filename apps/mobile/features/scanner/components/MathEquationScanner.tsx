@@ -24,6 +24,7 @@ import { useScanContentFit } from "@/features/scanner/hooks/useScanContentFit";
 import { useScannerCameraPermission } from "@/features/scanner/hooks/useScannerCameraPermission";
 import { useScannerCamera } from "@/features/scanner/hooks/useScannerCamera";
 import { useScannerFocus } from "@/features/scanner/hooks/useScannerFocus";
+import { useLiveFrame } from "@/features/scanner/hooks/useLiveFrame";
 import { boxIn, type ImageBox, shotCrop, shotCutMaxEdge } from "@/features/scanner/model/contentFit";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import {
@@ -54,7 +55,7 @@ import {
   playScannerSwitchCue,
   useScannerSwitchCue,
 } from "@/features/scanner/model/switchCue";
-import { SCANNER_SUBJECTS, type ScannerSubject } from "@/lib/scanner/subjects";
+import { isSolveSubject, SCANNER_SUBJECTS, type ScannerSubject } from "@/lib/scanner/subjects";
 import { scheduleIdlePromise } from "@/lib/scheduleIdle";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
@@ -64,8 +65,8 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   /**
-   * Send the cropped photo with its subject; the chat turn reads and solves it. The
-   * composer then owns the file.
+   * Hand the cropped photo to the chat with its subject: a solving tab's is sent and the
+   * turn reads and solves it; Other's waits in the composer. The composer then owns the file.
    */
   onCaptured: (pending: PendingAttachment, subject: ScannerSubject) => void;
 };
@@ -80,6 +81,24 @@ type ShotFile = PendingAttachment & { source?: ShotSource | null };
 /** A camera shot's cut, carrying the photo Solve cuts the crop from (`cropInSource`). */
 function shotFile(pending: PendingAttachment, cutUri: string, photoUri: string, cut?: ShotSource["cut"]): ShotFile {
   return { ...pending, localUri: cutUri, source: cut ? { uri: photoUri, cut } : null };
+}
+
+type ShotCut = ShotSource["cut"];
+/** Where a camera shot's live frame lies: in the whole photo, in its cut (`aim`), and the cut. */
+type ShotFraming = { inPhoto?: ImageBox; inCut?: ImageBox; cut?: ShotCut };
+
+/**
+ * A camera shot's cut, recorded in `framed`: the live `frame` with room around it (`shotCrop`).
+ * Other, its frame untouched, gives no frame: any page (a textbook page, notes, a map) keeps the
+ * whole photo, with no aim, so the crop screen opens on all of it. A frame moved on Other decides.
+ */
+function cutShot(framed: ShotFraming, size: { width: number; height: number }, frame: ShotCut | null): ShotCut {
+  if (!frame) return (framed.cut = { originX: 0, originY: 0, width: size.width, height: size.height });
+  const shot = shotCrop(frame, size);
+  framed.inPhoto = boxIn(frame, size);
+  framed.inCut = shot.aim;
+  framed.cut = shot.crop;
+  return shot.crop;
 }
 
 type ScanShot = PendingAttachment & {
@@ -99,7 +118,8 @@ const ANDROID_DISMISS_MS = 400;
  * as a still with its own adjustable crop, opening on the live frame, as an imported
  * photo is; once the phone has read the still's text the frame moves onto it
  * (`useScanContentFit`). Nothing is sent until Solve. Solve sends the crop to the chat
- * with the subject, and the turn reads and solves it.
+ * with the subject, and the turn reads and solves it; on the Other tab the button is Ask,
+ * and the crop goes into the composer for the student to write what to ask.
  *
  * Capture is never a silent tap: while the camera starts the shutter says so, and
  * a camera that cannot run says why in the viewfinder and offers a photo instead.
@@ -162,6 +182,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     onRegionChange: handleRegionChange,
     onTap: focus.focusAt,
   });
+  const liveFrame = useLiveFrame(crop);
   const scanRegion = liveRegion ?? defaultScanRegion(inset);
 
   const previewFrame = useMemo(
@@ -181,7 +202,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
       setTorchOn(false);
       resetCamera();
       resetLive();
-      crop.resetRegion();
+      liveFrame.reset();
       crop.resetZoom();
       return;
     }
@@ -248,6 +269,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     if (busy || preview || cameraStatus.kind !== "ready" || !cameraRef.current) return;
     const shotSubject = subject;
     const region = crop.readRegion();
+    const aimed = isSolveSubject(shotSubject) || liveFrame.moved();
     const { width: viewWidth, height: viewHeight } = view;
     void runShot(async (isCurrent) => {
       const camera = cameraRef.current;
@@ -272,18 +294,12 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
         fileName: `${shotSubject}-scan-${Date.now()}.jpg`,
         kind: "image",
       };
-      // Where the live frame is in the whole photo, and in the cut with room around it (`shotCrop`).
-      const framed: { inPhoto?: ImageBox; inCut?: ImageBox; cut?: ShotSource["cut"] } = {};
+      const framed: ShotFraming = {};
       let cropped: { uri: string };
       try {
-        cropped = await cropScanImage(photo.uri, (size) => {
-          const frame = regionToImageCrop(region, size.width, size.height, viewWidth, viewHeight);
-          const shot = shotCrop(frame, size);
-          framed.inPhoto = boxIn(frame, size);
-          framed.inCut = shot.aim;
-          framed.cut = shot.crop;
-          return shot.crop;
-        }, shotCutMaxEdge(SCAN_MAX_EDGE));
+        cropped = await cropScanImage(photo.uri, (size) => cutShot(
+          framed, size, aimed ? regionToImageCrop(region, size.width, size.height, viewWidth, viewHeight) : null,
+        ), shotCutMaxEdge(SCAN_MAX_EDGE));
       } catch (error) {
         // The photo could not be cut: the whole photo comes up with the frame where it was aimed.
         console.warn("[scanner] could not cut the shot; showing the whole photo", error instanceof Error ? error.message : typeof error);
@@ -296,7 +312,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
       // The framed shot waits on the crop screen: nothing is sent before Solve.
       await showShot(shotFile(pending, cropped.uri, photo.uri, framed.cut), shotSubject, isCurrent, framed.inCut ?? null);
     });
-  }, [busy, cameraRef, cameraStatus.kind, crop, files, preview, resetLive, runShot, showShot, subject, t, view]);
+  }, [busy, cameraRef, cameraStatus.kind, crop, files, liveFrame, preview, resetLive, runShot, showShot, subject, t, view]);
 
   const confirmPreview = useCallback(() => {
     if (!preview || busy || !previewFrame) return;
@@ -320,10 +336,10 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     if (busy) return;
     files.discardAll();
     resetLive();
-    crop.resetRegion();
+    liveFrame.reset();
     setPreview(null);
     setError(null);
-  }, [busy, crop, files, resetLive]);
+  }, [busy, files, liveFrame, resetLive]);
 
   const changeSubject = useCallback((next: ScannerSubject) => {
     if (next === subject) return;
@@ -441,7 +457,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
           capturing={capturing}
           camera={cameraStatus.kind}
           torchOn={torchOn}
-          subject={subject}
+          subject={preview?.subject ?? subject}
           error={error}
           onClose={onClose}
           onSubjectChange={changeSubject}

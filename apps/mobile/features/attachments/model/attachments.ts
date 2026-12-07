@@ -20,7 +20,6 @@ import { PASTED_TEXT_DIRECTORY } from "@/lib/accountFiles";
 import { charCount } from "@/lib/charCount";
 import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth/session";
 import { cameraPermissionNeedsSettings } from "@/lib/cameraPermission";
-import { offerSettings } from "@/ui/overlay/dialogs";
 
 export type AttachmentKind = "image" | "file";
 
@@ -251,51 +250,6 @@ export async function pickFromPhotoLibrary(
       };
     }
     return await assetToPending({ uri: asset.uri, contentType: asset.mimeType ?? "", fileName });
-  });
-}
-
-function isMissingCameraPermission(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.toLowerCase().includes("missing camera");
-}
-
-function launchCamera() {
-  return ImagePicker.launchCameraAsync({
-    mediaTypes: ["images"],
-    quality: 0.85,
-    allowsEditing: false,
-  });
-}
-
-export async function pickFromCamera(): Promise<PendingAttachment | null> {
-  return withNativePicker(async () => {
-    // Launch immediately when access is already granted. iOS rejects the
-    // launch otherwise, and only then do we show the system permission prompt.
-    let result: ImagePicker.ImagePickerResult;
-    try {
-      result = await launchCamera();
-    } catch (error) {
-      if (!isMissingCameraPermission(error)) throw error;
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        if (cameraPermissionNeedsSettings(permission)) {
-          // Only Settings can turn it back on: ask before leaving the app.
-          await offerSettings("camera");
-          return null;
-        }
-        throw new AttachmentError("camera_permission");
-      }
-      result = await launchCamera();
-    }
-
-    if (result.canceled || !result.assets[0]) return null;
-
-    const asset = result.assets[0];
-    return await assetToPending({
-      uri: asset.uri,
-      contentType: asset.mimeType ?? "",
-      fileName: asset.fileName ?? `camera-${Date.now()}.jpg`,
-    });
   });
 }
 
