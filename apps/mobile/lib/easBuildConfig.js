@@ -107,8 +107,9 @@ function nonStoreRevenueCatKeys(buildProfile, buildPlatform, env) {
 
 /** Android push needs Firebase: without `google-services.json` the Expo push token cannot
  * be fetched and no reminder or push reaches an Android phone. EAS gives the file to the
- * build as the file variable GOOGLE_SERVICES_JSON (its path). Checked on the EAS worker
- * only, as the Sentry upload is: the CLI resolves this config without Secret variables. */
+ * build as the file variable GOOGLE_SERVICES_JSON (its path; Sensitive, since the native
+ * fingerprint hashes the file). Checked on the EAS worker only, as the Sentry upload is:
+ * `eas build` resolves this config on a laptop before any file variable exists there. */
 function missingAndroidPushConfig(buildPlatform, env) {
   if (buildPlatform === "ios" || !env.EAS_BUILD?.trim()) return [];
   return env.GOOGLE_SERVICES_JSON?.trim() ? [] : ["GOOGLE_SERVICES_JSON"];

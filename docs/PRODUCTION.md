@@ -581,7 +581,10 @@ at the cheaper price; the take still lands whole at the stop, its last words a l
   - **Android (FCM V1):** in the Firebase console, add a project (or use the Google
     Cloud project `recall-500819`), add an Android app with package `com.raylem.app`,
     and download its `google-services.json`. Upload it to EAS as a **file**
-    variable named `GOOGLE_SERVICES_JSON` (production and preview environments);
+    variable named `GOOGLE_SERVICES_JSON`, visibility **Sensitive**, not Secret
+    (production and preview environments): the native fingerprint hashes the file, and
+    an update resolves the config without Secret variables, so a Secret one would fail
+    every Android update's gate ([OTA updates](#over-the-air-updates-eas-update));
     `app.config.ts` points `android.googleServicesFile` at it. Then create a
     Firebase service account key (Project settings → Service accounts → Generate new
     private key) and upload it with `eas credentials` → Android → production →
@@ -914,8 +917,8 @@ background, and runs the new code from the next launch.
     `eas fingerprint:compare --build-id <id>` shows what changed.
   - The fingerprint comes from the config `app.config.ts` resolves, so the
     values it reads must be the same for the build and the update: keep
-    `SENTRY_ORG`, `SENTRY_PROJECT` and every `EXPO_PUBLIC_*` value **Plain
-    text** or **Sensitive** in EAS. A **Secret** one is missing when the
+    `SENTRY_ORG`, `SENTRY_PROJECT`, `GOOGLE_SERVICES_JSON` (the fingerprint hashes the
+    file's contents) and every `EXPO_PUBLIC_*` value **Plain text** or **Sensitive** in EAS. A **Secret** one is missing when the
     update resolves the config, the fingerprints differ and the gate fails.
   - No `version` bump is needed for updates. Bump `version` for a store
     release as usual; it does not decide which builds take an update.
