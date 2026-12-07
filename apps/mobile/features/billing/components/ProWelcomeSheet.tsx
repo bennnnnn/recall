@@ -47,23 +47,28 @@ export function ProWelcomeSheet() {
   const s = useMemo(() => makeStyles(theme), [theme]);
   const account = useAuthOptional()?.user?.id ?? null;
   const due = useSyncExternalStore(subscribeProWelcome, proWelcomeDue);
+  // The last welcome shown stays as the sheet slides away: only `open` closes it.
   const [shown, setShown] = useState<ProWelcome | null>(null);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (!due) return;
-    const timer = setTimeout(() => setShown(due), AFTER_PLANS_CLOSE_MS);
+    const timer = setTimeout(() => {
+      setShown(due);
+      setOpen(true);
+    }, AFTER_PLANS_CLOSE_MS);
     return () => clearTimeout(timer);
   }, [due]);
 
   const close = () => {
-    setShown(null);
+    setOpen(false);
     dismissProWelcome();
   };
   const welcome = shown && shown.account === account ? shown : null;
   const plan = t(planNameKey("pro"));
 
   return (
-    <Sheet visible={welcome != null} onClose={close} contentContainerStyle={s.sheet}>
+    <Sheet visible={open && welcome != null} onClose={close} contentContainerStyle={s.sheet}>
       <View style={s.body} testID="pro-welcome">
         <Text style={s.title} accessibilityRole="header">
           {t("upgrade.welcome_title", { plan })}
