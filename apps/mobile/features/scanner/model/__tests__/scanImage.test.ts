@@ -10,6 +10,7 @@ import {
   ScanFiles,
   scanResize,
   sentEdge,
+  shrinkScanImage,
   solveCut,
 } from "@/features/scanner/model/scanImage";
 
@@ -79,6 +80,28 @@ describe("cropScanImage", () => {
     ).rejects.toThrow("Crop does not overlap");
     expect(mockContext.release).toHaveBeenCalled();
     expect(mockSource.release).toHaveBeenCalled();
+  });
+});
+
+describe("shrinkScanImage", () => {
+  it("downscales the whole decoded image by its long side, never crops, and releases everything", async () => {
+    await expect(shrinkScanImage("file:///scan.jpg", 1600)).resolves.toEqual({
+      uri: "file:///cache/crop.jpg",
+      width: 2048,
+      height: 870,
+    });
+    expect(mockContext.crop).not.toHaveBeenCalled();
+    expect(mockContext.resize).toHaveBeenCalledWith({ height: 1600 });
+    expect(mockResult.saveAsync).toHaveBeenCalledWith({ compress: SCAN_JPEG_QUALITY, format: "jpeg" });
+    expect(mockSource.release).toHaveBeenCalled();
+    expect(mockResult.release).toHaveBeenCalled();
+    expect(mockContext.release).toHaveBeenCalled();
+  });
+
+  it("keeps an image that already fits at its own size", async () => {
+    await shrinkScanImage("file:///scan.jpg", 5000);
+    expect(mockContext.resize).not.toHaveBeenCalled();
+    expect(mockContext.crop).not.toHaveBeenCalled();
   });
 });
 
