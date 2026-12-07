@@ -201,6 +201,11 @@ describe("app store config", () => {
     );
   });
 
+  it("declares no advertising ID on Android", () => {
+    // Play Console's Advertising ID declaration says No: a library that adds AD_ID must not ship it.
+    expect(appJson.expo.android.blockedPermissions).toContain("com.google.android.gms.permission.AD_ID");
+  });
+
   it("declares HTTPS-only encryption for export compliance", () => {
     expect(appJson.expo.ios.config.usesNonExemptEncryption).toBe(false);
   });
