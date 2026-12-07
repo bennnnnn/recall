@@ -35,6 +35,7 @@ def _verified_block_work_check(
         canonical_fence=_answer_canonical(answer) if answer else None,
         canonical_answer=answer,
         direct_reply=format_work_check_reply(check, hint_only=hint_only),
+        grades_work=True,
     )
 
 

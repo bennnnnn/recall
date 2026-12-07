@@ -18,8 +18,8 @@ So each card the message answers is solved by the checked solvers, as it was whe
   pass keeps such a card: two readings, ``quiz_hold.judged``): the line says whether the
   answer is the option the card was keyed to, and that key stands unless the reply's own
   working of the question reaches another option or none (``KEY_STANDS``; kebede#21, #95,
-  #141, 2026-12-05); a lesson's card is judged by that working too, never retried on the key
-  alone.
+  #141, 2026-12-05); a lesson's card is graded by that line too (its retry follows the key
+  unless the reply's working reaches another option).
 """
 
 from __future__ import annotations
@@ -104,7 +104,7 @@ async def answered_cards(
     quick = settings.model_copy(update={"quiz_check_wait_seconds": wait})
     try:
         verdicts = await server_verdicts([_as_card(card) for card, _ in answered], quick)
-    except Exception as exc:  # a key is a help: with none, the reply judges on the merits
+    except Exception as exc:  # a key is a help: with none, the card's note grades by its key
         logger.info("card grading: not solved (%s)", type(exc).__name__)
         verdicts = [None] * len(answered)
     return [
@@ -133,18 +133,79 @@ def _said(item: AnsweredCard) -> str:
     return options[index].strip().casefold() if 0 <= index < len(options) else item.pick
 
 
-def grading_note(answered: Sequence[AnsweredCard]) -> str | None:
+def grading_note(answered: Sequence[AnsweredCard], message: str = "") -> str | None:
     """The note beside the message, its verdict on each card: the app's, or the key's claim
-    beside the app's lines on what it did work out. None when no card has a line."""
+    beside the app's lines on what it did work out. None when no card has a line. A
+    ``message`` that writes no number beyond the options it gives is an answer alone, and
+    the note says so (``ANSWER_ALONE``)."""
     lined = [(item, found) for item in answered if (found := verdict_line(item))]
     if not lined:
         return None
+    if message and answer_alone(message, [item for item, _ in lined]):
+        lined[-1] = (lined[-1][0], f"{lined[-1][1]} {ANSWER_ALONE}")
     # The app's lines alone, a key it found wrong among them, are graded as it checked them
     # (m-a#42: "A ($7$) is wrong" beside "the keyed option is right", review of #2877).
     unsolved = any(item.server is None for item, _ in lined)
     solved = any(item.server is not None for item, _ in lined)
     verdicts = [line for _, line in lined]
     return quiz_verdict_note(verdicts, checked=not unsolved, solved=solved)
+
+
+# Beside a verdict on an answer given alone: "8.20" was told "the subtraction slipped: 41 - 6
+# = 35, not 47", "9 ft" "Recheck the subtraction … not the value you took under the root",
+# and "20 km" "comes from dividing by 1,000 instead of 100,000", which gives 200 (ravi#14,
+# #26, #86; STEM round, 2026-12-06), beside a rule against just that (``THEIR_SLIPS_ONLY``).
+# Told that this message holds no working, a reply has none of theirs to name a slip in.
+ANSWER_ALONE = (
+    "The message gives the answer alone, no working: say nothing of how they reached it and "
+    "name no slip of theirs; a fix is the right working."
+)
+
+
+def answer_alone(message: str, answered: Sequence[AnsweredCard]) -> bool:
+    """The message is the options it gives and little else ("8.20", "C", "I think it's B",
+    "IMA 4 effort 320 N" for "IMA = 4, effort = 320 N", "1. b 2. c"): an answer, and no
+    working. Each picked option's values come out, by value ("8.2" for "$8.20"), and its
+    words; a value none of the options is comes out when it is the message's one number
+    ("5.18"). Any digit, bracket, operator or "=" left is working ("(x-3)(x+2) so B"), and so
+    are more than a few words of its own ("A because the slope is twice the intercept")."""
+    picked = [
+        item.card.options[index]
+        for item in answered
+        if item.pick != OTHER_ANSWER
+        and 0 <= (index := ord(item.pick[:1].lower() or "?") - ord("a")) < len(item.card.options)
+    ]
+    values = {_value(number) for option in picked for number in _NUMBER.findall(option)}
+    rest = _LIST_LABEL.sub(" ", message)
+    numbers = _NUMBER.findall(rest)
+    if len(numbers) == 1 and len(picked) < len(answered):
+        values.add(_value(numbers[0]))
+    rest = _NUMBER.sub(
+        lambda found: " " if _value(found.group()) in values else found.group(), rest
+    )
+    if _WORKING.search(rest):
+        return False
+    own = {word.casefold() for option in picked for word in _WORD.findall(option)}
+    words = [word for word in _WORD.findall(rest) if word.casefold() not in own and len(word) > 1]
+    return len(words) <= _ALONE_WORDS
+
+
+# Words an answer alone may carry beside its option: "I think it's C", "B obviously".
+_ALONE_WORDS = 4
+_WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
+# A number, signed: "-1", "$8.20"'s 8.20, "5.18".
+_NUMBER = re.compile(r"[-\u2212]?\d+(?:[.,]\d+)?")
+# What working writes and an answer alone does not: a digit, a bracket, an operator, "=".
+_WORKING = re.compile(r"[\d()=+*/\u00d7\u00f7^\u221a]|(?<=\w)\s*[-\u2212]\s*(?=\w)")
+# A list's label before each answer: "1. b 2. c", "1) B".
+_LIST_LABEL = re.compile(r"(?:^|(?<=\s))\d{1,2}[.)](?=\s)")
+
+
+def _value(number: str) -> float | None:
+    try:
+        return float(number.replace("\u2212", "-").replace(",", "."))
+    except ValueError:
+        return None
 
 
 def _named(card: PracticeCard, index: int) -> str:
@@ -194,9 +255,12 @@ def verdict_line(item: AnsweredCard) -> str | None:
             f"{key}; {unsolved}."
         )
     if server.right is None:
+        # A lesson's card graded by this line alone: the right value is the reply's own
+        # working, which grades a right answer none of the options is (p-a#33; review).
         return (
             f"{name}: the app worked this question out and none of the card's options is "
-            f"right, so the card's key, {key}, is wrong."
+            f"right, so the card's key, {key}, is wrong; work the question out from its own "
+            "numbers and grade the answer against that value."
         )
     right = _named(card, server.right)
     wrong_key = "" if server.right == card.answer else f" The card's key, {key}, is wrong."

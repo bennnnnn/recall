@@ -26,8 +26,22 @@ from app.modules.chat.prompt_constants.practice import THEIR_SLIPS_ONLY
 CHECKED_ANSWER_RECORDS = (
     "When the message gives their own answer to check, the answer records hold the right "
     "result itself, every part's value (never a sentence, never one part for all), and "
-    "the verdict on theirs is one line after the block, where the working reaches it. "
-    + THEIR_SLIPS_ONLY
+    "the verdict on theirs is one line after the block, where the working reaches it."
+)
+# Beside a question the reply lays out or a solve worked (``chat.their_answer``): "I got 83
+# for the 20th term", "I got 27, is that right?", "area = 10 x 6 = 60 cm^2 right?" and
+# "moment = 20/0.5 = 40 Nm" each got the working and its card and no word on theirs (lena#48,
+# #68, #73; ravi#22, #55, #95; STEM round, 2026-12-06), the records' rule above deep in the
+# contract. "check: Q = 3 x 4200 x (80 - 20) = 756000 J", right as written, was worked on the
+# chat's earlier 0.5 kg and marked wrong (ravi#73).
+THEIR_ANSWER_NOTE = (
+    "If this message also gives their own answer or working to check (a result they got, a "
+    "line they worked), end the reply, after the Answer, with one plain line on it: whether "
+    "theirs is right, and if not, its slip. Check each line of theirs as written, on the "
+    "values it writes: a line with values of its own is that problem, its Given and working "
+    "those values, never an earlier problem's. Grade only what they gave, never a part they "
+    f"gave no answer to. {THEIR_SLIPS_ONLY} A message with no answer of theirs "
+    "gets no such line."
 )
 WORKING_ONCE = (
     "The reply shows the finished working once: never your reasoning on the way, a second "
@@ -173,16 +187,20 @@ def worked_parts_note(parts: tuple[str, ...]) -> str:
 # Live (2026-11-02): "My answers: 1) 1 mol 2) 110 g 3) 4.5 x 10^23 molecules 4) 2 mol. Did I
 # get them right?" got the worked contract, and the model opened "I can't see the answers you
 # wrote", worked all four problems again and named one slip in passing. A message that only
-# states results to check gets this instead (``chat.worked.worked_turn``).
+# states results to check gets this instead (``chat.worked.worked_turn``). "I got 1.5 N s for
+# the impulse, is that right?" was told "Yours: 1.5 N·s ÷ 0.01 s = 150 N, not right" of a
+# force they never gave (kofi#42, STEM round, 2026-12-06).
 RESULT_CHECK_CONTRACT = (
     "Check the results in their last message against the problems (earlier in this "
     "chat, or the one it names): read the results from that message, and never say you "
     "cannot see them. Go through them in "
     "the problems' order, one line each and each verdict once: the right value with the one "
     "sum that gives it (its ratio, unit and power of ten included), then their result and "
-    "whether it matches; when it does not, the slip in a few words. For example: "
+    "whether it matches; when it does not, the slip only where their message writes the "
+    "step, never a guess at how they got it. Only the results it gives are theirs: a "
+    "problem or part it gives none for has the right value alone, no `Yours`. For example: "
     '"1) 36 g ÷ 18.0 g/mol = 2.0 mol. Yours: 2 mol, right." and "2) 12 N ÷ 3 kg = '
-    '4 m/s². Yours: 36 m/s², not right: the force is divided by the mass, not multiplied." '
+    '4 m/s². Yours: 36 m/s², not right." '
     "A result that differs from the right one only by rounding is right. No other working "
     "and no ```worked block. Close with one line on how they did. Open with the first line, "
     "not a heading or a title."

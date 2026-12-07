@@ -61,12 +61,19 @@ QUIZ_FORMAT_HINT = (
 # whose squaring was right (kebede#9); "Your 6x cos x came from differentiating only the 3x²
 # and keeping sin x", which gives 6x sin x (kebede#137); "1.5 ft/s comes from dividing by the
 # ladder's length" (that is 1.8) and "you kept the sign straight" of a bare "b?" (jordan#71).
+# The STEM round (2026-12-06): "0.4 x 900 x 125 is also off" of a product that is 45000 as
+# written (ravi#106), and "the division is 400 ÷ 50, not 50 ÷ 400" after the inverted formula
+# (ravi#41): one wrong step counted twice. "20 km comes from dividing by 1,000" (that gives
+# 200; ravi#86), "That would be right for 5x + 6 = 47" (ravi#14) and "your 14.7 is what you'd
+# get if the radius stayed the same" (that is 29.4; kofi#50): a wrong number explained by a
+# guess.
 THEIR_SLIPS_ONLY = (
     "Name a mistake of theirs only by quoting the part of their own line that holds it, "
-    "checked as written (their `a/2*b` where the right working has `a/(2b)`). Never say how "
-    "they reached a result whose steps they did not write (a letter, a number or a final "
-    "answer alone): give the right working instead, and never praise a step they did not "
-    "write."
+    "checked as written (their `a/2*b` where the right working has `a/(2b)`); a line whose own "
+    "arithmetic is right is no slip, even after a wrong step, so one wrong step is one "
+    "mistake. Never say how they reached a result whose steps they did not write (a letter, "
+    "a number or a final answer alone), nor what a wrong number of theirs would be right "
+    "for: give the right working instead, and never praise a step they did not write."
 )
 # The learner names an option by its letter, counting from A, or by its words: the card's
 # 0-based index is no name of it. "D obviously" was graded "Option 3, 5 m/s² … is right"
@@ -79,12 +86,13 @@ NAMED_OPTION = (
 
 # A key the app has not confirmed stands, and the verdict follows whether the answer is it;
 # working that reaches no option makes the card wrong, so a right 5.18 m/s² that is none of
-# the options is graded right (p-a#33, kept in review of #2877).
+# the options is graded right (p-a#33, kept in review of #2877). Half right is wrong: "IMA 4
+# effort 320 N" for IMA 4 and 160 N opened "Right answer —" (ravi#59, 2026-12-06).
 KEY_STANDS = (
     "The key is the answer the card was written with. An answer that is the keyed option, or "
-    'means it rounded or reworded, is right: open with "Correct!". One that is not is wrong: open with "Not quite", then '
-    "the one fix. Only your own working of the question, from its own numbers, overrides the "
-    "key: when it reaches another option, the key is wrong, said plainly, and the answer is "
+    'means it rounded or reworded, is right: open with "Correct!". One that is not is wrong, '
+    'a part of it right included: open with "Not quite", then the one fix. Only your own '
+    "working of the question, from its own numbers, overrides the key: when it reaches another option, the key is wrong, said plainly, and the answer is "
     "graded against that option; when it reaches none, the card is wrong, said plainly, and an "
     "answer that means your value is right. Settle the verdict before your first word and give "
     "it once, never one verdict and then the other."

@@ -225,8 +225,15 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   letter only when the message did; an option's whole words beat its letter) and
   never laid out as a calculation; the reply waits for that read. A card the app did not
   solve is graded by whether the answer is its keyed option, which stands unless the
-  model's own working reaches another option or none; a slip is named only by quoting the
-  learner's own line (`prompt_constants/practice.py`). An antiderivative's options and a
+  model's own working reaches another option or none (a lesson's card too, and a half-right
+  answer is wrong); a slip is named only by quoting the learner's own line, a line whose own
+  arithmetic is right is no second slip, and an answer sent alone (“8.20”, “C”) is told it
+  holds no working, so the reply guesses no slip (`prompt_constants/practice.py`,
+  `chat/card_grading.py`). A question asked with the student's own answer or working (“I got
+  83”, “area = 10 x 6 = 60 right?”) gets one line after the Answer saying whether theirs is
+  right, on the values their line writes (`chat/their_answer.py`), and the recap pass keeps
+  that line; maths' server-written reply leaves a result stated with a check asked (“… I got
+  27, is that right?”) to the model, as chemistry's does. An antiderivative's options and a
   balance's coefficients are held to the solve too (`math/card_options.py`,
   `chemistry/card_options.py`). A question that only names an option (“why is 18 wrong?”,
   “is it 35 or 52?”) is answered, ungraded; one answer after several cards that says not
