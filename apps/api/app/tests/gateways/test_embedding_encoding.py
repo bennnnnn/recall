@@ -32,7 +32,7 @@ def test_embedding_packed_is_far_smaller_than_json():
 @pytest.mark.parametrize(
     "raw, expected",
     [
-        ("[0.1, 0.2, 0.3]", None),  # JSON: no release ever read it after packing shipped
+        ("[0.1, 0.2, 0.3]", None),  # JSON: nothing writes it since packing; a 300 s TTL left none
         ("", None),
         (None, None),
         ("not json", None),
