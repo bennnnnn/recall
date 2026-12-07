@@ -37,14 +37,14 @@ const DEVICE_ERROR_KEYS: Record<string, string> = {
 /**
  * A failed sign-in said. One with no answer from Raylem, or a provider's own failure (Google's
  * or Apple's sheet fails first offline), waits for a connection check: down, the screen's line
- * already says so; up, it is said, unless another sign-in has started since (`busy` holds the
- * start time of the sign-in under way, or 0).
+ * already says so; up, it is said, unless another sign-in has started since. `busy` counts each
+ * sign-in's start and end, so it is odd while one is under way.
  */
 function sayFailure(error: unknown, message: string, show: (message: string) => void, busy: { current: number }): void {
   const refused = error instanceof AccountExistsError || (error instanceof SignInRefusedError && !isSignInUnreachable(error));
-  const mine = busy.current;
+  const mine = busy.current; // odd: this sign-in, still under way
   if (refused) show(message);
-  else sayUnlessConnectionDown(() => { if (busy.current === 0 || busy.current === mine) show(message); });
+  else sayUnlessConnectionDown(() => { if (busy.current <= mine + 1) show(message); });
 }
 
 export function useLoginActions() {
@@ -87,9 +87,9 @@ export function useLoginActions() {
   );
 
   const handleApple = useCallback(async () => {
-    if (busyRef.current) return;
+    if (busyRef.current % 2) return;
     tap();
-    busyRef.current = Date.now();
+    busyRef.current += 1;
     setBusyProvider("apple");
     try {
       await signInWithApple();
@@ -97,13 +97,13 @@ export function useLoginActions() {
       const message = signInErrorMessage(error, "apple");
       if (message) sayFailure(error, message, showSignInError, busyRef);
     } finally {
-      busyRef.current = 0;
+      busyRef.current += 1;
       setBusyProvider(null);
     }
   }, [showSignInError, signInErrorMessage, signInWithApple]);
 
   const handleGoogle = useCallback(async () => {
-    if (busyRef.current) return;
+    if (busyRef.current % 2) return;
     tap();
     if (isExpoGo()) {
       void alertDialog({
@@ -120,7 +120,7 @@ export function useLoginActions() {
       showSignInError(t(setupErrorKey("login.error_not_configured")));
       return;
     }
-    busyRef.current = Date.now();
+    busyRef.current += 1;
     setBusyProvider("google");
     try {
       await signInWithGoogle();
@@ -128,22 +128,22 @@ export function useLoginActions() {
       const message = signInErrorMessage(error, "google");
       if (message) sayFailure(error, message, showSignInError, busyRef);
     } finally {
-      busyRef.current = 0;
+      busyRef.current += 1;
       setBusyProvider(null);
     }
   }, [showSignInError, signInErrorMessage, signInWithGoogle, t]);
 
   const handleDev = useCallback(async () => {
-    if (busyRef.current) return;
+    if (busyRef.current % 2) return;
     tap();
-    busyRef.current = Date.now();
+    busyRef.current += 1;
     setBusyProvider("dev");
     try {
       await signInWithDev();
     } catch (error) {
       sayFailure(error, t(error instanceof SignInRefusedError ? error.key : SIGN_IN_GENERIC_KEY), showSignInError, busyRef);
     } finally {
-      busyRef.current = 0;
+      busyRef.current += 1;
       setBusyProvider(null);
     }
   }, [showSignInError, signInWithDev, t]);
