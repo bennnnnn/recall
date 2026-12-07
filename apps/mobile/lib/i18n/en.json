@@ -536,7 +536,7 @@
   "onboarding.consent_title": "Before you start",
   "onboarding.get_started": "Get started",
   "onboarding.headline": "Learn, grow and get help with anything.",
-  "onboarding.next": "Next",
+  "onboarding.slide_a11y": "Page {{page}} of {{total}}. {{title}}. {{body}}",
   "onboarding.slide_chat_body": "Even today's news, answered clearly with its sources.",
   "onboarding.slide_chat_title": "Ask anything",
   "onboarding.slide_physics_body": "Physics answers come with scenes you can play, so the numbers make sense.",

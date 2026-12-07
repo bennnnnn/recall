@@ -536,7 +536,7 @@
   "onboarding.consent_title": "ከመጀመርዎ በፊት",
   "onboarding.get_started": "ይጀምሩ",
   "onboarding.headline": "ይማሩ፣ ያድጉ፣ በማንኛውም ነገር እገዛ ያግኙ።",
-  "onboarding.next": "ቀጣይ",
+  "onboarding.slide_a11y": "ገጽ {{page}} ከ{{total}}። {{title}}። {{body}}",
   "onboarding.slide_chat_body": "የዛሬ ዜናም ቢሆን፣ ከምንጮቹ ጋር በግልጽ ይመለሳል።",
   "onboarding.slide_chat_title": "ማንኛውንም ይጠይቁ",
   "onboarding.slide_physics_body": "የፊዚክስ መልሶች የሚጫወቱ ትዕይንቶች አሏቸው፣ ቁጥሮቹ ትርጉም እንዲኖራቸው።",
