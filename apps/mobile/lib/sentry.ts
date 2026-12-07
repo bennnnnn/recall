@@ -468,6 +468,8 @@ export type FailureArea =
   | "keep_awake"
   /** The live talk screen's code could not load ahead of a tap; the tap loads it again. */
   | "live_talk_load"
+  /** The OS could not say whether a screen reader is on; the landing's slides stay still. */
+  | "screen_reader_setting"
   /**
    * A list's body and ETag kept on disk for the next launch (`lib/api/validatorFiles.ts`) could
    * not be read or written; that read downloads the whole body, as before there were any.

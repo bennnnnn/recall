@@ -536,7 +536,7 @@
   "onboarding.consent_title": "Başlamadan önce",
   "onboarding.get_started": "Başla",
   "onboarding.headline": "Öğren, geliş ve her konuda yardım al.",
-  "onboarding.next": "İleri",
+  "onboarding.slide_a11y": "Sayfa {{page}} / {{total}}. {{title}}. {{body}}",
   "onboarding.slide_chat_body": "Bugünün haberleri bile, kaynaklarıyla net bir şekilde.",
   "onboarding.slide_chat_title": "Ne istersen sor",
   "onboarding.slide_physics_body": "Fizik cevapları oynatabileceğin sahnelerle gelir, böylece sayılar anlam kazanır.",

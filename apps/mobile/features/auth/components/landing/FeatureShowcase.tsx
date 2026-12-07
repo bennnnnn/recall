@@ -1,8 +1,8 @@
 /**
- * What Recall does, shown before sign-in: one slide per feature, each a short scene that
- * plays when it comes on screen. The landing's Next button, a swipe or a dot turns them; they
- * never turn by themselves, so a slide stays until it is read. Under Reduce Motion every scene
- * is shown still and a turn is not animated.
+ * What the app does, shown before sign-in: one slide per feature, each a short scene that
+ * plays when it comes on screen. The slides turn by themselves (`useSlideAutoplay`), and a
+ * swipe or a dot turns them too. Under Reduce Motion every scene is shown still, nothing
+ * turns by itself and a turn is not animated.
  */
 import { type ComponentRef, type ComponentType, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -25,6 +25,7 @@ import { Type } from "@/lib/theme/type";
 import { ImageScene, NewsScene } from "./ChatScenes";
 import { PhysicsScene, ScanScene } from "./MotionScenes";
 import { SceneTint } from "./SceneParts";
+import { useSlideAutoplay } from "./useSlideAutoplay";
 
 type Slide = {
   key: string;
@@ -52,24 +53,38 @@ export const SLIDES: readonly Slide[] = [
 export const MAX_FONT_SCALE = 1.3;
 
 type Props = {
-  /** The slide on screen; the landing owns it, so its button can turn the slides. */
+  /** The slide on screen; the landing owns it. */
   index: number;
   onIndexChange: (index: number) => void;
+  /** The landing is on screen, so the slides may turn by themselves. */
+  autoplay: boolean;
 };
 
-export function FeatureShowcase({ index, onIndexChange }: Props) {
+export function FeatureShowcase({ index, onIndexChange, autoplay }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const reduceMotion = useReduceMotion();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const [width, setWidth] = useState(0);
-  // Only a finger's swipe reports where it stopped: Android also ends a scroll the button
-  // started, part way, and reading that one turned the slide back.
+  // Only a finger's swipe reports where it stopped: Android also ends a scroll a dot or
+  // autoplay started, part way, and reading that one turned the slide back.
   const swiping = useRef(false);
+  // A finger on the row, touching or dragging: nothing turns by itself under it. Both,
+  // because a drag cancels the touch that started it.
+  const [touching, setTouching] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  useSlideAutoplay({
+    index,
+    count: SLIDES.length,
+    enabled: autoplay && width > 0,
+    held: touching || dragging,
+    onTurn: onIndexChange,
+  });
 
-  // A new index from the button or a dot scrolls to it; a swipe already sits there. A fling
-  // still settling when Next is tapped is over: the scroll that follows is the button's.
+  // A new index from autoplay or a dot scrolls to it (from the last, back to the first); a
+  // swipe already sits there. A fling still settling when the slide turns is over: the scroll
+  // that follows is the turn's.
   useEffect(() => {
     if (width === 0) return;
     swiping.current = false;
@@ -92,18 +107,35 @@ export function FeatureShowcase({ index, onIndexChange }: Props) {
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
+        onTouchStart={() => setTouching(true)}
+        onTouchEnd={() => setTouching(false)}
+        onTouchCancel={() => setTouching(false)}
         onScrollBeginDrag={() => {
           swiping.current = true;
+          setDragging(true);
         }}
+        onScrollEndDrag={() => setDragging(false)}
         onMomentumScrollEnd={onSettle}
         scrollEventThrottle={16}
       >
         {SLIDES.map(({ key, Scene, titleKey, bodyKey }, slide) => (
-          <View key={key} style={[s.slide, { width }]} testID={`landing-slide-${key}`}>
+          <View
+            key={key}
+            style={[s.slide, { width }]}
+            testID={`landing-slide-${key}`}
+            // One stop per slide for a screen reader: which page, its title and its words.
+            accessible
+            accessibilityLabel={t("onboarding.slide_a11y", {
+              page: slide + 1,
+              total: SLIDES.length,
+              title: t(titleKey),
+              body: t(bodyKey),
+            })}
+          >
             <SceneTint.Provider value={theme.graphSeries[slide % theme.graphSeries.length]}>
               <Scene active={slide === index} />
             </SceneTint.Provider>
-            <Text style={s.title} accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            <Text style={s.title} maxFontSizeMultiplier={MAX_FONT_SCALE}>
               {t(titleKey)}
             </Text>
             <Text
@@ -117,20 +149,30 @@ export function FeatureShowcase({ index, onIndexChange }: Props) {
           </View>
         ))}
       </ScrollView>
-      <View style={s.dots}>
-        {SLIDES.map(({ key, titleKey }, slide) => (
-          <Pressable
-            key={key}
-            onPress={() => onIndexChange(slide)}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={t(titleKey)}
-            accessibilityState={{ selected: slide === index }}
-          >
-            <View style={[s.dot, slide === index && s.dotActive]} />
-          </Pressable>
-        ))}
-      </View>
+      <PageDots index={index} onIndexChange={onIndexChange} />
+    </View>
+  );
+}
+
+/** One dot per slide, the shown one long; a tap on one turns to its slide. */
+function PageDots({ index, onIndexChange }: Pick<Props, "index" | "onIndexChange">) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const s = useMemo(() => makeStyles(theme), [theme]);
+  return (
+    <View style={s.dots}>
+      {SLIDES.map(({ key, titleKey }, slide) => (
+        <Pressable
+          key={key}
+          onPress={() => onIndexChange(slide)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t(titleKey)}
+          accessibilityState={{ selected: slide === index }}
+        >
+          <View style={[s.dot, slide === index && s.dotActive]} />
+        </Pressable>
+      ))}
     </View>
   );
 }

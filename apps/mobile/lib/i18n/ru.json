@@ -554,7 +554,7 @@
   "onboarding.consent_title": "Прежде чем начать",
   "onboarding.get_started": "Начать",
   "onboarding.headline": "Учитесь, развивайтесь и получайте помощь с чем угодно.",
-  "onboarding.next": "Далее",
+  "onboarding.slide_a11y": "Страница {{page}} из {{total}}. {{title}}. {{body}}",
   "onboarding.slide_chat_body": "Даже сегодняшние новости: ясный ответ и его источники.",
   "onboarding.slide_chat_title": "Спросите что угодно",
   "onboarding.slide_physics_body": "К ответам по физике прилагаются сцены, которые можно запустить, чтобы числа обрели смысл.",
