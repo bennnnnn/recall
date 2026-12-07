@@ -1385,7 +1385,12 @@ var names.
    - **`PUBLIC_SHARE_BASE_URL` is staged.** Every shared link names that host, so it must
      serve the API's `/s/*` and `/.well-known/*` from the first day. Until
      `getraylem.com` is registered and proxied (item 5), set it to
-     `https://recall-learn-api.fly.dev` ([Shared links](#shared-links-modulessharing)).
+     `https://recall-learn-api.fly.dev` ([Shared links](#shared-links-modulessharing)),
+     and give the store builds the same host in `EXPO_PUBLIC_SHARE_HOST`
+     (`recall-learn-api.fly.dev`): the app opens only links on the host its build names,
+     so with `getraylem.com` there a fly.dev link always opens in the browser. Moving to
+     `getraylem.com` later is a new store build, and links already shared on the old
+     host then open in the browser.
 
    Optional, unset on Fly: `MATHPIX_APP_ID`/`MATHPIX_APP_KEY` (without them a maths photo
    is read by the vision model), `SHARE_APP_STORE_URL`/`SHARE_PLAY_STORE_URL` and
