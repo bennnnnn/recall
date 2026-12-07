@@ -10,6 +10,7 @@ type ListProps = {
   contentContainerStyle?: Record<string, unknown>;
   ItemSeparatorComponent?: unknown;
   refreshControl?: React.ReactElement<{ onRefresh: () => void }>;
+  ListFooterComponent?: React.ReactElement | null;
 };
 let mockListProps: ListProps | null = null;
 jest.mock("@shopify/flash-list", () => {
@@ -196,5 +197,14 @@ describe("GalleryScreen", () => {
     mockLibrary = { ...mockLibrary, viewerItem: generated, actionPoint: { x: 1, y: 2 } };
     await view.rerender(<GalleryScreen />);
     expect(mockListProps?.renderItem).toBe(first);
+  });
+  it.each([
+    ["refresh", "common.refresh_failed"],
+    ["more", "common.load_more_failed"],
+  ] as const)("words a failed %s page in the footer as %s", async (pageError, key) => {
+    mockData = data({ pageError });
+    await render(<GalleryScreen />);
+    const footer = await render(mockListProps!.ListFooterComponent!);
+    expect(footer.getByText(key)).toBeTruthy();
   });
 });

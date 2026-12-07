@@ -14,6 +14,7 @@ from app.core import jobs
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.core.db import SessionLocal
+from app.core.validation import normalize_stored_chat_title
 from app.exceptions import DomainError
 from app.models.orm import Chat, Message, User
 from app.models.schemas import ChatListOut, ChatOut, MessageOut, MessagePageOut, UsageOut
@@ -29,7 +30,7 @@ from app.modules.chat.related.related_prompts import (
     load_related_prompts,
 )
 from app.modules.chat.title_event import await_title
-from app.modules.chat.titles import sanitize_manual_chat_title, title_job_key, title_job_payload
+from app.modules.chat.titles import title_job_key, title_job_payload
 from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
 from app.modules.notifications.engagement_state import note_chat_read
@@ -156,7 +157,8 @@ async def rename_chat(
 ) -> Chat:
     """The user's own name; a placeholder the topic job left is never replaced after it."""
     chat = await get_chat(session, user, chat_id)
-    cleaned = sanitize_manual_chat_title(title)
+    # The user's own words: a boring label is allowed; quotes trimmed, length enforced.
+    cleaned = normalize_stored_chat_title(title)
     if not cleaned:
         raise ChatsError("Invalid title", status_code=400)
     renamed = await conversation_service.set_title(session, chat, cleaned)

@@ -5,7 +5,7 @@
  * reads them and draws them with the function graph's own renderers
  * (`components/rich/plotDrawing`), in Skia or SVG alike, working nothing out. A part that is malformed is left out, never the graph.
  */
-import { parseJsonRecord } from "@/lib/fence/json";
+import { jsonRows, parseJsonRecord } from "@/lib/fence/json";
 import { type GraphSpec } from "@/lib/math/graphSpec";
 
 type Pair = [number, number];
@@ -51,13 +51,6 @@ function pairs(raw: unknown, most: number): Pair[] {
   return raw.slice(0, most).map(pair).filter((p): p is Pair => p != null);
 }
 
-function rows(raw: unknown, most: number): Record<string, unknown>[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .slice(0, most)
-    .filter((row): row is Record<string, unknown> => !!row && typeof row === "object");
-}
-
 function text(raw: unknown): string {
   return typeof raw === "string" ? raw.trim().slice(0, MAX_LABEL) : "";
 }
@@ -80,7 +73,7 @@ export function parsePlotGraph(raw: string): PlotGraph | null {
   if (!(xMax > xMin) || !(yMax > yMin) || !Number.isFinite(xMax - xMin) || !Number.isFinite(yMax - yMin)) {
     return null;
   }
-  const curves = rows(row.curves, MAX_CURVES)
+  const curves = jsonRows(row.curves, MAX_CURVES)
     .map((curve) => ({
       label: text(curve.label),
       segments: (Array.isArray(curve.segments) ? curve.segments.slice(0, MAX_SEGMENTS) : [])
@@ -90,18 +83,18 @@ export function parsePlotGraph(raw: string): PlotGraph | null {
     }))
     .filter((curve) => curve.segments.length > 0);
   if (!curves.length) return null;
-  const lines = rows(row.lines, MAX_LINES).flatMap((line) => {
+  const lines = jsonRows(row.lines, MAX_LINES).flatMap((line) => {
     const start = pair(line.start);
     const end = pair(line.end);
     const role = ROLES.find((r) => r === line.role) ?? "line";
     return start && end ? [{ start, end, role, label: text(line.label), color: colorIndex(line.color) }] : [];
   });
-  const regions = rows(row.regions, MAX_REGIONS).flatMap((region) => {
+  const regions = jsonRows(row.regions, MAX_REGIONS).flatMap((region) => {
     const points = pairs(region.points, MAX_REGION_POINTS);
     const kind: PlotRegionKind = region.kind === "strip" || region.kind === "mirror" ? region.kind : "shade";
     return points.length >= 3 ? [{ points, kind, color: colorIndex(region.color) }] : [];
   });
-  const points = rows(row.points, MAX_POINTS).flatMap((point) => {
+  const points = jsonRows(row.points, MAX_POINTS).flatMap((point) => {
     const x = finite(point.x);
     const y = finite(point.y);
     return x != null && y != null

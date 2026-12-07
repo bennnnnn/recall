@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.services.law_binding.spec import Binding, FormulaSpec, VariableSpec
+from app.services.law_binding.spec import Binding, FormulaSpec, VariableSpec, var
 
 _MOLAR = "mole / liter"
 _MOLAL = "mole / kilogram"
@@ -18,6 +18,10 @@ _SOLVENT_WORDS = ("water", "solvent")
 # A metal deposited by a current: "plate 5.00 g of silver", "electroplating", "is deposited".
 # A cue matches from a word's start, so "plate" also reads "plated" and "plates".
 _ELECTROLYSIS_CUES = ("deposit", "electrolysis", "electroplat", "plate", "plating")
+
+
+def molar_concentration() -> VariableSpec:
+    return var("concentration", "c", _MOLAR)
 
 
 @dataclass(frozen=True, slots=True)

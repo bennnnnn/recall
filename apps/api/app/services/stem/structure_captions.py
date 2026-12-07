@@ -25,7 +25,7 @@ _MAX_SMILES_CHARS = 500
 UNDRAWN = ""
 
 
-def _lines(body: str) -> list[str]:
+def fence_lines(body: str) -> list[str]:
     """The fence's lines the phone reads: trimmed, no blank one, no ``#`` comment."""
     return [
         line.strip()
@@ -36,7 +36,7 @@ def _lines(body: str) -> list[str]:
 
 def drawn_line(body: str) -> str | None:
     """The line the phone draws: the last that is a SMILES; None when none is."""
-    for line in reversed(_lines(body)):
+    for line in reversed(fence_lines(body)):
         raw = _SMILES_LABEL.sub("", line, count=1).strip()
         if raw and len(raw) <= _MAX_SMILES_CHARS and _SMILES_LINE.fullmatch(raw):
             return line
@@ -60,7 +60,7 @@ def without_structure_captions(text: str) -> str:
         cursor = 0
         for start, end, body in iter_closed_fences(text, lang):
             line = drawn_line(body)
-            if line is not None and _lines(body) == [line]:
+            if line is not None and fence_lines(body) == [line]:
                 continue
             pieces += [text[cursor:start], uncaptioned_fence(lang, body)]
             cursor = end

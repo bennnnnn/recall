@@ -71,23 +71,13 @@ def wants_detailed_math_explanation(text: str) -> bool:
     return classify_math_response_intent(text).wants_detailed_explanation
 
 
-def strip_teaching_signals(text: str) -> str:
-    """Drop teaching/answer-only metadata so leftover-English still sees the math."""
-    return strip_math_response_wrappers(text)
-
-
 def lesson_math_text(text: str) -> str:
     """The math left after teaching words: "show steps for 2x+3<7" → "2x+3<7"."""
-    stripped = strip_teaching_signals(text).strip().lstrip(":").strip()
+    stripped = strip_math_response_wrappers(text).strip().lstrip(":").strip()
     for filler in ("for ", "of ", "me "):
         if stripped.lower().startswith(filler):
             stripped = stripped[len(filler) :].lstrip()
     return stripped
-
-
-def strip_lesson_prefixes(text: str) -> str:
-    """Drop show-steps / just-the-answer wrappers before equation extraction."""
-    return strip_math_response_wrappers(text)
 
 
 def should_render_equation_lesson(verified: VerifiedMathBlock, user_text: str) -> bool:

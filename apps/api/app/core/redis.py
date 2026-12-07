@@ -21,6 +21,12 @@ REDIS_FAILURES: tuple[type[Exception], ...] = (
 # ``bytes.decode``): a value that will not decode is a miss too.
 REDIS_OR_DECODE_FAILURES: tuple[type[Exception], ...] = (*REDIS_FAILURES, ValueError)
 
+
+def redis_text(raw: object) -> str:
+    """A reply as text: the client decodes replies, a raw client or a fake may hand bytes."""
+    return raw.decode() if isinstance(raw, bytes | bytearray) else str(raw)
+
+
 # Request-path commands should fail fast. The jobs consumer uses a longer
 # socket_timeout so XREADGROUP BLOCK (5s) does not race the socket deadline.
 _REQUEST_SOCKET_TIMEOUT_S = 5.0

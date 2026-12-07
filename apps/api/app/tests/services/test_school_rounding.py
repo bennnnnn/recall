@@ -111,13 +111,13 @@ def test_every_money_writer_rounds_a_tie_up_to_the_cent(value: float | Decimal, 
     """One rule for every sum of money (walkthrough, 2026-12-02): the money reply's own writer
     rounded a tie by the binary float (2.675 was 2.67), the recurring payment and the formal
     answer half up. (A formal answer writes a price of a fraction of a cent as it is, $0.125.)"""
-    from app.modules.chat.recurring_pay import _money
+    from app.modules.chat.recurring_pay import _display_money
     from app.modules.money.numbers import money_text
 
     assert f"{to_the_cent(value):f}" == cents
     if not isinstance(value, Decimal):
         assert money_text(value) == cents
-    assert _money(Decimal(str(value))) == cents
+    assert _display_money(Decimal(str(value))) == f"${cents}"
 
 
 @pytest.mark.parametrize(

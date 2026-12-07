@@ -1,4 +1,5 @@
 import {
+  GOOGLE_SERVICES_FILE,
   includeDevClientPlugin,
   releaseProfile,
   requirePublicApiUrlForReleaseBuild,
@@ -93,6 +94,51 @@ describe("easBuildConfig", () => {
         EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: "",
       }),
     ).toThrow(/EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY/);
+  });
+
+  it("refuses a Test Store RevenueCat key in a production build or update", () => {
+    const testKeys = {
+      ...completeEnv,
+      EXPO_PUBLIC_REVENUECAT_IOS_API_KEY: "test_abc",
+      EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: "test_def",
+    };
+    expect(() => requireReleaseBuildSecrets("production", "ios", testKeys)).toThrow(
+      /^EXPO_PUBLIC_REVENUECAT_IOS_API_KEY must be the store's RevenueCat SDK key/,
+    );
+    expect(() => requireReleaseBuildSecrets("production", "android", testKeys)).toThrow(
+      /^EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY must be/,
+    );
+    // An update names no platform: both keys ship in its bundle.
+    expect(() => requireReleaseBuildSecrets("production", "", testKeys)).toThrow(
+      /IOS_API_KEY, EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY must be/,
+    );
+    // Each store's own prefix: an iOS key is no Android key.
+    expect(() =>
+      requireReleaseBuildSecrets("production", "android", {
+        ...completeEnv,
+        EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: "appl_x",
+      }),
+    ).toThrow(/ANDROID_API_KEY must be/);
+    // A preview build may use the Test Store.
+    expect(() => requireReleaseBuildSecrets("preview", "ios", testKeys)).not.toThrow();
+  });
+
+  it("requires the committed google-services.json on an EAS Android release build", () => {
+    const onEas = { ...completeEnv, EAS_BUILD: "true" };
+    expect(() => requireReleaseBuildSecrets("production", "android", onEas, false)).toThrow(
+      /Missing EAS secrets for production android build: google-services\.json\. Android push needs google-services\.json: download it from the Firebase console .* commit it beside app\.json as google-services\.json/,
+    );
+    expect(() => requireReleaseBuildSecrets("preview", "", onEas)).toThrow(/google-services\.json/);
+    expect(() => requireReleaseBuildSecrets("preview", "android", onEas, true)).not.toThrow();
+    // iOS needs no Firebase; a laptop or CI resolving the config is never stopped.
+    expect(() => requireReleaseBuildSecrets("production", "ios", onEas, false)).not.toThrow();
+    expect(() =>
+      requireReleaseBuildSecrets("production", "android", completeEnv, false),
+    ).not.toThrow();
+  });
+
+  it("keeps Android's Firebase config at one committed path", () => {
+    expect(GOOGLE_SERVICES_FILE).toBe("./google-services.json");
   });
 
   const sentryUpload = {

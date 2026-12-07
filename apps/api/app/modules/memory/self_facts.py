@@ -11,7 +11,7 @@ from uuid import UUID
 
 from app.modules.memory.fact_quality import is_one_off_schedule_fact
 from app.modules.memory.facts import should_skip_sensitive_persist
-from app.modules.memory.grounding import SourceLine, line_saying, said_before_writing_ask
+from app.modules.memory.grounding import SourceLine, quoted_line, said_before_writing_ask
 from app.modules.memory.ops import normalize_memory_text
 from app.modules.memory.text import classify_memory_sensitivity
 from app.modules.memory.writes_repository import MemoryFactWrite
@@ -258,7 +258,7 @@ def stated_fact_writes(
 
 
 def _message_saying(obj: str, sources: Sequence[SourceLine]) -> UUID | None:
-    line = line_saying(obj, sources)
+    line = quoted_line(obj, sources)
     return line.message_id if line else None
 
 

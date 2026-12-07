@@ -181,10 +181,6 @@ def parse_recurring_pay_request(
     return RecurringPayEstimate(amount, interval_days, start, target)
 
 
-def _money(value: Decimal) -> str:
-    return money_amount(value)
-
-
 def _display_money(value: Decimal) -> str:
     """Return currency as ordinary text, outside the LaTeX renderer.
 
@@ -193,7 +189,7 @@ def _display_money(value: Decimal) -> str:
     mobile. Currency does not need mathematical typesetting, so keep the
     arithmetic readable with Unicode operators instead.
     """
-    return f"${_money(value)}"
+    return f"${money_amount(value)}"
 
 
 def _date_label(value: date) -> str:

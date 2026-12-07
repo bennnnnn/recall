@@ -38,6 +38,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.core.config import Settings
+from app.core.redis import redis_text
 from app.core.redis_counters import incr_with_ttl
 from app.exceptions import RedisUnavailableError
 from app.models.orm import User
@@ -200,7 +201,7 @@ class _Reservation:
 def _decoded(raw: object) -> _Reservation | None:
     if raw is None:
         return None
-    text = raw.decode() if isinstance(raw, bytes | bytearray) else str(raw)
+    text = redis_text(raw)
     try:
         reserved_text, started_text, cycle = text.split(":", 2)
         return _Reservation(int(reserved_text), int(started_text), cycle)

@@ -31,4 +31,11 @@ export function requireReleaseBuildSecrets(
   buildProfile: string,
   buildPlatform: string,
   env: BuildEnvironment,
+  hasGoogleServicesFile?: boolean,
 ): void;
+
+/** Android's Firebase config for push, relative to apps/mobile; committed. */
+export const GOOGLE_SERVICES_FILE: string;
+
+/** Whether the Firebase config (GOOGLE_SERVICES_FILE) exists beside app.json. */
+export function googleServicesFileCommitted(): boolean;

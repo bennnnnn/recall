@@ -32,7 +32,7 @@ from app.core.config import Settings
 from app.gateways import litellm_gateway, mock_llm
 from app.models.routing_lanes import ROUTING
 from app.modules.memory.ops import EXPLICIT_IMPORTANCE
-from app.modules.memory.sentence_reads import every_read, numbered_messages, read_twice
+from app.modules.memory.sentence_reads import every_read, numbered_messages, plain_yes, read_twice
 from app.modules.memory.writes_repository import MemoryFactWrite
 
 logger = logging.getLogger(__name__)
@@ -76,7 +76,7 @@ class _Kind(BaseModel):
     @classmethod
     def _yes(cls, raw: object) -> bool:
         # Only a plain yes counts: "maybe", or nothing, leaves the fact as it is.
-        return raw is True or (isinstance(raw, str) and raw.strip().casefold() in {"yes", "true"})
+        return plain_yes(raw)
 
 
 class _Kinds(BaseModel):

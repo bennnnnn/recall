@@ -16,13 +16,12 @@ Each holds the same labels and numbers. Read as YAML, once its header word and i
 from __future__ import annotations
 
 import json
-import math
 import re
 from typing import Any
 
 import yaml
 
-from app.modules.chat.chart_bodies import chart_body_draws, parse_chart_body
+from app.modules.chat.chart_bodies import chart_body_draws, finite_number, parse_chart_body
 
 # A first line naming the chart alone: "bar", "pie chart", "xychart-beta".
 _HEADER = re.compile(
@@ -96,10 +95,6 @@ def _yaml_text(body: str) -> tuple[str, str | None]:
     return "\n".join(written), kind
 
 
-def _number(value: Any) -> bool:
-    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
-
-
 def _labels(value: Any) -> bool:
     return isinstance(value, list) and bool(value) and all(isinstance(v, str | int) for v in value)
 
@@ -120,14 +115,16 @@ def _reshaped(spec: dict[str, Any], kind: str | None) -> dict[str, Any]:
         if axis == "x" and labels and not any(isinstance(out.get(k), list) for k in _LABEL_KEYS):
             out["labels"] = labels
     # Mermaid's xychart: ``bar [15, 30]``, ``line [12, 25]``, one series each.
-    marks = [k for k in _MARK_KEYS if isinstance(out.get(k), list) and all(map(_number, out[k]))]
+    marks = [
+        k for k in _MARK_KEYS if isinstance(out.get(k), list) and all(map(finite_number, out[k]))
+    ]
     if marks and "series" not in out:
         out["series"] = [{"name": key, "data": out.pop(key)} for key in marks]
         out.setdefault("type", marks[0])
     for key in ("data", "values"):
         rows = out.get(key)
         # ``data:`` then ``Jan: 15`` lines: one row per label.
-        if isinstance(rows, dict) and len(rows) >= 2 and all(map(_number, rows.values())):
+        if isinstance(rows, dict) and len(rows) >= 2 and all(map(finite_number, rows.values())):
             out[key] = [{"label": str(label), "value": value} for label, value in rows.items()]
     return out
 

@@ -15,13 +15,10 @@ from app.modules.chemistry.law_record import (
     _SOLVENT_WORDS,
     ChemistryLaw,
     _law,
+    molar_concentration,
 )
 from app.services.law_binding.spec import VariableSpec, var
 from app.services.units import CELSIUS_OFFSET_K
-
-
-def _concentration() -> VariableSpec:
-    return var("concentration", "c", _MOLAR)
 
 
 # STP is 0 °C and 1 atm; a question that also states a pressure or temperature declines.
@@ -47,7 +44,7 @@ FORMULA_LAW_BINDINGS: tuple[ChemistryLaw, ...] = (
         "solutions",
         _GRAMS_ASKS,
         "gram",
-        (var("concentration", "c", _MOLAR), var("volume_l", "V", "liter"), _molar_mass()),
+        (molar_concentration(), var("volume_l", "V", "liter"), _molar_mass()),
         cues=("solution",),
         species="compound",
     ),
@@ -56,7 +53,7 @@ FORMULA_LAW_BINDINGS: tuple[ChemistryLaw, ...] = (
         "solutions",
         _MILLIGRAM_ASKS,
         "gram",
-        (var("concentration", "c", _MOLAR), var("volume_l", "V", "liter"), _molar_mass()),
+        (molar_concentration(), var("volume_l", "V", "liter"), _molar_mass()),
         name="solution_mass_mg",
         cues=("solution",),
         species="compound",
@@ -270,7 +267,10 @@ FORMULA_LAW_BINDINGS: tuple[ChemistryLaw, ...] = (
         "acid_base",
         ("percent ionization", "percentage ionization", "% ionization", "percent dissociation"),
         "percent",
-        (_concentration(), var("ka", "Ka", dimensionless=True, words=("k_a",), needs_words=True)),
+        (
+            molar_concentration(),
+            var("ka", "Ka", dimensionless=True, words=("k_a",), needs_words=True),
+        ),
         species="acid_weak",
     ),
     _law(

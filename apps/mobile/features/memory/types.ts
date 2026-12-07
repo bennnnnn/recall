@@ -1,7 +1,5 @@
 import type { Memory } from "@/lib/api/types";
 
-export type { Memory } from "@/lib/api/types";
-
 /** The server files every fact under a fixed topic: no page per subject (2026-11-28). */
 export type MemoryDocumentGroup = "you" | "topics";
 

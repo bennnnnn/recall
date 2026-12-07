@@ -476,8 +476,8 @@ def _extract_equation_intent(cleaned: str) -> MathIntent | None:
         MathMethod,
         MathResponseMode,
         classify_math_response_intent,
+        strip_math_response_wrappers,
     )
-    from app.modules.math.tools.lesson import strip_lesson_prefixes
 
     lower = cleaned.lower()
     response_intent = classify_math_response_intent(cleaned)
@@ -496,7 +496,7 @@ def _extract_equation_intent(cleaned: str) -> MathIntent | None:
     )
     if requested_method is None and "decimal approximation" in lower and "exact" in lower:
         requested_method = "exact_and_decimal"
-    probe = strip_lesson_prefixes(cleaned)
+    probe = strip_math_response_wrappers(cleaned)
     if _has_unclaimed_plot_verb(probe):
         return None
     eq_pairs = _unchanged_equations(cleaned, probe)

@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
+from app.core.validation import normalize_stored_chat_title
 from app.gateways import litellm_gateway
 from app.models.schemas import ChatOut
 from app.modules.chat import titles
@@ -16,7 +17,6 @@ from app.modules.chat.titles import (
     generate_title,
     is_casual_opener,
     normalize_chat_title,
-    sanitize_manual_chat_title,
     title_job_payload,
     title_messages,
 )
@@ -243,8 +243,8 @@ def test_chat_out_strips_markdown_emphasis_from_stored_title():
         ("¿?", "¿"),
     ],
 )
-def test_sanitize_manual_chat_title(raw: str, expected: str | None):
-    assert sanitize_manual_chat_title(raw) == expected
+def test_manual_chat_title_is_normalized_as_stored(raw: str, expected: str | None):
+    assert normalize_stored_chat_title(raw) == expected
 
 
 @pytest.mark.parametrize(

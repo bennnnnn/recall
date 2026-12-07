@@ -573,7 +573,30 @@ at the cheaper price; the take still lands whole at the stop, its last words a l
 - [ ] Register **both** Android release SHA-1s with Google Cloud, not only the EAS
       one: see [§6](#6-google-sign-in)
 - [ ] Release builds pass the config guard for API URL, EAS project ID, Google
-      client IDs, and the platform's RevenueCat SDK key
+      client IDs, and the platform's RevenueCat SDK key. A production build (or
+      production update) takes only the store's key, `appl_` for iOS and `goog_`
+      for Android: the Test Store's `test_` keys in the local `.env` are refused.
+- [ ] **Push notifications (owner).** Reminders and the engagement pushes go through
+      Expo's push service, which needs each store's credentials:
+  - **Android (FCM V1):** in the Firebase console, add a project (or use the Google
+    Cloud project `recall-500819`), add an Android app with package `com.raylem.app`,
+    and download its `google-services.json`. Commit it at
+    `apps/mobile/google-services.json`: it is no secret (it ships inside the APK), and
+    one committed copy is what `eas build`, `eas update` and the update workflow's
+    fingerprint check all read, so the build's native fingerprint and the update's agree
+    ([OTA updates](#over-the-air-updates-eas-update)). `app.config.ts` points
+    `android.googleServicesFile` at it when it is there. Then create a
+    Firebase service account key (Project settings → Service accounts → Generate new
+    private key) and upload it with `eas credentials` → Android → production →
+    Google Service Account → "Push Notifications (FCM V1)". Without the file the
+    Expo push token cannot be fetched and no push reaches an Android phone, so the
+    config guard stops an Android release build on the EAS worker while the file is not
+    committed.
+  - **iOS (APNs):** `eas credentials` → iOS → production → Push Notifications: let EAS
+    create the APNs key (or upload one made under Certificates, Identifiers &
+    Profiles → Keys with Apple Push Notifications service).
+  - Leave Expo's "Enhanced push security" off: the API sends without an Expo access
+    token (`gateways/expo_push_gateway.py`).
 - [ ] Optional crash reporting: `EXPO_PUBLIC_SENTRY_DSN` turns on Sentry. A
       release build then uploads source maps and debug symbols, and Sentry's
       Xcode and Gradle steps fail the build at its end when that upload fails. So
@@ -896,7 +919,8 @@ background, and runs the new code from the next launch.
   - The fingerprint comes from the config `app.config.ts` resolves, so the
     values it reads must be the same for the build and the update: keep
     `SENTRY_ORG`, `SENTRY_PROJECT` and every `EXPO_PUBLIC_*` value **Plain
-    text** or **Sensitive** in EAS. A **Secret** one is missing when the
+    text** or **Sensitive** in EAS. Files the config names are committed for the same
+    reason (`google-services.json`: the fingerprint hashes its contents). A **Secret** one is missing when the
     update resolves the config, the fingerprints differ and the gate fails.
   - No `version` bump is needed for updates. Bump `version` for a store
     release as usual; it does not decide which builds take an update.
@@ -911,7 +935,9 @@ background, and runs the new code from the next launch.
       a refused post without retrying and stops that flush, so every event queued
       with it (other chat timings, a paywall or purchase event) is lost too, until the
       API is out. An older API also sends a picture turn's spend-cap frame without
-      `feature`, so a new app words it as the chat-wide cap line. And an older API
+      `feature`, so a new app words it as the chat-wide cap line, and a picture turn's
+      `failed` frame without `feature: "image_generation"`, so a failed picture in a
+      chat turn reads "Couldn't get a reply. Try again." And an older API
       has no `GET /attachments/status` (it answers 405): a new app's document lines
       read "Indexing…", then "Couldn't read this file", on every chat page.
 - [ ] Review [`docs/ROLLBACK.md`](ROLLBACK.md) before the first store submission
@@ -1357,6 +1383,8 @@ var names.
    verification because of the logo.
 6. **Android OAuth clients** for the EAS upload key and the Play app-signing key (§6).
 7. **EAS:**
+   - push credentials: commit `apps/mobile/google-services.json` and upload the FCM V1
+     key for Android, the APNs key for iOS ([§5, Push notifications](#5-mobile-eas));
    - the production builds (iOS and Android);
    - `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` (`ubyte`) and
      `SENTRY_PROJECT` (`recall-mobile`) (§5);
