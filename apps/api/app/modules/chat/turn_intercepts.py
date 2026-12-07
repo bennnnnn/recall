@@ -215,7 +215,9 @@ async def try_image_gen_for_turn(
             # The picture's own limit or the provider's refusal: said as such, not as
             # the user's chat quota being spent.
             raise TurnRefusedError(exc.message, code=exc.code, feature="image_generation") from exc
-        raise ChatServiceError(exc.detail) from exc
+        # Any other failure is the picture's own ("failed", named as a picture's): the phone says
+        # the picture could not be made, as it does for the composer's pictures.
+        raise TurnRefusedError(exc.detail, code="failed", feature="image_generation") from exc
 
     await _replace_old_assistant(
         deps, settings, chat_id=chat_id, replace_assistant_id=replace_assistant_id

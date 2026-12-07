@@ -461,6 +461,7 @@
   "memory.clear_page_title": "Clear {{title}}?",
   "memory.delete_failed": "Couldn't delete. Try again.",
   "memory.clear_failed": "Couldn't clear memories. Try again.",
+  "memory.load_failed": "Couldn't load your memories",
   "memory.clear_page": "Clear {{title}}",
   "memory.doc.goals.title": "Goals",
   "memory.doc.interests.title": "Interests",

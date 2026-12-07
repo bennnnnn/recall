@@ -18,6 +18,10 @@ jest.mock("expo-router", () => ({
 jest.mock("@/features/billing/model/welcomePlans", () => ({
   offerPlansAfterSignIn: jest.fn(async () => {}),
 }));
+const mockReportError = jest.fn();
+jest.mock("@/lib/reportRecoverableError", () => ({
+  reportRecoverableError: (_feedback: unknown, message: string) => mockReportError(message),
+}));
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -70,6 +74,16 @@ it("Get started on the first slide goes on to sign-in at once", async () => {
   });
   expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1);
   expect(mockReplace).toHaveBeenCalledWith("/login");
+});
+
+it("says it could not continue, and stays, when finishing fails", async () => {
+  const screen = await landing();
+  mockCompleteOnboarding.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => {
+    fireEvent.press(screen.getByText("onboarding.get_started"));
+  });
+  expect(mockReportError).toHaveBeenCalledWith("onboarding.finish_failed");
+  expect(mockReplace).not.toHaveBeenCalled();
 });
 
 it("the slides stop turning while another screen covers the landing", async () => {

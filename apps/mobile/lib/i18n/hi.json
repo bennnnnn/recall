@@ -461,6 +461,7 @@
   "memory.clear_page_title": "{{title}} साफ़ करें?",
   "memory.delete_failed": "डिलीट नहीं हो सका। फिर से कोशिश करें।",
   "memory.clear_failed": "मेमोरी साफ़ नहीं हो सकी। फिर से कोशिश करें।",
+  "memory.load_failed": "आपकी मेमोरी लोड नहीं हो सकी",
   "memory.clear_page": "{{title}} साफ़ करें",
   "memory.doc.goals.title": "लक्ष्य",
   "memory.doc.interests.title": "रुचियाँ",

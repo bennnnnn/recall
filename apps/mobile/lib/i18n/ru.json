@@ -475,6 +475,7 @@
   "memory.clear_page_title": "Очистить «{{title}}»?",
   "memory.delete_failed": "Не удалось удалить. Попробуйте ещё раз.",
   "memory.clear_failed": "Не удалось удалить воспоминания. Попробуйте ещё раз.",
+  "memory.load_failed": "Не удалось загрузить воспоминания",
   "memory.clear_page": "Очистить «{{title}}»",
   "memory.doc.goals.title": "Цели",
   "memory.doc.interests.title": "Интересы",

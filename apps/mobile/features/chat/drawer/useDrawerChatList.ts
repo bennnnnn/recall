@@ -87,6 +87,8 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
   const loadIdRef = useRef(0);
   const [, setTitlePendingTick] = useState(0);
   const reportFailure = useReadFailureReport();
+  // A next page that failed is no refresh: it says what its row says.
+  const reportPageFailure = useReadFailureReport("common.load_more_failed");
   // Another account starts unloaded, and a load the last one started lands nowhere.
   useLayoutEffect(() => {
     hasLoadedOnceRef.current = false;
@@ -99,9 +101,9 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     setError(false);
   }, [session]);
   const { paging: olderPaging, readPage: readOlderPage, settleAfterFreshList: settleOlder } =
-    useDrawerPaging({ session, current, reportFailure });
+    useDrawerPaging({ session, current, reportFailure: reportPageFailure });
   const { paging: archivedPaging, readPage: readArchivedPage, settleAfterFreshList: settleArchived } =
-    useDrawerPaging({ session, current, reportFailure });
+    useDrawerPaging({ session, current, reportFailure: reportPageFailure });
 
   const allChats = useMemo(() => activeChatsFromGroups(groups), [groups]);
 

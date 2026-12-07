@@ -468,6 +468,7 @@
   "memory.clear_page_title": "Limpar {{title}}?",
   "memory.delete_failed": "Não foi possível excluir. Tente de novo.",
   "memory.clear_failed": "Não foi possível apagar as memórias. Tente de novo.",
+  "memory.load_failed": "Não foi possível carregar suas memórias",
   "memory.clear_page": "Limpar {{title}}",
   "memory.doc.goals.title": "Objetivos",
   "memory.doc.interests.title": "Interesses",

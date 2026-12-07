@@ -93,6 +93,7 @@ function data(overrides: Record<string, unknown> = {}) {
     loadingMore: false,
     error: false,
     pageError: false,
+    pageErrorRefresh: false,
     retryPage: jest.fn(),
     pullRefreshing: false,
     refresh: jest.fn(async () => true),
