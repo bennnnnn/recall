@@ -21,6 +21,7 @@ import { Icon } from "@/ui/icons/Icon";
 import { useAuth } from "@/contexts/AuthContext";
 import { type LoginProvider, useLoginActions } from "@/features/auth/hooks/useLoginActions";
 import { AgreeLine } from "@/features/auth/components/AgreeLine";
+import { ConnectionLine } from "@/components/ConnectionLine";
 import { shouldShowAppleSignInButton } from "@/lib/auth/apple";
 import { config, isGoogleSignInConfigured, isGoogleWebClientConfigured } from "@/lib/config";
 import { isExpoGo } from "@/lib/auth/google";
@@ -72,7 +73,11 @@ function SignIn() {
 
   return (
     <LinearGradient colors={gradientColors} style={s.root}>
-      <AuthScrollLayout justify="space-between" footer={<SignInActions s={s} theme={theme} />}>
+      <AuthScrollLayout
+        justify="space-between"
+        // While the connection is down, said quietly over the ways in: a failed sign-in pops nothing up.
+        footer={<><ConnectionLine /><SignInActions s={s} theme={theme} /></>}
+      >
         <View style={s.hero}>
           <View style={s.logoGlow}>
             <Image source={APP_ICON} style={s.logo} accessibilityLabel={t("app.name")} />

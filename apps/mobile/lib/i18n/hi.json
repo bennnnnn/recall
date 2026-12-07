@@ -116,6 +116,7 @@
   "chat.live_talk_unmute_a11y": "माइक्रोफ़ोन अनम्यूट करें",
   "chat.load_earlier": "पुराने मैसेज लोड करें",
   "chat.load_newer": "नए मैसेज लोड करें",
+  "chat.load_failed": "यह बातचीत लोड नहीं हो सकी। फिर से कोशिश करें।",
   "chat.loading_earlier": "पुराने मैसेज लोड हो रहे हैं…",
   "chat.loading_newer": "नए मैसेज लोड हो रहे हैं…",
   "chat.locating": "आपकी लोकेशन पता की जा रही है…",

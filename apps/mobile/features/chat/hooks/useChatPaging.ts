@@ -14,6 +14,7 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
 import { isServerId } from "@/lib/serverId";
+import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
@@ -35,14 +36,17 @@ type Options = {
   t: (key: string) => string;
 };
 
-/** A page that could not be read: Sentry hears of it, and the view that asked, still open, says so. */
+/** A page that could not be read: Sentry hears of it, and the view that asked, still open (after
+ * the connection check too), says so, unless it got no answer with the connection down (the
+ * composer's connection line says that). */
 function pageReadFailed(
-  error: unknown, shown: boolean, { showActionBanner, t }: Pick<Options, "showActionBanner" | "t">, chatId: string,
+  error: unknown, read: Pick<LatestRead, "isCurrent" | "inView">, { showActionBanner, t }: Pick<Options, "showActionBanner" | "t">, chatId: string,
 ) {
   // Deleted on another device: it goes, and the screen gives way to New chat.
+  const shown = read.isCurrent();
   if (shown && forgetChatIfGone(chatId, error)) return;
   reportFailure("chat_page", error);
-  if (shown) showActionBanner(t("common.error"), "alert-circle");
+  if (shown) sayUnlessOffline(error, () => { if (read.inView()) showActionBanner(t("chat.load_failed"), "alert-circle"); });
 }
 
 /** The API's 422 for a page anchored on a message the chat no longer holds (a regenerate
@@ -56,14 +60,14 @@ function isStaleAnchor(error: unknown): boolean {
 /** A failed older or newer page: true when its anchor is gone (the caller reads the newest
  * page); otherwise reported as any failed read. */
 function anchorGone(
-  error: unknown, current: boolean, banner: Pick<Options, "showActionBanner" | "t">, chatId: string,
+  error: unknown, read: Pick<LatestRead, "isCurrent" | "inView">, banner: Pick<Options, "showActionBanner" | "t">, chatId: string,
 ): boolean {
-  if (isStaleAnchor(error) && current) return true;
-  pageReadFailed(error, current, banner, chatId);
+  if (isStaleAnchor(error) && read.isCurrent()) return true;
+  pageReadFailed(error, read, banner, chatId);
   return false;
 }
 
-type LatestRead = { token: string; chatId: string; isCurrent: () => boolean };
+type LatestRead = { token: string; chatId: string; isCurrent: () => boolean; inView: () => boolean };
 type LatestDeps = Pick<Options, "editThread" | "setHasMoreOlder" | "showActionBanner" | "t"> & {
   setHasMoreNewer: (value: boolean) => void;
   requestRef: MutableRefObject<object | null>;
@@ -79,7 +83,7 @@ async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void>
     deps.setHasMoreNewer(false);
     void writeCachedChatMessages(read.chatId, page.messages, page.has_more);
   } catch (error) {
-    pageReadFailed(error, read.isCurrent(), deps, read.chatId);
+    pageReadFailed(error, read, deps, read.chatId);
   } finally {
     if (read.isCurrent()) deps.requestRef.current = null;
   }
@@ -136,7 +140,7 @@ export function useChatPaging({
       }, "older_page");
       setHasMoreOlder(page.has_more);
     } catch (error) {
-      stale = anchorGone(error, read.isCurrent(), { showActionBanner, t }, read.chatId);
+      stale = anchorGone(error, read, { showActionBanner, t }, read.chatId);
     } finally {
       if (read.isCurrent()) {
         requestRef.current = null;
@@ -163,7 +167,7 @@ export function useChatPaging({
       }, "newer_page");
       setHasMoreNewer(page.has_more_after === true);
     } catch (error) {
-      stale = anchorGone(error, read.isCurrent(), { showActionBanner, t }, read.chatId);
+      stale = anchorGone(error, read, { showActionBanner, t }, read.chatId);
     } finally {
       if (read.isCurrent()) {
         requestRef.current = null;
@@ -186,7 +190,7 @@ export function useChatPaging({
       return true;
     } catch (error) {
       // A hit whose message is gone: the caller opens the chat as it would without one.
-      if (!isStaleAnchor(error)) pageReadFailed(error, read.isCurrent(), { showActionBanner, t }, read.chatId);
+      if (!isStaleAnchor(error)) pageReadFailed(error, read, { showActionBanner, t }, read.chatId);
       return false;
     } finally {
       if (read.isCurrent()) requestRef.current = null;

@@ -16,6 +16,9 @@ import {
 const FIRST_RETRY_MS = 1_500;
 const MAX_RETRY_MS = 60_000;
 const RETRY_JITTER = 0.2;
+/** A failure's check waits this long for a probe already due (the failure check's, the loop's)
+ * before it starts one: a burst of failures still makes one probe. */
+const CHECK_WAIT_MS = 2_000;
 /** After a check failed requests asked for found the API answering, the next waits this long. */
 const FAILURE_CHECK_QUIET_MS = MAX_RETRY_MS;
 
@@ -90,11 +93,45 @@ function useAnswerClears(degraded: boolean, inBackground: boolean, clear: () => 
   }, [degraded, inBackground, clearRef]);
 }
 
-export function useNetworkStatus(): {
+/**
+ * Failures that got no answer, waiting for the next probe's answer (`check`): whoever starts it.
+ * None due within CHECK_WAIT_MS (a quiet minute, an abort no failure check heard of), `start` runs.
+ */
+function useProbeWaiters() {
+  const waiters = useRef(new Set<(status: ConnectivityStatus) => void>());
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  const settle = useCallback((status: ConnectivityStatus): ConnectivityStatus => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    for (const answer of [...waiters.current]) answer(status);
+    return status;
+  }, []);
+  const wait = useCallback((start: () => void) => new Promise<ConnectivityStatus>((resolve) => {
+    const answer = (next: ConnectivityStatus) => {
+      waiters.current.delete(answer);
+      resolve(next);
+    };
+    waiters.current.add(answer);
+    timer.current ??= setTimeout(() => {
+      timer.current = null;
+      start();
+    }, CHECK_WAIT_MS);
+  }), []);
+  return { settle, wait };
+}
+
+type NetworkStatus = {
   isOffline: boolean;
   status: ConnectivityStatus;
   recheck: () => Promise<ConnectivityStatus>;
-} {
+  /** The next probe's answer, for a failure that got no answer (`lib/network/connectionLine.ts`). */
+  check: () => Promise<ConnectivityStatus>;
+};
+
+export function useNetworkStatus(): NetworkStatus {
   const [status, setStatus] = useState<ConnectivityStatus>("online");
   // The status a return reads (the AppState listener is set up once).
   const statusRef = useLatestRef(status);
@@ -110,15 +147,16 @@ export function useNetworkStatus(): {
   // first call, or a return during the degraded loop, share the probe on its way.
   // A new link starts its own (`fresh`): one started on the old link says nothing.
   const inFlight = useRef<Promise<ConnectivityStatus> | null>(null);
+  const { settle, wait } = useProbeWaiters();
   const probe = useCallback((fresh = false): Promise<ConnectivityStatus> => {
     if (fresh || !inFlight.current) {
-      const run = resolveConnectivity().finally(() => {
+      const run = resolveConnectivity().then(settle).finally(() => {
         if (inFlight.current === run) inFlight.current = null;
       });
       inFlight.current = run;
     }
     return inFlight.current;
-  }, []);
+  }, [settle]);
   const runProbe = useCallback((fresh: boolean) => {
     const gen = ++probeGen.current;
     void probe(fresh).then((next) => {
@@ -229,6 +267,7 @@ export function useNetworkStatus(): {
     });
   }, [probe]);
 
+  const check = useCallback(() => wait(() => runProbe(false)), [wait, runProbe]);
   // Going to the background and back changes nothing a reader sees.
-  return useMemo(() => ({ isOffline: status !== "online", status, recheck }), [status, recheck]);
+  return useMemo(() => ({ isOffline: status !== "online", status, recheck, check }), [status, recheck, check]);
 }

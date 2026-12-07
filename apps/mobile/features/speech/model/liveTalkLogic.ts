@@ -29,7 +29,6 @@ export type LiveTalkGate =
   | "off"
   /** The realtime provider failed, or the connection to it never came up: try again. */
   | "connect_failed"
-  | "offline"
   | "unconfigured"
   /** Recall is down for now (its database or Redis, a deploy): try again in a moment. */
   | "outage"
@@ -134,8 +133,7 @@ export function liveTalkOrbA11yHintKey(phase: LiveTalkPhase): "chat.live_talk_ca
   return phase === "thinking" ? "chat.live_talk_cancel_a11y" : null;
 }
 
-export function liveTalkGate(status: LiveTalkStatus | null, isOffline: boolean): LiveTalkGate {
-  if (isOffline) return "offline";
+export function liveTalkGate(status: LiveTalkStatus | null): LiveTalkGate {
   if (!status || !status.enabled) return "off";
   if (!status.entitled || status.limit <= 0) return "upgrade";
   const secondsLeft = status.remaining_seconds ?? status.remaining * 60;
@@ -253,7 +251,6 @@ const GATE_MESSAGE_KEYS: Readonly<Record<SaidGate, string>> = {
   unavailable: "chat.live_talk_unavailable_body",
   off: "chat.live_talk_off",
   connect_failed: "chat.live_talk_connect_failed",
-  offline: "chat.offline_body",
   outage: "common.service_unavailable",
   unconfigured: "chat.live_talk_not_configured",
   mic_unavailable: "chat.live_talk_mic_unavailable",

@@ -20,8 +20,9 @@ export type LiveTakeHost = {
   onTranscript: (text: string, landing?: TakeLanding) => void;
   /** Says a dictation message by its i18n key. */
   say: (key: string) => void;
-  /** A refusal the upload would meet too (the plan, the day's cap), said as it always was. */
-  sayRefusal: (error: unknown) => void;
+  /** A refusal the upload would meet too (the plan, the day's cap), said as it always was;
+   * `current` turns false once a newer take has started (a say after a connection check). */
+  sayRefusal: (error: unknown, current?: () => boolean) => void;
   /** The server refused the take: the tap's recording is dropped, sent nowhere. */
   dropRecording: () => void;
   /** What the recorder hears now: `quiet` when no speech (a seam there splits no word). */
@@ -147,8 +148,14 @@ async function transcribePreRoll(
   }
 }
 
+/** True until a newer take starts (each take has its own `heard` box). */
+function thisTake(state: TakeState): () => boolean {
+  const box = state.heard;
+  return () => state.heard === box;
+}
+
 /** The take's whole text lands, or what it heard is said to be nothing (or why). */
-function landTake(host: LiveTakeHost, preRoll: PreRollText, liveText: string): string | null {
+function landTake(host: LiveTakeHost, preRoll: PreRollText, liveText: string, current?: () => boolean): string | null {
   logTake("take-text", { preRoll: preRoll.text, live: liveText });
   const text = takeText(preRoll.text, liveText);
   if (preRoll.error && text) {
@@ -157,7 +164,7 @@ function landTake(host: LiveTakeHost, preRoll: PreRollText, liveText: string): s
     host.say("chat.voice_preroll_failed");
   }
   if (!text) {
-    if (preRoll.error) host.sayRefusal(preRoll.error);
+    if (preRoll.error) host.sayRefusal(preRoll.error, current);
     else host.say("chat.voice_transcribe_empty");
     return null;
   }
@@ -212,6 +219,7 @@ function cancelTake(take: Take): void {
 async function onDropped(take: Take, own: number, error: Error, text: string): Promise<void> {
   const { host, state } = take;
   if (own !== state.gen) return;
+  const current = thisTake(state);
   reportFailure("live_dictation", error);
   if (state.connected) {
     releaseWhenClosed(take, state.connected);
@@ -229,7 +237,7 @@ async function onDropped(take: Take, own: number, error: Error, text: string): P
   const preRoll = await state.preRoll;
   if (own !== state.gen) return;
   host.setTranscribing(false);
-  if (takeText(preRoll.text, text) || preRoll.error) landTake(host, preRoll, text);
+  if (takeText(preRoll.text, text) || preRoll.error) landTake(host, preRoll, text, current);
   else host.say("chat.voice_transcribe_failed");
 }
 
@@ -239,6 +247,7 @@ async function finishTake(take: Take): Promise<string | null> {
   const call = state.live;
   if (!call) return null;
   const own = state.gen;
+  const current = thisTake(state);
   state.live = null;
   state.finishing = call;
   clearTimer(state);
@@ -248,7 +257,7 @@ async function finishTake(take: Take): Promise<string | null> {
   try {
     const [liveText, preRoll] = await Promise.all([call.finish(), state.preRoll]);
     if (own !== state.gen) return null;
-    return landTake(host, preRoll, liveText);
+    return landTake(host, preRoll, liveText, current);
   } finally {
     if (state.finishing === call) state.finishing = null;
     releaseWhenClosed(take, call);
@@ -274,14 +283,14 @@ function handOff(take: Take, call: LiveDictation, token: string): void {
 }
 
 /** A start that failed: the recording is the whole take, or the refusal is said. */
-function startFailed({ host }: Take, error: unknown): LiveTakeStart {
+function startFailed({ host, state }: Take, error: unknown): LiveTakeStart {
   if (liveDictationFallsBack(error)) {
     if (!liveDictationUnavailable(error)) reportFailure("live_dictation", error);
     logTake("fallback", { error: error instanceof Error ? error.message : typeof error });
     return "fallback";
   }
   host.dropRecording();
-  host.sayRefusal(error);
+  host.sayRefusal(error, thisTake(state));
   return "refused";
 }
 

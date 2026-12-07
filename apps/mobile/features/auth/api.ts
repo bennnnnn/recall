@@ -8,6 +8,7 @@ import {
   request,
 } from "@/lib/api/client";
 import { withDeadline } from "@/lib/api/deadline";
+import { UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
 import { responseRequestId } from "@/lib/api/requestId";
 import type { AuthResult, User } from "@/lib/api/types";
 import {
@@ -45,6 +46,9 @@ async function loginFailure(response: Response): Promise<Error> {
   );
   const provider = accountExistsProvider(refused);
   if (provider) return new AccountExistsError(provider);
+  // A gateway's 502–504 with no code of the API's (a deploy, the proxy): no answer from Raylem,
+  // as the client and the chat count it, so the screen's connection line may already say why.
+  if (!refused.code && UNAVAILABLE_STATUSES.has(refused.status)) return signInUnreachable();
   return new SignInRefusedError(signInRefusalKey(refused));
 }
 

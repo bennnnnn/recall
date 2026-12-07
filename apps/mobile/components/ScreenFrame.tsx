@@ -5,9 +5,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { WindowInsetsProvider } from "@/ui/hooks/useWindowInsets";
 
 /**
- * The app's screens under one frame. A lost connection shows nothing here: a second's
- * drop is no news, and an action the connection stops says so where it was tried (the
- * composer's notice with Retry, `features/chat/hooks/useOfflineRetry.ts`). The screens
+ * The app's screens under one frame. A lost connection shows nothing here: it is a quiet
+ * line where the person acts (the chat composer's status line, the sign-in screen's,
+ * `lib/network/connectionLine.ts`), never a popup or a banner. The screens
  * read their safe area from their own provider; a sheet, menu or full-screen page drawn
  * over the window reads the window's.
  */

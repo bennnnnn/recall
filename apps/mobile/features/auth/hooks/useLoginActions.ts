@@ -5,11 +5,12 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { AccountExistsError } from "@/features/auth/model/accountExists";
-import { SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
+import { isSignInUnreachable, SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
 import { formatAppleSignInError } from "@/lib/auth/apple";
 import { isGoogleSignInConfigured, isGoogleWebClientConfigured } from "@/lib/config";
 import { formatGoogleSignInError, isExpoGo } from "@/lib/auth/google";
 import { tap } from "@/lib/haptics";
+import { sayUnlessConnectionDown } from "@/lib/network/connectionLine";
 import { alertDialog } from "@/ui/overlay/dialogs";
 
 export type LoginProvider = "apple" | "google" | "dev";
@@ -33,11 +34,36 @@ const DEVICE_ERROR_KEYS: Record<string, string> = {
   apple_unavailable_device: "login.error_apple_unavailable_device",
 };
 
+/**
+ * Whether a failed sign-in waits for a connection check: one with no answer from Raylem, or a
+ * provider's failure with no words of its own (Google's or Apple's sheet fails first offline).
+ * A refusal, a device that cannot sign in this way and a setup error are said at once.
+ */
+function waitsForCheck(error: unknown, provider: LoginProvider): boolean {
+  if (isSignInUnreachable(error)) return true;
+  if (error instanceof AccountExistsError || error instanceof SignInRefusedError) return false;
+  if (provider === "dev") return true;
+  return (provider === "google" ? formatGoogleSignInError(error) : formatAppleSignInError(error)) === "generic";
+}
+
+/**
+ * A failed sign-in said. One that waits for the check (`waitsForCheck`): down, the screen's line
+ * already says so; up, it is said, unless another sign-in has started since. `busy` counts each
+ * sign-in's start and end, so it is odd while one is under way.
+ */
+function sayFailure(
+  error: unknown, message: string, show: (message: string) => void, busy: { current: number }, provider: LoginProvider,
+): void {
+  const mine = busy.current; // odd: this sign-in, still under way
+  if (waitsForCheck(error, provider)) sayUnlessConnectionDown(() => { if (busy.current <= mine + 1) show(message); });
+  else show(message);
+}
+
 export function useLoginActions() {
   const { signInWithApple, signInWithGoogle, signInWithDev } = useAuth();
   const { t } = useTranslation();
   const feedback = useActionFeedbackOptional();
-  const busyRef = useRef(false);
+  const busyRef = useRef(0);
   const [busyProvider, setBusyProvider] = useState<LoginProvider | null>(null);
 
   const showSignInError = useCallback(
@@ -73,23 +99,23 @@ export function useLoginActions() {
   );
 
   const handleApple = useCallback(async () => {
-    if (busyRef.current) return;
+    if (busyRef.current % 2) return;
     tap();
-    busyRef.current = true;
+    busyRef.current += 1;
     setBusyProvider("apple");
     try {
       await signInWithApple();
     } catch (error) {
       const message = signInErrorMessage(error, "apple");
-      if (message) showSignInError(message);
+      if (message) sayFailure(error, message, showSignInError, busyRef, "apple");
     } finally {
-      busyRef.current = false;
+      busyRef.current += 1;
       setBusyProvider(null);
     }
   }, [showSignInError, signInErrorMessage, signInWithApple]);
 
   const handleGoogle = useCallback(async () => {
-    if (busyRef.current) return;
+    if (busyRef.current % 2) return;
     tap();
     if (isExpoGo()) {
       void alertDialog({
@@ -106,30 +132,30 @@ export function useLoginActions() {
       showSignInError(t(setupErrorKey("login.error_not_configured")));
       return;
     }
-    busyRef.current = true;
+    busyRef.current += 1;
     setBusyProvider("google");
     try {
       await signInWithGoogle();
     } catch (error) {
       const message = signInErrorMessage(error, "google");
-      if (message) showSignInError(message);
+      if (message) sayFailure(error, message, showSignInError, busyRef, "google");
     } finally {
-      busyRef.current = false;
+      busyRef.current += 1;
       setBusyProvider(null);
     }
   }, [showSignInError, signInErrorMessage, signInWithGoogle, t]);
 
   const handleDev = useCallback(async () => {
-    if (busyRef.current) return;
+    if (busyRef.current % 2) return;
     tap();
-    busyRef.current = true;
+    busyRef.current += 1;
     setBusyProvider("dev");
     try {
       await signInWithDev();
     } catch (error) {
-      showSignInError(t(error instanceof SignInRefusedError ? error.key : SIGN_IN_GENERIC_KEY));
+      sayFailure(error, t(error instanceof SignInRefusedError ? error.key : SIGN_IN_GENERIC_KEY), showSignInError, busyRef, "dev");
     } finally {
-      busyRef.current = false;
+      busyRef.current += 1;
       setBusyProvider(null);
     }
   }, [showSignInError, signInWithDev, t]);
