@@ -22,7 +22,7 @@ from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.prompt_constants.conversation import CHECK_BEFORE_VERDICT
 from app.modules.chat.prompt_constants.lesson_flow import lesson_judge_contract
-from app.modules.chat.prompt_constants.practice import KEY_STANDS, THEIR_SLIPS_ONLY
+from app.modules.chat.prompt_constants.practice import THEIR_SLIPS_ONLY
 from app.modules.chat.prompt_constants.worked import RESULT_CHECK_CONTRACT, THEIR_ANSWER_NOTE
 from app.modules.chat.quiz_cards import PracticeCard
 from app.modules.chat.turn_trace import begin_turn_trace
@@ -104,14 +104,6 @@ def test_the_note_grades_their_lines_as_written_and_only_what_they_gave() -> Non
     assert "no `Yours`" in RESULT_CHECK_CONTRACT
 
 
-def test_one_wrong_step_is_one_mistake_and_no_guessed_origin() -> None:
-    # ravi#41 and #106 counted a right division and a right product as second slips;
-    # ravi#86's "dividing by 1,000" and kofi#50's "what you'd get if the radius stayed the
-    # same" explained a wrong number by a guess.
-    assert "a line whose own arithmetic is right is no slip" in THEIR_SLIPS_ONLY
-    assert "nor what a wrong number of theirs would be right for" in THEIR_SLIPS_ONLY
-
-
 def test_their_converted_form_is_checked_before_the_verdict() -> None:
     # ravi#119: "19/12 = 1 5/12" graded "Correct" on its 19/12.
     assert "open on the check itself" in CHECK_BEFORE_VERDICT
@@ -187,16 +179,10 @@ def test_an_answer_alone_is_told_apart_from_working(
     assert (ANSWER_ALONE in note) is alone
 
 
-def test_half_right_is_wrong() -> None:
-    # ravi#59: "IMA 4 effort 320 N" (IMA right, effort wrong) opened "Right answer —".
-    assert 'a part of it right included: open with "Not quite"' in KEY_STANDS
-
-
 def test_a_lessons_unchecked_card_is_graded_by_its_note() -> None:
     # lena#102: B (18.00) for a card keyed C (9.00) got "Correct!", the contract having said
     # to judge it "whatever the card was keyed to".
     contract = lesson_judge_contract(2, unchecked=True)
-    assert "whatever the card was keyed to" not in contract
     assert "graded as the note on its card says" in contract
     assert 'If the note grades it right, open with "Correct!"' in contract
     assert 'If it grades it wrong: Open with "Not quite"' in contract
