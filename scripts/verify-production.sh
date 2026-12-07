@@ -147,7 +147,7 @@ fi
 echo ""
 echo "=== Manual steps remaining ==="
 echo "  • Install flyctl and authenticate: https://fly.io/docs/hands-on/install-flyctl/"
-echo "  • Set Fly secrets (see docs/PRODUCTION.md §4) — app name: ${FLY_APP:-fly.toml's app = line}"
+echo "  • Set Fly secrets (see docs/PRODUCTION.md §4) — app name: ${FLY_APP:-the app = line in fly.toml}"
 echo "  • fly scale count app=2 worker=1 && deploy (GitHub Actions → Deploy, from main)"
 echo "  • Provision R2 and set STORAGE_BACKEND=r2 (+ R2_* secrets)"
 echo "  • Confirm Neon's restore window and test one restore (docs/PRODUCTION.md §1)"
