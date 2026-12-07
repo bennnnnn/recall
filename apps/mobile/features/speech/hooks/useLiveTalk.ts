@@ -107,8 +107,6 @@ function showLiveTalkGate(
   }
   // The API client already sent the account to the consent step.
   if (gate === "consent") return;
-  // The composer's connection line already says the connection is down: no popup.
-  if (gate === "offline") return;
   if (gate === "mic_permission") {
     // The OS asks only once; after a denial only Settings can turn it on.
     void offerSettings("microphone");
@@ -337,10 +335,7 @@ export function useLiveTalk({
 
   const open = useCallback(async () => {
     if (!token) return;
-    if (isOffline) {
-      alertForGate("offline");
-      return;
-    }
+    if (isOffline) return; // The composer routes an offline tap to its own check; its line says why.
     const gen = sessionGenRef.current + 1;
     sessionGenRef.current = gen;
     // The face shows on the tap, connecting; the checks and the connect run behind it.
@@ -361,7 +356,8 @@ export function useLiveTalk({
       visibleRef.current = false;
       setVisible(false);
       setPhase("idle");
-      sayUnlessOffline(error, () => alertForGate(gate)); // down: the composer's line says it
+      // Down: the composer's line says it. Up: said, unless another call has started since.
+      sayUnlessOffline(error, () => { if (sessionGenRef.current === gen) alertForGate(gate); });
     };
     try {
       const voice = await loadRealtimeVoice().catch(() => null);

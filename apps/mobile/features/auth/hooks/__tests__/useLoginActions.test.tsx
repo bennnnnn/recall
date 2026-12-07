@@ -254,3 +254,42 @@ it.each([
     release();
   }
 });
+
+// Google's SDK fails first offline, with its own error ("generic" here): the line says it.
+it.each([
+  ["down", "no_internet", 0],
+  ["up", "online", 1],
+] as const)("with the connection %s (%s), Google's own failure is said %i time(s)", async (_, found, said) => {
+  const release = registerConnectionCheck(() => Promise.resolve(found));
+  try {
+    mockGoogle.mockRejectedValueOnce(new Error("NETWORK_ERROR"));
+    const { result } = await renderHook(useLoginActions);
+    await act(async () => {
+      await result.current.handleGoogle();
+      await Promise.resolve();
+    });
+    expect(mockFeedback.error).toHaveBeenCalledTimes(said);
+  } finally {
+    release();
+  }
+});
+
+// A check still on its way when another sign-in starts: its failure is not said over the new one.
+it("says nothing for an earlier sign-in once another has started", async () => {
+  let answer: (status: "online") => void = () => {};
+  const release = registerConnectionCheck(() => new Promise((resolve) => { answer = resolve; }));
+  try {
+    mockGoogle.mockRejectedValueOnce(signInUnreachable());
+    const pending = deferred();
+    const { result } = await renderHook(useLoginActions);
+    await act(async () => { await result.current.handleGoogle(); });
+    mockGoogle.mockReturnValueOnce(pending.promise);
+    let second!: Promise<void>;
+    await act(async () => { second = result.current.handleGoogle(); await Promise.resolve(); });
+    await act(async () => { answer("online"); await Promise.resolve(); });
+    expect(mockFeedback.error).not.toHaveBeenCalled();
+    await act(async () => { pending.resolve(); await second; });
+  } finally {
+    release();
+  }
+});

@@ -6,6 +6,7 @@ import { useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
 import { connectionLineKey } from "@/lib/network/connectionLine";
+import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
 /**
  * The quiet line on a screen with no composer (sign-in) while the connection is down; it goes
@@ -16,6 +17,8 @@ export function ConnectionLine() {
   const { t } = useTranslation();
   const theme = useTheme();
   const key = connectionLineKey(status);
+  // VoiceOver hears it as it appears (the live region below is TalkBack's).
+  useLiveAnnouncement(key ? t(key) : null);
   if (!key) return null;
   return (
     <Text

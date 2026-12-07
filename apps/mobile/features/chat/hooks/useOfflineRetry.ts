@@ -1,21 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AccessibilityInfo } from "react-native";
+import { useTranslation } from "react-i18next";
 
 import { useNetwork } from "@/contexts/NetworkContext";
+import { notifyWarning } from "@/lib/haptics";
+import { connectionLineKey } from "@/lib/network/connectionLine";
 
 /** A check that found the connection back hands its retry to the screen within this; past
  * it (a newer probe found it down again), the retry goes: it never runs unseen, minutes later. */
 const RETRY_WINDOW_MS = 10_000;
 
 /**
- * An action the connection stopped (a send, a tapped line, a picture, the mic): nothing pops
- * up, the composer's connection line already says why (`lib/network/connectionLine.ts`), and
- * the words stay in the composer. The tap checks the connection at once; back online, the
- * stopped action runs, after the screen has seen the connection back (the action reads it from
- * the render). Still down, nothing more happens: the line stays until the connection returns.
+ * An action the connection stopped (a send, a tapped line, a picture; the mic and Live talk):
+ * nothing pops up, the composer's connection line already says why (`lib/network/connectionLine.ts`),
+ * and the words stay in the composer. The tap is announced to VoiceOver and TalkBack, which do
+ * not hear a line that did not change, and checks the connection at once; back online, a send,
+ * tapped line or picture runs again, after the screen has seen the connection back (the action
+ * reads it from the render). Still down, nothing more happens: the line stays until it returns.
  * Opening another chat drops the retry: it was that chat's.
  */
 export function useOfflineRetry(chatId: string | null) {
-  const { isOffline, recheck } = useNetwork();
+  const { isOffline, status, recheck } = useNetwork();
+  const { t } = useTranslation();
   const pending = useRef<{ retry?: () => void } | null>(null);
   const [retryAt, setRetryAt] = useState(0);
   const ranFor = useRef(0);
@@ -33,6 +39,8 @@ export function useOfflineRetry(chatId: string | null) {
   }, [chatId]);
 
   const notifyOfflineBlocked = useCallback((retry?: () => void) => {
+    const line = connectionLineKey(status);
+    if (line) AccessibilityInfo.announceForAccessibility(t(line));
     const mine = { retry };
     pending.current = mine;
     void recheck().then((next) => {
@@ -40,7 +48,13 @@ export function useOfflineRetry(chatId: string | null) {
       if (next === "online") setRetryAt(Date.now());
       else pending.current = null;
     });
-  }, [recheck]);
+  }, [recheck, status, t]);
 
-  return { notifyOfflineBlocked };
+  /** The mic or Live talk tapped offline: the warning a stopped send gives, and the check. */
+  const notifyOfflineTap = useCallback(() => {
+    notifyWarning();
+    notifyOfflineBlocked();
+  }, [notifyOfflineBlocked]);
+
+  return { notifyOfflineBlocked, notifyOfflineTap };
 }

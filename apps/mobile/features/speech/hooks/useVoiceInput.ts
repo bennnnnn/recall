@@ -180,7 +180,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
       onTranscript(text);
       return text;
     } catch (error) {
-      if (gen === captureGenRef.current) sayDictationFailure(error, { feedback, t, onPlanRequired });
+      if (gen === captureGenRef.current) sayDictationFailure(error, { feedback, t, onPlanRequired, current: () => gen === captureGenRef.current });
       return null;
     } finally {
       // Sent or not, the recording is not kept (code-health audit LEAK-04).

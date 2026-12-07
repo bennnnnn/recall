@@ -6,6 +6,7 @@ import { api, type Message } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { onAppEvent } from "@/lib/appEvents";
+import { registerConnectionCheck } from "@/lib/network/connectionLine";
 
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/api", () => ({ api: { listMessages: jest.fn() } }));
@@ -126,11 +127,20 @@ it("says so when the window cannot be read", async () => {
 });
 
 // The owner, 2026-12-07: a lost connection is never a popup; the composer's line says it.
-it("pops nothing up when the read got no answer", async () => {
-  const { hook, banner } = await setup();
-  list.mockRejectedValueOnce(new TypeError("Network request failed"));
-  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
-  expect(banner).not.toHaveBeenCalled();
+it.each([
+  ["down", "no_internet", 0],
+  ["up", "online", 1],
+] as const)("with the connection %s (%s), a read that got no answer is said %i time(s)", async (_, found, said) => {
+  const release = registerConnectionCheck(() => Promise.resolve(found));
+  try {
+    const { hook, banner } = await setup();
+    list.mockRejectedValueOnce(new TypeError("Network request failed"));
+    await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+    await act(async () => { await Promise.resolve(); });
+    expect(banner).toHaveBeenCalledTimes(said);
+  } finally {
+    release();
+  }
 });
 
 const staleAnchor = () =>

@@ -18,7 +18,7 @@ const NetworkContext = createContext<NetworkContextValue | null>(null);
 export function NetworkProvider({ children }: { children: ReactNode }) {
   const value = useNetworkStatus();
   // A failure said outside a hook (`sayUnlessOffline`) checks the connection with this one.
-  useEffect(() => registerConnectionCheck(value.recheck), [value.recheck]);
+  useEffect(() => registerConnectionCheck(value.check), [value.check]);
   return <NetworkContext.Provider value={value}>{children}</NetworkContext.Provider>;
 }
 

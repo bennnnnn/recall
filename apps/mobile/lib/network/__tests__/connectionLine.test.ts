@@ -1,4 +1,4 @@
-import { connectionLineKey, registerConnectionCheck, sayUnlessOffline } from "@/lib/network/connectionLine";
+import { connectionLineKey, gotNoAnswer, registerConnectionCheck, sayUnlessOffline } from "@/lib/network/connectionLine";
 import { sendStatusLine } from "@/features/chat/model/sendUpload";
 import type { ConnectivityStatus } from "@/lib/network/probe";
 import type { Translate } from "@/lib/i18n/translate";
@@ -72,4 +72,16 @@ describe("sayUnlessOffline", () => {
     sayUnlessOffline(unreachable, say);
     expect(say).toHaveBeenCalledTimes(1);
   });
+});
+
+// The client counts a gateway's 502–504 as a connection failure: so does the rule.
+it.each([
+  [new TypeError("Network request failed"), true],
+  [Object.assign(new Error("Bad gateway"), { status: 502 }), true],
+  [Object.assign(new Error("Unavailable"), { status: 503 }), true],
+  [Object.assign(new Error("Timeout"), { status: 504 }), true],
+  [Object.assign(new Error("Server error"), { status: 500 }), false],
+  [Object.assign(new Error("Not found"), { status: 404 }), false],
+])("gotNoAnswer(%s) is %s", (error, expected) => {
+  expect(gotNoAnswer(error)).toBe(expected);
 });

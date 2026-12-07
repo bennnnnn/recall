@@ -1,3 +1,4 @@
+import { AccessibilityInfo } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useOfflineRetry } from "@/features/chat/hooks/useOfflineRetry";
@@ -9,11 +10,14 @@ const mockNetwork = {
   recheck: jest.fn<Promise<ConnectivityStatus>, []>(),
 };
 jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => mockNetwork }));
+const mockWarn = jest.fn();
+jest.mock("@/lib/haptics", () => ({ notifyWarning: () => mockWarn() }));
 
 beforeEach(() => {
   mockNetwork.isOffline = true;
   mockNetwork.status = "no_internet";
   mockNetwork.recheck.mockReset();
+  mockWarn.mockReset();
 });
 
 async function setup() {
@@ -45,6 +49,37 @@ it("runs the stopped action once the screen sees the connection back", async () 
   expect(retry).toHaveBeenCalledTimes(1);
   await hook.rerender({ chatId: "chat-1" });
   expect(retry).toHaveBeenCalledTimes(1);
+});
+
+// VoiceOver and TalkBack do not hear a line that did not change: the tap says it.
+it("announces the connection line on the tap, and the mic's tap buzzes", async () => {
+  const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+  try {
+    const { hook } = await setup();
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    await act(async () => hook.result.current.notifyOfflineTap());
+    expect(announce).toHaveBeenCalledWith("common.no_internet");
+    expect(mockWarn).toHaveBeenCalledTimes(1);
+    expect(mockNetwork.recheck).toHaveBeenCalledTimes(1);
+  } finally {
+    announce.mockRestore();
+  }
+});
+
+// An earlier check found it back while the screen still showed it down; a newer tap's check then
+// found it down again: neither tap's action runs when the screen sees the connection back.
+it("drops the retry when a newer tap's check finds the connection down", async () => {
+  const { retry, hook } = await setup();
+  const newer = jest.fn();
+  mockNetwork.recheck.mockResolvedValueOnce("online");
+  await act(async () => hook.result.current.notifyOfflineBlocked(retry));
+  mockNetwork.recheck.mockResolvedValueOnce("no_internet");
+  await act(async () => hook.result.current.notifyOfflineBlocked(newer));
+  mockNetwork.isOffline = false;
+  mockNetwork.status = "online";
+  await hook.rerender({ chatId: "chat-1" });
+  expect(retry).not.toHaveBeenCalled();
+  expect(newer).not.toHaveBeenCalled();
 });
 
 it("a check that finds the connection still down runs nothing later", async () => {

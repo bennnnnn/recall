@@ -1,4 +1,5 @@
 import { isServerUnreachable } from "@/lib/api/deadline";
+import { UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
 import type { ConnectivityStatus } from "@/lib/network/probe";
 
 /**
@@ -16,7 +17,8 @@ type ConnectionCheck = () => Promise<ConnectivityStatus>;
 
 let check: ConnectionCheck | null = null;
 
-/** `NetworkProvider` registers its check here, the one the connection line reads; the last mounted wins. */
+/** `NetworkProvider` registers its check here (`useNetworkStatus`'s `check`: the next probe's
+ * answer, one probe for a burst), the one the connection line reads; the last mounted wins. */
 export function registerConnectionCheck(next: ConnectionCheck): () => void {
   check = next;
   return () => {
@@ -25,11 +27,21 @@ export function registerConnectionCheck(next: ConnectionCheck): () => void {
 }
 
 /**
+ * No answer from Raylem: offline, a dropped connection, past a deadline, or the gateway's
+ * 502–504 the API client counts as a connection failure too (`UNAVAILABLE_STATUSES`).
+ */
+export function gotNoAnswer(error: unknown): boolean {
+  if (isServerUnreachable(error)) return true;
+  const status = error && typeof error === "object" && "status" in error ? error.status : null;
+  return typeof status === "number" && UNAVAILABLE_STATUSES.has(status);
+}
+
+/**
  * Says a failure, unless the connection caused it. A request that got no answer checks the
  * connection first (`sayUnlessConnectionDown`); any other failure is said at once.
  */
 export function sayUnlessOffline(error: unknown, say: () => void): void {
-  if (isServerUnreachable(error)) sayUnlessConnectionDown(say);
+  if (gotNoAnswer(error)) sayUnlessConnectionDown(say);
   else say();
 }
 

@@ -12,17 +12,19 @@ type Say = {
   feedback: ActionFeedbackApi | null;
   t: (key: string) => string;
   onPlanRequired?: () => void;
+  /** False once a newer recording has started: a failure said after a connection check is stale then. */
+  current?: () => boolean;
 };
 
 /** A refused or failed dictation: the plans for `not_in_plan`, else its message; one that got no
  * answer with the connection down is left to the composer's connection line. */
-export function sayDictationFailure(error: unknown, { feedback, t, onPlanRequired }: Say): void {
+export function sayDictationFailure(error: unknown, { feedback, t, onPlanRequired, current }: Say): void {
   if (dictationNeedsPlan(error) && onPlanRequired) {
     onPlanRequired();
     return;
   }
   const failure = dictationFailureKey(error);
-  if (failure) sayUnlessOffline(error, () => reportRecoverableError(feedback, t(failure)));
+  if (failure) sayUnlessOffline(error, () => { if (current?.() !== false) reportRecoverableError(feedback, t(failure)); });
 }
 
 /** What the composer mic's recorder gives the take (`useVoiceInput`), asked when the take needs it. */
