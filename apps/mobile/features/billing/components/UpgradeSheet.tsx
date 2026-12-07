@@ -34,6 +34,7 @@ import { useStoreOffer } from "@/features/billing/hooks/useStoreOffer";
 import { useSubscriptionActions } from "@/features/billing/hooks/useSubscriptionActions";
 import { BILLING_PERIODS, type BillingPeriod, type PlanPackage } from "@/features/billing/model/purchases";
 import { heldPurchase, subscribeHeldPurchase } from "@/features/billing/model/heldPurchase";
+import { welcomeToPro } from "@/features/billing/model/proWelcome";
 import { DEV_PREVIEW_OFFER } from "@/features/billing/model/devPreviewOffer";
 import { trialAllowsReminder } from "@/features/billing/model/trialReminder";
 import { BrandAccent } from "@/lib/theme/accentRuntime";
@@ -97,7 +98,16 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   // A purchase the store holds for approval: said so, and not offered a second time.
   const pending = useSyncExternalStore(subscribeHeldPurchase, heldPurchase);
   const canRemind = useCanRemindTrialEnd(visible);
-  const { busy, error, setError, subscribe, restore } = usePlanPurchase({ token, pending, canRemind, syncSubscription, onClose, t });
+  const { busy, error, setError, subscribe, restore } = usePlanPurchase({
+    token,
+    account: user?.id ?? null,
+    current,
+    pending,
+    canRemind,
+    syncSubscription,
+    onClose,
+    t,
+  });
   const { periods, period, setPicked } = usePeriodChoice(packages);
   const { scroll, benefitsOpen, toggleBenefits } = useBenefitsOpen();
   usePaywallViewed(visible, source, setError);
@@ -166,7 +176,10 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
             onDevEnable={() => {
               if (plan) {
                 void devUpgrade(plan).then((ok) => {
-                  if (ok) onClose();
+                  if (!ok) return;
+                  onClose();
+                  // A development build's switch stands in for the store: the same welcome.
+                  if (user) void welcomeToPro(user.id, false);
                 });
               }
             }}
