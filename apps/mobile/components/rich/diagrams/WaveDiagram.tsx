@@ -4,12 +4,10 @@
  * measures are drawn around it; a still standing wave also shows its envelope.
  */
 import { useMemo } from "react";
-import { useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Circle, DashPathEffect, Group, Path, Skia } from "@shopify/react-native-skia";
 import { useDerivedValue } from "react-native-reanimated";
 
-import { figureWidth } from "@/components/rich/figure";
 import { PlaybackButton } from "@/components/rich/PlaybackButton";
 import { usePlayback } from "@/components/rich/usePlayback";
 import { linePath, segmentsPath } from "@/components/rich/skia/paths";
@@ -17,11 +15,12 @@ import {
   DiagramFrame,
   useDiagramFont,
   useDiagramTitle,
+  useWorldCanvas,
 } from "@/components/rich/diagrams/DiagramFrame";
 import { DiagramLabel, MeasureLine, rectPath } from "@/components/rich/diagrams/marks";
 import type { WaveDiagramSpec } from "@/components/rich/diagrams/spec";
 import { measureDiagramText } from "@/components/rich/diagrams/textWidth";
-import { worldViewportHeight, type ScreenPoint } from "@/lib/physics/optics";
+import { type ScreenPoint } from "@/lib/physics/optics";
 import { describeWave, isStandingWave, waveSamplesAt } from "@/lib/physics/wave";
 import { layoutWaveScene, WAVE_NODE_RADIUS, type WaveScene } from "@/lib/physics/waveScene";
 import { useTheme, withAlpha } from "@/lib/theme/colors";
@@ -61,11 +60,9 @@ function scenePaths(scene: WaveScene) {
 export function WaveDiagram({ spec, content }: { spec: WaveDiagramSpec; content: string }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { width: screenWidth } = useWindowDimensions();
-  const width = figureWidth(screenWidth);
+  const { width, height } = useWorldCanvas(spec.bounds);
   const font = useDiagramFont();
   const title = useDiagramTitle(spec);
-  const height = useMemo(() => worldViewportHeight(spec.bounds, width), [spec, width]);
   // The title is its own text above the canvas, so the description does not repeat it.
   const description = useMemo(() => {
     const labels = spec.measures.flatMap((measure) => (measure.label ? [measure.label] : []));

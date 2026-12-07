@@ -4,14 +4,15 @@
  * font, and the fallback line a malformed fence shows instead.
  */
 import { useMemo, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Canvas, type SkFont } from "@shopify/react-native-skia";
 
-import { figureTitleStyle } from "@/components/rich/figure";
+import { figureTitleStyle, figureWidth } from "@/components/rich/figure";
 import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 import { DIAGRAM_FONT_SIZE } from "@/components/rich/diagrams/textWidth";
 import type { PhysicsDiagramSpec } from "@/components/rich/diagrams/spec";
+import { worldViewportHeight, type WorldBounds } from "@/lib/physics/optics";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
@@ -35,6 +36,17 @@ export function useDiagramFont(): SkFont | null {
     require("@expo-google-fonts/source-sans-3/400Regular/SourceSans3_400Regular.ttf"),
     DIAGRAM_FONT_SIZE,
   );
+}
+
+/**
+ * The canvas of a diagram drawn in world units (rays, waves, field lines): the figure's width
+ * on this screen, and the height its bounds take at that width.
+ */
+export function useWorldCanvas(bounds: WorldBounds): { width: number; height: number } {
+  const { width: screenWidth } = useWindowDimensions();
+  const width = figureWidth(screenWidth);
+  const height = useMemo(() => worldViewportHeight(bounds, width), [bounds, width]);
+  return { width, height };
 }
 
 /** The translated scene title when the fence names one, else its English title. */
