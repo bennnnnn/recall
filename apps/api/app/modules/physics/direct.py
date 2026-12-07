@@ -36,7 +36,11 @@ from app.modules.physics.parts import asks_more_than_answered
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
 from app.modules.physics.working import result_symbol_for
-from app.modules.physics.working_steps import carried_to_answer, working_units
+from app.modules.physics.working_steps import (
+    carried_to_answer,
+    exact_givens,
+    working_units,
+)
 from app.services.law_binding.inverse import form_params
 from app.services.solving import PhysicsPartWorking, VerifiedPhysicsBlock
 from app.services.stem.latex_markup import without_markup
@@ -218,6 +222,7 @@ def format_direct_physics_working(verified: VerifiedPhysicsBlock) -> str | None:
         answer,
         working_units(intent, formulas, answer),
         verified.answer_values,
+        exact_givens(intent),
     )
     if spec is not None:
         law_rows.extend(
@@ -320,6 +325,7 @@ def _format_parts(
                         part.display_answer,
                         working_units(intent, part.formulas, part.display_answer, part.op),
                         part.answer_values,
+                        exact_givens(intent),
                     )
                 ),
                 formula_heading=heading,
