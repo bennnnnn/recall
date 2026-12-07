@@ -36,7 +36,7 @@ from app.services.stem.answer_fence import (
     verified_answer_fence,
 )
 from app.services.stem.asked_value import asked_verdict
-from app.services.stem.structure_captions import UNDRAWN, uncaptioned_fence
+from app.services.stem.structure_captions import UNDRAWN, fence_lines, uncaptioned_fence
 from app.services.text.md_fence_scan import (
     close_unclosed_fences,
     iter_closed_fences,
@@ -53,14 +53,6 @@ _MAX_SMILES_FENCES = 20
 _MAX_3D_FENCES = 2
 
 
-def _candidate_lines(body: str) -> list[str]:
-    return [
-        line.strip()
-        for line in body.split("\n")
-        if line.strip() and not line.strip().startswith("#")
-    ]
-
-
 def _extract_smiles_from_fence(body: str) -> tuple[str | None, str]:
     """Pick a SMILES line from the bottom (mobile's parseChemistryFence).
 
@@ -68,7 +60,7 @@ def _extract_smiles_from_fence(body: str) -> tuple[str | None, str]:
     If nothing validates, the last line is still returned so the caller can
     fail-closed.
     """
-    lines = _candidate_lines(body)
+    lines = fence_lines(body)
     if not lines:
         return None, ""
     for idx in range(len(lines) - 1, -1, -1):

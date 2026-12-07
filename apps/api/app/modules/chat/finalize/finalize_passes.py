@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.config import Settings
+from app.core.timezone import local_today
 from app.modules.chat.chart_turn import attach_chart
 from app.modules.chat.claim_check import cut_unsupported_claims
 from app.modules.chat.control_tokens import drop_control_tokens, strip_control_tokens
@@ -113,7 +114,7 @@ from app.modules.chat.quiz_check import hold_quiz_cards
 from app.modules.chat.repeated_fences import drop_repeated_pictures
 from app.modules.chat.reply_labels import one_answer_label
 from app.modules.chat.reply_links import link_reply_names, place_marks_only
-from app.modules.chat.reply_meta import local_today, without_turn_meta
+from app.modules.chat.reply_meta import without_turn_meta
 from app.modules.chat.rounded_end import round_working_ends
 from app.modules.chat.self_attribution import drop_self_attribution
 from app.modules.chat.transport.stream_status import StreamStatusFn

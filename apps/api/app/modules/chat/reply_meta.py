@@ -11,9 +11,8 @@ answered "Dev, you accepted my offer, so here is…": the lead-in about the yes 
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date
 
-from app.core.timezone import resolve_timezone
 from app.services.text.md_fence_scan import line_fences
 from app.services.text.text_normalize import straighten_apostrophes
 
@@ -112,8 +111,3 @@ def without_turn_meta(text: str, asked: str, today: date | None = None) -> str:
         return text
     body = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     return body or text
-
-
-def local_today(timezone: str | None) -> date:
-    """Today on the user's clock: a date read back as filler is today's."""
-    return datetime.now(resolve_timezone(timezone)).date()

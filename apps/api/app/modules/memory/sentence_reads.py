@@ -20,6 +20,11 @@ READS = 2
 BATCH = 40
 
 
+def plain_yes(raw: object) -> bool:
+    """A model's yes: ``true`` or the word yes; "maybe", or nothing, is a no."""
+    return raw is True or (isinstance(raw, str) and raw.strip().casefold() in {"yes", "true"})
+
+
 def numbered_messages(rules: str, texts: Sequence[str]) -> list[dict[str, str]]:
     """The rules, then the facts numbered from 1, wrapped as untrusted text."""
     numbered = "\n".join(f"{index}. {text}" for index, text in enumerate(texts, start=1))

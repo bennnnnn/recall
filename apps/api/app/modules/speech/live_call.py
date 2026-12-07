@@ -28,7 +28,7 @@ from redis.asyncio import Redis
 
 from app.core import jobs
 from app.core.config import Settings
-from app.core.redis import get_redis_client
+from app.core.redis import get_redis_client, redis_text
 from app.gateways import openai_speech_gateway
 from app.models.orm import User
 from app.modules.speech import live_talk as live_talk_service
@@ -76,10 +76,6 @@ def _ended() -> SpeechRefusedError:
     )
 
 
-def _text(raw: Any) -> str:
-    return raw.decode() if isinstance(raw, bytes | bytearray) else str(raw)
-
-
 async def keep_client_secret(
     redis: Redis, user_id: UUID, session_id: str, secret: str, *, reserved_seconds: int
 ) -> None:
@@ -104,7 +100,7 @@ async def connect(
     if raw_secret is None or not left:
         raise _ended()
     call = await openai_speech_gateway.create_realtime_call(
-        settings, client_secret=_text(raw_secret), offer_sdp=offer_sdp
+        settings, client_secret=redis_text(raw_secret), offer_sdp=offer_sdp
     )
     if call is None:
         raise SpeechRefusedError(
@@ -156,7 +152,7 @@ async def hang_up_kept_call(
     raw = await redis.get(call_key)
     if raw is None:
         return True
-    outcome = await openai_speech_gateway.hangup_realtime_call(settings, _text(raw))
+    outcome = await openai_speech_gateway.hangup_realtime_call(settings, redis_text(raw))
     if outcome == "failed":
         return False
     await redis.delete(call_key)
@@ -210,7 +206,7 @@ async def renew(redis: Redis, settings: Settings, user: User, session_id: str) -
         except Exception:
             # Without this job nothing ends the call once the phone goes silent.
             logger.exception("live_talk_hangup could not be moved; ending the call")
-            await _hang_up_now(settings, _text(call_id))
+            await _hang_up_now(settings, redis_text(call_id))
             raise _ended() from None
     return left
 
