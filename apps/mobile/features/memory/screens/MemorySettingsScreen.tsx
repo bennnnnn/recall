@@ -103,7 +103,7 @@ function MemorySettingsContent({ isCurrentView }: { isCurrentView: () => boolean
       </SettingsGroup>
       {loadError ? <StateView
         variant="error"
-        title={t("common.load_failed")}
+        title={t("memory.load_failed")}
         onRetry={() => void loadMemories(true)}
         retryLabel={t("common.retry")}
       /> : null}

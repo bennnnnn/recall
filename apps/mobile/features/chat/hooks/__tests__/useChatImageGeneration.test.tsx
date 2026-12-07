@@ -145,6 +145,12 @@ it.each([
   expect(onDayRefused).not.toHaveBeenCalled();
 });
 
+// A failure on the phone with no words of its own: the picture's line, not "Couldn't get a reply".
+it("says the picture failed for a local failure it has no words for", async () => {
+  const row = await failedRow(false, new Error("socket hang up"));
+  expect(row).toMatchObject({ image_gen_error: "chat.image_gen_failed" });
+});
+
 // No answer from Recall, or a reference photo the phone could not upload: the card showed the
 // English as it came, in every language ("Could not reach the Recall server…",
 // "ATTACHMENT_TOO_LARGE").

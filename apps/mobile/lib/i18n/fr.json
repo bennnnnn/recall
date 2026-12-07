@@ -469,6 +469,7 @@
   "memory.clear_page_title": "Effacer {{title}} ?",
   "memory.delete_failed": "Impossible de supprimer. Réessayez.",
   "memory.clear_failed": "Impossible d’effacer les souvenirs. Réessayez.",
+  "memory.load_failed": "Impossible de charger vos souvenirs",
   "memory.clear_page": "Effacer {{title}}",
   "memory.doc.goals.title": "Objectifs",
   "memory.doc.interests.title": "Centres d'intérêt",

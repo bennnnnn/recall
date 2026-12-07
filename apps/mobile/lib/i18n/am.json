@@ -462,6 +462,7 @@
   "memory.clear_page_title": "{{title}} ይጽዳ?",
   "memory.delete_failed": "መሰረዝ አልተቻለም። እንደገና ይሞክሩ።",
   "memory.clear_failed": "ትውስታዎችን ማጽዳት አልተቻለም። እንደገና ይሞክሩ።",
+  "memory.load_failed": "ትውስታዎችዎን መጫን አልተቻለም",
   "memory.clear_page": "{{title}}ን አጽዳ",
   "memory.doc.goals.title": "ግቦች",
   "memory.doc.interests.title": "ፍላጎቶች",

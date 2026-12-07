@@ -462,6 +462,7 @@
   "memory.clear_page_title": "{{title}} temizlensin mi?",
   "memory.delete_failed": "Silinemedi. Tekrar dene.",
   "memory.clear_failed": "Hatıralar temizlenemedi. Tekrar deneyin.",
+  "memory.load_failed": "Hatıralarınız yüklenemedi",
   "memory.clear_page": "{{title}} temizle",
   "memory.doc.goals.title": "Hedefler",
   "memory.doc.interests.title": "İlgi alanları",

@@ -239,7 +239,8 @@ it("offers an explicit next-page retry without discarding existing rows", async 
   await render(<Probe />);
   await act(async () => { latest?.loadMore(); });
   expect(latest?.items.map((row) => row.id)).toEqual(["a"]);
-  expect(latest?.pageError).toBe(true);
+  // A next page failed, not a refresh: the footer says "Couldn't load more".
+  expect(latest?.pageError).toBe("more");
   await act(async () => { await latest?.retryPage(); });
   expect(latest?.items.map((row) => row.id)).toEqual(["a", "b"]);
   expect(latest?.pageError).toBe(false);
@@ -273,6 +274,8 @@ describe("pull to refresh", () => {
     expect(ok).toBe(false);
     expect(latest?.items.map((row) => row.id)).toEqual(["a"]);
     expect(latest?.pullRefreshing).toBe(false);
+    // A failed refresh is not a failed next page: the footer never says "Couldn't load more".
+    expect(latest?.pageError).toBe("refresh");
   });
 
   it("reports a success", async () => {

@@ -469,6 +469,7 @@
   "memory.clear_page_title": "¿Borrar {{title}}?",
   "memory.delete_failed": "No se pudo eliminar. Inténtalo de nuevo.",
   "memory.clear_failed": "No se pudieron borrar los recuerdos. Inténtalo de nuevo.",
+  "memory.load_failed": "No se pudieron cargar tus recuerdos",
   "memory.clear_page": "Borrar {{title}}",
   "memory.doc.goals.title": "Objetivos",
   "memory.doc.interests.title": "Intereses",

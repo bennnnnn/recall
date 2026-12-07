@@ -164,13 +164,13 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   const listHeader = useMemo(
     () => (
       <TodosListHeader
-        error={Boolean(error)}
+        error={Boolean(error)} stale={todos.length > 0}
         onRetry={retry}
         showEmpty={showTodosEmptyHero}
         allDone={allDone}
       />
     ),
-    [error, retry, showTodosEmptyHero, allDone],
+    [error, todos.length, retry, showTodosEmptyHero, allDone],
   );
 
   // `now` moves on as reminders fall due, so a to-do moves to Overdue while the list is open.

@@ -479,8 +479,8 @@ it("keeps the chats shown and warns when an older page fails", async () => {
   await act(async () => { await current.loadOlderChats(); });
   expect(current.allChats.map((row) => row.id)).toEqual(["old"]);
   expect(current.hasOlderChats).toBe(true);
-  expect(mockWarn).toHaveBeenCalledTimes(1);
-
+  // A next page failed, no refresh: the toast says what the row under it says.
+  expect(mockWarn.mock.calls).toEqual([["common.load_more_failed"]]);
 });
 
 describe("the archived section's Show more", () => {

@@ -17,6 +17,8 @@ type ChatErrorKind =
 export function refusalCode(code: string | undefined, feature: unknown): string | undefined {
   if (feature !== "image_generation") return code;
   if (code === "daily_limit") return "image_daily_limit";
+  // A picture made in a chat turn (Regenerate on a picture, a send read as a picture) that failed.
+  if (code === "failed") return "image_failed";
   return code === "spend_cap" ? "image_spend_cap" : code;
 }
 
@@ -38,6 +40,8 @@ const SPEND_CAP_KEYS: Readonly<Record<string, string>> = {
  */
 const TURN_FAILURE_KEYS: Readonly<Record<string, string>> = {
   failed: "chat.error_generic",
+  // The same picture failure the composer's pictures say ("Couldn't create the image").
+  image_failed: "chat.image_gen_failed",
   not_found: "chat.error_generic",
   server_restarting: "chat.server_restarting",
   reply_not_saved: "chat.reply_not_saved",

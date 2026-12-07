@@ -82,6 +82,7 @@ it("offers a retry when the copy could not be read", async () => {
     messages: [],
   });
   const ui = await render(<SharedChatScreen />);
+  expect(ui.getByText("common.load_failed")).toBeTruthy();
 
   await fireEvent.press(ui.getByText("common.retry"));
   expect(ui.getByText("shared_chat.title")).toBeTruthy();

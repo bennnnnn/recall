@@ -166,6 +166,19 @@ describe("spend caps", () => {
   });
 });
 
+// A picture made in a chat turn (Regenerate on a picture, a send read as a picture) that failed:
+// the server names it a picture's, and the card says what the composer's pictures say.
+it("words a chat turn's failed picture as the picture's, and any other failure as the reply's", () => {
+  const t = (key: string) => key;
+  const code = (feature?: string) => refusalCode("failed", feature);
+  expect(resolveChatError({ message: "x", code: code("image_generation"), isPaid: false, t })).toEqual({
+    kind: "generic", message: "chat.image_gen_failed",
+  });
+  expect(resolveChatError({ message: "x", code: code(), isPaid: false, t })).toEqual({
+    kind: "generic", message: "chat.error_generic",
+  });
+});
+
 // A refusal of POST /images/generate: what the card says, and whether its Retry could succeed.
 describe("picture refusals", () => {
   const t = (key: string) => key;

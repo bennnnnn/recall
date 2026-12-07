@@ -99,9 +99,9 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     setError(false);
   }, [session]);
   const { paging: olderPaging, readPage: readOlderPage, settleAfterFreshList: settleOlder } =
-    useDrawerPaging({ session, current, reportFailure });
+    useDrawerPaging({ session, current });
   const { paging: archivedPaging, readPage: readArchivedPage, settleAfterFreshList: settleArchived } =
-    useDrawerPaging({ session, current, reportFailure });
+    useDrawerPaging({ session, current });
 
   const allChats = useMemo(() => activeChatsFromGroups(groups), [groups]);
 

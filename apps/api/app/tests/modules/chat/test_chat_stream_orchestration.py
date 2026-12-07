@@ -898,6 +898,8 @@ async def test_try_image_gen_reads_the_chat_like_the_composer(
         ("daily_limit", 429, "TurnRefusedError", "daily_limit"),
         ("content_blocked", 422, "TurnRefusedError", "content_blocked"),
         ("spend_cap", 429, "SpendCapReachedError", "spend_cap"),
+        # Any other failure is the picture's own, not a failed reply.
+        ("upstream_failed", 502, "TurnRefusedError", "failed"),
     ],
 )
 async def test_a_refused_picture_says_which_limit_not_the_chat_quota(
