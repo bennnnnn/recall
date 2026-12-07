@@ -97,7 +97,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   // A purchase the store holds for approval: said so, and not offered a second time.
   const pending = useSyncExternalStore(subscribeHeldPurchase, heldPurchase);
   const canRemind = useCanRemindTrialEnd(visible);
-  const { busy, error, setError, subscribe, restore } = usePlanPurchase({ token, pending, canRemind, syncSubscription, onClose, t });
+  const { busy, error, setError, subscribe, restore } = usePlanPurchase({ token, user, pending, canRemind, syncSubscription, onClose, t });
   const { periods, period, setPicked } = usePeriodChoice(packages);
   const { scroll, benefitsOpen, toggleBenefits } = useBenefitsOpen();
   usePaywallViewed(visible, source, setError);

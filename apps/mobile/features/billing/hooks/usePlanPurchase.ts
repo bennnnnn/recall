@@ -8,14 +8,18 @@ import {
   purchasePlanPackage,
   restorePurchases,
 } from "@/features/billing/model/purchases";
+import { welcomeToPro } from "@/features/billing/model/proWelcome";
 import { canRemindTrialEnd, remindBeforeTrialEnds } from "@/features/billing/model/trialReminder";
 import type { Translate } from "@/lib/i18n/translate";
-import type { PlanId } from "@/lib/plan";
+import { type PlanId, planOf } from "@/lib/plan";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { reportFailure } from "@/lib/sentry";
 
 type Options = {
   token: string | null;
+  /** The signed-in account and the plan the server holds for it: only a Free account is
+   * welcomed to Pro, once (`proWelcome.ts`). */
+  user: { id: string; plan?: string | null } | null;
   /** A purchase the store holds for approval: none other is started meanwhile. */
   pending: unknown;
   /** The page promised the trial reminder (notifications can arrive): only then is it set. */
@@ -31,7 +35,9 @@ type Options = {
  * the server told to read the store once it took the payment. A trial bought here gets the
  * reminder the page promised, two days before the store says it ends.
  */
-export function usePlanPurchase({ token, pending, canRemind, syncSubscription, onClose, t }: Options) {
+export function usePlanPurchase({ token, user, pending, canRemind, syncSubscription, onClose, t }: Options) {
+  const account = user?.id ?? null;
+  const current = planOf(user);
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,13 +45,15 @@ export function usePlanPurchase({ token, pending, canRemind, syncSubscription, o
    * "pending", never that it failed: the plan listener and the webhook still land it. The
    * page closes only once the server holds the plan the store sold (`bought`); a server that
    * has not seen it yet (the store's webhook behind, a sandbox purchase) keeps the page open
-   * on the same "pending" line, never a silent close onto a Free account. */
-  const syncAfterStore = async (bought: PlanId) => {
+   * on the same "pending" line, never a silent close onto a Free account. An account that was
+   * Free when the user tapped is then welcomed to Pro, once (`proWelcome.ts`). */
+  const syncAfterStore = async (bought: PlanId, before: PlanId, trial: boolean) => {
     if (!token) return;
     try {
       const synced = await syncSubscription();
       if (synced === bought) {
         onClose();
+        if (before === "free" && bought !== "free" && account) void welcomeToPro(account, trial);
         return;
       }
       setError(t("upgrade.sync_pending"));
@@ -60,6 +68,7 @@ export function usePlanPurchase({ token, pending, canRemind, syncSubscription, o
     const plan = pkg.plan;
     setBusy("buy");
     setError(null);
+    const before = current;
     trackProductEvent("purchase_started", { plan });
     let purchased: PlanId | "pending" = "free";
     try {
@@ -84,7 +93,7 @@ export function usePlanPurchase({ token, pending, canRemind, syncSubscription, o
       return;
     }
     trackProductEvent("purchase_succeeded", { plan });
-    await syncAfterStore(plan);
+    await syncAfterStore(plan, before, pkg.trial != null);
     setBusy(null);
     // The page promised a reminder two days before the trial ends: set as the trial starts,
     // after the plan lands, so the notifications prompt it may show never holds the purchase
@@ -97,6 +106,7 @@ export function usePlanPurchase({ token, pending, canRemind, syncSubscription, o
 
   const restore = async () => {
     if (!token || busy) return;
+    const before = current;
     setBusy("restore");
     setError(null);
     try {
@@ -105,7 +115,7 @@ export function usePlanPurchase({ token, pending, canRemind, syncSubscription, o
         setError(t("upgrade.restore_empty"));
         return;
       }
-      await syncAfterStore(restored);
+      await syncAfterStore(restored, before, false);
     } catch (error) {
       reportFailure("purchase_restore", error);
       setError(t("upgrade.purchase_failed"));
