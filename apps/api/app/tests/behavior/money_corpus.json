@@ -1700,5 +1700,92 @@
    ]
   ],
   "expect": "none"
+ },
+ {
+  "id": "ex-01",
+  "prompt": "€5000 is invested at 4% per year compounded monthly. How much after 3 years?",
+  "history": [],
+  "expect": "none"
+ },
+ {
+  "id": "ex-02",
+  "prompt": "Find the compound interest on Birr 8000 at 10% per annum for 2 years compounded half-yearly.",
+  "history": [],
+  "expect": "none"
+ },
+ {
+  "id": "ex-03",
+  "prompt": "A sum of $2,500 is deposited in a bank at 6% interest compounded quarterly. Find the amount at the end of 5 years.",
+  "history": [],
+  "expect": "none"
+ },
+ {
+  "id": "ex-04",
+  "prompt": "Calculate the simple interest on Rs 12,000 at 8% per annum for 3 years.",
+  "history": [],
+  "expect": "none"
+ },
+ {
+  "id": "ex-05",
+  "prompt": "Abebe deposits 3000 birr in a savings account that pays 5% interest compounded annually. How much will he have after 6 years?",
+  "history": [],
+  "expect": "none"
+ },
+ {
+  "id": "ex-06",
+  "prompt": "Se invierten 2.000 € al 3% anual con capitalización mensual. ¿Cuánto dinero habrá al cabo de 5 años?",
+  "history": [],
+  "expect": "none"
+ },
+ {
+  "id": "ex-07",
+  "prompt": "A principal of $1,200 earns 5% simple interest per year. How long until it earns $300 in interest?",
+  "history": [],
+  "expect": "none"
+ },
+ {
+  "id": "ex-08",
+  "prompt": "€5000 is invested at 4% per year compounded monthly. How much after 3 years?",
+  "history": [
+   [
+    "user",
+    "A jacket costs €80 after a 20% discount. What was the original price?"
+   ],
+   [
+    "assistant",
+    "The original price was €100.00."
+   ]
+  ],
+  "expect": "none"
+ },
+ {
+  "id": "own-ex-01",
+  "prompt": "I put €5000 in a savings account at 4% compounded monthly. How much will I have after 3 years?",
+  "history": [],
+  "expect": "request",
+  "values": {
+   "start": 5000,
+   "rate": 4,
+   "years": 3
+  },
+  "products": [
+   "savings",
+   "investing"
+  ]
+ },
+ {
+  "id": "own-ex-02",
+  "prompt": "my 3000 birr is in a bank at 5% a year, how much will i have in 6 years?",
+  "history": [],
+  "expect": "request",
+  "values": {
+   "start": 3000,
+   "rate": 5,
+   "years": 6
+  },
+  "products": [
+   "savings",
+   "investing"
+  ]
  }
 ]

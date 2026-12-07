@@ -36,9 +36,8 @@ logger = logging.getLogger(__name__)
 _THINK_AT = 0.65
 # Everyday and code: a hard question, the strong lane's (the owner's call, 2026-11-10).
 _HARD_AT = 0.95
-# Maths, physics and chemistry think only when hard: at 0.7 the held-out STEM word problems
-# of the think corpus thought on 94% and the check-up's textbook problems agreed
-# with their labels on 93%.
+# Maths, physics and chemistry think only when hard: at 0.7 the held-out STEM word problems of the
+# think corpus thought on 94% and the check-up's textbook problems agreed with their labels on 93%.
 _STEM_HARD_AT = 0.7
 _LIVE_AT = 0.35
 # Below the line but close to it: a reply that then says it can't check live facts is asked
@@ -107,7 +106,9 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "someone should take, other subjects such as biology or history, small talk, even "
             "when a word sounds like a subject",
             "maths": "maths: a problem to work out, a concept, a practice question; a nursing "
-            "exercise's drug volume, pump or drip rate, even called a dilution",
+            "exercise's drug volume, pump or drip rate, even called a dilution; a money exercise "
+            "set out as homework, in any language (a sum invested, deposited or borrowed at a "
+            "rate: its amount or interest after a time)",
             "physics": "physics, gas laws, heat and a body's density included: a problem, a "
             "concept, a practice question",
             "chemistry": "chemistry: a problem, a concept, a practice question, a molecule",
@@ -206,8 +207,7 @@ QUESTIONS: dict[str, dict[str, Any]] = {
     # reply to the assistant's question was judged as its own words. Naming both, the 30
     # follow-ups of ``search_need_corpus.json`` read in context ("follow-up in context": the
     # same words live after one question, settled after another) went from 10 of 15 live
-    # searched to 15 of 15, none of the 15 settled; the rest stayed at 63 of 63 live searched
-    # and 1 of 90 settled.
+    # searched to 15 of 15, none of the 15 settled; the rest 63 of 63 live and 1 of 90 settled.
     "live": {
         "type": "noul",
         "instructions": (
