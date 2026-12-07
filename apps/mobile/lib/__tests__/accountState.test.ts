@@ -307,6 +307,8 @@ const NO_ACCOUNT_DATA = [
   "lib/webViewMountQueue.ts#nextTicketId",
   "lib/datetime/zoneReport.ts#inFlight",
   "ui/overlay/dialogs.ts#host",
+  // The mounted NetworkProvider's connection check: the phone's connection, not an account's.
+  "lib/network/connectionLine.ts#check",
 ];
 
 function productionFiles(): string[] {

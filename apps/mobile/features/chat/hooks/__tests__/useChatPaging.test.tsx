@@ -118,11 +118,19 @@ it("drops a window that arrives after the view moved on", async () => {
 
 it("says so when the window cannot be read", async () => {
   const { hook, banner } = await setup();
-  list.mockRejectedValueOnce(new Error("offline"));
+  list.mockRejectedValueOnce(Object.assign(new Error("Request failed: 500"), { status: 500 }));
   let shown = true;
   await act(async () => { shown = await hook.result.current.paging.openAround(id(100)); });
   expect(shown).toBe(false);
-  expect(banner).toHaveBeenCalledWith("common.error", "alert-circle");
+  expect(banner).toHaveBeenCalledWith("chat.load_failed", "alert-circle");
+});
+
+// The owner, 2026-12-07: a lost connection is never a popup; the composer's line says it.
+it("pops nothing up when the read got no answer", async () => {
+  const { hook, banner } = await setup();
+  list.mockRejectedValueOnce(new TypeError("Network request failed"));
+  await act(async () => { await hook.result.current.paging.openAround(id(100)); });
+  expect(banner).not.toHaveBeenCalled();
 });
 
 const staleAnchor = () =>

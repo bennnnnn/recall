@@ -116,6 +116,7 @@
   "chat.live_talk_unmute_a11y": "Ativar microfone",
   "chat.load_earlier": "Carregar mensagens anteriores",
   "chat.load_newer": "Carregar mensagens mais recentes",
+  "chat.load_failed": "Não foi possível carregar esta conversa. Tente de novo.",
   "chat.loading_earlier": "Carregando mensagens anteriores…",
   "chat.loading_newer": "Carregando mensagens mais recentes…",
   "chat.locating": "Obtendo sua localização…",

@@ -240,7 +240,8 @@ export function liveTalkErrorGate(error: unknown): LiveTalkGate {
   return "connect_failed";
 }
 
-type SaidGate = Exclude<LiveTalkGate, "ok" | "upgrade" | "consent" | "mic_permission">;
+/** Offline is said by the composer's connection line, never a popup. */
+type SaidGate = Exclude<LiveTalkGate, "ok" | "upgrade" | "consent" | "mic_permission" | "offline">;
 
 /** Every gate said as an error has its own line: an unknown one said "update the app". */
 const GATE_MESSAGE_KEYS: Readonly<Record<SaidGate, string>> = {
@@ -253,7 +254,6 @@ const GATE_MESSAGE_KEYS: Readonly<Record<SaidGate, string>> = {
   unavailable: "chat.live_talk_unavailable_body",
   off: "chat.live_talk_off",
   connect_failed: "chat.live_talk_connect_failed",
-  offline: "chat.offline_body",
   outage: "common.service_unavailable",
   unconfigured: "chat.live_talk_not_configured",
   mic_unavailable: "chat.live_talk_mic_unavailable",

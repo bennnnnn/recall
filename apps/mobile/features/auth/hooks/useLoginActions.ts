@@ -5,11 +5,12 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { AccountExistsError } from "@/features/auth/model/accountExists";
-import { SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
+import { isSignInUnreachable, SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
 import { formatAppleSignInError } from "@/lib/auth/apple";
 import { isGoogleSignInConfigured, isGoogleWebClientConfigured } from "@/lib/config";
 import { formatGoogleSignInError, isExpoGo } from "@/lib/auth/google";
 import { tap } from "@/lib/haptics";
+import { sayUnlessConnectionDown } from "@/lib/network/connectionLine";
 import { alertDialog } from "@/ui/overlay/dialogs";
 
 export type LoginProvider = "apple" | "google" | "dev";
@@ -32,6 +33,13 @@ const DEVICE_ERROR_KEYS: Record<string, string> = {
   play_services_missing: "login.error_play_services",
   apple_unavailable_device: "login.error_apple_unavailable_device",
 };
+
+/** A failed sign-in said; one that got no answer with the connection down is left to the
+ * screen's connection line, which already says so. */
+function sayFailure(error: unknown, message: string, show: (message: string) => void): void {
+  if (isSignInUnreachable(error)) sayUnlessConnectionDown(() => show(message));
+  else show(message);
+}
 
 export function useLoginActions() {
   const { signInWithApple, signInWithGoogle, signInWithDev } = useAuth();
@@ -81,7 +89,7 @@ export function useLoginActions() {
       await signInWithApple();
     } catch (error) {
       const message = signInErrorMessage(error, "apple");
-      if (message) showSignInError(message);
+      if (message) sayFailure(error, message, showSignInError);
     } finally {
       busyRef.current = false;
       setBusyProvider(null);
@@ -112,7 +120,7 @@ export function useLoginActions() {
       await signInWithGoogle();
     } catch (error) {
       const message = signInErrorMessage(error, "google");
-      if (message) showSignInError(message);
+      if (message) sayFailure(error, message, showSignInError);
     } finally {
       busyRef.current = false;
       setBusyProvider(null);
@@ -127,7 +135,7 @@ export function useLoginActions() {
     try {
       await signInWithDev();
     } catch (error) {
-      showSignInError(t(error instanceof SignInRefusedError ? error.key : SIGN_IN_GENERIC_KEY));
+      sayFailure(error, t(error instanceof SignInRefusedError ? error.key : SIGN_IN_GENERIC_KEY), showSignInError);
     } finally {
       busyRef.current = false;
       setBusyProvider(null);

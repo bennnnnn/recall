@@ -1,11 +1,11 @@
 /**
- * Soft offline-send feedback: keep the draft, avoid a blocking Alert (no
- * outbox/queue yet). Callers show a toast via `showToast`.
+ * A send the connection stopped: the draft stays, a haptic says no, and `onBlocked` checks the
+ * connection (no popup: the composer's connection line says why, `useOfflineRetry`).
  */
 export function notifyOfflineSendBlocked(options: {
   warn: () => void;
-  showToast?: () => void;
+  onBlocked?: () => void;
 }): void {
   options.warn();
-  options.showToast?.();
+  options.onBlocked?.();
 }

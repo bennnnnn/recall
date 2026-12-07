@@ -35,6 +35,7 @@ import {
 } from "@/features/speech/model/liveTalkLogic";
 import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import type { RealtimeVoiceEvent, RealtimeVoiceSession } from "@/features/speech/model/realtimeVoice";
+import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { offerSettings } from "@/ui/overlay/dialogs";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
@@ -106,6 +107,8 @@ function showLiveTalkGate(
   }
   // The API client already sent the account to the consent step.
   if (gate === "consent") return;
+  // The composer's connection line already says the connection is down: no popup.
+  if (gate === "offline") return;
   if (gate === "mic_permission") {
     // The OS asks only once; after a denial only Settings can turn it on.
     void offerSettings("microphone");
@@ -351,14 +354,14 @@ export function useLiveTalk({
     setPhase("thinking");
     setVisible(true);
     /** Leaves the screen, saying why, unless the call was closed meanwhile. */
-    const leave = (gate: LiveTalkGate) => {
+    const leave = (gate: LiveTalkGate, error?: unknown) => {
       if (!liveTalkShouldAttachSession(gen, sessionGenRef.current)) return;
       // A call that never connected has no end chime, as before: a later close stays quiet.
       startCuedRef.current = false;
       visibleRef.current = false;
       setVisible(false);
       setPhase("idle");
-      alertForGate(gate);
+      sayUnlessOffline(error, () => alertForGate(gate)); // down: the composer's line says it
     };
     try {
       const voice = await loadRealtimeVoice().catch(() => null);
@@ -404,7 +407,7 @@ export function useLiveTalk({
       }, limitMs);
       setPhase("recording");
     } catch (error) {
-      leave(liveTalkErrorGate(error));
+      leave(liveTalkErrorGate(error), error);
     }
   }, [token, isOffline, chatId, alertForGate, ensureChatId, handleRealtimeEvent, feedback, t]);
 

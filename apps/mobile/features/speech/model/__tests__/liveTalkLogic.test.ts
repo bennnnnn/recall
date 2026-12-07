@@ -197,7 +197,6 @@ describe("liveTalkErrorGate", () => {
     ["saves_used", "chat.live_talk_saves_used"],
     ["connect_failed", "chat.live_talk_connect_failed"],
     ["off", "chat.live_talk_off"],
-    ["offline", "chat.offline_body"],
     ["unavailable", "chat.live_talk_unavailable_body"],
   ] as const)("words the %s gate", (gate, key) => {
     expect(liveTalkGateMessageKey(gate)).toBe(key);

@@ -3,6 +3,7 @@ import type { SharedValue } from "react-native-reanimated";
 
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
 import { useLatestRef } from "@/lib/latestRef";
+import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { createLiveTake, type LiveTake, type LiveTakeHost, type TakeLanding } from "@/features/speech/model/liveTake";
 import { dictationFailureKey, dictationNeedsPlan } from "@/features/speech/model/voiceRefusal";
@@ -13,14 +14,15 @@ type Say = {
   onPlanRequired?: () => void;
 };
 
-/** A refused or failed dictation: the plans for `not_in_plan`, else its message. */
+/** A refused or failed dictation: the plans for `not_in_plan`, else its message; one that got no
+ * answer with the connection down is left to the composer's connection line. */
 export function sayDictationFailure(error: unknown, { feedback, t, onPlanRequired }: Say): void {
   if (dictationNeedsPlan(error) && onPlanRequired) {
     onPlanRequired();
     return;
   }
   const failure = dictationFailureKey(error);
-  if (failure) reportRecoverableError(feedback, t(failure));
+  if (failure) sayUnlessOffline(error, () => reportRecoverableError(feedback, t(failure)));
 }
 
 /** What the composer mic's recorder gives the take (`useVoiceInput`), asked when the take needs it. */

@@ -99,6 +99,10 @@ jest.mock("@/lib/auth/pendingLogout", () => ({
   watchPendingLogouts: jest.fn(() => () => {}),
 }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
+// The sign-in screen's connection line reads the network; this flow runs online.
+jest.mock("@/contexts/NetworkContext", () => ({
+  useNetwork: () => ({ isOffline: false, status: "online", recheck: async () => "online" }),
+}));
 jest.mock("expo-linear-gradient", () => {
   const { View } = jest.requireActual("react-native");
   return { LinearGradient: View };

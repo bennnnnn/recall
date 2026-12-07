@@ -14,6 +14,7 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
 import { isServerId } from "@/lib/serverId";
+import { isServerUnreachable } from "@/lib/api/deadline";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
@@ -35,14 +36,15 @@ type Options = {
   t: (key: string) => string;
 };
 
-/** A page that could not be read: Sentry hears of it, and the view that asked, still open, says so. */
+/** A page that could not be read: Sentry hears of it, and the view that asked, still open, says so,
+ * unless it got no answer (the composer's connection line says that, as the caches' reads do). */
 function pageReadFailed(
   error: unknown, shown: boolean, { showActionBanner, t }: Pick<Options, "showActionBanner" | "t">, chatId: string,
 ) {
   // Deleted on another device: it goes, and the screen gives way to New chat.
   if (shown && forgetChatIfGone(chatId, error)) return;
   reportFailure("chat_page", error);
-  if (shown) showActionBanner(t("common.error"), "alert-circle");
+  if (shown && !isServerUnreachable(error)) showActionBanner(t("chat.load_failed"), "alert-circle");
 }
 
 /** The API's 422 for a page anchored on a message the chat no longer holds (a regenerate

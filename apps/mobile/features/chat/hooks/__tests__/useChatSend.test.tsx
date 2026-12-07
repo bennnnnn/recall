@@ -1618,7 +1618,7 @@ describe("useChatSend send steps", () => {
     const upload = sendUploadStore.get();
     expect(upload?.progress).toBe(0.42);
     const t = ((key: string, options?: object) => `${key} ${JSON.stringify(options)}`) as Translate;
-    expect(sendStatusLine("uploading", upload, t)).toBe('chat.uploading_percent {"percent":42}');
+    expect(sendStatusLine("uploading", upload, "online", t)).toBe('chat.uploading_percent {"percent":42}');
 
     await act(async () => {
       upload?.cancel();

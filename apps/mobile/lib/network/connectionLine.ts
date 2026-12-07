@@ -1,0 +1,49 @@
+import { isServerUnreachable } from "@/lib/api/deadline";
+import type { ConnectivityStatus } from "@/lib/network/probe";
+
+/**
+ * The quiet line a screen shows while the connection is down (the chat's composer, the login
+ * screen), and none online. It goes by itself when the connection comes back: a lost
+ * connection is never a popup (owner, 2026-12-07).
+ */
+export function connectionLineKey(status: ConnectivityStatus): string | undefined {
+  if (status === "no_internet") return "common.no_internet";
+  if (status === "api_unreachable") return "common.api_unreachable";
+  return undefined;
+}
+
+type ConnectionCheck = () => Promise<ConnectivityStatus>;
+
+let check: ConnectionCheck | null = null;
+
+/** `NetworkProvider` registers its check here, the one the connection line reads; the last mounted wins. */
+export function registerConnectionCheck(next: ConnectionCheck): () => void {
+  check = next;
+  return () => {
+    if (check === next) check = null;
+  };
+}
+
+/**
+ * Says a failure, unless the connection caused it. A request that got no answer checks the
+ * connection first (`sayUnlessConnectionDown`); any other failure is said at once.
+ */
+export function sayUnlessOffline(error: unknown, say: () => void): void {
+  if (isServerUnreachable(error)) sayUnlessConnectionDown(say);
+  else say();
+}
+
+/**
+ * A failure that got no answer: the connection is checked first. Found down, the screen's
+ * connection line says so and nothing pops up; found up (or no check mounted), it is said.
+ */
+export function sayUnlessConnectionDown(say: () => void): void {
+  const run = check;
+  if (!run) {
+    say();
+    return;
+  }
+  void run().then((status) => {
+    if (status === "online") say();
+  }, say);
+}

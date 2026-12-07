@@ -83,8 +83,14 @@ jest.mock("@/contexts/AuthContext", () => ({
   }),
 }));
 
+let mockConnection: "online" | "no_internet" | "api_unreachable" = "online";
+jest.mock("@/contexts/NetworkContext", () => ({
+  useNetwork: () => ({ isOffline: mockConnection !== "online", status: mockConnection, recheck: jest.fn() }),
+}));
+
 describe("LoginScreen", () => {
   beforeEach(() => {
+    mockConnection = "online";
     resolveApple = undefined;
     resolveGoogle = undefined;
     mockSignedIn = null;
@@ -104,6 +110,20 @@ describe("LoginScreen", () => {
     const order = JSON.stringify(toJSON());
     const at = (text: string) => order.indexOf(`"${text}"`);
     expect(at("login.apple")).toBeLessThan(at("Terms"));
+  });
+
+  // The owner, 2026-12-07: a lost connection is never a popup, a quiet line where you act.
+  it.each([
+    ["no_internet", "common.no_internet"],
+    ["api_unreachable", "common.api_unreachable"],
+  ] as const)("says quietly over the ways in that the connection is down (%s), and nothing online", async (down, key) => {
+    mockConnection = down;
+    const view = await render(<LoginScreen />);
+    expect(view.getByTestId("auth-scroll-footer")).toContainElement(view.getByTestId("connection-line"));
+    expect(view.getByTestId("connection-line")).toHaveTextContent(key);
+    mockConnection = "online";
+    await view.rerender(<LoginScreen />);
+    expect(view.queryByTestId("connection-line")).toBeNull();
   });
 
   it("pins the ways in and the agreement line under the hero, in indigo whatever the accent", async () => {

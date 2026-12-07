@@ -2,7 +2,8 @@ import { act, renderHook } from "@testing-library/react-native";
 import { Alert, Platform } from "react-native";
 
 import { AccountExistsError } from "@/features/auth/model/accountExists";
-import { SignInRefusedError } from "@/features/auth/model/signInRefusal";
+import { SignInRefusedError, signInUnreachable } from "@/features/auth/model/signInRefusal";
+import { registerConnectionCheck } from "@/lib/network/connectionLine";
 import { useLoginActions } from "@/features/auth/hooks/useLoginActions";
 import { formatAppleSignInError } from "@/lib/auth/apple";
 import {
@@ -232,4 +233,24 @@ it("preserves the Expo Go Google availability alert", async () => {
     "login.google_unavailable_body",
   );
   expect(mockGoogle).not.toHaveBeenCalled();
+});
+
+// The owner, 2026-12-07: a lost connection is never a popup; the login screen's line says it.
+it.each([
+  ["down", "no_internet", 0],
+  ["up", "online", 1],
+] as const)("with the connection %s (%s), a sign-in that got no answer is said %i time(s)", async (_, found, said) => {
+  const release = registerConnectionCheck(() => Promise.resolve(found));
+  try {
+    mockGoogle.mockRejectedValueOnce(signInUnreachable());
+    const { result } = await renderHook(useLoginActions);
+    await act(async () => {
+      await result.current.handleGoogle();
+      await Promise.resolve();
+    });
+    expect(mockFeedback.error).toHaveBeenCalledTimes(said);
+    if (said) expect(mockFeedback.error).toHaveBeenCalledWith("login.error_unreachable");
+  } finally {
+    release();
+  }
 });

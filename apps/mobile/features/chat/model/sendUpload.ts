@@ -9,6 +9,8 @@
  */
 import type { Translate } from "@/lib/i18n/translate";
 import { createValueStore } from "@/lib/listenerSet";
+import { connectionLineKey } from "@/lib/network/connectionLine";
+import type { ConnectivityStatus } from "@/lib/network/probe";
 
 export type SendUpload = {
   /** 0–1 once the phone knows the file's size, else null. */
@@ -31,10 +33,21 @@ export function hideSendUpload(): void {
   current.set(null);
 }
 
-/** The composer's status line while a send waits: its location, or how far its file has got. */
-export function sendStatusLine(phase: string, upload: SendUpload | null, t: Translate): string | undefined {
+/**
+ * The composer's status line: while a send waits, its location or how far its file has got;
+ * else, while the connection is down, the quiet line that says so, gone once it is back.
+ */
+export function sendStatusLine(
+  phase: string,
+  upload: SendUpload | null,
+  connection: ConnectivityStatus,
+  t: Translate,
+): string | undefined {
   if (phase === "locating") return t("chat.locating");
-  if (!upload) return undefined;
+  if (!upload) {
+    const offline = connectionLineKey(connection);
+    return offline ? t(offline) : undefined;
+  }
   if (upload.progress === null) return t("chat.uploading");
   return t("chat.uploading_percent", { percent: Math.floor(upload.progress * 100) });
 }

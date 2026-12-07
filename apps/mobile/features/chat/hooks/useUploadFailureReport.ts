@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { attachmentErrorMessage, isAttachmentFailure } from "@/features/attachments/model/attachmentErrors";
+import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import type { UpgradeSource } from "@/features/billing/components/UpgradeSheet";
 
 /** The chat's error for a send refused for the day's messages (`useChatErrorHandlers`). */
@@ -25,6 +26,7 @@ type Options = {
  *   (`useQuotaNudge`, `useRefusedDay`). It was a toast, with Send still on and no Upgrade.
  * - A full Library on Free: the server's own words offer more room with an upgrade, so the toast
  *   carries the plans' button beside deleting files, as the day's limits do.
+ * - No answer with the connection down: nothing pops up; the composer's connection line says so.
  * - Anything else: the upload's toast.
  */
 export function useUploadFailureReport({ isPaid, onChatError, openUpgrade }: Options) {
@@ -42,7 +44,7 @@ export function useUploadFailureReport({ isPaid, onChatError, openUpgrade }: Opt
         });
         return;
       }
-      feedback?.error(attachmentErrorMessage(error, t));
+      sayUnlessOffline(error, () => feedback?.error(attachmentErrorMessage(error, t)));
     },
     [isPaid, onChatError, openUpgrade, feedback, t],
   );

@@ -8,6 +8,7 @@ import { isGone } from "@/lib/api/gone";
 import { forgetGoneChat } from "@/features/chat/model/chatGone";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
+import { isServerUnreachable } from "@/lib/api/deadline";
 import { getCachedChat, getFetchedChat } from "@/features/chat/model/chatListCache";
 import {
   cachedChatPageFetchedAt,
@@ -212,7 +213,9 @@ async function readOpenedChat(
         options.startNewChat({ force: true });
       } else {
         reportFailure("chat_load", error);
-        options.showActionBanner(options.t("common.error"), "alert-circle");
+        // No answer is no popup: the failure asks for a connection check, whose line says it, and
+        // the chat is read again once the API answers (useChatPageReconnect).
+        if (!isServerUnreachable(error)) options.showActionBanner(options.t("chat.load_failed"), "alert-circle");
       }
     }
   } finally {
