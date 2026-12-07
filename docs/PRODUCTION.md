@@ -573,7 +573,26 @@ at the cheaper price; the take still lands whole at the stop, its last words a l
 - [ ] Register **both** Android release SHA-1s with Google Cloud, not only the EAS
       one: see [§6](#6-google-sign-in)
 - [ ] Release builds pass the config guard for API URL, EAS project ID, Google
-      client IDs, and the platform's RevenueCat SDK key
+      client IDs, and the platform's RevenueCat SDK key. A production build (or
+      production update) takes only the store's key, `appl_` for iOS and `goog_`
+      for Android: the Test Store's `test_` keys in the local `.env` are refused.
+- [ ] **Push notifications (owner).** Reminders and the engagement pushes go through
+      Expo's push service, which needs each store's credentials:
+  - **Android (FCM V1):** in the Firebase console, add a project (or use the Google
+    Cloud project `recall-500819`), add an Android app with package `com.raylem.app`,
+    and download its `google-services.json`. Upload it to EAS as a **file**
+    variable named `GOOGLE_SERVICES_JSON` (production and preview environments);
+    `app.config.ts` points `android.googleServicesFile` at it. Then create a
+    Firebase service account key (Project settings → Service accounts → Generate new
+    private key) and upload it with `eas credentials` → Android → production →
+    Google Service Account → "Push Notifications (FCM V1)". Without the file the
+    Expo push token cannot be fetched and no push reaches an Android phone, so the
+    config guard stops an Android release build on the EAS worker without it.
+  - **iOS (APNs):** `eas credentials` → iOS → production → Push Notifications: let EAS
+    create the APNs key (or upload one made under Certificates, Identifiers &
+    Profiles → Keys with Apple Push Notifications service).
+  - Leave Expo's "Enhanced push security" off: the API sends without an Expo access
+    token (`gateways/expo_push_gateway.py`).
 - [ ] Optional crash reporting: `EXPO_PUBLIC_SENTRY_DSN` turns on Sentry. A
       release build then uploads source maps and debug symbols, and Sentry's
       Xcode and Gradle steps fail the build at its end when that upload fails. So
@@ -1357,6 +1376,8 @@ var names.
    verification because of the logo.
 6. **Android OAuth clients** for the EAS upload key and the Play app-signing key (§6).
 7. **EAS:**
+   - push credentials: `GOOGLE_SERVICES_JSON` (file variable) and the FCM V1 key for
+     Android, the APNs key for iOS ([§5, Push notifications](#5-mobile-eas));
    - the production builds (iOS and Android);
    - `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` (`ubyte`) and
      `SENTRY_PROJECT` (`recall-mobile`) (§5);

@@ -86,6 +86,34 @@ function sentryPluginOptions(env) {
   return options;
 }
 
+/** The prefix of each store's RevenueCat SDK key. A production build or update holding any
+ * other key (the Test Store's `test_` keys in the local `.env`) would sell nothing in the
+ * stores; a preview build may use the Test Store. */
+const STORE_REVENUECAT_KEY_PREFIX = {
+  EXPO_PUBLIC_REVENUECAT_IOS_API_KEY: "appl_",
+  EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY: "goog_",
+};
+
+function nonStoreRevenueCatKeys(buildProfile, buildPlatform, env) {
+  if (buildProfile !== "production") return [];
+  const names = [];
+  if (buildPlatform !== "android") names.push("EXPO_PUBLIC_REVENUECAT_IOS_API_KEY");
+  if (buildPlatform !== "ios") names.push("EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY");
+  return names.filter((name) => {
+    const key = env[name]?.trim();
+    return key && !key.startsWith(STORE_REVENUECAT_KEY_PREFIX[name]);
+  });
+}
+
+/** Android push needs Firebase: without `google-services.json` the Expo push token cannot
+ * be fetched and no reminder or push reaches an Android phone. EAS gives the file to the
+ * build as the file variable GOOGLE_SERVICES_JSON (its path). Checked on the EAS worker
+ * only, as the Sentry upload is: the CLI resolves this config without Secret variables. */
+function missingAndroidPushConfig(buildPlatform, env) {
+  if (buildPlatform === "ios" || !env.EAS_BUILD?.trim()) return [];
+  return env.GOOGLE_SERVICES_JSON?.trim() ? [] : ["GOOGLE_SERVICES_JSON"];
+}
+
 function requireReleaseBuildSecrets(buildProfile, buildPlatform, env) {
   if (buildProfile !== "production" && buildProfile !== "preview") return;
 
@@ -108,6 +136,7 @@ function requireReleaseBuildSecrets(buildProfile, buildPlatform, env) {
   }
 
   const missing = required.filter(([, value]) => !value?.trim()).map(([key]) => key);
+  missing.push(...missingAndroidPushConfig(buildPlatform, env));
   const missingSentry = missingSentryUploadSecrets(env);
   if (missing.length > 0 || missingSentry.length > 0) {
     const sentryHint =
@@ -119,9 +148,22 @@ function requireReleaseBuildSecrets(buildProfile, buildPlatform, env) {
       `Missing EAS secrets for ${buildProfile} ${buildPlatform || "release"} build: ${[...missing, ...missingSentry].join(", ")}${sentryHint}`,
     );
   }
+  const testKeys = nonStoreRevenueCatKeys(buildProfile, buildPlatform, env);
+  if (testKeys.length > 0) {
+    throw new Error(
+      `${testKeys.join(", ")} must be the store's RevenueCat SDK key (appl_ for iOS, goog_ for Android) in a production build, not a Test Store key`,
+    );
+  }
+}
+
+/** Android's Firebase config for push (`google-services.json`): the EAS file variable's
+ * path on an EAS build; none on a local build, which then has no Android push token. */
+function googleServicesFile(env) {
+  return env.GOOGLE_SERVICES_JSON?.trim() || undefined;
 }
 
 module.exports = {
+  googleServicesFile,
   includeDevClientPlugin,
   releaseProfile,
   updatesUrl,

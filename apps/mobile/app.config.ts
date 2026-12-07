@@ -3,6 +3,7 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 import appJson from "./app.json";
 import nativeStrings from "./native-locales/en.json";
 import {
+  googleServicesFile,
   includeDevClientPlugin,
   releaseProfile,
   requireReleaseBuildSecrets,
@@ -163,6 +164,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     android: {
       ...base.android,
+      // Firebase for Android push (docs/PRODUCTION.md, Push notifications).
+      ...(googleServicesFile(process.env)
+        ? { googleServicesFile: googleServicesFile(process.env) }
+        : {}),
       intentFilters: [
         ...(base.android?.intentFilters ?? []),
         ...(shareHost ? [shareLinkIntentFilter(shareHost)] : []),
