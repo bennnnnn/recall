@@ -149,20 +149,30 @@ export function FeatureShowcase({ index, onIndexChange, autoplay }: Props) {
           </View>
         ))}
       </ScrollView>
-      <View style={s.dots}>
-        {SLIDES.map(({ key, titleKey }, slide) => (
-          <Pressable
-            key={key}
-            onPress={() => onIndexChange(slide)}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={t(titleKey)}
-            accessibilityState={{ selected: slide === index }}
-          >
-            <View style={[s.dot, slide === index && s.dotActive]} />
-          </Pressable>
-        ))}
-      </View>
+      <PageDots index={index} onIndexChange={onIndexChange} />
+    </View>
+  );
+}
+
+/** One dot per slide, the shown one long; a tap on one turns to its slide. */
+function PageDots({ index, onIndexChange }: Pick<Props, "index" | "onIndexChange">) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const s = useMemo(() => makeStyles(theme), [theme]);
+  return (
+    <View style={s.dots}>
+      {SLIDES.map(({ key, titleKey }, slide) => (
+        <Pressable
+          key={key}
+          onPress={() => onIndexChange(slide)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={t(titleKey)}
+          accessibilityState={{ selected: slide === index }}
+        >
+          <View style={[s.dot, slide === index && s.dotActive]} />
+        </Pressable>
+      ))}
     </View>
   );
 }

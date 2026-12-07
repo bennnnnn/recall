@@ -3,6 +3,7 @@ import { AccessibilityInfo, AppState } from "react-native";
 
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
+import { reportFailure } from "@/lib/sentry";
 import { useReduceMotionSetting } from "@/lib/theme/motion";
 
 /** How long a slide stays before the next turns in: its scene has played by then. */
@@ -49,7 +50,10 @@ function useScreenReader(): boolean | null {
     const update = (enabled: boolean) => {
       if (mounted) setOn(enabled);
     };
-    void AccessibilityInfo.isScreenReaderEnabled().then(update, () => update(false));
+    // Unknown stays unknown: a screen reader may be on, so the slides do not move.
+    void AccessibilityInfo.isScreenReaderEnabled().then(update, (error: unknown) => {
+      reportFailure("screen_reader_setting", error);
+    });
     const sub = AccessibilityInfo.addEventListener("screenReaderChanged", update);
     return () => {
       mounted = false;
