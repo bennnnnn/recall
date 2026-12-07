@@ -3,7 +3,8 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 import appJson from "./app.json";
 import nativeStrings from "./native-locales/en.json";
 import {
-  googleServicesFile,
+  GOOGLE_SERVICES_FILE,
+  googleServicesFileCommitted,
   includeDevClientPlugin,
   releaseProfile,
   requireReleaseBuildSecrets,
@@ -99,10 +100,13 @@ function shareLinkIntentFilter(host: string): NonNullable<NonNullable<ExpoConfig
 export default ({ config }: ConfigContext): ExpoConfig => {
   const base = appJson.expo as ExpoConfig;
   const buildProfile = releaseProfile(process.env);
+  // Android push's Firebase config, committed beside this file (docs/PRODUCTION.md §5).
+  const hasGoogleServicesFile = googleServicesFileCommitted();
   requireReleaseBuildSecrets(
     buildProfile,
     process.env.EAS_BUILD_PLATFORM ?? "",
     process.env,
+    hasGoogleServicesFile,
   );
   const includeDevClient = includeDevClientPlugin(buildProfile);
   const simulator = simulatorWithoutAppleSignIn(buildProfile, process.env);
@@ -164,10 +168,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     android: {
       ...base.android,
-      // Firebase for Android push (docs/PRODUCTION.md, Push notifications).
-      ...(googleServicesFile(process.env)
-        ? { googleServicesFile: googleServicesFile(process.env) }
-        : {}),
+      // Firebase for Android push (docs/PRODUCTION.md §5, Push notifications).
+      ...(hasGoogleServicesFile ? { googleServicesFile: GOOGLE_SERVICES_FILE } : {}),
       intentFilters: [
         ...(base.android?.intentFilters ?? []),
         ...(shareHost ? [shareLinkIntentFilter(shareHost)] : []),

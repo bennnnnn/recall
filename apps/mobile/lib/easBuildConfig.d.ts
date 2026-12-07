@@ -31,8 +31,11 @@ export function requireReleaseBuildSecrets(
   buildProfile: string,
   buildPlatform: string,
   env: BuildEnvironment,
+  hasGoogleServicesFile?: boolean,
 ): void;
 
-/** Android's Firebase config for push: the EAS file variable GOOGLE_SERVICES_JSON's path,
- * or undefined off EAS. */
-export function googleServicesFile(env: BuildEnvironment): string | undefined;
+/** Android's Firebase config for push, relative to apps/mobile; committed. */
+export const GOOGLE_SERVICES_FILE: string;
+
+/** Whether apps/mobile/google-services.json exists. */
+export function googleServicesFileCommitted(): boolean;

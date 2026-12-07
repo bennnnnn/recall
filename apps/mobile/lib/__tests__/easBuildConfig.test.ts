@@ -1,5 +1,5 @@
 import {
-  googleServicesFile,
+  GOOGLE_SERVICES_FILE,
   includeDevClientPlugin,
   releaseProfile,
   requirePublicApiUrlForReleaseBuild,
@@ -123,26 +123,22 @@ describe("easBuildConfig", () => {
     expect(() => requireReleaseBuildSecrets("preview", "ios", testKeys)).not.toThrow();
   });
 
-  it("requires the Android push config on an EAS Android release build", () => {
+  it("requires the committed google-services.json on an EAS Android release build", () => {
     const onEas = { ...completeEnv, EAS_BUILD: "true" };
-    expect(() => requireReleaseBuildSecrets("production", "android", onEas)).toThrow(
-      /Missing EAS secrets for production android build: GOOGLE_SERVICES_JSON/,
+    expect(() => requireReleaseBuildSecrets("production", "android", onEas, false)).toThrow(
+      /Missing EAS secrets for production android build: google-services\.json\. Android push needs google-services\.json: download it from the Firebase console .* commit it at apps\/mobile\/google-services\.json/,
     );
+    expect(() => requireReleaseBuildSecrets("preview", "", onEas)).toThrow(/google-services\.json/);
+    expect(() => requireReleaseBuildSecrets("preview", "android", onEas, true)).not.toThrow();
+    // iOS needs no Firebase; a laptop or CI resolving the config is never stopped.
+    expect(() => requireReleaseBuildSecrets("production", "ios", onEas, false)).not.toThrow();
     expect(() =>
-      requireReleaseBuildSecrets("preview", "android", {
-        ...onEas,
-        GOOGLE_SERVICES_JSON: "/build/google-services.json",
-      }),
+      requireReleaseBuildSecrets("production", "android", completeEnv, false),
     ).not.toThrow();
-    // iOS needs no Firebase; eas-cli resolves the config locally without file variables.
-    expect(() => requireReleaseBuildSecrets("production", "ios", onEas)).not.toThrow();
-    expect(() => requireReleaseBuildSecrets("production", "android", completeEnv)).not.toThrow();
   });
 
-  it("points Android at google-services.json only when EAS gives the file", () => {
-    expect(googleServicesFile({ GOOGLE_SERVICES_JSON: " /build/gs.json " })).toBe("/build/gs.json");
-    expect(googleServicesFile({ GOOGLE_SERVICES_JSON: "" })).toBeUndefined();
-    expect(googleServicesFile({})).toBeUndefined();
+  it("keeps Android's Firebase config at one committed path", () => {
+    expect(GOOGLE_SERVICES_FILE).toBe("./google-services.json");
   });
 
   const sentryUpload = {

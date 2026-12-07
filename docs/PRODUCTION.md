@@ -580,17 +580,18 @@ at the cheaper price; the take still lands whole at the stop, its last words a l
       Expo's push service, which needs each store's credentials:
   - **Android (FCM V1):** in the Firebase console, add a project (or use the Google
     Cloud project `recall-500819`), add an Android app with package `com.raylem.app`,
-    and download its `google-services.json`. Upload it to EAS as a **file**
-    variable named `GOOGLE_SERVICES_JSON`, visibility **Sensitive**, not Secret
-    (production and preview environments): the native fingerprint hashes the file, and
-    an update resolves the config without Secret variables, so a Secret one would fail
-    every Android update's gate ([OTA updates](#over-the-air-updates-eas-update));
-    `app.config.ts` points `android.googleServicesFile` at it. Then create a
+    and download its `google-services.json`. Commit it at
+    `apps/mobile/google-services.json`: it is no secret (it ships inside the APK), and
+    one committed copy is what `eas build`, `eas update` and the update workflow's
+    fingerprint check all read, so the build's native fingerprint and the update's agree
+    ([OTA updates](#over-the-air-updates-eas-update)). `app.config.ts` points
+    `android.googleServicesFile` at it when it is there. Then create a
     Firebase service account key (Project settings → Service accounts → Generate new
     private key) and upload it with `eas credentials` → Android → production →
     Google Service Account → "Push Notifications (FCM V1)". Without the file the
     Expo push token cannot be fetched and no push reaches an Android phone, so the
-    config guard stops an Android release build on the EAS worker without it.
+    config guard stops an Android release build on the EAS worker while the file is not
+    committed.
   - **iOS (APNs):** `eas credentials` → iOS → production → Push Notifications: let EAS
     create the APNs key (or upload one made under Certificates, Identifiers &
     Profiles → Keys with Apple Push Notifications service).
@@ -917,8 +918,9 @@ background, and runs the new code from the next launch.
     `eas fingerprint:compare --build-id <id>` shows what changed.
   - The fingerprint comes from the config `app.config.ts` resolves, so the
     values it reads must be the same for the build and the update: keep
-    `SENTRY_ORG`, `SENTRY_PROJECT`, `GOOGLE_SERVICES_JSON` (the fingerprint hashes the
-    file's contents) and every `EXPO_PUBLIC_*` value **Plain text** or **Sensitive** in EAS. A **Secret** one is missing when the
+    `SENTRY_ORG`, `SENTRY_PROJECT` and every `EXPO_PUBLIC_*` value **Plain
+    text** or **Sensitive** in EAS. Files the config names are committed for the same
+    reason (`google-services.json`: the fingerprint hashes its contents). A **Secret** one is missing when the
     update resolves the config, the fingerprints differ and the gate fails.
   - No `version` bump is needed for updates. Bump `version` for a store
     release as usual; it does not decide which builds take an update.
@@ -1379,8 +1381,8 @@ var names.
    verification because of the logo.
 6. **Android OAuth clients** for the EAS upload key and the Play app-signing key (§6).
 7. **EAS:**
-   - push credentials: `GOOGLE_SERVICES_JSON` (file variable) and the FCM V1 key for
-     Android, the APNs key for iOS ([§5, Push notifications](#5-mobile-eas));
+   - push credentials: commit `apps/mobile/google-services.json` and upload the FCM V1
+     key for Android, the APNs key for iOS ([§5, Push notifications](#5-mobile-eas));
    - the production builds (iOS and Android);
    - `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` (`ubyte`) and
      `SENTRY_PROJECT` (`recall-mobile`) (§5);

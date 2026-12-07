@@ -1,5 +1,9 @@
 /** EAS build profile helpers. CJS so Expo's isolated app.config compile can require it. */
 
+/* global __dirname -- CommonJS, required by app.config.ts at build time */
+const fs = require("fs");
+const path = require("path");
+
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
 function includeDevClientPlugin(buildProfile) {
@@ -105,17 +109,28 @@ function nonStoreRevenueCatKeys(buildProfile, buildPlatform, env) {
   });
 }
 
-/** Android push needs Firebase: without `google-services.json` the Expo push token cannot
- * be fetched and no reminder or push reaches an Android phone. EAS gives the file to the
- * build as the file variable GOOGLE_SERVICES_JSON (its path; Sensitive, since the native
- * fingerprint hashes the file). Checked on the EAS worker only, as the Sentry upload is:
- * `eas build` resolves this config on a laptop before any file variable exists there. */
-function missingAndroidPushConfig(buildPlatform, env) {
-  if (buildPlatform === "ios" || !env.EAS_BUILD?.trim()) return [];
-  return env.GOOGLE_SERVICES_JSON?.trim() ? [] : ["GOOGLE_SERVICES_JSON"];
+/** Where Android's Firebase config for push lives, relative to apps/mobile. Committed: it is
+ * no secret (it ships inside the APK), and a committed file is the one copy `eas build`,
+ * `eas update` and the update workflow's fingerprint check all read, so their native
+ * fingerprints agree. */
+const GOOGLE_SERVICES_FILE = "./google-services.json";
+
+/** Whether apps/mobile/google-services.json is there (this file is apps/mobile/lib/). */
+function googleServicesFileCommitted() {
+  return fs.existsSync(path.join(__dirname, "..", GOOGLE_SERVICES_FILE));
 }
 
-function requireReleaseBuildSecrets(buildProfile, buildPlatform, env) {
+/** Android push needs Firebase: without `google-services.json` the Expo push token cannot
+ * be fetched and no reminder or push reaches an Android phone. Checked on the EAS worker
+ * only, as the Sentry upload is, so a laptop or CI resolving the config is never stopped. */
+function missingAndroidPushConfig(buildPlatform, env, hasGoogleServicesFile) {
+  if (buildPlatform === "ios" || !env.EAS_BUILD?.trim()) return [];
+  return hasGoogleServicesFile ? [] : ["google-services.json"];
+}
+
+/** `hasGoogleServicesFile`: whether apps/mobile/google-services.json exists (app.config.ts
+ * looks; tests pass it). */
+function requireReleaseBuildSecrets(buildProfile, buildPlatform, env, hasGoogleServicesFile = false) {
   if (buildProfile !== "production" && buildProfile !== "preview") return;
 
   requirePublicApiUrlForReleaseBuild(buildProfile, env.EXPO_PUBLIC_API_URL);
@@ -137,16 +152,20 @@ function requireReleaseBuildSecrets(buildProfile, buildPlatform, env) {
   }
 
   const missing = required.filter(([, value]) => !value?.trim()).map(([key]) => key);
-  missing.push(...missingAndroidPushConfig(buildPlatform, env));
+  missing.push(...missingAndroidPushConfig(buildPlatform, env, hasGoogleServicesFile));
   const missingSentry = missingSentryUploadSecrets(env);
   if (missing.length > 0 || missingSentry.length > 0) {
+    const pushHint = missing.includes("google-services.json")
+      ? ". Android push needs google-services.json: download it from the Firebase console" +
+        " (the Android app com.raylem.app) and commit it at apps/mobile/google-services.json"
+      : "";
     const sentryHint =
       missingSentry.length > 0
         ? ". EXPO_PUBLIC_SENTRY_DSN is set, so the build uploads source maps to Sentry;" +
           " set the Sentry values or SENTRY_DISABLE_AUTO_UPLOAD=true"
         : "";
     throw new Error(
-      `Missing EAS secrets for ${buildProfile} ${buildPlatform || "release"} build: ${[...missing, ...missingSentry].join(", ")}${sentryHint}`,
+      `Missing EAS secrets for ${buildProfile} ${buildPlatform || "release"} build: ${[...missing, ...missingSentry].join(", ")}${pushHint}${sentryHint}`,
     );
   }
   const testKeys = nonStoreRevenueCatKeys(buildProfile, buildPlatform, env);
@@ -157,14 +176,9 @@ function requireReleaseBuildSecrets(buildProfile, buildPlatform, env) {
   }
 }
 
-/** Android's Firebase config for push (`google-services.json`): the EAS file variable's
- * path on an EAS build; none on a local build, which then has no Android push token. */
-function googleServicesFile(env) {
-  return env.GOOGLE_SERVICES_JSON?.trim() || undefined;
-}
-
 module.exports = {
-  googleServicesFile,
+  GOOGLE_SERVICES_FILE,
+  googleServicesFileCommitted,
   includeDevClientPlugin,
   releaseProfile,
   updatesUrl,
