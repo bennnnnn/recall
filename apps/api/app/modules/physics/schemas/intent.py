@@ -72,6 +72,9 @@ class PhysicsIntent(BaseModel):
     asked: tuple[str, ...] = Field(default=(), max_length=4)
     # "in kWh": the unit the answer is shown in, as the question spelled it.
     asked_unit: str | None = Field(default=None, max_length=32)
+    # A constant's value as the question states it ("h = 6.63e-34"), by the name a law's
+    # expression uses ("h_planck"): the law is worked with it (``expression.stated_constants``).
+    stated_constants: dict[str, float] = Field(default_factory=dict, max_length=8)
 
     @model_validator(mode="after")
     def coherent_requested_ops(self) -> PhysicsIntent:

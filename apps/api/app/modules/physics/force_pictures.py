@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass
 
 from app.modules.physics.extractors.cues import NO_FRICTION_RE
+from app.modules.physics.force_joined import joined_blocks
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
 from app.modules.physics.schemas import (
     SimulationAngle,
@@ -170,6 +171,8 @@ class ForcePicture:
 
     spec: SimulationBlockSpec
     shows: str
+    # More diagrams of the same situation, each body on its own (``force_joined``).
+    also: tuple[SimulationBlockSpec, ...] = ()
 
 
 def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
@@ -187,6 +190,15 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
     # mass" an Atwood machine is asked for. One body asked for in several diagrams is not.
     if rig is not None and (not several or len(rig[0].bodies) > 1):
         return ForcePicture(*rig)
+    # Two blocks joined by a rope on a floor, which ``_TOO_MANY`` below refuses as two
+    # bodies; they rub against it unless it is smooth (``rubs`` below). ``joined_blocks``
+    # refuses ``_TOO_MANY``'s other setups itself (a spring, a pulley, a second rope).
+    if rig is None:
+        rough = friction or _NO_FRICTION.search(text) is None
+        joined = joined_blocks(text, rough, hanging=_HANGING.search(text) is not None)
+        if joined is not None:
+            (first, *rest), shows = joined
+            return ForcePicture(first, shows, tuple(rest))
     if several or rig is not None or _TOO_MANY.search(text) is not None:
         return None
     # At rest, or sliding at a constant velocity with nothing driving it: a lone friction
@@ -457,5 +469,6 @@ def force_picture_block(text: str) -> VerifiedPhysicsBlock | None:
         text=_picture_note(picture.shows),
         subject="physics",
         canonical_fence=picture.spec.model_dump(),
+        canonical_fences=[spec.model_dump() for spec in picture.also],
         allow_direct=False,
     )

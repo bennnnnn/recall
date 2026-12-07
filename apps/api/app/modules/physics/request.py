@@ -9,8 +9,10 @@ No equations are solved here.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from functools import wraps
+from typing import TYPE_CHECKING, Any
 
 from app.modules.physics.extractors.launch_direction import TWO_WAYS, moving_sense
 from app.modules.physics.extractors.momentum import _COLLISION_SUBJECT_RE, _TWO_DIMENSIONAL_RE
@@ -537,6 +539,28 @@ def _selection_uses_gravity(spec: FormulaSpec, params: dict[str, float]) -> bool
     return True
 
 
+def _taking_stated_constants(
+    complete: Callable[..., PhysicsIntent | None],
+) -> Callable[..., PhysicsIntent | None]:
+    """A completed intent carries the constants its question states ("h = 6.63e-34"), which
+    its solve works with (``expression.stated_constants``)."""
+
+    @wraps(complete)
+    def completed(
+        intent: PhysicsIntent, request: PhysicsRequest, **options: Any
+    ) -> PhysicsIntent | None:
+        from app.modules.physics.expression import stated_constants
+
+        found = complete(intent, request, **options)
+        stated = stated_constants(request.text)
+        if found is None or not stated:
+            return found
+        return found.model_copy(update={"stated_constants": stated})
+
+    return completed
+
+
+@_taking_stated_constants
 def complete_physics_intent(
     intent: PhysicsIntent,
     request: PhysicsRequest,

@@ -22,13 +22,17 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field, replace
+from operator import attrgetter
 
 from app.modules.chat.prose_arithmetic import statement_spans
+from app.modules.chat.worked.either_pi import slips_on_both
+from app.modules.chat.worked.question_values import question_decimals
 from app.modules.chat.worked.statement_sides import names_a_value as names_a_value
 
 # statement_parts is re-exported: the chain reader takes it with NAME and OPERATOR.
 from app.modules.chat.worked.statement_sides import statement_parts as statement_parts
 from app.modules.chat.worked.statement_sides import top_relations
+from app.modules.chat.worked.step_units import converts_unit
 from app.modules.chat.worked.tex_arithmetic import (
     UNIT_GROUP,
     evaluate,
@@ -44,12 +48,6 @@ from app.modules.chat.worked.working_systems import unheld_equations
 from app.modules.chat.worked.working_units import conversions
 from app.services.part.answer_cards import ANSWER_BOLD
 
-# A result in a prefixed unit the working did not use (7200 m = 7.2 km, 4.52e6 J = 4.5 MJ)
-# is a conversion, not arithmetic to check.
-_PREFIXED_UNIT = re.compile(r"\\(?:text|mathrm)\s*\{\s*([kMGmµμnpc][A-Za-z]+)")
-# Units that only start with a prefix's letter: "4 g / 2.016 g/mol = 1.984 mol" is a division,
-# never a step to millis.
-_NOT_PREFIXED = frozenset({"mol", "min", "mph", "mmHg", "cal", "cd", "mi", "mile", "miles"})
 OPERATOR = re.compile(r"[-+*/]|sqrt|abs|pi|sind|cosd|tand|rsin|rcos|rtan|ln|lg|lbin|exp|euler")
 # Models round as they go: a step within 1% of its value is not called a slip.
 _RELATIVE_SLACK = 0.01
@@ -78,38 +76,7 @@ class WrongStep:
     name: str = ""
 
 
-def _converts_unit(left_tex: str, right_tex: str) -> bool:
-    """The result is in a prefixed unit the working never wrote, or in another unit of a
-    measure the working wrote in: "π rad = 180°", "4.8e-19 J = 3 eV" (review, #2520)."""
-    left_units = set(_PREFIXED_UNIT.findall(left_tex))
-    prefixed = (unit for unit in _PREFIXED_UNIT.findall(right_tex) if unit not in _NOT_PREFIXED)
-    if any(unit not in left_units for unit in prefixed):
-        return True
-    left_kinds, right_kinds = _unit_kinds(left_tex), _unit_kinds(right_tex)
-    return any(
-        kind in left_kinds and left_kinds[kind] != units for kind, units in right_kinds.items()
-    )
-
-
-# Units of one measure a working converts between, by the measure.
-_KINDS: dict[str, frozenset[str]] = {
-    "angle": frozenset({"rad", "deg", "°", "\\circ", "degrees", "radians"}),
-    "energy": frozenset({"J", "kJ", "MJ", "GJ", "eV", "keV", "MeV", "cal", "kcal", "Wh", "kWh"}),
-    "time": frozenset({"s", "ms", "min", "hr", "h", "minutes", "hours", "seconds"}),
-    "length": frozenset({"m", "cm", "mm", "km", "nm", "ft", "in", "mi"}),
-}
-_UNIT_TOKEN = re.compile(r"\\(?:text|mathrm)\s*\{([^{}]*)\}|(°|\\circ)")
-
-
-def _unit_kinds(tex: str) -> dict[str, frozenset[str]]:
-    """The units a side writes, by the measure each is of."""
-    found: dict[str, set[str]] = {}
-    for match in _UNIT_TOKEN.finditer(tex):
-        unit = (match.group(1) or match.group(2) or "").strip()
-        for kind, units in _KINDS.items():
-            if unit in units:
-                found.setdefault(kind, set()).add(unit)
-    return {kind: frozenset(units) for kind, units in found.items()}
+_STEP_KEY = attrgetter("left", "shown")  # a step as written, whatever π makes its value
 
 
 # "≈ 4.5 MJ" after 4.52e6 J with the unit outside the maths: a prefix step, not a slip.
@@ -182,8 +149,8 @@ class _Memory:
     results: set[str] = field(default_factory=set)
     # Results written as their exact value ("686/4 = 171.5"): no rounding to stand for.
     exact: set[str] = field(default_factory=set)
-    # Where a given is written: the question, and the givens the working stated so far.
-    question: str = ""
+    # Where a given is written: the question's decimals, and the givens the working stated.
+    question: frozenset[str] = frozenset()
     givens: set[str] = field(default_factory=set)
 
     def stands_for_a_range(self, number: str) -> bool:
@@ -198,7 +165,7 @@ class _Memory:
         return key in self.results or key in self.rounded or not given
 
     def givens_and_question(self) -> set[str]:
-        return self.givens | set(_DECIMAL_NUMBER.findall(self.question))
+        return self.givens | self.question
 
     def note_givens(self, parts: list[str]) -> None:
         """A statement's givens: "m = 3.2 kg", and each coefficient of an equation ("4.9" of
@@ -227,8 +194,7 @@ class _Memory:
                 self.rounded[_key(plain)] = value
 
 
-# A decimal as the question writes it, and one written before a letter in maths ("4.9t").
-_DECIMAL_NUMBER = re.compile(r"(?<![\d.])\d+\.\d+(?![\d])")
+# A decimal written before a letter in maths ("4.9t").
 _COEFFICIENT = re.compile(r"(?<![\d.])(\d+\.\d+)\s*(?=[A-Za-z])")
 # A unit after a given's number: "\\ \\text{m/s}^2", "\\,\\mathrm{kg}".
 _UNIT_TAIL = re.compile(r"(?:\\[,; ]|\s)*\\(?:text|mathrm)\s*\{[^{}]*\}(?:\^\{?-?\d\}?)?\s*$")
@@ -272,9 +238,13 @@ def _note_rounded(left_tex: str, left: str | None, right: str | None, memory: _M
 
 def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
     """The steps in ``reply`` whose arithmetic does not hold, in reading order; a number of
-    the ``question`` is a given, exact as written."""
+    the ``question`` is a given, exact as written, and π its own π too (``either_pi``)."""
+    return slips_on_both(lambda: _wrong_steps(reply, question), question, _STEP_KEY)
+
+
+def _wrong_steps(reply: str, question: str) -> list[WrongStep]:
     found: list[WrongStep] = []
-    memory = _Memory(question=question)
+    memory = _Memory(question=frozenset(question_decimals(question)))
     # 0.8660 written for cos 30° is cos 30° (``working_exact``): a line right on it is right.
     memory.rounded.update(standard_values(reply, question))
     last = ""
@@ -415,7 +385,7 @@ def slip(
     memory = memory or _Memory(rounded=rounded)
     shown = shown_number(right, coarse=approximate)
     # Arithmetic only: "7200 m = 7.2 km" restates a value in another unit.
-    if shown is not None and _converts_unit(left_tex, right_tex):
+    if shown is not None and converts_unit(left_tex, right_tex):
         return None
     if shown is None:
         return _between_forms(left_tex, right_tex, left, right, approximate, memory)

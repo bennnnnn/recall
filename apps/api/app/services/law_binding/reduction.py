@@ -24,7 +24,7 @@ from __future__ import annotations
 import ast
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -115,11 +115,19 @@ class _Reading:
 class _Parser:
     """Reads a substituted side, numbers only; with ``names``, a law's side in its symbols."""
 
-    def __init__(self, tex: str, reading: _Reading, *, names: bool = False) -> None:
+    def __init__(
+        self,
+        tex: str,
+        reading: _Reading,
+        *,
+        names: bool = False,
+        exact: Mapping[float, float] | None = None,
+    ) -> None:
         self.tex = tex
         self.at = 0
         self.reading = reading
         self.names = names
+        self.exact = exact or {}
 
     # Tokens -------------------------------------------------------------------------
 
@@ -305,6 +313,9 @@ class _Parser:
             self.at = degree.end()
             self.reading.spellings.setdefault(value, digits)
             return self.reading.angle(math.radians(value))
+        # A given written rounded ("19.4444" for 70 km/h) is worked at its own value, shown as
+        # written: the rows after it never carry its rounding (``reduce_substitution``).
+        value = self.exact.get(value, value)
         self.reading.spellings.setdefault(value, spelled)
         return ast.Constant(value=value)
 
@@ -447,6 +458,7 @@ def reduce_substitution(
     substituted: str,
     number: Callable[[float], str],
     units: LeafUnits | None = None,
+    exact: Mapping[float, float] | None = None,
 ) -> Reduction | None:
     """``\\frac{27.7778 - 0}{8}`` → rows ``a = \\frac{27.7778}{8}`` and the value 3.47222.
 
@@ -454,12 +466,16 @@ def reduce_substitution(
     there as the solver verified it. ``number`` prints a worked value. With ``units``,
     each number carries the unit of the symbol it stands for in the law (``label``), and
     each worked number the unit it reduces to; a row they do not fit stays bare.
+    ``exact``: a number as written, rounded, and the value it stands for. It is shown as
+    written and worked at its value: 300000 / (19.4444 + 22.2222) worked from 70 km/h and
+    80 km/h is 41.6667 and then 7200, never the 41.6666 and 7200.01 of the rounded
+    spellings (STEM round, 2026-12-06).
     """
     try:
-        plain = _reduced(symbol, substituted, number, None)
+        plain = _reduced(symbol, substituted, number, None, exact=exact)
         if plain is None or units is None:
             return plain
-        labelled = _reduced(symbol, substituted, number, units, plain.value)
+        labelled = _reduced(symbol, substituted, number, units, plain.value, exact=exact)
     except (_Unreadable, ValueError, TypeError, ZeroDivisionError, OverflowError, KeyError):
         return None
     return labelled or plain
@@ -478,9 +494,11 @@ def _reduced(
     number: Callable[[float], str],
     units: LeafUnits | None,
     value: float | None = None,
+    *,
+    exact: Mapping[float, float] | None = None,
 ) -> Reduction | None:
     reading = _Reading()
-    tree = _Parser(substituted, reading).read()
+    tree = _Parser(substituted, reading, exact=exact).read()
     laws = [law for law in map(law_tree, units.formulas) if law] if units is not None else []
     if units is not None and (value is None or not label(tree, laws, units, value)):
         return None

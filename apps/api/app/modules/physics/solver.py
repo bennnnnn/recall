@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from app.modules.physics.display import GIVEN_FIGURES, plain_quantity
+from app.modules.physics.expression import taking_stated
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.circuits import solve_circuit
 from app.modules.physics.solvers.circular import solve_circular
@@ -132,7 +133,9 @@ def solve_physics(intent: PhysicsIntent) -> PhysicsResult:
     solver = PHYSICS_SOLVERS.get(operation)
     if solver is None:
         raise SolveServiceError(f"unsupported physics op: {operation}")
-    result = attach_recorded_working(solver(intent), intent)
+    # "h = 6.63e-34": the question's own constants, as the student works with them.
+    with taking_stated(intent.stated_constants):
+        result = attach_recorded_working(solver(intent), intent)
     for quantity in result.quantities:
         rule = _rule_its_kind_breaks(quantity.value, quantity.unit)
         if rule is not None:

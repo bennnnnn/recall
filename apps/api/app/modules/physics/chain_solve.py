@@ -13,6 +13,7 @@ ask, a value another part needed shown in that part's working.
 from __future__ import annotations
 
 import logging
+from contextvars import ContextVar
 from dataclasses import replace
 
 from app.core.config import Settings
@@ -39,7 +40,7 @@ from app.modules.physics.solver import solve_physics
 from app.modules.physics.split_parts import changes_the_situation, joined_parts, part_working
 from app.services.law_binding.chain import Asked, Step, chain
 from app.services.law_binding.fit import Fit, read_question
-from app.services.solving import PhysicsPartWorking, VerifiedPhysicsBlock
+from app.services.solving import NoSuchCaseError, PhysicsPartWorking, VerifiedPhysicsBlock
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +90,24 @@ def solve_chain(text: str, settings: Settings) -> VerifiedPhysicsBlock | None:
     return _block(steps, chained, asked, source, settings)
 
 
+# What the laws the chain tried said does not happen (``NoSuchCaseError``), when asked.
+_NO_CASE: ContextVar[list[str] | None] = ContextVar("physics_chain_no_case", default=None)
+
+
+def chain_without_a_case(text: str, settings: Settings) -> str | None:
+    """What the law the chain reads ``text`` by says does not happen: "a string can only
+    pull, so it goes slack" for a negative tension at the top of a vertical circle. The
+    chain is how such a question is read ("At the top its speed is 2 m/s. Find the tension
+    at the top."), and it declines the law; this says why (``out_of_range``)."""
+    cases: list[str] = []
+    token = _NO_CASE.set(cases)
+    try:
+        found = solve_chain(text, settings)
+    finally:
+        _NO_CASE.reset(token)
+    return cases[0] if cases and found is None else None
+
+
 def _intent(
     filled: Fit, answers: int | None, asked: tuple[Ask, ...], request: PhysicsRequest
 ) -> PhysicsIntent | None:
@@ -121,6 +140,11 @@ def _solved_value(filled: Fit, ask: Asked, request: PhysicsRequest) -> tuple[flo
         return None
     try:
         result = solve_physics(intent)
+    except NoSuchCaseError as found:
+        cases = _NO_CASE.get()
+        if cases is not None:
+            cases.append(str(found))
+        return None
     except Exception:
         logger.info("chained physics law declined: %s", filled.spec.id, exc_info=True)
         return None

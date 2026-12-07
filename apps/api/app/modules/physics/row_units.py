@@ -33,6 +33,7 @@ from app.modules.physics.constants import (
     MU_0,
     PLANCK_H,
     SPEED_OF_LIGHT,
+    stated,
 )
 from app.modules.physics.display import latex_unit, si_symbol
 from app.modules.physics.givens import unit_readings
@@ -264,7 +265,8 @@ def row_units(
     for symbol, (value, unit) in _CONSTANTS.items():
         constant = pint_unit(unit)
         if constant is not None:
-            units.learn(symbol, value, constant)
+            # A constant at the question's own value ("k = 9.0e9") is that constant too.
+            units.learn(symbol, _stated(intent, value), constant)
             units.spellings.append((constant, unit))
     if spec is not None:
         for variable in spec.variables:
@@ -275,6 +277,14 @@ def row_units(
             kind = shown_symbol(spec.result_symbol, operation)
             units.kinds[plain_symbol(kind)] = _spelled(si_symbol(spec.binding.result[0]))
     return units
+
+
+def _stated(intent: PhysicsIntent, value: float) -> float:
+    """A constant at the value the question states for it (``expression.stated_constants``)."""
+    from app.modules.physics.expression import taking_stated
+
+    with taking_stated(intent.stated_constants):
+        return stated(value)
 
 
 def _spelled(unit: str) -> str:

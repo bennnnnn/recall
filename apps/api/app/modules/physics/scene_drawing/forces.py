@@ -25,6 +25,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.modules.physics.force_joined import THE_PULL
 from app.modules.physics.force_pictures import force_picture
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import SimulationBlockSpec
@@ -109,11 +110,17 @@ def described_forces(body: str, texts: Sequence[str]) -> list[SimulationBlockSpe
     if picture is None:
         logger.info("described forces not drawn: no situation the server draws")
         return []
-    drawn = _drawn(picture.spec)
+    specs = [picture.spec, *picture.also]
+    drawn: set[Force] | None = set()
+    for spec in specs:
+        forces = _drawn(spec)
+        drawn = None if forces is None or drawn is None else drawn | forces
     if drawn is None or not _agree(drawn, set(described.forces), picture.shows):
         logger.info("described forces not drawn: the server reads other forces")
         return []
-    return [with_weight_parts(picture.spec) if described.components else picture.spec]
+    if described.components:
+        return [with_weight_parts(spec) for spec in specs]
+    return specs
 
 
 # Forces every body on a surface has, which a read that names only the ones along the motion
@@ -132,5 +139,9 @@ def _agree(server: set[Force], read: set[Force], shows: str) -> bool:
         server = server | {"drag"}
         if "friction" in read:
             read = read | {"drag"}
+    # Two joined blocks' pull F on the front one: a read that calls it the rope's tension
+    # ("a pull by a rope is tension") agrees with it (review of #2898).
+    if THE_PULL in shows and "tension" in read:
+        read = read | {"push"}
     extra = server - read
     return read <= server and extra <= _ALWAYS

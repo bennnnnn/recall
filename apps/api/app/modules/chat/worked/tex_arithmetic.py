@@ -13,6 +13,8 @@ import ast
 import math
 import re
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from app.services.text.glyphs import fold_operator_glyphs
 from app.services.text.md_fence_scan import iter_fences
@@ -325,7 +327,7 @@ def _walk(node: ast.AST, natural_log: bool = False) -> float | None:
             return power(left, right)
         return None
     if isinstance(node, ast.Name) and node.id in CONSTANTS:
-        return CONSTANTS[node.id]
+        return constant(node.id)
     if (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Name)
@@ -333,7 +335,13 @@ def _walk(node: ast.AST, natural_log: bool = False) -> float | None:
         and len(node.args) == 1
         and not node.keywords
     ):
-        inner = walk(node.args[0])
+        if node.func.id in ANGLE_CALLS:
+            # An angle of π is a turn's part, never the question's approximation of it:
+            # sin(π/6) is 0.5 under "Use π = 22/7" (review of #2896).
+            with taking_pi_as(math.pi):
+                inner = walk(node.args[0])
+        else:
+            inner = walk(node.args[0])
         if inner is None or not in_domain(node, inner):
             return None
         if node.func.id == "lgx" and natural_log:
@@ -391,6 +399,36 @@ def _names_pi(node: ast.AST) -> bool:
 
 
 CONSTANTS = {"pi": math.pi, "euler": math.e}
+# The value π stands for while a question's working is checked: the question's own
+# approximation of it ("Use π = 22/7", "3.14 x 25"), else π (``question_values.stated_pi``).
+_PI: ContextVar[float] = ContextVar("pi", default=math.pi)
+
+
+def constant(name: str) -> float:
+    """A constant's value as the working being checked takes it."""
+    return _PI.get() if name == "pi" else CONSTANTS[name]
+
+
+@contextmanager
+def taking_pi_as(value: float | None) -> Iterator[None]:
+    """π evaluated as ``value`` inside the block; None leaves the value around it (π itself,
+    or the question's set by ``checked_working``)."""
+    token = _PI.set(_PI.get() if value is None else value)
+    try:
+        yield
+    finally:
+        _PI.reset(token)
+
+
+def pi_is_stated() -> bool:
+    """π stands for the question's own approximation of it here (``taking_pi_as``)."""
+    return _PI.get() != math.pi
+
+
+# The calls whose argument is an angle in radians.
+ANGLE_CALLS = frozenset({"rsin", "rcos", "rtan"})
+
+
 CALLS: dict[str, Callable[[float], float]] = {
     "sqrt": math.sqrt,
     "abs": abs,

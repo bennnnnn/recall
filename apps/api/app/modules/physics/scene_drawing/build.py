@@ -12,6 +12,7 @@ from app.modules.physics.scene_drawing.describe import described_scene
 from app.modules.physics.scene_drawing.forces import described_forces
 from app.modules.physics.scene_drawing.illustration import described_wave, illustrated
 from app.modules.physics.scene_drawing.motion_graph import described_motion
+from app.modules.physics.scene_drawing.relation_graph import described_relation
 from app.modules.physics.scene_drawing.setup_motion import described_setup_motion
 from app.modules.physics.scene_drawing.standing import described_standing
 from app.modules.physics.scene_drawing.vectors import described_vectors
@@ -47,9 +48,14 @@ def scene_fences(
                 scene_fence(spec.model_dump(mode="json", exclude_none=True)) for spec in specs
             ]
     # A motion's graphs beside its scene: the first description of them that checks, a motion
-    # in stages or the scene's own motion from rest (``setup_motion``).
+    # in stages or the scene's own motion from rest (``setup_motion``); or a law's curve
+    # between two quantities (``relation_graph``).
     described = (
-        (described_motion(body, texts) or described_setup_motion(body, texts))
+        (
+            described_motion(body, texts)
+            or described_setup_motion(body, texts)
+            or described_relation(body, texts)
+        )
         for body in (descriptions if asked else ())
     )
     graphs = next((g for g in described if g), [])

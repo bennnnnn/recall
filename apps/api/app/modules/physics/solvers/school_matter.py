@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from app.modules.physics.constants import BIG_G, GAS_CONSTANT
+from app.modules.physics.constants import BIG_G, GAS_CONSTANT, stated
 from app.modules.physics.solvers.results import PhysicsResult
 from app.modules.physics.solvers.school_common import positive, result
 from app.services.solving import SolveServiceError
@@ -30,23 +30,26 @@ def _poiseuille(params: dict[str, float]) -> PhysicsResult:
 
 def _potential(params: dict[str, float]) -> PhysicsResult:
     positive(params, "M", "r")
-    value = -BIG_G * params["M"] / params["r"]
-    numeric = rf"-\frac{{{BIG_G:.5g}\cdot {params['M']:g}}}{{{params['r']:g}}}"
+    value = -stated(BIG_G) * params["M"] / params["r"]
+    numeric = rf"-\frac{{{stated(BIG_G):.5g}\cdot {params['M']:g}}}{{{params['r']:g}}}"
     return result("V", r"-\frac{GM}{r}", numeric, value, "J/kg")
 
 
 def _potential_energy(params: dict[str, float]) -> PhysicsResult:
     positive(params, "M", "r")
-    value = -BIG_G * params["M"] * params["m"] / params["r"]
-    numeric = rf"-\frac{{{BIG_G:.5g}\cdot {params['M']:g}\cdot {params['m']:g}}}{{{params['r']:g}}}"
+    value = -stated(BIG_G) * params["M"] * params["m"] / params["r"]
+    numeric = (
+        rf"-\frac{{{stated(BIG_G):.5g}\cdot {params['M']:g}"
+        rf"\cdot {params['m']:g}}}{{{params['r']:g}}}"
+    )
     return result("U", r"-\frac{GMm}{r}", numeric, value, "J")
 
 
 def _orbital_energy(params: dict[str, float]) -> PhysicsResult:
     positive(params, "M", "r")
-    value = -BIG_G * params["M"] * params["m"] / (2 * params["r"])
+    value = -stated(BIG_G) * params["M"] * params["m"] / (2 * params["r"])
     numeric = (
-        rf"-\frac{{{BIG_G:.5g}\cdot {params['M']:g}\cdot {params['m']:g}}}"
+        rf"-\frac{{{stated(BIG_G):.5g}\cdot {params['M']:g}\cdot {params['m']:g}}}"
         rf"{{2\cdot {params['r']:g}}}"
     )
     return result("E", r"-\frac{GMm}{2r}", numeric, value, "J")
@@ -54,11 +57,11 @@ def _orbital_energy(params: dict[str, float]) -> PhysicsResult:
 
 def _kepler(params: dict[str, float]) -> PhysicsResult:
     positive(params, "M", "r")
-    value = 2 * math.pi * math.sqrt(params["r"] ** 3 / (BIG_G * params["M"]))
+    value = 2 * math.pi * math.sqrt(params["r"] ** 3 / (stated(BIG_G) * params["M"]))
     return result(
         "T",
         r"2\pi\sqrt{\frac{r^3}{GM}}",
-        rf"2\pi\sqrt{{\frac{{{params['r']:g}^3}}{{{BIG_G:.5g}\cdot {params['M']:g}}}}}",
+        rf"2\pi\sqrt{{\frac{{{params['r']:g}^3}}{{{stated(BIG_G):.5g}\cdot {params['M']:g}}}}}",
         value,
         "s",
     )
@@ -66,10 +69,10 @@ def _kepler(params: dict[str, float]) -> PhysicsResult:
 
 def _monatomic(params: dict[str, float]) -> PhysicsResult:
     positive(params, "moles", "temp")
-    value = 1.5 * params["moles"] * GAS_CONSTANT * params["temp"]
+    value = 1.5 * params["moles"] * stated(GAS_CONSTANT) * params["temp"]
     numeric = (
         rf"\frac{{3}}{{2}}\cdot {params['moles']:g}"
-        rf"\cdot {GAS_CONSTANT:.4f}\cdot {params['temp']:g}"
+        rf"\cdot {stated(GAS_CONSTANT):.4f}\cdot {params['temp']:g}"
     )
     return result("U", r"\frac{3}{2}nRT", numeric, value, "J")
 

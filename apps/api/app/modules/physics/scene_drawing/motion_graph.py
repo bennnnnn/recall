@@ -44,7 +44,16 @@ _SAMPLES = 24
 _LETTERS: dict[str, str] = {"speed": "v", "velocity": "v", "acceleration": "a", "distance": "d"}
 # Words that put a body at rest ("from rest", "stopped to talk"), never "the rest of".
 _AT_REST = re.compile(
-    r"\b(?:from|at)\s+rest\b|\b(?:stops?|stopped|stopping|stationary|parked|halts?|halted)\b",
+    r"\b(?:from|at|to)\s+rest\b|\b(?:stops?|stopped|stopping|stationary|parked|halts?|halted)\b",
+    re.IGNORECASE,
+)
+# Words that bring a body close to rest and no further ("decelerates almost to rest",
+# "nearly stops"): no stage of it ends at 0 (review of #2898).
+_NEAR_REST = re.compile(
+    r"\b(?:almost|nearly|virtually|practically|close\s+to)\s+"
+    r"(?:(?:comes?|came|coming|brought|slows?|slowed|slowing|down)\s+){0,2}"
+    r"(?:(?:to|at)\s+)?(?:a\s+)?(?:rest|stop|stops|stopped|stopping|standstill|stationary"
+    r"|halts?|halted)\b",
     re.IGNORECASE,
 )
 _OPPOSITE = (("north", "south"), ("east", "west"), ("left", "right"), ("up", "down"))
@@ -198,7 +207,7 @@ def _velocity(written: str, reading: _Reading) -> _Velocity | None:
     cleaned = written.strip().replace("\u2212", "-")
     # "0" or "0 km/h", never "0.5m/s".
     if re.fullmatch(r"-?0+(?:\.0+)?(?:\s+\S+)?", cleaned):
-        return (0.0, None) if _AT_REST.search(reading.text) else None
+        return (0.0, None) if _AT_REST.search(_NEAR_REST.sub("", reading.text)) else None
     backward = cleaned.startswith("-")
     if backward and not _two_ways(reading.text):
         return None

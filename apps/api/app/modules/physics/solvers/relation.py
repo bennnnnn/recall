@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
-from app.modules.physics.display import conversion_row, si_symbol
+from app.modules.physics.display import GIVEN_FIGURES, conversion_row, plain_quantity, si_symbol
 from app.modules.physics.expression import evaluate, to_latex
 from app.modules.physics.givens import unit_dimension, unit_expression
 from app.modules.physics.schemas import PhysicsIntent
@@ -33,7 +33,7 @@ from app.services.law_binding.inverse import (
     solved_input,
 )
 from app.services.law_binding.spec import result_variable
-from app.services.solving import SolveServiceError
+from app.services.solving import NoSuchCaseError, SolveServiceError
 
 if TYPE_CHECKING:
     from app.services.law_binding.spec import FormulaSpec, VariableSpec
@@ -71,6 +71,12 @@ def solve_expression(intent: PhysicsIntent) -> PhysicsResult:
         # definition gives stays on the number (``Binding.keeps_sign``).
         value = value if binding.keeps_sign else abs(value)
         detail = binding.negative_detail
+    elif binding.nonnegative and value < 0 and binding.negative_means:
+        reached = plain_quantity(value, si_symbol(binding.result[0]), GIVEN_FIGURES)
+        raise NoSuchCaseError(
+            f"With these values ${law.base_latex or symbol}$ gives {symbol} = {reached}: "
+            f"{binding.negative_means}"
+        )
     elif binding.nonnegative and value < 0:
         raise SolveServiceError(f"{spec.id} gives a negative {symbol} for these givens")
     if binding.at_most is not None and value > binding.at_most:
