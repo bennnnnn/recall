@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import AsyncIterator
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -58,21 +57,6 @@ class FakeStream:
         if self._delay:
             await asyncio.sleep(self._delay)
         return self._chunks.pop(0)
-
-
-def stream_once(alias: str, provider: FakeStream, **kwargs: Any) -> AsyncIterator[str]:
-    async def run() -> AsyncIterator[str]:
-        with patch.object(provider_call, "acompletion", AsyncMock(return_value=provider)):
-            async for token in litellm_gateway._stream_chat_once(
-                settings=kwargs.pop("settings", _SETTINGS),
-                model_alias=alias,
-                messages=[{"role": "user", "content": "what is 2 + 2?"}],
-                max_tokens=50,
-                **kwargs,
-            ):
-                yield token
-
-    return run()
 
 
 # ── the think hold ─────────────────────────────────────────────────────────────

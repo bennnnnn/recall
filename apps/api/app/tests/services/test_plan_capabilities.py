@@ -109,6 +109,25 @@ def test_image_turn_model(routed: str, explicit: bool, expected: str) -> None:
     assert plan_service.image_turn_model(_User(), _SETTINGS, routed, explicit=explicit) == expected
 
 
+@pytest.mark.parametrize(
+    "routed, expected",
+    [
+        # Free's hard lane, and a "Try again" moved to it: Claude Haiku 5.5 reads the photo
+        # and thinks (review of #2904: it is fast tier, and a tier gate sent it to the photo
+        # lane, which does not think).
+        ("free-chat", "free-chat"),
+        # Free's everyday and maths lanes do not think: the photo lane.
+        ("hy4-flash", "vision-chat"),
+        ("qwen-3.7-flash", "vision-chat"),
+    ],
+)
+def test_a_free_photo_turn_on_a_thinking_lane_keeps_a_model_that_thinks(
+    routed: str, expected: str
+) -> None:
+    free = _User(plan="free")
+    assert plan_service.image_turn_model(free, _SETTINGS, routed, explicit=False) == expected
+
+
 def test_image_turn_model_skips_an_unhealthy_reader() -> None:
     assert (
         plan_service.image_turn_model(

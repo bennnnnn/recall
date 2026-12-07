@@ -900,8 +900,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   count. Settings shows degraded on the model list; detailed timing remains available
   through the API.
 - ✅ **Fast failover** — a model that shows nothing gives way to the next in its chain after
-  3 s on the everyday lane, 4 s for a model that always thinks, or 8 s on a paid reasoning
-  lane; its first text or reasoning ends the wait, and the idle and wall-clock caps still
+  3 s on the everyday lane, or 8 s on a paid reasoning lane; its first text or reasoning ends the wait, and the idle and wall-clock caps still
   bound the rest. Prompts past ~24k characters get a second more per 40k; a request with an
   image, and the last model in the chain, get no cap. Never once text or thinking has
   reached the phone.

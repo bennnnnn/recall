@@ -276,23 +276,20 @@ def test_free_user_hard_question_uses_strongest_in_pool():
 
 
 def test_chat_fallback_models_prefer_nearby_tier_not_cheapest():
-    """A dead smart-chat used to fail over to the cheapest aliases first, whatever their
-    tier. The nearest tier comes first, then the cheapest within it."""
+    """A dead smart-chat used to fail over to the cheapest aliases first. Behind a reasoning
+    lane a model that thinks comes first (review of #2904: by price alone a hard turn fell to
+    two models that do not think), then the nearest tier, then the cheapest."""
     user = ProUser()
     user.enabled_models = None
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     fallbacks = plan_service.chat_fallback_models(user, settings, "smart-chat")
     assert fallbacks
     assert "smart-chat" not in fallbacks
-    smart = model_catalog.tier_rank(model_catalog.get("smart-chat"))
-    keys = [
-        (
-            abs(model_catalog.tier_rank(model_catalog.get(mid)) - smart),
-            model_catalog.price_sort_key(model_catalog.get(mid)),
-        )
-        for mid in fallbacks
-    ]
-    assert keys == sorted(keys)
+    assert fallbacks[0] == "free-chat"
+    assert thinks_on_escalate(fallbacks[0])
+    # Behind the everyday lane the order is unchanged: Qwen3.7 Flash first, as before.
+    free = plan_service.chat_fallback_models(_plan("free"), settings, "hy4-flash")
+    assert free[0] == "qwen-3.7-flash"
 
 
 def _plan(plan: str, enabled_models: list[str] | None = None) -> Any:
@@ -335,14 +332,20 @@ def test_pro_try_again_on_an_earlier_everyday_reply_gets_pro_s_everyday_model() 
     assert resolved == ROUTING.everyday_strong
 
 
-def test_pro_keeps_a_thinking_fast_model_it_replied_with() -> None:
-    """Review, 2026-11-20: a fast model that thinks is never the everyday lane: a regenerate
-    of its reply keeps it, on a plan whose everyday model is another."""
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    resolved = model_choice.resolve_regenerate_model(
-        _plan("free"), None, "debug this crash", "free-chat", settings
-    )
-    assert resolved == "free-chat"
+def test_a_fast_model_that_thinks_is_not_the_everyday_tier(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review, 2026-11-20: a fast model that thinks is never the everyday lane, so a turn
+    that fell to it or a reply it wrote keeps it. A stand-in entry: the only fast model in
+    the catalog that thinks is Pro's everyday model itself."""
+    from dataclasses import replace
+
+    from app.modules.chat.model_routing.choice import _is_everyday_tier
+
+    thinker = replace(model_catalog.get("free-chat"), id="fast-thinker")
+    monkeypatch.setitem(model_catalog._BY_ID, thinker.id, thinker)
+    assert not _is_everyday_tier(thinker.id)
+    assert _is_everyday_tier(model_catalog.auto_fast_alias())
 
 
 def test_pro_hard_and_maths_turns_keep_their_lanes() -> None:
@@ -403,9 +406,9 @@ def test_pro_everyday_keeps_a_photo_turn() -> None:
         )
         != strong
     )
-    # Another plan routed to that model (a fallback, a regenerate) still gets the photo lane.
-    lane = plan_service.image_turn_model(_plan("free"), settings, strong, explicit=False)
-    assert lane == model_catalog.vision_alias()
+    # Free routes to it for a hard turn or a regenerate: it reads the photo and thinks, so
+    # it keeps the turn there too (review of #2904).
+    assert plan_service.image_turn_model(_plan("free"), settings, strong, explicit=False) == strong
 
 
 @pytest.mark.parametrize(
@@ -458,12 +461,14 @@ def test_a_first_reply_keeps_its_everyday_lane(plan: str) -> None:
 
 def test_a_regenerate_passes_over_a_failing_thinking_model() -> None:
     """Pro's maths lane is cooling: the next of its lane that thinks answers, its backup."""
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
+    from app.modules.chat.model_routing.thinking import escalation_model
+
     everyday = model_catalog.auto_fast_alias()
-    user = _plan("pro", ["auto", everyday, ROUTING.math, ROUTING.math_backups[ROUTING.math]])
-    resolved = model_choice.resolve_regenerate_model(
-        user, None, _EVERYDAY, everyday, settings, unhealthy=frozenset({ROUTING.math})
-    )
+    lane = (ROUTING.math, ROUTING.math_backups[ROUTING.math])
+    pool = [everyday, *lane]
+    assert escalation_model(everyday, lane, pool) == ROUTING.math
+    cooling = frozenset({ROUTING.math})
+    resolved = escalation_model(everyday, lane, pool, cooling)
     assert resolved == ROUTING.math_backups[ROUTING.math]
     assert thinks_on_escalate(resolved)
 
