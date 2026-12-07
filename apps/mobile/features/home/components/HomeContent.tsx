@@ -13,6 +13,10 @@ import type { Todo } from "@/lib/api";
 import { useTodosActions } from "@/features/todos/hooks/useTodosActions";
 import { homeGreeting } from "@/features/home/model/homeWelcome";
 import { homeOnScreen } from "@/features/home/model/homeOnScreen";
+import { useHomeStarters } from "@/features/home/model/homeStarters";
+import { HomeStarters } from "@/features/home/components/HomeStarters";
+import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
+import { useKeyboardHeight } from "@/ui/hooks/useKeyboardHeight";
 import { firstOverdueHomeTodo } from "@/features/todos/model/homeUrgentTodos";
 import { tap } from "@/lib/haptics";
 import { Radius } from "@/lib/theme/radius";
@@ -110,9 +114,11 @@ type Props = {
   composerActive: boolean;
   /** What sits at the foot of the home, above the composer: the chat's last-chat card. */
   footer?: ReactNode;
+  /** Opens the scanner, for the first-run starter that does. */
+  onScan?: () => void;
 };
 
-export function HomeContent({ composerActive, footer }: Props) {
+export function HomeContent({ composerActive, footer, onScan }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const { t } = useTranslation();
@@ -152,6 +158,11 @@ export function HomeContent({ composerActive, footer }: Props) {
     now,
   ]);
 
+  // A first run's ways to begin; out of the way while the keyboard is up for the user's own words.
+  const starters = useHomeStarters();
+  const keyboardUp = useKeyboardHeight(starters.shown) > 0;
+  const draft = useComposerDraftApiOptional();
+
   // While the home is up, the composer asks ("Ask Recall") instead of "Reply to Recall".
   useEffect(() => {
     homeOnScreen.set(true);
@@ -186,6 +197,9 @@ export function HomeContent({ composerActive, footer }: Props) {
           styles={s}
           theme={theme}
         />
+      ) : null}
+      {starters.shown && !keyboardUp && draft ? (
+        <HomeStarters onScan={onScan} onAsk={(text) => draft.setInput(text)} onHide={starters.hide} />
       ) : null}
       {footer}
     </View>

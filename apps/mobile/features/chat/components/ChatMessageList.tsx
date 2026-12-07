@@ -55,6 +55,8 @@ type Props = {
    * messages it covers, as it skips a page under a sheet.
    */
   covered?: boolean;
+  /** Opens the scanner: the home's first-run starter for homework. */
+  onOpenScanner?: () => void;
 };
 
 /** What the list draws beyond the screen, and how many rows it keeps off it for reuse. */
@@ -82,6 +84,7 @@ function ChatMessageListComponent({
   header,
   footer,
   covered = false,
+  onOpenScanner,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -169,7 +172,7 @@ function ChatMessageListComponent({
             </View>
           ) : (
             <View style={[s.empty, { height: emptyHeight }]}>
-              <HomeContent composerActive={composerActive} footer={<LastChatCard />} />
+              <HomeContent composerActive={composerActive} footer={<LastChatCard />} onScan={onOpenScanner} />
             </View>
           )
         }

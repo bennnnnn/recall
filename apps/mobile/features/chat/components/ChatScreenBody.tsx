@@ -196,6 +196,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             header={list.header}
             footer={keyboardSpacer}
             covered={composer.liveTalkActive}
+            onOpenScanner={composer.onOpenMathScanner}
           />
         </StreamingDraftProvider>
 
