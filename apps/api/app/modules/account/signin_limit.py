@@ -24,6 +24,14 @@ same (``refresh_limit.py``).
 * **Dev login, 30 a minute per IP**, unchanged and still under the global limit: it
   verifies no token, so there is no identity to key on (the email is the caller's
   choice), and it answers loopback callers only, where no carrier NAT sits.
+* **Store-review login, 10 a minute per IP and 10 a minute per email typed**, both before
+  the password is checked (``review_login.py``): it takes a password, so every try
+  counts, right or wrong, and a wrong address spends its own budget and the IP's, never
+  the review account's. Unlike Google's and Apple's, this budget is spent before anything
+  is proven: whoever knows the review address can keep the reviewer out with 10 wrong
+  tries a minute. The trade is deliberate: the address is only in the stores' review
+  notes, a reviewer signs in a few times, and the limit is what keeps a guessed password
+  from being tried faster.
 
 An identity is counted under an HMAC of it (the JWT secret, as quota carry-over does):
 the raw subject never becomes a Redis key or a log line.
@@ -37,6 +45,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+from typing import Literal
 
 from fastapi import Request
 from redis.asyncio import Redis
@@ -48,6 +57,7 @@ from app.modules.account.email_authority import SignInProvider
 
 PER_IDENTITY_LIMIT = 10
 DEV_PER_IP_LIMIT = 30
+REVIEW_PER_IP_LIMIT = 10
 WINDOW_SECONDS = 60
 
 
@@ -76,7 +86,21 @@ async def dev_address_allowed(redis: Redis, request: Request, settings: Settings
     )
 
 
-def identity_key(settings: Settings, provider: SignInProvider, subject: str) -> str:
+async def review_address_allowed(redis: Redis, request: Request, settings: Settings) -> bool:
+    """Counts a store-review login from this address: False past ``REVIEW_PER_IP_LIMIT``."""
+    return await allow_request_unless_down(
+        redis,
+        f"rate:auth:review:ip:{client_ip(request, settings)}",
+        limit=REVIEW_PER_IP_LIMIT,
+        window_seconds=WINDOW_SECONDS,
+    )
+
+
+# "review": the store-review login, keyed by the email typed (``review_login.py``).
+LimitedIdentity = SignInProvider | Literal["review"]
+
+
+def identity_key(settings: Settings, provider: LimitedIdentity, subject: str) -> str:
     """The identity's counter: an HMAC of provider and subject, never the subject itself."""
     digest = hmac.new(
         settings.jwt_secret.encode(),
@@ -87,7 +111,7 @@ def identity_key(settings: Settings, provider: SignInProvider, subject: str) -> 
 
 
 async def require_identity(
-    redis: Redis, settings: Settings, provider: SignInProvider, subject: str
+    redis: Redis, settings: Settings, provider: LimitedIdentity, subject: str
 ) -> None:
     """Counts a sign-in for a verified identity; raises ``SignInLimitedError`` past the limit."""
     allowed = await allow_request_unless_down(

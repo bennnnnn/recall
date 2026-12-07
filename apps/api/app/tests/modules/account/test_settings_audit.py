@@ -27,6 +27,14 @@ def test_me_dev_sign_in_provider():
     assert r.json()["sign_in_provider"] == "dev"
 
 
+def test_me_store_review_sign_in_provider():
+    """The store-review account (modules/account/review_login.py) is no Google account."""
+    user = api_user(google_sub="review:review@getraylem.com")
+    client = TestClient(app_with_user(user))
+    r = client.get("/auth/me", headers={"Authorization": "Bearer tok"})
+    assert r.json()["sign_in_provider"] == "email"
+
+
 def test_me_apple_sign_in_provider():
     user = api_user(google_sub=None, apple_sub="apple.sub")
     client = TestClient(app_with_user(user))

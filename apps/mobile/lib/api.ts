@@ -18,6 +18,7 @@ export {
   agreeToAiDataSharing,
   loginWithApple,
   loginWithDev,
+  loginWithEmail,
   loginWithGoogle,
 } from "@/features/auth/api";
 export { transcribeSpeech } from "@/features/speech/api";

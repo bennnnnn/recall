@@ -19,6 +19,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Account creation** — automatic on first Google sign-in (no separate sign-up flow).
 - ✅ **Dev login** — "Continue as Dev User" for Expo Go / local development (gated by
   `DEV_AUTH_ENABLED`, blocked in production).
+- ✅ **Store-review sign-in** — a quiet "Sign in with email" link under the sign-in buttons
+  opens an email and password form that signs in exactly one account, the one App Review and
+  Play review use (`POST /auth/email`, `modules/account/review_login.py`; off and 404 unless
+  `REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_PASSWORD_HASH` are set; docs/PRODUCTION.md). No
+  other account has a password.
 - ✅ **Sessions** — JWT (HS256) access token (1h) + Redis-backed refresh token (30d), stored in
   secure storage; `POST /auth/refresh` and `POST /auth/logout` with access-token revocation.
 - ✅ **Session recovery and account boundaries** — atomic secure credential pairs and Redis
@@ -29,7 +34,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   while temporary refresh failures preserve the session for retry.
 - ✅ **Sign out** — revokes server tokens, clears local storage, and signs out of Google.
 - ✅ **Sign in with Apple** — iOS only (hidden on Android); requires Apple capability on App ID.
-- 🔜 Email/password, magic links, multi-device session management.
+- 🔜 Email/password for everyone (only the store-review account has one), magic links, multi-device session management.
 - ⚠️ **Simulator Keychain** — unsigned simulator builds cannot use Keychain (`errSecMissingEntitlement`). Configure Apple development signing and rebuild before verifying session persistence and native Google/Apple callbacks. Credentials stay in secure storage.
 
 ## 2. Conversations (chats)
@@ -1306,8 +1311,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Chat screen** — single-purpose composer, top-right `＋` (new) and `⋯` (Share / Rename /
   Pin / Delete).
 - ✅ **States** — login, loading, empty chat ("How can I help?"), empty memory, drawer offline/retry.
-- ✅ **Onboarding** — a first-run welcome screen (value props + "Get started"), shown once before
-  the first sign-in.
+- ✅ **Onboarding** — a first-run welcome screen, shown once before the first sign-in: feature
+  slides that turn by themselves every 4 s and loop (a swipe or a dot turns them too; held under
+  a finger, still under Reduce Motion or a screen reader, stopped off screen or in the
+  background) and one "Get started" button, the same on every slide (owner, 2026-12-06).
 - ✅ **AI data consent** — agreed by signing in: the sign-in page says under its buttons "By
   continuing, you agree that your messages, files and voice are answered by outside AI and
   search services, such as OpenAI and Anthropic through OpenRouter, and to the Terms and

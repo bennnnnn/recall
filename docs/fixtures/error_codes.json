@@ -486,5 +486,12 @@
    "code": "dev_auth_disabled",
    "message": "Dev auth disabled"
   }
+ },
+ "email_sign_in_failed": {
+  "status": 401,
+  "detail": {
+   "code": "email_sign_in_failed",
+   "message": "Wrong email or password"
+  }
  }
 }

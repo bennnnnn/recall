@@ -2,14 +2,17 @@
 
 The login screen showed the server's English as it came ("Invalid Google ID token",
 "Google sign-in is unavailable right now", "Apple email address is not verified") in
-every language. Each refusal of ``/auth/google``, ``/auth/apple`` and ``/auth/dev`` now
-names a code (``docs/fixtures/error_codes.json``), and the phone shows its own line for it:
+every language. Each refusal of ``/auth/google``, ``/auth/apple``, ``/auth/dev`` and
+``/auth/email`` now names a code (``docs/fixtures/error_codes.json``), and the phone shows
+its own line for it:
 
 * **401** ``google_token_invalid``, ``apple_token_invalid``, ``apple_key_unknown``: the
   token does not verify. ``google_email_unverified``, ``apple_email_unverified``: the
   provider has not verified the address. ``google_email_missing``,
   ``apple_email_missing``: a new account, and the provider shared no address.
-  ``apple_not_configured``: this server has no Apple client id.
+  ``apple_not_configured``: this server has no Apple client id. ``email_sign_in_failed``:
+  the store-review login's email or password is wrong, one answer for both
+  (``review_login.py``).
 * **403** ``dev_auth_disabled``: dev login is off.
 * **409** ``account_exists`` (``email_authority.py``).
 * **429** ``sign_in_rate_limited``: this identity or address signed in too often
@@ -17,11 +20,13 @@ names a code (``docs/fixtures/error_codes.json``), and the phone shows its own l
 * **503** ``google_unavailable``, ``apple_unavailable``: the provider's keys could not be
   fetched, so the token was not judged: retry, never a 401 the app reads as signed out.
   ``sign_in_unavailable``: Redis (the limits, the sessions) or Postgres (the account) is
-  down. The limits still fail closed, so nothing signs in unlimited; it was answered as a
-  429 "too many attempts", or with an uncoded English 503.
+  down, or the store-review login's password thread is busy with another try. The limits
+  still fail closed, so nothing signs in unlimited; it was answered as a 429 "too many
+  attempts", or with an uncoded English 503.
 
-A body that fails validation keeps FastAPI's 422, and a dev login from another host its
-bare 404: the phone sends neither, and words both as a failed sign-in.
+A body that fails validation keeps FastAPI's 422, and a dev login from another host, or an
+email login while the review account is unset, its bare 404: the phone words each as a
+failed sign-in.
 """
 
 from __future__ import annotations
@@ -32,8 +37,8 @@ from contextlib import contextmanager
 
 from app.core.unavailable import UNAVAILABLE_EXCEPTIONS
 from app.exceptions import AuthenticationError, DomainError, RedisUnavailableError
+from app.modules.account import review_login, signin_limit
 from app.modules.account import service as auth_service
-from app.modules.account import signin_limit
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +83,8 @@ def refusals() -> Iterator[None]:
         yield
     except signin_limit.SignInLimitedError as exc:
         raise rate_limited() from exc
+    except review_login.PasswordCheckBusyError as exc:
+        raise unavailable() from exc
     except (auth_service.GoogleAuthUnavailableError, auth_service.AppleAuthUnavailableError) as exc:
         raise SignInRefusedError(
             str(exc),

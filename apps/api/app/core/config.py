@@ -3,7 +3,11 @@ from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.core.production_checks import service_url_errors, trusted_proxy_cidrs_ipv4_only
+from app.core.production_checks import (
+    review_login_errors,
+    service_url_errors,
+    trusted_proxy_cidrs_ipv4_only,
+)
 from app.core.settings.attachments import AttachmentSettings
 from app.core.settings.auth import AuthSettings
 from app.core.settings.billing import BillingSettings
@@ -147,6 +151,9 @@ def validate_production_settings(settings: Settings) -> None:
     if settings.jwt_secret == "dev-secret-change-me" or len(settings.jwt_secret) < 32:
         errors.append("JWT_SECRET must be a strong secret in production")
     errors.extend(service_url_errors(settings.database_url, settings.redis_url))
+    errors.extend(
+        review_login_errors(settings.review_login_email, settings.review_login_password_hash)
+    )
     if not settings.google_client_id:
         errors.append("GOOGLE_CLIENT_ID is required in production")
     # CORS must be explicit in production — empty CORS_ORIGINS makes

@@ -7,6 +7,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    SecretStr,
     ValidationInfo,
     computed_field,
     field_validator,
@@ -133,12 +134,13 @@ class UserOut(BaseModel):
     def sign_in_provider(self) -> str:
         google = self.google_sub if isinstance(self.google_sub, str) and self.google_sub else None
         apple = self.apple_sub if isinstance(self.apple_sub, str) and self.apple_sub else None
-        if google and not google.startswith("dev:"):
+        if google and not google.startswith(("dev:", "review:")):
             return "google"
         if apple:
             return "apple"
-        if google and google.startswith("dev:"):
-            return "dev"
+        if google and google.startswith("review:"):
+            # The store-review account (modules/account/review_login.py).
+            return "email"
         return "dev"
 
     # mypy rejects a decorator over @property; pydantic documents this ignore.
@@ -359,6 +361,15 @@ class DevAuthRequest(SignInRequest):
         if not _EMAIL_SHAPE.fullmatch(cleaned):
             raise ValueError("not an email address")
         return cleaned
+
+
+class EmailAuthRequest(SignInRequest):
+    """The store-review sign-in (``modules/account/review_login.py``). Any text is taken as
+    the email: one that is no address is simply not the review account's."""
+
+    email: UserText = Field(min_length=1, max_length=254)
+    # Secret: never in a repr, a log line or an error's input echo.
+    password: SecretStr = Field(min_length=1, max_length=1024)
 
 
 class AuthResponse(BaseModel):

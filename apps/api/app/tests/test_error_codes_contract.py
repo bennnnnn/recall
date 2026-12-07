@@ -388,8 +388,29 @@ def _apple(token: str, *, keys: list[dict[str, Any]] | None = None) -> Any:
         return _client(_user()).post("/auth/apple", json={"id_token": token, "nonce": "nonce"})
 
 
+def _email_sign_in() -> Any:
+    """POST /auth/email, the store-review login, with a password that is not the account's."""
+    from app.core.password_hash import hash_password
+
+    settings = Settings(
+        review_login_email="reviewer@raylem.app",
+        review_login_password_hash=hash_password("the review password"),
+    )
+    with (
+        patch(
+            "app.modules.account.signin_limit.review_address_allowed",
+            AsyncMock(return_value=True),
+        ),
+        patch("app.modules.account.signin_limit.require_identity", AsyncMock()),
+    ):
+        return _client(_user(), settings).post(
+            "/auth/email", json={"email": "reviewer@raylem.app", "password": "a guess"}
+        )
+
+
 def _sign_in_bodies() -> dict[str, dict[str, Any]]:
-    """Every refusal of /auth/google, /auth/apple and /auth/dev the login screen words."""
+    """Every refusal of /auth/google, /auth/apple, /auth/dev and /auth/email the login
+    screen words."""
     no_apple = Settings(apple_client_id="")
     # Before any case keeps Apple's keys: a kid they lack refetches once per interval only.
     apple_unavailable = _refusal(_apple(_apple_token("any-kid")))
@@ -413,6 +434,7 @@ def _sign_in_bodies() -> dict[str, dict[str, Any]]:
         ),
         "apple_email_missing": _refusal(_sign_in("apple", apple={**_APPLE_PAYLOAD, "email": None})),
         "dev_auth_disabled": _refusal(_sign_in("dev", settings=Settings(dev_auth_enabled=False))),
+        "email_sign_in_failed": _refusal(_email_sign_in()),
     }
 
 

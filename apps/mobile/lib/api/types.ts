@@ -66,7 +66,7 @@ export type User = {
   country: string | null;
   job: string | null;
   created_at: string;
-  sign_in_provider?: "google" | "apple" | "dev";
+  sign_in_provider?: "google" | "apple" | "dev" | "email";
   /** Signs in with Apple (alone or beside Google); deleting asks Apple once more. */
   apple_linked?: boolean;
   quiet_hours_enabled?: boolean;
