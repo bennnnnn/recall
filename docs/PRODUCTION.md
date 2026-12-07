@@ -1370,8 +1370,30 @@ var names.
    review notes ([Store-review sign-in](#store-review-sign-in-owner)).
 9. **Deploy:** the remaining Fly secret `SUPPORT_EMAIL` (production boot refuses
    without it; `REVENUECAT_SECRET_KEY` and `APPLE_*` are staged), then the deploy and
-   `/health/ready`, then on-device QA. Optional, unset on Fly: `EMAIL_FROM`,
-   `MATHPIX_APP_ID`/`MATHPIX_APP_KEY`, `SHARE_APP_STORE_URL`/`SHARE_PLAY_STORE_URL` and
+   `/health/ready`, then on-device QA. Before it (infrastructure check, 2026-12-07):
+   - **GitHub deploy secrets.** Neither `FLY_API_TOKEN` nor `EXPO_TOKEN` is set, in the
+     repository or in its `Production` environment (GitHub environment names ignore
+     case, so the workflow's `production` is that one), so Actions → Deploy cannot run.
+     Add both there as environment secrets ([Deploying](#deploying)). The break-glass
+     `scripts/deploy-api.sh` refuses a checkout with untracked files, so run it from a
+     clean clone of `main`.
+   - **`EMAIL_FROM` while `RESEND_API_KEY` is staged.** Unset, the sender is the code's
+     default `noreply@recall.app`, a domain that is not ours: Resend refuses it, and each
+     welcome and receipt email retries and then lands in the jobs DLQ. Set `EMAIL_FROM` to
+     an address on a domain verified in Resend (§8), or `EMAIL_ENABLED=false` until
+     `getraylem.com` is verified.
+   - **`PUBLIC_SHARE_BASE_URL` is staged.** Every shared link names that host, so it must
+     serve the API's `/s/*` and `/.well-known/*` from the first day. Until
+     `getraylem.com` is registered and proxied (item 5), set it to
+     `https://recall-learn-api.fly.dev` ([Shared links](#shared-links-modulessharing)),
+     and give the store builds the same host in `EXPO_PUBLIC_SHARE_HOST`
+     (`recall-learn-api.fly.dev`): the app opens only links on the host its build names,
+     so with `getraylem.com` there a fly.dev link always opens in the browser. Moving to
+     `getraylem.com` later is a new store build, and links already shared on the old
+     host then open in the browser.
+
+   Optional, unset on Fly: `MATHPIX_APP_ID`/`MATHPIX_APP_KEY` (without them a maths photo
+   is read by the vision model), `SHARE_APP_STORE_URL`/`SHARE_PLAY_STORE_URL` and
    `ANDROID_CERT_SHA256` (without it `/.well-known/assetlinks.json` is not served).
 10. **Optional:** to show a company name in the stores instead of a personal one,
     convert to an Organization. That needs a legal entity and a D-U-N-S number,
