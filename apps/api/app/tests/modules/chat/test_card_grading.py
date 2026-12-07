@@ -87,7 +87,8 @@ def test_a_card_no_option_of_is_right_says_so() -> None:
     line = verdict_line(AnsweredCard(_SLOPE, "a", Verdict(None)))
     assert line == (
         "Exercise 1: the app worked this question out and none of the card's options is "
-        "right, so the card's key, A (5.35 m/s²), is wrong."
+        "right, so the card's key, A (5.35 m/s²), is wrong; work the question out from its own "
+        "numbers and grade the answer against that value."
     )
 
 

@@ -165,8 +165,11 @@ ANSWER_ALONE = (
 
 def answer_alone(message: str, answered: Sequence[AnsweredCard]) -> bool:
     """The message writes no number beyond those of the options it gives ("8.20", "C", "IMA 4
-    effort 320 N" for "IMA = 4, effort = 320 N"): an answer, and no working. A value none of
-    the options is stands alone when it is the message's one number ("5.18")."""
+    effort 320 N" for "IMA = 4, effort = 320 N") and few words beside them: an answer, and no
+    working. A value none of the options is stands alone when it is the message's one number
+    ("5.18"). Reasons in words ("A because the slope is twice the intercept") are working."""
+    if len(_own_words(message, answered)) > _ALONE_WORDS:
+        return False
     written = any_numbers(message)
     options: set[str] = set()
     for item in answered:
@@ -176,6 +179,24 @@ def answer_alone(message: str, answered: Sequence[AnsweredCard]) -> bool:
         elif len(written) > 1:
             return False
     return not (written - options) or (len(written) == 1 and not options)
+
+
+# Words an answer alone may carry beside its option: "I think it's C", "B obviously".
+_ALONE_WORDS = 4
+_WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
+
+
+def _own_words(message: str, answered: Sequence[AnsweredCard]) -> list[str]:
+    """The message's words that are none of the options' words, nor an option's letter."""
+    theirs = {
+        word.casefold()
+        for item in answered
+        for option in item.card.options
+        for word in _WORD.findall(option)
+    }
+    return [
+        word for word in _WORD.findall(message) if word.casefold() not in theirs and len(word) > 1
+    ]
 
 
 def _named(card: PracticeCard, index: int) -> str:
@@ -225,9 +246,12 @@ def verdict_line(item: AnsweredCard) -> str | None:
             f"{key}; {unsolved}."
         )
     if server.right is None:
+        # A lesson's card graded by this line alone: the right value is the reply's own
+        # working, which grades a right answer none of the options is (p-a#33; review).
         return (
             f"{name}: the app worked this question out and none of the card's options is "
-            f"right, so the card's key, {key}, is wrong."
+            f"right, so the card's key, {key}, is wrong; work the question out from its own "
+            "numbers and grade the answer against that value."
         )
     right = _named(card, server.right)
     wrong_key = "" if server.right == card.answer else f" The card's key, {key}, is wrong."

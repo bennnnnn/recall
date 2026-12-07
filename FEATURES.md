@@ -231,8 +231,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   holds no working, so the reply guesses no slip (`prompt_constants/practice.py`,
   `chat/card_grading.py`). A question asked with the student's own answer or working (“I got
   83”, “area = 10 x 6 = 60 right?”) gets one line after the Answer saying whether theirs is
-  right, on the values their line writes (`chat/their_answer.py`); maths' server-written reply
-  leaves such a message to the model, as chemistry's does. An antiderivative's options and a
+  right, on the values their line writes (`chat/their_answer.py`), and the recap pass keeps
+  that line; maths' server-written reply leaves a result stated with a check asked (“… I got
+  27, is that right?”) to the model, as chemistry's does. An antiderivative's options and a
   balance's coefficients are held to the solve too (`math/card_options.py`,
   `chemistry/card_options.py`). A question that only names an option (“why is 18 wrong?”,
   “is it 35 or 52?”) is answered, ungraded; one answer after several cards that says not

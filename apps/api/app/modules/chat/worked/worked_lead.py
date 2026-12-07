@@ -38,11 +38,13 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.worked.card_walk import answer_cards, cards_text
+from app.modules.chat.worked.question_values import worked_results
 from app.modules.chat.written_numbers import any_numbers
 from app.modules.turn_reading.question_kinds import asks_reasoning
 from app.services.law_binding.units import dimension_of
 from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER, answer_fence_value
 from app.services.stem.closing_summary import is_one_line_summary
+from app.services.stem.student_claim import STATED
 from app.services.stem.workout import REQUIRED_PATTERN
 from app.services.text.md_fence_scan import iter_fences, line_fences
 
@@ -446,6 +448,21 @@ def _plain_numbers(text: str, comma: bool = False) -> set[str]:
     return any_numbers(text, decimal_comma=comma)
 
 
+# How far after "I got" its number may stand ("I got 83 for the 20th term": the first, 83).
+_CLAIM_REACH = 24
+
+
+def _their_numbers(question: str, comma: bool) -> set[str]:
+    """The numbers the question states as the student's own results: each its own working
+    line reaches, and each just after a claim's lead-in."""
+    found = _plain_numbers(" ".join(worked_results(question)), comma)
+    for claim in STATED.finditer(question):
+        reach = question[claim.end() : claim.end() + _CLAIM_REACH]
+        first = re.search(r"[-−]?\d[\d.,]*", reach)
+        found |= _plain_numbers(first.group(), comma) if first else set()
+    return found
+
+
 def drop_recap_tail(text: str, question: str = "", *, decimal_comma: bool = False) -> str:
     """``text`` without the working said again after its last card: asked to write nothing
     after its ```worked block, a model still worked every part again below the cards ("**a)
@@ -456,11 +473,12 @@ def drop_recap_tail(text: str, question: str = "", *, decimal_comma: bool = Fals
     (2026-11-12); a picture stays. A question asking for a proof or an explanation keeps
     what follows (``asks_reasoning``): it may be what was asked.
 
-    A paragraph naming a number the question writes and the working above never does is
-    the verdict on the student's own result ("Your 83 is close but not quite: 3 + 19 x 4 =
-    79" under the cards of a question sent with "I got 83"), and stays: the pass took it
-    from every such reply that ran past a line (lena#48, ravi#55, #95; STEM round,
-    2026-12-06)."""
+    A paragraph naming a result of the student's own is the verdict on it, and stays ("Your
+    83 is close but not quite: 3 + 19 x 4 = 79" under the cards of a question sent with "I
+    got 83"): the pass took it from every such reply that ran past a line (lena#48, ravi#55,
+    #95; STEM round, 2026-12-06). Their result is a number their own working line reaches
+    ("area = 10 x 6 = 60", ``question_values.worked_results``) or one a claim names ("I got
+    83", ``student_claim.STATED``); a question with neither keeps no paragraph so."""
     cards = list(answer_cards(text))
     if not cards or asks_reasoning(question):
         return text
@@ -474,7 +492,7 @@ def drop_recap_tail(text: str, question: str = "", *, decimal_comma: bool = Fals
     said = set().union(*(_plain_numbers(piece, comma) for piece in prose))
     if said - (worked | _plain_numbers(question, comma)):
         return text
-    theirs = _plain_numbers(question, comma) - worked
+    theirs = _their_numbers(question, comma)
     summary = prose[-1] if is_one_line_summary(prose[-1]) else None
     keep = [
         not is_prose or piece is summary or bool(_plain_numbers(piece, comma) & theirs)

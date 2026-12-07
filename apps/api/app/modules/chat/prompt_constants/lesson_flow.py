@@ -134,8 +134,8 @@ def lesson_judge_contract(number: int, *, words: bool = False, unchecked: bool =
     """What the reply holds when the message answers Lesson ``number``'s card with a value
     none of its options is: right when it means the right one, else tried again; ``unchecked``,
     any answer to a card whose key the app has not confirmed, graded by the card's note
-    (``card_grading``), which holds the key unless the reply's own working reaches another
-    option. Read back
+    (``card_grading``): the key unless the reply's own working reaches another option, or the
+    reply's own working where the app found no option right. Read back
     as the retry is (``lesson_layout``): either way the reply is a titled lesson with a card."""
     nxt = number + 1
     sections = _NEXT_WORDS if words else _NEXT_SECTIONS

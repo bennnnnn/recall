@@ -12,8 +12,9 @@ check stands aside on a turn that lays out a calculation.
 So on every turn that lays a calculation out, a server solve's or the model's own ```worked
 block, one note beside the message asks for that line when the message holds an answer of
 theirs, and for none when it does not: the model reads the message, as the read does, with no
-word rule. A card's answer is graded by its own note (``card_grading``) and a posed
-question's by its key (``posed_answer``); neither lays a calculation out.
+word rule. A card's answer is graded by its own note (``card_grading``), and lays nothing
+out; a posed question's key (``posed_answer``) may sit beside a working line of theirs too,
+and the note grades that line on its values, as the key does.
 """
 
 from __future__ import annotations

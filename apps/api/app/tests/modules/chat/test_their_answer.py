@@ -12,11 +12,13 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from app.core.config import Settings
+from app.modules.chat import card_grading
 from app.modules.chat.card_grading import ANSWER_ALONE, AnsweredCard, answer_alone, grading_note
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.turn_decision import TurnDecision
@@ -31,8 +33,10 @@ from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.math import tools as mt
 from app.modules.math.tools.direct import maybe_direct_math_reply
 from app.services.solving import VerifiedSolveBlock
+from app.services.stem.student_claim import has_stated_result
 from app.tests.fakes import isolated_settings
-from app.tests.modules.chat.test_decided_turn import _turn
+from app.tests.modules.chat.test_decided_turn import _card_read, _turn
+from app.tests.modules.chat.test_grading_verdicts import _no_word
 
 _SETTINGS = isolated_settings()
 
@@ -122,11 +126,12 @@ def test_maths_server_reply_leaves_a_stated_result_to_the_model() -> None:
         assert block is not None
         assert bool(maybe_direct_math_reply(block, text)) is direct
     # A work check's own reply grades their working, and still answers.
-    checked = "I solved 2x+3=11 and got x=7, is that right?"
+    checked = "I got x = 4 for 3x - 2 = 10, is that right?"
     intent = mt.extract_math_intent(checked)
     assert intent is not None
     block = mt._build_verified_block(intent, settings)
     assert block is not None and block.grades_work
+    assert has_stated_result(checked)
     assert maybe_direct_math_reply(block, checked)
 
 
@@ -168,6 +173,8 @@ _PLANET = PracticeCard(
         ("g = 9.8 x 3/2 = 14.7, W = 1029 N so C", _PLANET, "c", False),
         ("5.18", _PLANET, "other", True),
         ("for the exercise i get 5.18 m/s², 9.81 x 0.5279", _PLANET, "other", False),
+        ("I think it's B", _NOTEBOOKS, "b", True),
+        ("B because the pen set is shared between the notebooks", _NOTEBOOKS, "b", False),
     ],
 )
 def test_an_answer_alone_is_told_apart_from_working(
@@ -239,3 +246,34 @@ def test_the_verdict_on_their_number_is_no_recap() -> None:
     again = drop_recap_tail(f"{_LAID_OUT_48}\n{recap}\n\n{summary}\n", _LENA_48)
     assert recap not in again
     assert summary in again
+
+
+def test_ravi_22s_verdict_stays_though_the_working_halves_their_60() -> None:
+    # Their 60 is a number their own line reaches ("10 x 6 = 60"), and the working writes it
+    # too (1/2 x 60): the verdict naming it is still theirs (review of #2903).
+    laid_out = (
+        "**Given**\n$b = 10$\n$h = 6$\n\n**Substitution**\n$A = \\frac{1}{2} \\times 60$\n"
+        "$A = 30$\n\n**Answer**\n\n```answer\nverified: false\nA = 30\n```\n"
+    )
+    verdict = (
+        "Not quite. Your 10 × 6 = 60 is the rectangle's area. A triangle is half of that. So "
+        "the area is 30 cm², not 60."
+    )
+    assert verdict in drop_recap_tail(f"{laid_out}\n{verdict}\n", _RAVI_22)
+
+
+@pytest.mark.asyncio
+async def test_the_turn_tells_the_note_an_answer_came_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # ravi#14: "8.20" alone, graded through the turn's read.
+    monkeypatch.setattr(card_grading, "server_verdicts", _no_word)
+    card = (
+        '```quiz\n{"label": "Exercise 1", "question": "A school buys 5 identical notebooks and '
+        'a $6 pen set, spending $41 in total. How much does one notebook cost?", "options": '
+        '["$9.40", "$8.20", "$6", "$7"], "answer": 3}\n```'
+    )
+    recent = [SimpleNamespace(role="assistant", content=f"Try this one.\n\n{card}")]
+    ctx = _turn("8.20", _card_read(["b"]), recent_messages=recent)
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert any(ANSWER_ALONE in str(message["content"]) for message in ctx.prompt_messages)

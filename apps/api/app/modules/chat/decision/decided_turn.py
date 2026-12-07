@@ -526,7 +526,7 @@ def _goes_on_with_the_lesson(
     words = lesson_teaches_words(recent)
     if answered:
         # Wrong tries the idea again; a value none of the options is, the reply judges.
-        # A key the server has no word on is no grade: the reply judges on the merits.
+        # A key the server has no word on is no grade: the card's note grades it (KEY_STANDS).
         keyed = [(item.keyed, item.pick) for item in answered]
         checked = all(
             item.server is not None and item.server.right is not None for item in answered
