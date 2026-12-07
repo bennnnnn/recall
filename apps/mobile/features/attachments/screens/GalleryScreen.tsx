@@ -65,7 +65,6 @@ export default function GalleryScreen() {
     loadingMore,
     error,
     pageError,
-    pageErrorRefresh,
     retryPage,
     pullRefreshing,
     refresh,
@@ -259,7 +258,7 @@ export default function GalleryScreen() {
                 <ActivityIndicator color={C.textTertiary} />
               </View>
             ) : pageError ? (
-              <StateView variant="error" title={t(pageErrorRefresh ? "common.refresh_failed" : "common.load_more_failed")}
+              <StateView variant="error" title={t(pageError === "refresh" ? "common.refresh_failed" : "common.load_more_failed")}
                 onRetry={() => void retryPage()} retryLabel={t("common.retry")} />
             ) : null
           }

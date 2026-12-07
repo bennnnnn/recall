@@ -164,8 +164,7 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   const listHeader = useMemo(
     () => (
       <TodosListHeader
-        error={Boolean(error)}
-        stale={todos.length > 0}
+        error={Boolean(error)} stale={todos.length > 0}
         onRetry={retry}
         showEmpty={showTodosEmptyHero}
         allDone={allDone}

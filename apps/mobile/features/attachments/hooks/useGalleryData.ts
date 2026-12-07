@@ -42,9 +42,7 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
   const [items, setItems] = useState<AttachmentListItem[]>(initial.items);
   const [loading, setLoading] = useState(initial.loading);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [pageError, setPageError] = useState(false);
-  // The failed read behind `pageError` was page 1 read again over a cached page (a refresh), not a next page.
-  const [pageErrorRefresh, setPageErrorRefresh] = useState(false);
+  const [pageError, setPageError] = useState<false | "refresh" | "more">(false); // over shown rows: page 1 again, or the next
   const [error, setError] = useState(false);
   const [hasMore, setHasMore] = useState(initial.hasMore);
   const [pullRefreshing, setPullRefreshing] = useState(false);
@@ -108,9 +106,8 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
         if (gen !== genRef.current || session !== getSessionGeneration()) return true;
         if (result.error) {
           failedResetRef.current = reset;
-          setPageErrorRefresh(reset);
           if (reset && !cached) setError(true);
-          else setPageError(true);
+          else setPageError(reset ? "refresh" : "more");
           return false;
         }
         setItems(result.data.items);
@@ -171,7 +168,6 @@ export function useGalleryData(filter: GalleryFilter, searchQuery: string) {
     loadingMore,
     error,
     pageError,
-    pageErrorRefresh,
     retryPage,
     pullRefreshing,
     refresh,
