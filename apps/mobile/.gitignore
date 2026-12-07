@@ -52,3 +52,4 @@ yarn-error.*
 
 # Built on install from node_modules (scripts/generate-licenses.mjs)
 lib/licenses.generated.json
+coverage/
