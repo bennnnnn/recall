@@ -46,6 +46,33 @@ def test_validate_production_settings_refuses_a_missing_required_key(overrides, 
         validate_production_settings(production_settings(**overrides))
 
 
+@pytest.mark.parametrize(
+    "email, password_hash",
+    [
+        ("review@getraylem.com", ""),
+        ("", "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$" + "A" * 43),
+        # The password itself pasted where its hash belongs.
+        ("review@getraylem.com", "correct horse battery staple"),
+    ],
+)
+def test_production_refuses_half_a_review_login_or_a_pasted_password(email, password_hash):
+    with pytest.raises(RuntimeError, match="REVIEW_LOGIN"):
+        validate_production_settings(
+            production_settings(review_login_email=email, review_login_password_hash=password_hash)
+        )
+
+
+def test_production_boots_with_a_whole_review_login():
+    from app.core.password_hash import hash_password
+
+    validate_production_settings(
+        production_settings(
+            review_login_email="review@getraylem.com",
+            review_login_password_hash=hash_password("correct horse battery staple"),
+        )
+    )
+
+
 def test_production_needs_no_openai_key_with_every_openai_voice_switch_off():
     voice_off = dict(
         speech_live_talk_enabled=False,

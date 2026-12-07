@@ -27,7 +27,8 @@ import i18n from "@/lib/i18n";
  * continuing agrees that outside AI and search services answer the user's messages, files
  * and voice, and to the Terms and Privacy Policy (`login.agree_line`): the tap is the
  * account's AI-data consent, and the server records it with the sign-in, so the reply comes
- * back agreed. Only those buttons call these functions. The page's language goes with it:
+ * back agreed. Only those buttons call these functions, and the store-review email sheet,
+which repeats the line above its own Sign in (`EmailSignInSheet.tsx`). The page's language goes with it:
  * a new account starts in it (the server keeps an existing account's own).
  */
 function signInFields(): { ai_data_consent: true; locale: string } {

@@ -27,7 +27,8 @@ _SALT_BYTES = 16
 _KEY_BYTES = 32
 _MAX_KEY_BYTES = 64
 # A hash read from the environment is held to these, so a mistyped cost cannot make each
-# sign-in take seconds or a gigabyte.
+# sign-in take seconds or a gigabyte, nor almost nothing.
+_MIN_N = _N
 _MAX_N = 2**16
 _MAX_R = 16
 _MAX_P = 4
@@ -53,7 +54,8 @@ def _decode(text: str) -> bytes:
 
 def _derive(password: str, *, n: int, r: int, p: int, salt: bytes, length: int) -> bytes:
     return hashlib.scrypt(
-        password.encode(),
+        # surrogatepass: JSON may carry a lone surrogate; it is still just a wrong password.
+        password.encode("utf-8", "surrogatepass"),
         salt=salt,
         n=n,
         r=r,
@@ -74,8 +76,10 @@ def _parsed(encoded: str) -> _Hash | None:
     except (ValueError, binascii.Error):
         return None
     power_of_two = n > 1 and n & (n - 1) == 0
-    if not (power_of_two and n <= _MAX_N and 0 < r <= _MAX_R and 0 < p <= _MAX_P):
+    if not (power_of_two and _MIN_N <= n <= _MAX_N and 0 < r <= _MAX_R and 0 < p <= _MAX_P):
         return None
+    if n >= 2 ** (16 * r):
+        return None  # OpenSSL refuses it: every check would fail with an error
     if len(salt) < _SALT_BYTES or not _KEY_BYTES <= len(key) <= _MAX_KEY_BYTES:
         return None
     return _Hash(n=n, r=r, p=p, salt=salt, key=key)

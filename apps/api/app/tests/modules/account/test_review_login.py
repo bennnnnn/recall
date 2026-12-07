@@ -215,6 +215,16 @@ def test_one_account_is_limited_across_addresses(review):
 # ── the hash and its settings ──────────────────────────────────────────────────
 
 
+def test_a_lone_surrogate_in_the_password_is_a_wrong_password(review):
+    response = review.client().post(
+        "/auth/email",
+        content='{"email": "reviewer@raylem.app", "password": "a\\ud800b"}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"]["code"] == "email_sign_in_failed"
+
+
 def test_a_hash_checks_only_its_own_password():
     assert password_hash.verify_password(_PASSWORD, _HASH)
     assert not password_hash.verify_password(_PASSWORD + " ", _HASH)
@@ -230,6 +240,8 @@ def test_a_hash_checks_only_its_own_password():
         _HASH.rsplit("$", 1)[0],
         _HASH.replace("$16384$", "$1048576$"),
         _HASH.replace("$16384$", "$1000$"),
+        _HASH.replace("$16384$", "$2$"),
+        _HASH.replace("$16384$8$", "$65536$1$"),
         _HASH.replace("$8$1$", "$8$0$"),
         _HASH + "!!",
     ],

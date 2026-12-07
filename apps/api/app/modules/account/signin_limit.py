@@ -24,6 +24,14 @@ same (``refresh_limit.py``).
 * **Dev login, 30 a minute per IP**, unchanged and still under the global limit: it
   verifies no token, so there is no identity to key on (the email is the caller's
   choice), and it answers loopback callers only, where no carrier NAT sits.
+* **Store-review login, 10 a minute per IP and 10 a minute per email typed**, both before
+  the password is checked (``review_login.py``): it takes a password, so every try
+  counts, right or wrong, and a wrong address spends its own budget and the IP's, never
+  the review account's. Unlike Google's and Apple's, this budget is spent before anything
+  is proven: whoever knows the review address can keep the reviewer out with 10 wrong
+  tries a minute. The trade is deliberate: the address is only in the stores' review
+  notes, a reviewer signs in a few times, and the limit is what keeps a guessed password
+  from being tried faster.
 
 An identity is counted under an HMAC of it (the JWT secret, as quota carry-over does):
 the raw subject never becomes a Redis key or a log line.

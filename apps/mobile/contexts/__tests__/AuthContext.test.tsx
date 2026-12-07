@@ -3,7 +3,7 @@ import { Text } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { AuthProvider, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
-import { api, loginWithDev, logoutSession, setTokenRefreshHandler, type User } from "@/lib/api";
+import { api, loginWithDev, loginWithEmail, logoutSession, setTokenRefreshHandler, type User } from "@/lib/api";
 import { clearOnboarded, clearToken, CorruptSessionError, getToken, setTokenPair } from "@/lib/auth/session";
 import { cachedUserMatchesToken, clearCachedUser, readCachedUser, writeCachedUser } from "@/lib/auth/cachedUser";
 import { ensureLocale } from "@/lib/i18n";
@@ -16,7 +16,7 @@ import { confirmDialog } from "@/ui/overlay/dialogs";
 
 jest.mock("@/lib/api", () => ({
   api: { me: jest.fn(), updateMe: jest.fn() },
-  loginWithGoogle: jest.fn(), loginWithApple: jest.fn(), loginWithDev: jest.fn(),
+  loginWithGoogle: jest.fn(), loginWithApple: jest.fn(), loginWithDev: jest.fn(), loginWithEmail: jest.fn(),
   logoutSession: jest.fn(), setTokenRefreshHandler: jest.fn(), setUnauthorizedHandler: jest.fn(),
   setConsentRequiredHandler: jest.fn(),
 }));
@@ -88,6 +88,16 @@ beforeEach(() => {
   (api.me as jest.Mock).mockResolvedValue(userA);
   (logoutSession as jest.Mock).mockResolvedValue(undefined);
   (loginWithDev as jest.Mock).mockResolvedValue({ access_token: "access-b", refresh_token: "refresh-b", user: userB });
+});
+
+it("signs in to the store-review account with the email and password given, and saves its pair", async () => {
+  (loginWithEmail as jest.Mock).mockResolvedValue({ access_token: "access-r", refresh_token: "refresh-r", user: userB });
+  await mount();
+  await act(async () => { await current.signOut(); await current.signInWithEmail("review@getraylem.com", "pass word"); });
+  expect(loginWithEmail).toHaveBeenCalledWith("review@getraylem.com", "pass word");
+  expect(setTokenPair).toHaveBeenCalledWith("access-r", "refresh-r", expect.any(Number));
+  expect(current.token).toBe("access-r");
+  expect(current.user?.id).toBe(userB.id);
 });
 
 it("reads the current user for a row's handler without re-rendering the row on a profile patch", async () => {

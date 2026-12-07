@@ -49,6 +49,13 @@ it("words any other failure as the generic sign-in line", async () => {
   expect(view.getByText("login.error_generic")).toBeOnTheScreen();
 });
 
+it("moves from the email to the password on Next, and repeats the agreement line", async () => {
+  const view = await render(<EmailSignInSheet visible onClose={jest.fn()} />);
+  // The test i18n answers each key with itself: the sentence is one plain run here.
+  expect(view.getByText("login.agree_line")).toBeOnTheScreen();
+  expect(view.getByLabelText("login.email_label").props.submitBehavior).toBe("submit");
+});
+
 it("sends nothing while a field is empty", async () => {
   const view = await fill("reviewer@raylem.app", "");
   await act(async () => {
