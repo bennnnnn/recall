@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+from typing import Literal
 
 from fastapi import Request
 from redis.asyncio import Redis
@@ -48,6 +49,7 @@ from app.modules.account.email_authority import SignInProvider
 
 PER_IDENTITY_LIMIT = 10
 DEV_PER_IP_LIMIT = 30
+REVIEW_PER_IP_LIMIT = 10
 WINDOW_SECONDS = 60
 
 
@@ -76,7 +78,21 @@ async def dev_address_allowed(redis: Redis, request: Request, settings: Settings
     )
 
 
-def identity_key(settings: Settings, provider: SignInProvider, subject: str) -> str:
+async def review_address_allowed(redis: Redis, request: Request, settings: Settings) -> bool:
+    """Counts a store-review login from this address: False past ``REVIEW_PER_IP_LIMIT``."""
+    return await allow_request_unless_down(
+        redis,
+        f"rate:auth:review:ip:{client_ip(request, settings)}",
+        limit=REVIEW_PER_IP_LIMIT,
+        window_seconds=WINDOW_SECONDS,
+    )
+
+
+# "review": the store-review login, keyed by the email typed (``review_login.py``).
+LimitedIdentity = SignInProvider | Literal["review"]
+
+
+def identity_key(settings: Settings, provider: LimitedIdentity, subject: str) -> str:
     """The identity's counter: an HMAC of provider and subject, never the subject itself."""
     digest = hmac.new(
         settings.jwt_secret.encode(),
@@ -87,7 +103,7 @@ def identity_key(settings: Settings, provider: SignInProvider, subject: str) -> 
 
 
 async def require_identity(
-    redis: Redis, settings: Settings, provider: SignInProvider, subject: str
+    redis: Redis, settings: Settings, provider: LimitedIdentity, subject: str
 ) -> None:
     """Counts a sign-in for a verified identity; raises ``SignInLimitedError`` past the limit."""
     allowed = await allow_request_unless_down(

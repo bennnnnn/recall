@@ -18,7 +18,7 @@ from app.gateways.google_auth import (
 from app.gateways.google_auth import verify_google_id_token
 from app.models.orm import User
 from app.models.schemas import AuthResponse, UserOut
-from app.modules.account import profile, quota_carryover, signin_limit
+from app.modules.account import profile, quota_carryover, review_login, signin_limit
 from app.modules.account import tokens as tokens_service
 
 # Re-exported for the account API (maps it to 409 naming the earlier sign-in).
@@ -362,6 +362,50 @@ async def login_dev(
         # account instead of being stuck at the name it was first created with.
         user = await users_repo.update(session, user, name=name)
 
+    return await _signed_in(
+        session,
+        redis,
+        settings,
+        user,
+        is_new_user=is_new_user,
+        device_label=device_label,
+        platform=platform,
+        ai_data_consent=ai_data_consent,
+        locale=locale,
+    )
+
+
+async def login_review(
+    session: AsyncSession,
+    settings: Settings,
+    redis: Redis,
+    *,
+    email: str,
+    password: str,
+    device_label: str | None = None,
+    platform: str | None = None,
+    ai_data_consent: bool = False,
+    locale: str | None = None,
+) -> AuthResponse:
+    """The store-review account's sign-in (``review_login.py``): a Free account for the
+    configured email, made on its first sign-in, with the same session as any other."""
+    # Per email typed, before the password is checked: a wrong try counts too.
+    await signin_limit.require_identity(redis, settings, "review", review_login.normal_email(email))
+    await review_login.check_credentials(settings, email, password)
+    sub = review_login.subject(settings.review_login_email)
+    user = await users_repo.get_by_google_sub(session, sub)
+    is_new_user = user is None
+    if user is None:
+        user = await _create_account(
+            session,
+            redis,
+            settings,
+            provider="google",
+            sub=sub,
+            email=review_login.normal_email(settings.review_login_email),
+            name=None,
+            avatar_url=None,
+        )
     return await _signed_in(
         session,
         redis,

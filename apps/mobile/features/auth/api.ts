@@ -1,4 +1,4 @@
-/** Sign-in with Google, Apple, or dev auth, and the consent asked of an account without it.
+/** Sign-in with Google, Apple, the store-review email account, or dev auth, and the consent asked of an account without it.
  * Session refresh lives in lib/api/client.ts. */
 import {
   ApiRequestError,
@@ -117,6 +117,21 @@ export function loginWithDev(
     ...deviceSessionFields(),
   };
   return signIn("/auth/dev", body, async (response) => {
+    if (!response.ok) throw await loginFailure(response);
+    return (await response.json()) as AuthResult;
+  });
+}
+
+/** The store-review account's email and password (`POST /auth/email`; the server holds
+ * the one account it accepts, and answers 404 while none is set). */
+export function loginWithEmail(email: string, password: string): Promise<AuthResult> {
+  const body = {
+    email,
+    password,
+    ...signInFields(),
+    ...deviceSessionFields(),
+  };
+  return signIn("/auth/email", body, async (response) => {
     if (!response.ok) throw await loginFailure(response);
     return (await response.json()) as AuthResult;
   });

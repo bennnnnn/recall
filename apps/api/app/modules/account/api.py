@@ -28,6 +28,7 @@ from app.models.schemas import (
     AuthSessionListOut,
     AuthSessionOut,
     DevAuthRequest,
+    EmailAuthRequest,
     GoogleAuthRequest,
     LogoutRequest,
     RefreshRequest,
@@ -38,7 +39,7 @@ from app.models.schemas import (
 from app.modules.account import export as export_service
 from app.modules.account import lifecycle as account_lifecycle
 from app.modules.account import profile as profile_service
-from app.modules.account import refresh_limit, signin_limit, signin_refusals
+from app.modules.account import refresh_limit, review_login, signin_limit, signin_refusals
 from app.modules.account import service as auth_service
 from app.modules.account import settings_proposal as settings_proposal_service
 from app.modules.account import tokens as tokens_service
@@ -129,6 +130,34 @@ async def dev_login(
             email=body.email,
             name=body.name,
             redis=redis,
+            device_label=body.device_label,
+            platform=body.platform,
+            ai_data_consent=body.ai_data_consent,
+            locale=body.locale,
+        )
+    return web_session.auth_json_response(request, settings, auth)
+
+
+@router.post("/email", response_model=AuthResponse)
+async def email_login(
+    body: EmailAuthRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings_dep),
+    redis: Redis = Depends(get_redis),
+) -> JSONResponse:
+    # The store-review account only (review_login.py); unset, the route is not there.
+    if not review_login.enabled(settings):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    with signin_refusals.refusals():
+        if not await signin_limit.review_address_allowed(redis, request, settings):
+            raise signin_limit.SignInLimitedError()
+        auth = await auth_service.login_review(
+            session,
+            settings,
+            redis,
+            email=body.email,
+            password=body.password.get_secret_value(),
             device_label=body.device_label,
             platform=body.platform,
             ai_data_consent=body.ai_data_consent,

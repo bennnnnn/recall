@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -14,6 +14,7 @@ import { Redirect } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { AuthScrollLayout } from "@/features/auth/components/AuthScrollLayout";
+import { EmailSignInSheet } from "@/features/auth/components/EmailSignInSheet";
 import { Button } from "@/ui/controls/Button";
 import { BrandMark } from "@/ui/icons/brand";
 import { Icon } from "@/ui/icons/Icon";
@@ -125,6 +126,7 @@ function ProviderButton({ provider, busyProvider, label, onPress, base, spinnerC
 function SignInActions({ s, theme }: { s: Styles; theme: Theme }) {
   const { t } = useTranslation();
   const { busyProvider, busy, handleApple, handleGoogle, handleDev } = useLoginActions();
+  const [emailOpen, setEmailOpen] = useState(false);
   const showDevLogin = config.devAuthEnabled && __DEV__;
   const showGoogleLogin =
     !isExpoGo() &&
@@ -214,6 +216,17 @@ function SignInActions({ s, theme }: { s: Styles; theme: Theme }) {
           ) : null}
         </>
       )}
+
+      {/* The store reviewers' way in (EmailSignInSheet): a quiet link, not a third button. */}
+      <Button
+        title={t("login.email_link")}
+        variant="ghost"
+        size="sm"
+        onPress={() => setEmailOpen(true)}
+        disabled={busy}
+        style={s.emailLink}
+      />
+      <EmailSignInSheet visible={emailOpen} onClose={() => setEmailOpen(false)} />
 
       {/* A tap agrees to what this line says: outside AI services answer, and the Terms and
           Privacy Policy (features/auth/api.ts sends it with the sign-in). */}
@@ -332,6 +345,7 @@ function makeStyles(theme: Theme) {
       backgroundColor: withAlpha(GLASS_WHITE, theme.isDark ? 0.06 : 0.45),
     },
     devSecondaryText: { ...Type.secondary, ...Weight.semibold, color: theme.primary },
+    emailLink: { alignSelf: "center" },
     dim: { opacity: 0.55 },
     pressed: { opacity: 0.85 },
     consentLine: {

@@ -7,6 +7,8 @@ rules stay testable on their own and ``Settings`` keeps to its fields.
 import ipaddress
 from urllib.parse import urlsplit
 
+from app.core.password_hash import is_password_hash
+
 # Hosts that mean "this machine": a Settings default (redis://localhost:6379,
 # postgres on localhost) or a dev .env leaking into a production boot.
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})  # noqa: S104 - a check, not a bind
@@ -39,6 +41,21 @@ def service_url_errors(database_url: str, redis_url: str) -> list[str]:
     elif urlsplit(redis_url).scheme != "rediss":
         errors.append("REDIS_URL must use TLS (rediss://) in production")
     return errors
+
+
+def review_login_errors(email: str, password_hash: str) -> list[str]:
+    """What is wrong with the store-review sign-in's two settings: both or neither, and a
+    hash ``core/password_hash.py`` can check (a pasted password, or a cut line, never is)."""
+    if not email.strip() and not password_hash.strip():
+        return []
+    if not email.strip() or not password_hash.strip():
+        return ["REVIEW_LOGIN_EMAIL and REVIEW_LOGIN_PASSWORD_HASH are set together or not at all"]
+    if not is_password_hash(password_hash):
+        return [
+            "REVIEW_LOGIN_PASSWORD_HASH is not a hash "
+            "(make one with `python -m app.modules.account.review_password`)"
+        ]
+    return []
 
 
 def trusted_proxy_cidrs_ipv4_only(cidrs: str) -> bool:

@@ -79,6 +79,7 @@ jest.mock("@/contexts/AuthContext", () => ({
         resolveGoogle = resolve;
       }),
     signInWithDev: () => Promise.resolve(),
+    signInWithEmail: () => Promise.resolve(),
   }),
 }));
 
@@ -154,6 +155,21 @@ describe("LoginScreen", () => {
     await act(async () => {
       resolveApple?.();
     });
+  });
+
+  it("offers the store reviewers' email sign-in as a quiet link under the buttons", async () => {
+    const { getByText, getByLabelText, queryByLabelText, toJSON } = await render(<LoginScreen />);
+    const order = JSON.stringify(toJSON());
+    const at = (text: string) => order.indexOf(`"${text}"`);
+    expect(at("login.google")).toBeLessThan(at("login.email_link"));
+    expect(at("login.email_link")).toBeLessThan(at("Terms"));
+    expect(queryByLabelText("login.password_label")).toBeNull();
+
+    await act(async () => {
+      fireEvent.press(getByText("login.email_link"));
+    });
+    expect(getByLabelText("login.email_label")).toBeOnTheScreen();
+    expect(getByLabelText("login.password_label")).toBeOnTheScreen();
   });
 
   it("restores the tapped button's label after sign-in resolves", async () => {

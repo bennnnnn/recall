@@ -1,4 +1,4 @@
-import { loginWithApple, loginWithDev, loginWithGoogle } from "@/features/auth/api";
+import { loginWithApple, loginWithDev, loginWithEmail, loginWithGoogle } from "@/features/auth/api";
 import { AccountExistsError, accountExistsProvider } from "@/features/auth/model/accountExists";
 import { SignInRefusedError, signInRefusalKey } from "@/features/auth/model/signInRefusal";
 import { ApiRequestError, fetchWithTimeout } from "@/lib/api/client";
@@ -68,12 +68,35 @@ describe("login errors", () => {
     ["dev", () => loginWithDev(), refusal(503, "sign_in_unavailable", "Sign-in is unavailable right now. Try again in a moment."), "login.error_unavailable"],
     // Dev login passes the request limiter: with Redis down it answers the API's own outage body.
     ["dev", () => loginWithDev(), refusal(503, "unavailable", "Service temporarily unavailable. Please retry shortly."), "login.error_unavailable"],
+    ["email", () => loginWithEmail("a@b.co", "pw"), refusal(401, "email_sign_in_failed", "Wrong email or password"), "login.error_email_credentials"],
+    // The store-review account unset: a bare 404, worded as any failed sign-in.
+    ["email", () => loginWithEmail("a@b.co", "pw"), reply(404, JSON.stringify({ detail: { code: "not_found", message: "Not Found" } })), "login.error_generic"],
   ] as const)("%s sign-in names the refusal's line, not the server's English (%#)", async (_name, login, answer, key) => {
     // The login screen showed the server's English as it came, in every language.
     jest.mocked(fetchWithTimeout).mockResolvedValueOnce(answer);
     const error = await login().catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(SignInRefusedError);
     expect((error as SignInRefusedError).key).toBe(key);
+  });
+});
+
+describe("loginWithEmail", () => {
+  it("posts the email and password to /auth/email with the sign-in page's agreement", async () => {
+    const account = { access_token: "a", refresh_token: "r", user: { id: "u" } };
+    jest.mocked(fetchWithTimeout).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => account,
+    } as unknown as Response);
+    await expect(loginWithEmail("reviewer@raylem.app", "secret pass")).resolves.toEqual(account);
+    const [url, init] = jest.mocked(fetchWithTimeout).mock.calls.at(-1)!;
+    expect(url).toBe("https://api.test/auth/email");
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      email: "reviewer@raylem.app",
+      password: "secret pass",
+      ai_data_consent: true,
+    });
   });
 });
 

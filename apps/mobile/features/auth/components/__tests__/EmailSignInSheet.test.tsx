@@ -1,0 +1,59 @@
+import { act, fireEvent, render } from "@testing-library/react-native";
+
+import { EmailSignInSheet } from "@/features/auth/components/EmailSignInSheet";
+import { SignInRefusedError } from "@/features/auth/model/signInRefusal";
+
+jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
+}));
+jest.mock("@/lib/theme/reduceMotion", () => ({ useReduceMotion: () => false }));
+jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
+const mockSignInWithEmail = jest.fn<Promise<void>, [string, string]>();
+jest.mock("@/contexts/AuthContext", () => ({
+  useAuth: () => ({ signInWithEmail: mockSignInWithEmail }),
+}));
+
+beforeEach(() => mockSignInWithEmail.mockReset());
+
+async function fill(email: string, password: string) {
+  const view = await render(<EmailSignInSheet visible onClose={jest.fn()} />);
+  await fireEvent.changeText(view.getByLabelText("login.email_label"), email);
+  await fireEvent.changeText(view.getByLabelText("login.password_label"), password);
+  return view;
+}
+
+it("signs in with the email typed, trimmed, and the password as typed", async () => {
+  mockSignInWithEmail.mockResolvedValue();
+  const view = await fill("  reviewer@raylem.app ", " pass word ");
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("login.email_submit"));
+  });
+  expect(mockSignInWithEmail).toHaveBeenCalledWith("reviewer@raylem.app", " pass word ");
+});
+
+it("shows the server's refusal under the password", async () => {
+  mockSignInWithEmail.mockRejectedValue(new SignInRefusedError("login.error_email_credentials"));
+  const view = await fill("reviewer@raylem.app", "wrong");
+  await act(async () => {
+    fireEvent(view.getByLabelText("login.password_label"), "submitEditing");
+  });
+  expect(view.getByText("login.error_email_credentials")).toBeOnTheScreen();
+});
+
+it("words any other failure as the generic sign-in line", async () => {
+  mockSignInWithEmail.mockRejectedValue(new Error("offline"));
+  const view = await fill("reviewer@raylem.app", "pw");
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("login.email_submit"));
+  });
+  expect(view.getByText("login.error_generic")).toBeOnTheScreen();
+});
+
+it("sends nothing while a field is empty", async () => {
+  const view = await fill("reviewer@raylem.app", "");
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("login.email_submit"));
+  });
+  expect(mockSignInWithEmail).not.toHaveBeenCalled();
+});

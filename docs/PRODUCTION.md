@@ -478,8 +478,9 @@ The server counts a sandbox purchase only where it should (`subscription.sandbox
 How App Review gets Pro (owner, each submission):
 
 1. Before submitting a build, set `REVENUECAT_SANDBOX_ALLOWED_USER_IDS='["*"]'` on the API
-   (`fly secrets set`): the reviewer signs in with their own Apple ID, so their account id
-   is not known ahead, and every account's sandbox purchase then counts.
+   (`fly secrets set`): the reviewer may sign in with their own Apple ID instead of the
+   [store-review account](#store-review-sign-in-owner), so their account id is not known
+   ahead, and every account's sandbox purchase then counts.
 2. Once the build is approved (or rejected), set it back to `[]`, or to the ids of known
    testers (their `users.id`, found by email). While `*` is set, any TestFlight or license tester gets Pro by buying, so
    keep the window short.
@@ -659,7 +660,11 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
       `$rc_monthly` and `$rc_annual` packages before review. Without them the
       plan sheet's buy buttons stay disabled (`features/billing/components/UpgradeSheet.tsx`),
       and a paywall that cannot buy is rejected.
-- [ ] **App Review notes:** sign in with Apple (or Google). The line under the
+- [ ] **App Review notes:** sign in with the store-review account: give its
+      email and password in the review notes (App Store Connect: App Review
+      Information → Sign-In Information; Play Console: App content → App access),
+      and tell the reviewer to tap "Sign in with email" under the sign-in buttons
+      ([Store-review sign-in](#store-review-sign-in-owner)). The line under the
       sign-in buttons says "By continuing, you agree that your messages, files and
       voice are answered by outside AI and search services, such as OpenAI and
       Anthropic through OpenRouter, and to the Terms and Privacy Policy", with both
@@ -683,6 +688,45 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 - [ ] Play Console → App content: the build declares no `READ_MEDIA_*` or
       foreground-service permission, so the photo and video permissions and
       foreground service declarations do not apply
+
+#### Store-review sign-in (owner)
+
+App Review and Play review need an account to sign in with, and the app signs in only with
+Google and Apple. `POST /auth/email` accepts exactly one email and password, the
+store-review account's (`modules/account/review_login.py`); the login screen's quiet "Sign
+in with email" link opens its form. It is off, and the route answers 404, unless both
+`REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_PASSWORD_HASH` are set; production refuses to boot
+with only one of them, or with a hash that is not one. The account is an ordinary Free
+account made on its first sign-in, so the reviewer starts the trial in the store's sandbox
+([Test purchases and App Review](#test-purchases-and-app-review)). A wrong email and a wrong
+password get the same answer, and tries are limited to 10 a minute per address and per
+email.
+
+1. Pick an address for the account that is not anyone's Google or Apple sign-in (for
+   example `review@getraylem.com`), and a long random password (a password manager's, 20
+   characters or more).
+2. Make its hash. The password is typed at a hidden prompt, twice, and only the hash is
+   printed:
+
+   ```bash
+   cd apps/api
+   uv run python -m app.modules.account.review_password
+   ```
+
+3. Stage both on Fly (the hash goes in single quotes: it holds `$`):
+
+   ```bash
+   fly secrets set --app recall-learn-api --stage \
+     REVIEW_LOGIN_EMAIL='review@getraylem.com' \
+     REVIEW_LOGIN_PASSWORD_HASH='scrypt$16384$8$1$…'
+   ```
+
+4. Put the email and password in each store's review notes (App Store Connect: App Review
+   Information → Sign-In Information; Play Console: App content → App access, "All or some
+   functionality is restricted", with the instruction to tap "Sign in with email").
+5. To change the password, make a new hash and set it again. To turn the sign-in off, unset
+   both (`fly secrets unset REVIEW_LOGIN_EMAIL REVIEW_LOGIN_PASSWORD_HASH`); the account
+   stays and can be deleted in the app like any other.
 
 #### Age rating: 13+ (owner)
 
@@ -1319,11 +1363,15 @@ var names.
      guard requires (`easBuildConfig.js`): `EXPO_PUBLIC_API_URL`,
      `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` and, for iOS, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`
      (the Raylem iOS client; today only in the local `.env`).
-8. **Deploy:** the remaining Fly secrets (`SUPPORT_EMAIL`, `REVENUECAT_SECRET_KEY`,
+8. **Store-review account, owner:** make the password's hash with
+   `uv run python -m app.modules.account.review_password`, stage `REVIEW_LOGIN_EMAIL` and
+   `REVIEW_LOGIN_PASSWORD_HASH` on Fly, and give the email and password in both stores'
+   review notes ([Store-review sign-in](#store-review-sign-in-owner)).
+9. **Deploy:** the remaining Fly secrets (`SUPPORT_EMAIL`, `REVENUECAT_SECRET_KEY`,
    `APPLE_*`), then the deploy and `/health/ready`, then on-device QA.
-9. **Optional:** to show a company name in the stores instead of a personal one,
-   convert to an Organization. That needs a legal entity and a D-U-N-S number,
-   and Apple Support takes a few days to 2 weeks.
+10. **Optional:** to show a company name in the stores instead of a personal one,
+    convert to an Organization. That needs a legal entity and a D-U-N-S number,
+    and Apple Support takes a few days to 2 weeks.
 
 ---
 
