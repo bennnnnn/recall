@@ -149,7 +149,7 @@ _NUMBER_AND_WORDS = re.compile(
     # The number: "1.5", "1.5 \\times 10^{3}", "1.6e-19".
     r"^\s*-?\d+(?:\.\d+)?(?:\s*(?:\\times|\\cdot)\s*10\^\{?-?\d+\}?|e-?\d+)?"
     # Then each word of its unit or side, after a space or a thin space: "N", "m/s²".
-    r"(?:(?:\s+|\\[,;: ]|~)+[A-Za-z°%µΩ]+(?:\^\{?-?\d+\}?|[²³⁻¹])*"
+    r"(?:(?:\s|\\[,;: ]|~)+[A-Za-z°%µΩ]+(?:\^\{?-?\d+\}?|[²³⁻¹])*"
     r"(?:/[A-Za-z]+(?:\^\{?-?\d+\}?|[²³⁻¹])*)*)*\s*$"
 )
 
