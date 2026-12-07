@@ -169,8 +169,9 @@ def _lesson(card: PracticeCard) -> list[Any]:
 async def test_a_lesson_card_with_an_unchecked_key_is_judged_not_retried(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The pick 4.78 against a key of 5.35 the app never worked out: no "wrong, try again"
-    # beside a note saying to judge on the merits (review of #2783).
+    # The pick 4.78 against a key of 5.35 the app never worked out: no "wrong, try again" on
+    # the key alone; the card's note grades it, and the reply's own working may overrule the
+    # key (review of #2783 and #2903).
     monkeypatch.setattr(card_grading, "server_verdicts", _no_word)
     trace = begin_turn_trace("new")
     ctx = _turn("4.78", _card_read(["b"], follow="answer"), recent_messages=_lesson(_SLOPE))

@@ -448,18 +448,20 @@ def _plain_numbers(text: str, comma: bool = False) -> set[str]:
     return any_numbers(text, decimal_comma=comma)
 
 
-# How far after "I got" its number may stand ("I got 83 for the 20th term": the first, 83).
-_CLAIM_REACH = 24
+# A claim's sentence: from its lead-in to its end, a decimal point no end.
+_CLAIM_SENTENCE = re.compile(r"(?:[^.?!\n]|\.(?=\d))*")
 
 
 def _their_numbers(question: str, comma: bool) -> set[str]:
     """The numbers the question states as the student's own results: each its own working
-    line reaches, and each just after a claim's lead-in."""
+    line reaches, and each a claim's sentence writes that the question writes nowhere else
+    ("I got a_20 = 83, is that right?" after "Find the 20th term": 83, not 20)."""
     found = _plain_numbers(" ".join(worked_results(question)), comma)
     for claim in STATED.finditer(question):
-        reach = question[claim.end() : claim.end() + _CLAIM_REACH]
-        first = re.search(r"[-−]?\d[\d.,]*", reach)
-        found |= _plain_numbers(first.group(), comma) if first else set()
+        sentence = _CLAIM_SENTENCE.match(question, claim.end())
+        end = sentence.end() if sentence else claim.end()
+        rest = question[: claim.start()] + " " + question[end:]
+        found |= _plain_numbers(question[claim.end() : end], comma) - _plain_numbers(rest, comma)
     return found
 
 
@@ -492,7 +494,8 @@ def drop_recap_tail(text: str, question: str = "", *, decimal_comma: bool = Fals
     said = set().union(*(_plain_numbers(piece, comma) for piece in prose))
     if said - (worked | _plain_numbers(question, comma)):
         return text
-    theirs = _their_numbers(question, comma)
+    # A result of theirs the cards show is right, and a recap saying it again still goes.
+    theirs = _their_numbers(question, comma) - _card_numbers(head, comma)
     summary = prose[-1] if is_one_line_summary(prose[-1]) else None
     keep = [
         not is_prose or piece is summary or bool(_plain_numbers(piece, comma) & theirs)

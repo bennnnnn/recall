@@ -174,6 +174,8 @@ _PLANET = PracticeCard(
         ("5.18", _PLANET, "other", True),
         ("for the exercise i get 5.18 m/s², 9.81 x 0.5279", _PLANET, "other", False),
         ("I think it's B", _NOTEBOOKS, "b", True),
+        ("8.2", _NOTEBOOKS, "b", True),
+        ("(x-3)(x+2) so B", _NOTEBOOKS, "b", False),
         ("B because the pen set is shared between the notebooks", _NOTEBOOKS, "b", False),
     ],
 )
@@ -277,3 +279,16 @@ async def test_the_turn_tells_the_note_an_answer_came_alone(
     ctx = _turn("8.20", _card_read(["b"]), recent_messages=recent)
     await decide_from_the_read(ctx, _SETTINGS)
     assert any(ANSWER_ALONE in str(message["content"]) for message in ctx.prompt_messages)
+
+
+def test_a_right_claim_keeps_no_recap_and_a_subscript_is_no_claim() -> None:
+    # "I got 79": right, the card's own value, so the working said again still goes; "I got
+    # a_20 = 83": their number is 83, never the 20 the question also writes (review of #2903).
+    recap = "So $a_{20} = 3 + 76$\n$a_{20} = 79$"
+    summary = "The sum is 820."
+    right = _LENA_48.replace("I got 83 for the 20th term", "I got 79 for the 20th term")
+    again = drop_recap_tail(f"{_LAID_OUT_48}\n{recap}\n\n{summary}\n", right)
+    assert recap not in again
+    subscripted = _LENA_48.replace("I got 83 for the 20th term", "I got a_20 = 83, is that right?")
+    verdict = "Your 83 is one step too far: $3 + 76$ gives 79, not 83.\n\nThe sum is 820."
+    assert verdict in drop_recap_tail(f"{_LAID_OUT_48}\n{verdict}\n", subscripted)

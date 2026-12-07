@@ -18,8 +18,8 @@ So each card the message answers is solved by the checked solvers, as it was whe
   pass keeps such a card: two readings, ``quiz_hold.judged``): the line says whether the
   answer is the option the card was keyed to, and that key stands unless the reply's own
   working of the question reaches another option or none (``KEY_STANDS``; kebede#21, #95,
-  #141, 2026-12-05); a lesson's card is judged by that working too, never retried on the key
-  alone.
+  #141, 2026-12-05); a lesson's card is graded by that line too (its retry follows the key
+  unless the reply's working reaches another option).
 """
 
 from __future__ import annotations
@@ -36,7 +36,6 @@ from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.modules.chat.quiz_check import server_verdicts
 from app.modules.chat.quiz_hold import judged
 from app.modules.chat.quiz_values import Verdict
-from app.modules.chat.written_numbers import any_numbers
 
 if TYPE_CHECKING:
     from app.core.config import Settings
@@ -105,7 +104,7 @@ async def answered_cards(
     quick = settings.model_copy(update={"quiz_check_wait_seconds": wait})
     try:
         verdicts = await server_verdicts([_as_card(card) for card, _ in answered], quick)
-    except Exception as exc:  # a key is a help: with none, the reply judges on the merits
+    except Exception as exc:  # a key is a help: with none, the card's note grades by its key
         logger.info("card grading: not solved (%s)", type(exc).__name__)
         verdicts = [None] * len(answered)
     return [
@@ -164,39 +163,49 @@ ANSWER_ALONE = (
 
 
 def answer_alone(message: str, answered: Sequence[AnsweredCard]) -> bool:
-    """The message writes no number beyond those of the options it gives ("8.20", "C", "IMA 4
-    effort 320 N" for "IMA = 4, effort = 320 N") and few words beside them: an answer, and no
-    working. A value none of the options is stands alone when it is the message's one number
-    ("5.18"). Reasons in words ("A because the slope is twice the intercept") are working."""
-    if len(_own_words(message, answered)) > _ALONE_WORDS:
+    """The message is the options it gives and little else ("8.20", "C", "I think it's B",
+    "IMA 4 effort 320 N" for "IMA = 4, effort = 320 N", "1. b 2. c"): an answer, and no
+    working. Each picked option's values come out, by value ("8.2" for "$8.20"), and its
+    words; a value none of the options is comes out when it is the message's one number
+    ("5.18"). Any digit, bracket, operator or "=" left is working ("(x-3)(x+2) so B"), and so
+    are more than a few words of its own ("A because the slope is twice the intercept")."""
+    picked = [
+        item.card.options[index]
+        for item in answered
+        if item.pick != OTHER_ANSWER
+        and 0 <= (index := ord(item.pick[:1].lower() or "?") - ord("a")) < len(item.card.options)
+    ]
+    values = {_value(number) for option in picked for number in _NUMBER.findall(option)}
+    rest = _LIST_LABEL.sub(" ", message)
+    numbers = _NUMBER.findall(rest)
+    if len(numbers) == 1 and len(picked) < len(answered):
+        values.add(_value(numbers[0]))
+    rest = _NUMBER.sub(
+        lambda found: " " if _value(found.group()) in values else found.group(), rest
+    )
+    if _WORKING.search(rest):
         return False
-    written = any_numbers(message)
-    options: set[str] = set()
-    for item in answered:
-        index = ord(item.pick[:1].lower() or "?") - ord("a")
-        if item.pick != OTHER_ANSWER and 0 <= index < len(item.card.options):
-            options |= any_numbers(item.card.options[index])
-        elif len(written) > 1:
-            return False
-    return not (written - options) or (len(written) == 1 and not options)
+    own = {word.casefold() for option in picked for word in _WORD.findall(option)}
+    words = [word for word in _WORD.findall(rest) if word.casefold() not in own and len(word) > 1]
+    return len(words) <= _ALONE_WORDS
 
 
 # Words an answer alone may carry beside its option: "I think it's C", "B obviously".
 _ALONE_WORDS = 4
 _WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
+# A number, signed: "-1", "$8.20"'s 8.20, "5.18".
+_NUMBER = re.compile(r"[-\u2212]?\d+(?:[.,]\d+)?")
+# What working writes and an answer alone does not: a digit, a bracket, an operator, "=".
+_WORKING = re.compile(r"[\d()=+*/\u00d7\u00f7^\u221a]|(?<=\w)\s*[-\u2212]\s*(?=\w)")
+# A list's label before each answer: "1. b 2. c", "1) B".
+_LIST_LABEL = re.compile(r"(?:^|(?<=\s))\d{1,2}[.)](?=\s)")
 
 
-def _own_words(message: str, answered: Sequence[AnsweredCard]) -> list[str]:
-    """The message's words that are none of the options' words, nor an option's letter."""
-    theirs = {
-        word.casefold()
-        for item in answered
-        for option in item.card.options
-        for word in _WORD.findall(option)
-    }
-    return [
-        word for word in _WORD.findall(message) if word.casefold() not in theirs and len(word) > 1
-    ]
+def _value(number: str) -> float | None:
+    try:
+        return float(number.replace("\u2212", "-").replace(",", "."))
+    except ValueError:
+        return None
 
 
 def _named(card: PracticeCard, index: int) -> str:
