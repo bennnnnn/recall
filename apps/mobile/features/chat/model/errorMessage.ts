@@ -158,9 +158,9 @@ export function resolvePictureRefusal(options: {
     return { message: options.t("chat.image_gen_failed"), retryable: false };
   }
   const resolved = resolveChatError({ ...options, code: refusalCode(options.code, "image_generation") });
+  // The chat's catch-all ("Couldn't get a reply") names a reply: a picture's own failure line.
+  const message = resolved.message === options.t("chat.error_generic") ? options.t("chat.image_gen_failed") : resolved.message;
   // A spent allowance or a refused picture (the chat's quota and notice kinds) fails again.
   const retryable = resolved.kind !== "quota" && resolved.kind !== "notice";
-  return resolved.outOfMessages
-    ? { message: resolved.message, retryable, outOfMessages: true }
-    : { message: resolved.message, retryable };
+  return resolved.outOfMessages ? { message, retryable, outOfMessages: true } : { message, retryable };
 }

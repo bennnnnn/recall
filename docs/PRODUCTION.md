@@ -913,7 +913,7 @@ background, and runs the new code from the next launch.
       API is out. An older API also sends a picture turn's spend-cap frame without
       `feature`, so a new app words it as the chat-wide cap line. And an older API
       has no `GET /attachments/status` (it answers 405): a new app's document lines
-      read "Indexing…", then "Couldn't index", on every chat page.
+      read "Indexing…", then "Couldn't read this file", on every chat page.
 - [ ] Review [`docs/ROLLBACK.md`](ROLLBACK.md) before the first store submission
 
 ---
