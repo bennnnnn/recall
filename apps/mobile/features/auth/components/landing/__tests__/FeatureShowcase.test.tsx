@@ -5,11 +5,16 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { FeatureShowcase, SLIDES } from "@/features/auth/components/landing/FeatureShowcase";
 import { AUTOPLAY_MS } from "@/features/auth/components/landing/useSlideAutoplay";
 
-let mockReduceMotion = false;
+let mockReduceMotion: boolean | null = false;
 jest.mock("@/lib/theme/motion", () => ({
   ...jest.requireActual("@/lib/theme/motion"),
-  useReduceMotion: () => mockReduceMotion,
+  useReduceMotion: () => mockReduceMotion ?? false,
   useReduceMotionSetting: () => mockReduceMotion,
+}));
+const mockReportFailure = jest.fn();
+jest.mock("@/lib/sentry", () => ({
+  ...jest.requireActual("@/lib/sentry"),
+  reportFailure: (...args: unknown[]) => mockReportFailure(...args),
 }));
 
 /** The landing holds the index, as `OnboardingScreen` does. */
@@ -81,6 +86,22 @@ it("never turns by itself under Reduce Motion; a swipe still turns it", async ()
     fireEvent(row, "momentumScrollEnd", { nativeEvent: { contentOffset: { x: 360 * 1 } } });
   });
   expect(selected(screen)).toBe(1);
+});
+
+it("waits while the Reduce Motion setting is not yet known", async () => {
+  mockReduceMotion = null;
+  const screen = await showcase();
+  await wait(AUTOPLAY_MS * 5);
+  expect(selected(screen)).toBe(0);
+});
+
+it("reports a screen-reader query that fails and leaves the slides still", async () => {
+  const failure = new Error("no answer");
+  jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockRejectedValueOnce(failure);
+  const screen = await showcase();
+  await wait(AUTOPLAY_MS * 5);
+  expect(selected(screen)).toBe(0);
+  expect(mockReportFailure).toHaveBeenCalledWith("screen_reader_setting", failure);
 });
 
 it("never turns by itself while a screen reader is on", async () => {
