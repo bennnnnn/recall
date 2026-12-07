@@ -288,7 +288,7 @@ async def test_a_filtered_text_completion_with_no_backup_warns_and_reports_no_er
 
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
     # The background fallback itself has no fallback.
-    alias = model_catalog.structured_fallback_alias()
+    alias = model_catalog.ROUTING.structured_fallback
     with (
         patch.object(provider_call, "acompletion", AsyncMock(side_effect=_open_filter())),
         caplog.at_level(logging.INFO),

@@ -475,10 +475,6 @@ def vision_backup_alias() -> str:
     return ROUTING.vision_backup
 
 
-def structured_fallback_alias() -> str:
-    return ROUTING.structured_fallback
-
-
 def structured_fallback_for(primary: str) -> str | None:
     """The model a structured call on ``primary`` asks once when it fails: the structured
     fallback, or the background lane's when ``primary`` runs on the fallback's own model

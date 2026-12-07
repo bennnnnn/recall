@@ -307,7 +307,7 @@ def test_routing_lanes_point_at_models_that_can_do_their_job() -> None:
     assert selectors == lanes.tool_selectors
     assert all(model_catalog.get(alias).supports_tools for alias in selectors)
     # Background structured calls ask in JSON mode, and the fallback is never a pick.
-    fallback = model_catalog.get(model_catalog.structured_fallback_alias())
+    fallback = model_catalog.get(model_catalog.ROUTING.structured_fallback)
     assert fallback.json_mode
     assert fallback.id not in selectable
     for structured in (
