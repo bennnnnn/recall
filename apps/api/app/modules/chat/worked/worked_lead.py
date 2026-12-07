@@ -38,11 +38,13 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.worked.card_walk import answer_cards, cards_text
+from app.modules.chat.worked.question_values import worked_results
 from app.modules.chat.written_numbers import any_numbers
 from app.modules.turn_reading.question_kinds import asks_reasoning
 from app.services.law_binding.units import dimension_of
 from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER, answer_fence_value
 from app.services.stem.closing_summary import is_one_line_summary
+from app.services.stem.student_claim import STATED
 from app.services.stem.workout import REQUIRED_PATTERN
 from app.services.text.md_fence_scan import iter_fences, line_fences
 
@@ -446,6 +448,23 @@ def _plain_numbers(text: str, comma: bool = False) -> set[str]:
     return any_numbers(text, decimal_comma=comma)
 
 
+# A claim's sentence: from its lead-in to its end, a decimal point no end.
+_CLAIM_SENTENCE = re.compile(r"(?:[^.?!\n]|\.(?=\d))*")
+
+
+def _their_numbers(question: str, comma: bool) -> set[str]:
+    """The numbers the question states as the student's own results: each its own working
+    line reaches, and each a claim's sentence writes that the question writes nowhere else
+    ("I got a_20 = 83, is that right?" after "Find the 20th term": 83, not 20)."""
+    found = _plain_numbers(" ".join(worked_results(question)), comma)
+    for claim in STATED.finditer(question):
+        sentence = _CLAIM_SENTENCE.match(question, claim.end())
+        end = sentence.end() if sentence else claim.end()
+        rest = question[: claim.start()] + " " + question[end:]
+        found |= _plain_numbers(question[claim.end() : end], comma) - _plain_numbers(rest, comma)
+    return found
+
+
 def drop_recap_tail(text: str, question: str = "", *, decimal_comma: bool = False) -> str:
     """``text`` without the working said again after its last card: asked to write nothing
     after its ```worked block, a model still worked every part again below the cards ("**a)
@@ -454,7 +473,14 @@ def drop_recap_tail(text: str, question: str = "", *, decimal_comma: bool = Fals
     states no number the reply above it or the question lacks is that recap, and goes,
     save a closing sentence that sums it up in one line, which the owner wants
     (2026-11-12); a picture stays. A question asking for a proof or an explanation keeps
-    what follows (``asks_reasoning``): it may be what was asked."""
+    what follows (``asks_reasoning``): it may be what was asked.
+
+    A paragraph naming a result of the student's own is the verdict on it, and stays ("Your
+    83 is close but not quite: 3 + 19 x 4 = 79" under the cards of a question sent with "I
+    got 83"): the pass took it from every such reply that ran past a line (lena#48, ravi#55,
+    #95; STEM round, 2026-12-06). Their result is a number their own working line reaches
+    ("area = 10 x 6 = 60", ``question_values.worked_results``) or one a claim names ("I got
+    83", ``student_claim.STATED``); a question with neither keeps no paragraph so."""
     cards = list(answer_cards(text))
     if not cards or asks_reasoning(question):
         return text
@@ -464,9 +490,17 @@ def drop_recap_tail(text: str, question: str = "", *, decimal_comma: bool = Fals
     if not prose or (len(prose) == 1 and is_one_line_summary(prose[0])):
         return text
     comma = decimal_comma
+    worked = _plain_numbers(head, comma)
     said = set().union(*(_plain_numbers(piece, comma) for piece in prose))
-    if said - (_plain_numbers(head, comma) | _plain_numbers(question, comma)):
+    if said - (worked | _plain_numbers(question, comma)):
         return text
+    # A result of theirs the cards show is right, and a recap saying it again still goes.
+    theirs = _their_numbers(question, comma) - _card_numbers(head, comma)
     summary = prose[-1] if is_one_line_summary(prose[-1]) else None
-    keep = [not is_prose or piece is summary for piece, is_prose in pieces]
+    keep = [
+        not is_prose or piece is summary or bool(_plain_numbers(piece, comma) & theirs)
+        for piece, is_prose in pieces
+    ]
+    if all(keep):
+        return text
     return "\n\n".join([head, *_kept(pieces, keep)]) + ("\n" if text.endswith("\n") else "")

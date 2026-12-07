@@ -33,7 +33,7 @@ from app.modules.chat.prompt_constants.practice import (
     THEIR_SLIPS_ONLY,
     quiz_verdict_note,
 )
-from app.modules.chat.prompt_constants.worked import CHECKED_ANSWER_RECORDS
+from app.modules.chat.prompt_constants.worked import CHECKED_ANSWER_RECORDS, THEIR_ANSWER_NOTE
 from app.modules.chat.quiz_cards import PracticeCard
 from app.modules.chat.quiz_check import server_verdicts
 from app.modules.chat.quiz_values import Verdict
@@ -141,7 +141,10 @@ def test_no_slip_the_learner_did_not_make() -> None:
     assert THEIR_SLIPS_ONLY in quiz_verdict_note(["x"], checked=True)
     assert THEIR_SLIPS_ONLY in quiz_verdict_note(["x"], checked=False)
     assert THEIR_SLIPS_ONLY in CHECK_BEFORE_VERDICT
-    assert THEIR_SLIPS_ONLY in CHECKED_ANSWER_RECORDS
+    # The worked contract's check of their answer: the note beside every calculation laid
+    # out says it (``their_answer``, 2026-12-06).
+    assert THEIR_SLIPS_ONLY in THEIR_ANSWER_NOTE
+    assert THEIR_SLIPS_ONLY not in CHECKED_ANSWER_RECORDS
 
 
 def test_jordan_135_an_explain_follow_up_checks_their_working_first() -> None:

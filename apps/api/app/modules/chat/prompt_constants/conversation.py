@@ -240,11 +240,16 @@ _OPEN_ON_IT = (
 # about a slip of the reply's own, got "No, v is the integral of dv … v = x ln(x) - x"
 # (jordan#135), and "so mine was wrong?" a slip the learner never made (kebede#137), both read
 # as asking what the last reply meant: that note says this too.
+# The STEM round (2026-12-06): "19/12 = 1 5/12" was graded "Correct" on its 19/12 (1 5/12 is
+# 17/12), and asked "wait is 19/12 really 1 5/12?", the reply wrote "the mixed number is
+# right" before it reached 1 7/12, never owning the first grade (ravi#119, #120).
 CHECK_BEFORE_VERDICT = (
     " When it gives or asks about their own answer or working, check it before you judge: "
-    "your first words never give a verdict your check has not reached. Give the verdict "
-    "once, where the check reaches it (each part right, or its slip and the right value), "
-    f"never one verdict and then the other. {THEIR_SLIPS_ONLY}"
+    "open on the check itself, each value they write worked out again (a form they convert "
+    "their result to, a mixed number or a decimal, is a value of its own), and give the "
+    "verdict only after it, once, where the check reaches it (each part right, or its slip "
+    "and the right value), never one verdict and then the other. A grade of yours earlier "
+    f"in the chat that the check finds wrong, say plainly was wrong. {THEIR_SLIPS_ONLY}"
 )
 FOLLOW_NOTES = {
     # A texted reply to the last one ("yap", "nah", "the 2nd", "wdym", "lol ok"), each kind told

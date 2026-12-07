@@ -240,9 +240,13 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # round-2 live chat, 2026-12-05), a card whose working reaches no option, and the app's lines
 # over a key it found wrong (APP_LINES_STAND; review of #2877).
 # then the product renamed Recall to Raylem in every rule that names it (owner, 2026-12-06).
-_RULES = 270
-_RULE_GRAMS = 21894
-_RULE_GRAMS_SHA = "b4376bac432818b2"
+# then a verdict on the student's own answer beside a calculation laid out (THEIR_ANSWER_NOTE),
+# an answer given alone told it holds no working (ANSWER_ALONE), a lesson's unchecked card graded
+# by its note, half right as wrong, one wrong step as one mistake and the check before the
+# verdict (THEIR_SLIPS_ONLY, KEY_STANDS, CHECK_BEFORE_VERDICT; STEM round, 2026-12-06).
+_RULES = 271
+_RULE_GRAMS = 22087
+_RULE_GRAMS_SHA = "bd15d08e6aeb1a21"
 
 
 def _rules() -> list[str]:
