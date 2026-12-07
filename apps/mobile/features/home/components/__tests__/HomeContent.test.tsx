@@ -39,6 +39,8 @@ jest.mock("@/features/todos/context/TodosContext", () => ({
 jest.mock("@/features/home/model/homeWelcome", () => ({
   homeGreeting: () => ({ hello: "Hi, Bini", question: "What are you working on?" }),
 }));
+// The first-run starters have their own tests (HomeStarters.test.tsx).
+jest.mock("@/features/home/model/homeStarters", () => ({ useHomeStarters: () => ({ shown: false, hide: jest.fn() }) }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
 jest.mock("@/features/home/model/overdueLabel", () => ({ overdueLabel: () => "Was due Tuesday" }));
 jest.mock("@/features/todos/model/homeUrgentTodos", () => ({

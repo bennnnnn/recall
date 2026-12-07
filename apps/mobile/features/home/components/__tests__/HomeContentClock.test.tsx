@@ -33,6 +33,8 @@ jest.mock("@/features/todos/context/TodosContext", () => ({
 jest.mock("@/features/home/model/homeWelcome", () => ({
   homeGreeting: () => ({ hello: "Hi, Bini", question: "What's next?" }),
 }));
+// The first-run starters have their own tests (HomeStarters.test.tsx).
+jest.mock("@/features/home/model/homeStarters", () => ({ useHomeStarters: () => ({ shown: false, hide: jest.fn() }) }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
 jest.mock("@/features/todos/hooks/useTodosActions", () => ({ useTodosActions: () => ({ handleMarkDone: jest.fn() }) }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));

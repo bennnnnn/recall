@@ -31,7 +31,8 @@ export const STARTERS: readonly Starter[] = [
   { key: "write", icon: "pencil", labelKey: "chat.home.starter_write", action: "ask" },
 ];
 
-const startersDone = createFilePref<boolean>(
+/** Whether this phone is done with them; its session value forgotten (`reset`) is a relaunch. */
+export const startersDone = createFilePref<boolean>(
   "recall.home-starters-done.txt",
   (raw) => raw === "1",
   (done) => (done ? "1" : "0"),
