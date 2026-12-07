@@ -11,6 +11,11 @@ jest.mock("@/lib/theme/motion", () => ({
   useReduceMotion: () => mockReduceMotion ?? false,
   useReduceMotionSetting: () => mockReduceMotion,
 }));
+// As the shared mock, but a key with options shows them, so a label's values can be read.
+jest.mock("react-i18next", () => {
+  const t = (key: string, options?: object) => (options ? `${key} ${JSON.stringify(options)}` : key);
+  return { useTranslation: () => ({ t, i18n: { language: "en" }, ready: true }) };
+});
 const mockReportFailure = jest.fn();
 jest.mock("@/lib/sentry", () => ({
   ...jest.requireActual("@/lib/sentry"),
@@ -181,7 +186,12 @@ it("a swipe moves the dot and starts the wait again from its slide", async () =>
 
 it("each slide reads to a screen reader as its page, title and words", async () => {
   const screen = await showcase();
-  expect(screen.getByTestId("landing-slide-scan").props.accessibilityLabel).toBe("onboarding.slide_a11y");
+  SLIDES.forEach((slide, index) => {
+    const values = { page: index + 1, total: SLIDES.length, title: slide.titleKey, body: slide.bodyKey };
+    expect(screen.getByTestId(`landing-slide-${slide.key}`).props.accessibilityLabel).toBe(
+      `onboarding.slide_a11y ${JSON.stringify(values)}`,
+    );
+  });
 });
 
 it("a dot takes you to any slide, and the row scrolls there", async () => {
