@@ -35,16 +35,28 @@ const DEVICE_ERROR_KEYS: Record<string, string> = {
 };
 
 /**
- * A failed sign-in said. One with no answer from Raylem, or a provider's own failure (Google's
- * or Apple's sheet fails first offline), waits for a connection check: down, the screen's line
+ * Whether a failed sign-in waits for a connection check: one with no answer from Raylem, or a
+ * provider's failure with no words of its own (Google's or Apple's sheet fails first offline).
+ * A refusal, a device that cannot sign in this way and a setup error are said at once.
+ */
+function waitsForCheck(error: unknown, provider: LoginProvider): boolean {
+  if (isSignInUnreachable(error)) return true;
+  if (error instanceof AccountExistsError || error instanceof SignInRefusedError) return false;
+  if (provider === "dev") return true;
+  return (provider === "google" ? formatGoogleSignInError(error) : formatAppleSignInError(error)) === "generic";
+}
+
+/**
+ * A failed sign-in said. One that waits for the check (`waitsForCheck`): down, the screen's line
  * already says so; up, it is said, unless another sign-in has started since. `busy` counts each
  * sign-in's start and end, so it is odd while one is under way.
  */
-function sayFailure(error: unknown, message: string, show: (message: string) => void, busy: { current: number }): void {
-  const refused = error instanceof AccountExistsError || (error instanceof SignInRefusedError && !isSignInUnreachable(error));
+function sayFailure(
+  error: unknown, message: string, show: (message: string) => void, busy: { current: number }, provider: LoginProvider,
+): void {
   const mine = busy.current; // odd: this sign-in, still under way
-  if (refused) show(message);
-  else sayUnlessConnectionDown(() => { if (busy.current <= mine + 1) show(message); });
+  if (waitsForCheck(error, provider)) sayUnlessConnectionDown(() => { if (busy.current <= mine + 1) show(message); });
+  else show(message);
 }
 
 export function useLoginActions() {
@@ -95,7 +107,7 @@ export function useLoginActions() {
       await signInWithApple();
     } catch (error) {
       const message = signInErrorMessage(error, "apple");
-      if (message) sayFailure(error, message, showSignInError, busyRef);
+      if (message) sayFailure(error, message, showSignInError, busyRef, "apple");
     } finally {
       busyRef.current += 1;
       setBusyProvider(null);
@@ -126,7 +138,7 @@ export function useLoginActions() {
       await signInWithGoogle();
     } catch (error) {
       const message = signInErrorMessage(error, "google");
-      if (message) sayFailure(error, message, showSignInError, busyRef);
+      if (message) sayFailure(error, message, showSignInError, busyRef, "google");
     } finally {
       busyRef.current += 1;
       setBusyProvider(null);
@@ -141,7 +153,7 @@ export function useLoginActions() {
     try {
       await signInWithDev();
     } catch (error) {
-      sayFailure(error, t(error instanceof SignInRefusedError ? error.key : SIGN_IN_GENERIC_KEY), showSignInError, busyRef);
+      sayFailure(error, t(error instanceof SignInRefusedError ? error.key : SIGN_IN_GENERIC_KEY), showSignInError, busyRef, "dev");
     } finally {
       busyRef.current += 1;
       setBusyProvider(null);

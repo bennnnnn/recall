@@ -215,7 +215,7 @@ async function readOpenedChat(
         reportFailure("chat_load", error);
         // No answer with the connection down is no popup: the composer's line says it, and the
         // chat is read again once the API answers (useChatPageReconnect).
-        sayUnlessOffline(error, () => options.showActionBanner(options.t("chat.load_failed"), "alert-circle"));
+        sayUnlessOffline(error, () => { if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle"); });
       }
     }
   } finally {

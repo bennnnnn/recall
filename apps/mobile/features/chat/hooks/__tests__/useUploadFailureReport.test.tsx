@@ -61,11 +61,14 @@ it.each([
   try {
     const { view } = setup(false);
     const report = (await view).result.current;
-    await act(async () => {
-      report(new TypeError("Network request failed"));
-      await Promise.resolve();
-    });
-    expect(mockFeedback.error).toHaveBeenCalledTimes(said);
+    // No answer at all, a gateway's 502–504 at the presign, a transfer that stalled.
+    for (const error of [new TypeError("Network request failed"), new AttachmentError("unavailable"), new AttachmentError("upload_failed")]) {
+      await act(async () => {
+        report(error);
+        await Promise.resolve();
+      });
+    }
+    expect(mockFeedback.error).toHaveBeenCalledTimes(said * 3);
   } finally {
     release();
   }

@@ -365,7 +365,7 @@ export function useLiveTalk({
       const next = await api.liveTalkStatus(token);
       if (!liveTalkShouldAttachSession(gen, sessionGenRef.current)) return;
       setStatus(next);
-      const gate = liveTalkGate(next, isOffline);
+      const gate = liveTalkGate(next);
       if (gate !== "ok") return leave(gate);
       const activeChatId = await ensureChatId();
       if (!liveTalkShouldAttachSession(gen, sessionGenRef.current)) return;

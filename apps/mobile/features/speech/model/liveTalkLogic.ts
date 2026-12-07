@@ -29,7 +29,6 @@ export type LiveTalkGate =
   | "off"
   /** The realtime provider failed, or the connection to it never came up: try again. */
   | "connect_failed"
-  | "offline"
   | "unconfigured"
   /** Recall is down for now (its database or Redis, a deploy): try again in a moment. */
   | "outage"
@@ -134,8 +133,7 @@ export function liveTalkOrbA11yHintKey(phase: LiveTalkPhase): "chat.live_talk_ca
   return phase === "thinking" ? "chat.live_talk_cancel_a11y" : null;
 }
 
-export function liveTalkGate(status: LiveTalkStatus | null, isOffline: boolean): LiveTalkGate {
-  if (isOffline) return "offline";
+export function liveTalkGate(status: LiveTalkStatus | null): LiveTalkGate {
   if (!status || !status.enabled) return "off";
   if (!status.entitled || status.limit <= 0) return "upgrade";
   const secondsLeft = status.remaining_seconds ?? status.remaining * 60;
@@ -240,8 +238,7 @@ export function liveTalkErrorGate(error: unknown): LiveTalkGate {
   return "connect_failed";
 }
 
-/** Offline is said by the composer's connection line, never a popup. */
-type SaidGate = Exclude<LiveTalkGate, "ok" | "upgrade" | "consent" | "mic_permission" | "offline">;
+type SaidGate = Exclude<LiveTalkGate, "ok" | "upgrade" | "consent" | "mic_permission">;
 
 /** Every gate said as an error has its own line: an unknown one said "update the app". */
 const GATE_MESSAGE_KEYS: Readonly<Record<SaidGate, string>> = {

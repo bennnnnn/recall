@@ -293,3 +293,23 @@ it("says nothing for an earlier sign-in once another has started", async () => {
     release();
   }
 });
+
+// A refusal, or a phone that cannot sign in this way, is said at once, the connection down or not.
+it.each([
+  ["an account that exists", () => new AccountExistsError("apple"), "login.error_account_exists_apple"],
+  ["a refusal", () => new SignInRefusedError("login.error_rate_limited"), "login.error_rate_limited"],
+  ["no Play services", () => new Error("play services"), "login.error_play_services"],
+])("says %s at once, even with the connection down", async (_label, failure, key) => {
+  const check = jest.fn(() => new Promise<"no_internet">(() => {}));
+  const release = registerConnectionCheck(check);
+  try {
+    jest.mocked(formatGoogleSignInError).mockReturnValue("play_services_missing");
+    mockGoogle.mockRejectedValueOnce(failure());
+    const { result } = await renderHook(useLoginActions);
+    await act(async () => { await result.current.handleGoogle(); });
+    expect(mockFeedback.error).toHaveBeenCalledWith(key);
+    expect(check).not.toHaveBeenCalled();
+  } finally {
+    release();
+  }
+});

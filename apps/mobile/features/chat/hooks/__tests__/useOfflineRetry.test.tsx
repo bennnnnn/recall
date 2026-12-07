@@ -121,3 +121,32 @@ it("drops a retry the screen did not see the connection back for in time", async
     now.mockRestore();
   }
 });
+
+// Ten taps with the API down started ten probes: taps share the one on its way.
+it("shares one check between taps while it is on its way", async () => {
+  const { hook } = await setup();
+  let answer: (status: ConnectivityStatus) => void = () => {};
+  mockNetwork.recheck.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+  await act(async () => {
+    hook.result.current.notifyOfflineBlocked();
+    hook.result.current.notifyOfflineBlocked();
+    hook.result.current.notifyOfflineTap();
+  });
+  expect(mockNetwork.recheck).toHaveBeenCalledTimes(1);
+  await act(async () => answer("no_internet"));
+});
+
+// The loop found the connection back first and the line was tapped again (it went out): the
+// slow check's "online" runs nothing a second time.
+it("drops a retry whose check answers after the screen saw the connection back", async () => {
+  const { retry, hook } = await setup();
+  let answer: (status: ConnectivityStatus) => void = () => {};
+  mockNetwork.recheck.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+  await act(async () => { hook.result.current.notifyOfflineBlocked(retry); });
+  mockNetwork.isOffline = false;
+  mockNetwork.status = "online";
+  await hook.rerender({ chatId: "chat-1" });
+  await act(async () => answer("online"));
+  await hook.rerender({ chatId: "chat-1" });
+  expect(retry).not.toHaveBeenCalled();
+});

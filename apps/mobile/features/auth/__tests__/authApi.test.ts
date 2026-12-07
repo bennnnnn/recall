@@ -59,6 +59,13 @@ describe("login errors", () => {
   const refusal = (status: number, code: string, message: string) =>
     reply(status, JSON.stringify({ detail: { code, message } }));
 
+  // A gateway in front of the API answered: no answer from Raylem, as the chat counts it.
+  it.each([502, 503, 504])("turns a gateway's codeless %s into no answer", async (status) => {
+    jest.mocked(fetchWithTimeout).mockResolvedValueOnce(reply(status, "<html>Bad gateway</html>"));
+    const error = await loginWithGoogle("id-token").catch((caught: unknown) => caught);
+    expect(error).toEqual(new SignInRefusedError("login.error_unreachable"));
+  });
+
   it.each([
     ["Google", () => loginWithGoogle("id-token"), refusal(401, "google_token_invalid", "Invalid Google ID token"), "login.error_token_invalid"],
     ["Google", () => loginWithGoogle("id-token"), refusal(503, "google_unavailable", "Google sign-in is unavailable right now"), "login.error_unavailable"],

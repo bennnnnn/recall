@@ -54,7 +54,7 @@ export function useLiveTake(options: Options): LiveTake {
       setLevel: (level) => latest.current.meterLevel.set(level),
       onTranscript: (text, landing) => latest.current.onTranscript(text, landing),
       say: (key) => reportRecoverableError(latest.current.feedback, latest.current.t(key)),
-      sayRefusal: (error) => sayDictationFailure(error, latest.current),
+      sayRefusal: (error, current) => sayDictationFailure(error, { ...latest.current, current }),
       dropRecording: () => latest.current.recorder().dropRecording(),
       meter: () => latest.current.recorder().meter(),
       handOff: (afterMs) => latest.current.recorder().handOff(afterMs),
