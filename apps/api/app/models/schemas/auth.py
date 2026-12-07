@@ -74,7 +74,7 @@ class UserOut(BaseModel):
     quiet_hours_start_minute: int = 1320
     quiet_hours_end_minute: int = 420
     locale: str = "en"
-    # The reply voice the user picked; null when they never did (it follows the live talk
+    # The reply voice the user picked; null when they never did (the app language's first
     # voice). The voice a reply really plays in is ``reply_voice_heard`` below.
     reply_voice: str | None = None
     timezone: str = "UTC"
@@ -181,7 +181,7 @@ class UserUpdate(BaseModel):
     push_engagement_enabled: bool | None = None
     # Live talk's voice; null puts back the first voice (``voice_catalog.DEFAULT_LIVE_VOICE``).
     tts_voice: UserVoice | None = None
-    # A reply's voice (``voice_catalog``); null follows the live talk voice again.
+    # A reply's voice (``voice_catalog``); null when never picked: the app language's first voice.
     reply_voice: ReplyVoice | None = None
     reminder_lead_minutes: int | None = Field(default=None, ge=5, le=60)
     quiet_hours_enabled: bool | None = None

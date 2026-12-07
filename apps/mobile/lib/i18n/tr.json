@@ -822,6 +822,7 @@
   "settings.account": "Hesap",
   "settings.age_invalid": "13 ile 120 arasında bir yaş gir.",
   "settings.age_label": "Yaş",
+  "settings.age_min_value": "{{min}} yaş ve üzeri",
   "settings.age_placeholder": "e.g. 28",
   "settings.appearance": "Görünüm",
   "settings.appearance_dark": "Koyu",

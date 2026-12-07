@@ -28,6 +28,8 @@ def api_user(**kw: Any) -> MagicMock:
     u.emoji_use = kw.get("emoji_use", "some")
     u.memory_enabled = True
     u.memory_include_sensitive = False
+    u.web_search_enabled = kw.get("web_search_enabled", True)
+    u.image_search_enabled = kw.get("image_search_enabled", True)
     u.locale = kw.get("locale", "en")
     u.timezone = kw.get("timezone", "UTC")
     u.location = kw.get("location", None)

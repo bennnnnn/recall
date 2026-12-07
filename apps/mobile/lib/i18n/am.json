@@ -822,6 +822,7 @@
   "settings.account": "መለያ",
   "settings.age_invalid": "ከ13 እስከ 120 ያለ ዕድሜ ያስገቡ።",
   "settings.age_label": "ዕድሜ",
+  "settings.age_min_value": "{{min}} ዓመት እና በላይ",
   "settings.age_placeholder": "e.g. 28",
   "settings.appearance": "መልክ",
   "settings.appearance_dark": "ጨለማ",

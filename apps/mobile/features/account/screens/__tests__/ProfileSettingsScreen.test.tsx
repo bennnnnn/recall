@@ -123,7 +123,7 @@ it("saves a job and clears an age", async () => {
 it("shows 13+ for an age never entered, saves nothing for it, and still takes a real age", async () => {
   mockUser = { ...mockUser, age: null };
   const view = await render(<ProfileSettingsScreen />);
-  expect(view.getByLabelText("settings.age_label, 13+")).toBeTruthy();
+  expect(view.getByLabelText("settings.age_label, settings.age_min_value")).toBeTruthy();
   expect(mockUpdateUser).not.toHaveBeenCalled();
 
   await fireEvent.press(view.getByText("settings.age_label"));

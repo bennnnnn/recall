@@ -157,6 +157,19 @@ describe("cachedUser", () => {
     );
   });
 
+  // Data controls' two search switches (owner, 2026-12-06) both paint from the cache.
+  it("keeps both search switches through a write and a read", async () => {
+    await writeCachedUser({ ...user, web_search_enabled: true, image_search_enabled: false });
+    const written = (writeAsStringAsync as jest.Mock).mock.calls.at(-1)?.[1] as string;
+    expect(JSON.parse(written)).toMatchObject({ web_search_enabled: true, image_search_enabled: false });
+    (getInfoAsync as jest.Mock).mockResolvedValue({ exists: true });
+    (readAsStringAsync as jest.Mock).mockResolvedValue(written);
+    await expect(readCachedUser()).resolves.toMatchObject({
+      web_search_enabled: true,
+      image_search_enabled: false,
+    });
+  });
+
   it("does NOT persist email, push or reminder switches, location, age, or custom_instructions", async () => {
     await writeCachedUser(user);
     const written = (writeAsStringAsync as jest.Mock).mock.calls[0][1] as string;

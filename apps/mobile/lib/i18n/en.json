@@ -822,6 +822,7 @@
   "settings.account": "Account",
   "settings.age_invalid": "Enter an age between 13 and 120.",
   "settings.age_label": "Age",
+  "settings.age_min_value": "{{min}}+",
   "settings.age_placeholder": "e.g. 28",
   "settings.appearance": "Appearance",
   "settings.appearance_dark": "Dark",

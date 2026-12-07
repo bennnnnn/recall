@@ -822,6 +822,7 @@
   "settings.account": "अकाउंट",
   "settings.age_invalid": "13 से 120 के बीच की उम्र डालें।",
   "settings.age_label": "उम्र",
+  "settings.age_min_value": "{{min}} वर्ष या अधिक",
   "settings.age_placeholder": "जैसे 28",
   "settings.appearance": "दिखावट",
   "settings.appearance_dark": "डार्क",

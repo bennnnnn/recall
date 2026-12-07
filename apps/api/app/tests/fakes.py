@@ -150,6 +150,7 @@ def make_user(**columns: Any) -> MagicMock:
         "memory_edited_at": None,
         "follow_up_suggestions_enabled": True,
         "web_search_enabled": True,
+        "image_search_enabled": True,
         "location_enabled": False,
         "location_chosen_at": None,
         "location_saved_at": None,

@@ -831,6 +831,7 @@
   "settings.account": "Compte",
   "settings.age_invalid": "Entrez un âge entre 13 et 120 ans.",
   "settings.age_label": "Âge",
+  "settings.age_min_value": "{{min}} ans ou plus",
   "settings.age_placeholder": "e.g. 28",
   "settings.appearance": "Apparence",
   "settings.appearance_dark": "Sombre",

@@ -840,6 +840,7 @@
   "settings.account": "Аккаунт",
   "settings.age_invalid": "Введите возраст от 13 до 120.",
   "settings.age_label": "Возраст",
+  "settings.age_min_value": "от {{min}} лет",
   "settings.age_placeholder": "e.g. 28",
   "settings.appearance": "Оформление",
   "settings.appearance_dark": "Тёмная",
