@@ -181,7 +181,7 @@ async def test_a_reply_a_filter_cut_partway_is_taken_back_and_the_next_model_wri
     """jordan#91 (round-2 chat test, 2026-12-06): OpenAI cut gpt-6-luna's reply where it had
     begun writing its scratch work, and the cut text was saved as the reply."""
     ctx = _context("how much should i have saved by june if im at 1800 now and put away 309")
-    ctx.model, ctx.fallback_models = "gpt-6-luna", ["free-chat", "smart-chat"]
+    ctx.model, ctx.fallback_models = "hy4-flash", ["free-chat", "smart-chat"]
     llm, seen = _filtered_then([_SETTLED])
     statuses: list[str] = []
 
@@ -191,7 +191,7 @@ async def test_a_reply_a_filter_cut_partway_is_taken_back_and_the_next_model_wri
     accum = StreamAccum()
     await _reply(ctx, llm, accum=accum, on_status=on_status)
 
-    assert [call["model_alias"] for call in seen] == ["gpt-6-luna", "free-chat"]
+    assert [call["model_alias"] for call in seen] == ["hy4-flash", "free-chat"]
     assert seen[1]["fallback_aliases"] == ["smart-chat"]
     assert accum.retracted == _SCRATCH
     assert accum.reply_text().strip() == _SETTLED
@@ -202,11 +202,11 @@ async def test_a_reply_a_filter_cut_partway_is_taken_back_and_the_next_model_wri
 @pytest.mark.asyncio
 async def test_with_no_other_model_the_same_one_is_asked_once_more() -> None:
     ctx = _context("how much by june")
-    ctx.model, ctx.fallback_models = "gpt-6-luna", []
+    ctx.model, ctx.fallback_models = "hy4-flash", []
     llm, seen = _filtered_then([_SETTLED])
     accum = StreamAccum()
     await _reply(ctx, llm, accum=accum)
-    assert [call["model_alias"] for call in seen] == ["gpt-6-luna", "gpt-6-luna"]
+    assert [call["model_alias"] for call in seen] == ["hy4-flash", "hy4-flash"]
     assert accum.reply_text().strip() == _SETTLED
 
 
@@ -215,21 +215,21 @@ async def test_a_second_cut_keeps_what_it_streamed() -> None:
     """Asked again once: the retry cut too ends the reply as any provider failure partway
     does (the pipeline saves what it streamed)."""
     ctx = _context("how much by june")
-    ctx.model, ctx.fallback_models = "gpt-6-luna", ["free-chat"]
+    ctx.model, ctx.fallback_models = "hy4-flash", ["free-chat"]
     seen: list[str] = []
     with pytest.raises(ModelUnavailableError):
         await _reply(ctx, _cut_by("content_filter", seen), accum=StreamAccum())
-    assert seen == ["gpt-6-luna", "free-chat"]
+    assert seen == ["hy4-flash", "free-chat"]
 
 
 @pytest.mark.asyncio
 async def test_a_failure_partway_that_is_no_filter_is_not_asked_again() -> None:
     ctx = _context("how much by june")
-    ctx.model, ctx.fallback_models = "gpt-6-luna", ["free-chat"]
+    ctx.model, ctx.fallback_models = "hy4-flash", ["free-chat"]
     seen: list[str] = []
     with pytest.raises(ModelUnavailableError):
         await _reply(ctx, _cut_by("server", seen), accum=StreamAccum())
-    assert seen == ["gpt-6-luna"]
+    assert seen == ["hy4-flash"]
 
 
 def _cut_by(cause: str, seen: list[str]) -> Any:
@@ -277,7 +277,7 @@ async def test_the_answer_after_a_retrys_search_is_not_asked_a_third_time(
     """A filter cut the first call; the retry searched; a filter cut the answer too: that
     cut ends the reply, no third call (review, #2882)."""
     ctx = _retry_context(tool=web_search_tool)
-    ctx.model, ctx.fallback_models = "gpt-6-luna", ["free-chat"]
+    ctx.model, ctx.fallback_models = "hy4-flash", ["free-chat"]
     ctx.reply_tools = [web_search_tool]
     seen: list[str] = []
     plays = iter(["cut", "search", "cut", "answer"])

@@ -83,17 +83,10 @@ RESISTORS = (
     "Find the equivalent resistance of 10 ohm and 20 ohm in series, then that combination in "
     "parallel with 30 ohm"
 )
-_POOL = [
-    "free-chat",
-    "smart-chat",
-    "glm-5.3-flash",
-    "qwen-3.8-flash",
-    "gpt-6-luna",
-    "qwen-3.7-flash",
-]
-_FREE_POOL = ["hy4-flash", "qwen-3.7-flash", "free-chat", "glm-5.3-flash"]
-_FREE_MATHS = (ROUTING.math_free, "glm-5.3-flash")
-_PAID_MATHS = (ROUTING.math, "qwen-3.8-flash")
+_POOL = ["free-chat", "smart-chat", "hy4-flash", "qwen-3.7-flash"]
+_FREE_POOL = ["hy4-flash", "qwen-3.7-flash", "free-chat"]
+_FREE_MATHS = (ROUTING.math_free, "free-chat")
+_PAID_MATHS = (ROUTING.math, "free-chat")
 
 
 def _read(
@@ -176,19 +169,18 @@ def test_the_lane_comes_from_the_catalogs_table(subject: str, effort: Any, lane:
 
 def test_a_plan_without_the_strong_models_gets_its_pools_best() -> None:
     """Free's pool has no smart model: its STEM questions go to its own maths lane (Qwen3.7
-    Flash, the owner's call, 2026-11-11), hard ones too; its hard everyday questions to GLM
-    5.3 Flash, its everyday ones to its everyday model."""
+    Flash, the owner's call, 2026-11-11), hard ones too; its hard everyday questions to Claude
+    Haiku 5.5 (the strongest it has), its everyday ones to its everyday model."""
     stem: list[tuple[str, Effort]] = [("maths", "low"), ("physics", "none"), ("chemistry", "high")]
     for subject, effort in stem:
         assert decided_lane(subject, effort, _FREE_POOL, math_lane=_FREE_MATHS) == ROUTING.math_free
-    assert decided_lane("everyday", "high", _FREE_POOL) == "glm-5.3-flash"
+    assert decided_lane("everyday", "high", _FREE_POOL) == "free-chat"
     assert decided_lane("everyday", "none", _FREE_POOL) == ROUTING.everyday
 
 
 @pytest.mark.parametrize(("pool", "chain"), [(_POOL, _PAID_MATHS), (_FREE_POOL, _FREE_MATHS)])
 def test_a_stem_lane_falls_back_to_its_backup(pool: list[str], chain: tuple[str, str]) -> None:
-    """DeepSeek on a paid plan falls back to Qwen3.8 Flash, Qwen3.7 Flash on Free to GLM 5.3
-    Flash; while the lane's breaker is open, or the user switched it off, the turn starts on
+    """DeepSeek on a paid plan and Qwen3.7 Flash on Free fall back to Claude Haiku 5.5; while the lane's breaker is open, or the user switched it off, the turn starts on
     the backup."""
     lane, backup = chain
     assert decided_lane("physics", "none", pool, math_lane=chain) == lane
@@ -203,18 +195,18 @@ def test_a_stem_lane_falls_back_to_its_backup(pool: list[str], chain: tuple[str,
 
 
 def test_a_paid_plan_never_gets_frees_maths_lane() -> None:
-    """With DeepSeek and Qwen3.8 Flash both switched off, a paid STEM turn goes to the strongest
-    model left, not to Free's Qwen lane."""
+    """With DeepSeek and Claude Haiku 5.5 both switched off, a paid STEM turn goes to the
+    strongest model left, not to Free's Qwen lane."""
     pool = [alias for alias in _POOL if alias not in _PAID_MATHS]
-    assert decided_lane("maths", "none", pool, math_lane=_PAID_MATHS) == "glm-5.3-flash"
+    assert decided_lane("maths", "none", pool, math_lane=_PAID_MATHS) == "hy4-flash"
 
 
 @pytest.mark.asyncio
 async def test_a_stem_turn_tries_its_backup_before_the_rules_model() -> None:
-    ctx = _turn(RESISTORS, _read("physics", False))
+    ctx = _turn(RESISTORS, _read("physics", False), model="hy4-flash")
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.model == ROUTING.math
-    assert ctx.fallback_models == ["qwen-3.8-flash", "free-chat", "qwen-3.7-flash"]
+    assert ctx.fallback_models == ["free-chat", "hy4-flash", "qwen-3.7-flash"]
 
 
 def test_a_lane_never_goes_to_a_model_whose_breaker_is_open() -> None:

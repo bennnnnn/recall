@@ -79,12 +79,6 @@ def test_ordinary_question_turns_thinking_off_for_models_that_allow_it() -> None
         latency_sensitive=True,
         thinking=False,
     )
-    luna = provider_call.litellm_kwargs(
-        settings,
-        provider_call.resolve_route("gpt-6-luna"),
-        latency_sensitive=True,
-        thinking=False,
-    )
     haiku = provider_call.litellm_kwargs(
         settings,
         provider_call.resolve_route("free-chat"),
@@ -97,25 +91,9 @@ def test_ordinary_question_turns_thinking_off_for_models_that_allow_it() -> None
         latency_sensitive=True,
         thinking=False,
     )
-    glm_flash = provider_call.litellm_kwargs(
-        settings,
-        provider_call.resolve_route("glm-5.3-flash"),
-        latency_sensitive=True,
-        thinking=False,
-    )
-    glm = provider_call.litellm_kwargs(
-        settings,
-        provider_call.resolve_route("qwen-3.8-flash"),
-        latency_sensitive=True,
-        thinking=False,
-    )
     assert qwen["extra_body"]["reasoning"] == {"enabled": False}
-    assert luna["extra_body"]["reasoning"] == {"effort": "none"}
     assert haiku["extra_body"]["reasoning"] == {"effort": "none"}
     assert deepseek["extra_body"]["reasoning"] == {"effort": "none"}
-    # Reasoning is mandatory on GLM 5.3 Flash: the lowest effort, never a disable.
-    assert glm_flash["extra_body"]["reasoning"] == {"effort": "low"}
-    assert glm["extra_body"]["reasoning"] == {"effort": "none"}
     assert qwen["extra_body"]["provider"] == {"sort": "latency", "data_collection": "deny"}
 
 
@@ -124,7 +102,7 @@ def test_hard_job_asks_for_the_cheapest_level_that_thinks() -> None:
 
     proving = provider_call.litellm_kwargs(
         settings,
-        provider_call.resolve_route("glm-5.3-flash"),
+        provider_call.resolve_route("free-chat"),
         latency_sensitive=True,
         thinking=True,
     )
@@ -141,8 +119,7 @@ def test_hard_job_asks_for_the_cheapest_level_that_thinks() -> None:
         thinking=False,
     )
 
-    # GLM 5.3 Flash cannot turn thinking off; a hard turn gets its lowest level,
-    # not the provider default of "max".
+    # Claude Haiku 5.5: a hard turn gets its lowest level that thinks, not "max".
     assert proving["extra_body"]["reasoning"] == {"effort": "low"}
     # DeepSeek thinks at "high" by default; a hard turn asks for "low".
     assert hard["extra_body"]["reasoning"] == {"effort": "low"}

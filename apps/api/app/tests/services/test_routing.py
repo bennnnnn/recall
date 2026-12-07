@@ -307,11 +307,10 @@ def test_is_reasoning_alias() -> None:
     from app.models.model_catalog import is_reasoning_alias, quota_multiplier
 
     assert is_reasoning_alias("smart-chat") is True
-    assert is_reasoning_alias("qwen-3.8-flash") is True
     assert is_reasoning_alias("free-chat") is False
+    assert is_reasoning_alias("hy4-flash") is False
     assert quota_multiplier("free-chat") == 1.0
     assert quota_multiplier("smart-chat") == 3.5
-    assert quota_multiplier("qwen-3.8-flash") == 3.5
 
 
 def test_weighted_reserve_tokens_applies_quota_multiplier() -> None:
@@ -371,7 +370,7 @@ def test_prompt_weighted_reserve_tokens_uses_full_prompt() -> None:
         # explicit aliases pass through
         ("free-chat", "explain gravity", "free-chat"),
         ("smart-chat", "hi", "smart-chat"),
-        ("gpt-6-luna", "anything", "gpt-6-luna"),
+        ("qwen-3.7-flash", "anything", "qwen-3.7-flash"),
     ],
 )
 def test_resolve_alias(alias: str, content: str, expected: str) -> None:
@@ -381,8 +380,8 @@ def test_resolve_alias(alias: str, content: str, expected: str) -> None:
 
 def test_auto_hard_question_picks_strongest_when_smart_tier_absent() -> None:
     """Free pool has no smart/max model. Auto used to throw away the
-    escalation signal and pick the cheapest fast alias (free-chat). Pick
-    the strongest remaining model instead (currently glm-5.3-flash, standard)."""
+    escalation signal and pick the cheapest fast alias. Pick the strongest
+    remaining model instead (every Free model is fast: the dearest, Claude Haiku 5.5)."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     pool = plan_service.free_pool(settings)
     resolved = resolve_alias_in_pool("auto", "prove p = np", pool, settings)
@@ -390,15 +389,27 @@ def test_auto_hard_question_picks_strongest_when_smart_tier_absent() -> None:
     assert model_catalog.tier_rank(model_catalog.get(resolved)) == max(
         model_catalog.tier_rank(model_catalog.get(mid)) for mid in pool
     )
-    assert resolved != "free-chat"
+    assert resolved == "free-chat"
+    assert resolved != plan.pick_cheapest_from_pool(pool)
 
 
-def test_pick_smart_from_pool_prefers_strongest_not_cheapest() -> None:
+def test_pick_smart_from_pool_prefers_strongest_not_cheapest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """With several smart models, pick the strongest (the dearest), not the cheapest
-    (Qwen3.8 Flash would win on price)."""
-    pool = ["qwen-3.8-flash", "smart-chat"]
+    (a cheaper smart model would win on price)."""
+    from dataclasses import replace
+
+    cheaper = replace(
+        model_catalog.get("smart-chat"),
+        id="cheaper-smart",
+        input_price_per_m=0.10,
+        output_price_per_m=0.40,
+    )
+    monkeypatch.setitem(model_catalog._BY_ID, cheaper.id, cheaper)
+    pool = [cheaper.id, "smart-chat"]
     assert plan.pick_smart_from_pool(pool) == "smart-chat"
-    cheap = model_catalog.price_sort_key(model_catalog.get("qwen-3.8-flash"))
+    cheap = model_catalog.price_sort_key(model_catalog.get(cheaper.id))
     dear = model_catalog.price_sort_key(model_catalog.get("smart-chat"))
     assert cheap < dear
 

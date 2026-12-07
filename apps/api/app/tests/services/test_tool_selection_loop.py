@@ -27,7 +27,7 @@ async def test_tool_selection_uses_own_budget_and_preserves_visible_cap(budget):
             should_cancel=None,
         )
     assert complete.await_args.kwargs["max_tokens"] == max(1, budget)
-    assert complete.await_args.kwargs["model_alias"] == "gpt-6-luna"
+    assert complete.await_args.kwargs["model_alias"] == "free-chat"
     assert settings.max_output_tokens == 8192
 
 
@@ -134,17 +134,17 @@ async def _select(complete: AsyncMock) -> tuple[list[dict], AsyncMock]:
 
 @pytest.mark.asyncio
 async def test_a_failed_tool_selector_is_retried_once_on_the_next():
-    """V10.1: GPT-6 Luna's provider fails; the second selector picks the tool."""
+    """V10.1: the first selector's provider fails; the second selector picks the tool."""
     complete = AsyncMock(
         side_effect=[
-            _unavailable("gpt-6-luna"),
+            _unavailable("free-chat"),
             {"content": None, "tool_calls": [_WEB_SEARCH_CALL], "finish_reason": "tool_calls"},
         ]
     )
     out, invoke = await _select(complete)
     assert [call.kwargs["model_alias"] for call in complete.await_args_list] == [
-        "gpt-6-luna",
         "free-chat",
+        "qwen-3.7-flash",
     ]
     invoke.assert_awaited_once()
     assert rounds._tool_selection_unavailable_message() not in out
@@ -152,7 +152,7 @@ async def test_a_failed_tool_selector_is_retried_once_on_the_next():
 
 @pytest.mark.asyncio
 async def test_both_tool_selectors_failing_says_no_actions_were_performed():
-    complete = AsyncMock(side_effect=[_unavailable("gpt-6-luna"), RuntimeError("boom")])
+    complete = AsyncMock(side_effect=[_unavailable("free-chat"), RuntimeError("boom")])
     out, invoke = await _select(complete)
     assert complete.await_count == 2
     invoke.assert_not_awaited()
@@ -162,7 +162,7 @@ async def test_both_tool_selectors_failing_says_no_actions_were_performed():
 @pytest.mark.asyncio
 async def test_a_timed_out_tool_selector_is_not_asked_twice():
     """A timeout spent the selection budget: the reply streams without tools."""
-    complete = AsyncMock(side_effect=[_unavailable("gpt-6-luna", timed_out=True)])
+    complete = AsyncMock(side_effect=[_unavailable("free-chat", timed_out=True)])
     out, invoke = await _select(complete)
     complete.assert_awaited_once()
     invoke.assert_not_awaited()

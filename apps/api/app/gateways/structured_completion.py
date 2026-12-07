@@ -91,13 +91,14 @@ def _seconds_after_refusal(exc: BaseException, budget: float, started: float) ->
 def fallback_alias(settings: Settings, primary: str) -> str | None:
     """The alias to retry against when the primary background model is down.
 
-    Returns None when mock mode is on, or when the primary IS the fallback (don't
-    retry against itself). The alias is a routing lane (``models/routing_lanes.py``).
+    Returns None when mock mode is on, when the primary IS the fallback (don't retry
+    against itself), or when no fallback lane runs on another model than the primary's.
+    The alias is a routing lane (``models/routing_lanes.py``) on another model than the
+    primary's (``model_catalog.structured_fallback_for``).
     """
     if mock_llm.should_mock_llm(settings):
         return None
-    fallback = model_catalog.structured_fallback_alias()
-    return None if fallback == primary else fallback
+    return model_catalog.structured_fallback_for(primary)
 
 
 async def _complete_structured_once[T: BaseModel](

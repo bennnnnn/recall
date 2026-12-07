@@ -2189,7 +2189,7 @@ CASES: tuple[Case, ...] = (
         "code",
         "write a python function to reverse a string",
         # The free plan has no smart tier: its strongest model takes the coding ask.
-        Expect(search="ask", photo=NO_PHOTO, model="glm-5.3-flash"),
+        Expect(search="ask", photo=NO_PHOTO, model="free-chat"),
         "A short tagged python block and one line on how it works.",
     ),
     Case(

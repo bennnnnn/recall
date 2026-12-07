@@ -7,9 +7,8 @@ read-aloud (Kokoro), transcription and the Decider. Measured 2026-11-30, every c
 alias still had an eligible provider under it.
 
 ``zdr: true`` (zero data retention only) is not sent: Qwen3.7 Flash (the title, memory and
-photo models) is served only by Alibaba, which is not ZDR, FLUX.2 has no ZDR endpoint, and
-Qwen3.8 Flash would keep one small provider. The account's privacy settings are the other
-half (docs/PRODUCTION.md, "OpenRouter privacy").
+photo models) is served only by Alibaba, which is not ZDR, and FLUX.2 has no ZDR endpoint.
+The account's privacy settings are the other half (docs/PRODUCTION.md, "OpenRouter privacy").
 """
 
 from __future__ import annotations
