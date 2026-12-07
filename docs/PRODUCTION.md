@@ -911,7 +911,9 @@ background, and runs the new code from the next launch.
       a refused post without retrying and stops that flush, so every event queued
       with it (other chat timings, a paywall or purchase event) is lost too, until the
       API is out. An older API also sends a picture turn's spend-cap frame without
-      `feature`, so a new app words it as the chat-wide cap line. And an older API
+      `feature`, so a new app words it as the chat-wide cap line, and a picture turn's
+      `failed` frame without `feature: "image_generation"`, so a failed picture in a
+      chat turn reads "Couldn't get a reply. Try again." And an older API
       has no `GET /attachments/status` (it answers 405): a new app's document lines
       read "Indexing…", then "Couldn't read this file", on every chat page.
 - [ ] Review [`docs/ROLLBACK.md`](ROLLBACK.md) before the first store submission
