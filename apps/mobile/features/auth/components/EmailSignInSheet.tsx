@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
 import { SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
 import { Space } from "@/lib/theme/space";
+import { Button } from "@/ui/controls/Button";
 import { TextField } from "@/ui/controls/TextField";
 import { Sheet } from "@/ui/overlay/Sheet";
 import { SheetFormHeader } from "@/ui/overlay/SheetFormHeader";
@@ -13,6 +14,25 @@ type Props = {
   visible: boolean;
   onClose: () => void;
 };
+
+/** The store reviewers' way in on the login screen: a quiet link, not a third button. */
+export function EmailSignInLink({ disabled }: { disabled: boolean }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        title={t("login.email_link")}
+        variant="ghost"
+        size="sm"
+        onPress={() => setOpen(true)}
+        disabled={disabled}
+        style={s.link}
+      />
+      <EmailSignInSheet visible={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
 
 /**
  * Email and password, for the store-review account only (the API's `POST /auth/email`,
@@ -71,10 +91,14 @@ export function EmailSignInSheet({ visible, onClose }: Props) {
         <TextField
           label={t("login.email_label")}
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(text) => {
+            setEmail(text);
+            setError(null);
+          }}
           autoFocus
           autoCapitalize="none"
           autoCorrect={false}
+          spellCheck={false}
           autoComplete="email"
           keyboardType="email-address"
           textContentType="username"
@@ -92,6 +116,7 @@ export function EmailSignInSheet({ visible, onClose }: Props) {
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
+          spellCheck={false}
           autoComplete="current-password"
           textContentType="password"
           returnKeyType="go"
@@ -106,6 +131,7 @@ export function EmailSignInSheet({ visible, onClose }: Props) {
 }
 
 const s = StyleSheet.create({
+  link: { alignSelf: "center" },
   sheet: {
     paddingHorizontal: 0,
     paddingTop: 0,

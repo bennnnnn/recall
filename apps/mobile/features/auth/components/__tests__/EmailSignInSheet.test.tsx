@@ -3,7 +3,6 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { EmailSignInSheet } from "@/features/auth/components/EmailSignInSheet";
 import { SignInRefusedError } from "@/features/auth/model/signInRefusal";
 
-jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));

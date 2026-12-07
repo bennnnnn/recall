@@ -320,11 +320,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     return current() ? loginWithApple(idToken, name, nonce) : null;
   }), [signIn]);
   const signInWithDev = useCallback(() => signIn(() => loginWithDev()), [signIn]);
-  const signInWithEmail = useCallback(
-    (email: string, password: string) => signIn(() => loginWithEmail(email, password)),
-    [signIn],
-  );
-
+  const signInWithEmail = useCallback((email: string, password: string) => signIn(() => loginWithEmail(email, password)), [signIn]);
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (ignoreUnauthorizedRef.current) return;

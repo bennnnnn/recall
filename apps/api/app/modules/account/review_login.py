@@ -12,7 +12,10 @@ store's sandbox (docs/PRODUCTION.md, "Test purchases and App Review").
   hash whatever email was typed, and the email is compared as a digest in constant time.
 * **Limited before the check**, per IP and per email typed (``signin_limit.py``).
 * **The password is never kept or logged.** It arrives as a ``SecretStr`` and is read
-  only here, on the sign-in thread pool (scrypt is ~50 ms of CPU, ``core/blocking.py``).
+  only here.
+* **Its own thread.** scrypt is ~50 ms of CPU and runs on the one-thread ``password`` pool
+  (``core/blocking.py``), never the ``sign_in`` pool Google's verify uses; a try that finds
+  it busy answers 503 ``sign_in_unavailable`` rather than queue.
 """
 
 from __future__ import annotations
@@ -20,7 +23,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 
-from app.core.blocking import run_blocking
+from app.core.blocking import has_room, run_blocking
 from app.core.config import Settings
 from app.core.password_hash import verify_password
 from app.exceptions import AuthenticationError
@@ -49,6 +52,10 @@ def _digest(email: str) -> bytes:
     return hashlib.sha256(normal_email(email).encode()).digest()
 
 
+class PasswordCheckBusyError(Exception):
+    """The password thread is checking another try: answered 503 ``sign_in_unavailable``."""
+
+
 def refused() -> AuthenticationError:
     return AuthenticationError("Wrong email or password", code="email_sign_in_failed")
 
@@ -59,9 +66,11 @@ async def check_credentials(settings: Settings, email: str, password: str) -> No
     The hash is checked whether or not the email matches, so a wrong email costs what a
     wrong password does.
     """
+    if not has_room("password"):
+        raise PasswordCheckBusyError()
     email_matches = hmac.compare_digest(_digest(email), _digest(settings.review_login_email))
     password_matches = await run_blocking(
-        "sign_in", verify_password, password, settings.review_login_password_hash
+        "password", verify_password, password, settings.review_login_password_hash
     )
     if not (email_matches and password_matches):
         raise refused()

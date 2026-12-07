@@ -31,7 +31,8 @@ from app.tests.fakes import fake_session, make_user
 
 _EMAIL = "Reviewer@Raylem.app"
 _PASSWORD = "correct horse battery staple"
-_HASH = password_hash.hash_password(_PASSWORD)
+# Fixed, not made per run: parametrize ids must be the same on every xdist worker.
+_HASH = "scrypt$16384$8$1$6TNAr7FEaKnUjwgbkZ-72w$bt4xn40dDAgkA0mFUs2Q07BNsEPBn_dIUEwGCx24TWM"
 _SECRET = "test-secret-32-chars-long-enough!!"
 _ON = Settings(jwt_secret=_SECRET, review_login_email=_EMAIL, review_login_password_hash=_HASH)
 
@@ -174,6 +175,15 @@ def test_the_password_reaches_no_log_line(review, caplog):
         _post(review.client())
     assert "hunter2-but-longer" not in caplog.text
     assert _PASSWORD not in caplog.text
+
+
+def test_a_try_while_the_password_thread_is_busy_waits_for_nothing(review):
+    """A flood of tries never queues behind one thread, nor Google's verify behind them."""
+    with patch.object(review_login, "has_room", return_value=False):
+        response = _post(review.client())
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "sign_in_unavailable"
+    review.created.assert_not_awaited()
 
 
 # ── limits ─────────────────────────────────────────────────────────────────────

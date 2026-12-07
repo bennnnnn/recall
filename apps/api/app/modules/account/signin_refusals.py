@@ -20,8 +20,9 @@ its own line for it:
 * **503** ``google_unavailable``, ``apple_unavailable``: the provider's keys could not be
   fetched, so the token was not judged: retry, never a 401 the app reads as signed out.
   ``sign_in_unavailable``: Redis (the limits, the sessions) or Postgres (the account) is
-  down. The limits still fail closed, so nothing signs in unlimited; it was answered as a
-  429 "too many attempts", or with an uncoded English 503.
+  down, or the store-review login's password thread is busy with another try. The limits
+  still fail closed, so nothing signs in unlimited; it was answered as a 429 "too many
+  attempts", or with an uncoded English 503.
 
 A body that fails validation keeps FastAPI's 422, and a dev login from another host, or an
 email login while the review account is unset, its bare 404: the phone words each as a
@@ -36,8 +37,8 @@ from contextlib import contextmanager
 
 from app.core.unavailable import UNAVAILABLE_EXCEPTIONS
 from app.exceptions import AuthenticationError, DomainError, RedisUnavailableError
+from app.modules.account import review_login, signin_limit
 from app.modules.account import service as auth_service
-from app.modules.account import signin_limit
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +83,8 @@ def refusals() -> Iterator[None]:
         yield
     except signin_limit.SignInLimitedError as exc:
         raise rate_limited() from exc
+    except review_login.PasswordCheckBusyError as exc:
+        raise unavailable() from exc
     except (auth_service.GoogleAuthUnavailableError, auth_service.AppleAuthUnavailableError) as exc:
         raise SignInRefusedError(
             str(exc),
