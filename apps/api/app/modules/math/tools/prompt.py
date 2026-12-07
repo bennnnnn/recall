@@ -119,8 +119,8 @@ def _withhold_hint_answer(
 
 @reading(declined=False)
 def needs_symbolic_math(text: str, *, has_image_attachment: bool = False) -> bool:
+    from app.modules.math.response_intent import strip_math_response_wrappers
     from app.modules.math.tools.keyboard_notation import keyboard_math_to_plain
-    from app.modules.math.tools.lesson import strip_lesson_prefixes
     from app.modules.math.tools.needs import needs_symbolic
 
     # Match scanning rejects normalized inputs above this bound. Reject the
@@ -147,7 +147,7 @@ def needs_symbolic_math(text: str, *, has_image_attachment: bool = False) -> boo
     # expression. The extractor already removes them, so the cheaper routing
     # gate must inspect the same underlying math or it will skip SymPy before
     # extraction ever runs (for example, ``Show steps: 2x+3=11``).
-    math_text = strip_lesson_prefixes(text)
+    math_text = strip_math_response_wrappers(text)
     if needs_symbolic(math_text, has_image_attachment=has_image_attachment):
         return True
     # The math keyboard's LaTeX (``$\int_{0}^{1}…$``, ``$\binom{5}{2}$``) reads

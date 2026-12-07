@@ -1,4 +1,4 @@
-"""How the query-embedding cache stores a vector: packed float32, JSON entries still read.
+"""How the query-embedding cache stores a vector: packed float32, anything else a miss.
 
 (Not "encoding" then a colon on the first line: CodeQL's Python extractor read that as a
 PEP 263 source-encoding declaration and skipped the file as unparseable.)
@@ -32,7 +32,7 @@ def test_embedding_packed_is_far_smaller_than_json():
 @pytest.mark.parametrize(
     "raw, expected",
     [
-        ("[0.1, 0.2, 0.3]", [0.1, 0.2, 0.3]),  # written by the release before packing
+        ("[0.1, 0.2, 0.3]", None),  # JSON: no release ever read it after packing shipped
         ("", None),
         (None, None),
         ("not json", None),
@@ -42,7 +42,7 @@ def test_embedding_packed_is_far_smaller_than_json():
         ("f32:", None),
     ],
 )
-def test_parse_embedding_reads_old_json_and_rejects_garbage(raw, expected):
+def test_parse_embedding_rejects_all_but_packed(raw, expected):
     assert parse_embedding(raw) == expected
 
 
@@ -63,13 +63,13 @@ async def test_query_embed_cache_writes_packed_with_short_ttl(fake_redis, monkey
     assert 0 < await fake_redis.ttl(key) <= 300
 
 
-async def test_query_embed_cache_hit_on_a_json_entry_from_before(fake_redis, monkeypatch):
+async def test_query_embed_cache_hit_on_a_packed_entry(fake_redis, monkeypatch):
     user_id = uuid4()
     key = embedding_gateway._embed_cache_key(user_id, "old question")
-    await fake_redis.set(key, json.dumps([0.25] * 4), ex=60)
+    await fake_redis.set(key, serialize_embedding([0.25] * 4), ex=60)
 
     async def must_not_embed(_settings: Settings, _text: str) -> list[float]:
-        raise AssertionError("a cached JSON vector is still a hit")
+        raise AssertionError("a cached packed vector is a hit")
 
     monkeypatch.setattr(embedding_gateway, "embed_text", must_not_embed)
     vec = await embedding_gateway.get_or_embed_query(Settings(), user_id, "old question")

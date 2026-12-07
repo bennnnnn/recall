@@ -350,8 +350,3 @@ def joins_quotes(outer: str | None, inner: Sequence[str | None]) -> bool:
     for part in sorted(held, key=len, reverse=True):
         rest = rest.replace(part, " ")
     return all(len(word) <= _JOINER_CHARS or word in _FILLER for word in _WORD.findall(rest))
-
-
-def line_saying(text: str, lines: Sequence[SourceLine]) -> SourceLine | None:
-    """The line that holds ``text`` word for word (a fact the server read itself)."""
-    return quoted_line(text, lines)

@@ -45,12 +45,12 @@ def test_needs_symbolic_math(text: str, expected: bool) -> None:
 def test_needs_symbolic_math_rejects_oversize_before_prefix_stripping(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from app.modules.math.tools import lesson
+    from app.modules.math import response_intent
 
     def fail_if_called(_text: str) -> str:
         raise AssertionError("oversize input reached lesson-prefix stripping")
 
-    monkeypatch.setattr(lesson, "strip_lesson_prefixes", fail_if_called)
+    monkeypatch.setattr(response_intent, "strip_math_response_wrappers", fail_if_called)
     assert math_tools.needs_symbolic_math("show work " * 3201) is False
 
 
