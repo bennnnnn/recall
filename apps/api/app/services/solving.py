@@ -66,6 +66,13 @@ class ImpossibleProblemError(SolveServiceError):
     (live round, 2026-11-14)."""
 
 
+class NoSuchCaseError(ImpossibleProblemError):
+    """The law's result says the case the question pictures does not happen: a string at the
+    top of a vertical circle with a negative tension has gone slack, and the body has left
+    its circle. Its message says so, for the reply's model; the answer is that statement,
+    never the negative value."""
+
+
 @dataclass(frozen=True)
 class VerifiedSolveBlock:
     """Subject-neutral transport for one deterministic, verified solve.

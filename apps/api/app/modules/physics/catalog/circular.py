@@ -203,6 +203,10 @@ SPECS: tuple[FormulaSpec, ...] = (
             cues=("hump", "crest", "top of a hill", "top of the hill", "hilltop", "humpback"),
             excludes=("bottom", "dip", "valley", "loop"),
             nonnegative=True,
+            negative_means=(
+                "a road can only push, so the car leaves the road at the crest: the normal "
+                "force there is 0, and the car is faster than the √(gr) that keeps it on the road."
+            ),
         ),
     ),
     # A turning rate in rpm or rad/s, as the time for one turn.
@@ -292,8 +296,23 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("newton",),
             inputs=(frozenset({"m", "v", "r", "g"}),),
             cues=("at the top", "highest point"),
-            excludes=("at the bottom", "lowest point", "horizontal", "hump", "hill", *_SIDE),
+            # A rod pushes as well as pulls: at the top it is in compression, never slack.
+            excludes=(
+                "at the bottom",
+                "lowest point",
+                "horizontal",
+                "hump",
+                "hill",
+                # Whole words: "Rodrigo swings a ball on a string" is no rod.
+                r"re:\brods?\b",
+                "rigid",
+                *_SIDE,
+            ),
             nonnegative=True,
+            negative_means=(
+                "a string can only pull, so it goes slack: the tension at the top is 0, and "
+                "below the speed √(gr) the body does not stay on the circle there."
+            ),
         ),
     ),
     # Level with the centre the string is horizontal: the weight is along the path, so the
