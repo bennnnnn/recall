@@ -69,6 +69,7 @@ def review(fake_redis) -> Iterator[Review]:
     with (
         patch.object(repo, "get_by_google_sub", accounts_read),
         patch.object(repo, "create", created),
+        patch.object(repo, "get_by_email", AsyncMock(return_value=None)),
         patch.object(
             auth_service.UserOut,
             "model_validate",
@@ -130,6 +131,16 @@ async def test_the_session_is_the_same_kind_every_sign_in_mints(review, fake_red
 def test_an_existing_review_account_signs_in_without_a_new_one(review):
     review.accounts_read.return_value = review.created.return_value
     assert _post(review.client()).status_code == 200
+    review.created.assert_not_awaited()
+
+
+def test_an_email_another_sign_in_holds_is_never_signed_in_to(review):
+    """A misconfigured address (the owner's own Gmail): no way into that account, and no
+    500 on the unique email."""
+    with patch.object(auth_service.users_repo, "get_by_email", AsyncMock(return_value=make_user())):
+        response = _post(review.client())
+    assert response.status_code == 401
+    assert response.json()["detail"]["code"] == "email_sign_in_failed"
     review.created.assert_not_awaited()
 
 

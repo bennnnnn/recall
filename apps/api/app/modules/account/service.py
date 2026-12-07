@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -30,6 +31,8 @@ from app.modules.account.email_authority import (
 )
 from app.modules.notifications import enqueue_welcome_email
 from app.repositories import users as users_repo
+
+logger = logging.getLogger(__name__)
 
 
 async def _signed_in(
@@ -396,13 +399,19 @@ async def login_review(
     user = await users_repo.get_by_google_sub(session, sub)
     is_new_user = user is None
     if user is None:
+        email = review_login.normal_email(settings.review_login_email)
+        if await users_repo.get_by_email(session, email) is not None:
+            # The address is someone's Google or Apple account: never sign in to it, and
+            # never fail on the unique email (docs/PRODUCTION.md: use an address of its own).
+            logger.warning("Review login refused: its email belongs to another sign-in")
+            raise review_login.refused()
         user = await _create_account(
             session,
             redis,
             settings,
             provider="google",
             sub=sub,
-            email=review_login.normal_email(settings.review_login_email),
+            email=email,
             name=None,
             avatar_url=None,
         )
