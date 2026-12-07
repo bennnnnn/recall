@@ -6,7 +6,6 @@ import asyncio
 import base64
 import binascii
 import hashlib
-import json
 import logging
 import struct
 from enum import Enum
@@ -211,22 +210,10 @@ _FLOAT32_BYTES = 4
 
 
 def parse_embedding(raw: str | None) -> list[float] | None:
-    """Read a cached vector: packed float32, or the JSON list entries written before it.
-
-    The JSON branch serves entries cached by the release before packed vectors; it
-    can go once ``memory_query_embed_cache_ttl`` has passed after that deploy.
-    """
-    if not raw:
+    """Read a cached vector (packed float32); anything else is a miss."""
+    if not raw or not raw.startswith(_PACKED_PREFIX):
         return None
-    if raw.startswith(_PACKED_PREFIX):
-        return _unpack(raw[len(_PACKED_PREFIX) :])
-    try:
-        data = json.loads(raw)
-        if isinstance(data, list):
-            return [float(x) for x in data]
-    except (json.JSONDecodeError, TypeError, ValueError):
-        return None
-    return None
+    return _unpack(raw[len(_PACKED_PREFIX) :])
 
 
 def _unpack(encoded: str) -> list[float] | None:

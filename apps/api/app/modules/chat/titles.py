@@ -14,7 +14,6 @@ from app.core.validation import BORING_CHAT_TITLES as BORING_CHAT_TITLES
 from app.core.validation import normalize_chat_title as normalize_chat_title
 from app.core.validation import (
     normalize_locale_code,
-    normalize_stored_chat_title,
     unwrap_chat_title,
 )
 from app.gateways import litellm_gateway, mock_llm
@@ -284,11 +283,6 @@ def needs_generated_title(title: str | None) -> bool:
     if not cleaned:
         return True
     return cleaned.casefold() in BORING_CHAT_TITLES
-
-
-def sanitize_manual_chat_title(raw: str) -> str | None:
-    """User-chosen title — allow boring labels; trim quotes and enforce length."""
-    return normalize_stored_chat_title(raw)
 
 
 def is_casual_opener(user_message: str) -> bool:

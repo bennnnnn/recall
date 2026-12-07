@@ -13,7 +13,8 @@ from app.modules.math.match.letter_runs import (
     looks_like_math_expr,
     split_glued_viz_runs,
 )
-from app.modules.math.match.scan import _BARE_COORD, strip_inline_math_delims
+from app.modules.math.match.scan import _BARE_COORD
+from app.services.stem.symbolic_text import strip_inline_math_delimiters
 from app.services.text.number_text import DECIMAL, DECIMAL_LITERAL
 
 _GRAPH_PLOT_PREFIXES = ("graph ", "plot ")
@@ -588,7 +589,9 @@ def vertical_line_x(text: str) -> float | None:
     """
     if not has_viz_command(text):
         return None
-    lower = split_glued_viz_runs(strip_inline_math_delims(text).lower())
+    # The math keyboard wraps numbers in ``$...$``: a ``$`` after ``x=`` hid the 6 of
+    # ``X=$6$graph`` from the vertical-line matcher, and the plot was never attached.
+    lower = split_glued_viz_runs(strip_inline_math_delimiters(text).lower())
     if _standalone_equals(lower, "y") is not None:
         return None
     # With f(x) = … defined, an "x = 2" tied to it is a point on its curve ("the tangent to
