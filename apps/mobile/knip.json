@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "app/**/*.{ts,tsx}!",
     "app.config.ts!",
@@ -17,8 +17,13 @@
     "lib/sentryAttributes.js!",
     "lib/easBuildConfig.js!"
   ],
-  "project": ["**/*.{ts,tsx,js,cjs,mjs}!"],
-  "ignoreUnresolved": ["./jest.timeZoneEnvironment.js", "./jest.timeZoneEnvironment.js`."],
+  "project": [
+    "**/*.{ts,tsx,js,cjs,mjs}!"
+  ],
+  "ignoreUnresolved": [
+    "./jest.timeZoneEnvironment.js",
+    "./jest.timeZoneEnvironment.js`."
+  ],
   "ignoreDependencies": [
     "@config-plugins/react-native-webrtc",
     "expo-device",
@@ -29,5 +34,8 @@
     "babel-preset-expo"
   ],
   "jest": false,
-  "expo": false
+  "expo": false,
+  "ignore": [
+    "vendor/**"
+  ]
 }
