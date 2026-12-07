@@ -221,7 +221,9 @@ async def test_regenerate_actual_entry_retains_image_routing_reserve_and_backup(
             "list_recent": AsyncMock(return_value=[last_user, previous]),
             "count_for_chat": AsyncMock(return_value=2),
         },
-        model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "free-chat"},
+        # A model that does not think: a photo moves it to the photo lane. One that thinks
+        # and reads photos (Claude Haiku 5.5) keeps the turn (``plan.image_turn_model``).
+        model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "hy4-flash"},
         quota={"daily_limit_for_user": lambda *_args: 10000},
     )
     lookup = AsyncMock(return_value=[_row(uid)])
@@ -254,7 +256,7 @@ async def test_regenerate_actual_entry_retains_image_routing_reserve_and_backup(
     assert result == ["Regenerated answer"]
     ctx = captured["ctx"]
     request = captured["request"]
-    assert ctx.model == request.model == ("vision-chat" if with_image else "free-chat")
+    assert ctx.model == request.model == ("vision-chat" if with_image else "hy4-flash")
     assert request.has_image_attachment is with_image
     assert request.omit_message_ids == {previous.id}
     assert resource.reserve.await_args.kwargs["vision_extra"] == vision_reserve_tokens(

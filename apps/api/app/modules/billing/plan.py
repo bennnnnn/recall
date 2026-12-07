@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, TypeGuard
 
 from app.core.config import Settings
+from app.gateways.reasoning import thinks
 from app.models import model_catalog
 from app.models.model_removal import current_choices
 from app.models.routing_lanes import ROUTING
@@ -186,6 +187,11 @@ def is_explicit_pick(model_alias: str | None) -> TypeGuard[str]:
     return bool(model_alias) and model_alias != AUTO_ALIAS
 
 
+def _thinks_when_hard(model_id: str) -> bool:
+    """The model reasons on a hard question (``reasoning.thinks`` at the hard level)."""
+    return thinks(model_catalog.get(model_id), True)
+
+
 def image_turn_model(
     user: User,
     settings: Settings,
@@ -197,10 +203,10 @@ def image_turn_model(
     """The model for a turn that shows the model an image: one that can read it.
 
     An explicit pick that reads images keeps the turn. Auto's hard lanes take the
-    strongest healthy image reader above the everyday tier in the user's pool, so
-    a hard question about a photo still gets a model that thinks. Everything else
-    goes to the photo lane (``model_catalog.vision_alias``), or, while its breaker
-    is open, straight to the backup it would fall back to.
+    strongest healthy image reader in the user's pool that thinks on a hard question
+    (Claude Haiku 5.5), so a hard question about a photo still gets a model that thinks.
+    Everything else goes to the photo lane (``model_catalog.vision_alias``), or, while its
+    breaker is open, straight to the backup it would fall back to.
     """
     vision = model_catalog.vision_alias()
     lane = vision
@@ -221,15 +227,15 @@ def image_turn_model(
         and model_catalog.reads_images(routed)
     ):
         return routed
-    everyday = model_catalog.tier_rank(model_catalog.get(model_catalog.auto_fast_alias()))
-    if model_catalog.tier_rank(model_catalog.get(routed)) <= everyday:
+    # A lane that does not think (the everyday one, Free's maths lane) takes the photo lane.
+    if not _thinks_when_hard(routed):
         return lane
     readers = [
         model_id
         for model_id in model_pool(user, settings)
         if model_id not in unhealthy
         and model_catalog.reads_images(model_id)
-        and model_catalog.tier_rank(model_catalog.get(model_id)) > everyday
+        and _thinks_when_hard(model_id)
     ]
     return pick_strongest_from_pool(readers) if readers else lane
 
@@ -264,7 +270,8 @@ def chat_fallback_models(
 
     # The chat fallback pool is the user's other healthy selectable models, ordered
     # by tier proximity to the primary (cheapest-first failed a dead R1 over to the
-    # weakest fast model). Background jobs' fallback is a lane of its own
+    # weakest fast model); behind a reasoning lane, models that think come first.
+    # Background jobs' fallback is a lane of its own
     # (``structured_fallback``), never selectable and never in ``allowed``.
     for model_id in model_pool(user, settings):
         if model_id == primary or model_id in candidates:
@@ -280,10 +287,12 @@ def chat_fallback_models(
             candidates.append(model_id)
 
     primary_rank = model_catalog.tier_rank(primary_model) if primary_model is not None else 0
+    reasoning = primary_model is not None and model_catalog.is_reasoning_alias(primary)
 
-    def _fallback_sort_key(model_id: str) -> tuple[int, tuple[float, float, str]]:
+    def _fallback_sort_key(model_id: str) -> tuple[bool, int, tuple[float, float, str]]:
         model = model_catalog.get(model_id)
         return (
+            reasoning and not thinks(model, True),
             abs(model_catalog.tier_rank(model) - primary_rank),
             model_catalog.price_sort_key(model),
         )
@@ -386,8 +395,8 @@ def pick_preferred_tier(preferred: str, pool: list[str]) -> str:
 
 def math_lane_for(user: User, settings: Settings) -> tuple[str, str]:
     """The plan's maths lane and its backup (``ROUTING.math_backups``), by what the plan
-    includes, not by what the user left switched on: DeepSeek then Qwen3.8 Flash on a plan with
-    DeepSeek, Qwen3.7 Flash then GLM 5.3 Flash on Free."""
+    includes, not by what the user left switched on: DeepSeek then Claude Haiku 5.5 on a plan
+    with DeepSeek, Qwen3.7 Flash then Claude Haiku 5.5 on Free."""
     lane = ROUTING.math if ROUTING.math in allowed_model_ids(user, settings) else ROUTING.math_free
     return lane, ROUTING.math_backups[lane]
 

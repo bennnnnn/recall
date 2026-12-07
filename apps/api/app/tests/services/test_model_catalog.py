@@ -10,41 +10,20 @@ from app.services import model_health
 def test_selectable_models_count():
     models = model_catalog.selectable_models()
     ids = {m.id for m in models}
-    # Seven chat models: four on the free plan, the rest paid.
-    assert ids == {
-        "hy4-flash",
-        "qwen-3.7-flash",
-        "free-chat",
-        "glm-5.3-flash",
-        "smart-chat",
-        "qwen-3.8-flash",
-        "gpt-6-luna",
-    }
+    # Four chat models: three on the free plan, DeepSeek paid.
+    assert ids == {"hy4-flash", "qwen-3.7-flash", "free-chat", "smart-chat"}
     assert {m.id for m in models if m.plan_access == "free"} == {
         "hy4-flash",
         "qwen-3.7-flash",
         "free-chat",
-        "glm-5.3-flash",
     }
-    assert "free-chat" in ids
-    assert "gpt-6-luna" in ids
-    assert "glm-5.3-flash" in ids
-    assert "qwen-3.8-flash" in ids
-    luna = model_catalog.get("gpt-6-luna")
-    assert luna.tier == "fast"
-    assert luna.model == "openrouter/openai/gpt-6-luna"
-    qwen38 = model_catalog.get("qwen-3.8-flash")
-    assert qwen38.tier == "smart"
-    assert qwen38.model == "openrouter/qwen/qwen3.8-flash"
-    assert model_catalog.is_reasoning_alias("qwen-3.8-flash") is True
-    assert qwen38.thinking_off == "none"
-    # GLM 5.2 left the catalog for Qwen3.8 Flash (the owner's call, 2026-11-11).
-    assert "glm-5.2" not in ids
+    # GPT-6 Luna, GLM 5.3 Flash and Qwen3.8 Flash left the catalog (the owner's call,
+    # 2026-12-06), as GLM 5.2 did for Qwen3.8 Flash on 2026-11-11.
+    for removed in ("gpt-6-luna", "glm-5.3-flash", "qwen-3.8-flash", "glm-5.2"):
+        assert removed not in model_catalog.known_ids()
     assert model_catalog.get("smart-chat").thinking_off == "none"
     assert model_catalog.get("smart-chat").thinking_on == "low"
-    assert luna.thinking_off == "none"
-    # GPT-6 Luna stays, for the paid plans only.
-    assert luna.plan_access == "pro"
+    assert model_catalog.is_reasoning_alias("smart-chat") is True
     qwen = model_catalog.get("qwen-3.7-flash")
     assert qwen.tier == "fast"
     assert qwen.plan_access == "free"
@@ -63,8 +42,7 @@ def test_selectable_models_count():
         ("qwen-3.7-flash", "qwen/qwen3.7-flash", 0.03, 0.13, "fast", "free"),
         ("hy4-flash", "tencent/hy4-flash", 0.035, 0.1405, "fast", "free"),
         ("smart-chat", "deepseek/deepseek-v4.1-flash-1017", 0.15, 0.60, "smart", "pro"),
-        ("qwen-3.8-flash", "qwen/qwen3.8-flash", 0.15, 0.47, "smart", "pro"),
-        ("gpt-6-luna", "openai/gpt-6-luna", 0.10, 0.50, "fast", "pro"),
+        ("free-chat", "anthropic/claude-haiku-5.5", 0.10, 0.50, "fast", "free"),
     ],
 )
 def test_catalog_models_use_live_openrouter_prices(
@@ -128,7 +106,7 @@ def test_estimate_cost_usd_unknown_or_unpriced():
         ("memory-model", "qwen-3.7-flash"),
         ("vision-chat", "qwen-3.7-flash"),
         ("fallback-memory-model", "free-chat"),
-        ("fallback-vision-model", "glm-5.3-flash"),
+        ("fallback-vision-model", "free-chat"),
     ],
 )
 def test_internal_aliases_cost_what_their_model_costs(alias: str, same_model_as: str) -> None:
@@ -217,8 +195,8 @@ def test_chat_create_accepts_auto():
 
 def test_is_available_with_openrouter_key():
     settings = Settings(openrouter_api_key="sk-or-test", mock_llm_enabled=False)
-    minimax = model_catalog.get("qwen-3.8-flash")
-    assert model_health.is_available(minimax, settings) is True
+    smart = model_catalog.get("smart-chat")
+    assert model_health.is_available(smart, settings) is True
     free = model_catalog.get("free-chat")
     assert model_health.is_available(free, settings) is True
 
@@ -228,8 +206,8 @@ def test_is_available_without_keys():
         openrouter_api_key="",
         mock_llm_enabled=False,
     )
-    minimax = model_catalog.get("qwen-3.8-flash")
-    assert model_health.is_available(minimax, settings) is False
+    smart = model_catalog.get("smart-chat")
+    assert model_health.is_available(smart, settings) is False
 
 
 def test_speech_stt_alias_uses_whisper_on_openrouter():
@@ -273,7 +251,7 @@ def test_only_anthropic_models_get_cache_breakpoints() -> None:
     """Claude caches a prompt only up to a cache_control mark; the other providers in
     the catalog reuse an identical prefix by themselves, or are unconfirmed (unset)."""
     flagged = {m.id for m in model_catalog.CATALOG if m.cache_breakpoints}
-    assert flagged == {"free-chat", "fallback-memory-model"}
+    assert flagged == {"free-chat", "fallback-memory-model", "fallback-vision-model"}
     assert {model_catalog.get(alias).provider for alias in flagged} == {"anthropic"}
 
 
@@ -287,17 +265,15 @@ def test_every_chat_model_fits_the_prompt_budget_and_a_full_reply() -> None:
 
 def test_capability_flags_are_honest_about_what_is_known() -> None:
     # The photo readers the catalog already relies on.
-    for alias in ("qwen-3.7-flash", "vision-chat", "glm-5.3-flash", "fallback-vision-model"):
+    for alias in ("qwen-3.7-flash", "vision-chat", "free-chat", "fallback-vision-model"):
         assert model_catalog.reads_images(alias), alias
     # Text-only models.
     assert not model_catalog.reads_images("smart-chat")
     # It reads photos, but none was measured: photo turns stay on vision-chat (2026-11-20).
     assert not model_catalog.reads_images("hy4-flash")
-    # It reads photos, but slower than the readers photo turns use (2026-11-11).
-    assert not model_catalog.reads_images("qwen-3.8-flash")
     assert not model_catalog.reads_images("no-such-model")
     # The background JSON jobs call these with response_format json_object.
-    for alias in ("memory-model", "title-model", "fallback-memory-model", "gpt-6-luna"):
+    for alias in ("memory-model", "title-model", "fallback-memory-model", "free-chat"):
         assert model_catalog.get(alias).json_mode, alias
     for m in model_catalog.CATALOG:
         if m.context_tokens == 0:
@@ -331,7 +307,7 @@ def test_routing_lanes_point_at_models_that_can_do_their_job() -> None:
     assert selectors == lanes.tool_selectors
     assert all(model_catalog.get(alias).supports_tools for alias in selectors)
     # Background structured calls ask in JSON mode, and the fallback is never a pick.
-    fallback = model_catalog.get(model_catalog.structured_fallback_alias())
+    fallback = model_catalog.get(model_catalog.ROUTING.structured_fallback)
     assert fallback.json_mode
     assert fallback.id not in selectable
     for structured in (
@@ -362,6 +338,23 @@ def test_tool_selectors_drop_a_lane_entry_that_cannot_call_tools(
 
     from app.models import model_catalog as catalog
 
-    lanes = replace(catalog.ROUTING, tool_selectors=("embedding-model", "gpt-6-luna"))
+    lanes = replace(catalog.ROUTING, tool_selectors=("embedding-model", "free-chat"))
     monkeypatch.setattr(catalog, "ROUTING", lanes)
-    assert catalog.tool_selector_aliases() == ("gpt-6-luna",)
+    assert catalog.tool_selector_aliases() == ("free-chat",)
+
+
+def test_a_structured_fallback_runs_on_another_model_than_its_primary() -> None:
+    """The fast reads run on Claude Haiku 5.5, the structured fallback's own model: their
+    second try goes to the background lane's model instead, another provider."""
+    assert model_catalog.structured_fallback_for("memory-model") == "fallback-memory-model"
+    assert model_catalog.structured_fallback_for("free-chat") == "memory-model"
+    assert model_catalog.structured_fallback_for("fallback-memory-model") is None
+    for lane in (
+        model_catalog.ROUTING.word_problems,
+        model_catalog.ROUTING.math_extract,
+        model_catalog.ROUTING.money_read,
+        model_catalog.ROUTING.background,
+    ):
+        fallback = model_catalog.structured_fallback_for(lane)
+        assert fallback is not None
+        assert model_catalog.get(fallback).model != model_catalog.get(lane).model, lane

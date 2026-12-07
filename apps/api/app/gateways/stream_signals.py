@@ -19,12 +19,9 @@ from typing import Any
 
 from app.core.config import Settings
 from app.gateways.content_filter import is_content_filter
-from app.gateways.reasoning import thinking_value
+from app.gateways.reasoning import NO_THOUGHT, thinking_value
 from app.models import model_catalog
-from app.models.model_catalog import ChatModel
 
-# The catalog values that mean the model does not think.
-NO_THOUGHT = frozenset({"off", "none"})
 # A cap shorter than this would end an attempt before its request is sent.
 _MIN_CAP_SECONDS = 0.1
 # The caps are sized for an ordinary prompt. A provider reads a longer one before
@@ -48,11 +45,6 @@ def reasoning_delta(delta: Any) -> bool:
     """True when this chunk carries reasoning text on the provider's own channel."""
     text = getattr(delta, "reasoning_content", None) if delta is not None else None
     return isinstance(text, str) and bool(text.strip())
-
-
-def always_thinks(route: ChatModel) -> bool:
-    """The model thinks even when asked not to (its "off" level is an effort)."""
-    return route.thinking_off is not None and route.thinking_off not in NO_THOUGHT
 
 
 @dataclass(frozen=True)
@@ -100,10 +92,7 @@ def first_reply_cap(
     if not has_next or shape.has_image:
         return None
     route = model_catalog.get(alias)
-    if always_thinks(route):
-        # The free plan's hard and maths lane: its reasoning streams from the start.
-        seconds = settings.chat_stream_first_thought_timeout_seconds
-    elif route.tier == "fast" and thinking_value(route, thinking) in NO_THOUGHT:
+    if route.tier == "fast" and thinking_value(route, thinking) in NO_THOUGHT:
         # Auto's everyday lane: no thinking, first text in about a second.
         seconds = settings.chat_stream_first_text_timeout_seconds
     elif model_catalog.is_reasoning_alias(alias):

@@ -5,6 +5,7 @@ thought to the output cap on three models and showed nothing for 143 s)."""
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -109,13 +110,28 @@ async def _reply(
         )
 
 
-def test_reasoning_body_caps_thinking_in_tokens_only_where_the_model_takes_a_cap() -> None:
-    qwen = model_catalog.get("qwen-3.8-flash")
+_ALWAYS_THINKS = "always-thinks"
+
+
+@pytest.fixture
+def always_thinks(monkeypatch: pytest.MonkeyPatch) -> model_catalog.ChatModel:
+    """A model whose "off" level is an effort: it thinks even when asked not to."""
+    model = replace(
+        model_catalog.get("smart-chat"),
+        id=_ALWAYS_THINKS,
+        thinking_off="low",
+        thinking_on="low",
+        thinking_escalate="low",
+    )
+    monkeypatch.setitem(model_catalog._BY_ID, _ALWAYS_THINKS, model)
+    return model
+
+
+def test_reasoning_body_sends_the_models_effort_for_the_level() -> None:
     deepseek = model_catalog.get("smart-chat")
-    assert reasoning_body(qwen, "hard", budget=_BUDGET) == {"max_tokens": _BUDGET}
-    assert reasoning_body(qwen, "hard") == {"effort": qwen.thinking_on}
-    assert reasoning_body(qwen, False, budget=_BUDGET) == {"effort": "none"}
-    assert reasoning_body(deepseek, "hard", budget=_BUDGET) == {"effort": deepseek.thinking_on}
+    assert reasoning_body(deepseek, "hard") == {"effort": deepseek.thinking_on}
+    assert reasoning_body(deepseek, False) == {"effort": "none"}
+    assert reasoning_body(model_catalog.get("qwen-3.7-flash"), "hard") == {"enabled": False}
 
 
 @pytest.mark.parametrize(
@@ -124,8 +140,6 @@ def test_reasoning_body_caps_thinking_in_tokens_only_where_the_model_takes_a_cap
         ("smart-chat", "hard", _BUDGET),
         ("smart-chat", "deep", _BUDGET),
         ("smart-chat", False, 0),
-        # GLM always thinks: its "off" level is an effort, so it is held too.
-        ("glm-5.3-flash", False, _BUDGET),
         ("qwen-3.7-flash", "hard", 0),
     ],
 )
@@ -137,10 +151,13 @@ def test_thinking_plan_gives_a_budget_and_ceiling_only_to_an_attempt_that_thinks
     assert (think.answer_within is not None) == (budget > 0)
 
 
-def test_the_last_model_that_cannot_think_less_is_not_held() -> None:
-    """GLM as the last model at its lowest level: holding it would only end the turn."""
-    glm = model_catalog.get("glm-5.3-flash")
-    think = ThinkingPlan(_settings(), False).attempt(glm, has_next=False)
+def test_the_last_model_that_cannot_think_less_is_not_held(
+    always_thinks: model_catalog.ChatModel,
+) -> None:
+    """The last model at its lowest level: holding it would only end the turn. A model that
+    thinks when asked not to is held to the budget too, when another follows."""
+    assert ThinkingPlan(_settings(), False).attempt(always_thinks, has_next=True).budget
+    think = ThinkingPlan(_settings(), False).attempt(always_thinks, has_next=False)
     assert think.budget == _BUDGET
     assert think.answer_within is None and think.reasoning_chars is None
     # DeepSeek can think less, so it is held as the last model too.
@@ -152,11 +169,11 @@ def test_the_last_model_that_cannot_think_less_is_not_held() -> None:
 
 @pytest.mark.asyncio
 async def test_thinking_that_used_the_tokens_goes_on_without_thinking() -> None:
-    """DeepSeek thought to the length limit: Qwen answers with thinking off and the reply's
+    """DeepSeek thought to the length limit: Haiku answers with thinking off and the reply's
     own cap, and the empty try is no mark against DeepSeek's health."""
     provider = _Provider(_Stream(thoughts=3, answer=None), _Stream(thoughts=0, answer="Part 1"))
     attempts: list[StreamAttempt] = []
-    text = await _reply(_settings(), provider, "smart-chat", ["qwen-3.8-flash"], attempts=attempts)
+    text = await _reply(_settings(), provider, "smart-chat", ["free-chat"], attempts=attempts)
     assert text == "Part 1"
     first, second = provider.calls
     assert first["max_tokens"] == _BASE + _BUDGET
@@ -174,7 +191,7 @@ async def test_thinking_past_the_ceiling_with_no_answer_gives_way() -> None:
         _Stream(thoughts=0, answer=None, endless=True), _Stream(thoughts=0, answer="Part 1")
     )
     settings = _settings(chat_stream_thought_ceiling_seconds=0.2)
-    text = await _reply(settings, provider, "smart-chat", ["qwen-3.8-flash"])
+    text = await _reply(settings, provider, "smart-chat", ["free-chat"])
     assert text == "Part 1"
     assert _reasoning(provider.calls[1]) == {"effort": "none"}
 
@@ -188,7 +205,7 @@ async def test_reasoning_past_the_budget_gives_way_on_a_model_that_takes_no_cap(
     # 10 tokens is about 30 characters: four chunks of "thinking " run past it.
     settings = _settings(chat_reasoning_budget_tokens=10)
     attempts: list[StreamAttempt] = []
-    text = await _reply(settings, provider, "smart-chat", ["qwen-3.8-flash"], attempts=attempts)
+    text = await _reply(settings, provider, "smart-chat", ["free-chat"], attempts=attempts)
     assert text == "Part 1"
     assert attempts[0].cause == THOUGHT_OUT
     assert _reasoning(provider.calls[1]) == {"effort": "none"}
@@ -215,12 +232,12 @@ async def test_silence_while_thinking_gives_way_before_the_idle_timeout() -> Non
     settings = _settings(chat_stream_thought_idle_seconds=0.2, chat_stream_timeout_seconds=30)
     attempts: list[StreamAttempt] = []
     started = asyncio.get_running_loop().time()
-    text = await _reply(settings, provider, "smart-chat", ["qwen-3.8-flash"], attempts=attempts)
+    text = await _reply(settings, provider, "smart-chat", ["free-chat"], attempts=attempts)
     assert text == "a) 2400 N m"
     assert asyncio.get_running_loop().time() - started < 5
     assert attempts[0].cause == "timeout"
     # A silence is the provider's, not the thinking's: the next model still thinks.
-    assert _reasoning(provider.calls[1]) == {"max_tokens": _BUDGET}
+    assert _reasoning(provider.calls[1]) == {"effort": "low"}
 
 
 class _SlowFirstChunk(_Stream):
@@ -241,26 +258,28 @@ async def test_a_slow_first_chunk_keeps_the_usual_idle_wait() -> None:
     provider = _Provider(_SlowFirstChunk(thoughts=1, answer="It is a cat."))
     settings = _settings(chat_stream_thought_idle_seconds=0.2, chat_stream_timeout_seconds=30)
     attempts: list[StreamAttempt] = []
-    text = await _reply(settings, provider, "smart-chat", ["qwen-3.8-flash"], attempts=attempts)
+    text = await _reply(settings, provider, "smart-chat", ["free-chat"], attempts=attempts)
     assert text == "It is a cat." and len(provider.calls) == 1
 
 
 @pytest.mark.asyncio
 async def test_the_last_model_is_tried_once_more_without_thinking() -> None:
     provider = _Provider(_Stream(thoughts=2, answer=None), _Stream(thoughts=0, answer="Answer"))
-    text = await _reply(_settings(), provider, "qwen-3.8-flash", [])
+    text = await _reply(_settings(), provider, "smart-chat", [])
     assert text == "Answer"
     first, second = provider.calls
-    assert _reasoning(first) == {"max_tokens": _BUDGET}
+    assert _reasoning(first) == {"effort": "low"}
     assert _reasoning(second) == {"effort": "none"}
 
 
 @pytest.mark.asyncio
-async def test_a_last_model_whose_thinking_cannot_drop_is_not_sent_again() -> None:
-    """GLM at "hard" and without thinking both send "low": the same request is not repeated."""
+async def test_a_last_model_whose_thinking_cannot_drop_is_not_sent_again(
+    always_thinks: model_catalog.ChatModel,
+) -> None:
+    """At "hard" and without thinking both send "low": the same request is not repeated."""
     provider = _Provider(_Stream(thoughts=2, answer=None))
     with pytest.raises(litellm_gateway.ModelUnavailableError):
-        await _reply(_settings(), provider, "glm-5.3-flash", [], thinking="hard")
+        await _reply(_settings(), provider, always_thinks.id, [], thinking="hard")
     assert len(provider.calls) == 1
 
 
@@ -271,7 +290,7 @@ async def test_a_cut_off_attempt_counts_its_reasoning_toward_spend() -> None:
     )
     settings = _settings(chat_reasoning_budget_tokens=10)
     with patch("app.gateways.llm_spend.settle_stream_attempt") as meter:
-        await _reply(settings, provider, "smart-chat", ["qwen-3.8-flash"])
+        await _reply(settings, provider, "smart-chat", ["free-chat"])
     # The cut attempt first, then the backup that answered.
     alias, usage, _chars, attempt, kept = meter.call_args_list[0].args
     assert kept is None  # the reply did not keep it: the user is not charged for it
@@ -280,11 +299,13 @@ async def test_a_cut_off_attempt_counts_its_reasoning_toward_spend() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_model_that_always_thinks_is_not_retried_once_thinking_is_off() -> None:
-    """GLM thinks even when asked not to: thinking off already, it is not tried again."""
+async def test_a_model_that_always_thinks_is_not_retried_once_thinking_is_off(
+    always_thinks: model_catalog.ChatModel,
+) -> None:
+    """It thinks even when asked not to: thinking off already, it is not tried again."""
     provider = _Provider(_Stream(thoughts=2, answer=None))
     with pytest.raises(litellm_gateway.ModelUnavailableError) as raised:
-        await _reply(_settings(), provider, "glm-5.3-flash", [], thinking=False)
+        await _reply(_settings(), provider, always_thinks.id, [], thinking=False)
     assert raised.value.cause == THOUGHT_OUT
     assert len(provider.calls) == 1
 

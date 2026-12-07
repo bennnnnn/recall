@@ -448,7 +448,7 @@ def _follow_the_lane(
     if lane is None:
         return
     note_route(f"read.{'parts.' if by_parts else ''}{subject}.{effort}")
-    # A STEM lane's own backup first (GLM), then the rules' model, then the pool's order.
+    # A STEM lane's own backup first (Haiku), then the rules' model, then the pool's order.
     first = [*math_backups(subject, lane, pool, ctx.cooling_models), ctx.model]
     backups = [alias for alias in dict.fromkeys([*first, *ctx.fallback_models]) if alias != lane]
     ctx.model, ctx.fallback_models = lane, backups

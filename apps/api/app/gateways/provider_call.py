@@ -63,7 +63,6 @@ def litellm_kwargs(
     *,
     latency_sensitive: bool = False,
     thinking: bool | str | None = None,
-    reasoning_budget: int = 0,
 ) -> dict[str, Any]:
     # No retries inside LiteLLM or the provider SDK: the fallback policy here is the only one.
     kwargs: dict[str, Any] = {"num_retries": 0, "max_retries": 0}
@@ -92,7 +91,7 @@ def litellm_kwargs(
     # Ordinary questions must not wait on a thinking pass; a hard one gets the
     # cheapest level that thinks, and a disputed answer one level more. Each
     # value is one the model lists, so an unsupported level is never sent.
-    reasoning = reasoning_body(route, thinking, budget=reasoning_budget)
+    reasoning = reasoning_body(route, thinking)
     if reasoning is not None:
         kwargs.setdefault("extra_body", {})
         kwargs["extra_body"]["reasoning"] = reasoning

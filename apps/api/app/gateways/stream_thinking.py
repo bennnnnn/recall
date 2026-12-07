@@ -3,11 +3,10 @@
 A turn's thinking level picks the model's reasoning effort (``reasoning``). An effort
 does not bound the thinking: on a 20-part question DeepSeek, Qwen and GLM each thought
 until the output cap ran out and wrote no answer, and the backup models did the same
-(2026-11-18). So an attempt that thinks gets its own token budget on top of the reply's
-(held exactly where the model takes a reasoning cap), and a ceiling on thinking without an
-answer. Thinking that runs out of either is the request's fault, not the model's: the
-reply goes on without thinking, on the next model or, when it was the last, once more on
-the same one.
+(2026-11-18). So an attempt that thinks gets its own token budget on top of the reply's,
+held by its streamed reasoning, and a ceiling on thinking without an answer. Thinking that
+runs out of either is the request's fault, not the model's: the reply goes on without
+thinking, on the next model or, when it was the last, once more on the same one.
 """
 
 from __future__ import annotations
@@ -17,8 +16,8 @@ import time
 from dataclasses import dataclass
 
 from app.core.config import Settings
-from app.gateways.reasoning import thinking_value
-from app.gateways.stream_signals import NO_THOUGHT, THOUGHT_OUT, FirstReplyWatch
+from app.gateways.reasoning import thinking_value, thinks
+from app.gateways.stream_signals import THOUGHT_OUT, FirstReplyWatch
 from app.models.model_catalog import ChatModel
 
 logger = logging.getLogger(__name__)
@@ -33,12 +32,6 @@ _BILLED_CHARS_PER_TOKEN = 2
 _CEILING_SLACK_SECONDS = 0.05
 
 __all__ = ["THOUGHT_OUT", "AttemptThinking", "StreamClock", "ThinkingPlan", "as_attempt", "thinks"]
-
-
-def thinks(route: ChatModel, thinking: bool | str | None) -> bool:
-    """The request asks this model for a reasoning effort (not none, not off)."""
-    value = thinking_value(route, thinking)
-    return value is not None and value not in NO_THOUGHT
 
 
 @dataclass(frozen=True)
@@ -63,8 +56,8 @@ class AttemptThinking:
 
     @property
     def reasoning_chars(self) -> int | None:
-        """The reasoning text its budget allows before an answer; None without one. A
-        model that takes no cap (DeepSeek, GLM) thought one question past 24,000 tokens."""
+        """The reasoning text its budget allows before an answer; None without one. An
+        effort is no cap: DeepSeek thought one question past 24,000 tokens."""
         return self.budget * _REASONING_CHARS_PER_TOKEN if self.held else None
 
 
@@ -84,8 +77,8 @@ class ThinkingPlan:
     def attempt(self, route: ChatModel, *, has_next: bool) -> AttemptThinking:
         """A model that thinks gets the budget's tokens on top of the reply's. It is held to
         the budget and the ceiling when it can give way: another model follows, or it can
-        think less. GLM thinks at every level: as the last model at its lowest, holding it
-        would only end the turn sooner (it ran to the reply's cap before)."""
+        think less. A model that thinks at every level, as the last model at its lowest:
+        holding it would only end the turn sooner."""
         if not thinks(route, self.level):
             return AttemptThinking(self.level)
         held = has_next or self._thinks_less(route)

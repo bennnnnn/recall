@@ -64,8 +64,8 @@ def resolve_user_model(
 
 def _is_everyday_tier(alias: str) -> bool:
     """Auto's everyday lane, by what it is: a fast model that sends no reasoning, as the
-    everyday alias is. GPT-6 Luna is fast too but paid and thinking: a turn that fell to it
-    (a hard one with the smart models off) or a reply it wrote keeps it (review, 2026-11-20)."""
+    everyday alias is. Claude Haiku 5.5 is fast too but thinks: a turn that fell to it (a
+    hard one with the smart models off) or a reply it wrote keeps it (review, 2026-11-20)."""
     if alias not in model_catalog.known_ids():
         return False
     everyday = model_catalog.get(model_catalog.auto_fast_alias())
@@ -144,7 +144,7 @@ def resolve_regenerate_model(
     auto-routed to a strong model the first time does not re-route to a weaker one
     (routing again only when that model is unknown or no longer in the pool). A
     regenerate thinks one level more, so Auto then moves a model that sends no reasoning
-    to the plan's model that does (``thinking.escalation_model``): GLM 5.3 Flash on Free,
+    to the plan's model that does (``thinking.escalation_model``): Claude Haiku 5.5 on Free,
     DeepSeek on Pro when the everyday model answered there (its stronger one switched off
     or failing). Pro's stronger everyday model thinks there itself and keeps the turn.
     """

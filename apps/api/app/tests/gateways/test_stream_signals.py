@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import AsyncIterator
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -20,12 +19,7 @@ from app.gateways.stream_signals import (
     prompt_shape,
     provider_fault,
 )
-from app.gateways.think_stripper import (
-    STRAY_THINK_LEAD_HOLD,
-    STRAY_THINK_SHORT_HOLD,
-    THINK_CLOSE,
-    ThinkStripper,
-)
+from app.gateways.think_stripper import ThinkStripper
 
 _SETTINGS = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
 
@@ -65,48 +59,7 @@ class FakeStream:
         return self._chunks.pop(0)
 
 
-def stream_once(alias: str, provider: FakeStream, **kwargs: Any) -> AsyncIterator[str]:
-    async def run() -> AsyncIterator[str]:
-        with patch.object(provider_call, "acompletion", AsyncMock(return_value=provider)):
-            async for token in litellm_gateway._stream_chat_once(
-                settings=kwargs.pop("settings", _SETTINGS),
-                model_alias=alias,
-                messages=[{"role": "user", "content": "what is 2 + 2?"}],
-                max_tokens=50,
-                **kwargs,
-            ):
-                yield token
-
-    return run()
-
-
 # ── the think hold ─────────────────────────────────────────────────────────────
-
-
-def test_text_held_before_channel_reasoning_keeps_the_whole_hold() -> None:
-    stripper = ThinkStripper(lead_hold=STRAY_THINK_LEAD_HOLD)
-    assert stripper.feed("Paris is the capital of France.") == ""
-    stripper.reasoning_streamed()
-    # Text that came before the reasoning may itself be leaked reasoning.
-    assert stripper.holding_thought
-    assert stripper.feed(" " * (STRAY_THINK_SHORT_HOLD + 1)) == ""
-
-
-def test_channel_reasoning_before_any_text_shortens_the_hold() -> None:
-    stripper = ThinkStripper(lead_hold=STRAY_THINK_LEAD_HOLD)
-    stripper.reasoning_streamed()
-    assert stripper.feed("The answer is 4, since 2 + 2 = 4.") == ""
-    tail = " It always has been." * 8
-    released = stripper.feed(tail)
-    assert released
-    assert released + stripper.flush() == f"The answer is 4, since 2 + 2 = 4.{tail}"
-
-
-def test_a_lone_closing_tag_inside_the_short_hold_still_drops_leaked_reasoning() -> None:
-    stripper = ThinkStripper(lead_hold=STRAY_THINK_LEAD_HOLD)
-    stripper.reasoning_streamed()
-    assert stripper.feed("Simple question.") == ""
-    assert stripper.feed(f"{THINK_CLOSE}2 + 2 = 4") + stripper.flush() == "2 + 2 = 4"
 
 
 def test_a_think_block_is_a_held_thought() -> None:
@@ -119,73 +72,8 @@ def test_a_think_block_is_a_held_thought() -> None:
 
 def test_without_a_hold_nothing_is_a_held_thought() -> None:
     stripper = ThinkStripper()
-    stripper.reasoning_streamed()
     assert stripper.feed("Hello there") == "Hell"
     assert not stripper.holding_thought
-
-
-async def _glm_reply(*chunks: SimpleNamespace) -> str:
-    provider = _ready(*chunks)
-    with patch.object(provider_call, "acompletion", AsyncMock(return_value=provider)):
-        tokens = [
-            token
-            async for token in litellm_gateway.stream_chat_completion(
-                settings=_SETTINGS,
-                model_alias="glm-5.3-flash",
-                messages=[{"role": "user", "content": "what is 2 + 2?"}],
-                max_tokens=50,
-                thinking="off",
-            )
-        ]
-    return "".join(tokens)
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "chunks",
-    [
-        # No reasoning channel: the whole reasoning leaked into the text.
-        [chunk(content="Simple question."), chunk(content=f"{THINK_CLOSE}2 + 2 = 4")],
-        # Reasoning on its channel first, then the rest of it leaked into the text.
-        [
-            chunk(reasoning="User asks a sum."),
-            chunk(content="Simple question."),
-            chunk(content=f"{THINK_CLOSE}2 + 2 = 4"),
-        ],
-        # Leaked text first, then reasoning on its channel.
-        [
-            chunk(content="Simple question."),
-            chunk(reasoning="more thought"),
-            chunk(content=f"{THINK_CLOSE}2 + 2 = 4"),
-        ],
-    ],
-    ids=["no-channel", "reasoning-first", "text-first"],
-)
-async def test_a_guarded_model_never_shows_leaked_reasoning(chunks: list[SimpleNamespace]) -> None:
-    assert await _glm_reply(*chunks) == "2 + 2 = 4"
-
-
-@pytest.mark.asyncio
-async def test_a_guarded_model_with_channel_reasoning_shows_its_answer_early() -> None:
-    answer = "Paris is the capital of France, and it sits on the Seine. " * 3
-    provider = FakeStream([chunk(reasoning="Capital of France."), chunk(content=answer)])
-    tokens = stream_once("glm-5.3-flash", provider)
-    # Past the short hold, the text arrives while the stream is still open.
-    first = await asyncio.wait_for(anext(tokens), 1)
-    assert answer.startswith(first) and first
-    provider.finish.set()
-    assert first + "".join([token async for token in tokens]) == answer
-
-
-@pytest.mark.asyncio
-async def test_a_guarded_model_holds_a_clean_start_until_the_stream_ends() -> None:
-    provider = FakeStream([chunk(content="Paris is the capital of France.")])
-    tokens = stream_once("glm-5.3-flash", provider)
-    pending = asyncio.ensure_future(anext(tokens))
-    await asyncio.sleep(0.05)
-    assert not pending.done()
-    provider.finish.set()
-    assert await pending == "Paris is the capital of France."
 
 
 # ── first-reply caps ───────────────────────────────────────────────────────────
@@ -196,21 +84,15 @@ async def test_a_guarded_model_holds_a_clean_start_until_the_stream_ends() -> No
     [
         # Auto's everyday lane: no thinking, first text in about a second.
         ("qwen-3.7-flash", "off", True, 3.0),
-        ("gpt-6-luna", "off", True, 3.0),
         ("free-chat", False, True, 3.0),
         # A fast model asked to think gets no cap: it may think silently.
         ("free-chat", "hard", True, None),
-        # The free plan's hard and maths lane always thinks, and streams it.
-        ("glm-5.3-flash", "off", True, 4.0),
-        ("glm-5.3-flash", "escalate", True, 4.0),
         # Paid reasoning lanes: their first text, or the reasoning ahead of it.
         ("smart-chat", "hard", True, 8.0),
-        ("qwen-3.8-flash", "hard", True, 8.0),
         # The photo lane reads an image first; it is not the everyday lane.
         ("vision-chat", "off", True, None),
         # The last model in the chain is never capped.
         ("qwen-3.7-flash", "off", False, None),
-        ("glm-5.3-flash", "off", False, None),
         ("smart-chat", "hard", False, None),
     ],
 )
@@ -249,7 +131,6 @@ def _fast_caps(**overrides: Any) -> Settings:
             "mock_llm_enabled": False,
             "openrouter_api_key": "sk-or-test",
             "chat_stream_first_text_timeout_seconds": 0.15,
-            "chat_stream_first_thought_timeout_seconds": 0.15,
             "chat_stream_first_content_timeout_seconds": 0.15,
             "chat_stream_timeout_seconds": 30,
             **overrides,
@@ -374,8 +255,8 @@ async def test_a_slow_opening_with_a_backup_still_gives_way_at_the_connect_timeo
         chat_stream_first_content_timeout_seconds=30,
     )
     started = time.monotonic()
-    reply = await _reply("smart-chat", ["qwen-3.8-flash"], fake, settings)
-    assert reply == "qwen-3.8-flash: Inertia resists change."
+    reply = await _reply("smart-chat", ["free-chat"], fake, settings)
+    assert reply == "free-chat: Inertia resists change."
     assert time.monotonic() - started < 2.0
 
 
@@ -438,8 +319,8 @@ async def test_the_only_model_that_answers_nothing_is_tried_once_more() -> None:
 async def test_the_last_backup_is_tried_once_more_and_no_more() -> None:
     fake = _chain(_ready(), _ready(), _ready(), _ready(chunk(content="never asked")))
     with pytest.raises(litellm_gateway.ModelUnavailableError):
-        await _reply("smart-chat", ["qwen-3.8-flash"], fake, _fast_caps())
-    assert fake.await_count == 3  # smart-chat, qwen-3.8-flash, qwen-3.8-flash again
+        await _reply("smart-chat", ["free-chat"], fake, _fast_caps())
+    assert fake.await_count == 3  # smart-chat, free-chat, free-chat again
 
 
 @pytest.mark.asyncio
@@ -486,21 +367,11 @@ async def test_a_refused_request_is_not_tried_again() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_thinking_model_is_not_capped_once_it_streams_reasoning() -> None:
-    # Reasoning for well past the cap, then the answer: the same model answers.
-    thinking = [chunk(reasoning="step") for _ in range(6)]
-    provider = _ready(*thinking, chunk(content="The answer is 4."), delay=0.05)
-    fake = _chain(provider)
-    reply = await _reply("glm-5.3-flash", ["free-chat"], fake, _fast_caps())
-    assert reply == "glm-5.3-flash: The answer is 4."
-
-
-@pytest.mark.asyncio
 async def test_a_paid_reasoning_model_streaming_its_reasoning_is_not_abandoned() -> None:
     thinking = [chunk(reasoning="step") for _ in range(6)]
     provider = _ready(*thinking, chunk(content="So x = 4."), delay=0.05)
     reply = await _reply(
-        "smart-chat", ["qwen-3.8-flash"], _chain(provider), _fast_caps(), thinking="hard"
+        "smart-chat", ["free-chat"], _chain(provider), _fast_caps(), thinking="hard"
     )
     assert reply == "smart-chat: So x = 4."
 
@@ -510,18 +381,8 @@ async def test_a_paid_reasoning_model_streaming_its_reasoning_is_not_abandoned()
 async def test_a_silent_paid_reasoning_model_gives_way_after_its_cap() -> None:
     fake = _chain(FakeStream([]), _ready(chunk(content="So x = 4.")))
     started = time.monotonic()
-    reply = await _reply("smart-chat", ["qwen-3.8-flash"], fake, _fast_caps(), thinking="hard")
-    assert reply == "qwen-3.8-flash: So x = 4."
-    assert time.monotonic() - started < 2.0
-
-
-@pytest.mark.wall_clock
-@pytest.mark.asyncio
-async def test_a_silent_thinking_model_gives_way_after_the_first_thought_cap() -> None:
-    fake = _chain(FakeStream([]), _ready(chunk(content="The answer is 4.")))
-    started = time.monotonic()
-    reply = await _reply("glm-5.3-flash", ["free-chat"], fake, _fast_caps())
-    assert reply == "free-chat: The answer is 4."
+    reply = await _reply("smart-chat", ["free-chat"], fake, _fast_caps(), thinking="hard")
+    assert reply == "free-chat: So x = 4."
     assert time.monotonic() - started < 2.0
 
 
@@ -778,19 +639,10 @@ async def test_a_thinking_status_that_fails_is_not_the_models_failure() -> None:
                 model_alias="smart-chat",
                 messages=[{"role": "user", "content": "hi"}],
                 max_tokens=50,
-                fallback_aliases=["qwen-3.8-flash"],
+                fallback_aliases=["free-chat"],
                 on_thinking=broken,
                 attempts=attempts,
             )
         ]
     assert "".join(tokens) == "So x = 4, since 4 + 4 = 8."
     assert [(a.alias, a.failed) for a in attempts] == [("smart-chat", False)]
-
-
-@pytest.mark.asyncio
-async def test_a_held_start_on_a_model_that_always_thinks_is_thinking() -> None:
-    # GLM 5.3 with no reasoning channel: its start may be leaked reasoning.
-    seen = await _signals(
-        "glm-5.3-flash", chunk(content="Simple question."), chunk(content="</think>4")
-    )
-    assert seen == ["THINKING", "4"]

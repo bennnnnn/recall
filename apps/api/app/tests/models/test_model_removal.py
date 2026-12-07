@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.models import model_catalog, model_removal
+from app.models import model_catalog
 from app.models.model_removal import REMOVED_ALIASES, current_choices, requested_choice
 from app.models.schemas.auth import UserOut, UserUpdate
 from app.models.schemas.chats import ChatCreate, ChatMessageRequest
@@ -24,18 +24,16 @@ from app.modules.chat.model_routing.choice import resolve_user_model_override
 from app.tests.api_support import api_user, app_with_user
 from app.tests.fakes import isolated_settings
 
-# A free-plan model only a maths backup lane names: the least coupled one to remove.
+# A free-plan model the catalog took out on 2026-12-06 (the owner's call), with GPT-6 Luna
+# and Qwen3.8 Flash: the removal these tests hold, a saved or requested choice of it included.
 REMOVED = "glm-5.3-flash"
 
 
 @pytest.fixture
-def removed(monkeypatch: pytest.MonkeyPatch) -> str:
-    """The catalog as it would be with ``REMOVED`` deleted from it and its alias listed as
-    removed, as a removal does both."""
-    kept = tuple(model for model in model_catalog.CATALOG if model.id != REMOVED)
-    monkeypatch.setattr(model_catalog, "CATALOG", kept)
-    monkeypatch.setattr(model_catalog, "_BY_ID", {model.id: model for model in kept})
-    monkeypatch.setattr(model_removal, "REMOVED_ALIASES", REMOVED_ALIASES | {REMOVED})
+def removed() -> str:
+    """``REMOVED``, out of the catalog and listed as removed, as a removal does both."""
+    assert REMOVED not in model_catalog.known_ids()
+    assert REMOVED in REMOVED_ALIASES
     return REMOVED
 
 

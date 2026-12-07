@@ -8,6 +8,7 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways import litellm_gateway
+from app.models import model_catalog
 from app.models.routing_lanes import ROUTING
 from app.modules.math import tools as mt
 from app.modules.math.schemas import MathIntent
@@ -489,7 +490,10 @@ async def test_intent_retries_semantic_decline_on_independent_provider(
     intent = await word_problem_intent(AGES, _settings())
 
     assert intent is not None and intent.kind == "word_problem"
-    assert aliases == [ROUTING.word_problems, ROUTING.structured_fallback]
+    assert aliases == [ROUTING.word_problems, model_catalog.structured_fallback_for(aliases[0])]
+    # Another provider's model, not the same one asked twice.
+    first, second = (model_catalog.get(alias).model for alias in aliases)
+    assert first != second
 
 
 @pytest.mark.asyncio

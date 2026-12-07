@@ -32,14 +32,14 @@ _PROBLEM = "Four runners ran 100 m in 12, 13, 14 and 15 s. Find each runner's sp
 
 
 def _row(role: str, content: str) -> SimpleNamespace:
-    return SimpleNamespace(id=uuid4(), role=role, content=content, model="gpt-6-luna")
+    return SimpleNamespace(id=uuid4(), role=role, content=content, model="hy4-flash")
 
 
 def _turn(recent: list[Any]) -> RegenerateTurn:
     return RegenerateTurn(
         user=MagicMock(),
         chat=MagicMock(),
-        model="gpt-6-luna",
+        model="hy4-flash",
         content=_PROBLEM,
         prior_count=len(recent),
         turn_mode=MagicMock(),
@@ -108,7 +108,7 @@ async def test_a_regenerate_starts_the_read_and_hands_it_to_the_turn() -> None:
             "list_recent": AsyncMock(return_value=window),
             "count_for_chat": AsyncMock(return_value=len(window)),
         },
-        model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "gpt-6-luna"},
+        model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "hy4-flash"},
         quota={"daily_limit_for_user": lambda *_args: 10000},
     )
     entry = "app.modules.chat.transport.stream_entry"
@@ -165,7 +165,7 @@ async def test_a_regenerate_an_intercept_answers_stops_the_read() -> None:
             "list_recent": AsyncMock(return_value=window),
             "count_for_chat": AsyncMock(return_value=len(window)),
         },
-        model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "gpt-6-luna"},
+        model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "hy4-flash"},
     )
     entry = "app.modules.chat.transport.stream_entry"
     intercepts = "app.modules.chat.turn_intercepts"
