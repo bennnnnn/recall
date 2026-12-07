@@ -6,6 +6,7 @@ pick which copy a turn gets) is ``modules/turn_reading`` (structure ticket ST-04
 
 from app.modules.chat.prompt_constants.capabilities import (
     CAPABILITIES_FORMAT_HINT,
+    IMAGE_SEARCH_OFF_HINT,
     PHOTO_LOOKUP_HINT,
     SETTINGS_ASK_REMINDER,
     SETTINGS_IN_APP_HINT,
@@ -141,6 +142,7 @@ __all__ = [
     "HOWTO_FORMAT_HINT",
     "IMAGE_GEN_HONESTY_HINT",
     "IMAGE_GEN_UNAVAILABLE_HINT",
+    "IMAGE_SEARCH_OFF_HINT",
     "LEARNING_PLAN_HINT",
     "LIGHTWEIGHT_ANSWER_HINT",
     "LIGHTWEIGHT_REPLY_HINT",

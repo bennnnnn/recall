@@ -244,11 +244,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # an answer given alone told it holds no working (ANSWER_ALONE), a lesson's unchecked card graded
 # by its note, half right as wrong, one wrong step as one mistake and the check before the
 # verdict (THEIR_SLIPS_ONLY, KEY_STANDS, CHECK_BEFORE_VERDICT; STEM round, 2026-12-06).
-# then web search off says the web alone, since photo lookups have their own switch
-# (WEB_SEARCH_OFF_HINT; owner, 2026-12-06).
-_RULES = 271
-_RULE_GRAMS = 22093
-_RULE_GRAMS_SHA = "2305bc9fcd774a56"
+# then web search off says the web alone, since photo lookups have their own switch, and Image
+# search off is said with where it turns back on (WEB_SEARCH_OFF_HINT, IMAGE_SEARCH_OFF_HINT;
+# owner, 2026-12-06, review of #2905).
+_RULES = 272
+_RULE_GRAMS = 22131
+_RULE_GRAMS_SHA = "c38246d5d485c57a"
 
 
 def _rules() -> list[str]:

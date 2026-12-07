@@ -11,6 +11,16 @@ PHOTO_LOOKUP_HINT = (
     "sentence. Never invent image links."
 )
 
+# The user turned Image search off (Settings → Data controls), apart from web search: no photo
+# is looked up, and PHOTO_LOOKUP_HINT is not sent. Without this the model said only "I can't
+# display images", never where photos are turned back on (review of #2905).
+IMAGE_SEARCH_OFF_HINT = (
+    "This user turned image search off in Settings, so the app cannot look up real photos "
+    "this turn. If they ask to see a photo of someone or something, say in one short line "
+    "that turning Image search on in Settings, Data controls lets you show one. Never invent "
+    "image links."
+)
+
 # The theme is the one setting a chat line changes (its card, settings_proposal); the
 # model once offered "I can switch that for you" for the model, tone and language.
 SETTINGS_IN_APP_HINT = (

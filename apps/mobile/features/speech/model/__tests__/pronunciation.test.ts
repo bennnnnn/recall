@@ -23,6 +23,7 @@ type FakePlayer = {
   pause: jest.Mock;
   remove: jest.Mock;
   addListener: jest.Mock;
+  setPlaybackRate: jest.Mock;
   playing: boolean;
   currentTime: number;
   duration: number;
@@ -63,6 +64,7 @@ jest.mock("@/lib/speech/voiceAudio", () => ({
         play: jest.fn(),
         pause: jest.fn(),
         remove: jest.fn(),
+        setPlaybackRate: jest.fn(),
         addListener: jest.fn((_event: string, next: StatusListener) => {
           listener = next;
           return { remove: jest.fn() };
@@ -225,14 +227,17 @@ describe("the on-device voice switch", () => {
     void speakPlainText("hello", "en-US", { token: "tok", preferCloud: true });
     await flush();
     expect(requestRaw).not.toHaveBeenCalled();
-    expect(speak).toHaveBeenCalledWith("hello", expect.anything());
+    // Its normal speed: there is no speed setting (owner, 2026-12-06).
+    expect(speak).toHaveBeenCalledWith("hello", expect.objectContaining({ rate: 0.92 }));
   });
 
-  it("uses the cloud voice for a paid user who left it off", async () => {
+  it("uses the cloud voice for a paid user who left it off, at its own speed", async () => {
     void speakPlainText("hello", "en-US", { token: "tok", preferCloud: true });
     await flush();
     expect(requestRaw).toHaveBeenCalled();
     expect(speak).not.toHaveBeenCalled();
+    expect(mockPlayers.length).toBeGreaterThan(0);
+    for (const player of mockPlayers) expect(player.setPlaybackRate).not.toHaveBeenCalled();
   });
 });
 
