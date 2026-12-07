@@ -132,7 +132,7 @@ it("preserves visible history and allows retry after a failed refresh", async ()
 });
 
 it.each([
-  ["a server error", Object.assign(new Error("Request failed: 500"), { status: 500 }), ["common.error"]],
+  ["a server error", Object.assign(new Error("Request failed: 500"), { status: 500 }), ["common.refresh_failed"]],
   ["being offline", new TypeError("Network request failed"), []],
 ])("warns about %s only while older chats stay listed", async (_name, failure, warnings) => {
   seedChatListCacheForTest(initial);

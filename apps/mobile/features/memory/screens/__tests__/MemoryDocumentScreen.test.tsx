@@ -359,7 +359,7 @@ describe("MemoryDocumentScreen", () => {
     const ui = await render(<MemoryDocumentScreen />);
     expect(ui.queryByText("memory.document_gone")).toBeNull();
     mockLoad.mockClear();
-    await fireEvent.press(ui.getByText("common.error"));
+    await fireEvent.press(ui.getByText("common.load_failed"));
     expect(mockLoad).toHaveBeenCalledTimes(1);
   });
 });

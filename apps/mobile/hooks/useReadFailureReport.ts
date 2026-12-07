@@ -14,7 +14,7 @@ import { useLatestRef } from "@/lib/latestRef";
 export function useReadFailureReport(): FailureReporter {
   const feedback = useActionFeedbackOptional();
   const { t } = useTranslation();
-  const warn = () => reportRecoverableWarning(feedback, t("common.error"));
+  const warn = () => reportRecoverableWarning(feedback, t("common.refresh_failed"));
   const latest = useLatestRef(warn);
   return useCallback(() => latest.current(), [latest]);
 }

@@ -234,7 +234,7 @@ describe("useMemoryDocuments reads", () => {
 
     expect(result.current.error).toBe(false);
     expect(shown()).toEqual([["interests", ["a", "b"]], ["notes", ["c"]]]);
-    expect(mockWarn.mock.calls).toEqual([["common.error"]]);
+    expect(mockWarn.mock.calls).toEqual([["common.refresh_failed"]]);
   });
 
   it("shows the error state, not an empty page list, when the first read fails", async () => {

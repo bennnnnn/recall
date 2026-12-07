@@ -227,7 +227,7 @@ export default function GalleryScreen() {
       ) : error && items.length === 0 ? (
         <StateView
           variant="error"
-          title={t("common.error")}
+          title={t("common.load_failed")}
           onRetry={() => void retry({ reset: true })}
           retryLabel={t("common.retry")}
         />
@@ -258,7 +258,7 @@ export default function GalleryScreen() {
                 <ActivityIndicator color={C.textTertiary} />
               </View>
             ) : pageError ? (
-              <StateView variant="error" title={t("common.error")}
+              <StateView variant="error" title={t("common.load_more_failed")}
                 onRetry={() => void retryPage()} retryLabel={t("common.retry")} />
             ) : null
           }

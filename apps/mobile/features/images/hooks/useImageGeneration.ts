@@ -236,7 +236,7 @@ export function useImageGeneration({
 
         const activeChatId = await ensureChatId();
         if (!activeChatId) {
-          edit((prev) => applyImageGenFailure(prev, "failed", t("chat.error_generic")));
+          edit((prev) => applyImageGenFailure(prev, "failed", t("chat.image_gen_failed")));
           return;
         }
         owner = activeChatId;

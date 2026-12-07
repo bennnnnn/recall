@@ -87,7 +87,7 @@ it("says there are none when the user shared nothing", async () => {
 it("offers a retry when the read fails, never an empty list", async () => {
   mockList.mockRejectedValueOnce(new Error("offline")).mockResolvedValue([]);
   const ui = await render(<SharedLinksScreen />);
-  expect(await ui.findByText("common.error")).toBeTruthy();
+  expect(await ui.findByText("common.load_failed")).toBeTruthy();
   expect(ui.queryByText("settings.shared_links_empty")).toBeNull();
   await fireEvent.press(ui.getByText("common.retry"));
   expect(await ui.findByText("settings.shared_links_empty")).toBeTruthy();
@@ -99,7 +99,7 @@ it("says sharing links isn't available when the server has it off, with no Retry
   const ui = await render(<SharedLinksScreen />);
   expect(await ui.findByText("share.link_unavailable")).toBeTruthy();
   expect(ui.queryByText("common.retry")).toBeNull();
-  expect(ui.queryByText("common.error")).toBeNull();
+  expect(ui.queryByText("common.load_failed")).toBeNull();
 });
 
 it("deletes one link after its confirmation", async () => {

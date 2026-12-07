@@ -170,7 +170,7 @@ describe("MemoryScreen", () => {
     mockDocuments = [];
     const ui = await render(<MemoryScreen />);
     mockLoad.mockClear();
-    await fireEvent.press(ui.getByText("common.error"));
+    await fireEvent.press(ui.getByText("common.load_failed"));
     expect(mockLoad).toHaveBeenCalledTimes(1);
   });
 });

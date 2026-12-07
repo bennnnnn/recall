@@ -561,7 +561,7 @@ describe("useChatSend", () => {
     });
 
     expect(mockSetInput).toHaveBeenCalledWith("hello");
-    expect(mockFeedbackError).toHaveBeenCalledWith("chat.error_generic");
+    expect(mockFeedbackError).toHaveBeenCalledWith("chat.not_sent");
     expect(current.sendPhase).toBe("idle");
   });
 
@@ -1668,7 +1668,7 @@ describe("useChatSend send steps", () => {
     await render(<Probe prepareDraftChat={prepareDraftChat} />);
     await send();
     expect(prepareDraftChat).toHaveBeenCalledWith("free-chat");
-    expect(mockFeedbackError).toHaveBeenCalledWith("chat.error_generic");
+    expect(mockFeedbackError).toHaveBeenCalledWith("chat.not_sent");
     expect(mockSetInput).toHaveBeenLastCalledWith("hello");
     expect(mockSetChatId).not.toHaveBeenCalled();
     expect(current.sendPhase).toBe("idle");

@@ -68,7 +68,7 @@ export default function ProfileSettingsScreen() {
     if (!user || !editField) return;
     const patch = fieldPatch(user, editField, fieldText);
     if (patch === null) {
-      void alertDialog({ title: t("common.error"), message: t("settings.age_invalid") });
+      void alertDialog({ title: t("settings.age_invalid") });
       return;
     }
     if (Object.keys(patch).length === 0) {

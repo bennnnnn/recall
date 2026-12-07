@@ -128,7 +128,7 @@ it("keeps archived-chat failures retryable instead of showing an empty state", a
     .mockResolvedValueOnce({ archived: [] });
   const ui = await render(<ArchivedChatsScreen />);
 
-  expect(ui.getByText("common.error")).toBeTruthy();
+  expect(ui.getByText("common.load_failed")).toBeTruthy();
   expect(ui.queryByText("settings.archived_chats_empty")).toBeNull();
   await fireEvent.press(ui.getByText("common.retry"));
   expect(mockListChats).toHaveBeenCalledTimes(2);

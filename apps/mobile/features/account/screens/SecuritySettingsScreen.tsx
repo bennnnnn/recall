@@ -101,7 +101,7 @@ export default function SecuritySettingsScreen() {
         loading && !loadError ? (
           <SettingsSkeleton rows={3} contained accessibilityLabel={t("settings.security")} />
         ) : loadError ? (
-          <StateView variant="error" title={t("common.error")} onRetry={() => void load()} />
+          <StateView variant="error" title={t("common.load_failed")} onRetry={() => void load()} />
         ) : null
       }
       renderItem={({ item: session, index }) => (
