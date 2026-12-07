@@ -5,15 +5,14 @@
  */
 import type { ExpoConfig } from "expo/config";
 
+import appConfig from "../../app.config";
+
+// jest hoists the mock above the imports, so app.config.ts reads the stub.
 const mockExistsSync = jest.fn<boolean, [string]>();
 jest.mock("fs", () => ({
   ...jest.requireActual<Record<string, unknown>>("fs"),
   existsSync: (path: string) => mockExistsSync(path),
 }));
-
-// After the mock, so app.config.ts reads the stub.
-// eslint-disable-next-line import/first
-import appConfig from "../../app.config";
 
 function resolvedConfig(fileExists: boolean): ExpoConfig {
   mockExistsSync.mockImplementation((path) =>
