@@ -13,20 +13,14 @@ from app.modules.chat.model_routing.signals import is_answer_dispute
 from app.modules.chat.model_routing.thinking import thinking_level
 
 # OpenRouter GET /api/v1/models, `reasoning` per slug, 2026-10-18. A model with
-# no efforts listed takes only a disable or a token budget; a mandatory one
-# rejects "none" and a disable.
+# no efforts listed takes only a disable or a token budget.
 SUPPORTED: dict[str, frozenset[str]] = {
     "anthropic/claude-haiku-5.5": frozenset({"max", "xhigh", "high", "medium", "low", "none"}),
     "deepseek/deepseek-v4.1-flash-1017": frozenset({"max", "high", "low", "none"}),
-    "z-ai/glm-5.3-flash": frozenset({"max", "high", "low"}),
-    # Probed 2026-11-11: each answered, none and minimal through xhigh.
-    "qwen/qwen3.8-flash": frozenset({"xhigh", "high", "medium", "low", "minimal", "none"}),
-    "openai/gpt-6-luna": frozenset({"max", "xhigh", "high", "medium", "low", "none"}),
     "qwen/qwen3.7-flash": frozenset(),
     # Probed 2026-11-20: each answered, none through max (low and high thought alike).
     "tencent/hy4-flash": frozenset({"max", "xhigh", "high", "medium", "low", "minimal", "none"}),
 }
-MANDATORY = frozenset({"z-ai/glm-5.3-flash"})
 
 _SETTINGS = Settings(mock_llm_enabled=True, openrouter_api_key="")
 _TRAIN = (
@@ -53,7 +47,6 @@ def test_every_thinking_level_is_one_the_model_lists(model: model_catalog.ChatMo
         if value is None:
             continue
         if value == "off":
-            assert slug not in MANDATORY, f"{model.id} {level}: {slug} cannot disable thinking"
             continue
         assert value in EFFORTS
         assert value in SUPPORTED[slug], f"{model.id} {level}: {value!r} is not listed for {slug}"
@@ -112,7 +105,7 @@ def test_a_disputed_answer_moves_to_the_thinking_tier() -> None:
     [
         ("hi", None, "off", {"enabled": False}, {"enabled": False}),
         (_TRAIN, None, "hard", {"effort": "low"}, {"effort": "low"}),
-        ("that's wrong", "what is 17*23", "escalate", {"effort": "high"}, {"effort": "high"}),
+        ("that's wrong", "what is 17*23", "escalate", {"effort": "medium"}, {"effort": "high"}),
     ],
 )
 def test_each_plan_gets_the_effort_its_lane_supports(

@@ -34,7 +34,7 @@ from app.gateways.stream_usage import apply_usage
 from app.gateways.structured_completion import complete_structured as complete_structured
 from app.gateways.text_completion import complete_text as complete_text
 from app.gateways.text_tool_calls import TextToolCalls
-from app.gateways.think_stripper import STRAY_THINK_LEAD_HOLD, ThinkStripper
+from app.gateways.think_stripper import ThinkStripper
 from app.gateways.tool_completion import complete_with_tools as complete_with_tools
 from app.gateways.vision_completion import vision_completion as vision_completion
 from app.models.model_catalog import ChatModel
@@ -274,15 +274,10 @@ def _call_kwargs(
     offer: ToolOffer | None,
 ) -> tuple[dict[str, Any], StreamedToolCalls | None]:
     """The streamed call's provider arguments, and where its tool calls fold: None when
-    the model was offered none (one that takes no tools gets none). A bare level sends
-    no thinking budget."""
+    the model was offered none (one that takes no tools gets none)."""
     thinking = as_attempt(thinking)
     kwargs = provider_call.litellm_kwargs(
-        settings,
-        route,
-        latency_sensitive=True,
-        thinking=thinking.level,
-        reasoning_budget=thinking.budget,
+        settings, route, latency_sensitive=True, thinking=thinking.level
     )
     calls = StreamedToolCalls() if offer and offer.tools and route.supports_tools else None
     if offer is not None and calls is not None:
@@ -335,9 +330,6 @@ def _read_chunk(
         stream_meta["finish_reason"] = finish
     delta = getattr(choices[0], "delta", None)
     reasoning = reasoning_delta(delta)
-    if reasoning:
-        # Text after reasoning on its own channel is most likely the answer.
-        stripper.reasoning_streamed()
     content = getattr(delta, "content", None) or "" if delta is not None else ""
     text = stripper.feed(content) if content else ""
     if text and text_calls is not None:
@@ -389,7 +381,7 @@ async def _stream_chat_once(
     think = as_attempt(thinking)
     answer_by = think.answer_by()
     kwargs, calls = _call_kwargs(settings, route, think, tools)
-    stripper = ThinkStripper(lead_hold=STRAY_THINK_LEAD_HOLD if route.stray_think_guard else 0)
+    stripper = ThinkStripper()
     text_calls = TextToolCalls(calls)
     # Signature kept so WS/SSE callers stay unchanged; CoT is not forwarded.
     _ = on_reasoning

@@ -59,15 +59,6 @@ class ChatModel:
     thinking_on: str | None = None
     # The user said the answer was wrong, or regenerated it: one level up.
     thinking_escalate: str | None = None
-    # Takes OpenRouter's reasoning.max_tokens (its card's ``supports_max_tokens``), so a
-    # turn's thinking is held to ``chat_reasoning_budget_tokens``. Qwen3.8 Flash ignores
-    # an effort and thought one question to 8,192 tokens at "minimal"; a 3,000 cap held
-    # it to 3,000 (probe, 2026-11-18). DeepSeek and GLM list efforts only: a cap is ignored.
-    reasoning_token_cap: bool = False
-    # Hold the start of a reply until a stray closing think tag could have
-    # arrived: GLM 5.3 has ended untagged reasoning with one when its provider
-    # did not split the reasoning off (the hold shortens once reasoning streams).
-    stray_think_guard: bool = False
     # What the model can take and give. Routing asks for a capability, never a
     # model name; a capability nobody has confirmed for this model is False.
     supports_vision: bool = False  # reads image input
@@ -101,8 +92,6 @@ def _or(
     thinking_off: str | None = None,
     thinking_on: str | None = None,
     thinking_escalate: str | None = None,
-    reasoning_token_cap: bool = False,
-    stray_think_guard: bool = False,
     supports_vision: bool = False,
     supports_tools: bool = False,
     json_mode: bool = False,
@@ -127,8 +116,6 @@ def _or(
         thinking_off=thinking_off,
         thinking_on=thinking_on,
         thinking_escalate=thinking_escalate,
-        reasoning_token_cap=reasoning_token_cap,
-        stray_think_guard=stray_think_guard,
         supports_vision=supports_vision,
         supports_tools=supports_tools,
         json_mode=json_mode,
@@ -153,9 +140,6 @@ _QWEN_FLASH = _Caps(
     supports_vision=True, supports_tools=True, json_mode=True, context_tokens=128_000
 )
 _HAIKU = _Caps(supports_vision=True, supports_tools=True, json_mode=True, context_tokens=200_000)
-_GLM_FLASH = _Caps(
-    supports_vision=True, supports_tools=True, json_mode=True, context_tokens=128_000
-)
 
 
 CATALOG: tuple[ChatModel, ...] = (
@@ -193,57 +177,6 @@ CATALOG: tuple[ChatModel, ...] = (
         json_mode=True,
         context_tokens=128_000,
     ),
-    _or(
-        id="glm-5.3-flash",
-        label="GLM 5.3 Flash",
-        model="z-ai/glm-5.3-flash",
-        input_price_per_m=0.15,
-        output_price_per_m=0.50,
-        description="Quick step-by-step reasoning for maths and tricky questions.",
-        tier="standard",
-        plan_access="free",
-        # Reasoning is mandatory here: OpenRouter answers a disable with a 400.
-        stray_think_guard=True,
-        thinking_off="low",
-        thinking_on="low",
-        thinking_escalate="high",
-        **_GLM_FLASH,
-    ),
-    _or(
-        id="qwen-3.8-flash",
-        label="Qwen3.8 Flash",
-        model="qwen/qwen3.8-flash",
-        provider="qwen",
-        input_price_per_m=0.15,
-        output_price_per_m=0.47,
-        description="Step-by-step reasoning for maths and tricky questions.",
-        tier="smart",
-        quota_multiplier=3.5,
-        thinking_off="none",
-        thinking_on="minimal",
-        thinking_escalate="high",
-        reasoning_token_cap=True,
-        supports_tools=True,
-        json_mode=True,
-        context_tokens=128_000,
-    ),
-    _or(
-        id="gpt-6-luna",
-        label="GPT-6 Luna",
-        model="openai/gpt-6-luna",
-        provider="openai",
-        input_price_per_m=0.10,
-        output_price_per_m=0.50,
-        description="OpenAI's fast model for quick everyday answers.",
-        tier="fast",
-        thinking_off="none",
-        thinking_on="low",
-        thinking_escalate="medium",
-        supports_vision=True,
-        supports_tools=True,
-        json_mode=True,
-        context_tokens=128_000,
-    ),
     # The everyday lane on Free (``ROUTING.everyday``). Measured 2026-11-20 against
     # Qwen3.7 Flash and GLM 5.3 Flash on 54 battery prompts judged blind: 6.6 of 10 with no
     # reasoning (Qwen3.7 Flash 5.3, GLM 5.3 Flash 6.5), every STEM corpus answer right, memory
@@ -252,7 +185,7 @@ CATALOG: tuple[ChatModel, ...] = (
     # 0.6 s). It sends no reasoning at any level, as Qwen3.7 Flash did: with low effort it
     # wrote better replies but waited 11 s at p90, and on the live battery three hard turns
     # thought past their budget without a word. "Try again" moves to the plan's thinking
-    # model (GLM 5.3 Flash on Free, DeepSeek on Pro when this model answered there:
+    # model (Claude Haiku 5.5 on Free, DeepSeek on Pro when this model answered there:
     # ``thinking.escalation_model``).
     # Photos are left to vision-chat: unmeasured on real photos.
     _or(
@@ -274,7 +207,7 @@ CATALOG: tuple[ChatModel, ...] = (
         context_tokens=1_048_576,
     ),
     # Free's maths lane (``ROUTING.math_free``), and the cheapest model on every plan: it
-    # reads photos and sends no reasoning at any level; GLM 5.3 Flash is that lane's backup.
+    # reads photos and sends no reasoning at any level; Claude Haiku 5.5 is that lane's backup.
     _or(
         id="qwen-3.7-flash",
         label="Qwen3.7 Flash",
@@ -353,7 +286,7 @@ CATALOG: tuple[ChatModel, ...] = (
         selectable=False,
     ),
     # Qwen3.7 Flash reads photos at about a twentieth of Gemini 3.5 Flash-Lite's
-    # output price; GLM 5.3 Flash below is the backup.
+    # output price; Claude Haiku 5.5 below is the backup.
     _or(
         id="vision-chat",
         label="Vision",
@@ -365,19 +298,20 @@ CATALOG: tuple[ChatModel, ...] = (
         thinking_off="off",
         **_QWEN_FLASH,
     ),
-    # Second photo reader for when vision-chat's provider fails: another
-    # company, and its reasoning cannot be disabled.
+    # Second photo reader for when vision-chat's provider fails: another company. It
+    # can carry a photo turn's chat reply then, so it is priced and capable as free-chat,
+    # the same model.
     _or(
         id="fallback-vision-model",
         label="Vision (fallback)",
-        model="z-ai/glm-5.3-flash",
-        input_price_per_m=0.15,
+        model="anthropic/claude-haiku-5.5",
+        provider="anthropic",
+        input_price_per_m=0.10,
         output_price_per_m=0.50,
         selectable=False,
-        thinking_off="low",
-        # It can carry a photo turn's chat reply when vision-chat's provider fails.
-        stray_think_guard=True,
-        **_GLM_FLASH,
+        thinking_off="none",
+        cache_breakpoints=True,
+        **_HAIKU,
     ),
     _or(
         id="image-gen-model",
@@ -543,6 +477,21 @@ def vision_backup_alias() -> str:
 
 def structured_fallback_alias() -> str:
     return ROUTING.structured_fallback
+
+
+def structured_fallback_for(primary: str) -> str | None:
+    """The model a structured call on ``primary`` asks once when it fails: the structured
+    fallback, or the background lane's when ``primary`` runs on the fallback's own model
+    (the fast reads on Claude Haiku 5.5), so the second try reaches another provider. None
+    for the fallback itself, and when no lane runs on another model."""
+    fallback = ROUTING.structured_fallback
+    route = _BY_ID.get(primary)
+    if primary == fallback:
+        return None
+    if route is None or route.model != get(fallback).model:
+        return fallback
+    other = ROUTING.background
+    return None if get(other).model == route.model else other
 
 
 def speaks(model_id: str, language: str | None) -> bool:

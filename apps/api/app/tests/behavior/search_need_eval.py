@@ -4,7 +4,7 @@ A script, not a test: it calls the real models through the gateway, so it needs 
 OpenRouter key in the environment, and nothing else (no database).
 
     python -m app.tests.behavior.search_need_eval read --runs 3
-    python -m app.tests.behavior.search_need_eval reply --runs 3 --model gpt-6-luna
+    python -m app.tests.behavior.search_need_eval reply --runs 3 --model free-chat
     python -m app.tests.behavior.search_need_eval turn --runs 3
 
 Every turn of ``search_need_corpus.json`` is labelled ``live`` (its answer needs facts

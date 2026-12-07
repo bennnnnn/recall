@@ -330,7 +330,7 @@ async def test_a_read_with_too_little_budget_left_asks_no_backup() -> None:
 async def test_a_measured_model_is_asked_alone() -> None:
     ask = AsyncMock(return_value=None)
     with patch(_STRUCTURED, ask):
-        await turn_decision.read_decision(_SETTINGS, "hi", earlier=[], model_alias="gpt-6-luna")
+        await turn_decision.read_decision(_SETTINGS, "hi", earlier=[], model_alias="free-chat")
     assert ask.await_count == 1
 
 

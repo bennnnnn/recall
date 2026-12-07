@@ -39,12 +39,12 @@ def test_user_out_derives_default_model_from_enabled_models() -> None:
         name=None,
         avatar_url=None,
         plan="pro",
-        enabled_models=["qwen-3.8-flash", "free-chat"],
+        enabled_models=["hy4-flash", "free-chat"],
         memory_enabled=True,
         created_at=datetime.now(UTC),
     )
-    assert out.default_model == "qwen-3.8-flash"
-    assert out.model_dump()["default_model"] == "qwen-3.8-flash"
+    assert out.default_model == "hy4-flash"
+    assert out.model_dump()["default_model"] == "hy4-flash"
 
 
 def _pro(enabled: list[str] | None) -> Any:
@@ -52,23 +52,23 @@ def _pro(enabled: list[str] | None) -> Any:
 
 
 def test_choosing_a_model_puts_it_first_and_keeps_the_rest_of_the_pool() -> None:
-    user = _pro(["auto", "free-chat", "smart-chat", "qwen-3.8-flash"])
-    assert plan.models_choosing(user, Settings(), "qwen-3.8-flash") == [
-        "qwen-3.8-flash",
+    user = _pro(["auto", "free-chat", "smart-chat", "hy4-flash"])
+    assert plan.models_choosing(user, Settings(), "hy4-flash") == [
+        "hy4-flash",
         "free-chat",
         "smart-chat",
     ]
 
 
 def test_choosing_auto_turns_auto_back_on_over_the_same_pool() -> None:
-    user = _pro(["qwen-3.8-flash", "free-chat"])
-    assert plan.models_choosing(user, Settings(), "auto") == ["auto", "qwen-3.8-flash", "free-chat"]
+    user = _pro(["hy4-flash", "free-chat"])
+    assert plan.models_choosing(user, Settings(), "auto") == ["auto", "hy4-flash", "free-chat"]
 
 
 def test_a_model_outside_the_plan_is_refused() -> None:
     free: Any = SimpleNamespace(plan="free", enabled_models=None)
     with pytest.raises(ValueError, match="isn't available"):
-        plan.models_choosing(free, Settings(), "gpt-6-luna")
+        plan.models_choosing(free, Settings(), "smart-chat")
 
 
 async def test_the_stored_copy_follows_every_write_of_enabled_models() -> None:
@@ -89,12 +89,10 @@ async def test_an_older_apps_default_model_patch_chooses_through_the_same_rule(
         return user
 
     monkeypatch.setattr(lifecycle.users_repo, "update", update)
-    user = _pro(["auto", "free-chat", "qwen-3.8-flash"])
+    user = _pro(["auto", "free-chat", "hy4-flash"])
     user.memory_enabled = True
-    await lifecycle.update_account(
-        AsyncMock(), user, Settings(), {"default_model": "qwen-3.8-flash"}
-    )
-    assert written["enabled_models"] == ["qwen-3.8-flash", "free-chat"]
+    await lifecycle.update_account(AsyncMock(), user, Settings(), {"default_model": "hy4-flash"})
+    assert written["enabled_models"] == ["hy4-flash", "free-chat"]
     assert "default_model" not in written  # the repository writes the copy
 
 
@@ -161,10 +159,10 @@ def test_a_dropped_model_answers_with_the_model_settings_names() -> None:
     from app.modules.chat.model_routing.choice import resolve_user_model_override
 
     settings = Settings(mock_llm_enabled=True)
-    saved = ["smart-chat", "glm-5.3-flash", "free-chat"]
+    saved = ["smart-chat", "hy4-flash", "free-chat"]
     shown = _user_out("free", saved).default_model
     user: Any = SimpleNamespace(plan="free", enabled_models=saved)
 
-    assert shown == "glm-5.3-flash"
+    assert shown == "hy4-flash"
     assert plan.pick_for_plan(user, "smart-chat", settings) == shown
     assert resolve_user_model_override(user, "smart-chat", "hi", settings) == shown

@@ -84,8 +84,8 @@ def test_a_generated_image_earlier_does_not_move_a_hard_question_to_the_photo_mo
         # Pro's everyday model reads the photo itself.
         (None, ROUTING.everyday_strong),
         ("auto", ROUTING.everyday_strong),
-        ("gpt-6-luna", "gpt-6-luna"),
         ("free-chat", "free-chat"),
+        ("qwen-3.7-flash", "qwen-3.7-flash"),
         ("smart-chat", "vision-chat"),
     ],
 )
@@ -143,7 +143,7 @@ async def test_a_resent_photo_moves_the_turn_and_its_backups_to_image_readers() 
     user = _pro_user()
     bundle = prompt_bundle(
         prompt_messages=[{"role": "user", "content": "and the colour?"}],
-        fallback_models=["qwen-3.8-flash"],
+        fallback_models=["hy4-flash"],
     )
     processed = _attachments()
     processed.user = user
@@ -165,8 +165,8 @@ async def test_a_resent_photo_moves_the_turn_and_its_backups_to_image_readers() 
             unhealthy=frozenset(),
         )
         await await_user_message_persist(ctx)
-    # Auto's hard lane on a photo: the strongest image reader, not the text-only model.
-    assert ctx.model == "glm-5.3-flash"
+    # Auto's hard lane on a photo: an image reader that thinks, not the text-only model.
+    assert ctx.model == "free-chat"
     assert ctx.fallback_models
     assert all(model_catalog.reads_images(alias) for alias in ctx.fallback_models)
 
@@ -176,10 +176,10 @@ async def test_a_resent_photo_moves_the_turn_and_its_backups_to_image_readers() 
     "alias, resolved, probing",
     [
         # The user's own pick runs whatever its health.
-        ("gpt-6-luna", "gpt-6-luna", {"vision-chat"}),
+        ("free-chat", "free-chat", {"vision-chat"}),
         # A pick that cannot read the photo moves to the photo lane, which the user
         # did not name: it claims its probe like any routed model.
-        ("smart-chat", "smart-chat", {"vision-chat", "gpt-6-luna"}),
+        ("smart-chat", "smart-chat", {"vision-chat", "free-chat"}),
     ],
 )
 async def test_only_a_model_the_user_named_runs_without_its_probe(
@@ -188,7 +188,7 @@ async def test_only_a_model_the_user_named_runs_without_its_probe(
     from app.modules.chat.turn_prep import prepare
 
     user = _pro_user()
-    bundle = prompt_bundle(half_open_models=frozenset({"vision-chat", "gpt-6-luna"}))
+    bundle = prompt_bundle(half_open_models=frozenset({"vision-chat", "free-chat"}))
     processed = _attachments(image=True)
     processed.user = user
     with _prepared(processed, bundle, images_back=False):
@@ -207,7 +207,7 @@ async def test_only_a_model_the_user_named_runs_without_its_probe(
             recent_messages=[],
             resolved_model=resolved,
             unhealthy=frozenset(),
-            half_open=frozenset({"vision-chat", "gpt-6-luna"}),
+            half_open=frozenset({"vision-chat", "free-chat"}),
         )
         await await_user_message_persist(ctx)
     assert ctx.probe_models == probing

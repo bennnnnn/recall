@@ -15,7 +15,7 @@ from app.models import model_catalog
 from app.models.model_removal import check_routing_lanes, routing_lane_errors
 from app.models.routing_lanes import ROUTING, lane_aliases
 
-REMOVED = "glm-5.3-flash"
+REMOVED = "hy4-flash"
 
 
 @pytest.fixture
@@ -30,17 +30,14 @@ def test_the_lanes_name_only_catalog_models() -> None:
     assert routing_lane_errors() == []
     check_routing_lanes()
     named = dict(lane_aliases(ROUTING))
-    assert named["math_backups['qwen-3.7-flash']"] == "glm-5.3-flash"
+    assert named["math_backups['qwen-3.7-flash']"] == "free-chat"
     assert named["tool_selectors[0]"] == ROUTING.tool_selectors[0]
 
 
 def test_a_lane_naming_a_removed_model_fails_startup(removed: str) -> None:
     errors = routing_lane_errors()
-    assert errors == [
-        "ROUTING.math_backups['qwen-3.7-flash'] names 'glm-5.3-flash', "
-        "which the model catalog does not have"
-    ]
-    with pytest.raises(RuntimeError, match=r"glm-5\.3-flash"):
+    assert errors == ["ROUTING.everyday names 'hy4-flash', which the model catalog does not have"]
+    with pytest.raises(RuntimeError, match=r"hy4-flash"):
         check_routing_lanes()
 
 

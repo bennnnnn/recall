@@ -263,7 +263,8 @@ def test_chat_fallback_models_empty_when_only_one_model():
 def test_free_user_hard_question_uses_strongest_in_pool():
     """Auto on a hard ask used to keep free-chat because the free pool has
     no smart-tier model and the miss fell through to cheapest. Use the
-    strongest remaining alias (glm-5.3-flash, standard) instead."""
+    strongest remaining alias instead (every Free model is fast: the dearest, Claude Haiku
+    5.5)."""
     user = FakeUser()
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     resolved = model_choice.resolve_user_model(user, "prove p = np", settings)
@@ -275,18 +276,23 @@ def test_free_user_hard_question_uses_strongest_in_pool():
 
 
 def test_chat_fallback_models_prefer_nearby_tier_not_cheapest():
-    """A dead smart-chat used to fail over to the cheapest aliases
-    (free-chat, then a standard model). Stay in the smart/max band first."""
+    """A dead smart-chat used to fail over to the cheapest aliases first, whatever their
+    tier. The nearest tier comes first, then the cheapest within it."""
     user = ProUser()
     user.enabled_models = None
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     fallbacks = plan_service.chat_fallback_models(user, settings, "smart-chat")
     assert fallbacks
     assert "smart-chat" not in fallbacks
-    # The other smart model first, then the nearest tier — never straight to the cheapest.
-    assert model_catalog.get(fallbacks[0]).tier in {"smart", "max"}
-    ranks = [model_catalog.tier_rank(model_catalog.get(mid)) for mid in fallbacks]
-    assert ranks == sorted(ranks, reverse=True)
+    smart = model_catalog.tier_rank(model_catalog.get("smart-chat"))
+    keys = [
+        (
+            abs(model_catalog.tier_rank(model_catalog.get(mid)) - smart),
+            model_catalog.price_sort_key(model_catalog.get(mid)),
+        )
+        for mid in fallbacks
+    ]
+    assert keys == sorted(keys)
 
 
 def _plan(plan: str, enabled_models: list[str] | None = None) -> Any:
@@ -314,7 +320,7 @@ def test_pro_everyday_lane_holds_for_a_pool_saved_before_the_lane_changed() -> N
     no hy4-flash in the pool; their everyday turn picked Qwen3.7 Flash and, no longer the
     everyday alias, skipped Pro's stronger model. A lightweight "hi" did the same."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    saved = ["qwen-3.7-flash", "free-chat", "smart-chat", "qwen-3.8-flash"]
+    saved = ["qwen-3.7-flash", "free-chat", "smart-chat"]
     user = _plan("pro", ["auto", *saved])
     for content in (_EVERYDAY, "hi"):
         assert model_choice.resolve_user_model(user, content, settings) == ROUTING.everyday_strong
@@ -330,13 +336,13 @@ def test_pro_try_again_on_an_earlier_everyday_reply_gets_pro_s_everyday_model() 
 
 
 def test_pro_keeps_a_thinking_fast_model_it_replied_with() -> None:
-    """Review, 2026-11-20: GPT-6 Luna is fast but paid and thinking, never the everyday lane:
-    a regenerate of its reply is not moved to Haiku."""
+    """Review, 2026-11-20: a fast model that thinks is never the everyday lane: a regenerate
+    of its reply keeps it, on a plan whose everyday model is another."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     resolved = model_choice.resolve_regenerate_model(
-        _plan("pro"), None, "debug this crash", "gpt-6-luna", settings
+        _plan("free"), None, "debug this crash", "free-chat", settings
     )
-    assert resolved == "gpt-6-luna"
+    assert resolved == "free-chat"
 
 
 def test_pro_hard_and_maths_turns_keep_their_lanes() -> None:
@@ -366,13 +372,11 @@ def test_free_stem_turns_go_to_free_maths_lane(content: str) -> None:
 
 
 def test_paid_maths_turns_skip_frees_lane_when_deepseek_is_off() -> None:
-    """A Pro user who switched DeepSeek off gets its backup, Qwen3.8 Flash, never Free's Qwen3.7."""
+    """A Pro user who switched DeepSeek off gets its backup, Claude Haiku 5.5, never Free's
+    Qwen3.7."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    user = _plan("pro", ["auto", "qwen-3.7-flash", "free-chat", "qwen-3.8-flash"])
-    assert (
-        model_choice.resolve_user_model(user, "solve x^2 - 5x + 6 = 0", settings)
-        == "qwen-3.8-flash"
-    )
+    user = _plan("pro", ["auto", "qwen-3.7-flash", "free-chat"])
+    assert model_choice.resolve_user_model(user, "solve x^2 - 5x + 6 = 0", settings) == "free-chat"
 
 
 def test_pro_everyday_falls_back_when_the_strong_model_is_off_or_failing() -> None:
@@ -453,18 +457,15 @@ def test_a_first_reply_keeps_its_everyday_lane(plan: str) -> None:
 
 
 def test_a_regenerate_passes_over_a_failing_thinking_model() -> None:
-    """Free's thinking backup is cooling: the cheapest other model that thinks answers."""
+    """Pro's maths lane is cooling: the next of its lane that thinks answers, its backup."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    backup = ROUTING.math_backups[ROUTING.math_free]
+    everyday = model_catalog.auto_fast_alias()
+    user = _plan("pro", ["auto", everyday, ROUTING.math, ROUTING.math_backups[ROUTING.math]])
     resolved = model_choice.resolve_regenerate_model(
-        _plan("free"),
-        None,
-        _EVERYDAY,
-        model_catalog.auto_fast_alias(),
-        settings,
-        unhealthy=frozenset({backup}),
+        user, None, _EVERYDAY, everyday, settings, unhealthy=frozenset({ROUTING.math})
     )
-    assert resolved != backup and thinks_on_escalate(resolved)
+    assert resolved == ROUTING.math_backups[ROUTING.math]
+    assert thinks_on_escalate(resolved)
 
 
 def test_a_regenerate_keeps_a_model_the_user_chose() -> None:

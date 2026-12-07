@@ -34,8 +34,8 @@ class LlmSettings(BaseModel):
     max_output_tokens: int = 8192
     # A turn that thinks gets this many tokens for its thinking on top of the reply's own
     # cap, so the reply keeps its room: a 20-part question's thinking took all 8,192 and
-    # left no answer (2026-11-18). A model that takes a reasoning cap (catalog
-    # ``reasoning_token_cap``) is held to it; the rest are held by the ceiling below.
+    # left no answer (2026-11-18). Its streamed reasoning is held to it
+    # (``stream_thinking``), and to the ceiling below.
     # Sized from api.log: hard turns think ~3.7k tokens at p95 (DeepSeek), ~3.3k (Qwen).
     chat_reasoning_budget_tokens: int = 4096
     # Send the chat prompt's stable system message with a cache_control mark to the
@@ -81,10 +81,6 @@ class LlmSettings(BaseModel):
     # and shows its first text in about a second: an attempt that has shown
     # nothing (no text, no thinking) after this long gives way to the next.
     chat_stream_first_text_timeout_seconds: float = 3.0
-    # A model that always thinks (the free plan's hard and maths lane) streams
-    # its reasoning from the start: one that has sent neither reasoning nor
-    # text after this long gives way to the next.
-    chat_stream_first_thought_timeout_seconds: float = 4.0
     # A model thinking with no answer text yet gives up after this long, and the reply
     # goes on without thinking: the next model, or the same one when it is the last.
     # Reasoning streaming is progress, so the caps above never fire on a model that

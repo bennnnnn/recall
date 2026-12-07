@@ -30,7 +30,9 @@ REMOVED_ALIASES: frozenset[str] = frozenset(
         "glm-4-flash",
         "glm-5.2",
         "glm-5.3",
+        "glm-5.3-flash",
         "gpt-5.5",
+        "gpt-6-luna",
         "gpt-6-sol",
         "kimi-k3",
         "llama-70b",
@@ -38,6 +40,7 @@ REMOVED_ALIASES: frozenset[str] = frozenset(
         "mercury-2",
         "minimax-m2",
         "minimax-m3",
+        "qwen-3.8-flash",
         "qwen-3.8-max",
         "qwen-plus",
     }

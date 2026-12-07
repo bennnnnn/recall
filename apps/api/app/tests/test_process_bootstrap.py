@@ -57,7 +57,7 @@ async def test_a_lane_naming_a_model_the_catalog_dropped_stops_the_process_start
     """API and worker both start here: a bad removal fails the deploy, not a turn."""
     from app.models import model_catalog
 
-    kept = {alias: model for alias, model in model_catalog._BY_ID.items() if alias != "gpt-6-luna"}
+    kept = {alias: model for alias, model in model_catalog._BY_ID.items() if alias != "free-chat"}
     monkeypatch.setattr(model_catalog, "_BY_ID", kept)
     warmup = AsyncMock()
     with (
@@ -66,7 +66,7 @@ async def test_a_lane_naming_a_model_the_catalog_dropped_stops_the_process_start
         patch("app.process_bootstrap.validate_production_settings"),
         patch("app.process_bootstrap.check_eviction_policy", AsyncMock()),
         patch("app.process_bootstrap.warmup_db_pool", warmup),
-        pytest.raises(RuntimeError, match=r"ROUTING\.tool_selectors\[0\] names 'gpt-6-luna'"),
+        pytest.raises(RuntimeError, match=r"ROUTING\.tool_selectors\[0\] names 'free-chat'"),
     ):
         await process_bootstrap.initialize_process(Settings(mock_llm_enabled=True))
     warmup.assert_not_awaited()

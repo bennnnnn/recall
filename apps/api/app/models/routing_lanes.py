@@ -43,19 +43,19 @@ class RoutingLanes:
     # no reasoning at any level, so a hard question here does not think; a regenerate moves
     # to its backup below, which does (``model_routing.thinking.escalation_model``).
     math_free: str
-    # Each maths lane's first backup, from another company (the owner's calls, 2026-11-11):
-    # Qwen3.8 Flash behind DeepSeek, in GLM 5.2's place at a fifth of its output price (right
-    # on five unverified STEM questions at every thinking level, 0.8 s to the first word with
-    # thinking off; it reads photos too, but GLM 5.3 Flash read three in a third of the time,
-    # so its vision stays off); GLM 5.3 Flash behind Qwen3.7 Flash, since an upstream rate
-    # limit refuses Qwen at busy hours.
+    # Each maths lane's first backup, from another company: Claude Haiku 5.5 behind both
+    # DeepSeek and Qwen3.7 Flash (an upstream rate limit refuses Qwen at busy hours). It took
+    # the place of Qwen3.8 Flash and GLM 5.3 Flash when the owner removed them (2026-12-06):
+    # on the owner's test it answered 17 of 17 everyday-format and 9 of 10 hard physics
+    # questions (GLM 13/17 and 9/10, Qwen3.8 9/17 and 9/10), and it thinks, so a regenerate on
+    # Free still moves to a model that does.
     math_backups: Mapping[str, str]
     # A turn that shows the model a photo, when its own model cannot read one,
     # and the second photo reader (another company) when the first fails.
     vision: str
     vision_backup: str
     # The tool-selection round, in order: one fast tool-capable model, then one
-    # from another company when the first fails.
+    # from another company when the first fails (Qwen3.7 Flash behind Claude Haiku 5.5).
     tool_selectors: tuple[str, ...]
     # A background structured call (memory, titles, word problems) asks this once when
     # its own model fails or answers out of shape. It must do JSON mode.
@@ -66,7 +66,8 @@ class RoutingLanes:
     # A new chat's title.
     titles: str
     # A word problem turned into equations, and the maths read when the rules find none.
-    # Both run before the reply's first text, so a fast model; its output is only a
+    # Both run before the reply's first text, so a fast model (Claude Haiku 5.5 since GPT-6
+    # Luna's removal on 2026-12-06, at the same price); its output is only a
     # candidate (number grounding and SymPy check it). JSON mode. ``math_extract`` also
     # reads what picture a maths question asks to see (``math.figure.read``), beside the
     # reply; its numbers are grounded in the question the same way.
@@ -77,7 +78,8 @@ class RoutingLanes:
     # words. JSON mode, fast: the reply waits for it at most two seconds.
     chart_read: str
     # A physics question written down as maths beside the reply (``physics.formal_read``):
-    # JSON mode. smart-chat read faster (median 1.0 s) and better than GPT-6 Luna (1.9 s).
+    # JSON mode. smart-chat read faster (median 1.0 s) and better than GPT-6 Luna (1.9 s),
+    # since removed.
     # It also reads which picture a physics question is taught from
     # (``physics.scene_drawing.figure_read``), beside the reply.
     physics_setup: str
@@ -129,22 +131,20 @@ ROUTING = RoutingLanes(
     hard="smart-chat",
     math="smart-chat",
     math_free="qwen-3.7-flash",
-    math_backups=MappingProxyType(
-        {"smart-chat": "qwen-3.8-flash", "qwen-3.7-flash": "glm-5.3-flash"}
-    ),
+    math_backups=MappingProxyType({"smart-chat": "free-chat", "qwen-3.7-flash": "free-chat"}),
     vision="vision-chat",
     vision_backup="fallback-vision-model",
-    tool_selectors=("gpt-6-luna", "free-chat"),
+    tool_selectors=("free-chat", "qwen-3.7-flash"),
     structured_fallback="fallback-memory-model",
     background="memory-model",
     titles="title-model",
-    word_problems="gpt-6-luna",
-    math_extract="gpt-6-luna",
-    chart_read="gpt-6-luna",
+    word_problems="free-chat",
+    math_extract="free-chat",
+    chart_read="free-chat",
     physics_setup="smart-chat",
     physics_setup_second="free-chat",
-    compound_read="gpt-6-luna",
-    money_read="gpt-6-luna",
+    compound_read="free-chat",
+    money_read="free-chat",
     live_read="title-model",
     live_read_backup="free-chat",
     decider="decider-model",

@@ -297,8 +297,8 @@ async def word_problem_intent(text: str, settings: Settings) -> MathIntent | Non
     from app.models import model_catalog
 
     aliases = [ROUTING.word_problems]
-    fallback = model_catalog.structured_fallback_alias()
-    if fallback and fallback not in aliases:
+    fallback = model_catalog.structured_fallback_for(ROUTING.word_problems)
+    if fallback:
         aliases.append(fallback)
     for alias in aliases:
         try:

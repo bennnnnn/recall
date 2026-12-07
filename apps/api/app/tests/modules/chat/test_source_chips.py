@@ -64,7 +64,7 @@ def _state(reply: str, pages: list[WebSearchHit], message: str) -> FinalizeState
     ctx = StreamContext(
         user_id=uuid4(),
         chat_id=uuid4(),
-        model="gpt-6-luna",
+        model="free-chat",
         prompt_messages=[{"role": "user", "content": message}],
         run_title=False,
         user_message_content=message,

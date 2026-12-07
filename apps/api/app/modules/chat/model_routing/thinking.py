@@ -104,8 +104,8 @@ def escalation_model(
     no reasoning at any level, so "try again" on it repeated the same call (2026-11-13).
 
     The plan's thinking model is the first of its maths lane and that lane's backup
-    (billing's ``math_lane_for``) that thinks: DeepSeek on a plan that has it, GLM 5.3
-    Flash behind Qwen3.7 Flash on Free. With neither usable (switched off, or its breaker
+    (billing's ``math_lane_for``) that thinks: DeepSeek on a plan that has it, Claude
+    Haiku 5.5 behind Qwen3.7 Flash on Free. With neither usable (switched off, or its breaker
     open and cooling: ``cooling``), the cheapest of the pool that thinks; with none,
     ``model``."""
     if model not in model_catalog.known_ids() or thinks_on_escalate(model):

@@ -133,7 +133,8 @@ piece of the `SubjectAdapter` the review asks for (finding 6).
 
 ### Model, time and cost
 
-- Alias: the existing `ROUTING.math_extract` lane (`gpt-6-luna`, JSON mode, "the maths read
+- Alias: the existing `ROUTING.math_extract` lane (`gpt-6-luna` then, `free-chat` since Luna's
+  removal on 2026-12-06; JSON mode, "the maths read
   when the rules find none"); a dedicated `reader` lane only if the measurement picks a
   different model. Product aliases only, as everywhere.
 - Time: 3.5 s per call (the measured p95 of a call), the maths read included, with no

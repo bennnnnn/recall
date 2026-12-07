@@ -68,7 +68,7 @@ def translated_questions(subject: str) -> list[Question]:
 
 
 _CONCURRENCY = 6
-READERS = ("gpt-6-luna", "smart-chat")
+READERS = ("free-chat", "smart-chat")
 REPLIES = ("qwen-3.7-flash", "smart-chat")
 
 

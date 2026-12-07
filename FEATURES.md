@@ -835,15 +835,16 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - 🔜 **Collaborative cursors / shared docs** — multi-user editing not in scope for v1 personal app.
 
 ## 5. Models & routing
-- ✅ **Multiple tiers** — seven chat models, none of them coding models. Free: HY4 Flash
+- ✅ **Multiple tiers** — four chat models, none of them coding models. Free: HY4 Flash
   (Tencent; everyday, Auto's fast lane on Free since 2026-11-20, `ROUTING.everyday`),
-  Qwen3.7 Flash (since 2026-11-11 Free's maths lane, `ROUTING.math_free`),
-  Claude Haiku 5.5 (`free-chat`, backup) and GLM 5.3 Flash (hard everyday turns, and the maths
-  lane's first backup). Paid adds DeepSeek V4.1 Flash (`smart-chat`, its October 17 version `deepseek-v4.1-flash-1017`
-  since 2026-11-11, the owner's call; the hard lane and, since
-  2026-11-10, Auto's maths lane, with Qwen3.8 Flash its first backup: `ROUTING.math_backups`),
-  Qwen3.8 Flash (`qwen-3.8-flash`, thinking none, minimal, high; it replaced GLM 5.2 on
-  2026-11-11, and stored choices of GLM 5.2 moved to it, migration 0129) and GPT-6 Luna. Maths, physics and chemistry no solver verified go to the maths lane, hard
+  Qwen3.7 Flash (since 2026-11-11 Free's maths lane, `ROUTING.math_free`) and
+  Claude Haiku 5.5 (`free-chat`: backup, and each maths lane's first backup,
+  `ROUTING.math_backups`). Paid adds DeepSeek V4.1 Flash (`smart-chat`, its October 17 version `deepseek-v4.1-flash-1017`
+  since 2026-11-11, the owner's call; the hard lane and, since 2026-11-10, Auto's maths
+  lane). GPT-6 Luna, GLM 5.3 Flash and Qwen3.8 Flash were removed on 2026-12-06 (the owner's
+  call, after his 17 everyday-format and 10 hard physics questions per model); a saved
+  switch of one reads as off and a request naming one is Auto (`models/model_removal.py`).
+  Maths, physics and chemistry no solver verified go to the maths lane, hard
   ones too. On Pro, Auto's
   everyday turns go to Claude Haiku 5.5 (`ROUTING.everyday_strong`,
   `entitlements.has_strong_everyday_model`, one switch per plan in `core/settings/plans.py`); it
@@ -870,7 +871,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   per chat turn. With Auto off, every message goes to one model: the one switched on most
   recently (the switches alone show it; no "Messages use" row).
 - ✅ **Chat settings from natural language** — small allowlist, confirm-then-write
-  (a card the user taps): model (Flash / Pro / Auto, nicknames like “GPT” → GPT-6 Luna),
+  (a card the user taps): model (Flash / Pro / Auto),
   tone (funny / professional / casual / soft), app language, and appearance
   (light / dark / system — applied on-device). Respects `enabled_models` + plan.
   No open settings tool.
@@ -1178,7 +1179,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   model that can: Free's everyday model (HY4 Flash) and Free's maths lane (Qwen3.7
   Flash) send no reasoning at any level, so their first replies never think, by the owner's call.
   On Auto a regenerate moves off a model like that to the plan's maths lane or its backup,
-  whichever thinks (GLM 5.3 Flash on Free, DeepSeek on Pro when HY4 Flash answered there), at
+  whichever thinks (Claude Haiku 5.5 on Free, DeepSeek on Pro when HY4 Flash answered there), at
   its escalate level (`model_routing/thinking.escalation_model`); Pro's stronger everyday model
   thinks there itself. A
   model the user picked with Auto off keeps the regenerate. The old `users.response_style` column is
@@ -1806,7 +1807,7 @@ magic-byte validation, daily caps). Blobs never live in Postgres.
 | Capability | Status |
 |------------|--------|
 | Presigned upload + confirm + orphan reaper | ✅ Shipped (local default; R2 when `STORAGE_BACKEND=r2` + secrets). Unconfirmed original uploads reap after `attachment_pending_orphan_hours` (default **1h**) so a killed-app image slot can refund the same UTC day. Hidden clones stay until `attachment_orphan_grace_hours` (default **24h**) — that billed window is intentional, not a leak. |
-| Image upload → vision-chat routing (Qwen3.7 Flash, GLM 5.3 Flash backup, via OpenRouter) | ✅ Shipped |
+| Image upload → vision-chat routing (Qwen3.7 Flash, Claude Haiku 5.5 backup, via OpenRouter) | ✅ Shipped |
 | Image generation (composer send, daily cap per plan: 3 / 10 / 15) | ✅ Shipped |
 | Reference-photo lookup (`show me an ear` / what-X-looks-like / "can you show me…" / "send me a photo of X"; "show me her image" reads who from the chat; Tavily + mirrored attachment; not listed in Library) | ✅ Shipped (free+Pro; Free's follow its messages, Pro 30 a day; flag `image_search_enabled`) |
 | Answer photos (one real photo above an answer about something worth seeing, no "show me"; the model's hidden ```photo query, searched while the text streams) | ✅ Shipped (free+Pro; same daily cap and flag) |

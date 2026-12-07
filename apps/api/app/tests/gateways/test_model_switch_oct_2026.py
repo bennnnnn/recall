@@ -13,13 +13,9 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways import litellm_gateway, provider_call
-from app.gateways.think_stripper import (
-    STRAY_THINK_LEAD_HOLD,
-    THINK_CLOSE,
-    THINK_OPEN,
-    ThinkStripper,
-)
+from app.gateways.think_stripper import THINK_CLOSE, THINK_OPEN, ThinkStripper
 from app.models import model_catalog
+from app.models.model_removal import REMOVED_ALIASES
 from app.modules.memory.schemas import MemoryFactUpdateResult
 
 _SETTINGS = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
@@ -47,43 +43,24 @@ def test_a_stray_closing_tag_is_never_shown() -> None:
     assert out == "The answer is 4. Done."
 
 
-def test_reasoning_ending_in_a_stray_closing_tag_is_dropped_inside_the_lead_hold() -> None:
-    chunks = ["Simple question.", f"{THINK_CLOSE}2 + 2 = ", "**4**"]
-    assert _stream(ThinkStripper(lead_hold=STRAY_THINK_LEAD_HOLD), chunks) == "2 + 2 = **4**"
-
-
-def test_without_the_lead_hold_text_already_out_stays_out() -> None:
+def test_text_already_out_stays_out() -> None:
     chunks = ["Simple question.", f"{THINK_CLOSE}2 + 2 = 4"]
     assert _stream(ThinkStripper(), chunks) == "Simple question.2 + 2 = 4"
 
 
-def test_a_stray_tag_in_the_first_chunk_drops_its_reasoning_without_a_hold() -> None:
+def test_a_stray_tag_in_the_first_chunk_drops_its_reasoning() -> None:
     assert _stream(ThinkStripper(), [f"Simple question.{THINK_CLOSE}4"]) == "4"
-
-
-def test_the_lead_hold_releases_a_reply_with_no_tags() -> None:
-    stripper = ThinkStripper(lead_hold=10)
-    assert stripper.feed("short") == ""
-    assert stripper.feed(" reply, then more") + stripper.flush() == "short reply, then more"
-    held = ThinkStripper(lead_hold=STRAY_THINK_LEAD_HOLD)
-    assert _stream(held, ["Paris."]) == "Paris."
 
 
 def test_a_stray_tag_after_a_closed_block_keeps_the_visible_text() -> None:
     chunks = [f"Hello {THINK_OPEN}plan{THINK_CLOSE} world", f"{THINK_CLOSE}!"]
-    assert _stream(ThinkStripper(lead_hold=STRAY_THINK_LEAD_HOLD), chunks) == "Hello  world!"
+    assert _stream(ThinkStripper(), chunks) == "Hello  world!"
 
 
 def test_a_closing_tag_split_across_chunks_does_not_leak() -> None:
     half = len(THINK_CLOSE) // 2
     chunks = ["The answer is 4.", THINK_CLOSE[:half], THINK_CLOSE[half:] + " Done."]
     assert _stream(ThinkStripper(), chunks) == "The answer is 4. Done."
-
-
-def test_only_the_glm_5_3_models_hold_the_start_of_a_reply() -> None:
-    guarded = {m.id for m in model_catalog.CATALOG if m.stray_think_guard}
-    # The photo lane's backup runs GLM 5.3 Flash too, and can carry a chat reply.
-    assert guarded == {"glm-5.3-flash", "fallback-vision-model"}
 
 
 # ── thinking controls ──────────────────────────────────────────────────────────
@@ -95,7 +72,7 @@ def test_only_the_glm_5_3_models_hold_the_start_of_a_reply() -> None:
         ("memory-model", {"enabled": False}),
         ("title-model", {"enabled": False}),
         ("fallback-memory-model", {"effort": "none"}),
-        ("fallback-vision-model", {"effort": "low"}),
+        ("fallback-vision-model", {"effort": "none"}),
     ],
 )
 def test_background_aliases_answer_without_a_thinking_pass(
@@ -179,7 +156,7 @@ async def test_a_failed_photo_read_retries_on_the_fallback_model() -> None:
     assert response.choices[0].message.content == "x = 3"
     assert models == [
         "openrouter/qwen/qwen3.7-flash",
-        "openrouter/z-ai/glm-5.3-flash",
+        "openrouter/anthropic/claude-haiku-5.5",
     ]
 
 
@@ -207,7 +184,7 @@ async def test_both_photo_readers_failing_returns_none() -> None:
     assert await _vision(fake) is None
     assert models == [
         "openrouter/qwen/qwen3.7-flash",
-        "openrouter/z-ai/glm-5.3-flash",
+        "openrouter/anthropic/claude-haiku-5.5",
     ]
 
 
@@ -275,8 +252,9 @@ def test_migration_targets_are_catalog_aliases_and_sources_are_gone() -> None:
     m = _migration()
     trimmed = _migration("0109_trim_model_lineup.py")
     known = model_catalog.known_ids()
-    # 0109 later retired gpt-6-sol, one of 0108's targets; it moves those users on.
-    assert set(m.RENAMED.values()) <= known | trimmed.REMOVED
+    # 0109 later retired gpt-6-sol, one of 0108's targets; it moves those users on. Later
+    # removals need no migration: a saved switch of one reads as off (``model_removal``).
+    assert set(m.RENAMED.values()) <= known | trimmed.REMOVED | REMOVED_ALIASES
     assert not (set(m.RENAMED) | m.REMOVED) & known
 
 
@@ -308,5 +286,6 @@ def test_a_stored_glm_52_becomes_qwen_38_in_its_place() -> None:
         "qwen-3.8-flash",
         "smart-chat",
     ]
-    assert m.NEW in model_catalog.known_ids()
+    # Qwen3.8 Flash left the catalog too (2026-12-06): a saved switch of it reads as off.
+    assert m.NEW in REMOVED_ALIASES
     assert m.OLD not in model_catalog.known_ids()

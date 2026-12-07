@@ -22,13 +22,14 @@ def _User(plan: str = "pro", enabled: list[str] | None = None) -> Any:
 
 
 def test_unhealthy_first_choice_is_skipped_for_a_healthy_strong_model() -> None:
-    """R4.10: smart-chat's provider is failing; Auto's hard lane takes Qwen3.8 Flash."""
+    """R4.10: smart-chat's provider is failing; Auto's hard lane takes the strongest model
+    left, Claude Haiku 5.5."""
     user = _User()
     assert model_choice.resolve_user_model(user, _HARD, _SETTINGS) == "smart-chat"
     resolved = model_choice.resolve_user_model(
         user, _HARD, _SETTINGS, unhealthy=frozenset({"smart-chat"})
     )
-    assert resolved == "qwen-3.8-flash"
+    assert resolved == "free-chat"
     everyday = model_choice.resolve_user_model(
         user, "hi there", _SETTINGS, unhealthy=frozenset({"qwen-3.7-flash"})
     )
@@ -61,18 +62,18 @@ def test_photo_turn_backups_all_read_images() -> None:
 
 
 def test_photo_turn_with_no_image_reader_enabled_uses_the_photo_backup() -> None:
-    """The audit's probe: a Pro user with only Auto, smart-chat and Qwen3.8 Flash enabled."""
-    user = _User(enabled=["auto", "smart-chat", "qwen-3.8-flash"])
+    """The audit's probe: a Pro user with only Auto, smart-chat and HY4 Flash enabled."""
+    user = _User(enabled=["auto", "smart-chat", "hy4-flash"])
     assert plan_service.chat_fallback_models(user, _SETTINGS, "vision-chat") == [
         "fallback-vision-model"
     ]
     # A text turn keeps its usual backups.
-    assert plan_service.chat_fallback_models(user, _SETTINGS, "smart-chat") == ["qwen-3.8-flash"]
+    assert plan_service.chat_fallback_models(user, _SETTINGS, "smart-chat") == ["hy4-flash"]
 
 
 def test_an_image_turn_on_an_explicit_reader_backs_up_to_readers() -> None:
     fallbacks = plan_service.chat_fallback_models(
-        _User(), _SETTINGS, "gpt-6-luna", needs_vision=True
+        _User(), _SETTINGS, "free-chat", needs_vision=True
     )
     assert fallbacks
     assert all(model_catalog.reads_images(alias) for alias in fallbacks)
@@ -92,15 +93,14 @@ def test_photo_backup_never_repeats_the_primary_model() -> None:
     "routed, explicit, expected",
     [
         # An explicit pick that reads images keeps the photo turn.
-        ("gpt-6-luna", True, "gpt-6-luna"),
         ("free-chat", True, "free-chat"),
+        ("qwen-3.7-flash", True, "qwen-3.7-flash"),
         # One that cannot goes to the photo lane.
         ("smart-chat", True, "vision-chat"),
         # Auto's everyday lane: the photo lane (the same model, thinking off).
         ("qwen-3.7-flash", False, "vision-chat"),
-        # Auto's hard lanes: the strongest image reader above the everyday tier.
-        ("smart-chat", False, "glm-5.3-flash"),
-        ("qwen-3.8-flash", False, "glm-5.3-flash"),
+        # Auto's hard lane: an image reader that thinks on a hard question.
+        ("smart-chat", False, "free-chat"),
         # Already on the photo lane: stays.
         ("vision-chat", False, "vision-chat"),
     ],
@@ -112,7 +112,7 @@ def test_image_turn_model(routed: str, explicit: bool, expected: str) -> None:
 def test_image_turn_model_skips_an_unhealthy_reader() -> None:
     assert (
         plan_service.image_turn_model(
-            _User(), _SETTINGS, "smart-chat", explicit=False, unhealthy=frozenset({"glm-5.3-flash"})
+            _User(), _SETTINGS, "smart-chat", explicit=False, unhealthy=frozenset({"free-chat"})
         )
         == "vision-chat"
     )
@@ -146,22 +146,21 @@ def test_is_explicit_pick() -> None:
 def test_a_json_ask_avoids_a_model_without_json_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     """R4.9: the output format is a routing input. A maths lane on a model whose JSON mode
     is unconfirmed (GLM 5.2's, until 2026-11-10) hands a JSON ask to one that has it."""
-    lanes = replace(model_catalog.ROUTING, math="qwen-3.8-flash")
-    monkeypatch.setattr("app.models.model_catalog.ROUTING", lanes)
+    lane = model_catalog.ROUTING.math
     real_get = model_catalog.get
-    unconfirmed = replace(real_get("qwen-3.8-flash"), json_mode=False)
+    unconfirmed = replace(real_get(lane), json_mode=False)
     monkeypatch.setattr(
         model_catalog,
         "get",
-        lambda model_id: unconfirmed if model_id == "qwen-3.8-flash" else real_get(model_id),
+        lambda model_id: unconfirmed if model_id == lane else real_get(model_id),
     )
     ask = "solve x^2 - 4 = 0 and give me the roots as valid JSON"
     pool = [model.id for model in model_catalog.selectable_models()]
-    assert routing.resolve_alias_in_pool("auto", "solve x^2 - 4 = 0", pool) == "qwen-3.8-flash"
-    assert model_catalog.get("qwen-3.8-flash").json_mode is False
+    assert routing.resolve_alias_in_pool("auto", "solve x^2 - 4 = 0", pool) == lane
+    assert model_catalog.get(lane).json_mode is False
     resolved = routing.resolve_alias_in_pool("auto", ask, pool)
+    assert resolved != lane
     assert model_catalog.get(resolved).json_mode is True
-    assert model_catalog.get(resolved).tier == "smart"
 
 
 def test_a_json_ask_keeps_the_pool_when_no_model_has_json_mode(

@@ -186,6 +186,12 @@ def is_explicit_pick(model_alias: str | None) -> TypeGuard[str]:
     return bool(model_alias) and model_alias != AUTO_ALIAS
 
 
+def _thinks_when_hard(model_id: str) -> bool:
+    """The model reasons on a hard question: its catalog names an effort for it."""
+    value = model_catalog.get(model_id).thinking_on
+    return value is not None and value not in {"off", "none"}
+
+
 def image_turn_model(
     user: User,
     settings: Settings,
@@ -197,10 +203,10 @@ def image_turn_model(
     """The model for a turn that shows the model an image: one that can read it.
 
     An explicit pick that reads images keeps the turn. Auto's hard lanes take the
-    strongest healthy image reader above the everyday tier in the user's pool, so
-    a hard question about a photo still gets a model that thinks. Everything else
-    goes to the photo lane (``model_catalog.vision_alias``), or, while its breaker
-    is open, straight to the backup it would fall back to.
+    strongest healthy image reader in the user's pool that thinks on a hard question
+    (Claude Haiku 5.5), so a hard question about a photo still gets a model that thinks.
+    Everything else goes to the photo lane (``model_catalog.vision_alias``), or, while its
+    breaker is open, straight to the backup it would fall back to.
     """
     vision = model_catalog.vision_alias()
     lane = vision
@@ -229,7 +235,7 @@ def image_turn_model(
         for model_id in model_pool(user, settings)
         if model_id not in unhealthy
         and model_catalog.reads_images(model_id)
-        and model_catalog.tier_rank(model_catalog.get(model_id)) > everyday
+        and _thinks_when_hard(model_id)
     ]
     return pick_strongest_from_pool(readers) if readers else lane
 
@@ -386,8 +392,8 @@ def pick_preferred_tier(preferred: str, pool: list[str]) -> str:
 
 def math_lane_for(user: User, settings: Settings) -> tuple[str, str]:
     """The plan's maths lane and its backup (``ROUTING.math_backups``), by what the plan
-    includes, not by what the user left switched on: DeepSeek then Qwen3.8 Flash on a plan with
-    DeepSeek, Qwen3.7 Flash then GLM 5.3 Flash on Free."""
+    includes, not by what the user left switched on: DeepSeek then Claude Haiku 5.5 on a plan
+    with DeepSeek, Qwen3.7 Flash then Claude Haiku 5.5 on Free."""
     lane = ROUTING.math if ROUTING.math in allowed_model_ids(user, settings) else ROUTING.math_free
     return lane, ROUTING.math_backups[lane]
 
