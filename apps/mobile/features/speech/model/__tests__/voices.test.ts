@@ -7,14 +7,20 @@ import fixture from "../../../../../../docs/fixtures/reply_voices.json";
 import {
   heardVoiceLabel,
   listenVoiceKey,
+  liveVoiceHeard,
   replyVoiceLabel,
   replyVoicesFor,
   REPLY_VOICES,
+  USER_VOICES,
 } from "@/features/speech/model/voices";
 import { LANGUAGES } from "@/lib/i18n/languages";
 
 type Voice = { id: string; female: boolean };
-const DATA = fixture as unknown as { languages: Record<string, Voice[] | "openai">; openai: Voice[] };
+const DATA = fixture as unknown as {
+  languages: Record<string, Voice[] | "openai">;
+  openai: Voice[];
+  live_voices: string[];
+};
 
 function expectedFor(code: string): Voice[] {
   const listed = DATA.languages[code];
@@ -50,4 +56,13 @@ it("names the voice heard, or the live talk voice from an older server", () => {
   // The live talk voice never names the TTS row (no "Same as live talk").
   expect(heardVoiceLabel({})).toBeNull();
   expect(heardVoiceLabel(null)).toBeNull();
+});
+
+// No "Default" entry (owner, 2026-12-06): a user who never picked sees the voice a call opens
+// in, the list's first, which the server's LIVE_VOICES holds first too.
+it("lists live talk's voices as the server does, the one a call opens in first", () => {
+  expect([...USER_VOICES]).toEqual(DATA.live_voices);
+  expect(liveVoiceHeard({ tts_voice: null })).toBe(DATA.live_voices[0]);
+  expect(liveVoiceHeard(null)).toBe("marin");
+  expect(liveVoiceHeard({ tts_voice: "sage" })).toBe("sage");
 });

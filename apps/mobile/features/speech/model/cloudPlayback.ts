@@ -16,23 +16,3 @@ export function playbackStatusFinished(status: {
   const current = status.currentTime ?? 0;
   return duration > 0 && current >= duration - 0.04;
 }
-
-/** Read-aloud speed (Settings → Voice); the voice keeps its pitch. */
-export function applySpeechRate(
-  player: {
-    shouldCorrectPitch?: boolean;
-    setPlaybackRate?: (
-      rate: number,
-      quality?: "low" | "medium" | "high",
-    ) => void;
-  },
-  rate: number,
-): void {
-  if (rate === 1) return;
-  try {
-    player.shouldCorrectPitch = true;
-    player.setPlaybackRate?.(rate, "high");
-  } catch {
-    /* plays at normal speed */
-  }
-}

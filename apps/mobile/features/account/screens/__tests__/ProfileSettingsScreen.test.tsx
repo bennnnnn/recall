@@ -118,6 +118,26 @@ it("saves a job and clears an age", async () => {
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ age: null }));
 });
 
+// The owner, 2026-12-06: an age never entered shows the app's minimum age, 13+ (its store
+// rating), as the value; nothing is saved for it, so the server still reads no age.
+it("shows 13+ for an age never entered, saves nothing for it, and still takes a real age", async () => {
+  mockUser = { ...mockUser, age: null };
+  const view = await render(<ProfileSettingsScreen />);
+  expect(view.getByLabelText("settings.age_label, settings.age_min_value")).toBeTruthy();
+  expect(mockUpdateUser).not.toHaveBeenCalled();
+
+  await fireEvent.press(view.getByText("settings.age_label"));
+  // The field opens empty: "13+" is not an age to save.
+  expect(view.getByPlaceholderText("settings.age_placeholder").props.value).toBe("");
+  await fireEvent.press(view.getByLabelText("common.save"));
+  expect(mockUpdateUser).not.toHaveBeenCalled();
+
+  await fireEvent.press(view.getByText("settings.age_label"));
+  await fireEvent.changeText(view.getByPlaceholderText("settings.age_placeholder"), "16");
+  await fireEvent.press(view.getByLabelText("common.save"));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ age: 16 }));
+});
+
 it("refuses an age outside 13 to 120 without saving", async () => {
   const view = await render(<ProfileSettingsScreen />);
   await fireEvent.press(view.getByText("settings.age_label"));

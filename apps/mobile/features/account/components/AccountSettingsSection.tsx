@@ -33,7 +33,8 @@ async function openSubscriptionManagement(): Promise<void> {
 }
 
 /**
- * Email, plan, the Usage page, and Storage: what the Library keeps of the plan's total,
+ * Email, plan, the Usage page (Free only: what is left today; Pro has no daily count to show,
+ * owner 2026-12-06), and Storage: what the Library keeps of the plan's total,
  * opening Library, where files are deleted. Free opens the plans page (which also restores a
  * purchase); the paid plan shows its name and has its own row to manage the subscription
  * (RevenueCat's Customer Center, else the store's page).
@@ -68,11 +69,13 @@ export function AccountSettingsSection() {
             accent
           />
         )}
-        <SettingsLinkRow
-          icon="bar-chart"
-          title={t("settings.usage_group")}
-          href="/settings/usage"
-        />
+        {plan === "free" ? (
+          <SettingsLinkRow
+            icon="bar-chart"
+            title={t("settings.usage_group")}
+            href="/settings/usage"
+          />
+        ) : null}
         <SettingsLinkRow
           icon="hard-drive"
           title={t("settings.storage")}

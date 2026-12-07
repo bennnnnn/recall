@@ -55,14 +55,20 @@ def effective_location_label(user: User, client_location: str | None = None) -> 
 def settings_for_user(settings: Settings, user: User | None) -> Settings:
     """The server's switches narrowed by the user's own, for one of their turns.
 
-    Every search path (forced search, the web_search tool, photo lookups, a photo
-    above an answer, live talk) already reads these two server switches, so a user
-    who turned web search off is covered everywhere by this one copy.
+    Every search path reads these two server switches: forced search, the web_search tool
+    and live talk read ``web_search_enabled``; photo lookups and a photo above an answer read
+    ``image_search_enabled``. A user who turned either off (Settings → Data controls) is
+    covered everywhere by this one copy.
     """
-    # ``is not False``: a row not saved yet holds None, and the column's default is on.
-    if user is None or user.web_search_enabled is not False:
+    if user is None:
         return settings
-    return settings.model_copy(update={"web_search_enabled": False, "image_search_enabled": False})
+    # ``is False``: a row not saved yet holds None, and both columns default on.
+    off = {
+        name: False
+        for name in ("web_search_enabled", "image_search_enabled")
+        if getattr(user, name, None) is False
+    }
+    return settings.model_copy(update=off) if off else settings
 
 
 def with_ai_data_consent(fields: Mapping[str, Any], *, now: datetime) -> dict[str, Any]:

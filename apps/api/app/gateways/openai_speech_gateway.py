@@ -23,6 +23,7 @@ from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
 from app.gateways.speech_gateway import mark_stt_language_refused, stt_language_hint
 from app.models.model_catalog import openrouter_slug
+from app.models.voice_catalog import DEFAULT_LIVE_VOICE
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,6 @@ _HANGUP_TIMEOUT_SECONDS = 9.0
 _CALL_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _REALTIME_CONNECT_RETRIES = 2
 _LIVE_TALK_ALIAS = "live-talk-model"
-_DEFAULT_REALTIME_VOICE = "marin"
 _REALTIME_INPUT_TRANSCRIBE_MODEL = "gpt-live-transcribe"
 # OpenAI refused the session as a bad request: one that named a transcription language is
 # minted again without it, so a code the transcriber does not take never fails live talk
@@ -144,7 +144,7 @@ def realtime_session_config(
                 },
                 "transcription": _input_transcription(language),
             },
-            "output": {"voice": voice or _DEFAULT_REALTIME_VOICE},
+            "output": {"voice": voice or DEFAULT_LIVE_VOICE},
         },
     }
     if tools_enabled:

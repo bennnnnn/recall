@@ -5,7 +5,6 @@ import { AppState, Platform } from "react-native";
 
 import { newAccountFile } from "@/lib/accountFiles";
 import {
-  applySpeechRate,
   PLAYBACK_POLL_MS,
   PLAYBACK_STATUS_MS,
   playbackStatusFinished,
@@ -32,7 +31,6 @@ import {
   resumePoint,
   type ReadAloudResume,
 } from "@/features/speech/model/ttsClipFetch";
-import { currentSpeechRate, getSpeechRate } from "@/features/speech/model/speechRate";
 import { getTtsModel, TTS_DEVICE_MODEL, TTS_FAST_MODEL } from "@/features/speech/model/ttsPreference";
 import { loadExpoAudio, preparePlaybackAudioMode } from "@/lib/speech/voiceAudio";
 
@@ -162,8 +160,6 @@ type PlaybackStatus = {
 /** Cloud TTS clip playback (expo-audio). Never mix with expo-speech. */
 type PlaybackHandle = {
   play: () => void;
-  setPlaybackRate?: (rate: number, pitchCorrectionQuality?: "low" | "medium" | "high") => void;
-  shouldCorrectPitch?: boolean;
   pause: () => void;
   remove: () => void;
   currentTime?: number;
@@ -176,7 +172,7 @@ type PlaybackHandle = {
 };
 
 const CLOUD_PLAYBACK_MAX_MS = 300_000;
-/** expo-speech at 1× sounded rushed; this is "normal" before the user's speed. */
+/** expo-speech at 1× sounded rushed; this is its normal speed. */
 const DEVICE_SPEECH_RATE = 0.92;
 let cloudPlaybackFinish: (() => void) | null = null;
 
@@ -252,7 +248,6 @@ async function playCloudBase64(
     const player = Audio.createAudioPlayer(path, {
       updateInterval: PLAYBACK_STATUS_MS,
     }) as PlaybackHandle;
-    applySpeechRate(player, currentSpeechRate());
     const release = () => {
       try {
         player.pause();
@@ -306,7 +301,7 @@ async function beginDeviceSpeech(
     try {
       Speech.speak(plain, {
         language,
-        rate: DEVICE_SPEECH_RATE * currentSpeechRate(),
+        rate: DEVICE_SPEECH_RATE,
         onStart: () => {
           logTtsSpeechStarted();
           // expo-speech pauses on iOS only; on Android the player offers Stop alone.
@@ -435,7 +430,7 @@ export async function speakPlainText(
   const plain = readAloudPart(markdownToSpeechText(text));
   if (!plain) return { ok: false, reason: "error" };
 
-  const [ttsModel] = await Promise.all([getTtsModel(), getSpeechRate()]);
+  const ttsModel = await getTtsModel();
   if (!isCurrentSpeak(generation)) return { ok: true };
 
   const token = options?.token ?? null;

@@ -1,5 +1,5 @@
 {
-  "about": "The Reply voice picker (Settings -> Voice) by app language: the voices of the model that plays replies in that language. The API's models/voice_catalog.py and the phone's features/speech/model/voices.ts are both held to this file. Kokoro (OpenRouter) plays en, es, fr, hi and pt; tts-1 (OpenAI) the rest. A user who never picked a reply voice hears the language's first voice; the live talk voice plays no part (owner, 2026-11-27).",
+  "about": "The Reply voice picker (Settings -> Voice) by app language: the voices of the model that plays replies in that language. The API's models/voice_catalog.py and the phone's features/speech/model/voices.ts are both held to this file. Kokoro (OpenRouter) plays en, es, fr, hi and pt; tts-1 (OpenAI) the rest. A user who never picked a reply voice hears the language's first voice; the live talk voice plays no part (owner, 2026-11-27). live_voices is the Live talk picker, in order: a user who never picked one hears the first, and the picker shows it ticked by name (no \"Default\" entry, owner, 2026-12-06).",
   "languages": {
     "en": [
       {
@@ -160,5 +160,17 @@
       "reply_voice": "af_bella",
       "plays": "coral"
     }
+  ],
+  "live_voices": [
+    "marin",
+    "cedar",
+    "alloy",
+    "ash",
+    "ballad",
+    "coral",
+    "echo",
+    "sage",
+    "shimmer",
+    "verse"
   ]
 }

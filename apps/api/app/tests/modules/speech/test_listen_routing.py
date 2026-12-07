@@ -10,7 +10,7 @@ import asyncio
 import base64
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import fakeredis.aioredis
@@ -20,7 +20,8 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.models import model_catalog
 from app.models.schemas.auth import UserOut, UserUpdate
-from app.models.voice_catalog import picker_voices, voice_for
+from app.models.schemas.common import UserVoice
+from app.models.voice_catalog import LIVE_VOICES, picker_voices, voice_for
 from app.modules.speech.schemas import ListenReading, SpeechTtsIn
 from app.modules.speech.service import ListenClip, listen_plan, synthesize_speech
 from app.modules.speech.text_language import _WORDS, lead_language, text_language
@@ -261,6 +262,19 @@ def test_the_reply_voice_picker_matches_the_shared_fixture(language: str) -> Non
     listed = data["languages"][language]
     expected = data["openai"] if listed == "openai" else listed
     assert [{"id": v.id, "female": v.female} for v in picker_voices(language)] == expected
+
+
+def test_the_live_talk_voices_and_their_default_match_the_shared_fixture() -> None:
+    # The phone ticks the first voice for a user who never picked one, by name (no
+    # "Default" entry, owner 2026-12-06): the call must open in that same voice.
+    from app.gateways import openai_speech_gateway
+
+    assert list(LIVE_VOICES) == _fixture()["live_voices"]
+    assert get_args(UserVoice) == LIVE_VOICES
+    config: dict[str, Any] = openai_speech_gateway.realtime_session_config(
+        Settings(), "Raylem", voice=None
+    )
+    assert config["audio"]["output"] == {"voice": _fixture()["live_voices"][0]}
 
 
 def test_reply_voice_defaults_and_swaps_match_the_shared_fixture() -> None:

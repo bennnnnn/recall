@@ -34,7 +34,12 @@ from app.models.orm import User
 
 # What a refusal re-reads: a withdrawal elsewhere can change these for the next
 # outside-AI call.
-_PRIVACY_COLUMNS = ("ai_data_consent_at", "memory_enabled", "web_search_enabled")
+_PRIVACY_COLUMNS = (
+    "ai_data_consent_at",
+    "memory_enabled",
+    "web_search_enabled",
+    "image_search_enabled",
+)
 
 
 def has_ai_data_consent(user: User) -> bool:

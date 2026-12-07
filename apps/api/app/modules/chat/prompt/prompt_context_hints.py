@@ -10,6 +10,7 @@ from app.models.orm import User
 from app.modules import web_search as web_search_service
 from app.modules.chat.prompt.prompt_profile import USE_THE_LOCATION
 from app.modules.chat.prompt_constants import (
+    IMAGE_SEARCH_OFF_HINT,
     PHOTO_LOOKUP_HINT,
     SEARCH_UNAVAILABLE_HINT,
     WEB_SEARCH_OFF_HINT,
@@ -81,12 +82,16 @@ def lookup_hints(settings: Settings) -> list[str]:
 
 
 def search_off_hints(user: User, settings: Settings) -> list[str]:
-    """Nothing can be looked up this turn, so the grounding rule's "the app looks it up when
-    they say yes" is not true: the user's own switch points to Settings; a server switch
-    (``reply_calls.search_switches_on``) offers nothing, and no setting is the reason."""
+    """What cannot be looked up this turn. With web search off the grounding rule's "the app
+    looks it up when they say yes" is not true: the user's own switch points to Settings; a
+    server switch (``reply_calls.search_switches_on``) offers nothing, and no setting is the
+    reason. The user's Image search switch, apart (owner, 2026-12-06), points to Settings too."""
     if user.web_search_enabled is False:
-        return [WEB_SEARCH_OFF_HINT]
-    return [] if search_switches_on(settings) else [SEARCH_UNAVAILABLE_HINT]
+        web = [WEB_SEARCH_OFF_HINT]
+    else:
+        web = [] if search_switches_on(settings) else [SEARCH_UNAVAILABLE_HINT]
+    images = [IMAGE_SEARCH_OFF_HINT] if user.image_search_enabled is False else []
+    return web + images
 
 
 def integration_hints(

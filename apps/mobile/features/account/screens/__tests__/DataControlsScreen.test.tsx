@@ -74,22 +74,36 @@ beforeEach(() => {
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
-it("opens with web search (on by default) and location, each saying what it does", async () => {
+it("opens with web search, image search (both on by default) and location, each saying what it does", async () => {
   const view = await render(<DataControlsScreen />);
-  const search = view.getByRole("switch", { name: "settings.web_search" });
-  expect(search.props.accessibilityState.checked).toBe(true);
+  for (const name of ["settings.web_search", "settings.image_search"]) {
+    expect(view.getByRole("switch", { name }).props.accessibilityState.checked).toBe(true);
+  }
   expect(view.getByText("settings.use_current_location")).toBeTruthy();
-  // Web search off also turns off photo lookups; location serves nearby, directions and local asks.
+  // Two switches, each with its own line (owner, 2026-12-06); location serves nearby,
+  // directions and local asks.
   expect(view.getByText("settings.web_search_desc")).toBeTruthy();
+  expect(view.getByText("settings.image_search_desc")).toBeTruthy();
   expect(view.getByText("settings.use_current_location_desc")).toBeTruthy();
   // The policy itself lives once, under About.
   expect(view.queryByText("privacy.title")).toBeNull();
 });
 
-it("turns web search off for the account", async () => {
+it.each([
+  ["settings.web_search", { web_search_enabled: false }],
+  ["settings.image_search", { image_search_enabled: false }],
+])("turns %s off for the account, alone", async (name, patch) => {
   const view = await render(<DataControlsScreen />);
-  await fireEvent.press(view.getByRole("switch", { name: "settings.web_search" }));
-  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ web_search_enabled: false }));
+  await fireEvent.press(view.getByRole("switch", { name }));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith(patch));
+  expect(mockUpdateUser).toHaveBeenCalledTimes(1);
+});
+
+it("shows each search switch as the account saved it", async () => {
+  mockUser = { ...mockUser, web_search_enabled: true, image_search_enabled: false };
+  const view = await render(<DataControlsScreen />);
+  expect(view.getByRole("switch", { name: "settings.web_search" }).props.accessibilityState.checked).toBe(true);
+  expect(view.getByRole("switch", { name: "settings.image_search" }).props.accessibilityState.checked).toBe(false);
 });
 
 it("turns location on with the device's place", async () => {

@@ -2,9 +2,11 @@
 what they hear.
 
 Settings → Voice has two pickers. "Live talk" (``users.tts_voice``) is a voice of the
-realtime model. "Listen" (``users.reply_voice``) lists the voices of the model that plays
-replies in the app's language (``picker_voices``): Kokoro's for English, Spanish, French,
-Hindi and Portuguese, and tts-1's for Russian, Turkish and Amharic. A reply in that language
+realtime model (``LIVE_VOICES``); never picked (null), its first voice, which the picker shows
+ticked by name (there is no "Default" entry, owner 2026-12-06). "Listen"
+(``users.reply_voice``) lists the voices of the model that plays replies in the app's
+language (``picker_voices``): Kokoro's for English, Spanish, French, Hindi and Portuguese, and
+tts-1's for Russian, Turkish and Amharic. A reply in that language
 plays in exactly the voice picked; never picked (null), the list's first voice.
 
 Two swaps remain, documented here and in FEATURES.md (Settings → Voice), both of them to the
@@ -21,8 +23,9 @@ the best rated), or to the picked voice itself when that model has it too:
 Kokoro's voices are OpenRouter's list for hexgrad/kokoro-82m (``supported_voices`` of GET
 /api/v1/models, 2026-11-24), the better rated of each language in hexgrad's own grades
 (the VOICES file of hexgrad/Kokoro-82M on Hugging Face): no Santa voices, none graded D or
-below in English. French has one voice. The phone holds the same lists
-(``features/speech/model/voices.ts``); both are held to ``docs/fixtures/reply_voices.json``.
+below in English. French has one voice. The phone holds the same lists, live talk's
+included (``features/speech/model/voices.ts``); both are held to
+``docs/fixtures/reply_voices.json``.
 """
 
 from __future__ import annotations
@@ -39,6 +42,13 @@ class Voice:
 
 
 _F, _M = True, False
+
+# Live talk's voices (the realtime model's), in the order the phone lists them. The first is
+# the one a user who never picked hears.
+LIVE_VOICES: tuple[str, ...] = (
+    "marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"
+)  # fmt: skip
+DEFAULT_LIVE_VOICE = LIVE_VOICES[0]
 
 # tts-1's voices. It has none of marin, cedar, ballad or verse, which live talk has.
 _OPENAI = (

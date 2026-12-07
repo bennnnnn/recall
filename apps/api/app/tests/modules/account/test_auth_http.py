@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.main import create_app
+from app.models.schemas import UserOut
 from app.tests.api_support import api_user, app_with_user
 
 # ── auth /me ───────────────────────────────────────────────────────────────────
@@ -180,6 +181,18 @@ def _patch_capturing_fields(
     ):
         r = TestClient(app).patch("/auth/me", headers={"Authorization": "Bearer tok"}, json=body)
     return r.status_code, captured
+
+
+# Data controls' two switches (owner, 2026-12-06): each PATCH saves its own column, and the
+# account the phone reads back carries both, so a switch never snaps back after a save.
+@pytest.mark.parametrize("field", ["web_search_enabled", "image_search_enabled"])
+def test_me_patch_saves_each_search_switch_alone_and_reads_it_back(field):
+    status, captured = _patch_capturing_fields({field: False})
+    assert status == 200
+    assert captured == {field: False}
+    out = UserOut.model_validate(api_user(**{field: False})).model_dump()
+    other = ({"web_search_enabled", "image_search_enabled"} - {field}).pop()
+    assert out[field] is False and out[other] is True
 
 
 def test_me_patch_records_ai_data_consent_at_the_server_clock():

@@ -1,7 +1,12 @@
 import type { User, UserVoice } from "@/lib/api";
 
-/** Settings → Voice → Live talk voice, in the order the menu lists them. Names are not translated. */
-export const USER_VOICES: readonly UserVoice[] = [
+/**
+ * Settings → Voice → Live talk voice, in the order the menu lists them. Names are not translated.
+ * The first is the voice a call opens in for a user who never picked one: the server's
+ * `models/voice_catalog.py` (`LIVE_VOICES`) holds the same list, and both are held to
+ * `docs/fixtures/reply_voices.json`.
+ */
+export const USER_VOICES: readonly [UserVoice, ...UserVoice[]] = [
   "marin",
   "cedar",
   "alloy",
@@ -16,6 +21,12 @@ export const USER_VOICES: readonly UserVoice[] = [
 
 export function voiceLabel(voice: UserVoice): string {
   return voice.charAt(0).toUpperCase() + voice.slice(1);
+}
+
+/** The live talk voice a call speaks in: the one picked, else the list's first. */
+export function liveVoiceHeard(user: Pick<User, "tts_voice"> | null | undefined): UserVoice {
+  const picked = user?.tts_voice;
+  return USER_VOICES.find((voice) => voice === picked) ?? USER_VOICES[0];
 }
 
 type ReplyVoice = { id: string; female: boolean };

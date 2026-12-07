@@ -27,7 +27,8 @@ MemoryOpKind = Literal["add", "update", "supersede", "delete"]
 ResponseTone = Literal["funny", "professional", "casual", "soft"]
 EmojiUse = Literal["off", "some", "more"]
 
-# Live talk's voices (the realtime model's). A reply plays in ``ReplyVoice`` below.
+# Live talk's voices (the realtime model's), ``voice_catalog.LIVE_VOICES`` as a type (a test
+# holds the two equal). A reply plays in ``ReplyVoice`` below.
 UserVoice = Literal[
     "marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"
 ]

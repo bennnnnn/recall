@@ -158,12 +158,13 @@ def test_normalize_client_coordinates():
 
 # Web search can be turned off (Settings → Data controls): one narrowed copy of the
 # server's switches covers every search path for that user's turns.
-def test_web_search_setting_is_on_by_default_and_can_be_turned_off():
+@pytest.mark.parametrize("name", ["web_search_enabled", "image_search_enabled"])
+def test_search_settings_are_on_by_default_and_can_be_turned_off(name):
     from app.models.orm import User
 
-    column = User.__table__.c.web_search_enabled
+    column = User.__table__.c[name]
     assert column.default.arg is True and column.server_default is not None
-    assert UserUpdate(web_search_enabled=False).web_search_enabled is False
+    assert getattr(UserUpdate(**{name: False}), name) is False
 
 
 @pytest.mark.parametrize("enabled", [True, None])
@@ -175,21 +176,53 @@ def test_settings_for_user_keeps_the_server_switches_when_search_is_on(enabled):
 
     settings = Settings(web_search_enabled=True, image_search_enabled=True)
     # None: a row built in code and not saved yet, which takes the column's default.
-    user = SimpleNamespace(web_search_enabled=enabled)
+    user = SimpleNamespace(web_search_enabled=enabled, image_search_enabled=enabled)
     assert settings_for_user(settings, user) is settings
 
 
-def test_settings_for_user_turns_every_search_off_for_that_user():
+# Settings → Data controls has two switches (owner, 2026-12-06): each turns off its own
+# lookups and leaves the other's alone.
+@pytest.mark.parametrize(
+    "web_on, image_on",
+    [(False, True), (True, False), (False, False)],
+)
+def test_settings_for_user_turns_off_each_search_the_user_turned_off(web_on, image_on):
     from types import SimpleNamespace
 
     from app.core.config import Settings
     from app.modules.account.profile import settings_for_user
 
     settings = Settings(web_search_enabled=True, image_search_enabled=True)
-    narrowed = settings_for_user(settings, SimpleNamespace(web_search_enabled=False))
-    assert narrowed.web_search_enabled is False and narrowed.image_search_enabled is False
+    user = SimpleNamespace(web_search_enabled=web_on, image_search_enabled=image_on)
+    narrowed = settings_for_user(settings, user)
+    assert narrowed.web_search_enabled is web_on
+    assert narrowed.image_search_enabled is image_on
     # The server's own settings are untouched for everyone else.
     assert settings.web_search_enabled is True and settings.image_search_enabled is True
+
+
+# What each switch stops, at the gateways every search path ends in (mock search, so no
+# network): web search off still finds photos, image search off still searches the web.
+@pytest.mark.asyncio
+@pytest.mark.parametrize("web_on, image_on", [(False, True), (True, False)])
+async def test_each_search_switch_stops_only_its_own_lookups(web_on, image_on):
+    from types import SimpleNamespace
+
+    from app.core.config import Settings
+    from app.gateways.image_search_gateway import search_images
+    from app.gateways.web_search_gateway import search_web
+    from app.modules.account.profile import settings_for_user
+
+    settings = Settings(
+        web_search_enabled=True,
+        image_search_enabled=True,
+        mock_llm_enabled=True,
+        tavily_api_key="",
+    )
+    user = SimpleNamespace(web_search_enabled=web_on, image_search_enabled=image_on)
+    narrowed = settings_for_user(settings, user)
+    assert bool(await search_web(narrowed, "weather in Addis Ababa today")) is web_on
+    assert bool(await search_images(narrowed, "Entoto mountains")) is image_on
 
 
 # Consent to outside AI services (Apple 5.1.2(i)): the server stamps the time.

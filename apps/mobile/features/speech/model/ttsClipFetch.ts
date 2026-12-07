@@ -58,9 +58,8 @@ type TtsClip = {
 
 /**
  * Everything the server's audio depends on besides the text: the model, the user's voice
- * (the server reads it off the account) and the language. The speed is not here: the phone
- * applies it to the player. Keyed on the model alone, a reply replayed after the voice changed
- * played the old voice.
+ * (the server reads it off the account) and the language. Keyed on the model alone, a reply
+ * replayed after the voice changed played the old voice.
  */
 export type ClipVoice = { model: string; voice: string | null; language: string };
 

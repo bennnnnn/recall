@@ -1,9 +1,9 @@
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 
 import VoiceSettingsScreen from "@/features/account/screens/VoiceSettingsScreen";
+import { getTtsModel } from "@/features/speech/model/ttsPreference";
 
 const mockUpdateUser = jest.fn();
-const mockSetSpeechRate = jest.fn();
 const mockSetTtsModel = jest.fn();
 let mockVoice: string | null = null;
 let mockReplyVoice: string | null = null;
@@ -38,11 +38,6 @@ jest.mock("@/features/billing/components/UpgradeSheet", () => {
       visible ? <Text testID="plans-page">{source}</Text> : null,
   };
 });
-jest.mock("@/features/speech/model/speechRate", () => ({
-  SPEECH_RATES: [0.75, 1, 1.25, 1.5],
-  getSpeechRate: jest.fn(async () => 1.25),
-  setSpeechRate: (...args: unknown[]) => mockSetSpeechRate(...args),
-}));
 jest.mock("@/features/speech/model/ttsPreference", () => ({
   TTS_DEVICE_MODEL: "device",
   TTS_QUALITY_MODEL: "speech-tts-model",
@@ -60,10 +55,14 @@ beforeEach(() => {
   mockUpdateUser.mockResolvedValue(undefined);
 });
 
-it("shows the default voice and this phone's saved speed", async () => {
+// The owner, 2026-12-06: no "Default" entry, and no speed (read-aloud plays at 1×).
+it("names and ticks the voice a call opens in when none was picked, and has no speed row", async () => {
   const view = await render(<VoiceSettingsScreen />);
-  expect(view.getByLabelText("settings.voice_live, settings.voice_default")).toBeTruthy();
-  expect(await view.findByLabelText("settings.voice_speed, 1.25×")).toBeTruthy();
+  expect(view.getByLabelText("settings.voice_live, Marin")).toBeTruthy();
+  await fireEvent.press(view.getByText("settings.voice_live"));
+  expect(view.getByRole("radio", { name: "Marin" }).props.accessibilityState.checked).toBe(true);
+  expect(view.queryByText(/default/i)).toBeNull();
+  expect(view.queryByText(/speed/i)).toBeNull();
 });
 
 it("saves a chosen live talk voice on the account", async () => {
@@ -73,21 +72,18 @@ it("saves a chosen live talk voice on the account", async () => {
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ tts_voice: "cedar" }));
 });
 
-it("puts the server default back with Default", async () => {
+it("goes back to the first voice by picking it by name", async () => {
   mockVoice = "sage";
   const view = await render(<VoiceSettingsScreen />);
   expect(view.getByLabelText("settings.voice_live, Sage")).toBeTruthy();
   await fireEvent.press(view.getByText("settings.voice_live"));
-  await fireEvent.press(view.getByLabelText("settings.voice_default"));
-  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ tts_voice: null }));
+  await fireEvent.press(view.getByLabelText("Marin"));
+  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ tts_voice: "marin" }));
 });
 
-it("keeps speed and the on-device voice on this phone", async () => {
+it("keeps the on-device voice on this phone", async () => {
   const view = await render(<VoiceSettingsScreen />);
-  await view.findByLabelText("settings.voice_speed, 1.25×");
-  await fireEvent.press(view.getByText("settings.voice_speed"));
-  await fireEvent.press(view.getByLabelText("1.5×"));
-  expect(mockSetSpeechRate).toHaveBeenCalledWith(1.5);
+  await waitFor(() => expect(getTtsModel).toHaveBeenCalled());
 
   await act(async () => {
     fireEvent.press(view.getByRole("switch", { name: "settings.voice_on_device" }));
@@ -134,7 +130,7 @@ it("says the TTS voice picked, in the engine that plays it", async () => {
   await waitFor(() => expect(mockPreviewVoice).toHaveBeenCalledWith("tok", "reply", "bm_george", "en"));
 });
 
-it("says a live talk voice picked, and nothing for Default", async () => {
+it("says a live talk voice picked, the first one included", async () => {
   const view = await render(<VoiceSettingsScreen />);
   await fireEvent.press(view.getByText("settings.voice_live"));
   await fireEvent.press(view.getByLabelText("Cedar"));
@@ -144,9 +140,8 @@ it("says a live talk voice picked, and nothing for Default", async () => {
   mockVoice = "cedar";
   await view.rerender(<VoiceSettingsScreen />);
   await fireEvent.press(view.getByText("settings.voice_live"));
-  await fireEvent.press(view.getByLabelText("settings.voice_default"));
-  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ tts_voice: null }));
-  expect(mockPreviewVoice).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByLabelText("Marin"));
+  await waitFor(() => expect(mockPreviewVoice).toHaveBeenCalledWith("tok", "live", "marin", "en"));
 });
 
 // On Free a pick of a paid voice was saved, its preview stayed silent, and nothing said why:
@@ -177,7 +172,7 @@ describe("on a plan without the paid voices", () => {
 
   it("lets the phone's own voice on, and opens the plans page to turn it off again", async () => {
     const view = await render(<VoiceSettingsScreen />);
-    await view.findByLabelText("settings.voice_speed, 1.25×");
+    await waitFor(() => expect(getTtsModel).toHaveBeenCalled());
     const phoneVoice = () => view.getByRole("switch", { name: "settings.voice_on_device" });
     // On: the phone's own voice is every plan's.
     await act(async () => {
@@ -193,15 +188,6 @@ describe("on a plan without the paid voices", () => {
     expect(view.getByTestId("plans-page")).toBeTruthy();
     expect(mockSetTtsModel).toHaveBeenCalledTimes(1);
     expect(phoneVoice().props.accessibilityState.checked).toBe(true);
-  });
-
-  it("keeps the speed, which the phone's own voice uses too", async () => {
-    const view = await render(<VoiceSettingsScreen />);
-    await view.findByLabelText("settings.voice_speed, 1.25×");
-    await fireEvent.press(view.getByText("settings.voice_speed"));
-    await fireEvent.press(view.getByLabelText("1.5×"));
-    expect(mockSetSpeechRate).toHaveBeenCalledWith(1.5);
-    expect(view.queryByTestId("plans-page")).toBeNull();
   });
 
   it("lets a plan with live talk only pick its voice, and not a reply voice", async () => {

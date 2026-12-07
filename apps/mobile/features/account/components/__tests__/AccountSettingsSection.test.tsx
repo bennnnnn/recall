@@ -97,11 +97,12 @@ it("Manage subscription opens RevenueCat's Customer Center, and no store page be
   openURL.mockRestore();
 });
 
-it("Pro: usage is a row that opens its own page", async () => {
+// Usage is for Free, to see what is left today; Pro has no row (owner, 2026-12-06).
+it("Pro: no usage row", async () => {
   mockUser = { email: "a@b.c", plan: "pro", features: [...PAID, "live_talk"] };
   const screen = await render(<AccountSettingsSection />);
   expect(screen.getByText("plans.pro")).toBeOnTheScreen();
-  expect(screen.getByText("settings.usage_group")).toBeOnTheScreen();
+  expect(screen.queryByText("settings.usage_group")).toBeNull();
   expect(screen.queryByText(/settings\.live_talk_minutes_left/)).toBeNull();
 });
 

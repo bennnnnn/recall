@@ -17,6 +17,9 @@ import { alertDialog } from "@/ui/overlay/dialogs";
 
 type AboutField = "age" | "country" | "job";
 
+/** The app's minimum age (its store rating, 13+; the server takes 13 to 120). */
+const MIN_AGE = 13;
+
 const FIELD_COPY: Record<AboutField, { title: string; placeholder: string; maxLength: number }> = {
   age: { title: "settings.your_age", placeholder: "settings.age_placeholder", maxLength: 3 },
   country: {
@@ -38,7 +41,7 @@ function fieldPatch(user: User, field: AboutField, text: string): Partial<User> 
   if (field === "age") {
     if (!trimmed) return user.age == null ? {} : { age: null };
     const age = Number.parseInt(trimmed, 10);
-    if (!Number.isFinite(age) || age < 13 || age > 120) return null;
+    if (!Number.isFinite(age) || age < MIN_AGE || age > 120) return null;
     return age === user.age ? {} : { age };
   }
   const next = trimmed || null;
@@ -87,7 +90,11 @@ export default function ProfileSettingsScreen() {
         <SettingsGroup label={t("settings.about_you")}>
           <SettingsLinkRow
             title={t("settings.age_label")}
-            value={user?.age != null ? String(user.age) : t("settings.not_set")}
+            // Never entered: the store rating's "13+" as the value (owner, 2026-12-06). Nothing
+            // is saved for it, so the server reads no age, as before.
+            value={
+              user?.age != null ? String(user.age) : t("settings.age_min_value", { min: MIN_AGE })
+            }
             onPress={() => openField("age")}
           />
           <SettingsLinkRow

@@ -100,7 +100,6 @@ const PUBLIC: Record<string, readonly string[]> = {
     "hooks/useVoicePreview.ts",
     "model/pronunciation.ts",
     "model/readAloudSession.ts",
-    "model/speechRate.ts",
     "model/ttsPreference.ts",
     "model/voices.ts",
   ],
