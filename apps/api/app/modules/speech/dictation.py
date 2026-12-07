@@ -36,7 +36,7 @@ from redis.asyncio import Redis
 
 from app.core import jobs
 from app.core.config import Settings
-from app.core.redis import get_redis_client
+from app.core.redis import get_redis_client, redis_text
 from app.gateways import openai_speech_gateway
 from app.models.model_catalog import openrouter_slug
 from app.modules.speech import live_call
@@ -109,10 +109,6 @@ def _refunds_key(user_id: UUID, day: date) -> str:
     return f"dictation_empty_refunds:{user_id}:{day.isoformat()}"
 
 
-def _text(raw: Any) -> str:
-    return raw.decode() if isinstance(raw, bytes | bytearray) else str(raw)
-
-
 def _hold_seconds(settings: Settings) -> int:
     hang_up = settings.speech_dictation_max_seconds + _HANGUP_GRACE_SECONDS
     return int(hang_up + jobs.retry_span_s() + _TAIL_SECONDS) + 1
@@ -176,7 +172,7 @@ async def connect(
     if raw_secret is None:
         raise _ended()
     call = await openai_speech_gateway.create_realtime_call(
-        settings, client_secret=_text(raw_secret), offer_sdp=offer_sdp
+        settings, client_secret=redis_text(raw_secret), offer_sdp=offer_sdp
     )
     if call is None:
         await _give_slot_back(redis, user_id, session_id)
@@ -267,7 +263,7 @@ async def claim_slot(redis: Redis, user_id: UUID, session_id: str) -> ClaimedSlo
     opened = bool(await redis.exists(_opened_key(user_id, session_id)))
     if not opened and await redis.getdel(_secret_key(user_id, session_id)) is None:
         opened = not await redis.exists(_ended_key(user_id, session_id))
-    return ClaimedSlot(day=date.fromisoformat(_text(raw)), call_opened=opened)
+    return ClaimedSlot(day=date.fromisoformat(redis_text(raw)), call_opened=opened)
 
 
 async def give_back_unopened(redis: Redis, user_id: UUID, session_id: str) -> None:
@@ -307,7 +303,7 @@ async def _give_slot_back(
         if capped:  # the take's clip claimed it meanwhile: no refund was used
             await redis.decr(_refunds_key(user_id, counters.utc_today()))
         return
-    day = date.fromisoformat(_text(raw))
+    day = date.fromisoformat(redis_text(raw))
     await counters.refund("speech_transcription", redis, user_id, day=day)
 
 

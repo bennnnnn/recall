@@ -14,14 +14,11 @@ from app.modules.chemistry.law_record import (
     _SOLUTE_WORDS,
     _SOLVENT_WORDS,
     ChemistryLaw,
+    _concentration,
     _law,
 )
 from app.services.law_binding.spec import VariableSpec, var
 from app.services.units import CELSIUS_OFFSET_K
-
-
-def _concentration() -> VariableSpec:
-    return var("concentration", "c", _MOLAR)
 
 
 # STP is 0 °C and 1 atm; a question that also states a pressure or temperature declines.

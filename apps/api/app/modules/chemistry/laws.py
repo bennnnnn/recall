@@ -22,15 +22,11 @@ from app.modules.chemistry.law_record import (
     _SOLUTE_WORDS,
     _SOLVENT_WORDS,
     ChemistryLaw,
+    _concentration,
     _law,
 )
 from app.modules.chemistry.stated_bindings import STATED_LAW_BINDINGS
 from app.services.law_binding.spec import VariableSpec, var
-
-
-def _concentration() -> VariableSpec:
-    return var("concentration", "c", _MOLAR)
-
 
 ACID_BASE: tuple[ChemistryLaw, ...] = (
     _law(

@@ -39,6 +39,7 @@ from app.modules.physics.display import GIVEN_FIGURES, plain_number
 from app.modules.physics.extractors.circuits import names_another_part, stated_network
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.numbers import normalize_physics_units
+from app.modules.physics.scene_drawing.relation_laws import si
 from app.modules.physics.scene_drawing.setup import setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import (
@@ -129,15 +130,11 @@ def _quantity(written: str, sample: str) -> Given | None:
     return read[0]
 
 
-def _si(given: Given) -> float:
-    return given.si if given.si is not None else given.value
-
-
 def _stated(given: Given, stated: Stated) -> bool:
     """The question states this value, of this kind (a value named twice, "two 40 Ω
     resistors", is stated once)."""
     return any(
-        one.dimension == given.dimension and math.isclose(_si(one), _si(given), rel_tol=1e-9)
+        one.dimension == given.dimension and math.isclose(si(one), si(given), rel_tol=1e-9)
         for one in stated.left
     )
 
@@ -163,7 +160,7 @@ def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     named = [r for r in resistors if r is not None] + ([supply] if supply is not None else [])
     if not _all_stated_named(stated, named):
         return []
-    ohms = sorted(_si(r) for r in resistors if r is not None)
+    ohms = sorted(si(r) for r in resistors if r is not None)
     found = None
     if all(_stated(r, stated) for r in resistors if r is not None):
         found = _network_reading(setup_readings(stated.text), described.arrangement, ohms, supply)
@@ -201,7 +198,7 @@ def _all_stated_named(stated: Stated, named: Sequence[Given]) -> bool:
     """Each resistance and voltage ``stated`` holds is one of ``named``."""
     return all(
         any(
-            one.dimension == given.dimension and math.isclose(_si(one), _si(given), rel_tol=1e-9)
+            one.dimension == given.dimension and math.isclose(si(one), si(given), rel_tol=1e-9)
             for given in named
         )
         for one in stated.left
@@ -235,7 +232,7 @@ def _same_network(reading: PhysicsIntent, ohms: list[float], supply: Given | Non
         # (``_circuit``), labels the battery ("(a) Find the total resistance. (b) Find the
         # current in each resistor."; review of #2820).
         return resistance
-    return math.isclose(params["V"], _si(supply), rel_tol=1e-9)
+    return math.isclose(params["V"], si(supply), rel_tol=1e-9)
 
 
 def _drawn(reading: PhysicsIntent) -> list[SimulationBlockSpec]:

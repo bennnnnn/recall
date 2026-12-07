@@ -80,12 +80,12 @@ def parse_chart_body(raw: str) -> Any:
     return _loads(raw[open_at : last + 1]) if last > open_at else None
 
 
-def _number(value: Any) -> bool:
+def finite_number(value: Any) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _label(value: Any) -> bool:
-    return isinstance(value, str) or _number(value)
+    return isinstance(value, str) or finite_number(value)
 
 
 def _inline_values(spec: dict[str, Any]) -> bool:
@@ -118,7 +118,7 @@ def _point(value: Any) -> bool:
         if isinstance(value, dict)
         else None
     )
-    return pair is not None and len(pair) >= 2 and _number(pair[0]) and _number(pair[1])
+    return pair is not None and len(pair) >= 2 and finite_number(pair[0]) and finite_number(pair[1])
 
 
 def _points_series(spec: dict[str, Any]) -> bool | None:
@@ -132,7 +132,7 @@ def _points_series(spec: dict[str, Any]) -> bool | None:
         count = 0
         for entry in series:
             raw = entry.get("values", entry.get("data")) if isinstance(entry, dict) else None
-            if not isinstance(raw, list) or not all(_number(value) for value in raw):
+            if not isinstance(raw, list) or not all(finite_number(value) for value in raw):
                 return None
             count += len(raw)
         return True if count else None
@@ -161,7 +161,7 @@ def _chart_js(spec: dict[str, Any]) -> bool | None:
         for item in dataset["data"]:
             if item is None:
                 continue
-            if not (_point(item) or _number(item)):
+            if not (_point(item) or finite_number(item)):
                 return None
             count += 1
     return count > 0
@@ -187,7 +187,7 @@ def _labelled_point(value: Any) -> bool:
     if _point(value):
         return True
     if isinstance(value, list) and len(value) == 2:
-        return isinstance(value[0], str) and _number(value[1])
+        return isinstance(value[0], str) and finite_number(value[1])
     if not isinstance(value, dict):
         return False
     # The phone's ``??``: the first of these that is set.
@@ -196,19 +196,21 @@ def _labelled_point(value: Any) -> bool:
         None,
     )
     y = value["y"] if value.get("y") is not None else value.get("value")
-    return _label(x) and _number(y)
+    return _label(x) and finite_number(y)
 
 
 def _values_read(values: list[Any], labels: list[Any] | None) -> int | None:
     """How many points one series gives against the labels, or None when it gives none."""
-    if any(_number(value) for value in values) and (labels is None or len(labels) != len(values)):
+    if any(finite_number(value) for value in values) and (
+        labels is None or len(labels) != len(values)
+    ):
         return None
     count = 0
     for value in values:
         if value is None:
             continue
         if isinstance(value, int | float) and not isinstance(value, bool):
-            if not _number(value) or labels is None:
+            if not finite_number(value) or labels is None:
                 return None
         elif not _labelled_point(value):
             return None

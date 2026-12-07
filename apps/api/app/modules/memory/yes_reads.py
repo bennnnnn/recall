@@ -44,7 +44,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.core.config import Settings
 from app.gateways import litellm_gateway, mock_llm
 from app.models.routing_lanes import ROUTING
-from app.modules.memory.sentence_reads import every_read, numbered_messages, read_twice
+from app.modules.memory.sentence_reads import every_read, numbered_messages, plain_yes, read_twice
 
 logger = logging.getLogger(__name__)
 
@@ -56,8 +56,7 @@ class _Answer(BaseModel):
     @field_validator("yes", mode="before")
     @classmethod
     def _plain_yes(cls, raw: object) -> bool:
-        # Only a plain yes counts: "maybe", or nothing, is a no.
-        return raw is True or (isinstance(raw, str) and raw.strip().casefold() in {"yes", "true"})
+        return plain_yes(raw)
 
 
 class _Answers(BaseModel):

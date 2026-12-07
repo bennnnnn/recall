@@ -41,6 +41,7 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.draw_stream import without_draw_blocks, without_misnamed_draw_blocks
 from app.modules.chat.drawn_picture import solve_draws
 from app.modules.chat.figure_turn import (
+    _figure,
     earlier_user_lines,
     names_nothing,
     read_asks_for_a_picture,
@@ -126,10 +127,6 @@ class ReplyDrawing:
     @property
     def drawn(self) -> bool:
         return bool(self.fences)
-
-
-def _figure(subject: SubjectName = "math") -> SubjectFigure | None:
-    return subject_adapter(subject).figure
 
 
 def _a_maths_turn(ctx: StreamContext) -> bool:
