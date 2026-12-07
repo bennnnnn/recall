@@ -104,7 +104,8 @@ describe("settings home", () => {
     // The email says who is signed in; how they signed in is not repeated under it.
     expect(queryByText("settings.signed_in_with")).toBeNull();
     expect(getByText("settings.manage_subscription")).toBeTruthy();
-    expect(getByText("settings.usage_group")).toBeTruthy();
+    // Pro has no Usage row (owner, 2026-12-06).
+    expect(queryByText("settings.usage_group")).toBeNull();
     expect(queryByText("settings.restore_purchases")).toBeNull();
     expect(queryByText("settings.sign_in_method")).toBeNull();
     expect(queryByText("settings.age_label")).toBeNull();

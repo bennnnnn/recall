@@ -32,7 +32,6 @@
   "features/scanner/model/switchCue.ts": 2,
   "features/speech/hooks/useLiveTalk.ts": 3,
   "features/speech/hooks/useVoiceInput.ts": 2,
-  "features/speech/model/cloudPlayback.ts": 1,
   "features/speech/model/liveTalkSfx.ts": 2,
   "features/speech/model/pronunciation.ts": 6,
   "features/speech/model/realtimeMicGate.ts": 1,
