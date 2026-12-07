@@ -35,6 +35,7 @@ from app.modules.physics.scene_drawing.contract import (
     FORCES_VOCABULARY,
     ILLUSTRATION_VOCABULARY,
     MOTION_DRAW_CONTRACT,
+    RELATION_VOCABULARY,
     SCENE_VOCABULARY,
     VECTORS_DRAW_CONTRACT,
     WAVE_VOCABULARY,
@@ -113,8 +114,14 @@ def _prompt(asked: bool) -> str:
         MOTION_DRAW_CONTRACT,
     ]
     if asked:
-        # Asked to see: a field's lines, a wave, and a setup with no values as an illustration.
-        blocks += [FIELD_DRAW_CONTRACT, WAVE_VOCABULARY, ILLUSTRATION_VOCABULARY]
+        # Asked to see: a law's curve, a field's lines, a wave, and a setup with no values
+        # as an illustration.
+        blocks += [
+            RELATION_VOCABULARY,
+            FIELD_DRAW_CONTRACT,
+            WAVE_VOCABULARY,
+            ILLUSTRATION_VOCABULARY,
+        ]
     return (_ASKED if asked else _TEACH) + _RULES + "\n\n".join(blocks)
 
 
