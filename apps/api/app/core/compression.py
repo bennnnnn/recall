@@ -30,6 +30,7 @@ UNCOMPRESSED_PATHS = frozenset(
         "/auth/google",
         "/auth/apple",
         "/auth/dev",
+        "/auth/email",
         "/auth/refresh",
         "/speech/live/session",
         "/speech/tts",

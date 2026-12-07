@@ -20,6 +20,12 @@ class AuthSettings(BaseModel):
     # via env without schema changes if you want a shorter window.
     jwt_expire_minutes: int = 60
     jwt_refresh_expire_days: int = 30
+    # The store-review sign-in (POST /auth/email, modules/account/review_login.py): the one
+    # account App Review and Play review sign in to with an email and a password. Off, and
+    # the route 404, unless both are set. The hash is scrypt's (core/password_hash.py):
+    # `uv run python -m app.modules.account.review_password` prints one.
+    review_login_email: str = ""
+    review_login_password_hash: str = ""
     # Comma-separated user UUIDs allowed to access /admin/* when dev_auth is on.
     admin_user_ids: str = ""
 

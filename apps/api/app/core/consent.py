@@ -2,7 +2,7 @@
 
 The phone's sign-in page says beside its buttons that continuing agrees to the
 outside AI processing, and the tap records the agreement with the sign-in itself
-(``ai_data_consent`` on ``/auth/google``, ``/auth/apple``, ``/auth/dev``). An
+(``ai_data_consent`` on ``/auth/google``, ``/auth/apple``, ``/auth/email``, ``/auth/dev``). An
 account with none (one from before that, one that withdrew, a client that sends no
 flag such as the web) is asked after sign-in and agrees with ``PATCH /auth/me``
 ``ai_data_consent``. Either way the agreement is

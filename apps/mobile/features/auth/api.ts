@@ -1,4 +1,4 @@
-/** Sign-in with Google, Apple, or dev auth, and the consent asked of an account without it.
+/** Sign-in with Google, Apple, the store-review email account, or dev auth, and the consent asked of an account without it.
  * Session refresh lives in lib/api/client.ts. */
 import {
   ApiRequestError,
@@ -27,7 +27,8 @@ import i18n from "@/lib/i18n";
  * continuing agrees that outside AI and search services answer the user's messages, files
  * and voice, and to the Terms and Privacy Policy (`login.agree_line`): the tap is the
  * account's AI-data consent, and the server records it with the sign-in, so the reply comes
- * back agreed. Only those buttons call these functions. The page's language goes with it:
+ * back agreed. Only those buttons call these functions, and the store-review email sheet,
+which repeats the line above its own Sign in (`EmailSignInSheet.tsx`). The page's language goes with it:
  * a new account starts in it (the server keeps an existing account's own).
  */
 function signInFields(): { ai_data_consent: true; locale: string } {
@@ -117,6 +118,21 @@ export function loginWithDev(
     ...deviceSessionFields(),
   };
   return signIn("/auth/dev", body, async (response) => {
+    if (!response.ok) throw await loginFailure(response);
+    return (await response.json()) as AuthResult;
+  });
+}
+
+/** The store-review account's email and password (`POST /auth/email`; the server holds
+ * the one account it accepts, and answers 404 while none is set). */
+export function loginWithEmail(email: string, password: string): Promise<AuthResult> {
+  const body = {
+    email,
+    password,
+    ...signInFields(),
+    ...deviceSessionFields(),
+  };
+  return signIn("/auth/email", body, async (response) => {
     if (!response.ok) throw await loginFailure(response);
     return (await response.json()) as AuthResult;
   });

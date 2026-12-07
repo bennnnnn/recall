@@ -14,6 +14,7 @@ import {
   api,
   loginWithApple,
   loginWithDev,
+  loginWithEmail,
   loginWithGoogle,
   setConsentRequiredHandler,
   setTokenRefreshHandler,
@@ -64,6 +65,8 @@ type AuthContextValue = {
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   signInWithDev: () => Promise<void>;
+  /** The store-review account (features/auth/components/EmailSignInSheet.tsx). */
+  signInWithEmail: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   /** Show the account `read` returns (`/auth/me` by default): a call that returns it,
    * such as a subscription sync, passes itself and saves a second request. Resolves to the
@@ -317,7 +320,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     return current() ? loginWithApple(idToken, name, nonce) : null;
   }), [signIn]);
   const signInWithDev = useCallback(() => signIn(() => loginWithDev()), [signIn]);
-
+  const signInWithEmail = useCallback((email: string, password: string) => signIn(() => loginWithEmail(email, password)), [signIn]);
   useEffect(() => {
     setUnauthorizedHandler(() => {
       if (ignoreUnauthorizedRef.current) return;
@@ -397,10 +400,10 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
 
   const value = useMemo(() => ({
     user, token, loading, profileValidated, signInWithGoogle, signInWithApple, signInWithDev,
-    signOut, refreshUser, updateUser, mergeUser, onboarded, completeOnboarding, setIgnoreUnauthorized,
+    signInWithEmail, signOut, refreshUser, updateUser, mergeUser, onboarded, completeOnboarding, setIgnoreUnauthorized,
   }), [
     user, token, loading, profileValidated, signInWithGoogle, signInWithApple, signInWithDev,
-    signOut, refreshUser, updateUser, mergeUser, onboarded, completeOnboarding, setIgnoreUnauthorized,
+    signInWithEmail, signOut, refreshUser, updateUser, mergeUser, onboarded, completeOnboarding, setIgnoreUnauthorized,
   ]);
 
   const tokenBag = useMemo(() => ({ token }), [token]);

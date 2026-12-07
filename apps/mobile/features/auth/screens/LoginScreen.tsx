@@ -14,6 +14,7 @@ import { Redirect } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { AuthScrollLayout } from "@/features/auth/components/AuthScrollLayout";
+import { EmailSignInLink } from "@/features/auth/components/EmailSignInSheet";
 import { Button } from "@/ui/controls/Button";
 import { BrandMark } from "@/ui/icons/brand";
 import { Icon } from "@/ui/icons/Icon";
@@ -214,6 +215,7 @@ function SignInActions({ s, theme }: { s: Styles; theme: Theme }) {
           ) : null}
         </>
       )}
+      <EmailSignInLink disabled={busy} />
 
       {/* A tap agrees to what this line says: outside AI services answer, and the Terms and
           Privacy Policy (features/auth/api.ts sends it with the sign-in). */}
