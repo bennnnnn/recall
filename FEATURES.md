@@ -101,7 +101,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Downloads use distinct cache files, verify cached files still exist, and clear on logout.
   Temporary storage failures preserve attachment records; failed object deletions remain
   queued for cleanup. Local upload retries cannot overwrite an existing Library file.
-- ✅ **Photos leave without their metadata** — every picked photo (library, camera, Files,
+- ✅ **Photos leave without their metadata** — every picked photo (library, Files,
   scanner, profile) is uploaded as a re-encode with no EXIF, GPS or XMP, upright; PNG and
   WebP keep their format, the rest become JPEG, and a GIF keeps its frames with its
   metadata blocks dropped (`features/attachments/model/attachmentPrep.ts`).

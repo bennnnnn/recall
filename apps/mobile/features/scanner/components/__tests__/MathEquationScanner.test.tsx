@@ -470,6 +470,7 @@ describe("MathEquationScanner", () => {
   });
 
   it("takes an Other shot to the crop screen, where Ask hands it over as Other", async () => {
+    jest.mocked(readTextLines).mockClear();
     const onCaptured = jest.fn();
     const view = await render(
       <MathEquationScanner visible onClose={jest.fn()} onCaptured={onCaptured} />,
@@ -484,6 +485,10 @@ describe("MathEquationScanner", () => {
     });
     expect(onCaptured).not.toHaveBeenCalled();
     expect(view.queryByText("chat.math_scan_solve")).toBeNull();
+    // A page, not a strip: the cut is the whole photo, and the frame is not moved onto its text.
+    const [, cutFor] = jest.mocked(cropScanImage).mock.calls.at(-1)!;
+    expect(cutFor({ width: 800, height: 1200 })).toEqual({ originX: 0, originY: 0, width: 800, height: 1200 });
+    expect(readTextLines).not.toHaveBeenCalled();
     await act(async () => {
       fireEvent.press(view.getByText("chat.math_scan_ask"));
     });
@@ -492,6 +497,30 @@ describe("MathEquationScanner", () => {
       expect.objectContaining({ localUri: "file:///cropped.jpg", kind: "image" }),
       "other",
     );
+  });
+
+  it("keeps a shot's own tab when the tab changes while it is taken", async () => {
+    let finishShot: (photo: { uri: string }) => void = () => undefined;
+    mockTakePictureAsync.mockImplementationOnce(() => new Promise((resolve) => { finishShot = resolve; }));
+    const onCaptured = jest.fn();
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={onCaptured} />,
+    );
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_capture_a11y"));
+    });
+    await act(async () => {
+      fireEvent.press(view.getByTestId("scanner-subject-other"));
+    });
+    await act(async () => {
+      finishShot({ uri: "file:///shot.jpg" });
+    });
+    // Taken on Math: the crop screen says Solve, and Solve sends it as maths.
+    expect(view.queryByText("chat.math_scan_ask")).toBeNull();
+    await act(async () => {
+      fireEvent.press(view.getByText("chat.math_scan_solve"));
+    });
+    expect(onCaptured).toHaveBeenCalledWith(expect.objectContaining({ kind: "image" }), "math");
   });
 
   it("brings a chosen image to the crop screen on Other, with Ask", async () => {

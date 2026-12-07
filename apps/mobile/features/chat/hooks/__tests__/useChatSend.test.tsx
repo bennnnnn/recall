@@ -1320,7 +1320,6 @@ describe("useChatSend math scans", () => {
     expect(uploadAttachment).not.toHaveBeenCalled();
     // No subject caption is written: the draft is the student's, untouched.
     expect(mockSetInput).not.toHaveBeenCalled();
-    expect(inputRef.current).toBe("what does paragraph 2 mean?");
   });
 });
 

@@ -54,7 +54,7 @@ import {
   playScannerSwitchCue,
   useScannerSwitchCue,
 } from "@/features/scanner/model/switchCue";
-import { SCANNER_SUBJECTS, type ScannerSubject } from "@/lib/scanner/subjects";
+import { isSolveSubject, SCANNER_SUBJECTS, type ScannerSubject } from "@/lib/scanner/subjects";
 import { scheduleIdlePromise } from "@/lib/scheduleIdle";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
@@ -80,6 +80,24 @@ type ShotFile = PendingAttachment & { source?: ShotSource | null };
 /** A camera shot's cut, carrying the photo Solve cuts the crop from (`cropInSource`). */
 function shotFile(pending: PendingAttachment, cutUri: string, photoUri: string, cut?: ShotSource["cut"]): ShotFile {
   return { ...pending, localUri: cutUri, source: cut ? { uri: photoUri, cut } : null };
+}
+
+type ShotCut = ShotSource["cut"];
+/** Where a camera shot's live frame lies: in the whole photo, in its cut (`aim`), and the cut. */
+type ShotFraming = { inPhoto?: ImageBox; inCut?: ImageBox; cut?: ShotCut };
+
+/**
+ * A camera shot's cut, recorded in `framed`. A tab that solves keeps its live `frame` with room
+ * around it (`shotCrop`). Other gives no frame: any page (a textbook page, notes, a map) keeps
+ * the whole photo, with no aim, so the crop screen opens on all of it.
+ */
+function cutShot(framed: ShotFraming, size: { width: number; height: number }, frame: ShotCut | null): ShotCut {
+  if (!frame) return (framed.cut = { originX: 0, originY: 0, width: size.width, height: size.height });
+  const shot = shotCrop(frame, size);
+  framed.inPhoto = boxIn(frame, size);
+  framed.inCut = shot.aim;
+  framed.cut = shot.crop;
+  return shot.crop;
 }
 
 type ScanShot = PendingAttachment & {
@@ -273,18 +291,14 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
         fileName: `${shotSubject}-scan-${Date.now()}.jpg`,
         kind: "image",
       };
-      // Where the live frame is in the whole photo, and in the cut with room around it (`shotCrop`).
-      const framed: { inPhoto?: ImageBox; inCut?: ImageBox; cut?: ShotSource["cut"] } = {};
+      // The live frame with room around it, or on Other the whole photo (`cutShot`).
+      const framed: ShotFraming = {};
+      const aimed = isSolveSubject(shotSubject);
       let cropped: { uri: string };
       try {
-        cropped = await cropScanImage(photo.uri, (size) => {
-          const frame = regionToImageCrop(region, size.width, size.height, viewWidth, viewHeight);
-          const shot = shotCrop(frame, size);
-          framed.inPhoto = boxIn(frame, size);
-          framed.inCut = shot.aim;
-          framed.cut = shot.crop;
-          return shot.crop;
-        }, shotCutMaxEdge(SCAN_MAX_EDGE));
+        cropped = await cropScanImage(photo.uri, (size) => cutShot(
+          framed, size, aimed ? regionToImageCrop(region, size.width, size.height, viewWidth, viewHeight) : null,
+        ), shotCutMaxEdge(SCAN_MAX_EDGE));
       } catch (error) {
         // The photo could not be cut: the whole photo comes up with the frame where it was aimed.
         console.warn("[scanner] could not cut the shot; showing the whole photo", error instanceof Error ? error.message : typeof error);

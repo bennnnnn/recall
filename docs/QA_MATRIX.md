@@ -293,7 +293,7 @@ Use a real model (not `MOCK_LLM_ENABLED`). Memory must be on in Settings.
 | 19.2 | Send, stream, stop and regenerate in portrait and landscape | ☐ | Composer above the keyboard, also with a hardware keyboard attached; messages keep their width. |
 | 19.3 | Rotate mid-stream, open the drawer, rotate back | ☐ | No clipped header, stray overlay, or drawer stuck half open. |
 | 19.4 | Split View and Slide Over at ⅓, ½ and ⅔ width | ☐ | Layout reflows like a narrow phone; nothing overlaps. |
-| 19.5 | Attach a photo (library and camera) and a PDF | ☐ | Pickers open as popovers or sheets and return the file. |
+| 19.5 | Attach a photo (library, and a camera shot through the scanner's Other tab) and a PDF | ☐ | Pickers open as popovers or sheets and return the file. |
 | 19.6 | Chat ⋮ → Share, a photo's ⋮ → Save, and export to PDF | ☐ | iPad share sheets need an anchor: the sheet opens from the button and never crashes. |
 | 19.7 | Maths scanner: capture → Solve | ☐ | Camera preview fills the frame in both orientations. |
 | 19.8 | Mic dictation; Live Talk (Pro sandbox) | ☐ | Both prompts show the microphone text from 20.1. |
