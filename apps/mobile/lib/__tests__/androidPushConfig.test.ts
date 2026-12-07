@@ -1,6 +1,6 @@
 /**
  * Android push needs Firebase: the build points `android.googleServicesFile` at the committed
- * apps/mobile/google-services.json when it exists, and sets nothing without it. One committed
+ * the Firebase config (beside app.json) when it exists, and sets nothing without it. One committed
  * path, so `eas build`, `eas update` and the update workflow's fingerprint check agree.
  */
 import type { ExpoConfig } from "expo/config";

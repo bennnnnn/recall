@@ -115,12 +115,12 @@ function nonStoreRevenueCatKeys(buildProfile, buildPlatform, env) {
  * fingerprints agree. */
 const GOOGLE_SERVICES_FILE = "./google-services.json";
 
-/** Whether apps/mobile/google-services.json is there (this file is apps/mobile/lib/). */
+/** Whether the Firebase config (GOOGLE_SERVICES_FILE) is beside app.json (this file is in lib/). */
 function googleServicesFileCommitted() {
   return fs.existsSync(path.join(__dirname, "..", GOOGLE_SERVICES_FILE));
 }
 
-/** Android push needs Firebase: without `google-services.json` the Expo push token cannot
+/** Android push needs Firebase: without its config (GOOGLE_SERVICES_FILE) the Expo push token cannot
  * be fetched and no reminder or push reaches an Android phone. Checked on the EAS worker
  * only, as the Sentry upload is, so a laptop or CI resolving the config is never stopped. */
 function missingAndroidPushConfig(buildPlatform, env, hasGoogleServicesFile) {
@@ -128,7 +128,7 @@ function missingAndroidPushConfig(buildPlatform, env, hasGoogleServicesFile) {
   return hasGoogleServicesFile ? [] : ["google-services.json"];
 }
 
-/** `hasGoogleServicesFile`: whether apps/mobile/google-services.json exists (app.config.ts
+/** `hasGoogleServicesFile`: whether the Firebase config exists beside app.json (app.config.ts
  * looks; tests pass it). */
 function requireReleaseBuildSecrets(buildProfile, buildPlatform, env, hasGoogleServicesFile = false) {
   if (buildProfile !== "production" && buildProfile !== "preview") return;
@@ -157,7 +157,7 @@ function requireReleaseBuildSecrets(buildProfile, buildPlatform, env, hasGoogleS
   if (missing.length > 0 || missingSentry.length > 0) {
     const pushHint = missing.includes("google-services.json")
       ? ". Android push needs google-services.json: download it from the Firebase console" +
-        " (the Android app com.raylem.app) and commit it at apps/mobile/google-services.json"
+        " (the Android app com.raylem.app) and commit it beside app.json as google-services.json"
       : "";
     const sentryHint =
       missingSentry.length > 0

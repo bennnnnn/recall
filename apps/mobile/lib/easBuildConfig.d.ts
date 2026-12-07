@@ -37,5 +37,5 @@ export function requireReleaseBuildSecrets(
 /** Android's Firebase config for push, relative to apps/mobile; committed. */
 export const GOOGLE_SERVICES_FILE: string;
 
-/** Whether apps/mobile/google-services.json exists. */
+/** Whether the Firebase config (GOOGLE_SERVICES_FILE) exists beside app.json. */
 export function googleServicesFileCommitted(): boolean;

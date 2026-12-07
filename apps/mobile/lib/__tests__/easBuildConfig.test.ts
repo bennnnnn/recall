@@ -126,7 +126,7 @@ describe("easBuildConfig", () => {
   it("requires the committed google-services.json on an EAS Android release build", () => {
     const onEas = { ...completeEnv, EAS_BUILD: "true" };
     expect(() => requireReleaseBuildSecrets("production", "android", onEas, false)).toThrow(
-      /Missing EAS secrets for production android build: google-services\.json\. Android push needs google-services\.json: download it from the Firebase console .* commit it at apps\/mobile\/google-services\.json/,
+      /Missing EAS secrets for production android build: google-services\.json\. Android push needs google-services\.json: download it from the Firebase console .* commit it beside app\.json as google-services\.json/,
     );
     expect(() => requireReleaseBuildSecrets("preview", "", onEas)).toThrow(/google-services\.json/);
     expect(() => requireReleaseBuildSecrets("preview", "android", onEas, true)).not.toThrow();
