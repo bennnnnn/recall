@@ -542,7 +542,7 @@
   "onboarding.consent_title": "शुरू करने से पहले",
   "onboarding.get_started": "शुरू करें",
   "onboarding.headline": "सीखें, आगे बढ़ें और किसी भी चीज़ में मदद पाएं।",
-  "onboarding.next": "आगे",
+  "onboarding.slide_a11y": "{{total}} में से पेज {{page}}। {{title}}। {{body}}",
   "onboarding.slide_chat_body": "आज की ख़बरें भी, साफ़ जवाब और उनके स्रोतों के साथ।",
   "onboarding.slide_chat_title": "कुछ भी पूछें",
   "onboarding.slide_physics_body": "भौतिकी के जवाबों के साथ ऐसे दृश्य आते हैं जिन्हें आप चला सकते हैं, ताकि अंक समझ में आएँ।",

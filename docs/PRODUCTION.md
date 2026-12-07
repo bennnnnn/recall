@@ -1331,8 +1331,9 @@ var names.
 1. **Apple, owner:**
    - accept the App Store Connect Terms of Service;
    - sign the Paid Apps agreement, with bank and tax details;
-   - create the Sign in with Apple key (.p8) and set `APPLE_TEAM_ID`,
-     `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` and `APPLE_CLIENT_ID=com.raylem.app` on Fly;
+   - ~~create the Sign in with Apple key (.p8) and set `APPLE_TEAM_ID`,
+     `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` and `APPLE_CLIENT_ID=com.raylem.app` on Fly~~
+     (done: all four are staged on Fly);
    - create the In-App Purchase key (.p8) and upload it in RevenueCat, which
      saves the App Store app there.
 2. **Apple, after the terms:**
@@ -1367,8 +1368,11 @@ var names.
    `uv run python -m app.modules.account.review_password`, stage `REVIEW_LOGIN_EMAIL` and
    `REVIEW_LOGIN_PASSWORD_HASH` on Fly, and give the email and password in both stores'
    review notes ([Store-review sign-in](#store-review-sign-in-owner)).
-9. **Deploy:** the remaining Fly secrets (`SUPPORT_EMAIL`, `REVENUECAT_SECRET_KEY`,
-   `APPLE_*`), then the deploy and `/health/ready`, then on-device QA.
+9. **Deploy:** the remaining Fly secret `SUPPORT_EMAIL` (production boot refuses
+   without it; `REVENUECAT_SECRET_KEY` and `APPLE_*` are staged), then the deploy and
+   `/health/ready`, then on-device QA. Optional, unset on Fly: `EMAIL_FROM`,
+   `MATHPIX_APP_ID`/`MATHPIX_APP_KEY`, `SHARE_APP_STORE_URL`/`SHARE_PLAY_STORE_URL` and
+   `ANDROID_CERT_SHA256` (without it `/.well-known/assetlinks.json` is not served).
 10. **Optional:** to show a company name in the stores instead of a personal one,
     convert to an Organization. That needs a legal entity and a D-U-N-S number,
     and Apple Support takes a few days to 2 weeks.
@@ -1385,9 +1389,8 @@ These cannot be finished in a PR. Track them in the app under Lists → **Launch
 2. Confirm Neon `DATABASE_URL` + `uv run alembic current` matches `uv run alembic heads`
 3. Confirm Upstash `REDIS_URL` (`rediss://`) from the Fly region
 4. Cloudflare R2 bucket + Fly secrets: `STORAGE_BACKEND=r2` + `R2_*`
-5. Remaining Fly secrets (JWT, OpenRouter, Google, CORS, OAuth encryption key, RevenueCat,
-   `ENVIRONMENT=production`, `DEV_AUTH_ENABLED=false`, `MOCK_LLM_ENABLED=false`)
-6. Put the Fly app's name in `fly.toml` (`app =`), then `fly scale count app=2 worker=1` →
+5. The remaining Fly secret, `SUPPORT_EMAIL` (the rest are staged; see Launch status, item 8)
+6. `fly scale count app=2 worker=1` →
    deploy (Actions → Deploy) → `GET /health/ready`
 7. EAS production builds (iOS + Android) with `EXPO_PUBLIC_API_URL=https://<api>`
 8. On-device QA — [`docs/QA_MATRIX.md`](./docs/QA_MATRIX.md)

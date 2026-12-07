@@ -1311,8 +1311,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Chat screen** — single-purpose composer, top-right `＋` (new) and `⋯` (Share / Rename /
   Pin / Delete).
 - ✅ **States** — login, loading, empty chat ("How can I help?"), empty memory, drawer offline/retry.
-- ✅ **Onboarding** — a first-run welcome screen (value props + "Get started"), shown once before
-  the first sign-in.
+- ✅ **Onboarding** — a first-run welcome screen, shown once before the first sign-in: feature
+  slides that turn by themselves every 4 s and loop (a swipe or a dot turns them too; held under
+  a finger, still under Reduce Motion or a screen reader, stopped off screen or in the
+  background) and one "Get started" button, the same on every slide (owner, 2026-12-06).
 - ✅ **AI data consent** — agreed by signing in: the sign-in page says under its buttons "By
   continuing, you agree that your messages, files and voice are answered by outside AI and
   search services, such as OpenAI and Anthropic through OpenRouter, and to the Terms and

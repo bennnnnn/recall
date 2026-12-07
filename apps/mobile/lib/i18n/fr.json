@@ -551,7 +551,7 @@
   "onboarding.consent_title": "Avant de commencer",
   "onboarding.get_started": "Commencer",
   "onboarding.headline": "Apprenez, progressez et obtenez de l'aide pour tout.",
-  "onboarding.next": "Suivant",
+  "onboarding.slide_a11y": "Page {{page}} sur {{total}}. {{title}}. {{body}}",
   "onboarding.slide_chat_body": "Même l'actualité du jour, avec des réponses claires et leurs sources.",
   "onboarding.slide_chat_title": "Demandez ce que vous voulez",
   "onboarding.slide_physics_body": "Les réponses de physique ont des scènes à lancer, pour que les chiffres prennent sens.",

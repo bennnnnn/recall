@@ -1,19 +1,31 @@
 import { useState } from "react";
-import { ScrollView } from "react-native";
+import { AccessibilityInfo, AppState, ScrollView } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { FeatureShowcase, SLIDES } from "@/features/auth/components/landing/FeatureShowcase";
+import { AUTOPLAY_MS } from "@/features/auth/components/landing/useSlideAutoplay";
 
-let mockReduceMotion = false;
+let mockReduceMotion: boolean | null = false;
 jest.mock("@/lib/theme/motion", () => ({
   ...jest.requireActual("@/lib/theme/motion"),
-  useReduceMotion: () => mockReduceMotion,
+  useReduceMotion: () => mockReduceMotion ?? false,
+  useReduceMotionSetting: () => mockReduceMotion,
+}));
+// As the shared mock, but a key with options shows them, so a label's values can be read.
+jest.mock("react-i18next", () => {
+  const t = (key: string, options?: object) => (options ? `${key} ${JSON.stringify(options)}` : key);
+  return { useTranslation: () => ({ t, i18n: { language: "en" }, ready: true }) };
+});
+const mockReportFailure = jest.fn();
+jest.mock("@/lib/sentry", () => ({
+  ...jest.requireActual("@/lib/sentry"),
+  reportFailure: (...args: unknown[]) => mockReportFailure(...args),
 }));
 
 /** The landing holds the index, as `OnboardingScreen` does. */
-function Host() {
+function Host({ autoplay = true }: { autoplay?: boolean }) {
   const [index, setIndex] = useState(0);
-  return <FeatureShowcase index={index} onIndexChange={setIndex} />;
+  return <FeatureShowcase index={index} onIndexChange={setIndex} autoplay={autoplay} />;
 }
 
 function selected(screen: Awaited<ReturnType<typeof render>>) {
@@ -22,8 +34,8 @@ function selected(screen: Awaited<ReturnType<typeof render>>) {
   );
 }
 
-async function showcase() {
-  const screen = await render(<Host />);
+async function showcase(autoplay = true) {
+  const screen = await render(<Host autoplay={autoplay} />);
   await act(async () => {
     fireEvent(screen.getByTestId("landing-showcase"), "layout", {
       nativeEvent: { layout: { width: 360, height: 500 } },
@@ -46,12 +58,140 @@ it("shows every feature, each with its title and words", async () => {
   }
 });
 
-it("never turns by itself, so a slide stays until it is read", async () => {
-  const screen = await showcase();
+async function wait(ms: number) {
   await act(async () => {
-    jest.advanceTimersByTime(60_000);
+    jest.advanceTimersByTime(ms);
   });
+}
+
+it("turns by itself, one slide each wait, and from the last back to the first", async () => {
+  const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo");
+  const screen = await showcase();
+  await wait(AUTOPLAY_MS - 1);
   expect(selected(screen)).toBe(0);
+  for (let slide = 1; slide < SLIDES.length; slide++) {
+    await wait(AUTOPLAY_MS);
+    expect(selected(screen)).toBe(slide);
+    expect(scrollTo).toHaveBeenLastCalledWith({ x: slide * 360, animated: true });
+  }
+  await wait(AUTOPLAY_MS);
+  expect(selected(screen)).toBe(0);
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 0, animated: true });
+  scrollTo.mockRestore();
+});
+
+it("never turns by itself under Reduce Motion; a swipe still turns it", async () => {
+  mockReduceMotion = true;
+  const screen = await showcase();
+  await wait(AUTOPLAY_MS * 5);
+  expect(selected(screen)).toBe(0);
+  const row = screen.getByTestId("landing-showcase-row");
+  await act(async () => {
+    fireEvent(row, "scrollBeginDrag");
+    fireEvent(row, "momentumScrollEnd", { nativeEvent: { contentOffset: { x: 360 * 1 } } });
+  });
+  expect(selected(screen)).toBe(1);
+});
+
+it("waits while the Reduce Motion setting is not yet known", async () => {
+  mockReduceMotion = null;
+  const screen = await showcase();
+  await wait(AUTOPLAY_MS * 5);
+  expect(selected(screen)).toBe(0);
+});
+
+it("reports a screen-reader query that fails and leaves the slides still", async () => {
+  const failure = new Error("no answer");
+  jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockRejectedValueOnce(failure);
+  const screen = await showcase();
+  await wait(AUTOPLAY_MS * 5);
+  expect(selected(screen)).toBe(0);
+  expect(mockReportFailure).toHaveBeenCalledWith("screen_reader_setting", failure);
+});
+
+it("never turns by itself while a screen reader is on", async () => {
+  jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValueOnce(true);
+  const screen = await showcase();
+  await wait(AUTOPLAY_MS * 5);
+  expect(selected(screen)).toBe(0);
+});
+
+it("never turns by itself when the landing is not on screen", async () => {
+  const screen = await showcase(false);
+  await wait(AUTOPLAY_MS * 5);
+  expect(selected(screen)).toBe(0);
+});
+
+it("stops while the app is in the background and starts again on its return", async () => {
+  const listeners: ((state: string) => void)[] = [];
+  const appState = jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+    listeners.push(listener as (state: string) => void);
+    return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+  });
+  const screen = await showcase();
+  await act(async () => listeners.forEach((listener) => listener("background")));
+  await wait(AUTOPLAY_MS * 5);
+  expect(selected(screen)).toBe(0);
+  await act(async () => listeners.forEach((listener) => listener("active")));
+  await wait(AUTOPLAY_MS);
+  expect(selected(screen)).toBe(1);
+  appState.mockRestore();
+});
+
+it("a finger on the slides holds them; lifting it starts the wait again", async () => {
+  const screen = await showcase();
+  const row = screen.getByTestId("landing-showcase-row");
+  await wait(AUTOPLAY_MS - 1000);
+  await act(async () => {
+    fireEvent(row, "touchStart");
+  });
+  await wait(AUTOPLAY_MS * 5);
+  expect(selected(screen)).toBe(0);
+  await act(async () => {
+    fireEvent(row, "touchEnd");
+  });
+  await wait(AUTOPLAY_MS - 1);
+  expect(selected(screen)).toBe(0);
+  await wait(1);
+  expect(selected(screen)).toBe(1);
+});
+
+it("a drag holds the slides even after the scroll cancels its touch", async () => {
+  const screen = await showcase();
+  const row = screen.getByTestId("landing-showcase-row");
+  await act(async () => {
+    fireEvent(row, "touchStart");
+    fireEvent(row, "scrollBeginDrag");
+    fireEvent(row, "touchCancel");
+  });
+  await wait(AUTOPLAY_MS * 5);
+  expect(selected(screen)).toBe(0);
+});
+
+it("a swipe moves the dot and starts the wait again from its slide", async () => {
+  const screen = await showcase();
+  const row = screen.getByTestId("landing-showcase-row");
+  await wait(AUTOPLAY_MS - 1000);
+  await act(async () => {
+    fireEvent(row, "scrollBeginDrag");
+    fireEvent(row, "scrollEndDrag");
+    fireEvent(row, "momentumScrollEnd", { nativeEvent: { contentOffset: { x: 360 * 2 } } });
+  });
+  expect(selected(screen)).toBe(2);
+  await wait(AUTOPLAY_MS - 1);
+  expect(selected(screen)).toBe(2);
+  await wait(1);
+  expect(selected(screen)).toBe(3);
+});
+
+it("each slide reads to a screen reader as its page, title and words", async () => {
+  const screen = await showcase();
+  SLIDES.forEach((slide, index) => {
+    const values = { page: index + 1, total: SLIDES.length, title: slide.titleKey, body: slide.bodyKey };
+    expect(screen.getByTestId(`landing-slide-${slide.key}`).props.accessibilityLabel).toBe(
+      `onboarding.slide_a11y ${JSON.stringify(values)}`,
+    );
+  });
 });
 
 it("a dot takes you to any slide, and the row scrolls there", async () => {
@@ -65,7 +205,7 @@ it("a dot takes you to any slide, and the row scrolls there", async () => {
   scrollTo.mockRestore();
 });
 
-it("a scroll the button started never turns the slide back", async () => {
+it("a scroll a dot started never turns the slide back", async () => {
   const screen = await showcase();
   await act(async () => {
     fireEvent.press(screen.getByLabelText(SLIDES[2].titleKey));
@@ -97,7 +237,7 @@ it("a scene takes the room the screen has, within its bounds", () => {
   expect(sceneHeight(1280)).toBe(380); // a tablet: no giant card
 });
 
-it("a fling still settling when a dot or Next turns the slide never turns it back", async () => {
+it("a fling still settling when a dot or autoplay turns the slide never turns it back", async () => {
   const screen = await showcase();
   const row = screen.getByTestId("landing-showcase-row");
   await act(async () => {
