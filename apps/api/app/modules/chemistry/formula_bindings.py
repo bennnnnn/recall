@@ -14,8 +14,8 @@ from app.modules.chemistry.law_record import (
     _SOLUTE_WORDS,
     _SOLVENT_WORDS,
     ChemistryLaw,
-    _concentration,
     _law,
+    molar_concentration,
 )
 from app.services.law_binding.spec import VariableSpec, var
 from app.services.units import CELSIUS_OFFSET_K
@@ -267,7 +267,10 @@ FORMULA_LAW_BINDINGS: tuple[ChemistryLaw, ...] = (
         "acid_base",
         ("percent ionization", "percentage ionization", "% ionization", "percent dissociation"),
         "percent",
-        (_concentration(), var("ka", "Ka", dimensionless=True, words=("k_a",), needs_words=True)),
+        (
+            molar_concentration(),
+            var("ka", "Ka", dimensionless=True, words=("k_a",), needs_words=True),
+        ),
         species="acid_weak",
     ),
     _law(

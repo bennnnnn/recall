@@ -20,7 +20,7 @@ _SOLVENT_WORDS = ("water", "solvent")
 _ELECTROLYSIS_CUES = ("deposit", "electrolysis", "electroplat", "plate", "plating")
 
 
-def _concentration() -> VariableSpec:
+def molar_concentration() -> VariableSpec:
     return var("concentration", "c", _MOLAR)
 
 

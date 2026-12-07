@@ -41,12 +41,12 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.draw_stream import without_draw_blocks, without_misnamed_draw_blocks
 from app.modules.chat.drawn_picture import solve_draws
 from app.modules.chat.figure_turn import (
-    _figure,
     earlier_user_lines,
     names_nothing,
     read_asks_for_a_picture,
     shows_it,
     solve_graphed,
+    subject_figure,
 )
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.picture_section import into_its_section
@@ -224,7 +224,7 @@ async def write_for_a_picture(ctx: StreamContext, settings: Settings) -> None:
         verified, VerifiedMathBlock | VerifiedPhysicsBlock
     ):
         return
-    figure = _figure()
+    figure = subject_figure()
     if figure is None or not settings.draw_descriptions_enabled or not _asks_in_words(ctx):
         return
     if isinstance(verified, VerifiedMathBlock) and figure.shown(verified):
@@ -282,7 +282,7 @@ async def ask_for_a_drawing(
     if subject == "physics" and solve_draws(ctx.verified_subject, "diagram"):
         return
     # A subject turned off draws nothing, and its reply is asked for no description.
-    figure = _figure(subject) if subject_adapter(subject).enabled(settings) else None
+    figure = subject_figure(subject) if subject_adapter(subject).enabled(settings) else None
     if figure is None:
         return
     # A message the read says asks to see nothing gets only its problem's setup, and none
@@ -499,7 +499,7 @@ async def attach_drawing(state: FinalizeState) -> str:
         written += misnamed
     text = text.strip() if written else state.text
     drawing = ctx.drawing
-    figure = _figure(drawing.subject) if drawing is not None else None
+    figure = subject_figure(drawing.subject) if drawing is not None else None
     if drawing is None or figure is None or state.was_cancelled:
         return text
     descriptions = list(dict.fromkeys([*drawing.descriptions, *written]))
