@@ -24,6 +24,7 @@ def test_number_and_words_reads_units(text: str, matches: bool) -> None:
     assert bool(_NUMBER_AND_WORDS.match(text)) is matches
 
 
+@pytest.mark.wall_clock
 def test_number_and_words_spaces_do_not_backtrack() -> None:
     hostile = "0" + " " * 5000 + "!"
     start = time.perf_counter()
