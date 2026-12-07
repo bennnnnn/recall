@@ -10,7 +10,7 @@ export type ScannerSubject = (typeof SCANNER_SUBJECTS)[number];
  * (`services/subject_scan.py`). Other is any page a student photographs: its photo goes
  * into the composer with no caption, and the turn reads it as any photo.
  */
-export type SolveSubject = Exclude<ScannerSubject, "other">;
+type SolveSubject = Exclude<ScannerSubject, "other">;
 
 export const PHYSICS_CAMERA_PROMPT =
   "Solve the physics problem in this image step by step.";

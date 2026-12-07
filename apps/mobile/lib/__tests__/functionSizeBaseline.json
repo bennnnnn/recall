@@ -78,7 +78,7 @@
   "features/memory/screens/MemoryScreen.tsx::MemoryContent": 111,
   "features/scanner/components/LiveMathScannerCameraNative.tsx::LiveMathScannerCameraNative": 146,
   "features/scanner/components/MathEquationScanner.tsx::MathEquationScanner": 352,
-  "features/scanner/components/MathScannerChrome.tsx::MathScannerChrome": 170,
+  "features/scanner/components/MathScannerChrome.tsx::MathScannerChrome": 144,
   "features/scanner/components/MathScannerChrome.tsx::makeStyles": 142,
   "features/scanner/components/MathScannerCropOverlay.tsx::MathScannerCropOverlay": 101,
   "features/scanner/hooks/useMathScannerCrop.ts::useMathScannerCrop": 285,
