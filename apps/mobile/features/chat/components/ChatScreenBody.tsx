@@ -135,7 +135,10 @@ export interface ChatScreenSheetsProps {
   onAttachmentSource: (source: AttachmentSource) => void;
   mathScannerOpen: boolean;
   onCloseMathScanner: () => void;
-  /** The scanner's cropped photo and its tab's subject: sent at once, read and solved in the turn. */
+  /**
+   * The scanner's cropped photo and its tab's subject: sent at once with the tab's caption, read
+   * and solved in the turn; on Other only attached to the composer, nothing sent.
+   */
   onMathScanCaptured: (pending: PendingAttachment, subject: ScannerSubject) => void;
   upgradeVisible: boolean;
   /** Where the paywall was opened from (analytics only). */

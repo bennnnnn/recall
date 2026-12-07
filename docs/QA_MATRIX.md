@@ -309,7 +309,7 @@ Checks only a release build shows. A dev build carries dev-launcher keys and dif
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
 | 20.1 | First mic use (dictation) | ☐ | ☐ | iOS prompt: "Raylem uses the microphone so you can dictate messages and talk with Raylem in Live talk." Never "Allow Raylem to access your microphone". |
-| 20.2 | First camera use: attach a photo, and the maths scanner | ☐ | ☐ | iOS prompt: "Raylem uses the camera so you can take photos to attach in chat and scan math problems from your notes or worksheets." |
+| 20.2 | First camera use: the scanner (any tab, Other included; the attach menu has no Camera row) | ☐ | ☐ | iOS prompt: "Raylem uses the camera so you can take photos to attach in chat and scan math problems from your notes or worksheets." |
 | 20.3 | Location question ("where am I?") | ☐ | ☐ | While-in-use prompt only; iOS never offers "Always". No Face ID or Motion prompt anywhere. |
 | 20.4 | First launch | ☐ | n/a | No "find and connect to devices on your local network" prompt. |
 | 20.5 | Read-aloud, then press Home; start Live Talk, then press Home | ☐ | ☐ | Read-aloud stops; Live Talk hangs up. No audio keeps playing; Android shows no media notification. |

@@ -24,6 +24,7 @@ import { useScanContentFit } from "@/features/scanner/hooks/useScanContentFit";
 import { useScannerCameraPermission } from "@/features/scanner/hooks/useScannerCameraPermission";
 import { useScannerCamera } from "@/features/scanner/hooks/useScannerCamera";
 import { useScannerFocus } from "@/features/scanner/hooks/useScannerFocus";
+import { useLiveFrame } from "@/features/scanner/hooks/useLiveFrame";
 import { boxIn, type ImageBox, shotCrop, shotCutMaxEdge } from "@/features/scanner/model/contentFit";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import {
@@ -87,9 +88,9 @@ type ShotCut = ShotSource["cut"];
 type ShotFraming = { inPhoto?: ImageBox; inCut?: ImageBox; cut?: ShotCut };
 
 /**
- * A camera shot's cut, recorded in `framed`. A tab that solves keeps its live `frame` with room
- * around it (`shotCrop`). Other gives no frame: any page (a textbook page, notes, a map) keeps
- * the whole photo, with no aim, so the crop screen opens on all of it.
+ * A camera shot's cut, recorded in `framed`: the live `frame` with room around it (`shotCrop`).
+ * Other, its frame untouched, gives no frame: any page (a textbook page, notes, a map) keeps the
+ * whole photo, with no aim, so the crop screen opens on all of it. A frame moved on Other decides.
  */
 function cutShot(framed: ShotFraming, size: { width: number; height: number }, frame: ShotCut | null): ShotCut {
   if (!frame) return (framed.cut = { originX: 0, originY: 0, width: size.width, height: size.height });
@@ -181,6 +182,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     onRegionChange: handleRegionChange,
     onTap: focus.focusAt,
   });
+  const liveFrame = useLiveFrame(crop);
   const scanRegion = liveRegion ?? defaultScanRegion(inset);
 
   const previewFrame = useMemo(
@@ -200,7 +202,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
       setTorchOn(false);
       resetCamera();
       resetLive();
-      crop.resetRegion();
+      liveFrame.reset();
       crop.resetZoom();
       return;
     }
@@ -267,6 +269,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     if (busy || preview || cameraStatus.kind !== "ready" || !cameraRef.current) return;
     const shotSubject = subject;
     const region = crop.readRegion();
+    const aimed = isSolveSubject(shotSubject) || liveFrame.moved();
     const { width: viewWidth, height: viewHeight } = view;
     void runShot(async (isCurrent) => {
       const camera = cameraRef.current;
@@ -291,9 +294,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
         fileName: `${shotSubject}-scan-${Date.now()}.jpg`,
         kind: "image",
       };
-      // The live frame with room around it, or on Other the whole photo (`cutShot`).
       const framed: ShotFraming = {};
-      const aimed = isSolveSubject(shotSubject);
       let cropped: { uri: string };
       try {
         cropped = await cropScanImage(photo.uri, (size) => cutShot(
@@ -311,7 +312,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
       // The framed shot waits on the crop screen: nothing is sent before Solve.
       await showShot(shotFile(pending, cropped.uri, photo.uri, framed.cut), shotSubject, isCurrent, framed.inCut ?? null);
     });
-  }, [busy, cameraRef, cameraStatus.kind, crop, files, preview, resetLive, runShot, showShot, subject, t, view]);
+  }, [busy, cameraRef, cameraStatus.kind, crop, files, liveFrame, preview, resetLive, runShot, showShot, subject, t, view]);
 
   const confirmPreview = useCallback(() => {
     if (!preview || busy || !previewFrame) return;
@@ -335,10 +336,10 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     if (busy) return;
     files.discardAll();
     resetLive();
-    crop.resetRegion();
+    liveFrame.reset();
     setPreview(null);
     setError(null);
-  }, [busy, crop, files, resetLive]);
+  }, [busy, files, liveFrame, resetLive]);
 
   const changeSubject = useCallback((next: ScannerSubject) => {
     if (next === subject) return;
