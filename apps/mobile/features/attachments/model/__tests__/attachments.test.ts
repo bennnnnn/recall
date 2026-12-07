@@ -20,7 +20,6 @@ import { Linking } from "react-native";
 import {
   discardDraftAttachment,
   pickDocument,
-  pickFromCamera,
   pickFromPhotoLibrary,
   pickImageDocument,
   uploadChatAttachment,
@@ -34,8 +33,6 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator } from "expo-image-manipulator";
 
-jest.mock("@/ui/overlay/dialogs", () => ({ offerSettings: jest.fn(async () => true) }));
-const offerSettings = jest.requireMock<{ offerSettings: jest.Mock }>("@/ui/overlay/dialogs").offerSettings;
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
 
 const mockRead = jest.fn();
@@ -52,9 +49,7 @@ jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("expo-image-picker", () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   getMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
-  requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
   launchImageLibraryAsync: jest.fn(),
-  launchCameraAsync: jest.fn(),
 }));
 // Decoded size of the next image the manipulator renders, and every resize asked of it.
 let mockDecoded = { width: 100, height: 100 };
@@ -410,42 +405,6 @@ it("still requires library permission for the square crop editor", async () => {
   expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
 });
 
-it("opens the camera without a permission round trip when access is already granted", async () => {
-  jest.mocked(ImagePicker.launchCameraAsync).mockResolvedValue({ canceled: true, assets: null });
-  await expect(pickFromCamera()).resolves.toBeNull();
-  expect(ImagePicker.requestCameraPermissionsAsync).not.toHaveBeenCalled();
-  expect(ImagePicker.launchCameraAsync).toHaveBeenCalled();
-});
-
-it("asks for camera permission only after the system rejects the launch", async () => {
-  jest.mocked(ImagePicker.launchCameraAsync)
-    .mockRejectedValueOnce(new Error("Missing camera or camera roll permission"))
-    .mockResolvedValueOnce({ canceled: true, assets: null });
-  jest.mocked(ImagePicker.requestCameraPermissionsAsync).mockResolvedValue({
-    granted: true,
-    canAskAgain: true,
-  } as ImagePicker.CameraPermissionResponse);
-  await expect(pickFromCamera()).resolves.toBeNull();
-  expect(ImagePicker.requestCameraPermissionsAsync).toHaveBeenCalledTimes(1);
-  expect(ImagePicker.launchCameraAsync).toHaveBeenCalledTimes(2);
-  expect(Linking.openSettings).not.toHaveBeenCalled();
-});
-
-it("asks before opening Settings when camera access cannot be requested again", async () => {
-  offerSettings.mockClear();
-  jest.mocked(ImagePicker.launchCameraAsync).mockRejectedValue(
-    new Error("Missing camera or camera roll permission"),
-  );
-  jest.mocked(ImagePicker.requestCameraPermissionsAsync).mockResolvedValue({
-    granted: false,
-    canAskAgain: false,
-  } as ImagePicker.CameraPermissionResponse);
-  // The dialog said what is needed; the pick ends quietly instead of a second error.
-  await expect(pickFromCamera()).resolves.toBeNull();
-  expect(offerSettings).toHaveBeenCalledWith("camera");
-  expect(ImagePicker.launchCameraAsync).toHaveBeenCalledTimes(1);
-});
-
 it("throws instead of silently no-oping when a native picker is already open", async () => {
   let release!: (value: ImagePicker.ImagePickerResult) => void;
   jest.mocked(ImagePicker.launchImageLibraryAsync).mockImplementation(
@@ -526,12 +485,6 @@ describe("every picked photo leaves without its metadata, as something the API t
     } as ImagePicker.ImagePickerResult);
     return pickFromPhotoLibrary();
   };
-  const camera = (asset: Asset) => {
-    jest.mocked(ImagePicker.launchCameraAsync).mockResolvedValue({
-      canceled: false, assets: [{ ...asset, fileName: asset.name, width: asset.width ?? 0, height: asset.height ?? 0 }],
-    } as ImagePicker.ImagePickerResult);
-    return pickFromCamera();
-  };
   const files = (asset: Asset) => {
     jest.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({
       canceled: false, assets: [{ uri: asset.uri, name: asset.name, mimeType: asset.mimeType, lastModified: 0 }],
@@ -559,16 +512,13 @@ describe("every picked photo leaves without its metadata, as something the API t
     { name: "a small library JPEG is written again, not sent with its EXIF", via: library,
       asset: { uri: "file:///cache/ImagePicker/s.jpg", mimeType: "image/jpeg", width: 1200, height: 900, name: "s.jpg" },
       decoded: { width: 1200, height: 900 }, resize: null, saved: "jpeg", contentType: "image/jpeg", extension: "jpg" },
-    { name: "a small camera JPEG is written again", via: camera,
-      asset: { uri: "file:///cache/ImagePicker/t.jpg", mimeType: "image/jpeg", width: 2048, height: 1536, name: "t.jpg" },
-      decoded: { width: 2048, height: 1536 }, resize: null, saved: "jpeg", contentType: "image/jpeg", extension: "jpg" },
     { name: "a small Files JPEG is written again", via: files,
       asset: { uri: "file:///cache/DocumentPicker/u.jpeg", mimeType: "image/jpeg", name: "u.jpeg" },
       decoded: { width: 640, height: 480 }, resize: null, saved: "jpeg", contentType: "image/jpeg", extension: "jpg" },
     { name: "a scanner photo from Files is written again", via: scannerFiles,
       asset: { uri: "file:///cache/DocumentPicker/v.jpg", mimeType: "image/jpeg", name: "v.jpg" },
       decoded: { width: 900, height: 1200 }, resize: null, saved: "jpeg", contentType: "image/jpeg", extension: "jpg" },
-    { name: "a full-size camera frame is scaled to 2048 wide", via: camera,
+    { name: "a full-size phone photo is scaled to 2048 wide", via: library,
       asset: { uri: "file:///cache/ImagePicker/a.jpg", mimeType: "image/jpeg", width: 4032, height: 3024, name: "a.jpg" },
       decoded: { width: 4032, height: 3024 }, resize: { width: 2048 }, saved: "jpeg", contentType: "image/jpeg", extension: "jpg" },
     { name: "a tall library photo is scaled to 2048 high", via: library,
@@ -716,10 +666,10 @@ describe("the size cap is checked when a file is picked", () => {
     mockSizes[uri] = 30 * MiB;
     mockSizes["file:///cache/ImageManipulator/out-1.jpg"] = MAX_ATTACHMENT_BYTES + 1;
     mockDecoded = { width: 2048, height: 2048 };
-    jest.mocked(ImagePicker.launchCameraAsync).mockResolvedValue({
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({
       canceled: false, assets: [{ uri, mimeType: "image/jpeg", fileName: "huge.jpg", width: 2048, height: 2048 }],
     } as ImagePicker.ImagePickerResult);
-    await expect(pickFromCamera()).rejects.toMatchObject({ reason: "too_large" });
+    await expect(pickFromPhotoLibrary()).rejects.toMatchObject({ reason: "too_large" });
     expect(mockDeleted.sort()).toEqual(["file:///cache/ImageManipulator/out-1.jpg", uri]);
   });
 

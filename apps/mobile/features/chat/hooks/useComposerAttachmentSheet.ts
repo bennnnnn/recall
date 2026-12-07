@@ -11,7 +11,6 @@ import {
   NativePickerTimeoutError,
   PhotoLibraryPermissionError,
   pickDocument,
-  pickFromCamera,
   pickFromPhotoLibrary,
   type PendingAttachment,
 } from "@/features/attachments/model/attachments";
@@ -35,9 +34,7 @@ type Options = {
 };
 
 function pickFrom(source: Exclude<AttachmentSource, "solve_math_camera" | "math_keyboard">) {
-  if (source === "camera") return pickFromCamera();
-  if (source === "photo") return pickFromPhotoLibrary();
-  return pickDocument();
+  return source === "photo" ? pickFromPhotoLibrary() : pickDocument();
 }
 
 /**

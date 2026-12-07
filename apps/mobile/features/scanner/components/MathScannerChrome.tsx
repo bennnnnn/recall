@@ -30,7 +30,7 @@ import {
 import { Motion, motionMs, useReduceMotion } from "@/lib/theme/motion";
 import { Radius } from "@/lib/theme/radius";
 import type { ScannerCameraStatus } from "@/features/scanner/model/cameraStatus";
-import type { ScannerSubject } from "@/lib/scanner/subjects";
+import { isSolveSubject, type ScannerSubject } from "@/lib/scanner/subjects";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
@@ -63,6 +63,7 @@ type Props = {
   onOpenFiles: () => void;
   onCapture: () => void;
   onRetake: () => void;
+  /** The preview's primary button: Solve sends the crop, or for Other, Ask attaches it. */
   onSolve: () => void;
 };
 
@@ -96,6 +97,9 @@ export function MathScannerChrome({
     transform: [{ scale: shutterScale.value }],
   }));
 
+  // Math, Physics and Chemistry solve the shot; Other puts it in the composer to ask about.
+  const solves = isSolveSubject(subject);
+  const primaryLabel = solves ? t("chat.math_scan_solve") : t("chat.math_scan_ask");
   const cameraReady = camera === "ready";
   const cameraStarting = camera === "starting";
   const cameraOff = camera === "unavailable";
@@ -156,12 +160,13 @@ export function MathScannerChrome({
             accessibilityRole="button"
             accessibilityState={{ disabled: busy, busy }}
             testID="math-scanner-preview-solve"
-            accessibilityLabel={t("chat.math_scan_solve")}
+            accessibilityLabel={primaryLabel}
+            accessibilityHint={solves ? undefined : t("chat.math_scan_ask_hint")}
           >
             {busy ? (
               <ActivityIndicator color={theme.onPrimary} />
             ) : (
-              <Text style={s.previewPrimaryText}>{t("chat.math_scan_solve")}</Text>
+              <Text style={s.previewPrimaryText}>{primaryLabel}</Text>
             )}
           </GHPressable>
         </View>
@@ -199,7 +204,7 @@ export function MathScannerChrome({
               testID="math-scanner-shutter"
               accessibilityRole="button"
               accessibilityState={{ disabled: busy || !cameraReady, busy: busy || cameraStarting }}
-              accessibilityLabel={t("chat.math_scan_capture_a11y")}
+              accessibilityLabel={solves ? t("chat.math_scan_capture_a11y") : t("chat.math_scan_capture_photo_a11y")}
               accessibilityHint={cameraStarting ? t("chat.math_scan_camera_starting") : undefined}
             >
               <Animated.View

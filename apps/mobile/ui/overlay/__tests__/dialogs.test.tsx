@@ -84,7 +84,7 @@ describe("DialogHost", () => {
 // Six copies of this dialog had their own words and cancel labels (Cancel, Not now), named
 // the camera, microphone and photos with the location key, and one left for Settings unasked.
 describe("offerSettings()", () => {
-  const permissions: SettingsPermission[] = ["camera", "microphone", "photos", "location", "notifications"];
+  const permissions: SettingsPermission[] = ["microphone", "photos", "location", "notifications"];
   let alert: jest.SpyInstance;
   let open: jest.SpyInstance;
   beforeEach(() => {
@@ -117,7 +117,7 @@ describe("offerSettings()", () => {
   });
 
   it("stays in the app on Not now", async () => {
-    const answer = offerSettings("camera");
+    const answer = offerSettings("microphone");
     buttons()[0]?.onPress?.();
     await expect(answer).resolves.toBe(false);
     expect(open).not.toHaveBeenCalled();

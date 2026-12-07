@@ -64,8 +64,8 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   /**
-   * Send the cropped photo with its subject; the chat turn reads and solves it. The
-   * composer then owns the file.
+   * Hand the cropped photo to the chat with its subject: a solving tab's is sent and the
+   * turn reads and solves it; Other's waits in the composer. The composer then owns the file.
    */
   onCaptured: (pending: PendingAttachment, subject: ScannerSubject) => void;
 };
@@ -99,7 +99,8 @@ const ANDROID_DISMISS_MS = 400;
  * as a still with its own adjustable crop, opening on the live frame, as an imported
  * photo is; once the phone has read the still's text the frame moves onto it
  * (`useScanContentFit`). Nothing is sent until Solve. Solve sends the crop to the chat
- * with the subject, and the turn reads and solves it.
+ * with the subject, and the turn reads and solves it; on the Other tab the button is Ask,
+ * and the crop goes into the composer for the student to write what to ask.
  *
  * Capture is never a silent tap: while the camera starts the shutter says so, and
  * a camera that cannot run says why in the viewfinder and offers a photo instead.
@@ -441,7 +442,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
           capturing={capturing}
           camera={cameraStatus.kind}
           torchOn={torchOn}
-          subject={subject}
+          subject={preview?.subject ?? subject}
           error={error}
           onClose={onClose}
           onSubjectChange={changeSubject}

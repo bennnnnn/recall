@@ -54,7 +54,6 @@ describe("attachmentErrorMessage", () => {
   it.each<[unknown, string]>([
     [new AttachmentError("too_large"), "chat.attach_too_large:10"],
     [new AttachmentError("unsupported_type"), "chat.attach_unsupported_type:10"],
-    [new AttachmentError("camera_permission"), "chat.camera_permission:10"],
     [new AttachmentError("messages_used"), "chat.quota_exceeded_free:10"],
     [new AttachmentError("unavailable"), "common.service_unavailable:10"],
     [new AttachmentError("attachments_off"), "chat.attach_off:10"],
@@ -69,7 +68,7 @@ describe("attachmentErrorMessage", () => {
   it("has an English message for every reason", () => {
     const reasons: AttachmentFailure[] = [
       "too_large", "unsupported_type", "unreadable", "changed", "upload_failed", "daily_limit", "storage_full",
-      "camera_permission", "messages_used", "rate_limited", "unavailable",
+      "messages_used", "rate_limited", "unavailable",
     ];
     const keys = reasons.map((reason) => attachmentErrorMessage(new AttachmentError(reason), (key) => key));
     for (const key of keys) expect(en).toHaveProperty([key]);

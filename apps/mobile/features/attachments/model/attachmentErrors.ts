@@ -18,8 +18,7 @@ export type AttachmentFailure =
   | "storage_full"
   | "attachments_off"
   | "unavailable"
-  | "paste_too_long"
-  | "camera_permission";
+  | "paste_too_long";
 
 export class AttachmentError extends Error {
   readonly reason: AttachmentFailure;
@@ -59,7 +58,6 @@ const MESSAGE_KEYS: Record<AttachmentFailure, string> = {
   // Recall down at the presign (503 `unavailable`, or a gateway's codeless 502–504): the app's usual line.
   unavailable: "common.service_unavailable",
   paste_too_long: "chat.paste_too_long",
-  camera_permission: "chat.camera_permission",
 };
 
 /**

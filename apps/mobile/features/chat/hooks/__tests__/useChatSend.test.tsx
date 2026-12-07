@@ -9,7 +9,6 @@ import { useChatSend } from "@/features/chat/hooks/useChatSend";
 import type { DotsTicket } from "@/features/chat/hooks/useTurnStart";
 import {
   pickDocument,
-  pickFromCamera,
   pickFromPhotoLibrary,
   uploadChatAttachment,
 } from "@/features/attachments/model/attachments";
@@ -69,7 +68,6 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("@/features/attachments/model/attachments", () => ({
   pickDocument: jest.fn(),
-  pickFromCamera: jest.fn(),
   pickFromPhotoLibrary: jest.fn(),
   uploadChatAttachment: jest.fn(),
   messageTextForSend: jest.fn((text: string) => text),
@@ -872,11 +870,11 @@ describe("useChatSend", () => {
 
   it("refuses Send while a picked photo is still being prepared", async () => {
     let finishPick!: (value: unknown) => void;
-    (pickFromCamera as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { finishPick = resolve; }));
+    (pickFromPhotoLibrary as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { finishPick = resolve; }));
     const sendMessage = sent();
     await render(<Probe chatId="chat-1" routeChatId="chat-1" sendMessage={sendMessage} />);
     let picking!: Promise<void>;
-    await act(async () => { picking = current.handleAttachmentSheetSelect("camera"); });
+    await act(async () => { picking = current.handleAttachmentSheetSelect("photo"); });
     expect(current.attachPicking).toBe(true);
 
     await act(async () => { await current.handleSend(); });
@@ -891,12 +889,11 @@ describe("useChatSend", () => {
 
   it.each([
     [new AttachmentError("too_large"), "chat.attach_too_large"],
-    [new AttachmentError("camera_permission"), "chat.camera_permission"],
-    [new Error("Camera permission is required to take photos."), "chat.attach_failed"],
+    [new Error("Could not read the photo."), "chat.attach_failed"],
   ])("reports a refused pick (%p) by its message key", async (error, key) => {
-    (pickFromCamera as jest.Mock).mockRejectedValueOnce(error);
+    (pickDocument as jest.Mock).mockRejectedValueOnce(error);
     await render(<Probe chatId="chat-1" routeChatId="chat-1" />);
-    await act(async () => { await current.handleAttachmentSheetSelect("camera"); });
+    await act(async () => { await current.handleAttachmentSheetSelect("file"); });
     expect(mockFeedbackError).toHaveBeenCalledWith(key);
     expect(current.pendingAttachment).toBeNull();
     expect(current.attachPicking).toBe(false);
@@ -1301,6 +1298,29 @@ describe("useChatSend math scans", () => {
       "Solve the physics problem in this image step by step.\n\nonly part b",
       expect.anything(),
     );
+  });
+
+  it("attaches an Other scan to the composer: no caption, no send", async () => {
+    inputRef.current = "what does paragraph 2 mean?";
+    const sendMessage = sent();
+    await act(async () => {
+      render(<Probe chatId="chat-1" sendMessage={sendMessage} />);
+    });
+    await act(async () => {
+      current.setMathScannerOpen(true);
+    });
+    await act(async () => {
+      current.handleMathScanCaptured(scan, "other");
+      await settle();
+    });
+    // The photo waits in the composer, as a picked photo does; the student writes the ask.
+    expect(current.pendingAttachment).toBe(scan);
+    expect(current.mathScannerOpen).toBe(false);
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(uploadAttachment).not.toHaveBeenCalled();
+    // No subject caption is written: the draft is the student's, untouched.
+    expect(mockSetInput).not.toHaveBeenCalled();
+    expect(inputRef.current).toBe("what does paragraph 2 mean?");
   });
 });
 

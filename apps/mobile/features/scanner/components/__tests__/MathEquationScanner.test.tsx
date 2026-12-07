@@ -469,6 +469,51 @@ describe("MathEquationScanner", () => {
     );
   });
 
+  it("takes an Other shot to the crop screen, where Ask hands it over as Other", async () => {
+    const onCaptured = jest.fn();
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={onCaptured} />,
+    );
+    await act(async () => {
+      fireEvent.press(view.getByTestId("scanner-subject-other"));
+    });
+    expect(within(view.getByTestId("math-scanner-shutter")).getByTestId("scanner-subject-mark-other")).toBeTruthy();
+    // Any page, not a problem: the shutter takes a photo.
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_capture_photo_a11y"));
+    });
+    expect(onCaptured).not.toHaveBeenCalled();
+    expect(view.queryByText("chat.math_scan_solve")).toBeNull();
+    await act(async () => {
+      fireEvent.press(view.getByText("chat.math_scan_ask"));
+    });
+    expect(onCaptured).toHaveBeenCalledTimes(1);
+    expect(onCaptured).toHaveBeenCalledWith(
+      expect.objectContaining({ localUri: "file:///cropped.jpg", kind: "image" }),
+      "other",
+    );
+  });
+
+  it("brings a chosen image to the crop screen on Other, with Ask", async () => {
+    jest.mocked(pickFromPhotoLibrary).mockResolvedValueOnce({
+      localUri: "file:///landscape.png", contentType: "image/png", fileName: "page.png", kind: "image",
+    });
+    const onCaptured = jest.fn();
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={onCaptured} />,
+    );
+    await act(async () => {
+      fireEvent.press(view.getByTestId("scanner-subject-other"));
+    });
+    await act(async () => {
+      fireEvent.press(view.getByTestId("math-scanner-photos"));
+    });
+    await act(async () => {
+      fireEvent.press(view.getByText("chat.math_scan_ask"));
+    });
+    expect(onCaptured).toHaveBeenCalledWith(expect.objectContaining({ kind: "image" }), "other");
+  });
+
   it("shows chemistry's mark in the shutter when chemistry is selected", async () => {
     const { getByTestId } = await render(
       <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
