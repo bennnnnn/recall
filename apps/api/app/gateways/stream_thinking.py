@@ -16,8 +16,8 @@ import time
 from dataclasses import dataclass
 
 from app.core.config import Settings
-from app.gateways.reasoning import thinking_value
-from app.gateways.stream_signals import NO_THOUGHT, THOUGHT_OUT, FirstReplyWatch
+from app.gateways.reasoning import thinking_value, thinks
+from app.gateways.stream_signals import THOUGHT_OUT, FirstReplyWatch
 from app.models.model_catalog import ChatModel
 
 logger = logging.getLogger(__name__)
@@ -32,12 +32,6 @@ _BILLED_CHARS_PER_TOKEN = 2
 _CEILING_SLACK_SECONDS = 0.05
 
 __all__ = ["THOUGHT_OUT", "AttemptThinking", "StreamClock", "ThinkingPlan", "as_attempt", "thinks"]
-
-
-def thinks(route: ChatModel, thinking: bool | str | None) -> bool:
-    """The request asks this model for a reasoning effort (not none, not off)."""
-    value = thinking_value(route, thinking)
-    return value is not None and value not in NO_THOUGHT
 
 
 @dataclass(frozen=True)

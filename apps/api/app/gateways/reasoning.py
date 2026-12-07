@@ -16,6 +16,8 @@ from app.models.model_catalog import ChatModel
 
 ThinkingLevel = Literal["off", "hard", "deep", "escalate"]
 EFFORTS = frozenset({"none", "minimal", "low", "medium", "high", "xhigh", "max"})
+# The catalog values that mean the model does not think.
+NO_THOUGHT = frozenset({"off", "none"})
 
 
 def thinking_value(route: ChatModel, thinking: bool | str | None) -> str | None:
@@ -27,6 +29,12 @@ def thinking_value(route: ChatModel, thinking: bool | str | None) -> str | None:
     if thinking in ("escalate", "deep"):
         return route.thinking_escalate or route.thinking_on
     return route.thinking_on
+
+
+def thinks(route: ChatModel, thinking: bool | str | None) -> bool:
+    """The request asks this model for a reasoning effort (not none, not off)."""
+    value = thinking_value(route, thinking)
+    return value is not None and value not in NO_THOUGHT
 
 
 def reasoning_body(route: ChatModel, thinking: bool | str | None) -> dict[str, Any] | None:

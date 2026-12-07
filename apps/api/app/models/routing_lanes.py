@@ -58,7 +58,9 @@ class RoutingLanes:
     # from another company when the first fails (Qwen3.7 Flash behind Claude Haiku 5.5).
     tool_selectors: tuple[str, ...]
     # A background structured call (memory, titles, word problems) asks this once when
-    # its own model fails or answers out of shape. It must do JSON mode.
+    # its own model fails or answers out of shape. It must do JSON mode. A lane on this
+    # model's own model (the fast reads on Claude Haiku 5.5) asks ``background`` instead
+    # (``model_catalog.structured_fallback_for``).
     structured_fallback: str
     # Background jobs: memory's facts and sections, a chat's summary, the follow-up
     # questions under a reply, and which earlier chat a message means. JSON mode.

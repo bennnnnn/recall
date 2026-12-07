@@ -43,6 +43,7 @@ async def _ask(
     schema: type[BaseModel],
     allow_fallback: bool = True,
     fallback_on_invalid: bool = False,
+    alias: str = "memory-model",
 ) -> tuple[BaseModel | None, list[str]]:
     models: list[str] = []
 
@@ -56,7 +57,7 @@ async def _ask(
     with patch.object(provider_call, "acompletion", AsyncMock(side_effect=acompletion)):
         result = await litellm_gateway.complete_structured(
             settings=_SETTINGS,
-            model_alias="memory-model",
+            model_alias=alias,
             messages=[{"role": "user", "content": "x"}],
             schema=schema,
             allow_fallback=allow_fallback,
@@ -90,6 +91,17 @@ async def test_memory_model_bad_output_twice_is_logged_counted_and_dropped(
         "memory-model:MemoryFactUpdateResult": "1",
         "fallback-memory-model:MemoryFactUpdateResult": "1",
     }
+
+
+@pytest.mark.asyncio
+async def test_a_read_on_the_fallbacks_own_model_falls_back_to_another_provider() -> None:
+    """The fast reads (money, charts, word problems) run on Claude Haiku 5.5, the structured
+    fallback's model: their outage retry goes to Qwen3.7 Flash, not to Haiku again."""
+    result, models = await _ask(
+        [RuntimeError("provider down"), _TODO], schema=_ActionList, alias="free-chat"
+    )
+    assert result is not None
+    assert models == ["openrouter/anthropic/claude-haiku-5.5", "openrouter/qwen/qwen3.7-flash"]
 
 
 @pytest.mark.asyncio

@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, TypeGuard
 
 from app.core.config import Settings
-from app.gateways.stream_thinking import thinks
+from app.gateways.reasoning import thinks
 from app.models import model_catalog
 from app.models.model_removal import current_choices
 from app.models.routing_lanes import ROUTING
@@ -188,7 +188,7 @@ def is_explicit_pick(model_alias: str | None) -> TypeGuard[str]:
 
 
 def _thinks_when_hard(model_id: str) -> bool:
-    """The model reasons on a hard question (``stream_thinking.thinks`` at the hard level)."""
+    """The model reasons on a hard question (``reasoning.thinks`` at the hard level)."""
     return thinks(model_catalog.get(model_id), True)
 
 

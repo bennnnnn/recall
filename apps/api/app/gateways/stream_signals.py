@@ -19,11 +19,9 @@ from typing import Any
 
 from app.core.config import Settings
 from app.gateways.content_filter import is_content_filter
-from app.gateways.reasoning import thinking_value
+from app.gateways.reasoning import NO_THOUGHT, thinking_value
 from app.models import model_catalog
 
-# The catalog values that mean the model does not think.
-NO_THOUGHT = frozenset({"off", "none"})
 # A cap shorter than this would end an attempt before its request is sent.
 _MIN_CAP_SECONDS = 0.1
 # The caps are sized for an ordinary prompt. A provider reads a longer one before
