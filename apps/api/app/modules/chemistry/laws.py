@@ -459,7 +459,7 @@ def _beer_lambert(unknown: str, asks: tuple[str, ...], result: str) -> Chemistry
         var("absorbance", "A", dimensionless=True, words=("absorbance",), needs_words=True),
         var("epsilon", "ε", "liter / mole / centimeter"),
         var("path", "b", "centimeter"),
-        var("concentration", "c", _MOLAR),
+        molar_concentration(),
     )
     return _law(
         "beer_lambert",
