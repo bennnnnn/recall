@@ -80,6 +80,8 @@ jest.mock("@/features/billing/model/trialReminder", () => ({
   remindBeforeTrialEnds: (...args: unknown[]) => mockRemind(...(args as [])),
   trialAllowsReminder: (trial: { count: number; unit: string }) => trial.unit !== "day" || trial.count > 2,
 }));
+// The welcome to Pro has its own tests (usePlanPurchase, proWelcome, ProWelcomeSheet).
+jest.mock("@/features/billing/model/proWelcome", () => ({ welcomeToPro: jest.fn() }));
 jest.mock("@/features/billing/model/heldPurchase", () => ({
   heldPurchase: () => mockPending.value,
   subscribeHeldPurchase: (listener: () => void) => {

@@ -25,7 +25,7 @@ jest.mock("@/contexts/AuthContext", () => ({
 jest.mock("@/lib/datetime/format", () => ({ formatDate: () => "Dec 10, 2026" }));
 type Due = { account: string; trial: boolean; renews: Date | null } | null;
 const mockDue = { value: null as Due, listeners: new Set<() => void>() };
-function setDue(value: Due) {
+function mockSetDue(value: Due) {
   mockDue.value = value;
   mockDue.listeners.forEach((listener) => listener());
 }
@@ -35,13 +35,13 @@ jest.mock("@/features/billing/model/proWelcome", () => ({
     mockDue.listeners.add(listener);
     return () => mockDue.listeners.delete(listener);
   },
-  dismissProWelcome: () => setDue(null),
+  dismissProWelcome: () => mockSetDue(null),
 }));
 
 async function showWelcome(due: NonNullable<Due>) {
   const screen = await render(<ProWelcomeSheet />);
   expect(screen.queryByTestId("pro-welcome")).toBeNull();
-  await act(async () => setDue(due));
+  await act(async () => mockSetDue(due));
   // The plans page is still sliding away: nothing yet.
   expect(screen.queryByTestId("pro-welcome")).toBeNull();
   await act(async () => {
@@ -94,7 +94,7 @@ it("closes for good from its one button", async () => {
 it("shows nothing to another account (a sign-out before it opened)", async () => {
   const screen = await render(<ProWelcomeSheet />);
   mockAccount = "user-2";
-  await act(async () => setDue({ account: "user-1", trial: false, renews: null }));
+  await act(async () => mockSetDue({ account: "user-1", trial: false, renews: null }));
   await act(async () => {
     jest.advanceTimersByTime(AFTER_PLANS_CLOSE_MS);
   });
