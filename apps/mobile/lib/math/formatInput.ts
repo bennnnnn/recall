@@ -81,6 +81,16 @@ function skipBraceGroup(s: string, i: number): number {
   return readGroup(s, i)?.next ?? s.length;
 }
 
+/**
+ * Past a span copied as it is: a LaTeX command with its arguments, or a `^{…}` / `_{…}`
+ * group. -1 when neither starts at `i`.
+ */
+function verbatimEnd(s: string, i: number): number {
+  if (s[i] === "\\") return skipLatexArgs(s, i);
+  if ((s[i] === "^" || s[i] === "_") && s[i + 1] === "{") return skipBraceGroup(s, i + 1);
+  return -1;
+}
+
 function readAtom(s: string, i: number): { atom: string; next: number } | null {
   let j = i;
   while (j < s.length && /\s/.test(s[j]!)) j += 1;
@@ -148,16 +158,10 @@ function slashToFrac(s: string): string {
   let i = 0;
   const n = s.length;
   while (i < n) {
-    if (s[i] === "\\") {
-      const j = skipLatexArgs(s, i);
-      out += s.slice(i, j);
-      i = j;
-      continue;
-    }
-    if ((s[i] === "^" || s[i] === "_") && s[i + 1] === "{") {
-      const j = skipBraceGroup(s, i + 1);
-      out += s.slice(i, j);
-      i = j;
+    const verbatim = verbatimEnd(s, i);
+    if (verbatim >= 0) {
+      out += s.slice(i, verbatim);
+      i = verbatim;
       continue;
     }
     if (s[i] === "/") {
@@ -216,16 +220,10 @@ function spaceOperators(s: string): string {
   const n = s.length;
   while (i < n) {
     const ch = s[i]!;
-    if (ch === "\\") {
-      const j = skipLatexArgs(s, i);
-      out += s.slice(i, j);
-      i = j;
-      continue;
-    }
-    if ((ch === "^" || ch === "_") && s[i + 1] === "{") {
-      const j = skipBraceGroup(s, i + 1);
-      out += s.slice(i, j);
-      i = j;
+    const verbatim = verbatimEnd(s, i);
+    if (verbatim >= 0) {
+      out += s.slice(i, verbatim);
+      i = verbatim;
       continue;
     }
     if (ch === "^" || ch === "_") {
@@ -332,16 +330,10 @@ function groupedSlashToFrac(s: string): string {
   let i = 0;
   const n = s.length;
   while (i < n) {
-    if (s[i] === "\\") {
-      const j = skipLatexArgs(s, i);
-      out += s.slice(i, j);
-      i = j;
-      continue;
-    }
-    if ((s[i] === "^" || s[i] === "_") && s[i + 1] === "{") {
-      const j = skipBraceGroup(s, i + 1);
-      out += s.slice(i, j);
-      i = j;
+    const verbatim = verbatimEnd(s, i);
+    if (verbatim >= 0) {
+      out += s.slice(i, verbatim);
+      i = verbatim;
       continue;
     }
     if (s[i] === "/") {

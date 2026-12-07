@@ -55,3 +55,9 @@ export function parseJsonRecord(text: string): Record<string, unknown> | null {
   const value = readJson(text)?.value;
   return isJsonRecord(value) ? value : null;
 }
+
+/** The first `most` entries of a JSON array that are objects; not an array is no rows. */
+export function jsonRows(raw: unknown, most: number): Record<string, unknown>[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, most).filter((row): row is Record<string, unknown> => !!row && typeof row === "object");
+}

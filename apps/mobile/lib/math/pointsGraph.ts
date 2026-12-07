@@ -5,7 +5,7 @@
  * server worked out (`math/figure/plane`). The phone draws them where they are and never
  * moves or computes one. A malformed part is left out, never the plane.
  */
-import { parseJsonRecord } from "@/lib/fence/json";
+import { jsonRows, parseJsonRecord } from "@/lib/fence/json";
 import { MAX_GEOMETRY_DIMENSION } from "@/lib/math/geometryTypes";
 
 /** The question's own shape, the image a transformation makes of it, or a guide line. */
@@ -68,11 +68,6 @@ function pair(raw: unknown): Pair | null {
   return finite(x) && finite(y) ? [x, y] : null;
 }
 
-function rows(raw: unknown, most: number): Record<string, unknown>[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.slice(0, most).filter((row): row is Record<string, unknown> => !!row && typeof row === "object");
-}
-
 function readPoint(raw: unknown): PlanePoint | null {
   if (!raw || typeof raw !== "object") return null;
   const row = raw as Record<string, unknown>;
@@ -83,7 +78,7 @@ function readPoint(raw: unknown): PlanePoint | null {
 }
 
 function readSegments(raw: unknown): PlaneSegment[] {
-  return rows(raw, MAX_SEGMENTS).flatMap((row) => {
+  return jsonRows(raw, MAX_SEGMENTS).flatMap((row) => {
     const start = pair(row.start);
     const end = pair(row.end);
     if (!start || !end) return [];
@@ -94,7 +89,7 @@ function readSegments(raw: unknown): PlaneSegment[] {
 }
 
 function readPolygons(raw: unknown): PlanePolygon[] {
-  return rows(raw, MAX_POLYGONS).flatMap((row) => {
+  return jsonRows(raw, MAX_POLYGONS).flatMap((row) => {
     const corners = Array.isArray(row.points) ? row.points.slice(0, MAX_CORNERS).map(pair) : [];
     if (corners.length < 3 || corners.some((corner) => corner === null)) return [];
     return [{ points: corners as Pair[], role: role(row.role) }];
@@ -102,14 +97,14 @@ function readPolygons(raw: unknown): PlanePolygon[] {
 }
 
 function readCircles(raw: unknown): PlaneCircle[] {
-  return rows(raw, MAX_CIRCLES).flatMap((row) => {
+  return jsonRows(raw, MAX_CIRCLES).flatMap((row) => {
     const center = pair(row.center);
     return center && finite(row.radius) && row.radius > 0 ? [{ center, radius: row.radius, role: role(row.role) }] : [];
   });
 }
 
 function readRightAngles(raw: unknown): PlaneRightAngle[] {
-  return rows(raw, MAX_RIGHT_ANGLES).flatMap((row) => {
+  return jsonRows(raw, MAX_RIGHT_ANGLES).flatMap((row) => {
     const [at, a, b] = [pair(row.at), pair(row.a), pair(row.b)];
     return at && a && b ? [{ at, a, b }] : [];
   });

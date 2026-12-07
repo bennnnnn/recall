@@ -4,22 +4,20 @@
  * neutral points. The phone works out no field (`lib/physics/field.ts`).
  */
 import { useMemo } from "react";
-import { useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Group, Path, Skia, type SkPath } from "@shopify/react-native-skia";
 
-import { figureWidth } from "@/components/rich/figure";
 import { appendArrowHead, pointsPath, segmentsPath } from "@/components/rich/skia/paths";
 import { HaloText } from "@/components/rich/skia/HaloText";
 import {
   DiagramFrame,
   useDiagramFont,
   useDiagramTitle,
+  useWorldCanvas,
 } from "@/components/rich/diagrams/DiagramFrame";
 import type { FieldDiagramSpec } from "@/components/rich/diagrams/spec";
 import { DIAGRAM_FONT_SIZE, measureDiagramText } from "@/components/rich/diagrams/textWidth";
 import { fieldTitle, layoutFieldScene, type FieldScene } from "@/lib/physics/field";
-import { worldViewportHeight } from "@/lib/physics/optics";
 import { useTheme } from "@/lib/theme/colors";
 
 const LINE_STROKE = 1.5;
@@ -91,11 +89,9 @@ function outward(scene: FieldScene, plate: FieldScene["plates"][number]): number
 export function FieldDiagram({ spec }: { spec: FieldDiagramSpec }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { width: screenWidth } = useWindowDimensions();
-  const width = figureWidth(screenWidth);
+  const { width, height } = useWorldCanvas(spec.bounds);
   const font = useDiagramFont();
   const title = fieldTitle(useDiagramTitle(spec), spec.field.part);
-  const height = useMemo(() => worldViewportHeight(spec.bounds, width), [spec, width]);
   const scene = useMemo(() => layoutFieldScene(spec.field, spec.bounds, width, height), [height, spec, width]);
   const paths = useMemo(() => scenePaths(scene), [scene]);
   const description = spec.alt ?? title;

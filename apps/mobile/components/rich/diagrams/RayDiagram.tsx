@@ -3,11 +3,9 @@
  * and its image, and the rays exactly as the server traced them.
  */
 import { useMemo } from "react";
-import { useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 import { DashPathEffect, Group, Path, Skia, type SkPath } from "@shopify/react-native-skia";
 
-import { figureWidth } from "@/components/rich/figure";
 import {
   appendArrowHead,
   arrowHeadPath,
@@ -21,11 +19,12 @@ import {
   DiagramFrame,
   useDiagramFont,
   useDiagramTitle,
+  useWorldCanvas,
 } from "@/components/rich/diagrams/DiagramFrame";
 import { DiagramLabel, MeasureLine, rectPath } from "@/components/rich/diagrams/marks";
 import type { RayDiagramSpec } from "@/components/rich/diagrams/spec";
 import { measureDiagramText } from "@/components/rich/diagrams/textWidth";
-import { describeOptics, focalPoints, RAY_HEAD, worldViewportHeight } from "@/lib/physics/optics";
+import { describeOptics, focalPoints, RAY_HEAD } from "@/lib/physics/optics";
 import { layoutRayScene, LENS_HEAD, type RayScene, type StandingArrow } from "@/lib/physics/rayScene";
 import { useTheme, withAlpha, type Theme } from "@/lib/theme/colors";
 
@@ -108,11 +107,9 @@ function ArrowShape({ paths, color }: { paths: ArrowPaths; color: string }) {
 export function RayDiagram({ spec }: { spec: RayDiagramSpec }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { width: screenWidth } = useWindowDimensions();
-  const width = figureWidth(screenWidth);
+  const { width, height } = useWorldCanvas(spec.bounds);
   const font = useDiagramFont();
   const title = useDiagramTitle(spec);
-  const height = useMemo(() => worldViewportHeight(spec.bounds, width), [spec, width]);
   // The title is its own text above the canvas, so the description does not repeat it.
   const description = useMemo(
     () => spec.alt ?? describeOptics(spec.optics, spec.angles, t),

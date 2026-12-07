@@ -94,14 +94,30 @@ export async function cropScanImage(
   cropFor: (size: ImageSize) => PixelCrop,
   maxEdge = SCAN_MAX_EDGE,
 ): Promise<{ uri: string } & ImageSize> {
+  return savedScan(uri, maxEdge, cropFor);
+}
+
+/**
+ * The scan decoded once, cut by `cropFor` when given, no longer than `maxEdge` on its long
+ * side, saved as a JPEG copy the caller deletes.
+ */
+async function savedScan(
+  uri: string,
+  maxEdge: number,
+  cropFor?: (size: ImageSize) => PixelCrop,
+): Promise<{ uri: string } & ImageSize> {
   const context = ImageManipulator.manipulate(uri);
   let source: ImageRef | undefined;
   let result: ImageRef | undefined;
   try {
     source = await context.renderAsync();
-    const crop = cropFor(validSize(source));
-    context.crop(crop);
-    const resize = scanResize(crop, maxEdge);
+    let size = validSize(source);
+    if (cropFor) {
+      const crop = cropFor(size);
+      context.crop(crop);
+      size = crop;
+    }
+    const resize = scanResize(size, maxEdge);
     if (resize) context.resize(resize);
     result = await context.renderAsync();
     const saved = await result.saveAsync({ compress: SCAN_JPEG_QUALITY, format: SaveFormat.JPEG });
@@ -141,21 +157,7 @@ export function solveCut(
 
 /** A copy of a scan no longer than `maxEdge` on its long side; the caller deletes it. */
 export async function shrinkScanImage(uri: string, maxEdge: number): Promise<{ uri: string } & ImageSize> {
-  const context = ImageManipulator.manipulate(uri);
-  let source: ImageRef | undefined;
-  let result: ImageRef | undefined;
-  try {
-    source = await context.renderAsync();
-    const resize = scanResize(validSize(source), maxEdge);
-    if (resize) context.resize(resize);
-    result = await context.renderAsync();
-    const saved = await result.saveAsync({ compress: SCAN_JPEG_QUALITY, format: SaveFormat.JPEG });
-    return { uri: saved.uri, width: saved.width, height: saved.height };
-  } finally {
-    result?.release();
-    source?.release();
-    context.release();
-  }
+  return savedScan(uri, maxEdge);
 }
 
 /** Delete a scan file from the cache. Idempotent; a failed delete never blocks the scanner. */
