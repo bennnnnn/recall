@@ -60,7 +60,7 @@ from app.modules.chat.decision.decider_read import (
     READ_SUBJECTS,
     stem_effort,
 )
-from app.modules.chat.decision.instant_by_read import TALKED_THROUGH
+from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.referent_read import asks_for_a_referent
 from app.modules.chat.decision.turn_decision import TurnDecision, asks_steps, turn_decision_result
 from app.modules.chat.drawing_turn import ask_for_a_drawing
@@ -566,7 +566,7 @@ def _replies_to_the_card(ctx: StreamContext, read: TurnDecision) -> bool:
     a new problem asked after the card stands alone, and keeps its layout."""
     return (
         read.answers is False
-        and read.follow in ("answer", "pick")
+        and read.follow in ANSWERS_IT
         and bool(last_reply_cards(answered_window(ctx)))
     )
 

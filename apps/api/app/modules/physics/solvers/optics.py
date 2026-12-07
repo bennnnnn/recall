@@ -8,7 +8,7 @@ import math
 from collections.abc import Callable
 from dataclasses import replace
 
-from app.modules.physics.constants import SPEED_OF_LIGHT
+from app.modules.physics.constants import SPEED_OF_LIGHT, stated
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.optics_image import solve_image_place_and_size
 from app.modules.physics.solvers.optics_scenes import optics_scene
@@ -182,14 +182,14 @@ def _refractive_index(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResu
     if "v_wave" in p:
         if p["v_wave"] <= 0:
             raise SolveServiceError("light speed in a medium must be positive")
-        n = SPEED_OF_LIGHT / p["v_wave"]
+        n = stated(SPEED_OF_LIGHT) / p["v_wave"]
         return PhysicsResult(
             answer=(
-                rf"n = \frac{{c}}{{v}} = \frac{{{SPEED_OF_LIGHT:.0f}}}"
+                rf"n = \frac{{c}}{{v}} = \frac{{{stated(SPEED_OF_LIGHT):.0f}}}"
                 rf"{{{p['v_wave']:g}}} \approx {n:.3g}"
             ),
             formulas=(r"n = \frac{c}{v}",),
-            substitutions=(rf"n = \frac{{{SPEED_OF_LIGHT:.0f}}}{{{p['v_wave']:g}}}",),
+            substitutions=(rf"n = \frac{{{stated(SPEED_OF_LIGHT):.0f}}}{{{p['v_wave']:g}}}",),
             quantities=(QuantityResult("", n, ""),),
         )
     t1, t2 = p["angle"], p["angle2"]

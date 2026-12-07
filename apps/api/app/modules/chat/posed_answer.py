@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 from app.core.readings import reads_aside
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
-from app.modules.chat.quiz_cards import QUIZ_LANG
+from app.modules.chat.quiz_cards import QUIZ_LANG, practice_cards
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.whole_question import answers_with
 from app.modules.chat.worked.tex_arithmetic import INLINE_MATH
@@ -80,6 +80,35 @@ def posed_question(reply: str | None) -> tuple[str, str] | None:
         (found.start() for found in _SENTENCE.finditer(last) if maths in found.group(0)), 0
     )
     return _LABEL.sub("", last[start:]).strip(), maths
+
+
+def poses_a_question(reply: str | None) -> bool:
+    """The reply set a practice card or ended on a maths question that asks something: a line
+    answering it is the student's answer, whatever numbers it writes. A reply that asks which
+    problem to work ("What equation would you like to solve?") poses none, and neither does
+    one that ends on maths it only states ("So the answer is $x = 4$.", review of #2896)."""
+    if practice_cards(reply):
+        return True
+    posed = posed_question(reply)
+    return posed is not None and _asks(posed[0])
+
+
+# A sentence that asks: a question, or an instruction to work something out.
+_ASKS_SOMETHING = re.compile(
+    r"\?|(?:^|[.!:]\s+)(?:now\s+|next,?\s+|so\s+)?(?:try|solve|find|work\s+out|calculate|"
+    r"compute|simplify|evaluate|factori[sz]e|expand|differentiate|integrate|prove|show|"
+    r"determine|write)\b",
+    re.IGNORECASE,
+)
+
+
+def _asks(posed: str) -> bool:
+    """A sentence of ``posed`` that asks about maths it writes itself: "So $x = 4$. Does that
+    make sense?" asks about no maths (review of #2896)."""
+    return any(
+        INLINE_MATH.search(sentence) and _ASKS_SOMETHING.search(INLINE_MATH.sub(" ", sentence))
+        for sentence in (found.group(0) for found in _SENTENCE.finditer(posed))
+    )
 
 
 def problem_of(maths: str) -> str:

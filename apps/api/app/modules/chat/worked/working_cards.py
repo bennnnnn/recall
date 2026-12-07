@@ -29,6 +29,7 @@ import re
 from dataclasses import dataclass
 
 from app.modules.chat.worked.card_walk import answer_cards
+from app.modules.chat.worked.either_pi import on_pi_itself
 from app.modules.chat.worked.statement_sides import statement_parts, top_relations
 from app.modules.chat.worked.tex_arithmetic import (
     INLINE_MATH,
@@ -36,6 +37,7 @@ from app.modules.chat.worked.tex_arithmetic import (
     evaluate,
     is_unit_word,
     math_statements,
+    pi_is_stated,
     plain_arithmetic,
 )
 from app.modules.chat.worked.working_check import (
@@ -168,7 +170,9 @@ def card_slips(text: str, question: str = "") -> list[CardSlip]:
         if shown is None or value is None or counted(value, shown_tex):
             continue
         step = slip(expression_tex, shown_tex, expression, shown, approximate, {})
-        if step is None:
+        if step is None or _right_on_pi_itself(
+            expression_tex, shown_tex, expression, shown, approximate
+        ):
             continue
         earlier = f"{question}\n{text[: start + lines[-1].start()]}"
         held = (
@@ -181,6 +185,17 @@ def card_slips(text: str, question: str = "") -> list[CardSlip]:
             CardSlip(fence.body_start, fence.body_end, expression_tex, shown_tex, step.value, held)
         )
     return found
+
+
+def _right_on_pi_itself(
+    expression_tex: str, shown_tex: str, expression: str, shown: str, approximate: bool
+) -> bool:
+    """A card on a question's own π that is right on π itself: "π × 144 = 452.39" under
+    "Use π = 3.14" is no slip (``either_pi``), nor 452.16 the other way."""
+    again = on_pi_itself(
+        lambda: slip(expression_tex, shown_tex, expression, shown, approximate, {})
+    )
+    return again is None and pi_is_stated()
 
 
 # A list marker or a space: what may stand before the working's last line on its line.

@@ -12,8 +12,8 @@ from app.modules.math.match.dimensions import (
     measure_after,
     two_numbers_after,
 )
-from app.modules.math.match.stated_pi import stated_pi
 from app.modules.math.schemas.operations import SolidShape
+from app.services.stem.stated_pi import stated_pi
 from app.services.text.number_text import DECIMAL_LITERAL
 from app.services.text.text_match import word_index
 

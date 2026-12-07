@@ -4,11 +4,18 @@
 One home for every solver, extractor and the expression notation, so no file types a
 constant again. A test pins each CODATA magnitude, so a Pint upgrade cannot move an answer.
 Values are in SI base units.
+
+A question may state its own value of one ("h = 6.63e-34", "G = 6.67e-11"): a solve
+works with that value, as the student does (``stated``; ``expression.stated_constants`` reads
+them, ``solver.solve_physics`` sets them for its solve).
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from app.services.units import constant
 
@@ -29,3 +36,23 @@ BOHR_RADIUS = constant("bohr_radius")  # a₀, m
 EPSILON_0 = constant("vacuum_permittivity")  # ε₀, F/m
 MU_0 = constant("vacuum_permeability")  # μ₀, H/m
 COULOMB_K = 1.0 / (4.0 * math.pi * EPSILON_0)  # k_e, N·m²/C²
+
+# The question's own values of the constants above, by the constant's value, while one
+# question is solved.
+_STATED: ContextVar[Mapping[float, float] | None] = ContextVar("stated_constants", default=None)
+
+
+def stated(value: float) -> float:
+    """A constant as the question being solved states it, else its own value."""
+    values = _STATED.get()
+    return value if values is None else values.get(value, value)
+
+
+@contextmanager
+def stating(values: Mapping[float, float]) -> Iterator[None]:
+    """Each constant (by its value) taken as the question's own value inside the block."""
+    token = _STATED.set(values)
+    try:
+        yield
+    finally:
+        _STATED.reset(token)

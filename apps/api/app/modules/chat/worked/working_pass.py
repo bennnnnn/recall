@@ -18,6 +18,8 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.worked.chain_cards import held_to_chains
+from app.modules.chat.worked.question_values import stated_pi
+from app.modules.chat.worked.tex_arithmetic import taking_pi_as
 from app.modules.chat.worked.worked_lead import drop_recap_tail, drop_restated_tail
 from app.modules.chat.worked.working_approximations import corrected_approximations
 from app.modules.chat.worked.working_cards import (
@@ -38,7 +40,18 @@ def checked_working(
     text: str, question: str, *, school: bool, laid_out: bool, decimal_comma: bool
 ) -> str:
     """``text`` with its working put right, its cards landed and held to the working, and
-    one closing note naming what was corrected or what to check (the module docstring)."""
+    one closing note naming what was corrected or what to check (the module docstring).
+    Every check inside takes π as the question's own value of it where it states one, and
+    holds a line or a card to it and to π itself (``either_pi``)."""
+    with taking_pi_as(stated_pi(question)):
+        return _checked_working(
+            text, question, school=school, laid_out=laid_out, decimal_comma=decimal_comma
+        )
+
+
+def _checked_working(
+    text: str, question: str, *, school: bool, laid_out: bool, decimal_comma: bool
+) -> str:
     # A decimal given for an exact value is the server's to get right.
     text = corrected_approximations(text)
     # A wrong number in a step is put right, and the lines built on it after it; a step that
@@ -71,6 +84,11 @@ def checked_working(
 def checked_sums(text: str, question: str) -> str:
     """A school reply that works no solution (an explanation): each sum it writes, in maths
     or in a sentence, put right with what is built on it, or named; no card is landed."""
+    with taking_pi_as(stated_pi(question)):
+        return _checked_sums(text, question)
+
+
+def _checked_sums(text: str, question: str) -> str:
     steps = wrong_steps(text, question)
     # A wrong sum beside its right value is quoted on purpose ("many students get 3 + 4 * 2
     # = 14, but the answer is 11"): the explanation stands as written.

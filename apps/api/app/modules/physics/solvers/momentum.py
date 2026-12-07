@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from app.modules.physics.constants import SPEED_OF_LIGHT
+from app.modules.physics.constants import SPEED_OF_LIGHT, stated
 from app.modules.physics.display import GIVEN_FIGURES, latex_given, latex_number, plain_number
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec, SimulationBody
 from app.modules.physics.solvers.arithmetic import latex_num
@@ -87,7 +87,7 @@ def _collision_substitutions(intent: PhysicsIntent, *, elastic: bool) -> tuple[s
 def _momentum(p: dict[str, float]) -> PhysicsResult:
     """p = mv, which is classical: past 8% of c it falls short of the relativistic momentum,
     as ½mv² does. A proton at 2.9e8 m/s was 4.84e-19 kg·m/s for 1.9e-18 (review 2026-11-13)."""
-    if abs(p["v"]) > 0.08 * SPEED_OF_LIGHT:
+    if abs(p["v"]) > 0.08 * stated(SPEED_OF_LIGHT):
         raise SolveServiceError("p = mv is classical: the speed is relativistic")
     p_val = p["m"] * p["v"]
     return PhysicsResult(

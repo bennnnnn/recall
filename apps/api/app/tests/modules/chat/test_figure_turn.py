@@ -1054,3 +1054,50 @@ async def test_a_redone_reply_s_card_takes_no_picture_from_the_next_question(
     ctx.figure = figure_turn.start_figure(_settings(), ctx)
     text = await figure_turn.attach_figure(_state(ctx, "Reply."))
     assert text.endswith(_FENCE + "\n") and [asked for asked, _ in figure.asked] == [question]
+
+
+_POSED = "Now try one yourself: solve $5x - 3 = 2x + 9$. What do you get?"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("last", "drawn"), [(_POSED, False), ("Glad that helped.", True)])
+async def test_an_answer_to_the_reply_s_question_draws_no_teaching_figure(
+    figure: _Figure, last: str, drawn: bool
+) -> None:
+    """Review of #2896: the turn's own wiring (``start_figure``, ``attach_figure``) reads the
+    reply before the line. "x = 4" answering the question the reply set is the student's to
+    check, never drawn; after a reply that asked nothing it is a line of its own."""
+    line = "x = 4"
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="maths", picture="none", follow="answer"),
+        recent_messages=[
+            SimpleNamespace(role="assistant", content=last),
+            SimpleNamespace(role="user", content=line),
+        ],
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    text = await figure_turn.attach_figure(_state(ctx, "Reply."))
+    assert (_FENCE in text) is drawn
+
+
+@pytest.mark.asyncio
+async def test_a_pick_of_a_listed_problem_keeps_its_teaching_figure(figure: _Figure) -> None:
+    """Review of #2896: a pick is the student's answer only after a card; "the circle", picked
+    from problems the reply listed, is the problem to teach and draw."""
+    last = (
+        "I can find the area of a triangle with base $6$ and height $4$, or a circle of "
+        "radius $3$. Which one?"
+    )
+    line = "the circle"
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="maths", picture="none", follow="pick"),
+        recent_messages=[
+            SimpleNamespace(role="assistant", content=last),
+            SimpleNamespace(role="user", content=line),
+        ],
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    text = await figure_turn.attach_figure(_state(ctx, "Reply."))
+    assert _FENCE in text
