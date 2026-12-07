@@ -181,6 +181,9 @@ class VerifiedMathBlock(VerifiedSolveBlock):
     # The value is an indefinite integral's antiderivative, its + C the constant of
     # integration: the one card a reply's own equal form may take (``math.card_form``).
     antiderivative: bool = False
+    # Its direct reply grades the student's own working (``math.tools.block.work``): the one
+    # direct reply a message stating their result may take (``math.tools.direct``).
+    grades_work: bool = False
 
 
 @dataclass(frozen=True)

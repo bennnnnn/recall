@@ -87,7 +87,8 @@ def test_a_card_no_option_of_is_right_says_so() -> None:
     line = verdict_line(AnsweredCard(_SLOPE, "a", Verdict(None)))
     assert line == (
         "Exercise 1: the app worked this question out and none of the card's options is "
-        "right, so the card's key, A (5.35 m/s²), is wrong."
+        "right, so the card's key, A (5.35 m/s²), is wrong; work the question out from its own "
+        "numbers and grade the answer against that value."
     )
 
 
@@ -168,8 +169,9 @@ def _lesson(card: PracticeCard) -> list[Any]:
 async def test_a_lesson_card_with_an_unchecked_key_is_judged_not_retried(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The pick 4.78 against a key of 5.35 the app never worked out: no "wrong, try again"
-    # beside a note saying to judge on the merits (review of #2783).
+    # The pick 4.78 against a key of 5.35 the app never worked out: no "wrong, try again" on
+    # the key alone; the card's note grades it, and the reply's own working may overrule the
+    # key (review of #2783 and #2903).
     monkeypatch.setattr(card_grading, "server_verdicts", _no_word)
     trace = begin_turn_trace("new")
     ctx = _turn("4.78", _card_read(["b"], follow="answer"), recent_messages=_lesson(_SLOPE))

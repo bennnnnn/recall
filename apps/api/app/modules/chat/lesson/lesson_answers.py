@@ -48,7 +48,7 @@ def answer_contract(
     """The prompt rule and the contract for a message that answers Lesson ``number``'s cards
     (``answered``, out of the last reply's ``cards``). ``checked``: the server confirms the
     key; one it cannot confirm is no grade to retry on, and the reply judges the answer on
-    its merits (a retry beside a note saying so contradicted it, review of #2783)."""
+    its card's note (``card_grading``; a retry beside a note saying so contradicted it, review of #2783)."""
     graded = _graded(*answered[0], cards) if len(answered) == 1 else None
     if graded is not None and not checked:
         return "read.lesson_judge", lesson_judge_contract(number, words=words, unchecked=True)
