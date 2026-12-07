@@ -1165,7 +1165,6 @@
   "upgrade.welcome_line": "जुड़ने के लिए धन्यवाद। अब ये सब आपका है।",
   "upgrade.welcome_trial": "आपका मुफ़्त ट्रायल शुरू हो गया है।",
   "upgrade.welcome_trial_renews": "आपका मुफ़्त ट्रायल शुरू हो गया है। {{plan}} {{date}} को रिन्यू होगा।",
-  "upgrade.welcome_start": "शुरू करें",
   "notifications.trial_ends_title": "आपका मुफ़्त ट्रायल 2 दिन में खत्म हो रहा है",
   "notifications.trial_ends_body": "अगर आपने रद्द नहीं किया है, तो इसके बाद Raylem Pro {{price}} पर रिन्यू होगा। रद्द करने के लिए App Store या Google Play की सदस्यताएँ खोलें।",
   "upgrade.see_all_benefits": "{{plan}} के सभी फ़ायदे देखें",

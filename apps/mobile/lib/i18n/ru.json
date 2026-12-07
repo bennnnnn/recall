@@ -1211,7 +1211,6 @@
   "upgrade.welcome_line": "Спасибо, что вы с нами. Вот что теперь доступно.",
   "upgrade.welcome_trial": "Пробный период начался.",
   "upgrade.welcome_trial_renews": "Пробный период начался. {{plan}} продлится {{date}}.",
-  "upgrade.welcome_start": "Начать",
   "notifications.trial_ends_title": "Пробный период закончится через 2 дня",
   "notifications.trial_ends_body": "Если вы не отменили подписку, Raylem Pro затем продлится за {{price}}. Чтобы отменить, откройте подписки в App Store или Google Play.",
   "upgrade.see_all_benefits": "Все преимущества {{plan}}",

@@ -34,7 +34,15 @@ async function purchaseHook(current: PlanId, synced: PlanId | null, account: str
   const onClose = jest.fn();
   const syncSubscription = jest.fn(async () => synced);
   const hook = await renderHook(() =>
-    usePlanPurchase({ token: "tok", account, current, pending: null, canRemind: false, syncSubscription, onClose, t }),
+    usePlanPurchase({
+      token: "tok",
+      user: account ? { id: account, plan: current } : null,
+      pending: null,
+      canRemind: false,
+      syncSubscription,
+      onClose,
+      t,
+    }),
   );
   return { ...hook, onClose };
 }

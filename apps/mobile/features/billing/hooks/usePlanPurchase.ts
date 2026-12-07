@@ -11,16 +11,15 @@ import {
 import { welcomeToPro } from "@/features/billing/model/proWelcome";
 import { canRemindTrialEnd, remindBeforeTrialEnds } from "@/features/billing/model/trialReminder";
 import type { Translate } from "@/lib/i18n/translate";
-import type { PlanId } from "@/lib/plan";
+import { type PlanId, planOf } from "@/lib/plan";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { reportFailure } from "@/lib/sentry";
 
 type Options = {
   token: string | null;
-  /** The signed-in account: the welcome to Pro is shown once for it. */
-  account: string | null;
-  /** The plan the server holds as the page shows it: only a Free account is welcomed to Pro. */
-  current: PlanId;
+  /** The signed-in account and the plan the server holds for it: only a Free account is
+   * welcomed to Pro, once (`proWelcome.ts`). */
+  user: { id: string; plan?: string | null } | null;
   /** A purchase the store holds for approval: none other is started meanwhile. */
   pending: unknown;
   /** The page promised the trial reminder (notifications can arrive): only then is it set. */
@@ -36,7 +35,9 @@ type Options = {
  * the server told to read the store once it took the payment. A trial bought here gets the
  * reminder the page promised, two days before the store says it ends.
  */
-export function usePlanPurchase({ token, account, current, pending, canRemind, syncSubscription, onClose, t }: Options) {
+export function usePlanPurchase({ token, user, pending, canRemind, syncSubscription, onClose, t }: Options) {
+  const account = user?.id ?? null;
+  const current = planOf(user);
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
   const [error, setError] = useState<string | null>(null);
 

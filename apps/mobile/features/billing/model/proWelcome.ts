@@ -60,6 +60,6 @@ export async function welcomeToPro(
   const file = welcomedFile(account);
   if ((await readPrefFile(file)) === "1") return;
   await writePrefFile(file, "1");
-  const renews = await trialEnd().catch(() => null);
+  const renews = await trialEnd();
   due.set({ account, trial: trial || renews != null, renews });
 }

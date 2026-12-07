@@ -65,7 +65,7 @@ it("knows a trial from the store when the purchase could not say (a restore)", a
 });
 
 it("names no date when the store gives none, and still says the trial is on", async () => {
-  mockStoreTrial.mockRejectedValue(new Error("store"));
+  mockStoreTrial.mockResolvedValue(null);
   const model = launch();
   await model.welcomeToPro("user-1", true);
   expect(model.proWelcomeDue()).toEqual({ account: "user-1", trial: true, renews: null });

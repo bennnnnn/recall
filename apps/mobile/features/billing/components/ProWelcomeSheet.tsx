@@ -28,7 +28,7 @@ export const AFTER_PLANS_CLOSE_MS = 600;
 const UNLOCKED = ["upgrade.benefit_chat", "chat.live_talk_a11y", "upgrade.benefit_more_images", "upgrade.benefit_searches"] as const;
 
 /** The line under the title: thanks, or that the free trial is on and when it renews. */
-export function welcomeLine(welcome: Pick<ProWelcome, "trial" | "renews">, t: Translate): string {
+function welcomeLine(welcome: Pick<ProWelcome, "trial" | "renews">, t: Translate): string {
   if (!welcome.trial) return t("upgrade.welcome_line");
   if (!welcome.renews) return t("upgrade.welcome_trial");
   return t("upgrade.welcome_trial_renews", {
@@ -77,7 +77,7 @@ export function ProWelcomeSheet() {
             </View>
           ))}
         </View>
-        <Button title={t("upgrade.welcome_start")} onPress={close} size="lg" testID="pro-welcome-start" />
+        <Button title={t("onboarding.get_started")} onPress={close} size="lg" testID="pro-welcome-start" />
       </View>
     </Sheet>
   );

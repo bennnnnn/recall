@@ -1188,7 +1188,6 @@
   "upgrade.welcome_line": "Merci de nous rejoindre. Voici ce qui est à vous maintenant.",
   "upgrade.welcome_trial": "Votre essai gratuit a commencé.",
   "upgrade.welcome_trial_renews": "Votre essai gratuit a commencé. {{plan}} se renouvelle le {{date}}.",
-  "upgrade.welcome_start": "Commencer",
   "notifications.trial_ends_title": "Votre essai gratuit se termine dans 2 jours",
   "notifications.trial_ends_body": "Sauf résiliation, Raylem Pro se renouvelle ensuite à {{price}}. Pour résilier, ouvrez vos abonnements App Store ou Google Play.",
   "upgrade.see_all_benefits": "Voir tous les avantages {{plan}}",

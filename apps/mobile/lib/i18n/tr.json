@@ -1165,7 +1165,6 @@
   "upgrade.welcome_line": "Katıldığın için teşekkürler. Artık bunlar senin.",
   "upgrade.welcome_trial": "Ücretsiz denemen başladı.",
   "upgrade.welcome_trial_renews": "Ücretsiz denemen başladı. {{plan}} {{date}} tarihinde yenilenir.",
-  "upgrade.welcome_start": "Başla",
   "notifications.trial_ends_title": "Ücretsiz denemen 2 gün sonra bitiyor",
   "notifications.trial_ends_body": "İptal etmediysen Raylem Pro sonra {{price}} ile yenilenir. İptal için App Store veya Google Play aboneliklerini aç.",
   "upgrade.see_all_benefits": "Tüm {{plan}} avantajlarını gör",
