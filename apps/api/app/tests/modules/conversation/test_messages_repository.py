@@ -82,6 +82,22 @@ async def test_set_feedback(fake_session):
 
 
 @pytest.mark.asyncio
+async def test_set_feedback_locks_the_row_it_reads(fake_session):
+    """Of the thumb's PATCH and the sheet's Submit at once, the second must read the rating
+    the first saved, or both count the dislike: the read takes the row's lock."""
+    from app.modules.conversation.messages_repository import set_feedback
+
+    mock_result = MagicMock()
+    mock_result.scalar_one_or_none.return_value = MagicMock(role="assistant", feedback=None)
+    fake_session.execute.return_value = mock_result
+
+    await set_feedback(fake_session, uuid4(), uuid4(), "down")
+
+    statement = fake_session.execute.await_args.args[0]
+    assert statement._for_update_arg is not None
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "saved, feedback, reasons, note, kept",
     [

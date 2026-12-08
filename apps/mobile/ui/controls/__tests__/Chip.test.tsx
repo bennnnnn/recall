@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 
 import { selection, tap } from "@/lib/haptics";
 import { lightTheme } from "@/lib/theme/colors";
+import { Radius } from "@/lib/theme/radius";
 import { Chip } from "../Chip";
 
 jest.mock("@/lib/haptics", () => ({ selection: jest.fn(), tap: jest.fn() }));
@@ -104,6 +105,9 @@ describe("Chip", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(view.getByText("Too long").props.numberOfLines).toBeUndefined();
     expect(view.getByText("All").props.numberOfLines).toBe(1);
+    // A wrapping chip is a rounded box; a pill stays a pill.
+    expect(on).toHaveStyle({ borderRadius: Radius.card });
+    expect(view.getByRole("radio", { name: "All" })).toHaveStyle({ borderRadius: Radius.full });
   });
 
   it("keeps a compact chip 44 tall with tighter sides", async () => {

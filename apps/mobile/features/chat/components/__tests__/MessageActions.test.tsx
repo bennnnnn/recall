@@ -1,5 +1,6 @@
 import { act, fireEvent, render, within } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
+import { Dimensions } from "react-native";
 
 import { AssistantActions, UserActions } from "@/features/chat/components/MessageActions";
 import type { RateReply } from "@/features/chat/model/replyFeedback";
@@ -109,6 +110,8 @@ describe("rating a reply", () => {
   });
 
   it("saves a thumbs down at once, then asks why", async () => {
+    // The reader's text size at 1 (jest's window says 2): the note's five lines are 24 pt.
+    jest.spyOn(Dimensions, "get").mockReturnValue({ width: 375, height: 812, scale: 3, fontScale: 1 });
     const rate = jest.fn(() => true);
     const view = await reply(null, rate);
     await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));

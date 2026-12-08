@@ -39,7 +39,8 @@ type Props = {
   compact?: boolean;
   /**
    * Words that run onto a second line rather than end in "…": a chip alone in a wrapping
-   * row, whose whole label must be read at large text (a dislike's reasons).
+   * row, whose whole label must be read at large text (a dislike's reasons). Its corners are
+   * a card's, so two lines make a rounded box, not an oval.
    */
   wrap?: boolean;
   testID?: string;
@@ -64,7 +65,7 @@ export function Chip({
   return (
     <Pressable
       onPress={press}
-      style={({ pressed }) => [s.chip, compact && s.compact, icon && s.withIcon, muted && !selected && s.muted, selected && s.on, pressed && s.pressed]}
+      style={({ pressed }) => [s.chip, compact && s.compact, wrap && s.wrap, icon && s.withIcon, muted && !selected && s.muted, selected && s.on, pressed && s.pressed]}
       accessibilityRole={accessibilityRole === "tab" ? tabRole() : accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={
@@ -97,6 +98,8 @@ function makeStyles(t: Theme) {
       borderColor: t.border,
     },
     compact: { paddingHorizontal: Space.sm },
+    // Two lines in a pill read as an oval: a wrapping chip is a rounded box (as ActionBanner).
+    wrap: { borderRadius: Radius.card },
     withIcon: { gap: Space.xxs, paddingLeft: Space.sm },
     muted: { backgroundColor: t.control, borderColor: t.control },
     on: { backgroundColor: t.primaryLight, borderColor: t.primary },

@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Computed,
@@ -118,18 +119,21 @@ class Message(Base):
         ),
         # At least one reason, each a code of ``MessageFeedbackReason`` (migration 0148).
         # Only with a thumbs down is the API's rule (``messages_repository.set_feedback``).
+        # Postgres only (array operators and casts): the tests that build this table in
+        # SQLite could not create it.
         CheckConstraint(
             "feedback_reasons IS NULL OR (cardinality(feedback_reasons) > 0 "
             "AND feedback_reasons <@ "
             "ARRAY['wrong', 'no_answer', 'too_long', 'unclear', 'unsafe']"
             "::varchar(16)[])",
             name="ck_messages_feedback_reasons",
-        ),
+        ).ddl_if(dialect="postgresql"),
         # The thumbs-down note: trimmed and blank-free by the API, at most 500 characters.
+        # Postgres only: SQLite has no char_length, and its insert would fail on the check.
         CheckConstraint(
             "feedback_note IS NULL OR char_length(feedback_note) BETWEEN 1 AND 500",
             name="ck_messages_feedback_note",
-        ),
+        ).ddl_if(dialect="postgresql"),
         CheckConstraint(
             "completion IS NULL OR completion IN ('interrupted', 'user_stop')",
             name="ck_messages_completion",
@@ -154,7 +158,10 @@ class Message(Base):
     feedback: Mapped[str | None] = mapped_column(String)  # 'up' | 'down' | None
     # Why a thumbs down: the ``MessageFeedbackReason`` codes picked, in the order given;
     # None when none were, and with any other rating.
-    feedback_reasons: Mapped[list[str] | None] = mapped_column(ARRAY(String(16)))
+    # (JSON in the tests that build this table in SQLite, which has no arrays.)
+    feedback_reasons: Mapped[list[str] | None] = mapped_column(
+        ARRAY(String(16)).with_variant(JSON(), "sqlite")
+    )
     # What the user wrote under the reasons, in their own words: never in analytics or logs.
     feedback_note: Mapped[str | None] = mapped_column(Text)
     # A reply that did not finish: 'user_stop' (Stop) or 'interrupted'; None when it did.

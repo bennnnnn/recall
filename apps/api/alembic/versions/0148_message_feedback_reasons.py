@@ -7,11 +7,9 @@ Revises: 0147_message_feedback_reason
 The reasons sheet after a thumbs down now takes more than one pick (owner, 2026-12-08), so
 the one ``feedback_reason`` code becomes an array of codes, NULL when there is none, and the
 "Something else" choice (``other``) gives way to a note the user writes, at most 500
-characters. 0147 was never released (the production database is created fresh at launch),
-so the old column goes in the same step, with no release reading both. A reason saved
-before this step is copied into the array, except ``other``, which names nothing now, and
-one left beside a rating that is no longer a thumbs down, which is no reason (the API only
-ever showed it with a down).
+characters. 0147 was never released (the production database is created fresh at launch)
+and development data is throwaway, so the old column goes in the same step with nothing
+copied from it, and no release reads both.
 
 The checks hold every reason to the codes of ``MessageFeedbackReason``, a set array to at
 least one and a note to 1 to 500 characters; "only with a thumbs down" stays the API's rule
@@ -54,11 +52,6 @@ def upgrade() -> None:
     op.execute(
         f"ALTER TABLE messages ADD CONSTRAINT {_NOTE_CHECK} CHECK (feedback_note IS NULL OR "
         "char_length(feedback_note) BETWEEN 1 AND 500) NOT VALID"
-    )
-    op.execute(
-        "UPDATE messages SET feedback_reasons = ARRAY[feedback_reason]::varchar(16)[] "
-        "WHERE feedback_reason IS NOT NULL AND feedback_reason <> 'other' "
-        "AND feedback = 'down'"
     )
     with op.get_context().autocommit_block():
         op.execute(f"ALTER TABLE messages VALIDATE CONSTRAINT {_CHECK}")
