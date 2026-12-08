@@ -43,3 +43,19 @@ it("is never due again for that account after a relaunch (a lapse and a second p
   await next.welcomeToPro("user-2");
   expect(next.proWelcomeDue()?.account).toBe("user-2");
 });
+
+it("lets the trial reminder ask at once with no welcome due, else once it closes", async () => {
+  const model = launch();
+  let settled = false;
+  await model.afterProWelcome().then(() => (settled = true));
+  expect(settled).toBe(true);
+
+  await model.welcomeToPro("user-1");
+  settled = false;
+  const after = model.afterProWelcome().then(() => (settled = true));
+  await Promise.resolve();
+  expect(settled).toBe(false);
+  model.dismissProWelcome();
+  await after;
+  expect(settled).toBe(true);
+});

@@ -169,7 +169,7 @@ describe("getPlanPackages", () => {
   beforeEach(() => jest.mocked(reportFailure).mockClear());
   const pkg = (identifier: string, price: number, introPrice: unknown = null) => ({
     identifier,
-    product: { priceString: "$" + price, price, identifier: `recall_${identifier}`, introPrice },
+    product: { priceString: "$" + price, price, currencyCode: "USD", identifier: `recall_${identifier}`, introPrice },
   });
   const FREE_3_DAYS = { price: 0, priceString: "$0.00", cycles: 1, period: "P3D", periodUnit: "DAY", periodNumberOfUnits: 3 };
 
@@ -181,7 +181,8 @@ describe("getPlanPackages", () => {
     });
     const { packages, unavailable } = await getPlanPackages();
     expect(unavailable).toBe(false);
-    expect(packages.monthly).toMatchObject({ plan: "pro", period: "monthly", priceString: "$7.99", price: 7.99 });
+    // The store's currency goes with the price: the page's per-week line is said in it.
+    expect(packages.monthly).toMatchObject({ plan: "pro", period: "monthly", priceString: "$7.99", price: 7.99, currencyCode: "USD" });
     expect(packages.yearly).toMatchObject({ plan: "pro", period: "yearly", priceString: "$59.99", price: 59.99 });
     expect(packages.monthly?.trial).toBeUndefined();
   });

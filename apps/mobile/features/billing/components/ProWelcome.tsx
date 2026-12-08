@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { AccessibilityInfo, AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Confetti, CONFETTI_MS } from "@/features/billing/components/Confetti";
 import { useAuthOptional } from "@/contexts/AuthContext";
+import { useAppActive } from "@/hooks/useAppActive";
+import { useScreenReader } from "@/hooks/useScreenReader";
 import { dismissProWelcome, proWelcomeDue, subscribeProWelcome } from "@/features/billing/model/proWelcome";
 import { planNameKey } from "@/lib/plan";
 import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
@@ -23,39 +25,6 @@ export const AFTER_PLANS_CLOSE_MS = 600;
 
 /** How long the thanks stays: about as long as the confetti falls. A tap closes it sooner. */
 export const PRO_WELCOME_MS = CONFETTI_MS + 400;
-
-function inFront(state: string | null | undefined): boolean {
-  return state !== "inactive" && state !== "background";
-}
-
-/** Whether the app is in front: an OS alert over it (the trial reminder's notification
- * permission, asked as the trial starts) makes it inactive. */
-function useAppActive(): boolean {
-  // "unknown" before the first report counts as in front.
-  const [active, setActive] = useState(inFront(AppState.currentState));
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (state) => setActive(inFront(state)));
-    return () => sub.remove();
-  }, []);
-  return active;
-}
-
-/** Whether a screen reader is on: the thanks then waits for a tap, never closing mid-sentence. */
-function useScreenReader(): boolean {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void AccessibilityInfo.isScreenReaderEnabled().then((enabled) => {
-      if (live) setOn(enabled);
-    });
-    const sub = AccessibilityInfo.addEventListener("screenReaderChanged", setOn);
-    return () => {
-      live = false;
-      sub.remove();
-    };
-  }, []);
-  return on;
-}
 
 /**
  * Mounted once in the root layout: "Thanks for going Pro!" with confetti, once the plans page
@@ -86,7 +55,8 @@ export function ProWelcome() {
     return () => clearTimeout(timer);
   }, [dueHere]);
   // Paused behind an OS alert: the full time again once the app is back in front.
-  const timed = open && active && !screenReader;
+  // A screen reader not yet known counts as on: the thanks waits for its answer.
+  const timed = open && active && screenReader === false;
   useEffect(() => {
     if (!timed) return;
     const timer = setTimeout(close, PRO_WELCOME_MS);

@@ -15,20 +15,39 @@ import { createValueStore } from "@/lib/listenerSet";
 import { prefFilePath, readPrefFile, safePrefUserId, writePrefFile } from "@/lib/storage/filePrefs";
 
 /** The welcome due: the account it is for. */
-export type ProWelcome = { account: string };
+type ProWelcomeDue = { account: string };
 
-const due = createValueStore<ProWelcome | null>(null);
+const due = createValueStore<ProWelcomeDue | null>(null);
 /** Accounts welcomed this session: a second call before the file is written does nothing. */
 const started = new Set<string>();
 
 export const subscribeProWelcome = due.subscribe;
 
-export function proWelcomeDue(): ProWelcome | null {
+export function proWelcomeDue(): ProWelcomeDue | null {
   return due.get();
 }
 
 export function dismissProWelcome(): void {
   due.set(null);
+}
+
+/**
+ * Settles once no welcome is due: at once when none is, else when it closes. The trial
+ * reminder's ask (the app's dialog, then the OS prompt) waits for it, so it never covers the
+ * thanks while the thanks times out behind it.
+ */
+export function afterProWelcome(): Promise<void> {
+  return new Promise((resolve) => {
+    if (due.get() == null) {
+      resolve();
+      return;
+    }
+    const stop = due.subscribe(() => {
+      if (due.get() != null) return;
+      stop();
+      resolve();
+    });
+  });
 }
 
 function welcomedFile(account: string): string | null {

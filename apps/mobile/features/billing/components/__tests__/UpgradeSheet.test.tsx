@@ -81,7 +81,8 @@ jest.mock("@/features/billing/model/trialReminder", () => ({
   trialAllowsReminder: (trial: { count: number; unit: string }) => trial.unit !== "day" || trial.count > 2,
 }));
 // The welcome to Pro has its own tests (usePlanPurchase, proWelcome, ProWelcome).
-jest.mock("@/features/billing/model/proWelcome", () => ({ welcomeToPro: jest.fn() }));
+// No thanks is showing here: the trial reminder asks at once.
+jest.mock("@/features/billing/model/proWelcome", () => ({ welcomeToPro: jest.fn(), afterProWelcome: async () => undefined }));
 jest.mock("@/features/billing/model/heldPurchase", () => ({
   heldPurchase: () => mockPending.value,
   subscribeHeldPurchase: (listener: () => void) => {

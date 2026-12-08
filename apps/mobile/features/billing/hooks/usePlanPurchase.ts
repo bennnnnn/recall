@@ -8,7 +8,7 @@ import {
   purchasePlanPackage,
   restorePurchases,
 } from "@/features/billing/model/purchases";
-import { welcomeToPro } from "@/features/billing/model/proWelcome";
+import { afterProWelcome, welcomeToPro } from "@/features/billing/model/proWelcome";
 import { canRemindTrialEnd, remindBeforeTrialEnds } from "@/features/billing/model/trialReminder";
 import type { Translate } from "@/lib/i18n/translate";
 import { type PlanId, planOf } from "@/lib/plan";
@@ -53,7 +53,7 @@ export function usePlanPurchase({ token, user, pending, canRemind, syncSubscript
       const synced = await syncSubscription();
       if (synced === bought) {
         onClose();
-        if (before === "free" && bought !== "free" && account) void welcomeToPro(account);
+        if (before === "free" && bought !== "free" && account) await welcomeToPro(account);
         return;
       }
       setError(t("upgrade.sync_pending"));
@@ -97,10 +97,13 @@ export function usePlanPurchase({ token, user, pending, canRemind, syncSubscript
     setBusy(null);
     // The page promised a reminder two days before the trial ends: set as the trial starts,
     // after the plan lands, so the notifications prompt it may show never holds the purchase
-    // up. The end is the store's own expiry for this trial, never this phone's clock.
+    // up, and after the thanks for going Pro has closed, so its ask never covers the thanks.
+    // The end is the store's own expiry for this trial, never this phone's clock.
     if (pkg.trial && canRemind) {
       const price = priceWithPeriod(pkg, t);
-      void currentStoreTrial().then((trial) => (trial ? remindBeforeTrialEnds(trial.ends, price) : false));
+      void afterProWelcome()
+        .then(currentStoreTrial)
+        .then((trial) => (trial ? remindBeforeTrialEnds(trial.ends, price) : false));
     }
   };
 

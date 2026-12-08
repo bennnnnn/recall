@@ -35,6 +35,7 @@ import { useSubscriptionActions } from "@/features/billing/hooks/useSubscription
 import { BILLING_PERIODS, type BillingPeriod, type PlanPackage } from "@/features/billing/model/purchases";
 import { heldPurchase, subscribeHeldPurchase } from "@/features/billing/model/heldPurchase";
 import { DEV_PREVIEW_OFFER } from "@/features/billing/model/devPreviewOffer";
+import { deviceLocaleTag } from "@/lib/i18n/deviceLanguage";
 import { trialAllowsReminder } from "@/features/billing/model/trialReminder";
 import { BrandAccent } from "@/lib/theme/accentRuntime";
 import { type PaidPlanId, planNameKey, planOf, upgradeTargets } from "@/lib/plan";
@@ -108,7 +109,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   const shown = plan ?? (current === "free" ? null : current);
   const rows = timelineRows(pkg?.priceString, period, trial, new Date(), t);
   const saving = yearlySaving(packages);
-  const perWeek = perWeekLine(pkg, i18n?.language ?? "en", t);
+  const perWeek = perWeekLine(pkg, deviceLocaleTag() ?? i18n?.language ?? "en", t);
   const trialPrice = trialPriceLine(pkg, t);
   const note = (text: string) => (
     <Text style={s.note} maxFontSizeMultiplier={PLANS_FONT_SCALE}>

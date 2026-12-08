@@ -8,8 +8,14 @@ import type { PlanId } from "@/lib/plan";
 // Free when the user tapped, once the server holds the plan the store sold.
 
 const mockWelcome = jest.fn();
+// The thanks for going Pro, still showing until the test closes it.
+let mockCloseWelcome: () => void = () => undefined;
 jest.mock("@/features/billing/model/proWelcome", () => ({
   welcomeToPro: (...args: unknown[]) => mockWelcome(...args),
+  afterProWelcome: () =>
+    new Promise<void>((resolve) => {
+      mockCloseWelcome = resolve;
+    }),
 }));
 const mockPurchase = jest.fn();
 const mockRestore = jest.fn();
@@ -17,11 +23,12 @@ jest.mock("@/features/billing/model/purchases", () => ({
   purchasePlanPackage: (...args: unknown[]) => mockPurchase(...args),
   restorePurchases: () => mockRestore(),
   isPurchaseCancelled: (error: { userCancelled?: boolean }) => error?.userCancelled === true,
-  currentStoreTrial: async () => null,
+  currentStoreTrial: async () => ({ ends: new Date(2026, 11, 10) }),
 }));
+const mockRemind = jest.fn();
 jest.mock("@/features/billing/model/trialReminder", () => ({
   canRemindTrialEnd: async () => false,
-  remindBeforeTrialEnds: jest.fn(),
+  remindBeforeTrialEnds: (...args: unknown[]) => mockRemind(...args),
 }));
 jest.mock("@/lib/productAnalytics", () => ({ trackProductEvent: jest.fn() }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
@@ -30,7 +37,7 @@ const t = (key: string) => key;
 const monthly = { plan: "pro", period: "monthly", priceString: "$7.99", price: 7.99, productId: "m", native: {} } as unknown as PlanPackage;
 const trialMonthly = { ...monthly, trial: { count: 3, unit: "day", priceString: "$0.00" } } as PlanPackage;
 
-async function purchaseHook(current: PlanId, synced: PlanId | null, account: string | null = "user-1") {
+async function purchaseHook(current: PlanId, synced: PlanId | null, account: string | null = "user-1", canRemind = false) {
   const onClose = jest.fn();
   const syncSubscription = jest.fn(async () => synced);
   const hook = await renderHook(() =>
@@ -38,7 +45,7 @@ async function purchaseHook(current: PlanId, synced: PlanId | null, account: str
       token: "tok",
       user: account ? { id: account, plan: current } : null,
       pending: null,
-      canRemind: false,
+      canRemind,
       syncSubscription,
       onClose,
       t,
@@ -105,4 +112,19 @@ it.each([
     else await result.current.subscribe(monthly);
   });
   expect(mockWelcome).not.toHaveBeenCalled();
+});
+
+it("asks for the trial reminder only once the thanks for going Pro has closed", async () => {
+  mockPurchase.mockResolvedValue("pro");
+  const { result } = await purchaseHook("free", "pro", "user-1", true);
+  await act(async () => {
+    await result.current.subscribe(trialMonthly);
+  });
+  expect(mockWelcome).toHaveBeenCalledWith("user-1");
+  // The thanks still shows: no dialog or OS prompt over it.
+  expect(mockRemind).not.toHaveBeenCalled();
+  await act(async () => {
+    mockCloseWelcome();
+  });
+  expect(mockRemind).toHaveBeenCalledWith(new Date(2026, 11, 10), "$7.99upgrade.per_month_suffix");
 });

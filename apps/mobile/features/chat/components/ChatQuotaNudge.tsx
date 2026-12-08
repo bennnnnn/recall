@@ -43,7 +43,14 @@ export function ChatQuotaNudge({
   return (
     <Animated.View style={[s.quotaNudge, { bottom: bottomOffset }, lift ? liftStyle : null]}>
       {onUpgrade ? (
-        <Pressable style={s.quotaNudgeBody} onPress={onUpgrade} accessibilityRole="button" accessibilityLabel={label}>
+        <Pressable
+          style={s.quotaNudgeBody}
+          onPress={onUpgrade}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          // "3 messages left" says what is left; the hint says what the tap does.
+          accessibilityHint={t("chat.quota_nudge_cta")}
+        >
           {body}
         </Pressable>
       ) : (

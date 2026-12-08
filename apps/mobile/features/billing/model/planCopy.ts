@@ -67,9 +67,11 @@ const WEEKS: Record<BillingPeriod, number> = { monthly: 4, yearly: 52 };
 const ISO_CURRENCY = /^[A-Z]{3}$/;
 
 /**
- * "$2.25 / week": the period's price spread over its weeks, in the store's currency and the
- * app's language. Said smaller than the price billed (App Review 3.1.2). None without the
- * store's currency code.
+ * "$2.25 / week": the period's price spread over its weeks, in the store's currency, written
+ * as the phone's locale writes it with the narrow symbol, as the store writes the price beside
+ * it (a Canadian store's "$11.99", not "CA$"; a US store under a Spanish app's "$8.99", not
+ * "US$"). Said smaller than the price billed (App Review 3.1.2). None without the store's
+ * currency code.
  */
 export function perWeekLine(
   pkg: { period: BillingPeriod; price: number; currencyCode?: string | null } | undefined,
@@ -79,7 +81,11 @@ export function perWeekLine(
   // Intl takes any well-formed ISO 4217 code; anything else is no line, never a wrong one.
   if (!pkg?.currencyCode || !ISO_CURRENCY.test(pkg.currencyCode) || !(pkg.price > 0)) return null;
   const weekly = pkg.price / WEEKS[pkg.period];
-  const price = numberFormat(locale, { style: "currency", currency: pkg.currencyCode }).format(weekly);
+  const price = numberFormat(locale, {
+    style: "currency",
+    currency: pkg.currencyCode,
+    currencyDisplay: "narrowSymbol",
+  }).format(weekly);
   return t("upgrade.price_per_week", { price });
 }
 
