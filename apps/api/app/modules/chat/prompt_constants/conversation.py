@@ -326,8 +326,13 @@ FOLLOW_NOTES = {
 # latest problem a reply in this chat worked", "Yes" after a unit conversion got an integral
 # from the memory's "Learning Integral" line (owner, 2026-12-07).
 PRACTISED_PROBLEM_NOTE = (
-    'The problem to make it like: "{problem}". Same skill and kind of question; never one '
-    "from memory or another chat."
+    'Make it like the problem this chat worked in reply to "{problem}", read with the '
+    "messages before it when it continues one: the same skill and kind of question, never "
+    "one from memory or another chat."
+)
+PRACTISED_CARD_NOTE = (
+    'Make it like the practice card this chat set last: "{problem}". The same skill and kind '
+    "of question, never one from memory or another chat."
 )
 
 # Beside a message the turn's read says asks to see what the conversation is about ("can u

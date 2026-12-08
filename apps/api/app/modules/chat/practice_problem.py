@@ -7,7 +7,7 @@ learner's "Yes" got "Find the area under the curve y = 3x² from x = 0 to x = 2"
 The Area Under a Curve": told to write a problem like "the latest problem a reply in this chat
 worked or set", the model took the memory's. The server knows which problem that is, so the
 practice note names it: the last practice card a reply set, else the message the last reply
-that worked a problem answered.
+that worked a problem answered, read with the messages before it when it continues one.
 """
 
 from __future__ import annotations
@@ -16,6 +16,10 @@ from collections.abc import Sequence
 from typing import Any
 
 from app.modules.chat.practice_offer_line import ends_on_practice_offer
+from app.modules.chat.prompt_constants.conversation import (
+    PRACTISED_CARD_NOTE,
+    PRACTISED_PROBLEM_NOTE,
+)
 from app.modules.chat.quiz_cards import QUIZ_LANG, practice_cards
 from app.services.stem.answer_fence import ANSWER_FENCE_LANGS
 from app.services.text.md_fence_scan import iter_fences
@@ -24,6 +28,8 @@ from app.services.text.md_fence_scan import iter_fences
 _PROBLEM_FENCES = frozenset({*ANSWER_FENCE_LANGS, "worked", QUIZ_LANG})
 # Long enough for a word problem; a pasted page is cut, its start names it.
 _MAX_CHARS = 600
+# A photo's or a file's line in a stored message ("[Image: /attachments/…/file]", "[File: …]").
+_MARKERS = ("[Image:", "[File")
 
 
 def _works_a_problem(text: str) -> bool:
@@ -38,25 +44,32 @@ def _text(row: Any) -> str:
 
 
 def _asked_before(rows: Sequence[Any], index: int) -> str | None:
-    """The user's message the reply at ``index`` answered; none for a photo alone (the
-    history shows the model what it held)."""
+    """The user's message the reply at ``index`` answered; none for one that carries a photo
+    or a file (stored as marker lines beside any caption; the history shows the model what
+    it held), so no path or page text goes into the note."""
     for row in reversed(rows[:index]):
         if getattr(row, "role", None) == "user":
             asked = _text(row)
-            return None if not asked or asked.startswith("[Image:") else asked[:_MAX_CHARS]
+            lines = (line.lstrip() for line in asked.splitlines())
+            if not asked or any(line.startswith(_MARKERS) for line in lines):
+                return None
+            return asked[:_MAX_CHARS]
     return None
 
 
-def practised_problem(recent: Sequence[Any]) -> str | None:
-    """The latest problem a reply in the window worked or set: the last practice card's
-    question, else the user's message that reply answered. None when no reply did."""
+def practised_problem_note(recent: Sequence[Any]) -> str | None:
+    """The note naming the latest problem a reply in the window worked or set: the last
+    practice card's question, else the message that reply answered, read with the messages
+    before it ("what about 30 m/s?" continues the ball thrown at 20). None when no reply
+    worked or set one, or its message holds a photo or a file."""
     rows = list(recent)
     for index in range(len(rows) - 1, -1, -1):
         reply = _text(rows[index])
         if getattr(rows[index], "role", None) != "assistant" or not _works_a_problem(reply):
             continue
         cards = practice_cards(reply)
-        if cards:
-            return cards[-1].question.strip()[:_MAX_CHARS] or None
-        return _asked_before(rows, index)
+        if cards and (question := cards[-1].question.strip()[:_MAX_CHARS]):
+            return PRACTISED_CARD_NOTE.format(problem=question)
+        asked = _asked_before(rows, index)
+        return PRACTISED_PROBLEM_NOTE.format(problem=asked) if asked else None
     return None

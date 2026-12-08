@@ -248,10 +248,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # search off is said with where it turns back on (WEB_SEARCH_OFF_HINT, IMAGE_SEARCH_OFF_HINT;
 # owner, 2026-12-06, review of #2905).
 # then a practice card is told the problem it is like, named by the server, never memory's
-# (PRACTISED_PROBLEM_NOTE; owner, 2026-12-07).
-_RULES = 273
-_RULE_GRAMS = 22148
-_RULE_GRAMS_SHA = "e34af165499153fa"
+# (PRACTISED_PROBLEM_NOTE, PRACTISED_CARD_NOTE; owner, 2026-12-07).
+_RULES = 274
+_RULE_GRAMS = 22174
+_RULE_GRAMS_SHA = "b866e7c7a494c2d9"
 
 
 def _rules() -> list[str]:
