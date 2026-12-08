@@ -88,6 +88,7 @@ from app.modules.chat.photo_asked import open_with_the_photo
 from app.modules.chat.play_turn import take_the_play_prompt
 from app.modules.chat.posed_answer import note_the_posed_key
 from app.modules.chat.practice_offer import practises
+from app.modules.chat.practice_problem import practised_problem_note
 from app.modules.chat.prompt.prompt_format import without_confirmation_hints
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_sections import with_problem_pictures
@@ -415,8 +416,7 @@ def _routed_by(
 def _level(
     ctx: StreamContext, read: TurnDecision, subject: str | None, effort: Effort
 ) -> bool | str:
-    """The thinking level: the effort routing follows, except where the turn's own state
-    decides."""
+    """The thinking level: the effort routing follows, except where the turn's own state decides."""
     if ctx.thinking == "escalate" or _worked(ctx):
         return ctx.thinking
     if active_lesson_step(ctx.recent_messages) is not None:
@@ -660,6 +660,8 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
     # an answer that does ask for one ("Italian" to "What cuisine?").
     if read.follow in _ANSWERS_THE_REPLY and (question := _answered_question(ctx, messages)):
         note = f'{note} Your question it answers: "{question}"'
+    if ctx.practising and (named := practised_problem_note(answered_window(ctx))):
+        note = f"{note} {named}"
     if read.follow != "accept":
         # The word rules' yes ("Carry out that offer now") is the read's to say: "pls" after
         # a reply that offered nothing asks for more, and the rule had it redo the last one.
@@ -668,8 +670,7 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
 
 
 def _not_in_play(ctx: StreamContext, follow: str | None) -> bool:
-    """A follow-up kind play leaves unsaid: what the last reply meant, or a change to its
-    draft."""
+    """A follow-up kind play leaves unsaid: what the last reply meant, or a change to its draft."""
     return follow == "explain" or (follow == "change" and _last_reply_draft(ctx) is not None)
 
 
