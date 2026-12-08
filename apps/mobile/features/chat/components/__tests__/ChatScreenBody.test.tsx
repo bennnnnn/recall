@@ -1,7 +1,7 @@
 import type { SharedValue } from "react-native-reanimated";
-import React from "react";
+import React, { useMemo } from "react";
 import { Text } from "react-native";
-import { render } from "@testing-library/react-native";
+import { act, render } from "@testing-library/react-native";
 
 import { DrawerProvider } from "@/contexts/DrawerContext";
 
@@ -9,6 +9,8 @@ import {
   ChatScreenBody,
   type ChatScreenBodyProps,
 } from "@/features/chat/components/ChatScreenBody";
+import { useChatLayoutMetrics } from "@/features/chat/hooks/useChatLayoutMetrics";
+import { CHAT_FLOAT_GAP } from "@/features/chat/model/composerLogic";
 import type { Message } from "@/lib/api";
 import { lightTheme } from "@/lib/theme/colors";
 
@@ -19,6 +21,8 @@ const mockChatComposer = jest.fn();
 const mockAttachmentSourceSheet = jest.fn();
 const mockScrollFab = jest.fn();
 const mockActionBanner = jest.fn();
+const mockQuotaNudge = jest.fn();
+const mockInlineError = jest.fn();
 
 // Memoized like the real list, so a test sees when the body hands it new props.
 jest.mock("@/features/chat/components/ChatMessageList", () => {
@@ -82,8 +86,18 @@ jest.mock("@/features/scanner/components/MathEquationScanner", () => ({
 }));
 jest.mock("@/features/billing/components/UpgradeSheet", () => ({ UpgradeSheet: () => null }));
 jest.mock("@/features/chat/components/HomeFoot", () => ({ HomeFoot: () => null }));
-jest.mock("@/features/chat/components/ChatInlineError", () => ({ ChatInlineError: () => null }));
-jest.mock("@/features/chat/components/ChatQuotaNudge", () => ({ ChatQuotaNudge: () => null }));
+jest.mock("@/features/chat/components/ChatInlineError", () => ({
+  ChatInlineError: (props: unknown) => {
+    mockInlineError(props);
+    return null;
+  },
+}));
+jest.mock("@/features/chat/components/ChatQuotaNudge", () => ({
+  ChatQuotaNudge: (props: unknown) => {
+    mockQuotaNudge(props);
+    return null;
+  },
+}));
 jest.mock("@/features/chat/components/ChatScrollFab", () => ({
   ChatScrollFab: (props: unknown) => {
     mockScrollFab(props);
@@ -377,5 +391,92 @@ describe("ChatScreenBody", () => {
       </DrawerProvider>,
     );
     expect(onCloseMathScanner).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** A banner's layout pass: the height its onLayout reports. */
+async function layOut(mock: jest.Mock, height: number) {
+  const props = mock.mock.calls.at(-1)?.[0] as { onHeightChange: (height: number) => void };
+  await act(async () => props.onHeightChange(height));
+}
+
+/** The screen's own layout hook feeding the body, as ChatScreen wires it. */
+function LaidOutChat({ nudge }: { nudge: boolean }) {
+  const metrics = useChatLayoutMetrics({
+    insetsTop: 62, insetsBottom: 34, windowHeight: 956, fontScale: 1, keyboardHeight: 0, composerHeight: 64,
+    attachmentExtra: 0, messagesLength: 1, streaming: false, lastMessageId: "message-1",
+  });
+  const layout = useMemo(() => ({
+    ...baseProps.layout,
+    headerInset: metrics.headerInset,
+    restingComposerClearance: metrics.restingComposerClearance,
+    restingListBottomPad: metrics.restingListBottomPad,
+    emptyHeight: metrics.emptyHeight,
+    onBannerExtraChange: metrics.onBannerExtraChange,
+  }), [metrics]);
+  return <ChatScreenBody {...baseProps} layout={layout} chrome={{ ...baseProps.chrome, quotaNudgeVisible: nudge }} />;
+}
+
+// The quota nudge over the composer covered the newest reply's Copy, Listen, rating and
+// Regenerate, and the home's last-chat card (iPhone 17 Pro Max Simulator, 2026-12-08).
+describe("ChatScreenBody: the banner over the composer", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it("reports the showing banner's height to the layout, and 0 once it hides", async () => {
+    const onBannerExtraChange = jest.fn();
+    const layout = { ...baseProps.layout, onBannerExtraChange };
+    const nudge = { ...baseProps.chrome, quotaNudgeVisible: true };
+    const view = await render(<ChatScreenBody {...baseProps} layout={layout} chrome={nudge} />);
+    expect(onBannerExtraChange).toHaveBeenLastCalledWith(0);
+
+    await layOut(mockQuotaNudge, 43.4);
+    expect(onBannerExtraChange).toHaveBeenLastCalledWith(44 + CHAT_FLOAT_GAP);
+    // The same height again, rounded, is no new report.
+    const reports = onBannerExtraChange.mock.calls.length;
+    await layOut(mockQuotaNudge, 43.8);
+    expect(onBannerExtraChange).toHaveBeenCalledTimes(reports);
+
+    await view.rerender(<ChatScreenBody {...baseProps} layout={layout} chrome={baseProps.chrome} />);
+    expect(onBannerExtraChange).toHaveBeenLastCalledWith(0);
+
+    // An error takes the same place, measured on its own.
+    const error = { kind: "generic", message: "Something went wrong" } as never;
+    await view.rerender(<ChatScreenBody {...baseProps} layout={layout} chrome={{ ...nudge, chatError: error }} />);
+    await layOut(mockInlineError, 60);
+    expect(onBannerExtraChange).toHaveBeenLastCalledWith(60 + CHAT_FLOAT_GAP);
+
+    // The error goes: the nudge is back, and the error's height is not lent to it.
+    await view.rerender(<ChatScreenBody {...baseProps} layout={layout} chrome={nudge} />);
+    expect(onBannerExtraChange).toHaveBeenLastCalledWith(0);
+  });
+
+  it("lifts jump to latest above the banner, never onto it", async () => {
+    const chrome = { ...baseProps.chrome, showScrollToBottom: true, quotaNudgeVisible: true };
+    await render(<ChatScreenBody {...baseProps} chrome={chrome} />);
+    expect(mockScrollFab).toHaveBeenLastCalledWith(expect.objectContaining({ bottomOffset: 104 }));
+
+    await layOut(mockQuotaNudge, 44);
+    const nudgeBottom = mockQuotaNudge.mock.calls.at(-1)?.[0].bottomOffset;
+    expect(nudgeBottom).toBe(104);
+    expect(mockScrollFab).toHaveBeenLastCalledWith(
+      expect.objectContaining({ bottomOffset: nudgeBottom + 44 + CHAT_FLOAT_GAP }),
+    );
+  });
+
+  it("keeps the newest row and the home's foot clear of the banner's top", async () => {
+    const view = await render(<LaidOutChat nudge />);
+    await layOut(mockQuotaNudge, 44);
+
+    const bannerTop = mockQuotaNudge.mock.calls.at(-1)?.[0].bottomOffset + 44;
+    const list = mockChatMessageList.mock.calls.at(-1)?.[0];
+    expect(list.listBottomPad).toBeGreaterThanOrEqual(bannerTop);
+    expect(list.headerInset + list.emptyHeight).toBeLessThanOrEqual(956 - bannerTop);
+
+    await view.rerender(<LaidOutChat nudge={false} />);
+    const resting = mockChatMessageList.mock.calls.at(-1)?.[0];
+    expect(resting.listBottomPad).toBe(list.listBottomPad - 44 - CHAT_FLOAT_GAP);
+    expect(resting.emptyHeight).toBe(list.emptyHeight + 44 + CHAT_FLOAT_GAP);
   });
 });

@@ -1,4 +1,4 @@
-import { memo, ReactElement, RefObject, useEffect, useMemo } from "react";
+import { memo, ReactElement, RefObject, useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { FlashListRef, ListRenderItemInfo } from "@shopify/flash-list";
 import { type SharedValue } from "react-native-reanimated";
@@ -18,7 +18,7 @@ import {
   ReadAloudPlayer,
   useReadAloudShowing,
 } from "@/features/speech/components/ReadAloudPlayer";
-import { composerShowsStop } from "@/features/chat/model/composerLogic";
+import { CHAT_FLOAT_GAP, chatBannerClearance, composerShowsStop } from "@/features/chat/model/composerLogic";
 import type { ChatListScroll } from "@/features/chat/hooks/useChatScroll";
 import { UpgradeSheet, type UpgradeSource } from "@/features/billing/components/UpgradeSheet";
 import { StreamingDraftProvider } from "@/features/chat/context/StreamingDraftContext";
@@ -46,6 +46,11 @@ export interface ChatScreenLayoutProps {
   /** How far the keyboard lifts the composer, frame by frame on the UI thread. */
   keyboardLift: SharedValue<number>;
   emptyHeight: number;
+  /**
+   * How much of the list the banner over the composer (the quota nudge or an error) covers,
+   * once it is laid out; 0 when none shows. The layout reserves it under the newest row.
+   */
+  onBannerExtraChange?: (extra: number) => void;
 }
 
 export interface ChatScreenListProps {
@@ -261,7 +266,7 @@ const coverStyles = StyleSheet.create({ fill: { flex: 1 } });
  * composer, so while it shows, the rest rides above it.
  */
 function useComposerClearance(resting: number): number {
-  return resting + (useReadAloudShowing() ? READ_ALOUD_PLAYER_HEIGHT + 8 : 0);
+  return resting + (useReadAloudShowing() ? READ_ALOUD_PLAYER_HEIGHT + CHAT_FLOAT_GAP : 0);
 }
 
 type ChatChromeProps = {
@@ -272,6 +277,26 @@ type ChatChromeProps = {
   quotaUpgradeLabel: string;
 };
 
+type BannerKind = "nudge" | "error";
+type BannerMeasure = { kind: BannerKind | null; height: number };
+
+function measured(previous: BannerMeasure, kind: BannerKind, layoutHeight: number): BannerMeasure {
+  const height = Math.ceil(layoutHeight);
+  return previous.kind === kind && previous.height === height ? previous : { kind, height };
+}
+
+/**
+ * The height of the banner showing over the composer, 0 while none does. Each banner's
+ * measure is kept under its kind, so one that hides never lends its height to the next.
+ */
+function useBannerHeight(showing: BannerKind | null) {
+  const [measure, setMeasure] = useState<BannerMeasure>({ kind: null, height: 0 });
+  const onNudgeHeight = useCallback((height: number) => setMeasure((p) => measured(p, "nudge", height)), []);
+  const onErrorHeight = useCallback((height: number) => setMeasure((p) => measured(p, "error", height)), []);
+  const height = showing !== null && measure.kind === showing ? measure.height : 0;
+  return { height, onNudgeHeight, onErrorHeight };
+}
+
 /** What floats over the chat: read-aloud, jump to latest, the quota nudge, an error. */
 const ChatChrome = memo(function ChatChrome({
   layout,
@@ -280,40 +305,51 @@ const ChatChrome = memo(function ChatChrome({
   onStop,
   quotaUpgradeLabel,
 }: ChatChromeProps) {
-  const { styles, theme, restingComposerClearance, keyboardLift } = layout;
+  const { styles, theme, restingComposerClearance, keyboardLift, onBannerExtraChange } = layout;
   const composerClearance = useComposerClearance(restingComposerClearance);
+  const nudgeShows = chrome.quotaNudgeVisible && !chrome.chatError;
+  const banner = useBannerHeight(chrome.chatError ? "error" : nudgeShows ? "nudge" : null);
+  // The banner rides above the read-aloud player while it shows: the list clears both.
+  const bannerExtra = chatBannerClearance(banner.height, composerClearance - restingComposerClearance);
+  useEffect(() => {
+    onBannerExtraChange?.(bannerExtra);
+  }, [bannerExtra, onBannerExtraChange]);
+  const bannerOffset = composerClearance + CHAT_FLOAT_GAP;
+  // Jump to latest sits above the banner, never on it.
+  const fabOffset = bannerOffset + (banner.height > 0 ? banner.height + CHAT_FLOAT_GAP : 0);
 
   return (
     <>
       <ReadAloudPlayer
         visible={!drawerOpen}
-        bottomOffset={restingComposerClearance + 8}
+        bottomOffset={restingComposerClearance + CHAT_FLOAT_GAP}
         lift={keyboardLift}
       />
 
       <ChatScrollFab
         visible={!drawerOpen && chrome.showScrollToBottom}
-        bottomOffset={composerClearance + 8}
+        bottomOffset={fabOffset}
         lift={keyboardLift}
         scrollAwayCount={chrome.scrollAwayCount}
         onPress={chrome.onScrollToLatest}
       />
 
-      {chrome.quotaNudgeVisible && !chrome.chatError ? (
+      {nudgeShows ? (
         <ChatQuotaNudge
           styles={styles}
           theme={theme}
-          bottomOffset={composerClearance + 8}
+          bottomOffset={bannerOffset}
           lift={keyboardLift}
           label={chrome.quotaLabel}
           onUpgrade={chrome.onQuotaUpgrade}
           onDismiss={chrome.onQuotaDismiss}
+          onHeightChange={banner.onNudgeHeight}
         />
       ) : null}
 
       <ChatInlineError
         error={chrome.chatError}
-        bottom={composerClearance + 8}
+        bottom={bannerOffset}
         lift={keyboardLift}
         upgradeLabel={!chrome.isPaid ? quotaUpgradeLabel : undefined}
         onUpgrade={!chrome.isPaid ? chrome.onUpgrade : undefined}
@@ -321,6 +357,7 @@ const ChatChrome = memo(function ChatChrome({
         onRetry={chrome.onRetryChatError}
         onChangeModel={chrome.onChangeModel}
         onDismiss={chrome.onDismissChatError}
+        onHeightChange={banner.onErrorHeight}
       />
     </>
   );

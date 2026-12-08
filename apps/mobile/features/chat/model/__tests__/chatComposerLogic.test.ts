@@ -1,5 +1,7 @@
 import {
   CHAT_ACTION_ROW_HEIGHT,
+  CHAT_FLOAT_GAP,
+  chatBannerClearance,
   COMPOSER_CONTROL_SIZE,
   COMPOSER_INPUT_LINE_HEIGHT,
   COMPOSER_INPUT_MAX_HEIGHT,
@@ -290,6 +292,43 @@ describe("chatComposerLogic", () => {
     });
     expect(scaledHeader.headerMinimumHeight).toBeGreaterThan(96);
     expect(scaledHeader.headerInset).toBe(scaledHeader.headerMinimumHeight);
+  });
+
+  // The quota nudge or an error over the composer covered the newest reply's actions and the
+  // home's last-chat card (iPhone 17 Pro Max Simulator, 2026-12-08): the list reserves it.
+  it("computeChatLayoutMetrics reserves a banner over the composer under the list and off the home", () => {
+    const options = {
+      insetsTop: 44,
+      insetsBottom: 20,
+      windowHeight: 800,
+      keyboardHeight: 0,
+      composerHeight: 100,
+      attachmentExtra: 0,
+      messagesLength: 2,
+      streaming: false,
+      lastMessageId: "msg-1",
+    };
+    const plain = computeChatLayoutMetrics(options);
+    const banner = computeChatLayoutMetrics({ ...options, bannerExtra: 52 });
+    expect(banner.listBottomPad).toBe(plain.listBottomPad + 52);
+    expect(banner.restingListBottomPad).toBe(plain.restingListBottomPad + 52);
+    expect(banner.emptyHeight).toBe(plain.emptyHeight - 52);
+    // The banner floats above the composer: the composer and its chrome do not move.
+    expect(banner.restingComposerClearance).toBe(plain.restingComposerClearance);
+    expect(banner.composerClearance).toBe(plain.composerClearance);
+
+    const inFlight = computeChatLayoutMetrics({ ...options, lastMessageId: "streaming", bannerExtra: 52 });
+    expect(inFlight.listBottomPad).toBe(plain.listBottomPad + CHAT_ACTION_ROW_HEIGHT + 52);
+    expect(computeChatLayoutMetrics({ ...options, bannerExtra: 0 })).toEqual(plain);
+  });
+
+  it.each([
+    ["no banner", 0, 0, 0],
+    ["a banner", 43.2, 0, 44 + CHAT_FLOAT_GAP],
+    ["a banner over the read-aloud player", 44, 48, 44 + CHAT_FLOAT_GAP + 48],
+    ["no banner with the player up", 0, 48, 0],
+  ])("chatBannerClearance with %s", (_case, height, lift, expected) => {
+    expect(chatBannerClearance(height, lift)).toBe(expected);
   });
 
   it.each([

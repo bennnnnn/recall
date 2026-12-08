@@ -35,8 +35,13 @@ export function useChatLayoutMetrics(options: Options) {
     },
     [minimumHeaderHeight],
   );
+  // The banner over the composer, reported by the chat's chrome once it is laid out (0 when none shows).
+  const [bannerExtra, setBannerExtra] = useState(0);
+  const onBannerExtraChange = useCallback((extra: number) => {
+    setBannerExtra(Math.max(0, Math.ceil(extra)));
+  }, []);
   const metrics = useMemo(
-    () => computeChatLayoutMetrics({ ...options, measuredHeaderHeight }),
+    () => computeChatLayoutMetrics({ ...options, measuredHeaderHeight, bannerExtra }),
     [
       options.insetsTop,
       options.insetsBottom,
@@ -50,10 +55,11 @@ export function useChatLayoutMetrics(options: Options) {
       options.streaming,
       options.lastMessageId,
       measuredHeaderHeight,
+      bannerExtra,
     ],
   );
   return useMemo(
-    () => ({ ...metrics, onHeaderHeightChange }),
-    [metrics, onHeaderHeightChange],
+    () => ({ ...metrics, onHeaderHeightChange, onBannerExtraChange }),
+    [metrics, onHeaderHeightChange, onBannerExtraChange],
   );
 }

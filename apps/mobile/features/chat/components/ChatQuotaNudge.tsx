@@ -20,6 +20,8 @@ type Props = {
   onUpgrade?: () => void;
   /** None while the day's messages are used up: the banner then stays, to say why Send is off. */
   onDismiss?: () => void;
+  /** Its laid-out height: the chat keeps its newest row and the jump button clear of it. */
+  onHeightChange?: (height: number) => void;
 };
 
 export function ChatQuotaNudge({
@@ -30,6 +32,7 @@ export function ChatQuotaNudge({
   label,
   onUpgrade,
   onDismiss,
+  onHeightChange,
 }: Props) {
   const { t } = useTranslation();
   const liftStyle = useBottomLiftStyle(lift);
@@ -41,7 +44,11 @@ export function ChatQuotaNudge({
   );
 
   return (
-    <Animated.View style={[s.quotaNudge, { bottom: bottomOffset }, lift ? liftStyle : null]}>
+    <Animated.View
+      style={[s.quotaNudge, { bottom: bottomOffset }, lift ? liftStyle : null]}
+      onLayout={onHeightChange ? (event) => onHeightChange(event.nativeEvent.layout.height) : undefined}
+      testID="chat-quota-nudge"
+    >
       {onUpgrade ? (
         <Pressable
           style={s.quotaNudgeBody}
