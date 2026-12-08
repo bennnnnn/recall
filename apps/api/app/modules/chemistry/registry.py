@@ -59,6 +59,7 @@ from app.modules.chemistry.extractors.spectroscopy import (
     _extract_spectrum,
 )
 from app.modules.chemistry.extractors.stoichiometry import (
+    extract_excess_left,
     extract_mass_chain,
     extract_reaction_yield,
 )
@@ -105,6 +106,8 @@ CHEMISTRY_EXTRACTORS: tuple[Extractor, ...] = (
     _extract_combustion,
     _extract_hydrate,
     _extract_empirical,
+    # What is left of a reactant, before the chain that asks what forms.
+    extract_excess_left,
     extract_mass_chain,
     extract_reaction_yield,
     # A reaction told in words ("how much water if I burn 4 g of H2") is read as its equation.

@@ -253,8 +253,11 @@ def names_compound(text: str) -> bool:
 
 
 _BALANCE_CUE = re.compile(r"\b(?:bal+[ae]nce[ds]?|coefficient)\b", re.IGNORECASE)
+# Beside a written reaction, what is left of a reactant asks chemistry too ("how much H2 is
+# left over", "what mass of N2 remains").
 _EQUATION_WORDS = re.compile(
-    r"\b(?:moles?|grams?|limiting|yield)\b|(?<![A-Za-z0-9])(?:Kc|Qc)(?![A-Za-z])",
+    r"\b(?:moles?|grams?|limiting|yield|excess|left\s*over|leftover|remain(?:s|ing)?|unreacted)\b"
+    r"|(?<![A-Za-z0-9])(?:Kc|Qc)(?![A-Za-z])",
     re.IGNORECASE,
 )
 

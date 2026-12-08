@@ -7,13 +7,15 @@ from functools import lru_cache
 
 from app.modules.chemistry.extractors.parsing import (
     _N,
+    LEFT_OVER,
     AskedQuantity,
     _equation,
     _target,
     asked_quantity,
+    stated_amounts,
 )
 from app.modules.chemistry.formula import parse_formula
-from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, FORMULA_END
+from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
 from app.modules.chemistry.quantity import to_atm, to_kelvin, to_liters
 from app.modules.chemistry.schemas import ChemistryIntent
 
@@ -185,14 +187,7 @@ def _chain(
 
 
 def _gram_amounts(text: str) -> dict[str, float]:
-    return {
-        match.group(2): float(match.group(1))
-        for match in re.finditer(
-            rf"({_N})\s*g(?:rams?)?(?:\s+of)?\s+({CHEMICAL_FORMULA}){FORMULA_END}",
-            text,
-            re.IGNORECASE,
-        )
-    }
+    return stated_amounts(text, "g")
 
 
 def _limiting_from_masses(
@@ -261,3 +256,82 @@ def extract_reaction_yield(text: str) -> ChemistryIntent | None:
         species={known: grams[known]},
         params={"actual": grams[product]},
     )
+
+
+# A sentence ends at ".", "?" or "!" before a space: never at a decimal point ("9.0 g").
+_SENTENCE_END = re.compile(r"(?<=[.?!])\s+")
+
+
+def extract_excess_left(text: str) -> ChemistryIntent | None:
+    """What is left of one named reactant, every reactant's amount stated.
+
+    "For N2 + 3H2 -> 2NH3, you start with 42.0 g of N2 and 9.0 g of H2 and produce 20.0 g of
+    NH3. How much H2 is left over?" The limiting reagent decides what reacts; the rest of the
+    reactant asked is left, none of the limiting one. A product's stated mass (an actual
+    yield) is not needed. The answer is in grams or moles, as asked; "how much" asks in the
+    unit the amounts are given in.
+    """
+    from app.modules.chemistry.equations import balance_equation
+
+    equation = _equation(text)
+    if equation is None or not LEFT_OVER.search(text):
+        return None
+    balanced = balance_equation(equation)
+    if not balanced.balanced:
+        return None
+    asked = _left_ask(EQUATION_RE.sub(" ", text), frozenset(balanced.reactants))
+    if asked is None:
+        return None
+    reactant, find = asked
+    for known in ("g", "mol"):
+        amounts = stated_amounts(text, known)
+        reactants = {name: value for name, value in amounts.items() if name in balanced.reactants}
+        if set(reactants) != set(balanced.reactants):
+            continue
+        # Any other amount is a product's (the actual yield) or another unit's: not needed,
+        # but a substance the equation lacks, or a reactant weighed twice over, declines.
+        others = set(amounts) - set(reactants)
+        other_unit = "mol" if known == "g" else "g"
+        if not others <= set(balanced.products) or set(stated_amounts(text, other_unit)) & set(
+            balanced.reactants
+        ):
+            return None
+        return ChemistryIntent(
+            kind="stoichiometry",
+            chemistry_op="excess_left",
+            equation=equation,
+            target=reactant,
+            species=reactants,
+            units={"known": known, "find": find or known},
+        )
+    return None
+
+
+def _left_ask(text: str, reactants: frozenset[str]) -> tuple[str, str | None] | None:
+    """The reactant whose leftover the one question asks, and the unit asked (None: the unit
+    the amounts are given in), from the question with its equation taken out. None when no
+    sentence asks it, or another sentence asks something else."""
+    found: list[tuple[str, str | None]] = []
+    asking = 0
+    for sentence in _SENTENCE_END.split(text):
+        amount = _amount_ask(sentence)
+        if amount is None and not _HOW_MUCH.search(sentence):
+            continue
+        asking += 1
+        if not LEFT_OVER.search(sentence):
+            continue
+        if amount is not None and amount.species is not None:
+            # "How much H2 is left over", never a product asked ("how much NH3 forms").
+            named = [amount.species] if amount.species in reactants else []
+        else:
+            # "What mass of excess N2 remains", "how much of the H2 is left".
+            named = [name for name in reactants if _names(sentence, name)]
+        unit = None if amount is None else amount.unit
+        if len(named) != 1 or unit not in (None, "g", "mol"):
+            return None
+        found.append((named[0], unit))
+    return found[0] if len(found) == 1 and asking == 1 else None
+
+
+def _names(text: str, formula: str) -> bool:
+    return re.search(rf"(?<![A-Za-z0-9]){re.escape(formula)}(?![A-Za-z0-9])", text) is not None

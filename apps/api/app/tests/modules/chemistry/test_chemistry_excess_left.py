@@ -1,0 +1,140 @@
+# ruff: noqa: RUF002, RUF003 -- the working writes a minus and a multiplication sign.
+"""What is left of a named reactant when every reactant's amount is stated (``excess_left``).
+
+Every value worked by hand with the element table's masses (N2 28.014, H2 2.016, O2 31.998
+g/mol). Live (2026-12-07): "For N₂ + 3H₂ → 2NH₃, you start with 42.0 g of N₂ and 9.0 g of H₂
+and produce 20.0 g of NH₃. How much H₂ is left over?" had no reading, so a practice card
+keyed 2.82 g stood. H₂ is the limiting reagent: 4.464 mol / 3 = 1.488 reaction units against
+N₂'s 1.499, so none of it is left, and (1.4993 − 1.4881) mol × 28.014 g/mol = 0.31 g of N₂ is.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.modules.chemistry.extract import extract_chemistry_intent
+from app.modules.chemistry.solvers import solve_chemistry
+from app.services.solving import SolveServiceError
+
+_AMMONIA = "For N₂ + 3H₂ → 2NH₃, you start with 42.0 g of N₂ and 9.0 g of H₂."
+_WATER = "2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2 react."
+
+
+def _answer(question: str) -> tuple[str, str]:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None, question
+    return intent.chemistry_op, solve_chemistry(intent).answer
+
+
+def _operation(question: str) -> str | None:
+    """The operation that answers ``question``, or None when none does."""
+    intent = extract_chemistry_intent(question)
+    if intent is None:
+        return None
+    try:
+        solve_chemistry(intent)
+    except SolveServiceError:
+        return None
+    return intent.chemistry_op
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        # The live card's question: the product's stated mass (an actual yield) is not needed.
+        (
+            "For N₂ + 3H₂ → 2NH₃, you start with 42.0 g of N₂ and 9.0 g of H₂ and produce "
+            "20.0 g of NH₃. How much H₂ is left over?",
+            "Limiting reagent = H2; m(H2 left) = 0 g",
+        ),
+        # The limiting reagent asked in moles: none left either.
+        (f"{_AMMONIA} How many moles of H₂ remain?", "Limiting reagent = H2; n(H2 left) = 0 mol"),
+        # The excess reactant: 0.011155 mol × 28.014 g/mol = 0.3125 g.
+        (f"{_AMMONIA} What mass of N₂ remains?", "Limiting reagent = H2; m(N2 left) = 0.31 g"),
+        (f"{_AMMONIA} How much N₂ is left over?", "Limiting reagent = H2; m(N2 left) = 0.31 g"),
+        (
+            f"{_AMMONIA} How many moles of N₂ are left?",
+            "Limiting reagent = H2; n(N2 left) = 0.011 mol",
+        ),
+        # (1.2501 − 0.99206) mol × 31.998 g/mol = 8.256 g, to the two figures of 4.0 g.
+        (
+            f"{_WATER} Find the mass of excess O2 remaining.",
+            "Limiting reagent = H2; m(O2 left) = 8.3 g",
+        ),
+        (f"{_WATER} How much of the O2 is left over?", "Limiting reagent = H2; m(O2 left) = 8.3 g"),
+        (
+            f"{_WATER} How many grams of O2 are in excess?",
+            "Limiting reagent = H2; m(O2 left) = 8.3 g",
+        ),
+        # Amounts in moles: 3.0 − 2.0 / 2 = 2.0 mol of O2, 63.996 g.
+        (
+            "2H2 + O2 -> 2H2O. 2.0 mol H2 and 3.0 mol O2 react. How many moles of O2 are left over?",
+            "Limiting reagent = H2; n(O2 left) = 2.0 mol",
+        ),
+        (
+            "2H2 + O2 -> 2H2O. 2.0 mol H2 and 3.0 mol O2 react. How many grams of O2 remain?",
+            "Limiting reagent = H2; m(O2 left) = 64 g",
+        ),
+        # A tie: both run out together, so neither is left.
+        (
+            "H2 + Cl2 -> 2HCl. 1.0 mol H2 and 1.0 mol Cl2 react. How many moles of Cl2 remain?",
+            "Limiting reagent = H2 and Cl2; n(Cl2 left) = 0 mol",
+        ),
+    ],
+)
+def test_the_reactant_left_is_its_amount_less_what_the_limiting_one_lets_react(
+    question: str, answer: str
+) -> None:
+    assert _answer(question) == ("excess_left", answer)
+
+
+def test_the_limiting_reagent_asked_is_used_up() -> None:
+    intent = extract_chemistry_intent(f"{_AMMONIA} How much H₂ is left over?")
+    assert intent is not None
+    result = solve_chemistry(intent)
+    assert result.find == "Mass of H2 left over"
+    assert result.substitution[-1] == (
+        "H2 is the limiting reagent: it is used up, so m(H2 left) = 0 g"
+    )
+
+
+def test_the_excess_reactant_works_out_what_reacts_and_what_is_left() -> None:
+    intent = extract_chemistry_intent(f"{_AMMONIA} What mass of N₂ remains?")
+    assert intent is not None
+    assert intent.species == {"N2": 42.0, "H2": 9.0}
+    assert intent.units == {"known": "g", "find": "g"}
+    result = solve_chemistry(intent)
+    assert result.answer_value == "0.31 g"
+    assert result.substitution[-2:] == (
+        "n(N2) used = 1.488 mol × 1 = 1.488 mol",
+        "excess N2 = (1.499 mol − 1.488 mol) × 28.014 g/mol = 0.31 g",
+    )
+
+
+@pytest.mark.parametrize(
+    ("question", "operation"),
+    [
+        # A percent yield: the product's mass is the actual yield, and nothing asks a leftover.
+        (
+            "For N₂ + 3H₂ → 2NH₃, you start with 42.0 g of N₂ and 9.0 g of H₂ and produce "
+            "20.0 g of NH₃. What is the percent yield?",
+            None,
+        ),
+        # The theoretical yield is the limiting reagent's product.
+        (f"{_AMMONIA} How many grams of NH₃ form?", "limiting_mass"),
+        # Only one reactant's mass: how much of the other there was is not stated.
+        (
+            "For N₂ + 3H₂ → 2NH₃, 42.0 g of N₂ reacts with excess H₂. How much H₂ is left over?",
+            None,
+        ),
+        ("2H2 + O2 -> 2H2O. 4.0 g of H2 reacts with excess O2. How many grams of O2 remain?", None),
+        # Which reactant is in excess asks no amount.
+        (f"{_AMMONIA} Which reactant is in excess?", None),
+        # A product and a leftover asked at once: the yield's reader keeps it, as before.
+        (f"{_AMMONIA} How many grams of NH₃ form? How much N₂ is left over?", "limiting_mass"),
+        # A leftover in litres is no unit this reader answers in.
+        (f"{_WATER} How many liters of O2 are left over?", None),
+    ],
+)
+def test_look_alikes_are_not_read_as_a_leftover(question: str, operation: str | None) -> None:
+    assert _operation(question) == operation

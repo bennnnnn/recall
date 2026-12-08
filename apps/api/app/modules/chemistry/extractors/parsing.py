@@ -197,8 +197,25 @@ def asked_quantity(text: str) -> AskedQuantity | None:
     return None
 
 
+# How a stated amount writes its unit, by the unit the solvers use.
+_AMOUNT_UNITS = {"g": r"g(?:rams?)?", "mol": r"mol(?:e|es)?"}
+
+
+def stated_amounts(text: str, unit: str) -> dict[str, float]:
+    """Each amount ``text`` states in ``unit`` ("g" or "mol"), by formula: "4.0 g of H2",
+    "2.0 mol O2"."""
+    return {
+        match.group(2): float(match.group(1))
+        for match in re.finditer(
+            rf"({_N})\s*{_AMOUNT_UNITS[unit]}(?:\s+of)?\s+({CHEMICAL_FORMULA}){FORMULA_END}",
+            text,
+            re.IGNORECASE,
+        )
+    }
+
+
 # What is left of a reactant is its amount minus what reacts: not a mole ratio's answer.
-_LEFT_OVER = re.compile(r"\b(?:remain\w*|left(?:\s*over)?|leftover|excess|unreacted)\b", re.I)
+LEFT_OVER = re.compile(r"\b(?:remain\w*|left(?:\s*over)?|leftover|excess|unreacted)\b", re.I)
 
 
 def _target(text: str, equation: str) -> str | None:
@@ -215,7 +232,7 @@ def _target(text: str, equation: str) -> str | None:
     if asked is not None and asked.species is not None:
         if asked.species in balanced.products:
             return asked.species
-        if asked.species in balanced.reactants and not _LEFT_OVER.search(text):
+        if asked.species in balanced.reactants and not LEFT_OVER.search(text):
             return asked.species
         return None
     outside = EQUATION_RE.sub(" ", text)

@@ -211,6 +211,12 @@ _ROWS: tuple[tuple[str, str, str, str], ...] = (
         "Limiting reagent from amounts",
         "reaction units = available moles / coefficient",
     ),
+    (
+        "excess_left",
+        "stoichiometry",
+        "Excess reagent left over",
+        "n(left) = n(available) − coefficient × reaction units of the limiting reagent",
+    ),
     ("strong_acid_ph", "acid_base", "Strong monoprotic acid", "[H+] = c"),
     ("strong_base_ph", "acid_base", "Strong base", "[OH-] = nc"),
     ("weak_acid_ph", "acid_base", "Weak-acid quadratic", "Ka = x^2 / (c − x)"),

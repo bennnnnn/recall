@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from app.modules.chemistry.catalog import stated
 from app.modules.chemistry.equations import balance_equation
@@ -200,14 +200,28 @@ def solve_mass_stoichiometry(intent: ChemistryIntent) -> ChemistryResult:
     )
 
 
-def solve_limiting_amounts(intent: ChemistryIntent, *, unit: str) -> ChemistryResult:
+@dataclass(frozen=True, slots=True)
+class _Comparison:
+    """Every reactant's moles against its coefficient: the one that runs out first."""
+
+    reactants: dict[str, int]
+    products: dict[str, int]
+    moles: dict[str, float]
+    fewest: float
+    limiting: tuple[str, ...]
+    given: tuple[str, ...]
+    steps: tuple[str, ...]
+
+
+def _compare_reactants(intent: ChemistryIntent, unit: str) -> _Comparison:
+    """Each reactant's stated amount (in ``unit``) as moles and reaction units, and the
+    limiting reagent: the fewest reaction units."""
     equation = intent.equation
-    target = intent.target
-    if not equation or not target or len(intent.species) < 2:
-        raise SolveServiceError("two reactant amounts, an equation, and a product are required")
+    if not equation or not intent.target or len(intent.species) < 2:
+        raise SolveServiceError("two reactant amounts, an equation, and a species are required")
     balanced = balance_equation(equation)
-    if not balanced.balanced or target not in balanced.products:
-        raise SolveServiceError("equation could not be balanced for that product")
+    if not balanced.balanced:
+        raise SolveServiceError(balanced.error or "equation could not be balanced")
     moles: dict[str, float] = {}
     working: dict[str, str | None] = {}
     given: list[str] = []
@@ -227,11 +241,7 @@ def solve_limiting_amounts(intent: ChemistryIntent, *, unit: str) -> ChemistryRe
         raise SolveServiceError(f"an amount is needed for every reactant, missing {missing[0]}")
     reaction_units = {name: moles[name] / balanced.reactants[name] for name in moles}
     fewest = min(reaction_units.values())
-    limiting = [name for name, value in reaction_units.items() if value <= fewest * (1 + 1e-9)]
-    product_coeff = balanced.products[target]
-    product_moles = fewest * product_coeff
-    product_molar = molar_mass(target)
-    product_mass = product_moles * product_molar
+    limiting = tuple(name for name, value in reaction_units.items() if value <= fewest * (1 + 1e-9))
     steps = []
     for formula in moles:
         steps.append(
@@ -244,38 +254,63 @@ def solve_limiting_amounts(intent: ChemistryIntent, *, unit: str) -> ChemistryRe
             f"{carried(reaction_units[formula])} reaction units"
         )
     steps.append(f"limiting reagent = {' and '.join(limiting)} (fewest reaction units)")
-    steps.append(
-        f"n({target}) = {carried(fewest)} mol × {product_coeff} = {carried(product_moles)} mol"
+    return _Comparison(
+        dict(balanced.reactants),
+        dict(balanced.products),
+        moles,
+        fewest,
+        limiting,
+        tuple(given),
+        tuple(steps),
     )
-    steps.append(
+
+
+def _excess(compared: _Comparison, formula: str, unit: str) -> tuple[float, str]:
+    """What is left of a reactant the limiting one leaves, in ``unit`` ("g" or "mol"), and
+    the line that works it out."""
+    available = compared.moles[formula]
+    used = compared.fewest * compared.reactants[formula]
+    leftover = available - used
+    if unit == "g":
+        molar = molar_mass(formula)
+        return leftover * molar, (
+            f"excess {formula} = ({carried(available)} mol − {carried(used)} mol) × "
+            f"{molar_mass_working(molar)} g/mol = {num(leftover * molar)} g"
+        )
+    return leftover, (
+        f"excess {formula} = {carried(available)} mol − {carried(used)} mol = {num(leftover)} mol"
+    )
+
+
+def solve_limiting_amounts(intent: ChemistryIntent, *, unit: str) -> ChemistryResult:
+    compared = _compare_reactants(intent, unit)
+    target = intent.target
+    if target not in compared.products:
+        raise SolveServiceError("equation could not be balanced for that product")
+    product_coeff = compared.products[target]
+    product_moles = compared.fewest * product_coeff
+    product_molar = molar_mass(target)
+    product_mass = product_moles * product_molar
+    steps = [
+        *compared.steps,
+        f"n({target}) = {carried(compared.fewest)} mol × {product_coeff} = "
+        f"{carried(product_moles)} mol",
         f"m({target}) = {carried(product_moles)} mol × {molar_mass_working(product_molar)} "
-        f"g/mol = {num(product_mass)} g"
+        f"g/mol = {num(product_mass)} g",
+    ]
+    steps.extend(
+        _excess(compared, formula, "g" if unit == "g" else "mol")[1]
+        for formula in compared.moles
+        if formula not in compared.limiting
     )
-    for formula, amount in moles.items():
-        if formula in limiting:
-            continue
-        used = fewest * balanced.reactants[formula]
-        leftover = amount - used
-        if unit == "g":
-            molar = molar_mass(formula)
-            steps.append(
-                f"excess {formula} = ({carried(amount)} mol − {carried(used)} mol) × "
-                f"{molar_mass_working(molar)} g/mol "
-                f"= {num(leftover * molar)} g"
-            )
-        else:
-            steps.append(
-                f"excess {formula} = {carried(amount)} mol − {carried(used)} mol "
-                f"= {num(leftover)} mol"
-            )
     value = f"{num(product_mass)} g {target}"
     return verified(
         "Verified limiting reagent",
-        given,
+        compared.given,
         f"Limiting reagent, theoretical yield of {target}, and excess",
         *stated(intent.chemistry_op),
         steps,
-        f"Limiting reagent = {' and '.join(limiting)}; {value}",
+        f"Limiting reagent = {' and '.join(compared.limiting)}; {value}",
         value,
     )
 
@@ -286,6 +321,42 @@ def solve_limiting_mass(intent: ChemistryIntent) -> ChemistryResult:
 
 def solve_limiting_solution(intent: ChemistryIntent) -> ChemistryResult:
     return solve_limiting_amounts(intent, unit="solution")
+
+
+def solve_excess_left(intent: ChemistryIntent) -> ChemistryResult:
+    """What is left of the reactant asked, in grams or moles: none of the limiting reagent,
+    and of any other its amount less what the limiting one lets react."""
+    known = intent.units.get("known", "g")
+    find = intent.units.get("find", known)
+    if find not in ("g", "mol"):
+        raise SolveServiceError(f"unsupported result unit {find}")
+    compared = _compare_reactants(intent, known)
+    target = intent.target
+    if target not in compared.moles:
+        raise SolveServiceError("the reactant asked about needs a stated amount")
+    symbol = f"{'m' if find == 'g' else 'n'}({target} left)"
+    steps = list(compared.steps)
+    if target in compared.limiting:
+        value = f"0 {find}"
+        steps.append(f"{target} is the limiting reagent: it is used up, so {symbol} = {value}")
+    else:
+        coefficient = compared.reactants[target]
+        steps.append(
+            f"n({target}) used = {carried(compared.fewest)} mol × {coefficient} = "
+            f"{carried(compared.fewest * coefficient)} mol"
+        )
+        left, line = _excess(compared, target, find)
+        steps.append(line)
+        value = f"{num(left)} {find}"
+    return verified(
+        "Verified excess reagent",
+        compared.given,
+        f"{_required(find, target)} left over",
+        *stated(intent.chemistry_op),
+        steps,
+        f"Limiting reagent = {' and '.join(compared.limiting)}; {symbol} = {value}",
+        value,
+    )
 
 
 def solve_reaction_percent_yield(intent: ChemistryIntent) -> ChemistryResult:

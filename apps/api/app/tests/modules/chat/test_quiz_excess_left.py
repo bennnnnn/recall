@@ -1,0 +1,62 @@
+# ruff: noqa: RUF003 -- a comment writes the working's minus and multiplication signs.
+"""Practice cards on what is left of a reactant, held to the chemistry solvers' answer.
+
+Live (Lesson 5 Practice, 2026-12-07): a card asked how much H₂ is left over from 42.0 g of N₂
+and 9.0 g of H₂ in N₂ + 3H₂ → 2NH₃ and keyed 2.82 g with working that contradicted itself.
+H₂ is the limiting reagent, so none of it is left: no option is right and the card goes.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from app.modules.chat.quiz_check import server_verdicts
+from app.modules.chat.quiz_hold import held_cards
+from app.modules.chat.quiz_values import Verdict
+
+_LIVE_CARD: dict[str, Any] = json.loads(
+    """{"label": "Lesson 5 Practice", "question": "For N₂ + 3H₂ → 2NH₃, you start with 42.0 g of N₂ and 9.0 g of H₂ and produce 20.0 g of NH₃. How much H₂ is left over?", "options": ["1.71 g", "2.82 g", "6.18 g", "4.80 g"], "answer": 1, "explanation": "n(N₂) = 42.0/28.02 = 1.499 mol → 2.998 mol NH₃. n(H₂) = 9.0/2.016 = 4.464 mol → 2.976 mol NH₃, so H₂ limits (theoretical yield = 50.7 g, percent yield = 39.4%). H₂ is fully used — but the question's answer key treats N₂ as limiting instead: 1.499 × 3 = 4.497 mol H₂ used = 9.07 g, which exceeds the 9.0 g given, so check the ratio carefully. The listed correct option, 2.82 g, comes from N₂ being limited by 9.0 − 6.18."}"""
+)
+
+# The excess reactant asked, keyed to what is left of it: (1.499 − 1.488) mol × 28.014 g/mol.
+_EXCESS_CARD: dict[str, Any] = {
+    "label": "Lesson 5 Practice",
+    "question": (
+        "For N₂ + 3H₂ → 2NH₃, you start with 42.0 g of N₂ and 9.0 g of H₂. "
+        "How much N₂ is left over?"
+    ),
+    "options": ["2.82 g", "0.31 g", "0.62 g", "1.50 g"],
+    "answer": 1,
+    "explanation": (
+        "n(N₂) = 42.0 / 28.014 = 1.499 mol and n(H₂) = 9.0 / 2.016 = 4.464 mol, which is 1.488 "
+        "reaction units against N₂'s 1.499, so H₂ limits. N₂ used = 1.488 mol, so "
+        "(1.499 − 1.488) mol × 28.014 g/mol = 0.31 g of N₂ is left."
+    ),
+}
+
+
+def _settings() -> Any:
+    from app.core.config import get_settings
+
+    return get_settings().model_copy(update={"quiz_check_wait_seconds": 30.0})
+
+
+def _reply(card: dict[str, Any]) -> str:
+    fence = f"```quiz\n{json.dumps(card, ensure_ascii=False)}\n```"
+    return f"Try this one.\n\n### Your turn\n\n{fence}\n"
+
+
+async def test_the_live_card_none_of_whose_options_is_left_goes() -> None:
+    verdicts = await server_verdicts([_LIVE_CARD], _settings(), confirm_keys=True)
+    assert verdicts == [Verdict(None)]
+    assert "```quiz" not in held_cards(_reply(_LIVE_CARD), verdicts)
+
+
+async def test_a_card_keyed_to_the_excess_left_stands() -> None:
+    verdicts = await server_verdicts([_EXCESS_CARD], _settings(), confirm_keys=True)
+    assert verdicts == [Verdict(1)]
+    held = held_cards(_reply(_EXCESS_CARD), verdicts)
+    [card] = [json.loads(part.split("\n```")[0]) for part in held.split("```quiz\n")[1:]]
+    # The options may be shuffled; the key stays on the right one.
+    assert card["options"][card["answer"]] == "0.31 g"
