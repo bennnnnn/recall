@@ -64,7 +64,8 @@ export const Type = {
     lineHeight: 16,
     ...face("400"),
   },
-  /** 11pt uppercase tracked overline — drawer/home section dividers. */
+  /** 11pt uppercase tracked overline — small labels over a block (a fallback code block's
+   *  language, an email card's header). */
   overline: {
     fontSize: 11,
     lineHeight: 15,

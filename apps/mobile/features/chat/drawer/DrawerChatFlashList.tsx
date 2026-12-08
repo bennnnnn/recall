@@ -137,7 +137,6 @@ export function DrawerChatFlashList({
       );
     },
     [
-      s,
       rowStyles,
       activeChatId,
       onOpenChat,
