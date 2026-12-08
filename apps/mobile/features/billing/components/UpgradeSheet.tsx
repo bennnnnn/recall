@@ -138,8 +138,8 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
               {trialPrice}
             </Text>
           ) : null}
-          {plan && perWeek ? <WeeklyPrice text={perWeek} saving={period === "yearly" ? saving : null} t={t} styles={s} /> : null}
           {plan && rows ? <PlanTimeline rows={rows} quiet={trialPrice != null} /> : null}
+          {plan && perWeek ? <WeeklyPrice text={perWeek} saving={period === "yearly" ? saving : null} t={t} styles={s} /> : null}
           {plan && trial && canRemind && trialAllowsReminder(trial) ? note(t("upgrade.trial_reminder")) : null}
           {/* The button is part of the page, under what it costs: nothing scrolls beneath it. */}
           <PlansFooter
@@ -185,8 +185,8 @@ function benefitsLabel(plan: PaidPlanId, t: Translate): string {
   return t("upgrade.see_all_benefits", { plan: t(planNameKey(plan)) });
 }
 
-/** "$1.54 / week", and on the year its saving in green: the price made small, said under the
- * price billed and never larger (App Review 3.1.2). */
+/** "$1.54 / week", and on the year its saving in green: under every price billed (the trial's
+ * line and the dates' rows, with a trial or without) and smaller than them (App Review 3.1.2). */
 function WeeklyPrice({
   text,
   saving,
@@ -479,7 +479,7 @@ const makeStyles = (theme: Theme) =>
     headlineCompact: { ...Type.display },
     footer: { gap: Space.xs },
     weekly: { flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: Space.xs },
-    weeklyText: { ...Type.body, ...Weight.semibold, color: theme.textSecondary },
+    weeklyText: { ...Type.secondary, ...Weight.semibold, color: theme.textSecondary },
     saveChip: {
       borderRadius: Radius.full,
       backgroundColor: theme.isDark ? withAlpha(theme.success, 0.24) : theme.successLight,

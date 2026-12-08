@@ -148,6 +148,9 @@ it("offers free users the one plan, monthly to start, with the store's prices an
   // A year over 52 weeks: 59.99 / 52 = 1.1537, said as $1.15, beside the year's saving.
   expect(screen.getByText('upgrade.price_per_week {"price":"$1.15"}')).toBeOnTheScreen();
   expect(screen.getByTestId("upgrade-saving")).toHaveTextContent('upgrade.save_percent {"percent":37}');
+  // Without a trial the dates' rows are the prices billed: the week's price comes after them.
+  const order = JSON.stringify(screen.toJSON());
+  expect(order.indexOf("upgrade.due_today")).toBeLessThan(order.indexOf("upgrade.price_per_week"));
   expect(mockTrack).toHaveBeenCalledWith("paywall_viewed", { source: "live_talk" });
 });
 

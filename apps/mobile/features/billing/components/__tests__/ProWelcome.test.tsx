@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { AccessibilityInfo, AppState, type AppStateStatus } from "react-native";
 
 import { AFTER_PLANS_CLOSE_MS, PRO_WELCOME_MS, ProWelcome } from "@/features/billing/components/ProWelcome";
 import en from "@/lib/i18n/en.json";
@@ -49,7 +50,14 @@ async function showWelcome() {
   return screen;
 }
 
+let appStateListener: ((state: AppStateStatus) => void) | null = null;
+
 beforeEach(() => {
+  jest.spyOn(AccessibilityInfo, "isScreenReaderEnabled").mockResolvedValue(false);
+  jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+    appStateListener = listener as (state: AppStateStatus) => void;
+    return { remove: jest.fn() } as never;
+  });
   jest.useFakeTimers();
   mockAccount = "user-1";
   mockReduceMotion = false;
@@ -99,5 +107,35 @@ it("shows nothing to another account (a sign-out before it opened)", async () =>
   await act(async () => {
     jest.advanceTimersByTime(AFTER_PLANS_CLOSE_MS);
   });
+  expect(screen.queryByTestId("pro-welcome")).toBeNull();
+});
+
+it("waits behind an OS alert (the trial reminder's permission), then gets its full time", async () => {
+  const screen = await showWelcome();
+  await act(async () => appStateListener?.("inactive"));
+  await act(async () => {
+    jest.advanceTimersByTime(PRO_WELCOME_MS * 3);
+  });
+  expect(screen.getByTestId("pro-welcome")).toBeOnTheScreen();
+  await act(async () => appStateListener?.("active"));
+  await act(async () => {
+    jest.advanceTimersByTime(PRO_WELCOME_MS);
+  });
+  expect(screen.queryByTestId("pro-welcome")).toBeNull();
+});
+
+it("waits for a tap with a screen reader on, never closing mid-sentence", async () => {
+  jest.spyOn(AccessibilityInfo, "isScreenReaderEnabled").mockResolvedValue(true);
+  const screen = await showWelcome();
+  await act(async () => {
+    jest.advanceTimersByTime(PRO_WELCOME_MS * 3);
+  });
+  expect(screen.getByTestId("pro-welcome")).toBeOnTheScreen();
+});
+
+it("goes when its account signs out while it shows", async () => {
+  const screen = await showWelcome();
+  mockAccount = null;
+  await screen.rerender(<ProWelcome />);
   expect(screen.queryByTestId("pro-welcome")).toBeNull();
 });
