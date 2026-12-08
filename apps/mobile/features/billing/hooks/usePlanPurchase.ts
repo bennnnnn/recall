@@ -47,13 +47,13 @@ export function usePlanPurchase({ token, user, pending, canRemind, syncSubscript
    * has not seen it yet (the store's webhook behind, a sandbox purchase) keeps the page open
    * on the same "pending" line, never a silent close onto a Free account. An account that was
    * Free when the user tapped is then welcomed to Pro, once (`proWelcome.ts`). */
-  const syncAfterStore = async (bought: PlanId, before: PlanId, trial: boolean) => {
+  const syncAfterStore = async (bought: PlanId, before: PlanId) => {
     if (!token) return;
     try {
       const synced = await syncSubscription();
       if (synced === bought) {
         onClose();
-        if (before === "free" && bought !== "free" && account) void welcomeToPro(account, trial);
+        if (before === "free" && bought !== "free" && account) void welcomeToPro(account);
         return;
       }
       setError(t("upgrade.sync_pending"));
@@ -93,7 +93,7 @@ export function usePlanPurchase({ token, user, pending, canRemind, syncSubscript
       return;
     }
     trackProductEvent("purchase_succeeded", { plan });
-    await syncAfterStore(plan, before, pkg.trial != null);
+    await syncAfterStore(plan, before);
     setBusy(null);
     // The page promised a reminder two days before the trial ends: set as the trial starts,
     // after the plan lands, so the notifications prompt it may show never holds the purchase
@@ -115,7 +115,7 @@ export function usePlanPurchase({ token, user, pending, canRemind, syncSubscript
         setError(t("upgrade.restore_empty"));
         return;
       }
-      await syncAfterStore(restored, before, false);
+      await syncAfterStore(restored, before);
     } catch (error) {
       reportFailure("purchase_restore", error);
       setError(t("upgrade.purchase_failed"));

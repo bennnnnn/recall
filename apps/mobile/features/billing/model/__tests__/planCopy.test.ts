@@ -1,4 +1,4 @@
-import { planBenefits, PRO_ADDS, yearlySaving } from "@/features/billing/model/planCopy";
+import { perWeekLine, planBenefits, PRO_ADDS, yearlySaving } from "@/features/billing/model/planCopy";
 
 declare const __dirname: string;
 const { readFileSync } = jest.requireActual<{
@@ -90,5 +90,20 @@ describe("yearlySaving", () => {
   it("says no saving when the year costs as much as twelve months, or a price is missing", () => {
     expect(yearlySaving({ monthly: { price: 5 }, yearly: { price: 60 } })).toBeNull();
     expect(yearlySaving({ monthly: { price: 5 } })).toBeNull();
+  });
+});
+
+describe("perWeekLine", () => {
+  const t = (key: string, options?: Record<string, unknown>) => `${key} ${JSON.stringify(options)}`;
+  it.each([
+    ["a month over four weeks", { period: "monthly" as const, price: 8.99, currencyCode: "USD" }, "$2.25"],
+    ["a year over 52 weeks", { period: "yearly" as const, price: 79.99, currencyCode: "USD" }, "$1.54"],
+    ["in the store's currency", { period: "monthly" as const, price: 9.99, currencyCode: "EUR" }, "€2.50"],
+  ])("says %s", (_label, pkg, price) => {
+    expect(perWeekLine(pkg, "en", t)).toBe(`upgrade.price_per_week ${JSON.stringify({ price })}`);
+  });
+
+  it.each([undefined, null, "", "dollars"])("says nothing without a currency code (%s)", (currencyCode) => {
+    expect(perWeekLine({ period: "monthly", price: 8.99, currencyCode }, "en", t)).toBeNull();
   });
 });

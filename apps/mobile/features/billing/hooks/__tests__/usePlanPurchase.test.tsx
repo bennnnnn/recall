@@ -52,16 +52,16 @@ beforeEach(() => {
 });
 
 it.each([
-  ["a purchase", monthly, false],
-  ["a trial start", trialMonthly, true],
-])("welcomes a Free account to Pro after %s the server confirms", async (_label, pkg, trial) => {
+  ["a purchase", monthly],
+  ["a trial start", trialMonthly],
+])("welcomes a Free account to Pro after %s the server confirms", async (_label, pkg) => {
   mockPurchase.mockResolvedValue("pro");
   const { result, onClose } = await purchaseHook("free", "pro");
   await act(async () => {
     await result.current.subscribe(pkg);
   });
   expect(onClose).toHaveBeenCalledTimes(1);
-  expect(mockWelcome).toHaveBeenCalledWith("user-1", trial);
+  expect(mockWelcome).toHaveBeenCalledWith("user-1");
 });
 
 it("welcomes a Free account a restore turns Pro", async () => {
@@ -70,7 +70,7 @@ it("welcomes a Free account a restore turns Pro", async () => {
   await act(async () => {
     await result.current.restore();
   });
-  expect(mockWelcome).toHaveBeenCalledWith("user-1", false);
+  expect(mockWelcome).toHaveBeenCalledWith("user-1");
 });
 
 it("never welcomes an account that was already Pro (a restore on a new phone, an app update)", async () => {

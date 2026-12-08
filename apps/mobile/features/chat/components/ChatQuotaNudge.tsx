@@ -14,7 +14,7 @@ type Props = {
   bottomOffset: number;
   /** Rides the keyboard with the composer, frame by frame. */
   lift?: SharedValue<number>;
-  /** "3 of 10 free messages left today. Upgrade for more." */
+  /** "3 messages left" */
   label: string;
   /** None on a paid plan: it has nothing to upgrade to, and the banner only says why Send is off. */
   onUpgrade?: () => void;
