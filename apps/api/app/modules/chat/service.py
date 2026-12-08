@@ -486,7 +486,9 @@ async def set_message_feedback(
             rating=feedback,
             model=message.model,
             content=message.content,
-            reason=message.feedback_reason,
+            # The request's own reason: a plain down that lands after Submit keeps the saved
+            # reason, but its event is the thumb's, counted as a rating (review of #2941).
+            reason=reason,
         )
     except Exception:
         await session.rollback()
