@@ -1,6 +1,11 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 
-import { EmailSignInSheet } from "@/features/auth/components/EmailSignInSheet";
+import {
+  EMAIL_SIGN_IN_RETRY_MS,
+  EmailSignInLink,
+  EmailSignInSheet,
+} from "@/features/auth/components/EmailSignInSheet";
+import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 import { SignInRefusedError } from "@/features/auth/model/signInRefusal";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -13,7 +18,36 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ signInWithEmail: mockSignInWithEmail }),
 }));
 
+const mockOffered = jest.fn<Promise<boolean | null>, []>();
+jest.mock("@/features/auth/api", () => ({ emailSignInOffered: () => mockOffered() }));
+
 beforeEach(() => mockSignInWithEmail.mockReset());
+
+it.each([
+  ["on", true],
+  ["off", false],
+])("shows the login screen's email link only while the server has the review sign-in %s", async (_label, on) => {
+  mockOffered.mockResolvedValue(on);
+  const view = await render(<EmailSignInLink disabled={false} />);
+  await act(async () => {});
+  expect(view.queryByText("login.email_link") != null).toBe(on);
+});
+
+it("asks again while the API gives no answer, and shows the link once it says yes", async () => {
+  jest.useFakeTimers();
+  try {
+    mockOffered.mockResolvedValueOnce(null).mockResolvedValueOnce(true);
+    const view = await render(<EmailSignInLink disabled={false} />);
+    await act(async () => {});
+    expect(view.queryByText("login.email_link")).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(EMAIL_SIGN_IN_RETRY_MS);
+    });
+    expect(view.getByText("login.email_link")).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
+});
 
 async function fill(email: string, password: string) {
   const view = await render(<EmailSignInSheet visible onClose={jest.fn()} />);
@@ -62,4 +96,23 @@ it("sends nothing while a field is empty", async () => {
     fireEvent.press(view.getByLabelText("login.email_submit"));
   });
   expect(mockSignInWithEmail).not.toHaveBeenCalled();
+});
+
+it("asks again once the API is back after an outage", async () => {
+  jest.useFakeTimers();
+  try {
+    mockOffered.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const view = await render(<EmailSignInLink disabled={false} />);
+    await act(async () => {});
+    expect(view.queryByText("login.email_link")).toBeNull();
+    await act(async () => {
+      reportDisconnected();
+      reportReconnected();
+      // Past the reconnect's spread (0–10 s).
+      jest.advanceTimersByTime(10_000);
+    });
+    expect(view.getByText("login.email_link")).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
 });

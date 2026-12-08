@@ -19,7 +19,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Account creation** — automatic on first Google sign-in (no separate sign-up flow).
 - ✅ **Dev login** — "Continue as Dev User" for Expo Go / local development (gated by
   `DEV_AUTH_ENABLED`, blocked in production).
-- ✅ **Store-review sign-in** — a quiet "Sign in with email" link under the sign-in buttons
+- ✅ **Store-review sign-in** — a quiet "Sign in with email" link under the sign-in buttons,
+  shown only while the sign-in is on (`GET /auth/email` answers 204; asked as the login screen
+  opens, again after a reconnect or every 30 s with no answer),
   opens an email and password form that signs in exactly one account, the one App Review and
   Play review use (`POST /auth/email`, `modules/account/review_login.py`; off and 404 unless
   `REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_PASSWORD_HASH` are set; docs/PRODUCTION.md). No
