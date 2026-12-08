@@ -1,4 +1,4 @@
-# ruff: noqa: RUF001 -- the module reads the minus signs and micro signs as cards write them.
+# ruff: noqa: RUF001, RUF002, RUF003 -- the module reads the minus, micro and times signs as cards write them.
 """A quiz card's options as values, held to a server solve of its question.
 
 Live (2026-12-03, 500-turn chat): a practice card asked "Solve log base 3 of (x + 1) + log
@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.modules.chat.worked.tex_arithmetic import evaluate, improper, plain_branches
+from app.modules.chat.worked.tex_arithmetic import evaluate, improper, is_unit_word, plain_branches
 from app.modules.chat.worked.working_numbers import rounds_to
 
 # What a value is written with that is no part of it: maths dollars, a thin space, a sign
@@ -71,7 +71,7 @@ class Value:
     names: tuple[str, ...] = ()
 
 
-def _unit(word: str) -> str:
+def unit_spelling(word: str) -> str:
     """A unit as one spelling: the micro sign and the Greek mu are one letter."""
     return word.replace("μ", "µ").replace("ohms", "Ω").replace("ohm", "Ω").rstrip(".,")
 
@@ -93,7 +93,7 @@ def _one(text: str) -> tuple[list[float], list[str], str, str] | None:
             continue
         # A unit is one word after the number ("13.2 g FeS" is grams): what follows names
         # the substance.
-        unit = _unit(tokens[cut]) if cut < len(tokens) else ""
+        unit = unit_spelling(tokens[cut]) if cut < len(tokens) else ""
         if unit and not _UNIT_WORD.fullmatch(unit):
             return None
         if len(unit) == 1 and unit not in _ONE_LETTER_UNITS:
@@ -119,14 +119,17 @@ def written_values(text: str) -> list[tuple[float, str]]:
     return found
 
 
-def read_value(text: str) -> Value | None:
-    """``text`` as a value, or None when it is not one: words, a letter, a matrix."""
+def plain_units(text: str) -> str:
+    """``text`` with its units as words and its maths decor gone: "17.0\\,\\mathrm{g}" is
+    "17.0  g", "42.6\\%" is "42.6%"."""
     for tex, letter in _TEX_LETTERS.items():
         text = text.replace(tex, letter)
-    text = improper(text)
-    plain = _TEX_UNIT.sub(
-        lambda unit: f" {unit[1].strip()}", _DECOR.sub(" ", text.replace("\\text{ or }", " or "))
-    )
+    return _TEX_UNIT.sub(lambda unit: f" {unit[1].strip()}", _DECOR.sub(" ", text))
+
+
+def read_value(text: str) -> Value | None:
+    """``text`` as a value, or None when it is not one: words, a letter, a matrix."""
+    plain = plain_units(improper(text).replace("\\text{ or }", " or "))
     plain = plain.replace("−", "-").strip().rstrip(".")
     numbers: list[float] = []
     written: list[str] = []
@@ -297,6 +300,7 @@ def reached_option(explanation: str, options: list[str], *, first: bool = False)
             if value is not None
             and len(value.numbers) == 1
             and _close(number, written, value.numbers[0], value.written[0])
+            and stated_as(explanation, number, value)
         ]
         if len(holding) == 1:
             if first:
@@ -305,3 +309,83 @@ def reached_option(explanation: str, options: list[str], *, first: bool = False)
         elif holding:
             last = None
     return last
+
+
+# A thousands separator inside a number: "15,400", "54 000", "18\\,000".
+GROUPED = re.compile(r"(?<=\d)(?:,|\\,|\{,\}| )(?=\d{3}(?!\d))")
+_NUMBER_AT = re.compile(r"(?<![\w.])(-?\d+(?:\.\d+)?)(?!\d)")
+# An operator beside a number, or after its unit, makes it a factor: "× 17.031", "17.031 ×",
+# "12.0/28.2", "9.81 m/s² × 0.5279".
+_OPERATOR_BEFORE = re.compile(r"(?:[×*·/÷+^]|\\times|\\cdot|\\div)\s*[({]?\s*$")
+_OPERATOR_AFTER = re.compile(
+    r"\s*(?:[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·^²³⁻¹-]*+\s*)?[)}]?\s*(?:[×*·/÷+^]|\\times|\\cdot|\\div)"
+)
+# A unit after a number, a spaced one with negative powers too ("m s^-2").
+_UNIT_AFTER = re.compile(r"\s*([A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·^²³⁻¹*()-]*(?:\s+[A-Za-zµΩ]+\^-\d)*)")
+_UNIT_SIGNS = re.compile(r"[/°%Ωµμ^²³·]")
+# The same unit as working spells it: "hr" is h, "deg" °, "sec" s; "m s^-2" is m/s^2.
+_SPELLINGS = (
+    (re.compile(r"\b(?:hrs?|hours?)\b"), "h"),
+    (re.compile(r"\b(?:secs?|seconds?)\b"), "s"),
+    (re.compile(r"\bmins?\b|\bminutes?\b"), "min"),
+    (re.compile(r"\bdeg(?:rees?)?\b"), "°"),
+)
+_NEGATIVE_POWER = re.compile(r"\s+([A-Za-zµΩ]+)\^-(\d)")
+
+
+def _one_spelling(unit: str) -> str:
+    """A unit as one spelling, to compare: "m/s²", "m/s^2", "m/s^{2}" and "m s^-2" are one,
+    as are "J/kg°C" and "J/(kg°C)", "ohm" and "Ω", "hr" and "h"."""
+    unit = unit_spelling(unit)
+    for spelling, symbol in _SPELLINGS:
+        unit = spelling.sub(symbol, unit)
+    unit = _NEGATIVE_POWER.sub(r"/\1^\2", unit.replace("²", "^2").replace("³", "^3"))
+    return re.sub(r"[{}()\s]", "", unit)
+
+
+def _a_unit(word: str) -> bool:
+    """``word`` reads as a unit, not a word of the sentence ("so", "and"): a unit's own name,
+    or written with a unit's signs ("g/mol", "°C", "%")."""
+    return bool(word) and (is_unit_word(word) or _UNIT_SIGNS.search(word) is not None)
+
+
+def _another_kind(written: str, unit: str) -> bool:
+    """Two units, one spelling each, that are plainly not one: a rate against an amount
+    ("g/mol" against "g"), a percent against a quantity, or two units' own names ("g" and
+    "mol"). Spellings this cannot tell apart are read as one."""
+    if written == unit:
+        return False
+    return (
+        ("/" in written) != ("/" in unit)
+        or ("%" in written) != ("%" in unit)
+        or (is_unit_word(written) and is_unit_word(unit))
+    )
+
+
+def stated_as(working: str, number: float, option: Value) -> bool:
+    """A working's number holds an option it only rounds to where the working states it: not
+    as a factor of more arithmetic, and not in another kind of unit. The molar mass 17.031 in
+    "1.654 × 17.031 = 28.2 g" is no yield of "17.0%" (live, 2026-12-07), nor is "M = 58.44
+    g/mol" a mass of "58.4 g". A number equal to the option, or one no written number holds
+    (a fraction's value, "x = 2/3 m"), is read as before."""
+    if len(option.numbers) != 1:
+        return True
+    if abs(number - option.numbers[0]) <= _SAME * max(1.0, abs(option.numbers[0])):
+        return True
+    plain = re.sub(r"°\s+(?=[CFK]\b)", "°", plain_units(GROUPED.sub("", working)))
+    plain = plain.replace("−", "-")
+    unit = _one_spelling(option.unit) if option.unit else ""
+    held = False
+    for found in _NUMBER_AT.finditer(plain):
+        if abs(float(found[1]) - number) > _SAME * max(1.0, abs(number)):
+            continue
+        held = True
+        before, after = plain[: found.start()], plain[found.end() :]
+        if _OPERATOR_BEFORE.search(before) or _OPERATOR_AFTER.match(after):
+            continue  # a factor of more arithmetic
+        word = _UNIT_AFTER.match(after)
+        spelled = unit_spelling(word[1].rstrip(".,:;")) if word else ""
+        written = _one_spelling(spelled) if _a_unit(spelled) else ""
+        if not written or not unit or not _another_kind(written, unit):
+            return True
+    return not held

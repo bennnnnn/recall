@@ -18,7 +18,14 @@ import pytest
 from app.modules.chat.quiz_arithmetic import held_arithmetic, working_misses
 from app.modules.chat.quiz_hold import LEFT_OUT, held_cards, judged
 from app.modules.chat.quiz_values import Verdict, verdict
-from app.modules.chat.quiz_working import checkable, unlettered, wrong_working
+from app.modules.chat.quiz_working import (
+    checkable,
+    named_options,
+    unlettered,
+    worked_to,
+    writes_option,
+    wrong_working,
+)
 
 # p-a#9: the range is 62.74 m.
 _PROJECTILE: dict[str, Any] = {
@@ -496,3 +503,55 @@ def test_equal_options_are_told_apart_by_the_servers_form(
     canonical: str, options: list[str], key: int | None, expected: Verdict | None
 ) -> None:
     assert verdict(canonical, options, key) == expected
+
+
+# Live, 2026-12-07 (the one long chat, turn 30): keyed 17.0% while its working came to 42.6%.
+_YIELD_WORKING = (
+    "n(N₂) = 28.0/28.02 = 0.999 mol, so it could make 1.998 mol NH₃. n(H₂) = 5.0/2.016 = "
+    "2.480 mol, so it could make 1.654 mol NH₃; H₂ limits. Theoretical yield = 1.654 × 17.031 "
+    "= 28.2 g. Percent yield = 12.0/28.2 × 100 = 42.6%."
+)
+_YIELDS = ["57.0%", "28.5%", "82.4%", "17.0%"]
+
+
+def test_a_factor_of_more_arithmetic_names_no_option_it_rounds_to() -> None:
+    # The molar mass 17.031 (g/mol), a factor in "1.654 × 17.031", is no percent yield of 17.0%.
+    assert named_options(_YIELD_WORKING, _YIELDS) == set()
+    card = {"question": "What is the percent yield?", "options": _YIELDS, "answer": 3}
+    assert not writes_option(card, _YIELD_WORKING, 3)
+
+
+@pytest.mark.parametrize(
+    ("working", "options"),
+    [
+        # Another unit, and a factor: the molar mass names no mass (review of #2949).
+        ("M = 58.44 g/mol; m = 0.5 × 58.44 = 29.22 g", ["29.2 g", "58.4 g"]),
+        # A factor written with its unit: 9.81 m/s² is no answer of 9.8 m/s².
+        ("a = 9.81 m/s² × 0.5279 = 5.179 m/s²", ["5.18 m/s²", "9.8 m/s²"]),
+        # Rounded, stated in the option's unit: plain, TeX, a word for a sign, "° C".
+        ("v = √392 = 19.799 m/s", ["19.8 m/s", "20.5 m/s"]),
+        ("$v = \\sqrt{392} = 19.799\\,\\mathrm{m/s}$", ["19.8 m/s", "20.5 m/s"]),
+        ("R1 = 2 Ω and R2 = 3 Ω; R = 14/3 = 4.667 ohm", ["4.67 Ω", "5.00 Ω"]),
+        ("Start at 20 °C. $T_f = 20 + 5.27 = 25.27^\\circ\\mathrm{C}$", ["25.3 °C", "30.0 °C"]),
+        # A fraction's value no written number holds, unit-less working, a word after it.
+        ("L = 2 m, so the side is x = 2/3 m", ["0.667 m", "1.5 m"]),
+        ("12.0/28.17 × 100 = 42.598", ["42.6%", "17.0%"]),
+        ("= 19.799 so v is about that", ["19.8 m/s", "20.5 m/s"]),
+        # The same unit spelled another way (review 2 of #2949).
+        ("c = 2000/(0.5 × 10.4) = 384.6 J/kg°C", ["385 J/(kg°C)", "420 J/(kg°C)"]),
+        ("θ = tan⁻¹(4/3) = 53.13 deg", ["53.1°", "36.9°"]),
+        ("t = 100/45 = 2.222 hr", ["2.22 h", "4.50 h"]),
+        ("a = 9.81 × 0.5279 = 5.179 m s^-2", ["5.18 m/s^2", "9.8 m/s^2"]),
+    ],
+)
+def test_a_stated_value_names_its_option_and_no_other(working: str, options: list[str]) -> None:
+    assert named_options(working, options) == {0}
+
+
+def test_prose_working_with_a_factor_names_no_option_it_rounds_to() -> None:
+    # The live card's working as prose, no "=": the molar mass is still no yield (review 2).
+    prose = (
+        "1.654 mol NH₃ times 17.031 g/mol gives 28.2 g in theory. 12.0 g out of 28.2 g is 42.6%."
+    )
+    card = {"question": "What is the percent yield?", "options": _YIELDS, "answer": 3}
+    assert not worked_to(card, 3, prose)
