@@ -59,12 +59,15 @@ from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
 
 # A card's explanation talking about the card rather than the question: what it builds,
 # never what it teaches ("the options are built on the one-τ value", "check that number
-# against the options", "the answer index should be 0").
+# against the options", "the answer index should be 0"), or that its own options are wrong
+# ("so none of these options is correct; the correct value is 42.6%", shown keyed to 17.0%
+# in a live lesson, 2026-12-08).
 _ABOUT_THE_CARD = re.compile(
-    r"\b(?:answer|option)\s+index\b|\bindex should\b|\bnot (?:in|among|one of) the "
-    r"(?:list|options|choices)\b|\b(?:against|among) the (?:options|choices)\b|\bthe "
-    r"(?:options|choices) (?:are|were) (?:built|wrong|based)\b|\bnone of the options\b|"
-    r"\b(?:this|the) (?:question|card|quiz) (?:is|was) (?:flawed|wrong|broken)\b",
+    r"\b(?:answer|option)\s+index\b|\bindex should\b|\bnot (?:in|among|one of) (?:the|these|"
+    r"those) (?:list|options|choices|answers)\b|\b(?:against|among) (?:the|these|those) "
+    r"(?:options|choices)\b|\b(?:the|these|those) (?:options|choices) (?:are|were) "
+    r"(?:built|wrong|based|incorrect)\b|\bnone of (?:the|these|those) (?:options|choices|"
+    r"answers)\b|\b(?:this|the) (?:question|card|quiz) (?:is|was) (?:flawed|wrong|broken)\b",
     re.IGNORECASE,
 )
 # An option that names others: it has its place among them. Said in the app's languages.

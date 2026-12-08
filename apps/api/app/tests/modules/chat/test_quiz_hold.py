@@ -683,3 +683,31 @@ async def test_a_fresh_card_the_chat_asked_before_is_not_shown() -> None:
     called = writer.await_args
     assert called is not None
     assert called.args[2] == [shown, _WATER["question"]]
+
+
+@pytest.mark.parametrize(
+    "admits",
+    [
+        "so none of these options is correct; the correct value is 42.6%.",
+        "which is not one of these choices; the right value is 42.6%.",
+        "These options are incorrect: the percent yield is 42.6%.",
+    ],
+)
+def test_a_card_that_says_its_own_options_are_wrong_goes(admits: str) -> None:
+    """Live lesson, 2026-12-08: a card keyed to 17.0% whose explanation ends "so none of
+    these options is correct; the correct value is 42.6%" was shown: only "none of the
+    options" was read as the card talking about itself."""
+    card = {
+        "label": "Harder Practice",
+        "question": (
+            "For N₂ + 3H₂ → 2NH₃, you start with 28.0 g of N₂ and 5.0 g of H₂. The reaction "
+            "produces 12.0 g of NH₃. What is the percent yield?"
+        ),
+        "options": ["57.0%", "28.5%", "82.4%", "17.0%"],
+        "answer": 3,
+        "explanation": (
+            "Theoretical yield = 1.654 × 17.031 = 28.2 g. Percent yield = 12.0/28.2 × 100 = "
+            f"42.6%, {admits}"
+        ),
+    }
+    assert judged(card, None) is None
