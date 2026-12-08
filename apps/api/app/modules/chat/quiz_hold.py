@@ -72,7 +72,7 @@ _ABOUT_THE_CARD = re.compile(
     r"\bthe (?:options|choices) (?:are|were) (?:built|wrong|based)\b|\bnone of (?:the|these|"
     r"those) (?:options|choices|answers)\b|\b(?:this|the) (?:question|card|quiz) (?:is|was) "
     r"(?:flawed|wrong|broken)\b|\b(?:answer|option) key\b|\bthe (?:listed|keyed|marked|given) "
-    r"(?:correct |right )?(?:option|answer|choice)\b",
+    r"(?:correct |right )?(?:option|answer|choice)\b(?!\s+(?:choices|options|answers))",
     re.IGNORECASE,
 )
 # An option that names others: it has its place among them. Said in the app's languages.

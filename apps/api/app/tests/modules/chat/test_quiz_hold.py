@@ -737,15 +737,14 @@ _DISOWNED_KEY = {
     "admits",
     [
         "but the question's answer key treats N₂ as limiting instead",
-        "The listed correct option, 2.82 g, comes from N₂ being limited",
+        "The listed correct option comes from N₂ being limited",
         "the keyed answer assumes N₂ runs out first",
+        "the option key says otherwise",
     ],
 )
 def test_a_card_that_names_its_own_key_as_another_s_goes(admits: str) -> None:
-    card = {
-        **_DISOWNED_KEY,
-        "explanation": f"n(H₂) = 9.0/2.016 = 4.464 mol, so H₂ limits; {admits}.",
-    }
+    # Working that reaches the key (9.0 - 6.18 = 2.82 g): only the rule removes the card.
+    card = {**_DISOWNED_KEY, "explanation": f"9.0 − 6.18 = 2.82 g of H₂ left; {admits}."}
     assert judged(card, None) is None
     assert judged(_DISOWNED_KEY, None) is None
 
@@ -756,6 +755,9 @@ def test_a_card_that_names_its_own_key_as_another_s_goes(admits: str) -> None:
         # Teaching words a right card uses about the subject, not its own key.
         "A key idea: the limiting reactant is the one that runs out first, here H₂.",
         "The given mass of H₂ is 9.0 g, so n(H₂) = 9.0/2.016 = 4.464 mol.",
+        # Ruling options out (review of #2952).
+        "Among the given answer choices, only H₂ runs out before N₂.",
+        "Of the listed answer options, only H₂ runs out first.",
     ],
 )
 def test_words_near_the_key_s_that_teach_stay(explanation: str) -> None:
