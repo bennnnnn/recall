@@ -15,6 +15,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.todos import repository as todos_repo
+from app.modules.todos.chat_language import TODO_LINK_FENCE
 from app.modules.todos.due_day import has_time
 from app.modules.todos.recurrence import RecurrenceRule, is_recurrence_rule
 from app.services.time import time_context as time_context_service
@@ -24,12 +25,19 @@ _READ_ROWS = 500
 _HIDDEN_TOPICS = frozenset({"", "General", "Reminders"})
 _READ_LIMIT = 30
 _FAR = datetime(9999, 1, 1, tzinfo=UTC)
+# The read-back of a list with nothing in it. It was "Nothing scheduled." alone, two words
+# with no way on, right after the user asked to be reminded of something (live chat,
+# 2026-12-07); ``read_back`` puts the To-do button under it (``EMPTY_REPLY``).
+EMPTY_READING = "Your to-do list is empty."
+EMPTY_REPLY = f"{EMPTY_READING}\n\n```{TODO_LINK_FENCE}\n```"
 
 
 async def read_back(session: AsyncSession, user_id: UUID, user_timezone: str | None) -> str:
-    """The user's saved to-dos, as the reply to a question about them."""
+    """The user's saved to-dos, as the reply to a question about them; an empty list says so
+    with the To-do button under it, the one place to add one."""
     items = await todos_repo.list_for_user(session, user_id, limit=_READ_ROWS, needed_first=True)
-    return format_reminder_reading(items, user_timezone)
+    reading = format_reminder_reading(items, user_timezone)
+    return EMPTY_REPLY if reading == EMPTY_READING else reading
 
 
 def format_reminder_reading(items: Sequence[Any], user_timezone: str | None) -> str:
@@ -65,7 +73,7 @@ def format_reminder_reading(items: Sequence[Any], user_timezone: str | None) -> 
     if done_names:
         lines.append(_done_line(done_names))
     if not lines:
-        return "Nothing scheduled."
+        return EMPTY_READING
     return "\n".join(lines)
 
 

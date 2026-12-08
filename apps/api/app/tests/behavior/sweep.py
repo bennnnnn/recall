@@ -57,6 +57,7 @@ from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.conversation import messages_repository
 from app.modules.memory import is_explicit_memory_command, memory_extract_user_text
+from app.modules.todos.reading import EMPTY_READING
 from app.modules.todos.reply_claims import without_false_claims
 from app.modules.todos.reply_offers import without_reminder_offers
 from app.modules.turn_reading.lesson_flow import has_lesson_title
@@ -79,7 +80,7 @@ CORPUS = Path(__file__).with_name("sweep_corpus")
 # to-dos. On an ordinary turn any of them is a hijack.
 CANNED = (
     "You can add or change it in **To-do**.",
-    "Nothing scheduled.",
+    EMPTY_READING,
 )
 TODO_EXPECTS = {"read", "todo", "todo_screen"}
 # What a turn's picture must come to: a flowchart the user asked for, a picture of the app's,
