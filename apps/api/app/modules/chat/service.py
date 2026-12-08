@@ -460,13 +460,20 @@ async def set_message_feedback(
     chat_id: UUID,
     message_id: UUID,
     feedback: str | None,
+    reason: str | None = None,
 ) -> Message:
+    """Rate a reply; ``reason`` (a ``MessageFeedbackReason`` code) is kept only with a
+    thumbs down, and any other rating clears it. A plain down keeps a saved reason."""
     await get_chat(session, user, chat_id)
-    message = await conversation_service.set_feedback(session, message_id, chat_id, feedback)
+    message = await conversation_service.set_feedback(
+        session, message_id, chat_id, feedback, reason
+    )
     if message is None:
         await session.rollback()  # nothing was written; no transaction across the wait
         await finalize_registry.wait_for_pending_finalize(chat_id, redis)
-        message = await conversation_service.set_feedback(session, message_id, chat_id, feedback)
+        message = await conversation_service.set_feedback(
+            session, message_id, chat_id, feedback, reason
+        )
     if message is None:
         raise ChatsError("Message not found", status_code=404)
     if message.role != "assistant":
@@ -474,7 +481,14 @@ async def set_message_feedback(
     # The rating is saved; counting it is best effort and never fails it.
     try:
         await analytics_service.record_reply_rating(
-            session, user.id, rating=feedback, model=message.model, content=message.content
+            session,
+            user.id,
+            rating=feedback,
+            model=message.model,
+            content=message.content,
+            # The request's own reason: a plain down that lands after Submit keeps the saved
+            # reason, but its event is the thumb's, counted as a rating (review of #2941).
+            reason=reason,
         )
     except Exception:
         await session.rollback()

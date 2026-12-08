@@ -311,9 +311,18 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Copy** — copy a whole message (keeps code syntax, `$`, identifiers, and
   ` ```answer ` results; skips reminder/control JSON). Dedicated copy per code
   block. Read-aloud uses a separate spoken form (prose + the visible result;
-  a short label for charts/diagrams; never control JSON).
+  a short label for charts/diagrams; never control JSON). Copying a message (a reply or a sent
+  one) shows the check and the toast "Copied".
 - ✅ **Like / dislike** — thumbs up/down persist per message (saved to the backend and restored on
-  load); tapping the active rating clears it.
+  load); tapping the active rating clears it, with no toast. A thumbs up says "Thanks for the
+  feedback!". A thumbs down is saved at once and a sheet asks "What went wrong?": one of six
+  reasons (Wrong or inaccurate, Didn't answer my question, Too long, Hard to understand, Unsafe
+  or offensive, Something else) and Submit, disabled until one is picked, which saves the reason
+  as a code (`messages.feedback_reason`, migration 0147; `PATCH
+  /chats/{id}/messages/{id}/feedback` takes `reason` only with `down`) and thanks the user.
+  Closing the sheet keeps the dislike with no reason; any other rating clears the reason. The
+  account export holds it, and the `reply_rated` event carries the code, never text
+  (`features/chat/components/FeedbackReasonSheet.tsx`, `features/chat/model/replyFeedback.ts`).
 - ✅ **Per-message model** — the model used is recorded on each message.
 - ✅ **Web search** — models decide when to search; no word rule does. Two read the message:
   a fast model reads it as the turn loads (`modules/chat/decision/turn_decision.py`, `live_read_enabled`,

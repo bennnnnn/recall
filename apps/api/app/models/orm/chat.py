@@ -116,6 +116,13 @@ class Message(Base):
         CheckConstraint(
             "feedback IS NULL OR feedback IN ('up', 'down')", name="ck_messages_feedback"
         ),
+        # The codes of ``MessageFeedbackReason`` (migration 0147). Only with a thumbs down is
+        # the API's rule, not this check's: a rolled-back release rates without the column.
+        CheckConstraint(
+            "feedback_reason IS NULL OR feedback_reason IN "
+            "('wrong', 'no_answer', 'too_long', 'unclear', 'unsafe', 'other')",
+            name="ck_messages_feedback_reason",
+        ),
         CheckConstraint(
             "completion IS NULL OR completion IN ('interrupted', 'user_stop')",
             name="ck_messages_completion",
@@ -138,6 +145,8 @@ class Message(Base):
     )
     model: Mapped[str | None] = mapped_column(String)
     feedback: Mapped[str | None] = mapped_column(String)  # 'up' | 'down' | None
+    # Why a thumbs down: a ``MessageFeedbackReason`` code, None with any other rating.
+    feedback_reason: Mapped[str | None] = mapped_column(String(16))
     # A reply that did not finish: 'user_stop' (Stop) or 'interrupted'; None when it did.
     completion: Mapped[str | None] = mapped_column(String(16))
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)

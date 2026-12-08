@@ -39,6 +39,7 @@ import { Type } from "@/lib/theme/type";
 import { useTranslation } from "react-i18next";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
+import type { RateReply } from "@/features/chat/model/replyFeedback";
 
 type Props = {
   message: Message;
@@ -56,7 +57,7 @@ type Props = {
   isLastAssistant?: boolean;
   onRegenerate?: () => void;
   regenerating?: boolean;
-  onFeedback?: (messageId: string, feedback: "up" | "down" | null) => void;
+  onFeedback?: RateReply;
   highlighted?: boolean;
   isSending?: boolean;
   onRetryImageGen?: () => void;

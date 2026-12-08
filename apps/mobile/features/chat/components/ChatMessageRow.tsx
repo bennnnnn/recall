@@ -8,6 +8,7 @@ import { placeLiveEmoji } from "@/features/chat/model/emojiPlacement";
 import { useStreamSilence } from "@/features/chat/hooks/useStreamSilence";
 import type { Message } from "@/lib/api";
 import { messageListKey } from "@/lib/messageListLayout";
+import type { RateReply } from "@/features/chat/model/replyFeedback";
 
 type Props = {
   item: Message;
@@ -42,7 +43,7 @@ type Props = {
   selectedModel: string;
   onRegenerate: (model: string) => void;
   regenerating?: boolean;
-  onFeedback: (messageId: string, next: "up" | "down" | null) => void;
+  onFeedback: RateReply;
   onRetryImageGen?: () => void;
 };
 

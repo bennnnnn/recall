@@ -1,3 +1,4 @@
+from typing import get_args
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -5,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import model_catalog
 from app.models.orm import ProductEvent
 from app.models.schemas import ProductEventBatchIn, ProductEventIn
+from app.models.schemas.common import MessageFeedbackReason
 from app.repositories import product_events as product_events_repo
 from app.services.text.md_fence_scan import iter_fences
 
@@ -119,6 +121,10 @@ _OPTIONAL_PROPERTIES: dict[str, dict[str, frozenset[str]]] = {
             {"none", "lt100", "100_249", "250_499", "500_999", "1000_1999", "2000_plus"}
         ),
     },
+    # Why a thumbs down, once the user picks a reason on the phone's sheet: the code, never
+    # text. That pick is an event of its own after the thumb's, so count ratings from the
+    # events without a reason.
+    "reply_rated": {"reason": frozenset(get_args(MessageFeedbackReason))},
 }
 
 
@@ -197,15 +203,24 @@ def reply_kind(content: str) -> str:
 
 
 async def record_reply_rating(
-    session: AsyncSession, user_id: UUID, *, rating: str | None, model: str | None, content: str
+    session: AsyncSession,
+    user_id: UUID,
+    *,
+    rating: str | None,
+    model: str | None,
+    content: str,
+    reason: str | None = None,
 ) -> None:
-    """The ``reply_rated`` event for a reply just rated; commits."""
+    """The ``reply_rated`` event for a reply just rated, with its reason when one was
+    picked; commits."""
     known = model_catalog.known_ids()
     properties = {
         "rating": rating or "none",
         "model": model if model in known else "other",
         "kind": reply_kind(content),
     }
+    if reason is not None:
+        properties["reason"] = reason
     await product_events_repo.create_batch(
         session, [ProductEvent(user_id=user_id, name="reply_rated", properties=properties)]
     )

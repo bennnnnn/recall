@@ -36,6 +36,7 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 | An icon-only action inside content | `controls/IconButton` (`well` fills a round button set in a row of controls, as the composer's Cancel) | a `Pressable` around `Icon` |
 | One choice among several in a scrolling row (Library's filters, the math keyboard's tabs), a chip that opens a choice (a new to-do's category), or one that turns a thing on and off (a picker's No time) | `controls/Chip` (`radio`, `tab`, `button` or `switch`, optional `icon`, `compact`: tighter sides in a crowded row) | per-feature chip styles |
 | Any list row | `list/ListRow` in a `list/ListGroup` (grouped) or on its own (plain; `ListSeparator appearance="plain"` draws the line between plain rows) | per-feature row styles |
+| One of a short list of choices in a sheet (a disliked reply's reason) | `list/ListRow` with `radioChecked` (a radio: checked state, a check while chosen, a selection haptic) in a view with `accessibilityRole="radiogroup"` | a hand-made `Pressable` radio row |
 | Typing text | `controls/TextField` (label, helper, red error, multiline) | a styled `TextInput` |
 | Searching a list | `controls/SearchField` | |
 | Icons and logos | `icons/Icon` (Lucide line icons; `IconSize` ladder) and `icons/brand` `BrandMark` | `@expo/vector-icons`, PNG icons |

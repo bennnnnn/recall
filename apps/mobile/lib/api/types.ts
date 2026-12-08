@@ -89,6 +89,9 @@ export type Page<T> = { items: T[]; next_cursor: string | null };
 
 export type Feedback = "up" | "down" | null;
 
+/** Why a reply got a thumbs down, from the reasons sheet: the API's `MessageFeedbackReason`. */
+export type FeedbackReason = "wrong" | "no_answer" | "too_long" | "unclear" | "unsafe" | "other";
+
 export type MessagePage = {
   messages: Message[];
   /** Older messages precede the page. */

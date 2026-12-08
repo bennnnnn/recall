@@ -361,6 +361,27 @@ async def test_a_rating_is_recorded_as_metadata_only() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_dislike_reason_is_recorded_as_its_code() -> None:
+    with patch(
+        "app.modules.analytics.service.product_events_repo.create_batch", AsyncMock()
+    ) as create:
+        await product_analytics.record_reply_rating(
+            fake_session(),
+            uuid4(),
+            rating="down",
+            model="smart-chat",
+            content="Hi",
+            reason="unclear",
+        )
+    assert create.await_args is not None
+    (event,) = create.await_args.args[1]
+    assert event.properties["reason"] == "unclear"
+    # Every reason code is on the event's allowlist, and nothing else is.
+    optional = product_analytics._OPTIONAL_PROPERTIES["reply_rated"]["reason"]
+    assert optional == {"wrong", "no_answer", "too_long", "unclear", "unsafe", "other"}
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("rating", "model", "expected"), [(None, "openai/gpt-4o", ("none", "other"))]
 )

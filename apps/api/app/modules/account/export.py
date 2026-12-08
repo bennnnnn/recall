@@ -141,6 +141,10 @@ def _message_payload(message: Message) -> dict[str, Any]:
         "content": message.content,
         "model": message.model,
         "feedback": _json_safe(message.feedback),
+        # Why a thumbs down (a code from the reasons sheet); None with any other rating.
+        "feedback_reason": _json_safe(message.feedback_reason)
+        if message.feedback == "down"
+        else None,
         "created_at": message.created_at.isoformat(),
     }
 

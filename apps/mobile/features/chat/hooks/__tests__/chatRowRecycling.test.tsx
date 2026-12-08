@@ -75,7 +75,7 @@ function Cell({ item, streaming = false }: { item: Message; streaming?: boolean 
     sendingMessageId: null,
     setMenuVisible: () => {},
     regenerateResponse: () => {},
-    handleFeedback: () => {},
+    handleFeedback: () => false,
   });
   return <View key="pool-cell">{renderItem({ item, index: 0 })}</View>;
 }

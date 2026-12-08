@@ -53,7 +53,7 @@ async def test_export_includes_profile_all_memory_and_every_owned_record(world: 
     forget_user(a.id)
     await c.patch(
         f"/chats/{data.chat_id}/messages/{data.assistant_message_id}/feedback",
-        json={"feedback": "up"},
+        json={"feedback": "down", "reason": "too_long"},
         headers=a.headers,
     )
     await c.patch(f"/chats/{data.chat_id}/archive", json={"archived": True}, headers=a.headers)
@@ -79,7 +79,8 @@ async def test_export_includes_profile_all_memory_and_every_owned_record(world: 
 
     [chat] = export["chats"]
     assert chat["archived"] is True
-    assert chat["messages"][1]["feedback"] == "up"
+    assert chat["messages"][1]["feedback"] == "down"
+    assert chat["messages"][1]["feedback_reason"] == "too_long"
     # Each message names its id, so an attachment's message_id joins it to its message.
     message_ids = {message["id"] for message in chat["messages"]}
     assert str(data.assistant_message_id) in message_ids
