@@ -739,7 +739,7 @@ _DISOWNED_KEY = {
         "but the question's answer key treats N₂ as limiting instead",
         "The listed correct option comes from N₂ being limited",
         "the keyed answer assumes N₂ runs out first",
-        "the option key says otherwise",
+        "the marked answer assumes N₂ runs out first",
     ],
 )
 def test_a_card_that_names_its_own_key_as_another_s_goes(admits: str) -> None:
@@ -758,6 +758,9 @@ def test_a_card_that_names_its_own_key_as_another_s_goes(admits: str) -> None:
         # Ruling options out (review of #2952).
         "Among the given answer choices, only H₂ runs out before N₂.",
         "Of the listed answer options, only H₂ runs out first.",
+        # Words about the question, not the card (review 2 of #2952).
+        "Check the given answer: H₂ runs out first, so the given answer is right.",
+        "Hold the Option key and press E; H₂ runs out first.",
     ],
 )
 def test_words_near_the_key_s_that_teach_stay(explanation: str) -> None:

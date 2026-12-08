@@ -71,7 +71,7 @@ _ABOUT_THE_CARD = re.compile(
     r"those) (?:list|options|choices|answers)\b|\b(?:against|among) the (?:options|choices)\b|"
     r"\bthe (?:options|choices) (?:are|were) (?:built|wrong|based)\b|\bnone of (?:the|these|"
     r"those) (?:options|choices|answers)\b|\b(?:this|the) (?:question|card|quiz) (?:is|was) "
-    r"(?:flawed|wrong|broken)\b|\b(?:answer|option) key\b|\bthe (?:listed|keyed|marked|given) "
+    r"(?:flawed|wrong|broken)\b|\banswer key\b|\bthe (?:listed|keyed|marked) "
     r"(?:correct |right )?(?:option|answer|choice)\b(?!\s+(?:choices|options|answers))",
     re.IGNORECASE,
 )
