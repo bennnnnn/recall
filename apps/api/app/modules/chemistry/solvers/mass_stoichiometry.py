@@ -41,12 +41,12 @@ _REQUIRED = {
     "g": "Mass of",
     "particles": "Number of particles of",
     "L": "Volume of",
-    "solution": "Volume of",
 }
 
 
 def _required(unit: str, formula: str) -> str:
-    return f"{_REQUIRED.get(unit, 'Amount of')} {formula}"
+    """``_from_moles`` has refused any other unit by now."""
+    return f"{_REQUIRED[unit]} {formula}"
 
 
 def _symbol(unit: str, formula: str) -> str:
