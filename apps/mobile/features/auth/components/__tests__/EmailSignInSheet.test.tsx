@@ -1,6 +1,10 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 
-import { EmailSignInLink, EmailSignInSheet } from "@/features/auth/components/EmailSignInSheet";
+import {
+  EMAIL_SIGN_IN_RETRY_MS,
+  EmailSignInLink,
+  EmailSignInSheet,
+} from "@/features/auth/components/EmailSignInSheet";
 import { SignInRefusedError } from "@/features/auth/model/signInRefusal";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -13,7 +17,7 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ signInWithEmail: mockSignInWithEmail }),
 }));
 
-const mockOffered = jest.fn<Promise<boolean>, []>();
+const mockOffered = jest.fn<Promise<boolean | null>, []>();
 jest.mock("@/features/auth/api", () => ({ emailSignInOffered: () => mockOffered() }));
 
 beforeEach(() => mockSignInWithEmail.mockReset());
@@ -26,6 +30,22 @@ it.each([
   const view = await render(<EmailSignInLink disabled={false} />);
   await act(async () => {});
   expect(view.queryByText("login.email_link") != null).toBe(on);
+});
+
+it("asks again while the API gives no answer, and shows the link once it says yes", async () => {
+  jest.useFakeTimers();
+  try {
+    mockOffered.mockResolvedValueOnce(null).mockResolvedValueOnce(true);
+    const view = await render(<EmailSignInLink disabled={false} />);
+    await act(async () => {});
+    expect(view.queryByText("login.email_link")).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(EMAIL_SIGN_IN_RETRY_MS);
+    });
+    expect(view.getByText("login.email_link")).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 async function fill(email: string, password: string) {

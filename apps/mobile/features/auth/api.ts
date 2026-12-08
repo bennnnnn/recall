@@ -143,16 +143,18 @@ export function loginWithEmail(email: string, password: string): Promise<AuthRes
   });
 }
 
-/** Whether the store-review sign-in is on (`GET /auth/email`: 204 on, 404 off). Any failure
- * is a no: the login screen then shows no link to a form that would refuse the user. */
-export async function emailSignInOffered(): Promise<boolean> {
+/** Whether the store-review sign-in is on (`GET /auth/email`): true on a 204, false on a 404,
+ * and null when the API gave no answer (offline, a timeout, a deploy's 5xx, the limiter's 429):
+ * the login screen asks again then, so a reviewer who opened the app offline still gets the
+ * link. An unexpected failure is reported (offline and timeouts never are, `reportFailure`). */
+export async function emailSignInOffered(): Promise<boolean | null> {
   try {
     const response = await fetchWithTimeout(apiUrl("/auth/email"), { method: "GET" });
-    return response.status === 204;
+    if (response.status === 204) return true;
+    return response.status === 404 ? false : null;
   } catch (error) {
-    // Offline or a timeout is not reported (reportFailure); anything else is.
     reportFailure("email_sign_in_offered", error);
-    return false;
+    return null;
   }
 }
 

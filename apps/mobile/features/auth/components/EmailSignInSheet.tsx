@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { emailSignInOffered } from "@/features/auth/api";
+import { onReconnect } from "@/lib/network/reconnectRefresh";
 import { AgreeLine } from "@/features/auth/components/AgreeLine";
 import { SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
 import { Space } from "@/lib/theme/space";
@@ -19,17 +20,30 @@ type Props = {
   onClose: () => void;
 };
 
-/** Whether the server has the store-review sign-in on, asked once as the login screen opens:
- * false until it answers yes. */
+/** How long the login screen waits to ask again when the API gave no answer. */
+export const EMAIL_SIGN_IN_RETRY_MS = 30_000;
+
+/** Whether the server has the store-review sign-in on: asked as the login screen opens, and
+ * again after a reconnect or, with no answer, every `EMAIL_SIGN_IN_RETRY_MS`. False until a yes. */
 function useEmailSignInOffered(): boolean {
   const [offered, setOffered] = useState(false);
   useEffect(() => {
     let live = true;
-    void emailSignInOffered().then((on) => {
-      if (live) setOffered(on);
-    });
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => {
+      clearTimeout(retry);
+      void emailSignInOffered().then((answer) => {
+        if (!live) return;
+        if (answer === null) retry = setTimeout(ask, EMAIL_SIGN_IN_RETRY_MS);
+        else setOffered(answer);
+      });
+    };
+    ask();
+    const stopReconnect = onReconnect(ask);
     return () => {
       live = false;
+      clearTimeout(retry);
+      stopReconnect();
     };
   }, []);
   return offered;
