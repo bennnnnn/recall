@@ -5,6 +5,7 @@ import {
   EmailSignInLink,
   EmailSignInSheet,
 } from "@/features/auth/components/EmailSignInSheet";
+import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 import { SignInRefusedError } from "@/features/auth/model/signInRefusal";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -95,4 +96,23 @@ it("sends nothing while a field is empty", async () => {
     fireEvent.press(view.getByLabelText("login.email_submit"));
   });
   expect(mockSignInWithEmail).not.toHaveBeenCalled();
+});
+
+it("asks again once the API is back after an outage", async () => {
+  jest.useFakeTimers();
+  try {
+    mockOffered.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const view = await render(<EmailSignInLink disabled={false} />);
+    await act(async () => {});
+    expect(view.queryByText("login.email_link")).toBeNull();
+    await act(async () => {
+      reportDisconnected();
+      reportReconnected();
+      // Past the reconnect's spread (0–10 s).
+      jest.advanceTimersByTime(10_000);
+    });
+    expect(view.getByText("login.email_link")).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
 });

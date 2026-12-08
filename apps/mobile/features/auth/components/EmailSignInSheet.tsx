@@ -29,10 +29,15 @@ function useEmailSignInOffered(): boolean {
   const [offered, setOffered] = useState(false);
   useEffect(() => {
     let live = true;
+    let asking = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const ask = () => {
+      // One ask at a time: a reconnect during a stalled one adds no second ask or timer.
+      if (asking) return;
+      asking = true;
       clearTimeout(retry);
       void emailSignInOffered().then((answer) => {
+        asking = false;
         if (!live) return;
         if (answer === null) retry = setTimeout(ask, EMAIL_SIGN_IN_RETRY_MS);
         else setOffered(answer);
