@@ -997,10 +997,9 @@ background, and runs the new code from the next launch.
       and its public-search backup)
 - [ ] Every account agrees once, before anything goes to outside AI services
       (`users.ai_data_consent_at`, migration `0112`). On the phone it is recorded with
-      the sign-in: the sign-in page's line under its buttons (`login.agree_line`, "By
-      continuing, you agree that your messages, files and voice are answered by outside AI
-      and search services, such as OpenAI and Anthropic through OpenRouter, and to the
-      Terms and Privacy Policy.", owner-approved 2026-11-27) with the Terms and Privacy links, and every sign-in sends `ai_data_consent: true`. An account
+      the sign-in: the sign-in page's line under its buttons (`login.agree_line`, 
+      "By continuing, you agree to the Terms and Privacy Policy, and that AI services like OpenAI and Anthropic answer your chats.", the owner's short line of 2026-12-07; the Privacy Policy
+      names every service, OpenRouter included) with the Terms and Privacy links, and every sign-in sends `ai_data_consent: true`. An account
       without it (from before, or a client that sends no flag:
       an older phone, web slice 1) is asked on the consent screen (phone `/consent`, the web's own) and agrees
       with `PATCH /auth/me`. Change that line, the consent screen and the policy together.

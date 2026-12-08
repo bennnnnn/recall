@@ -26,8 +26,8 @@ import { reportFailure } from "@/lib/sentry";
 
 /**
  * Every sign-in starts from a button on the sign-in page, under the line saying that
- * continuing agrees that outside AI and search services answer the user's messages, files
- * and voice, and to the Terms and Privacy Policy (`login.agree_line`): the tap is the
+ * continuing agrees to the Terms and Privacy Policy, and that outside AI services, named,
+ * answer the user's chats (`login.agree_line`): the tap is the
  * account's AI-data consent, and the server records it with the sign-in, so the reply comes
  * back agreed. Only those buttons call these functions, and the store-review email sheet,
 which repeats the line above its own Sign in (`EmailSignInSheet.tsx`). The page's language goes with it:
