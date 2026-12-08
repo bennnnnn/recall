@@ -119,14 +119,17 @@ def written_values(text: str) -> list[tuple[float, str]]:
     return found
 
 
-def read_value(text: str) -> Value | None:
-    """``text`` as a value, or None when it is not one: words, a letter, a matrix."""
+def plain_units(text: str) -> str:
+    """``text`` with its units as words and its maths decor gone: "17.0\\,\\mathrm{g}" is
+    "17.0  g", "42.6\\%" is "42.6%"."""
     for tex, letter in _TEX_LETTERS.items():
         text = text.replace(tex, letter)
-    text = improper(text)
-    plain = _TEX_UNIT.sub(
-        lambda unit: f" {unit[1].strip()}", _DECOR.sub(" ", text.replace("\\text{ or }", " or "))
-    )
+    return _TEX_UNIT.sub(lambda unit: f" {unit[1].strip()}", _DECOR.sub(" ", text))
+
+
+def read_value(text: str) -> Value | None:
+    """``text`` as a value, or None when it is not one: words, a letter, a matrix."""
+    plain = plain_units(improper(text).replace("\\text{ or }", " or "))
     plain = plain.replace("−", "-").strip().rstrip(".")
     numbers: list[float] = []
     written: list[str] = []

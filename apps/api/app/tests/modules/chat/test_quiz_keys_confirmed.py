@@ -18,7 +18,13 @@ import pytest
 from app.modules.chat.quiz_arithmetic import held_arithmetic, working_misses
 from app.modules.chat.quiz_hold import LEFT_OUT, held_cards, judged
 from app.modules.chat.quiz_values import Verdict, verdict
-from app.modules.chat.quiz_working import checkable, unlettered, wrong_working
+from app.modules.chat.quiz_working import (
+    checkable,
+    named_options,
+    unlettered,
+    writes_option,
+    wrong_working,
+)
 
 # p-a#9: the range is 62.74 m.
 _PROJECTILE: dict[str, Any] = {
@@ -496,3 +502,37 @@ def test_equal_options_are_told_apart_by_the_servers_form(
     canonical: str, options: list[str], key: int | None, expected: Verdict | None
 ) -> None:
     assert verdict(canonical, options, key) == expected
+
+
+# Live, 2026-12-07 (the one long chat, turn 30): keyed 17.0% while its working came to 42.6%.
+_YIELD_WORKING = (
+    "n(N₂) = 28.0/28.02 = 0.999 mol, so it could make 1.998 mol NH₃. n(H₂) = 5.0/2.016 = "
+    "2.480 mol, so it could make 1.654 mol NH₃; H₂ limits. Theoretical yield = 1.654 × 17.031 "
+    "= 28.2 g. Percent yield = 12.0/28.2 × 100 = 42.6%."
+)
+_YIELDS = ["57.0%", "28.5%", "82.4%", "17.0%"]
+
+
+def test_a_number_in_another_unit_names_no_option_it_rounds_to() -> None:
+    # The molar mass 17.031 (g/mol) is no percent yield of 17.0%.
+    assert named_options(_YIELD_WORKING, _YIELDS) == set()
+    card = {"question": "What is the percent yield?", "options": _YIELDS, "answer": 3}
+    assert not writes_option(card, _YIELD_WORKING, 3)
+
+
+@pytest.mark.parametrize(
+    ("working", "options"),
+    [
+        # Rounded, in the option's own unit.
+        ("v = √392 = 19.799 m/s", ["19.8 m/s", "20.5 m/s"]),
+        ("$v = \\sqrt{392} = 19.799\\,\\mathrm{m/s}$", ["19.8 m/s", "20.5 m/s"]),
+        # Working that writes no unit is read as before.
+        ("12.0/28.17 × 100 = 42.598", ["42.6%", "17.0%"]),
+        # The option's value itself, wherever it stands.
+        ("12.0/28.17 × 100 = 42.598, so 42.6%", ["42.6%", "17.0%"]),
+    ],
+)
+def test_a_rounded_value_in_the_options_unit_still_names_it(
+    working: str, options: list[str]
+) -> None:
+    assert named_options(working, options) == {0}

@@ -24,7 +24,13 @@ import re
 from typing import Any
 
 from app.modules.chat.quiz_tex import tex_roots
-from app.modules.chat.quiz_values import Value, reached_option, read_value, written_values
+from app.modules.chat.quiz_values import (
+    Value,
+    plain_units,
+    reached_option,
+    read_value,
+    written_values,
+)
 from app.modules.chat.worked.tex_arithmetic import improper
 from app.modules.chat.worked.working_check import wrong_steps
 from app.modules.chat.worked.working_numbers import rounds_to
@@ -154,6 +160,35 @@ def writes(number: float, option: Value) -> bool:
     return rounds_to(number, written, noise=1e-12)
 
 
+def _with_unit(unit: str) -> str:
+    """A unit as one spelling, to compare: "m/s²", "m/s^2" and "m/s^{2}" are one."""
+    return re.sub(r"[{}\s]", "", unit.replace("²", "^2").replace("³", "^3").replace("μ", "µ"))
+
+
+def _in_its_unit(working: str, number: float, option: Value) -> bool:
+    """A working's number names an option it only rounds to in the option's own unit, when
+    the working writes that unit: the molar mass 17.031 in "1.654 × 17.031 = 28.2 g" is no
+    yield of "17.0%" in working that ends "× 100 = 42.6%" (live, 2026-12-07). A number equal
+    to the option, or working that writes no such unit, is read as before."""
+    if not option.unit or abs(number - option.numbers[0]) <= 1e-9 * max(1.0, abs(number)):
+        return True
+    unit = _with_unit(option.unit)
+    plain = plain_units(_GROUPED.sub("", working)).replace("−", "-")
+    tagged = [
+        (float(found[1]), _with_unit(found[2].rstrip(".,:")) == unit)
+        for found in _NUMBER_UNIT.finditer(plain)
+    ]
+    if not any(in_unit for _, in_unit in tagged):
+        return True
+    return any(
+        in_unit and abs(value - number) <= 1e-9 * max(1.0, abs(number)) for value, in_unit in tagged
+    )
+
+
+# A number and the word after it, its unit when it has one.
+_NUMBER_UNIT = re.compile(r"(?<![\w.])(-?\d+(?:\.\d+)?)(?!\w)\s*([^\s\d=+*/×·(),;$]*)")
+
+
 def _rounds_it(option: Value, written: str) -> bool:
     """The option's one value rounds to ``written``, a working's last value given to fewer
     places ("2π(0.2) ≈ 1.26 s" for an option of 1.257 s; "48π ≈ 151" for 150.80)."""
@@ -173,7 +208,7 @@ def named_options(working: str, options: list[str]) -> set[int]:
         index
         for number in numbers
         for index, value in enumerate(values)
-        if value is not None and writes(number, value)
+        if value is not None and writes(number, value) and _in_its_unit(working, number, value)
     }
     written = _NUMBER.findall(_UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-"))
     if written:
