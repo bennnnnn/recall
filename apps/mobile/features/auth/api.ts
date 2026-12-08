@@ -22,6 +22,7 @@ import {
 } from "@/features/auth/model/signInRefusal";
 import { deviceSessionFields } from "@/lib/auth/deviceSession";
 import i18n from "@/lib/i18n";
+import { reportFailure } from "@/lib/sentry";
 
 /**
  * Every sign-in starts from a button on the sign-in page, under the line saying that
@@ -140,6 +141,19 @@ export function loginWithEmail(email: string, password: string): Promise<AuthRes
     if (!response.ok) throw await loginFailure(response);
     return (await response.json()) as AuthResult;
   });
+}
+
+/** Whether the store-review sign-in is on (`GET /auth/email`: 204 on, 404 off). Any failure
+ * is a no: the login screen then shows no link to a form that would refuse the user. */
+export async function emailSignInOffered(): Promise<boolean> {
+  try {
+    const response = await fetchWithTimeout(apiUrl("/auth/email"), { method: "GET" });
+    return response.status === 204;
+  } catch (error) {
+    // Offline or a timeout is not reported (reportFailure); anything else is.
+    reportFailure("email_sign_in_offered", error);
+    return false;
+  }
 }
 
 /** Record that an account without the agreement (one from before sign-in recorded it)

@@ -717,7 +717,10 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 App Review and Play review need an account to sign in with, and the app signs in only with
 Google and Apple. `POST /auth/email` accepts exactly one email and password, the
 store-review account's (`modules/account/review_login.py`); the login screen's quiet "Sign
-in with email" link opens its form. It is off, and the route answers 404, unless both
+in with email" link opens its form. The link shows only while the sign-in is on (the screen
+asks `GET /auth/email`, 204 on, 404 off), so turn it on for each store review and off
+after: no one else sees a form that would refuse them. It is off, and both routes answer 404,
+unless both
 `REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_PASSWORD_HASH` are set; production refuses to boot
 with only one of them, or with a hash that is not one. The account is an ordinary Free
 account made on its first sign-in, so the reviewer starts the trial in the store's sandbox
@@ -747,9 +750,11 @@ email.
 4. Put the email and password in each store's review notes (App Store Connect: App Review
    Information → Sign-In Information; Play Console: App content → App access, "All or some
    functionality is restricted", with the instruction to tap "Sign in with email").
-5. To change the password, make a new hash and set it again. To turn the sign-in off, unset
-   both (`fly secrets unset REVIEW_LOGIN_EMAIL REVIEW_LOGIN_PASSWORD_HASH`); the account
-   stays and can be deleted in the app like any other.
+5. To change the password, make a new hash and set it again. To turn the sign-in off once
+   the review is done (the link then leaves the login screen), unset both
+   (`fly secrets unset REVIEW_LOGIN_EMAIL REVIEW_LOGIN_PASSWORD_HASH`); the account stays
+   and can be deleted in the app like any other. Set them again before the next update goes
+   to review: every update is reviewed.
 
 #### Age rating: 13+ (owner)
 

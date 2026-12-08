@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, type TextInputInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/contexts/AuthContext";
+import { emailSignInOffered } from "@/features/auth/api";
 import { AgreeLine } from "@/features/auth/components/AgreeLine";
 import { SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
 import { Space } from "@/lib/theme/space";
@@ -18,10 +19,30 @@ type Props = {
   onClose: () => void;
 };
 
-/** The store reviewers' way in on the login screen: a quiet link, not a third button. */
+/** Whether the server has the store-review sign-in on, asked once as the login screen opens:
+ * false until it answers yes. */
+function useEmailSignInOffered(): boolean {
+  const [offered, setOffered] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void emailSignInOffered().then((on) => {
+      if (live) setOffered(on);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return offered;
+}
+
+/** The store reviewers' way in on the login screen: a quiet link, not a third button, shown
+ * only while the server has the review sign-in on (on for a store review, off after), so no
+ * one else sees a form that would refuse them. */
 export function EmailSignInLink({ disabled }: { disabled: boolean }) {
   const { t } = useTranslation();
+  const offered = useEmailSignInOffered();
   const [open, setOpen] = useState(false);
+  if (!offered) return null;
   return (
     <>
       <Button

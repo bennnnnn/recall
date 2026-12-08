@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 
-import { EmailSignInSheet } from "@/features/auth/components/EmailSignInSheet";
+import { EmailSignInLink, EmailSignInSheet } from "@/features/auth/components/EmailSignInSheet";
 import { SignInRefusedError } from "@/features/auth/model/signInRefusal";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -13,7 +13,20 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ signInWithEmail: mockSignInWithEmail }),
 }));
 
+const mockOffered = jest.fn<Promise<boolean>, []>();
+jest.mock("@/features/auth/api", () => ({ emailSignInOffered: () => mockOffered() }));
+
 beforeEach(() => mockSignInWithEmail.mockReset());
+
+it.each([
+  ["on", true],
+  ["off", false],
+])("shows the login screen's email link only while the server has the review sign-in %s", async (_label, on) => {
+  mockOffered.mockResolvedValue(on);
+  const view = await render(<EmailSignInLink disabled={false} />);
+  await act(async () => {});
+  expect(view.queryByText("login.email_link") != null).toBe(on);
+});
 
 async function fill(email: string, password: string) {
   const view = await render(<EmailSignInSheet visible onClose={jest.fn()} />);
