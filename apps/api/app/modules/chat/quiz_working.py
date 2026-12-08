@@ -25,14 +25,14 @@ from typing import Any
 
 from app.modules.chat.quiz_tex import tex_roots
 from app.modules.chat.quiz_values import (
+    GROUPED,
     Value,
-    plain_units,
-    unit_spelling,
     reached_option,
     read_value,
+    stated_as,
     written_values,
 )
-from app.modules.chat.worked.tex_arithmetic import improper, is_unit_word
+from app.modules.chat.worked.tex_arithmetic import improper
 from app.modules.chat.worked.working_check import wrong_steps
 from app.modules.chat.worked.working_numbers import rounds_to
 
@@ -58,8 +58,6 @@ _DECIMAL = re.compile(r"[-+]?\d+\.\d+")
 # A whole-number option this long may be a working's value rounded ("Round to the nearest
 # dollar": $18,063 for 18,062.5); a shorter one is exact.
 _WHOLE_FIGURES = 3
-# A thousands separator inside a number: "15,400", "54 000", "18\\,000".
-_GROUPED = re.compile(r"(?<=\d)(?:,|\\,|\{,\}| )(?=\d{3}(?!\d))")
 # An option named by its letter as the pick: "so option C", "the answer is (B)", "Answer: D",
 # "the correct option is C".
 _PICKED = re.compile(
@@ -83,7 +81,7 @@ def checkable(explanation: str) -> str:
     for glyph, fraction in _VULGAR.items():
         explanation = explanation.replace(glyph, fraction)
     explanation = improper(explanation)  # "19/12 = 1 5/12" checked as 19/12 = 17/12
-    explanation = _GROUPED.sub("", explanation)  # "15,400 J" is one number
+    explanation = GROUPED.sub("", explanation)  # "15,400 J" is one number
     out: list[str] = []
     for chunk in _INLINE_MATHS.split(explanation):
         if chunk.startswith("$") or "=" not in chunk:
@@ -128,7 +126,7 @@ def asks_a_value(card: dict[str, Any]) -> bool:
 
 def numbers_in(working: str) -> list[float]:
     """The numbers the working writes, in order, its thousands run together."""
-    plain = _UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-")
+    plain = _UNIT_POWER.sub("", GROUPED.sub("", working)).replace("−", "-")
     return [float(found[0]) for found in _NUMBER.finditer(plain)]
 
 
@@ -161,57 +159,6 @@ def writes(number: float, option: Value) -> bool:
     return rounds_to(number, written, noise=1e-12)
 
 
-def _with_unit(unit: str) -> str:
-    """A unit as one spelling, to compare: "m/s²", "m/s^2" and "m/s^{2}" are one, as are
-    "ohm" and "Ω" (``quiz_values.unit_spelling``)."""
-    unit = unit_spelling(unit)
-    return re.sub(r"[{}\s]", "", unit.replace("²", "^2").replace("³", "^3"))
-
-
-def _a_unit(word: str) -> bool:
-    """``word`` reads as a unit, not a word of the sentence ("so", "and"): a unit's own name,
-    or written with a unit's signs ("g/mol", "°C", "%")."""
-    return bool(word) and (is_unit_word(word) or _UNIT_SIGNS.search(word) is not None)
-
-
-def _in_its_unit(working: str, number: float, option: Value) -> bool:
-    """A working's number names an option it only rounds to where the working states it: not
-    as a factor of more arithmetic, and not in another unit. The molar mass 17.031 in "1.654
-    × 17.031 = 28.2 g" is no yield of "17.0%" (live, 2026-12-07), nor is "M = 58.44 g/mol" a
-    mass of "58.4 g". A number equal to the option, or one no written number holds (a
-    fraction's value, "x = 2/3 m"), is read as before."""
-    if abs(number - option.numbers[0]) <= 1e-9 * max(1.0, abs(option.numbers[0])):
-        return True
-    plain = re.sub(r"°\s+(?=[CFK]\b)", "°", plain_units(_GROUPED.sub("", working)))
-    plain = plain.replace("−", "-")
-    unit = _with_unit(option.unit)
-    held = False
-    for found in _NUMBER_AT.finditer(plain):
-        if abs(float(found[1]) - number) > 1e-9 * max(1.0, abs(number)):
-            continue
-        held = True
-        before, after = plain[: found.start()], plain[found.end() :]
-        if _OPERATOR_BEFORE.search(before) or _OPERATOR_AFTER.match(after):
-            continue  # a factor of more arithmetic
-        word = _UNIT_AFTER.match(after)
-        spelled = unit_spelling(word[1].rstrip(".,:;")) if word else ""
-        written = _with_unit(spelled) if _a_unit(spelled) else ""
-        if not written or not unit or written == unit:
-            return True
-    return not held
-
-
-_NUMBER_AT = re.compile(r"(?<![\w.])(-?\d+(?:\.\d+)?)(?!\d)")
-# An operator beside a number, or after its unit, makes it a factor: "× 17.031", "17.031 ×",
-# "12.0/28.2", "9.81 m/s² × 0.5279".
-_OPERATOR_BEFORE = re.compile(r"(?:[×*·/÷+^]|\\times|\\cdot|\\div)\s*[({]?\s*$")
-_OPERATOR_AFTER = re.compile(
-    r"\s*(?:[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·^²³⁻¹-]*+\s*)?[)}]?\s*(?:[×*·/÷+^]|\\times|\\cdot|\\div)"
-)
-_UNIT_AFTER = re.compile(r"\s*([A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·^²³⁻¹*()-]*)")
-_UNIT_SIGNS = re.compile(r"[/°%Ωµμ^²³·]")
-
-
 def _rounds_it(option: Value, written: str) -> bool:
     """The option's one value rounds to ``written``, a working's last value given to fewer
     places ("2π(0.2) ≈ 1.26 s" for an option of 1.257 s; "48π ≈ 151" for 150.80)."""
@@ -231,9 +178,9 @@ def named_options(working: str, options: list[str]) -> set[int]:
         index
         for number in numbers
         for index, value in enumerate(values)
-        if value is not None and writes(number, value) and _in_its_unit(working, number, value)
+        if value is not None and writes(number, value) and stated_as(working, number, value)
     }
-    written = _NUMBER.findall(_UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-"))
+    written = _NUMBER.findall(_UNIT_POWER.sub("", GROUPED.sub("", working)).replace("−", "-"))
     if written:
         coarse = [i for i, value in enumerate(values) if value and _rounds_it(value, written[-1])]
         if len(coarse) == 1:
@@ -282,7 +229,7 @@ def stated_values(working: str) -> list[float]:
     + 1/4 = 3/4" states 3/4, never its operands, the usual distractors, nor a step's "x/2 =
     3/4" before "so x = 3/2"), and the last value it writes ("so the fraction left is
     \\frac{4}{6}")."""
-    plain = improper(_UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-"))
+    plain = improper(_UNIT_POWER.sub("", GROUPED.sub("", working)).replace("−", "-"))
     sides = _RELATION.split(plain)
     last = _given(sides[-1]) if len(sides) > 1 else None
     stated = list(last.numbers) if last is not None else []

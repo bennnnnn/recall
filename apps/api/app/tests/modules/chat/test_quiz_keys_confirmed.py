@@ -22,6 +22,7 @@ from app.modules.chat.quiz_working import (
     checkable,
     named_options,
     unlettered,
+    worked_to,
     writes_option,
     wrong_working,
 )
@@ -536,7 +537,21 @@ def test_a_factor_of_more_arithmetic_names_no_option_it_rounds_to() -> None:
         ("L = 2 m, so the side is x = 2/3 m", ["0.667 m", "1.5 m"]),
         ("12.0/28.17 × 100 = 42.598", ["42.6%", "17.0%"]),
         ("= 19.799 so v is about that", ["19.8 m/s", "20.5 m/s"]),
+        # The same unit spelled another way (review 2 of #2949).
+        ("c = 2000/(0.5 × 10.4) = 384.6 J/kg°C", ["385 J/(kg°C)", "420 J/(kg°C)"]),
+        ("θ = tan⁻¹(4/3) = 53.13 deg", ["53.1°", "36.9°"]),
+        ("t = 100/45 = 2.222 hr", ["2.22 h", "4.50 h"]),
+        ("a = 9.81 × 0.5279 = 5.179 m s^-2", ["5.18 m/s^2", "9.8 m/s^2"]),
     ],
 )
 def test_a_stated_value_names_its_option_and_no_other(working: str, options: list[str]) -> None:
     assert named_options(working, options) == {0}
+
+
+def test_prose_working_with_a_factor_names_no_option_it_rounds_to() -> None:
+    # The live card's working as prose, no "=": the molar mass is still no yield (review 2).
+    prose = (
+        "1.654 mol NH₃ times 17.031 g/mol gives 28.2 g in theory. 12.0 g out of 28.2 g is 42.6%."
+    )
+    card = {"question": "What is the percent yield?", "options": _YIELDS, "answer": 3}
+    assert not worked_to(card, 3, prose)
