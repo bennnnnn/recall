@@ -71,7 +71,7 @@ class Value:
     names: tuple[str, ...] = ()
 
 
-def _unit(word: str) -> str:
+def unit_spelling(word: str) -> str:
     """A unit as one spelling: the micro sign and the Greek mu are one letter."""
     return word.replace("μ", "µ").replace("ohms", "Ω").replace("ohm", "Ω").rstrip(".,")
 
@@ -93,7 +93,7 @@ def _one(text: str) -> tuple[list[float], list[str], str, str] | None:
             continue
         # A unit is one word after the number ("13.2 g FeS" is grams): what follows names
         # the substance.
-        unit = _unit(tokens[cut]) if cut < len(tokens) else ""
+        unit = unit_spelling(tokens[cut]) if cut < len(tokens) else ""
         if unit and not _UNIT_WORD.fullmatch(unit):
             return None
         if len(unit) == 1 and unit not in _ONE_LETTER_UNITS:

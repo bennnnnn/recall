@@ -513,8 +513,8 @@ _YIELD_WORKING = (
 _YIELDS = ["57.0%", "28.5%", "82.4%", "17.0%"]
 
 
-def test_a_number_in_another_unit_names_no_option_it_rounds_to() -> None:
-    # The molar mass 17.031 (g/mol) is no percent yield of 17.0%.
+def test_a_factor_of_more_arithmetic_names_no_option_it_rounds_to() -> None:
+    # The molar mass 17.031 (g/mol), a factor in "1.654 × 17.031", is no percent yield of 17.0%.
     assert named_options(_YIELD_WORKING, _YIELDS) == set()
     card = {"question": "What is the percent yield?", "options": _YIELDS, "answer": 3}
     assert not writes_option(card, _YIELD_WORKING, 3)
@@ -523,16 +523,20 @@ def test_a_number_in_another_unit_names_no_option_it_rounds_to() -> None:
 @pytest.mark.parametrize(
     ("working", "options"),
     [
-        # Rounded, in the option's own unit.
+        # Another unit, and a factor: the molar mass names no mass (review of #2949).
+        ("M = 58.44 g/mol; m = 0.5 × 58.44 = 29.22 g", ["29.2 g", "58.4 g"]),
+        # A factor written with its unit: 9.81 m/s² is no answer of 9.8 m/s².
+        ("a = 9.81 m/s² × 0.5279 = 5.179 m/s²", ["5.18 m/s²", "9.8 m/s²"]),
+        # Rounded, stated in the option's unit: plain, TeX, a word for a sign, "° C".
         ("v = √392 = 19.799 m/s", ["19.8 m/s", "20.5 m/s"]),
         ("$v = \\sqrt{392} = 19.799\\,\\mathrm{m/s}$", ["19.8 m/s", "20.5 m/s"]),
-        # Working that writes no unit is read as before.
+        ("R1 = 2 Ω and R2 = 3 Ω; R = 14/3 = 4.667 ohm", ["4.67 Ω", "5.00 Ω"]),
+        ("Start at 20 °C. $T_f = 20 + 5.27 = 25.27^\\circ\\mathrm{C}$", ["25.3 °C", "30.0 °C"]),
+        # A fraction's value no written number holds, unit-less working, a word after it.
+        ("L = 2 m, so the side is x = 2/3 m", ["0.667 m", "1.5 m"]),
         ("12.0/28.17 × 100 = 42.598", ["42.6%", "17.0%"]),
-        # The option's value itself, wherever it stands.
-        ("12.0/28.17 × 100 = 42.598, so 42.6%", ["42.6%", "17.0%"]),
+        ("= 19.799 so v is about that", ["19.8 m/s", "20.5 m/s"]),
     ],
 )
-def test_a_rounded_value_in_the_options_unit_still_names_it(
-    working: str, options: list[str]
-) -> None:
+def test_a_stated_value_names_its_option_and_no_other(working: str, options: list[str]) -> None:
     assert named_options(working, options) == {0}
