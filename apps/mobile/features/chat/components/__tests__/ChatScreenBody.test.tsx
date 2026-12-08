@@ -81,6 +81,7 @@ jest.mock("@/features/scanner/components/MathEquationScanner", () => ({
   MathEquationScanner: () => null,
 }));
 jest.mock("@/features/billing/components/UpgradeSheet", () => ({ UpgradeSheet: () => null }));
+jest.mock("@/features/chat/components/HomeFoot", () => ({ HomeFoot: () => null }));
 jest.mock("@/features/chat/components/ChatInlineError", () => ({ ChatInlineError: () => null }));
 jest.mock("@/features/chat/components/ChatQuotaNudge", () => ({ ChatQuotaNudge: () => null }));
 jest.mock("@/features/chat/components/ChatScrollFab", () => ({
@@ -279,6 +280,22 @@ describe("ChatScreenBody", () => {
     expect(mockActionBanner).toHaveBeenLastCalledWith(
       expect.objectContaining({ bottomOffset: 108, lift: keyboardLift }),
     );
+  });
+
+  // The home's foot gets the scanner opener, and knows the maths pad is open (its height is
+  // the attach sheet's lift), so the first-run starters step aside for it.
+  it("hands the home's foot the scanner and whether the maths pad is open", async () => {
+    const onOpenMathScanner = jest.fn();
+    const composer = { ...baseProps.composer, onOpenMathScanner };
+    await render(<ChatScreenBody {...baseProps} composer={composer} />);
+    expect(mockChatMessageList.mock.calls.at(-1)?.[0].homeFoot.props).toEqual({
+      onOpenScanner: onOpenMathScanner,
+      padOpen: false,
+    });
+    await render(
+      <ChatScreenBody {...baseProps} composer={composer} sheets={{ ...baseProps.sheets, attachSheetLift: 320 }} />,
+    );
+    expect(mockChatMessageList.mock.calls.at(-1)?.[0].homeFoot.props.padOpen).toBe(true);
   });
 
   // The offline notice over the composer carries its Retry through to the toast.
