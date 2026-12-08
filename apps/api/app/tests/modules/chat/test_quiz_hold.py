@@ -611,23 +611,28 @@ def _checked_state(text: str) -> Any:
     return state
 
 
-async def test_a_fresh_card_the_server_solves_otherwise_goes_too() -> None:
-    """The production path: the server's solve judges the fresh card, as it judged the one
-    that went (review of #2942)."""
+async def test_the_server_s_solve_judges_the_fresh_card() -> None:
+    """The production path: the server's solve holds the fresh card, as it held the one that
+    went (review of #2942). The card's key is on 15 though its working writes 14: only the
+    server's solve, 7 + 7 = 14, moves the key there; with no solve the card would go."""
     from app.modules.chat.lesson.lesson_calls import QuizCard
     from app.modules.chat.quiz_check import hold_quiz_cards
 
-    wrong = QuizCard(
+    keyed_wrong = QuizCard(
         question="What is 7 + 7?",
-        options=["15", "13", "21"],
-        answer=0,
-        explanation="7 + 7 = 15.",
+        options=["14", "15", "21"],
+        answer=1,
+        explanation="7 + 7 = 14",
     )
-    text = await hold_quiz_cards(
-        _checked_state(_reply(_WATER)), fresh=AsyncMock(return_value=wrong)
+    checked = await hold_quiz_cards(
+        _checked_state(_reply(_WATER)), fresh=AsyncMock(return_value=keyed_wrong)
     )
-    assert practice_cards(text) == []
-    assert text.rstrip().endswith(LEFT_OUT["en"])
+    [card] = practice_cards(checked)
+    assert card.right == "14"
+    unchecked = await hold_quiz_cards(
+        _pass_state(_reply(_WATER)), fresh=AsyncMock(return_value=keyed_wrong)
+    )
+    assert practice_cards(unchecked) == []
 
 
 async def test_two_cards_that_went_leave_one_fresh_card_in_the_first_ones_place() -> None:
