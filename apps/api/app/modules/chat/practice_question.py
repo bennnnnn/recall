@@ -38,19 +38,21 @@ PLAIN = "plain"
 _HEADING = re.compile(r"^(?:#{1,6}\s|\*\*[^*\n]+\*\*:?$)")
 
 
-def plain_questions(text: str) -> str:
-    """Each quiz card in ``text`` marked to show as a plain question."""
+def plain_questions(text: str, *, plain: bool = True) -> str:
+    """Each quiz card in ``text`` marked to show as a plain question, or, with ``plain``
+    False, its mark taken off."""
     if f"```{QUIZ_LANG}" not in text:
         return text
 
     def replace(fence: Fence, body: str) -> str:
         original = text[fence.start : block_end(text, fence)]
         card, _mended = card_json(body)
-        if card is None or card.get(PLAIN) is True:
+        if card is None or (card.get(PLAIN) is True) == plain:
             return original
         opener = text[fence.start : fence.body_start]
         closer = text[fence.body_end : block_end(text, fence)]
-        marked = json.dumps({**card, PLAIN: True}, ensure_ascii=False)
+        fields = {key: value for key, value in card.items() if key != PLAIN}
+        marked = json.dumps({**fields, PLAIN: True} if plain else fields, ensure_ascii=False)
         return f"{opener}{fence.opener.prefix}{marked}\n{closer}"
 
     return map_fence_blocks(text, replace, lang=QUIZ_LANG)
@@ -87,10 +89,11 @@ def lead_and_questions(text: str) -> str:
 
 
 def practice_question(state: FinalizeState) -> str:
-    """Pass entry: a practice turn's reply as its lead and plain questions; any other turn as
-    it is."""
+    """Pass entry: a practice turn's reply as its lead and plain questions; any other turn's
+    cards unmarked. The mark is the server's: a lesson's card copied "plain": true from a
+    practice card in the history and lost its Check answer (live chat, 2026-12-07)."""
     if not getattr(state.ctx, "practising", False):
-        return state.text
+        return plain_questions(state.text, plain=False)
     # A message with other requests beside the practice has each answered under its own
     # heading: only the cards are made plain (review of #2836).
     asked = getattr(state.ctx, "user_message_content", None) or ""

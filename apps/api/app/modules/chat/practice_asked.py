@@ -148,17 +148,10 @@ async def hold_new_practice(state: FinalizeState) -> str:
         return text
     if unasked_cards(state.ctx, text):
         return text  # its cards go at ``quiz_cards``: no fresh card to write for them
-    listed = asked_in_prompt(state.ctx.prompt_messages)
-    # A card is a repeat only when it is a listed card whole: a line cut for length matches
-    # none (two Python cards sharing their first 200 characters of code are two cards, and
-    # the new one was deleted, review of #2456).
-    asked = {_key(line) for line in listed if not line.endswith(CUT_MARK)}
+    listed = listed_cards(state)
+    asked = _asked_keys(listed)
     cards = practice_cards(text)
-    # A card whose problem this reply or the last one worked out, its answer on the screen,
-    # is asked already too (p-a#84, ``practice_worked``).
-    earlier = earlier_texts(
-        _through_last_reply(getattr(state.ctx, "recent_messages", None) or [], _redone(state))
-    )
+    earlier = _earlier_worked(state)
     worked = {card.text for card in cards if worked_already(card, text, earlier)}
     repeats = [card for card in cards if _key(card.text) in asked or card.text in worked]
     if not repeats:
@@ -171,19 +164,48 @@ async def hold_new_practice(state: FinalizeState) -> str:
     fresh = await gather_or_cancel(*(fresh_practice(state, card, listed) for card in repeats))
     bodies: dict[str, str] = {}
     for card, quiz in zip(repeats, fresh, strict=True):
-        key = None if quiz is None else _key(_fresh_text(quiz))
-        if quiz is None or key in asked or card.text in bodies:
+        if quiz is None or card.text in bodies or _quiz_repeats(quiz, asked, text, earlier):
             continue
-        if worked_already(
-            PracticeCard("", quiz.question, tuple(quiz.options), quiz.answer), text, earlier
-        ):
-            continue
-        asked.add(key or "")
+        asked.add(_key(_fresh_text(quiz)))
         bodies[card.text] = _card_body(card.label, quiz)
     left = {card.text for card in repeats if card.text in worked and card.text not in bodies}
     text = _replaced(text, bodies) if bodies else text
     # A worked problem with no fresh card in its place goes: its answer is on the screen.
     return _without(text, left) if left else text
+
+
+def listed_cards(state: FinalizeState) -> list[str]:
+    """The chat's earlier cards as the turn's prompt listed them, one line each."""
+    return list(asked_in_prompt(getattr(state.ctx, "prompt_messages", None) or []))
+
+
+def _asked_keys(listed: Sequence[str]) -> set[str]:
+    """The listed cards a new card may not repeat. A card is a repeat only when it is a
+    listed card whole: a line cut for length matches none (two Python cards sharing their
+    first 200 characters of code are two cards, and the new one was deleted, review of
+    #2456)."""
+    return {_key(line) for line in listed if not line.endswith(CUT_MARK)}
+
+
+def _earlier_worked(state: FinalizeState) -> list[str]:
+    """The replies whose worked problem a card may not ask again: this reply's and the last
+    one's, their answers on the screen (p-a#84, ``practice_worked``)."""
+    recent = getattr(state.ctx, "recent_messages", None) or []
+    return earlier_texts(_through_last_reply(recent, _redone(state)))
+
+
+def _quiz_repeats(quiz: QuizCard, asked: set[str], text: str, earlier: Sequence[str]) -> bool:
+    """A written card that asks again a listed card whole, or a problem worked out on screen."""
+    if _key(_fresh_text(quiz)) in asked:
+        return True
+    card = PracticeCard("", quiz.question, tuple(quiz.options), quiz.answer)
+    return worked_already(card, text, earlier)
+
+
+def repeats_asked(state: FinalizeState, quiz: QuizCard, listed: Sequence[str]) -> bool:
+    """A fresh card that asks again a card ``listed`` holds whole, or the problem this reply
+    or the last one worked out: the rule ``hold_new_practice`` holds every card to."""
+    return _quiz_repeats(quiz, _asked_keys(listed), state.text, _earlier_worked(state))
 
 
 def _fresh_text(quiz: QuizCard) -> str:

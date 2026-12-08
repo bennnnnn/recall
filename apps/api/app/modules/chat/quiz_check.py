@@ -7,7 +7,9 @@ off, maths still asks its word-problem reader). A solve answering only a step of
 judges nothing (``whole_question.answers_with``). What they answer is compared with the card's options (``quiz_values``), or,
 for options that are no values (antiderivatives, a balance's coefficients), read by the
 solve's subject (``SubjectFence.option_holding``), and the card held to it (``quiz_hold``). The reply waits at most ``quiz_check_wait_seconds`` for them all; a
-card whose solve is not in by then is held to its own working alone. A lesson card on
+card whose solve is not in by then is held to its own working alone. When every card goes,
+one fresh card on the first one's idea is asked of the background model and held the same
+way, before the reply says its practice was left out. A lesson card on
 Python, history or a word is read by no solver and costs only that reading. A card on a turn
 that asked for none goes first (``practice_asked_for``).
 """
@@ -15,15 +17,20 @@ that asked for none goes first (``practice_asked_for``).
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
+from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
 from app.core.readings import read_aside, reads_aside
 from app.modules.chat.answered_window import answered_window
+from app.modules.chat.lesson.lesson_calls import fresh_practice
+from app.modules.chat.practice_asked import listed_cards, repeats_asked
 from app.modules.chat.practice_asked_for import unasked_cards
 from app.modules.chat.practice_sections import without_cards
+from app.modules.chat.quiz_cards import QUIZ_LANG, PracticeCard, practice_cards
 from app.modules.chat.quiz_hold import closed_cards, held_cards
 from app.modules.chat.quiz_values import Verdict, verdict
 from app.modules.chat.reply_language import line_language
@@ -31,9 +38,11 @@ from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.whole_question import answers_with
 from app.services.subjects.dispatch import build_subject_augmentation
 from app.services.subjects.registry import fence_owner
+from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.lesson.lesson_calls import QuizCard
     from app.services.solving import VerifiedSolveBlock
 
 logger = logging.getLogger(__name__)
@@ -156,8 +165,13 @@ def _earlier_replies(state: FinalizeState) -> list[str]:
     ]
 
 
-async def hold_quiz_cards(state: FinalizeState) -> str:
-    """Pass entry: the reply's practice cards as the module docstring says."""
+# Writes a card on a card's idea that asks none of the listed questions (``fresh_practice``).
+FreshCard = Callable[["FinalizeState", PracticeCard, Sequence[str]], Awaitable["QuizCard | None"]]
+
+
+async def hold_quiz_cards(state: FinalizeState, *, fresh: FreshCard = fresh_practice) -> str:
+    """Pass entry: the reply's practice cards as the module docstring says. ``fresh`` writes
+    the one card asked when every card went."""
     text = state.text
     if "```quiz" not in text or state.was_cancelled:
         return text
@@ -171,4 +185,62 @@ async def hold_quiz_cards(state: FinalizeState) -> str:
         verdicts = [None] * len(cards)
     user = state.ctx.user
     language = line_language(state.ctx.user_message_content or "", user.locale if user else None)
-    return held_cards(text, verdicts, earlier=_earlier_replies(state), language=language)
+    earlier = _earlier_replies(state)
+    held = held_cards(text, verdicts, earlier=earlier, language=language)
+    asked = practice_cards(text)
+    if not asked or practice_cards(held):
+        return held
+    # Every card went: one fresh card on the first one's idea, held the same way, in the
+    # first card's place, before the reply says its practice was left out (19 of ~250
+    # practice replies ended on that line, 2026-11-24 to 2026-12-07).
+    logger.info("quiz check: all %d cards went; asking one fresh card", len(asked))
+    found = await _fresh_card(state, fresh, asked[0], earlier, language)
+    if found is None:
+        return held
+    card, fresh_verdict = found
+    swapped = _first_card_swapped(text, card)
+    return held_cards(swapped, [fresh_verdict, *verdicts[1:]], earlier=earlier, language=language)
+
+
+async def _fresh_card(
+    state: FinalizeState, fresh: FreshCard, gone: PracticeCard, earlier: list[str], language: str
+) -> tuple[dict[str, Any], Verdict | None] | None:
+    """A new card on ``gone``'s idea that stands the same hold, with the server's word on it,
+    or None."""
+    listed = listed_cards(state)
+    quiz = await fresh(state, gone, [*listed, gone.question])
+    if quiz is None:
+        return None
+    if repeats_asked(state, quiz, listed):
+        # The same guarantee ``hold_new_practice`` gives every card: never one asked before.
+        logger.info("quiz check: the fresh card asks again what the chat asked")
+        return None
+    card = {"label": gone.label, **quiz.model_dump()}
+    if state.settings.quiz_check_enabled:
+        [found] = await server_verdicts([card], state.settings, confirm_keys=True)
+    else:
+        found = None
+    fence = f"```{QUIZ_LANG}\n{json.dumps(card, ensure_ascii=False)}\n```"
+    if not practice_cards(held_cards(fence, [found], earlier=earlier, language=language)):
+        logger.info("quiz check: the fresh card went too")
+        return None
+    return card, found
+
+
+def _first_card_swapped(text: str, card: dict[str, Any]) -> str:
+    """``text`` with its first closed card's body replaced by ``card``."""
+    swapped = False
+
+    def swap(fence: Fence, _body: str) -> str:
+        nonlocal swapped
+        original = text[fence.start : block_end(text, fence)]
+        if swapped:
+            return original
+        swapped = True
+        opener = text[fence.start : fence.body_start]
+        closer = text[fence.body_end : block_end(text, fence)]
+        # A card in a quote or a list keeps its line's "> " or indent.
+        body = json.dumps(card, ensure_ascii=False)
+        return f"{opener}{fence.opener.prefix}{body}\n{closer}"
+
+    return map_fence_blocks(text, swap, lang=QUIZ_LANG)

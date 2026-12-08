@@ -41,6 +41,17 @@ def test_only_a_practice_turns_cards_are_plain(practising: bool) -> None:
     assert done.startswith("Take your time with this one.\n\n```quiz\n")
 
 
+def test_a_lesson_card_that_copied_the_mark_from_the_history_loses_it() -> None:
+    """Live chat, 2026-12-07: a lesson's card came "plain": true, copied from a practice card
+    earlier in the chat, and would have shown with no Check answer. The mark is the server's."""
+    copied = f"Lesson 1.\n\n```quiz\n{json.dumps({**_CARD, 'plain': True})}\n```\n"
+    state = SimpleNamespace(text=copied, ctx=SimpleNamespace(practising=False))
+
+    (card,) = _cards(practice_question(state))  # type: ignore[arg-type]
+
+    assert card == _CARD
+
+
 def test_the_mark_changes_nothing_the_server_reads() -> None:
     """Grading, repeats and keys read the card as before: the mark is the phone's alone."""
     assert practice_cards(plain_questions(_REPLY)) == practice_cards(_REPLY)
