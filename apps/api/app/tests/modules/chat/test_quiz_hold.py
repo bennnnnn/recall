@@ -683,3 +683,76 @@ async def test_a_fresh_card_the_chat_asked_before_is_not_shown() -> None:
     called = writer.await_args
     assert called is not None
     assert called.args[2] == [shown, _WATER["question"]]
+
+
+@pytest.mark.parametrize(
+    "admits",
+    [
+        "so none of these options is correct; the correct value is 42.6%.",
+        "which is not one of these choices; the right value is 42.6%.",
+    ],
+)
+def test_a_card_that_says_its_own_options_are_wrong_goes(admits: str) -> None:
+    """Live lesson, 2026-12-08: a card keyed to 17.0% whose explanation ends "so none of
+    these options is correct; the correct value is 42.6%" was shown: only "none of the
+    options" was read as the card talking about itself."""
+    card = {
+        "label": "Harder Practice",
+        "question": (
+            "For N₂ + 3H₂ → 2NH₃, you start with 28.0 g of N₂ and 5.0 g of H₂. The reaction "
+            "produces 12.0 g of NH₃. What is the percent yield?"
+        ),
+        "options": ["57.0%", "28.5%", "82.4%", "17.0%"],
+        "answer": 3,
+        "explanation": (
+            "Theoretical yield = 1.654 × 17.031 = 28.2 g. Percent yield = 12.0/28.2 × 100 = "
+            f"42.6%, {admits}"
+        ),
+    }
+    assert judged(card, None) is None
+
+
+@pytest.mark.parametrize(
+    "explanation",
+    [
+        "Among these options, only a list can be changed in place.",
+        "Tuples, strings and frozensets are immutable, so those options are incorrect; a list "
+        "can change after it is created.",
+    ],
+)
+def test_a_card_that_teaches_by_ruling_options_out_stays(explanation: str) -> None:
+    """A lesson card on Python has no server verdict: its explanation ruling the other
+    options out is teaching, not the card disowning itself (review of #2947)."""
+    card = {
+        "label": "Exercise 1",
+        "question": "Which type can change after it is created?",
+        "options": ["tuple", "list", "str", "frozenset"],
+        "answer": 1,
+        "explanation": explanation,
+    }
+    assert judged(card, None) == card
+
+
+@pytest.mark.parametrize(
+    ("options", "explanation"),
+    [
+        (
+            ["4", "6", "8", "None of these"],
+            "4, 6 and 8 are even, so none of these options is prime.",
+        ),
+        (["N₂", "O₂", "CO₂", "None of the above"], "None of these choices is a noble gas."),
+    ],
+)
+def test_a_keyed_none_of_these_explained_as_such_stays(
+    options: list[str], explanation: str
+) -> None:
+    """Its key names the others: "none of these options is prime" is its reason, not the card
+    disowning itself (review of #2947)."""
+    card = {
+        "label": "Exercise 1",
+        "question": "Which of these is the answer?",
+        "options": options,
+        "answer": 3,
+        "explanation": explanation,
+    }
+    assert judged(card, None) == card

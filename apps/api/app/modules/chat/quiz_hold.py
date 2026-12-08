@@ -59,12 +59,16 @@ from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
 
 # A card's explanation talking about the card rather than the question: what it builds,
 # never what it teaches ("the options are built on the one-τ value", "check that number
-# against the options", "the answer index should be 0").
+# against the options", "the answer index should be 0"), or that its options miss the answer
+# ("so none of these options is correct; the correct value is 42.6%", shown keyed to 17.0%
+# in a live lesson, 2026-12-08). Never an explanation that teaches by ruling options out
+# ("Among these options, only a list can be changed"; review of #2947).
 _ABOUT_THE_CARD = re.compile(
-    r"\b(?:answer|option)\s+index\b|\bindex should\b|\bnot (?:in|among|one of) the "
-    r"(?:list|options|choices)\b|\b(?:against|among) the (?:options|choices)\b|\bthe "
-    r"(?:options|choices) (?:are|were) (?:built|wrong|based)\b|\bnone of the options\b|"
-    r"\b(?:this|the) (?:question|card|quiz) (?:is|was) (?:flawed|wrong|broken)\b",
+    r"\b(?:answer|option)\s+index\b|\bindex should\b|\bnot (?:in|among|one of) (?:the|these|"
+    r"those) (?:list|options|choices|answers)\b|\b(?:against|among) the (?:options|choices)\b|"
+    r"\bthe (?:options|choices) (?:are|were) (?:built|wrong|based)\b|\bnone of (?:the|these|"
+    r"those) (?:options|choices|answers)\b|\b(?:this|the) (?:question|card|quiz) (?:is|was) "
+    r"(?:flawed|wrong|broken)\b",
     re.IGNORECASE,
 )
 # An option that names others: it has its place among them. Said in the app's languages.
@@ -175,7 +179,9 @@ def _second_thought_moves(explanation: str, options: list[str], key: int) -> boo
     reaches no key, or what follows it reaches another option. "Let's double-check: 2(3) + 1
     = 7" after "x = 3" confirms, and teaches (review of #2745); talk of the card's own
     options or index is never teaching."""
-    if _ABOUT_THE_CARD.search(explanation):
+    # "None of these options is prime" is the reason for a keyed "None of these": an option
+    # that names the others is no card disowning itself (review of #2947).
+    if _ABOUT_THE_CARD.search(explanation) and not _NAMES_OTHERS.search(options[key]):
         return True
     if not DOUBT.search(explanation):
         return False
