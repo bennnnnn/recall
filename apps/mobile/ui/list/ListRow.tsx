@@ -103,8 +103,7 @@ export function ListRow({
   icon,
   leading,
   iconColor,
-  accessory,
-  radioChecked,
+  accessory, radioChecked,
   trailing,
   switchValue,
   onSwitchChange,
@@ -112,8 +111,7 @@ export function ListRow({
   danger = false, accent = false, strong = false,
   disabled = false,
   expanded,
-  onPress,
-  onLongPress,
+  onPress, onLongPress,
   appearance = "grouped",
   inset = false,
   numberOfLines,
@@ -129,7 +127,7 @@ export function ListRow({
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const isSwitch = switchValue !== undefined;
-  const isRadio = radioChecked !== undefined;
+  const radio = radioRow(radioChecked, accessory, onPress);
   const tint = danger ? theme.danger : accent ? theme.primary : undefined;
   const rowStyle = [
     s.row,
@@ -177,7 +175,7 @@ export function ListRow({
         onSwitchChange={onSwitchChange}
         disabled={disabled}
         trailing={trailing}
-        accessory={isRadio ? (radioChecked ? "check" : undefined) : accessory}
+        accessory={radio.accessory}
       />
     </>
   );
@@ -224,24 +222,16 @@ export function ListRow({
     <Pressable
       ref={ref}
       style={({ pressed }) => [...rowStyle, pressed && pressedStyle]}
-      onPress={
-        isRadio && onPress
-          ? () => {
-              selection();
-              onPress();
-            }
-          : onPress
-      }
+      onPress={radio.onPress}
       onLongPress={onLongPress}
       disabled={disabled || busy}
-      accessibilityRole={isRadio ? "radio" : "button"}
+      accessibilityRole={radio.role}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{
         disabled: disabled || busy,
         busy,
-        ...(isRadio ? { checked: radioChecked } : null),
-        ...(!isRadio && accessory === "check" ? { selected: true } : null),
+        ...radio.state,
         ...(expanded === undefined ? null : { expanded }),
       }}
       accessibilityActions={accessibilityActions}
@@ -251,6 +241,37 @@ export function ListRow({
       {body}
     </Pressable>
   );
+}
+
+/**
+ * What a radio row (`radioChecked` set) changes on a pressable row: its role, its checked state,
+ * its check while chosen and a selection haptic. Any other row keeps its button role, and a
+ * row with a check reads as selected.
+ */
+function radioRow(
+  radioChecked: boolean | undefined,
+  accessory: Props["accessory"],
+  onPress: (() => void) | undefined,
+) {
+  if (radioChecked === undefined) {
+    return {
+      role: "button" as const,
+      state: accessory === "check" ? { selected: true } : null,
+      accessory,
+      onPress,
+    };
+  }
+  return {
+    role: "radio" as const,
+    state: { checked: radioChecked },
+    accessory: radioChecked ? ("check" as const) : undefined,
+    onPress: onPress
+      ? () => {
+          selection();
+          onPress();
+        }
+      : undefined,
+  };
 }
 
 /** The row's far right: a spinner while busy, else its switch, own buttons or accessory. */

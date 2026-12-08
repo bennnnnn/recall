@@ -48,6 +48,7 @@ const Cell = memo(function Cell({ item, index, renderItem }: { item: Message; in
 
 type Turn = { messages: Message[]; streaming: boolean; sendingMessageId: string | null };
 const noop = () => {};
+const noRating = () => false;
 
 function Thread(turn: Turn) {
   const { renderItem } = useChatMessageList({
@@ -57,7 +58,7 @@ function Thread(turn: Turn) {
     highlightedMessageId: null,
     setMenuVisible: noop,
     regenerateResponse: noop,
-    handleFeedback: noop,
+    handleFeedback: noRating,
   });
   return (
     <>

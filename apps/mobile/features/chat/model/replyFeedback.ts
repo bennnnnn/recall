@@ -1,6 +1,6 @@
 import type { Feedback, FeedbackReason } from "@/lib/api/types";
 
-/** The reasons sheet's rows after a thumbs down, in the order shown (`chat.feedback_reason_*`). */
+/** The reasons sheet's rows after a thumbs down, in the order shown (`chat.feedback_reasons.*`). */
 export const FEEDBACK_REASONS: readonly FeedbackReason[] = [
   "wrong",
   "no_answer",

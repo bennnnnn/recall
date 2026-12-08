@@ -88,7 +88,7 @@ function Rows({ messages, streaming }: { messages: Message[]; streaming: boolean
     sendingMessageId: null,
     setMenuVisible: () => {},
     regenerateResponse: () => {},
-    handleFeedback: () => {},
+    handleFeedback: () => false,
     onSelectSuggestion: () => {},
   });
   // As FlashList does: one cell per key, the row inside it.

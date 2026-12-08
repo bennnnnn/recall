@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 from typing import get_args
 
+from sqlalchemy import CheckConstraint, Table
+
 from app.models.orm import Message
 from app.models.schemas.common import MessageFeedbackReason
 
@@ -17,10 +19,13 @@ def _codes(sql: str) -> set[str]:
 
 
 def test_the_reason_check_holds_the_api_codes() -> None:
+    table = Message.__table__
+    assert isinstance(table, Table)
     (check,) = [
         constraint
-        for constraint in Message.__table__.constraints
-        if constraint.name == "ck_messages_feedback_reason"
+        for constraint in table.constraints
+        if isinstance(constraint, CheckConstraint)
+        and constraint.name == "ck_messages_feedback_reason"
     ]
     codes = set(get_args(MessageFeedbackReason))
     assert _codes(str(check.sqltext)) == codes

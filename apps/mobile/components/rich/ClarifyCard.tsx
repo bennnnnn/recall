@@ -93,7 +93,7 @@ export function ClarifyCard({ content }: Props) {
       ))}
       {asking ? (
         <Button
-          title={card.submit || i18n.t("clarify.submit")}
+          title={card.submit || i18n.t("common.submit")}
           variant="bubble"
           size="lg"
           onPress={send}

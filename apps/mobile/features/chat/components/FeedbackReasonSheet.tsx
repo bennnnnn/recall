@@ -45,7 +45,7 @@ export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
           <ListRow
             key={reason}
             appearance="plain"
-            title={t(`chat.feedback_reason_${reason}`)}
+            title={t(`chat.feedback_reasons.${reason}`)}
             radioChecked={picked === reason}
             onPress={() => setPicked(reason)}
             testID={`feedback-reason-${reason}`}
@@ -53,7 +53,7 @@ export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
         ))}
       </View>
       <Button
-        title={t("chat.feedback_reason_submit")}
+        title={t("common.submit")}
         onPress={() => {
           if (picked) onSubmit(picked);
         }}

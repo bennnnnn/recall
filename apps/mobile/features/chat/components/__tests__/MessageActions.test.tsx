@@ -117,7 +117,7 @@ describe("rating a reply", () => {
     ]);
     // Each reason wraps on a small phone rather than being cut.
     for (const reason of ["wrong", "no_answer", "too_long", "unclear", "unsafe", "other"]) {
-      expect(view.getByText(`chat.feedback_reason_${reason}`).props.numberOfLines).toBeUndefined();
+      expect(view.getByText(`chat.feedback_reasons.${reason}`).props.numberOfLines).toBeUndefined();
     }
     const submit = view.getByTestId("feedback-reason-submit");
     expect(submit.props.accessibilityState).toMatchObject({ disabled: true });

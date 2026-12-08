@@ -40,6 +40,7 @@ type Turn = {
   highlightedMessageId: string | null;
 };
 const noop = () => {};
+const noRating = () => false;
 
 function Thread(turn: Turn) {
   const { renderItem } = useChatMessageList({
@@ -48,7 +49,7 @@ function Thread(turn: Turn) {
     selectedModel: "free-chat",
     setMenuVisible: noop,
     regenerateResponse: noop,
-    handleFeedback: noop,
+    handleFeedback: noRating,
   });
   return (
     <>
