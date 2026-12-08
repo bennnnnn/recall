@@ -108,7 +108,7 @@ function OverdueReminderRow({
 type Props = {
   /** The composer holds a draft: the empty-chat canvas stays clear. The chat passes it. */
   composerActive: boolean;
-  /** What sits at the foot of the home, above the composer: the chat's last-chat card. */
+  /** What sits under the greeting: the chat's first-run starters and last-chat card (`HomeFoot`). */
   footer?: ReactNode;
 };
 

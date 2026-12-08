@@ -69,10 +69,10 @@ When the user says **remove**, leave it removed. Do **not** bring these back in 
   composer reads “Ask Recall” there and “Reply to Recall” in a chat; it does not cycle
   examples.
 - One exception (owner, 2026-12-08): an account that has never chatted sees three first-run
-  starters at the foot (“Snap a photo of your homework”, “Teach me fractions, step by step”,
+  starters under the greeting (“Snap a photo of your homework”, “Teach me fractions, step by step”,
   “Help me write an email to my teacher”; `features/home/components/HomeStarters.tsx`, shown by
   chat's `firstRunStarters.ts`), gone for good once a chat exists, a first reply comes or they
-  are hidden. Never for an account that has chatted.
+  are hidden, and out of the way while the keyboard or the maths pad is up. Never for an account that has chatted.
 - Otherwise do **not** show starter chips (`welcomeStarters`, “Help me think”, “What can you
   do?”, time, memory or calendar chips), or more than the one last-chat card.
 - Do **not** show a progress bar, due-soon stack, or “For you” personalized chips.

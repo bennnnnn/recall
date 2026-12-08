@@ -24,12 +24,18 @@ function finishStarters(): void {
   void startersDone.set(true);
 }
 
-// A new chat's first reply: the user has sent a message.
-onAppEvent("chatTitleArrived", finishStarters);
-
 function hasChats(list: ChatList): boolean {
   return allChatsFromGroups(list).length > 0 || Boolean(list.next_cursor) || Boolean(list.archived_next_cursor);
 }
+
+// A new chat's first reply, and any list that holds a chat, whether or not a home is up: a
+// first turn over SSE or a picture sends no title event, and its chat may be deleted before
+// the home shows again.
+onAppEvent("chatTitleArrived", finishStarters);
+subscribeChatList(() => {
+  const list = getCachedChatList();
+  if (list && hasChats(list)) finishStarters();
+});
 
 /**
  * Whether the starters show now. Nothing until both the saved choice and the server's list are

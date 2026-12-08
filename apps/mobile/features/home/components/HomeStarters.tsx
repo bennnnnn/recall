@@ -21,7 +21,7 @@ type Props = {
 };
 
 /**
- * Three ways to begin, at the foot of the home, for someone who has never chatted (chat's
+ * Three ways to begin, under the home's greeting, for someone who has never chatted (chat's
  * `firstRunStarters.ts` says when): a line that names them, with a cross that hides them for
  * good, and one row each. The rows wrap rather than cut a word, on a small phone and at large
  * text.

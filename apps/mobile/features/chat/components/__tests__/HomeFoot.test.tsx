@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { Dimensions, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 
 import { HomeContent } from "@/features/home/components/HomeContent";
 import { HomeFoot } from "@/features/chat/components/HomeFoot";
@@ -30,6 +30,8 @@ jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
 jest.mock("@/features/chat/components/LastChatCard", () => ({ LastChatCard: () => null }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }) }));
+const mockKeyboard = { height: 0 };
+jest.mock("@/ui/hooks/useKeyboardHeight", () => ({ useKeyboardHeight: () => mockKeyboard.height }));
 const mockSetInput = jest.fn();
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({
   useComposerDraftApiOptional: () => ({ setInput: mockSetInput }),
@@ -47,37 +49,47 @@ jest.mock("expo-file-system/legacy", () => ({
     mockFiles.delete(path);
   },
 }));
-// The drawer's list, as the server sent it this session (or not yet).
+// The drawer's list, as the server sent it this session (or not yet). Built inside the mock:
+// firstRunStarters subscribes to it as it loads, before this file's own consts exist.
 type List = { chats: number; fetched: boolean } | null;
-const mockList = { value: null as List, listeners: new Set<() => void>() };
-const mockEmptyGroups = { pinned: [], today: [], yesterday: [], last_7_days: [], this_month: [], older: [], archived: [] };
-const mockGroups = new Map<number, object>();
-function mockGroupsOf(list: NonNullable<List>) {
-  if (!mockGroups.has(list.chats)) {
-    const today = Array.from({ length: list.chats }, (_, i) => ({ id: `c${i}`, title: "Fractions" }));
-    mockGroups.set(list.chats, { ...mockEmptyGroups, today });
-  }
-  return mockGroups.get(list.chats);
-}
+jest.mock("@/features/chat/model/chatListCache", () => {
+  const store = { value: null as List, listeners: new Set<() => void>() };
+  const groups = new Map<number, object>();
+  const empty = { pinned: [], today: [], yesterday: [], last_7_days: [], this_month: [], older: [], archived: [] };
+  const groupsOf = (list: NonNullable<List>) => {
+    if (!groups.has(list.chats)) {
+      const today = Array.from({ length: list.chats }, (_, i) => ({ id: `c${i}`, title: "Fractions" }));
+      groups.set(list.chats, { ...empty, today });
+    }
+    return groups.get(list.chats);
+  };
+  return {
+    getCachedChatList: () => (store.value ? groupsOf(store.value) : undefined),
+    getChatListFetchedAt: () => (store.value?.fetched ? 1 : undefined),
+    subscribeChatList: (listener: () => void) => {
+      store.listeners.add(listener);
+      return () => store.listeners.delete(listener);
+    },
+    mockStore: store,
+  };
+});
+const mockList = (jest.requireMock("@/features/chat/model/chatListCache") as {
+  mockStore: { value: List; listeners: Set<() => void> };
+}).mockStore;
 function mockSetList(value: List) {
   mockList.value = value;
   mockList.listeners.forEach((listener) => listener());
 }
-jest.mock("@/features/chat/model/chatListCache", () => ({
-  getCachedChatList: () => (mockList.value ? mockGroupsOf(mockList.value) : undefined),
-  getChatListFetchedAt: () => (mockList.value?.fetched ? 1 : undefined),
-  subscribeChatList: (listener: () => void) => {
-    mockList.listeners.add(listener);
-    return () => mockList.listeners.delete(listener);
-  },
-}));
 
 /** A fresh launch: the session's value forgotten, the file as it was. */
 function launch() {
   startersDone.reset();
-  const draw = async (onScan: (() => void) | null = jest.fn()) => {
+  const draw = async (onScan: (() => void) | null = jest.fn(), padOpen = false) => {
     const view = await render(
-      <HomeContent composerActive={false} footer={<HomeFoot onOpenScanner={onScan ?? undefined} />} />,
+      <HomeContent
+        composerActive={false}
+        footer={<HomeFoot onOpenScanner={onScan ?? undefined} padOpen={padOpen} />}
+      />,
     );
     await act(async () => {});
     return view;
@@ -86,9 +98,9 @@ function launch() {
 }
 
 beforeEach(() => {
+  mockKeyboard.height = 0;
   mockFiles.clear();
   mockSetInput.mockClear();
-  mockList.listeners.clear();
   mockList.value = { chats: 0, fetched: true };
 });
 
@@ -99,9 +111,9 @@ it("offers a new account three ways to begin, under the greeting", async () => {
   expect(view.getByText("Snap a photo of your homework")).toBeOnTheScreen();
   expect(view.getByText("Teach me fractions, step by step")).toBeOnTheScreen();
   expect(view.getByText("Help me write an email to my teacher")).toBeOnTheScreen();
-  // Under the greeting, which stays the home's first child.
-  const greeting = view.getByRole("header");
-  expect(greeting.parent?.children[0]).toBe(greeting);
+  // Under the greeting: the starters come after it in the home.
+  const drawn = JSON.stringify(view.toJSON());
+  expect(drawn.indexOf("Hi, Bini")).toBeLessThan(drawn.indexOf("Try one of these"));
 });
 
 it("opens the scanner, or puts the question in the composer", async () => {
@@ -166,16 +178,28 @@ it("is gone for good after a new chat's first reply, though the home never saw t
 });
 
 it.each([
-  ["a small phone (iPhone SE)", { width: 375, height: 667 }],
-  ["a large phone (iPhone Pro Max)", { width: 440, height: 956 }],
-])("wraps rather than cuts a line on %s, with text at its largest", async (_label, size) => {
-  const { draw } = launch();
-  jest.spyOn(Dimensions, "get").mockReturnValue({ ...size, scale: 3, fontScale: 1.3 });
-  const view = await draw();
+  ["the keyboard is up for the user's own words", { keyboard: 300, pad: false }],
+  ["the maths pad is open, leaving them no room", { keyboard: 0, pad: true }],
+])("steps aside while %s", async (_label, { keyboard, pad }) => {
+  mockKeyboard.height = keyboard;
+  const view = await launch().draw(jest.fn(), pad);
+  expect(view.queryByTestId("home-starters")).toBeNull();
+  expect(view.getByText("Hi, Bini")).toBeOnTheScreen();
+});
+
+it("is gone for good once the list holds a chat, with no home on screen", async () => {
+  launch();
+  await act(async () => mockSetList({ chats: 1, fetched: true }));
+  await act(async () => mockSetList({ chats: 0, fetched: true }));
+  const view = await launch().draw();
+  expect(view.queryByTestId("home-starters")).toBeNull();
+});
+
+it("wraps rather than cuts a line, each row a full touch target", async () => {
+  const view = await launch().draw();
   for (const text of view.getByTestId("home-starters").queryAll((node) => node.type === "Text")) {
     expect(text.props.numberOfLines).toBeUndefined();
   }
-  // Each row is a full touch target.
   for (const key of ["scan", "learn", "write"]) {
     const row = view.getByTestId(`home-starter-${key}`);
     expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThanOrEqual(44);

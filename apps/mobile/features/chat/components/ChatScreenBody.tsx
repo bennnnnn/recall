@@ -5,6 +5,7 @@ import { type SharedValue } from "react-native-reanimated";
 
 import { ActionBanner, type ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 import { AttachmentSourceSheet } from "@/features/attachments/components/AttachmentSourceSheet";
+import { HomeFoot } from "@/features/chat/components/HomeFoot";
 import { LazyMathEquationScanner } from "@/features/scanner/components/LazyMathEquationScanner";
 import { ChatComposer } from "@/features/chat/components/ChatComposer";
 import { ChatInlineError } from "@/features/chat/components/ChatInlineError";
@@ -171,6 +172,12 @@ export const ChatScreenBody = memo(function ChatScreenBody({
     if (drawerOpen && mathScannerOpen) onCloseMathScanner();
   }, [drawerOpen, mathScannerOpen, onCloseMathScanner]);
   const keyboardSpacer = useMemo(() => <ChatKeyboardSpacer lift={keyboardLift} />, [keyboardLift]);
+  // The maths pad's height is the attach sheet's lift: open, the home has no room for starters.
+  const padOpen = (sheets.attachSheetLift ?? 0) > 0;
+  const homeFoot = useMemo(
+    () => <HomeFoot onOpenScanner={composer.onOpenMathScanner} padOpen={padOpen} />,
+    [composer.onOpenMathScanner, padOpen],
+  );
 
   return (
     <View style={s.container}>
@@ -196,7 +203,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             header={list.header}
             footer={keyboardSpacer}
             covered={composer.liveTalkActive}
-            onOpenScanner={composer.onOpenMathScanner}
+            homeFoot={homeFoot}
           />
         </StreamingDraftProvider>
 
