@@ -19,8 +19,9 @@ export const startersDone = createFilePref<boolean>(
   (done) => (done ? "1" : "0"),
 );
 
-/** Never again on this phone. */
+/** Never again on this phone; written once (every chat-list change asks). */
 function finishStarters(): void {
+  if (startersDone.peek() === true) return;
   void startersDone.set(true);
 }
 
