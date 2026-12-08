@@ -32,8 +32,8 @@ export type PlanPackage = {
   priceString: string;
   /** The same price as a number, in the store's currency: only to compare the periods. */
   price: number;
-  /** The store's own per-month figure for the price ("$6.67" for $79.99 a year). */
-  pricePerMonth?: string | null;
+  /** The store's ISO 4217 currency ("USD"): the page's per-week price is said in it. */
+  currencyCode?: string | null;
   productId: string;
   native: PurchasesPackage;
   /** A free first period the store gives this account; none when it gives none. */
@@ -245,7 +245,7 @@ export async function getPlanPackages(): Promise<PlanOffer> {
       period,
       priceString: pkg.product.priceString,
       price: pkg.product.price,
-      pricePerMonth: pkg.product.pricePerMonthString,
+      currencyCode: pkg.product.currencyCode,
       productId: pkg.product.identifier,
       native: pkg,
     };

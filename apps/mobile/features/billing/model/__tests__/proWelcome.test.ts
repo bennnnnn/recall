@@ -1,5 +1,4 @@
-// The welcome to Pro: once per account, its file kept across launches, the trial's renewal
-// date only as the store gives it.
+// The welcome to Pro: once per account, its file kept across launches.
 
 const mockFiles = new Map<string, string>();
 jest.mock("@/lib/storage/filePrefs", () => ({
@@ -10,8 +9,6 @@ jest.mock("@/lib/storage/filePrefs", () => ({
     mockFiles.set(path, value);
   },
 }));
-const mockStoreTrial = jest.fn(async (): Promise<{ ends: Date } | null> => null);
-jest.mock("@/features/billing/model/purchases", () => ({ currentStoreTrial: () => mockStoreTrial() }));
 
 type Model = typeof import("@/features/billing/model/proWelcome");
 
@@ -26,47 +23,39 @@ function launch(): Model {
 
 beforeEach(() => {
   mockFiles.clear();
-  mockStoreTrial.mockReset().mockResolvedValue(null);
 });
 
 it("is due once for an account, and never again in that session", async () => {
   const model = launch();
-  await model.welcomeToPro("user-1", false);
-  expect(model.proWelcomeDue()).toEqual({ account: "user-1", trial: false, renews: null });
+  await model.welcomeToPro("user-1");
+  expect(model.proWelcomeDue()).toEqual({ account: "user-1" });
   model.dismissProWelcome();
-  await model.welcomeToPro("user-1", false);
+  await model.welcomeToPro("user-1");
   expect(model.proWelcomeDue()).toBeNull();
 });
 
 it("is never due again for that account after a relaunch (a lapse and a second purchase)", async () => {
-  await launch().welcomeToPro("user-1", false);
+  await launch().welcomeToPro("user-1");
   const next = launch();
-  await next.welcomeToPro("user-1", true);
+  await next.welcomeToPro("user-1");
   expect(next.proWelcomeDue()).toBeNull();
   // Another account on the same phone still gets its own.
-  await next.welcomeToPro("user-2", false);
+  await next.welcomeToPro("user-2");
   expect(next.proWelcomeDue()?.account).toBe("user-2");
 });
 
-it("says when a trial renews only from the store's own end", async () => {
-  const ends = new Date(2026, 11, 10);
-  mockStoreTrial.mockResolvedValue({ ends });
+it("lets the trial reminder ask at once with no welcome due, else once it closes", async () => {
   const model = launch();
-  await model.welcomeToPro("user-1", true);
-  expect(model.proWelcomeDue()).toEqual({ account: "user-1", trial: true, renews: ends });
-});
+  let settled = false;
+  await model.afterProWelcome().then(() => (settled = true));
+  expect(settled).toBe(true);
 
-it("knows a trial from the store when the purchase could not say (a restore)", async () => {
-  const ends = new Date(2026, 11, 10);
-  mockStoreTrial.mockResolvedValue({ ends });
-  const model = launch();
-  await model.welcomeToPro("user-1", false);
-  expect(model.proWelcomeDue()?.trial).toBe(true);
-});
-
-it("names no date when the store gives none, and still says the trial is on", async () => {
-  mockStoreTrial.mockResolvedValue(null);
-  const model = launch();
-  await model.welcomeToPro("user-1", true);
-  expect(model.proWelcomeDue()).toEqual({ account: "user-1", trial: true, renews: null });
+  await model.welcomeToPro("user-1");
+  settled = false;
+  const after = model.afterProWelcome().then(() => (settled = true));
+  await Promise.resolve();
+  expect(settled).toBe(false);
+  model.dismissProWelcome();
+  await after;
+  expect(settled).toBe(true);
 });

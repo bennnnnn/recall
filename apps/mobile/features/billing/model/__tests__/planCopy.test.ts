@@ -1,4 +1,4 @@
-import { planBenefits, PRO_ADDS, yearlySaving } from "@/features/billing/model/planCopy";
+import { perWeekLine, planBenefits, PRO_ADDS, yearlySaving } from "@/features/billing/model/planCopy";
 
 declare const __dirname: string;
 const { readFileSync } = jest.requireActual<{
@@ -90,5 +90,30 @@ describe("yearlySaving", () => {
   it("says no saving when the year costs as much as twelve months, or a price is missing", () => {
     expect(yearlySaving({ monthly: { price: 5 }, yearly: { price: 60 } })).toBeNull();
     expect(yearlySaving({ monthly: { price: 5 } })).toBeNull();
+  });
+});
+
+describe("perWeekLine", () => {
+  const t = (key: string, options?: Record<string, unknown>) => `${key} ${JSON.stringify(options)}`;
+  it.each([
+    ["a month over four weeks", { period: "monthly" as const, price: 8.99, currencyCode: "USD" }, "$2.25"],
+    ["a year over 52 weeks", { period: "yearly" as const, price: 79.99, currencyCode: "USD" }, "$1.54"],
+    ["in the store's currency", { period: "monthly" as const, price: 9.99, currencyCode: "EUR" }, "€2.50"],
+  ])("says %s", (_label, pkg, price) => {
+    expect(perWeekLine(pkg, "en", t)).toBe(`upgrade.price_per_week ${JSON.stringify({ price })}`);
+  });
+
+  it.each([
+    // A Canadian store writes "$11.99": the week is "$3.00", never "CA$3.00".
+    ["en-CA", "CAD", 11.99, "$3.00"],
+    // A US store writes "$8.99" whatever language the app is in.
+    ["en-US", "USD", 8.99, "$2.25"],
+  ])("writes the week as the phone's locale (%s) writes %s, with the narrow symbol", (locale, currencyCode, price, week) => {
+    const line = perWeekLine({ period: "monthly", price, currencyCode }, locale, t);
+    expect(line).toBe(`upgrade.price_per_week ${JSON.stringify({ price: week })}`);
+  });
+
+  it.each([undefined, null, "", "dollars"])("says nothing without a currency code (%s)", (currencyCode) => {
+    expect(perWeekLine({ period: "monthly", price: 8.99, currencyCode }, "en", t)).toBeNull();
   });
 });

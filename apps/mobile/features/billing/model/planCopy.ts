@@ -5,6 +5,7 @@
 import { nextChargeDate } from "@/features/billing/model/planDates";
 import type { BillingPeriod, FreeTrial } from "@/features/billing/model/purchases";
 import { formatDate } from "@/lib/datetime/format";
+import { numberFormat } from "@/lib/money/format";
 import type { Translate } from "@/lib/i18n/translate";
 
 /**
@@ -61,14 +62,35 @@ export function startTrialText(trial: FreeTrial, t: Translate): string {
   return t(`upgrade.start_trial_${trial.unit}`, { count: trial.count });
 }
 
-/** "$5.00 / month, billed yearly", from the store's own per-month figure for the year. */
-export function perMonthLine(pkg: { period: BillingPeriod; pricePerMonth?: string | null } | undefined, t: Translate): string | null {
-  if (!pkg || pkg.period !== "yearly" || !pkg.pricePerMonth) return null;
-  return t("upgrade.per_month_billed_yearly", { price: pkg.pricePerMonth });
+/** Weeks a period is shown in: a month as four (the owner's rule, 2026-12-07), a year as 52. */
+const WEEKS: Record<BillingPeriod, number> = { monthly: 4, yearly: 52 };
+const ISO_CURRENCY = /^[A-Z]{3}$/;
+
+/**
+ * "$2.25 / week": the period's price spread over its weeks, in the store's currency, written
+ * as the phone's locale writes it with the narrow symbol, as the store writes the price beside
+ * it (a Canadian store's "$11.99", not "CA$"; a US store under a Spanish app's "$8.99", not
+ * "US$"). Said smaller than the price billed (App Review 3.1.2). None without the store's
+ * currency code.
+ */
+export function perWeekLine(
+  pkg: { period: BillingPeriod; price: number; currencyCode?: string | null } | undefined,
+  locale: string,
+  t: Translate,
+): string | null {
+  // Intl takes any well-formed ISO 4217 code; anything else is no line, never a wrong one.
+  if (!pkg?.currencyCode || !ISO_CURRENCY.test(pkg.currencyCode) || !(pkg.price > 0)) return null;
+  const weekly = pkg.price / WEEKS[pkg.period];
+  const price = numberFormat(locale, {
+    style: "currency",
+    currency: pkg.currencyCode,
+    currencyDisplay: "narrowSymbol",
+  }).format(weekly);
+  return t("upgrade.price_per_week", { price });
 }
 
 /**
- * "$9.99 / month after 3 days free": what a trial then costs, the page's main price line.
+ * "3 days free, then $9.99 / month": what a trial then costs, the page's main price line.
  * The store charges that price on its own when the trial ends, so it is said larger than
  * "Due today $0.00" (App Review 3.1.2: the amount billed is the most prominent price). None
  * without a trial: the timeline's own first row is then the price.
@@ -78,7 +100,7 @@ export function trialPriceLine(
   t: Translate,
 ): string | null {
   if (!pkg?.trial) return null;
-  return t("upgrade.price_after_trial", { price: priceWithPeriod(pkg, t), trial: trialText(pkg.trial, t) });
+  return t("upgrade.trial_then_price", { price: priceWithPeriod(pkg, t), trial: trialText(pkg.trial, t) });
 }
 
 /** "7 days free", "1 month free". */
