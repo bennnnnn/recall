@@ -12,7 +12,7 @@ import { FlashList, FlashListRef, ListRenderItemInfo } from "@shopify/flash-list
 import { useTranslation } from "react-i18next";
 
 import { HomeContent } from "@/features/home/components/HomeContent";
-import { LastChatCard } from "@/features/chat/components/LastChatCard";
+import { HomeFoot } from "@/features/chat/components/HomeFoot";
 import type { ChatListScroll } from "@/features/chat/hooks/useChatScroll";
 import { useWarmRenderers } from "@/features/chat/hooks/useWarmRenderers";
 import { useComposerDraftActivity } from "@/features/chat/context/ComposerDraftContext";
@@ -166,15 +166,11 @@ function ChatMessageListComponent({
           ) : null
         }
         ListEmptyComponent={
-          chatLoading && routeChatId ? (
-            <View style={[s.empty, { height: emptyHeight }]}>
-              <SkeletonChatBubbles />
-            </View>
-          ) : (
-            <View style={[s.empty, { height: emptyHeight }]}>
-              <HomeContent composerActive={composerActive} footer={<LastChatCard />} onScan={onOpenScanner} />
-            </View>
-          )
+          <View style={[s.empty, { height: emptyHeight }]}>
+            {chatLoading && routeChatId ? <SkeletonChatBubbles /> : (
+              <HomeContent composerActive={composerActive} footer={<HomeFoot onOpenScanner={onOpenScanner} />} />
+            )}
+          </View>
         }
       />
 

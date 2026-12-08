@@ -13,7 +13,7 @@ jest.mock("@shopify/flash-list", () => ({
   },
 }));
 jest.mock("@/features/home/components/HomeContent", () => ({ HomeContent: () => null }));
-jest.mock("@/features/chat/components/LastChatCard", () => ({ LastChatCard: () => null }));
+jest.mock("@/features/chat/components/HomeFoot", () => ({ HomeFoot: () => null }));
 const mockWarm = jest.fn();
 jest.mock("@/features/chat/hooks/useWarmRenderers", () => ({
   useWarmRenderers: (messages: unknown) => mockWarm(messages),

@@ -2,7 +2,8 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { Dimensions, StyleSheet } from "react-native";
 
 import { HomeContent } from "@/features/home/components/HomeContent";
-import { startersDone } from "@/features/home/model/homeStarters";
+import { HomeFoot } from "@/features/chat/components/HomeFoot";
+import { startersDone } from "@/features/chat/model/firstRunStarters";
 import { emitAppEvent } from "@/lib/appEvents";
 
 import en from "@/lib/i18n/en.json";
@@ -25,6 +26,8 @@ jest.mock("@/features/home/model/homeWelcome", () => ({
   homeGreeting: () => ({ hello: "Hi, Bini", question: "What are you working on?" }),
 }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
+// The last-chat card has its own tests.
+jest.mock("@/features/chat/components/LastChatCard", () => ({ LastChatCard: () => null }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }) }));
 const mockSetInput = jest.fn();
@@ -73,7 +76,9 @@ jest.mock("@/features/chat/model/chatListCache", () => ({
 function launch() {
   startersDone.reset();
   const draw = async (onScan: (() => void) | null = jest.fn()) => {
-    const view = await render(<HomeContent composerActive={false} onScan={onScan ?? undefined} />);
+    const view = await render(
+      <HomeContent composerActive={false} footer={<HomeFoot onOpenScanner={onScan ?? undefined} />} />,
+    );
     await act(async () => {});
     return view;
   };
@@ -87,7 +92,7 @@ beforeEach(() => {
   mockList.value = { chats: 0, fetched: true };
 });
 
-it("offers a new account three ways to begin under the greeting", async () => {
+it("offers a new account three ways to begin, under the greeting", async () => {
   const { draw } = launch();
   const view = await draw();
   expect(view.getByText("Try one of these")).toBeOnTheScreen();

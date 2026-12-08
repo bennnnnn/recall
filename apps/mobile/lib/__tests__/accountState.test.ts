@@ -174,6 +174,8 @@ const IN_FLIGHT = [
 
 /** No account data: phone settings, native modules, players, listeners, counters, lookup tables. */
 const NO_ACCOUNT_DATA = [
+  // Whether this phone is done with the home's first-run starters: a phone's state, no account's.
+  "features/chat/model/firstRunStarters.ts#startersDone",
   // When this phone last changed Library: a time, read against the storage line's own read.
   "features/attachments/model/libraryChanges.ts#changedAt",
   // A voice saying its name: the same clip for every account.

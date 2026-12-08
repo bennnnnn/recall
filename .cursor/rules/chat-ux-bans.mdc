@@ -68,10 +68,15 @@ When the user says **remove**, leave it removed. Do **not** bring these back in 
   question comes from a fixed list and turns every four hours (`homeGreeting`). The
   composer reads “Ask Recall” there and “Reply to Recall” in a chat; it does not cycle
   examples.
-- Do **not** show starter chips (`welcomeStarters`, “Help me think”, “What can you do?”,
-  time, memory or calendar chips), or more than the one last-chat card.
+- One exception (owner, 2026-12-08): an account that has never chatted sees three first-run
+  starters at the foot (“Snap a photo of your homework”, “Teach me fractions, step by step”,
+  “Help me write an email to my teacher”; `features/home/components/HomeStarters.tsx`, shown by
+  chat's `firstRunStarters.ts`), gone for good once a chat exists, a first reply comes or they
+  are hidden. Never for an account that has chatted.
+- Otherwise do **not** show starter chips (`welcomeStarters`, “Help me think”, “What can you
+  do?”, time, memory or calendar chips), or more than the one last-chat card.
 - Do **not** show a progress bar, due-soon stack, or “For you” personalized chips.
-- `/home` may return `starters: []`. Do not rebuild a starter list or wire `onSelectStarter`.
+- `/home` may return `starters: []`. Do not rebuild a server starter list or wire `onSelectStarter`.
 
 ## 11. No user-message edit / resend
 - Do **not** show a pencil on user bubbles, an “editing message” composer banner, or
