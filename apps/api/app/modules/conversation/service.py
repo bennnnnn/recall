@@ -144,7 +144,12 @@ async def put_above_reply(
 
 
 async def set_feedback(
-    session: AsyncSession, message_id: UUID, chat_id: UUID, feedback: str | None
+    session: AsyncSession,
+    message_id: UUID,
+    chat_id: UUID,
+    feedback: str | None,
+    reason: str | None = None,
 ) -> Message | None:
-    """The reply's rating, or None when the message is not in the chat."""
-    return await _messages.set_feedback(session, message_id, chat_id, feedback)
+    """The reply's rating and, with a thumbs down, its reason; None when the message is not
+    in the chat."""
+    return await _messages.set_feedback(session, message_id, chat_id, feedback, reason)

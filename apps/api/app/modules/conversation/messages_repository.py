@@ -462,6 +462,7 @@ async def set_feedback(
     message_id: UUID,
     chat_id: UUID,
     feedback: str | None,
+    reason: str | None = None,
 ) -> Message | None:
     result = await session.execute(
         select(Message).where(Message.id == message_id, Message.chat_id == chat_id)
@@ -473,6 +474,8 @@ async def set_feedback(
         # Only a reply is rated; the service turns this into a 422.
         return message
     message.feedback = feedback
+    # A reason goes only with a thumbs down; any other rating clears it.
+    message.feedback_reason = reason if feedback == "down" else None
     await session.commit()
     await session.refresh(message)
     return message

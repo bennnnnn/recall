@@ -1,6 +1,6 @@
 """Tests for chat's messages repository with mocked AsyncSession."""
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
@@ -81,6 +81,28 @@ async def test_set_feedback(fake_session):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "feedback, reason, kept",
+    [("down", "wrong", "wrong"), ("down", None, None), ("up", "wrong", None), (None, None, None)],
+)
+async def test_set_feedback_keeps_a_reason_only_with_a_thumbs_down(
+    fake_session, feedback, reason, kept
+):
+    """A reason goes with a thumbs down; any other rating, or a down sent without one,
+    clears the one saved before."""
+    from app.modules.conversation.messages_repository import set_feedback
+
+    mock_message = MagicMock(role="assistant", feedback="down", feedback_reason="too_long")
+    mock_result = MagicMock()
+    mock_result.scalar_one_or_none.return_value = mock_message
+    fake_session.execute.return_value = mock_result
+
+    await set_feedback(fake_session, uuid4(), uuid4(), feedback, reason)
+
+    assert (mock_message.feedback, mock_message.feedback_reason) == (feedback, kept)
+
+
+@pytest.mark.asyncio
 async def test_set_feedback_leaves_a_user_message_unrated(fake_session):
     """Only a reply is rated: a user message comes back unchanged and nothing is written."""
     from app.modules.conversation.messages_repository import set_feedback
@@ -112,6 +134,48 @@ async def test_rating_a_user_message_is_refused(fake_session, fake_redis):
         )
     assert refused.value.status_code == 422
     assert message.feedback is None
+
+
+@pytest.mark.parametrize(
+    "body, valid",
+    [
+        # An older app's body: no reason, which clears any saved one.
+        ({"feedback": "down"}, True),
+        ({"feedback": "down", "reason": "too_long"}, True),
+        ({"feedback": None}, True),
+        ({"feedback": "up", "reason": "wrong"}, False),
+        ({"feedback": None, "reason": "wrong"}, False),
+        ({"feedback": "down", "reason": "I hated it"}, False),
+    ],
+)
+def test_a_feedback_body_takes_a_reason_code_only_with_a_thumbs_down(body, valid):
+    from pydantic import ValidationError
+
+    from app.models.schemas.chats import FeedbackUpdate
+
+    if valid:
+        assert FeedbackUpdate.model_validate(body).reason == body.get("reason")
+    else:
+        with pytest.raises(ValidationError):
+            FeedbackUpdate.model_validate(body)
+
+
+@pytest.mark.asyncio
+async def test_a_dislike_reason_is_saved_and_counted(fake_session, fake_redis):
+    from app.modules.chat.service import set_message_feedback
+
+    message = MagicMock(role="assistant", feedback="down", feedback_reason=None)
+    message.model, message.content = "free-chat", "Hi"
+    result = MagicMock()
+    result.scalar_one_or_none.return_value = message
+    fake_session.execute.return_value = result
+
+    with patch("app.modules.analytics.service.record_reply_rating", AsyncMock()) as record:
+        saved = await set_message_feedback(
+            fake_session, fake_redis, MagicMock(id=uuid4()), uuid4(), uuid4(), "down", "unsafe"
+        )
+    assert (saved.feedback, saved.feedback_reason) == ("down", "unsafe")
+    assert record.await_args.kwargs["reason"] == "unsafe"
 
 
 @pytest.mark.asyncio

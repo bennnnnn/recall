@@ -8,6 +8,7 @@ import type {
   Chat,
   ChatList,
   Feedback,
+  FeedbackReason,
   Message,
   MessagePage,
   Page,
@@ -155,10 +156,12 @@ export const chatsApi = {
     chatId: string,
     messageId: string,
     feedback: Feedback,
+    /** Only with a thumbs down; a body without one clears a reason saved before. */
+    reason?: FeedbackReason,
   ) =>
     request<Message>(apiPath`/chats/${chatId}/messages/${messageId}/feedback`, token, {
       method: "PATCH",
-      body: JSON.stringify({ feedback }),
+      body: JSON.stringify(reason ? { feedback, reason } : { feedback }),
     }),
   updateMessageEmail: (
     token: string,

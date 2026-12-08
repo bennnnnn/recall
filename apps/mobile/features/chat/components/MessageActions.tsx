@@ -1,10 +1,12 @@
 /** The action rows under a chat message: copy for a sent one; copy, read aloud, thumbs and regenerate for a reply. */
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useAuthToken, useAuthUserReader } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
+import { FeedbackReasonSheet } from "@/features/chat/components/FeedbackReasonSheet";
+import type { RateReply } from "@/features/chat/model/replyFeedback";
 import { PLANS_PROFILE_STALE_MS, useRereadProfile } from "@/contexts/profileReread";
 import {
   readAloudIsCut,
@@ -14,6 +16,7 @@ import {
 } from "@/features/speech/model/pronunciation";
 import { readAloudSession } from "@/features/speech/model/readAloudSession";
 import { listenVoiceKey } from "@/features/speech/model/voices";
+import type { Feedback, FeedbackReason } from "@/lib/api/types";
 import { extractPrimaryCopyText } from "@/lib/copyBlock";
 import { notifySuccess, notifyWarning, tap } from "@/lib/haptics";
 import { speechLocale } from "@/lib/i18n/languages";
@@ -28,16 +31,67 @@ import { useCopyText } from "@/ui/share/useCopyText";
 /** Each action's touch target (the platform minimum). */
 const ACTION_SIZE = Space.minTouch;
 
-type Feedback = "up" | "down" | null;
-
-/** Copy `text` and show the check; a refused copy says so. */
+/** Copy `text`, show the check and say "Copied"; a refused copy says so. */
 function useCopyAction(text: string) {
   const { t } = useTranslation();
   const feedback = useActionFeedbackOptional();
   const { copied, copy } = useCopyText(() =>
     reportRecoverableError(feedback, t("share.copy_failed")),
   );
-  return { copied, copy: () => copy(text) };
+  return {
+    copied,
+    // The copy already played its haptic: the toast adds none.
+    copy: () =>
+      void copy(text).then((done) => {
+        if (done) feedback?.success(t("common.copied"), { haptic: false });
+      }),
+  };
+}
+
+/**
+ * A reply's thumbs: up thanks the user; down, once saved, opens the reasons sheet, whose
+ * Submit saves the reason and thanks them. Clearing a thumb says nothing. The sheet belongs to
+ * the reply it opened for, so a recycled row never shows another reply's, and it is mounted
+ * only once a row has opened it: no reply row carries a closed sheet's hooks.
+ */
+function useRating(messageId: string, feedback: Feedback, onFeedback: RateReply | undefined) {
+  const { t } = useTranslation();
+  const toast = useActionFeedbackOptional();
+  const [reasonFor, setReasonFor] = useState<string | null>(null);
+  // The reply the sheet was last opened for; kept after it closes, so it slides away.
+  const [sheetFor, setSheetFor] = useState<string | null>(null);
+
+  const rate = (dir: "up" | "down") => {
+    const next = feedback === dir ? null : dir;
+    const sent = onFeedback?.(messageId, next) ?? false;
+    if (next === "up") notifySuccess();
+    else if (next === "down") notifyWarning();
+    else tap();
+    if (!sent) return;
+    // The thumb played its haptic: the toast adds none.
+    if (next === "up") toast?.success(t("chat.feedback_thanks"), { haptic: false });
+    else if (next === "down") {
+      setReasonFor(messageId);
+      setSheetFor(messageId);
+    }
+  };
+
+  const submitReason = (reason: FeedbackReason) => {
+    setReasonFor(null);
+    if (onFeedback?.(messageId, "down", reason)) toast?.success(t("chat.feedback_thanks"));
+  };
+
+  return {
+    rate,
+    reasonSheet:
+      sheetFor === messageId ? (
+        <FeedbackReasonSheet
+          visible={reasonFor === messageId}
+          onClose={() => setReasonFor(null)}
+          onSubmit={submitReason}
+        />
+      ) : null,
+  };
 }
 
 function ActionButton({
@@ -104,7 +158,7 @@ export function UserActions({
     <View style={a.userRow}>
       <CopyButton
         copied={copied}
-        onPress={() => void copy()}
+        onPress={copy}
         disabled={!content.trim()}
         theme={theme}
       />
@@ -192,7 +246,7 @@ export function AssistantActions({
   messageId: string;
   markdown: string;
   feedback: Feedback;
-  onFeedback?: (messageId: string, feedback: Feedback) => void;
+  onFeedback?: RateReply;
   onRegenerate?: () => void;
   regenerating?: boolean;
   theme: Theme;
@@ -203,14 +257,7 @@ export function AssistantActions({
   const copyPayload = extractPrimaryCopyText(markdown);
   const { copied, copy } = useCopyAction(copyPayload);
   const { speaking, toggleSpeaking } = useReadAloud(messageId, markdown);
-
-  const rate = (dir: "up" | "down") => {
-    const next = feedback === dir ? null : dir;
-    onFeedback?.(messageId, next);
-    if (next === "up") notifySuccess();
-    else if (next === "down") notifyWarning();
-    else tap();
-  };
+  const { rate, reasonSheet } = useRating(messageId, feedback, onFeedback);
 
   return (
     <View style={a.row}>
@@ -271,6 +318,7 @@ export function AssistantActions({
           )}
         </ActionButton>
       ) : null}
+      {reasonSheet}
     </View>
   );
 }

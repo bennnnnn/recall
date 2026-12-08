@@ -14,6 +14,7 @@ import {
   type RowNeighbours,
 } from "@/features/chat/model/messageLogic";
 import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
+import type { RateReply } from "@/features/chat/model/replyFeedback";
 
 /** A user row's neighbours: it answers nothing and is followed by nothing it shows. */
 const NO_NEIGHBOURS: RowNeighbours = { prior: null, next: null };
@@ -40,7 +41,7 @@ type Options = {
   setMenuVisible: React.Dispatch<React.SetStateAction<boolean>>;
   regenerateResponse: (model: string) => void | Promise<void>;
   regenerating?: boolean;
-  handleFeedback: (messageId: string, next: "up" | "down" | null) => void;
+  handleFeedback: RateReply;
   onSelectSuggestion?: (prompt: string) => void;
   imageGenerating?: boolean;
   onRetryImageGen?: () => void;

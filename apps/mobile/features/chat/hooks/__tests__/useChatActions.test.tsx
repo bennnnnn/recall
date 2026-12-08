@@ -426,9 +426,23 @@ describe("useChatActions thumbs", () => {
   it("does not fill the thumb of a reply the server has not saved, and says so", async () => {
     thread = [reply("streamed-1")];
     await act(async () => { render(<ThumbsProbe />); });
-    await act(async () => { actions.handleFeedback("streamed-1", "up"); });
+    let sent = true;
+    await act(async () => { sent = actions.handleFeedback("streamed-1", "up"); });
+    expect(sent).toBe(false);
     expect(thread[0]?.feedback ?? null).toBeNull();
     expect(api.setMessageFeedback).not.toHaveBeenCalled();
     expect(mockFeedbackError).toHaveBeenCalledWith("chat.feedback_failed");
+  });
+
+  // The reasons sheet's Submit: the thumbs down again, with its reason, in one request.
+  it("sends a thumbs down's reason with it and says it was sent", async () => {
+    thread = [reply(REPLY_ID)];
+    (api.setMessageFeedback as jest.Mock).mockResolvedValue(reply(REPLY_ID));
+    await act(async () => { render(<ThumbsProbe />); });
+    let sent = false;
+    await act(async () => { sent = actions.handleFeedback(REPLY_ID, "down", "unclear"); });
+    expect(sent).toBe(true);
+    expect(api.setMessageFeedback).toHaveBeenLastCalledWith("tok", "chat-1", REPLY_ID, "down", "unclear");
+    expect(thread[0]?.feedback).toBe("down");
   });
 });

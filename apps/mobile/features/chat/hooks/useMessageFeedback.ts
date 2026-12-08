@@ -6,6 +6,8 @@ import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { reportFailure } from "@/lib/sentry";
 import type { EditThread } from "@/features/chat/model/threadEdit";
+import type { RateReply } from "@/features/chat/model/replyFeedback";
+import type { Feedback } from "@/lib/api/types";
 
 type Options = {
   token: string | null;
@@ -14,22 +16,25 @@ type Options = {
   t: (key: string) => string;
 };
 
-/** A thumb up or down on a reply: shown at once, saved, and taken back with a word when it cannot be. */
-export function useMessageFeedback({ token, chatId, editThread, t }: Options) {
+/**
+ * A thumb up or down on a reply, and a thumbs down's reason: shown at once, saved, and taken
+ * back with a word when it cannot be. Says whether it was sent (`RateReply`).
+ */
+export function useMessageFeedback({ token, chatId, editThread, t }: Options): RateReply {
   const feedback = useActionFeedbackOptional();
   // Each reply's taps, counted: only the latest tap's failure takes its rating back.
   const taps = useRef(new Map<string, number>());
-  return useCallback(
-    (messageId: string, next: "up" | "down" | null) => {
+  return useCallback<RateReply>(
+    (messageId, next, reason) => {
       // A reply the server has not saved yet (one stopped before its id came) cannot keep a
       // rating: the thumb filled and the rating never left the phone. It stays as it was, and says so.
       if (!token || !chatId || !isServerId(messageId)) {
         reportRecoverableError(feedback, t("chat.feedback_failed"));
-        return;
+        return false;
       }
       const tap = (taps.current.get(messageId) ?? 0) + 1;
       taps.current.set(messageId, tap);
-      let previous: "up" | "down" | null = null;
+      let previous: Feedback = null;
       editThread(
         (prev) =>
           prev.map((mm) => {
@@ -39,7 +44,7 @@ export function useMessageFeedback({ token, chatId, editThread, t }: Options) {
           }),
         "feedback",
       );
-      void api.setMessageFeedback(token, chatId, messageId, next).catch((error: unknown) => {
+      void api.setMessageFeedback(token, chatId, messageId, next, reason).catch((error: unknown) => {
         reportFailure("message_feedback", error);
         // A newer tap on the same reply went out after this one: its rating stands, whatever it shows.
         if (taps.current.get(messageId) !== tap) return;
@@ -49,6 +54,7 @@ export function useMessageFeedback({ token, chatId, editThread, t }: Options) {
         );
         reportRecoverableError(feedback, t("chat.feedback_failed"));
       });
+      return true;
     },
     [token, chatId, editThread, feedback, t],
   );

@@ -41,6 +41,12 @@ type Props = {
   /** What sits at the far right. A switch row passes `switchValue` instead. */
   accessory?: "chevron" | "check";
   /**
+   * Makes the row one choice of several (a radio, with `onPress`): a check while it is the
+   * one chosen, read as checked, and a selection haptic on a press. Put the rows in a view
+   * with `accessibilityRole="radiogroup"`.
+   */
+  radioChecked?: boolean;
+  /**
    * Buttons of the row's own at the far right (an archived chat's Unarchive and Delete),
    * in place of `accessory`. Give such a row no `onPress` and no `accessibilityLabel`: each button
    * is its own target, and a labelled row would read as one element that hides them.
@@ -98,6 +104,7 @@ export function ListRow({
   leading,
   iconColor,
   accessory,
+  radioChecked,
   trailing,
   switchValue,
   onSwitchChange,
@@ -122,6 +129,7 @@ export function ListRow({
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const isSwitch = switchValue !== undefined;
+  const isRadio = radioChecked !== undefined;
   const tint = danger ? theme.danger : accent ? theme.primary : undefined;
   const rowStyle = [
     s.row,
@@ -169,7 +177,7 @@ export function ListRow({
         onSwitchChange={onSwitchChange}
         disabled={disabled}
         trailing={trailing}
-        accessory={accessory}
+        accessory={isRadio ? (radioChecked ? "check" : undefined) : accessory}
       />
     </>
   );
@@ -216,16 +224,24 @@ export function ListRow({
     <Pressable
       ref={ref}
       style={({ pressed }) => [...rowStyle, pressed && pressedStyle]}
-      onPress={onPress}
+      onPress={
+        isRadio && onPress
+          ? () => {
+              selection();
+              onPress();
+            }
+          : onPress
+      }
       onLongPress={onLongPress}
       disabled={disabled || busy}
-      accessibilityRole="button"
+      accessibilityRole={isRadio ? "radio" : "button"}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{
         disabled: disabled || busy,
         busy,
-        ...(accessory === "check" ? { selected: true } : null),
+        ...(isRadio ? { checked: radioChecked } : null),
+        ...(!isRadio && accessory === "check" ? { selected: true } : null),
         ...(expanded === undefined ? null : { expanded }),
       }}
       accessibilityActions={accessibilityActions}

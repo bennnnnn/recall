@@ -5,7 +5,12 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.validation import normalize_stored_chat_title
-from app.models.schemas.common import MessageFeedback, MessageRole, ModelChoice
+from app.models.schemas.common import (
+    MessageFeedback,
+    MessageFeedbackReason,
+    MessageRole,
+    ModelChoice,
+)
 from app.models.schemas.text import UserText
 
 
@@ -50,7 +55,17 @@ class ChatBulkOut(BaseModel):
 
 
 class FeedbackUpdate(BaseModel):
+    """A reply's rating, and with a thumbs down why (the phone's reasons sheet). The two are
+    set together: a body with no reason clears one saved before, as an older app sends."""
+
     feedback: MessageFeedback | None = None
+    reason: MessageFeedbackReason | None = None
+
+    @model_validator(mode="after")
+    def reason_only_with_down(self) -> Self:
+        if self.reason is not None and self.feedback != "down":
+            raise ValueError("A reason goes only with a thumbs down")
+        return self
 
 
 class EmailDraftUpdate(BaseModel):

@@ -1,0 +1,27 @@
+"""One list of dislike reasons: the API's type, the table's check and its migration."""
+
+import re
+from pathlib import Path
+from typing import get_args
+
+from app.models.orm import Message
+from app.models.schemas.common import MessageFeedbackReason
+
+_MIGRATION = (
+    Path(__file__).resolve().parents[3] / "alembic" / "versions" / "0147_message_feedback_reason.py"
+)
+
+
+def _codes(sql: str) -> set[str]:
+    return set(re.findall(r"'(\w+)'", sql))
+
+
+def test_the_reason_check_holds_the_api_codes() -> None:
+    (check,) = [
+        constraint
+        for constraint in Message.__table__.constraints
+        if constraint.name == "ck_messages_feedback_reason"
+    ]
+    codes = set(get_args(MessageFeedbackReason))
+    assert _codes(str(check.sqltext)) == codes
+    assert _codes(_MIGRATION.read_text().split("_REASONS = ")[1].splitlines()[0]) == codes
