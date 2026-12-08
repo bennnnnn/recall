@@ -16,7 +16,7 @@ import {
 } from "@/features/speech/model/pronunciation";
 import { readAloudSession } from "@/features/speech/model/readAloudSession";
 import { listenVoiceKey } from "@/features/speech/model/voices";
-import type { Feedback, FeedbackReason } from "@/lib/api/types";
+import type { Feedback, FeedbackDetail } from "@/lib/api/types";
 import { extractPrimaryCopyText } from "@/lib/copyBlock";
 import { notifySuccess, notifyWarning, tap } from "@/lib/haptics";
 import { speechLocale } from "@/lib/i18n/languages";
@@ -50,7 +50,7 @@ function useCopyAction(text: string) {
 
 /**
  * A reply's thumbs: up thanks the user; down, once saved, opens the reasons sheet, whose
- * Submit saves the reason and thanks them. Clearing a thumb says nothing. The sheet belongs to
+ * Submit saves the reasons and note and thanks them. Clearing a thumb says nothing. The sheet belongs to
  * the reply it opened for, so a recycled row never shows another reply's, and it is mounted
  * only once a row has opened it: no reply row carries a closed sheet's hooks.
  */
@@ -76,9 +76,9 @@ function useRating(messageId: string, feedback: Feedback, onFeedback: RateReply 
     }
   };
 
-  const submitReason = (reason: FeedbackReason) => {
+  const submitReason = (detail: FeedbackDetail) => {
     setReasonFor(null);
-    if (onFeedback?.(messageId, "down", reason)) toast?.success(t("chat.feedback_thanks"));
+    if (onFeedback?.(messageId, "down", detail)) toast?.success(t("chat.feedback_thanks"));
   };
 
   return {

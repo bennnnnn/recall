@@ -1,5 +1,6 @@
 """Tests for chat's messages repository with mocked AsyncSession."""
 
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -75,39 +76,62 @@ async def test_set_feedback(fake_session):
 
     result = await set_feedback(fake_session, msg_id, chat_id, "like")
 
-    assert result is mock_message
+    assert result is not None and result.message is mock_message
     assert mock_message.feedback == "like"
     fake_session.commit.assert_awaited_once()
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "saved, feedback, reason, kept",
-    [
-        ("down", "down", "wrong", "wrong"),
-        # The thumb's own PATCH landing after Submit's: the reason stays.
-        ("down", "down", None, "too_long"),
-        # A down on a reply that was not down starts with no reason.
-        ("up", "down", None, None),
-        ("down", "up", "wrong", None),
-        ("down", None, None, None),
-    ],
-)
-async def test_set_feedback_keeps_a_reason_only_with_a_thumbs_down(
-    fake_session, saved, feedback, reason, kept
-):
-    """A reason goes with a thumbs down and stays through a plain down; any other rating
-    clears it."""
+async def test_set_feedback_locks_the_row_it_reads(fake_session):
+    """Of the thumb's PATCH and the sheet's Submit at once, the second must read the rating
+    the first saved, or both count the dislike: the read takes the row's lock."""
     from app.modules.conversation.messages_repository import set_feedback
 
-    mock_message = MagicMock(role="assistant", feedback=saved, feedback_reason="too_long")
+    mock_result = MagicMock()
+    mock_result.scalar_one_or_none.return_value = MagicMock(role="assistant", feedback=None)
+    fake_session.execute.return_value = mock_result
+
+    await set_feedback(fake_session, uuid4(), uuid4(), "down")
+
+    statement = fake_session.execute.await_args.args[0]
+    assert statement._for_update_arg is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "saved, feedback, reasons, note, kept",
+    [
+        ("down", "down", ["wrong"], None, (["wrong"], None)),
+        ("down", "down", ["wrong", "unsafe"], "Made up", (["wrong", "unsafe"], "Made up")),
+        # A note alone replaces what the sheet saved before: Submit sends its whole answer.
+        ("down", "down", None, "Made up", (None, "Made up")),
+        # The thumb's own PATCH landing after Submit's: the reasons and note stay.
+        ("down", "down", None, None, (["too_long"], "Too much")),
+        # A down on a reply that was not down starts with none.
+        ("up", "down", None, None, (None, None)),
+        # Any other rating clears both.
+        ("down", "up", None, None, (None, None)),
+        ("down", None, None, None, (None, None)),
+    ],
+)
+async def test_set_feedback_keeps_reasons_and_a_note_only_with_a_thumbs_down(
+    fake_session, saved, feedback, reasons, note, kept
+):
+    """Reasons and a note go with a thumbs down and stay through a plain down; any other
+    rating clears them."""
+    from app.modules.conversation.messages_repository import set_feedback
+
+    mock_message = MagicMock(
+        role="assistant", feedback=saved, feedback_reasons=["too_long"], feedback_note="Too much"
+    )
     mock_result = MagicMock()
     mock_result.scalar_one_or_none.return_value = mock_message
     fake_session.execute.return_value = mock_result
 
-    await set_feedback(fake_session, uuid4(), uuid4(), feedback, reason)
+    await set_feedback(fake_session, uuid4(), uuid4(), feedback, reasons, note)
 
-    assert (mock_message.feedback, mock_message.feedback_reason) == (feedback, kept)
+    assert mock_message.feedback == feedback
+    assert (mock_message.feedback_reasons, mock_message.feedback_note) == kept
 
 
 @pytest.mark.asyncio
@@ -122,7 +146,7 @@ async def test_set_feedback_leaves_a_user_message_unrated(fake_session):
 
     result = await set_feedback(fake_session, uuid4(), uuid4(), "up")
 
-    assert result is mock_message
+    assert result == (mock_message, None)
     assert mock_message.feedback is None
     fake_session.commit.assert_not_awaited()
 
@@ -145,45 +169,159 @@ async def test_rating_a_user_message_is_refused(fake_session, fake_redis):
 
 
 @pytest.mark.parametrize(
-    "body, valid",
+    "body, reasons, note",
     [
-        # An older app's body: no reason.
-        ({"feedback": "down"}, True),
-        ({"feedback": "down", "reason": "too_long"}, True),
-        ({"feedback": None}, True),
-        ({"feedback": "up", "reason": "wrong"}, False),
-        ({"feedback": None, "reason": "wrong"}, False),
-        ({"feedback": "down", "reason": "I hated it"}, False),
+        # An older app's body: no reasons.
+        ({"feedback": "down"}, None, None),
+        ({"feedback": "down", "reasons": ["too_long"]}, ["too_long"], None),
+        ({"feedback": "down", "reasons": ["wrong", "unclear"]}, ["wrong", "unclear"], None),
+        # A repeat is dropped, the order given kept.
+        (
+            {"feedback": "down", "reasons": ["unclear", "wrong", "unclear"]},
+            ["unclear", "wrong"],
+            None,
+        ),
+        ({"feedback": "down", "note": "  It made up a date. "}, None, "It made up a date."),
+        (
+            {"feedback": "down", "reasons": ["wrong"], "note": "Wrong year"},
+            ["wrong"],
+            "Wrong year",
+        ),
+        # A blank note is none.
+        ({"feedback": "down", "note": "   \n "}, None, None),
+        ({"feedback": "down", "note": "x" * 500}, None, "x" * 500),
+        ({"feedback": None}, None, None),
     ],
 )
-def test_a_feedback_body_takes_a_reason_code_only_with_a_thumbs_down(body, valid):
+def test_a_feedback_body_keeps_its_reasons_and_note(body, reasons, note):
+    from app.models.schemas.chats import FeedbackUpdate
+
+    update = FeedbackUpdate.model_validate(body)
+    assert (update.reasons, update.note) == (reasons, note)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"feedback": "up", "reasons": ["wrong"]},
+        {"feedback": None, "reasons": ["wrong"]},
+        {"feedback": "up", "note": "Nice"},
+        {"feedback": None, "note": "Nice"},
+        {"feedback": "down", "reasons": []},
+        {"feedback": "down", "reasons": ["I hated it"]},
+        # "Something else" gave way to the note.
+        {"feedback": "down", "reasons": ["other"]},
+        {"feedback": "down", "note": "x" * 501},
+    ],
+)
+def test_a_feedback_body_is_refused(body):
     from pydantic import ValidationError
 
     from app.models.schemas.chats import FeedbackUpdate
 
-    if valid:
-        assert FeedbackUpdate.model_validate(body).reason == body.get("reason")
-    else:
-        with pytest.raises(ValidationError):
-            FeedbackUpdate.model_validate(body)
+    with pytest.raises(ValidationError):
+        FeedbackUpdate.model_validate(body)
 
 
-@pytest.mark.asyncio
-async def test_a_dislike_reason_is_saved_and_counted(fake_session, fake_redis):
-    from app.modules.chat.service import set_message_feedback
-
-    message = MagicMock(role="assistant", feedback="down", feedback_reason=None)
+def _rated_reply(fake_session: MagicMock, feedback: str | None = "down") -> MagicMock:
+    message = MagicMock(role="assistant", feedback=feedback, feedback_reasons=None)
+    message.feedback_note = None
     message.model, message.content = "free-chat", "Hi"
     result = MagicMock()
     result.scalar_one_or_none.return_value = message
     fake_session.execute.return_value = result
+    return message
+
+
+async def _rate(
+    fake_session: MagicMock,
+    fake_redis: Any,
+    feedback: str | None,
+    reasons: list[str] | None = None,
+    note: str | None = None,
+) -> tuple[Any, AsyncMock]:
+    """One PATCH through the service: the reply as saved, and its analytics call."""
+    from app.modules.chat.service import set_message_feedback
 
     with patch("app.modules.analytics.service.record_reply_rating", AsyncMock()) as record:
         saved = await set_message_feedback(
-            fake_session, fake_redis, MagicMock(id=uuid4()), uuid4(), uuid4(), "down", "unsafe"
+            fake_session,
+            fake_redis,
+            MagicMock(id=uuid4()),
+            uuid4(),
+            uuid4(),
+            feedback,
+            reasons,
+            note,
         )
-    assert (saved.feedback, saved.feedback_reason) == ("down", "unsafe")
-    assert record.await_args.kwargs["reason"] == "unsafe"
+    return saved, record
+
+
+@pytest.mark.asyncio
+async def test_dislike_reasons_are_saved_and_counted(fake_session, fake_redis):
+    """The thumb already saved the down: Submit counts its reasons, not the rating again."""
+    _rated_reply(fake_session)
+    saved, record = await _rate(
+        fake_session, fake_redis, "down", ["unsafe", "wrong"], "It told me to mix bleach"
+    )
+    assert saved.feedback_reasons == ["unsafe", "wrong"]
+    assert saved.feedback_note == "It told me to mix bleach"
+    assert record.await_args.kwargs["reasons"] == ["unsafe", "wrong"]
+    assert record.await_args.kwargs["rated"] is False
+    # The note is the user's words: analytics never gets them.
+    assert "bleach" not in str(record.await_args)
+
+
+@pytest.mark.asyncio
+async def test_a_note_alone_after_the_thumb_is_saved_and_not_counted(fake_session, fake_redis):
+    """The thumb's own PATCH counted the rating; a note's words are never counted."""
+    _rated_reply(fake_session)
+    saved, record = await _rate(fake_session, fake_redis, "down", None, "Too slow")
+    assert (saved.feedback_reasons, saved.feedback_note) == (None, "Too slow")
+    record.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_a_note_alone_counts_the_dislike_the_failed_thumb_did_not(fake_session, fake_redis):
+    """The thumb's PATCH failed: the sheet's Submit is the request that saves the down."""
+    _rated_reply(fake_session, feedback=None)
+    saved, record = await _rate(fake_session, fake_redis, "down", None, "Too slow")
+    assert (saved.feedback, saved.feedback_note) == ("down", "Too slow")
+    assert record.await_args.kwargs["rated"] is True
+    assert record.await_args.kwargs["reasons"] is None
+    assert "Too slow" not in str(record.await_args)
+
+
+@pytest.mark.parametrize("submit_first", [False, True])
+@pytest.mark.asyncio
+async def test_a_dislike_is_counted_once_whichever_request_lands_first(
+    fake_session, fake_redis, submit_first
+):
+    """The thumb's PATCH and the sheet's Submit, in either order: the rating once, by the
+    request that changed it, and each reason once."""
+    message = _rated_reply(fake_session, feedback=None)
+    thumb: tuple[str, list[str] | None] = ("down", None)
+    submit: tuple[str, list[str] | None] = ("down", ["wrong", "too_long"])
+    first, second = (submit, thumb) if submit_first else (thumb, submit)
+    calls = []
+    for feedback, reasons in (first, second):
+        _, record = await _rate(fake_session, fake_redis, feedback, reasons)
+        calls.append(record.await_args.kwargs if record.await_args else None)
+
+    rated = [call["rated"] for call in calls if call and call["rated"]]
+    counted_reasons = [r for call in calls if call for r in call["reasons"] or ()]
+    assert len(rated) == 1
+    assert counted_reasons == ["wrong", "too_long"]
+    assert (message.feedback, message.feedback_reasons) == ("down", ["wrong", "too_long"])
+
+
+@pytest.mark.asyncio
+async def test_a_cleared_rating_is_counted_and_a_repeat_is_not(fake_session, fake_redis):
+    _rated_reply(fake_session, feedback="up")
+    _, record = await _rate(fake_session, fake_redis, None)
+    assert record.await_args.kwargs["rated"] is True
+    _, record = await _rate(fake_session, fake_redis, None)
+    record.assert_not_awaited()
 
 
 @pytest.mark.asyncio

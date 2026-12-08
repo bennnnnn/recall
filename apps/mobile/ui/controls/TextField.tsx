@@ -3,6 +3,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextInputProps,
@@ -27,6 +28,12 @@ type Props = Omit<TextInputProps, "style" | "placeholderTextColor"> & {
   error?: string | null;
   /** Layout for the whole field (label, box, helper). */
   style?: StyleProp<ViewStyle>;
+  /**
+   * Multiline only: the box stops growing at this many lines, at the reader's text size, and
+   * scrolls inside, so a long paste never pushes what sits under it (a sheet's Submit) out of
+   * view.
+   */
+  maxLines?: number;
   ref?: Ref<TextInputInstance>;
 };
 
@@ -40,6 +47,7 @@ export function TextField({
   error,
   style,
   multiline,
+  maxLines,
   onFocus,
   onBlur,
   accessibilityLabel,
@@ -49,6 +57,7 @@ export function TextField({
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const [focused, setFocused] = useState(false);
+  const { fontScale } = useWindowDimensions();
   const note = error || helper;
   useLiveAnnouncement(error);
 
@@ -72,6 +81,7 @@ export function TextField({
         style={[
           s.box,
           multiline && s.multiline,
+          multiline && maxLines ? { maxHeight: boxHeight(maxLines, fontScale) } : null,
           focused && s.focused,
           error ? s.errorBox : null,
         ]}
@@ -88,6 +98,16 @@ export function TextField({
   );
 }
 
+const BORDER = 1;
+
+/**
+ * The box's height for `lines` lines of its text, which grows with the reader's text size
+ * (`fontScale`, never below 1): the lines, its padding and its border.
+ */
+function boxHeight(lines: number, fontScale: number): number {
+  return lines * Type.body.lineHeight * Math.max(fontScale, 1) + Space.sm * 2 + BORDER * 2;
+}
+
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     field: { gap: Space.xs },
@@ -99,7 +119,7 @@ function makeStyles(t: Theme) {
       paddingHorizontal: Space.md,
       paddingVertical: Space.sm,
       borderRadius: Radius.lg,
-      borderWidth: 1,
+      borderWidth: BORDER,
       borderColor: t.border,
       backgroundColor: t.surface,
     },

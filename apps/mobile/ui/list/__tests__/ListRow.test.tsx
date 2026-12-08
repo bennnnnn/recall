@@ -1,7 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { View } from "react-native";
 
-import { selection } from "@/lib/haptics";
 import { lightTheme } from "@/lib/theme/colors";
 import { Weight } from "@/lib/theme/type";
 import { ListGroup, ListSeparator } from "../ListGroup";
@@ -10,24 +9,6 @@ import { ListRow } from "../ListRow";
 jest.mock("@/lib/haptics", () => ({ selection: jest.fn() }));
 
 describe("ListRow", () => {
-  // A disliked reply's reasons: one choice of several, read as a radio that is checked or not.
-  it("reads a radio row as checked or not, and plays its haptic", async () => {
-    const onPress = jest.fn();
-    const view = await render(
-      <View accessibilityRole="radiogroup">
-        <ListRow appearance="plain" title="Too long" radioChecked onPress={jest.fn()} />
-        <ListRow appearance="plain" title="Something else" radioChecked={false} onPress={onPress} />
-      </View>,
-    );
-    const [chosen, other] = view.getAllByRole("radio");
-    expect(chosen?.props.accessibilityState).toMatchObject({ checked: true });
-    expect(other?.props.accessibilityState).toMatchObject({ checked: false });
-    expect(other?.props.accessibilityState.selected).toBeUndefined();
-    await fireEvent.press(view.getByText("Something else"));
-    expect(onPress).toHaveBeenCalledTimes(1);
-    expect(selection).toHaveBeenCalledTimes(1);
-  });
-
   it("opens from a grouped row with its value under the title", async () => {
     const onPress = jest.fn();
     const view = await render(

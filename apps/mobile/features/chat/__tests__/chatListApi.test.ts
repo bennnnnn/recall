@@ -43,6 +43,22 @@ it("says the user's Stop for the stream it names, with how much the phone drew",
   ]);
 });
 
+// A thumbs down's reasons and note go only when they say something: a plain down keeps what
+// the reply already has on the server.
+it("sends a rating's reasons and note only when there are some", async () => {
+  await chatsApi.setMessageFeedback("token", "c", "m", "down", { reasons: ["wrong", "unsafe"], note: " Made up " });
+  await chatsApi.setMessageFeedback("token", "c", "m", "down", { reasons: [], note: "Slow" });
+  await chatsApi.setMessageFeedback("token", "c", "m", "down", { reasons: [], note: "  " });
+  await chatsApi.setMessageFeedback("token", "c", "m", null);
+  const bodies = jest.mocked(request).mock.calls.map(([, , init]) => JSON.parse(String(init?.body)));
+  expect(bodies).toEqual([
+    { feedback: "down", reasons: ["wrong", "unsafe"], note: "Made up" },
+    { feedback: "down", note: "Slow" },
+    { feedback: "down" },
+    { feedback: null },
+  ]);
+});
+
 describe("listAllMessages", () => {
   const msg = (id: string) => ({ id, role: "user", content: id });
   const staleCursor = () =>

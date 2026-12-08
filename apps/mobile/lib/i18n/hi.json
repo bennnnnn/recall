@@ -53,7 +53,7 @@
   "chat.export_pdf_empty": "इस चैट में अभी PDF में डालने लायक कोई टेक्स्ट नहीं है।",
   "chat.feedback_failed": "आपका फ़ीडबैक सेव नहीं हो सका।",
   "chat.feedback_reasons.no_answer": "मेरे सवाल का जवाब नहीं दिया",
-  "chat.feedback_reasons.other": "कुछ और",
+  "chat.feedback_note_placeholder": "हमें और बताएं (वैकल्पिक)",
   "chat.feedback_reason_title": "क्या गलत हुआ?",
   "chat.feedback_reasons.too_long": "बहुत लंबा",
   "chat.feedback_reasons.unclear": "समझना मुश्किल",

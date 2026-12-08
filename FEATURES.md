@@ -317,13 +317,19 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   one) shows the check and the toast "Copied".
 - ✅ **Like / dislike** — thumbs up/down persist per message (saved to the backend and restored on
   load); tapping the active rating clears it, with no toast. A thumbs up says "Thanks for the
-  feedback!". A thumbs down is saved at once and a sheet asks "What went wrong?": one of six
-  reasons (Wrong or inaccurate, Didn't answer my question, Too long, Hard to understand, Unsafe
-  or offensive, Something else) and Submit, disabled until one is picked, which saves the reason
-  as a code (`messages.feedback_reason`, migration 0147; `PATCH
-  /chats/{id}/messages/{id}/feedback` takes `reason` only with `down`) and thanks the user.
-  Closing the sheet keeps the dislike with no reason; any other rating clears the reason. The
-  account export holds it, and the `reply_rated` event carries the code, never text
+  feedback!". A thumbs down is saved at once and a sheet opens under the title "What went
+  wrong?": five reasons as chips that wrap, any number picked (Wrong or inaccurate, Didn't
+  answer my question, Too long, Hard to understand, Unsafe or offensive; a picked one is
+  highlighted, a second tap unpicks it), a note "Tell us more (optional)" of up to 500
+  characters (five lines tall at most, then it scrolls inside), and Submit, enabled once a
+  reason is picked or the note has words; the note and Submit stay above the keyboard. Submit saves the reasons as codes and the note trimmed
+  (`messages.feedback_reasons`, `messages.feedback_note`, migration 0148; `PATCH
+  /chats/{id}/messages/{id}/feedback` takes `reasons` and `note` only with `down`) and thanks
+  the user. Closing the sheet keeps the dislike with neither (with a note typed, it asks
+  Discard or Keep editing first); any other rating clears both, and a plain down keeps them.
+  The account export holds both. A `reply_rated` event counts the rating once, from the request
+  that changed it (the thumb's, or Submit's when the thumb failed or landed later), and one more
+  per reason, each with its code; never the note
   (`features/chat/components/FeedbackReasonSheet.tsx`, `features/chat/model/replyFeedback.ts`).
 - ✅ **Per-message model** — the model used is recorded on each message.
 - ✅ **Web search** — models decide when to search; no word rule does. Two read the message:

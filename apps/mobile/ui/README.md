@@ -24,6 +24,7 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 | A sheet drawn in the screen (`Sheet embedded`, so a real Modal can open over it) | wrap the screen's content beside it in `overlay/SheetCover covered={open}`: a screen reader skips that content while the sheet is up (iOS also skips the sheet's siblings on its own; Android has no modal flag) | leaving the page behind it in reach |
 | A tab in a row of tabs, or an action row of your own | `controls/a11yRoles` (`tabRole()`, `menuItemRole()`): VoiceOver has no word for `tab` or `menuitem`, so iOS reads a button with "Selected" and TalkBack the real role | a bare `"tab"` or `"menuitem"` role |
 | Edit one text value (a profile field, a memory) | `overlay/FieldSheet` (title, hint, Save) | a hand-built sheet with a field |
+| Closing a sheet that holds typed text (a scrim tap, Back, a swipe down) | `overlay/useCloseAfterDiscard`: closes at once with nothing typed, else asks Discard or Keep editing (`FieldSheet` and the dislike sheet's note use it) | a confirm of its own |
 | A full-screen viewer (photo, PDF, scanner) | `overlay/FullScreenModal` | a raw `Modal` |
 | A full-screen viewer only some visits open (the chat's photo viewer, the scanner) | `overlay/lazyOverlay(() => import(...))`: its code loads on first open, then it stays mounted | a static import the chat screen evaluates at launch |
 | A time | `pickers/TimePickerDialog` (Android clock: dial, AM/PM, keyboard entry) | `@react-native-community/datetimepicker` |
@@ -34,10 +35,9 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 | Back, close, menu, ⋮ in a header | `controls/HeaderButton` (`plate`, `plain` in a `HeaderButtonGroup`, `media` over photos); `StackBackButton` in stacks | a hand-styled circle |
 | A labelled action | `controls/Button` (pill; `sm` 36 / `md` 44 / `lg` 52; optional icon; `media` is the white pill over a photo, like the viewer's Share; `bubble` is the user's message-bubble tint, following their accent, for a card's one action, like a clarify card's button) | a `Pressable` styled as a button |
 | An icon-only action inside content | `controls/IconButton` (`well` fills a round button set in a row of controls, as the composer's Cancel) | a `Pressable` around `Icon` |
-| One choice among several in a scrolling row (Library's filters, the math keyboard's tabs), a chip that opens a choice (a new to-do's category), or one that turns a thing on and off (a picker's No time) | `controls/Chip` (`radio`, `tab`, `button` or `switch`, optional `icon`, `compact`: tighter sides in a crowded row) | per-feature chip styles |
+| One choice among several in a scrolling row (Library's filters, the math keyboard's tabs), a chip that opens a choice (a new to-do's category), one that turns a thing on and off (a picker's No time), or one of several picked together (a dislike's reasons) | `controls/Chip` (`radio`, `tab`, `button`, `switch` or `checkbox`, optional `icon`, `compact`: tighter sides in a crowded row, `wrap`: a label that runs onto a second line, in a rounded box rather than a pill) | per-feature chip styles |
 | Any list row | `list/ListRow` in a `list/ListGroup` (grouped) or on its own (plain; `ListSeparator appearance="plain"` draws the line between plain rows) | per-feature row styles |
-| One of a short list of choices in a sheet (a disliked reply's reason) | `list/ListRow` with `radioChecked` (a radio: checked state, a check while chosen, a selection haptic) in a view with `accessibilityRole="radiogroup"` | a hand-made `Pressable` radio row |
-| Typing text | `controls/TextField` (label, helper, red error, multiline) | a styled `TextInput` |
+| Typing text | `controls/TextField` (label, helper, red error, multiline; `maxLines`: a multiline box that stops growing at that many lines, at the reader's text size, and scrolls inside) | a styled `TextInput` |
 | Searching a list | `controls/SearchField` | |
 | Icons and logos | `icons/Icon` (Lucide line icons; `IconSize` ladder) and `icons/brand` `BrandMark` | `@expo/vector-icons`, PNG icons |
 | Loading, empty, error | `feedback/StateView`, `feedback/SkeletonLoader` (`SkeletonList` for rows, `SkeletonGrid` for tiles) | |
@@ -51,7 +51,7 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
   padding that clears it), `a11yRoles.ts` (the tab and menu-row roles per platform).
 - `list/`: ListRow, ListGroup, ListSeparator.
 - `overlay/`: Overlay (the one floating layer), Menu, SelectMenu, Dialog + DialogHost +
-  `dialogs.ts`, Sheet (+ SheetCover), SheetFormHeader, FullScreenModal, lazyOverlay, useAndroidBack.
+  `dialogs.ts`, Sheet (+ SheetCover), SheetFormHeader, FullScreenModal, lazyOverlay, useAndroidBack, useCloseAfterDiscard.
 - `pickers/`: ClockDial, TimePickerDialog, DatePickerDialog, NoValueChoice. The
   geometry and calendar rules live in `lib/datetime/clockDial.ts` and `calendarGrid.ts`.
 - `share/`: useCopyText.

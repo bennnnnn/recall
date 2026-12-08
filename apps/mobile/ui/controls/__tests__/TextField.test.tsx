@@ -1,7 +1,10 @@
 import { fireEvent, render } from "@testing-library/react-native";
+import { Dimensions } from "react-native";
 
 import { lightTheme } from "@/lib/theme/colors";
 import { TextField } from "../TextField";
+
+afterEach(() => jest.restoreAllMocks());
 
 describe("TextField", () => {
   it("labels the box and passes typing through", async () => {
@@ -38,5 +41,21 @@ describe("TextField", () => {
   it("grows taller when multiline", async () => {
     const view = await render(<TextField label="Notes" multiline />);
     expect(view.getByLabelText("Notes")).toHaveStyle({ minHeight: 96, textAlignVertical: "top" });
+  });
+
+  // A long paste in a sheet's note pushed its Submit out of view: the box stops at its lines
+  // and scrolls inside (24 pt lines, 12 pt padding top and bottom, a 1 pt border); at a large
+  // text size the lines are taller, so five lines stay five.
+  it.each([
+    [1, 5 * 24 + 24 + 2],
+    [2, 5 * 48 + 24 + 2],
+    // A smaller text size keeps the box's least.
+    [0.85, 5 * 24 + 24 + 2],
+  ])("stops a multiline box growing at its lines (text size %p)", async (fontScale, maxHeight) => {
+    jest.spyOn(Dimensions, "get").mockReturnValue({ width: 375, height: 812, scale: 3, fontScale });
+    const view = await render(<TextField label="Note" multiline maxLines={5} />);
+    expect(view.getByLabelText("Note")).toHaveStyle({ minHeight: 96, maxHeight });
+    const single = await render(<TextField label="Name" maxLines={5} />);
+    expect(single.getByLabelText("Name")).not.toHaveStyle({ maxHeight });
   });
 });

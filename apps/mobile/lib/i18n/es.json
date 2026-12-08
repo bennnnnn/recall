@@ -53,7 +53,7 @@
   "chat.export_pdf_empty": "Este chat aún no tiene texto para un PDF.",
   "chat.feedback_failed": "No se pudo guardar tu valoración.",
   "chat.feedback_reasons.no_answer": "No respondió a mi pregunta",
-  "chat.feedback_reasons.other": "Otra cosa",
+  "chat.feedback_note_placeholder": "Cuéntanos más (opcional)",
   "chat.feedback_reason_title": "¿Qué salió mal?",
   "chat.feedback_reasons.too_long": "Demasiado largo",
   "chat.feedback_reasons.unclear": "Difícil de entender",

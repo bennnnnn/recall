@@ -53,7 +53,7 @@
   "chat.export_pdf_empty": "Bu sohbette henüz PDF'e konacak metin yok.",
   "chat.feedback_failed": "Geri bildiriminiz kaydedilemedi.",
   "chat.feedback_reasons.no_answer": "Soruma yanıt vermedi",
-  "chat.feedback_reasons.other": "Başka bir şey",
+  "chat.feedback_note_placeholder": "Biraz daha anlatın (isteğe bağlı)",
   "chat.feedback_reason_title": "Ne yanlış gitti?",
   "chat.feedback_reasons.too_long": "Çok uzun",
   "chat.feedback_reasons.unclear": "Anlaşılması zor",

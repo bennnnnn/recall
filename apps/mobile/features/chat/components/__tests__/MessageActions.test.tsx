@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import { Dimensions } from "react-native";
 
@@ -28,6 +28,11 @@ jest.mock("@/lib/haptics", () => ({
   selection: jest.fn(),
   tap: jest.fn(),
 }));
+let mockDiscard = true;
+const mockConfirm = jest.fn(async (_options: unknown) => mockDiscard);
+jest.mock("@/ui/overlay/dialogs", () => ({
+  confirmDialog: (options: unknown) => mockConfirm(options),
+}));
 jest.mock("@/features/speech/model/pronunciation", () => ({
   readAloudIsCut: () => false,
   readReplyAloud: jest.fn(async () => ({ ok: true })),
@@ -56,10 +61,12 @@ function reply(feedback: "up" | "down" | null, onFeedback: RateReply) {
   );
 }
 
-/** A small and a large phone: the sheet's rows and its Submit render on both. */
-const WIDTHS = [320, 440];
+const REASONS = ["wrong", "no_answer", "too_long", "unclear", "unsafe"];
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockDiscard = true;
+});
 afterEach(() => jest.restoreAllMocks());
 
 describe("copying a message", () => {
@@ -102,23 +109,36 @@ describe("rating a reply", () => {
     expect(view.queryByText("chat.feedback_reason_title", hidden)).toBeNull();
   });
 
-  it.each(WIDTHS)("saves a thumbs down at once, then asks why (%ipt wide)", async (width) => {
-    jest.spyOn(Dimensions, "get").mockReturnValue({ width, height: 800, scale: 3, fontScale: 1 });
+  it("saves a thumbs down at once, then asks why", async () => {
+    // The reader's text size at 1 (jest's window says 2): the note's five lines are 24 pt.
+    jest.spyOn(Dimensions, "get").mockReturnValue({ width: 375, height: 812, scale: 3, fontScale: 1 });
     const rate = jest.fn(() => true);
     const view = await reply(null, rate);
     await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
     expect(rate).toHaveBeenCalledWith(REPLY, "down");
     expect(mockToast.success).not.toHaveBeenCalled();
-    expect(view.getByText("chat.feedback_reason_title")).toBeTruthy();
+    // The title alone, a header, with no hint line under it.
+    expect(view.getByRole("header", { name: "chat.feedback_reason_title" })).toBeTruthy();
 
-    const rows = view.getAllByRole("radio");
-    expect(rows.map((row) => row.props.accessibilityState.checked)).toEqual([
-      false, false, false, false, false, false,
+    const chips = view.getAllByRole("checkbox");
+    expect(chips.map((chip) => chip.props.accessibilityState.checked)).toEqual([
+      false, false, false, false, false,
     ]);
-    // Each reason wraps on a small phone rather than being cut.
-    for (const reason of ["wrong", "no_answer", "too_long", "unclear", "unsafe", "other"]) {
+    // Each reason wraps on a small phone and at large text rather than being cut.
+    for (const reason of REASONS) {
       expect(view.getByText(`chat.feedback_reasons.${reason}`).props.numberOfLines).toBeUndefined();
     }
+    expect(view.queryByTestId("feedback-reason-other")).toBeNull();
+    // The chips scroll; the note and Submit sit under the scroll, above the keyboard, the
+    // note five lines at most (a long paste scrolls inside it).
+    expect(view.getByTestId("app-sheet-keyboard-host")).toBeTruthy();
+    const scroll = view.getByTestId("app-sheet-scroll");
+    for (const reason of REASONS) {
+      expect(within(scroll).getByTestId(`feedback-reason-${reason}`)).toBeTruthy();
+    }
+    expect(within(scroll).queryByTestId("feedback-note")).toBeNull();
+    expect(within(scroll).queryByTestId("feedback-reason-submit")).toBeNull();
+    expect(view.getByTestId("feedback-note")).toHaveStyle({ maxHeight: 5 * 24 + 24 + 2 });
     const submit = view.getByTestId("feedback-reason-submit");
     expect(submit.props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(submit);
@@ -129,9 +149,44 @@ describe("rating a reply", () => {
       checked: true,
     });
     await fireEvent.press(view.getByTestId("feedback-reason-submit"));
-    expect(rate).toHaveBeenLastCalledWith(REPLY, "down", "too_long");
+    expect(rate).toHaveBeenLastCalledWith(REPLY, "down", { reasons: ["too_long"], note: "" });
     expect(mockToast.success).toHaveBeenCalledWith("chat.feedback_thanks");
     expect(view.queryByText("chat.feedback_reason_title")).toBeNull();
+  });
+
+  it("takes more than one reason, a second tap unpicks one, and sends those picked", async () => {
+    const rate = jest.fn(() => true);
+    const view = await reply(null, rate);
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    for (const reason of ["unsafe", "wrong", "unclear"]) {
+      await fireEvent.press(view.getByTestId(`feedback-reason-${reason}`));
+    }
+    await fireEvent.press(view.getByTestId("feedback-reason-unclear"));
+    const checked = view
+      .getAllByRole("checkbox")
+      .filter((chip) => chip.props.accessibilityState.checked)
+      .map((chip) => chip.props.testID);
+    expect(checked).toEqual(["feedback-reason-wrong", "feedback-reason-unsafe"]);
+    await fireEvent.press(view.getByTestId("feedback-reason-submit"));
+    // In the order shown.
+    expect(rate).toHaveBeenLastCalledWith(REPLY, "down", { reasons: ["wrong", "unsafe"], note: "" });
+  });
+
+  it("sends a note alone once it has words, trimmed and capped at 500", async () => {
+    const rate = jest.fn(() => true);
+    const view = await reply(null, rate);
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    const note = view.getByTestId("feedback-note");
+    expect(note.props.maxLength).toBe(500);
+    expect(note.props.placeholder).toBe("chat.feedback_note_placeholder");
+    await fireEvent.changeText(note, "   ");
+    expect(view.getByTestId("feedback-reason-submit").props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+    await fireEvent.changeText(note, "  It made up a date. ");
+    await fireEvent.press(view.getByTestId("feedback-reason-submit"));
+    expect(rate).toHaveBeenLastCalledWith(REPLY, "down", { reasons: [], note: "It made up a date." });
+    expect(mockToast.success).toHaveBeenCalledWith("chat.feedback_thanks");
   });
 
   it("keeps the thumbs down, with no reason and no thanks, when the sheet is closed", async () => {
@@ -142,6 +197,32 @@ describe("rating a reply", () => {
     expect(view.queryByText("chat.feedback_reason_title")).toBeNull();
     expect(rate).toHaveBeenCalledTimes(1);
     expect(rate).toHaveBeenCalledWith(REPLY, "down");
+    expect(mockToast.success).not.toHaveBeenCalled();
+  });
+
+  it("asks before a closing throws a typed note away, and keeps the sheet if told to", async () => {
+    const rate = jest.fn(() => true);
+    const view = await reply(null, rate);
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    // Picked chips alone close at once.
+    await fireEvent.press(view.getByTestId("feedback-reason-wrong"));
+    await fireEvent.press(view.getByTestId("app-sheet-backdrop"));
+    expect(mockConfirm).not.toHaveBeenCalled();
+    expect(view.queryByText("chat.feedback_reason_title")).toBeNull();
+
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    await fireEvent.changeText(view.getByTestId("feedback-note"), "It made up a date");
+    mockDiscard = false;
+    await fireEvent.press(view.getByTestId("app-sheet-backdrop"));
+    expect(mockConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "common.discard_changes_title", destructive: true }),
+    );
+    expect(view.getByTestId("feedback-note").props.value).toBe("It made up a date");
+
+    mockDiscard = true;
+    await fireEvent.press(view.getByTestId("app-sheet-backdrop"));
+    expect(view.queryByText("chat.feedback_reason_title")).toBeNull();
+    expect(rate).toHaveBeenCalledTimes(2);
     expect(mockToast.success).not.toHaveBeenCalled();
   });
 
@@ -158,11 +239,13 @@ describe("rating a reply", () => {
     const rate = jest.fn(() => true);
     const view = await reply(null, rate);
     await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
-    await fireEvent.press(view.getByTestId("feedback-reason-other"));
+    await fireEvent.press(view.getByTestId("feedback-reason-wrong"));
+    await fireEvent.changeText(view.getByTestId("feedback-note"), "Old words");
     await fireEvent.press(view.getByTestId("app-sheet-backdrop"));
     await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
-    expect(view.getByTestId("feedback-reason-other").props.accessibilityState).toMatchObject({
+    expect(view.getByTestId("feedback-reason-wrong").props.accessibilityState).toMatchObject({
       checked: false,
     });
+    expect(view.getByTestId("feedback-note").props.value).toBe("");
   });
 });

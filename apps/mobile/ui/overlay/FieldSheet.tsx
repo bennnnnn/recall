@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { confirmDialog } from "@/ui/overlay/dialogs";
+import { useCloseAfterDiscard } from "@/ui/overlay/useCloseAfterDiscard";
 import { Sheet } from "@/ui/overlay/Sheet";
 import { SheetFormHeader } from "@/ui/overlay/SheetFormHeader";
 import { TextField } from "@/ui/controls/TextField";
@@ -65,21 +65,11 @@ export function FieldSheet({
   const [opening, setOpening] = useState({ visible, value });
   if (opening.visible !== visible) setOpening({ visible, value });
 
+  const closeAfterDiscard = useCloseAfterDiscard();
   // A tap on the scrim, Back or Cancel threw away a typed paragraph without a word.
   const close = () => {
     if (saving) return;
-    if (value.trim() === opening.value.trim()) {
-      onClose();
-      return;
-    }
-    void confirmDialog({
-      title: t("common.discard_changes_title"),
-      confirmLabel: t("common.discard"),
-      cancelLabel: t("common.keep_editing"),
-      destructive: true,
-    }).then((discard) => {
-      if (discard) onClose();
-    });
+    closeAfterDiscard(value.trim() !== opening.value.trim(), onClose);
   };
 
   return (

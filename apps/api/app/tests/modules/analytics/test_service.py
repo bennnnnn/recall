@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.models.schemas import ProductEventBatchIn
+from app.models.schemas import ProductEventBatchIn, ProductEventIn
 from app.modules.analytics import service as product_analytics
 from app.tests.fakes import fake_session
 
@@ -361,7 +361,18 @@ async def test_a_rating_is_recorded_as_metadata_only() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_dislike_reason_is_recorded_as_its_code() -> None:
+@pytest.mark.parametrize(
+    ("reasons", "recorded"),
+    [
+        (["unclear"], ["unclear"]),
+        (["wrong", "too_long", "unsafe"], ["wrong", "too_long", "unsafe"]),
+    ],
+)
+async def test_each_dislike_reason_is_an_event_of_its_own(
+    reasons: list[str], recorded: list[str]
+) -> None:
+    """One event per reason picked, each naming one code, so ratings are counted from the
+    events without a reason and each reason from its own."""
     with patch(
         "app.modules.analytics.service.product_events_repo.create_batch", AsyncMock()
     ) as create:
@@ -371,14 +382,63 @@ async def test_a_dislike_reason_is_recorded_as_its_code() -> None:
             rating="down",
             model="smart-chat",
             content="Hi",
-            reason="unclear",
+            rated=False,
+            reasons=reasons,
         )
     assert create.await_args is not None
-    (event,) = create.await_args.args[1]
-    assert event.properties["reason"] == "unclear"
+    events = create.await_args.args[1]
+    assert [event.properties["reason"] for event in events] == recorded
+    for event in events:
+        assert event.name == "reply_rated"
+        assert event.properties == {
+            "rating": "down",
+            "model": "smart-chat",
+            "kind": "text",
+            "reason": event.properties["reason"],
+        }
+        product_analytics._validate_properties(
+            ProductEventIn(name="reply_rated", properties=event.properties)
+        )
     # Every reason code is on the event's allowlist, and nothing else is.
     optional = product_analytics._OPTIONAL_PROPERTIES["reply_rated"]["reason"]
-    assert optional == {"wrong", "no_answer", "too_long", "unclear", "unsafe", "other"}
+    assert optional == {"wrong", "no_answer", "too_long", "unclear", "unsafe"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("rated", "reasons", "recorded"),
+    [
+        # The thumb's own request: the rating's event, no reason.
+        (True, None, [None]),
+        # Submit after the thumb saved the down: the reasons only, the rating not again.
+        (False, ["wrong", "unsafe"], ["wrong", "unsafe"]),
+        # Submit that saved the down itself (the thumb failed or came after): both.
+        (True, ["unclear"], [None, "unclear"]),
+        # Nothing changed and no reason: nothing to count.
+        (False, None, []),
+    ],
+)
+async def test_a_rating_is_recorded_once_beside_its_reasons(
+    rated: bool, reasons: list[str] | None, recorded: list[str | None]
+) -> None:
+    with patch(
+        "app.modules.analytics.service.product_events_repo.create_batch", AsyncMock()
+    ) as create:
+        await product_analytics.record_reply_rating(
+            fake_session(),
+            uuid4(),
+            rating="down",
+            model="smart-chat",
+            content="Hi",
+            rated=rated,
+            reasons=reasons,
+        )
+    if not recorded:
+        create.assert_not_awaited()
+        return
+    assert create.await_args is not None
+    events = create.await_args.args[1]
+    assert [event.properties.get("reason") for event in events] == recorded
 
 
 @pytest.mark.asyncio

@@ -7,6 +7,7 @@ transaction (CLAUDE.md, "Transaction ownership").
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -148,8 +149,9 @@ async def set_feedback(
     message_id: UUID,
     chat_id: UUID,
     feedback: str | None,
-    reason: str | None = None,
-) -> Message | None:
-    """The reply's rating and, with a thumbs down, its reason; None when the message is not
-    in the chat."""
-    return await _messages.set_feedback(session, message_id, chat_id, feedback, reason)
+    reasons: Sequence[str] | None = None,
+    note: str | None = None,
+) -> _messages.RatedMessage | None:
+    """The reply's rating and, with a thumbs down, its reasons and note, with the rating it
+    had before; None when the message is not in the chat."""
+    return await _messages.set_feedback(session, message_id, chat_id, feedback, reasons, note)

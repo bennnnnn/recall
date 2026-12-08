@@ -53,7 +53,7 @@
   "chat.export_pdf_empty": "Cette conversation n'a pas encore de texte à mettre dans un PDF.",
   "chat.feedback_failed": "Impossible d'enregistrer votre avis.",
   "chat.feedback_reasons.no_answer": "N’a pas répondu à ma question",
-  "chat.feedback_reasons.other": "Autre chose",
+  "chat.feedback_note_placeholder": "Dites-nous en plus (facultatif)",
   "chat.feedback_reason_title": "Qu’est-ce qui n’allait pas ?",
   "chat.feedback_reasons.too_long": "Trop long",
   "chat.feedback_reasons.unclear": "Difficile à comprendre",

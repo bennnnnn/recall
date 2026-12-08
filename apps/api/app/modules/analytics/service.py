@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import get_args
 from uuid import UUID
 
@@ -121,9 +122,10 @@ _OPTIONAL_PROPERTIES: dict[str, dict[str, frozenset[str]]] = {
             {"none", "lt100", "100_249", "250_499", "500_999", "1000_1999", "2000_plus"}
         ),
     },
-    # Why a thumbs down, once the user picks a reason on the phone's sheet: the code, never
-    # text. That pick is an event of its own after the thumb's, so count ratings from the
-    # events without a reason.
+    # Why a thumbs down, once the user picks reasons on the phone's sheet: one code, never
+    # text. Each reason picked is an event of its own beside the rating's (recorded once, by
+    # the request that changed it), so count ratings from the events without a reason, and
+    # each reason from its own events.
     "reply_rated": {"reason": frozenset(get_args(MessageFeedbackReason))},
 }
 
@@ -209,18 +211,23 @@ async def record_reply_rating(
     rating: str | None,
     model: str | None,
     content: str,
-    reason: str | None = None,
+    rated: bool = True,
+    reasons: Sequence[str] | None = None,
 ) -> None:
-    """The ``reply_rated`` event for a reply just rated, with its reason when one was
-    picked; commits."""
+    """The ``reply_rated`` events for a reply just rated: the rating's own when ``rated`` (the
+    request changed it), then one per reason picked, each naming its own; commits."""
     known = model_catalog.known_ids()
     properties = {
         "rating": rating or "none",
         "model": model if model in known else "other",
         "kind": reply_kind(content),
     }
-    if reason is not None:
-        properties["reason"] = reason
-    await product_events_repo.create_batch(
-        session, [ProductEvent(user_id=user_id, name="reply_rated", properties=properties)]
-    )
+    extras: list[dict[str, str]] = [{}] if rated else []
+    extras += [{"reason": reason} for reason in reasons or ()]
+    if not extras:
+        return
+    events = [
+        ProductEvent(user_id=user_id, name="reply_rated", properties={**properties, **extra})
+        for extra in extras
+    ]
+    await product_events_repo.create_batch(session, events)

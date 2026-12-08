@@ -22,9 +22,10 @@ type Props = {
    * `radio` when the choices exclude each other; `tab` for a row that switches what is shown
    * under it (in a `tablist`), read as a button on iOS (`tabRole`); `button` for a chip that
    * opens a choice (a new to-do's category), `selected` meaning a value is set; `switch` for a chip
-   * that turns one thing on and off (a picker's No time), read as on or off.
+   * that turns one thing on and off (a picker's No time), read as on or off; `checkbox` for one of
+   * several picked together (a dislike's reasons), read as checked or not.
    */
-  accessibilityRole: "radio" | "tab" | "button" | "switch";
+  accessibilityRole: "radio" | "tab" | "button" | "switch" | "checkbox";
   /** A line icon before the words, in the words' ink. */
   icon?: IconName;
   /** Read in place of the words (a chip that shows only its value, "Today"). */
@@ -36,28 +37,35 @@ type Props = {
    * math keyboard's groups showed under three on a 375 pt screen).
    */
   compact?: boolean;
+  /**
+   * Words that run onto a second line rather than end in "…": a chip alone in a wrapping
+   * row, whose whole label must be read at large text (a dislike's reasons). Its corners are
+   * a card's, so two lines make a rounded box, not an oval.
+   */
+  wrap?: boolean;
   testID?: string;
 };
 
 /** One filter chip for the whole app: one choice among several, as Library's and the math keyboard's. */
 export function Chip({
-  label, selected = false, onPress, accessibilityRole, icon, accessibilityLabel, muted = false, compact = false, testID,
+  label, selected = false, onPress, accessibilityRole, icon, accessibilityLabel, muted = false, compact = false, wrap = false,
+  testID,
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const ink = selected ? theme.primary : theme.text;
 
   // A filter is a selection, like a segment: one tick when the choice changes. A button
-  // opens something and a switch flips, so every press ticks.
+  // opens something and a switch or checkbox flips, so every press ticks.
   const press = () => {
-    if (!selected || accessibilityRole === "button" || accessibilityRole === "switch") selection();
+    if (!selected || (accessibilityRole !== "radio" && accessibilityRole !== "tab")) selection();
     onPress();
   };
 
   return (
     <Pressable
       onPress={press}
-      style={({ pressed }) => [s.chip, compact && s.compact, icon && s.withIcon, muted && !selected && s.muted, selected && s.on, pressed && s.pressed]}
+      style={({ pressed }) => [s.chip, compact && s.compact, wrap && s.wrap, icon && s.withIcon, muted && !selected && s.muted, selected && s.on, pressed && s.pressed]}
       accessibilityRole={accessibilityRole === "tab" ? tabRole() : accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={
@@ -66,7 +74,7 @@ export function Chip({
       testID={testID}
     >
       {icon ? <Icon name={icon} size={IconSize.xs} color={ink} /> : null}
-      <Text style={[s.text, { color: ink }, selected && s.textOn]} numberOfLines={1}>
+      <Text style={[s.text, { color: ink }, selected && s.textOn]} numberOfLines={wrap ? undefined : 1}>
         {label}
       </Text>
     </Pressable>
@@ -90,6 +98,8 @@ function makeStyles(t: Theme) {
       borderColor: t.border,
     },
     compact: { paddingHorizontal: Space.sm },
+    // Two lines in a pill read as an oval: a wrapping chip is a rounded box (as ActionBanner).
+    wrap: { borderRadius: Radius.card },
     withIcon: { gap: Space.xxs, paddingLeft: Space.sm },
     muted: { backgroundColor: t.control, borderColor: t.control },
     on: { backgroundColor: t.primaryLight, borderColor: t.primary },

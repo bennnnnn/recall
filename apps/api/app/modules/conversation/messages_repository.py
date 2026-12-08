@@ -1,4 +1,4 @@
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import NamedTuple
 from uuid import UUID
@@ -457,30 +457,47 @@ async def put_above(
     return message.content
 
 
+class RatedMessage(NamedTuple):
+    """A message after ``set_feedback``, and its rating before the request."""
+
+    message: Message
+    previous: str | None
+
+
 async def set_feedback(
     session: AsyncSession,
     message_id: UUID,
     chat_id: UUID,
     feedback: str | None,
-    reason: str | None = None,
-) -> Message | None:
+    reasons: Sequence[str] | None = None,
+    note: str | None = None,
+) -> RatedMessage | None:
+    # The row is locked, so of two requests at once (the thumb's and the sheet's Submit) the
+    # second reads the rating the first saved: only one of them changes it.
     result = await session.execute(
-        select(Message).where(Message.id == message_id, Message.chat_id == chat_id)
+        select(Message)
+        .where(Message.id == message_id, Message.chat_id == chat_id)
+        .with_for_update()
     )
     message = result.scalar_one_or_none()
     if message is None:
         return None
+    previous = message.feedback
     if message.role != "assistant":
         # Only a reply is rated; the service turns this into a 422.
-        return message
+        return RatedMessage(message, previous)
     if feedback != "down":
-        # A reason goes only with a thumbs down; any other rating clears it.
-        message.feedback_reason = None
-    elif reason is not None or message.feedback != "down":
-        message.feedback_reason = reason
-    # A plain down on a reply already down keeps its reason: the thumb's own PATCH can land
-    # after the reasons sheet's Submit. An older app never sends it (its second tap clears).
+        # Reasons and a note go only with a thumbs down; any other rating clears them.
+        message.feedback_reasons = None
+        message.feedback_note = None
+    elif reasons or note or message.feedback != "down":
+        # The sheet's Submit sends its whole answer: what it leaves out is none.
+        message.feedback_reasons = list(reasons) if reasons else None
+        message.feedback_note = note or None
+    # A plain down on a reply already down keeps its reasons and note: the thumb's own PATCH
+    # can land after the reasons sheet's Submit. An older app never sends it (its second tap
+    # clears).
     message.feedback = feedback
     await session.commit()
     await session.refresh(message)
-    return message
+    return RatedMessage(message, previous)
