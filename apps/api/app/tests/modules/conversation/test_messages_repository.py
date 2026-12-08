@@ -82,17 +82,25 @@ async def test_set_feedback(fake_session):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "feedback, reason, kept",
-    [("down", "wrong", "wrong"), ("down", None, None), ("up", "wrong", None), (None, None, None)],
+    "saved, feedback, reason, kept",
+    [
+        ("down", "down", "wrong", "wrong"),
+        # The thumb's own PATCH landing after Submit's: the reason stays.
+        ("down", "down", None, "too_long"),
+        # A down on a reply that was not down starts with no reason.
+        ("up", "down", None, None),
+        ("down", "up", "wrong", None),
+        ("down", None, None, None),
+    ],
 )
 async def test_set_feedback_keeps_a_reason_only_with_a_thumbs_down(
-    fake_session, feedback, reason, kept
+    fake_session, saved, feedback, reason, kept
 ):
-    """A reason goes with a thumbs down; any other rating, or a down sent without one,
-    clears the one saved before."""
+    """A reason goes with a thumbs down and stays through a plain down; any other rating
+    clears it."""
     from app.modules.conversation.messages_repository import set_feedback
 
-    mock_message = MagicMock(role="assistant", feedback="down", feedback_reason="too_long")
+    mock_message = MagicMock(role="assistant", feedback=saved, feedback_reason="too_long")
     mock_result = MagicMock()
     mock_result.scalar_one_or_none.return_value = mock_message
     fake_session.execute.return_value = mock_result
@@ -139,7 +147,7 @@ async def test_rating_a_user_message_is_refused(fake_session, fake_redis):
 @pytest.mark.parametrize(
     "body, valid",
     [
-        # An older app's body: no reason, which clears any saved one.
+        # An older app's body: no reason.
         ({"feedback": "down"}, True),
         ({"feedback": "down", "reason": "too_long"}, True),
         ({"feedback": None}, True),

@@ -1,4 +1,5 @@
-"""One list of dislike reasons: the API's type, the table's check and its migration."""
+"""One list of dislike reasons: the API's type, the table's check, its migration and the
+phone's reasons sheet (a code on one side only would be refused after the user was thanked)."""
 
 import re
 from pathlib import Path
@@ -8,10 +9,21 @@ from sqlalchemy import CheckConstraint, Table
 
 from app.models.orm import Message
 from app.models.schemas.common import MessageFeedbackReason
+from app.tests.architecture.boundary_support import MOBILE_ROOT
 
 _MIGRATION = (
     Path(__file__).resolve().parents[3] / "alembic" / "versions" / "0147_message_feedback_reason.py"
 )
+
+
+_PHONE = MOBILE_ROOT / "features" / "chat" / "model" / "replyFeedback.ts"
+
+
+def _phone_codes() -> set[str]:
+    source = _PHONE.read_text(encoding="utf-8")
+    found = re.search(r"export const FEEDBACK_REASONS[^=]*=\s*\[(.*?)\];", source, re.DOTALL)
+    assert found, f"no FEEDBACK_REASONS list in {_PHONE}"
+    return set(re.findall(r'"([a-z_]+)"', found.group(1)))
 
 
 def _codes(sql: str) -> set[str]:
@@ -30,3 +42,4 @@ def test_the_reason_check_holds_the_api_codes() -> None:
     codes = set(get_args(MessageFeedbackReason))
     assert _codes(str(check.sqltext)) == codes
     assert _codes(_MIGRATION.read_text().split("_REASONS = ")[1].splitlines()[0]) == codes
+    assert _phone_codes() == codes

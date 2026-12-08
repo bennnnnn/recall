@@ -24,6 +24,9 @@ export function useMessageFeedback({ token, chatId, editThread, t }: Options): R
   const feedback = useActionFeedbackOptional();
   // Each reply's taps, counted: only the latest tap's failure takes its rating back.
   const taps = useRef(new Map<string, number>());
+  // Each reply's rating as the server last confirmed it (as loaded, before its first tap here):
+  // a failed tap goes back to it, never to an earlier tap still on its way.
+  const confirmed = useRef(new Map<string, Feedback>());
   return useCallback<RateReply>(
     (messageId, next, reason) => {
       // A reply the server has not saved yet (one stopped before its id came) cannot keep a
@@ -34,26 +37,31 @@ export function useMessageFeedback({ token, chatId, editThread, t }: Options): R
       }
       const tap = (taps.current.get(messageId) ?? 0) + 1;
       taps.current.set(messageId, tap);
-      let previous: Feedback = null;
       editThread(
         (prev) =>
           prev.map((mm) => {
             if (mm.id !== messageId) return mm;
-            previous = mm.feedback ?? null;
+            if (!confirmed.current.has(messageId)) confirmed.current.set(messageId, mm.feedback ?? null);
             return { ...mm, feedback: next };
           }),
         "feedback",
       );
-      void api.setMessageFeedback(token, chatId, messageId, next, reason).catch((error: unknown) => {
-        reportFailure("message_feedback", error);
-        // A newer tap on the same reply went out after this one: its rating stands, whatever it shows.
-        if (taps.current.get(messageId) !== tap) return;
-        editThread(
-          (prev) => prev.map((mm) => (mm.id === messageId ? { ...mm, feedback: previous } : mm)),
-          "feedback",
-        );
-        reportRecoverableError(feedback, t("chat.feedback_failed"));
-      });
+      void api.setMessageFeedback(token, chatId, messageId, next, reason).then(
+        () => {
+          confirmed.current.set(messageId, next);
+        },
+        (error: unknown) => {
+          reportFailure("message_feedback", error);
+          // A newer tap on the same reply went out after this one: its rating stands, whatever it shows.
+          if (taps.current.get(messageId) !== tap) return;
+          const saved = confirmed.current.get(messageId) ?? null;
+          editThread(
+            (prev) => prev.map((mm) => (mm.id === messageId ? { ...mm, feedback: saved } : mm)),
+            "feedback",
+          );
+          reportRecoverableError(feedback, t("chat.feedback_failed"));
+        },
+      );
       return true;
     },
     [token, chatId, editThread, feedback, t],

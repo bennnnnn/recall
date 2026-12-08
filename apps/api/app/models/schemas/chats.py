@@ -55,8 +55,9 @@ class ChatBulkOut(BaseModel):
 
 
 class FeedbackUpdate(BaseModel):
-    """A reply's rating, and with a thumbs down why (the phone's reasons sheet). The two are
-    set together: a body with no reason clears one saved before, as an older app sends."""
+    """A reply's rating, and with a thumbs down why (the phone's reasons sheet). Any rating
+    but down clears a saved reason; a plain down keeps one already saved with a down
+    (``messages_repository.set_feedback``)."""
 
     feedback: MessageFeedback | None = None
     reason: MessageFeedbackReason | None = None

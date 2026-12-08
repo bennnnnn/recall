@@ -156,7 +156,7 @@ export const chatsApi = {
     chatId: string,
     messageId: string,
     feedback: Feedback,
-    /** Only with a thumbs down; a body without one clears a reason saved before. */
+    /** Only with a thumbs down; a down without one keeps a reason the reply already has. */
     reason?: FeedbackReason,
   ) =>
     request<Message>(apiPath`/chats/${chatId}/messages/${messageId}/feedback`, token, {

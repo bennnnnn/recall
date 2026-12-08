@@ -463,7 +463,7 @@ async def set_message_feedback(
     reason: str | None = None,
 ) -> Message:
     """Rate a reply; ``reason`` (a ``MessageFeedbackReason`` code) is kept only with a
-    thumbs down, and any other rating clears it."""
+    thumbs down, and any other rating clears it. A plain down keeps a saved reason."""
     await get_chat(session, user, chat_id)
     message = await conversation_service.set_feedback(
         session, message_id, chat_id, feedback, reason
