@@ -15,6 +15,8 @@ jest.mock("@/lib/haptics", () => ({
 }));
 
 describe("GalleryLibraryHeader", () => {
+  beforeEach(() => jest.clearAllMocks());
+
   it("puts the layout toggle next to the Files tab", async () => {
     const onToggleLayout = jest.fn();
     const { getByTestId, getByLabelText } = await render(

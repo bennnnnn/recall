@@ -249,7 +249,9 @@ async def test_list_for_gallery_excludes_search_source(fake_session, category):
     )
     sql = str(compiled).lower()
     assert "attachments.source in ('upload', 'generated')" in sql
-    assert "attachments.source =" not in sql
+    # No one-source narrowing: the only `source =` is the composer-draft exclusion.
+    assert "attachments.source = 'generated'" not in sql
+    assert sql.count("attachments.source = 'upload'") == 1
     assert "search" not in sql
 
 
