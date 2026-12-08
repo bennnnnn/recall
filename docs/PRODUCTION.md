@@ -688,9 +688,8 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
       Information → Sign-In Information; Play Console: App content → App access),
       and tell the reviewer to tap "Sign in with email" under the sign-in buttons
       ([Store-review sign-in](#store-review-sign-in-owner)). The line under the
-      sign-in buttons says "By continuing, you agree that your messages, files and
-      voice are answered by outside AI and search services, such as OpenAI and
-      Anthropic through OpenRouter, and to the Terms and Privacy Policy", with both
+      sign-in buttons says "By continuing, you agree that AI services like OpenAI and
+      Anthropic answer your chats, and to the Terms and Privacy Policy", with both
       links in it; the Privacy Policy describes the third-party AI processing of
       chats and voice. The server records that tap as the
       account's AI-data consent with the sign-in. Chat, memory, to-dos
@@ -997,10 +996,9 @@ background, and runs the new code from the next launch.
       and its public-search backup)
 - [ ] Every account agrees once, before anything goes to outside AI services
       (`users.ai_data_consent_at`, migration `0112`). On the phone it is recorded with
-      the sign-in: the sign-in page's line under its buttons (`login.agree_line`, "By
-      continuing, you agree that your messages, files and voice are answered by outside AI
-      and search services, such as OpenAI and Anthropic through OpenRouter, and to the
-      Terms and Privacy Policy.", owner-approved 2026-11-27) with the Terms and Privacy links, and every sign-in sends `ai_data_consent: true`. An account
+      the sign-in: the sign-in page's line under its buttons (`login.agree_line`, 
+      "By continuing, you agree that AI services like OpenAI and Anthropic answer your chats, and to the Terms and Privacy Policy.", the owner's short line of 2026-12-07; the Privacy Policy
+      names every service, OpenRouter included) with the Terms and Privacy links, and every sign-in sends `ai_data_consent: true`. An account
       without it (from before, or a client that sends no flag:
       an older phone, web slice 1) is asked on the consent screen (phone `/consent`, the web's own) and agrees
       with `PATCH /auth/me`. Change that line, the consent screen and the policy together.

@@ -22,9 +22,8 @@ jest.mock("react-i18next", () => {
     }),
   };
 });
-const AGREE_START =
-  "By continuing, you agree that your messages, files and voice are answered by outside AI " +
-  "and search services, such as OpenAI and Anthropic through OpenRouter, and to the";
+// Who answers the chats, named (App Store 5.1.2(i)), before the links.
+const AGREE_START = "By continuing, you agree that AI services like OpenAI and Anthropic answer your chats, and to the";
 // The server has the store-review sign-in on, so the screen shows its email link.
 jest.mock("@/features/auth/api", () => ({ emailSignInOffered: async () => true }));
 jest.mock("@/lib/haptics", () => ({
