@@ -393,20 +393,28 @@ _QUESTION_MARKS = ("?", "\u00bf", "\uff1f", "\u061f")
 
 # A word's start after a space: the line's second and third words are where an ask starts
 # after an opener of a word or two that names none ("actually can u go over the stages of
-# cell respiration", "wait so what is a mole"). Its follow-ups were missing for that word
-# alone (live chat, 2026-12-08).
+# cell respiration", "hey could you explain osmosis"). Its follow-ups were missing for that
+# word alone (live chat, 2026-12-08). Only a plain ask counts there: a question word after
+# a word or two is as often news ("thats why i quit", "guess who got promoted").
 _WORD_START = re.compile(r"(?<=\s)\S")
 _OPENER_WORDS = 2
+_OPENER_ASK = re.compile(
+    r"(?:(?:can|could|would|will) (?:u|you)|tell me|teach me|show me|give me|explain|"
+    r"go over|recommend|suggest|help me|make me)\b",
+    re.IGNORECASE,
+)
 
 
 def _may_ask(text: str) -> bool:
     """A light gate before the chip model: a "?", a line that opens like a question or an
-    ask, or a clause that opens with a question word or a plain ask after an opener: a word
-    or two, or a clause's own start."""
+    ask, a clause that opens with a question word or a plain ask, or a plain ask after an
+    opener of a word or two."""
     if any(mark in text for mark in _QUESTION_MARKS) or _ASKS_TO_KNOW.match(text):
         return True
     words = [match.start() for match in _WORD_START.finditer(text)][:_OPENER_WORDS]
-    starts = [0, *words, *(match.end() for match in _CLAUSE_START.finditer(text))]
+    if any(_OPENER_ASK.match(text, start) for start in words):
+        return True
+    starts = [0, *(match.end() for match in _CLAUSE_START.finditer(text))]
     return any(_CLAUSE_ASK.match(text, start) for start in starts)
 
 
