@@ -1,66 +1,100 @@
-/** After a thumbs down: why, picked from a short list, then Submit. */
+/** After a thumbs down: why, as any of a few reasons and a note in the user's words, then Submit. */
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { FEEDBACK_REASONS } from "@/features/chat/model/replyFeedback";
-import type { FeedbackReason } from "@/lib/api/types";
+import { FEEDBACK_NOTE_MAX_CHARS, FEEDBACK_REASONS } from "@/features/chat/model/replyFeedback";
+import type { FeedbackDetail, FeedbackReason } from "@/lib/api/types";
 import { Space } from "@/lib/theme/space";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
-import { ListRow } from "@/ui/list/ListRow";
+import { Chip } from "@/ui/controls/Chip";
+import { TextField } from "@/ui/controls/TextField";
 import { Sheet } from "@/ui/overlay/Sheet";
 
 type Props = {
   visible: boolean;
   /** Closed without a reason: the thumbs down, already saved, stays. */
   onClose: () => void;
-  onSubmit: (reason: FeedbackReason) => void;
+  onSubmit: (detail: FeedbackDetail) => void;
 };
 
 /**
- * The reasons sheet. Opening it again starts with nothing picked, so Submit waits for a
- * pick each time. The rows are radios in one group; Submit is disabled until one is chosen.
+ * The reasons sheet: a centred title, the reasons as chips that wrap (each a checkbox, any
+ * number picked, a picked one indigo), a note, and Submit, enabled once a reason is picked or
+ * the note has words. Opening it again starts empty. The note and Submit stay above the
+ * keyboard while the chips scroll (the sheet's `footer`).
  */
 export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const [picked, setPicked] = useState<FeedbackReason | null>(null);
-  // A new opening forgets the last pick (state set while rendering, as React's docs show).
+  const [picked, setPicked] = useState<ReadonlySet<FeedbackReason>>(() => new Set());
+  const [note, setNote] = useState("");
+  // A new opening forgets the last answer (state set while rendering, as React's docs show).
   const [opened, setOpened] = useState(visible);
   if (opened !== visible) {
     setOpened(visible);
-    if (visible) setPicked(null);
+    if (visible) {
+      setPicked(new Set());
+      setNote("");
+    }
   }
 
+  const toggle = (reason: FeedbackReason) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(reason)) next.add(reason);
+      return next;
+    });
+  const reasons = FEEDBACK_REASONS.filter((reason) => picked.has(reason));
+  const words = note.trim();
+  const footer = (
+    <View style={s.footer}>
+      <TextField
+        value={note}
+        onChangeText={setNote}
+        multiline
+        maxLength={FEEDBACK_NOTE_MAX_CHARS}
+        placeholder={t("chat.feedback_note_placeholder")}
+        accessibilityLabel={t("chat.feedback_note_placeholder")}
+        testID="feedback-note"
+      />
+      <Button
+        title={t("common.submit")}
+        onPress={() => onSubmit({ reasons, note: words })}
+        disabled={reasons.length === 0 && !words}
+        testID="feedback-reason-submit"
+      />
+    </View>
+  );
+
   return (
-    <Sheet visible={visible} onClose={onClose} variant="bottom" contentContainerStyle={s.sheet}>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      variant="bottom"
+      keyboardAvoiding
+      contentContainerStyle={s.sheet}
+      footer={footer}
+    >
       <Text style={s.title} accessibilityRole="header">
         {t("chat.feedback_reason_title")}
       </Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel={t("chat.feedback_reason_title")}>
+      <View style={s.chips}>
         {FEEDBACK_REASONS.map((reason) => (
-          <ListRow
+          <Chip
             key={reason}
-            appearance="plain"
-            title={t(`chat.feedback_reasons.${reason}`)}
-            radioChecked={picked === reason}
-            onPress={() => setPicked(reason)}
+            accessibilityRole="checkbox"
+            label={t(`chat.feedback_reasons.${reason}`)}
+            selected={picked.has(reason)}
+            onPress={() => toggle(reason)}
+            wrap
             testID={`feedback-reason-${reason}`}
           />
         ))}
       </View>
-      <Button
-        title={t("common.submit")}
-        onPress={() => {
-          if (picked) onSubmit(picked);
-        }}
-        disabled={!picked}
-        style={s.submit}
-        testID="feedback-reason-submit"
-      />
     </Sheet>
   );
 }
@@ -68,7 +102,14 @@ export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
 function makeStyles(C: Theme) {
   return StyleSheet.create({
     sheet: { paddingHorizontal: Space.md },
-    title: { ...Type.navTitle, color: C.text, paddingVertical: Space.sm },
-    submit: { marginTop: Space.sm },
+    title: {
+      ...Type.title,
+      color: C.text,
+      textAlign: "center",
+      paddingTop: Space.xs,
+      marginBottom: Space.lg,
+    },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: Space.xs },
+    footer: { gap: Space.sm, marginTop: Space.md },
   });
 }

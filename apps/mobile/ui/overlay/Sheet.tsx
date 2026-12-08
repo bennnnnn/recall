@@ -78,6 +78,11 @@ type Props = {
    * it first (`useAndroidBack`).
    */
   embedded?: boolean;
+  /**
+   * Under the body and outside its scroll: with `keyboardAvoiding`, it stays in view above
+   * the keyboard while the body scrolls (the dislike sheet's note and Submit on a 375 pt phone).
+   */
+  footer?: ReactNode;
   children: ReactNode;
 };
 
@@ -95,6 +100,7 @@ export function Sheet({
   bottomOffset = 0,
   contentContainerStyle,
   embedded = false,
+  footer,
   children,
 }: Props) {
   const { t } = useTranslation();
@@ -104,7 +110,6 @@ export function Sheet({
   const keyboardHeight = useKeyboardHeight(keyboardAvoiding && visible);
   const reduceMotion = useReduceMotion();
   const dialogRef = useRef<HostInstance>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
   const dismissible = backdropDismiss;
   const { pan, panStyle } = useSheetPanDismiss(
     dismissible && variant === "bottom",
@@ -134,24 +139,10 @@ export function Sheet({
     return () => cancelAnimationFrame(frame);
   }, [visible]);
 
-  useEffect(() => {
-    if (!visible || !keyboardAvoiding) return;
-    const frame = requestAnimationFrame(() => {
-      scrollRef.current?.scrollTo({ y: 0, animated: false });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [visible, keyboardAvoiding]);
-
   const body = keyboardAvoiding ? (
-    <ScrollView
-      ref={scrollRef}
-      keyboardShouldPersistTaps="handled"
-      bounces={false}
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={s.scrollContent}
-    >
+    <SheetScroll visible={visible} contentStyle={s.scrollContent}>
       {children}
-    </ScrollView>
+    </SheetScroll>
   ) : (
     children
   );
@@ -208,6 +199,7 @@ export function Sheet({
         handle
       )}
       {body}
+      {footer}
     </View>
   );
 
@@ -250,6 +242,38 @@ export function Sheet({
     >
       <GestureHandlerRootView style={s.flex}><WindowInsetsScope>{frame}</WindowInsetsScope></GestureHandlerRootView>
     </Modal>
+  );
+}
+
+/** A keyboard sheet's body: it scrolls, from its top each time the sheet opens. */
+function SheetScroll({
+  visible,
+  contentStyle,
+  children,
+}: {
+  visible: boolean;
+  contentStyle: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    if (!visible) return;
+    const frame = requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visible]);
+  return (
+    <ScrollView
+      ref={scrollRef}
+      keyboardShouldPersistTaps="handled"
+      bounces={false}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={contentStyle}
+      testID="app-sheet-scroll"
+    >
+      {children}
+    </ScrollView>
   );
 }
 

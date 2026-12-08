@@ -54,18 +54,39 @@ class ChatBulkOut(BaseModel):
     changed: list[UUID]
 
 
+# The longest note the reasons sheet takes, in characters (the phone's field stops there).
+FEEDBACK_NOTE_MAX_CHARS = 500
+
+
 class FeedbackUpdate(BaseModel):
-    """A reply's rating, and with a thumbs down why (the phone's reasons sheet). Any rating
-    but down clears a saved reason; a plain down keeps one already saved with a down
-    (``messages_repository.set_feedback``)."""
+    """A reply's rating, and with a thumbs down why: the codes picked on the phone's reasons
+    sheet, one or more, a repeat dropped, and the note written under them, trimmed (a blank
+    one is none). Any rating but down clears both; a plain down keeps those already saved
+    with a down (``messages_repository.set_feedback``)."""
 
     feedback: MessageFeedback | None = None
-    reason: MessageFeedbackReason | None = None
+    reasons: list[MessageFeedbackReason] | None = Field(default=None, min_length=1)
+    note: UserText | None = None
+
+    @field_validator("reasons")
+    @classmethod
+    def drop_repeats(
+        cls, reasons: list[MessageFeedbackReason] | None
+    ) -> list[MessageFeedbackReason] | None:
+        return None if reasons is None else list(dict.fromkeys(reasons))
+
+    @field_validator("note")
+    @classmethod
+    def trim_note(cls, note: str | None) -> str | None:
+        trimmed = (note or "").strip()
+        if len(trimmed) > FEEDBACK_NOTE_MAX_CHARS:
+            raise ValueError(f"A note is at most {FEEDBACK_NOTE_MAX_CHARS} characters")
+        return trimmed or None
 
     @model_validator(mode="after")
-    def reason_only_with_down(self) -> Self:
-        if self.reason is not None and self.feedback != "down":
-            raise ValueError("A reason goes only with a thumbs down")
+    def why_only_with_down(self) -> Self:
+        if (self.reasons is not None or self.note is not None) and self.feedback != "down":
+            raise ValueError("Reasons and a note go only with a thumbs down")
         return self
 
 

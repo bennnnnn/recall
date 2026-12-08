@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
 import {
   Keyboard,
   Platform,
@@ -210,6 +210,20 @@ describe("Sheet", () => {
     expect(getByText("reminder body")).toBeOnTheScreen();
     // Host still lifts by the keyboard height (reminder / calendar sheet).
     expect(getByTestId("app-sheet-keyboard-host")).toHaveStyle({ paddingBottom: 400 });
+  });
+
+  // The dislike sheet's note and Submit on a 375 pt phone: the footer sits outside the body's
+  // scroll, so the panel's clamp above the keyboard shrinks the body, never the footer.
+  it("keeps a footer out of the body's scroll, under it", async () => {
+    const { getByText, getByTestId } = await render(
+      <Sheet visible onClose={jest.fn()} keyboardAvoiding footer={<Text>send row</Text>}>
+        <Text>sheet body</Text>
+      </Sheet>,
+    );
+    const scroll = getByTestId("app-sheet-scroll");
+    expect(within(scroll).getByText("sheet body")).toBeOnTheScreen();
+    expect(within(scroll).queryByText("send row")).toBeNull();
+    expect(getByText("send row")).toBeOnTheScreen();
   });
 
   describe("on Android, edge to edge", () => {

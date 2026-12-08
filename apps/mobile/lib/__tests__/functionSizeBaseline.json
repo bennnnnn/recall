@@ -94,7 +94,7 @@
   "ui/icons/brand.tsx::BrandMark": 102,
   "ui/list/ListRow.tsx::ListRow": 148,
   "ui/overlay/Menu.tsx::MenuCard": 151,
-  "ui/overlay/Sheet.tsx::Sheet": 171,
+  "ui/overlay/Sheet.tsx::Sheet": 158,
   "ui/pickers/ClockDial.tsx::ClockDial": 175,
   "ui/pickers/DatePickerDialog.tsx::DatePickerDialog": 173,
   "ui/pickers/TimePickerDialog.tsx::TimePickerDialog": 187

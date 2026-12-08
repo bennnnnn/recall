@@ -53,7 +53,7 @@
   "chat.export_pdf_empty": "This chat has no text to put in a PDF yet.",
   "chat.feedback_failed": "Could not save your feedback.",
   "chat.feedback_reasons.no_answer": "Didn't answer my question",
-  "chat.feedback_reasons.other": "Something else",
+  "chat.feedback_note_placeholder": "Tell us more (optional)",
   "chat.feedback_reason_title": "What went wrong?",
   "chat.feedback_reasons.too_long": "Too long",
   "chat.feedback_reasons.unclear": "Hard to understand",

@@ -452,22 +452,23 @@ describe("useChatActions thumbs", () => {
       .mockReturnValueOnce(new Promise((_resolve, reject) => { failSecond = reject; }));
     await act(async () => { render(<ThumbsProbe />); });
     await act(async () => { actions.handleFeedback(REPLY_ID, "down"); });
-    await act(async () => { actions.handleFeedback(REPLY_ID, "down", "too_long"); });
+    await act(async () => { actions.handleFeedback(REPLY_ID, "down", { reasons: ["too_long"] }); });
     await act(async () => { settleFirst(firstSaves); });
     await act(async () => { failSecond(new Error("timeout")); });
     expect(thread[0]?.feedback ?? null).toBe(shown);
     expect(mockFeedbackError).toHaveBeenCalledWith("chat.feedback_failed");
   });
 
-  // The reasons sheet's Submit: the thumbs down again, with its reason, in one request.
-  it("sends a thumbs down's reason with it and says it was sent", async () => {
+  // The reasons sheet's Submit: the thumbs down again, with its reasons and note, in one request.
+  it("sends a thumbs down's reasons and note with it and says it was sent", async () => {
     thread = [reply(REPLY_ID)];
     (api.setMessageFeedback as jest.Mock).mockResolvedValue(reply(REPLY_ID));
     await act(async () => { render(<ThumbsProbe />); });
     let sent = false;
-    await act(async () => { sent = actions.handleFeedback(REPLY_ID, "down", "unclear"); });
+    const detail = { reasons: ["unclear", "too_long"] as const, note: "Too wordy" };
+    await act(async () => { sent = actions.handleFeedback(REPLY_ID, "down", detail); });
     expect(sent).toBe(true);
-    expect(api.setMessageFeedback).toHaveBeenLastCalledWith("tok", "chat-1", REPLY_ID, "down", "unclear");
+    expect(api.setMessageFeedback).toHaveBeenLastCalledWith("tok", "chat-1", REPLY_ID, "down", detail);
     expect(thread[0]?.feedback).toBe("down");
   });
 });

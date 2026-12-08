@@ -82,6 +82,30 @@ describe("Chip", () => {
     expect(selection).toHaveBeenCalledTimes(1);
   });
 
+  // A dislike's reasons: several picked together, each heard as checked or not, every press
+  // ticking, and a long label running onto a second line rather than ending in "…".
+  it("reads a checkbox chip as checked or not, and wraps its words when asked", async () => {
+    const onPress = jest.fn();
+    const view = await render(
+      <>
+        <Chip accessibilityRole="checkbox" label="Too long" selected wrap onPress={onPress} />
+        <Chip accessibilityRole="checkbox" label="Hard to understand" wrap onPress={onPress} />
+        <Chip accessibilityRole="radio" label="All" onPress={jest.fn()} />
+      </>,
+    );
+    const on = view.getByRole("checkbox", { name: "Too long" });
+    expect(on.props.accessibilityState).toEqual({ checked: true });
+    expect(on).toHaveStyle({ backgroundColor: lightTheme.primaryLight, borderColor: lightTheme.primary });
+    expect(view.getByRole("checkbox", { name: "Hard to understand" }).props.accessibilityState).toEqual({
+      checked: false,
+    });
+    await fireEvent.press(on);
+    expect(selection).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(view.getByText("Too long").props.numberOfLines).toBeUndefined();
+    expect(view.getByText("All").props.numberOfLines).toBe(1);
+  });
+
   it("keeps a compact chip 44 tall with tighter sides", async () => {
     const view = await render(<Chip accessibilityRole="tab" label="Trig" compact onPress={jest.fn()} />);
     expect(view.getByLabelText("Trig")).toHaveStyle({ minHeight: 44, paddingHorizontal: 12 });

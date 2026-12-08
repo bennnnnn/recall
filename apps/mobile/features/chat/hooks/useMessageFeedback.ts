@@ -17,7 +17,7 @@ type Options = {
 };
 
 /**
- * A thumb up or down on a reply, and a thumbs down's reason: shown at once, saved, and taken
+ * A thumb up or down on a reply, and a thumbs down's reasons and note: shown at once, saved, and taken
  * back with a word when it cannot be. Says whether it was sent (`RateReply`).
  */
 export function useMessageFeedback({ token, chatId, editThread, t }: Options): RateReply {
@@ -28,7 +28,7 @@ export function useMessageFeedback({ token, chatId, editThread, t }: Options): R
   // a failed tap goes back to it, never to an earlier tap still on its way.
   const confirmed = useRef(new Map<string, Feedback>());
   return useCallback<RateReply>(
-    (messageId, next, reason) => {
+    (messageId, next, detail) => {
       // A reply the server has not saved yet (one stopped before its id came) cannot keep a
       // rating: the thumb filled and the rating never left the phone. It stays as it was, and says so.
       if (!token || !chatId || !isServerId(messageId)) {
@@ -46,7 +46,7 @@ export function useMessageFeedback({ token, chatId, editThread, t }: Options): R
           }),
         "feedback",
       );
-      void api.setMessageFeedback(token, chatId, messageId, next, reason).then(
+      void api.setMessageFeedback(token, chatId, messageId, next, detail).then(
         () => {
           confirmed.current.set(messageId, next);
         },

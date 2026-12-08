@@ -53,7 +53,7 @@
   "chat.export_pdf_empty": "ይህ ውይይት እስካሁን በPDF ውስጥ የሚገባ ጽሑፍ የለውም።",
   "chat.feedback_failed": "አስተያየትዎን ማስቀመጥ አልተቻለም።",
   "chat.feedback_reasons.no_answer": "ጥያቄዬን አልመለሰም",
-  "chat.feedback_reasons.other": "ሌላ ነገር",
+  "chat.feedback_note_placeholder": "ተጨማሪ ይንገሩን (አማራጭ)",
   "chat.feedback_reason_title": "ምን ችግር ነበር?",
   "chat.feedback_reasons.too_long": "በጣም ረጅም",
   "chat.feedback_reasons.unclear": "ለመረዳት ከባድ",

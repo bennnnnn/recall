@@ -17,7 +17,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -116,12 +116,19 @@ class Message(Base):
         CheckConstraint(
             "feedback IS NULL OR feedback IN ('up', 'down')", name="ck_messages_feedback"
         ),
-        # The codes of ``MessageFeedbackReason`` (migration 0147). Only with a thumbs down is
-        # the API's rule, not this check's: a rolled-back release rates without the column.
+        # At least one reason, each a code of ``MessageFeedbackReason`` (migration 0148).
+        # Only with a thumbs down is the API's rule (``messages_repository.set_feedback``).
         CheckConstraint(
-            "feedback_reason IS NULL OR feedback_reason IN "
-            "('wrong', 'no_answer', 'too_long', 'unclear', 'unsafe', 'other')",
-            name="ck_messages_feedback_reason",
+            "feedback_reasons IS NULL OR (cardinality(feedback_reasons) > 0 "
+            "AND feedback_reasons <@ "
+            "ARRAY['wrong', 'no_answer', 'too_long', 'unclear', 'unsafe']"
+            "::varchar(16)[])",
+            name="ck_messages_feedback_reasons",
+        ),
+        # The thumbs-down note: trimmed and blank-free by the API, at most 500 characters.
+        CheckConstraint(
+            "feedback_note IS NULL OR char_length(feedback_note) BETWEEN 1 AND 500",
+            name="ck_messages_feedback_note",
         ),
         CheckConstraint(
             "completion IS NULL OR completion IN ('interrupted', 'user_stop')",
@@ -145,8 +152,11 @@ class Message(Base):
     )
     model: Mapped[str | None] = mapped_column(String)
     feedback: Mapped[str | None] = mapped_column(String)  # 'up' | 'down' | None
-    # Why a thumbs down: a ``MessageFeedbackReason`` code, None with any other rating.
-    feedback_reason: Mapped[str | None] = mapped_column(String(16))
+    # Why a thumbs down: the ``MessageFeedbackReason`` codes picked, in the order given;
+    # None when none were, and with any other rating.
+    feedback_reasons: Mapped[list[str] | None] = mapped_column(ARRAY(String(16)))
+    # What the user wrote under the reasons, in their own words: never in analytics or logs.
+    feedback_note: Mapped[str | None] = mapped_column(Text)
     # A reply that did not finish: 'user_stop' (Stop) or 'interrupted'; None when it did.
     completion: Mapped[str | None] = mapped_column(String(16))
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)

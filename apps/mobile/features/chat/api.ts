@@ -8,7 +8,7 @@ import type {
   Chat,
   ChatList,
   Feedback,
-  FeedbackReason,
+  FeedbackDetail,
   Message,
   MessagePage,
   Page,
@@ -156,13 +156,19 @@ export const chatsApi = {
     chatId: string,
     messageId: string,
     feedback: Feedback,
-    /** Only with a thumbs down; a down without one keeps a reason the reply already has. */
-    reason?: FeedbackReason,
-  ) =>
-    request<Message>(apiPath`/chats/${chatId}/messages/${messageId}/feedback`, token, {
+    /**
+     * Only with a thumbs down: the reasons picked and the note, each sent only when it says
+     * something. A down with neither keeps what the reply already has.
+     */
+    detail?: FeedbackDetail,
+  ) => {
+    const reasons = detail?.reasons?.length ? detail.reasons : undefined;
+    const note = detail?.note?.trim() || undefined;
+    return request<Message>(apiPath`/chats/${chatId}/messages/${messageId}/feedback`, token, {
       method: "PATCH",
-      body: JSON.stringify(reason ? { feedback, reason } : { feedback }),
-    }),
+      body: JSON.stringify({ feedback, ...(reasons && { reasons }), ...(note && { note }) }),
+    });
+  },
   updateMessageEmail: (
     token: string,
     chatId: string,

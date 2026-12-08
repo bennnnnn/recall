@@ -1,4 +1,4 @@
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import NamedTuple
 from uuid import UUID
@@ -462,7 +462,8 @@ async def set_feedback(
     message_id: UUID,
     chat_id: UUID,
     feedback: str | None,
-    reason: str | None = None,
+    reasons: Sequence[str] | None = None,
+    note: str | None = None,
 ) -> Message | None:
     result = await session.execute(
         select(Message).where(Message.id == message_id, Message.chat_id == chat_id)
@@ -474,12 +475,16 @@ async def set_feedback(
         # Only a reply is rated; the service turns this into a 422.
         return message
     if feedback != "down":
-        # A reason goes only with a thumbs down; any other rating clears it.
-        message.feedback_reason = None
-    elif reason is not None or message.feedback != "down":
-        message.feedback_reason = reason
-    # A plain down on a reply already down keeps its reason: the thumb's own PATCH can land
-    # after the reasons sheet's Submit. An older app never sends it (its second tap clears).
+        # Reasons and a note go only with a thumbs down; any other rating clears them.
+        message.feedback_reasons = None
+        message.feedback_note = None
+    elif reasons or note or message.feedback != "down":
+        # The sheet's Submit sends its whole answer: what it leaves out is none.
+        message.feedback_reasons = list(reasons) if reasons else None
+        message.feedback_note = note or None
+    # A plain down on a reply already down keeps its reasons and note: the thumb's own PATCH
+    # can land after the reasons sheet's Submit. An older app never sends it (its second tap
+    # clears).
     message.feedback = feedback
     await session.commit()
     await session.refresh(message)
