@@ -96,3 +96,29 @@ async def test_a_card_keyed_to_the_other_reactants_leftover_goes() -> None:
 )
 def test_a_zero_holds_only_zero(canonical: str, options: list[str], right: int | None) -> None:
     assert verdict(canonical, options) == Verdict(right)
+
+
+# Review of #2953, round 2: whole-number givens.
+_MOLES_TO_GRAMS: dict[str, Any] = {
+    "label": "Practice",
+    "question": (
+        "2H2 + O2 -> 2H2O. 2 mol H2 and 3 mol O2 react. How many grams of O2 are left over?"
+    ),
+    "options": ["32 g", "64 g", "96 g", "16 g"],
+    "answer": 1,
+    "explanation": "H2 limits: 2 mol uses 1 mol O2, so 2 mol O2 = 64 g is left.",
+}
+_WHOLE_GRAMS: dict[str, Any] = {
+    "label": "Practice",
+    "question": "N2 + 3H2 -> 2NH3. 28 g of N2 and 6 g of H2 react. How much N2 is left over?",
+    "options": ["0.21 g", "0.42 g", "1.2 g", "2.1 g"],
+    "answer": 0,
+    "explanation": "H2 limits: 0.9921 mol of N2 reacts of 0.9995 mol, so 0.21 g is left.",
+}
+
+
+async def test_a_card_on_whole_number_givens_is_held_or_left_to_its_working() -> None:
+    verdicts = await server_verdicts([_MOLES_TO_GRAMS, _WHOLE_GRAMS], _settings())
+    # 64 g, the data's usual figures; 0.21 g the givens cannot tell from none: no verdict,
+    # never a "0 g" that drops the right card.
+    assert verdicts == [Verdict(1), None]

@@ -32,6 +32,7 @@ from app.modules.chemistry.extractors.electrochemistry import (
 )
 from app.modules.chemistry.extractors.equations import extract_equations
 from app.modules.chemistry.extractors.equilibrium import _extract_equilibrium
+from app.modules.chemistry.extractors.excess_left import extract_excess_left
 from app.modules.chemistry.extractors.gases import (
     _extract_gas_laws,
     _extract_graham,
@@ -59,7 +60,6 @@ from app.modules.chemistry.extractors.spectroscopy import (
     _extract_spectrum,
 )
 from app.modules.chemistry.extractors.stoichiometry import (
-    extract_excess_left,
     extract_mass_chain,
     extract_reaction_yield,
 )

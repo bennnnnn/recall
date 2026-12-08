@@ -69,23 +69,31 @@ def num(value: float) -> str:
     return text
 
 
-def difference(value: float, in_given_unit: float, givens: tuple[float, ...]) -> str | None:
-    """What is left after taking one amount from another, nearly equal: the data's figures
-    (``num``), but no more than the givens' decimal places allow, the subtraction rule read in
-    the unit they were typed in (``in_given_unit`` is the same value in that unit). None when
-    those places cannot tell it from zero and it is asked in another unit; asked in theirs,
-    it is zero to their places ("0.00 g")."""
+def difference(
+    value: float, in_given_unit: float, givens: tuple[float, ...], *, same_unit: bool
+) -> str | None:
+    """What is left after taking one amount from another (a reactant's leftover).
+
+    Two nearly equal amounts leave a difference the givens' decimal places limit, read in the
+    unit they were typed in (``in_given_unit`` is the value in that unit): 42.0 g and 9.0 g
+    leave 0.3 g of N2, not 0.31 g. Asked in the givens' unit, a difference those places cannot
+    tell from zero is zero to them ("0.00 g"). Otherwise the data's usual figures (``num``):
+    a leftover asked in another unit, or one that is no near-cancelling difference. None, the
+    answer declined, when the places cannot tell it from zero and it is asked in another unit
+    or the givens are whole numbers: never a bare "0" for what is not none (review of #2953).
+    """
     written = sig_figs.current()
     typed = [None if written is None else written.written.get(repr(given)) for given in givens]
     literals = [literal for literal in typed if literal is not None]
     if not givens or len(literals) != len(givens):
         return num(value)
-    bounded = fixed(in_given_unit, min(sig_figs.decimals_of(literal) for literal in literals))
+    places = min(sig_figs.decimals_of(literal) for literal in literals)
+    bounded = fixed(in_given_unit, places)
     if float(bounded) == 0:
-        return bounded if value == in_given_unit else None
+        return bounded if same_unit and places > 0 else None
     figures = sig_figs.figures_of(bounded)
-    if written is not None and written.figures is not None:
-        figures = min(figures, written.figures)
+    if not same_unit or written is None or written.figures is None or figures >= written.figures:
+        return num(value)
     text = format_number(value, significant=figures, keep_zeros=True)
     sig_figs.note_rounding(text, carried(value))
     return text

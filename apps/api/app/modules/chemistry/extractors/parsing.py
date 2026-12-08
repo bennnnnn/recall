@@ -201,17 +201,21 @@ def asked_quantity(text: str) -> AskedQuantity | None:
 _AMOUNT_UNITS = {"g": r"g(?:rams?)?", "mol": r"mol(?:e|es)?"}
 
 
-def amounts_stated(text: str, unit: str) -> list[tuple[str, float]]:
-    """Each amount ``text`` states in ``unit`` ("g" or "mol"), in order, a formula stated
-    twice twice: "4.0 g of H2", "2.0 mol O2"."""
-    return [
-        (match.group(2), float(match.group(1)))
-        for match in re.finditer(
+def amount_matches(text: str, unit: str) -> list[re.Match[str]]:
+    """Each amount ``text`` states in ``unit`` ("g" or "mol"), in order: group 1 the number,
+    group 2 the formula ("4.0 g of H2", "2.0 mol O2")."""
+    return list(
+        re.finditer(
             rf"({_N})\s*{_AMOUNT_UNITS[unit]}(?:\s+of)?\s+({CHEMICAL_FORMULA}){FORMULA_END}",
             text,
             re.IGNORECASE,
         )
-    ]
+    )
+
+
+def amounts_stated(text: str, unit: str) -> list[tuple[str, float]]:
+    """Each amount ``text`` states in ``unit``, in order, a formula stated twice twice."""
+    return [(match.group(2), float(match.group(1))) for match in amount_matches(text, unit)]
 
 
 def stated_amounts(text: str, unit: str) -> dict[str, float]:
@@ -258,6 +262,13 @@ def leftover_of_reactant(text: str) -> bool:
     )
 
 
+# A reactant named as what is left of it: "the remaining O2", "unreacted N2". Never "excess O2",
+# which states a condition ("4.0 g of H2 burns in excess O2").
+_LEFT_NAMED = re.compile(
+    rf"\b(?:remaining|leftover|unreacted)\s+({CHEMICAL_FORMULA}){FORMULA_END}", re.IGNORECASE
+)
+
+
 def _target(text: str, equation: str) -> str | None:
     """The species the question asks about, or None when it asks about anything else.
 
@@ -267,6 +278,10 @@ def _target(text: str, equation: str) -> str | None:
     """
     balanced = balance_equation(equation)
     if not balanced.balanced:
+        return None
+    if any(match.group(1) in balanced.reactants for match in _LEFT_NAMED.finditer(text)):
+        # "How many grams of the remaining O2 would react…": a reactant's leftover is asked
+        # about, not a product (review of #2953).
         return None
     asked = asked_quantity(text)
     if asked is not None and asked.species is not None:

@@ -54,10 +54,23 @@ def _operation(question: str) -> str | None:
         # nearly equal amounts, so to the givens' one decimal place (42.0 g, 9.0 g): 0.3 g.
         (f"{_AMMONIA} What mass of N₂ remains?", "Limiting reagent = H2; m(N2 left) = 0.3 g"),
         (f"{_AMMONIA} How much N₂ is left over?", "Limiting reagent = H2; m(N2 left) = 0.3 g"),
-        # Asked in moles: the 0.3 g's one figure, 0.011155 mol is 0.01 mol.
+        # Asked in another unit: the data's usual figures, 0.011155 mol.
         (
             f"{_AMMONIA} How many moles of N₂ are left?",
-            "Limiting reagent = H2; n(N2 left) = 0.01 mol",
+            "Limiting reagent = H2; n(N2 left) = 0.011 mol",
+        ),
+        # Review of #2953, round 2: common wordings, and whole-number givens in another unit.
+        (
+            f"{_WATER} Calculate how much O2 is left over.",
+            "Limiting reagent = H2; m(O2 left) = 8.3 g",
+        ),
+        (
+            f"{_WATER} What’s the limiting reagent, and how much O2 remains?",
+            "Limiting reagent = H2; m(O2 left) = 8.3 g",
+        ),
+        (
+            "2H2 + O2 -> 2H2O. 2 mol H2 and 3 mol O2 react. How many grams of O2 are left over?",
+            "Limiting reagent = H2; m(O2 left) = 64 g",
         ),
         # Review of #2953: a bare "left" is the same word list routing reads.
         (
@@ -149,6 +162,42 @@ def test_the_excess_reactant_works_out_what_reacts_and_what_is_left() -> None:
         ("2H2 + O2 -> 2H2O. 4.0 g of H2 reacts with excess O2. How many grams of O2 remain?", None),
         # Which reactant is in excess asks no amount.
         (f"{_AMMONIA} Which reactant is in excess?", None),
+        # Review of #2953, round 2. How far the reaction went is stated: no completion.
+        (
+            "N2 + 3H2 -> 2NH3. 42.0 g of N2 and 9.0 g of H2 react until 10.0 g of NH3 forms. "
+            "How much N2 is left over?",
+            None,
+        ),
+        (
+            "N2 + 3H2 -> 2NH3. 42.0 g of N2 and 9.0 g of H2 react with a 80% yield. "
+            "How much N2 is left over?",
+            None,
+        ),
+        (
+            f"{_WATER} The reaction stops when 1.0 mol of H2O has formed. How much O2 is left over?",
+            None,
+        ),
+        # What the remaining O2 would do next is no leftover, nor a product's yield.
+        (f"{_WATER} How many grams of the remaining O2 would react with 1.0 g more H2?", None),
+        # A product asked beside the leftover.
+        (
+            "N2 + 3H2 -> 2NH3. 42.0 g of N2 and 9.0 g of H2 react. State the limiting reagent, "
+            "the mass of NH3 produced, and how much N2 remains.",
+            None,
+        ),
+        (
+            "N2 + 3H2 -> 2NH3. 42.0 g of N2 and 9.0 g of H2 react. Find the mass of N2 left over "
+            "and the mass of NH3 formed.",
+            None,
+        ),
+        # Whole-number givens cannot tell 0.21 g of N2 from none: declined, never "0 g".
+        ("N2 + 3H2 -> 2NH3. 28 g of N2 and 6 g of H2 react. How much N2 is left over?", None),
+        # 6.25 × 10^-5 mol of O2 is inside the givens' own ±0.005 g: declined.
+        (
+            "2H2 + O2 -> 2H2O. 4.032 g of H2 and 32.00 g of O2 react. How many moles of O2 are "
+            "left over?",
+            None,
+        ),
         # A product and a leftover asked at once: the yield's reader keeps it, as before.
         (f"{_AMMONIA} How many grams of NH₃ form? How much N₂ is left over?", "limiting_mass"),
         # A leftover in litres is no unit this reader answers in.
@@ -201,3 +250,22 @@ def test_a_leftover_word_asks_chemistry_only_of_a_weighed_reactant(
     question: str, chemistry: bool
 ) -> None:
     assert is_chemistry_question(question) is chemistry
+
+
+def test_the_yields_excess_line_is_the_leftovers_one_value() -> None:
+    # Review of #2953, round 2: one leftover, one value, whichever answer prints it.
+    question = (
+        "N2 + 3H2 -> 2NH3. 42.0 g of N2 and 9.0 g of H2 react. How many grams of NH3 form? "
+        "How much N2 is left over?"
+    )
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op == "limiting_mass"
+    assert solve_chemistry(intent).substitution[-1] == (
+        "excess N2 = (1.499 mol − 1.488 mol) × 28.014 g/mol = 0.3 g"
+    )
+    # A leftover whole-number givens cannot tell from zero gets no line, never "= 0 g".
+    whole = extract_chemistry_intent(
+        "N2 + 3H2 -> 2NH3. 28 g of N2 and 6 g of H2 react. How many grams of NH3 form?"
+    )
+    assert whole is not None
+    assert not any(line.startswith("excess") for line in solve_chemistry(whole).substitution)

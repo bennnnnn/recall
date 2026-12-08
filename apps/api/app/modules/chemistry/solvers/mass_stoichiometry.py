@@ -212,6 +212,9 @@ class _Comparison:
     limiting: tuple[str, ...]
     given: tuple[str, ...]
     steps: tuple[str, ...]
+    # The unit the amounts were stated in, and the amounts as stated.
+    known: str
+    amounts: tuple[float, ...]
 
 
 def _compare_reactants(intent: ChemistryIntent, unit: str) -> _Comparison:
@@ -263,27 +266,33 @@ def _compare_reactants(intent: ChemistryIntent, unit: str) -> _Comparison:
         limiting,
         tuple(given),
         tuple(steps),
+        unit,
+        tuple(intent.species.values()),
     )
 
 
-def _excess(
-    compared: _Comparison, formula: str, unit: str, shown: str | None = None
-) -> tuple[float, str]:
-    """What is left of a reactant the limiting one leaves, in ``unit`` ("g" or "mol"), and
-    the line that works it out, ending on ``shown`` when given (else ``num`` of it)."""
+def _excess(compared: _Comparison, formula: str, unit: str) -> tuple[str | None, str | None]:
+    """What is left of a reactant the limiting one leaves, written in ``unit`` ("g" or "mol"),
+    and the line that works it out; both None when the givens cannot tell it from zero
+    (``difference``). One rounding, whichever answer prints it."""
     available = compared.moles[formula]
     used = compared.fewest * compared.reactants[formula]
     leftover = available - used
+    molar = molar_mass(formula)
+    value = leftover * molar if unit == "g" else leftover
+    if compared.known in ("g", "mol"):
+        in_given = leftover * molar if compared.known == "g" else leftover
+        shown = difference(value, in_given, compared.amounts, same_unit=unit == compared.known)
+    else:
+        shown = num(value)
+    if shown is None:
+        return None, None
     if unit == "g":
-        molar = molar_mass(formula)
-        return leftover * molar, (
+        return shown, (
             f"excess {formula} = ({carried(available)} mol − {carried(used)} mol) × "
-            f"{molar_mass_working(molar)} g/mol = {shown or num(leftover * molar)} g"
+            f"{molar_mass_working(molar)} g/mol = {shown} g"
         )
-    return leftover, (
-        f"excess {formula} = {carried(available)} mol − {carried(used)} mol = "
-        f"{shown or num(leftover)} mol"
-    )
+    return shown, f"excess {formula} = {carried(available)} mol − {carried(used)} mol = {shown} mol"
 
 
 def solve_limiting_amounts(intent: ChemistryIntent, *, unit: str) -> ChemistryResult:
@@ -302,11 +311,11 @@ def solve_limiting_amounts(intent: ChemistryIntent, *, unit: str) -> ChemistryRe
         f"m({target}) = {carried(product_moles)} mol × {molar_mass_working(product_molar)} "
         f"g/mol = {num(product_mass)} g",
     ]
-    steps.extend(
-        _excess(compared, formula, "g" if unit == "g" else "mol")[1]
-        for formula in compared.moles
-        if formula not in compared.limiting
-    )
+    for formula in compared.moles:
+        if formula not in compared.limiting:
+            line = _excess(compared, formula, "g" if unit == "g" else "mol")[1]
+            if line is not None:
+                steps.append(line)
     value = f"{num(product_mass)} g {target}"
     return verified(
         "Verified limiting reagent",
@@ -349,16 +358,10 @@ def solve_excess_left(intent: ChemistryIntent) -> ChemistryResult:
             f"n({target}) used = {carried(compared.fewest)} mol × {coefficient} = "
             f"{carried(compared.fewest * coefficient)} mol"
         )
-        left = compared.moles[target] - compared.fewest * coefficient
-        molar = molar_mass(target)
-        shown = difference(
-            left * molar if find == "g" else left,
-            left * molar if known == "g" else left,
-            tuple(intent.species.values()),
-        )
-        if shown is None:
+        shown, line = _excess(compared, target, find)
+        if shown is None or line is None:
             raise SolveServiceError("the leftover is smaller than the givens can measure")
-        steps.append(_excess(compared, target, find, shown)[1])
+        steps.append(line)
         value = f"{shown} {find}"
     return verified(
         "Verified excess reagent",
