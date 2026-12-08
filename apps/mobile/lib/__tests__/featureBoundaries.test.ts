@@ -71,7 +71,7 @@ const PUBLIC: Record<string, readonly string[]> = {
     "model/emailDraftFlush.ts",
     "model/emailDraftSanitize.ts",
   ],
-  home: ["components/HomeContent.tsx", "model/homeOnScreen.ts"],
+  home: ["components/HomeContent.tsx", "components/HomeStarters.tsx", "model/homeOnScreen.ts"],
   images: [
     "components/AnswerPhotoPlaceholder.tsx",
     "components/ImageGenPlaceholder.tsx",

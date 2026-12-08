@@ -61,14 +61,18 @@ from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
 # never what it teaches ("the options are built on the one-τ value", "check that number
 # against the options", "the answer index should be 0"), or that its options miss the answer
 # ("so none of these options is correct; the correct value is 42.6%", shown keyed to 17.0%
-# in a live lesson, 2026-12-08). Never an explanation that teaches by ruling options out
-# ("Among these options, only a list can be changed"; review of #2947).
+# in a live lesson, 2026-12-08), or that names its own key as someone else's ("but the
+# question's answer key treats N₂ as limiting instead", "the listed correct option, 2.82 g,
+# comes from…", a lesson card keyed 2.82 g whose working left no H₂; live, 2026-12-08). Never
+# an explanation that teaches by ruling options out ("Among these options, only a list can be
+# changed"; review of #2947).
 _ABOUT_THE_CARD = re.compile(
     r"\b(?:answer|option)\s+index\b|\bindex should\b|\bnot (?:in|among|one of) (?:the|these|"
     r"those) (?:list|options|choices|answers)\b|\b(?:against|among) the (?:options|choices)\b|"
     r"\bthe (?:options|choices) (?:are|were) (?:built|wrong|based)\b|\bnone of (?:the|these|"
     r"those) (?:options|choices|answers)\b|\b(?:this|the) (?:question|card|quiz) (?:is|was) "
-    r"(?:flawed|wrong|broken)\b",
+    r"(?:flawed|wrong|broken)\b|\banswer key\b|\bthe (?:listed|keyed|marked) "
+    r"(?:correct |right )?(?:option|answer|choice)\b(?!\s+(?:choices|options|answers))",
     re.IGNORECASE,
 )
 # An option that names others: it has its place among them. Said in the app's languages.

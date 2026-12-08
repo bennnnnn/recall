@@ -1,4 +1,4 @@
-import { memo, ReactElement, RefObject, useMemo, useState } from "react";
+import { memo, ReactElement, ReactNode, RefObject, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -12,7 +12,6 @@ import { FlashList, FlashListRef, ListRenderItemInfo } from "@shopify/flash-list
 import { useTranslation } from "react-i18next";
 
 import { HomeContent } from "@/features/home/components/HomeContent";
-import { LastChatCard } from "@/features/chat/components/LastChatCard";
 import type { ChatListScroll } from "@/features/chat/hooks/useChatScroll";
 import { useWarmRenderers } from "@/features/chat/hooks/useWarmRenderers";
 import { useComposerDraftActivity } from "@/features/chat/context/ComposerDraftContext";
@@ -55,6 +54,8 @@ type Props = {
    * messages it covers, as it skips a page under a sheet.
    */
   covered?: boolean;
+  /** What sits under the home's greeting: the screen's `HomeFoot`. */
+  homeFoot?: ReactNode;
 };
 
 /** What the list draws beyond the screen, and how many rows it keeps off it for reuse. */
@@ -82,6 +83,7 @@ function ChatMessageListComponent({
   header,
   footer,
   covered = false,
+  homeFoot,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -163,15 +165,11 @@ function ChatMessageListComponent({
           ) : null
         }
         ListEmptyComponent={
-          chatLoading && routeChatId ? (
-            <View style={[s.empty, { height: emptyHeight }]}>
-              <SkeletonChatBubbles />
-            </View>
-          ) : (
-            <View style={[s.empty, { height: emptyHeight }]}>
-              <HomeContent composerActive={composerActive} footer={<LastChatCard />} />
-            </View>
-          )
+          <View style={[s.empty, { height: emptyHeight }]}>
+            {chatLoading && routeChatId ? <SkeletonChatBubbles /> : (
+              <HomeContent composerActive={composerActive} footer={homeFoot} />
+            )}
+          </View>
         }
       />
 

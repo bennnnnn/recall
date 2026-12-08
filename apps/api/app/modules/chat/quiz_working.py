@@ -24,7 +24,14 @@ import re
 from typing import Any
 
 from app.modules.chat.quiz_tex import tex_roots
-from app.modules.chat.quiz_values import Value, reached_option, read_value, written_values
+from app.modules.chat.quiz_values import (
+    GROUPED,
+    Value,
+    reached_option,
+    read_value,
+    stated_as,
+    written_values,
+)
 from app.modules.chat.worked.tex_arithmetic import improper
 from app.modules.chat.worked.working_check import wrong_steps
 from app.modules.chat.worked.working_numbers import rounds_to
@@ -51,8 +58,6 @@ _DECIMAL = re.compile(r"[-+]?\d+\.\d+")
 # A whole-number option this long may be a working's value rounded ("Round to the nearest
 # dollar": $18,063 for 18,062.5); a shorter one is exact.
 _WHOLE_FIGURES = 3
-# A thousands separator inside a number: "15,400", "54 000", "18\\,000".
-_GROUPED = re.compile(r"(?<=\d)(?:,|\\,|\{,\}| )(?=\d{3}(?!\d))")
 # An option named by its letter as the pick: "so option C", "the answer is (B)", "Answer: D",
 # "the correct option is C".
 _PICKED = re.compile(
@@ -76,7 +81,7 @@ def checkable(explanation: str) -> str:
     for glyph, fraction in _VULGAR.items():
         explanation = explanation.replace(glyph, fraction)
     explanation = improper(explanation)  # "19/12 = 1 5/12" checked as 19/12 = 17/12
-    explanation = _GROUPED.sub("", explanation)  # "15,400 J" is one number
+    explanation = GROUPED.sub("", explanation)  # "15,400 J" is one number
     out: list[str] = []
     for chunk in _INLINE_MATHS.split(explanation):
         if chunk.startswith("$") or "=" not in chunk:
@@ -121,7 +126,7 @@ def asks_a_value(card: dict[str, Any]) -> bool:
 
 def numbers_in(working: str) -> list[float]:
     """The numbers the working writes, in order, its thousands run together."""
-    plain = _UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-")
+    plain = _UNIT_POWER.sub("", GROUPED.sub("", working)).replace("−", "-")
     return [float(found[0]) for found in _NUMBER.finditer(plain)]
 
 
@@ -173,9 +178,9 @@ def named_options(working: str, options: list[str]) -> set[int]:
         index
         for number in numbers
         for index, value in enumerate(values)
-        if value is not None and writes(number, value)
+        if value is not None and writes(number, value) and stated_as(working, number, value)
     }
-    written = _NUMBER.findall(_UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-"))
+    written = _NUMBER.findall(_UNIT_POWER.sub("", GROUPED.sub("", working)).replace("−", "-"))
     if written:
         coarse = [i for i, value in enumerate(values) if value and _rounds_it(value, written[-1])]
         if len(coarse) == 1:
@@ -224,7 +229,7 @@ def stated_values(working: str) -> list[float]:
     + 1/4 = 3/4" states 3/4, never its operands, the usual distractors, nor a step's "x/2 =
     3/4" before "so x = 3/2"), and the last value it writes ("so the fraction left is
     \\frac{4}{6}")."""
-    plain = improper(_UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-"))
+    plain = improper(_UNIT_POWER.sub("", GROUPED.sub("", working)).replace("−", "-"))
     sides = _RELATION.split(plain)
     last = _given(sides[-1]) if len(sides) > 1 else None
     stated = list(last.numbers) if last is not None else []
