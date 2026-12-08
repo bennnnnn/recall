@@ -252,7 +252,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   instead of a new lesson (`chat/decision/decided_turn.py`). Every practice card is held at
   finalize (`chat/quiz_check.py`, `quiz_hold.py`, flag `quiz_check_enabled`): its question is
   solved by the checked solvers, and a card none of whose options is the server's goes (a
-  reply left with no card says so in one line); a key moves to the server's option
+  reply whose every card went gets one fresh card on the first one's idea, never one the chat
+  asked before, held the same way in its place; only when that goes too does the reply say in
+  one line that its practice was left out); a key moves to the server's option
   only when the card's own working reaches it; a card that thinks aloud, or whose working ends
   on no option, goes; options are shuffled (the key follows) and "Exercise N" counts on
   through the chat; the phone draws the card once the reply settles. A worked answer on a

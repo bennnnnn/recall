@@ -186,6 +186,23 @@ async def hold_new_practice(state: FinalizeState) -> str:
     return _without(text, left) if left else text
 
 
+def listed_cards(state: FinalizeState) -> list[str]:
+    """The chat's earlier cards as the turn's prompt listed them, one line each."""
+    return list(asked_in_prompt(getattr(state.ctx, "prompt_messages", None) or []))
+
+
+def repeats_asked(state: FinalizeState, quiz: QuizCard, listed: Sequence[str]) -> bool:
+    """A fresh card that asks again a card ``listed`` holds whole, or the problem this reply
+    or the last one worked out (``hold_new_practice``'s two checks)."""
+    asked = {_key(line) for line in listed if not line.endswith(CUT_MARK)}
+    if _key(_fresh_text(quiz)) in asked:
+        return True
+    recent = getattr(state.ctx, "recent_messages", None) or []
+    earlier = earlier_texts(_through_last_reply(recent, _redone(state)))
+    card = PracticeCard("", quiz.question, tuple(quiz.options), quiz.answer)
+    return worked_already(card, state.text, earlier)
+
+
 def _fresh_text(quiz: QuizCard) -> str:
     return PracticeCard("", quiz.question, tuple(quiz.options), quiz.answer, quiz.code).text
 

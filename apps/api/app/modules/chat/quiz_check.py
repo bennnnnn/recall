@@ -27,6 +27,7 @@ from app.core.config import Settings
 from app.core.readings import read_aside, reads_aside
 from app.modules.chat.answered_window import answered_window
 from app.modules.chat.lesson.lesson_calls import fresh_practice
+from app.modules.chat.practice_asked import listed_cards, repeats_asked
 from app.modules.chat.practice_asked_for import unasked_cards
 from app.modules.chat.practice_sections import without_cards
 from app.modules.chat.quiz_cards import QUIZ_LANG, PracticeCard, practice_cards
@@ -206,8 +207,13 @@ async def _fresh_card(
 ) -> tuple[dict[str, Any], Verdict | None] | None:
     """A new card on ``gone``'s idea that stands the same hold, with the server's word on it,
     or None."""
-    quiz = await fresh(state, gone, [gone.question])
+    listed = listed_cards(state)
+    quiz = await fresh(state, gone, [*listed, gone.question])
     if quiz is None:
+        return None
+    if repeats_asked(state, quiz, listed):
+        # The same guarantee ``hold_new_practice`` gives every card: never one asked before.
+        logger.info("quiz check: the fresh card asks again what the chat asked")
         return None
     card = {"label": gone.label, **quiz.model_dump()}
     if state.settings.quiz_check_enabled:
@@ -228,11 +234,13 @@ def _first_card_swapped(text: str, card: dict[str, Any]) -> str:
     def swap(fence: Fence, _body: str) -> str:
         nonlocal swapped
         original = text[fence.start : block_end(text, fence)]
-        if swapped or not fence.closed:
+        if swapped:
             return original
         swapped = True
         opener = text[fence.start : fence.body_start]
         closer = text[fence.body_end : block_end(text, fence)]
-        return f"{opener}{json.dumps(card, ensure_ascii=False)}\n{closer}"
+        # A card in a quote or a list keeps its line's "> " or indent.
+        body = json.dumps(card, ensure_ascii=False)
+        return f"{opener}{fence.opener.prefix}{body}\n{closer}"
 
     return map_fence_blocks(text, swap, lang=QUIZ_LANG)

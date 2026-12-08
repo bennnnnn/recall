@@ -1,9 +1,10 @@
 """The parts of a lesson the server asks a model for when the reply left them out.
 
-A lesson's practice card (``LessonPractice``) and a fresh card in place of one the chat
-already asked (``fresh_practice``) are written by a cheap model from the reply itself,
-validated with Pydantic (CLAUDE.md golden rule 6) and laid out by the server
-(``lesson_shape``, ``practice_asked``). A call that fails, times out or returns something
+A lesson's practice card (``LessonPractice``) and a fresh card in place of one that cannot be
+shown (``fresh_practice``: it asks what the chat already asked, or every card's answer failed
+its check) are written by a cheap model from the reply itself, validated with Pydantic
+(CLAUDE.md golden rule 6) and laid out by the server (``lesson_shape``, ``practice_asked``,
+``quiz_check``). A call that fails, times out or returns something
 invalid gives None: the reply then stays as written.
 """
 
@@ -126,8 +127,9 @@ async def lesson_practice(state: FinalizeState) -> LessonPractice | None:
 
 
 _FRESH_SYSTEM = (
-    "You write a new practice card in place of one that asks again what the chat already "
-    "asked. Read the reply and the card it ends on (THE CARD), and write ONE multiple-choice "
+    "You write a new practice card in place of one that cannot be shown: it asks again what "
+    "the chat already asked, or its answer did not check out. Read the reply and the card it "
+    "ends on (THE CARD), and write ONE multiple-choice "
     "question on the same idea with a different example, in the reply's language. It must "
     "not ask any question in ASKED, reworded or with the same numbers. Give 3 or 4 short "
     "options with exactly one right: check each wrong option is false for the question as "

@@ -603,3 +603,78 @@ async def test_a_fresh_card_that_goes_too_leaves_the_line() -> None:
     text = await hold_quiz_cards(_pass_state(_reply(_WATER)), fresh=AsyncMock(return_value=wrong))
     assert practice_cards(text) == []
     assert text.rstrip().endswith(LEFT_OUT["en"])
+
+
+def _checked_state(text: str) -> Any:
+    state = _pass_state(text)
+    state.settings = _settings().model_copy(update={"quiz_check_enabled": True})
+    return state
+
+
+async def test_a_fresh_card_the_server_solves_otherwise_goes_too() -> None:
+    """The production path: the server's solve judges the fresh card, as it judged the one
+    that went (review of #2942)."""
+    from app.modules.chat.lesson.lesson_calls import QuizCard
+    from app.modules.chat.quiz_check import hold_quiz_cards
+
+    wrong = QuizCard(
+        question="What is 7 + 7?",
+        options=["15", "13", "21"],
+        answer=0,
+        explanation="7 + 7 = 15.",
+    )
+    text = await hold_quiz_cards(
+        _checked_state(_reply(_WATER)), fresh=AsyncMock(return_value=wrong)
+    )
+    assert practice_cards(text) == []
+    assert text.rstrip().endswith(LEFT_OUT["en"])
+
+
+async def test_two_cards_that_went_leave_one_fresh_card_in_the_first_ones_place() -> None:
+    from app.modules.chat.lesson.lesson_calls import QuizCard
+    from app.modules.chat.quiz_check import hold_quiz_cards
+
+    second = {
+        **_WATER,
+        "label": "Exercise 2",
+        "question": str(_WATER["question"]).replace("6 grams", "8 grams"),
+    }
+    fresh = QuizCard(
+        question="What is 7 + 7?",
+        options=["14", "15", "13", "21"],
+        answer=0,
+        explanation="7 + 7 = 14.",
+    )
+    text = await hold_quiz_cards(
+        _pass_state(_reply(_WATER, second)), fresh=AsyncMock(return_value=fresh)
+    )
+    [card] = practice_cards(text)
+    assert card.question == "What is 7 + 7?"
+
+
+async def test_a_fresh_card_the_chat_asked_before_is_not_shown() -> None:
+    """Never a card the chat showed before (``practice_asked``'s guarantee, review of #2942)."""
+    from app.modules.chat.lesson.lesson_calls import QuizCard
+    from app.modules.chat.prompt_constants.practice import PRACTICE_ASKED_OPENING
+    from app.modules.chat.quiz_cards import PracticeCard
+    from app.modules.chat.quiz_check import hold_quiz_cards
+
+    again = QuizCard(
+        question="What is 7 + 7?",
+        options=["14", "15", "13", "21"],
+        answer=0,
+        explanation="7 + 7 = 14.",
+    )
+    shown = PracticeCard("", again.question, tuple(again.options), again.answer).text
+    state = _pass_state(_reply(_WATER))
+    state.ctx.prompt_messages = [
+        {"role": "system", "content": f"{PRACTICE_ASKED_OPENING}\n- {shown}"},
+    ]
+    writer = AsyncMock(return_value=again)
+    text = await hold_quiz_cards(state, fresh=writer)
+    assert practice_cards(text) == []
+    assert text.rstrip().endswith(LEFT_OUT["en"])
+    # The writer was told every listed card, and the one that went.
+    called = writer.await_args
+    assert called is not None
+    assert called.args[2] == [shown, _WATER["question"]]
