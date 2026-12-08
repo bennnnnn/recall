@@ -712,6 +712,65 @@ def test_a_card_that_says_its_own_options_are_wrong_goes(admits: str) -> None:
     assert judged(card, None) is None
 
 
+# Live lesson, 2026-12-08: keyed 2.82 g while its working said H₂ limits (none left), and
+# then argued with its own key.
+_DISOWNED_KEY = {
+    "label": "Lesson 5 Practice",
+    "question": (
+        "For N₂ + 3H₂ → 2NH₃, you start with 42.0 g of N₂ and 9.0 g of H₂ and produce 20.0 g "
+        "of NH₃. How much H₂ is left over?"
+    ),
+    "options": ["1.71 g", "2.82 g", "6.18 g", "4.80 g"],
+    "answer": 1,
+    "explanation": (
+        "n(N₂) = 42.0/28.02 = 1.499 mol → 2.998 mol NH₃. n(H₂) = 9.0/2.016 = 4.464 mol → "
+        "2.976 mol NH₃, so H₂ limits (theoretical yield = 50.7 g, percent yield = 39.4%). H₂ "
+        "is fully used — but the question's answer key treats N₂ as limiting instead: 1.499 × "
+        "3 = 4.497 mol H₂ used = 9.07 g, which exceeds the 9.0 g given, so check the ratio "
+        "carefully. The listed correct option, 2.82 g, comes from N₂ being limited by 9.0 − "
+        "6.18."
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "admits",
+    [
+        "but the question's answer key treats N₂ as limiting instead",
+        "The listed correct option, 2.82 g, comes from N₂ being limited",
+        "the keyed answer assumes N₂ runs out first",
+    ],
+)
+def test_a_card_that_names_its_own_key_as_another_s_goes(admits: str) -> None:
+    card = {
+        **_DISOWNED_KEY,
+        "explanation": f"n(H₂) = 9.0/2.016 = 4.464 mol, so H₂ limits; {admits}.",
+    }
+    assert judged(card, None) is None
+    assert judged(_DISOWNED_KEY, None) is None
+
+
+@pytest.mark.parametrize(
+    "explanation",
+    [
+        # Teaching words a right card uses about the subject, not its own key.
+        "A key idea: the limiting reactant is the one that runs out first, here H₂.",
+        "The given mass of H₂ is 9.0 g, so n(H₂) = 9.0/2.016 = 4.464 mol.",
+    ],
+)
+def test_words_near_the_key_s_that_teach_stay(explanation: str) -> None:
+    card = {
+        **_DISOWNED_KEY,
+        "options": ["H₂", "N₂", "NH₃", "None"],
+        "answer": 0,
+        "explanation": explanation,
+    }
+    card["question"] = (
+        "For N₂ + 3H₂ → 2NH₃ with 42.0 g of N₂ and 9.0 g of H₂, which reactant limits?"
+    )
+    assert judged(card, None) == card
+
+
 @pytest.mark.parametrize(
     "explanation",
     [
