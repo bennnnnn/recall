@@ -9,9 +9,10 @@ previous release, which never reads or writes it, still runs on this schema. The
 holds the codes only: "a reason only with a thumbs down" is the API's rule
 (``chat.service.set_message_feedback`` clears it with any other rating), because the
 previous release, rolled back to, changes a rating without knowing the column, and a check
-tying the two would refuse its update. The check is added NOT VALID and never validated:
-every existing row is NULL, so there is nothing to scan for, and NOT VALID still checks
-every row written from now on.
+tying the two would refuse its update. The check is added NOT VALID, so adding it reads no
+row under the ADD COLUMN's exclusive lock, then validated in its own transaction
+(``autocommit_block``), which holds only a lock that lets reads and writes go on while it
+scans; a constraint left NOT VALID is one the schema check (``alembic check``) cannot read.
 """
 
 from collections.abc import Sequence
@@ -35,6 +36,8 @@ def upgrade() -> None:
         f"ALTER TABLE messages ADD CONSTRAINT {_CHECK} "
         f"CHECK (feedback_reason IS NULL OR feedback_reason IN {_REASONS}) NOT VALID"
     )
+    with op.get_context().autocommit_block():
+        op.execute(f"ALTER TABLE messages VALIDATE CONSTRAINT {_CHECK}")
 
 
 def downgrade() -> None:
