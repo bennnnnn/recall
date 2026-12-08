@@ -5,11 +5,10 @@ export const GALLERY_PAGE_SIZE = 30;
 export const GALLERY_GRID_COLUMNS = 3;
 export const COLUMN_THUMB_SIZE = 64;
 
-export type GalleryFilter = "all" | "generated" | "uploaded" | "files";
+export type GalleryFilter = "all" | "images" | "files";
 
 type GalleryListParams = {
   category?: "images" | "files";
-  source?: "upload" | "generated";
 };
 
 export function isGalleryImage(contentType: string): boolean {
@@ -66,20 +65,17 @@ export function galleryEmptyKey(
 ):
   | "gallery.empty"
   | "gallery.empty_files"
-  | "gallery.empty_generated"
-  | "gallery.empty_search"
-  | "gallery.empty_uploaded" {
+  | "gallery.empty_images"
+  | "gallery.empty_search" {
   if (query.trim()) return "gallery.empty_search";
   if (filter === "files") return "gallery.empty_files";
-  if (filter === "generated") return "gallery.empty_generated";
-  if (filter === "uploaded") return "gallery.empty_uploaded";
+  if (filter === "images") return "gallery.empty_images";
   return "gallery.empty";
 }
 
 export function galleryListParams(filter: GalleryFilter): GalleryListParams {
-  if (filter === "files") return { category: "files" };
-  if (filter === "generated") return { category: "images", source: "generated" };
-  if (filter === "uploaded") return { category: "images", source: "upload" };
+  // Images holds every picture, uploaded and AI-made alike, newest first.
+  if (filter === "files" || filter === "images") return { category: filter };
   // All: API lists only upload + generated (lookup photos stay on the chat).
   return {};
 }

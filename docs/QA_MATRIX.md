@@ -340,7 +340,7 @@ FEATURES calls device barge-in a release gate. Simulator Live Talk is half-duple
 
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
-| 22.1 | Upload in chat → Library | ☐ | ☐ | Attach a photo and a PDF in a chat: both appear in drawer → Library (Uploaded, Files), and search finds them by name. A generated image is under Generated; a lookup photo ("show me an ear") is not in Library. |
+| 22.1 | Upload in chat → Library | ☐ | ☐ | Attach a photo and a PDF in a chat: both appear in drawer → Library (Images, Files), and search finds them by name. A generated image is under Images too; a lookup photo ("show me an ear") is not in Library. |
 | 22.2 | Delete the chat | ☐ | ☐ | Delete that chat: its files stay in Library; long-press shows no Open chat. Use in chat attaches the file to the current chat. |
 | 22.3 | Airplane mode | ☐ | ☐ | Open Library offline: failed thumbnails show Retry and stay; back online, Retry loads them. A failed upload never leaves a ghost tile. |
 | 22.4 | Delete from Library | ☐ | ☐ | Delete a file: confirm dialog; the tile goes only after the server confirms; it no longer opens from the old chat. |

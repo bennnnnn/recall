@@ -81,7 +81,6 @@ export const attachmentsApi = {
     token: string,
     params: {
       category?: "images" | "files";
-      source?: "upload" | "generated";
       q?: string;
       limit?: number;
       /** The `next_cursor` of the page before; omitted for the first page. */
@@ -90,7 +89,6 @@ export const attachmentsApi = {
   ) => {
     const query = withQuery("/attachments", {
       category: params.category || undefined,
-      source: params.source || undefined,
       q: params.q || undefined,
       limit: params.limit,
       cursor: params.cursor || undefined,

@@ -78,7 +78,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Manage from the drawer** — long-press any chat for **Share · Export · Rename · Pin/Unpin · Archive · Delete**.
 - ✅ **Library** — drawer **Library** → paginated grid of the user’s verified attachments
   (generated images, uploaded images, and files — not web lookup / reference photos,
-  which stay on the chat). Tabs: All / Generated / Uploaded / Files. Each account keeps
+  which stay on the chat). Tabs: All / Images / Files; Images holds generated and uploaded
+  pictures together, newest first (owner, 2026-12-07). Each account keeps
   at most 400 MB (free) or 4 GiB (Pro) in it, checked at presign
   (`library_storage_bytes`; over it, 409 `storage_full`). A web lookup's reference photos
   are part of their message and not counted; a resend's copy counts (it goes with its chat),
