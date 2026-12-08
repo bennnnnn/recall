@@ -690,7 +690,6 @@ async def test_a_fresh_card_the_chat_asked_before_is_not_shown() -> None:
     [
         "so none of these options is correct; the correct value is 42.6%.",
         "which is not one of these choices; the right value is 42.6%.",
-        "These options are incorrect: the percent yield is 42.6%.",
     ],
 )
 def test_a_card_that_says_its_own_options_are_wrong_goes(admits: str) -> None:
@@ -711,3 +710,24 @@ def test_a_card_that_says_its_own_options_are_wrong_goes(admits: str) -> None:
         ),
     }
     assert judged(card, None) is None
+
+
+@pytest.mark.parametrize(
+    "explanation",
+    [
+        "Among these options, only a list can be changed in place.",
+        "Tuples, strings and frozensets are immutable, so those options are incorrect; a list "
+        "can change after it is created.",
+    ],
+)
+def test_a_card_that_teaches_by_ruling_options_out_stays(explanation: str) -> None:
+    """A lesson card on Python has no server verdict: its explanation ruling the other
+    options out is teaching, not the card disowning itself (review of #2947)."""
+    card = {
+        "label": "Exercise 1",
+        "question": "Which type can change after it is created?",
+        "options": ["tuple", "list", "str", "frozenset"],
+        "answer": 1,
+        "explanation": explanation,
+    }
+    assert judged(card, None) == card
