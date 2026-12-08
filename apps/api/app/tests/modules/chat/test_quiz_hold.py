@@ -731,3 +731,28 @@ def test_a_card_that_teaches_by_ruling_options_out_stays(explanation: str) -> No
         "explanation": explanation,
     }
     assert judged(card, None) == card
+
+
+@pytest.mark.parametrize(
+    ("options", "explanation"),
+    [
+        (
+            ["4", "6", "8", "None of these"],
+            "4, 6 and 8 are even, so none of these options is prime.",
+        ),
+        (["N₂", "O₂", "CO₂", "None of the above"], "None of these choices is a noble gas."),
+    ],
+)
+def test_a_keyed_none_of_these_explained_as_such_stays(
+    options: list[str], explanation: str
+) -> None:
+    """Its key names the others: "none of these options is prime" is its reason, not the card
+    disowning itself (review of #2947)."""
+    card = {
+        "label": "Exercise 1",
+        "question": "Which of these is the answer?",
+        "options": options,
+        "answer": 3,
+        "explanation": explanation,
+    }
+    assert judged(card, None) == card

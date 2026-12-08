@@ -179,7 +179,9 @@ def _second_thought_moves(explanation: str, options: list[str], key: int) -> boo
     reaches no key, or what follows it reaches another option. "Let's double-check: 2(3) + 1
     = 7" after "x = 3" confirms, and teaches (review of #2745); talk of the card's own
     options or index is never teaching."""
-    if _ABOUT_THE_CARD.search(explanation):
+    # "None of these options is prime" is the reason for a keyed "None of these": an option
+    # that names the others is no card disowning itself (review of #2947).
+    if _ABOUT_THE_CARD.search(explanation) and not _NAMES_OTHERS.search(options[key]):
         return True
     if not DOUBT.search(explanation):
         return False
