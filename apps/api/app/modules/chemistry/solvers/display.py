@@ -69,6 +69,28 @@ def num(value: float) -> str:
     return text
 
 
+def difference(value: float, in_given_unit: float, givens: tuple[float, ...]) -> str | None:
+    """What is left after taking one amount from another, nearly equal: the data's figures
+    (``num``), but no more than the givens' decimal places allow, the subtraction rule read in
+    the unit they were typed in (``in_given_unit`` is the same value in that unit). None when
+    those places cannot tell it from zero and it is asked in another unit; asked in theirs,
+    it is zero to their places ("0.00 g")."""
+    written = sig_figs.current()
+    typed = [None if written is None else written.written.get(repr(given)) for given in givens]
+    literals = [literal for literal in typed if literal is not None]
+    if not givens or len(literals) != len(givens):
+        return num(value)
+    bounded = fixed(in_given_unit, min(sig_figs.decimals_of(literal) for literal in literals))
+    if float(bounded) == 0:
+        return bounded if value == in_given_unit else None
+    figures = sig_figs.figures_of(bounded)
+    if written is not None and written.figures is not None:
+        figures = min(figures, written.figures)
+    text = format_number(value, significant=figures, keep_zeros=True)
+    sig_figs.note_rounding(text, carried(value))
+    return text
+
+
 # A value from the element table alone, worked: the table's own six figures (196.967).
 _WORKED_FIGURES = 6
 

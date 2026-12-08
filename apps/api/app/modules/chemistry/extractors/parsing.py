@@ -201,21 +201,61 @@ def asked_quantity(text: str) -> AskedQuantity | None:
 _AMOUNT_UNITS = {"g": r"g(?:rams?)?", "mol": r"mol(?:e|es)?"}
 
 
-def stated_amounts(text: str, unit: str) -> dict[str, float]:
-    """Each amount ``text`` states in ``unit`` ("g" or "mol"), by formula: "4.0 g of H2",
-    "2.0 mol O2"."""
-    return {
-        match.group(2): float(match.group(1))
+def amounts_stated(text: str, unit: str) -> list[tuple[str, float]]:
+    """Each amount ``text`` states in ``unit`` ("g" or "mol"), in order, a formula stated
+    twice twice: "4.0 g of H2", "2.0 mol O2"."""
+    return [
+        (match.group(2), float(match.group(1)))
         for match in re.finditer(
             rf"({_N})\s*{_AMOUNT_UNITS[unit]}(?:\s+of)?\s+({CHEMICAL_FORMULA}){FORMULA_END}",
             text,
             re.IGNORECASE,
         )
-    }
+    ]
+
+
+def stated_amounts(text: str, unit: str) -> dict[str, float]:
+    """Each amount ``text`` states in ``unit``, by formula; a formula stated twice keeps its
+    last (``amounts_stated`` lists both)."""
+    return dict(amounts_stated(text, unit))
 
 
 # What is left of a reactant is its amount minus what reacts: not a mole ratio's answer.
+# The one list of these words: the leftover reader and the chemistry gate read it.
 LEFT_OVER = re.compile(r"\b(?:remain\w*|left(?:\s*over)?|leftover|excess|unreacted)\b", re.I)
+_SENTENCE_END = re.compile(r"(?<=[.?!])\s+")
+
+
+def sentences(text: str) -> list[str]:
+    """``text`` split at ".", "?" or "!" before a space: never at a decimal point ("9.0 g")."""
+    return _SENTENCE_END.split(text)
+
+
+def names_formula(text: str, formula: str) -> bool:
+    """``formula`` written in ``text`` as a word of its own: "N2", not the N2 in "N2O"."""
+    return re.search(rf"(?<![A-Za-z0-9]){re.escape(formula)}(?![A-Za-z0-9])", text) is not None
+
+
+def leftover_of_reactant(text: str) -> bool:
+    """A leftover word ("left over", "remains", "excess") said of a reactant: in a sentence
+    naming a reactant of a written reaction of two or more, one of them weighed or counted in
+    moles. "how many edges remain" beside "A -> B", or a nuclide that remains after its
+    half-lives ("U -> Th + He"), is no reactant's leftover."""
+    equation = _equation(text)
+    if equation is None or not LEFT_OVER.search(text):
+        return False
+    balanced = balance_equation(equation)
+    reactants = set(balanced.reactants)
+    if not balanced.balanced or len(reactants) < 2:
+        return False
+    stated = {name for unit in _AMOUNT_UNITS for name, _ in amounts_stated(text, unit)}
+    if not stated & reactants:
+        return False
+    outside = EQUATION_RE.sub(" ", text)
+    return any(
+        LEFT_OVER.search(sentence) and any(names_formula(sentence, name) for name in reactants)
+        for sentence in sentences(outside)
+    )
 
 
 def _target(text: str, equation: str) -> str | None:

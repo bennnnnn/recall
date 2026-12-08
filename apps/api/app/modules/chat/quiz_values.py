@@ -153,12 +153,19 @@ def _close(a: float, a_text: str, b: float, b_text: str, *, measured: bool = Fal
     whole ("m(H2O) = 54 g" is 53.6 g to two figures)."""
     if abs(a - b) <= _SAME * max(1.0, abs(a), abs(b)):
         return True
-    rounded_a = _DECIMAL.fullmatch(a_text) or (measured and _WHOLE.fullmatch(a_text))
-    rounded_b = _DECIMAL.fullmatch(b_text) or (measured and _WHOLE.fullmatch(b_text))
+    rounded_a = _DECIMAL.fullmatch(a_text) or (measured and _rounded_whole(a_text))
+    rounded_b = _DECIMAL.fullmatch(b_text) or (measured and _rounded_whole(b_text))
     return bool(
         (rounded_b and rounds_to(a, b_text.lstrip("+")))
         or (rounded_a and rounds_to(b, a_text.lstrip("+")))
     )
+
+
+def _rounded_whole(text: str) -> bool:
+    """A whole number a measured value may be rounded to: "54 g" for 53.6 g. Never a bare
+    zero: "0 g" of a reactant used up is none at all, not 0.31 g rounded (review of #2953);
+    a zero to places ("0.0 g") is a rounding like any decimal."""
+    return _WHOLE.fullmatch(text) is not None and float(text) != 0
 
 
 def _by_name(value: Value) -> dict[str, list[tuple[float, str]]]:

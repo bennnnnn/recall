@@ -13,6 +13,7 @@ from app.modules.chemistry.solvers.constants import AVOGADRO, GAS_R
 from app.modules.chemistry.solvers.display import (
     carried,
     const,
+    difference,
     inp,
     molar_mass_working,
     num,
@@ -265,9 +266,11 @@ def _compare_reactants(intent: ChemistryIntent, unit: str) -> _Comparison:
     )
 
 
-def _excess(compared: _Comparison, formula: str, unit: str) -> tuple[float, str]:
+def _excess(
+    compared: _Comparison, formula: str, unit: str, shown: str | None = None
+) -> tuple[float, str]:
     """What is left of a reactant the limiting one leaves, in ``unit`` ("g" or "mol"), and
-    the line that works it out."""
+    the line that works it out, ending on ``shown`` when given (else ``num`` of it)."""
     available = compared.moles[formula]
     used = compared.fewest * compared.reactants[formula]
     leftover = available - used
@@ -275,10 +278,11 @@ def _excess(compared: _Comparison, formula: str, unit: str) -> tuple[float, str]
         molar = molar_mass(formula)
         return leftover * molar, (
             f"excess {formula} = ({carried(available)} mol − {carried(used)} mol) × "
-            f"{molar_mass_working(molar)} g/mol = {num(leftover * molar)} g"
+            f"{molar_mass_working(molar)} g/mol = {shown or num(leftover * molar)} g"
         )
     return leftover, (
-        f"excess {formula} = {carried(available)} mol − {carried(used)} mol = {num(leftover)} mol"
+        f"excess {formula} = {carried(available)} mol − {carried(used)} mol = "
+        f"{shown or num(leftover)} mol"
     )
 
 
@@ -345,9 +349,17 @@ def solve_excess_left(intent: ChemistryIntent) -> ChemistryResult:
             f"n({target}) used = {carried(compared.fewest)} mol × {coefficient} = "
             f"{carried(compared.fewest * coefficient)} mol"
         )
-        left, line = _excess(compared, target, find)
-        steps.append(line)
-        value = f"{num(left)} {find}"
+        left = compared.moles[target] - compared.fewest * coefficient
+        molar = molar_mass(target)
+        shown = difference(
+            left * molar if find == "g" else left,
+            left * molar if known == "g" else left,
+            tuple(intent.species.values()),
+        )
+        if shown is None:
+            raise SolveServiceError("the leftover is smaller than the givens can measure")
+        steps.append(_excess(compared, target, find, shown)[1])
+        value = f"{shown} {find}"
     return verified(
         "Verified excess reagent",
         compared.given,

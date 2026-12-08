@@ -13,6 +13,7 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chemistry.extract import extract_chemistry_intent
+from app.modules.chemistry.request import is_chemistry_question
 from app.modules.chemistry.solvers import solve_chemistry
 from app.services.solving import SolveServiceError
 
@@ -49,12 +50,30 @@ def _operation(question: str) -> str | None:
         ),
         # The limiting reagent asked in moles: none left either.
         (f"{_AMMONIA} How many moles of H₂ remain?", "Limiting reagent = H2; n(H2 left) = 0 mol"),
-        # The excess reactant: 0.011155 mol × 28.014 g/mol = 0.3125 g.
-        (f"{_AMMONIA} What mass of N₂ remains?", "Limiting reagent = H2; m(N2 left) = 0.31 g"),
-        (f"{_AMMONIA} How much N₂ is left over?", "Limiting reagent = H2; m(N2 left) = 0.31 g"),
+        # The excess reactant: 0.011155 mol × 28.014 g/mol = 0.3125 g, a difference of two
+        # nearly equal amounts, so to the givens' one decimal place (42.0 g, 9.0 g): 0.3 g.
+        (f"{_AMMONIA} What mass of N₂ remains?", "Limiting reagent = H2; m(N2 left) = 0.3 g"),
+        (f"{_AMMONIA} How much N₂ is left over?", "Limiting reagent = H2; m(N2 left) = 0.3 g"),
+        # Asked in moles: the 0.3 g's one figure, 0.011155 mol is 0.01 mol.
         (
             f"{_AMMONIA} How many moles of N₂ are left?",
-            "Limiting reagent = H2; n(N2 left) = 0.011 mol",
+            "Limiting reagent = H2; n(N2 left) = 0.01 mol",
+        ),
+        # Review of #2953: a bare "left" is the same word list routing reads.
+        (
+            "N2 + 3H2 -> 2NH3. 42.0 g N2 and 9.0 g H2 react. How much N2 is left?",
+            "Limiting reagent = H2; m(N2 left) = 0.3 g",
+        ),
+        (f"{_WATER} How much of the O2 is left?", "Limiting reagent = H2; m(O2 left) = 8.3 g"),
+        # A unit asked after the substance: 0.25801 mol, to the 8.3 g's two figures.
+        (
+            f"{_WATER} How much O2 is left over, in moles?",
+            "Limiting reagent = H2; n(O2 left) = 0.26 mol",
+        ),
+        # 32.00 − 31.998 g: nothing the givens' two places can tell from zero.
+        (
+            "2H2 + O2 -> 2H2O. 4.032 g of H2 and 32.00 g of O2 react. How much O2 is left over?",
+            "Limiting reagent = H2; m(O2 left) = 0.00 g",
         ),
         # (1.2501 − 0.99206) mol × 31.998 g/mol = 8.256 g, to the two figures of 4.0 g.
         (
@@ -104,10 +123,10 @@ def test_the_excess_reactant_works_out_what_reacts_and_what_is_left() -> None:
     assert intent.species == {"N2": 42.0, "H2": 9.0}
     assert intent.units == {"known": "g", "find": "g"}
     result = solve_chemistry(intent)
-    assert result.answer_value == "0.31 g"
+    assert result.answer_value == "0.3 g"
     assert result.substitution[-2:] == (
         "n(N2) used = 1.488 mol × 1 = 1.488 mol",
-        "excess N2 = (1.499 mol − 1.488 mol) × 28.014 g/mol = 0.31 g",
+        "excess N2 = (1.499 mol − 1.488 mol) × 28.014 g/mol = 0.3 g",
     )
 
 
@@ -134,7 +153,51 @@ def test_the_excess_reactant_works_out_what_reacts_and_what_is_left() -> None:
         (f"{_AMMONIA} How many grams of NH₃ form? How much N₂ is left over?", "limiting_mass"),
         # A leftover in litres is no unit this reader answers in.
         (f"{_WATER} How many liters of O2 are left over?", None),
+        # Review of #2953. A reactant named only in a condition, a product asked.
+        (
+            "2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2 react. If O2 is in excess, what "
+            "mass of water forms?",
+            "limiting_mass",
+        ),
+        (f"{_WATER} How many grams of product form, assuming excess O2?", "limiting_mass"),
+        # Units no leftover is answered in.
+        (f"{_WATER} How many mL of O2 are left over?", None),
+        (f"{_WATER} How many kg of O2 remain?", None),
+        # A product asked in the same sentence: the leftover alone is not the answer.
+        (f"{_WATER} How much water forms and how much O2 remains?", None),
+        (f"{_WATER} How much H2O forms and how much O2 remains?", "limiting_mass"),
+        # A reactant stated twice: which amount is taken is not read.
+        (
+            "2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2 react, and 1.0 g of H2 remains. "
+            "How much O2 is left over?",
+            None,
+        ),
+        # One reactant: no limiting reagent to compare.
+        (
+            "CaCO3 -> CaO + CO2. 50 g of CaCO3 is heated. How much CaCO3 remains if 11 g of "
+            "CO2 is released?",
+            None,
+        ),
     ],
 )
 def test_look_alikes_are_not_read_as_a_leftover(question: str, operation: str | None) -> None:
     assert _operation(question) == operation
+
+
+@pytest.mark.parametrize(
+    ("question", "chemistry"),
+    [
+        ("N2 + 3H2 -> 2NH3. 42.0 g N2 and 9.0 g H2 react. How much N2 is left?", True),
+        (f"{_WATER} How much of the O2 is left over?", True),
+        # A leftover word beside an arrow that is no weighed reactant's (review of #2953).
+        (
+            "Graph with edges A -> B, B -> C, C -> D. After removing B, how many edges remain?",
+            False,
+        ),
+        ("Uranium decays U -> Th + He. How much of 10 g of U remains after two half-lives?", False),
+    ],
+)
+def test_a_leftover_word_asks_chemistry_only_of_a_weighed_reactant(
+    question: str, chemistry: bool
+) -> None:
+    assert is_chemistry_question(question) is chemistry
