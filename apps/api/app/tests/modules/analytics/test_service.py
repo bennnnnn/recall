@@ -382,6 +382,7 @@ async def test_each_dislike_reason_is_an_event_of_its_own(
             rating="down",
             model="smart-chat",
             content="Hi",
+            rated=False,
             reasons=reasons,
         )
     assert create.await_args is not None
@@ -401,6 +402,43 @@ async def test_each_dislike_reason_is_an_event_of_its_own(
     # Every reason code is on the event's allowlist, and nothing else is.
     optional = product_analytics._OPTIONAL_PROPERTIES["reply_rated"]["reason"]
     assert optional == {"wrong", "no_answer", "too_long", "unclear", "unsafe"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("rated", "reasons", "recorded"),
+    [
+        # The thumb's own request: the rating's event, no reason.
+        (True, None, [None]),
+        # Submit after the thumb saved the down: the reasons only, the rating not again.
+        (False, ["wrong", "unsafe"], ["wrong", "unsafe"]),
+        # Submit that saved the down itself (the thumb failed or came after): both.
+        (True, ["unclear"], [None, "unclear"]),
+        # Nothing changed and no reason: nothing to count.
+        (False, None, []),
+    ],
+)
+async def test_a_rating_is_recorded_once_beside_its_reasons(
+    rated: bool, reasons: list[str] | None, recorded: list[str | None]
+) -> None:
+    with patch(
+        "app.modules.analytics.service.product_events_repo.create_batch", AsyncMock()
+    ) as create:
+        await product_analytics.record_reply_rating(
+            fake_session(),
+            uuid4(),
+            rating="down",
+            model="smart-chat",
+            content="Hi",
+            rated=rated,
+            reasons=reasons,
+        )
+    if not recorded:
+        create.assert_not_awaited()
+        return
+    assert create.await_args is not None
+    events = create.await_args.args[1]
+    assert [event.properties.get("reason") for event in events] == recorded
 
 
 @pytest.mark.asyncio

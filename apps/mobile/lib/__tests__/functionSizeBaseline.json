@@ -92,7 +92,7 @@
   "lib/network/useNetworkStatus.ts::useNetworkStatus": 140,
   "ui/controls/Slider.tsx::Slider": 143,
   "ui/icons/brand.tsx::BrandMark": 102,
-  "ui/list/ListRow.tsx::ListRow": 148,
+  "ui/list/ListRow.tsx::ListRow": 147,
   "ui/overlay/Menu.tsx::MenuCard": 151,
   "ui/overlay/Sheet.tsx::Sheet": 158,
   "ui/pickers/ClockDial.tsx::ClockDial": 175,

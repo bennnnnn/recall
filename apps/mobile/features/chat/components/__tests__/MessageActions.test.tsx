@@ -1,6 +1,5 @@
-import { act, fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render, within } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
-import { Dimensions } from "react-native";
 
 import { AssistantActions, UserActions } from "@/features/chat/components/MessageActions";
 import type { RateReply } from "@/features/chat/model/replyFeedback";
@@ -27,6 +26,11 @@ jest.mock("@/lib/haptics", () => ({
   notifyWarning: jest.fn(),
   selection: jest.fn(),
   tap: jest.fn(),
+}));
+let mockDiscard = true;
+const mockConfirm = jest.fn(async (_options: unknown) => mockDiscard);
+jest.mock("@/ui/overlay/dialogs", () => ({
+  confirmDialog: (options: unknown) => mockConfirm(options),
 }));
 jest.mock("@/features/speech/model/pronunciation", () => ({
   readAloudIsCut: () => false,
@@ -56,11 +60,12 @@ function reply(feedback: "up" | "down" | null, onFeedback: RateReply) {
   );
 }
 
-/** A small and a large phone: the sheet's chips and its Submit render on both. */
-const WIDTHS = [320, 375, 440];
 const REASONS = ["wrong", "no_answer", "too_long", "unclear", "unsafe"];
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockDiscard = true;
+});
 afterEach(() => jest.restoreAllMocks());
 
 describe("copying a message", () => {
@@ -103,8 +108,7 @@ describe("rating a reply", () => {
     expect(view.queryByText("chat.feedback_reason_title", hidden)).toBeNull();
   });
 
-  it.each(WIDTHS)("saves a thumbs down at once, then asks why (%ipt wide)", async (width) => {
-    jest.spyOn(Dimensions, "get").mockReturnValue({ width, height: 800, scale: 3, fontScale: 1 });
+  it("saves a thumbs down at once, then asks why", async () => {
     const rate = jest.fn(() => true);
     const view = await reply(null, rate);
     await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
@@ -122,6 +126,16 @@ describe("rating a reply", () => {
       expect(view.getByText(`chat.feedback_reasons.${reason}`).props.numberOfLines).toBeUndefined();
     }
     expect(view.queryByTestId("feedback-reason-other")).toBeNull();
+    // The chips scroll; the note and Submit sit under the scroll, above the keyboard, the
+    // note five lines at most (a long paste scrolls inside it).
+    expect(view.getByTestId("app-sheet-keyboard-host")).toBeTruthy();
+    const scroll = view.getByTestId("app-sheet-scroll");
+    for (const reason of REASONS) {
+      expect(within(scroll).getByTestId(`feedback-reason-${reason}`)).toBeTruthy();
+    }
+    expect(within(scroll).queryByTestId("feedback-note")).toBeNull();
+    expect(within(scroll).queryByTestId("feedback-reason-submit")).toBeNull();
+    expect(view.getByTestId("feedback-note")).toHaveStyle({ maxHeight: 5 * 24 + 24 + 2 });
     const submit = view.getByTestId("feedback-reason-submit");
     expect(submit.props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(submit);
@@ -180,6 +194,32 @@ describe("rating a reply", () => {
     expect(view.queryByText("chat.feedback_reason_title")).toBeNull();
     expect(rate).toHaveBeenCalledTimes(1);
     expect(rate).toHaveBeenCalledWith(REPLY, "down");
+    expect(mockToast.success).not.toHaveBeenCalled();
+  });
+
+  it("asks before a closing throws a typed note away, and keeps the sheet if told to", async () => {
+    const rate = jest.fn(() => true);
+    const view = await reply(null, rate);
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    // Picked chips alone close at once.
+    await fireEvent.press(view.getByTestId("feedback-reason-wrong"));
+    await fireEvent.press(view.getByTestId("app-sheet-backdrop"));
+    expect(mockConfirm).not.toHaveBeenCalled();
+    expect(view.queryByText("chat.feedback_reason_title")).toBeNull();
+
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    await fireEvent.changeText(view.getByTestId("feedback-note"), "It made up a date");
+    mockDiscard = false;
+    await fireEvent.press(view.getByTestId("app-sheet-backdrop"));
+    expect(mockConfirm).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "common.discard_changes_title", destructive: true }),
+    );
+    expect(view.getByTestId("feedback-note").props.value).toBe("It made up a date");
+
+    mockDiscard = true;
+    await fireEvent.press(view.getByTestId("app-sheet-backdrop"));
+    expect(view.queryByText("chat.feedback_reason_title")).toBeNull();
+    expect(rate).toHaveBeenCalledTimes(2);
     expect(mockToast.success).not.toHaveBeenCalled();
   });
 

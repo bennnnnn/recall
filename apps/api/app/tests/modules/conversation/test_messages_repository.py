@@ -1,5 +1,6 @@
 """Tests for chat's messages repository with mocked AsyncSession."""
 
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -75,7 +76,7 @@ async def test_set_feedback(fake_session):
 
     result = await set_feedback(fake_session, msg_id, chat_id, "like")
 
-    assert result is mock_message
+    assert result is not None and result.message is mock_message
     assert mock_message.feedback == "like"
     fake_session.commit.assert_awaited_once()
 
@@ -129,7 +130,7 @@ async def test_set_feedback_leaves_a_user_message_unrated(fake_session):
 
     result = await set_feedback(fake_session, uuid4(), uuid4(), "up")
 
-    assert result is mock_message
+    assert result == (mock_message, None)
     assert mock_message.feedback is None
     fake_session.commit.assert_not_awaited()
 
@@ -206,8 +207,8 @@ def test_a_feedback_body_is_refused(body):
         FeedbackUpdate.model_validate(body)
 
 
-def _rated_reply(fake_session: MagicMock) -> MagicMock:
-    message = MagicMock(role="assistant", feedback="down", feedback_reasons=None)
+def _rated_reply(fake_session: MagicMock, feedback: str | None = "down") -> MagicMock:
+    message = MagicMock(role="assistant", feedback=feedback, feedback_reasons=None)
     message.feedback_note = None
     message.model, message.content = "free-chat", "Hi"
     result = MagicMock()
@@ -216,11 +217,16 @@ def _rated_reply(fake_session: MagicMock) -> MagicMock:
     return message
 
 
-@pytest.mark.asyncio
-async def test_dislike_reasons_are_saved_and_counted(fake_session, fake_redis):
+async def _rate(
+    fake_session: MagicMock,
+    fake_redis: Any,
+    feedback: str | None,
+    reasons: list[str] | None = None,
+    note: str | None = None,
+) -> tuple[Any, AsyncMock]:
+    """One PATCH through the service: the reply as saved, and its analytics call."""
     from app.modules.chat.service import set_message_feedback
 
-    _rated_reply(fake_session)
     with patch("app.modules.analytics.service.record_reply_rating", AsyncMock()) as record:
         saved = await set_message_feedback(
             fake_session,
@@ -228,35 +234,77 @@ async def test_dislike_reasons_are_saved_and_counted(fake_session, fake_redis):
             MagicMock(id=uuid4()),
             uuid4(),
             uuid4(),
-            "down",
-            ["unsafe", "wrong"],
-            "It told me to mix bleach",
+            feedback,
+            reasons,
+            note,
         )
+    return saved, record
+
+
+@pytest.mark.asyncio
+async def test_dislike_reasons_are_saved_and_counted(fake_session, fake_redis):
+    """The thumb already saved the down: Submit counts its reasons, not the rating again."""
+    _rated_reply(fake_session)
+    saved, record = await _rate(
+        fake_session, fake_redis, "down", ["unsafe", "wrong"], "It told me to mix bleach"
+    )
     assert saved.feedback_reasons == ["unsafe", "wrong"]
     assert saved.feedback_note == "It told me to mix bleach"
     assert record.await_args.kwargs["reasons"] == ["unsafe", "wrong"]
+    assert record.await_args.kwargs["rated"] is False
     # The note is the user's words: analytics never gets them.
     assert "bleach" not in str(record.await_args)
 
 
 @pytest.mark.asyncio
-async def test_a_note_alone_is_saved_and_not_counted(fake_session, fake_redis):
+async def test_a_note_alone_after_the_thumb_is_saved_and_not_counted(fake_session, fake_redis):
     """The thumb's own PATCH counted the rating; a note's words are never counted."""
-    from app.modules.chat.service import set_message_feedback
-
     _rated_reply(fake_session)
-    with patch("app.modules.analytics.service.record_reply_rating", AsyncMock()) as record:
-        saved = await set_message_feedback(
-            fake_session,
-            fake_redis,
-            MagicMock(id=uuid4()),
-            uuid4(),
-            uuid4(),
-            "down",
-            None,
-            "Too slow",
-        )
+    saved, record = await _rate(fake_session, fake_redis, "down", None, "Too slow")
     assert (saved.feedback_reasons, saved.feedback_note) == (None, "Too slow")
+    record.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_a_note_alone_counts_the_dislike_the_failed_thumb_did_not(fake_session, fake_redis):
+    """The thumb's PATCH failed: the sheet's Submit is the request that saves the down."""
+    _rated_reply(fake_session, feedback=None)
+    saved, record = await _rate(fake_session, fake_redis, "down", None, "Too slow")
+    assert (saved.feedback, saved.feedback_note) == ("down", "Too slow")
+    assert record.await_args.kwargs["rated"] is True
+    assert record.await_args.kwargs["reasons"] is None
+    assert "Too slow" not in str(record.await_args)
+
+
+@pytest.mark.parametrize("submit_first", [False, True])
+@pytest.mark.asyncio
+async def test_a_dislike_is_counted_once_whichever_request_lands_first(
+    fake_session, fake_redis, submit_first
+):
+    """The thumb's PATCH and the sheet's Submit, in either order: the rating once, by the
+    request that changed it, and each reason once."""
+    message = _rated_reply(fake_session, feedback=None)
+    thumb: tuple[str, list[str] | None] = ("down", None)
+    submit: tuple[str, list[str] | None] = ("down", ["wrong", "too_long"])
+    first, second = (submit, thumb) if submit_first else (thumb, submit)
+    calls = []
+    for feedback, reasons in (first, second):
+        _, record = await _rate(fake_session, fake_redis, feedback, reasons)
+        calls.append(record.await_args.kwargs if record.await_args else None)
+
+    rated = [call["rated"] for call in calls if call and call["rated"]]
+    counted_reasons = [r for call in calls if call for r in call["reasons"] or ()]
+    assert len(rated) == 1
+    assert counted_reasons == ["wrong", "too_long"]
+    assert (message.feedback, message.feedback_reasons) == ("down", ["wrong", "too_long"])
+
+
+@pytest.mark.asyncio
+async def test_a_cleared_rating_is_counted_and_a_repeat_is_not(fake_session, fake_redis):
+    _rated_reply(fake_session, feedback="up")
+    _, record = await _rate(fake_session, fake_redis, None)
+    assert record.await_args.kwargs["rated"] is True
+    _, record = await _rate(fake_session, fake_redis, None)
     record.assert_not_awaited()
 
 

@@ -12,10 +12,14 @@ import { Button } from "@/ui/controls/Button";
 import { Chip } from "@/ui/controls/Chip";
 import { TextField } from "@/ui/controls/TextField";
 import { Sheet } from "@/ui/overlay/Sheet";
+import { useCloseAfterDiscard } from "@/ui/overlay/useCloseAfterDiscard";
+
+/** The note's lines before it scrolls inside: Submit under it stays in view (375 pt, keyboard up). */
+const NOTE_MAX_LINES = 5;
 
 type Props = {
   visible: boolean;
-  /** Closed without a reason: the thumbs down, already saved, stays. */
+  /** Closed without a reason: the thumbs down, already saved, stays. A typed note asks first. */
   onClose: () => void;
   onSubmit: (detail: FeedbackDetail) => void;
 };
@@ -24,12 +28,13 @@ type Props = {
  * The reasons sheet: a centred title, the reasons as chips that wrap (each a checkbox, any
  * number picked, a picked one indigo), a note, and Submit, enabled once a reason is picked or
  * the note has words. Opening it again starts empty. The note and Submit stay above the
- * keyboard while the chips scroll (the sheet's `footer`).
+ * keyboard while the chips scroll (the sheet's `footer`), the note at most five lines tall.
  */
 export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
+  const closeAfterDiscard = useCloseAfterDiscard();
   const [picked, setPicked] = useState<ReadonlySet<FeedbackReason>>(() => new Set());
   const [note, setNote] = useState("");
   // A new opening forgets the last answer (state set while rendering, as React's docs show).
@@ -56,6 +61,7 @@ export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
         value={note}
         onChangeText={setNote}
         multiline
+        maxLines={NOTE_MAX_LINES}
         maxLength={FEEDBACK_NOTE_MAX_CHARS}
         placeholder={t("chat.feedback_note_placeholder")}
         accessibilityLabel={t("chat.feedback_note_placeholder")}
@@ -73,7 +79,7 @@ export function FeedbackReasonSheet({ visible, onClose, onSubmit }: Props) {
   return (
     <Sheet
       visible={visible}
-      onClose={onClose}
+      onClose={() => closeAfterDiscard(words !== "", onClose)}
       variant="bottom"
       keyboardAvoiding
       contentContainerStyle={s.sheet}

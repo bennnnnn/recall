@@ -151,7 +151,7 @@ async def set_feedback(
     feedback: str | None,
     reasons: Sequence[str] | None = None,
     note: str | None = None,
-) -> Message | None:
-    """The reply's rating and, with a thumbs down, its reasons and note; None when the
-    message is not in the chat."""
+) -> _messages.RatedMessage | None:
+    """The reply's rating and, with a thumbs down, its reasons and note, with the rating it
+    had before; None when the message is not in the chat."""
     return await _messages.set_feedback(session, message_id, chat_id, feedback, reasons, note)

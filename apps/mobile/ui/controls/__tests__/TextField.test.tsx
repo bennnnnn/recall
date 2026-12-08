@@ -39,4 +39,13 @@ describe("TextField", () => {
     const view = await render(<TextField label="Notes" multiline />);
     expect(view.getByLabelText("Notes")).toHaveStyle({ minHeight: 96, textAlignVertical: "top" });
   });
+
+  // A long paste in a sheet's note pushed its Submit out of view: the box stops at its lines
+  // and scrolls inside (24 pt lines, 12 pt padding top and bottom, a 1 pt border).
+  it("stops a multiline box growing at its lines", async () => {
+    const view = await render(<TextField label="Note" multiline maxLines={5} />);
+    expect(view.getByLabelText("Note")).toHaveStyle({ minHeight: 96, maxHeight: 5 * 24 + 24 + 2 });
+    const single = await render(<TextField label="Name" maxLines={5} />);
+    expect(single.getByLabelText("Name")).not.toHaveStyle({ maxHeight: 146 });
+  });
 });

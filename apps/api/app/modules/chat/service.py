@@ -468,22 +468,25 @@ async def set_message_feedback(
     words) are kept only with a thumbs down, and any other rating clears them. A plain down
     keeps those saved. The note is never counted or logged: analytics gets the codes."""
     await get_chat(session, user, chat_id)
-    message = await conversation_service.set_feedback(
+    rated = await conversation_service.set_feedback(
         session, message_id, chat_id, feedback, reasons, note
     )
-    if message is None:
+    if rated is None:
         await session.rollback()  # nothing was written; no transaction across the wait
         await finalize_registry.wait_for_pending_finalize(chat_id, redis)
-        message = await conversation_service.set_feedback(
+        rated = await conversation_service.set_feedback(
             session, message_id, chat_id, feedback, reasons, note
         )
-    if message is None:
+    if rated is None:
         raise ChatsError("Message not found", status_code=404)
+    message = rated.message
     if message.role != "assistant":
         raise ChatsError("Only a reply can be rated", status_code=422)
-    if note is not None and not reasons:
-        # The sheet's Submit with a note alone: the thumb's own PATCH counted the rating,
-        # and a note's words are never counted.
+    # A rating is counted by the request that changes it, the thumb's or the sheet's Submit
+    # (whose thumb may have failed, or landed after it), and never twice; each reason the
+    # request names is counted on its own (review of #2941, #2951).
+    changed = rated.previous != feedback
+    if not changed and not reasons:
         return message
     # The rating is saved; counting it is best effort and never fails it.
     try:
@@ -493,8 +496,7 @@ async def set_message_feedback(
             rating=feedback,
             model=message.model,
             content=message.content,
-            # The request's own reasons: a plain down that lands after Submit keeps the saved
-            # reasons, but its event is the thumb's, counted as a rating (review of #2941).
+            rated=changed,
             reasons=reasons,
         )
     except Exception:
