@@ -826,7 +826,7 @@ async def _no_session() -> Any:
 
 async def _no_todos(*_args: Any) -> str:
     """No saved to-dos: a read-back says so."""
-    return "Nothing scheduled."
+    return "Your to-do list is empty."
 
 
 async def saved_reply(route: Route, settings: Settings | None = None) -> str:

@@ -79,7 +79,7 @@ CORPUS = Path(__file__).with_name("sweep_corpus")
 # to-dos. On an ordinary turn any of them is a hijack.
 CANNED = (
     "You can add or change it in **To-do**.",
-    "Nothing scheduled.",
+    "Your to-do list is empty.",
 )
 TODO_EXPECTS = {"read", "todo", "todo_screen"}
 # What a turn's picture must come to: a flowchart the user asked for, a picture of the app's,
