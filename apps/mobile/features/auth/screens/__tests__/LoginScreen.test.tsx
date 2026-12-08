@@ -22,9 +22,8 @@ jest.mock("react-i18next", () => {
     }),
   };
 });
-const AGREE_START = "By continuing, you agree to the";
-// After the links: who answers the chats, named (App Store 5.1.2(i)).
-const AGREE_END = ", and that AI services like OpenAI and Anthropic answer your chats.";
+// Who answers the chats, named (App Store 5.1.2(i)), before the links.
+const AGREE_START = "By continuing, you agree that AI services like OpenAI and Anthropic answer your chats, and to the";
 // The server has the store-review sign-in on, so the screen shows its email link.
 jest.mock("@/features/auth/api", () => ({ emailSignInOffered: async () => true }));
 jest.mock("@/lib/haptics", () => ({
@@ -103,7 +102,6 @@ describe("LoginScreen", () => {
     // sign-in), so the line names who answers; the Privacy Policy says what they receive.
     const { getByRole, getByText, queryByText, toJSON } = await render(<LoginScreen />);
     expect(getByText(AGREE_START)).toBeOnTheScreen();
-    expect(getByText(AGREE_END)).toBeOnTheScreen();
     expect(getByRole("link", { name: "login.terms" })).toHaveTextContent("Terms");
     expect(getByRole("link", { name: "login.privacy" })).toHaveTextContent("Privacy Policy");
     expect(queryByText(/third-party/i)).toBeNull();

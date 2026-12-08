@@ -1318,7 +1318,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   a finger, still under Reduce Motion or a screen reader, stopped off screen or in the
   background) and one "Get started" button, the same on every slide (owner, 2026-12-06).
 - ✅ **AI data consent** — agreed by signing in: the sign-in page says under its buttons 
-  "By continuing, you agree to the Terms and Privacy Policy, and that AI services like OpenAI and Anthropic answer your chats." with the Terms and Privacy links in it (owner approved naming the services
+  "By continuing, you agree that AI services like OpenAI and Anthropic answer your chats, and to the Terms and Privacy Policy." with the Terms and Privacy links in it (owner approved naming the services
   there, 2026-11-27, and this short line, 2026-12-07; App Store 5.1.2(i)), and every
   Google, Apple and dev sign-in sends `ai_data_consent: true`, so the server stores
   `users.ai_data_consent_at` with the sign-in and a new account opens the chat. An account
