@@ -29,6 +29,9 @@ _REPLY = "A full answer with the details. " * 12
         "visiting asu campus saturday, wheres a cheap good taco spot near there",
         "ok cool. random but whats a cheap dinner i can make w rice eggs and frozen veggies",
         "random but i make trap beats in fl studio, what producers should i study",
+        # An opener of a word or two before the ask (live chat, 2026-12-08).
+        "actually can u quickly go over the main stages of cellular respiration",
+        "wait so what does the krebs cycle even make",
     ],
 )
 def test_a_texted_question_reaches_the_model(line: str) -> None:
@@ -45,6 +48,7 @@ def test_a_texted_question_reaches_the_model(line: str) -> None:
         "finally got the job. will start monday",
         "no, was 400 not 250",
         "actually, list price was 300k",
+        "so my coach said we can skip practice friday",
     ],
 )
 def test_news_with_no_question_in_it_makes_no_call(line: str) -> None:
