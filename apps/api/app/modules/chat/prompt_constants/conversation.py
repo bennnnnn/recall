@@ -322,6 +322,19 @@ FOLLOW_NOTES = {
 }
 
 
+# The practice note's problem, named by the server (``practice_problem``): told only "the
+# latest problem a reply in this chat worked", "Yes" after a unit conversion got an integral
+# from the memory's "Learning Integral" line (owner, 2026-12-07).
+PRACTISED_PROBLEM_NOTE = (
+    'Make it like the problem this chat worked in reply to "{problem}", read with the '
+    "messages before it when it continues one: the same skill and kind of question, never "
+    "one from memory or another chat."
+)
+PRACTISED_CARD_NOTE = (
+    'Make it like the practice card this chat set last: "{problem}". The same skill and kind '
+    "of question, never one from memory or another chat."
+)
+
 # Beside a message the turn's read says asks to see what the conversation is about ("can u
 # show me a picture" after a homework answer). Told nothing, the reply's model asked "Sure!
 # What would you like to see?", said it cannot make images, worked the problem again, or

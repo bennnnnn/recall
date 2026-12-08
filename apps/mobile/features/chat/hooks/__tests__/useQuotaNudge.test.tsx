@@ -6,6 +6,14 @@ import { fetchTodayUsage } from "@/lib/cache/usageCache";
 import type { Usage } from "@/lib/api";
 
 jest.mock("@/lib/cache/usageCache", () => ({ fetchTodayUsage: jest.fn() }));
+// The shared mock's `t`, with the plural count said after the key: the banner's line is a
+// plural, and a count left out would show the bare key in every language.
+jest.mock("react-i18next", () => {
+  const t = (key: string, options?: { count?: number }) =>
+    typeof options?.count === "number" ? `${key} ${options.count}` : key;
+  const i18n = { language: "en", resolvedLanguage: "en" };
+  return { useTranslation: () => ({ t, i18n, ready: true }) };
+});
 // One object per account, as the provider keeps it.
 const mockGetToken = () => "token";
 const mockSessions = {
@@ -126,7 +134,15 @@ describe("out of messages for today", () => {
     // Closed or not, the banner stays: it says why Send is off and offers the plans.
     await act(async () => { result.current.dismiss(); });
     expect(result.current.show).toBe(true);
-    expect(result.current.label).toContain("chat.quota_nudge_messages");
+    // The messages left, as the plural's count: none.
+    expect(result.current.label).toBe("chat.quota_nudge_messages 0");
+  });
+
+  it("counts the messages left, not those used", async () => {
+    fetchUsage.mockResolvedValue(messages(7));
+    const { result } = await setup();
+    await act(async () => {});
+    expect(result.current.label).toBe("chat.quota_nudge_messages 3");
   });
 
   it("is not out while messages are left, and never for a paid plan", async () => {

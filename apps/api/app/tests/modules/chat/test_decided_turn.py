@@ -31,6 +31,7 @@ from app.modules.chat.model_routing.decided import (
 from app.modules.chat.model_routing.thinking import thinking_level
 from app.modules.chat.prompt_constants.conversation import (
     FOLLOW_NOTES,
+    PRACTISED_PROBLEM_NOTE,
     SHOW_IT_CARD_NOTE,
     SHOW_IT_DRAW_NOTE,
     SHOW_IT_NOTE,
@@ -1274,6 +1275,27 @@ async def test_a_practice_request_is_no_worked_layout() -> None:
     assert ctx.worked is None
     assert FOLLOW_NOTES["practice"] in [m["content"] for m in ctx.prompt_messages]
     assert ctx.practising
+
+
+@pytest.mark.asyncio
+async def test_a_yes_to_the_offer_is_told_the_problem_it_practises() -> None:
+    """Owner, 2026-12-07: "Yes" to the offer after "convert 777777 m to cm" got an integral,
+    the memory's "Learning Integral" lesson, told only "the latest problem a reply worked"."""
+    recent = [
+        SimpleNamespace(role="user", content="convert 777777 m to cm"),
+        SimpleNamespace(
+            role="assistant",
+            content="```answer\nverified: true\n77777700\\ \\mathrm{cm}\n```\n\n"
+            "Want to try a similar problem?\n",
+        ),
+    ]
+    ctx = _follow_turn("Yes", _follow_read("practice", "maths"), recent_messages=recent)
+    await decide_from_the_read(ctx, _SETTINGS)
+    named = PRACTISED_PROBLEM_NOTE.format(problem="convert 777777 m to cm")
+    assert ctx.prompt_messages[-2] == {
+        "role": "system",
+        "content": f"{FOLLOW_NOTES['practice']} {named}",
+    }
 
 
 @pytest.mark.asyncio

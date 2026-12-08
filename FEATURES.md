@@ -1149,7 +1149,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Plan-aware enforcement** — every cap reads the plan through
   `modules/billing/entitlements.py` (`allowance`, `can_use`); each number is a
   `core/config.py` setting with a `_pro` variant.
-- ✅ **Usage meter** — today's messages left ("8 of 10 messages left today"), on the Usage page Settings → Account opens (Free only); the chat's banner says the same near the end.
+- ✅ **Usage meter** — today's messages left ("8 of 10 messages left today"), on the Usage page Settings → Account opens (Free only); the chat's banner says it short near the end ("3 messages left" and Upgrade).
 - ✅ **Real token accounting** — uses the provider's reported usage when available.
 - ✅ **Pro** — higher daily limits when entitled; see [§12 Monetization](#12-monetization).
 

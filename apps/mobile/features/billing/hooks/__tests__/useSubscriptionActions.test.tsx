@@ -53,7 +53,7 @@ it("welcomes a Free account the development switch turns Pro, and no account alr
   mockAuth = { profileValidated: true, user: { id: "user-1", plan: "free" } as { id: string } };
   const free = await renderHook(() => useSubscriptionActions());
   await expect(free.result.current.devUpgrade("pro")).resolves.toBe(true);
-  expect(mockWelcome).toHaveBeenCalledWith("user-1", false);
+  expect(mockWelcome).toHaveBeenCalledWith("user-1");
   mockWelcome.mockClear();
   mockAuth = { profileValidated: true, user: { id: "user-1", plan: "pro" } as { id: string } };
   const pro = await renderHook(() => useSubscriptionActions());

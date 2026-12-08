@@ -22,7 +22,7 @@ export function useSubscriptionActions() {
     const before = user ? planOf(user) : null;
     try {
       await refreshUser((current) => api.devUpgradePro(current, plan));
-      if (user && before === "free") void welcomeToPro(user.id, false);
+      if (user && before === "free") void welcomeToPro(user.id);
       return true;
     } catch {
       return false;

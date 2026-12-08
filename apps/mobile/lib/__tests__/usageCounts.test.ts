@@ -22,7 +22,9 @@ it("groups the counts the way each language does", async () => {
   expect(english.t("settings.usage_messages_left", { left: 957, total: 1000 })).toBe(
     "957 of 1,000 messages left today",
   );
-  expect(english.t("chat.quota_nudge_messages", { left: 3, total: 10 })).toContain("3 of 10");
+  expect(english.t("chat.quota_nudge_messages", { count: 3 })).toBe("3 messages left");
+  expect(english.t("chat.quota_nudge_messages", { count: 1 })).toBe("1 message left");
+  expect(english.t("chat.quota_nudge_messages", { count: 1200 })).toBe("1,200 messages left");
 
   // Hindi groups by lakhs: 1,00,000, not 100,000.
   const hindi = await renderer("hi");

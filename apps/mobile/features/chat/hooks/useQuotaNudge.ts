@@ -135,7 +135,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
   // Out with messages still counted left (a spend ceiling): the refusal's words, not "6 left".
   const counted = dayCount && !(outOfMessages && dayCount.used < dayCount.total) ? dayCount : null;
   const label = counted
-    ? t("chat.quota_nudge_messages", { left: counted.total - counted.used, total: counted.total })
+    ? t("chat.quota_nudge_messages", { count: counted.total - counted.used })
     : outOfMessages
       ? t(isPaid ? "chat.quota_exceeded_pro" : "chat.quota_exceeded_free")
       : t("chat.quota_nudge_body", { pct: usedPct });
