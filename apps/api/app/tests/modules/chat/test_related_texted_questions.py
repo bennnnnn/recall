@@ -29,6 +29,10 @@ _REPLY = "A full answer with the details. " * 12
         "visiting asu campus saturday, wheres a cheap good taco spot near there",
         "ok cool. random but whats a cheap dinner i can make w rice eggs and frozen veggies",
         "random but i make trap beats in fl studio, what producers should i study",
+        # An opener of a word or two before the ask (live chat, 2026-12-08).
+        "actually can u quickly go over the main stages of cellular respiration",
+        "hey could you explain osmosis real quick",
+        "go over the main stages of cellular respiration",
     ],
 )
 def test_a_texted_question_reaches_the_model(line: str) -> None:
@@ -45,6 +49,17 @@ def test_a_texted_question_reaches_the_model(line: str) -> None:
         "finally got the job. will start monday",
         "no, was 400 not 250",
         "actually, list price was 300k",
+        # A question word a word or two in is as often news (review of #2950).
+        "thats why i quit my job last year",
+        "i know what i want for my birthday now",
+        "guess who got promoted at work today",
+        "this is how my grandma made her bread",
+        # An ask verb after a word that is no opener is a statement (review of #2950).
+        "you make me so happy honestly",
+        "they tell me i look like my dad",
+        "my friends help me study every night",
+        "i'll go over the notes tonight",
+        "doctors recommend eight hours of sleep",
     ],
 )
 def test_news_with_no_question_in_it_makes_no_call(line: str) -> None:

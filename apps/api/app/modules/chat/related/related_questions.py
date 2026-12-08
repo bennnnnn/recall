@@ -368,7 +368,7 @@ def reply_said(reply: str, chars: int = _REPLY_SAID_CHARS) -> str:
 _ASKS_TO_KNOW = re.compile(
     r"^(?:how|what|what's|whats|why|when|where|which|who|whose|can|could|would|should|"
     r"is|are|was|were|do|does|did|will|explain|tell me|teach me|show me|give me|list|"
-    r"compare|describe|summari[sz]e|recommend|suggest|help me|ideas?|tips?|best|"
+    r"compare|describe|summari[sz]e|recommend|suggest|help me|go over|ideas?|tips?|best|"
     r"pros and cons|make me|plan (?:a|an|my|our|the|me)|create)\b",
     re.IGNORECASE,
 )
@@ -382,7 +382,7 @@ _CLAUSE_START = re.compile(r"(?:[.!;:,]\s+|\s(?:but|and|so|anyway|also|ok|okay|t
 _CLAUSE_ASK = re.compile(
     r"(?:how|hows|what|what's|whats|why|whys|when|where|wheres|which|who|whos|whose|"
     r"isnt|arent|doesnt|(?:can|could|would|should|will) (?:u|you|i|we)|"
-    r"tell me|teach me|show me|give me|explain|recommend|suggest|help me|make me)\b",
+    r"tell me|teach me|show me|give me|explain|go over|recommend|suggest|help me|make me)\b",
     re.IGNORECASE,
 )
 
@@ -391,10 +391,31 @@ _CLAUSE_ASK = re.compile(
 _QUESTION_MARKS = ("?", "\u00bf", "\uff1f", "\u061f")
 
 
+# An opener of a word or two that names nothing, then a plain ask: "actually can u go over the
+# stages of cell respiration", "hey could you explain osmosis". Its follow-ups were missing for
+# that word alone (live chat, 2026-12-08). Only an opener's own words, and only a plain ask
+# after them: a question word or an ask verb after any word is as often news ("thats why i
+# quit", "they tell me i look like my dad"; review of #2950).
+_OPENER = re.compile(
+    r"^(?:(?:actually|hey|hi|wait|yo|pls|please|hmm+|um+|uh+|ok|okay|so|oh|btw|also|and|but|"
+    r"lol|quick question|real quick)[,.!]?\s+){1,2}",
+    re.IGNORECASE,
+)
+_OPENER_ASK = re.compile(
+    r"(?:(?:can|could|would|will) (?:u|you)|tell me|teach me|show me|give me|explain|"
+    r"go over|recommend|suggest|help me|make me)\b",
+    re.IGNORECASE,
+)
+
+
 def _may_ask(text: str) -> bool:
     """A light gate before the chip model: a "?", a line that opens like a question or an
-    ask, or a clause after an opener that opens with a question word or a plain ask."""
+    ask, a clause that opens with a question word or a plain ask, or a plain ask after an
+    opener's own words."""
     if any(mark in text for mark in _QUESTION_MARKS) or _ASKS_TO_KNOW.match(text):
+        return True
+    opener = _OPENER.match(text)
+    if opener is not None and _OPENER_ASK.match(text, opener.end()):
         return True
     starts = [0, *(match.end() for match in _CLAUSE_START.finditer(text))]
     return any(_CLAUSE_ASK.match(text, start) for start in starts)
