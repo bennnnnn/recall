@@ -34,6 +34,28 @@ describe("GalleryLibraryHeader", () => {
     expect(onToggleLayout).toHaveBeenCalled();
   });
 
+  it("offers All, Images and Files, in that order", async () => {
+    const onFilterChange = jest.fn();
+    const { getAllByRole, getByLabelText } = await render(
+      <GalleryLibraryHeader
+        filter="images"
+        searchQuery=""
+        layout="grid"
+        onSearchChange={jest.fn()}
+        onFilterChange={onFilterChange}
+        onToggleLayout={jest.fn()}
+      />,
+    );
+    expect(getAllByRole("radio").map((chip) => chip.props.accessibilityLabel)).toEqual([
+      "gallery.filter.all",
+      "gallery.filter.images",
+      "gallery.filter.files",
+    ]);
+    expect(getByLabelText("gallery.filter.images").props.accessibilityState).toEqual({ checked: true });
+    await fireEvent.press(getByLabelText("gallery.filter.all"));
+    expect(onFilterChange).toHaveBeenCalledWith("all");
+  });
+
   it("ticks once for a filter change, like every other picker", async () => {
     const onFilterChange = jest.fn();
     const { getByLabelText } = await render(

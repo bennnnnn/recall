@@ -1348,13 +1348,13 @@ def test_list_attachments_includes_chat_id():
     assert item["chat_title"] == "Trip"
 
 
-def test_list_attachments_source_filter():
-    """GET /attachments?source=generated is forwarded to the gallery query."""
+def test_list_attachments_images_lists_every_picture():
+    """GET /attachments?category=images: Images is every picture, AI-made and uploaded."""
     user = _fake_user()
-    row = _attachment_row(source="generated")
+    generated = _attachment_row(source="generated")
+    uploaded = _attachment_row(source="upload")
     gateway = MagicMock()
-    gateway.presign_download = AsyncMock(return_value="url1")
-    mock_list = AsyncMock(return_value=([row], None))
+    mock_list = AsyncMock(return_value=([generated, uploaded], None))
     with (
         patch(
             "app.modules.attachments.workflow.attachments_repo.list_for_gallery",
@@ -1364,14 +1364,15 @@ def test_list_attachments_source_filter():
     ):
         client = TestClient(_app_with_user(user))
         r = client.get(
-            "/attachments?category=images&source=generated",
+            "/attachments?category=images",
             headers={"Authorization": "Bearer tok"},
         )
 
     assert r.status_code == 200
+    assert [item["source"] for item in r.json()["items"]] == ["generated", "upload"]
     _, kwargs = mock_list.call_args
     assert kwargs.get("category") == "images"
-    assert kwargs.get("source") == "generated"
+    assert "source" not in kwargs
 
 
 def test_list_attachments_passes_the_cursor_and_returns_the_next():
@@ -1397,17 +1398,6 @@ def test_list_attachments_refuses_a_cursor_it_did_not_write():
     r = client.get("/attachments?cursor=not-ours", headers={"Authorization": "Bearer tok"})
     assert r.status_code == 422
     assert r.json()["detail"]["code"] == "invalid_cursor"
-
-
-def test_list_attachments_rejects_search_source():
-    """Lookup photos are chat-only; Library cannot filter to source=search."""
-    user = _fake_user()
-    client = TestClient(_app_with_user(user))
-    r = client.get(
-        "/attachments?source=search",
-        headers={"Authorization": "Bearer tok"},
-    )
-    assert r.status_code == 422
 
 
 def test_list_attachments_q_filter():

@@ -136,9 +136,7 @@ async def test_list_for_gallery_images_returns_rows_and_a_cursor(fake_session):
         scalars=MagicMock(return_value=MagicMock(all=MagicMock(return_value=rows)))
     )
 
-    result, next_cursor = await list_for_gallery(
-        fake_session, uuid4(), category="images", source="generated", limit=3
-    )
+    result, next_cursor = await list_for_gallery(fake_session, uuid4(), category="images", limit=3)
 
     assert result == rows[:3]
     # The cursor names the page's last row; the fourth only says a next page exists.
@@ -190,7 +188,7 @@ async def test_list_for_gallery_all_no_filters(fake_session):
         scalars=MagicMock(return_value=MagicMock(all=MagicMock(return_value=rows)))
     )
 
-    result, next_cursor = await list_for_gallery(fake_session, uuid4(), source=None, limit=30)
+    result, next_cursor = await list_for_gallery(fake_session, uuid4(), limit=30)
 
     assert result == rows
     assert next_cursor is None
@@ -229,8 +227,9 @@ async def test_list_for_gallery_excludes_unverified(fake_session):
 
 
 @pytest.mark.asyncio
-async def test_list_for_gallery_excludes_search_source(fake_session):
-    """Lookup photos (`source='search'`) must not appear in Library All."""
+@pytest.mark.parametrize("category", [None, "images"])
+async def test_list_for_gallery_excludes_search_source(fake_session, category):
+    """All and Images list uploaded and generated pictures together, never lookup photos."""
     from sqlalchemy.dialects import postgresql
 
     from app.modules.attachments.repository import list_for_gallery
@@ -242,15 +241,15 @@ async def test_list_for_gallery_excludes_search_source(fake_session):
         return MagicMock(scalars=MagicMock(return_value=MagicMock(all=MagicMock(return_value=[]))))
 
     fake_session.execute = _capture
-    await list_for_gallery(fake_session, uuid4(), limit=30)
+    await list_for_gallery(fake_session, uuid4(), category=category, limit=30)
 
     compiled = captured["stmt"].compile(
         dialect=postgresql.dialect(),
         compile_kwargs={"literal_binds": True},
     )
     sql = str(compiled).lower()
-    assert "upload" in sql
-    assert "generated" in sql
+    assert "attachments.source in ('upload', 'generated')" in sql
+    assert "attachments.source =" not in sql
     assert "search" not in sql
 
 

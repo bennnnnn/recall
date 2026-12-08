@@ -57,25 +57,18 @@ describe("gallery helpers", () => {
     });
   });
 
-  it("uses file empty copy on the files tab", () => {
+  it("gives each tab its own empty copy", () => {
     expect(galleryEmptyKey("files")).toBe("gallery.empty_files");
     expect(galleryEmptyKey("all")).toBe("gallery.empty");
-    expect(galleryEmptyKey("generated")).toBe("gallery.empty_generated");
-    expect(galleryEmptyKey("uploaded")).toBe("gallery.empty_uploaded");
+    expect(galleryEmptyKey("images")).toBe("gallery.empty_images");
+    expect(galleryEmptyKey("images", "cat")).toBe("gallery.empty_search");
     expect(galleryEmptyKey("all", "cat")).toBe("gallery.empty_search");
     expect(galleryEmptyKey("files", "  ")).toBe("gallery.empty_files");
   });
 
-  it("maps tabs to category and source query params", () => {
+  it("maps tabs to the category query param; Images holds uploaded and AI-made pictures alike", () => {
     expect(galleryListParams("all")).toEqual({});
-    expect(galleryListParams("generated")).toEqual({
-      category: "images",
-      source: "generated",
-    });
-    expect(galleryListParams("uploaded")).toEqual({
-      category: "images",
-      source: "upload",
-    });
+    expect(galleryListParams("images")).toEqual({ category: "images" });
     expect(galleryListParams("files")).toEqual({ category: "files" });
   });
 
