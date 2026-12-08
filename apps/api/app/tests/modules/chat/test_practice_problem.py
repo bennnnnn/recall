@@ -42,7 +42,8 @@ def _rows(*pairs: tuple[str, str]) -> list[SimpleNamespace]:
             ),
             PRACTISED_CARD_NOTE.format(problem="Convert 52 km to m."),
         ),
-        # Small talk after the problem: still the latest problem a reply worked.
+        # The last reply worked no card (small talk, or an equation in plain steps after a
+        # conversion's card): the server names nothing, never an older problem (review).
         (
             _rows(
                 ("user", "solve 2x + 3 = 7"),
@@ -50,7 +51,16 @@ def _rows(*pairs: tuple[str, str]) -> list[SimpleNamespace]:
                 ("user", "cool"),
                 ("assistant", "Glad it helped!"),
             ),
-            PRACTISED_PROBLEM_NOTE.format(problem="solve 2x + 3 = 7"),
+            None,
+        ),
+        (
+            _rows(
+                ("user", "convert 5 m to cm"),
+                ("assistant", f"```answer\n500 cm\n```\n\n{_OFFER}"),
+                ("user", "no thanks. solve 2x + 3 = 7"),
+                ("assistant", "Take 3 from both sides: 2x = 4. Then **x = 2**."),
+            ),
+            None,
         ),
         # A follow-up's own words, read with what it continues (review of #2937).
         (
@@ -88,7 +98,17 @@ def _rows(*pairs: tuple[str, str]) -> list[SimpleNamespace]:
             None,
         ),
     ],
-    ids=["offer", "card", "later chat", "follow-up", "none", "photo", "captioned photo", "file"],
+    ids=[
+        "offer",
+        "card",
+        "later chat",
+        "plain steps after a card",
+        "follow-up",
+        "none",
+        "photo",
+        "captioned photo",
+        "file",
+    ],
 )
 def test_the_latest_problem_a_reply_worked_or_set(rows, problem):
     assert practised_problem_note(rows) == problem

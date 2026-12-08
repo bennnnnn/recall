@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from app.modules.attachments import markers as attachment_markers
 from app.modules.chat.practice_offer_line import ends_on_practice_offer
 from app.modules.chat.prompt_constants.conversation import (
     PRACTISED_CARD_NOTE,
@@ -28,8 +29,6 @@ from app.services.text.md_fence_scan import iter_fences
 _PROBLEM_FENCES = frozenset({*ANSWER_FENCE_LANGS, "worked", QUIZ_LANG})
 # Long enough for a word problem; a pasted page is cut, its start names it.
 _MAX_CHARS = 600
-# A photo's or a file's line in a stored message ("[Image: /attachments/…/file]", "[File: …]").
-_MARKERS = ("[Image:", "[File")
 
 
 def _works_a_problem(text: str) -> bool:
@@ -50,23 +49,26 @@ def _asked_before(rows: Sequence[Any], index: int) -> str | None:
     for row in reversed(rows[:index]):
         if getattr(row, "role", None) == "user":
             asked = _text(row)
-            lines = (line.lstrip() for line in asked.splitlines())
-            if not asked or any(line.startswith(_MARKERS) for line in lines):
+            if not asked or attachment_markers.without_attachment_refs(asked) != asked:
                 return None
             return asked[:_MAX_CHARS]
     return None
 
 
 def practised_problem_note(recent: Sequence[Any]) -> str | None:
-    """The note naming the latest problem a reply in the window worked or set: the last
-    practice card's question, else the message that reply answered, read with the messages
-    before it ("what about 30 m/s?" continues the ball thrown at 20). None when no reply
-    worked or set one, or its message holds a photo or a file."""
+    """The note naming the problem the last reply worked or set: its practice card's
+    question, else the message it answered, read with the messages before it ("what about
+    30 m/s?" continues the ball thrown at 20). None when the last reply worked or set none
+    (an equation worked as plain steps after a conversion's card is the latest problem, and
+    the server cannot name it: the model reads it in the history), or its message holds a
+    photo or a file."""
     rows = list(recent)
     for index in range(len(rows) - 1, -1, -1):
-        reply = _text(rows[index])
-        if getattr(rows[index], "role", None) != "assistant" or not _works_a_problem(reply):
+        if getattr(rows[index], "role", None) != "assistant":
             continue
+        reply = _text(rows[index])
+        if not _works_a_problem(reply):
+            return None
         cards = practice_cards(reply)
         if cards and (question := cards[-1].question.strip()[:_MAX_CHARS]):
             return PRACTISED_CARD_NOTE.format(problem=question)
