@@ -247,9 +247,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then web search off says the web alone, since photo lookups have their own switch, and Image
 # search off is said with where it turns back on (WEB_SEARCH_OFF_HINT, IMAGE_SEARCH_OFF_HINT;
 # owner, 2026-12-06, review of #2905).
-_RULES = 272
-_RULE_GRAMS = 22131
-_RULE_GRAMS_SHA = "c38246d5d485c57a"
+# then a practice card is told the problem it is like, named by the server, never memory's
+# (PRACTISED_PROBLEM_NOTE; owner, 2026-12-07).
+_RULES = 273
+_RULE_GRAMS = 22148
+_RULE_GRAMS_SHA = "e34af165499153fa"
 
 
 def _rules() -> list[str]:

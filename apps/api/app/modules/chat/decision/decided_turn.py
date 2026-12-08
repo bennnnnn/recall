@@ -88,11 +88,13 @@ from app.modules.chat.photo_asked import open_with_the_photo
 from app.modules.chat.play_turn import take_the_play_prompt
 from app.modules.chat.posed_answer import note_the_posed_key
 from app.modules.chat.practice_offer import practises
+from app.modules.chat.practice_problem import practised_problem
 from app.modules.chat.prompt.prompt_format import without_confirmation_hints
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_sections import with_problem_pictures
 from app.modules.chat.prompt_constants.conversation import (
     FOLLOW_NOTES,
+    PRACTISED_PROBLEM_NOTE,
     SHOW_IT_CARD_NOTE,
     SHOW_IT_DRAW_NOTE,
     SHOW_IT_NOTE,
@@ -660,6 +662,9 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
     # an answer that does ask for one ("Italian" to "What cuisine?").
     if read.follow in _ANSWERS_THE_REPLY and (question := _answered_question(ctx, messages)):
         note = f'{note} Your question it answers: "{question}"'
+    if ctx.practising and (problem := practised_problem(answered_window(ctx))):
+        # Named, so a problem from memory or another chat is never the one practised.
+        note = f"{note} {PRACTISED_PROBLEM_NOTE.format(problem=problem)}"
     if read.follow != "accept":
         # The word rules' yes ("Carry out that offer now") is the read's to say: "pls" after
         # a reply that offered nothing asks for more, and the rule had it redo the last one.
