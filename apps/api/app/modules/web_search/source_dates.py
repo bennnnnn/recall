@@ -22,7 +22,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from app.core.timezone import resolve_timezone
+from app.core.timezone import local_today, resolve_timezone
 from app.modules.web_search.source_tables import tables_as_rows
 from app.services.time.calendar_dates import MONTHS, read_dates
 
@@ -67,10 +67,6 @@ _PAST_TENSE = re.compile(
 _MONTH_NAMES = (
     "January February March April May June July August September October November December"
 ).split()
-
-
-def local_today(timezone: str | None) -> date:
-    return datetime.now(resolve_timezone(timezone)).date()
 
 
 @dataclass(frozen=True)

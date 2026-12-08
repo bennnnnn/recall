@@ -34,30 +34,26 @@ const proReady: LiveTalkStatus = {
 };
 
 describe("liveTalkGate", () => {
-  it("blocks offline before status", () => {
-    expect(liveTalkGate(proReady, true)).toBe("offline");
-  });
-
   it("opens upgrade when free (limit 0)", () => {
     expect(
-      liveTalkGate({ enabled: true, entitled: false, remaining: 0, limit: 0 }, false),
+      liveTalkGate({ enabled: true, entitled: false, remaining: 0, limit: 0 }),
     ).toBe("upgrade");
   });
 
   it("opens limit when Pro is exhausted", () => {
     expect(
-      liveTalkGate({ enabled: true, entitled: true, remaining: 0, limit: 30 }, false),
+      liveTalkGate({ enabled: true, entitled: true, remaining: 0, limit: 30 }),
     ).toBe("limit");
   });
 
   // It said "isn't available in this version of the app. Update the app": the server's
   // switch is no old app.
   it("says live talk is off when the server has it switched off", () => {
-    expect(liveTalkGate({ ...proReady, enabled: false, entitled: false }, false)).toBe("off");
+    expect(liveTalkGate({ ...proReady, enabled: false, entitled: false })).toBe("off");
   });
 
   it("allows a remaining Pro turn", () => {
-    expect(liveTalkGate(proReady, false)).toBe("ok");
+    expect(liveTalkGate(proReady)).toBe("ok");
   });
 
   it("says the month's minutes are used when less than a session is left", () => {
@@ -70,8 +66,8 @@ describe("liveTalkGate", () => {
       limit_seconds: 3600,
       min_session_seconds: 60,
     };
-    expect(liveTalkGate(status, false)).toBe("limit");
-    expect(liveTalkGate({ ...status, remaining: 1, remaining_seconds: 90 }, false)).toBe("ok");
+    expect(liveTalkGate(status)).toBe("limit");
+    expect(liveTalkGate({ ...status, remaining: 1, remaining_seconds: 90 })).toBe("ok");
   });
 });
 
@@ -197,7 +193,6 @@ describe("liveTalkErrorGate", () => {
     ["saves_used", "chat.live_talk_saves_used"],
     ["connect_failed", "chat.live_talk_connect_failed"],
     ["off", "chat.live_talk_off"],
-    ["offline", "chat.offline_body"],
     ["unavailable", "chat.live_talk_unavailable_body"],
   ] as const)("words the %s gate", (gate, key) => {
     expect(liveTalkGateMessageKey(gate)).toBe(key);

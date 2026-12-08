@@ -14,7 +14,7 @@ type Props = {
   bottomOffset: number;
   /** Rides the keyboard with the composer, frame by frame. */
   lift?: SharedValue<number>;
-  /** "3 of 10 free messages left today. Upgrade for more." */
+  /** "3 messages left" */
   label: string;
   /** None on a paid plan: it has nothing to upgrade to, and the banner only says why Send is off. */
   onUpgrade?: () => void;
@@ -43,7 +43,14 @@ export function ChatQuotaNudge({
   return (
     <Animated.View style={[s.quotaNudge, { bottom: bottomOffset }, lift ? liftStyle : null]}>
       {onUpgrade ? (
-        <Pressable style={s.quotaNudgeBody} onPress={onUpgrade} accessibilityRole="button" accessibilityLabel={label}>
+        <Pressable
+          style={s.quotaNudgeBody}
+          onPress={onUpgrade}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          // "3 messages left" says what is left; the hint says what the tap does.
+          accessibilityHint={t("chat.quota_nudge_cta")}
+        >
           {body}
         </Pressable>
       ) : (

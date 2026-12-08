@@ -252,18 +252,23 @@ describe("useChatSend", () => {
     expect(JSON.stringify(sendMessage.mock.calls[0])).not.toContain("an unrelated draft");
   });
 
-  // A scan's caption stays in the composer: Retry sends the composer as the user left it.
-  it("hands a retry that sends what the composer holds for a send that stayed in it", async () => {
+  // A scan's caption stays in the composer. The retry runs by itself once the connection is back
+  // (no Retry tap since 2026-12-07): it sends the words tapped, never a draft edited since.
+  it.each([
+    ["unchanged", "Solve this", 1],
+    ["edited since the tap", "Solve this using substitution", 0],
+  ])("hands a retry that sends a composer %s only as it was tapped", async (_label, nowHolds, sends) => {
     const sendMessage = sent();
     let view: Awaited<ReturnType<typeof render>> | undefined;
     await act(async () => {
       view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} />);
     });
+    inputRef.current = "Solve this";
     await act(async () => {
-      await current.handleSend("Solve this");
+      await current.handleSend();
     });
     const retry = onOfflineBlocked.mock.calls[0][0] as () => void;
-    inputRef.current = "Solve this using substitution";
+    inputRef.current = nowHolds;
     await act(async () => {
       await view?.rerender(<Probe chatId="chat-1" sendMessage={sendMessage} />);
     });
@@ -271,7 +276,8 @@ describe("useChatSend", () => {
       retry();
       await Promise.resolve();
     });
-    expect(JSON.stringify(sendMessage.mock.calls[0])).toContain("Solve this using substitution");
+    expect(sendMessage).toHaveBeenCalledTimes(sends);
+    if (sends) expect(JSON.stringify(sendMessage.mock.calls[0])).toContain("Solve this");
   });
 
   // A clarify card's button stays live when its picks did not go out.
@@ -561,7 +567,7 @@ describe("useChatSend", () => {
     });
 
     expect(mockSetInput).toHaveBeenCalledWith("hello");
-    expect(mockFeedbackError).toHaveBeenCalledWith("chat.error_generic");
+    expect(mockFeedbackError).toHaveBeenCalledWith("chat.not_sent");
     expect(current.sendPhase).toBe("idle");
   });
 
@@ -1618,7 +1624,7 @@ describe("useChatSend send steps", () => {
     const upload = sendUploadStore.get();
     expect(upload?.progress).toBe(0.42);
     const t = ((key: string, options?: object) => `${key} ${JSON.stringify(options)}`) as Translate;
-    expect(sendStatusLine("uploading", upload, t)).toBe('chat.uploading_percent {"percent":42}');
+    expect(sendStatusLine("uploading", upload, "online", t)).toBe('chat.uploading_percent {"percent":42}');
 
     await act(async () => {
       upload?.cancel();
@@ -1668,7 +1674,7 @@ describe("useChatSend send steps", () => {
     await render(<Probe prepareDraftChat={prepareDraftChat} />);
     await send();
     expect(prepareDraftChat).toHaveBeenCalledWith("free-chat");
-    expect(mockFeedbackError).toHaveBeenCalledWith("chat.error_generic");
+    expect(mockFeedbackError).toHaveBeenCalledWith("chat.not_sent");
     expect(mockSetInput).toHaveBeenLastCalledWith("hello");
     expect(mockSetChatId).not.toHaveBeenCalled();
     expect(current.sendPhase).toBe("idle");

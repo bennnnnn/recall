@@ -7,7 +7,6 @@ back out of the prompt line.
 
 from __future__ import annotations
 
-import json
 import math
 import re
 from typing import Any
@@ -25,7 +24,7 @@ from app.modules.physics.catalog import (
 from app.modules.physics.claims import claim_verdict, read_claims
 from app.modules.physics.display import is_conversion_row
 from app.modules.physics.extract import extract_physics_intent
-from app.modules.physics.fence import solver_specs
+from app.modules.physics.fence import scene_fence, solver_specs
 from app.modules.physics.formula_rows import formula_rows
 from app.modules.physics.given_rows import given_value
 from app.modules.physics.glossary import given_meaning
@@ -383,12 +382,8 @@ def maybe_direct_physics_reply(
         return None
     # A question in parts carries a card per part already.
     parts = [working] if len(verified.physics_parts) > 1 else [working, f"```answer\n{answer}\n```"]
-    for fence in fences:
-        fence_type = fence.get("type")
-        if fence_type == "answer":
-            continue
-        language = "simulation" if fence_type in SIMULATION_SPEC_TYPES else "graph"
-        parts.append(f"```{language}\n{json.dumps(fence, separators=(',', ':'))}\n```")
+    # Written as every physics picture is (``scene_fence``), so finalize reads it back the same.
+    parts.extend(scene_fence(fence) for fence in fences if fence.get("type") != "answer")
     reply = "\n\n".join(parts) + "\n"
     verdict = _claim_line(verified, user_text)
     if verdict is not None:

@@ -306,7 +306,7 @@ export function useChatSend({
         else setPendingSend({ chatId: id, session, originViewVersion: send.version, ...pending });
       } catch {
         giveBack();
-        if (send.isCurrentView()) feedback?.error(t("chat.error_generic"));
+        if (send.isCurrentView()) feedback?.error(t("chat.not_sent"));
       }
     },
     [ensureChatId, discardEmptyChat, adoptComposerThread, session, feedback, t],
@@ -341,8 +341,8 @@ export function useChatSend({
         creating: creatingRef.current,
         attachPicking: attachPickInFlightRef.current,
       });
-      // Offline keeps the draft; Retry sends a tapped line again, else what the composer holds.
-      if (verdict === "offline") notifyOfflineSendBlocked({ warn: notifyWarning, showToast: () => onOfflineBlocked?.(() => void retrySend.current(options?.leaveComposer ? overrideText : undefined, options)) });
+      // Offline keeps the draft; back online at the check, a tapped line is sent again, else the composer's unedited words.
+      if (verdict === "offline") notifyOfflineSendBlocked({ warn: notifyWarning, onBlocked: () => onOfflineBlocked?.(() => { if (leavesComposer || inputRef.current === composerText) void retrySend.current(options?.leaveComposer ? overrideText : undefined, options); }) });
       if (verdict === "streaming") onStreamBusy?.();
       if (verdict !== "send") return false;
       tap();

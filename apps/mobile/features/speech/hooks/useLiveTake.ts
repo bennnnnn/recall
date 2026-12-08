@@ -3,6 +3,7 @@ import type { SharedValue } from "react-native-reanimated";
 
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
 import { useLatestRef } from "@/lib/latestRef";
+import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { createLiveTake, type LiveTake, type LiveTakeHost, type TakeLanding } from "@/features/speech/model/liveTake";
 import { dictationFailureKey, dictationNeedsPlan } from "@/features/speech/model/voiceRefusal";
@@ -11,16 +12,19 @@ type Say = {
   feedback: ActionFeedbackApi | null;
   t: (key: string) => string;
   onPlanRequired?: () => void;
+  /** False once a newer recording has started: a failure said after a connection check is stale then. */
+  current?: () => boolean;
 };
 
-/** A refused or failed dictation: the plans for `not_in_plan`, else its message. */
-export function sayDictationFailure(error: unknown, { feedback, t, onPlanRequired }: Say): void {
+/** A refused or failed dictation: the plans for `not_in_plan`, else its message; one that got no
+ * answer with the connection down is left to the composer's connection line. */
+export function sayDictationFailure(error: unknown, { feedback, t, onPlanRequired, current }: Say): void {
   if (dictationNeedsPlan(error) && onPlanRequired) {
     onPlanRequired();
     return;
   }
   const failure = dictationFailureKey(error);
-  if (failure) reportRecoverableError(feedback, t(failure));
+  if (failure) sayUnlessOffline(error, () => { if (current?.() !== false) reportRecoverableError(feedback, t(failure)); });
 }
 
 /** What the composer mic's recorder gives the take (`useVoiceInput`), asked when the take needs it. */
@@ -50,7 +54,7 @@ export function useLiveTake(options: Options): LiveTake {
       setLevel: (level) => latest.current.meterLevel.set(level),
       onTranscript: (text, landing) => latest.current.onTranscript(text, landing),
       say: (key) => reportRecoverableError(latest.current.feedback, latest.current.t(key)),
-      sayRefusal: (error) => sayDictationFailure(error, latest.current),
+      sayRefusal: (error, current) => sayDictationFailure(error, { ...latest.current, current }),
       dropRecording: () => latest.current.recorder().dropRecording(),
       meter: () => latest.current.recorder().meter(),
       handOff: (afterMs) => latest.current.recorder().handOff(afterMs),

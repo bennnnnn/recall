@@ -77,7 +77,7 @@ _PHYSICS_ASKED = frozenset({"diagram", "graph"})
 _Wanted = tuple[SubjectName, Literal["asked", "teach"]]
 
 
-def _figure(subject: SubjectName = "math") -> SubjectFigure | None:
+def subject_figure(subject: SubjectName = "math") -> SubjectFigure | None:
     return subject_adapter(subject).figure
 
 
@@ -87,7 +87,7 @@ def _shown_already(verified: Any) -> bool:
     own picture, which no other subject's figure adds to."""
     if verified is None:
         return False
-    figure = _figure(verified.subject)
+    figure = subject_figure(verified.subject)
     return figure is None or figure.shown(verified)
 
 
@@ -313,7 +313,7 @@ async def _draw(
         asked_back=asked_back,
         after_card=after_card,
     )
-    figure = _figure(wanted[0]) if wanted is not None else None
+    figure = subject_figure(wanted[0]) if wanted is not None else None
     # A solved turn gets only its own subject's figure, never another's over its solve; one
     # whose solve drew its picture, only a picture asked for (``attach_figure`` adds the kinds
     # it lacks).
@@ -606,7 +606,7 @@ async def attach_figure(state: FinalizeState) -> str:
     )
     # No read, or one that has not said the message is a maths or chemistry question (or
     # said it is not): an everyday reply waits for nothing (it waited 1.75 s).
-    figure = _figure(wanted[0]) if wanted is not None else None
+    figure = subject_figure(wanted[0]) if wanted is not None else None
     # The reply's own described pictures, checked and drawn (``drawing_turn``), are no reply
     # picture this one is judged against: only what they stand for is (below).
     drawn = ctx.drawing.fences if ctx.drawing is not None else []

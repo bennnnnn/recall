@@ -74,7 +74,7 @@ function SharedChatContent({ isCurrentView }: { isCurrentView: () => boolean }) 
     );
   }
   if (load.state === "failed") {
-    return <StateView variant="error" title={t("common.error")} onRetry={() => void read()} />;
+    return <StateView variant="error" title={t("common.load_failed")} onRetry={() => void read()} />;
   }
 
   const { chat } = load;

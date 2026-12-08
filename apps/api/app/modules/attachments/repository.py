@@ -271,7 +271,6 @@ async def list_for_gallery(
     user_id: UUID,
     *,
     category: str | None = None,
-    source: str | None = None,
     q: str | None = None,
     limit: int = 30,
     cursor: str | None = None,
@@ -284,9 +283,9 @@ async def list_for_gallery(
     * ``"files"``  — ``content_type NOT LIKE 'image/%'``
     * ``None``     — uploads and generated files (not lookup photos)
 
-    Optional ``source`` filter narrows to ``'upload'`` or ``'generated'``.
-    Reference-photo lookup copies (``source='search'``) are never listed, nor
-    uploads no message ever linked (composer drafts, reaped after a day).
+    Images are uploaded and generated pictures alike. Reference-photo lookup
+    copies (``source='search'``) are never listed, nor uploads no message
+    ever linked (composer drafts, reaped after a day).
     Verified items stay listed after their chat is deleted (``message_id``
     SET NULL); Open chat is omitted when no chat remains. Optional ``q``
     matches original filename, content type, the linked message body, or
@@ -305,8 +304,6 @@ async def list_for_gallery(
         stmt = stmt.where(Attachment.content_type.like("image/%"))
     elif category == "files":
         stmt = stmt.where(Attachment.content_type.notlike("image/%"))
-    if source in _LIBRARY_SOURCES:
-        stmt = stmt.where(Attachment.source == source)
     if q:
         linked = aliased(Message)
         prev_user_content = (

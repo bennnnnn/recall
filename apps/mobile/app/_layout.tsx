@@ -20,6 +20,7 @@ import { AppStack } from "@/components/AppStack";
 import { AiConsentRedirect } from "@/features/auth/components/AiConsentRedirect";
 import { OpenedDocumentBootstrap } from "@/features/chat/components/OpenedDocumentBootstrap";
 import { ChatGoneNotice } from "@/features/chat/components/ChatGoneNotice";
+import { ProWelcome } from "@/features/billing/components/ProWelcome";
 import { ActionFeedbackProvider } from "@/contexts/ActionFeedbackContext";
 import { AppearanceProvider } from "@/contexts/AppearanceContext";
 import { ModelsProvider } from "@/contexts/ModelsContext";
@@ -93,6 +94,7 @@ export default function RootLayout() {
                     <ChatGoneNotice />
                     <AiConsentRedirect />
                     <RootNavigator />
+                    <ProWelcome />
                     <DialogHost />
                   </NetworkProvider>
                 </TodosProvider>

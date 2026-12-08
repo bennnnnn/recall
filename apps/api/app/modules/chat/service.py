@@ -14,6 +14,7 @@ from app.core import jobs
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.core.db import SessionLocal
+from app.core.validation import normalize_stored_chat_title
 from app.exceptions import DomainError
 from app.models.orm import Chat, Message, User
 from app.models.schemas import ChatListOut, ChatOut, MessageOut, MessagePageOut, UsageOut
@@ -29,7 +30,7 @@ from app.modules.chat.related.related_prompts import (
     load_related_prompts,
 )
 from app.modules.chat.title_event import await_title
-from app.modules.chat.titles import sanitize_manual_chat_title, title_job_key, title_job_payload
+from app.modules.chat.titles import title_job_key, title_job_payload
 from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
 from app.modules.notifications.engagement_state import note_chat_read
@@ -156,7 +157,8 @@ async def rename_chat(
 ) -> Chat:
     """The user's own name; a placeholder the topic job left is never replaced after it."""
     chat = await get_chat(session, user, chat_id)
-    cleaned = sanitize_manual_chat_title(title)
+    # The user's own words: a boring label is allowed; quotes trimmed, length enforced.
+    cleaned = normalize_stored_chat_title(title)
     if not cleaned:
         raise ChatsError("Invalid title", status_code=400)
     renamed = await conversation_service.set_title(session, chat, cleaned)
@@ -458,13 +460,20 @@ async def set_message_feedback(
     chat_id: UUID,
     message_id: UUID,
     feedback: str | None,
+    reason: str | None = None,
 ) -> Message:
+    """Rate a reply; ``reason`` (a ``MessageFeedbackReason`` code) is kept only with a
+    thumbs down, and any other rating clears it. A plain down keeps a saved reason."""
     await get_chat(session, user, chat_id)
-    message = await conversation_service.set_feedback(session, message_id, chat_id, feedback)
+    message = await conversation_service.set_feedback(
+        session, message_id, chat_id, feedback, reason
+    )
     if message is None:
         await session.rollback()  # nothing was written; no transaction across the wait
         await finalize_registry.wait_for_pending_finalize(chat_id, redis)
-        message = await conversation_service.set_feedback(session, message_id, chat_id, feedback)
+        message = await conversation_service.set_feedback(
+            session, message_id, chat_id, feedback, reason
+        )
     if message is None:
         raise ChatsError("Message not found", status_code=404)
     if message.role != "assistant":
@@ -472,7 +481,14 @@ async def set_message_feedback(
     # The rating is saved; counting it is best effort and never fails it.
     try:
         await analytics_service.record_reply_rating(
-            session, user.id, rating=feedback, model=message.model, content=message.content
+            session,
+            user.id,
+            rating=feedback,
+            model=message.model,
+            content=message.content,
+            # The request's own reason: a plain down that lands after Submit keeps the saved
+            # reason, but its event is the thumb's, counted as a rating (review of #2941).
+            reason=reason,
         )
     except Exception:
         await session.rollback()

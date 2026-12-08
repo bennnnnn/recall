@@ -23,14 +23,10 @@ from app.modules.chemistry.law_record import (
     _SOLVENT_WORDS,
     ChemistryLaw,
     _law,
+    molar_concentration,
 )
 from app.modules.chemistry.stated_bindings import STATED_LAW_BINDINGS
 from app.services.law_binding.spec import VariableSpec, var
-
-
-def _concentration() -> VariableSpec:
-    return var("concentration", "c", _MOLAR)
-
 
 ACID_BASE: tuple[ChemistryLaw, ...] = (
     _law(
@@ -38,7 +34,7 @@ ACID_BASE: tuple[ChemistryLaw, ...] = (
         "acid_base",
         _PH_ASKS,
         "dimensionless",
-        (_concentration(),),
+        (molar_concentration(),),
         species="acid_strong",
     ),
     _law(
@@ -46,7 +42,7 @@ ACID_BASE: tuple[ChemistryLaw, ...] = (
         "acid_base",
         _PH_ASKS,
         "dimensionless",
-        (_concentration(),),
+        (molar_concentration(),),
         species="base_strong",
     ),
     _law(
@@ -54,7 +50,10 @@ ACID_BASE: tuple[ChemistryLaw, ...] = (
         "acid_base",
         _PH_ASKS,
         "dimensionless",
-        (_concentration(), var("ka", "Ka", dimensionless=True, words=("k_a",), needs_words=True)),
+        (
+            molar_concentration(),
+            var("ka", "Ka", dimensionless=True, words=("k_a",), needs_words=True),
+        ),
         species="acid_weak",
         # A named conjugate salt is that salt's solution, not the parent acid's.
         excludes=("salt",),
@@ -65,7 +64,7 @@ ACID_BASE: tuple[ChemistryLaw, ...] = (
         _PH_ASKS,
         "dimensionless",
         (
-            _concentration(),
+            molar_concentration(),
             var("ka", "Ka", dimensionless=True, words=("k_a",), needs_words=True),
         ),
         species="salt_conjugate",
@@ -77,7 +76,10 @@ ACID_BASE: tuple[ChemistryLaw, ...] = (
         "acid_base",
         _PH_ASKS,
         "dimensionless",
-        (_concentration(), var("kb", "Kb", dimensionless=True, words=("k_b",), needs_words=True)),
+        (
+            molar_concentration(),
+            var("kb", "Kb", dimensionless=True, words=("k_b",), needs_words=True),
+        ),
         species="base_weak",
     ),
     _law(
@@ -126,7 +128,7 @@ ACID_BASE: tuple[ChemistryLaw, ...] = (
         "acid_base",
         ("p_oh",),
         "dimensionless",
-        (_concentration(),),
+        (molar_concentration(),),
         species="acid_strong",
     ),
     _law(
@@ -134,7 +136,7 @@ ACID_BASE: tuple[ChemistryLaw, ...] = (
         "acid_base",
         ("p_oh",),
         "dimensionless",
-        (_concentration(),),
+        (molar_concentration(),),
         species="base_strong",
     ),
     _law(
@@ -457,7 +459,7 @@ def _beer_lambert(unknown: str, asks: tuple[str, ...], result: str) -> Chemistry
         var("absorbance", "A", dimensionless=True, words=("absorbance",), needs_words=True),
         var("epsilon", "ε", "liter / mole / centimeter"),
         var("path", "b", "centimeter"),
-        var("concentration", "c", _MOLAR),
+        molar_concentration(),
     )
     return _law(
         "beer_lambert",

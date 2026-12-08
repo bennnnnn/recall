@@ -225,7 +225,7 @@ async def set_message_feedback(
     redis: Redis = Depends(get_redis),
 ) -> MessageOut:
     message = await chats_service.set_message_feedback(
-        session, redis, user, chat_id, message_id, body.feedback
+        session, redis, user, chat_id, message_id, body.feedback, body.reason
     )
     return MessageOut.model_validate(message)
 

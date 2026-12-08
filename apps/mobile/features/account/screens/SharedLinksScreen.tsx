@@ -54,7 +54,7 @@ export default function SharedLinksScreen() {
     return <StateView variant="error" title={t("share.link_unavailable")} />;
   }
   if (loadError && links.length === 0) {
-    return <StateView variant="error" title={t("common.error")} onRetry={() => void load()} />;
+    return <StateView variant="error" title={t("common.load_failed")} onRetry={() => void load()} />;
   }
 
   if (!loading && links.length === 0) {

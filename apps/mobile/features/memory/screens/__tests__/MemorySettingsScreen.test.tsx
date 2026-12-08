@@ -13,6 +13,7 @@ const mockT = (key: string, args?: { count?: number }) => args?.count ? `${args.
 let mockSwitch: { onValueChange: (next: boolean) => void; busy?: boolean };
 let mockLink: { onPress: () => void; value?: string };
 let mockRetry: () => void;
+let mockStateTitle: string | undefined;
 let mockCached: unknown[] | undefined;
 const mockCacheListeners = new Set<() => void>();
 const loaded = (rows: unknown[]) => ({ data: rows, error: null });
@@ -25,7 +26,9 @@ jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: mockToken,
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockFeedback }));
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: mockT }) }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({}) }));
-jest.mock("@/ui/feedback/StateView", () => ({ StateView: ({ onRetry }: { onRetry: () => void }) => { mockRetry = onRetry; return null; } }));
+jest.mock("@/ui/feedback/StateView", () => ({
+  StateView: ({ onRetry, title }: { onRetry: () => void; title?: string }) => { mockRetry = onRetry; mockStateTitle = title; return null; },
+}));
 jest.mock("@/features/account/components/settingsUi", () => ({
   // The real save: it calls the account's updateUser and reports a failure.
   useSettingSave: jest.requireActual("@/features/account/components/settingsUi").useSettingSave,
@@ -97,7 +100,7 @@ it("says so when a toggle does not save", async () => {
   mockUpdate.mockRejectedValueOnce(new Error("offline"));
   await render(<MemorySettingsScreen />);
   await act(async () => { mockSwitch.onValueChange(false); });
-  expect(mockFeedback.error).toHaveBeenCalledWith("common.error");
+  expect(mockFeedback.error).toHaveBeenCalledWith("settings.proposal_failed");
 });
 
 it("saves every tap, in order, never holding one back while another saves", async () => {
@@ -125,6 +128,8 @@ it("offers retry when the memory count cannot load", async () => {
   mockFetch.mockResolvedValueOnce(failed).mockResolvedValueOnce(loaded([{}]));
   await render(<MemorySettingsScreen />);
   expect(mockRetry).toEqual(expect.any(Function));
+  // Only the count behind "View memories" failed: the switches above it loaded.
+  expect(mockStateTitle).toBe("memory.load_failed");
   await act(() => { mockRetry(); });
   expect(mockFetch).toHaveBeenLastCalledWith("token-a", { force: true });
   expect(mockLink.value).toBe("1 saved");

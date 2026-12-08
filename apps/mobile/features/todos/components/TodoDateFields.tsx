@@ -184,7 +184,7 @@ export function TodoDateFields({
           if (!onChangeLead || minutes === lead) return;
           setSavingLead(true);
           void onChangeLead(minutes)
-            .catch(() => { void alertDialog({ title: t("common.error") }); })
+            .catch(() => { void alertDialog({ title: t("settings.proposal_failed") }); })
             .finally(() => setSavingLead(false));
         }}
         onClose={() => setRemindOpen(false)}

@@ -22,9 +22,10 @@ jest.mock("react-i18next", () => {
     }),
   };
 });
-const AGREE_START =
-  "By continuing, you agree that your messages, files and voice are answered by outside AI " +
-  "and search services, such as OpenAI and Anthropic through OpenRouter, and to the";
+// Who answers the chats, named (App Store 5.1.2(i)), before the links.
+const AGREE_START = "By continuing, you agree that AI services like OpenAI and Anthropic answer your chats, and to the";
+// The server has the store-review sign-in on, so the screen shows its email link.
+jest.mock("@/features/auth/api", () => ({ emailSignInOffered: async () => true }));
 jest.mock("@/lib/haptics", () => ({
   tap: jest.fn(),
   selection: jest.fn(),
@@ -83,8 +84,14 @@ jest.mock("@/contexts/AuthContext", () => ({
   }),
 }));
 
+let mockConnection: "online" | "no_internet" | "api_unreachable" = "online";
+jest.mock("@/contexts/NetworkContext", () => ({
+  useNetwork: () => ({ isOffline: mockConnection !== "online", status: mockConnection, recheck: jest.fn() }),
+}));
+
 describe("LoginScreen", () => {
   beforeEach(() => {
+    mockConnection = "online";
     resolveApple = undefined;
     resolveGoogle = undefined;
     mockSignedIn = null;
@@ -104,6 +111,20 @@ describe("LoginScreen", () => {
     const order = JSON.stringify(toJSON());
     const at = (text: string) => order.indexOf(`"${text}"`);
     expect(at("login.apple")).toBeLessThan(at("Terms"));
+  });
+
+  // The owner, 2026-12-07: a lost connection is never a popup, a quiet line where you act.
+  it.each([
+    ["no_internet", "common.no_internet"],
+    ["api_unreachable", "common.api_unreachable"],
+  ] as const)("says quietly over the ways in that the connection is down (%s), and nothing online", async (down, key) => {
+    mockConnection = down;
+    const view = await render(<LoginScreen />);
+    expect(view.getByTestId("auth-scroll-footer")).toContainElement(view.getByTestId("connection-line"));
+    expect(view.getByTestId("connection-line")).toHaveTextContent(key);
+    mockConnection = "online";
+    await view.rerender(<LoginScreen />);
+    expect(view.queryByTestId("connection-line")).toBeNull();
   });
 
   it("pins the ways in and the agreement line under the hero, in indigo whatever the accent", async () => {
@@ -159,6 +180,8 @@ describe("LoginScreen", () => {
 
   it("offers the store reviewers' email sign-in as a quiet link under the buttons", async () => {
     const { getByText, getByLabelText, queryByLabelText, toJSON } = await render(<LoginScreen />);
+    // The link appears once the server has said the review sign-in is on.
+    await act(async () => {});
     const order = JSON.stringify(toJSON());
     const at = (text: string) => order.indexOf(`"${text}"`);
     expect(at("login.google")).toBeLessThan(at("login.email_link"));

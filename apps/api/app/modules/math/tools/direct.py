@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from app.modules.math.followup_what_if import is_part_change
 from app.modules.math.match.leftover_words import leftover_non_math_request
 from app.modules.math.match.scan import closed_request_text
+from app.modules.math.response_intent import strip_math_response_wrappers
 from app.modules.math.schemas.geometry_request import PLANE_SHAPES
 from app.modules.math.tools.direct_fences import MAX_DIRECT_ANSWER_CHARS, solver_fences
 from app.modules.math.tools.direct_graph import (
@@ -24,7 +25,6 @@ from app.modules.math.tools.lesson import (
     format_equation_lesson_reply,
     lesson_math_text,
     should_render_equation_lesson,
-    strip_teaching_signals,
     wants_answer_check,
     wants_detailed_math_explanation,
     wants_math_explanation,
@@ -279,7 +279,7 @@ def can_direct_verified_math_reply(
         return False
     if not (
         factorization_request or coordinate_vector_request or reads.any_whole()
-    ) and leftover_non_math_request(strip_teaching_signals(without_form_clause(user_text))):
+    ) and leftover_non_math_request(strip_math_response_wrappers(without_form_clause(user_text))):
         if not (verified_request_text and is_part_change(user_text)):
             return False
     answer = (verified.canonical_answer or "").strip()

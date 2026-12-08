@@ -35,3 +35,11 @@ function phoneLocales(): PhoneLocale[] {
 export function deviceLanguage(): string {
   return firstSupportedLanguage(phoneLocales());
 }
+
+/** The phone's first locale as a BCP 47 tag ("en-CA"), the store's region with it; none when
+ * this build cannot read it. Prices the app works out are written in it, as the store writes
+ * its own (`planCopy.perWeekLine`). */
+export function deviceLocaleTag(): string | null {
+  const tag = phoneLocales()[0]?.languageTag?.trim();
+  return tag || null;
+}

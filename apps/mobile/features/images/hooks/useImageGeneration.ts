@@ -140,9 +140,9 @@ export function useImageGeneration({
       }
       // Don't trust client isPaid alone — try the API; HTTP 403 opens upgrade.
       if (isOffline) {
-        // Retry asks again by the newest submit; a composer turn's draft went back to the composer.
+        // Back online at the check, it asks again by the newest submit; a composer turn's draft went back to the composer.
         const retry = adoptedId ? undefined : () => void submitRef.current(input);
-        notifyOfflineSendBlocked({ warn: notifyWarning, showToast: () => onOfflineBlocked?.(retry) });
+        notifyOfflineSendBlocked({ warn: notifyWarning, onBlocked: () => onOfflineBlocked?.(retry) });
         return giveBack();
       }
       const prompt = input.prompt.trim();
@@ -236,7 +236,7 @@ export function useImageGeneration({
 
         const activeChatId = await ensureChatId();
         if (!activeChatId) {
-          edit((prev) => applyImageGenFailure(prev, "failed", t("chat.error_generic")));
+          edit((prev) => applyImageGenFailure(prev, "failed", t("chat.image_gen_failed")));
           return;
         }
         owner = activeChatId;

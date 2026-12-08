@@ -34,6 +34,21 @@ def _pressure_temperature(params: dict[str, float], what: str) -> tuple[float, f
     return pressure, temperature
 
 
+# What the Required line names, by the unit asked for: "how many grams of water" asks the
+# mass, never the "Amount" (moles) the line said for every unit (live chat, 2026-12-07).
+_REQUIRED = {
+    "mol": "Amount of",
+    "g": "Mass of",
+    "particles": "Number of particles of",
+    "L": "Volume of",
+}
+
+
+def _required(unit: str, formula: str) -> str:
+    """``_from_moles`` has refused any other unit by now."""
+    return f"{_REQUIRED[unit]} {formula}"
+
+
 def _symbol(unit: str, formula: str) -> str:
     return {
         "mol": f"n({formula})",
@@ -156,7 +171,7 @@ def solve_mass_stoichiometry(intent: ChemistryIntent) -> ChemistryResult:
             f"Balanced equation: {balanced_text(equation)}",
             *_known_lines(known, amount, known_unit, intent.params),
         ),
-        f"Amount of {target}",
+        _required(find_unit, target),
         stated(intent.chemistry_op)[0],
         f"n({target}) = n({known}) × ({product_coeff} / {reactant_coeff})",
         steps,

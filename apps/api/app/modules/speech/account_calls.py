@@ -16,6 +16,7 @@ from uuid import UUID
 from redis.asyncio import Redis
 
 from app.core.config import Settings
+from app.core.redis import redis_text
 from app.exceptions import OpenCallsUnconfirmedError
 from app.modules.speech import dictation, live_call
 
@@ -38,7 +39,7 @@ async def hang_up_account_calls(redis: Redis, settings: Settings, user_id: UUID)
     )
     for pattern, hang_up in kinds:
         async for raw in redis.scan_iter(match=pattern, count=_SCAN_COUNT):
-            key = raw.decode() if isinstance(raw, bytes | bytearray) else str(raw)
+            key = redis_text(raw)
             session_id = key.rsplit(":", 1)[-1]
             if not await hang_up(redis, settings, user_id, session_id):
                 unconfirmed.append(key)

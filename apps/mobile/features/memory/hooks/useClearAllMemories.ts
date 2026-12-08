@@ -41,7 +41,7 @@ export function useClearAllMemories(isCurrentView: () => boolean) {
     } catch (error) {
       // Busy, over a limit or Recall down says so, as the page's other actions do; it said
       // "Something went wrong" for each.
-      if (isCurrentView()) reportRecoverableError(feedback, t(memoryFailureKey(memoryFailure(error), "common.error")));
+      if (isCurrentView()) reportRecoverableError(feedback, t(memoryFailureKey(memoryFailure(error), "memory.clear_failed")));
       return false;
     } finally {
       // Always: the page stays mounted across a blur, and a busy left set would block it.

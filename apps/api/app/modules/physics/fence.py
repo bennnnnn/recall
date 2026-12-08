@@ -18,6 +18,7 @@ import logging
 import re
 
 from app.modules.physics.notation import solved_formula
+from app.modules.physics.scene_numbers import compact
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
 from app.modules.physics.sketches import without_model_drawings
 from app.services.part.answer_cards import land_part_answer_cards, own_line_part_answers
@@ -83,9 +84,9 @@ def _scene_fences(verified: VerifiedPhysicsBlock) -> list[str]:
 
 def scene_fence(spec: dict[str, object]) -> str:
     """One picture's fence, as every physics picture is written: a scene or a diagram in
-    ```simulation, a sampled curve in ```graph."""
+    ```simulation, a sampled curve in ```graph, its numbers to six significant figures."""
     language = "simulation" if spec.get("type") in SIMULATION_SPEC_TYPES else "graph"
-    return f"```{language}\n{json.dumps(spec, separators=(',', ':'))}\n```"
+    return f"```{language}\n{json.dumps(compact(spec), separators=(',', ':'))}\n```"
 
 
 def scene_reply(verified: VerifiedPhysicsBlock) -> str | None:

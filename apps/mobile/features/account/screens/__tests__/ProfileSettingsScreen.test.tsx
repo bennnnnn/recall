@@ -143,6 +143,6 @@ it("refuses an age outside 13 to 120 without saving", async () => {
   await fireEvent.press(view.getByText("settings.age_label"));
   await fireEvent.changeText(view.getByPlaceholderText("settings.age_placeholder"), "9");
   await fireEvent.press(view.getByLabelText("common.save"));
-  expect(Alert.alert).toHaveBeenCalledWith("common.error", "settings.age_invalid");
+  expect(Alert.alert).toHaveBeenCalledWith("settings.age_invalid");
   expect(mockUpdateUser).not.toHaveBeenCalled();
 });

@@ -573,7 +573,30 @@ at the cheaper price; the take still lands whole at the stop, its last words a l
 - [ ] Register **both** Android release SHA-1s with Google Cloud, not only the EAS
       one: see [§6](#6-google-sign-in)
 - [ ] Release builds pass the config guard for API URL, EAS project ID, Google
-      client IDs, and the platform's RevenueCat SDK key
+      client IDs, and the platform's RevenueCat SDK key. A production build (or
+      production update) takes only the store's key, `appl_` for iOS and `goog_`
+      for Android: the Test Store's `test_` keys in the local `.env` are refused.
+- [ ] **Push notifications (owner).** Reminders and the engagement pushes go through
+      Expo's push service, which needs each store's credentials:
+  - **Android (FCM V1):** in the Firebase console, add a project (or use the Google
+    Cloud project `recall-500819`), add an Android app with package `com.raylem.app`,
+    and download its `google-services.json`. Commit it at
+    `apps/mobile/google-services.json`: it is no secret (it ships inside the APK), and
+    one committed copy is what `eas build`, `eas update` and the update workflow's
+    fingerprint check all read, so the build's native fingerprint and the update's agree
+    ([OTA updates](#over-the-air-updates-eas-update)). `app.config.ts` points
+    `android.googleServicesFile` at it when it is there. Then create a
+    Firebase service account key (Project settings → Service accounts → Generate new
+    private key) and upload it with `eas credentials` → Android → production →
+    Google Service Account → "Push Notifications (FCM V1)". Without the file the
+    Expo push token cannot be fetched and no push reaches an Android phone, so the
+    config guard stops an Android release build on the EAS worker while the file is not
+    committed.
+  - **iOS (APNs):** `eas credentials` → iOS → production → Push Notifications: let EAS
+    create the APNs key (or upload one made under Certificates, Identifiers &
+    Profiles → Keys with Apple Push Notifications service).
+  - Leave Expo's "Enhanced push security" off: the API sends without an Expo access
+    token (`gateways/expo_push_gateway.py`).
 - [ ] Optional crash reporting: `EXPO_PUBLIC_SENTRY_DSN` turns on Sentry. A
       release build then uploads source maps and debug symbols, and Sentry's
       Xcode and Gradle steps fail the build at its end when that upload fails. So
@@ -665,9 +688,8 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
       Information → Sign-In Information; Play Console: App content → App access),
       and tell the reviewer to tap "Sign in with email" under the sign-in buttons
       ([Store-review sign-in](#store-review-sign-in-owner)). The line under the
-      sign-in buttons says "By continuing, you agree that your messages, files and
-      voice are answered by outside AI and search services, such as OpenAI and
-      Anthropic through OpenRouter, and to the Terms and Privacy Policy", with both
+      sign-in buttons says "By continuing, you agree that AI services like OpenAI and
+      Anthropic answer your chats, and to the Terms and Privacy Policy", with both
       links in it; the Privacy Policy describes the third-party AI processing of
       chats and voice. The server records that tap as the
       account's AI-data consent with the sign-in. Chat, memory, to-dos
@@ -694,7 +716,10 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 App Review and Play review need an account to sign in with, and the app signs in only with
 Google and Apple. `POST /auth/email` accepts exactly one email and password, the
 store-review account's (`modules/account/review_login.py`); the login screen's quiet "Sign
-in with email" link opens its form. It is off, and the route answers 404, unless both
+in with email" link opens its form. The link shows only while the sign-in is on (the screen
+asks `GET /auth/email`, 204 on, 404 off), so turn it on for each store review and off
+after: no one else sees a form that would refuse them. It is off, and both routes answer 404,
+unless both
 `REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_PASSWORD_HASH` are set; production refuses to boot
 with only one of them, or with a hash that is not one. The account is an ordinary Free
 account made on its first sign-in, so the reviewer starts the trial in the store's sandbox
@@ -724,9 +749,11 @@ email.
 4. Put the email and password in each store's review notes (App Store Connect: App Review
    Information → Sign-In Information; Play Console: App content → App access, "All or some
    functionality is restricted", with the instruction to tap "Sign in with email").
-5. To change the password, make a new hash and set it again. To turn the sign-in off, unset
-   both (`fly secrets unset REVIEW_LOGIN_EMAIL REVIEW_LOGIN_PASSWORD_HASH`); the account
-   stays and can be deleted in the app like any other.
+5. To change the password, make a new hash and set it again. To turn the sign-in off once
+   the review is done (the link then leaves the login screen), unset both
+   (`fly secrets unset REVIEW_LOGIN_EMAIL REVIEW_LOGIN_PASSWORD_HASH`); the account stays
+   and can be deleted in the app like any other. Set them again before the next update goes
+   to review: every update is reviewed.
 
 #### Age rating: 13+ (owner)
 
@@ -896,7 +923,8 @@ background, and runs the new code from the next launch.
   - The fingerprint comes from the config `app.config.ts` resolves, so the
     values it reads must be the same for the build and the update: keep
     `SENTRY_ORG`, `SENTRY_PROJECT` and every `EXPO_PUBLIC_*` value **Plain
-    text** or **Sensitive** in EAS. A **Secret** one is missing when the
+    text** or **Sensitive** in EAS. Files the config names are committed for the same
+    reason (`google-services.json`: the fingerprint hashes its contents). A **Secret** one is missing when the
     update resolves the config, the fingerprints differ and the gate fails.
   - No `version` bump is needed for updates. Bump `version` for a store
     release as usual; it does not decide which builds take an update.
@@ -911,9 +939,11 @@ background, and runs the new code from the next launch.
       a refused post without retrying and stops that flush, so every event queued
       with it (other chat timings, a paywall or purchase event) is lost too, until the
       API is out. An older API also sends a picture turn's spend-cap frame without
-      `feature`, so a new app words it as the chat-wide cap line. And an older API
+      `feature`, so a new app words it as the chat-wide cap line, and a picture turn's
+      `failed` frame without `feature: "image_generation"`, so a failed picture in a
+      chat turn reads "Couldn't get a reply. Try again." And an older API
       has no `GET /attachments/status` (it answers 405): a new app's document lines
-      read "Indexing…", then "Couldn't index", on every chat page.
+      read "Indexing…", then "Couldn't read this file", on every chat page.
 - [ ] Review [`docs/ROLLBACK.md`](ROLLBACK.md) before the first store submission
 
 ---
@@ -966,10 +996,9 @@ background, and runs the new code from the next launch.
       and its public-search backup)
 - [ ] Every account agrees once, before anything goes to outside AI services
       (`users.ai_data_consent_at`, migration `0112`). On the phone it is recorded with
-      the sign-in: the sign-in page's line under its buttons (`login.agree_line`, "By
-      continuing, you agree that your messages, files and voice are answered by outside AI
-      and search services, such as OpenAI and Anthropic through OpenRouter, and to the
-      Terms and Privacy Policy.", owner-approved 2026-11-27) with the Terms and Privacy links, and every sign-in sends `ai_data_consent: true`. An account
+      the sign-in: the sign-in page's line under its buttons (`login.agree_line`, 
+      "By continuing, you agree that AI services like OpenAI and Anthropic answer your chats, and to the Terms and Privacy Policy.", the owner's short line of 2026-12-07; the Privacy Policy
+      names every service, OpenRouter included) with the Terms and Privacy links, and every sign-in sends `ai_data_consent: true`. An account
       without it (from before, or a client that sends no flag:
       an older phone, web slice 1) is asked on the consent screen (phone `/consent`, the web's own) and agrees
       with `PATCH /auth/me`. Change that line, the consent screen and the policy together.
@@ -1357,6 +1386,8 @@ var names.
    verification because of the logo.
 6. **Android OAuth clients** for the EAS upload key and the Play app-signing key (§6).
 7. **EAS:**
+   - push credentials: commit `apps/mobile/google-services.json` and upload the FCM V1
+     key for Android, the APNs key for iOS ([§5, Push notifications](#5-mobile-eas));
    - the production builds (iOS and Android);
    - `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` (`ubyte`) and
      `SENTRY_PROJECT` (`recall-mobile`) (§5);
@@ -1370,8 +1401,30 @@ var names.
    review notes ([Store-review sign-in](#store-review-sign-in-owner)).
 9. **Deploy:** the remaining Fly secret `SUPPORT_EMAIL` (production boot refuses
    without it; `REVENUECAT_SECRET_KEY` and `APPLE_*` are staged), then the deploy and
-   `/health/ready`, then on-device QA. Optional, unset on Fly: `EMAIL_FROM`,
-   `MATHPIX_APP_ID`/`MATHPIX_APP_KEY`, `SHARE_APP_STORE_URL`/`SHARE_PLAY_STORE_URL` and
+   `/health/ready`, then on-device QA. Before it (infrastructure check, 2026-12-07):
+   - **GitHub deploy secrets.** Neither `FLY_API_TOKEN` nor `EXPO_TOKEN` is set, in the
+     repository or in its `Production` environment (GitHub environment names ignore
+     case, so the workflow's `production` is that one), so Actions → Deploy cannot run.
+     Add both there as environment secrets ([Deploying](#deploying)). The break-glass
+     `scripts/deploy-api.sh` refuses a checkout with untracked files, so run it from a
+     clean clone of `main`.
+   - **`EMAIL_FROM` while `RESEND_API_KEY` is staged.** Unset, the sender is the code's
+     default `noreply@recall.app`, a domain that is not ours: Resend refuses it, and each
+     welcome and receipt email retries and then lands in the jobs DLQ. Set `EMAIL_FROM` to
+     an address on a domain verified in Resend (§8), or `EMAIL_ENABLED=false` until
+     `getraylem.com` is verified.
+   - **`PUBLIC_SHARE_BASE_URL` is staged.** Every shared link names that host, so it must
+     serve the API's `/s/*` and `/.well-known/*` from the first day. Until
+     `getraylem.com` is registered and proxied (item 5), set it to
+     `https://recall-learn-api.fly.dev` ([Shared links](#shared-links-modulessharing)),
+     and give the store builds the same host in `EXPO_PUBLIC_SHARE_HOST`
+     (`recall-learn-api.fly.dev`): the app opens only links on the host its build names,
+     so with `getraylem.com` there a fly.dev link always opens in the browser. Moving to
+     `getraylem.com` later is a new store build, and links already shared on the old
+     host then open in the browser.
+
+   Optional, unset on Fly: `MATHPIX_APP_ID`/`MATHPIX_APP_KEY` (without them a maths photo
+   is read by the vision model), `SHARE_APP_STORE_URL`/`SHARE_PLAY_STORE_URL` and
    `ANDROID_CERT_SHA256` (without it `/.well-known/assetlinks.json` is not served).
 10. **Optional:** to show a company name in the stores instead of a personal one,
     convert to an Organization. That needs a legal entity and a D-U-N-S number,

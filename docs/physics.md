@@ -639,8 +639,9 @@ The binder reads these laws, beside the extractors' own:
   variable.
 - **Scene labels** are formatted from the true values. Re-rounding a label that a solver had
   already rounded put 59.0 N on the picture beside a 59.1 N answer.
-- **Scene coordinates** retain their floating-point precision instead of rounding to fixed
-  SI decimal places. Micrometre orbits keep their shape. Vertical launches receive padded
+- **Scene coordinates** are written to six significant figures (`physics/scene_numbers.py`),
+  never to fixed SI decimal places, so micrometre orbits keep their shape and a path's numbers
+  stay short. Vertical launches receive padded
   horizontal bounds, and static scene bounds include vector anchors and endpoints in all
   quadrants. Height diagrams place the body above the ground by the stated height.
 

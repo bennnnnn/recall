@@ -1,8 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, type TextInputInstance } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/contexts/AuthContext";
+import { emailSignInOffered } from "@/features/auth/api";
+import { onReconnect } from "@/lib/network/reconnectRefresh";
 import { AgreeLine } from "@/features/auth/components/AgreeLine";
 import { SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
 import { Space } from "@/lib/theme/space";
@@ -18,10 +20,48 @@ type Props = {
   onClose: () => void;
 };
 
-/** The store reviewers' way in on the login screen: a quiet link, not a third button. */
+/** How long the login screen waits to ask again when the API gave no answer. */
+export const EMAIL_SIGN_IN_RETRY_MS = 30_000;
+
+/** Whether the server has the store-review sign-in on: asked as the login screen opens, and
+ * again after a reconnect or, with no answer, every `EMAIL_SIGN_IN_RETRY_MS`. False until a yes. */
+function useEmailSignInOffered(): boolean {
+  const [offered, setOffered] = useState(false);
+  useEffect(() => {
+    let live = true;
+    let asking = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => {
+      // One ask at a time: a reconnect during a stalled one adds no second ask or timer.
+      if (asking) return;
+      asking = true;
+      clearTimeout(retry);
+      void emailSignInOffered().then((answer) => {
+        asking = false;
+        if (!live) return;
+        if (answer === null) retry = setTimeout(ask, EMAIL_SIGN_IN_RETRY_MS);
+        else setOffered(answer);
+      });
+    };
+    ask();
+    const stopReconnect = onReconnect(ask);
+    return () => {
+      live = false;
+      clearTimeout(retry);
+      stopReconnect();
+    };
+  }, []);
+  return offered;
+}
+
+/** The store reviewers' way in on the login screen: a quiet link, not a third button, shown
+ * only while the server has the review sign-in on (on for a store review, off after), so no
+ * one else sees a form that would refuse them. */
 export function EmailSignInLink({ disabled }: { disabled: boolean }) {
   const { t } = useTranslation();
+  const offered = useEmailSignInOffered();
   const [open, setOpen] = useState(false);
+  if (!offered) return null;
   return (
     <>
       <Button

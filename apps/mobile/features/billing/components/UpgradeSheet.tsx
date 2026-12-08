@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useWindowInsets } from "@/ui/hooks/useWindowInsets";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
@@ -15,7 +15,7 @@ import {
 } from "@/features/billing/components/PlanPicker";
 import { heroHeight, PlansHero } from "@/features/billing/components/PlansHero";
 import {
-  perMonthLine,
+  perWeekLine,
   planBenefits,
   priceWithPeriod,
   startTrialText,
@@ -35,9 +35,11 @@ import { useSubscriptionActions } from "@/features/billing/hooks/useSubscription
 import { BILLING_PERIODS, type BillingPeriod, type PlanPackage } from "@/features/billing/model/purchases";
 import { heldPurchase, subscribeHeldPurchase } from "@/features/billing/model/heldPurchase";
 import { DEV_PREVIEW_OFFER } from "@/features/billing/model/devPreviewOffer";
+import { deviceLocaleTag } from "@/lib/i18n/deviceLanguage";
 import { trialAllowsReminder } from "@/features/billing/model/trialReminder";
 import { BrandAccent } from "@/lib/theme/accentRuntime";
 import { type PaidPlanId, planNameKey, planOf, upgradeTargets } from "@/lib/plan";
+import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
@@ -81,7 +83,7 @@ const SHORT_SCREEN = 800;
 const PLAN_MARK = "\u2063";
 
 function PlansPage({ visible, onClose, source = "other" }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const { height } = useWindowDimensions();
@@ -97,18 +99,17 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   // A purchase the store holds for approval: said so, and not offered a second time.
   const pending = useSyncExternalStore(subscribeHeldPurchase, heldPurchase);
   const canRemind = useCanRemindTrialEnd(visible);
-  const { busy, error, setError, subscribe, restore } = usePlanPurchase({ token, pending, canRemind, syncSubscription, onClose, t });
+  const { busy, error, setError, subscribe, restore } = usePlanPurchase({ token, user, pending, canRemind, syncSubscription, onClose, t });
   const { periods, period, setPicked } = usePeriodChoice(packages);
   const { scroll, benefitsOpen, toggleBenefits } = useBenefitsOpen();
   usePaywallViewed(visible, source, setError);
 
-  // An offer the user did not ask for says Free is a choice, and keeping it is one tap.
-  const welcome = (source === "welcome" || source === "nudge") && current === "free";
   const pkg = packages[period];
   const trial = pkg?.trial;
   const shown = plan ?? (current === "free" ? null : current);
   const rows = timelineRows(pkg?.priceString, period, trial, new Date(), t);
-  const perMonth = perMonthLine(pkg, t);
+  const saving = yearlySaving(packages);
+  const perWeek = perWeekLine(pkg, deviceLocaleTag() ?? i18n?.language ?? "en", t);
   const trialPrice = trialPriceLine(pkg, t);
   const note = (text: string) => (
     <Text style={s.note} maxFontSizeMultiplier={PLANS_FONT_SCALE}>
@@ -128,7 +129,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
           {current !== "free" ? note(t("upgrade.current_plan", { plan: t(planNameKey(current)) })) : null}
           <PlansHero height={heroHeight(height)} />
           {plan && periods.length > 1 ? (
-            <PeriodSwitch periods={periods} period={period} saving={yearlySaving(packages)} onPick={busy == null ? setPicked : undefined} t={t} />
+            <PeriodSwitch periods={periods} period={period} saving={saving} onPick={busy == null ? setPicked : undefined} t={t} />
           ) : null}
           {shown ? (
             <PlanCard title={t("upgrade.plan_title", { plan: t(planNameKey(shown)) })} features={planBenefits(t)} />
@@ -139,7 +140,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
             </Text>
           ) : null}
           {plan && rows ? <PlanTimeline rows={rows} quiet={trialPrice != null} /> : null}
-          {plan && perMonth ? note(perMonth) : null}
+          {plan && perWeek ? <WeeklyPrice text={perWeek} saving={period === "yearly" ? saving : null} t={t} styles={s} /> : null}
           {plan && trial && canRemind && trialAllowsReminder(trial) ? note(t("upgrade.trial_reminder")) : null}
           {/* The button is part of the page, under what it costs: nothing scrolls beneath it. */}
           <PlansFooter
@@ -174,7 +175,6 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
             styles={s}
           />
           {plan ? <StoreNotes unavailable={purchasesReady && offer.unavailable && !loadingOffer} purchasesReady={purchasesReady} onRetry={retry} t={t} styles={s} /> : null}
-          {welcome ? <ContinueFree onPress={onClose} disabled={busy != null} t={t} styles={s} /> : null}
         </ScrollView>
       </View>
     </FullScreenModal>
@@ -186,22 +186,32 @@ function benefitsLabel(plan: PaidPlanId, t: Translate): string {
   return t("upgrade.see_all_benefits", { plan: t(planNameKey(plan)) });
 }
 
-/** An offer the user did not ask for keeps Free one tap away. */
-function ContinueFree({
-  onPress,
-  disabled,
+/** "$1.54 / week", and on the year its saving in green: under every price billed (the trial's
+ * line and the dates' rows, with a trial or without) and smaller than them (App Review 3.1.2). */
+function WeeklyPrice({
+  text,
+  saving,
   t,
   styles: s,
 }: {
-  onPress: () => void;
-  disabled: boolean;
+  text: string;
+  saving: number | null;
   t: Translate;
   styles: ReturnType<typeof makeStyles>;
 }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={s.freeLink} accessibilityRole="button" testID="upgrade-continue-free">
-      <Text style={s.freeLinkText}>{t("upgrade.continue_free")}</Text>
-    </Pressable>
+    <View style={s.weekly} testID="upgrade-weekly">
+      <Text style={s.weeklyText} maxFontSizeMultiplier={PLANS_FONT_SCALE}>
+        {text}
+      </Text>
+      {saving ? (
+        <View style={s.saveChip}>
+          <Text style={s.saveText} maxFontSizeMultiplier={PLANS_FONT_SCALE} testID="upgrade-saving">
+            {t("upgrade.save_percent", { percent: saving })}
+          </Text>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -469,8 +479,15 @@ const makeStyles = (theme: Theme) =>
     headlinePlan: { color: theme.primary },
     headlineCompact: { ...Type.display },
     footer: { gap: Space.xs },
-    freeLink: { alignSelf: "center", paddingVertical: Space.xs, paddingHorizontal: Space.md },
-    freeLinkText: { ...Type.body, ...Weight.semibold, color: theme.textSecondary },
+    weekly: { flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: Space.xs },
+    weeklyText: { ...Type.secondary, ...Weight.semibold, color: theme.textSecondary },
+    saveChip: {
+      borderRadius: Radius.full,
+      backgroundColor: theme.isDark ? withAlpha(theme.success, 0.24) : theme.successLight,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xxs,
+    },
+    saveText: { ...Type.caption, ...Weight.bold, color: theme.success },
     error: { ...Type.secondary, color: theme.danger, textAlign: "center" },
     note: { ...Type.secondary, color: theme.textSecondary, textAlign: "center" },
     trialPrice: { ...Type.title, ...Weight.bold, color: theme.text, textAlign: "center" },

@@ -22,7 +22,6 @@ import {
 } from "@/lib/markdown/streamBlockScan";
 import { pieceRefs, tiedSpan, type PieceRefs } from "@/lib/markdown/streamReferences";
 
-export type { OpenList } from "@/lib/markdown/streamListCuts";
 export { MIN_SETTLED_CHUNK_CHARS };
 
 export type StreamBlocksState = {

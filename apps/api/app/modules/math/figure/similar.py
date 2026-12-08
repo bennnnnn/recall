@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 
 from app.modules.math.figure import triangles
+from app.modules.math.figure.circle_frame import corner_of
 from app.modules.math.figure.drawing import Drawing, Point, angle_label, length_label
 from app.modules.math.figure.request import ANGLE_WHATS, FigureRequest, Measure
 from app.modules.math.schemas.figure import FigureSpec
@@ -31,10 +32,6 @@ _MAX_OBJECTS = 3
 
 def _close(a: float, b: float) -> bool:
     return abs(a - b) <= _TOLERANCE * max(1.0, abs(b))
-
-
-def _vertex(name: str) -> str:
-    return name[1] if len(name) == 3 else name[:1]
 
 
 def _scale(request: FigureRequest, first: str, second: str) -> float | None:
@@ -65,7 +62,7 @@ def _first_triangle(request: FigureRequest, first: str, second: str, k: float) -
     for m in request.measures:
         name = m.name.strip()
         if m.what in ANGLE_WHATS:
-            letter = _vertex(name)
+            letter = corner_of(name)
             vertex = pairing.get(letter, letter)
             angle = Measure(what="angle", name=vertex, value=m.value)
             measures.setdefault(f"angle {vertex}", angle)
@@ -115,7 +112,7 @@ def _label(drawing: Drawing, request: FigureRequest) -> None:
     for m in request.measures:
         name = m.name.strip()
         if m.what in ANGLE_WHATS:
-            letter = _vertex(name)
+            letter = corner_of(name)
             ends = [s.b if s.a == letter else s.a for s in drawing.segments if letter in {s.a, s.b}]
             drawing.angle(letter, ends[0], ends[1], angle_label(m.value))
         else:

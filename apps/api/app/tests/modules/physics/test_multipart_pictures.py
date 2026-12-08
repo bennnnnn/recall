@@ -207,7 +207,8 @@ def test_the_incline_s_motion_graphs_are_the_server_s() -> None:
     assert [g["title"] for g in (s, v, a)] == ["s–t", "v–t", "a–t"]
     assert _last(s) == pytest.approx([5.0, 40.0732], abs=1e-3)
     assert _last(v) == pytest.approx([5.0, 16.0293], abs=1e-3)
-    assert all(point[1] == pytest.approx(3.205858, abs=1e-6) for point in a["points"])
+    # A picture's numbers are six significant figures (``scene_fence``).
+    assert all(point[1] == pytest.approx(3.205858, rel=1e-5) for point in a["points"])
     assert s["points"][0] == [0.0, 0.0] and s["x_label"] == "t (s)" and s["y_label"] == "s (m)"
 
 
@@ -223,9 +224,10 @@ def test_the_atwood_machine_s_two_masses_each_get_their_graphs() -> None:
         "a–t (3 kg)",
     ]
     s1, s2, v1, v2, a1, a2 = (_last(g)[1] for g in graphs)
-    assert (s1, s2) == (pytest.approx(-11.03625), pytest.approx(11.03625))
-    assert (v1, v2) == (pytest.approx(-7.3575), pytest.approx(7.3575))
-    assert (a1, a2) == (pytest.approx(-2.4525), pytest.approx(2.4525))
+    # A picture's numbers are six significant figures (``scene_fence``).
+    assert (s1, s2) == (pytest.approx(-11.03625, rel=1e-5), pytest.approx(11.03625, rel=1e-5))
+    assert (v1, v2) == (pytest.approx(-7.3575, rel=1e-5), pytest.approx(7.3575, rel=1e-5))
+    assert (a1, a2) == (pytest.approx(-2.4525, rel=1e-5), pytest.approx(2.4525, rel=1e-5))
 
 
 def test_the_atwood_scene_and_forces_of_a_long_question_draw() -> None:

@@ -211,7 +211,7 @@ export function useSettingSave() {
       const failed = () => {
         // A save from an account signed out since says nothing to the next one.
         if (savedFor && savedFor === currentAccount.current) {
-          reportRecoverableError(feedback, t("common.error"));
+          reportRecoverableError(feedback, t("settings.proposal_failed"));
         }
       };
       updateUser(patch).catch(failed);

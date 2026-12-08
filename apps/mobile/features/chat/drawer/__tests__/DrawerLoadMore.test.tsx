@@ -70,7 +70,7 @@ it("offers Retry after a failed archived page, and Retry reads it again", async 
   const more = jest.fn();
   const view = await list({ onLoadMoreArchived: more, archivedPaging: "failed" });
 
-  expect(view.getByText("common.error")).toBeTruthy();
+  expect(view.getByText("common.load_more_failed")).toBeTruthy();
   expect(view.queryByRole("button", { name: "drawer.archived_show_more" })).toBeNull();
   await fireEvent.press(view.getByRole("button", { name: "common.retry" }));
   expect(more).toHaveBeenCalledTimes(1);
@@ -102,7 +102,7 @@ describe("the dated chats' end while a page of them remains", () => {
     const view = await list({ groups: archivedAll, onLoadOlderChats: older, olderPaging: "failed" });
 
     expect(view.queryByText("drawer.no_conversations")).toBeNull();
-    expect(view.getByText("common.error")).toBeTruthy();
+    expect(view.getByText("common.load_more_failed")).toBeTruthy();
     // Archived waits for the dated pages, so the Retry is the list's end.
     expect(view.queryByText("Archived one")).toBeNull();
     expect(older).not.toHaveBeenCalled();

@@ -12,7 +12,9 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ token: "tok", refreshUser: mockRefreshUser, ...mockAuth }),
 }));
 jest.mock("@/features/billing/model/purchases", () => ({ configurePurchases: jest.fn(async () => undefined) }));
-jest.mock("@/lib/api", () => ({ api: { syncSubscription: jest.fn() } }));
+jest.mock("@/lib/api", () => ({ api: { syncSubscription: jest.fn(), devUpgradePro: jest.fn() } }));
+const mockWelcome = jest.fn();
+jest.mock("@/features/billing/model/proWelcome", () => ({ welcomeToPro: (...args: unknown[]) => mockWelcome(...args) }));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -46,3 +48,15 @@ it("says the plan the server holds after a sync, so the plans page closes only o
   await expect(result.current.syncSubscription()).resolves.toBeNull();
 });
 
+
+it("welcomes a Free account the development switch turns Pro, and no account already on it", async () => {
+  mockAuth = { profileValidated: true, user: { id: "user-1", plan: "free" } as { id: string } };
+  const free = await renderHook(() => useSubscriptionActions());
+  await expect(free.result.current.devUpgrade("pro")).resolves.toBe(true);
+  expect(mockWelcome).toHaveBeenCalledWith("user-1");
+  mockWelcome.mockClear();
+  mockAuth = { profileValidated: true, user: { id: "user-1", plan: "pro" } as { id: string } };
+  const pro = await renderHook(() => useSubscriptionActions());
+  await pro.result.current.devUpgrade("pro");
+  expect(mockWelcome).not.toHaveBeenCalled();
+});

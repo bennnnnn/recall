@@ -426,9 +426,48 @@ describe("useChatActions thumbs", () => {
   it("does not fill the thumb of a reply the server has not saved, and says so", async () => {
     thread = [reply("streamed-1")];
     await act(async () => { render(<ThumbsProbe />); });
-    await act(async () => { actions.handleFeedback("streamed-1", "up"); });
+    let sent = true;
+    await act(async () => { sent = actions.handleFeedback("streamed-1", "up"); });
+    expect(sent).toBe(false);
     expect(thread[0]?.feedback ?? null).toBeNull();
     expect(api.setMessageFeedback).not.toHaveBeenCalled();
     expect(mockFeedbackError).toHaveBeenCalledWith("chat.feedback_failed");
+  });
+
+  // A reason's Submit is a second tap: when both fail, the thumb goes back to what the server
+  // last held (nothing), not to the first tap's unsaved down.
+  it.each([
+    ["both fail", false, null],
+    ["the first saves", true, "down"],
+  ] as const)("takes a failed reason back to the last saved rating (%s)", async (_case, firstSaves, shown) => {
+    thread = [reply(REPLY_ID)];
+    let settleFirst!: (ok: boolean) => void;
+    let failSecond!: (error: Error) => void;
+    (api.setMessageFeedback as jest.Mock)
+      .mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          settleFirst = (ok) => (ok ? resolve(reply(REPLY_ID)) : reject(new Error("timeout")));
+        }),
+      )
+      .mockReturnValueOnce(new Promise((_resolve, reject) => { failSecond = reject; }));
+    await act(async () => { render(<ThumbsProbe />); });
+    await act(async () => { actions.handleFeedback(REPLY_ID, "down"); });
+    await act(async () => { actions.handleFeedback(REPLY_ID, "down", "too_long"); });
+    await act(async () => { settleFirst(firstSaves); });
+    await act(async () => { failSecond(new Error("timeout")); });
+    expect(thread[0]?.feedback ?? null).toBe(shown);
+    expect(mockFeedbackError).toHaveBeenCalledWith("chat.feedback_failed");
+  });
+
+  // The reasons sheet's Submit: the thumbs down again, with its reason, in one request.
+  it("sends a thumbs down's reason with it and says it was sent", async () => {
+    thread = [reply(REPLY_ID)];
+    (api.setMessageFeedback as jest.Mock).mockResolvedValue(reply(REPLY_ID));
+    await act(async () => { render(<ThumbsProbe />); });
+    let sent = false;
+    await act(async () => { sent = actions.handleFeedback(REPLY_ID, "down", "unclear"); });
+    expect(sent).toBe(true);
+    expect(api.setMessageFeedback).toHaveBeenLastCalledWith("tok", "chat-1", REPLY_ID, "down", "unclear");
+    expect(thread[0]?.feedback).toBe("down");
   });
 });

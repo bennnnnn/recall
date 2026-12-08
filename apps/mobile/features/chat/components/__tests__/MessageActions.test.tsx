@@ -1,0 +1,168 @@
+import { act, fireEvent, render } from "@testing-library/react-native";
+import * as Clipboard from "expo-clipboard";
+import { Dimensions } from "react-native";
+
+import { AssistantActions, UserActions } from "@/features/chat/components/MessageActions";
+import type { RateReply } from "@/features/chat/model/replyFeedback";
+import type { Theme } from "@/lib/theme/colors";
+
+jest.mock("@/ui/icons/Icon", () => {
+  const { Text: MockText } = jest.requireActual("react-native") as typeof import("react-native");
+  return { Icon: ({ name }: { name: string }) => <MockText testID={`icon-${name}`}>{name}</MockText> };
+});
+jest.mock("@/contexts/AuthContext", () => ({
+  useAuthUserReader: () => () => null,
+  useAuthToken: () => "token",
+}));
+jest.mock("@/contexts/profileReread", () => ({
+  PLANS_PROFILE_STALE_MS: 0,
+  useRereadProfile: () => jest.fn(),
+}));
+const mockToast = { success: jest.fn(), error: jest.fn(), info: jest.fn() };
+jest.mock("@/contexts/actionFeedbackCore", () => ({
+  useActionFeedbackOptional: () => mockToast,
+}));
+jest.mock("@/lib/haptics", () => ({
+  notifySuccess: jest.fn(),
+  notifyWarning: jest.fn(),
+  selection: jest.fn(),
+  tap: jest.fn(),
+}));
+jest.mock("@/features/speech/model/pronunciation", () => ({
+  readAloudIsCut: () => false,
+  readReplyAloud: jest.fn(async () => ({ ok: true })),
+  stopReadingAloud: jest.fn(),
+}));
+
+const theme = {
+  primary: "#36f",
+  textSecondary: "#666",
+  danger: "#f00",
+  success: "#0a0",
+} as Theme;
+
+const REPLY = "0193a4c2-7b1e-7cc0-8a55-2f0d6c1e9b10";
+const hidden = { includeHiddenElements: true };
+
+function reply(feedback: "up" | "down" | null, onFeedback: RateReply) {
+  return render(
+    <AssistantActions
+      messageId={REPLY}
+      markdown="The answer is 4."
+      feedback={feedback}
+      onFeedback={onFeedback}
+      theme={theme}
+    />,
+  );
+}
+
+/** A small and a large phone: the sheet's rows and its Submit render on both. */
+const WIDTHS = [320, 440];
+
+beforeEach(() => jest.clearAllMocks());
+afterEach(() => jest.restoreAllMocks());
+
+describe("copying a message", () => {
+  it.each([
+    ["a reply", () => reply(null, jest.fn(() => true))],
+    ["a sent message", () => render(<UserActions content="What is 2 + 2?" theme={theme} />)],
+  ])("says Copied after copying %s, with no second haptic", async (_name, show) => {
+    const view = await show();
+    await fireEvent.press(view.getByLabelText("common.copy"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(Clipboard.setStringAsync).toHaveBeenCalled();
+    expect(mockToast.success).toHaveBeenCalledWith("common.copied", { haptic: false });
+  });
+});
+
+describe("rating a reply", () => {
+  it("thanks a thumbs up, and says nothing when it is cleared", async () => {
+    const rate = jest.fn(() => true);
+    const view = await reply(null, rate);
+    await fireEvent.press(view.getByLabelText("chat.thumbs_up_a11y"));
+    expect(rate).toHaveBeenCalledWith(REPLY, "up");
+    expect(mockToast.success).toHaveBeenCalledWith("chat.feedback_thanks", { haptic: false });
+
+    mockToast.success.mockClear();
+    await view.rerender(
+      <AssistantActions messageId={REPLY} markdown="x" feedback="up" onFeedback={rate} theme={theme} />,
+    );
+    await fireEvent.press(view.getByLabelText("chat.thumbs_up_a11y"));
+    expect(rate).toHaveBeenLastCalledWith(REPLY, null);
+    expect(mockToast.success).not.toHaveBeenCalled();
+  });
+
+  it("thanks nobody and opens no sheet when the rating could not be sent", async () => {
+    const view = await reply(null, jest.fn(() => false));
+    await fireEvent.press(view.getByLabelText("chat.thumbs_up_a11y"));
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(view.queryByText("chat.feedback_reason_title", hidden)).toBeNull();
+  });
+
+  it.each(WIDTHS)("saves a thumbs down at once, then asks why (%ipt wide)", async (width) => {
+    jest.spyOn(Dimensions, "get").mockReturnValue({ width, height: 800, scale: 3, fontScale: 1 });
+    const rate = jest.fn(() => true);
+    const view = await reply(null, rate);
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    expect(rate).toHaveBeenCalledWith(REPLY, "down");
+    expect(mockToast.success).not.toHaveBeenCalled();
+    expect(view.getByText("chat.feedback_reason_title")).toBeTruthy();
+
+    const rows = view.getAllByRole("radio");
+    expect(rows.map((row) => row.props.accessibilityState.checked)).toEqual([
+      false, false, false, false, false, false,
+    ]);
+    // Each reason wraps on a small phone rather than being cut.
+    for (const reason of ["wrong", "no_answer", "too_long", "unclear", "unsafe", "other"]) {
+      expect(view.getByText(`chat.feedback_reasons.${reason}`).props.numberOfLines).toBeUndefined();
+    }
+    const submit = view.getByTestId("feedback-reason-submit");
+    expect(submit.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(submit);
+    expect(rate).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(view.getByTestId("feedback-reason-too_long"));
+    expect(view.getByTestId("feedback-reason-too_long").props.accessibilityState).toMatchObject({
+      checked: true,
+    });
+    await fireEvent.press(view.getByTestId("feedback-reason-submit"));
+    expect(rate).toHaveBeenLastCalledWith(REPLY, "down", "too_long");
+    expect(mockToast.success).toHaveBeenCalledWith("chat.feedback_thanks");
+    expect(view.queryByText("chat.feedback_reason_title")).toBeNull();
+  });
+
+  it("keeps the thumbs down, with no reason and no thanks, when the sheet is closed", async () => {
+    const rate = jest.fn(() => true);
+    const view = await reply(null, rate);
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    await fireEvent.press(view.getByTestId("app-sheet-backdrop"));
+    expect(view.queryByText("chat.feedback_reason_title")).toBeNull();
+    expect(rate).toHaveBeenCalledTimes(1);
+    expect(rate).toHaveBeenCalledWith(REPLY, "down");
+    expect(mockToast.success).not.toHaveBeenCalled();
+  });
+
+  it("clears a thumbs down, reason and all, without asking again", async () => {
+    const rate = jest.fn(() => true);
+    const view = await reply("down", rate);
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    expect(rate).toHaveBeenCalledWith(REPLY, null);
+    expect(view.queryByText("chat.feedback_reason_title", hidden)).toBeNull();
+    expect(mockToast.success).not.toHaveBeenCalled();
+  });
+
+  it("starts with nothing picked each time the sheet opens", async () => {
+    const rate = jest.fn(() => true);
+    const view = await reply(null, rate);
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    await fireEvent.press(view.getByTestId("feedback-reason-other"));
+    await fireEvent.press(view.getByTestId("app-sheet-backdrop"));
+    await fireEvent.press(view.getByLabelText("chat.thumbs_down_a11y"));
+    expect(view.getByTestId("feedback-reason-other").props.accessibilityState).toMatchObject({
+      checked: false,
+    });
+  });
+});

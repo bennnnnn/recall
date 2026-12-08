@@ -55,7 +55,7 @@ function Landing() {
       await Promise.all([completeOnboarding(), offerPlansAfterSignIn()]);
       router.replace("/login");
     } catch {
-      reportRecoverableError(feedback, t("common.error"));
+      reportRecoverableError(feedback, t("onboarding.finish_failed"));
     } finally {
       finishingRef.current = false;
       setFinishing(false);

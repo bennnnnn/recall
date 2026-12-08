@@ -1,5 +1,6 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 
+import { registerConnectionCheck } from "@/lib/network/connectionLine";
 import { useNetworkStatus } from "@/lib/network/useNetworkStatus";
 import type { ConnectivityStatus } from "@/lib/network/probe";
 
@@ -16,6 +17,8 @@ const NetworkContext = createContext<NetworkContextValue | null>(null);
 
 export function NetworkProvider({ children }: { children: ReactNode }) {
   const value = useNetworkStatus();
+  // A failure said outside a hook (`sayUnlessOffline`) checks the connection with this one.
+  useEffect(() => registerConnectionCheck(value.check), [value.check]);
   return <NetworkContext.Provider value={value}>{children}</NetworkContext.Provider>;
 }
 

@@ -69,7 +69,6 @@ GALLERY_QUERY_MAX_CHARS = 80
 @router.get("", response_model=Page[AttachmentListItemOut])
 async def list_attachments(
     category: str | None = Query(default=None, pattern="^(images|files)$"),
-    source: str | None = Query(default=None, pattern="^(upload|generated)$"),
     q: str | None = Query(default=None),
     limit: int = Query(default=30, ge=1, le=100),
     cursor: str | None = Query(default=None, max_length=200),
@@ -92,7 +91,6 @@ async def list_attachments(
         settings,
         user,
         category=category,
-        source=source,
         q=query,
         limit=limit,
         cursor=cursor,

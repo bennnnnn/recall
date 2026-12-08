@@ -1,4 +1,4 @@
-import { loginWithApple, loginWithDev, loginWithEmail, loginWithGoogle } from "@/features/auth/api";
+import { emailSignInOffered, loginWithApple, loginWithDev, loginWithEmail, loginWithGoogle } from "@/features/auth/api";
 import { AccountExistsError, accountExistsProvider } from "@/features/auth/model/accountExists";
 import { SignInRefusedError, signInRefusalKey } from "@/features/auth/model/signInRefusal";
 import { ApiRequestError, fetchWithTimeout } from "@/lib/api/client";
@@ -18,6 +18,11 @@ jest.mock("@/lib/api/client", () => ({
   fetchWithTimeout: jest.fn(),
 }));
 jest.mock("@/lib/auth/deviceSession", () => ({ deviceSessionFields: () => ({}) }));
+const mockReportFailure = jest.fn();
+jest.mock("@/lib/sentry", () => ({
+  ...jest.requireActual("@/lib/sentry"),
+  reportFailure: (...args: unknown[]) => mockReportFailure(...args),
+}));
 
 const ACCOUNT_EXISTS = JSON.stringify({
   detail: {
@@ -58,6 +63,13 @@ describe("login errors", () => {
 
   const refusal = (status: number, code: string, message: string) =>
     reply(status, JSON.stringify({ detail: { code, message } }));
+
+  // A gateway in front of the API answered: no answer from Raylem, as the chat counts it.
+  it.each([502, 503, 504])("turns a gateway's codeless %s into no answer", async (status) => {
+    jest.mocked(fetchWithTimeout).mockResolvedValueOnce(reply(status, "<html>Bad gateway</html>"));
+    const error = await loginWithGoogle("id-token").catch((caught: unknown) => caught);
+    expect(error).toEqual(new SignInRefusedError("login.error_unreachable"));
+  });
 
   it.each([
     ["Google", () => loginWithGoogle("id-token"), refusal(401, "google_token_invalid", "Invalid Google ID token"), "login.error_token_invalid"],
@@ -182,5 +194,28 @@ describe("the agreement a sign-in carries", () => {
     } finally {
       await ensureLocale("en");
     }
+  });
+});
+
+describe("emailSignInOffered", () => {
+  beforeEach(() => mockReportFailure.mockReset());
+
+  it.each([
+    [204, true],
+    [404, false],
+    // No answer: the login screen asks again.
+    [503, null],
+    [429, null],
+  ])("reads %s as %s", async (status, offered) => {
+    jest.mocked(fetchWithTimeout).mockResolvedValueOnce(reply(status, ""));
+    await expect(emailSignInOffered()).resolves.toBe(offered);
+    expect(fetchWithTimeout).toHaveBeenLastCalledWith("https://api.test/auth/email", { method: "GET" });
+  });
+
+  it("asks again after a failure, and hands it to the failure report", async () => {
+    const failure = new Error("boom");
+    jest.mocked(fetchWithTimeout).mockRejectedValueOnce(failure);
+    await expect(emailSignInOffered()).resolves.toBeNull();
+    expect(mockReportFailure).toHaveBeenCalledWith("email_sign_in_offered", failure);
   });
 });

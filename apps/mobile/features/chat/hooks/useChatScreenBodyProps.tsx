@@ -70,7 +70,8 @@ type Params = {
   upgrade: ReturnType<typeof useUpgradeSheet>;
   isPaid: boolean;
   isOffline: boolean;
-  /** Offline, the mic and live talk say why (the composer's notice) instead of starting. */
+  /** Offline, the mic and Live talk buzz and check the connection instead of starting; the
+   * composer's connection line says why (`lib/network/connectionLine.ts`). */
   onOfflineBlocked?: () => void;
   /** The day's limit is reached (any plan by a refusal, Free by its count): Send is off. */
   quotaBlocked?: boolean;

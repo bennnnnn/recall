@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.log_text import log_safe
+from app.core.redis import redis_text
 from app.models.orm import Message, User
 from app.modules import todos as todos_service
 from app.modules.billing import can_use
@@ -137,7 +138,7 @@ async def realtime_session_bound_chat_id(
     raw = await redis.get(_realtime_session_key(user_id, token))
     if raw is None:
         return None
-    text = raw.decode() if isinstance(raw, bytes | bytearray) else str(raw)
+    text = redis_text(raw)
     try:
         return UUID(text)
     except ValueError:

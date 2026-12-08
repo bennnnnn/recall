@@ -78,7 +78,7 @@ function MemoryContent({ isCurrentView }: { isCurrentView: () => boolean }) {
       <View style={s.center}>
         <StateView
           variant="error"
-          title={t("common.error")}
+          title={t("common.load_failed")}
           onRetry={() => { if (isCurrentView()) void load(); }}
           retryLabel={t("common.retry")}
         />

@@ -1,4 +1,5 @@
 import { useAuth } from "@/contexts/AuthContext";
+import { welcomeToPro } from "@/features/billing/model/proWelcome";
 import { configurePurchases } from "@/features/billing/model/purchases";
 import { api } from "@/lib/api";
 import { type PaidPlanId, type PlanId, planOf } from "@/lib/plan";
@@ -15,10 +16,13 @@ export function useSubscriptionActions() {
     return synced ? planOf(synced) : null;
   };
 
+  /** A development build's switch, standing in for the store: the same welcome to Pro. */
   const devUpgrade = async (plan: PaidPlanId) => {
     if (!token) return false;
+    const before = user ? planOf(user) : null;
     try {
       await refreshUser((current) => api.devUpgradePro(current, plan));
+      if (user && before === "free") void welcomeToPro(user.id);
       return true;
     } catch {
       return false;

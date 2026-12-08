@@ -15,9 +15,16 @@ export class SignInRefusedError extends Error {
 
 export const SIGN_IN_GENERIC_KEY = "login.error_generic";
 
+const UNREACHABLE_KEY = "login.error_unreachable";
+
 /** No answer from the API (offline, a dropped connection, past the sign-in deadline). */
 export function signInUnreachable(): SignInRefusedError {
-  return new SignInRefusedError("login.error_unreachable");
+  return new SignInRefusedError(UNREACHABLE_KEY);
+}
+
+/** A sign-in that got no answer: the login screen's connection line may already say why. */
+export function isSignInUnreachable(error: unknown): boolean {
+  return error instanceof SignInRefusedError && error.key === UNREACHABLE_KEY;
 }
 const UNAVAILABLE_KEY = "login.error_unavailable";
 const RATE_LIMITED_KEY = "login.error_rate_limited";

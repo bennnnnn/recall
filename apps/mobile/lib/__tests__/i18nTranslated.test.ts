@@ -61,6 +61,7 @@ const SAME_WORD: Record<Locale, readonly string[]> = {
     "chat.attach_photo",
     "onboarding.demo_news_sources", // 3 sources
     "chat.title_image",
+    "gallery.filter.images",
     "chat.math_converter_cat_amount", // Moles
     "chat.math_converter_cat_angle",
     "chat.math_converter_cat_charge",

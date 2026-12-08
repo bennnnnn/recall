@@ -137,7 +137,7 @@ function MissingPage({ loading, error, load, isCurrentView, s }: {
       {error ? (
         <StateView
           variant="error"
-          title={t("common.error")}
+          title={t("common.load_failed")}
           onRetry={() => { if (isCurrentView()) void load(); }}
           retryLabel={t("common.retry")}
         />

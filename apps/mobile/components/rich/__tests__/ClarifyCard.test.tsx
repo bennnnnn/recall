@@ -150,7 +150,7 @@ describe("ClarifyCard", () => {
 
   it("labels the button Submit when the card names none", async () => {
     const { view, send } = await setup({ content: INTEGRALS });
-    await fireEvent.press(view.getByText("clarify.submit"));
+    await fireEvent.press(view.getByText("common.submit"));
     expect(send).toHaveBeenCalledWith("Studied it before: No, never.");
   });
 

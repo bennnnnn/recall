@@ -15,6 +15,8 @@ jest.mock("@/lib/haptics", () => ({
 }));
 
 describe("GalleryLibraryHeader", () => {
+  beforeEach(() => jest.clearAllMocks());
+
   it("puts the layout toggle next to the Files tab", async () => {
     const onToggleLayout = jest.fn();
     const { getByTestId, getByLabelText } = await render(
@@ -32,6 +34,28 @@ describe("GalleryLibraryHeader", () => {
     expect(getByTestId("gallery-layout-toggle")).toBeTruthy();
     await fireEvent.press(getByTestId("gallery-layout-toggle"));
     expect(onToggleLayout).toHaveBeenCalled();
+  });
+
+  it("offers All, Images and Files, in that order", async () => {
+    const onFilterChange = jest.fn();
+    const { getAllByRole, getByLabelText } = await render(
+      <GalleryLibraryHeader
+        filter="images"
+        searchQuery=""
+        layout="grid"
+        onSearchChange={jest.fn()}
+        onFilterChange={onFilterChange}
+        onToggleLayout={jest.fn()}
+      />,
+    );
+    expect(getAllByRole("radio").map((chip) => chip.props.accessibilityLabel)).toEqual([
+      "gallery.filter.all",
+      "gallery.filter.images",
+      "gallery.filter.files",
+    ]);
+    expect(getByLabelText("gallery.filter.images").props.accessibilityState).toEqual({ checked: true });
+    await fireEvent.press(getByLabelText("gallery.filter.all"));
+    expect(onFilterChange).toHaveBeenCalledWith("all");
   });
 
   it("ticks once for a filter change, like every other picker", async () => {

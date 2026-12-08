@@ -35,6 +35,7 @@ import {
 } from "@/features/speech/model/liveTalkLogic";
 import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import type { RealtimeVoiceEvent, RealtimeVoiceSession } from "@/features/speech/model/realtimeVoice";
+import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { offerSettings } from "@/ui/overlay/dialogs";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
@@ -334,10 +335,7 @@ export function useLiveTalk({
 
   const open = useCallback(async () => {
     if (!token) return;
-    if (isOffline) {
-      alertForGate("offline");
-      return;
-    }
+    if (isOffline) return; // The composer routes an offline tap to its own check; its line says why.
     const gen = sessionGenRef.current + 1;
     sessionGenRef.current = gen;
     // The face shows on the tap, connecting; the checks and the connect run behind it.
@@ -351,14 +349,15 @@ export function useLiveTalk({
     setPhase("thinking");
     setVisible(true);
     /** Leaves the screen, saying why, unless the call was closed meanwhile. */
-    const leave = (gate: LiveTalkGate) => {
+    const leave = (gate: LiveTalkGate, error?: unknown) => {
       if (!liveTalkShouldAttachSession(gen, sessionGenRef.current)) return;
       // A call that never connected has no end chime, as before: a later close stays quiet.
       startCuedRef.current = false;
       visibleRef.current = false;
       setVisible(false);
       setPhase("idle");
-      alertForGate(gate);
+      // Down: the composer's line says it. Up: said, unless another call has started since.
+      sayUnlessOffline(error, () => { if (sessionGenRef.current === gen) alertForGate(gate); });
     };
     try {
       const voice = await loadRealtimeVoice().catch(() => null);
@@ -366,7 +365,7 @@ export function useLiveTalk({
       const next = await api.liveTalkStatus(token);
       if (!liveTalkShouldAttachSession(gen, sessionGenRef.current)) return;
       setStatus(next);
-      const gate = liveTalkGate(next, isOffline);
+      const gate = liveTalkGate(next);
       if (gate !== "ok") return leave(gate);
       const activeChatId = await ensureChatId();
       if (!liveTalkShouldAttachSession(gen, sessionGenRef.current)) return;
@@ -404,7 +403,7 @@ export function useLiveTalk({
       }, limitMs);
       setPhase("recording");
     } catch (error) {
-      leave(liveTalkErrorGate(error));
+      leave(liveTalkErrorGate(error), error);
     }
   }, [token, isOffline, chatId, alertForGate, ensureChatId, handleRealtimeEvent, feedback, t]);
 

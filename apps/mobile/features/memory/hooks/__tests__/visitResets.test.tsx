@@ -36,12 +36,12 @@ it("ends Clear all's busy that finished while the page was away", async () => {
   expect(result.current.busy).toBe(false);
 });
 
-// Each said "Something went wrong": busy, over a limit and Recall down have their own words.
+// Each said "Something went wrong": busy, over a limit and Recall down have their own words; anything else names Clear all.
 it.each([
   [409, { code: "memory_busy", message: "busy" }, "memory.busy"],
   [429, { code: "rate_limited", message: "slow down" }, "memory.limited"],
   [503, { code: "unavailable", message: "down" }, "common.service_unavailable"],
-  [500, { code: "failed", message: "boom" }, "common.error"],
+  [500, { code: "failed", message: "boom" }, "memory.clear_failed"],
 ])("says why Clear all was refused: %i", async (status, detail, key) => {
   (api.clearMemories as jest.Mock).mockRejectedValue(new ApiRequestError(status, JSON.stringify({ detail })));
   const { result } = await renderHook(() => useClearAllMemories(isCurrentView));

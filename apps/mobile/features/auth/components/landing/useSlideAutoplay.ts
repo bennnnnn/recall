@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
-import { AccessibilityInfo, AppState } from "react-native";
+import { useEffect } from "react";
 
-import { onAppStateChange } from "@/lib/foregroundRefresh";
+import { useAppActive } from "@/hooks/useAppActive";
+import { useScreenReader } from "@/hooks/useScreenReader";
 import { useLatestRef } from "@/lib/latestRef";
-import { reportFailure } from "@/lib/sentry";
 import { useReduceMotionSetting } from "@/lib/theme/motion";
 
 /** How long a slide stays before the next turns in: its scene has played by then. */
@@ -40,32 +39,4 @@ export function useSlideAutoplay({ index, count, enabled, held, onTurn }: Option
     const timer = setTimeout(() => turn.current((index + 1) % count), AUTOPLAY_MS);
     return () => clearTimeout(timer);
   }, [plays, index, count, turn]);
-}
-
-/** The OS screen reader (VoiceOver, TalkBack), or `null` until it is known. */
-function useScreenReader(): boolean | null {
-  const [on, setOn] = useState<boolean | null>(null);
-  useEffect(() => {
-    let mounted = true;
-    const update = (enabled: boolean) => {
-      if (mounted) setOn(enabled);
-    };
-    // Unknown stays unknown: a screen reader may be on, so the slides do not move.
-    void AccessibilityInfo.isScreenReaderEnabled().then(update, (error: unknown) => {
-      reportFailure("screen_reader_setting", error);
-    });
-    const sub = AccessibilityInfo.addEventListener("screenReaderChanged", update);
-    return () => {
-      mounted = false;
-      sub.remove();
-    };
-  }, []);
-  return on;
-}
-
-/** The app is in the foreground. */
-function useAppActive(): boolean {
-  const [active, setActive] = useState(AppState.currentState !== "background");
-  useEffect(() => onAppStateChange((state) => setActive(state === "active")), []);
-  return active;
 }

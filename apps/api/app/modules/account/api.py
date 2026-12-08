@@ -138,6 +138,15 @@ async def dev_login(
     return web_session.auth_json_response(request, settings, auth)
 
 
+@router.get("/email", status_code=status.HTTP_204_NO_CONTENT)
+async def email_login_offered(settings: Settings = Depends(get_settings_dep)) -> Response:
+    """204 while the store-review sign-in is on, else 404: the login screen shows its link
+    only then, so no one but a reviewer ever sees a form that would refuse them."""
+    if not review_login.enabled(settings):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post("/email", response_model=AuthResponse)
 async def email_login(
     body: EmailAuthRequest,

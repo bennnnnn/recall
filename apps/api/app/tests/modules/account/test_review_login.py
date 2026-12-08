@@ -110,6 +110,14 @@ def test_the_route_is_not_there_unless_both_settings_are_set(fake_redis, email, 
     assert response.status_code == 404
     assert response.json() == client.post("/auth/no-such-route", json={}).json()
     accounts_read.assert_not_awaited()
+    # The login screen's question is answered the same: no link to a refused form.
+    assert client.get("/auth/email").status_code == 404
+
+
+def test_the_login_screen_is_told_the_sign_in_is_on(review):
+    response = TestClient(review.app).get("/auth/email")
+    assert response.status_code == 204
+    assert response.content == b""
 
 
 def test_the_right_email_and_password_sign_in_to_a_new_free_account(review, fake_redis):

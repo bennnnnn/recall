@@ -6,7 +6,8 @@ import type { Chat } from "@/lib/api";
  * dated chats' end while pages remain.
  */
 export type DrawerChatListItem =
-  | { type: "sectionHeader"; key: ChatListSectionKey; title: string }
+  /** `first`: the list's first group, which the nav's own line already sets off. */
+  | { type: "sectionHeader"; key: ChatListSectionKey; title: string; first: boolean }
   | { type: "row"; key: string; chat: Chat }
   | { type: "archivedMore"; key: "archived-more" }
   | { type: "olderMore"; key: "older-more"; cursor: string };

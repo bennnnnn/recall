@@ -132,7 +132,7 @@ it("preserves visible history and allows retry after a failed refresh", async ()
 });
 
 it.each([
-  ["a server error", Object.assign(new Error("Request failed: 500"), { status: 500 }), ["common.error"]],
+  ["a server error", Object.assign(new Error("Request failed: 500"), { status: 500 }), ["common.refresh_failed"]],
   ["being offline", new TypeError("Network request failed"), []],
 ])("warns about %s only while older chats stay listed", async (_name, failure, warnings) => {
   seedChatListCacheForTest(initial);
@@ -479,8 +479,8 @@ it("keeps the chats shown and warns when an older page fails", async () => {
   await act(async () => { await current.loadOlderChats(); });
   expect(current.allChats.map((row) => row.id)).toEqual(["old"]);
   expect(current.hasOlderChats).toBe(true);
-  expect(mockWarn).toHaveBeenCalledTimes(1);
-
+  // A next page failed, no refresh: the toast says what the row under it says.
+  expect(mockWarn.mock.calls).toEqual([["common.load_more_failed"]]);
 });
 
 describe("the archived section's Show more", () => {

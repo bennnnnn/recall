@@ -2,7 +2,8 @@ import { act, renderHook } from "@testing-library/react-native";
 import { Alert, Platform } from "react-native";
 
 import { AccountExistsError } from "@/features/auth/model/accountExists";
-import { SignInRefusedError } from "@/features/auth/model/signInRefusal";
+import { SignInRefusedError, signInUnreachable } from "@/features/auth/model/signInRefusal";
+import { registerConnectionCheck } from "@/lib/network/connectionLine";
 import { useLoginActions } from "@/features/auth/hooks/useLoginActions";
 import { formatAppleSignInError } from "@/lib/auth/apple";
 import {
@@ -232,4 +233,83 @@ it("preserves the Expo Go Google availability alert", async () => {
     "login.google_unavailable_body",
   );
   expect(mockGoogle).not.toHaveBeenCalled();
+});
+
+// The owner, 2026-12-07: a lost connection is never a popup; the login screen's line says it.
+it.each([
+  ["down", "no_internet", 0],
+  ["up", "online", 1],
+] as const)("with the connection %s (%s), a sign-in that got no answer is said %i time(s)", async (_, found, said) => {
+  const release = registerConnectionCheck(() => Promise.resolve(found));
+  try {
+    mockGoogle.mockRejectedValueOnce(signInUnreachable());
+    const { result } = await renderHook(useLoginActions);
+    await act(async () => {
+      await result.current.handleGoogle();
+      await Promise.resolve();
+    });
+    expect(mockFeedback.error).toHaveBeenCalledTimes(said);
+    if (said) expect(mockFeedback.error).toHaveBeenCalledWith("login.error_unreachable");
+  } finally {
+    release();
+  }
+});
+
+// Google's SDK fails first offline, with its own error ("generic" here): the line says it.
+it.each([
+  ["down", "no_internet", 0],
+  ["up", "online", 1],
+] as const)("with the connection %s (%s), Google's own failure is said %i time(s)", async (_, found, said) => {
+  const release = registerConnectionCheck(() => Promise.resolve(found));
+  try {
+    mockGoogle.mockRejectedValueOnce(new Error("NETWORK_ERROR"));
+    const { result } = await renderHook(useLoginActions);
+    await act(async () => {
+      await result.current.handleGoogle();
+      await Promise.resolve();
+    });
+    expect(mockFeedback.error).toHaveBeenCalledTimes(said);
+  } finally {
+    release();
+  }
+});
+
+// A check still on its way when another sign-in starts: its failure is not said over the new one.
+it("says nothing for an earlier sign-in once another has started", async () => {
+  let answer: (status: "online") => void = () => {};
+  const release = registerConnectionCheck(() => new Promise((resolve) => { answer = resolve; }));
+  try {
+    mockGoogle.mockRejectedValueOnce(signInUnreachable());
+    const pending = deferred();
+    const { result } = await renderHook(useLoginActions);
+    await act(async () => { await result.current.handleGoogle(); });
+    mockGoogle.mockReturnValueOnce(pending.promise);
+    let second!: Promise<void>;
+    await act(async () => { second = result.current.handleGoogle(); await Promise.resolve(); });
+    await act(async () => { answer("online"); await Promise.resolve(); });
+    expect(mockFeedback.error).not.toHaveBeenCalled();
+    await act(async () => { pending.resolve(); await second; });
+  } finally {
+    release();
+  }
+});
+
+// A refusal, or a phone that cannot sign in this way, is said at once, the connection down or not.
+it.each([
+  ["an account that exists", () => new AccountExistsError("apple"), "login.error_account_exists_apple"],
+  ["a refusal", () => new SignInRefusedError("login.error_rate_limited"), "login.error_rate_limited"],
+  ["no Play services", () => new Error("play services"), "login.error_play_services"],
+])("says %s at once, even with the connection down", async (_label, failure, key) => {
+  const check = jest.fn(() => new Promise<"no_internet">(() => {}));
+  const release = registerConnectionCheck(check);
+  try {
+    jest.mocked(formatGoogleSignInError).mockReturnValue("play_services_missing");
+    mockGoogle.mockRejectedValueOnce(failure());
+    const { result } = await renderHook(useLoginActions);
+    await act(async () => { await result.current.handleGoogle(); });
+    expect(mockFeedback.error).toHaveBeenCalledWith(key);
+    expect(check).not.toHaveBeenCalled();
+  } finally {
+    release();
+  }
 });

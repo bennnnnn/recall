@@ -153,6 +153,10 @@ const IN_FLIGHT = [
   // Android's purchase waiting at the store, "account|plan|since": loaded only for the account
   // named in it, and kept through a sign-out so that account cannot buy twice (heldPurchase.ts).
   "features/billing/model/heldPurchase.ts#heldFile",
+  // The welcome to Pro due, and the accounts welcomed this session: each names its account, and
+  // the sheet shows only to the account signed in.
+  "features/billing/model/proWelcome.ts#due",
+  "features/billing/model/proWelcome.ts#started",
   "features/speech/model/pronunciation.ts#backgroundStop",
   "features/speech/model/pronunciation.ts#cloudPlaybackFinish",
   "features/speech/model/pronunciation.ts#cloudPlayerCleanup",
@@ -307,6 +311,8 @@ const NO_ACCOUNT_DATA = [
   "lib/webViewMountQueue.ts#nextTicketId",
   "lib/datetime/zoneReport.ts#inFlight",
   "ui/overlay/dialogs.ts#host",
+  // The mounted NetworkProvider's connection check: the phone's connection, not an account's.
+  "lib/network/connectionLine.ts#check",
 ];
 
 function productionFiles(): string[] {

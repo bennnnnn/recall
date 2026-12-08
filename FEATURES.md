@@ -19,7 +19,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Account creation** — automatic on first Google sign-in (no separate sign-up flow).
 - ✅ **Dev login** — "Continue as Dev User" for Expo Go / local development (gated by
   `DEV_AUTH_ENABLED`, blocked in production).
-- ✅ **Store-review sign-in** — a quiet "Sign in with email" link under the sign-in buttons
+- ✅ **Store-review sign-in** — a quiet "Sign in with email" link under the sign-in buttons,
+  shown only while the sign-in is on (`GET /auth/email` answers 204; asked as the login screen
+  opens, again after a reconnect or every 30 s with no answer),
   opens an email and password form that signs in exactly one account, the one App Review and
   Play review use (`POST /auth/email`, `modules/account/review_login.py`; off and 404 unless
   `REVIEW_LOGIN_EMAIL` and `REVIEW_LOGIN_PASSWORD_HASH` are set; docs/PRODUCTION.md). No
@@ -76,7 +78,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Manage from the drawer** — long-press any chat for **Share · Export · Rename · Pin/Unpin · Archive · Delete**.
 - ✅ **Library** — drawer **Library** → paginated grid of the user’s verified attachments
   (generated images, uploaded images, and files — not web lookup / reference photos,
-  which stay on the chat). Tabs: All / Generated / Uploaded / Files. Each account keeps
+  which stay on the chat). Tabs: All / Images / Files; Images holds generated and uploaded
+  pictures together, newest first (owner, 2026-12-07). Each account keeps
   at most 400 MB (free) or 4 GiB (Pro) in it, checked at presign
   (`library_storage_bytes`; over it, 409 `storage_full`). A web lookup's reference photos
   are part of their message and not counted; a resend's copy counts (it goes with its chat),
@@ -250,7 +253,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   instead of a new lesson (`chat/decision/decided_turn.py`). Every practice card is held at
   finalize (`chat/quiz_check.py`, `quiz_hold.py`, flag `quiz_check_enabled`): its question is
   solved by the checked solvers, and a card none of whose options is the server's goes (a
-  reply left with no card says so in one line); a key moves to the server's option
+  reply whose every card went gets one fresh card on the first one's idea, never one the chat
+  asked before, held the same way in its place; only when that goes too does the reply say in
+  one line that its practice was left out); a key moves to the server's option
   only when the card's own working reaches it; a card that thinks aloud, or whose working ends
   on no option, goes; options are shuffled (the key follows) and "Exercise N" counts on
   through the chat; the phone draws the card once the reply settles. A worked answer on a
@@ -308,9 +313,18 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Copy** — copy a whole message (keeps code syntax, `$`, identifiers, and
   ` ```answer ` results; skips reminder/control JSON). Dedicated copy per code
   block. Read-aloud uses a separate spoken form (prose + the visible result;
-  a short label for charts/diagrams; never control JSON).
+  a short label for charts/diagrams; never control JSON). Copying a message (a reply or a sent
+  one) shows the check and the toast "Copied".
 - ✅ **Like / dislike** — thumbs up/down persist per message (saved to the backend and restored on
-  load); tapping the active rating clears it.
+  load); tapping the active rating clears it, with no toast. A thumbs up says "Thanks for the
+  feedback!". A thumbs down is saved at once and a sheet asks "What went wrong?": one of six
+  reasons (Wrong or inaccurate, Didn't answer my question, Too long, Hard to understand, Unsafe
+  or offensive, Something else) and Submit, disabled until one is picked, which saves the reason
+  as a code (`messages.feedback_reason`, migration 0147; `PATCH
+  /chats/{id}/messages/{id}/feedback` takes `reason` only with `down`) and thanks the user.
+  Closing the sheet keeps the dislike with no reason; any other rating clears the reason. The
+  account export holds it, and the `reply_rated` event carries the code, never text
+  (`features/chat/components/FeedbackReasonSheet.tsx`, `features/chat/model/replyFeedback.ts`).
 - ✅ **Per-message model** — the model used is recorded on each message.
 - ✅ **Web search** — models decide when to search; no word rule does. Two read the message:
   a fast model reads it as the turn loads (`modules/chat/decision/turn_decision.py`, `live_read_enabled`,
@@ -1147,7 +1161,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Plan-aware enforcement** — every cap reads the plan through
   `modules/billing/entitlements.py` (`allowance`, `can_use`); each number is a
   `core/config.py` setting with a `_pro` variant.
-- ✅ **Usage meter** — today's messages left ("8 of 10 messages left today"), on the Usage page Settings → Account opens (Free only); the chat's banner says the same near the end.
+- ✅ **Usage meter** — today's messages left ("8 of 10 messages left today"), on the Usage page Settings → Account opens (Free only); the chat's banner says it short near the end ("3 messages left" and Upgrade).
 - ✅ **Real token accounting** — uses the provider's reported usage when available.
 - ✅ **Pro** — higher daily limits when entitled; see [§12 Monetization](#12-monetization).
 
@@ -1315,11 +1329,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   slides that turn by themselves every 4 s and loop (a swipe or a dot turns them too; held under
   a finger, still under Reduce Motion or a screen reader, stopped off screen or in the
   background) and one "Get started" button, the same on every slide (owner, 2026-12-06).
-- ✅ **AI data consent** — agreed by signing in: the sign-in page says under its buttons "By
-  continuing, you agree that your messages, files and voice are answered by outside AI and
-  search services, such as OpenAI and Anthropic through OpenRouter, and to the Terms and
-  Privacy Policy." with the Terms and Privacy links in it (owner approved naming the services
-  there, 2026-11-27; App Store 5.1.2(i)), and every
+- ✅ **AI data consent** — agreed by signing in: the sign-in page says under its buttons 
+  "By continuing, you agree that AI services like OpenAI and Anthropic answer your chats, and to the Terms and Privacy Policy." with the Terms and Privacy links in it (owner approved naming the services
+  there, 2026-11-27, and this short line, 2026-12-07; App Store 5.1.2(i)), and every
   Google, Apple and dev sign-in sends `ai_data_consent: true`, so the server stores
   `users.ai_data_consent_at` with the sign-in and a new account opens the chat. An account
   without it (from before this, or signed in by a client that sends no flag) sees one

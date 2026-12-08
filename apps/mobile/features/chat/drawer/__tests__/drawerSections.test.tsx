@@ -113,3 +113,18 @@ it("holds archived chats back until every dated page is read, so the next page l
   expect(done.getByText("Title b")).toBeTruthy();
   expect(done.getByRole("button", { name: "drawer.archived_show_more" })).toBeTruthy();
 });
+
+it("sets each heading off from the chats: smaller, semibold, and a line before every group but the first", async () => {
+  const { StyleSheet } = jest.requireActual<typeof import("react-native")>("react-native");
+  const view = await drawer();
+  const headings = view.getAllByRole("header").map((heading) => StyleSheet.flatten(heading.props.style));
+  const row = StyleSheet.flatten(view.getByText("Title t1").props.style);
+  for (const style of headings) {
+    // Smaller and lighter than a chat's title, and in sentence case (no uppercase overline).
+    expect(style.fontSize).toBeLessThan(row.fontSize);
+    expect(style.textTransform).toBeUndefined();
+  }
+  // The nav's own line sets off the first group; each later one opens on a hairline.
+  expect(headings[0].borderTopWidth).toBeUndefined();
+  for (const style of headings.slice(1)) expect(style.borderTopWidth).toBeGreaterThan(0);
+});

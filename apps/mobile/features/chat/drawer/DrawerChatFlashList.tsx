@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { RefreshControl, Text } from "react-native";
+import { RefreshControl } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
 
@@ -9,6 +9,7 @@ import {
   makeConversationRowStyles,
 } from "@/features/chat/drawer/ConversationRow";
 import { DrawerLoadMore, DrawerPageEnd } from "@/features/chat/drawer/DrawerLoadMore";
+import { DrawerSectionHeading } from "@/features/chat/drawer/DrawerSectionHeading";
 import { makeConversationListStyles } from "@/features/chat/drawer/conversationListStyles";
 import {
   ARCHIVED_CHAT_SECTION,
@@ -91,6 +92,7 @@ export function DrawerChatFlashList({
         type: "sectionHeader",
         key: section.key,
         title: t(drawerSectionTitleKey(section.key)),
+        first: !items.some((item) => item.type === "sectionHeader"),
       });
       for (const chat of section.chats) {
         items.push({ type: "row", key: chat.id, chat });
@@ -119,11 +121,7 @@ export function DrawerChatFlashList({
           />
         );
       }
-      if (item.type === "sectionHeader") {
-        return (
-          <Text style={[s.sectionTitle, s.section]} accessibilityRole="header">{item.title}</Text>
-        );
-      }
+      if (item.type === "sectionHeader") return <DrawerSectionHeading title={item.title} first={item.first} />;
       return (
         <ConversationRow
           chat={item.chat}
@@ -139,7 +137,6 @@ export function DrawerChatFlashList({
       );
     },
     [
-      s,
       rowStyles,
       activeChatId,
       onOpenChat,

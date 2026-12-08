@@ -16,10 +16,7 @@ from app.modules.math.match.letter_runs import (
     looks_like_math_expr,
 )
 from app.modules.turn_reading.readable import equation_beside_instruction
-from app.services.stem.symbolic_text import (
-    normalize_symbolic_request,
-    strip_inline_math_delimiters,
-)
+from app.services.stem.symbolic_text import normalize_symbolic_request
 from app.services.text.number_text import fold_scientific
 from app.services.text.text_match import has_equation, word_index
 
@@ -91,16 +88,6 @@ def ddx_expr_after(text: str) -> str | None:
     if end is None:
         return None
     return text[end:]
-
-
-def strip_inline_math_delims(text: str) -> str:
-    """Composer/math keyboard wraps numbers in ``$...$`` / ``\\(...\\)``.
-
-    ``X=$6$graph`` must be seen as ``X=6graph`` — a ``$`` after ``x=`` used
-    to hide the 6 from the vertical-line matcher, so we solved the equation
-    in words and never attached the plot.
-    """
-    return strip_inline_math_delimiters(text)
 
 
 def prepare(text: str) -> str | None:
