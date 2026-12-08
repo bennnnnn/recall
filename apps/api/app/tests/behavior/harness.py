@@ -95,6 +95,7 @@ from app.modules.money.block import (
     MONEY_WORKED_RULES,
 )
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
+from app.modules.todos.reading import EMPTY_REPLY
 from app.modules.turn_reading.lesson_flow import active_lesson_step
 from app.process_bootstrap import setup_mcp_adapters
 from app.services.solving import VerifiedMathBlock, VerifiedPhysicsBlock
@@ -825,8 +826,8 @@ async def _no_session() -> Any:
 
 
 async def _no_todos(*_args: Any) -> str:
-    """No saved to-dos: a read-back says so."""
-    return "Your to-do list is empty."
+    """No saved to-dos: a read-back says so, as the live path does."""
+    return EMPTY_REPLY
 
 
 async def saved_reply(route: Route, settings: Settings | None = None) -> str:

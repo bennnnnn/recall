@@ -27,8 +27,9 @@ _READ_LIMIT = 30
 _FAR = datetime(9999, 1, 1, tzinfo=UTC)
 # The read-back of a list with nothing in it. It was "Nothing scheduled." alone, two words
 # with no way on, right after the user asked to be reminded of something (live chat,
-# 2026-12-07); the chat adds the To-do button under it (``finalize_todos``).
+# 2026-12-07); ``read_back`` puts the To-do button under it (``EMPTY_REPLY``).
 EMPTY_READING = "Your to-do list is empty."
+EMPTY_REPLY = f"{EMPTY_READING}\n\n```{TODO_LINK_FENCE}\n```"
 
 
 async def read_back(session: AsyncSession, user_id: UUID, user_timezone: str | None) -> str:
@@ -36,9 +37,7 @@ async def read_back(session: AsyncSession, user_id: UUID, user_timezone: str | N
     with the To-do button under it, the one place to add one."""
     items = await todos_repo.list_for_user(session, user_id, limit=_READ_ROWS, needed_first=True)
     reading = format_reminder_reading(items, user_timezone)
-    if reading == EMPTY_READING:
-        return f"{reading}\n\n```{TODO_LINK_FENCE}\n```"
-    return reading
+    return EMPTY_REPLY if reading == EMPTY_READING else reading
 
 
 def format_reminder_reading(items: Sequence[Any], user_timezone: str | None) -> str:
