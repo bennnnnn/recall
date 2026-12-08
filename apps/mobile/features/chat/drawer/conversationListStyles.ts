@@ -77,13 +77,6 @@ export function makeConversationListStyles(theme: Theme) {
     },
     navBadge: { position: "absolute", top: -6, right: -10 },
     list: { flex: 1 },
-    section: { marginTop: Space.md },
-    sectionTitle: {
-      ...Type.overline,
-      color: theme.textTertiary,
-      paddingHorizontal: Space.md,
-      marginBottom: 2,
-    },
     footer: {
       position: "absolute",
       bottom: 0,
