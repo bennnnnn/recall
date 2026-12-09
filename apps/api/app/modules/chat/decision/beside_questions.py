@@ -15,7 +15,10 @@ from typing import Any
 # totally different, whats on my to do list this week" went to the model, which said it could
 # not see the list or made an item up from the chat (500-turn chat test, 2026-12-03). Asked in
 # the layout questions' call, as the names question is, so it costs no call and no wait.
-# Measured on ``todos_need_corpus.json`` (``tests/behavior/todos_need_eval.py``).
+# Measured on ``todos_need_corpus.json`` (``tests/behavior/todos_need_eval.py``). "wait when
+# is my bio test again? and my away game", both in memory, was read as a to-do question (odds
+# 0.97) and answered "Your to-do list is empty." (live chat, 2026-12-08): one event of the
+# user's own is what they told, not the list.
 TODOS_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
     {
         "todos": {
@@ -23,11 +26,13 @@ TODOS_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
             "instructions": (
                 "Apart from chatter, does the user's last message only ask what their own "
                 "saved to-do list or reminders in this app hold, in any words or language: "
-                "what is on it, what is due, whether they have any or it is empty? Not a "
-                "request to add, set, change or remove one, a question about tasks or dates "
-                "the user told in the chat, a list or plan to write, advice on what to do, a "
-                "to-do app, anyone else's schedule, or a message that also asks something "
-                "else."
+                "what is on it, what is due, whether they have any or it is empty? A "
+                "question about one event of the user's own life, when or whether it is "
+                "(when is my bio test again, what day is my game, is my dentist thing this "
+                "week), asks what they told you, not the list, unless it names the list, a "
+                "reminder or a task. Not a request to add, set, change or remove one, a list "
+                "or plan to write, advice on what to do, a to-do app, anyone else's "
+                "schedule, or a message that also asks something else."
             ),
         }
     }

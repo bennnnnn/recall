@@ -55,5 +55,12 @@
  {"id": "hold-like-05", "todos": false, "holdout": true, "prompt": "is the library open on sunday"},
  {"id": "hold-like-06", "todos": false, "holdout": true, "prompt": "what's on my bucket list should be? give me ideas"},
  {"id": "hold-like-07", "todos": false, "holdout": true, "prompt": "how do people stay on top of their to-do lists"},
- {"id": "hold-like-08", "todos": false, "holdout": true, "prompt": "what are my strengths as a student"}
+ {"id": "hold-like-08", "todos": false, "holdout": true, "prompt": "what are my strengths as a student"},
+ {"id": "event-01", "todos": false, "prompt": "lol ok. wait when is my bio test again? and my away game"},
+ {"id": "event-02", "todos": false, "prompt": "when's my chem quiz again"},
+ {"id": "event-03", "todos": false, "prompt": "remind me what day my away game is"},
+ {"id": "event-04", "todos": false, "prompt": "do i have practice tomorrow or is that thursday"},
+ {"id": "hold-event-01", "todos": false, "holdout": true, "prompt": "what time is my flight on friday again"},
+ {"id": "hold-event-02", "todos": false, "holdout": true, "prompt": "when did i say my exam was"},
+ {"id": "hold-event-03", "todos": false, "holdout": true, "prompt": "is my dentist thing this week or next"}
 ]
