@@ -260,7 +260,7 @@ async def hold_lesson_shape(state: FinalizeState) -> str:
     if layout == "retry" and (parts := await retry_parts(state, text, locale)) is not None:
         # A wrong answer's fix with no lesson after it: the lesson's title and a fresh card.
         title, quiz, lesson_words = parts
-        return titled_practice(with_practice(text, quiz, lesson_words), title)
+        return unnumbered_practice(titled_practice(with_practice(text, quiz, lesson_words), title))
     copy = lesson_copy(state.ctx.user_message_content or "", locale)
     if layout is None or (layout in ("next", "retry") and not has_lesson_title(text)):
         return text
