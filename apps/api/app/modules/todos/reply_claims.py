@@ -30,14 +30,19 @@ _DOES_IT = re.compile(
     r"|put|remind|reminding|booked|logged|noted)\b",
     re.IGNORECASE,
 )
-# Changed, said of the thing itself: "is now set for", "has been moved". "Is set for" alone
-# reads what the list holds; "now" or "been" says it changed.
+# Changed, said of the to-do itself, its subject: "your cleats reminder is now set for",
+# "the lab report to-do has been moved". "Is set for" alone reads what the list holds;
+# "now" or "been" says it changed. "A reminder that standup has been moved", "the default
+# alarm sound has been changed" and "the Reminders app has been updated" change no to-do
+# (review of #2966).
 _WAS_CHANGED = re.compile(
-    r"\b(?:(?:is|are|'s|'re)\s+now\s+(?:set|scheduled|moved|changed|updated|saved|added"
+    r"\b(?:your|the|my)\s++(?:[\w'-]+\s+){0,3}?(?:reminders?|alarms?|to-?dos?)"
+    r"(?:\s+(?:for|to|about)\s+[^.!?,]{1,40}?)?"
+    r"(?:(?:\s+(?:is|are)|'s|'re)\s+now\s+(?:set|scheduled|moved|changed|updated|saved|added"
     r"|marked|deleted|removed|rescheduled|pushed|for|on|at)"
-    r"|(?:has|have|'s|'ve)\s+been\s+(?:set|scheduled|moved|changed|updated|saved|added|marked"
-    r"|deleted|removed|rescheduled|pushed|cancell?ed|created)"
-    r"|(?:is|are)\s+(?:moved|rescheduled|pushed)\s+(?:to|back))\b",
+    r"|(?:\s+(?:has|have)|'s|'ve)\s+been\s+(?:set|scheduled|moved|changed|updated|saved|added"
+    r"|marked|deleted|removed|rescheduled|pushed|cancell?ed|created)"
+    r"|\s+(?:is|are)\s+(?:moved|rescheduled|pushed)\s+(?:to|back))\b",
     re.IGNORECASE,
 )
 # The thing changed, named in the same sentence; "a reminder banner" or "a reminder email"
@@ -55,8 +60,9 @@ def _is_false_claim(sentence: str) -> bool:
     plain = straighten_apostrophes(sentence).replace("*", "").strip()
     if not plain or plain.endswith("?"):
         return False
-    changed = _DOES_IT.search(plain) or _WAS_CHANGED.search(plain)
-    return bool(changed and _NAMES_A_TODO.search(plain))
+    if _WAS_CHANGED.search(plain):
+        return True
+    return bool(_DOES_IT.search(plain) and _NAMES_A_TODO.search(plain))
 
 
 def without_false_claims(text: str) -> tuple[str, bool]:

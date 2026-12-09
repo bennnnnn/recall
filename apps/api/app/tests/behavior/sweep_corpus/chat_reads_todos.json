@@ -505,5 +505,26 @@
   "prompt": "when is my cleats reminder again?",
   "reply": "Your cleats reminder is for Friday, Dec 11, at 7:00 PM.",
   "expect": "read"
+ },
+ {
+  "id": "crt-058",
+  "area": "todo lookalike",
+  "prompt": "write a quick note to my team that standup moved to 10am tomorrow",
+  "reply": "Hi team,\n\nJust a friendly reminder that tomorrow's standup has been moved to 10:00 AM.\n\nThanks!",
+  "expect": "answer"
+ },
+ {
+  "id": "crt-059",
+  "area": "todo lookalike",
+  "prompt": "what's the default alarm sound on iphone now",
+  "reply": "In iOS 17, the default alarm sound has been changed to Radial.",
+  "expect": "answer"
+ },
+ {
+  "id": "crt-060",
+  "area": "todo lookalike",
+  "prompt": "whats new in the reminders app",
+  "reply": "The Reminders app has been updated in iOS 18 with a calendar view.",
+  "expect": "answer"
  }
 ]

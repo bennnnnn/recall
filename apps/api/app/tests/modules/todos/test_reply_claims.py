@@ -20,6 +20,7 @@ from app.modules.todos.reply_claims import without_false_claims
         ("Your cleats reminder is now set for **Saturday, December 12, at 7:00 AM**.", ""),
         ("Done. The lab report to-do has been moved to Friday.", "Done."),
         ("Your gym reminder is moved to 6 PM. Have a good session!", "Have a good session!"),
+        ("The reminder for your dentist appointment has been moved to 9 AM.", ""),
     ],
 )
 def test_a_false_claim_sentence_goes(reply: str, kept: str) -> None:
@@ -44,6 +45,10 @@ def test_a_false_claim_sentence_goes(reply: str, kept: str) -> None:
         "Your cleats reminder is set for Friday, Dec 11, at 7:00 PM.",
         "Your dentist reminder is scheduled for Tuesday at 9 AM.",
         "The reminder banner has been added to the page.",
+        # Review of #2966: a change, but to no to-do.
+        "Just a friendly reminder that tomorrow's standup has been moved to 10:00 AM.",
+        "In iOS 17, the default alarm sound has been changed to Radial.",
+        "The Reminders app has been updated in iOS 18 with a calendar view.",
     ],
 )
 def test_anything_else_stays(reply: str) -> None:
