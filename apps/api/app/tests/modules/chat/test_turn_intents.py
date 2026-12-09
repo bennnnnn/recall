@@ -177,6 +177,14 @@ def test_plan_turn_splits_independent_requests(text: str, parts: list[tuple[str,
         "ok so what is the capital of france. and what is the capital of spain and how do i boil an egg",
         "ok translate this: hello. what is your name and where do you live?",
         'ok translate "hello. how are you and what is your name"',
+        # Yes to the offer before is the first request (review 2 of #2967).
+        "ok do it. also whats 18% of 240, and how do u say good luck in french",
+        "yes please. also whats 18% of 240, and how do u say good luck in french",
+        "sure go ahead. also whats 18% of 240, and how do u say good luck in french",
+        "ok write it. also whats 18% of 240, and how do u say good luck in french",
+        "ok. whats 18% of 240, and how do u say good luck in french",
+        # Text to translate is never cut, though what follows it would split.
+        "ok translate this: hello. whats 18% of 240, and how do u say good luck in french",
         "solve 2x+5=17 and graph it",
         "compare python and javascript and tell me which is faster",
         "what is DNS and how does it work",
@@ -235,8 +243,12 @@ def test_an_opening_request_stays_a_part_of_its_own() -> None:
 
 def test_a_long_paste_after_a_word_of_agreement_is_never_cut() -> None:
     # Review of #2967: the whole message's length decides, never what follows "ok thanks."
-    pasted = "ok thanks. What is this? " + "The report shows growth and also losses. " * 15
-    assert len(pasted) > 600
+    # Over the limit whole, under it once "ok thanks. " is set aside, and the rest splits
+    # (review 2 of #2967).
+    rest = "What is DNS, and how do i boil an egg? " + "Some notes on it. " * 31
+    pasted = f"ok thanks. {rest[: 600 - len('ok thanks. ') + 5]}"
+    assert 600 < len(pasted) < 612
+    assert len(pasted) - len("ok thanks. ") <= 600
     assert not plan_turn(pasted).multi
 
 

@@ -340,11 +340,21 @@ _ACKNOWLEDGED = re.compile(
 )
 
 
+# What a word of agreement says of the user alone, never yes to an offer: thanks ("thanks.",
+# "ok thanks."), or a statement of their own ("ok ill do it.", "got it, i get it now.").
+_THANKS = frozenset({"thanks", "thank you", "thx", "ty"})
+_OWN_STATEMENT = re.compile(
+    r"(?i:thanks|thank you|thx|ty|i|im|i'm|ill|i'll|ive|i've|we|we'll|that makes sense"
+    r"|makes sense|lol|haha)\b"
+)
+
+
 def _acknowledged(text: str) -> tuple[str, str] | None:
-    """The word of agreement opening ``text`` and what follows it, when that sentence asks
-    nothing ("ok solve 2x=4." is a request: review of #2967), sits in no quote, and the whole
-    message may be cut at all (``candidate_segments``: no code, no text to translate, no
-    long paste). None otherwise."""
+    """The word of agreement opening ``text`` and what follows it, when that sentence thanks
+    or says something of the user's own, sits in no quote, and the whole message may be cut
+    at all (``candidate_segments``: no code, no text to translate, no long paste). None
+    otherwise: "ok solve 2x=4." asks, and "ok do it.", "yes please." or "sure go ahead."
+    accept the offer before, which is the message's first request (review of #2967)."""
     body = text.lstrip()
     said = _ACKNOWLEDGED.match(body)
     if said is None or not candidate_segments(text):
@@ -353,7 +363,8 @@ def _acknowledged(text: str) -> tuple[str, str] | None:
     masked = _QUOTED.sub(lambda match: "\u2063" * len(match.group(0)), body)
     if masked[: said.end()] != head or is_request(head, Cut.START):
         return None
-    if is_request(head[said.end("word") :].strip(" ,"), Cut.START):
+    after = head[said.end("word") :].strip(" ,.!")
+    if said.group("word").casefold() not in _THANKS and not _OWN_STATEMENT.match(after):
         return None
     return head, body[said.end() :]
 
