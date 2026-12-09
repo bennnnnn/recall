@@ -268,9 +268,15 @@ def can_direct_graph(verified: VerifiedMathBlock, user_text: str) -> bool:
     if len(user_text) > 1000 or verified.canonical_answer:
         return False
     fences = solver_fences(verified)
-    if len(fences) != 1 or fences[0].get("type") not in {"function", "inequality"}:
+    if len(fences) != 1 or fences[0].get("type") not in {"function", "inequality", "plot"}:
         return False
     graph = fences[0]
+    if graph.get("type") == "plot":
+        # A shaded area is only ever the drawing of an earlier problem ("graph it" after
+        # its integral, ``graph_followup.drawn_area``): the line asks to see it, no more.
+        from app.modules.math.tools.graph_followup import is_graph_followup
+
+        return is_graph_followup(user_text) or asks_to_see(user_text)
     points, expr = graph.get("points"), graph.get("expr")
     expr2, points2 = graph.get("expr2"), graph.get("points2")
     paired = bool(expr2 or points2)

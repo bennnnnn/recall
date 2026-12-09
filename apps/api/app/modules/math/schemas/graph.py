@@ -34,6 +34,18 @@ class GraphSampleResult(BaseModel):
     holes: list[list[float]] = Field(default_factory=list, max_length=8)
 
 
+class GraphArea(BaseModel):
+    """The area a graph of an earlier problem shades: that problem's definite integral, or
+    its area between bounds, as the server read it (``tools.graph_area``). ``curve`` and
+    ``other`` are its two edges ("0": the x-axis), ``start`` and ``end`` its limits, each
+    as the reading writes them ("pi/2")."""
+
+    curve: str = Field(min_length=1)
+    other: str = Field(default="0", min_length=1)
+    start: str = Field(min_length=1)
+    end: str = Field(min_length=1)
+
+
 class NumberLineInterval(BaseModel):
     """One piece of a 1-variable inequality on a number line.
 

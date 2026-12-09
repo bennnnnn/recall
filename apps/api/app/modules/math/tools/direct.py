@@ -352,6 +352,7 @@ def _format_direct_math_body(
         "inequality",
         "vertical",
         "trajectory",
+        "plot",
     }:
         # The mobile stream scanner needs the newline after the closing fence
         # to render the graph immediately, before the done event arrives.

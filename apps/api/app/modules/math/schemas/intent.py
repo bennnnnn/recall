@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, PrivateAttr
 
 from app.modules.math.schemas.geometry_request import GeometryRequest
+from app.modules.math.schemas.graph import GraphArea
 from app.modules.math.schemas.operations import (
     CombinatoricsOp,
     MatrixOp,
@@ -224,6 +225,9 @@ class MathIntent(BaseModel):
     # default. None means "use the default window".
     graph_x_min: float | None = None
     graph_x_max: float | None = None
+    # "graph it" after a definite integral or an area between bounds: the area the graph
+    # shades, the earlier problem's as the server read it (``tools.graph_area``).
+    graph_area: GraphArea | None = None
     # 3D solids — volume / surface area. Reuses width/height/side/radius;
     # depth is the third prism (or rectangular-pyramid) edge.
     solid_shape: SolidShape | None = None

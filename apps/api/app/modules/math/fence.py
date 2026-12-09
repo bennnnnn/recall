@@ -100,7 +100,11 @@ def _replace_unclosed_graph_fence(
     if found is None:
         return content
     head, rest = found
-
+    suffix = rest if rest.startswith("\n") else ("\n" + rest if rest else "\n")
+    if canonical_fence is not None and canonical_fence.get("type") == "plot":
+        # The server's own plot (a shaded area), drawn as it is: nothing to densify.
+        body = json.dumps(canonical_fence, separators=(",", ":"))
+        return f"{head}\n```graph\n{body}\n```{suffix}"
     if canonical_fence is None or canonical_fence.get("type") not in {
         "function",
         "vertical",
@@ -116,7 +120,6 @@ def _replace_unclosed_graph_fence(
         note = _DIAGRAM_DROPPED
         return head + note + rest
     spec = densify_sparse_graph(parsed) if densify else parsed
-    suffix = rest if rest.startswith("\n") else ("\n" + rest if rest else "\n")
     return head + "\n" + _graph_fence_body(spec) + suffix
 
 

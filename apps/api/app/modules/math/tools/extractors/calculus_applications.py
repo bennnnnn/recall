@@ -167,8 +167,9 @@ def area_question_region(cleaned: str) -> tuple[str, str, str, str] | None:
     """The region an area question asks, as the area readers read it: its two curves (the
     x-axis is 0) and its own bounds. None when the readers do not read one whole ("the
     area under y = x^2 + 1 and above y = x": no reader takes both)."""
-    if _AREA_BETWEEN_RE.search(cleaned) is not None:
-        return area_region(cleaned)
+    between = area_region(cleaned) if _AREA_BETWEEN_RE.search(cleaned) is not None else None
+    if between is not None:
+        return between
     under = _extract_area_under_intent(cleaned)
     if under is None or under.expr is None or under.expr2 is None:
         return None
@@ -366,8 +367,13 @@ def _meeting_points(first: str, second: str) -> tuple[str, str] | None:
     return sstr(real[0]), sstr(real[-1])
 
 
+# "the area between x = 1 and x = 4 under y = x^2 + 1": its interval before its curve.
+_INTERVAL_FIRST = (
+    rf"(?P<first>(?:between\s+(?:x\s*=\s*)?{_BOUND}\s+and|from\s+(?:x\s*=\s*)?{_BOUND}\s+to)"
+    rf"\s+(?:x\s*=\s*)?{_BOUND}\s+)?"
+)
 _AREA_UNDER_RE = re.compile(
-    r"\barea\s+(?:under|below|beneath)\s+(?:the\s+(?:curve|graph)\s+(?:of\s+)?)?"
+    rf"\barea\s+{_INTERVAL_FIRST}(?:under|below|beneath)\s+(?:the\s+(?:curve|graph)\s+(?:of\s+)?)?"
     rf"|\barea\s+{_OF_REGION}(?:bounded|enclosed)\s+by\s+(?:the\s+(?:curve|graph)\s+(?:of\s+)?)?",
     re.IGNORECASE,
 )
@@ -385,7 +391,11 @@ def _extract_area_under_intent(cleaned: str) -> MathIntent | None:
         return None
     start, stop = _lead_sentence(cleaned, lead)
     after = _bounds(cleaned, lead.end(), stop)
-    interval = after or _bounds(cleaned, start, lead.start())
+    if after is not None and lead.group("first"):
+        return None  # two intervals: no one region
+    # An interval before the area ("From 0 to 1, find the area under …") or inside its
+    # lead ("the area between x = 1 and x = 4 under …").
+    interval = after or _bounds(cleaned, start, lead.end())
     if interval is None:
         return None
     low, high, _ = interval

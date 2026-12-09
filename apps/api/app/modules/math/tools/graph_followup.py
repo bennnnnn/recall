@@ -2,14 +2,18 @@
 
 ``resolve_graph_followup`` rewrites "plot it" from the prior user messages: the one a
 model read as "it" (``chat.decision.referent_read``) when the turn has that read, else each one
-back to the first plottable.
+back to the first plottable. ``drawn_area`` keeps the area that problem asked: "whats the area
+under y = 3x^2 from 0 to 2", then "graph it", drew the parabola on [-3, 3] with nothing shaded
+(live, 2026-12-08).
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
+from app.modules.math.schemas.graph import GraphArea
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.extractors.geometry_request import FIGURE_KINDS
@@ -188,13 +192,74 @@ def resolve_graph_followup(text: str, prior_user_messages: list[str] | None) -> 
     """
     if not is_graph_followup(text):
         return text, False
-    for prior in reversed(prior_user_messages or []):
-        drawn = _graph_of(prior, extract_math_intent(prior))
-        if drawn:
-            return drawn, False
+    found = _drawn_problem(prior_user_messages)
+    if found is not None:
+        return found[0], False
     # Data and no function ("Here are my exam marks: math 85, physics 78", then "graph it")
     # asks for a chart of it, which the chart contract draws; asking for a function to
     # graph was the reply (2026-10-24).
     if any(_holds_data(prior) for prior in prior_user_messages or []):
         return text, False
     return text, True
+
+
+def _drawn_problem(
+    prior_user_messages: Sequence[str] | None,
+) -> tuple[str, MathIntent | None] | None:
+    """What "graph it" draws: the last earlier line that draws anything, as its drawing,
+    with that line's reading."""
+    for prior in reversed(prior_user_messages or []):
+        intent = extract_math_intent(prior)
+        drawn = _graph_of(prior, intent)
+        if drawn:
+            return drawn, intent
+    return None
+
+
+# An integral's limit that is no place on a graph.
+_ENDLESS = re.compile(r"oo|inf|\u221e", re.IGNORECASE)
+
+
+def area_of(intent: MathIntent | None) -> GraphArea | None:
+    """The area a reading asks, between two edges and two limits: a definite integral of a
+    function of x (its curve and the x-axis), or an area between bounds (its two edges).
+    None for anything else: an indefinite integral, a limit at infinity, a double
+    integral, an average value, an arc length or a volume."""
+    if intent is None or intent.kind != "calculus" or intent.variable2 is not None:
+        return None
+    start, end = intent.integral_lower, intent.integral_upper
+    if (intent.variable or "x") != "x" or not (intent.expr and start and end):
+        return None
+    if _ENDLESS.search(start) or _ENDLESS.search(end):
+        return None
+    if intent.school_op == "area_between_curves" and intent.expr2:
+        return GraphArea(curve=intent.expr, other=intent.expr2, start=start, end=end)
+    if intent.operation == "integrate" and intent.school_op is None:
+        return GraphArea(curve=intent.expr, start=start, end=end)
+    return None
+
+
+def drawn_area(
+    content: str, prior_user_messages: Sequence[str] | None, *, rewritten: bool
+) -> GraphArea | None:
+    """The area a drawing of an earlier problem shades: the area that problem asked, as the
+    server read it, never one a reply writes. ``content`` is what maths reads: "graph it"
+    itself, which draws the last earlier line that draws anything; or, ``rewritten``, a
+    follow-up's drawing of the problem a model read as "it" (``drawing_of``), the one line
+    ``prior_user_messages`` then holds. Any other line, "graph y = 3x^2" typed after the
+    integral included, shades nothing."""
+    asked = is_graph_followup(content)
+    if not asked and not rewritten:
+        return None
+    found = _drawn_problem(prior_user_messages)
+    if found is None:
+        return None
+    drawn, intent = found
+    return area_of(intent) if asked or drawn == content else None
+
+
+def with_area(intent: MathIntent, area: GraphArea | None) -> MathIntent:
+    """The graph reading of a drawing, carrying the area it shades."""
+    if area is None or intent.kind not in {"graph", "graph_pair"}:
+        return intent
+    return intent.model_copy(update={"graph_area": area})

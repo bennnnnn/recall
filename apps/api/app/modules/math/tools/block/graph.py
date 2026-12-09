@@ -14,6 +14,7 @@ from app.modules.math.solve.graph_frame import (
     polynomial_graph,
 )
 from app.modules.math.solve.inequality_graph import affine_inequality_graph_spec
+from app.modules.math.tools.block.graph_area import shaded_area
 from app.modules.math.tools.canonical import _diagram_block
 from app.services.solving import VerifiedMathBlock
 
@@ -23,6 +24,19 @@ def _padded_y_bounds(ys: list[float]) -> tuple[float, float]:
     hi = max(max(ys), 0.0)
     pad = max(1.0, (hi - lo) * 0.15)
     return lo - pad, hi + pad
+
+
+def _shaded_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | None:
+    """A drawing of an earlier problem with the area it asked shaded (``graph_area``)."""
+    shaded = shaded_area(intent.graph_area)
+    if shaded is None:
+        return None
+    spec, caption = shaded
+    lines.append(
+        f"Verified graph (SymPy): {caption} The app draws the curve with this region shaded; "
+        "describe it in words and do not draw it."
+    )
+    return replace(_diagram_block(lines, spec), graph_caption=caption)
 
 
 def _verified_block_point(
@@ -199,6 +213,9 @@ def _verified_block_graph(
 ) -> VerifiedMathBlock | None:
     if not intent.expr:
         return None
+    shaded = _shaded_block(intent, lines)
+    if shaded is not None:
+        return shaded
     max_points = settings.math_graph_max_points
     if intent.school_op == "polar":
         return _polar_block(intent, intent.expr, max_points, lines)
@@ -233,6 +250,9 @@ def _verified_block_graph_pair(
 ) -> VerifiedMathBlock | None:
     if not (intent.expr and intent.expr2):
         return None
+    shaded = _shaded_block(intent, lines)
+    if shaded is not None:
+        return shaded
     x_min = intent.graph_x_min if intent.graph_x_min is not None else -10
     x_max = intent.graph_x_max if intent.graph_x_max is not None else 10
     domain_explicit = intent.graph_x_min is not None and intent.graph_x_max is not None
