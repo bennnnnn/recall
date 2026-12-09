@@ -29,6 +29,10 @@ _TEACH_TURN = re.compile(
     r"\btutor\s+me\b|"
     r"\b(?:be|become|act\s+as)\s+my\s+(?:tutor|teacher)\b|"
     r"\b(?:give\s+me\s+)?an?\s+(?:lesson|crash\s+course)\s+(?:on|in|about)\b|"
+    # "can u give me one more lesson on factoring", "do another lesson on fractions": asked,
+    # never told ("I had one more lesson on piano today") (live chat, 2026-12-08).
+    r"\b(?:give\s+(?:me|us)|do)\s+(?:one(?:\s+more)?|another|the\s+next|"
+    r"an?\s+(?:quick|short|new|mini))\s+(?:lesson|crash\s+course)\s+(?:on|in|about)\b|"
     # es / pt
     r"\bens[eé]ñ(?:ame|anos|arme)\b|\bquiero\s+aprender\b|\bay[uú]dame\s+a\s+aprender\b|"
     r"\bme\s+ensin[ae]\b|\bensina[- ]me\b|\bquero\s+aprender\b|"

@@ -178,5 +178,13 @@
   "history": [],
   "reply": "Fair enough, not every family hobby has to be yours. Is it chess itself, or the idea of being coached by your dad?",
   "expect": "answer"
+ },
+ {
+  "id": "ll-019",
+  "area": "walkthrough lookalike",
+  "prompt": "I had one more lesson on piano today and my hands are so tired",
+  "history": [],
+  "reply": "Sounds like a solid practice day. Tired hands usually mean you worked on new stretches or chords; shake them out and give them a rest tonight. What did you work on?",
+  "expect": "answer"
  }
 ]

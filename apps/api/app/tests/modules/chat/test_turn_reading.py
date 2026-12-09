@@ -306,6 +306,12 @@ async def test_another_text_inside_a_turn_plans_itself() -> None:
         ("teach me python in 30 days", "learning_plan"),
         ("teach me by asking questions", "preference"),
         ("Teach me how to bake bread step by step", "procedure"),
+        # Live chat, 2026-12-08: no lesson was read, and its card went as unasked.
+        ("can u give me one more lesson on factoring, like the ones where a isnt 1", "teach"),
+        ("do another lesson on fractions", "teach"),
+        ("give me a quick lesson on photosynthesis", "teach"),
+        ("I had one more lesson on piano today", "no_cue"),
+        ("my teacher gave another lesson on WW2", "no_cue"),
     ],
 )
 def test_teaching_names_why(text: str, reason: str) -> None:
