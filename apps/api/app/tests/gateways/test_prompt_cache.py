@@ -184,6 +184,25 @@ async def test_the_stream_sends_the_mark_for_its_route(
     assert sent[1:] == _PROMPT[1:]
 
 
+@pytest.mark.asyncio
+async def test_the_stream_marks_the_history_by_default() -> None:
+    # The gateway passes the setting through: a Claude prompt's last reply goes marked under
+    # the default settings (review of #2970).
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    acompletion = AsyncMock(return_value=_OneChunk())
+    with patch("app.gateways.provider_call.acompletion", acompletion):
+        _ = [
+            token
+            async for token in litellm_gateway._stream_chat_once(
+                settings=settings, model_alias="free-chat", messages=_HISTORY, max_tokens=10
+            )
+        ]
+    assert acompletion.await_args is not None
+    sent = acompletion.await_args.kwargs["messages"]
+    assert sent[5]["content"][0]["cache_control"] == EPHEMERAL
+    assert sent[6:] == _HISTORY[6:]
+
+
 def _sse(usage: dict[str, Any]) -> bytes:
     """OpenRouter's stream for a two-chunk reply, then its usage chunk."""
     base = {"id": "gen-1", "object": "chat.completion.chunk", "created": 1, "model": "m"}
