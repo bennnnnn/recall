@@ -114,7 +114,9 @@ async def _server_verdict(
         timeout=settings.subject_read_timeout_seconds,
     )
     if holding == SEVERAL_HOLD:
-        return Verdict(None)  # more than one right option: the card cannot stand
+        # More than one right option: holding it, the card cannot stand; grading an answer to
+        # one already shown, no option is wrong to say so of (review of #2962).
+        return Verdict(None) if confirm_key else None
     return Verdict(holding) if holding is not None else None
 
 

@@ -103,7 +103,10 @@ async def test_a_factoring_card_with_two_right_options_cannot_stand() -> None:
         "options": ["(2x - 1)(3x - 2)", "(3x - 1)(2x - 2)", "(3x - 2)(2x - 1)", "(6x - 1)(x - 2)"],
         "answer": 2,
     }
-    assert await server_verdicts([card], _SETTINGS) == [Verdict(None)]
+    # Held, the card goes; an answer to one already shown is graded on no server verdict,
+    # never against "none of the options is right" (review of #2962).
+    assert await server_verdicts([card], _SETTINGS, confirm_keys=True) == [Verdict(None)]
+    assert await server_verdicts([card], _SETTINGS) == [None]
 
 
 @pytest.mark.asyncio
