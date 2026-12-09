@@ -232,8 +232,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   verdict names the option by its letter and words, “D (4, 3, 2)”, and the reply says the
   letter only when the message did; an option's whole words beat its letter) and
   never laid out as a calculation; the reply waits for that read. A card with nothing to
-  work out (no number in its question, no option a value) is graded by its key, which its
-  explanation was held to when it was shown. Any other card the app did not
+  work out (a turn the read calls everyday, no code and no maths sign in the card) is graded
+  by its key, which its explanation was held to when it was shown. Any other card the app did not
   solve is graded by whether the answer is its keyed option, which stands unless the
   model's own working reaches another option or none (a lesson's card too, and a half-right
   answer is wrong); a slip is named only by quoting the learner's own line, a line whose own
