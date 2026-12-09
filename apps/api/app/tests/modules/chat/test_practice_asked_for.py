@@ -454,7 +454,12 @@ _MOLE = (
     "    - Once you're in moles, the math becomes simple multiplication and division.\n\n"
 )
 _MOLE_ASK = "hey can u explain what a mole actually is, like in normal words"
-_TODOS = [SimpleNamespace(role="assistant", content="Nothing scheduled.")]
+# The chat ran a lesson earlier; its last reply answered something else.
+_TODOS = [
+    SimpleNamespace(role="assistant", content=f"### Lesson 3: Moles\n\nText.\n\n{_CARD}"),
+    SimpleNamespace(role="user", content="whats on my to do list"),
+    SimpleNamespace(role="assistant", content="Nothing scheduled."),
+]
 
 
 @pytest.mark.asyncio
@@ -475,8 +480,8 @@ async def test_an_explanation_with_a_quiz_asked_keeps_its_card() -> None:
 @pytest.mark.asyncio
 async def test_a_lesson_the_prompt_asked_for_keeps_its_card() -> None:
     # The read asked for the lesson in words no reader of the message finds: the prompt's
-    # contract says it is one.
-    ctx = _ctx("i dont get moles at all", "none", _TODOS)
+    # contract says it is one (review of #2956: no word reader catches this message).
+    ctx = _ctx(_MOLE_ASK, "none", _TODOS)
     ctx.prompt_messages = [{"role": "system", "content": f"Rules.\n\n{LESSON_CONTRACT}"}]
     state = _state(f"{_MOLE}### Your turn\n\n{_CARD}\n", ctx)
     assert "```quiz" in await hold_quiz_cards(state)
@@ -485,4 +490,14 @@ async def test_a_lesson_the_prompt_asked_for_keeps_its_card() -> None:
 @pytest.mark.asyncio
 async def test_a_reply_that_only_sets_cards_is_left_to_the_read() -> None:
     state = _state(f"Here's one to try.\n\n{_CARD}\n\nWant another?\n", _ctx("hm", "none", _TODOS))
+    assert "```quiz" in await hold_quiz_cards(state)
+
+
+@pytest.mark.asyncio
+async def test_an_explanation_in_a_chat_with_no_cards_keeps_its_card() -> None:
+    # "explícame qué es un mol y ponme un quiz": only English words say a quiz is asked, so a
+    # chat's first card stands (review of #2956).
+    first = [SimpleNamespace(role="assistant", content="Nothing scheduled.")]
+    content = "explícame qué es un mol y ponme un quiz"
+    state = _state(f"{_MOLE}{_CARD}\n", _ctx(content, "none", first))
     assert "```quiz" in await hold_quiz_cards(state)

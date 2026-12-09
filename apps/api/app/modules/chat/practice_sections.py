@@ -1,8 +1,8 @@
 # ruff: noqa: RUF001 -- the practice headings are read in the app's languages.
 """A practice card taken out of a reply with what belongs to it, and nothing else.
 
-``practice_asked_for`` decides that a worked answer's card was not asked for; this takes the
-card out. Its own section goes with it: a practice heading ("### Your turn", "### Práctica",
+``practice_asked_for`` decides that a worked answer's card, or an explanation's, was not asked
+for; this takes the card out. Its own section goes with it: a practice heading ("### Your turn", "### Práctica",
 "**Your turn**") whose section holds only the card and up to two short lead-in lines above it
 ("Here's one to try with a 2 kg block:"). Nothing after the card goes: a line there keeps its
 section. Any other heading goes only when nothing but the card is under it (an emptied "## Part

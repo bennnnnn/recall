@@ -176,7 +176,8 @@ async def hold_quiz_cards(state: FinalizeState, *, fresh: FreshCard = fresh_prac
     if "```quiz" not in text or state.was_cancelled:
         return text
     if unasked_cards(state.ctx, text):
-        # A worked answer nobody asked practice on ends on the offer, never a card.
+        # A worked answer nobody asked practice on ends on the offer, never a card; an
+        # explanation nobody asked practice on ends on the explanation.
         return without_cards(text)
     cards = closed_cards(text)
     if state.settings.quiz_check_enabled:

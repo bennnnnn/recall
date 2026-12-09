@@ -10,7 +10,7 @@ asks for practice.
 
 The turn's read says that (``decision.decider_read``: practice is a problem asked for to try,
 never one the message states, #2798). So a card beside a worked answer, or beside an
-explanation of its own, stands when a lesson runs or starts (the prompt carried its contract),
+explanation of its own in a chat that has shown cards, stands when a lesson runs or starts (the prompt carried its contract),
 a quiz is asked in the message's words, the read says practice (in any wording, a problem of
 the message's own beside it included) or a yes to the offer on a message that poses no problem
 of its own, a set goes on and the message is no new problem of its own, a message after the
@@ -29,7 +29,7 @@ from app.core.aio import settled_result
 from app.modules.chat.answered_window import answered_window
 from app.modules.chat.lesson.lesson_layout import prompt_lesson_layout
 from app.modules.chat.practice_offer_line import ends_on_practice_offer
-from app.modules.chat.quiz_cards import last_reply_cards
+from app.modules.chat.quiz_cards import QUIZ_LANG, last_reply_cards
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.worked_turn import states_a_quantity
 from app.modules.chat.worked.working_check import is_worked_solution
@@ -68,8 +68,12 @@ def unasked_cards(ctx: Any, text: str) -> bool:
     "hey can u explain what a mole actually is, like in normal words", asked in a chat that
     had run a lesson, got a good explanation and a "Quick Check" card under it (live chat,
     2026-12-07, turn 28): the prompt asks for a card only where practice is asked or a lesson
-    goes on (``practice_asked_notes``), and the model copies the chat's earlier cards."""
-    answers = is_worked_solution(text) or any(True for _ in answer_cards(text)) or _explains(text)
+    goes on (``practice_asked_notes``), and the model copies the chat's earlier cards. So an
+    explanation loses its card only in a chat that has shown cards: only English words say a
+    quiz is asked (``is_practice_request``), and "explícame qué es un mol y ponme un quiz" as a
+    chat's first practice keeps its card (review of #2956)."""
+    worked = is_worked_solution(text) or any(True for _ in answer_cards(text))
+    answers = worked or (_explains(text) and _cards_shown_before(ctx))
     return answers and not asked_for_practice(ctx)
 
 
@@ -77,6 +81,16 @@ def _explains(text: str) -> bool:
     """Prose outside the reply's fences longer than a practice set's line before its first
     card and line after its last."""
     return len(without_fences(text, "").split()) > _PRACTICE_LINES_MAX_WORDS
+
+
+def _cards_shown_before(ctx: Any) -> bool:
+    """An earlier reply in the window this message answers set a practice card."""
+    return any(
+        getattr(row, "role", None) == "assistant"
+        and isinstance(content := getattr(row, "content", None), str)
+        and f"```{QUIZ_LANG}" in content
+        for row in answered_window(ctx)
+    )
 
 
 def asked_for_practice(ctx: Any) -> bool:
