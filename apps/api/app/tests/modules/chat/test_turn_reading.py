@@ -316,6 +316,10 @@ async def test_another_text_inside_a_turn_plans_itself() -> None:
         ("I have to do another lesson on fractions tonight and I hate it", "no_cue"),
         ("I do one lesson in Spanish every day on Duolingo", "no_cue"),
         ("they give us a new lesson in chemistry every week", "no_cue"),
+        # A comma opens no request on its own (review 2 of #2961).
+        ("Every day I wake up early, do one lesson in Spanish and then go to work", "no_cue"),
+        ("My mornings: wake up, do one lesson in Spanish on Duolingo, then run.", "no_cue"),
+        ("ok, give me another lesson on cells", "teach"),
     ],
 )
 def test_teaching_names_why(text: str, reason: str) -> None:
@@ -447,3 +451,25 @@ async def test_a_subject_the_pool_did_not_read_stays_unknown_in_the_reading() ->
     assert not reading.knows_subject_of(
         "Solve 2x + 3 = 7", has_image_attachment=False, chemistry_enabled=True
     )
+
+
+@pytest.mark.parametrize(
+    ("lesson", "teaching"),
+    [(2, False), (None, True)],
+)
+def test_the_next_lesson_asked_mid_course_goes_on(lesson: int | None, teaching: bool) -> None:
+    # "Could you do the next lesson on loops?" after Lesson 2 goes on to Lesson 3; with no
+    # course running it starts one (review 2 of #2961).
+    from app.modules.chat.prompt import prompt_format
+
+    turn = prompt_format._style_turn(
+        "Could you do the next lesson on loops?",
+        lesson=lesson,
+        prior_messages=None,
+        is_day_plan=False,
+        minimal_personal_context=False,
+        compact=False,
+        image_generation_enabled=False,
+        image_search_enabled=False,
+    )
+    assert turn.teaching is teaching

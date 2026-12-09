@@ -202,5 +202,21 @@
   "history": [],
   "reply": "One a week is a steady pace. Is there one coming up that you want to get ahead on?",
   "expect": "answer"
+ },
+ {
+  "id": "ll-022",
+  "area": "walkthrough lookalike",
+  "prompt": "Every day I wake up early, do one lesson in Spanish and then go to work",
+  "history": [],
+  "reply": "That's a solid routine. A lesson before work is a good way to keep a streak going. How long have you been at it?",
+  "expect": "answer"
+ },
+ {
+  "id": "ll-023",
+  "area": "walkthrough lookalike",
+  "prompt": "My mornings: wake up, do one lesson in Spanish on Duolingo, then run.",
+  "history": [],
+  "reply": "A tidy morning. Language first, then the run, is a nice order. How far do you usually run?",
+  "expect": "answer"
  }
 ]

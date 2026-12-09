@@ -9,6 +9,25 @@ from typing import Literal
 from app.core.validation import unify_devanagari
 from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
+# "can u give me one more lesson on factoring", "do another lesson on fractions": asked, the
+# verb opening the request (at the start, after a sentence's end, or after can you, please,
+# let's, ok, so or hey), never told ("I had one more lesson on piano today", "I have to do
+# another lesson on fractions tonight", "every day I wake up early, do one lesson in Spanish")
+# (live chat, 2026-12-08; reviews of #2961). While a course runs it asks for its next lesson,
+# never a new course (``asks_another_lesson``).
+ANOTHER_LESSON = re.compile(
+    r"(?:^|[.!?]\s*+|\b(?:(?:can|could|would|will)\s+(?:u|you)|please|pls|let'?s|ok(?:ay)?|so|"
+    r"hey)[,!]?\s+)(?:give\s+(?:me|us)|do)\s+(?:one(?:\s+more)?|another|the\s+next|"
+    r"an?\s+(?:quick|short|new|mini))\s+(?:lesson|crash\s+course)\s+(?:on|in|about)\b",
+    re.IGNORECASE,
+)
+
+
+def asks_another_lesson(text: str) -> bool:
+    """The message asks for one more lesson in so many words ("do the next lesson on loops")."""
+    return ANOTHER_LESSON.search(text) is not None
+
+
 # Asking to be taught, in the app's languages. A task ("teach me how to
 # install Docker") keeps its how-to steps; see ``PROCEDURE``.
 _TEACH_TURN = re.compile(
@@ -29,13 +48,9 @@ _TEACH_TURN = re.compile(
     r"\btutor\s+me\b|"
     r"\b(?:be|become|act\s+as)\s+my\s+(?:tutor|teacher)\b|"
     r"\b(?:give\s+me\s+)?an?\s+(?:lesson|crash\s+course)\s+(?:on|in|about)\b|"
-    # "can u give me one more lesson on factoring", "do another lesson on fractions": asked,
-    # the verb opening the request, never told ("I had one more lesson on piano today", "I
-    # have to do another lesson on fractions tonight", "they give us a new lesson in chemistry
-    # every week") (live chat, 2026-12-08; review of #2961).
-    r"(?:^|[.!?,;]\s*+|\b(?:(?:can|could|would|will)\s+(?:u|you)|please|pls|let'?s|ok(?:ay)?|"
-    r"hey)\s+)(?:give\s+(?:me|us)|do)\s+(?:one(?:\s+more)?|another|the\s+next|"
-    r"an?\s+(?:quick|short|new|mini))\s+(?:lesson|crash\s+course)\s+(?:on|in|about)\b|"
+    # Another lesson asked for (``ANOTHER_LESSON`` above).
+    + ANOTHER_LESSON.pattern
+    + "|"
     # es / pt
     r"\bens[eé]ñ(?:ame|anos|arme)\b|\bquiero\s+aprender\b|\bay[uú]dame\s+a\s+aprender\b|"
     r"\bme\s+ensin[ae]\b|\bensina[- ]me\b|\bquero\s+aprender\b|"

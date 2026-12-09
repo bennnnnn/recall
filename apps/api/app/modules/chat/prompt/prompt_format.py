@@ -107,6 +107,7 @@ from app.modules.turn_reading.personal import (
 from app.modules.turn_reading.practice import is_practice_request
 from app.modules.turn_reading.routing import is_short_confirmation
 from app.modules.turn_reading.teaching import (
+    asks_another_lesson,
     is_learning_plan_request,
     is_standing_preference,
 )
@@ -242,7 +243,9 @@ def _style_turn(
     code_hint = code_question_layout(query_text) if writing is None and not multi else None
     open_shape = bool(query and writing is None and code_hint is None and not multi)
     open_shape = open_shape and not is_brevity_request(query)
-    teaching = open_shape and teaching_of(query)
+    # "Could you do the next lesson on loops?" while a course runs goes on with it, never a new
+    # course at Lesson 1 (review of #2961).
+    teaching = open_shape and teaching_of(query) and not (lesson and asks_another_lesson(query))
     learning_plan = open_shape and is_learning_plan_request(query)
     # "Help me understand recursion" is a lesson on one idea, the same shape.
     walkthrough = open_shape and not teaching and is_walkthrough_request(query)
