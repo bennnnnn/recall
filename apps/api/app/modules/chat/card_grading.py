@@ -50,6 +50,11 @@ OPTION_CHARS = 120
 _LETTER_OPTION = re.compile(r"[A-Fa-f]")
 # The letters a plain question shows, A to F (``lib/lesson/lessonFences.ts``).
 _SHOWN_LETTERS = 6
+# How a verdict line names the option the learner gave, read back by ``given_answers``.
+ANSWER_GIVEN = "the answer given, "
+_GIVEN = re.compile(
+    re.escape(ANSWER_GIVEN) + r"(.{1,140}?), is (?:right|wrong|the option|not the option)"
+)
 
 
 @dataclass(frozen=True)
@@ -247,11 +252,11 @@ def verdict_line(item: AnsweredCard) -> str | None:
             )
         if index == card.answer:
             return (
-                f"{name}: the answer given, {chosen}, is the option the card was keyed to "
+                f"{name}: {ANSWER_GIVEN}{chosen}, is the option the card was keyed to "
                 f"when it was written; {unsolved}."
             )
         return (
-            f"{name}: the answer given, {chosen}, is not the option the card was keyed to, "
+            f"{name}: {ANSWER_GIVEN}{chosen}, is not the option the card was keyed to, "
             f"{key}; {unsolved}."
         )
     if server.right is None:
@@ -268,5 +273,26 @@ def verdict_line(item: AnsweredCard) -> str | None:
         none = "the answer given is none of the options"
         return f"{name}: {none}; the right answer is {right}.{wrong_key}"
     if index == server.right:
-        return f"{name}: the answer given, {chosen}, is right.{wrong_key}"
-    return f"{name}: the answer given, {chosen}, is wrong; the right answer is {right}.{wrong_key}"
+        return f"{name}: {ANSWER_GIVEN}{chosen}, is right.{wrong_key}"
+    return f"{name}: {ANSWER_GIVEN}{chosen}, is wrong; the right answer is {right}.{wrong_key}"
+
+
+def given_answers(prompt_messages: Sequence[dict[str, Any]]) -> list[str]:
+    """The options the grading note beside the message names as the learner's, as each
+    verdict line names one ("B ((2x + 6)(x - 3))", or its words alone)."""
+    return [
+        found.group(1)
+        for message in prompt_messages
+        if message.get("role") == "system" and isinstance(message.get("content"), str)
+        for found in _GIVEN.finditer(message["content"])
+    ]
+
+
+def named_option(given: str, options: Sequence[str]) -> str | None:
+    """The option a verdict line's ``given`` names, by its words and any letter before them
+    (``_named``), or None."""
+    for index, option in enumerate(options):
+        words = option[:OPTION_CHARS]
+        if given == words or given == f"{option_letter(index)} ({words})":
+            return option
+    return None

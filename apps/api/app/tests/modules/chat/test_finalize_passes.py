@@ -93,6 +93,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "self_attribution",
         "turn_meta",
         "lesson_again",
+        "quoted_pick",
         "option_letters",
         "name_use",
         "emoji_use",
