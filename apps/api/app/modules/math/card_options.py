@@ -17,6 +17,12 @@ solved by the app though SymPy had the answer:
   same number in all; a number moved into a factor leaves it unfinished ((2x + 2)(x + 1) for
   2(x + 1)²).
 
+A wrong pick is graded with what it works out to (``option_workings``): a factorisation
+multiplied out, an antiderivative differentiated, beside the question's own. Told only that
+"D" was wrong, a reply's one fix said "the signs inside the two brackets need to be
+opposite" of (4x + 7)(x - 7), whose signs are; its slip is 4x² split as 4x · x (live chat,
+2026-12-09).
+
 For every other card (an expansion, a simplification) the form is the answer, and an option
 equal in value but written otherwise ((x + 1)(x + 1) for "Expand (x + 1)²") answers nothing
 (``card_form``). A factorisation is held only on a card that asks for one ("Factor …", "the
@@ -72,6 +78,83 @@ def option_holding(
         index for index, text in enumerate(written) if text and same_antiderivative(text, server)
     ]
     return holding[0] if len(holding) == 1 else None
+
+
+# A working this large is left out: simplifying it may outrun the card's budget.
+_MAX_WORKING_OPS = 80
+
+
+def option_workings(
+    block: VerifiedMathBlock, options: Sequence[str], question: str = ""
+) -> tuple[str | None, ...]:
+    """What each option works out to, in words a reply may quote, where its slip shows:
+    a factorisation multiplied out beside the question's expression ("multiplies out to
+    $4 x^{2} - 21 x - 49$, not $4 x^{2} - 49$"; one that multiplies back is "not fully
+    factored"), an antiderivative differentiated beside the integrand. None for an option
+    it cannot read; () for any other card."""
+    answer = block.canonical_answer
+    if not answer:
+        return ()
+    if block.antiderivative:
+        server = server_antiderivative(answer)
+        if server is None or len(server.free_symbols) != 1:
+            return ()
+        (variable,) = server.free_symbols
+        # A real variable, off the points ln|x| is undefined at: over a complex one, ln|x|
+        # differentiates to re(x), im(x) and a Piecewise (review of #2969).
+        real = sympy.Symbol(str(variable), real=True, nonzero=True)
+        wanted = _derivative(server.subs(variable, real), real)
+        if wanted is None:
+            return ()
+        return tuple(_differentiated(option, variable, real, wanted) for option in options)
+    if calc_op(question) != "factor":
+        return ()
+    factored = read_tex(answer, evaluate=False)
+    if factored is None:
+        return ()
+    wanted, factors = sympy.expand(factored), _factors(factored)
+    return tuple(_multiplied_out(option, wanted, factors) for option in options)
+
+
+def _multiplied_out(option: str, wanted: Any, factors: Factors | None) -> str | None:
+    """None for the option that is the server's factorisation (``_factored_option``)."""
+    expr = read_tex(option, evaluate=False)
+    if expr is None or (factors is not None and _factors(expr) == factors):
+        return None
+    if sympy.count_ops(expr) > _MAX_WORKING_OPS:
+        return None
+    product = sympy.expand(expr)
+    if sympy.simplify(product - wanted) == 0:
+        return f"multiplies out to ${_tex(wanted)}$ too, but is not fully factored"
+    return f"multiplies out to ${_tex(product)}$, not ${_tex(wanted)}$"
+
+
+def _differentiated(option: str, variable: Any, real: Any, wanted: Any) -> str | None:
+    text = _antiderivative(option)
+    expr = read_tex(CONSTANT.sub("", text)) if text is not None else None
+    if expr is None or expr.free_symbols - {variable}:
+        return None
+    derivative = _derivative(expr.subs(variable, real), real)
+    if derivative is None or sympy.simplify(derivative - wanted) == 0:
+        return None
+    return f"differentiates to ${_tex(derivative)}$, not ${_tex(wanted)}$"
+
+
+def _derivative(expr: Any, variable: Any) -> Any | None:
+    """``expr`` differentiated and simplified, or None: one too large to simplify in a card's
+    budget (``_MAX_WORKING_OPS``), or one that is no plain function of a real variable."""
+    slope = sympy.diff(expr, variable)
+    if sympy.count_ops(slope) > _MAX_WORKING_OPS:
+        return None
+    simple = sympy.simplify(slope)
+    if simple.has(sympy.re, sympy.im, sympy.Piecewise, sympy.Derivative):
+        return None
+    return simple
+
+
+def _tex(expr: Any) -> str:
+    """``expr`` as LaTeX a reply quotes: \\cos {x}, not \\cos{\\left(x \\right)}."""
+    return str(sympy.latex(expr, fold_func_brackets=True))
 
 
 # A product's factors (each polynomial, its sign out, and how many times) and its number.

@@ -60,12 +60,18 @@ _MAX_PROOF_OPS = 80
 _MIN_SAMPLES = 4
 
 
+# A command written right after a letter or digit: TeX reads "x\\sin x" as x times sin x, and
+# the parser reads one word "xsin" (live chat's cards write it so, 2026-12-09).
+_COMMAND_AFTER = re.compile(r"(?<=[A-Za-z0-9])\\(?=[A-Za-z])")
+
+
 def read_tex(tex: str, *, evaluate: bool = True) -> Any | None:
     """``tex`` as one SymPy expression, read the way the solver reads typed LaTeX, with the
     spellings SymPy itself writes (a function's braced argument, |…| after ln); None when
     it does not read. A bare \\log is base 10, Recall's convention (docs/math.md): a reply
     writing ∫1/x dx = \\log|x| + C keeps the server's \\ln on its card."""
     text = _FRACTION.sub(r"\\frac", _SPACING.sub(" ", _SIZING.sub("", tex.replace("$", ""))))
+    text = _COMMAND_AFTER.sub(r" \\", text)
     for _ in range(4):
         unbraced = map_groups(
             text,

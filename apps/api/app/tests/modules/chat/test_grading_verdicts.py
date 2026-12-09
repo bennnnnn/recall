@@ -115,7 +115,8 @@ async def test_kebede_141_is_graded_wrong_against_the_apps_key() -> None:
     assert item.checked
     assert verdict_line(item) == (
         "Exercise 1: the answer given, C ($x \\sin x - \\cos x + C$), is wrong; the right "
-        "answer is B ($x \\sin x + \\cos x + C$)."
+        "answer is B ($x \\sin x + \\cos x + C$). Option C ($x \\sin x - \\cos x + C$) "
+        "differentiates to $x \\cos {x} + 2 \\sin {x}$, not $x \\cos {x}$: name that as the fix."
     )
 
 

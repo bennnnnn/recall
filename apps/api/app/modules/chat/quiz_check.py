@@ -66,7 +66,12 @@ def _question(card: dict[str, Any] | None) -> str | None:
 
 
 async def _server_verdict(
-    card: dict[str, Any], question: str, settings: Settings, *, confirm_key: bool
+    card: dict[str, Any],
+    question: str,
+    settings: Settings,
+    *,
+    confirm_key: bool,
+    deadline: float | None = None,
 ) -> Verdict | None:
     """The server's word on one card, or None when no solver checked its question. With
     ``confirm_key`` its key, one of several options holding the value, may be confirmed by
@@ -106,18 +111,60 @@ async def _server_verdict(
     # named its key (review of #2877).
     if _NEGATED.search(question):
         return None
-    holding = await read_aside(
-        option_holding_of,
-        solved,
-        question,
-        options,
-        timeout=settings.subject_read_timeout_seconds,
+    holding_read = asyncio.create_task(
+        read_aside(
+            option_holding_of,
+            solved,
+            question,
+            options,
+            timeout=settings.subject_read_timeout_seconds,
+        )
     )
+    # Grading a pick, what each option works out to is read beside the key, and waited on
+    # only for what is left of the grading's time: a slow one drops only the slip, never
+    # the verdict (review of #2969).
+    workings = None
+    if not confirm_key:
+        workings = asyncio.create_task(
+            read_aside(
+                option_workings_of,
+                solved,
+                question,
+                options,
+                timeout=settings.subject_read_timeout_seconds,
+            )
+        )
+    try:
+        holding = await holding_read
+        if workings is not None and deadline is not None:
+            left = deadline - asyncio.get_running_loop().time() - _MARGIN_SECONDS
+            if left > 0:
+                await asyncio.wait({workings}, timeout=left)
+    finally:
+        worked = _done_or_dropped(workings)
     if holding == SEVERAL_HOLD:
         # More than one right option: holding it, the card cannot stand; grading an answer to
         # one already shown, no option is wrong to say so of (review of #2962).
         return Verdict(None) if confirm_key else None
-    return Verdict(holding) if holding is not None else None
+    if holding is None:
+        return None
+    return Verdict(holding, worked)
+
+
+# How long before the grading's deadline a slip stops being waited on.
+_MARGIN_SECONDS = 0.1
+
+
+def _done_or_dropped(task: asyncio.Task[Any] | None) -> tuple[str | None, ...]:
+    """A finished workings read's answer; an unfinished one is cancelled, and says nothing."""
+    if task is None:
+        return ()
+    if not task.done():
+        task.cancel()
+        return ()
+    if task.cancelled() or task.exception() is not None:
+        return ()
+    return tuple(task.result() or ())
 
 
 # A question that asks for the option that is not the answer: "Which is NOT an
@@ -132,6 +179,14 @@ def option_holding_of(solved: VerifiedSolveBlock, question: str, options: list[s
     return fence_owner(solved).fence.option_holding(solved, question, options)
 
 
+def option_workings_of(
+    solved: VerifiedSolveBlock, question: str, options: list[str]
+) -> tuple[str | None, ...]:
+    """What each option works out to, as the solve's subject says (``option_workings``). Run
+    in the pool."""
+    return fence_owner(solved).fence.option_workings(solved, question, options)
+
+
 async def server_verdicts(
     cards: list[dict[str, Any] | None], settings: Settings, *, confirm_keys: bool = False
 ) -> list[Verdict | None]:
@@ -142,11 +197,12 @@ async def server_verdicts(
         update={"math_llm_extract_enabled": False, "physics_cross_check_enabled": False}
     )
     tasks: dict[int, asyncio.Task[Verdict | None]] = {}
+    deadline = asyncio.get_running_loop().time() + settings.quiz_check_wait_seconds
     for index, card in enumerate(cards[:_MAX_SOLVED]):
         question = _question(card)
         if card is not None and question is not None:
             tasks[index] = asyncio.create_task(
-                _server_verdict(card, question, quiet, confirm_key=confirm_keys)
+                _server_verdict(card, question, quiet, confirm_key=confirm_keys, deadline=deadline)
             )
     if not tasks:
         return [None] * len(cards)

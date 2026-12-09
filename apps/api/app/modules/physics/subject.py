@@ -243,6 +243,11 @@ class PhysicsFence:
     ) -> int | None:
         return None  # a physics answer is a value, compared as one (``chat.quiz_values``)
 
+    def option_workings(
+        self, verified: VerifiedSolveBlock, question: str, options: Sequence[str]
+    ) -> tuple[str | None, ...]:
+        return ()  # a value: what it works out to is the value itself
+
 
 def _read_as_physics() -> bool:
     """The turn's read, settled, calls the message physics (a phase diagram the subject

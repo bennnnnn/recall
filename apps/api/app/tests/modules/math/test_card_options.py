@@ -9,7 +9,8 @@ from typing import Any
 import pytest
 
 from app.modules.chemistry.card_options import option_holding as coefficients_holding
-from app.modules.math.card_options import option_holding
+from app.modules.math.card_form import read_tex
+from app.modules.math.card_options import option_holding, option_workings
 from app.services.solving import SEVERAL_HOLD, VerifiedMathBlock
 
 _PARTS = (
@@ -189,3 +190,59 @@ def test_a_simplification_written_as_a_product_holds_no_option() -> None:
     # x² + x is as right as x(x + 1) for "Simplify": only a factoring holds the product.
     block = _block("x \\left(x + 1\\right)")
     assert option_holding(block, ("x^2 + x", "x(x + 1)", "x + 1"), "Simplify x(x+2) - x") is None
+
+
+# Live chat, 2026-12-09: "D" to "the fully factored form of 4x² - 49" was told "the signs
+# inside the two brackets need to be opposite"; D's signs are, its slip is 4x² as 4x · x.
+def test_each_wrong_factorisation_says_what_it_multiplies_out_to() -> None:
+    options = ("(2x + 7)(2x - 7)", "(2x + 7)(2x + 7)", "(2x - 7)²", "(4x + 7)(x - 7)")
+    worked = option_workings(
+        _block("(2x + 7)(2x - 7)"), options, "What is the fully factored form of 4x² - 49?"
+    )
+    assert worked[0] is None
+    assert worked[3] == "multiplies out to $4 x^{2} - 21 x - 49$, not $4 x^{2} - 49$"
+    # A factor left inside a bracket multiplies back: it is not fully factored.
+    unfinished = option_workings(
+        _block("2 (x - 3) (x + 3)"),
+        ("2(x + 3)(x - 3)", "(2x + 6)(x - 3)"),
+        "What is the fully factored form of 2x² - 18?",
+    )
+    assert unfinished == (None, "multiplies out to $2 x^{2} - 18$ too, but is not fully factored")
+
+
+def test_each_wrong_antiderivative_says_what_it_differentiates_to() -> None:
+    worked = option_workings(
+        _block("x \\sin{\\left(x \\right)} + \\cos{\\left(x \\right)} + C", antiderivative=True),
+        ("$x \\sin x + \\cos x + C$", "$x\\sin x - \\cos x + C$"),
+        "Evaluate the integral of x cos x dx",
+    )
+    assert worked == (None, "differentiates to $x \\cos {x} + 2 \\sin {x}$, not $x \\cos {x}$")
+
+
+def test_a_card_that_asks_no_factoring_works_out_nothing() -> None:
+    assert option_workings(_block("x^{2} + 2 x + 1"), ("$(x+1)^2$", "$x^2+1$"), "Expand") == ()
+
+
+def test_a_command_right_after_a_letter_reads_as_tex_does() -> None:
+    # "x\sin x" is x times sin x, never one word "xsin".
+    assert read_tex("x\\sin(x) - \\cos(x)") == read_tex("x \\sin(x) - \\cos(x)")
+
+
+def test_an_absolute_value_antiderivative_is_differentiated_over_the_reals() -> None:
+    # Review of #2969: over a complex x, ln|x| differentiated to re(x), im(x) and a Piecewise.
+    worked = option_workings(
+        _block("\\ln{\\left|x \\right|} + C", antiderivative=True),
+        ("$\\ln|x| + C$", "$-\\frac{1}{x^2} + C$"),
+        "Evaluate the integral of 1/x dx",
+    )
+    assert worked == (None, "differentiates to $\\frac{2}{x^{3}}$, not $\\frac{1}{x}$")
+    # One whose derivative is still no plain function says nothing.
+    two_logs = option_workings(
+        _block(
+            "\\frac{\\ln{\\left|x - 1 \\right|}}{2} - \\frac{\\ln{\\left|x + 1 \\right|}}{2} + C",
+            antiderivative=True,
+        ),
+        ("$\\frac{1}{2}\\ln|x+1| - \\frac{1}{2}\\ln|x-1| + C$",),
+        "Evaluate the integral of 1/(x^2 - 1) dx",
+    )
+    assert all("re(" not in (line or "") and "Piecewise" not in (line or "") for line in two_logs)
