@@ -24,12 +24,14 @@ _MAX = 1000
 # Math keyboard / Unicode units: m/s² and m/s^{2} must match m/s^2.
 _BARE_COORD = re.compile(r"^\((?P<x>-?\d+(?:\.\d+)?),(?P<y>-?\d+(?:\.\d+)?)\)$")
 CALC_OP = re.compile(
-    r"\b(simplify|differentiate|derivative|integrate|integral|factor|expand|dsolve|"
+    r"\b(simplify|differentiate|derivative|integrate|integral|factored form|factor|expand|dsolve|"
     r"factori[sz]e|deriv[ai]t[ai]ve|derivatve|diriv[ai]tive|intergrate|intergral)\b",
     re.IGNORECASE,
 )
 # British spellings and the misspellings students type, as the verb they mean.
 CALC_OP_SPELLINGS = {
+    # "What is the factored form of x² + 7x + 12?": a practice card's way to ask a factoring.
+    "factored form": "factor",
     "factorise": "factor",
     "factorize": "factor",
     "derivitive": "derivative",

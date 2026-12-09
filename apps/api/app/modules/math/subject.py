@@ -225,7 +225,7 @@ class MathFence:
         from app.modules.math.card_options import option_holding
 
         block = _math_block(verified)
-        return option_holding(block, options) if block is not None else None
+        return option_holding(block, options, question) if block is not None else None
 
 
 def _math_block(verified: VerifiedSolveBlock | None) -> VerifiedMathBlock | None:

@@ -1,0 +1,6 @@
+[
+  {"id": "ff-01", "area": "factored_form", "prompt": "What is the factored form of 2x² + 5x + 3?", "expect": "answer", "check": ["expr", "(x+1)*(2*x+3)"], "note": "a practice card's wording (live chat, 2026-12-08): read as a factoring"},
+  {"id": "ff-02", "area": "factored_form", "prompt": "whats the fully factored form of x^2 - 9", "expect": "answer", "check": ["expr", "(x-3)*(x+3)"]},
+  {"id": "ff-03", "area": "factored_form", "prompt": "Write x^2 + 7x + 12 in factored form.", "expect": "answer", "check": ["expr", "(x+3)*(x+4)"], "gap": "the expression before \"in factored form\" is not read"},
+  {"id": "ff-04", "area": "factored_form", "prompt": "why is the factored form easier to read than the standard form?", "expect": "not_math"}
+]
