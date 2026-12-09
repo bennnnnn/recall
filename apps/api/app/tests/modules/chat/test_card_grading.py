@@ -310,3 +310,27 @@ async def test_a_words_lesson_card_answered_wrong_is_retried(
     ctx = _turn("A", read, recent_messages=_lesson(_GLYCOLYSIS))
     await decide_from_the_read(ctx, _SETTINGS)
     assert "read.lesson_retry" in trace.prompt_rules
+
+
+# Live chat, 2026-12-09: "D" to this card was told to fix signs it already had opposite.
+_SQUARES = PracticeCard(
+    "Exercise 1",
+    "What is the fully factored form of 4x² - 49?",
+    ("(2x + 7)(2x - 7)", "(2x + 7)(2x + 7)", "(2x - 7)²", "(4x + 7)(x - 7)"),
+    0,
+)
+
+
+@pytest.mark.asyncio
+async def test_a_wrong_pick_is_graded_with_what_it_works_out_to() -> None:
+    (found,) = await answered_cards([(_SQUARES, "d")], _SETTINGS)
+    assert found.server == Verdict(0)
+    line = str(verdict_line(found))
+    assert line.endswith(
+        "The answer given multiplies out to $4 x^{2} - 21 x - 49$, not $4 x^{2} - 49$: that is "
+        "its slip, the one fix to name."
+    )
+    # A right pick, and a card with no workings, say no slip.
+    (right,) = await answered_cards([(_SQUARES, "a")], _SETTINGS)
+    assert "slip" not in str(verdict_line(right))
+    assert "slip" not in str(verdict_line(AnsweredCard(_REMAINDER, "a", Verdict(1))))

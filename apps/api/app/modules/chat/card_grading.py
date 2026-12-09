@@ -301,7 +301,18 @@ def verdict_line(item: AnsweredCard) -> str | None:
         return f"{name}: {none}; the right answer is {right}.{wrong_key}"
     if index == server.right:
         return f"{name}: {ANSWER_GIVEN}{chosen}, is right.{wrong_key}"
-    return f"{name}: {ANSWER_GIVEN}{chosen}, is wrong; the right answer is {right}.{wrong_key}"
+    slip = _slip(server, index)
+    return (
+        f"{name}: {ANSWER_GIVEN}{chosen}, is wrong; the right answer is {right}.{wrong_key}{slip}"
+    )
+
+
+def _slip(server: Verdict, index: int) -> str:
+    """What a wrong pick works out to, when its subject says (``Verdict.worked``): the one fix
+    then names its own slip. Told only that "D" was wrong, a reply said the signs inside the
+    brackets must be opposite of (4x + 7)(x - 7), whose signs are (live chat, 2026-12-09)."""
+    worked = server.worked[index] if 0 <= index < len(server.worked) else None
+    return f" The answer given {worked}: that is its slip, the one fix to name." if worked else ""
 
 
 def wrong_pick(prompt_messages: Sequence[dict[str, Any]]) -> str | None:

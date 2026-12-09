@@ -241,7 +241,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   holds no working, so the reply guesses no slip (`prompt_constants/practice.py`,
   `chat/card_grading.py`); when the app grades one pick wrong, an answer the verdict calls
   wrong, or says they picked, that is none of the card's options becomes the option they
-  gave (`chat/pick_quote.py`). A question asked with the student's own answer or working (“I got
+  gave (`chat/pick_quote.py`). A wrong pick on a factoring or antiderivative card is graded
+  with what it works out to (“multiplies out to 4x² − 21x − 49, not 4x² − 49”, or “is not
+  fully factored”; “differentiates to …”), so the one fix names its own slip
+  (`math/card_options.option_workings`). A question asked with the student's own answer or working (“I got
   83”, “area = 10 x 6 = 60 right?”) gets one line after the Answer saying whether theirs is
   right, on the values their line writes (`chat/their_answer.py`), and the recap pass keeps
   that line; maths' server-written reply leaves a result stated with a check asked (“… I got

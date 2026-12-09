@@ -269,6 +269,15 @@ class SubjectFence(Protocol):
         Runs in the SymPy pool, beside chat's comparison of values (``quiz_values``)."""
         ...
 
+    def option_workings(
+        self, verified: VerifiedSolveBlock, question: str, options: Sequence[str]
+    ) -> tuple[str | None, ...]:
+        """What each option of a practice card asking ``question`` works out to, in words a
+        graded reply may quote where a wrong pick's slip shows (a factorisation multiplied
+        out); None for an option with nothing to say, () for a card the subject reads none
+        of. Runs in the SymPy pool, beside ``option_holding``."""
+        ...
+
 
 class SubjectPhoto(Protocol):
     """How a subject reads its problem off a turn's photo."""

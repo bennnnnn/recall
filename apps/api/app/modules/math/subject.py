@@ -227,6 +227,14 @@ class MathFence:
         block = _math_block(verified)
         return option_holding(block, options, question) if block is not None else None
 
+    def option_workings(
+        self, verified: VerifiedSolveBlock, question: str, options: Sequence[str]
+    ) -> tuple[str | None, ...]:
+        from app.modules.math.card_options import option_workings
+
+        block = _math_block(verified)
+        return option_workings(block, options, question) if block is not None else ()
+
 
 def _math_block(verified: VerifiedSolveBlock | None) -> VerifiedMathBlock | None:
     """The turn's block when it is maths' (chat asks maths only when no peer verified)."""

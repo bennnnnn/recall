@@ -13,7 +13,7 @@ the server's kind (words, a matrix, an expression with a letter, another unit) i
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.modules.chat.worked.tex_arithmetic import evaluate, improper, is_unit_word, plain_branches
 from app.modules.chat.worked.working_numbers import rounds_to
@@ -219,9 +219,12 @@ def server_value(canonical: str, options: list[Value]) -> Value | None:
 
 @dataclass(frozen=True)
 class Verdict:
-    """The server's word on a card: the option that is right, or that none is."""
+    """The server's word on a card: the option that is right, or that none is; ``worked``,
+    what each option works out to where the subject can say (``option_workings``), for the
+    grade of a wrong pick. No part of the word's equality."""
 
     right: int | None
+    worked: tuple[str | None, ...] = field(default=(), compare=False)
 
 
 def verdict(canonical: str, options: list[str], key: int | None = None) -> Verdict | None:

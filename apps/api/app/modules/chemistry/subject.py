@@ -181,6 +181,11 @@ class ChemistryFence:
 
         return option_holding(verified, question, options)
 
+    def option_workings(
+        self, verified: VerifiedSolveBlock, question: str, options: Sequence[str]
+    ) -> tuple[str | None, ...]:
+        return ()  # a value or a balance's coefficients: nothing more to work out
+
 
 @dataclass(frozen=True)
 class ChemistryPhoto:
