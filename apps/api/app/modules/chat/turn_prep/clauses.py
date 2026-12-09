@@ -334,19 +334,39 @@ def counted_clauses(clauses: Sequence[Clause]) -> int:
 # its "it" leans on the chat: "ok ill do it. also two things: whats 18% of 240, and how do u
 # say good luck in french" was read as one request (live chat, 2026-12-09).
 _ACKNOWLEDGED = re.compile(
-    r"(?i:ok(?:ay)?|k|kk|cool|thanks|thank you|thx|ty|got it|alright|all right|sure|nice"
-    r"|great|perfect|sounds good|yeah|yep|yes|solid|bet)\b[^.!?\n]{0,40}+[.!]++\s++(?=\S)"
+    r"(?P<word>(?i:ok(?:ay)?|k|kk|cool|thanks|thank you|thx|ty|got it|alright|all right|sure"
+    r"|nice|great|perfect|sounds good|yeah|yep|yes|solid|bet))\b"
+    r"[^.!?\n]{0,40}+[.!]++\s++(?=\S)"
 )
+
+
+def _acknowledged(text: str) -> tuple[str, str] | None:
+    """The word of agreement opening ``text`` and what follows it, when that sentence asks
+    nothing ("ok solve 2x=4." is a request: review of #2967), sits in no quote, and the whole
+    message may be cut at all (``candidate_segments``: no code, no text to translate, no
+    long paste). None otherwise."""
+    body = text.lstrip()
+    said = _ACKNOWLEDGED.match(body)
+    if said is None or not candidate_segments(text):
+        return None
+    head = said.group()
+    masked = _QUOTED.sub(lambda match: "\u2063" * len(match.group(0)), body)
+    if masked[: said.end()] != head or is_request(head, Cut.START):
+        return None
+    if is_request(head[said.end("word") :].strip(" ,"), Cut.START):
+        return None
+    return head, body[said.end() :]
 
 
 def request_clauses(text: str) -> RequestSplit:
     """The message's requests in order; a cut that fails the rules above is merged back. An
-    acknowledgement opening it (``_ACKNOWLEDGED``) is context when the rest holds several
+    acknowledgement opening it (``_acknowledged``) is context when the rest holds several
     requests; one request stays the whole message, as it was."""
-    if (said := _ACKNOWLEDGED.match(text.lstrip())) is not None:
-        rest = request_clauses(text.lstrip()[said.end() :])
+    if (said := _acknowledged(text)) is not None:
+        head, after = said
+        rest = request_clauses(after)
         if len(rest.clauses) > 1:
-            return RequestSplit(collapse_ws(f"{said.group()} {rest.context}"), rest.clauses)
+            return RequestSplit(collapse_ws(f"{head} {rest.context}"), rest.clauses)
     segments = candidate_segments(text)
     # "Why does it look like that? What are the scales made of": a follow-up to the
     # chat, all of it.

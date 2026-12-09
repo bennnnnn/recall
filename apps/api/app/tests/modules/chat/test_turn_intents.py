@@ -171,6 +171,12 @@ def test_plan_turn_splits_independent_requests(text: str, parts: list[tuple[str,
         "thanks. what is a derivative",
         "ok ill do it. graph it",
         "ok cool. what is DNS and how does it work",
+        # An opening that asks something is a request, quoted or translated text is never
+        # cut, as before (review of #2967).
+        "sure, explain photosynthesis. also whats 18% of 240, and how do u say good luck in french",
+        "ok so what is the capital of france. and what is the capital of spain and how do i boil an egg",
+        "ok translate this: hello. what is your name and where do you live?",
+        'ok translate "hello. how are you and what is your name"',
         "solve 2x+5=17 and graph it",
         "compare python and javascript and tell me which is faster",
         "what is DNS and how does it work",
@@ -218,6 +224,20 @@ def test_plan_turn_keeps_one_request_whole(text: str) -> None:
     plan = plan_turn(text)
     assert not plan.multi, [part.text for part in plan.parts]
     assert plan.texts() == (text,)
+
+
+def test_an_opening_request_stays_a_part_of_its_own() -> None:
+    # Review of #2967: "ok solve 2x=4." asks, and is no word of agreement set aside.
+    plan = plan_turn("ok solve 2x=4. also graph y=x^2 and tell me a joke")
+    assert plan.texts() == ("solve 2x=4. also graph y=x^2", "tell me a joke")
+    assert "solve" not in plan.context
+
+
+def test_a_long_paste_after_a_word_of_agreement_is_never_cut() -> None:
+    # Review of #2967: the whole message's length decides, never what follows "ok thanks."
+    pasted = "ok thanks. What is this? " + "The report shows growth and also losses. " * 15
+    assert len(pasted) > 600
+    assert not plan_turn(pasted).multi
 
 
 def test_plan_turn_keeps_what_the_user_said_first_as_context() -> None:
