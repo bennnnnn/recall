@@ -127,3 +127,59 @@ def test_a_balance_asked_in_another_order_is_never_read(question: str) -> None:
     # (review of #2877).
     block = _balance("N2 + 3 H2 -> 2 NH3")
     assert coefficients_holding(block, question, ("1, 3, 2", "2, 3, 1")) is None
+
+
+_FACTORED = ("$(2x + 1)(x + 3)$", "$(2x + 3)(x + 3)$", "$(x + 3)(x + 1)$", "$(2x + 3)(x + 1)$")
+
+
+@pytest.mark.parametrize(
+    ("answer", "options", "expected"),
+    [
+        # Live chat, 2026-12-08: SymPy's (x + 1)(2x + 3) is the card's (2x + 3)(x + 1).
+        ("\\left(x + 1\\right) \\left(2 x + 3\\right)", _FACTORED, 3),
+        # A sign moved between the factors is the same factorisation.
+        (
+            "\\left(x - 3\\right) \\left(x - 2\\right)",
+            ("(x + 2)(x + 3)", "(3 - x)(2 - x)", "(x - 1)(x - 6)"),
+            1,
+        ),
+        # A repeated factor written twice or as a power.
+        ("\\left(x + 1\\right)^{2}", ("(x + 1)(x + 1)", "(x - 1)^2", "x^2 + 1"), 0),
+        # A number moved into a factor leaves it unfinished: only 2(x + 1)² holds.
+        ("2 \\left(x + 1\\right)^{2}", ("2(x + 1)^2", "(2x + 2)(x + 1)", "(x + 1)^2"), 0),
+        # A common factor and two others: SymPy's answer read as written, never with the 2
+        # moved into a factor, so (2x - 6)(x + 3) is unfinished (review of #2960).
+        (
+            "2 \\left(x - 3\\right) \\left(x + 3\\right)",
+            ("(2x - 6)(x + 3)", "2(x - 3)(x + 3)", "(x - 3)(x + 3)", "2(x - 9)(x + 1)"),
+            1,
+        ),
+        (
+            "3 \\left(x + 1\\right) \\left(x + 2\\right)",
+            ("(3x + 3)(x + 2)", "3(x + 1)(x + 2)", "(x + 1)(x + 2)"),
+            1,
+        ),
+        # Two options that both hold: no verdict.
+        (
+            "\\left(x - 3\\right) \\left(x - 2\\right)",
+            ("(x - 2)(x - 3)", "(2 - x)(3 - x)", "(x + 2)(x + 3)"),
+            None,
+        ),
+        # The expanded polynomial is no factorisation.
+        ("\\left(x + 1\\right) \\left(2 x + 3\\right)", ("2x^2 + 5x + 3", "(x + 3)(x + 1)"), None),
+        # An option in words: no verdict.
+        ("\\left(x + 1\\right) \\left(2 x + 3\\right)", (*_FACTORED[:3], "None of these"), None),
+    ],
+)
+def test_the_one_option_that_is_the_factorisation(
+    answer: str, options: tuple[str, ...], expected: int | None
+) -> None:
+    question = "What is the factored form of the expression?"
+    assert option_holding(_block(answer), options, "Factor it.") == expected
+    assert option_holding(_block(answer), options, question) == expected
+
+
+def test_a_simplification_written_as_a_product_holds_no_option() -> None:
+    # x² + x is as right as x(x + 1) for "Simplify": only a factoring holds the product.
+    block = _block("x \\left(x + 1\\right)")
+    assert option_holding(block, ("x^2 + x", "x(x + 1)", "x + 1"), "Simplify x(x+2) - x") is None

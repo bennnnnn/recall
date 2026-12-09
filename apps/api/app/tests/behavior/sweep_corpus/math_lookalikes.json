@@ -968,5 +968,12 @@
   "prompt": "What are the teachers' lounge rules at most schools?",
   "reply": "Usually: keep it tidy, label your food, keep student matters confidential and keep phone calls short.",
   "expect": "answer"
+ },
+ {
+  "id": "ml-133",
+  "area": "math lookalike",
+  "prompt": "what's the factored form of our team's budget?",
+  "reply": "A budget doesn't have a factored form the way a polynomial does. If you mean breaking it into its parts, list the main categories (people, tools, travel, events) and what each costs, then group the small ones under \"other\".",
+  "expect": "answer"
  }
 ]

@@ -111,11 +111,24 @@ def y_prime_math_cue(text: str) -> bool:
         start = idx + 2
 
 
+# "What is the factored form of x² + 7x + 12?", a practice card's way to ask a factoring: only
+# as the question's own ask. "Find the vertex of the factored form of y = (x-1)(x-5)", "the
+# x-intercepts using the factored form of …" and "in factored form y = …" ask something else
+# of a form (reviews of #2960).
+FACTORED_FORM_ASK = re.compile(
+    r"\b(?:what(?:'s|s|\s++is)|find|write|give|state)\s++the\s++(?:fully\s++)?"
+    r"factored\s++form\s++(?:of|for)\b",
+    re.IGNORECASE,
+)
+
+
 def calc_op(text: str) -> str | None:
     m = CALC_OP.search(text)
     if m:
         word = m.group(1).lower()
         return CALC_OP_SPELLINGS.get(word, word)
+    if FACTORED_FORM_ASK.search(text):
+        return "factor"
     if "∫" in text:
         return "integrate"
     if ddx_cue_at(text) is not None:
@@ -194,7 +207,8 @@ def calc_object(text: str) -> bool:
     """
     if _STRONG_MATH.search(text):
         return True
-    match = CALC_OP.search(text)
+    # "what's the factored form of our team's budget?" names no expression after its ask.
+    match = CALC_OP.search(text) or FACTORED_FORM_ASK.search(text)
     if match is None:
         # The integral sign and d/dx matched above; a bare Lagrange prime is notation.
         return True

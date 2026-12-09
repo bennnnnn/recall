@@ -30,6 +30,9 @@ CALC_OP = re.compile(
 )
 # British spellings and the misspellings students type, as the verb they mean.
 CALC_OP_SPELLINGS = {
+    # "What is the factored form of x² + 7x + 12?": the expression follows these words when
+    # ``calculus.calc_op`` reads them as the ask (``FACTORED_FORM_ASK``).
+    "factored form": "factor",
     "factorise": "factor",
     "factorize": "factor",
     "derivitive": "derivative",

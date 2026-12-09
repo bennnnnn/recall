@@ -1,23 +1,37 @@
-"""The option of a practice card that says a verified antiderivative in a form of its own.
+"""The option of a practice card that says the server's answer in a form of its own.
 
 A card's options are compared with the server's solve as values (``chat.quiz_values``): a
-number, a few roots, a unit. An antiderivative is no value, so a card asking "Evaluate
-∫ x cos x dx" over four of them was never solved by the app, though SymPy had its answer.
-Its learner picked x sin x - cos x + C, the reply wrote "Correct … the card's key was wrong,
-not you", worked it out below, and ended "Your pick was wrong" (kebede#141, round-2 live
-chat, 2026-12-05).
+number, a few roots, a unit. Two kinds of answer are no value, and their cards were never
+solved by the app though SymPy had the answer:
 
-So each option is held to the answer by ``card_form``'s own rule for an antiderivative's
-other form (the same up to a constant, written as a finished answer). Only antiderivatives:
-for every other card (a factorisation, an expansion, a simplification) the form is the
-answer, and an option equal in value but written otherwise ((x + 1)(x + 1) for "Expand
-(x + 1)²") answers nothing (``card_form``). An option is named only when it is the one that
-holds and every option reads as an antiderivative.
+- An antiderivative. A card asking "Evaluate ∫ x cos x dx" over four of them: its learner
+  picked x sin x - cos x + C, the reply wrote "Correct … the card's key was wrong, not you",
+  worked it out below, and ended "Your pick was wrong" (kebede#141, round-2 live chat,
+  2026-12-05). Each option is held to the answer by ``card_form``'s own rule for an
+  antiderivative's other form (the same up to a constant, written as a finished answer).
+- A factorisation. "What is the factored form of 2x² + 5x + 3?" over (2x + 3)(x + 1) and three
+  other products: SymPy writes (x + 1)(2x + 3), the same factors in another order, so the card
+  was left to the reply, which graded a wrong pick and never set the retry card (live chat,
+  2026-12-08). An option holds when it is a product of the same factors: each factor the same
+  polynomial, in any order, a sign moved between them ((2 - x)(3 - x) is (x - 2)(x - 3)), the
+  same number in all; a number moved into a factor leaves it unfinished ((2x + 2)(x + 1) for
+  2(x + 1)²).
+
+For every other card (an expansion, a simplification) the form is the answer, and an option
+equal in value but written otherwise ((x + 1)(x + 1) for "Expand (x + 1)²") answers nothing
+(``card_form``). A factorisation is held only on a card that asks for one ("Factor …", "the
+factored form of …"): a simplification written as a product (x(x + 1)) is as right expanded.
+An option is named only when it is the one that holds and every option reads as the answer's
+kind.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
+from typing import Any
+
+import sympy
 
 from app.modules.math.card_form import (
     CONSTANT,
@@ -25,6 +39,7 @@ from app.modules.math.card_form import (
     same_antiderivative,
     server_antiderivative,
 )
+from app.modules.math.match.calculus import calc_op
 from app.services.solving import VerifiedMathBlock
 
 
@@ -34,11 +49,17 @@ def _antiderivative(text: str) -> str | None:
     return plain if CONSTANT.search(plain) else None
 
 
-def option_holding(block: VerifiedMathBlock, options: Sequence[str]) -> int | None:
-    """The module's rule: the one option that is ``block``'s antiderivative, or None."""
+def option_holding(
+    block: VerifiedMathBlock, options: Sequence[str], question: str = ""
+) -> int | None:
+    """The module's rule: the one option that is ``block``'s antiderivative, or its
+    factorisation when ``question`` asks for one, or None."""
     answer = block.canonical_answer
-    if not block.antiderivative or not answer or len(options) < 2:
+    if not answer or len(options) < 2:
         return None
+    if not block.antiderivative:
+        # Only a factoring: a simplification's product (x(x + 1)) is as right expanded.
+        return _factored_option(answer, options) if calc_op(question) == "factor" else None
     server = server_antiderivative(answer)
     if server is None:
         return None
@@ -48,4 +69,55 @@ def option_holding(block: VerifiedMathBlock, options: Sequence[str]) -> int | No
     holding = [
         index for index, text in enumerate(written) if text and same_antiderivative(text, server)
     ]
+    return holding[0] if len(holding) == 1 else None
+
+
+# A product's factors (each polynomial, its sign out, and how many times) and its number.
+Factors = tuple[Counter[Any], Any]
+
+
+def _factors(expr: Any) -> Factors | None:
+    """``expr`` as a product: each factor with a letter in it as its polynomial, its sign
+    taken out, counted, and the number they all multiply to; None for no product of two or
+    more ("2x² + 5x + 3", "x + 1")."""
+    counted: Counter[Any] = Counter()
+    number: Any = sympy.Integer(1)
+    for part in _parts(expr):
+        base, power = part.as_base_exp()
+        if not base.free_symbols:
+            number *= part.doit()
+            continue
+        if not (power.is_Integer and power > 0):
+            return None
+        polynomial = sympy.expand(base.doit())
+        if polynomial.could_extract_minus_sign():
+            polynomial = -polynomial
+            number *= (-1) ** power
+        counted[polynomial] += int(power)
+    number = sympy.nsimplify(number)
+    # (x + 1)² is a product of two; x + 1 and 2x² + 5x + 3 are none.
+    if not counted or sum(counted.values()) + (number != 1) < 2:
+        return None
+    return counted, number
+
+
+def _parts(expr: Any) -> list[Any]:
+    """The factors of a product as written, nested products opened."""
+    if isinstance(expr, sympy.Mul):
+        return [part for arg in expr.args for part in _parts(arg)]
+    return [expr]
+
+
+def _factored_option(answer: str, options: Sequence[str]) -> int | None:
+    """The one option written as the server's factorisation (the module docstring)."""
+    # As written, as the options are: evaluated, SymPy moves the 2 of 2(x - 3)(x + 3) into a
+    # factor, and the unfinished (2x - 6)(x + 3) would hold (review of #2960).
+    server = read_tex(answer, evaluate=False)
+    wanted = _factors(server) if server is not None else None
+    if wanted is None:
+        return None
+    written = [read_tex(option, evaluate=False) for option in options]
+    if any(expr is None for expr in written):
+        return None  # an option in words is no factorisation
+    holding = [index for index, expr in enumerate(written) if _factors(expr) == wanted]
     return holding[0] if len(holding) == 1 else None
