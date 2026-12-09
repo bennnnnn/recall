@@ -4,12 +4,13 @@ A script, not a test: ``read`` calls the Decider through its gateway, so it need
 OpenRouter key in the environment, and nothing else (no database).
 
     python -m app.tests.behavior.todos_need_eval read --runs 3
-    python -m app.tests.behavior.todos_need_eval read --runs 3 --at 0.5
+    python -m app.tests.behavior.todos_need_eval read --runs 3 --at 0.9
 
 Every turn of ``todos_need_corpus.json`` is labelled ``todos`` (the message only asks what the
 user's saved to-dos or reminders hold, the server then answering from the rows) or not (a
 request to add or change one, a plan or list to write, a to-do app, someone else's schedule,
-a message that also asks something else). ``read`` asks the layout call's questions as the
+a message that also asks something else, a question about one event of the user's own: "when's
+my chem quiz again"). ``read`` asks the layout call's questions as the
 turn does (``decider_read.LAYOUT_QUESTIONS``) and reads ``todos`` at each threshold on the
 tuning turns, then on the held-out ones (written before any tuning) at ``--at``.
 
@@ -115,7 +116,7 @@ def report_read(outcomes: list[Outcome], costs: list[float], at: float | None) -
     tuning = [o for o in outcomes if not o.turn.holdout]
     held = [o for o in outcomes if o.turn.holdout]
     lines = [f"{len(tuning)} tuning turns, {len(held)} held out"]
-    for threshold in (0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8):
+    for threshold in (0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9):
         recall, false = rates(tuning, threshold)
         lines.append(
             f"  tuning at {threshold:.1f}: read back on list questions {recall:.1%}  "

@@ -78,3 +78,20 @@ async def test_asked_loads_the_list_whatever_the_words() -> None:
         )
     assert section is not None and todos_service.TODO_HINT in section
     rows.assert_awaited_once()
+
+
+@pytest.mark.parametrize(("odds", "loads"), [(0.66, True), (0.5, True), (0.3, False)])
+@pytest.mark.asyncio
+async def test_a_question_under_the_read_backs_line_still_loads_the_list(
+    odds: float, loads: bool
+) -> None:
+    # "is my dentist thing this week or next" reads under 0.9: no read-back, the model
+    # answers, and a dentist visit saved only as a to-do must reach it (review of #2959).
+    message = "is my dentist thing this week or next"
+    read = _read(todos=False, todos_odds=odds)
+    ctx = _turn(message, read, "rules", [])
+    build = AsyncMock(return_value=_SECTION)
+    session, builder = _loaded(build)
+    with session, builder:
+        await load_the_list(ctx, _SETTINGS, read)
+    assert (build.await_count == 1) is loads

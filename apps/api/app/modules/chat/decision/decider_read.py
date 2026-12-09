@@ -63,9 +63,8 @@ SEEN_AT = 0.65
 STEPS_AT = 0.6
 # Named real things to look up (``NAMES_QUESTION``): picked on the names-need corpus.
 NAMES_AT = 0.5
-# Only a question about the user's own to-dos (``TODOS_QUESTION``): every threshold from 0.2
-# to 0.8 split the todos-need corpus's tuning half cleanly; 0.5 is that range's middle.
-TODOS_AT = 0.5
+# ``TODOS_QUESTION``, held out at 0.9: 100% of list questions, 0% of one-event look-alikes.
+TODOS_AT = 0.9
 # The place asked about is named (``beside_questions.PLACE_QUESTION``): every threshold from 0.2 to 0.6 split
 # the place-named corpus's tuning half cleanly; 0.5 is near that range's middle.
 PLACE_AT = 0.5
@@ -558,6 +557,7 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "names": _yes(get("names", "noul"), NAMES_AT),
         # None (unasked or late): the word rules read the to-dos back (``todos.read_asks``).
         "todos": _yes(get("todos", "noul"), TODOS_AT),
+        "todos_odds": get("todos", "noul"),
         # None (unasked or late): the word rules say whether a place is named.
         "place": _yes(get("place", "noul"), PLACE_AT),
         # None (unasked or late): the turn keeps the rules it was built with.

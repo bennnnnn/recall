@@ -165,10 +165,10 @@ class TurnDecision(BaseModel):
     # (``decider_read.NAMES_QUESTION``, asked with the steps question). The Decider's alone:
     # None from the text read, and the rules alone ask for the links (``chat.names_turn``).
     names: bool | None = None
-    # Only a question about the saved to-dos; the place asked about named; play to answer in
-    # kind, which takes the slim prompt (``chat.play_turn``). Each ``beside_questions``', asked
-    # with the steps question, the Decider's alone: None, and the rules decide.
+    # The saved to-dos only asked (odds: ``chat.todos_list``), the place named, play answered in
+    # kind (``chat.play_turn``): ``beside_questions``', the Decider's alone; None, the rules'.
     todos: bool | None = None
+    todos_odds: float | None = None
     place: bool | None = None
     play: bool | None = None
     # The text read still writing the query when the Decider's answer came back (``_join``).
