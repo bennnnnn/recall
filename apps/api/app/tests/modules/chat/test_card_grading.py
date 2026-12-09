@@ -334,3 +334,19 @@ async def test_a_wrong_pick_is_graded_with_what_it_works_out_to() -> None:
     (right,) = await answered_cards([(_SQUARES, "a")], _SETTINGS)
     assert "slip" not in str(verdict_line(right))
     assert "slip" not in str(verdict_line(AnsweredCard(_REMAINDER, "a", Verdict(1))))
+
+
+@pytest.mark.asyncio
+async def test_a_working_that_fails_drops_only_the_slip(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Review of #2969: the workings are read on their own; one that fails or times out never
+    # costs the card its verdict.
+    from app.modules.chat import quiz_check
+
+    def fails(*_: Any) -> tuple[str | None, ...]:
+        raise TimeoutError
+
+    monkeypatch.setattr(quiz_check, "option_workings_of", fails)
+    (found,) = await answered_cards([(_SQUARES, "d")], _SETTINGS)
+    assert found.server == Verdict(0)
+    assert found.server is not None and found.server.worked == ()
+    assert "slip" not in str(verdict_line(found))

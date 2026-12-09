@@ -80,6 +80,10 @@ def option_holding(
     return holding[0] if len(holding) == 1 else None
 
 
+# A working this large is left out: simplifying it may outrun the card's budget.
+_MAX_WORKING_OPS = 80
+
+
 def option_workings(
     block: VerifiedMathBlock, options: Sequence[str], question: str = ""
 ) -> tuple[str | None, ...]:
@@ -96,8 +100,13 @@ def option_workings(
         if server is None or len(server.free_symbols) != 1:
             return ()
         (variable,) = server.free_symbols
-        wanted = sympy.simplify(sympy.diff(server, variable))
-        return tuple(_differentiated(option, variable, wanted) for option in options)
+        # A real variable, off the points ln|x| is undefined at: over a complex one, ln|x|
+        # differentiates to re(x), im(x) and a Piecewise (review of #2969).
+        real = sympy.Symbol(str(variable), real=True, nonzero=True)
+        wanted = _derivative(server.subs(variable, real), real)
+        if wanted is None:
+            return ()
+        return tuple(_differentiated(option, variable, real, wanted) for option in options)
     if calc_op(question) != "factor":
         return ()
     factored = read_tex(answer, evaluate=False)
@@ -112,21 +121,35 @@ def _multiplied_out(option: str, wanted: Any, factors: Factors | None) -> str | 
     expr = read_tex(option, evaluate=False)
     if expr is None or (factors is not None and _factors(expr) == factors):
         return None
+    if sympy.count_ops(expr) > _MAX_WORKING_OPS:
+        return None
     product = sympy.expand(expr)
     if sympy.simplify(product - wanted) == 0:
         return f"multiplies out to ${_tex(wanted)}$ too, but is not fully factored"
     return f"multiplies out to ${_tex(product)}$, not ${_tex(wanted)}$"
 
 
-def _differentiated(option: str, variable: Any, wanted: Any) -> str | None:
+def _differentiated(option: str, variable: Any, real: Any, wanted: Any) -> str | None:
     text = _antiderivative(option)
     expr = read_tex(CONSTANT.sub("", text)) if text is not None else None
     if expr is None or expr.free_symbols - {variable}:
         return None
-    derivative = sympy.simplify(sympy.diff(expr, variable))
-    if sympy.simplify(derivative - wanted) == 0:
+    derivative = _derivative(expr.subs(variable, real), real)
+    if derivative is None or sympy.simplify(derivative - wanted) == 0:
         return None
     return f"differentiates to ${_tex(derivative)}$, not ${_tex(wanted)}$"
+
+
+def _derivative(expr: Any, variable: Any) -> Any | None:
+    """``expr`` differentiated and simplified, or None: one too large to simplify in a card's
+    budget (``_MAX_WORKING_OPS``), or one that is no plain function of a real variable."""
+    slope = sympy.diff(expr, variable)
+    if sympy.count_ops(slope) > _MAX_WORKING_OPS:
+        return None
+    simple = sympy.simplify(slope)
+    if simple.has(sympy.re, sympy.im, sympy.Piecewise, sympy.Derivative):
+        return None
+    return simple
 
 
 def _tex(expr: Any) -> str:

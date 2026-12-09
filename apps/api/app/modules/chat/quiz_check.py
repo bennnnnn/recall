@@ -106,19 +106,31 @@ async def _server_verdict(
     # named its key (review of #2877).
     if _NEGATED.search(question):
         return None
-    read = await read_aside(
-        option_reading_of,
+    holding = await read_aside(
+        option_holding_of,
         solved,
         question,
         options,
         timeout=settings.subject_read_timeout_seconds,
     )
-    holding, worked = read if read is not None else (None, ())
     if holding == SEVERAL_HOLD:
         # More than one right option: holding it, the card cannot stand; grading an answer to
         # one already shown, no option is wrong to say so of (review of #2962).
         return Verdict(None) if confirm_key else None
-    return Verdict(holding, worked) if holding is not None else None
+    if holding is None:
+        return None
+    if confirm_key:
+        return Verdict(holding)
+    # Grading a pick: what each option works out to, read on its own, so a slow one drops
+    # only the slip, never the verdict (review of #2969).
+    worked = await read_aside(
+        option_workings_of,
+        solved,
+        question,
+        options,
+        timeout=settings.subject_read_timeout_seconds,
+    )
+    return Verdict(holding, worked or ())
 
 
 # A question that asks for the option that is not the answer: "Which is NOT an
@@ -128,16 +140,17 @@ _NEGATED = re.compile(
 )
 
 
-def option_reading_of(
+def option_holding_of(solved: VerifiedSolveBlock, question: str, options: list[str]) -> int | None:
+    """The one option the solve's subject reads as its answer, or None. Run in the pool."""
+    return fence_owner(solved).fence.option_holding(solved, question, options)
+
+
+def option_workings_of(
     solved: VerifiedSolveBlock, question: str, options: list[str]
-) -> tuple[int | None, tuple[str | None, ...]]:
-    """The one option the solve's subject reads as its answer (or None), and what each
-    option works out to (``option_workings``). Run in the pool."""
-    fence = fence_owner(solved).fence
-    holding = fence.option_holding(solved, question, options)
-    if holding is None or holding == SEVERAL_HOLD:
-        return holding, ()
-    return holding, fence.option_workings(solved, question, options)
+) -> tuple[str | None, ...]:
+    """What each option works out to, as the solve's subject says (``option_workings``). Run
+    in the pool."""
+    return fence_owner(solved).fence.option_workings(solved, question, options)
 
 
 async def server_verdicts(

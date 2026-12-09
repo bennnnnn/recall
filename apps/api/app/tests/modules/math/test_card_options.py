@@ -226,3 +226,23 @@ def test_a_card_that_asks_no_factoring_works_out_nothing() -> None:
 def test_a_command_right_after_a_letter_reads_as_tex_does() -> None:
     # "x\sin x" is x times sin x, never one word "xsin".
     assert read_tex("x\\sin(x) - \\cos(x)") == read_tex("x \\sin(x) - \\cos(x)")
+
+
+def test_an_absolute_value_antiderivative_is_differentiated_over_the_reals() -> None:
+    # Review of #2969: over a complex x, ln|x| differentiated to re(x), im(x) and a Piecewise.
+    worked = option_workings(
+        _block("\\ln{\\left|x \\right|} + C", antiderivative=True),
+        ("$\\ln|x| + C$", "$-\\frac{1}{x^2} + C$"),
+        "Evaluate the integral of 1/x dx",
+    )
+    assert worked == (None, "differentiates to $\\frac{2}{x^{3}}$, not $\\frac{1}{x}$")
+    # One whose derivative is still no plain function says nothing.
+    two_logs = option_workings(
+        _block(
+            "\\frac{\\ln{\\left|x - 1 \\right|}}{2} - \\frac{\\ln{\\left|x + 1 \\right|}}{2} + C",
+            antiderivative=True,
+        ),
+        ("$\\frac{1}{2}\\ln|x+1| - \\frac{1}{2}\\ln|x-1| + C$",),
+        "Evaluate the integral of 1/(x^2 - 1) dx",
+    )
+    assert all("re(" not in (line or "") and "Piecewise" not in (line or "") for line in two_logs)
