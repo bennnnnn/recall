@@ -11,7 +11,8 @@ reply's opening paragraph (where the verdict goes) is read for the answer it cal
 says they picked: one that is none of the card's options, written in any notation, becomes
 the option they gave. An option the reply names, in any notation, a letter, a verdict word
 ("your answer was **wrong**") and a part of the card's question stay as written, and so does
-anything the reply calls right: a wrong pick is never what it calls right.
+anything the reply calls right: a wrong pick is never what it calls right. Part of an option
+or of the question is the reply's own point, and bold prose its own words.
 """
 
 from __future__ import annotations
@@ -43,8 +44,10 @@ _THEIRS = (
     r"(?:\s++(?:of|was))?[\s,:]*+"
 )
 _QUOTED = re.compile(f"(?:{_span(1)}(?:{_CALLED})|{_THEIRS}{_span(2)})")
-# A verdict word set in bold: no answer of theirs.
-_VERDICT_WORDS = frozenset({"right", "wrong", "correct", "incorrect", "notquite", "close"})
+# A verdict's own words in bold ("**not quite right**"): no answer of theirs.
+_VERDICT = re.compile(r"\b(?i:right|wrong|correct|incorrect|quite|close)\b")
+# Maths in a bold answer: a digit, a sign, a bracket.
+_MATHS = re.compile(r"[\d=+*/^()\u00b2\u00b3\u221a\u2212\u00d7\u00f7]")
 # A TeX command's name: none of an answer's own characters.
 _COMMAND = re.compile(r"\\[A-Za-z]++")
 _SUPERSCRIPTS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
@@ -77,8 +80,10 @@ def quoted_as_given(text: str, picked: str, options: list[str], questions: list[
     """``text`` with each answer its opening paragraph calls wrong, or says the learner gave,
     that is none of ``options`` nor part of a card's question, written as ``picked``."""
     opening, gap, rest = text.partition("\n\n")
-    keys = {_key(option) for option in options}
+    keys = [_key(option) for option in options]
     asked = [_key(question) for question in questions]
+    # A bold answer is one with maths in it, unless the pick itself is set in words.
+    in_words = _NOT_MATHS.search(picked) is not None
 
     def as_given(found: re.Match[str]) -> str:
         for group in ("tex1", "bold1", "tex2", "bold2"):
@@ -87,11 +92,14 @@ def quoted_as_given(text: str, picked: str, options: list[str], questions: list[
                 continue
             # A letter names the option by the card's own letters; the note's grade holds it.
             key = _key(quoted)
+            # Part of an option or of the question is the reply's own point ("$2x + 6$ is
+            # wrong to leave", review of #2964), and bold prose its own words.
             if (
                 len(key) <= 1
-                or key in keys
-                or key in _VERDICT_WORDS
+                or any(key in option for option in keys)
                 or any(key in question for question in asked)
+                or (group.startswith("bold") and not (in_words or _MATHS.search(quoted)))
+                or _VERDICT.search(quoted)
             ):
                 return found.group()
             start, end = found.span(group)

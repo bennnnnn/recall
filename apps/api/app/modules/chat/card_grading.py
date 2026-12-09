@@ -52,7 +52,8 @@ _LETTER_OPTION = re.compile(r"[A-Fa-f]")
 _SHOWN_LETTERS = 6
 # How a verdict line names the option the learner gave, read back by ``wrong_pick``.
 ANSWER_GIVEN = "the answer given, "
-# Every verdict line says whose answer it grades in these words.
+# A verdict line that grades an answer says so in these words (``quiz_verdict_note`` lists
+# every verdict on a "- " line).
 _GRADES = "the answer given"
 # A line the app graded wrong: "Exercise 4: the answer given, B (…), is wrong; the right …".
 _GIVEN_WRONG = re.compile(re.escape(ANSWER_GIVEN) + r"([^\n]{1,140}?), is wrong; the right answer")
@@ -282,14 +283,15 @@ def wrong_pick(prompt_messages: Sequence[dict[str, Any]]) -> str | None:
     """The option the grading note beside the message names as the learner's and grades
     wrong, as its line names it ("B ((2x + 6)(x - 3))", or its words alone), when the note
     grades that one answer and no other; None otherwise."""
-    lines = [
+    # The note's verdicts, one a "- " line, whatever each says (review of #2964).
+    verdicts = [
         line
         for message in prompt_messages
-        if message.get("role") == "system" and isinstance(message.get("content"), str)
-        for line in message["content"].splitlines()
-        if _GRADES in line
+        if message.get("role") == "system" and _GRADES in str(message.get("content"))
+        for line in str(message["content"]).splitlines()
+        if line.startswith("- ")
     ]
-    if len(lines) != 1 or (found := _GIVEN_WRONG.search(lines[0])) is None:
+    if len(verdicts) != 1 or (found := _GIVEN_WRONG.search(verdicts[0])) is None:
         return None
     return found.group(1)
 

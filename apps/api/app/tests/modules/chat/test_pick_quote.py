@@ -54,6 +54,11 @@ def test_what_it_calls_right_and_verdict_words_stay_as_written() -> None:
         "Not quite. $x = 3$ is correct.",
         "Not quite: your answer was **wrong**, but close.",
         "Not quite. As you said, **factoring out** the 2 comes first.",
+        # Review 2 of #2964: part of the pick, and bold prose, are the reply's own.
+        "Not quite. $x - 3$ is right, but $2x + 6$ is wrong to leave as it is.",
+        "Not quite: your answer was **not quite right**, since 2 is still shared.",
+        "Not quite: your pick **still has a common factor** of 2.",
+        "Not quite. **This step** is wrong.",
     ):
         assert _quoted(text) == text
 
@@ -93,6 +98,11 @@ def test_the_note_names_the_one_pick_it_grades_wrong() -> None:
     other = PracticeCard("Exercise 5", "Find a.", ("5.35 m/s²", "4.78 m/s²"), 0)
     two = [AnsweredCard(_CARD, "b", Verdict(0)), AnsweredCard(other, "other", Verdict(0))]
     assert picked(two) is None
+    # A second card none of whose options is right: its line names no answer, still a verdict.
+    assert (
+        picked([AnsweredCard(_CARD, "b", Verdict(0)), AnsweredCard(other, "a", Verdict(None))])
+        is None
+    )
 
 
 def _state(text: str, *, answers: int = 1, server_text: bool = False) -> FinalizeState:
