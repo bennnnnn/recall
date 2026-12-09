@@ -317,6 +317,27 @@ def test_a_part_set_aside_names_its_inputs(text: str, used: bool) -> None:
     assert uses_set_aside_part({"mu": 0.3, "drag_k": 0.5}, text) is used
 
 
+def test_a_part_taken_as_none_is_the_setting_aside_itself() -> None:
+    # Live chat, 2026-12-09: "neglect friction" was refused for its own μ of 0.
+    assert uses_set_aside_part({"mu": 0.0}, "Neglect friction. Find its acceleration.") is False
+    assert uses_set_aside_part({"mu": 0.2}, "Neglect friction. Find its acceleration.") is True
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a 5 kg box sits on a 30 degree ramp with no friction. whats its acceleration down the ramp",
+        "a box on a smooth 30 degree ramp. find its acceleration",
+        "a block slides down a 25 degree incline, neglect friction. find its acceleration",
+    ],
+)
+def test_no_friction_in_any_words_is_mu_zero(text: str) -> None:
+    from app.modules.physics.extractors.friction import extract_friction_intent
+
+    intent = extract_friction_intent(text)
+    assert intent is not None and (intent.physics_params or {}).get("mu") == 0.0
+
+
 @pytest.mark.parametrize(
     ("text", "answer"),
     [

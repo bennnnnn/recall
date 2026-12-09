@@ -11,6 +11,16 @@ NO_FRICTION_RE = re.compile(
     r"(?:ignore|ignoring|neglect|neglecting)\s+friction)\b",
     re.IGNORECASE,
 )
+# A surface said to have no friction, "smooth" (the textbook word) included, never "not
+# smooth", nor what a question asks ("the speed at which no friction is needed" on a banked
+# curve): what the friction reader takes as μ = 0. "a 5 kg box
+# sits on a 30 degree ramp with no friction" was read as friction unknown, and declined (live
+# chat, 2026-12-09).
+SAYS_NO_FRICTION_RE = re.compile(
+    rf"(?<!\bnot\s)\bsmooth\b"
+    rf"|(?:{NO_FRICTION_RE.pattern})(?!\s+(?:is\s+|would\s+be\s+)?(?:needed|required)\b)",
+    re.IGNORECASE,
+)
 # A stated coefficient of friction, as every reader of one reads it ("friction.py",
 # ``net_force.friction_coefficients``): "between the block and the plane" before its value
 # ("The coefficient of kinetic friction between the block and the plane is 0.20"); its symbol's

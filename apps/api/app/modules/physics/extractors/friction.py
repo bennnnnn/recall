@@ -12,6 +12,7 @@ from app.modules.physics.extractors.cues import (
     COEFFICIENT_LEADS,
     FROM_REST_RE,
     MU_SUBSCRIPT,
+    SAYS_NO_FRICTION_RE,
     has_cue,
 )
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
@@ -135,7 +136,9 @@ def extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
     intent = _extract_friction_intent(cleaned)
     if intent is None or intent.physics_op not in _TAKES_MU:
         return intent
-    frictionless = "frictionless" in cleaned.lower() and _MU_RE.search(cleaned) is not None
+    frictionless = SAYS_NO_FRICTION_RE.search(cleaned) is not None and (
+        _MU_RE.search(cleaned) is not None
+    )
     return None if frictionless or states_kinetic_and_static(cleaned) else intent
 
 
@@ -165,7 +168,8 @@ def _extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
         cleaned, MASS_UNITS, ("mass", "block", "box", "crate", "object", "body")
     )
 
-    frictionless = "frictionless" in lower
+    # "frictionless", "with no friction", "neglect friction", "a smooth slope": μ = 0.
+    frictionless = SAYS_NO_FRICTION_RE.search(cleaned) is not None
     mu_match = _MU_RE.search(cleaned)
     mu = 0.0 if frictionless else (float(mu_match.group(1)) if mu_match else None)
 
@@ -222,7 +226,8 @@ def _friction_op(
 ) -> tuple[_FrictionOp, float | None] | None:
     """The asked law and the coefficient it takes (the static one for whether a block
     slides); None when the question leaves out what that law needs."""
-    frictionless = "frictionless" in lower
+    # "frictionless", "with no friction", "neglect friction", "a smooth slope": μ = 0.
+    frictionless = SAYS_NO_FRICTION_RE.search(cleaned) is not None
     static_mu_match = _MU_STATIC_RE.search(cleaned)
     wants_normal = "normal force" in lower
     wants_acceleration = "acceleration" in lower or "accelerate" in lower
