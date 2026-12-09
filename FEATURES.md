@@ -259,7 +259,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   only when the card's own working reaches it; a card that thinks aloud, or whose working ends
   on no option, goes; options are shuffled (the key follows) and "Exercise N" counts on
   through the chat; the phone draws the card once the reply settles. A worked answer on a
-  turn that asked for no practice loses its cards silently, and the practice offer follows
+  turn that asked for no practice loses its cards silently, as does an explanation in a chat
+  that has shown cards before (the model copies them), and the practice offer follows
   where its own rules allow (`chat/practice_asked_for.py`, `chat/practice_offer.py`). A `quiz` or `array` fence whose JSON is broken still reads: the question,
   lettered options and a **Show answer** tap, or the list's values as text
   (`lib/lesson/lessonFences.ts` loose readers); a fence counts as finished once its braces close. The next turn grades a typed answer (“Correct! 🎉” or a

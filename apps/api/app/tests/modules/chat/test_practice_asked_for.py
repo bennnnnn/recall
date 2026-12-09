@@ -18,6 +18,7 @@ from app.modules.chat.practice_offer import offer_practice
 from app.modules.chat.practice_offer_line import OFFERS
 from app.modules.chat.practice_sections import without_cards
 from app.modules.chat.prompt_constants.practice import practice_asked_notes
+from app.modules.chat.prompt_constants.teaching import LESSON_CONTRACT
 from app.modules.chat.quiz_cards import practice_cards
 from app.modules.chat.quiz_check import hold_quiz_cards
 
@@ -434,3 +435,95 @@ def test_a_section_over_labelled_cards_goes_whole() -> None:
     cards = f"**Problem 1**\n\n{_CARD}\n\n**Problem 2**\n\n{_CARD}"
     text = f"{_WORKED}\n\n### Your turn\n\nTry these:\n\n{cards}\n"
     assert without_cards(text) == f"{_WORKED}\n"
+
+
+# Live chat, 2026-12-07, turn 28: an explanation asked for in a chat that had run a lesson got
+# a "Quick Check" card nobody asked for.
+_MOLE = (
+    "A mole is just a **specific number** used to count tiny things like atoms or molecules, "
+    "because counting them one by one would take forever.\n\n"
+    "## The Mole Concept\n\n"
+    "1. **It's a Dozen on Steroids**\n"
+    "    - Think of a dozen: it means **12** of something (like 12 eggs).\n"
+    "    - A mole means $6.022 \\times 10^{23}$ of something.\n"
+    "2. **The Weight Connection**\n"
+    "    - One mole of carbon atoms weighs exactly **12 grams**.\n"
+    "    - One mole of water molecules weighs about **18 grams**.\n"
+    "3. **Why It Matters**\n"
+    "    - Chemical equations tell you the ratio of moles, not grams.\n"
+    "    - Once you're in moles, the math becomes simple multiplication and division.\n\n"
+)
+_MOLE_ASK = "hey can u explain what a mole actually is, like in normal words"
+# The chat ran a lesson earlier; its last reply answered something else.
+_TODOS = [
+    SimpleNamespace(role="assistant", content=f"### Lesson 3: Moles\n\nText.\n\n{_CARD}"),
+    SimpleNamespace(role="user", content="whats on my to do list"),
+    SimpleNamespace(role="assistant", content="Nothing scheduled."),
+]
+
+
+@pytest.mark.asyncio
+async def test_an_explanation_nobody_asked_practice_on_gets_no_card() -> None:
+    state = _state(f"{_MOLE}{_CARD}\n", _ctx(_MOLE_ASK, "none", _TODOS))
+    held = await hold_quiz_cards(state)
+    assert "```quiz" not in held
+    assert held.startswith("A mole is just") and "simple multiplication" in held
+
+
+@pytest.mark.asyncio
+async def test_an_explanation_with_a_quiz_asked_keeps_its_card() -> None:
+    content = f"{_MOLE_ASK}, then quiz me on it"
+    state = _state(f"{_MOLE}{_CARD}\n", _ctx(content, "none", _TODOS))
+    assert "```quiz" in await hold_quiz_cards(state)
+
+
+@pytest.mark.asyncio
+async def test_a_lesson_the_prompt_asked_for_keeps_its_card() -> None:
+    # The read asked for the lesson in words no reader of the message finds: the prompt's
+    # contract says it is one (review of #2956: no word reader catches this message).
+    ctx = _ctx(_MOLE_ASK, "none", _TODOS)
+    ctx.prompt_messages = [{"role": "system", "content": f"Rules.\n\n{LESSON_CONTRACT}"}]
+    state = _state(f"{_MOLE}### Your turn\n\n{_CARD}\n", ctx)
+    assert "```quiz" in await hold_quiz_cards(state)
+
+
+@pytest.mark.asyncio
+async def test_a_reply_that_only_sets_cards_is_left_to_the_read() -> None:
+    state = _state(f"Here's one to try.\n\n{_CARD}\n\nWant another?\n", _ctx("hm", "none", _TODOS))
+    assert "```quiz" in await hold_quiz_cards(state)
+
+
+@pytest.mark.asyncio
+async def test_an_explanation_in_a_chat_with_no_cards_keeps_its_card() -> None:
+    # "explícame qué es un mol y ponme un quiz": only English words say a quiz is asked, so a
+    # chat's first card stands (review of #2956).
+    first = [SimpleNamespace(role="assistant", content="Nothing scheduled.")]
+    content = "explícame qué es un mol y ponme un quiz"
+    state = _state(f"{_MOLE}{_CARD}\n", _ctx(content, "none", first))
+    assert "```quiz" in await hold_quiz_cards(state)
+
+
+@pytest.mark.parametrize(
+    ("section", "closing"),
+    [
+        # The lesson's shape copied: its preview after the card (review 2 of #2956).
+        ("### Your turn", "Next time we'll look at molar mass."),
+        # A practice set's shape copied: its line after the last card.
+        ("**Quick Check**", "Want another round?"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_an_explanations_card_takes_its_heading_and_closing_line(
+    section: str, closing: str
+) -> None:
+    reply = f"{_MOLE}{section}\n\n{_CARD}\n\n{closing}\n"
+    held = await hold_quiz_cards(_state(reply, _ctx(_MOLE_ASK, "none", _TODOS)))
+    assert "```quiz" not in held and section not in held and closing not in held
+    assert held.rstrip().endswith("simple multiplication and division.")
+
+
+def test_a_worked_answers_card_leaves_the_line_after_it() -> None:
+    # A worked answer's line after its card is the practice offer: it stays.
+    reply = f"{_WORKED}\n\n### Your turn\n\n{_CARD}\n\nWant to try a similar problem?\n"
+    held = without_cards(reply)
+    assert "```quiz" not in held and "Want to try a similar problem?" in held
