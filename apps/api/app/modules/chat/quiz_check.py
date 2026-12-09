@@ -37,6 +37,7 @@ from app.modules.chat.quiz_values import Verdict, verdict
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.whole_question import answers_with
+from app.services.solving import SEVERAL_HOLD
 from app.services.subjects.dispatch import build_subject_augmentation
 from app.services.subjects.registry import fence_owner
 from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
@@ -112,6 +113,8 @@ async def _server_verdict(
         options,
         timeout=settings.subject_read_timeout_seconds,
     )
+    if holding == SEVERAL_HOLD:
+        return Verdict(None)  # more than one right option: the card cannot stand
     return Verdict(holding) if holding is not None else None
 
 

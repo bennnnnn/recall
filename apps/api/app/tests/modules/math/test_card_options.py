@@ -10,7 +10,7 @@ import pytest
 
 from app.modules.chemistry.card_options import option_holding as coefficients_holding
 from app.modules.math.card_options import option_holding
-from app.services.solving import VerifiedMathBlock
+from app.services.solving import SEVERAL_HOLD, VerifiedMathBlock
 
 _PARTS = (
     "$-x \\sin x + \\cos x + C$",
@@ -159,11 +159,17 @@ _FACTORED = ("$(2x + 1)(x + 3)$", "$(2x + 3)(x + 3)$", "$(x + 3)(x + 1)$", "$(2x
             ("(3x + 3)(x + 2)", "3(x + 1)(x + 2)", "(x + 1)(x + 2)"),
             1,
         ),
-        # Two options that both hold: no verdict.
+        # Two options that both hold are two right options: the card cannot stand.
         (
             "\\left(x - 3\\right) \\left(x - 2\\right)",
             ("(x - 2)(x - 3)", "(2 - x)(3 - x)", "(x + 2)(x + 3)"),
-            None,
+            SEVERAL_HOLD,
+        ),
+        # Live chat, 2026-12-09: the same factors in two orders.
+        (
+            "\\left(2 x - 1\\right) \\left(3 x - 2\\right)",
+            ("(2x - 1)(3x - 2)", "(3x - 1)(2x - 2)", "(3x - 2)(2x - 1)", "(6x - 1)(x - 2)"),
+            SEVERAL_HOLD,
         ),
         # The expanded polynomial is no factorisation.
         ("\\left(x + 1\\right) \\left(2 x + 3\\right)", ("2x^2 + 5x + 3", "(x + 3)(x + 1)"), None),
