@@ -4,9 +4,11 @@ Chat only reads to-dos (owner, 2026-11-27), so "Done! I've set a reminder for 9 
 "I'll remind you Friday about the meeting" is false. ``without_false_claims`` drops those
 sentences and keeps the rest of the reply; the caller adds the To-do line and button.
 
-A false claim is one sentence, in prose outside a fence, that is in the first person, says
-the change is made or will be ("I've set", "I'll remind you", "I've marked …"), and names a
-reminder, an alarm or a to-do in that same sentence. "I've added the gym days to your plan",
+A false claim is one sentence, in prose outside a fence, that says the change is made or will
+be, in the first person ("I've set", "I'll remind you", "I've marked …") or as the thing's
+own change ("Your cleats reminder is now set for Saturday", "the to-do has been moved"; live
+chat, 2026-12-09, beside a to-do left as it was), and names a reminder, an alarm or a to-do
+in that same sentence. "Your cleats reminder is set for Friday at 7 PM" reads the list. "I've added the gym days to your plan",
 "Done! Here's the updated list", "I've added a reminder banner" and "Reminders help you
 stay on track" are not: they change
 nothing chat could have saved, or claim nothing at all. A question claims nothing.
@@ -28,6 +30,16 @@ _DOES_IT = re.compile(
     r"|put|remind|reminding|booked|logged|noted)\b",
     re.IGNORECASE,
 )
+# Changed, said of the thing itself: "is now set for", "has been moved". "Is set for" alone
+# reads what the list holds; "now" or "been" says it changed.
+_WAS_CHANGED = re.compile(
+    r"\b(?:(?:is|are|'s|'re)\s+now\s+(?:set|scheduled|moved|changed|updated|saved|added"
+    r"|marked|deleted|removed|rescheduled|pushed|for|on|at)"
+    r"|(?:has|have|'s|'ve)\s+been\s+(?:set|scheduled|moved|changed|updated|saved|added|marked"
+    r"|deleted|removed|rescheduled|pushed|cancell?ed|created)"
+    r"|(?:is|are)\s+(?:moved|rescheduled|pushed)\s+(?:to|back))\b",
+    re.IGNORECASE,
+)
 # The thing changed, named in the same sentence; "a reminder banner" or "a reminder email"
 # is a thing the reply wrote, not a to-do.
 _NAMES_A_TODO = re.compile(
@@ -43,7 +55,8 @@ def _is_false_claim(sentence: str) -> bool:
     plain = straighten_apostrophes(sentence).replace("*", "").strip()
     if not plain or plain.endswith("?"):
         return False
-    return bool(_DOES_IT.search(plain) and _NAMES_A_TODO.search(plain))
+    changed = _DOES_IT.search(plain) or _WAS_CHANGED.search(plain)
+    return bool(changed and _NAMES_A_TODO.search(plain))
 
 
 def without_false_claims(text: str) -> tuple[str, bool]:

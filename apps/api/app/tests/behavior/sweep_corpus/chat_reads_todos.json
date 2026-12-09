@@ -481,5 +481,29 @@
   "prompt": "what does \"remind me later\" mean in iOS?",
   "reply": "It snoozes the alert: iOS shows the same notification again after a delay.",
   "expect": "answer"
+ },
+ {
+  "id": "crt-056",
+  "area": "todo",
+  "prompt": "move the cleats one to saturday 7am",
+  "history": [
+   [
+    "user",
+    "whats on my todo list now"
+   ],
+   [
+    "assistant",
+    "Study bio: electron transport chain — Wednesday, Dec 9, 6:00 PM.\nPack cleats for Saturday game — Friday, Dec 11, 7:00 PM."
+   ]
+  ],
+  "reply": "Your cleats reminder is now set for **Saturday, December 12, at 7:00 AM**.",
+  "expect": "todo_screen"
+ },
+ {
+  "id": "crt-057",
+  "area": "todo",
+  "prompt": "when is my cleats reminder again?",
+  "reply": "Your cleats reminder is for Friday, Dec 11, at 7:00 PM.",
+  "expect": "read"
  }
 ]
