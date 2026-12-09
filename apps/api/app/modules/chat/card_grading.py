@@ -123,7 +123,8 @@ async def answered_cards(
 ) -> list[AnsweredCard]:
     """Each answered card with the server's word on it; ``subject`` is the turn's read's."""
     if not answered or not settings.quiz_check_enabled:
-        return [AnsweredCard(card, pick) for card, pick in answered]
+        # No solver runs; a card with nothing to work out still has its key (review of #2965).
+        return [AnsweredCard(card, pick, _standing(card, None, subject)) for card, pick in answered]
     wait = min(settings.quiz_check_wait_seconds, _WAIT_SECONDS)
     quick = settings.model_copy(update={"quiz_check_wait_seconds": wait})
     try:

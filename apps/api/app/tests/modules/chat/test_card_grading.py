@@ -257,6 +257,10 @@ async def test_a_card_with_nothing_to_work_out_is_graded_by_its_key() -> None:
     )
     note = str(card_grading.grading_note(found[:1], "B"))
     assert KEY_STANDS not in note
+    # With the server's checks off too: nothing to work out needs no solver.
+    unchecked = _SETTINGS.model_copy(update={"quiz_check_enabled": False})
+    off = await answered_cards(answered, unchecked, subject="everyday")
+    assert [item.server for item in off] == [Verdict(1), Verdict(1)]
 
 
 @pytest.mark.asyncio
