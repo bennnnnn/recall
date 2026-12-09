@@ -12,8 +12,8 @@ from app.modules.physics.extractors.cues import (
     COEFFICIENT_LEADS,
     FROM_REST_RE,
     MU_SUBSCRIPT,
-    NO_FRICTION_RE,
     has_cue,
+    mentions_no_friction,
     says_no_friction,
 )
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
@@ -138,8 +138,9 @@ def extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
     if intent is None or intent.physics_op not in _TAKES_MU:
         return intent
     # Any surface said to have none beside a stated coefficient: which surface the coefficient
-    # is for is open ("a rough incline, μk = 0.25, then onto a frictionless floor").
-    frictionless = NO_FRICTION_RE.search(cleaned) is not None and _MU_RE.search(cleaned) is not None
+    # is for is open ("a rough incline, μk = 0.25, then onto a frictionless floor", "a smooth
+    # table, then an incline where μk is 0.2").
+    frictionless = mentions_no_friction(cleaned) and _MU_RE.search(cleaned) is not None
     return None if frictionless or states_kinetic_and_static(cleaned) else intent
 
 

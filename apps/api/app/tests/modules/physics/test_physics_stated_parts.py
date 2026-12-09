@@ -341,6 +341,15 @@ def test_a_part_taken_as_none_is_the_setting_aside_itself() -> None:
         ("A road that requires no friction at 20 degrees.", False),
         ("A curve banked at 15 degrees: find the speed at which no friction is needed.", False),
         ("Find the speed so that no friction is necessary on the curve.", False),
+        # Review 2 of #2971: placed on another part; "rough" never outweighs "frictionless";
+        # a "30°" between "smooth" and its surface.
+        ("A 5 kg block slides down a 30 degree incline. Ignore friction at the pulley.", False),
+        ("A cart rolls down a 30 degree ramp. Ignore friction in the wheels.", False),
+        ("A cart rolls down a 30 degree ramp with no friction from the air.", False),
+        ("A block on a 30 degree ramp with no friction on the ramp.", True),
+        ("A block slides down a frictionless incline and then across a rough floor.", True),
+        ("A block on a frictionless 30 degree incline. Give a rough estimate.", True),
+        ("A box slides down a smooth 30\u00b0 ramp.", True),
     ],
 )
 def test_no_friction_is_said_of_a_surface(text: str, none: bool) -> None:
@@ -374,3 +383,26 @@ def test_neglected_friction_is_still_named_set_aside() -> None:
         "neglect friction. Find its acceleration."
     )
     assert competing_given_of([intent], text) is None
+
+
+def test_a_smooth_surface_beside_a_stated_coefficient_is_refused() -> None:
+    # Review 2 of #2971: which surface the 0.2 is for is open; it was dropped for μ = 0.
+    from app.modules.physics.extractors.friction import extract_friction_intent
+
+    text = (
+        "A block moves along a smooth table and then slides down a 30 degree incline where the "
+        "coefficient of kinetic friction is 0.2. Find its acceleration on the incline."
+    )
+    intent = extract_friction_intent(text)
+    assert intent is None or (intent.physics_params or {}).get("mu") == 0.2
+
+
+def test_a_frictionless_incline_beside_a_rough_floor_draws_no_friction() -> None:
+    from app.modules.physics.force_pictures import force_picture
+
+    text = (
+        "A 5 kg block slides down a 30 degree frictionless incline and then onto a rough "
+        "floor. Draw the forces on the block on the incline."
+    )
+    picture = force_picture(text)
+    assert picture is None or "friction" not in str(picture).lower()
