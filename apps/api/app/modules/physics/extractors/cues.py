@@ -11,6 +11,66 @@ NO_FRICTION_RE = re.compile(
     r"(?:ignore|ignoring|neglect|neglecting)\s+friction)\b",
     re.IGNORECASE,
 )
+# "Smooth" as a surface's own word: "a smooth ramp", "a smooth, horizontal surface", "a smooth
+# 30° ramp", "the incline is smooth".
+_SURFACE = r"(?:incline|inclined\s+plane|plane|ramp|slope|surface|track|floor|table|ice|ground)"
+_SMOOTH_SURFACE = re.compile(
+    rf"\bsmooth[\s,]+(?:[\w\u00b0\u00ba'-]+[\s,]+){{0,2}}?{_SURFACE}\b"
+    rf"|\b{_SURFACE}\s+(?:is|was|being)\s+smooth\b",
+    re.IGNORECASE,
+)
+# Friction on a surface after all, which no "smooth" outweighs: "rough", "not very smooth".
+_SOME_FRICTION = re.compile(
+    r"\brough\b|\b(?:not|isn't|isnt|never)\s+(?:\w+\s+){0,2}?smooth\b", re.IGNORECASE
+)
+# What a banked curve asks, never a surface stated: "the speed at which no friction is
+# needed", "so that cars need no friction".
+_ASKED_NONE = re.compile(
+    r"\bbanked\b|\b(?:needs?|requires?|needing|requiring)\s+no\s+friction\b"
+    r"|\bno\s+friction\s+(?:is\s+|would\s+be\s+)?(?:needed|required|necessary)\b",
+    re.IGNORECASE,
+)
+# No friction placed on another part: "ignore friction at the pulley", "in the wheels", "from
+# the air", "on the axle": only that part has none.
+_PLACED = re.compile(
+    r"\s+(?:at|in|of|from|inside|within)\b"
+    r"|\s+on\s+(?:the\s+)?(?:pulley|axle|wheels?|bearings?|hinge|rope|string|cord)\b",
+    re.IGNORECASE,
+)
+
+
+def _none_stated(text: str) -> bool:
+    """Words that say there is no friction, not placed on another part."""
+    return any(_PLACED.match(text, found.end()) is None for found in NO_FRICTION_RE.finditer(text))
+
+
+def says_no_friction(text: str) -> bool:
+    """The question states a surface with no friction: "frictionless", "no/without friction",
+    "ignore/neglect friction" (not placed on another part: "ignore friction at the pulley"),
+    or a surface's own "smooth" where no friction is stated beside it ("rough", "not
+    smooth"); never what a banked curve asks. What the friction reader takes as μ = 0: "a 5
+    kg box sits on a 30 degree ramp with no friction" was read as friction unknown, and
+    declined (live chat, 2026-12-09; review of #2971)."""
+    if _ASKED_NONE.search(text):
+        return False
+    smooth = _SMOOTH_SURFACE.search(text) is not None and _SOME_FRICTION.search(text) is None
+    return _none_stated(text) or smooth
+
+
+def mentions_no_friction(text: str) -> bool:
+    """Some surface is said to have no friction, whatever else the question says: beside a
+    stated coefficient, which surface that coefficient is for is open ("a smooth table, then
+    an incline where μk is 0.2")."""
+    return _none_stated(text) or _SMOOTH_SURFACE.search(text) is not None
+
+
+def no_friction_acts(text: str) -> bool:
+    """No friction acts on the body, as its picture draws it: a surface with none
+    (``says_no_friction``), or a banked curve taken at the speed that needs none."""
+    asked = _ASKED_NONE.search(text) is not None and NO_FRICTION_RE.search(text) is not None
+    return says_no_friction(text) or asked
+
+
 # A stated coefficient of friction, as every reader of one reads it ("friction.py",
 # ``net_force.friction_coefficients``): "between the block and the plane" before its value
 # ("The coefficient of kinetic friction between the block and the plane is 0.20"); its symbol's

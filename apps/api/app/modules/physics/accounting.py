@@ -391,7 +391,8 @@ def _unused_friction(intents: Sequence[PhysicsIntent], text: str) -> Given | Non
     starts = [start for start, value in friction_coefficients(text) if value > 0]
     if (
         not starts
-        or uses_set_aside_part(dict.fromkeys(_FRICTION_INPUTS, 0.0), text)
+        # Whether the question sets friction aside by name: any value of it would be used.
+        or uses_set_aside_part(dict.fromkeys(_FRICTION_INPUTS, 1.0), text)
         or states_net_force(text.lower())
     ):
         return None

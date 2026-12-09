@@ -96,10 +96,12 @@ _SET_ASIDE_LIST = re.compile(
 
 
 def uses_set_aside_part(params: Mapping[str, float], text: str) -> bool:
-    """A law would take an input for a part the question says to ignore."""
+    """A law would take a value for a part the question says to ignore. A part taken as none
+    (μ = 0 for "neglect friction") is the setting aside itself: "a block slides down a 25
+    degree incline, neglect friction" was refused for its μ of 0 (live chat, 2026-12-09)."""
     named = [found.group("parts") for found in _SET_ASIDE_LIST.finditer(text)]
     return any(
-        any(key in params for key in keys)
+        any(params.get(key, 0.0) != 0.0 for key in keys)
         and any(re.search(pattern, parts, re.IGNORECASE) for parts in named)
         for pattern, keys in _SET_ASIDE_PARTS
     )

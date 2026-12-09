@@ -1,0 +1,10 @@
+[
+ {"id": "nf-01", "area": "qa_2026_12_09", "prompt": "physics q: a 5 kg box sits on a 30 degree ramp with no friction. whats its acceleration down the ramp", "expect": "answer", "answer": [4.91, "m/s^2"], "note": "g sin 30° = 9.81 × 0.5. Live chat 2026-12-09: 'with no friction' was read as friction unknown."},
+ {"id": "nf-02", "area": "qa_2026_12_09", "prompt": "a box on a smooth 30 degree ramp. find its acceleration", "expect": "answer", "answer": [4.91, "m/s^2"], "note": "'smooth' is the textbook word for frictionless."},
+ {"id": "nf-03", "area": "qa_2026_12_09", "prompt": "a block slides down a 25 degree incline, neglect friction. find its acceleration", "expect": "answer", "answer": [4.15, "m/s^2"], "note": "9.81 × sin 25° = 4.146; 'neglect friction' set μ aside, and μ = 0 is that."},
+ {"id": "nf-04", "area": "qa_2026_12_09", "prompt": "A 2 kg block slides down a 40 degree incline without friction. What is its acceleration?", "expect": "answer", "answer": [6.31, "m/s^2"], "note": "9.81 × sin 40° = 6.306."},
+ {"id": "nf-05", "area": "qa_2026_12_09", "prompt": "A 3 kg block slides down a 30 degree incline that is not smooth; the coefficient of kinetic friction is 0.2. Find its acceleration.", "expect": "answer", "answer": [3.21, "m/s^2"], "note": "9.81(0.5 − 0.2 × 0.8660) = 3.206; 'not smooth' is no frictionless surface."},
+ {"id": "nf-06", "area": "qa_2026_12_09", "prompt": "A 5 kg crate slides down a 30 degree ramp. The ramp is rough but the floor below it is smooth. Find the crate's acceleration on the ramp.", "expect": "decline", "note": "the ramp's friction is unknown; the smooth floor is another surface (review of #2971)"},
+ {"id": "nf-07", "area": "qa_2026_12_09", "prompt": "A crate slides down a 30 degree ramp that isn't very smooth. Find its acceleration.", "expect": "decline", "note": "friction acts, its coefficient unknown"},
+ {"id": "nf-08", "area": "qa_2026_12_09", "prompt": "A road is banked at 20 degrees so that cars need no friction. What is the acceleration of a car on it?", "expect": "decline", "note": "a banked curve's acceleration is horizontal, g tan θ; never g sin θ down an incline (review of #2971)"}
+]

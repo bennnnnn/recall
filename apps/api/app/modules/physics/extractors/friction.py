@@ -13,6 +13,8 @@ from app.modules.physics.extractors.cues import (
     FROM_REST_RE,
     MU_SUBSCRIPT,
     has_cue,
+    mentions_no_friction,
+    says_no_friction,
 )
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
 from app.modules.physics.extractors.surface_gravity import detect_gravity
@@ -135,7 +137,10 @@ def extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
     intent = _extract_friction_intent(cleaned)
     if intent is None or intent.physics_op not in _TAKES_MU:
         return intent
-    frictionless = "frictionless" in cleaned.lower() and _MU_RE.search(cleaned) is not None
+    # Any surface said to have none beside a stated coefficient: which surface the coefficient
+    # is for is open ("a rough incline, μk = 0.25, then onto a frictionless floor", "a smooth
+    # table, then an incline where μk is 0.2").
+    frictionless = mentions_no_friction(cleaned) and _MU_RE.search(cleaned) is not None
     return None if frictionless or states_kinetic_and_static(cleaned) else intent
 
 
@@ -165,7 +170,8 @@ def _extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
         cleaned, MASS_UNITS, ("mass", "block", "box", "crate", "object", "body")
     )
 
-    frictionless = "frictionless" in lower
+    # "frictionless", "with no friction", "neglect friction", "a smooth slope": μ = 0.
+    frictionless = says_no_friction(cleaned)
     mu_match = _MU_RE.search(cleaned)
     mu = 0.0 if frictionless else (float(mu_match.group(1)) if mu_match else None)
 
@@ -222,7 +228,8 @@ def _friction_op(
 ) -> tuple[_FrictionOp, float | None] | None:
     """The asked law and the coefficient it takes (the static one for whether a block
     slides); None when the question leaves out what that law needs."""
-    frictionless = "frictionless" in lower
+    # "frictionless", "with no friction", "neglect friction", "a smooth slope": μ = 0.
+    frictionless = says_no_friction(cleaned)
     static_mu_match = _MU_STATIC_RE.search(cleaned)
     wants_normal = "normal force" in lower
     wants_acceleration = "acceleration" in lower or "accelerate" in lower
