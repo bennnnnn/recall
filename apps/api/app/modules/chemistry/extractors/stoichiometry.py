@@ -22,20 +22,22 @@ from app.services.text.number_text import NUMBER_WORDS
 _HOW_MUCH = re.compile(r"\bhow\s+(?:many|much)\b", re.IGNORECASE)
 # Units a chain answers in; None is the unit the amount is given in.
 _ANSWERED_UNITS = frozenset({None, "g", "mol", "L", "particles"})
-# A yield the question states ("react with a 75% yield", "the reaction is 80% efficient", "a
-# yield of 0.75"): a chain works out the theoretical amount only, so it declines. "2H2 + O2 ->
-# 2H2O. 4.0 g of H2 and 40.0 g of O2 react with a 75% yield. How many grams of H2O form?" got a
-# checked 36 g, the yield ignored (live chat, 2026-12-07). A percent is written with a digit
-# or a number word ("seventy-five percent") and %, its full-width sign, per cent or pct
-# (review of #2957).
-_YIELD_WORD = re.compile(r"\b(?:yield|efficien)", re.IGNORECASE)
-_PERCENT = re.compile(
-    rf"(?:\d|\b(?:{'|'.join(NUMBER_WORDS)})\b)[\s-]*+(?:%|\uff05|per\s*+cent\b|pct\b)",
-    re.IGNORECASE,
-)
-# A yield as a fraction: "a fractional yield of 0.75", "if the yield is 3/4".
-_FRACTION_YIELD = re.compile(
-    r"\b(?:yield|efficiency)\s++(?:is|was|of|=)\s*+(?:0?\.\d|\d++\s*+/\s*+\d)",
+# A yield the question states ("react with a 75% yield", "the reaction is 80% efficient", "the
+# percent yield is 60", "yield: 0.75"): a chain works out the theoretical amount only, so it
+# declines. "2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2 react with a 75% yield. How many
+# grams of H2O form?" got a checked 36 g, the yield ignored (live chat, 2026-12-07). The number
+# belongs to the yield: a percent (digits or a number word, then %, its full-width sign, per
+# cent or pct) right before "yield" or "efficient", or a value after "yield is", "of", "=" or
+# ":" with no amount's unit: "does 4.0 g of H2 yield ... air that is 21% O2" and "the actual
+# yield was 0.95 g" state none (reviews of #2957).
+_NUMBER = rf"(?:\d++(?:\.\d++)?|\.\d++|\b(?:{'|'.join(NUMBER_WORDS)})\b)"
+_PERCENT_SIGN = r"(?:%|\uff05|per\s*+cent\b|pct\b)"
+_AMOUNT_UNIT = r"(?:g|mg|kg|grams?|mol|mmol|moles?|l|ml|liters?|litres?)\b"
+_STATED_YIELD = re.compile(
+    rf"{_NUMBER}[\s-]*+{_PERCENT_SIGN}(?:\s++\w++)?\s++(?:yield|efficien)"
+    r"|\b(?:yield|efficiency)\s*+(?:is|was|of|=|:)\s*+(?:about\s++)?"
+    r"(?:\d++(?:\.\d++)?|\.\d++)(?:\s*+/\s*+\d++)?"
+    rf"(?!\d|\.\d|\s*+/|\s*+{_AMOUNT_UNIT})",
     re.IGNORECASE,
 )
 
@@ -123,8 +125,7 @@ def extract_mass_chain(text: str) -> ChemistryIntent | None:
 
 def states_a_yield(text: str) -> bool:
     """The question states a percent yield or efficiency for the reaction."""
-    percent = _YIELD_WORD.search(text) is not None and _PERCENT.search(text) is not None
-    return percent or _FRACTION_YIELD.search(text) is not None
+    return _STATED_YIELD.search(text) is not None
 
 
 @lru_cache(maxsize=128)
