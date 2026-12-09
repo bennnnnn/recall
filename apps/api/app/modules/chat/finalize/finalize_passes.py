@@ -105,6 +105,7 @@ from app.modules.chat.meta_notes import unwrap_meta_notes
 from app.modules.chat.name_use import spare_name_pass
 from app.modules.chat.option_letters import plain_options_pass
 from app.modules.chat.owed_picture import settle_owed_picture
+from app.modules.chat.pick_quote import quote_the_pick_pass
 from app.modules.chat.practice_asked import hold_new_practice
 from app.modules.chat.practice_offer import offer_practice
 from app.modules.chat.practice_question import practice_question
@@ -288,6 +289,7 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         kind=TEXT,
     ),
     FinalizePass("lesson_again", keep_to_lesson_again_pass, kind=TEXT),
+    FinalizePass("quoted_pick", quote_the_pick_pass, kind=TEXT),
     # Before the emoji pass, which took 🅰️'s variation mark and the space after it.
     FinalizePass("option_letters", plain_options_pass, kind=TEXT),
     FinalizePass("name_use", spare_name_pass, kind=TEXT),

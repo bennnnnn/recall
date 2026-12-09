@@ -50,6 +50,13 @@ OPTION_CHARS = 120
 _LETTER_OPTION = re.compile(r"[A-Fa-f]")
 # The letters a plain question shows, A to F (``lib/lesson/lessonFences.ts``).
 _SHOWN_LETTERS = 6
+# How a verdict line names the option the learner gave, read back by ``wrong_pick``.
+ANSWER_GIVEN = "the answer given, "
+# A verdict line that grades an answer says so in these words (``quiz_verdict_note`` lists
+# every verdict on a "- " line).
+_GRADES = "the answer given"
+# A line the app graded wrong: "Exercise 4: the answer given, B (…), is wrong; the right …".
+_GIVEN_WRONG = re.compile(re.escape(ANSWER_GIVEN) + r"([^\n]{1,140}?), is wrong; the right answer")
 
 
 @dataclass(frozen=True)
@@ -247,11 +254,11 @@ def verdict_line(item: AnsweredCard) -> str | None:
             )
         if index == card.answer:
             return (
-                f"{name}: the answer given, {chosen}, is the option the card was keyed to "
+                f"{name}: {ANSWER_GIVEN}{chosen}, is the option the card was keyed to "
                 f"when it was written; {unsolved}."
             )
         return (
-            f"{name}: the answer given, {chosen}, is not the option the card was keyed to, "
+            f"{name}: {ANSWER_GIVEN}{chosen}, is not the option the card was keyed to, "
             f"{key}; {unsolved}."
         )
     if server.right is None:
@@ -268,5 +275,32 @@ def verdict_line(item: AnsweredCard) -> str | None:
         none = "the answer given is none of the options"
         return f"{name}: {none}; the right answer is {right}.{wrong_key}"
     if index == server.right:
-        return f"{name}: the answer given, {chosen}, is right.{wrong_key}"
-    return f"{name}: the answer given, {chosen}, is wrong; the right answer is {right}.{wrong_key}"
+        return f"{name}: {ANSWER_GIVEN}{chosen}, is right.{wrong_key}"
+    return f"{name}: {ANSWER_GIVEN}{chosen}, is wrong; the right answer is {right}.{wrong_key}"
+
+
+def wrong_pick(prompt_messages: Sequence[dict[str, Any]]) -> str | None:
+    """The option the grading note beside the message names as the learner's and grades
+    wrong, as its line names it ("B ((2x + 6)(x - 3))", or its words alone), when the note
+    grades that one answer and no other; None otherwise."""
+    # The note's verdicts, one a "- " line, whatever each says (review of #2964).
+    verdicts = [
+        line
+        for message in prompt_messages
+        if message.get("role") == "system" and _GRADES in str(message.get("content"))
+        for line in str(message["content"]).splitlines()
+        if line.startswith("- ")
+    ]
+    if len(verdicts) != 1 or (found := _GIVEN_WRONG.search(verdicts[0])) is None:
+        return None
+    return found.group(1)
+
+
+def named_option(given: str, options: Sequence[str]) -> str | None:
+    """The option a verdict line's ``given`` names, by its words and any letter before them
+    (``_named``), or None."""
+    for index, option in enumerate(options):
+        words = option[:OPTION_CHARS]
+        if given == words or given == f"{option_letter(index)} ({words})":
+            return option
+    return None
