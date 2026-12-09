@@ -186,5 +186,21 @@
   "history": [],
   "reply": "Sounds like a solid practice day. Tired hands usually mean you worked on new stretches or chords; shake them out and give them a rest tonight. What did you work on?",
   "expect": "answer"
+ },
+ {
+  "id": "ll-020",
+  "area": "walkthrough lookalike",
+  "prompt": "I do one lesson in Spanish every day on Duolingo",
+  "history": [],
+  "reply": "That's a great habit. Daily practice adds up fast; how long is your streak?",
+  "expect": "answer"
+ },
+ {
+  "id": "ll-021",
+  "area": "walkthrough lookalike",
+  "prompt": "they give us a new lesson in chemistry every week",
+  "history": [],
+  "reply": "One a week is a steady pace. Is there one coming up that you want to get ahead on?",
+  "expect": "answer"
  }
 ]

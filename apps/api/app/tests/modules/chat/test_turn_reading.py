@@ -312,6 +312,10 @@ async def test_another_text_inside_a_turn_plans_itself() -> None:
         ("give me a quick lesson on photosynthesis", "teach"),
         ("I had one more lesson on piano today", "no_cue"),
         ("my teacher gave another lesson on WW2", "no_cue"),
+        # Told, the verb inside the sentence (review of #2961).
+        ("I have to do another lesson on fractions tonight and I hate it", "no_cue"),
+        ("I do one lesson in Spanish every day on Duolingo", "no_cue"),
+        ("they give us a new lesson in chemistry every week", "no_cue"),
     ],
 )
 def test_teaching_names_why(text: str, reason: str) -> None:

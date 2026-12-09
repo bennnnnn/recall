@@ -30,8 +30,11 @@ _TEACH_TURN = re.compile(
     r"\b(?:be|become|act\s+as)\s+my\s+(?:tutor|teacher)\b|"
     r"\b(?:give\s+me\s+)?an?\s+(?:lesson|crash\s+course)\s+(?:on|in|about)\b|"
     # "can u give me one more lesson on factoring", "do another lesson on fractions": asked,
-    # never told ("I had one more lesson on piano today") (live chat, 2026-12-08).
-    r"\b(?:give\s+(?:me|us)|do)\s+(?:one(?:\s+more)?|another|the\s+next|"
+    # the verb opening the request, never told ("I had one more lesson on piano today", "I
+    # have to do another lesson on fractions tonight", "they give us a new lesson in chemistry
+    # every week") (live chat, 2026-12-08; review of #2961).
+    r"(?:^|[.!?,;]\s*+|\b(?:(?:can|could|would|will)\s+(?:u|you)|please|pls|let'?s|ok(?:ay)?|"
+    r"hey)\s+)(?:give\s+(?:me|us)|do)\s+(?:one(?:\s+more)?|another|the\s+next|"
     r"an?\s+(?:quick|short|new|mini))\s+(?:lesson|crash\s+course)\s+(?:on|in|about)\b|"
     # es / pt
     r"\bens[eé]ñ(?:ame|anos|arme)\b|\bquiero\s+aprender\b|\bay[uú]dame\s+a\s+aprender\b|"
