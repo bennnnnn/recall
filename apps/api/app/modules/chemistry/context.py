@@ -23,6 +23,7 @@ from app.modules.chemistry.elements import BY_NAME, BY_NUMBER, BY_SYMBOL, Elemen
 from app.modules.chemistry.equations import balance_equation, format_balanced
 from app.modules.chemistry.extract import extract_chemistry_intent
 from app.modules.chemistry.extractors.atom_particles import asks_more_particles
+from app.modules.chemistry.extractors.stoichiometry import states_a_yield
 from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.input_text import read_chemistry_text
 from app.modules.chemistry.request import extract_compound_name, is_chemistry_question
@@ -117,11 +118,19 @@ def _stoichiometry_ratio_hint(content: str) -> str | None:
     if not result.balanced:
         return None
     balanced = format_balanced(result)
+    # A stated yield declines the chain (``stoichiometry.states_a_yield``): the amounts are
+    # there, and the reply applies the yield (review of #2957).
+    why = (
+        "The question states a yield: work out the theoretical amount from these ratios, "
+        "then multiply it by the stated yield."
+        if states_a_yield(content)
+        else "No numerical yield is verified because the question does not supply a "
+        "complete amount and target pair."
+    )
     return (
         "[Verified stoichiometry]\n"
         f"Balanced equation: {balanced}\n"
-        "Use mole ratios from the balanced coefficients. No numerical yield is verified "
-        "because the question does not supply a complete amount and target pair."
+        f"Use mole ratios from the balanced coefficients. {why}"
     )
 
 
