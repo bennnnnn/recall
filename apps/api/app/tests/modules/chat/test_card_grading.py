@@ -327,9 +327,14 @@ async def test_a_wrong_pick_is_graded_with_what_it_works_out_to() -> None:
     assert found.server == Verdict(0)
     line = str(verdict_line(found))
     assert line.endswith(
-        "The answer given multiplies out to $4 x^{2} - 21 x - 49$, not $4 x^{2} - 49$: that is "
-        "its slip, the one fix to name."
+        "Option D ((4x + 7)(x - 7)) multiplies out to $4 x^{2} - 21 x - 49$, not $4 x^{2} - 49$: "
+        "name that as the fix."
     )
+    # A bare "D" holds no working: the note keeps the option's fix, never a rule against it
+    # (review 2 of #2969).
+    note = str(card_grading.grading_note([found], "D"))
+    assert card_grading.ANSWER_ALONE_OPTION in note
+    assert card_grading.ANSWER_ALONE not in note
     # A right pick, and a card with no workings, say no slip.
     (right,) = await answered_cards([(_SQUARES, "a")], _SETTINGS)
     assert "slip" not in str(verdict_line(right))
@@ -350,3 +355,21 @@ async def test_a_working_that_fails_drops_only_the_slip(monkeypatch: pytest.Monk
     assert found.server == Verdict(0)
     assert found.server is not None and found.server.worked == ()
     assert "slip" not in str(verdict_line(found))
+
+
+@pytest.mark.asyncio
+async def test_a_slow_working_is_never_waited_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Review 2 of #2969: read beside the key, a working still running when the key is in
+    # says nothing, and the verdict comes in its time.
+    import time
+
+    from app.modules.chat import quiz_check
+
+    def slow(*_: Any) -> tuple[str | None, ...]:
+        time.sleep(4)
+        return ("never seen",) * 4
+
+    monkeypatch.setattr(quiz_check, "option_workings_of", slow)
+    (found,) = await answered_cards([(_SQUARES, "d")], _SETTINGS)
+    assert found.server == Verdict(0)
+    assert found.server is not None and found.server.worked == ()

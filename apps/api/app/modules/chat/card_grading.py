@@ -174,7 +174,10 @@ def grading_note(answered: Sequence[AnsweredCard], message: str = "") -> str | N
     if not lined:
         return None
     if message and answer_alone(message, [item for item, _ in lined]):
-        lined[-1] = (lined[-1][0], f"{lined[-1][1]} {ANSWER_ALONE}")
+        # A line saying what the option works out to keeps its fix: the rule against naming
+        # a slip of theirs says so (review 2 of #2969).
+        alone = ANSWER_ALONE_OPTION if any(SLIP_LEAD in line for _, line in lined) else ANSWER_ALONE
+        lined[-1] = (lined[-1][0], f"{lined[-1][1]} {alone}")
     # The app's lines alone, a key it found wrong among them, are graded as it checked them
     # (m-a#42: "A ($7$) is wrong" beside "the keyed option is right", review of #2877).
     unsolved = any(item.server is None for item, _ in lined)
@@ -191,6 +194,13 @@ def grading_note(answered: Sequence[AnsweredCard], message: str = "") -> str | N
 ANSWER_ALONE = (
     "The message gives the answer alone, no working: say nothing of how they reached it and "
     "name no slip of theirs; a fix is the right working."
+)
+
+
+# The same, beside a line that says what the picked option works out to: that is the fix.
+ANSWER_ALONE_OPTION = (
+    "The message gives the answer alone, no working: say nothing of how they reached it; the "
+    "fix is what their option works out to, as the line says."
 )
 
 
@@ -301,18 +311,23 @@ def verdict_line(item: AnsweredCard) -> str | None:
         return f"{name}: {none}; the right answer is {right}.{wrong_key}"
     if index == server.right:
         return f"{name}: {ANSWER_GIVEN}{chosen}, is right.{wrong_key}"
-    slip = _slip(server, index)
+    slip = _slip(server, index, chosen)
     return (
         f"{name}: {ANSWER_GIVEN}{chosen}, is wrong; the right answer is {right}.{wrong_key}{slip}"
     )
 
 
-def _slip(server: Verdict, index: int) -> str:
-    """What a wrong pick works out to, when its subject says (``Verdict.worked``): the one fix
-    then names its own slip. Told only that "D" was wrong, a reply said the signs inside the
-    brackets must be opposite of (4x + 7)(x - 7), whose signs are (live chat, 2026-12-09)."""
+def _slip(server: Verdict, index: int, chosen: str) -> str:
+    """What a wrong pick works out to, when its subject says (``Verdict.worked``), as a fact
+    about the option, never how the learner got it: the one fix names it. Told only that "D"
+    was wrong, a reply said the signs inside the brackets must be opposite of (4x + 7)(x - 7),
+    whose signs are (live chat, 2026-12-09)."""
     worked = server.worked[index] if 0 <= index < len(server.worked) else None
-    return f" The answer given {worked}: that is its slip, the one fix to name." if worked else ""
+    return f" {SLIP_LEAD}{chosen} {worked}: name that as the fix." if worked else ""
+
+
+# How a verdict line says what the wrong option works out to (``grading_note`` reads it).
+SLIP_LEAD = "Option "
 
 
 def wrong_pick(prompt_messages: Sequence[dict[str, Any]]) -> str | None:
