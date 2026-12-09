@@ -6,11 +6,12 @@ card never offered, beside a note that named the pick in its own words (``card_g
 Told what they chose, the reply still misquoted it, and a learner reading it cannot tell what
 they did wrong.
 
-So on a turn whose grading note names one option as the learner's, the reply's opening
-paragraph (where the verdict goes) is read for the answer it calls right or wrong, or says
-they picked: one that is none of the card's options, written in any notation, becomes the
-option they gave. An option the reply names, in any notation, a letter, and a part of the
-card's question stay as written.
+So on a turn whose grading note grades one answer, an option, and grades it wrong, the
+reply's opening paragraph (where the verdict goes) is read for the answer it calls wrong, or
+says they picked: one that is none of the card's options, written in any notation, becomes
+the option they gave. An option the reply names, in any notation, a letter, a verdict word
+("your answer was **wrong**") and a part of the card's question stay as written, and so does
+anything the reply calls right: a wrong pick is never what it calls right.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import re
 from typing import TYPE_CHECKING
 
 from app.modules.chat.answered_window import answered_window
-from app.modules.chat.card_grading import given_answers, named_option
+from app.modules.chat.card_grading import named_option, wrong_pick
 from app.modules.chat.quiz_cards import last_reply_cards
 from app.modules.chat.quiz_tex import tex_roots
 
@@ -32,19 +33,23 @@ def _span(n: int) -> str:
     return rf"(?:\$(?P<tex{n}>[^$\n]{{1,160}}+)\$|\*\*(?P<bold{n}>[^*\n]{{1,160}}+)\*\*)"
 
 
-# What a verdict says of the answer: "$X$ is wrong", "**X** isn't right".
-_CALLED = r"\s++(?:is|was)(?:\s++not|n['" "\u2019" r"]t)?\s++(?i:wrong|right|correct|incorrect)\b"
+# "not", or "n't" with either apostrophe.
+_NOT = "(?:\\s++not|n['\u2019]t)"
+# What a verdict says of a wrong answer: "$X$ is wrong", "**X** isn't right".
+_CALLED = rf"\s++(?:is|was)\s++(?i:wrong|incorrect)\b|\s++(?:is|was){_NOT}\s++(?i:right|correct)\b"
 # What a verdict says the learner gave: "you picked $X$", "your answer, **X**".
 _THEIRS = (
-    r"\b(?i:you\s++(?:picked|chose|went\s++with|answered|said|gave)"
-    r"|your\s++(?:answer|pick|choice))(?:\s++(?:of|was|is))?[\s,:]*+"
+    r"\b(?i:you\s++(?:picked|chose|went\s++with)|your\s++(?:answer|pick|choice))"
+    r"(?:\s++(?:of|was))?[\s,:]*+"
 )
-_QUOTED = re.compile(f"(?:{_span(1)}{_CALLED}|{_THEIRS}{_span(2)})")
+_QUOTED = re.compile(f"(?:{_span(1)}(?:{_CALLED})|{_THEIRS}{_span(2)})")
+# A verdict word set in bold: no answer of theirs.
+_VERDICT_WORDS = frozenset({"right", "wrong", "correct", "incorrect", "notquite", "close"})
 # A TeX command's name: none of an answer's own characters.
 _COMMAND = re.compile(r"\\[A-Za-z]++")
 _SUPERSCRIPTS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹", "0123456789")
-# Words in an option: set in bold, never in maths' italics.
-_WORDS = re.compile(r"[A-Za-z]{3,}+")
+# An option set in bold, never as maths: words, a unit after a number, a sum of money.
+_NOT_MATHS = re.compile(r"[A-Za-z]{3,}+|\d\s++[A-Za-z\u00b5\u03a9\u00b0]|[$\u20ac\u00a3%]")
 _TEX_SIGNS = (
     ("²", "^{2}"),
     ("³", "^{3}"),
@@ -57,16 +62,11 @@ _TEX_SIGNS = (
 def quote_the_pick_pass(state: FinalizeState) -> str:
     """The finalize pass: the module docstring. The note names the pick by its card's
     options, so the pick is that card's."""
-    if state.server_text:
-        return state.text
-    given = given_answers(state.ctx.prompt_messages)
-    if len(given) != 1:
+    if state.server_text or (given := wrong_pick(state.ctx.prompt_messages)) is None:
         return state.text
     cards = last_reply_cards(answered_window(state.ctx))
     options = [option for card in cards for option in card.options]
-    picked = next(
-        (found for card in cards if (found := named_option(given[0], card.options))), None
-    )
+    picked = next((found for card in cards if (found := named_option(given, card.options))), None)
     if picked is None:
         return state.text
     questions = [card.question for card in cards]
@@ -74,9 +74,8 @@ def quote_the_pick_pass(state: FinalizeState) -> str:
 
 
 def quoted_as_given(text: str, picked: str, options: list[str], questions: list[str]) -> str:
-    """``text`` with each answer its opening paragraph calls right or wrong, or says the
-    learner gave, that is none of ``options`` nor part of a card's question, written as
-    ``picked``."""
+    """``text`` with each answer its opening paragraph calls wrong, or says the learner gave,
+    that is none of ``options`` nor part of a card's question, written as ``picked``."""
     opening, gap, rest = text.partition("\n\n")
     keys = {_key(option) for option in options}
     asked = [_key(question) for question in questions]
@@ -88,7 +87,12 @@ def quoted_as_given(text: str, picked: str, options: list[str], questions: list[
                 continue
             # A letter names the option by the card's own letters; the note's grade holds it.
             key = _key(quoted)
-            if len(key) <= 1 or key in keys or any(key in question for question in asked):
+            if (
+                len(key) <= 1
+                or key in keys
+                or key in _VERDICT_WORDS
+                or any(key in question for question in asked)
+            ):
                 return found.group()
             start, end = found.span(group)
             # The delimiters around the answer: "$" or "**".
@@ -109,9 +113,10 @@ def _key(answer: str) -> str:
 
 
 def _written(option: str) -> str:
-    """An option set in the reply: words in bold, anything else as maths."""
-    if _WORDS.search(_COMMAND.sub("", option)):
-        return f"**{option.strip()}**"
+    """An option set in the reply: maths, or in bold (``_NOT_MATHS``), its dollar signs
+    escaped so no maths opens."""
+    if _NOT_MATHS.search(_COMMAND.sub("", option)):
+        return "**" + option.strip().replace("$", "\\$") + "**"
     maths = option.strip()
     for sign, tex in _TEX_SIGNS:
         maths = maths.replace(sign, tex)

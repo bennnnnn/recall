@@ -50,11 +50,12 @@ OPTION_CHARS = 120
 _LETTER_OPTION = re.compile(r"[A-Fa-f]")
 # The letters a plain question shows, A to F (``lib/lesson/lessonFences.ts``).
 _SHOWN_LETTERS = 6
-# How a verdict line names the option the learner gave, read back by ``given_answers``.
+# How a verdict line names the option the learner gave, read back by ``wrong_pick``.
 ANSWER_GIVEN = "the answer given, "
-_GIVEN = re.compile(
-    re.escape(ANSWER_GIVEN) + r"(.{1,140}?), is (?:right|wrong|the option|not the option)"
-)
+# Every verdict line says whose answer it grades in these words.
+_GRADES = "the answer given"
+# A line the app graded wrong: "Exercise 4: the answer given, B (…), is wrong; the right …".
+_GIVEN_WRONG = re.compile(re.escape(ANSWER_GIVEN) + r"([^\n]{1,140}?), is wrong; the right answer")
 
 
 @dataclass(frozen=True)
@@ -277,15 +278,20 @@ def verdict_line(item: AnsweredCard) -> str | None:
     return f"{name}: {ANSWER_GIVEN}{chosen}, is wrong; the right answer is {right}.{wrong_key}"
 
 
-def given_answers(prompt_messages: Sequence[dict[str, Any]]) -> list[str]:
-    """The options the grading note beside the message names as the learner's, as each
-    verdict line names one ("B ((2x + 6)(x - 3))", or its words alone)."""
-    return [
-        found.group(1)
+def wrong_pick(prompt_messages: Sequence[dict[str, Any]]) -> str | None:
+    """The option the grading note beside the message names as the learner's and grades
+    wrong, as its line names it ("B ((2x + 6)(x - 3))", or its words alone), when the note
+    grades that one answer and no other; None otherwise."""
+    lines = [
+        line
         for message in prompt_messages
         if message.get("role") == "system" and isinstance(message.get("content"), str)
-        for found in _GIVEN.finditer(message["content"])
+        for line in message["content"].splitlines()
+        if _GRADES in line
     ]
+    if len(lines) != 1 or (found := _GIVEN_WRONG.search(lines[0])) is None:
+        return None
+    return found.group(1)
 
 
 def named_option(given: str, options: Sequence[str]) -> str | None:

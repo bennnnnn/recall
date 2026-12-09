@@ -237,8 +237,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   answer is wrong); a slip is named only by quoting the learner's own line, a line whose own
   arithmetic is right is no second slip, and an answer sent alone (“8.20”, “C”) is told it
   holds no working, so the reply guesses no slip (`prompt_constants/practice.py`,
-  `chat/card_grading.py`); an answer the verdict calls right or wrong, or says they picked,
-  that is none of the card's options becomes the option they gave (`chat/pick_quote.py`). A question asked with the student's own answer or working (“I got
+  `chat/card_grading.py`); when the app grades one pick wrong, an answer the verdict calls
+  wrong, or says they picked, that is none of the card's options becomes the option they
+  gave (`chat/pick_quote.py`). A question asked with the student's own answer or working (“I got
   83”, “area = 10 x 6 = 60 right?”) gets one line after the Answer saying whether theirs is
   right, on the values their line writes (`chat/their_answer.py`), and the recap pass keeps
   that line; maths' server-written reply leaves a result stated with a check asked (“… I got
