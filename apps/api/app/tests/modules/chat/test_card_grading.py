@@ -234,3 +234,79 @@ def test_the_judge_contract_says_nothing_of_the_apps_solve() -> None:
     # Review of #2795: beside a verdict line saying the app worked the card out, the contract
     # never says it did not.
     assert "the app" not in lesson_judge_contract(2, unchecked=True)
+
+
+# Live chat, 2026-12-09: the learner's right "B" was graded "Not quite", the reply reasoning
+# that acetyl-CoA enters the cycle; no solver reads a biology card.
+_GLYCOLYSIS = PracticeCard(
+    "Question 3",
+    "What is the end product of glycolysis that enters the Krebs cycle after further steps?",
+    ("Acetyl-CoA", "Pyruvate", "Lactate", "Oxaloacetate"),
+    1,
+)
+
+
+@pytest.mark.asyncio
+async def test_a_card_with_nothing_to_work_out_is_graded_by_its_key() -> None:
+    answered = [(_GLYCOLYSIS, "b"), (_GLYCOLYSIS, "a")]
+    found = await answered_cards(answered, _SETTINGS, subject="everyday")
+    assert [item.server for item in found] == [Verdict(1), Verdict(1)]
+    assert verdict_line(found[0]) == "Question 3: the answer given, B (Pyruvate), is right."
+    assert verdict_line(found[1]) == (
+        "Question 3: the answer given, A (Acetyl-CoA), is wrong; the right answer is B (Pyruvate)."
+    )
+    note = str(card_grading.grading_note(found[:1], "B"))
+    assert KEY_STANDS not in note
+    # With the server's checks off too: nothing to work out needs no solver.
+    unchecked = _SETTINGS.model_copy(update={"quiz_check_enabled": False})
+    off = await answered_cards(answered, unchecked, subject="everyday")
+    assert [item.server for item in off] == [Verdict(1), Verdict(1)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("card", "subject"),
+    [
+        # Maths a reply may work keeps the key as the card's claim (review of #2965).
+        (PracticeCard("Exercise 1", "Factor x² − y².", ("(x − y)²", "(x + y)(x − y)"), 0), "maths"),
+        (
+            PracticeCard("Exercise 1", "Factor x² − y².", ("(x − y)²", "(x + y)(x − y)"), 0),
+            "everyday",
+        ),
+        (
+            PracticeCard(
+                "Exercise 1", "What is seven times eight?", ("fifty-four", "fifty-six"), 0
+            ),
+            "maths",
+        ),
+        (
+            PracticeCard("Exercise 1", "When did the Berlin Wall fall?", ("1989", "1991"), 0),
+            "everyday",
+        ),
+        # A read with no word, or a code card, keeps it too.
+        (_GLYCOLYSIS, None),
+        (
+            PracticeCard("Exercise 1", "Which loop runs?", ("for", "while"), 0, code="x = y"),
+            "everyday",
+        ),
+    ],
+)
+async def test_a_card_a_reply_may_work_keeps_the_key_as_its_claim(
+    card: PracticeCard, subject: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(card_grading, "server_verdicts", _no_word)
+    found = await answered_cards([(card, "b")], _SETTINGS, subject=subject)
+    assert found[0].server is None
+
+
+@pytest.mark.asyncio
+async def test_a_words_lesson_card_answered_wrong_is_retried(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Graded by its key, a wrong pick tries the lesson's idea again (review of #2965).
+    monkeypatch.setattr(card_grading, "server_verdicts", _no_word)
+    read = _card_read(["a"], follow="answer").model_copy(update={"subject": "everyday"})
+    trace = begin_turn_trace("new")
+    ctx = _turn("A", read, recent_messages=_lesson(_GLYCOLYSIS))
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert "read.lesson_retry" in trace.prompt_rules

@@ -19,7 +19,9 @@ So each card the message answers is solved by the checked solvers, as it was whe
   answer is the option the card was keyed to, and that key stands unless the reply's own
   working of the question reaches another option or none (``KEY_STANDS``; kebede#21, #95,
   #141, 2026-12-05); a lesson's card is graded by that line too (its retry follows the key
-  unless the reply's working reaches another option).
+  unless the reply's working reaches another option);
+- a card with nothing to work out, on a turn the read calls everyday, has no working to
+  overrule its key: it is graded by its key, as a confirmed card is (``_nothing_to_work``).
 """
 
 from __future__ import annotations
@@ -48,6 +50,10 @@ _WAIT_SECONDS = 2.0
 OPTION_CHARS = 120
 # An option that is a letter a learner could count to.
 _LETTER_OPTION = re.compile(r"[A-Fa-f]")
+# Maths in a card: a digit, a power, a sign, a dollar.
+_MATHS_SIGN = re.compile(
+    r"[\d$^=+*/<>%\u00b2\u00b3\u2070-\u2079\u2212\u00d7\u00f7\u221a\u03c0\u222b]"
+)
 # The letters a plain question shows, A to F (``lib/lesson/lessonFences.ts``).
 _SHOWN_LETTERS = 6
 # How a verdict line names the option the learner gave, read back by ``wrong_pick``.
@@ -70,7 +76,8 @@ class AnsweredCard:
 
     @property
     def checked(self) -> bool:
-        """The server confirms the card's key."""
+        """The server confirms the card's key, or the card has nothing to work out and is
+        graded by it (``_nothing_to_work``)."""
         return self.server is not None and self.server.right == self.card.answer
 
     @property
@@ -92,21 +99,39 @@ def _as_card(card: PracticeCard) -> dict[str, Any]:
     }
 
 
-def _standing(card: PracticeCard, found: Verdict | None) -> Verdict | None:
+def _standing(card: PracticeCard, found: Verdict | None, subject: str | None) -> Verdict | None:
     """The server's word as grading takes it: none where the card stands on its own working
-    against it (the server's value is never stamped over working it contradicts)."""
-    if found is None or found.right == card.answer:
+    against it (the server's value is never stamped over working it contradicts), and a
+    card with nothing to work out keyed as it was shown (``_nothing_to_work``)."""
+    if found is None:
+        return Verdict(card.answer) if _nothing_to_work(card, subject) else None
+    if found.right == card.answer:
         return found
     kept = judged(_as_card(card), found)
     return None if kept is not None and kept.get("answer") == card.answer else found
 
 
+def _nothing_to_work(card: PracticeCard, subject: str | None) -> bool:
+    """A card no working settles: on a turn the read calls everyday (no maths, physics,
+    chemistry, money or code), with no code and no maths sign in its question or options.
+    Its key, which its explanation was held to when it was shown (``quiz_hold``), is the
+    verdict. Told that its own working could overrule a key, a reply graded the learner's
+    right "B" (Pyruvate, keyed B) to "What is the end product of glycolysis that enters the
+    Krebs cycle after further steps?" "Not quite", reasoning that acetyl-CoA enters the
+    cycle (live chat, 2026-12-09). "Factor x² - y²" or "What is seven times eight?" is
+    maths the reply may work, and keeps its key as the card's claim (review of #2965)."""
+    if subject != "everyday" or card.answer is None or card.code:
+        return False
+    return not any(_MATHS_SIGN.search(text) for text in (card.question, *card.options))
+
+
 async def answered_cards(
-    answered: Sequence[tuple[PracticeCard, str]], settings: Settings
+    answered: Sequence[tuple[PracticeCard, str]], settings: Settings, *, subject: str | None = None
 ) -> list[AnsweredCard]:
-    """Each answered card with the server's word on it."""
+    """Each answered card with the server's word on it; ``subject`` is the turn's read's."""
     if not answered or not settings.quiz_check_enabled:
-        return [AnsweredCard(card, pick) for card, pick in answered]
+        # No solver runs; a card with nothing to work out still has its key (review of #2965).
+        return [AnsweredCard(card, pick, _standing(card, None, subject)) for card, pick in answered]
     wait = min(settings.quiz_check_wait_seconds, _WAIT_SECONDS)
     quick = settings.model_copy(update={"quiz_check_wait_seconds": wait})
     try:
@@ -115,7 +140,7 @@ async def answered_cards(
         logger.info("card grading: not solved (%s)", type(exc).__name__)
         verdicts = [None] * len(answered)
     return [
-        AnsweredCard(card, pick, _standing(card, found))
+        AnsweredCard(card, pick, _standing(card, found, subject))
         for (card, pick), found in zip(answered, verdicts, strict=True)
     ]
 

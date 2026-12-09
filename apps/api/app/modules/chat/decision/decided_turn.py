@@ -205,7 +205,7 @@ async def _apply_the_read(
     ctx.thinking = _level(ctx, read, subject, effort)
     _follow_the_lane(ctx, settings, subject, effort, by_parts=subject != read.subject)
     # Each answered card with the server's word on it, keyed to the server's option.
-    answered = await answered_cards(_answered(ctx, read), settings)
+    answered = await answered_cards(_answered(ctx, read), settings, subject=read.subject)
     # One answer the read places on several cards ("B" after three): which is it for?
     unplaced = read.unplaced is True and asks_which(answered)
     _goes_on_with_the_lesson(ctx, read, answered, unplaced=unplaced)
