@@ -36,6 +36,12 @@ To do with the database:
    that OpenRouter keeps the context system message after the history in place for
    Anthropic. If OpenRouter lifts it into the system prompt, every history mark is a
    1.25x cache write that is never read.
+   **Done (2026-12-09):** a second local API with it on, 12 everyday Pro turns on Claude:
+   46% of input read from the cache (16% with it off), 24% written; input cost 64% of
+   uncached (88% with it off). The marks are read, so OpenRouter keeps the context message
+   in place. On by default. A turn whose rules message differs from the last (a draft after
+   chat) re-writes the history once; the rules stay before the history, which the
+   simulation shows caches more than after it.
 5. CI's `speed` job (`scripts/bench_api.py`) runs on a pull request; the change adds one
    indexed read of older rows on turns of chats longer than 20 unsummarized messages.
 

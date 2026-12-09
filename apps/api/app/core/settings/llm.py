@@ -43,11 +43,11 @@ class LlmSettings(BaseModel):
     # sends it unmarked; providers that reuse a repeated prefix on their own still do.
     prompt_cache_breakpoints_enabled: bool = True
     # Also mark the end of the history (the last reply before the turn's line), so a Claude
-    # prompt's history is cached between folds. Off until ``context_cache_eval logs`` shows
-    # Claude turns reading it: OpenRouter may lift the context system message after the
-    # history into the system prompt, ahead of the mark, and then each mark is a cache write
-    # (1.25x) never read.
-    prompt_cache_history_breakpoint_enabled: bool = False
+    # prompt's history is cached between folds. Measured (2026-12-09, 12 everyday Pro turns
+    # on Claude through OpenRouter): the marks are read, 46% of input from the cache (16%
+    # with only the stable message marked), input cost 64% of uncached (88%). Off sends only
+    # the stable message's mark (docs/COMPLEXITY_TICKETS.md, step 4).
+    prompt_cache_history_breakpoint_enabled: bool = True
     # Provider embedding-input char cap (embedding_gateway.embed_text). Was a
     # bare `text[:8000]` inline in the gateway; every other tunable in this
     # codebase lives in Settings, so don't reintroduce an inline magic number

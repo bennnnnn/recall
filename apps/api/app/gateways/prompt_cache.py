@@ -7,8 +7,11 @@ of turn needs; the history and what changes on every turn follow. Most providers
 the longest prefix they have seen by themselves. A model flagged ``cache_breakpoints``
 (Anthropic's) caches only up to a ``cache_control`` mark, so its stable message goes as
 one text part carrying the mark: OpenRouter's format, which LiteLLM forwards for Claude.
-Only that message is marked: the rules differ between a slim and a rich turn, and a
-mark that is not read again pays the cache write (1.25x) for nothing.
+The rules message is not marked: it differs between a slim and a rich turn, and a mark
+that is not read again pays the cache write (1.25x) for nothing. The last reply before the
+turn's line is marked too (``prompt_cache_history_breakpoint_enabled``, on): the next turn
+repeats the history up to it, and measured on Claude through OpenRouter the mark is read
+(46% of input from the cache, 16% without it; 2026-12-09).
 """
 
 from __future__ import annotations
