@@ -38,15 +38,15 @@ _HEADS = rf"{_HOW}|{_WHAT}|find|calculate|determine|compute"
 # The leftover asked: a head, its unit, the reactant (perhaps "excess O2"), and a verb saying
 # it is left, the sentence ending there. The words are the one list the chemistry gate reads.
 _LEFT_ASK = re.compile(
-    rf"\b(?P<head>{_HEADS})\s+(?:the\s+)?(?:(?P<unit>moles?|mol|amount|grams?|g|mass)\s+)?"
-    rf"(?:of\s+)?(?:the\s+)?(?:(?:{LEFT_OVER.pattern})\s+)?"
+    rf"\b(?P<head>{_HEADS})\s++(?:the\s++)?(?:(?P<unit>moles?|mol|amount|grams?|g|mass)\s++)?"
+    rf"(?:of\s++)?(?:the\s++)?(?:(?:{LEFT_OVER.pattern})\s++)?"
     rf"(?P<species>{CHEMICAL_FORMULA}){FORMULA_END}"
-    r"\s+(?:(?:is|are|was|were|will|would|should)\s+)?(?:be\s+)?(?:still\s+)?(?:in\s+)?"
-    rf"(?:{LEFT_OVER.pattern})(?:\s+unreacted)?"
-    r"(?:\s+(?:after|at\s+the\s+end\s+of)\s+the\s+reaction"
-    r"(?:\s+(?:is\s+)?(?:complete|completed|finished|over))?)?"
-    r"(?:\s*,?\s*in\s+(?P<tail>moles?|mol|grams?|g))?"
-    r"\s*(?:[?.!]|$)",
+    r"\s++(?:(?:is|are|was|were|will|would|should)\s++)?(?:be\s++)?(?:still\s++)?(?:in\s++)?"
+    rf"(?:{LEFT_OVER.pattern})(?:\s++unreacted)?"
+    r"(?:\s++(?:after|at\s++the\s++end\s++of)\s++the\s++reaction"
+    r"(?:\s++(?:is\s++)?(?:complete|completed|finished|over))?)?"
+    r"(?:\s*+,?\s*+in\s++(?P<tail>moles?|mol|grams?|g))?"
+    r"\s*+(?:[?.!]|$)",
     re.IGNORECASE,
 )
 _MOLES = {"mole", "moles", "mol", "amount"}
