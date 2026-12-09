@@ -29,7 +29,9 @@ from app.modules.chat.lesson.lesson_shape import (
 )
 from app.modules.chat.prompt_constants.lesson_flow import (
     lesson_continue_hint,
+    lesson_judge_contract,
     lesson_next_contract,
+    lesson_retry_contract,
 )
 from app.modules.chat.prompt_constants.teaching import (
     LESSON_CONTRACT,
@@ -549,3 +551,184 @@ async def test_a_walkthrough_by_words_with_its_own_card_but_no_lesson_gets_no_ti
     message = "ok bet. what are good first cars that dont break down a lot. like under 6k"
     calls.answer = {**_PRACTICE, "teaches": False}
     assert await hold_lesson_shape(_state(reply, message)) == reply
+
+
+# Live chat, 2026-12-09: "A" to Lesson 4's card, graded wrong by the server, got the fix and
+# nothing after it.
+_SQUARES_CARD = (
+    '```quiz\n{"label": "Exercise 2", "question": "What is the factored form of 25y² - 64?", '
+    '"options": ["(5y - 8)(5y - 8)", "(5y + 8)(5y + 8)", "(25y + 8)(y - 8)", '
+    '"(5y + 8)(5y - 8)"], "answer": 3, "explanation": "(5y)² - 8²."}\n```'
+)
+_LESSON_4 = SimpleNamespace(
+    role="assistant",
+    content=f"### Lesson 4: Factoring a Difference of Squares\n\nText.\n\n### Your turn\n\n"
+    f"{_SQUARES_CARD}\n",
+)
+_FIX = (
+    "Not quite. A difference of squares needs opposite signs.\n\n"
+    "So the answer is **(5y + 8)(5y − 8)**, the fourth option.\n"
+)
+_FRESH = QuizCard.model_validate(
+    {
+        "question": "What is the factored form of 49x² - 9?",
+        "code": "",
+        "options": ["(7x - 3)(7x - 3)", "(7x + 3)(7x - 3)", "(49x + 3)(x - 3)"],
+        "answer": 1,
+        "explanation": "(7x)² - 3².",
+    }
+)
+
+
+@pytest.fixture
+def fresh(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, list[str]]]:
+    from app.modules.chat.lesson import lesson_retry
+
+    asked: list[tuple[str, list[str]]] = []
+
+    async def fake(_state: Any, card: Any, questions: Any) -> QuizCard:
+        asked.append((card.question, list(questions)))
+        return _FRESH
+
+    monkeypatch.setattr(lesson_retry, "fresh_practice", fake)
+    return asked
+
+
+@pytest.mark.asyncio
+async def test_a_wrong_answers_fix_gets_the_lesson_again_and_a_fresh_card(
+    fresh: list[tuple[str, list[str]]],
+) -> None:
+    state = _state(_FIX, "A", contract=lesson_retry_contract(4), recent=[_LESSON_4])
+    out = await hold_lesson_shape(state)
+    assert out.startswith("Not quite.")
+    assert "### Lesson 4: Factoring a Difference of Squares\n\n### Your turn\n\n```quiz" in out
+    assert _quiz(out)["question"] == "What is the factored form of 49x² - 9?"
+    assert lesson_step(out) == 4
+    # The fresh card is on the answered card's idea and asks none the chat asked.
+    [(question, listed)] = fresh
+    assert question == "What is the factored form of 25y² - 64?"
+    # The answered card's whole line, as the chat's card list writes cards.
+    assert len(listed) == 1 and listed[0].startswith("What is the factored form of 25y² - 64?")
+
+
+@pytest.mark.asyncio
+async def test_the_judges_contract_never_adds_a_retry(
+    fresh: list[tuple[str, list[str]]],
+) -> None:
+    # The reply decides there: "Correct!" goes on to the next lesson, never a retry card.
+    contract = lesson_judge_contract(4, unchecked=True)
+    state = _state("Correct! Opposite signs.\n", "D", contract=contract, recent=[_LESSON_4])
+    assert await hold_lesson_shape(state) == "Correct! Opposite signs.\n"
+    assert fresh == []
+
+
+@pytest.mark.asyncio
+async def test_a_retry_the_reply_wrote_itself_is_left_as_written(
+    fresh: list[tuple[str, list[str]]], calls: _Calls
+) -> None:
+    reply = (
+        f"{_FIX}\n### Lesson 4: Factoring a Difference of Squares\n\nAgain.\n\n{_SQUARES_CARD}\n"
+    )
+    state = _state(reply, "A", contract=lesson_retry_contract(4), recent=[_LESSON_4])
+    assert await hold_lesson_shape(state) == reply
+    assert fresh == []
+
+
+@pytest.mark.parametrize(
+    ("fix", "practice"),
+    [
+        # Its own practice heading with a prose try: the card takes the prose's place.
+        (f"{_FIX}\n### Your turn\n\nTry 49x² - 9 yourself.\n", "### Your turn"),
+        # A closing question goes; the lesson's title opens the practice.
+        (f"{_FIX}\nWant to try another one?\n", "### Your turn"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_the_lessons_title_opens_its_practice(
+    fresh: list[tuple[str, list[str]]], fix: str, practice: str
+) -> None:
+    # Review of #2963: the title after the card read no lesson, and a question stayed.
+    out = await hold_lesson_shape(
+        _state(fix, "A", contract=lesson_retry_contract(4), recent=[_LESSON_4])
+    )
+    assert f"### Lesson 4: Factoring a Difference of Squares\n\n{practice}\n\n```quiz" in out
+    assert lesson_step(out) == 4
+    assert "Want to try another one?" not in out and "Try 49x² - 9 yourself." not in out
+
+
+@pytest.mark.asyncio
+async def test_a_failed_card_call_leaves_the_fix_as_written(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.chat.lesson import lesson_retry
+
+    async def none(*_args: Any) -> None:
+        return None
+
+    monkeypatch.setattr(lesson_retry, "fresh_practice", none)
+    state = _state(_FIX, "A", contract=lesson_retry_contract(4), recent=[_LESSON_4])
+    assert await hold_lesson_shape(state) == _FIX
+
+
+@pytest.mark.asyncio
+async def test_a_retry_keeps_the_lessons_own_words(
+    fresh: list[tuple[str, list[str]]],
+) -> None:
+    # A Spanish lesson for a user whose app is in English keeps its title and practice
+    # heading in Spanish (review of #2963).
+    lesson = SimpleNamespace(
+        role="assistant",
+        content=f"### Lección 4: Diferencia de cuadrados\n\nTexto.\n\n### Tu turno\n\n"
+        f"{_SQUARES_CARD}\n",
+    )
+    state = _state(
+        "Casi: $(5y + 8)(5y - 8)$.\n",
+        "A",
+        contract=lesson_retry_contract(4),
+        recent=[lesson],
+        locale="en",
+    )
+    out = await hold_lesson_shape(state)
+    assert "### Lección 4: Diferencia de cuadrados\n\n### Tu turno\n\n```quiz" in out
+
+
+@pytest.mark.asyncio
+async def test_a_fresh_card_that_repeats_the_answered_one_is_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The card that was just worked out, asked again, would ship its answer on screen
+    # (review 2 of #2963).
+    from app.modules.chat.lesson import lesson_retry
+
+    again = QuizCard.model_validate(
+        {
+            "question": "What is the factored form of 25y² - 64?",
+            "code": "",
+            "options": [
+                "(5y - 8)(5y - 8)",
+                "(5y + 8)(5y + 8)",
+                "(25y + 8)(y - 8)",
+                "(5y + 8)(5y - 8)",
+            ],
+            "answer": 3,
+            "explanation": "(5y)² - 8².",
+        }
+    )
+
+    async def repeat(*_args: Any) -> QuizCard:
+        return again
+
+    monkeypatch.setattr(lesson_retry, "fresh_practice", repeat)
+    state = _state(_FIX, "A", contract=lesson_retry_contract(4), recent=[_LESSON_4])
+    assert await hold_lesson_shape(state) == _FIX
+
+
+@pytest.mark.asyncio
+async def test_a_numbered_practice_heading_under_the_title_loses_its_number(
+    fresh: list[tuple[str, list[str]]],
+) -> None:
+    fix = f"{_FIX}\n### 2. Your turn\n\nTry one yourself.\n"
+    out = await hold_lesson_shape(
+        _state(fix, "A", contract=lesson_retry_contract(4), recent=[_LESSON_4])
+    )
+    assert "### Lesson 4: Factoring a Difference of Squares\n\n### Your turn\n\n```quiz" in out

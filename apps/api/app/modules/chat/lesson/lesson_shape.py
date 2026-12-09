@@ -28,7 +28,9 @@ holds the shape, for the turn whose prompt carried the lesson contract
   as the learner named it, N one past the chat's last lesson. Title and card land together
   or not at all: a call that fails leaves the reply as written.
 - The next lesson (the turn after one, ``lesson_layout``'s "next"), and a wrong answer's
-  retry of the same lesson ("retry"), get their missing card when the reply titles it: a reply without a title answered something else (a question, a
+  retry of the same lesson ("retry"), get their missing card when the reply titles it; a
+  retry the server graded wrong that stopped at the fix gets its title and a fresh card too
+  (``lesson_retry``). Any other reply without a title answered something else (a question, a
   cheat sheet) and stays as written.
 
 The practice heading is never numbered: "### 6. Your turn" after five taught sections read
@@ -54,6 +56,7 @@ from app.modules.chat.lesson.lesson_blocks import (
 from app.modules.chat.lesson.lesson_calls import QuizCard, lesson_practice
 from app.modules.chat.lesson.lesson_copy import PRACTICE_NAMES, LessonCopy, lesson_copy
 from app.modules.chat.lesson.lesson_layout import prompt_lesson_layout
+from app.modules.chat.lesson.lesson_retry import retry_parts
 from app.modules.memory.courses import PROGRESS_LINE
 from app.modules.turn_reading.lesson_flow import has_lesson_title, lesson_step, lesson_topic
 from app.services.text.md_fence_scan import iter_fences, without_fences
@@ -176,6 +179,16 @@ def with_practice(text: str, quiz: QuizCard, copy: LessonCopy) -> str:
     return joined([*parts, f"### {copy.your_turn}", _card(quiz, copy)])
 
 
+def titled_practice(text: str, title: str) -> str:
+    """``title`` right above the last practice heading (``with_practice`` placed one), so the
+    lesson's title opens its practice and nothing after it reads as a new section."""
+    parts = blocks(text)
+    at = max((i for i, part in enumerate(parts) if _is_practice_heading(part)), default=None)
+    if at is None:
+        return text
+    return joined([*parts[:at], title, *parts[at:]])
+
+
 def unnumbered_practice(text: str) -> str:
     """A lesson's practice heading without its number: "### 6. Your turn" is "### Your turn"."""
     if not has_lesson_title(text):
@@ -242,10 +255,15 @@ async def hold_lesson_shape(state: FinalizeState) -> str:
         return text
     text = unnumbered_practice(text)
     layout = prompt_lesson_layout(state.ctx.prompt_messages)
+    user = state.ctx.user
+    locale = user.locale if user else None
+    if layout == "retry" and (parts := await retry_parts(state, text, locale)) is not None:
+        # A wrong answer's fix with no lesson after it: the lesson's title and a fresh card.
+        title, quiz, lesson_words = parts
+        return unnumbered_practice(titled_practice(with_practice(text, quiz, lesson_words), title))
+    copy = lesson_copy(state.ctx.user_message_content or "", locale)
     if layout is None or (layout in ("next", "retry") and not has_lesson_title(text)):
         return text
-    user = state.ctx.user
-    copy = lesson_copy(state.ctx.user_message_content or "", user.locale if user else None)
     # Every teach-me is a lesson: a short one is still held to the lesson's shape, never
     # turned into an outline ending "where would you like to start?". Only a reply that asks
     # where to pick up a course memory has stays as written.

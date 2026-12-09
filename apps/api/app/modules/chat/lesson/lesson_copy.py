@@ -70,6 +70,15 @@ def lesson_copy(message: str, locale: Any) -> LessonCopy:
     return _COPY.get(line_language(message, locale), _COPY["en"])
 
 
+def titled_copy(title: str) -> LessonCopy | None:
+    """The lesson words of the language a lesson title is written in ("### Lección 4: …"
+    is Spanish's), or None: the word names the language exactly where a short line of maths
+    cannot."""
+    words = title.lstrip("#* \t").split()
+    first = words[0].casefold() if words else ""
+    return next((copy for copy in _COPY.values() if copy.lesson.casefold() == first), None)
+
+
 # The practice heading's name in every app language, folded: a lesson the model wrote in
 # one of them names its practice so.
 PRACTICE_NAMES = frozenset(" ".join(copy.your_turn.casefold().split()) for copy in _COPY.values())
