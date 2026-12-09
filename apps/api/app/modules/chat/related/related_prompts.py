@@ -44,7 +44,7 @@ from app.modules.chat.turn_prep.followups import role_content_dicts
 from app.modules.chat.worked.worked_language import headings_language
 from app.modules.notifications.engagement_state import FOLLOW_UP_TTL_SECONDS, follow_up_entry
 from app.services.quota import global_spend_exceeded
-from app.services.stem.problem_followup import message_role_content
+from app.services.stem.problem_followup import follow_up_lines, message_role_content
 from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
@@ -367,12 +367,11 @@ def _read_by_the_turn(
     collapsed, and the turn read the lines as written, so a line with a break or a run of
     blanks would be read again here (38 ms for a 4,000-character problem pasted over
     many lines). Such a turn's topic is read with its questions, in the pool, as is one
-    whose followed problem is no user line (a problem the assistant posed)."""
-    lines = [question]
-    for message in prior or ():
-        role, content = message_role_content(message)
-        if role == "user" and content:
-            lines.append(content)
+    whose followed problem is none of the user lines the turn read (``follow_up_lines``):
+    a problem the assistant posed, or one further back."""
+    # Only the lines the turn read: a problem the read named from further back was read
+    # again here, on the loop (live chat, 2026-12-09).
+    lines = [question, *follow_up_lines(prior or ())]
     if followed is not None and followed.problem is not None and followed.problem not in lines:
         return False
     return all(collapse_ws(line) == line for line in lines)

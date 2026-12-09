@@ -77,6 +77,24 @@ _ASK_SENTENCE = re.compile(r"\b(?:find|what|calculate|determine|how)\b", re.IGNO
 _NAME_FILLER = re.compile(r"\b(?:final|initial|the|its|a|an)\b")
 
 
+# The user lines a follow-up reaches back over: the last four exchanges' (``math.followup``).
+FOLLOW_UP_LINES = 4
+
+
+def follow_up_lines(earlier: Sequence[Any]) -> tuple[str, ...]:
+    """The user's lines in the last ``FOLLOW_UP_LINES`` exchanges, newest first: the lines
+    the turn reads in the SymPy pool for its follow-up readers, and so the only ones they
+    may ask about on the loop (``related_prompts._read_by_the_turn``)."""
+    lines: list[str] = []
+    for message in reversed(earlier):
+        role, text = message_role_content(message)
+        if role == "user" and text and text.strip():
+            lines.append(text)
+            if len(lines) == FOLLOW_UP_LINES:
+                break
+    return tuple(lines)
+
+
 def message_role_content(message: Any) -> tuple[str | None, str | None]:
     """(role, content) of a chat message: a pair, a mapping, or a row with attributes."""
     if isinstance(message, tuple) and len(message) == 2:
