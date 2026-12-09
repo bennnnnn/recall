@@ -27,6 +27,7 @@ never does.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -102,7 +103,10 @@ def _replace_unclosed_graph_fence(
     head, rest = found
     suffix = rest if rest.startswith("\n") else ("\n" + rest if rest else "\n")
     if canonical_fence is not None and canonical_fence.get("type") == "plot":
-        # The server's own plot (a shaded area), drawn as it is: nothing to densify.
+        # The server's own plot (a shaded area), drawn as it is, once: a reply that already
+        # shows it keeps no second copy.
+        if has_closed_fence(head, "graph"):
+            return head + _DIAGRAM_DROPPED + rest
         body = json.dumps(canonical_fence, separators=(",", ":"))
         return f"{head}\n```graph\n{body}\n```{suffix}"
     if canonical_fence is None or canonical_fence.get("type") not in {
@@ -193,6 +197,32 @@ def _replace_fence(
     if densified is parsed:
         return f"```graph\n{corrected}\n```"
     return _graph_fence_body(densified)
+
+
+def _graph_replacement(
+    canonical_fence: dict[str, object] | None,
+    canonical_fences: list[dict[str, object]] | None,
+) -> Callable[[str], str]:
+    """What each of the model's ```graph fences becomes. A shaded area's plot
+    (``block.graph_area``) stands in once, for the first fence it replaces: a second curve
+    of the same graph would show it twice."""
+
+    def replaced(body: str) -> str:
+        return _replace_fence(body, "graph", canonical_fence, canonical_fences)
+
+    if canonical_fence is None or canonical_fence.get("type") != "plot":
+        return replaced
+    placed: list[str] = []
+
+    def once(body: str) -> str:
+        if placed:
+            return _DIAGRAM_DROPPED
+        corrected = replaced(body)
+        if corrected != _DIAGRAM_DROPPED:
+            placed.append(corrected)
+        return corrected
+
+    return once
 
 
 def canonical_answer_body(verified: VerifiedMathBlock | None) -> str | None:
@@ -461,12 +491,7 @@ def validate_math_fences(
     content = map_closed_fences(
         content,
         "graph",
-        lambda body: _replace_fence(
-            body,
-            "graph",
-            canonical_fence,
-            canonical_fences,
-        ),
+        _graph_replacement(canonical_fence, canonical_fences),
         max_count=_MAX_GRAPH_FENCES,
         leftover=lambda _body: _DIAGRAM_DROPPED,
     )

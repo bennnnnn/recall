@@ -44,9 +44,12 @@ def test_area_of_reads_only_an_area_between_limits(problem: str, area: GraphArea
 
 def test_drawn_area_is_the_drawn_problems_alone() -> None:
     area = GraphArea(curve="3x^2", start="0", end="2")
-    # "graph it" draws the last line that draws anything.
+    # "graph it" draws the last line that draws anything; it shades only the line just asked.
     assert drawn_area("graph it", [_AREA], rewritten=False) == area
-    assert drawn_area("graph it", [_AREA, "thanks"], rewritten=False) == area
+    assert drawn_area("graph it", [_AREA, "thanks"], rewritten=False) is None
+    # Limits the user has since changed, answered by the model: no stale area claimed.
+    changed = ["integrate x^2 from 0 to 2", "what about from 1 to 3?"]
+    assert drawn_area("graph it", changed, rewritten=False) is None
     assert drawn_area("graph it", [_AREA, "graph y = sin(x)"], rewritten=False) is None
     # A follow-up's rewrite of the problem a model read as "it".
     assert drawn_area("graph 3x^2", [_AREA], rewritten=True) == area
@@ -68,15 +71,20 @@ def test_a_signed_integral_shades_each_side_of_the_axis() -> None:
     assert "from $x = -1$ to $x = 2$" in caption
 
 
-def _read_drawing(problem: str) -> MathIntent | None:
-    """The graph reading "graph it" gets after ``problem``, as maths reads the turn."""
+def _read_drawing(*priors: str) -> MathIntent | None:
+    """The graph reading "graph it" gets after ``priors``, as maths reads the turn."""
     return read_math_request(
         "graph it",
         has_image_attachment=False,
         image_math_extract=None,
         needs_math=None,
-        prior_user_messages=[problem],
+        prior_user_messages=list(priors),
     ).intent
+
+
+def test_a_changed_problem_since_keeps_the_plain_curve() -> None:
+    intent = _read_drawing("integrate x^2 from 0 to 2", "what about from 1 to 3?")
+    assert intent is not None and intent.kind == "graph" and intent.graph_area is None
 
 
 @pytest.mark.parametrize(
@@ -84,6 +92,10 @@ def _read_drawing(problem: str) -> MathIntent | None:
     [
         (_AREA, True),
         ("find the area between y = x^2 and y = x", True),
+        # The x-axis written as y = 0 is drawn, and is no curve of the area's.
+        ("find the area between y = x^2 - 4 and y = 0", True),
+        # Both curves of the area, the second named in no "y = …" the drawing reads.
+        ("find the area between y = x^2 and y = 2x from x=0 to x=2", True),
         # The drawing is another curve than the area's: its own graph, unshaded.
         ("what is the slope of y = 3x + 1 and the area under y = x^2 from 0 to 2", False),
         # The drawing holds a curve the area does not bound: both curves, unshaded.
@@ -162,3 +174,36 @@ def test_an_unclosed_curve_is_replaced_by_the_plot_in_place() -> None:
     checked = validate_math_fences_worker(reply, _plot_block())
     assert checked.count("```graph") == 1
     assert checked.index('"type":"plot"') < checked.index("```python")
+
+
+_MODEL_LINE = '{"type":"vertical","x":2,"expr":"x = 2","points":[[2,-10],[2,10]]}'
+
+
+def test_the_plot_stands_in_once_and_never_for_a_line() -> None:
+    """The model's curve and its line x = 2, or its curve twice: one plot, where the first
+    curve was; the line is no copy of the plot."""
+    for second in (_MODEL_LINE, _MODEL_CURVE):
+        reply = (
+            f"The curve.\n\n```graph\n{_MODEL_CURVE}\n```\n\nIts right edge.\n\n"
+            f"```graph\n{second}\n```\n\nDone."
+        )
+        checked = validate_math_fences_worker(reply, _plot_block())
+        assert checked.count("```graph") == 1, second
+        assert checked.index('"type":"plot"') < checked.index("Its right edge.")
+
+
+def test_a_line_alone_is_no_plot_in_its_place() -> None:
+    reply = f"Its right edge.\n\n```graph\n{_MODEL_LINE}\n```\n\nDone."
+    checked = validate_math_fences_worker(reply, _plot_block())
+    # The line goes; the plot is the turn's own picture, under the reply.
+    assert checked.count("```graph") == 1
+    assert checked.index("Done.") < checked.index('"type":"plot"')
+
+
+def test_an_unclosed_curve_after_the_plot_adds_no_copy() -> None:
+    reply = (
+        f"```graph\n{_MODEL_CURVE}\n```\n\nAgain:\n\n"
+        '```graph\n{"type":"function","expr":"3x^2","points":[[0,0],'
+    )
+    checked = validate_math_fences_worker(reply, _plot_block())
+    assert checked.count("```graph") == 1

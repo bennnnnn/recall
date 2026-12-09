@@ -144,3 +144,15 @@ async def test_a_different_function_after_an_integral_shades_nothing(
         graph = _graph(fetched.verified)  # type: ignore[arg-type]
         assert graph["type"] == "function", line
         assert "regions" not in graph
+
+
+@pytest.mark.asyncio
+async def test_graph_of_an_area_between_curves_draws_both_and_shades_between(
+    thread_sympy_executor: None,
+) -> None:
+    graph = _graph(await _drawn("find the area between y = x^2 and y = x", "graph it", read=True))
+    assert graph["type"] == "plot"
+    curves = graph["curves"]
+    assert isinstance(curves, list) and len(curves) == 2
+    xs = _region_xs(graph)
+    assert min(xs) == pytest.approx(0) and max(xs) == pytest.approx(1)
