@@ -63,10 +63,8 @@ SEEN_AT = 0.65
 STEPS_AT = 0.6
 # Named real things to look up (``NAMES_QUESTION``): picked on the names-need corpus.
 NAMES_AT = 0.5
-# Only a question about the user's own to-dos (``TODOS_QUESTION``). Its one-event look-alikes
-# ("when's my chem quiz again", 2026-12-08) read 0.66 to 0.89, the list's own questions 0.89
-# to 1.00: at 0.9 the tuning half misses one list question of 16 and no look-alike, and the
-# held-out half reads 100% of its list questions and 0% of the rest (3 runs each).
+# Only a question about the user's own to-dos (``TODOS_QUESTION``): one-event look-alikes read
+# up to 0.89 (2026-12-08); held out at 0.9, 100% of list questions and 0% of the rest.
 TODOS_AT = 0.9
 # The place asked about is named (``beside_questions.PLACE_QUESTION``): every threshold from 0.2 to 0.6 split
 # the place-named corpus's tuning half cleanly; 0.5 is near that range's middle.
