@@ -1451,6 +1451,11 @@ def test_scan_givens_reads_an_atomic_mass_unit_only_where_written_as_one(
             "how fast does it go after accelerating for 6 s",
             "how fast does it go after accelerating for 6 s",
         ),
+        # "Accelerating" describing the subject; "going" asks the speed (review 2 of #2973).
+        (
+            "how fast is a car accelerating at 2 m/s^2 going after 5 s?",
+            "how fast is a car accelerating at 2 m/s^2 going after 5 s?",
+        ),
     ],
 )
 def test_how_fast_it_accelerates_asks_an_acceleration(text: str, read: str) -> None:

@@ -3,5 +3,7 @@
  {"id": "hf-02", "area": "qa_2026_12_09", "prompt": "a car goes from 0 to 20 m/s in 5 s. how fast is the car accelerating?", "expect": "answer", "answer": [4.0, "m/s^2"], "note": "20/5"},
  {"id": "hf-03", "area": "qa_2026_12_09", "prompt": "a car goes from 0 to 20 m/s in 5 s. how quickly does it accelerate", "expect": "answer", "answer": [4.0, "m/s^2"], "note": "20/5"},
  {"id": "hf-04", "area": "qa_2026_12_09", "prompt": "a car starts from rest and accelerates at 2 m/s^2. how fast is it moving after accelerating for 5 s?", "expect": "answer", "answer": [10.0, "m/s"], "note": "2 × 5; a speed asked after 'accelerating' (review of #2973)"},
- {"id": "hf-05", "area": "qa_2026_12_09", "prompt": "a car starts from rest and accelerates at 3 m/s^2. how fast is it going after accelerating for 4 s", "expect": "answer", "answer": [12.0, "m/s"], "note": "3 × 4"}
+ {"id": "hf-05", "area": "qa_2026_12_09", "prompt": "a car starts from rest and accelerates at 3 m/s^2. how fast is it going after accelerating for 4 s", "expect": "answer", "answer": [12.0, "m/s"], "note": "3 × 4"},
+ {"id": "hf-06", "area": "qa_2026_12_09", "prompt": "how fast is a car accelerating at 2 m/s^2 going after 5 s?", "expect": "answer", "answer": [10.0, "m/s"], "note": "2 × 5; 'accelerating' describes the car, 'going' asks the speed (review 2 of #2973)"},
+ {"id": "hf-07", "area": "qa_2026_12_09", "prompt": "how fast is a car accelerating uniformly from rest at 2 m/s^2 moving after 5 s?", "expect": "answer", "answer": [10.0, "m/s"], "note": "2 × 5"}
 ]
