@@ -151,18 +151,44 @@ def quantity_unit_at(text: str, end: int) -> tuple[str, str] | None:
     return None if unit is None or unit[1] == "dimensionless" else unit
 
 
+# How a question asks, read as the quantity it asks for: whole phrases, unlike the spellings.
+# "How fast is it accelerating?" asks its acceleration, never a speed: read as "how fast", a
+# frictionless ramp's 4.15 m/s² went unchecked (live chat, 2026-12-09). Only its subject
+# stands between, and no "going", "moving" or "travelling" follows in the sentence: "how fast
+# is it moving after accelerating for 5 s" and "how fast is a car accelerating at 2 m/s²
+# going after 5 s?" ask a speed (review of #2973).
+_ASK_REWRITES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(
+            r"\bhow\s+(?:fast|quickly)\s+(?:is|was|does|did|will)\s+"
+            r"((?:it|they|he|she|(?:the|a|an|this|that|its|his|her|their)\s+[\w'-]+"
+            r"(?:\s+[\w'-]+)?)\s+)accelerat(?:e|es|ed|ing)\b"
+            r"(?![^.?!]*\b(?:going|moving|travell?ing|go|goes)\b)",
+            re.IGNORECASE,
+        ),
+        r"what is the acceleration of \1",
+    ),
+)
+
+
 def normalize_physics_units(text: str) -> str:
     """Canonicalize common spoken unit spellings before cue detection.
 
     This is lexical only. It deliberately does not infer a unit that the user
     did not write; it makes equivalent written forms visible to the existing
     dimension-checked extractors and Pint conversion layer. A misspelt asked
-    word ("accelaration") is read as the word it can only be.
+    word ("accelaration") is read as the word it can only be, and a phrase that asks one
+    quantity in another's words ("how fast is it accelerating") as that quantity
+    (``_ASK_REWRITES``).
     """
     from app.modules.physics.stated_equivalence import apply_stated_equivalence
 
     normalized = apply_stated_equivalence(text)
-    for pattern, replacement in (*_UNIT_NORMALIZATIONS, *_SPELLING_NORMALIZATIONS):
+    for pattern, replacement in (
+        *_UNIT_NORMALIZATIONS,
+        *_SPELLING_NORMALIZATIONS,
+        *_ASK_REWRITES,
+    ):
         normalized = pattern.sub(replacement, normalized)
     if _MACHINE.search(normalized):
         for pattern, replacement in _MACHINE_ABBREVIATIONS:

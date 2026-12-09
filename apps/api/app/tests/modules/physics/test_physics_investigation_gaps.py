@@ -1433,3 +1433,32 @@ def test_scan_givens_reads_an_atomic_mass_unit_only_where_written_as_one(
     givens = scan_givens(text)
     assert givens, text
     assert givens[0].unit == unit, givens
+
+
+@pytest.mark.parametrize(
+    ("text", "read"),
+    [
+        # Live chat, 2026-12-09: an acceleration asked "how fast", never a speed.
+        ("how fast is it accelerating", "what is the acceleration of it"),
+        ("How quickly does the block accelerate?", "what is the acceleration of the block ?"),
+        ("how fast is the toy car accelerating", "what is the acceleration of the toy car"),
+        # A speed asked "how fast", accelerating or not, stays a speed (review of #2973).
+        (
+            "how fast is it moving after accelerating for 5 s?",
+            "how fast is it moving after accelerating for 5 s?",
+        ),
+        (
+            "how fast does it go after accelerating for 6 s",
+            "how fast does it go after accelerating for 6 s",
+        ),
+        # "Accelerating" describing the subject; "going" asks the speed (review 2 of #2973).
+        (
+            "how fast is a car accelerating at 2 m/s^2 going after 5 s?",
+            "how fast is a car accelerating at 2 m/s^2 going after 5 s?",
+        ),
+    ],
+)
+def test_how_fast_it_accelerates_asks_an_acceleration(text: str, read: str) -> None:
+    from app.modules.physics.numbers import normalize_physics_units
+
+    assert " ".join(normalize_physics_units(text).split()) == " ".join(read.split())
