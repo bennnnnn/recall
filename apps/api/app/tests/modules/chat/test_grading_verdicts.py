@@ -96,6 +96,20 @@ async def test_a_factoring_card_is_held_to_the_same_factors() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_factoring_card_with_two_right_options_cannot_stand() -> None:
+    # Live chat, 2026-12-09: the same factors in two orders, A and C.
+    card = {
+        "question": "What is the factored form of 6x² - 7x + 2?",
+        "options": ["(2x - 1)(3x - 2)", "(3x - 1)(2x - 2)", "(3x - 2)(2x - 1)", "(6x - 1)(x - 2)"],
+        "answer": 2,
+    }
+    # Held, the card goes; an answer to one already shown is graded on no server verdict,
+    # never against "none of the options is right" (review of #2962).
+    assert await server_verdicts([card], _SETTINGS, confirm_keys=True) == [Verdict(None)]
+    assert await server_verdicts([card], _SETTINGS) == [None]
+
+
+@pytest.mark.asyncio
 async def test_kebede_141_is_graded_wrong_against_the_apps_key() -> None:
     [item] = await answered_cards([(_PARTS, "c")], _SETTINGS)
     assert item.checked

@@ -22,7 +22,9 @@ equal in value but written otherwise ((x + 1)(x + 1) for "Expand (x + 1)²") ans
 (``card_form``). A factorisation is held only on a card that asks for one ("Factor …", "the
 factored form of …"): a simplification written as a product (x(x + 1)) is as right expanded.
 An option is named only when it is the one that holds and every option reads as the answer's
-kind.
+kind. Two options with the same factors are two right options ((2x - 1)(3x - 2) and
+(3x - 2)(2x - 1) on one card, live chat, 2026-12-09): the card cannot stand
+(``SEVERAL_HOLD``), and its practice is written again or left out (``quiz_check``).
 """
 
 from __future__ import annotations
@@ -40,7 +42,7 @@ from app.modules.math.card_form import (
     server_antiderivative,
 )
 from app.modules.math.match.calculus import calc_op
-from app.services.solving import VerifiedMathBlock
+from app.services.solving import SEVERAL_HOLD, VerifiedMathBlock
 
 
 def _antiderivative(text: str) -> str | None:
@@ -120,4 +122,8 @@ def _factored_option(answer: str, options: Sequence[str]) -> int | None:
     if any(expr is None for expr in written):
         return None  # an option in words is no factorisation
     holding = [index for index, expr in enumerate(written) if _factors(expr) == wanted]
-    return holding[0] if len(holding) == 1 else None
+    if len(holding) > 1:
+        # The same factors in two orders: two right options, so the card cannot stand
+        # (live chat, 2026-12-09: (2x - 1)(3x - 2) and (3x - 2)(2x - 1) on one card).
+        return SEVERAL_HOLD
+    return holding[0] if holding else None

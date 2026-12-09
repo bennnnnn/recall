@@ -42,6 +42,11 @@ if TYPE_CHECKING:
 # because every subject's block names it and the registry imports the subjects.
 SubjectName = Literal["math", "physics", "chemistry"]
 
+# What a subject's ``option_holding`` answers when two or more options of a practice card each
+# say the solve's answer as the card asks it ((x - 2)(3x - 1) and (3x - 1)(x - 2) for "the
+# factored form of 3x² - 7x + 2"): the card has more than one right option and cannot stand.
+SEVERAL_HOLD = -1
+
 VERIFIED_MATH_BEGIN = "[BEGIN VERIFIED MATH]"
 VERIFIED_MATH_END = "[END VERIFIED MATH]"
 VERIFIED_PHYSICS_BEGIN = "[BEGIN VERIFIED PHYSICS]"

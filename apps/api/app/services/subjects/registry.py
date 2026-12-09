@@ -263,7 +263,9 @@ class SubjectFence(Protocol):
     ) -> int | None:
         """The one option of a practice card asking ``question`` that says ``verified``'s
         answer where a value's numbers cannot tell (an antiderivative up to its constant, a
-        balance's coefficients), or None: no option, several, or one the subject cannot read.
+        balance's coefficients); ``SEVERAL_HOLD`` when several do and the subject is sure each
+        is right (a factorisation's factors in two orders); or None: no option, several it
+        cannot tell apart, or one the subject cannot read.
         Runs in the SymPy pool, beside chat's comparison of values (``quiz_values``)."""
         ...
 
