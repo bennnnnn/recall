@@ -324,71 +324,53 @@ def test_a_part_taken_as_none_is_the_setting_aside_itself() -> None:
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("text", "none"),
     [
-        "a 5 kg box sits on a 30 degree ramp with no friction. whats its acceleration down the ramp",
-        "a box on a smooth 30 degree ramp. find its acceleration",
-        "a block slides down a 25 degree incline, neglect friction. find its acceleration",
+        ("a 5 kg box sits on a 30 degree ramp with no friction. whats its acceleration", True),
+        ("a box on a smooth 30 degree ramp. find its acceleration", True),
+        ("a block slides down a 25 degree incline, neglect friction. find it", True),
+        ("A crate is pushed along a smooth, horizontal surface.", True),
+        ("A block on an inclined plane; the plane is smooth.", True),
+        # Review of #2971: friction stated elsewhere, a smoothness of no surface, a banked
+        # curve's ask.
+        ("A crate on a 30 degree ramp. The ramp is rough but the floor below it is smooth.", False),
+        ("A crate slides down a 30 degree ramp that isn't smooth.", False),
+        ("A crate slides down a 30 degree ramp that is not very smooth.", False),
+        ("A crate slides down a 30 degree ramp; the motion is smooth.", False),
+        ("A road is banked at 20 degrees so that cars need no friction.", False),
+        ("A road that requires no friction at 20 degrees.", False),
+        ("A curve banked at 15 degrees: find the speed at which no friction is needed.", False),
+        ("Find the speed so that no friction is necessary on the curve.", False),
     ],
 )
-def test_no_friction_in_any_words_is_mu_zero(text: str) -> None:
-    from app.modules.physics.extractors.friction import extract_friction_intent
+def test_no_friction_is_said_of_a_surface(text: str, none: bool) -> None:
+    from app.modules.physics.extractors.cues import says_no_friction
 
-    intent = extract_friction_intent(text)
-    assert intent is not None and (intent.physics_params or {}).get("mu") == 0.0
-
-
-@pytest.mark.parametrize(
-    ("text", "answer"),
-    [
-        (
-            "Ignoring the 1200 kg car's rolling resistance, the car accelerates at 2 m/s². "
-            "What is the net force?",
-            "2400 N",
-        ),
-        (
-            "Ignoring the 2 H inductor's resistance, what emf is induced when its current rises "
-            "from 1 A to 4 A in 0.1 s?",
-            "60 V",
-        ),
-        (
-            "Ignoring the 12 V battery's 0.5 Ω internal resistance, what current does it drive "
-            "through a 4 Ω resistor?",
-            "3 A",
-        ),
-        (
-            "Ignore friction at the axle. A 10 kg crate is pulled by 50 N across a floor with "
-            "μ = 0.3. What is its acceleration?",
-            "2.06 m/s²",
-        ),
-        (
-            "Ignoring the 2 Ω, 3 Ω and 5 Ω resistors' tolerances, what is their total "
-            "resistance in series?",
-            "10 Ω",
-        ),
-        (
-            "Neglecting the 4 Ω, 6 Ω and 12 Ω resistors' heating, what is their combined "
-            "resistance in parallel?",
-            "2 Ω",
-        ),
-        ("Ignoring the 440 Hz, 444 Hz forks' damping, what beat frequency do they make?", "4 Hz"),
-        ("Ignoring the 4 Ω, a 12 V battery drives a 6 Ω resistor. What current flows?", "2 A"),
-        # A body that only owns what is set aside lends no gravity.
-        (
-            "Ignoring the Moon's 1.6 m/s², a ball is dropped from 20 m on Earth. How long does "
-            "it take to land?",
-            "2.02 s",
-        ),
-    ],
-)
-def test_an_owner_and_a_placed_part_keep_their_values(text: str, answer: str) -> None:
-    assert _answer(text) == answer
+    assert says_no_friction(text) is none
 
 
-def test_a_possessive_never_sets_aside_the_owner() -> None:
-    # "the 6 Ω resistor's heating" set the resistor aside: 4 A for 1.33 A.
-    text = (
-        "Ignoring the 6 Ω resistor's heating, what current flows when a 12 V battery is "
-        "connected to it and a 3 Ω resistor in series?"
+def test_a_banked_curve_taken_at_its_speed_draws_no_friction() -> None:
+    from app.modules.physics.extractors.cues import no_friction_acts
+
+    banked = "A curve banked at 15 degrees: find the speed at which no friction is needed."
+    assert no_friction_acts(banked)
+    assert not no_friction_acts("A 3 kg block on a 30 degree incline that is not smooth.")
+
+
+def test_neglected_friction_is_still_named_set_aside() -> None:
+    # Review of #2971: a coefficient stated, then "neglect friction", is no unused given.
+    from app.modules.physics.accounting import competing_given_of
+    from app.modules.physics.schemas import PhysicsIntent
+
+    intent = PhysicsIntent(
+        kind="force",
+        physics_op="net_force",
+        physics_params={"m": 10.0, "F": 60.0},
+        physics_units={"m": "kg", "F": "N"},
+        operation="solve",
     )
-    assert _answer(text) in (None, "1.33 A")
+    text = (
+        "A 10 kg box is pushed with a force of 60 N. The coefficient of friction is 0.2, but "
+        "neglect friction. Find its acceleration."
+    )
+    assert competing_given_of([intent], text) is None

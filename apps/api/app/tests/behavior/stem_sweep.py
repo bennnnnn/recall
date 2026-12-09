@@ -57,7 +57,7 @@ import pint
 
 from app.modules.math.schemas.figure import FigureSpec, PointsGraphSpec
 from app.modules.math.schemas.plot import PlotGraphSpec
-from app.modules.physics.extractors.cues import SAYS_NO_FRICTION_RE
+from app.modules.physics.extractors.cues import says_no_friction
 from app.modules.physics.schemas.simulation import SimulationBlockSpec
 from app.services.stem.answer_fence import answer_fence_value
 from app.services.stem.workout import REQUIRED_HEADINGS, SOLUTION, as_formula_heading
@@ -509,7 +509,7 @@ def check_shape(
     # An equation's "= 0" is the question, not a given.
     given = _given_part(prose) if subject != "math" else ""
     for symbol in _GIVEN_ROW.findall(given):
-        if not (_ZERO_WORDS.search(entry.prompt) or SAYS_NO_FRICTION_RE.search(entry.prompt)):
+        if not (_ZERO_WORDS.search(entry.prompt) or says_no_friction(entry.prompt)):
             problems.append(Problem("shape", f"invented a zero given: {symbol.strip()} = 0"))
     return problems
 

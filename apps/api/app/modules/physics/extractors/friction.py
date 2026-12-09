@@ -12,8 +12,9 @@ from app.modules.physics.extractors.cues import (
     COEFFICIENT_LEADS,
     FROM_REST_RE,
     MU_SUBSCRIPT,
-    SAYS_NO_FRICTION_RE,
+    NO_FRICTION_RE,
     has_cue,
+    says_no_friction,
 )
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
 from app.modules.physics.extractors.surface_gravity import detect_gravity
@@ -136,9 +137,9 @@ def extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
     intent = _extract_friction_intent(cleaned)
     if intent is None or intent.physics_op not in _TAKES_MU:
         return intent
-    frictionless = SAYS_NO_FRICTION_RE.search(cleaned) is not None and (
-        _MU_RE.search(cleaned) is not None
-    )
+    # Any surface said to have none beside a stated coefficient: which surface the coefficient
+    # is for is open ("a rough incline, μk = 0.25, then onto a frictionless floor").
+    frictionless = NO_FRICTION_RE.search(cleaned) is not None and _MU_RE.search(cleaned) is not None
     return None if frictionless or states_kinetic_and_static(cleaned) else intent
 
 
@@ -169,7 +170,7 @@ def _extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
     )
 
     # "frictionless", "with no friction", "neglect friction", "a smooth slope": μ = 0.
-    frictionless = SAYS_NO_FRICTION_RE.search(cleaned) is not None
+    frictionless = says_no_friction(cleaned)
     mu_match = _MU_RE.search(cleaned)
     mu = 0.0 if frictionless else (float(mu_match.group(1)) if mu_match else None)
 
@@ -227,7 +228,7 @@ def _friction_op(
     """The asked law and the coefficient it takes (the static one for whether a block
     slides); None when the question leaves out what that law needs."""
     # "frictionless", "with no friction", "neglect friction", "a smooth slope": μ = 0.
-    frictionless = SAYS_NO_FRICTION_RE.search(cleaned) is not None
+    frictionless = says_no_friction(cleaned)
     static_mu_match = _MU_STATIC_RE.search(cleaned)
     wants_normal = "normal force" in lower
     wants_acceleration = "acceleration" in lower or "accelerate" in lower

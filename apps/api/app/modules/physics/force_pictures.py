@@ -19,7 +19,7 @@ import math
 import re
 from dataclasses import dataclass
 
-from app.modules.physics.extractors.cues import NO_FRICTION_RE
+from app.modules.physics.extractors.cues import no_friction_acts
 from app.modules.physics.force_joined import joined_blocks
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
 from app.modules.physics.schemas import (
@@ -93,7 +93,6 @@ _SURFACE = re.compile(
 _PULLED = re.compile(r"\b(?:pull(?:s|ed|ing)?|tow(?:s|ed|ing)?|drag(?:s|ged|ging)?)\b", re.I)
 _PUSHED = re.compile(r"\bpush(?:es|ed|ing)?\b|\bshov(?:e|es|ed|ing)\b", re.IGNORECASE)
 _FRICTION = re.compile(r"\b(?:friction|rough|kinetic|static|coefficient)\b|μ", re.IGNORECASE)
-_NO_FRICTION = re.compile(rf"\bsmooth\b|{NO_FRICTION_RE.pattern}", re.IGNORECASE)
 # A body pushed, pulled or sliding on a real surface rubs against it: "A book is placed
 # on a table and pushed" and "a body sliding on an inclined plane" had no friction drawn
 # (2026-10-30, a Class 8 book, whose chapter on friction draws it). Only "smooth",
@@ -183,7 +182,7 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
         return None
     if _on_something_else(text):
         return None
-    friction = _FRICTION.search(text) is not None and _NO_FRICTION.search(text) is None
+    friction = _FRICTION.search(text) is not None and not no_friction_acts(text)
     rig = rig_picture(text, friction)
     several = _SEVERAL.search(text) is not None
     # A rig of several bodies draws each with its own forces: the "free-body diagram for each
@@ -194,7 +193,7 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
     # bodies; they rub against it unless it is smooth (``rubs`` below). ``joined_blocks``
     # refuses ``_TOO_MANY``'s other setups itself (a spring, a pulley, a second rope).
     if rig is None:
-        rough = friction or _NO_FRICTION.search(text) is None
+        rough = friction or not no_friction_acts(text)
         joined = joined_blocks(text, rough, hanging=_HANGING.search(text) is not None)
         if joined is not None:
             (first, *rest), shows = joined
@@ -205,7 +204,7 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
     # arrow would leave the picture's forces unbalanced.
     still = _AT_REST.search(text) is not None or _STEADY.search(text) is not None
     rubs = friction or (
-        _NO_FRICTION.search(text) is None
+        not no_friction_acts(text)
         and (_DRIVEN.search(text) is not None or (_SLIDING.search(text) is not None and not still))
     )
     if _VEHICLE.fullmatch(_subject(text)) is not None:
