@@ -63,6 +63,7 @@ const openMathScanner = jest.fn();
 const handleMathChromeHeight = jest.fn();
 const handleInputFrameExtra = jest.fn();
 const handleHeaderHeightChange = jest.fn();
+const handleBannerExtraChange = jest.fn();
 const openUpgrade = jest.fn();
 const closeUpgrade = jest.fn();
 const styles = {} as never;
@@ -87,6 +88,7 @@ function useHarness(streaming: boolean, messages: Message[], replySaving = false
       headerMinimumHeight: 72,
       headerInset: 72,
       onHeaderHeightChange: handleHeaderHeightChange,
+      onBannerExtraChange: handleBannerExtraChange,
       listBottomPad: 104,
       restingComposerClearance: 96,
       restingListBottomPad: 104,
@@ -300,6 +302,8 @@ describe("useChatScreenBodyProps", () => {
     expect(mockChatHeader).toHaveBeenCalledTimes(1);
     expect(result.current.bodyProps.list.header).toBe(header);
     expect(result.current.bodyProps.layout.headerInset).toBe(72);
+    // The banner's height reaches the layout metrics through here (#2954 review).
+    expect(result.current.bodyProps.layout.onBannerExtraChange).toBe(handleBannerExtraChange);
 
     await view.rerender(<DrawerProvider isOpen={false}>{header}</DrawerProvider>);
     expect(mockChatHeader).toHaveBeenCalledTimes(2);

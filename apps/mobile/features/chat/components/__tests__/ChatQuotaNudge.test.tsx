@@ -26,4 +26,14 @@ describe("ChatQuotaNudge", () => {
     expect(view.getByText("Out today")).toBeTruthy();
     expect(view.queryByText("chat.quota_nudge_cta")).toBeNull();
   });
+
+  // The chat reserves the banner's height under its list, so the newest reply's actions stay reachable.
+  it("reports its laid-out height", async () => {
+    const onHeightChange = jest.fn();
+    const view = await render(
+      <ChatQuotaNudge styles={styles} theme={lightTheme} bottomOffset={0} label="Out today" onHeightChange={onHeightChange} />,
+    );
+    await fireEvent(view.getByTestId("chat-quota-nudge"), "layout", { nativeEvent: { layout: { height: 44 } } });
+    expect(onHeightChange).toHaveBeenCalledWith(44);
+  });
 });
