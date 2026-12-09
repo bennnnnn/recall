@@ -81,6 +81,16 @@ _SPELLING_NORMALIZATIONS: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"\b(?:acclerat|accelarat|accelerrat|accellerat)(es|ed|ing|e)\b", re.IGNORECASE),
         r"accelerat\1",
     ),
+    # "How fast is it accelerating?" asks its acceleration, never a speed: read as "how fast",
+    # a frictionless ramp's 4.15 m/s² went unchecked (live chat, 2026-12-09).
+    (
+        re.compile(
+            r"\bhow\s+(?:fast|quickly)\s+(?:is|was|does|did|will)\s+"
+            r"((?:[\w'-]+\s+){0,3}?)accelerat(?:e|es|ed|ing)\b",
+            re.IGNORECASE,
+        ),
+        r"what is the acceleration of \1",
+    ),
     (re.compile(r"\b(?:velocty|velcity|veloctiy|volocity)\b", re.IGNORECASE), "velocity"),
     # "whats the total distance?" asks as "what's" does.
     (re.compile(r"\b(w)hats\b", re.IGNORECASE), r"\1hat's"),
