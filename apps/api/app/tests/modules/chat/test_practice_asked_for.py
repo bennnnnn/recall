@@ -501,3 +501,29 @@ async def test_an_explanation_in_a_chat_with_no_cards_keeps_its_card() -> None:
     content = "explícame qué es un mol y ponme un quiz"
     state = _state(f"{_MOLE}{_CARD}\n", _ctx(content, "none", first))
     assert "```quiz" in await hold_quiz_cards(state)
+
+
+@pytest.mark.parametrize(
+    ("section", "closing"),
+    [
+        # The lesson's shape copied: its preview after the card (review 2 of #2956).
+        ("### Your turn", "Next time we'll look at molar mass."),
+        # A practice set's shape copied: its line after the last card.
+        ("**Quick Check**", "Want another round?"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_an_explanations_card_takes_its_heading_and_closing_line(
+    section: str, closing: str
+) -> None:
+    reply = f"{_MOLE}{section}\n\n{_CARD}\n\n{closing}\n"
+    held = await hold_quiz_cards(_state(reply, _ctx(_MOLE_ASK, "none", _TODOS)))
+    assert "```quiz" not in held and section not in held and closing not in held
+    assert held.rstrip().endswith("simple multiplication and division.")
+
+
+def test_a_worked_answers_card_leaves_the_line_after_it() -> None:
+    # A worked answer's line after its card is the practice offer: it stays.
+    reply = f"{_WORKED}\n\n### Your turn\n\n{_CARD}\n\nWant to try a similar problem?\n"
+    held = without_cards(reply)
+    assert "```quiz" not in held and "Want to try a similar problem?" in held

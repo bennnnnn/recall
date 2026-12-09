@@ -2,7 +2,9 @@
 """A practice card taken out of a reply with what belongs to it, and nothing else.
 
 ``practice_asked_for`` decides that a worked answer's card, or an explanation's, was not asked
-for; this takes the card out. Its own section goes with it: a practice heading ("### Your turn", "### Práctica",
+for; this takes the card out. An explanation's card also takes up to two short closing lines
+after it (a lesson's preview, "Want another round?"), which say nothing once it is gone; a
+worked answer's line after its card is the practice offer, and stays. Its own section goes with it: a practice heading ("### Your turn", "### Práctica",
 "**Your turn**") whose section holds only the card and up to two short lead-in lines above it
 ("Here's one to try with a 2 kg block:"). Nothing after the card goes: a line there keeps its
 section. Any other heading goes only when nothing but the card is under it (an emptied "## Part
@@ -47,8 +49,9 @@ _NOT_SHORT = re.compile(r"[$=]")
 _ROUNDS = 4
 
 
-def without_cards(text: str) -> str:
-    """``text`` with every closed practice card gone (the module docstring)."""
+def without_cards(text: str, *, closing: bool = False) -> str:
+    """``text`` with every closed practice card gone (the module docstring). ``closing``: the
+    reply explains, and a card's short closing lines go with it (the module docstring)."""
     marked = map_fence_blocks(text, lambda _fence, _body: _GONE, lang=QUIZ_LANG)
     if marked == text:
         return text
@@ -63,32 +66,52 @@ def without_cards(text: str) -> str:
         for at, line in enumerate(seen):
             if _GONE in line:
                 found.add(at)
-                found |= _section_of(seen, at, _last_answer_card_end(marked, at), fenced)
+                floor = _last_answer_card_end(marked, at)
+                found |= _section_of(seen, at, floor, fenced, closing=closing)
         if found == dropped:
             break
         dropped = found
     return _closed_up(lines, dropped) + ("\n" if text.endswith("\n") else "")
 
 
-def _section_of(lines: list[str], card: int, floor: int, fenced: set[int]) -> set[int]:
+def _section_of(
+    lines: list[str], card: int, floor: int, fenced: set[int], *, closing: bool = False
+) -> set[int]:
     """The lines around ``card`` that are its own (the module docstring); ``fenced``: the
-    lines of other fences, never a lead-in or closing line."""
+    lines of other fences, never a lead-in or closing line. ``closing``: short closing lines
+    after the card are its own too."""
     above = _short_run(lines, range(card - 1, floor, -1), fenced)
     heading_at = _next_text(lines, range((above[-1] if above else card) - 1, floor, -1))
-    # Nothing after the card goes: a line there keeps its section's heading.
+    # Nothing after the card goes: a line there keeps its section's heading. An explanation's
+    # card takes its closing lines ("Next time we'll look at molar mass.", "Want another
+    # round?"), which say nothing once it is gone.
     rest = [
         at
         for at in range(card + 1, _next_heading(lines, card))
         if lines[at].strip() and _GONE not in lines[at]
     ]
+    after = rest if closing and _closes(lines, rest, fenced) else []
+    if after:
+        rest = []
     heading = _HEADING.match(lines[heading_at]) if heading_at is not None else None
     if heading_at is not None and heading is not None and not rest:
         if _practice(heading):
-            return {heading_at, *above}
+            return {heading_at, *above, *after}
         if not above:
-            return {heading_at}  # a heading with nothing but the card under it
+            return {heading_at, *after}  # a heading with nothing but the card under it
     # No heading of its own: only a lead-in ending on a colon right above it ("Try this:").
-    return {at for at in above[:1] if lines[at].rstrip().endswith(":")}
+    return {at for at in above[:1] if lines[at].rstrip().endswith(":")} | set(after)
+
+
+def _closes(lines: list[str], rest: list[int], fenced: set[int]) -> bool:
+    """``rest``, the lines after a card, are only its short closing lines."""
+    return 0 < len(rest) <= _SIDE_LINES and all(
+        len(lines[at].strip()) <= _SHORT_CHARS
+        and not _NOT_SHORT.search(lines[at])
+        and not _HEADING.match(lines[at].strip())
+        and at not in fenced
+        for at in rest
+    )
 
 
 def _short_run(lines: list[str], span: range, fenced: set[int]) -> list[int]:

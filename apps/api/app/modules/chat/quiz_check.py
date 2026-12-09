@@ -28,7 +28,7 @@ from app.core.readings import read_aside, reads_aside
 from app.modules.chat.answered_window import answered_window
 from app.modules.chat.lesson.lesson_calls import fresh_practice
 from app.modules.chat.practice_asked import listed_cards, repeats_asked
-from app.modules.chat.practice_asked_for import unasked_cards
+from app.modules.chat.practice_asked_for import unasked_cards, unasked_explanation
 from app.modules.chat.practice_sections import without_cards
 from app.modules.chat.quiz_cards import QUIZ_LANG, PracticeCard, practice_cards
 from app.modules.chat.quiz_hold import closed_cards, held_cards
@@ -178,7 +178,7 @@ async def hold_quiz_cards(state: FinalizeState, *, fresh: FreshCard = fresh_prac
     if unasked_cards(state.ctx, text):
         # A worked answer nobody asked practice on ends on the offer, never a card; an
         # explanation nobody asked practice on ends on the explanation.
-        return without_cards(text)
+        return without_cards(text, closing=unasked_explanation(state.ctx, text))
     cards = closed_cards(text)
     if state.settings.quiz_check_enabled:
         verdicts = await server_verdicts(cards, state.settings, confirm_keys=True)

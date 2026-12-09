@@ -72,9 +72,19 @@ def unasked_cards(ctx: Any, text: str) -> bool:
     explanation loses its card only in a chat that has shown cards: only English words say a
     quiz is asked (``is_practice_request``), and "explícame qué es un mol y ponme un quiz" as a
     chat's first practice keeps its card (review of #2956)."""
-    worked = is_worked_solution(text) or any(True for _ in answer_cards(text))
-    answers = worked or (_explains(text) and _cards_shown_before(ctx))
+    answers = _worked(text) or unasked_explanation(ctx, text)
     return answers and not asked_for_practice(ctx)
+
+
+def unasked_explanation(ctx: Any, text: str) -> bool:
+    """The reply explains, works nothing out, in a chat that has shown cards (the docstring
+    above): its cards' closing lines go with them (``practice_sections``)."""
+    return not _worked(text) and _explains(text) and _cards_shown_before(ctx)
+
+
+def _worked(text: str) -> bool:
+    """The reply works an answer out: its answer card, or a worked solution's headings."""
+    return is_worked_solution(text) or any(True for _ in answer_cards(text))
 
 
 def _explains(text: str) -> bool:
