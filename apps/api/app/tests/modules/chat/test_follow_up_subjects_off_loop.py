@@ -8,19 +8,21 @@ finished. Such a turn's topic is read with its questions, in the pool.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from app.core import readings
 from app.core.config import Settings
-from app.core.readings import begin_turn, read_off_loop
-from app.modules.chat.follow_up_thread import Followed, subject_for_related
+from app.core.readings import begin_turn
+from app.modules.chat.follow_up_thread import Followed
 from app.modules.chat.related import related_prompts
 from app.modules.chat.related.related_prompts import schedule_related_prompts
 from app.modules.chat.transport.stream_events import take_related_prompts_event
+from app.modules.chat.turn_prep.reading import read_turn_message
 from app.services.stem.problem_followup import FOLLOW_UP_LINES, follow_up_lines
+from app.tests.fakes import isolated_settings
 
 _QUESTION = "why do we multiply by the time?"
 _PROBLEM = "a car speeds up from rest to 27 m/s in 9 seconds. how far does it go"
@@ -37,12 +39,6 @@ def _chat(lines_after: int) -> list[dict[str, str]]:
     return chat
 
 
-def _read(lines: Sequence[str]) -> None:
-    """What the turn's pool read asks of its lines (``ask_turn_readings``)."""
-    for line in lines:
-        subject_for_related(line)
-
-
 @pytest.fixture
 def on_loop(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """What production code read on the loop, as the guard sees it."""
@@ -53,18 +49,28 @@ def on_loop(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("lines_after", [1, FOLLOW_UP_LINES])
+@pytest.mark.parametrize("lines_after", [1, FOLLOW_UP_LINES - 1, FOLLOW_UP_LINES])
+@pytest.mark.parametrize("regenerate", [False, True])
 async def test_a_named_problem_is_never_read_on_the_loop(
-    on_loop: list[str], fake_redis: Any, monkeypatch: pytest.MonkeyPatch, lines_after: int
+    on_loop: list[str],
+    fake_redis: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    lines_after: int,
+    regenerate: bool,
 ) -> None:
-    # One line back the turn read it; past the lines it reads, the questions read it.
+    # The turn's own read, from the window each transport passes: a new turn's ends on its
+    # own line, a regenerate's on the reply it redoes (review 2 of #2968).
     async def questions(*_: Any, **__: Any) -> list[str]:
         return []
 
     monkeypatch.setattr(related_prompts, "generate_related_questions", questions)
     prior = _chat(lines_after)
+    own = [SimpleNamespace(role="user", content=_QUESTION)]
+    if regenerate:
+        own.append(SimpleNamespace(role="assistant", content="The reply being redone."))
+    window = [SimpleNamespace(**message) for message in prior] + own
     begin_turn()
-    await read_off_loop(_read, [_QUESTION, *follow_up_lines(prior)], timeout=5)
+    await read_turn_message(_QUESTION, window, isolated_settings())
     task = schedule_related_prompts(
         fake_redis,
         Settings(),

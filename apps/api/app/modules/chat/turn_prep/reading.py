@@ -306,7 +306,7 @@ async def read_turn_message(
             lesson_active=active_lesson_step(list(recent)) is not None,
             has_image_attachment=has_image_attachment,
             settings=settings,
-            earlier_lines=follow_up_lines(earlier),
+            earlier_lines=follow_up_lines(_before_own_line(recent, content)),
             money_lines=earlier_user_lines(recent, content),
             timeout=settings.subject_read_timeout_seconds,
         )
@@ -315,6 +315,21 @@ async def read_turn_message(
 
 # The messages before a turn its money request reads back over (``money_turn``).
 _MONEY_WINDOW = 8
+
+
+def _before_own_line(recent: Sequence[Any], content: str) -> list[Any]:
+    """The window before the turn's own line, wherever the window ends: a regenerate's ends
+    on the reply it redoes, after that line, and the follow-up readers' lines are the ones
+    before it, as the reply's follow-up questions take them (review of #2968)."""
+    from app.services.stem.problem_followup import message_role_content
+    from app.services.text.text_normalize import collapse_ws
+
+    rows, own = list(recent), collapse_ws(content)
+    for index in range(len(rows) - 1, max(len(rows) - 3, -1), -1):
+        role, text = message_role_content(rows[index])
+        if role == "user" and isinstance(text, str) and collapse_ws(text) == own:
+            return rows[:index]
+    return rows
 
 
 def earlier_user_lines(recent: Sequence[Any], content: str) -> tuple[str, ...]:
