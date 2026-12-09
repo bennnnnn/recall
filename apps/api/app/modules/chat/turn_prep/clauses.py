@@ -329,8 +329,55 @@ def counted_clauses(clauses: Sequence[Clause]) -> int:
     return sum(1 for clause in clauses if clause.cut != Cut.LIST)
 
 
+# A short word of thanks or agreement opening the message, its own sentence: "ok ill do it.",
+# "thanks.", "got it!". Typed in lower case, the sentence after it is cut by nothing, and
+# its "it" leans on the chat: "ok ill do it. also two things: whats 18% of 240, and how do u
+# say good luck in french" was read as one request (live chat, 2026-12-09).
+_ACKNOWLEDGED = re.compile(
+    r"(?P<word>(?i:ok(?:ay)?|k|kk|cool|thanks|thank you|thx|ty|got it|alright|all right|sure"
+    r"|nice|great|perfect|sounds good|yeah|yep|yes|solid|bet))\b"
+    r"[^.!?\n]{0,40}+[.!]++\s++(?=\S)"
+)
+
+
+# What a word of agreement says of the user alone, never yes to an offer: thanks ("thanks.",
+# "ok thanks."), or a statement of their own ("ok ill do it.", "got it, i get it now.").
+_THANKS = frozenset({"thanks", "thank you", "thx", "ty"})
+_OWN_STATEMENT = re.compile(
+    r"(?i:thanks|thank you|thx|ty|i|im|i'm|ill|i'll|ive|i've|we|we'll|that makes sense"
+    r"|makes sense|lol|haha)\b"
+)
+
+
+def _acknowledged(text: str) -> tuple[str, str] | None:
+    """The word of agreement opening ``text`` and what follows it, when that sentence thanks
+    or says something of the user's own, sits in no quote, and the whole message may be cut
+    at all (``candidate_segments``: no code, no text to translate, no long paste). None
+    otherwise: "ok solve 2x=4." asks, and "ok do it.", "yes please." or "sure go ahead."
+    accept the offer before, which is the message's first request (review of #2967)."""
+    body = text.lstrip()
+    said = _ACKNOWLEDGED.match(body)
+    if said is None or not candidate_segments(text):
+        return None
+    head = said.group()
+    masked = _QUOTED.sub(lambda match: "\u2063" * len(match.group(0)), body)
+    if masked[: said.end()] != head or is_request(head, Cut.START):
+        return None
+    after = head[said.end("word") :].strip(" ,.!")
+    if said.group("word").casefold() not in _THANKS and not _OWN_STATEMENT.match(after):
+        return None
+    return head, body[said.end() :]
+
+
 def request_clauses(text: str) -> RequestSplit:
-    """The message's requests in order; a cut that fails the rules above is merged back."""
+    """The message's requests in order; a cut that fails the rules above is merged back. An
+    acknowledgement opening it (``_acknowledged``) is context when the rest holds several
+    requests; one request stays the whole message, as it was."""
+    if (said := _acknowledged(text)) is not None:
+        head, after = said
+        rest = request_clauses(after)
+        if len(rest.clauses) > 1:
+            return RequestSplit(collapse_ws(f"{head} {rest.context}"), rest.clauses)
     segments = candidate_segments(text)
     # "Why does it look like that? What are the scales made of": a follow-up to the
     # chat, all of it.
