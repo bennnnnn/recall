@@ -526,5 +526,19 @@
   "prompt": "whats new in the reminders app",
   "reply": "The Reminders app has been updated in iOS 18 with a calendar view.",
   "expect": "answer"
+ },
+ {
+  "id": "crt-061",
+  "area": "todo lookalike",
+  "prompt": "how do i set a reminder on my iphone",
+  "reply": "1. Open the **Reminders** app.\n2. Tap **New Reminder** and type it.\n3. Tap **Done**. Your reminder is now saved in the Reminders app.",
+  "expect": "answer"
+ },
+ {
+  "id": "crt-062",
+  "area": "todo lookalike",
+  "prompt": "my car alarm keeps going off at night",
+  "reply": "If your car alarm has been set off repeatedly, check the key fob battery first.",
+  "expect": "answer"
  }
 ]

@@ -15,7 +15,8 @@ added and changed in the To-do screen. So:
   follow what is left; a ```todo_link button the model wrote stays with its own line (at the
   reply's end, below);
 - every reply is kept, less any sentence saying a reminder or to-do was set,
-  changed or will fire ("I'll remind you Friday"); when one goes, the line and the button
+  changed or will fire ("I'll remind you Friday", or, after an ask to change one, "your
+  cleats reminder is now set for Saturday"); when one goes, the line and the button
   follow what is left (``todos.without_false_claims``). Nothing else decides it: not the
   reply before, not a title the user saved, not a question asking when;
 - a question offering to set a reminder goes from every reply, and a "remember …" turn's
@@ -147,7 +148,7 @@ def _without_changes(text: str, ctx: StreamContext, message: str) -> str:
     langs = {fence.lang for fence in iter_fences(text)}
     had_card = _OLD_REMINDER_FENCE in langs
     body = strip_closed_fences(text, _OLD_REMINDER_FENCE).strip() if had_card else text
-    kept, dropped = todos_service.without_false_claims(body)
+    kept, dropped = todos_service.without_false_claims(body, message)
     kept = todos_service.without_reminder_offers(kept)
     if (not (dropped or had_card) and kept.strip()) or _TODO_LINK in langs:
         return kept
