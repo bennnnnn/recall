@@ -302,6 +302,8 @@ describe("useChatScreenBodyProps", () => {
     expect(mockChatHeader).toHaveBeenCalledTimes(1);
     expect(result.current.bodyProps.list.header).toBe(header);
     expect(result.current.bodyProps.layout.headerInset).toBe(72);
+    // The banner's height reaches the layout metrics through here (#2954 review).
+    expect(result.current.bodyProps.layout.onBannerExtraChange).toBe(handleBannerExtraChange);
 
     await view.rerender(<DrawerProvider isOpen={false}>{header}</DrawerProvider>);
     expect(mockChatHeader).toHaveBeenCalledTimes(2);
