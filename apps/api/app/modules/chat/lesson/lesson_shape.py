@@ -179,6 +179,16 @@ def with_practice(text: str, quiz: QuizCard, copy: LessonCopy) -> str:
     return joined([*parts, f"### {copy.your_turn}", _card(quiz, copy)])
 
 
+def titled_practice(text: str, title: str) -> str:
+    """``title`` right above the last practice heading (``with_practice`` placed one), so the
+    lesson's title opens its practice and nothing after it reads as a new section."""
+    parts = blocks(text)
+    at = max((i for i, part in enumerate(parts) if _is_practice_heading(part)), default=None)
+    if at is None:
+        return text
+    return joined([*parts[:at], title, *parts[at:]])
+
+
 def unnumbered_practice(text: str) -> str:
     """A lesson's practice heading without its number: "### 6. Your turn" is "### Your turn"."""
     if not has_lesson_title(text):
@@ -246,11 +256,12 @@ async def hold_lesson_shape(state: FinalizeState) -> str:
     text = unnumbered_practice(text)
     layout = prompt_lesson_layout(state.ctx.prompt_messages)
     user = state.ctx.user
-    copy = lesson_copy(state.ctx.user_message_content or "", user.locale if user else None)
-    if layout == "retry" and (parts := await retry_parts(state, text, copy)) is not None:
+    locale = user.locale if user else None
+    if layout == "retry" and (parts := await retry_parts(state, text, locale)) is not None:
         # A wrong answer's fix with no lesson after it: the lesson's title and a fresh card.
-        title, quiz = parts
-        return with_practice(joined([*blocks(text), title]), quiz, copy)
+        title, quiz, lesson_words = parts
+        return titled_practice(with_practice(text, quiz, lesson_words), title)
+    copy = lesson_copy(state.ctx.user_message_content or "", locale)
     if layout is None or (layout in ("next", "retry") and not has_lesson_title(text)):
         return text
     # Every teach-me is a lesson: a short one is still held to the lesson's shape, never

@@ -631,3 +631,61 @@ async def test_a_retry_the_reply_wrote_itself_is_left_as_written(
     state = _state(reply, "A", contract=lesson_retry_contract(4), recent=[_LESSON_4])
     assert await hold_lesson_shape(state) == reply
     assert fresh == []
+
+
+@pytest.mark.parametrize(
+    ("fix", "practice"),
+    [
+        # Its own practice heading with a prose try: the card takes the prose's place.
+        (f"{_FIX}\n### Your turn\n\nTry 49x² - 9 yourself.\n", "### Your turn"),
+        # A closing question goes; the lesson's title opens the practice.
+        (f"{_FIX}\nWant to try another one?\n", "### Your turn"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_the_lessons_title_opens_its_practice(
+    fresh: list[tuple[str, list[str]]], fix: str, practice: str
+) -> None:
+    # Review of #2963: the title after the card read no lesson, and a question stayed.
+    out = await hold_lesson_shape(
+        _state(fix, "A", contract=lesson_retry_contract(4), recent=[_LESSON_4])
+    )
+    assert f"### Lesson 4: Factoring a Difference of Squares\n\n{practice}\n\n```quiz" in out
+    assert lesson_step(out) == 4
+    assert "Want to try another one?" not in out and "Try 49x² - 9 yourself." not in out
+
+
+@pytest.mark.asyncio
+async def test_a_failed_card_call_leaves_the_fix_as_written(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.chat.lesson import lesson_retry
+
+    async def none(*_args: Any) -> None:
+        return None
+
+    monkeypatch.setattr(lesson_retry, "fresh_practice", none)
+    state = _state(_FIX, "A", contract=lesson_retry_contract(4), recent=[_LESSON_4])
+    assert await hold_lesson_shape(state) == _FIX
+
+
+@pytest.mark.asyncio
+async def test_a_retry_keeps_the_lessons_own_words(
+    fresh: list[tuple[str, list[str]]],
+) -> None:
+    # A Spanish lesson for a user whose app is in English keeps its title and practice
+    # heading in Spanish (review of #2963).
+    lesson = SimpleNamespace(
+        role="assistant",
+        content=f"### Lección 4: Diferencia de cuadrados\n\nTexto.\n\n### Tu turno\n\n"
+        f"{_SQUARES_CARD}\n",
+    )
+    state = _state(
+        "No del todo. Los signos van opuestos.\n",
+        "A",
+        contract=lesson_retry_contract(4),
+        recent=[lesson],
+        locale="en",
+    )
+    out = await hold_lesson_shape(state)
+    assert "### Lección 4: Diferencia de cuadrados\n\n### Tu turno\n\n```quiz" in out
