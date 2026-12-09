@@ -1,13 +1,13 @@
 # ruff: noqa: RUF001 -- iOS types a curly apostrophe in "what is" contracted.
 """What is left of one named reactant, read only from a clean question (``excess_left``).
 
-"For N2 + 3H2 -> 2NH3, you start with 42.0 g of N2 and 9.0 g of H2 and produce 20.0 g of NH3.
-How much H2 is left over?" The limiting reagent decides what reacts; the rest of the reactant
+"For N2 + 3H2 -> 2NH3, you start with 42.0 g of N2 and 9.0 g of H2. How much H2 is left
+over?" The limiting reagent decides what reacts; the rest of the reactant
 asked is left, none of the limiting one. The answer assumes the reaction ran to completion, so
 the reader takes a question only when nothing in it can say otherwise. It reads by what it
-allows, never by the words it blocks (review of #2953): once the written equation, the stated
-amounts, a plain "and produce 20.0 g of NH3", "to form NH3", a limiting-reagent ask and the
-one leftover ask are taken out, every word left must be a setup word ("react", "are mixed",
+allows, never by the words it blocks (review of #2953): once the written equation, the
+reactants' amounts, "to form NH3", a limiting-reagent ask and the one leftover ask are taken
+out, every word left must be a setup word ("react", "are mixed",
 "you start with", "a sample of", "the reaction goes to completion"). "but only a quarter of
 the H2 is consumed", "Then 2.0 g more H2 is added", "react for 5 minutes", "If the H2 were
 doubled", a second ask, a reversible arrow or an equilibrium leave a word that is none, and
@@ -17,7 +17,9 @@ one would cost a wrong checked value.
 The leftover ask is one sentence: a head, the unit (grams or moles), the reactant, perhaps
 "excess O2", and a verb saying it is left, ending the sentence ("how much H2 is left over?",
 "find the mass of excess O2 remaining.", "how many moles of Al remain after the reaction?").
-Every reactant's amount is stated once, all in grams or all in moles.
+Every reactant's amount is stated once, all in grams or all in moles. Any product's amount
+declines: "react to form 9.0 g of H2O" is a reaction that stopped short of the 36 g it could
+make, and even "and produce 20.0 g of NH3" may be one.
 """
 
 from __future__ import annotations
@@ -77,10 +79,6 @@ _SETUP_WORDS = frozenset(
         "with",
         "you",
     }
-)
-# A product's amount said plainly, with the verb that makes it: "and produce 20.0 g of NH3".
-_MADE_BEFORE = re.compile(
-    r"(?:\band\s+)?\b(?:produce|produces|form|forms|make|makes|give|gives)\s+$", re.IGNORECASE
 )
 # A product told by name only: "react to form NH3".
 _TO_FORM = re.compile(
@@ -144,18 +142,16 @@ def _only_setup(
     matches: dict[str, list[re.Match[str]]],
     products: frozenset[str],
 ) -> bool:
-    """Every word of ``text`` but its amounts, its ask and what the answer names is a setup
-    word. A product's amount goes only with the verb that makes it, plainly."""
+    """Every word of ``text`` but its reactants' amounts, its ask and what the answer names
+    is a setup word, and no product's amount is stated."""
     spans: list[tuple[int, int]] = []
     for found in matches.values():
         for match in found:
-            if match.group(2) not in products:
-                spans.append(match.span())
-                continue
-            made = _MADE_BEFORE.search(text[: match.start()])
-            if made is None:
-                return False  # "…and 10.0 g of CO2 is produced": how far it went
-            spans.append((made.start(), match.end()))
+            if match.group(2) in products:
+                # Any product's amount: below the theoretical yield, the reaction stopped short
+                # ("react to form 9.0 g of H2O"), and the leftover is no completion's.
+                return False
+            spans.append(match.span())
     spans += [m.span() for m in _TO_FORM.finditer(text) if m.group(1) in products]
     spans += [m.span() for m in _LIMITING_ASK.finditer(text)]
     rest = text.replace(ask.group(0), " ", 1)

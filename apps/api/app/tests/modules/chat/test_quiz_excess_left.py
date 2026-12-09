@@ -2,8 +2,11 @@
 """Practice cards on what is left of a reactant, held to the chemistry solvers' answer.
 
 Live (Lesson 5 Practice, 2026-12-07): a card asked how much H₂ is left over from 42.0 g of N₂
-and 9.0 g of H₂ in N₂ + 3H₂ → 2NH₃ and keyed 2.82 g with working that contradicted itself.
-H₂ is the limiting reagent, so none of it is left: no option is right and the card goes.
+and 9.0 g of H₂ in N₂ + 3H₂ → 2NH₃ and keyed 2.82 g with working that contradicted itself. It
+also stated "and produce 20.0 g of NH₃", which may say the reaction stopped short, so the server
+reads none of it and gives no verdict: the card is held to its own working. Asked without the
+product's amount, H₂ is the limiting reagent, none of it is left, and a card none of whose
+options is 0 g goes.
 """
 
 from __future__ import annotations
@@ -63,10 +66,18 @@ def _reply(card: dict[str, Any]) -> str:
     return f"Try this one.\n\n### Your turn\n\n{fence}\n"
 
 
-async def test_the_live_card_none_of_whose_options_is_left_goes() -> None:
-    verdicts = await server_verdicts([_LIVE_CARD], _settings(), confirm_keys=True)
+async def test_the_live_card_with_its_product_amount_gets_no_server_verdict() -> None:
+    assert await server_verdicts([_LIVE_CARD], _settings(), confirm_keys=True) == [None]
+
+
+async def test_the_live_card_asked_cleanly_none_of_whose_options_is_left_goes() -> None:
+    card = {
+        **_LIVE_CARD,
+        "question": _LIVE_CARD["question"].replace(" and produce 20.0 g of NH₃", ""),
+    }
+    verdicts = await server_verdicts([card], _settings(), confirm_keys=True)
     assert verdicts == [Verdict(None)]
-    assert "```quiz" not in held_cards(_reply(_LIVE_CARD), verdicts)
+    assert "```quiz" not in held_cards(_reply(card), verdicts)
 
 
 async def test_a_card_keyed_to_the_excess_left_stands() -> None:

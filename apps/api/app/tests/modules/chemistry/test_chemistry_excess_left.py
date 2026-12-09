@@ -2,10 +2,11 @@
 """What is left of a named reactant when every reactant's amount is stated (``excess_left``).
 
 Every value worked by hand with the element table's masses (N2 28.014, H2 2.016, O2 31.998
-g/mol). Live (2026-12-07): "For N₂ + 3H₂ → 2NH₃, you start with 42.0 g of N₂ and 9.0 g of H₂
-and produce 20.0 g of NH₃. How much H₂ is left over?" had no reading, so a practice card
-keyed 2.82 g stood. H₂ is the limiting reagent: 4.464 mol / 3 = 1.488 reaction units against
-N₂'s 1.499, so none of it is left, and (1.4993 − 1.4881) mol × 28.014 g/mol = 0.31 g of N₂ is.
+g/mol). Live (2026-12-07): "you start with 42.0 g of N₂ and 9.0 g of H₂ … How much H₂ is left
+over?" had no reading. H₂ is the limiting reagent: 4.464 mol / 3 = 1.488 reaction units
+against N₂'s 1.499, so none of it is left, and (1.4993 − 1.4881) mol × 28.014 g/mol = 0.31 g of
+N₂ is. The live card also stated "and produce 20.0 g of NH₃": a product's amount may say the
+reaction stopped short, so that wording declines (review of #2953).
 """
 
 from __future__ import annotations
@@ -42,12 +43,8 @@ def _operation(question: str) -> str | None:
 @pytest.mark.parametrize(
     ("question", "answer"),
     [
-        # The live card's question: the product's stated mass (an actual yield) is not needed.
-        (
-            "For N₂ + 3H₂ → 2NH₃, you start with 42.0 g of N₂ and 9.0 g of H₂ and produce "
-            "20.0 g of NH₃. How much H₂ is left over?",
-            "Limiting reagent = H2; m(H2 left) = 0 g",
-        ),
+        # The live card's question, without its product's amount.
+        (f"{_AMMONIA} How much H₂ is left over?", "Limiting reagent = H2; m(H2 left) = 0 g"),
         # The limiting reagent asked in moles: none left either.
         (f"{_AMMONIA} How many moles of H₂ remain?", "Limiting reagent = H2; n(H2 left) = 0 mol"),
         # The excess reactant: 0.011155 mol × 28.014 g/mol = 0.3125 g, a difference of two
@@ -364,3 +361,27 @@ def test_the_yields_excess_line_keeps_the_datas_figures() -> None:
     assert solve_chemistry(intent).substitution[-1] == (
         "excess H2 = (4.9603 mol − 2.9985 mol) × 2.016 g/mol = 3.96 g"
     )
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Any product's amount: below the theoretical 36 g of H2O, the reaction stopped short.
+        f"{_W} react to form 9.0 g of H2O. How much O2 is left over?",
+        f"{_W} react and produce 9.0 g of H2O. How much O2 is left over?",
+        f"{_W} react and produce 18.0 g of H2O. How much O2 is left over?",
+        # The live card: its 20.0 g of NH3 is not the 51 g the reaction could make.
+        "For N₂ + 3H₂ → 2NH₃, you start with 42.0 g of N₂ and 9.0 g of H₂ and produce 20.0 g of "
+        "NH₃. How much H₂ is left over?",
+    ],
+)
+def test_a_stated_product_amount_declines(question: str) -> None:
+    assert _operation(question) is None, question
+
+
+def test_a_product_named_without_an_amount_is_setup() -> None:
+    question = (
+        "42.0 g of N2 reacts with 9.0 g of H2 to form NH3: N2 + 3H2 -> 2NH3. How much N2 is "
+        "left over?"
+    )
+    assert _answer(question) == ("excess_left", "Limiting reagent = H2; m(N2 left) = 0.3 g")
