@@ -77,6 +77,9 @@ _REPLY = "Charles's law ties volume to absolute temperature, so it needs kelvin.
         ("What if t was 4 s?", ["What if the time was 4 s?"]),
         ("What if $t$ was 4 s?", ["What if the time was 4 seconds?"]),
         ("And if $v_f$ was 30 m/s?", ["What if the final speed was 30 m/s?"]),
+        # One case after two openers (live chat, 2026-12-09).
+        ("What happens if no oxygen?", ["What if no oxygen?"]),
+        ("What would happen if the rope snapped?", ["What if the rope snapped?"]),
     ],
 )
 def test_a_reworded_question_repeats_the_earlier_one(candidate: str, earlier: list[str]) -> None:
@@ -130,6 +133,9 @@ def test_a_reworded_question_repeats_the_earlier_one(candidate: str, earlier: li
         # "a" may be the variable, not an article.
         ("What if a = 2?", ["What if it = 2?"]),
         ("What if a doubled?", ["What if it doubled?"]),
+        # Another case after the same opener.
+        ("What if more oxygen?", ["What if no oxygen?"]),
+        ("What happens if the rope holds?", ["What if the rope snapped?"]),
     ],
 )
 def test_a_new_question_is_not_a_repeat(candidate: str, earlier: list[str]) -> None:
