@@ -85,6 +85,17 @@ async def test_the_app_solves_cards_whose_options_are_no_values() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_factoring_card_is_held_to_the_same_factors() -> None:
+    # The live chat's card (2026-12-08): SymPy's (x + 1)(2x + 3) is its (2x + 3)(x + 1).
+    card = {
+        "question": "What is the factored form of 2x² + 5x + 3?",
+        "options": ["(2x + 1)(x + 3)", "(2x + 3)(x + 3)", "(x + 3)(x + 1)", "(2x + 3)(x + 1)"],
+        "answer": 3,
+    }
+    assert await server_verdicts([card], _SETTINGS) == [Verdict(3)]
+
+
+@pytest.mark.asyncio
 async def test_kebede_141_is_graded_wrong_against_the_apps_key() -> None:
     [item] = await answered_cards([(_PARTS, "c")], _SETTINGS)
     assert item.checked

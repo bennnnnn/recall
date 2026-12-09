@@ -5,7 +5,8 @@ SymPy pool, beside one another (``services.subjects.dispatch``), with no model a
 what they cannot (``math_llm_extract_enabled`` is off for it; with ``formal_reader_enabled``
 off, maths still asks its word-problem reader). A solve answering only a step of the question
 judges nothing (``whole_question.answers_with``). What they answer is compared with the card's options (``quiz_values``), or,
-for options that are no values (antiderivatives, a balance's coefficients), read by the
+for options that are no values (antiderivatives, a factoring card's factorisations, a
+balance's coefficients), read by the
 solve's subject (``SubjectFence.option_holding``), and the card held to it (``quiz_hold``). The reply waits at most ``quiz_check_wait_seconds`` for them all; a
 card whose solve is not in by then is held to its own working alone. When every card goes,
 one fresh card on the first one's idea is asked of the background model and held the same
@@ -97,8 +98,9 @@ async def _server_verdict(
     valued = verdict(solved.canonical_answer, options, key)
     if valued is not None:
         return valued
-    # Options that are no values (antiderivatives, a balance's coefficients): the subject
-    # reads them, in the pool, and names the one that says its answer (``option_holding``).
+    # Options that are no values (antiderivatives, factorisations, a balance's coefficients):
+    # the subject reads them, in the pool, and names the one that says its answer
+    # (``option_holding``).
     # Never for a question asking which option is not the answer: the one that is would be
     # named its key (review of #2877).
     if _NEGATED.search(question):

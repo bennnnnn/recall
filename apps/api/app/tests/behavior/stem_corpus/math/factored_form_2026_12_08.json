@@ -4,5 +4,8 @@
   {"id": "ff-03", "area": "factored_form", "prompt": "Write x^2 + 7x + 12 in factored form.", "expect": "answer", "check": ["expr", "(x+3)*(x+4)"], "gap": "the expression before \"in factored form\" is not read"},
   {"id": "ff-04", "area": "factored_form", "prompt": "why is the factored form easier to read than the standard form?", "expect": "not_math"},
   {"id": "ff-05", "area": "factored_form", "prompt": "what is the vertex of the parabola in factored form y = (x-1)(x-5)?", "expect": "decline", "note": "\"factored form\" names the form the expression is in, no ask to factor: no factored card (review of #2960)"},
-  {"id": "ff-06", "area": "factored_form", "prompt": "What is the y-intercept of the factored form y = (x-1)(x-5)?", "expect": "decline", "note": "the same: no factoring asked (review of #2960)"}
+  {"id": "ff-06", "area": "factored_form", "prompt": "What is the y-intercept of the factored form y = (x-1)(x-5)?", "expect": "decline", "note": "the same: no factoring asked (review of #2960)"},
+  {"id": "ff-07", "area": "factored_form", "prompt": "Find the vertex of the factored form of y = (x-1)(x-5)", "expect": "decline", "note": "another quantity is the ask: no factored card (review 2 of #2960)"},
+  {"id": "ff-08", "area": "factored_form", "prompt": "Find the x-intercepts using the factored form of y = x^2 - 6x + 5", "expect": "decline", "note": "another quantity is the ask: no factored card (review 2 of #2960)"},
+  {"id": "ff-09", "area": "factored_form", "prompt": "Rewrite in standard form: the factored form of y = (x+1)(x-4)", "expect": "decline", "note": "another quantity is the ask: no factored card (review 2 of #2960)"}
 ]

@@ -241,8 +241,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   83”, “area = 10 x 6 = 60 right?”) gets one line after the Answer saying whether theirs is
   right, on the values their line writes (`chat/their_answer.py`), and the recap pass keeps
   that line; maths' server-written reply leaves a result stated with a check asked (“… I got
-  27, is that right?”) to the model, as chemistry's does. An antiderivative's options and a
-  balance's coefficients are held to the solve too (`math/card_options.py`,
+  27, is that right?”) to the model, as chemistry's does. An antiderivative's options, a
+  factoring card's factorisations (the same factors in any order) and a balance's coefficients
+  are held to the solve too (`math/card_options.py`,
   `chemistry/card_options.py`). A question that only names an option (“why is 18 wrong?”,
   “is it 35 or 52?”) is answered, ungraded; one answer after several cards that says not
   which (“B”) is asked about first, unless the cards ask one question and it names at most
