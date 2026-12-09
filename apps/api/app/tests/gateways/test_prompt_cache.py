@@ -102,10 +102,12 @@ def test_a_tool_rounds_second_call_keeps_the_history_mark() -> None:
     assert marked[8:] == second_call[8:]
 
 
-def test_the_history_mark_is_off_unless_asked() -> None:
+def test_the_history_mark_is_on_by_default_and_marked_only_when_asked() -> None:
+    # Measured on Claude through OpenRouter, the marks are read (2026-12-09); the gateway
+    # marks the history only when the setting asks.
     marked = with_cache_breakpoint(_HISTORY, model_catalog.get("free-chat"))
     assert marked[1:] == _HISTORY[1:]
-    assert Settings().prompt_cache_history_breakpoint_enabled is False
+    assert Settings().prompt_cache_history_breakpoint_enabled is True
 
 
 @pytest.mark.parametrize(
