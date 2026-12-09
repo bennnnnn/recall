@@ -9,13 +9,14 @@ offering a similar problem (``practice_offer``), and a card only when the learne
 asks for practice.
 
 The turn's read says that (``decision.decider_read``: practice is a problem asked for to try,
-never one the message states, #2798). So a card beside a worked answer stands when a lesson
-runs or starts, a quiz is asked in the message's words, the read says practice (in any
-wording, a problem of the message's own beside it included) or a yes to the offer on a message
-that poses no problem of its own, a set goes on and the message is no new problem of its own,
-a message after the offer that poses no problem of its own and reads as a change ("ok let me
-try"), or there is no read to say (none, or a chat's first message, read against nothing): dropping a card is
-the confident case only. On any other turn the reply's cards go (``quiz_check``, taken out by
+never one the message states, #2798). So a card beside a worked answer, or beside an
+explanation of its own, stands when a lesson runs or starts (the prompt carried its contract),
+a quiz is asked in the message's words, the read says practice (in any wording, a problem of
+the message's own beside it included) or a yes to the offer on a message that poses no problem
+of its own, a set goes on and the message is no new problem of its own, a message after the
+offer that poses no problem of its own and reads as a change ("ok let me try"), or there is no
+read to say (none, or a chat's first message, read against nothing): dropping a card is the
+confident case only. On any other turn the reply's cards go (``quiz_check``, taken out by
 ``practice_sections``), with no line saying so, and the offer follows where its own rules
 allow.
 """
@@ -26,6 +27,7 @@ from typing import Any
 
 from app.core.aio import settled_result
 from app.modules.chat.answered_window import answered_window
+from app.modules.chat.lesson.lesson_layout import prompt_lesson_layout
 from app.modules.chat.practice_offer_line import ends_on_practice_offer
 from app.modules.chat.quiz_cards import last_reply_cards
 from app.modules.chat.worked.card_walk import answer_cards
@@ -36,10 +38,14 @@ from app.modules.turn_reading.practice import is_practice_request
 from app.modules.turn_reading.school_question import is_school_exercise
 from app.modules.turn_reading.turn import teaching_of
 from app.modules.turn_reading.walkthrough import is_walkthrough_request
+from app.services.text.md_fence_scan import without_fences
 
 # The read's kinds, beside a yes, that take the offer: "ok let me try" reads as a change. A
 # no, a thanks, a picture asked for, an answer or a question takes none.
 _TAKES_THE_OFFER = frozenset({"change"})
+# A practice set says one short line before its first card and one after its last
+# (``QUIZ_FORMAT_HINT``); prose past this many words explains something of its own.
+_PRACTICE_LINES_MAX_WORDS = 60
 
 
 def poses_its_own_problem(ctx: Any, *, answering: bool = False) -> bool:
@@ -54,11 +60,23 @@ def poses_its_own_problem(ctx: Any, *, answering: bool = False) -> bool:
 
 
 def unasked_cards(ctx: Any, text: str) -> bool:
-    """The reply works an answer out (its answer card, or a worked solution's headings) and
-    sets practice the turn did not ask for. A reply that only sets a card is the read's to
-    fix: with its card gone it would say nothing."""
-    worked = is_worked_solution(text) or any(True for _ in answer_cards(text))
-    return worked and not asked_for_practice(ctx)
+    """The reply answers something (a worked answer: its answer card, or a worked solution's
+    headings; or an explanation: prose of its own around its cards) and sets practice the
+    turn did not ask for. A reply that only sets a card is the read's to fix: with its card
+    gone it would say nothing.
+
+    "hey can u explain what a mole actually is, like in normal words", asked in a chat that
+    had run a lesson, got a good explanation and a "Quick Check" card under it (live chat,
+    2026-12-07, turn 28): the prompt asks for a card only where practice is asked or a lesson
+    goes on (``practice_asked_notes``), and the model copies the chat's earlier cards."""
+    answers = is_worked_solution(text) or any(True for _ in answer_cards(text)) or _explains(text)
+    return answers and not asked_for_practice(ctx)
+
+
+def _explains(text: str) -> bool:
+    """Prose outside the reply's fences longer than a practice set's line before its first
+    card and line after its last."""
+    return len(without_fences(text, "").split()) > _PRACTICE_LINES_MAX_WORDS
 
 
 def asked_for_practice(ctx: Any) -> bool:
@@ -66,6 +84,9 @@ def asked_for_practice(ctx: Any) -> bool:
     text = getattr(ctx, "user_message_content", None) or ""
     recent = answered_window(ctx)
     if active_lesson_step(recent) or outline_awaits_pick(recent):
+        return True
+    if prompt_lesson_layout(getattr(ctx, "prompt_messages", None) or []) is not None:
+        # The prompt carried a lesson's contract: its card is the lesson's practice.
         return True
     if teaching_of(text) or is_walkthrough_request(text) or is_practice_request(text):
         return True
