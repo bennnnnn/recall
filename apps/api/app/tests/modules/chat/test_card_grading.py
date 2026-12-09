@@ -234,3 +234,33 @@ def test_the_judge_contract_says_nothing_of_the_apps_solve() -> None:
     # Review of #2795: beside a verdict line saying the app worked the card out, the contract
     # never says it did not.
     assert "the app" not in lesson_judge_contract(2, unchecked=True)
+
+
+# Live chat, 2026-12-09: the learner's right "B" was graded "Not quite", the reply reasoning
+# that acetyl-CoA enters the cycle; no solver reads a biology card.
+_GLYCOLYSIS = PracticeCard(
+    "Question 3",
+    "What is the end product of glycolysis that enters the Krebs cycle after further steps?",
+    ("Acetyl-CoA", "Pyruvate", "Lactate", "Oxaloacetate"),
+    1,
+)
+
+
+@pytest.mark.asyncio
+async def test_a_card_with_nothing_to_work_out_is_graded_by_its_key() -> None:
+    found = await answered_cards([(_GLYCOLYSIS, "b"), (_GLYCOLYSIS, "a")], _SETTINGS)
+    assert [item.server for item in found] == [Verdict(1), Verdict(1)]
+    assert verdict_line(found[0]) == "Question 3: the answer given, B (Pyruvate), is right."
+    assert verdict_line(found[1]) == (
+        "Question 3: the answer given, A (Acetyl-CoA), is wrong; the right answer is B (Pyruvate)."
+    )
+    note = str(card_grading.grading_note(found[:1], "B"))
+    assert KEY_STANDS not in note
+
+
+@pytest.mark.asyncio
+async def test_a_card_with_numbers_keeps_the_key_as_its_claim() -> None:
+    # A number in the question, or an option that is a value, is working a reply may do.
+    years = PracticeCard("Exercise 1", "When did the Berlin Wall fall?", ("1989", "1991"), 0)
+    found = await answered_cards([(_SLOPE, "b"), (years, "a")], _SETTINGS)
+    assert [item.server for item in found] == [None, None]
