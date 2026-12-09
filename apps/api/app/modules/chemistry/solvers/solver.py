@@ -90,6 +90,7 @@ from app.modules.chemistry.solvers.kinetics import (
     solve_zero_order,
 )
 from app.modules.chemistry.solvers.mass_stoichiometry import (
+    solve_excess_left,
     solve_limiting_mass,
     solve_limiting_solution,
     solve_mass_stoichiometry,
@@ -173,6 +174,7 @@ CHEMISTRY_SOLVERS: dict[str, Callable[[ChemistryIntent], ChemistryResult]] = {
     "limiting_mass": solve_limiting_mass,
     "limiting_solution": solve_limiting_solution,
     "reaction_percent_yield": solve_reaction_percent_yield,
+    "excess_left": solve_excess_left,
     "strong_acid_ph": solve_strong_acid,
     "strong_acid_poh": solve_strong_acid,
     "strong_base_ph": solve_strong_base,

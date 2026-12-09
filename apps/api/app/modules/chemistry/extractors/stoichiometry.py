@@ -11,6 +11,7 @@ from app.modules.chemistry.extractors.parsing import (
     _equation,
     _target,
     asked_quantity,
+    stated_amounts,
 )
 from app.modules.chemistry.formula import parse_formula
 from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, FORMULA_END
@@ -185,14 +186,7 @@ def _chain(
 
 
 def _gram_amounts(text: str) -> dict[str, float]:
-    return {
-        match.group(2): float(match.group(1))
-        for match in re.finditer(
-            rf"({_N})\s*g(?:rams?)?(?:\s+of)?\s+({CHEMICAL_FORMULA}){FORMULA_END}",
-            text,
-            re.IGNORECASE,
-        )
-    }
+    return stated_amounts(text, "g")
 
 
 def _limiting_from_masses(

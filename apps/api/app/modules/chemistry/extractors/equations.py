@@ -10,8 +10,9 @@ from app.modules.chemistry.extractors.parsing import (
     _N,
     _target,
     asked_quantity,
+    stated_amounts,
 )
-from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
+from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.half_reaction import is_single_redox_change
 from app.modules.chemistry.species import counts_in_mass_action, parse_reaction
@@ -23,17 +24,6 @@ _BALANCE_WORD = r"bal+[ae]nce[ds]?"
 _BALANCE_REQUEST = re.compile(
     rf"\b(?:{_BALANCE_WORD}|coefficients?|half[- ]reactions?)\b", re.IGNORECASE
 )
-
-
-def _amounts(text: str) -> dict[str, float]:
-    return {
-        match.group(2): float(match.group(1))
-        for match in re.finditer(
-            rf"({_N})\s*mol(?:e|es)?(?:\s+of)?\s+({CHEMICAL_FORMULA}){FORMULA_END}",
-            text,
-            re.IGNORECASE,
-        )
-    }
 
 
 def extract_equations(text: str) -> ChemistryIntent | None:
@@ -85,7 +75,7 @@ def extract_equations(text: str) -> ChemistryIntent | None:
     if _asks_amount(text) and re.search(
         r"\b(?:how much|how many|moles? of|limiting reagent|stoichiometr)\b", text, re.IGNORECASE
     ):
-        amounts = _amounts(text)
+        amounts = stated_amounts(text, "mol")
         target = _target(text, equation)
         balanced = balance_equation(equation)
         if target and target not in balanced.products:
