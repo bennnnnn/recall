@@ -85,6 +85,15 @@ def test_an_own_question_after_a_plan_without_figures_stays_apart(text: str) -> 
             [("what's the capital of Australia?", "ask"), ("how do I boil an egg?", "ask")],
         ),
         (
+            # Live chat, 2026-12-09: a word of agreement first, in lower case, is context.
+            "ok ill do it. also two things: whats 18% of 240, and how do u say good luck in french",
+            [("whats 18% of 240", "solve"), ("how do u say good luck in french", "ask")],
+        ),
+        (
+            "thanks. what's the capital of Australia, and how do i boil an egg",
+            [("what's the capital of Australia", "ask"), ("how do i boil an egg", "ask")],
+        ),
+        (
             "switch to dark mode and tell me a joke",
             [("switch to dark mode", "settings"), ("tell me a joke", "ask")],
         ),
@@ -158,6 +167,10 @@ def test_plan_turn_splits_independent_requests(text: str, parts: list[tuple[str,
     [
         # Related questions stay one request: they point back or share their subject.
         "difference between TCP and UDP and when to use each",
+        # A word of agreement before one request leaves it the whole message.
+        "thanks. what is a derivative",
+        "ok ill do it. graph it",
+        "ok cool. what is DNS and how does it work",
         "solve 2x+5=17 and graph it",
         "compare python and javascript and tell me which is faster",
         "what is DNS and how does it work",

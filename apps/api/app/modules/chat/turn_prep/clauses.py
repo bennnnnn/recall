@@ -329,8 +329,25 @@ def counted_clauses(clauses: Sequence[Clause]) -> int:
     return sum(1 for clause in clauses if clause.cut != Cut.LIST)
 
 
+# A short word of thanks or agreement opening the message, its own sentence: "ok ill do it.",
+# "thanks.", "got it!". Typed in lower case, the sentence after it is cut by nothing, and
+# its "it" leans on the chat: "ok ill do it. also two things: whats 18% of 240, and how do u
+# say good luck in french" was read as one request (live chat, 2026-12-09).
+_ACKNOWLEDGED = re.compile(
+    r"(?i:ok(?:ay)?|k|kk|cool|thanks|thank you|thx|ty|got it|alright|all right|sure|nice"
+    r"|great|perfect|sounds good|yeah|yep|yes|solid|bet)\b[^.!?\n]{0,40}+[.!]++\s++(?=\S)"
+)
+
+
 def request_clauses(text: str) -> RequestSplit:
-    """The message's requests in order; a cut that fails the rules above is merged back."""
+    """The message's requests in order; a cut that fails the rules above is merged back. An
+    acknowledgement opening it (``_ACKNOWLEDGED``) is context when the rest holds several
+    requests; one request stays the whole message, as it was."""
+    if (said := _ACKNOWLEDGED.match(text.lstrip())) is not None:
+        rest = request_clauses(text.lstrip()[said.end() :])
+        if len(rest.clauses) > 1:
+            context = collapse_ws(f"{said.group()} {rest.context}")
+            return RequestSplit(context, rest.clauses)
     segments = candidate_segments(text)
     # "Why does it look like that? What are the scales made of": a follow-up to the
     # chat, all of it.
