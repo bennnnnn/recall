@@ -140,3 +140,18 @@ it("says a failed send to a screen reader as it appears", async () => {
   expect(view.getByRole("alert").props.accessibilityLiveRegion).toBe("assertive");
   announce.mockRestore();
 });
+
+// The chat reserves the error's height under its list, so the newest reply's actions stay reachable.
+it("reports its laid-out height", async () => {
+  const onHeightChange = jest.fn();
+  const view = await render(
+    <ChatInlineError
+      error={{ kind: "generic", message: "Message wasn’t sent." }}
+      onDismiss={jest.fn()}
+      bottom={20}
+      onHeightChange={onHeightChange}
+    />,
+  );
+  await fireEvent(view.getByTestId("chat-inline-error"), "layout", { nativeEvent: { layout: { height: 58 } } });
+  expect(onHeightChange).toHaveBeenCalledWith(58);
+});

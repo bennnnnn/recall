@@ -25,6 +25,8 @@ type Props = {
   bottom: number;
   /** Rides the keyboard with the composer, frame by frame. */
   lift?: SharedValue<number>;
+  /** Its laid-out height: the chat keeps its newest row and the jump button clear of it. */
+  onHeightChange?: (height: number) => void;
 };
 
 function errorIcon(kind: ResolvedChatError["kind"]) {
@@ -43,6 +45,7 @@ export function ChatInlineError({
   onDismiss,
   bottom,
   lift,
+  onHeightChange,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -55,11 +58,47 @@ export function ChatInlineError({
   const iconName = errorIcon(error.kind);
 
   return (
-    <Animated.View style={[s.wrap, { bottom }, lift ? liftStyle : null]}>
+    <Animated.View
+      style={[s.wrap, { bottom }, lift ? liftStyle : null]}
+      onLayout={onHeightChange ? (event) => onHeightChange(event.nativeEvent.layout.height) : undefined}
+      testID="chat-inline-error"
+    >
       <View style={s.body} accessible accessibilityRole="alert" accessibilityLiveRegion="assertive">
         <Icon name={iconName} size={IconSize.xs} color={theme.warning} style={s.icon} />
         <Text style={s.text}>{error.message}</Text>
       </View>
+      <ErrorAction
+        error={error}
+        styles={s}
+        upgradeLabel={upgradeLabel}
+        onUpgrade={onUpgrade}
+        onStop={onStop}
+        onRetry={onRetry}
+        onChangeModel={onChangeModel}
+      />
+      <Pressable
+        onPress={onDismiss}
+        hitSlop={8}
+        style={s.close}
+        accessibilityRole="button"
+        accessibilityLabel={t("chat.error_dismiss_a11y")}
+      >
+        <Icon name="close" size={IconSize.xs} color={theme.textTertiary} />
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+type ErrorActionProps = Pick<Props, "upgradeLabel" | "onUpgrade" | "onStop" | "onRetry" | "onChangeModel"> & {
+  error: ResolvedChatError;
+  styles: ReturnType<typeof makeStyles>;
+};
+
+/** The error's one action button, by its kind: Upgrade, Stop, Retry, Regenerate, Restore or Model. */
+function ErrorAction({ error, styles: s, upgradeLabel, onUpgrade, onStop, onRetry, onChangeModel }: ErrorActionProps) {
+  const { t } = useTranslation();
+  return (
+    <>
       {error.kind === "quota" && onUpgrade && upgradeLabel ? (
         <Pressable
           style={s.cta}
@@ -125,16 +164,7 @@ export function ChatInlineError({
           <Text style={s.ctaText}>{t("settings.model")}</Text>
         </Pressable>
       ) : null}
-      <Pressable
-        onPress={onDismiss}
-        hitSlop={8}
-        style={s.close}
-        accessibilityRole="button"
-        accessibilityLabel={t("chat.error_dismiss_a11y")}
-      >
-        <Icon name="close" size={IconSize.xs} color={theme.textTertiary} />
-      </Pressable>
-    </Animated.View>
+    </>
   );
 }
 

@@ -267,6 +267,19 @@ type ChatLayoutMetrics = {
   restingListBottomPad: number;
 };
 
+/** The air between the composer and what floats over it, and between two floating pieces. */
+export const CHAT_FLOAT_GAP = 8;
+
+/**
+ * How much of the list a banner over the composer (the quota nudge, an error) covers, above the
+ * composer's resting clearance: its height, the gap under it, and `liftAboveResting` (the
+ * read-aloud player it rides above while that shows). 0 while no banner shows.
+ */
+export function chatBannerClearance(bannerHeight: number, liftAboveResting = 0): number {
+  if (bannerHeight <= 0) return 0;
+  return Math.ceil(bannerHeight) + CHAT_FLOAT_GAP + liftAboveResting;
+}
+
 export function computeChatHeaderMinimumHeight(insetsTop: number, fontScale = 1): number {
   const scaledTitleHeight = Math.ceil(
     Type.navTitle.fontSize *
@@ -288,6 +301,8 @@ export function computeChatLayoutMetrics(options: {
   composerHeight: number;
   attachmentExtra: number;
   mathBarExtra?: number;
+  /** A banner over the composer: the list keeps its newest row clear of it (`chatBannerClearance`). */
+  bannerExtra?: number;
   messagesLength: number;
   streaming: boolean;
   lastMessageId?: string;
@@ -318,10 +333,11 @@ export function computeChatLayoutMetrics(options: {
   const actionGap = shouldReserveComposerActionGap(options.lastMessageId)
     ? CHAT_ACTION_ROW_HEIGHT
     : 0;
-  const listBottomPad = composerClearance + actionGap;
+  const bannerExtra = options.bannerExtra ?? 0;
+  const listBottomPad = composerClearance + actionGap + bannerExtra;
   const emptyHeight = Math.max(
     CHAT_EMPTY_MIN_HEIGHT,
-    options.windowHeight - headerInset - composerClearance,
+    options.windowHeight - headerInset - composerClearance - bannerExtra,
   );
 
   return {
@@ -334,7 +350,7 @@ export function computeChatLayoutMetrics(options: {
     listBottomPad,
     emptyHeight,
     restingComposerClearance,
-    restingListBottomPad: restingComposerClearance + actionGap,
+    restingListBottomPad: restingComposerClearance + actionGap + bannerExtra,
   };
 }
 
