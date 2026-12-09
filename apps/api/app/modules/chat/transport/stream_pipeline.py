@@ -29,7 +29,6 @@ from app.modules.chat.finalize.finalize_registry import (
     register_pending_finalize,
 )
 from app.modules.chat.follow_up_read import followed_for_questions
-from app.modules.chat.follow_up_thread import read_thread_subjects
 from app.modules.chat.late_photo import follow_late_photo
 from app.modules.chat.painted_ask import paint_what_the_read_asks
 from app.modules.chat.post_turn import enqueue_post_turn_jobs
@@ -120,23 +119,22 @@ async def register_and_enqueue_finalize(
         outcome.title_wait = await _title_wait(redis, ctx, assistant_text)
         # Settings → Response preferences can turn the suggestions, and their model call, off.
         wants_follow_ups = ctx.user is None or ctx.user.follow_up_suggestions_enabled is not False
-        outcome.related_task = None
-        if wants_follow_ups:
-            question, prior = ctx.user_message_content or "", _prior_window(ctx.prompt_messages)
-            followed = followed_for_questions(ctx)
-            await read_thread_subjects(question, prior, followed)
-            outcome.related_task = schedule_related_prompts(
+        outcome.related_task = (
+            None
+            if not wants_follow_ups
+            else schedule_related_prompts(
                 redis,
                 settings,
                 message_id=str(ctx.assistant_message_id),
-                question=question,
+                question=ctx.user_message_content or "",
                 answer=assistant_text,
-                prior=prior,
+                prior=_prior_window(ctx.prompt_messages),
                 allow_general=not ctx.lightweight_turn and ctx.instant_reply is None,
                 completion=outcome.completion,
                 chat=(str(ctx.user_id), str(ctx.chat_id)),
-                followed=followed,
+                followed=followed_for_questions(ctx),
             )
+        )
     await mark_pending_finalize(redis, ctx.chat_id)
     finalize_db_task = create_background_task(
         finalize_stream_turn_db(

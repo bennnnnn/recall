@@ -30,9 +30,6 @@ if TYPE_CHECKING:
     from app.services.subjects.dispatch import SubjectName
     from app.services.subjects.order import SubjectReading
 
-# Exchanges a terse follow-up reaches back over (``math.followup``).
-_FOLLOWUP_EXCHANGES = 4
-
 
 def read_turn(
     content: str, settings: Settings, *, has_image_attachment: bool | None = None
@@ -293,7 +290,7 @@ async def read_turn_message(
     """
     from app.modules.chat.model_routing.route import last_user_turn
     from app.modules.turn_reading.lesson_flow import active_lesson_step
-    from app.services.stem.problem_followup import message_role_content
+    from app.services.stem.problem_followup import follow_up_lines, message_role_content
 
     earlier = list(recent)
     # The message's own row may already be in the window: it is not the line before it.
@@ -309,7 +306,7 @@ async def read_turn_message(
             lesson_active=active_lesson_step(list(recent)) is not None,
             has_image_attachment=has_image_attachment,
             settings=settings,
-            earlier_lines=_earlier_user_lines(earlier),
+            earlier_lines=follow_up_lines(earlier),
             money_lines=earlier_user_lines(recent, content),
             timeout=settings.subject_read_timeout_seconds,
         )
@@ -349,20 +346,6 @@ def earlier_user_lines(recent: Sequence[Any], content: str) -> tuple[str, ...]:
     # A regenerate's window ends on the reply it replaces, after the turn's own line.
     if lines and collapse_ws(lines[-1]) == own:
         lines.pop()
-    return tuple(lines)
-
-
-def _earlier_user_lines(earlier: Sequence[Any]) -> tuple[str, ...]:
-    """The user's lines in the last four exchanges, as far back as a follow-up looks."""
-    from app.services.stem.problem_followup import message_role_content
-
-    lines: list[str] = []
-    for message in reversed(earlier):
-        role, text = message_role_content(message)
-        if role == "user" and text and text.strip():
-            lines.append(text)
-            if len(lines) == _FOLLOWUP_EXCHANGES:
-                break
     return tuple(lines)
 
 
