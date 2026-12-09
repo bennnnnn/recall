@@ -346,8 +346,7 @@ def request_clauses(text: str) -> RequestSplit:
     if (said := _ACKNOWLEDGED.match(text.lstrip())) is not None:
         rest = request_clauses(text.lstrip()[said.end() :])
         if len(rest.clauses) > 1:
-            context = collapse_ws(f"{said.group()} {rest.context}")
-            return RequestSplit(context, rest.clauses)
+            return RequestSplit(collapse_ws(f"{said.group()} {rest.context}"), rest.clauses)
     segments = candidate_segments(text)
     # "Why does it look like that? What are the scales made of": a follow-up to the
     # chat, all of it.
