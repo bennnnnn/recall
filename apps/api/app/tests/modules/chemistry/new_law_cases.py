@@ -619,6 +619,11 @@ SWEEP_GAP_CASES: tuple[tuple[str, str, str], ...] = (
         "reaction_percent_yield",
         "Percent yield = 89.2%",
     ),
+    (
+        "2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2 react. How much O2 is left over?",
+        "excess_left",
+        "Limiting reagent = H2; m(O2 left) = 8.3 g",
+    ),
     ("How many valence electrons are in CO2?", "valence_electrons", "CO2: 16 valence electrons"),
     ("what is the formula of calcium nitrate", "ionic_formula", "calcium nitrate: Ca(NO3)2"),
     ("What's the name of Fe2(SO4)3?", "ionic_name", "Fe2(SO4)3: iron(III) sulfate"),

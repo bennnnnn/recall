@@ -69,6 +69,40 @@ def num(value: float) -> str:
     return text
 
 
+# A leftover below this share of its reactant's stated amount nearly cancels: the subtraction
+# took away figures the data had (42.0 g less 41.7 g), so the stated amount's places limit it.
+_NEAR_CANCELLING = 0.1
+
+
+def difference(value: float, in_given_unit: float, given: float, *, same_unit: bool) -> str | None:
+    """What is left of a reactant after its stated amount ``given`` loses what reacts.
+
+    A leftover that nearly cancels keeps no more decimal places than ``given`` was typed with,
+    in its unit (``in_given_unit`` is the leftover there): 42.0 g of N2 leaves 0.3 g, not 0.31
+    g. One the places cannot tell from zero is zero to them in that unit ("0.00 g"), and is
+    declined (None) asked in another unit or from a whole number: never a bare "0" for what is
+    not none (review of #2953). Any other leftover, or one asked in another unit, has the
+    data's usual figures (``num``): 5.00 g of Al leaves 2.46 g, 2 mol of O2 is 64 g.
+    """
+    written = sig_figs.current()
+    literal = None if written is None else written.written.get(repr(given))
+    if literal is None:
+        return num(value)
+    places = sig_figs.decimals_of(literal)
+    bounded = fixed(in_given_unit, places)
+    if float(bounded) == 0:
+        return bounded if same_unit and places > 0 else None
+    near = abs(in_given_unit) < _NEAR_CANCELLING * abs(given)
+    figures = sig_figs.figures_of(bounded)
+    if not (near and same_unit) or written is None or written.figures is None:
+        return num(value)
+    if figures >= written.figures:
+        return num(value)
+    text = format_number(value, significant=figures, keep_zeros=True)
+    sig_figs.note_rounding(text, carried(value))
+    return text
+
+
 # A value from the element table alone, worked: the table's own six figures (196.967).
 _WORKED_FIGURES = 6
 
