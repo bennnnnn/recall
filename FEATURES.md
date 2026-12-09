@@ -1524,7 +1524,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (a list, plan or checklist the user asks for is written in full, no button), and every
   reply is kept, less any
   sentence that says, in the first person, that a reminder, alarm or to-do was set,
-  changed or will fire (“I'll remind you Friday”); when one goes, the line and the button
+  changed or will fire (“I'll remind you Friday”), and, when the message asked for a change
+  (“move the cleats one to saturday 7am”), one saying the to-do itself changed (“Your cleats
+  reminder is now set for Saturday”, “has been moved”; “is set for Friday” only reads it);
+  when one goes, the line and the button
   follow what is left (`chat/finalize/finalize_todos.py`, `todos/reply_claims.py`). Nothing else
   decides it: not the reply before, a saved title or a question asking when. A question
   offering to set a reminder (“Want me to set a reminder?”) is dropped from every reply; an

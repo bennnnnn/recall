@@ -481,5 +481,64 @@
   "prompt": "what does \"remind me later\" mean in iOS?",
   "reply": "It snoozes the alert: iOS shows the same notification again after a delay.",
   "expect": "answer"
+ },
+ {
+  "id": "crt-056",
+  "area": "todo",
+  "prompt": "move the cleats one to saturday 7am",
+  "history": [
+   [
+    "user",
+    "whats on my todo list now"
+   ],
+   [
+    "assistant",
+    "Study bio: electron transport chain — Wednesday, Dec 9, 6:00 PM.\nPack cleats for Saturday game — Friday, Dec 11, 7:00 PM."
+   ]
+  ],
+  "reply": "Your cleats reminder is now set for **Saturday, December 12, at 7:00 AM**.",
+  "expect": "todo_screen"
+ },
+ {
+  "id": "crt-057",
+  "area": "todo",
+  "prompt": "when is my cleats reminder again?",
+  "reply": "Your cleats reminder is for Friday, Dec 11, at 7:00 PM.",
+  "expect": "read"
+ },
+ {
+  "id": "crt-058",
+  "area": "todo lookalike",
+  "prompt": "write a quick note to my team that standup moved to 10am tomorrow",
+  "reply": "Hi team,\n\nJust a friendly reminder that tomorrow's standup has been moved to 10:00 AM.\n\nThanks!",
+  "expect": "answer"
+ },
+ {
+  "id": "crt-059",
+  "area": "todo lookalike",
+  "prompt": "what's the default alarm sound on iphone now",
+  "reply": "In iOS 17, the default alarm sound has been changed to Radial.",
+  "expect": "answer"
+ },
+ {
+  "id": "crt-060",
+  "area": "todo lookalike",
+  "prompt": "whats new in the reminders app",
+  "reply": "The Reminders app has been updated in iOS 18 with a calendar view.",
+  "expect": "answer"
+ },
+ {
+  "id": "crt-061",
+  "area": "todo lookalike",
+  "prompt": "how do i set a reminder on my iphone",
+  "reply": "1. Open the **Reminders** app.\n2. Tap **New Reminder** and type it.\n3. Tap **Done**. Your reminder is now saved in the Reminders app.",
+  "expect": "answer"
+ },
+ {
+  "id": "crt-062",
+  "area": "todo lookalike",
+  "prompt": "my car alarm keeps going off at night",
+  "reply": "If your car alarm has been set off repeatedly, check the key fob battery first.",
+  "expect": "answer"
  }
 ]

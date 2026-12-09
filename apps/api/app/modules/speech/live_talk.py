@@ -312,8 +312,8 @@ async def load_live_talk_session_context(
     )
 
 
-def _without_false_claims(user: User, text: str) -> str:
-    kept, dropped = todos_service.without_false_claims(text)
+def _without_false_claims(user: User, text: str, said: str) -> str:
+    kept, dropped = todos_service.without_false_claims(text, said)
     if not dropped:
         return text
     answer = todos_service.todo_screen_answer(user.locale)
@@ -344,7 +344,7 @@ async def persist_live_talk_turn(
     # sentence goes and the To-do line and button follow, so the next typed turn reads no
     # change that never happened.
     assistant_content = _without_false_claims(
-        user, present_assistant_markdown((assistant_text or "").strip())
+        user, present_assistant_markdown((assistant_text or "").strip()), user_content
     )
     if not user_content and not assistant_content:
         return None, None
