@@ -1441,8 +1441,16 @@ def test_scan_givens_reads_an_atomic_mass_unit_only_where_written_as_one(
         # Live chat, 2026-12-09: an acceleration asked "how fast", never a speed.
         ("how fast is it accelerating", "what is the acceleration of it"),
         ("How quickly does the block accelerate?", "what is the acceleration of the block ?"),
-        # A speed asked "how fast" stays a speed.
-        ("how fast is it going after 3 s", "how fast is it going after 3 s"),
+        ("how fast is the toy car accelerating", "what is the acceleration of the toy car"),
+        # A speed asked "how fast", accelerating or not, stays a speed (review of #2973).
+        (
+            "how fast is it moving after accelerating for 5 s?",
+            "how fast is it moving after accelerating for 5 s?",
+        ),
+        (
+            "how fast does it go after accelerating for 6 s",
+            "how fast does it go after accelerating for 6 s",
+        ),
     ],
 )
 def test_how_fast_it_accelerates_asks_an_acceleration(text: str, read: str) -> None:

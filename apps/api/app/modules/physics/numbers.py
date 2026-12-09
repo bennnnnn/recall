@@ -82,11 +82,14 @@ _SPELLING_NORMALIZATIONS: tuple[tuple[re.Pattern[str], str], ...] = (
         r"accelerat\1",
     ),
     # "How fast is it accelerating?" asks its acceleration, never a speed: read as "how fast",
-    # a frictionless ramp's 4.15 m/s² went unchecked (live chat, 2026-12-09).
+    # a frictionless ramp's 4.15 m/s² went unchecked (live chat, 2026-12-09). Only its subject
+    # stands between: "how fast is it moving after accelerating for 5 s" asks a speed (review
+    # of #2973).
     (
         re.compile(
             r"\bhow\s+(?:fast|quickly)\s+(?:is|was|does|did|will)\s+"
-            r"((?:[\w'-]+\s+){0,3}?)accelerat(?:e|es|ed|ing)\b",
+            r"((?:it|they|he|she|(?:the|a|an|this|that|its|his|her|their)\s+[\w'-]+"
+            r"(?:\s+[\w'-]+)?)\s+)accelerat(?:e|es|ed|ing)\b",
             re.IGNORECASE,
         ),
         r"what is the acceleration of \1",

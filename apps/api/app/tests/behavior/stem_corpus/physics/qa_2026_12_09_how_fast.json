@@ -1,5 +1,7 @@
 [
  {"id": "hf-01", "area": "qa_2026_12_09", "prompt": "another physics one: a 3 kg block slides down a 25 degree ramp with no friction. how fast is it accelerating", "expect": "answer", "answer": [4.15, "m/s^2"], "note": "9.81 × sin 25° = 4.146; 'how fast is it accelerating' asks an acceleration, never a speed (live chat, 2026-12-09)"},
  {"id": "hf-02", "area": "qa_2026_12_09", "prompt": "a car goes from 0 to 20 m/s in 5 s. how fast is the car accelerating?", "expect": "answer", "answer": [4.0, "m/s^2"], "note": "20/5"},
- {"id": "hf-03", "area": "qa_2026_12_09", "prompt": "a car goes from 0 to 20 m/s in 5 s. how quickly does it accelerate", "expect": "answer", "answer": [4.0, "m/s^2"], "note": "20/5"}
+ {"id": "hf-03", "area": "qa_2026_12_09", "prompt": "a car goes from 0 to 20 m/s in 5 s. how quickly does it accelerate", "expect": "answer", "answer": [4.0, "m/s^2"], "note": "20/5"},
+ {"id": "hf-04", "area": "qa_2026_12_09", "prompt": "a car starts from rest and accelerates at 2 m/s^2. how fast is it moving after accelerating for 5 s?", "expect": "answer", "answer": [10.0, "m/s"], "note": "2 × 5; a speed asked after 'accelerating' (review of #2973)"},
+ {"id": "hf-05", "area": "qa_2026_12_09", "prompt": "a car starts from rest and accelerates at 3 m/s^2. how fast is it going after accelerating for 4 s", "expect": "answer", "answer": [12.0, "m/s"], "note": "3 × 4"}
 ]
