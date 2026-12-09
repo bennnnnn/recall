@@ -21,13 +21,19 @@ from app.modules.chemistry.schemas import ChemistryIntent
 _HOW_MUCH = re.compile(r"\bhow\s+(?:many|much)\b", re.IGNORECASE)
 # Units a chain answers in; None is the unit the amount is given in.
 _ANSWERED_UNITS = frozenset({None, "g", "mol", "L", "particles"})
+# A yield the question states ("react with a 75% yield", "the reaction is 80% efficient"): a
+# chain works out the theoretical amount only, so it declines. "2H2 + O2 -> 2H2O. 4.0 g of H2
+# and 40.0 g of O2 react with a 75% yield. How many grams of H2O form?" got a checked 36 g,
+# the yield ignored (live chat, 2026-12-07).
+_YIELD_WORD = re.compile(r"\b(?:yield|efficien)", re.IGNORECASE)
+_PERCENT = re.compile(r"\d\s*+(?:%|percent\b)", re.IGNORECASE)
 
 
 def extract_mass_chain(text: str) -> ChemistryIntent | None:
     equation = _equation(text)
     limiting = re.search(r"\blimiting\b", text, re.IGNORECASE) is not None
     asked = _amount_ask(text)
-    if equation is None or (asked is None and not limiting):
+    if equation is None or (asked is None and not limiting) or states_a_yield(text):
         return None
     target = _target(text, equation)
     if target is None:
@@ -102,6 +108,11 @@ def extract_mass_chain(text: str) -> ChemistryIntent | None:
         amount, formula = counted
         return _chain(equation, target, formula, amount, "particles", find_unit or "mol")
     return None
+
+
+def states_a_yield(text: str) -> bool:
+    """The question states a percent yield or efficiency for the reaction."""
+    return _YIELD_WORD.search(text) is not None and _PERCENT.search(text) is not None
 
 
 @lru_cache(maxsize=128)
