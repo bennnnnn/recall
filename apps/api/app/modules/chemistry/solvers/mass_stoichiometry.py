@@ -212,9 +212,9 @@ class _Comparison:
     limiting: tuple[str, ...]
     given: tuple[str, ...]
     steps: tuple[str, ...]
-    # The unit the amounts were stated in, and the amounts as stated.
+    # The unit the amounts were stated in, and each reactant's amount as stated.
     known: str
-    amounts: tuple[float, ...]
+    stated: dict[str, float]
 
 
 def _compare_reactants(intent: ChemistryIntent, unit: str) -> _Comparison:
@@ -267,7 +267,7 @@ def _compare_reactants(intent: ChemistryIntent, unit: str) -> _Comparison:
         tuple(given),
         tuple(steps),
         unit,
-        tuple(intent.species.values()),
+        dict(intent.species),
     )
 
 
@@ -282,7 +282,9 @@ def _excess(compared: _Comparison, formula: str, unit: str) -> tuple[str | None,
     value = leftover * molar if unit == "g" else leftover
     if compared.known in ("g", "mol"):
         in_given = leftover * molar if compared.known == "g" else leftover
-        shown = difference(value, in_given, compared.amounts, same_unit=unit == compared.known)
+        shown = difference(
+            value, in_given, compared.stated[formula], same_unit=unit == compared.known
+        )
     else:
         shown = num(value)
     if shown is None:

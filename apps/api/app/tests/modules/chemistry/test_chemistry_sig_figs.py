@@ -220,7 +220,7 @@ def test_a_molar_mass_stays_full_precision_until_the_answer() -> None:
     excess = _solve(
         "In 2H2 + O2 -> 2H2O, 10.00 g of H2 reacts with 64.00 g of O2. Find the limiting reagent."
     )
-    assert "excess H2 = (4.9603 mol − 4.0003 mol) × 2.016 g/mol = 1.94 g" in excess.substitution
+    assert "excess H2 = (4.9603 mol − 4.0003 mol) × 2.016 g/mol = 1.935 g" in excess.substitution
     assert _solve("What is the molar mass of H2SO4?").answer == "M(H2SO4) = 98.07 g/mol"
 
 
@@ -266,8 +266,7 @@ def test_a_long_literal_is_not_recorded() -> None:
             "how much water forms",
             (
                 "n(H2) = 10 g / 2.016 g/mol = 4.960 mol",
-                # A leftover keeps the givens' decimal places (10 g − 8.06 g): 2 g.
-                "excess H2 = (4.960 mol − 4.000 mol) × 2.016 g/mol = 2 g",
+                "excess H2 = (4.960 mol − 4.000 mol) × 2.016 g/mol = 1.9 g",
             ),
             "Limiting reagent = O2; 72 g H2O",
         ),

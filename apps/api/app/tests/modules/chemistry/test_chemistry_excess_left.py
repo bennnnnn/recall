@@ -269,3 +269,98 @@ def test_the_yields_excess_line_is_the_leftovers_one_value() -> None:
     )
     assert whole is not None
     assert not any(line.startswith("excess") for line in solve_chemistry(whole).substitution)
+
+
+# Review of #2953, round 3 (local review of c2ad586b9): the reader allows only setup words, so
+# any word saying the reaction went otherwise, or asking more, declines it.
+_W = "2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2"
+_CH4 = "CH4 + 2O2 -> CO2 + 2H2O. 16.0 g of CH4 and 48.0 g of O2"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        f"{_W} react, but only a quarter of the H2 is consumed. How much O2 is left over?",
+        f"{_W} are ignited, but half the H2 burns. How much O2 is left over?",
+        f"{_W} react. Two thirds of the H2 is used up. How much O2 is left over?",
+        f"{_CH4} react. If half the O2 reacts, how much CH4 is left?",
+        f"{_W} react. Then 2.0 g more H2 is added. How much O2 is left over?",
+        f"{_W} react. If the H2 were doubled, how much O2 would be left over?",
+        f"{_W} react. Double the H2. How much O2 is left over?",
+        f"{_W} react. If we used twice as much H2, how much O2 would remain?",
+        "N2 + 3H2 ⇌ 2NH3. 28.0 g of N2 and 10.0 g of H2 are sealed in a flask and reach "
+        "equilibrium. How much N2 remains?",
+        "N2 + 3H2 <=> 2NH3. 28.0 g of N2 and 10.0 g of H2 react. How much H2 remains?",
+        "N2 + 3H2 <-> 2NH3. 28.0 g of N2 and 10.0 g of H2 react. How much H2 remains?",
+        "N2 + 3H2 ⇄ 2NH3. 28.0 g of N2 and 10.0 g of H2 react. How much H2 remains?",
+        "2SO2 + O2 ⇌ 2SO3. 64.0 g of SO2 and 32.0 g of O2 react in a closed container. How "
+        "much O2 remains?",
+        f"{_CH4} are mixed. The reaction produces 10.0 g of CO2 before stopping. How much CH4 "
+        "is left?",
+        f"{_W} are mixed but the reaction never starts. How much O2 is left over?",
+        f"{_W} are mixed. The spark fails. How much O2 is left over?",
+        f"{_W} react. Some of the H2 escapes before it burns. How much O2 is left over?",
+        f"{_W} are ignited, but the H2 only partly burns. How much O2 is left over?",
+        f"{_W} react for 5 minutes. How much O2 is left over?",
+        f"{_CH4} are mixed but only 10.0 g of CO2 is produced. How much CH4 is left?",
+        f"{_CH4} are mixed and 10.0 g of CO2 is produced. How much CH4 is left?",
+        f"{_W} react. How much O2 is left over? If 2.0 g more H2 were added, how much O2 would "
+        "be left over?",
+        f"{_W} react. How much O2 is left over? Assume 90% of H2 reacts.",
+        f"{_W} react. How much O2 is left over? How much H2 is left over?",
+    ],
+)
+def test_a_question_with_anything_but_setup_declines(question: str) -> None:
+    assert _operation(question) != "excess_left", question
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        f"{_W} react. How many grams of H2O form? What is the mass of the remaining O2?",
+        f"{_W} react. How many grams of H2O form, and what mass of unreacted O2 is there?",
+        f"{_W} react. Find the limiting reagent, the mass of H2O produced and the mass of "
+        "unreacted O2.",
+    ],
+)
+def test_a_product_asked_beside_the_remaining_reactant_stays_the_yields(question: str) -> None:
+    assert _answer(question) == ("limiting_mass", "Limiting reagent = H2; 36 g H2O")
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        # The asked reactant's own given sets the places, and a leftover that is no
+        # near-cancelling difference keeps the data's figures: 5.00 g less 2.537 g.
+        (
+            "2Al + 3Cl2 -> 2AlCl3. 5.00 g of Al and 10.0 g of Cl2 react. How much Al is left over?",
+            "Limiting reagent = Cl2; m(Al left) = 2.46 g",
+        ),
+        (
+            f"{_CH4} react. How much CH4 is left over?",
+            "Limiting reagent = O2; m(CH4 left) = 3.97 g",
+        ),
+        (
+            "Fe2O3 + 3CO -> 2Fe + 3CO2. 1.60 g of Fe2O3 and 1.00 g of CO react. How much CO is "
+            "left over?",
+            "Limiting reagent = Fe2O3; m(CO left) = 0.158 g",
+        ),
+        (
+            "2H2 + O2 -> 2H2O. 2.0 mol of H2 and 3.0 mol of O2 react. What is the limiting "
+            "reagent and how much O2 is in excess?",
+            "Limiting reagent = H2; n(O2 left) = 2.0 mol",
+        ),
+    ],
+)
+def test_a_clean_question_is_answered(question: str, answer: str) -> None:
+    assert _answer(question) == ("excess_left", answer)
+
+
+def test_the_yields_excess_line_keeps_the_datas_figures() -> None:
+    intent = extract_chemistry_intent(
+        "N2 + 3H2 -> 2NH3. 28.0 g of N2 and 10.0 g of H2 react. How many grams of NH3 form?"
+    )
+    assert intent is not None
+    assert solve_chemistry(intent).substitution[-1] == (
+        "excess H2 = (4.9603 mol − 2.9985 mol) × 2.016 g/mol = 3.96 g"
+    )

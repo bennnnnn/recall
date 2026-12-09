@@ -262,10 +262,13 @@ def leftover_of_reactant(text: str) -> bool:
     )
 
 
-# A reactant named as what is left of it: "the remaining O2", "unreacted N2". Never "excess O2",
-# which states a condition ("4.0 g of H2 burns in excess O2").
+# What the leftover of a reactant would do next: "the remaining O2 would react with 1.0 g more
+# H2" asks about the O2, never a product. "What is the mass of the remaining O2?" beside a
+# product asked leaves the product's question to the yield (review of #2953).
 _LEFT_NAMED = re.compile(
-    rf"\b(?:remaining|leftover|unreacted)\s+({CHEMICAL_FORMULA}){FORMULA_END}", re.IGNORECASE
+    rf"\b(?:remaining|leftover|unreacted|excess)\s+({CHEMICAL_FORMULA}){FORMULA_END}"
+    r"\s+(?:would|will|could|can|might)\s+(?:still\s+)?react",
+    re.IGNORECASE,
 )
 
 
@@ -280,8 +283,7 @@ def _target(text: str, equation: str) -> str | None:
     if not balanced.balanced:
         return None
     if any(match.group(1) in balanced.reactants for match in _LEFT_NAMED.finditer(text)):
-        # "How many grams of the remaining O2 would react…": a reactant's leftover is asked
-        # about, not a product (review of #2953).
+        # "How many grams of the remaining O2 would react…": the reactant is asked about.
         return None
     asked = asked_quantity(text)
     if asked is not None and asked.species is not None:
