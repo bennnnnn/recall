@@ -24,6 +24,9 @@ Live (2026-11-07): "What if $v_0$ was 30 m/s?", "… 40 m/s?" and "… 50 m/s?" 
 three chips under a thrown ball, though the prompt asks for one what-if per quantity. Within
 one set, a second what-if that changes the same symbol is the same suggestion again.
 
+Live (2026-12-09): "What if no oxygen?" and "What happens if no oxygen?" under one reply. Two
+what-ifs asking the same case after their opener, word for word, are one question.
+
 Round 2 (2026-12-06): "What if mass was 23 g?", "What if propane was 11 g?" and "What if mass
 was 20 g?" under one propane problem: a quantity named in words is no symbol. Within one set,
 a second what-if that sets a value in a unit another already sets, naming the quantity the same
@@ -132,11 +135,24 @@ def repeats_earlier(candidate: str, earlier: Iterable[str]) -> bool:
             continue
         if folded == _folded(line) or (equations and equations & _equations(line)):
             return True
+        if _asked_if(candidate) is not None and _asked_if(candidate) == _asked_if(line):
+            return True
         if _same_topic(topic, _topic(line)):
             return True
         if _same_change(candidate, line):
             return True
     return False
+
+
+def _asked_if(text: str) -> str | None:
+    """A what-if's case, its words in order after the opener: "What if no oxygen?" and "What
+    happens if no oxygen?" ask one thing (live chat, 2026-12-09, two chips under one reply);
+    "What if more oxygen?" asks another. None for another question."""
+    opened = _WHAT_IF.match(text)
+    if opened is None:
+        return None
+    case = _folded(text[opened.end() :])
+    return case or None
 
 
 def _change(text: str) -> tuple[str, frozenset[str], frozenset[str]] | None:
