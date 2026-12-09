@@ -20,6 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.readings import read_aside
 from app.modules.chat.continuation_subject import is_new_problem_request, is_pure_continuation
 from app.modules.chat.follow_up_ground import works_the_problem
 from app.modules.chat.follow_up_words import topic_words
@@ -155,6 +156,49 @@ def thread_problem(
                 return content if _still_on(content, since[::-1], turn, shown) else None
         since.append((role, content))
     return None
+
+
+# The longest the reply's end waits for the lines' subjects; past it they are read when asked.
+_READ_SECONDS = 1.0
+
+
+async def read_thread_subjects(
+    question: str, prior: Sequence[Any] | None, followed: Followed | None
+) -> None:
+    """The subject of every line ``thread_problem`` may ask about, read in the SymPy pool and
+    kept for the turn, so choosing the follow-up questions reads none on the event loop
+    (golden rule 7). The turn read its own message; a problem the read named, or an earlier
+    line, it did not: "can u explain what the electron transport chain does" read the subject
+    of the problem before it on the loop as the reply finished (live chat, 2026-12-09)."""
+    await read_aside(
+        _read_subjects, _thread_texts(question, prior, followed), timeout=_READ_SECONDS
+    )
+
+
+def _thread_texts(
+    question: str, prior: Sequence[Any] | None, followed: Followed | None
+) -> list[str]:
+    """The lines ``thread_problem`` may read the subject of: the message, then the problem the
+    read named, or else the user's lines it looks back over."""
+    texts = [question]
+    if followed is not None:
+        return texts if followed.problem is None else [*texts, followed.problem]
+    users = 0
+    for message in reversed(prior or []):
+        role, content = message_role_content(message)
+        if role != "user" or not content or not content.strip():
+            continue
+        users += 1
+        if users > _THREAD_USER_TURNS:
+            break
+        texts.append(content)
+    return texts
+
+
+def _read_subjects(texts: Sequence[str]) -> None:
+    """Each line's subject, read where this runs (the pool) and so kept."""
+    for text in texts:
+        subject_for_related(text)
 
 
 def _still_on(
