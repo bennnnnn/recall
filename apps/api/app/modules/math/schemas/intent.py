@@ -226,7 +226,7 @@ class MathIntent(BaseModel):
     graph_x_min: float | None = None
     graph_x_max: float | None = None
     # "graph it" after a definite integral or an area between bounds: the area the graph
-    # shades, the earlier problem's as the server read it (``tools.graph_area``).
+    # shades, the earlier problem's as the server read it (``graph_followup.drawn_area``).
     graph_area: GraphArea | None = None
     # 3D solids — volume / surface area. Reuses width/height/side/radius;
     # depth is the third prism (or rectangular-pyramid) edge.

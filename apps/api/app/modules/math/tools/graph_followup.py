@@ -259,7 +259,30 @@ def drawn_area(
 
 
 def with_area(intent: MathIntent, area: GraphArea | None) -> MathIntent:
-    """The graph reading of a drawing, carrying the area it shades."""
+    """The graph reading of a drawing, carrying the area it shades: only when the curves it
+    draws are the area's edges, every one. "the slope of y = 3x + 1 and the area under
+    y = x^2 from 0 to 2" draws y = 3x + 1, and "Given y = x^2 and y = 2x, integrate x^2 from
+    0 to 2" draws both curves: neither is the area's picture, and each keeps its graph."""
     if area is None or intent.kind not in {"graph", "graph_pair"}:
         return intent
+    drawn = [intent.expr, intent.expr2] if intent.kind == "graph_pair" else [intent.expr]
+    edges = [area.curve] if area.other == "0" else [area.curve, area.other]
+    if not _same_curves(drawn, edges):
+        return intent
     return intent.model_copy(update={"graph_area": area})
+
+
+def _same_curves(drawn: list[str | None], edges: list[str]) -> bool:
+    """``drawn`` and ``edges`` are the same curves of x, in either order."""
+    from app.modules.math.solve.parse import parse_expression
+    from app.modules.math.tool_check import same_value
+
+    if len(drawn) != len(edges) or any(curve is None for curve in drawn):
+        return False
+    with sympy_decline() as declined:
+        ours = [parse_expression(str(curve), ["x"]) for curve in drawn]
+        theirs = [parse_expression(edge, ["x"]) for edge in edges]
+        matched = all(any(same_value(a, b) for b in theirs) for a in ours) and all(
+            any(same_value(a, b) for a in ours) for b in theirs
+        )
+    return not declined and matched

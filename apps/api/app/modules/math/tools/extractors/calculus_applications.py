@@ -391,8 +391,8 @@ def _extract_area_under_intent(cleaned: str) -> MathIntent | None:
         return None
     start, stop = _lead_sentence(cleaned, lead)
     after = _bounds(cleaned, lead.end(), stop)
-    if after is not None and lead.group("first"):
-        return None  # two intervals: no one region
+    if lead.group("first") and (after is not None or _bounds(cleaned, start, lead.start())):
+        return None  # two intervals ("From 0 to 1, … between x=2 and x=3 under"): no one region
     # An interval before the area ("From 0 to 1, find the area under …") or inside its
     # lead ("the area between x = 1 and x = 4 under …").
     interval = after or _bounds(cleaned, start, lead.end())

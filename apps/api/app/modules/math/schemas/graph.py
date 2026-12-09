@@ -36,7 +36,7 @@ class GraphSampleResult(BaseModel):
 
 class GraphArea(BaseModel):
     """The area a graph of an earlier problem shades: that problem's definite integral, or
-    its area between bounds, as the server read it (``tools.graph_area``). ``curve`` and
+    its area between bounds, as the server read it (``tools.graph_followup.area_of``). ``curve`` and
     ``other`` are its two edges ("0": the x-axis), ``start`` and ``end`` its limits, each
     as the reading writes them ("pi/2")."""
 

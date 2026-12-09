@@ -1,4 +1,5 @@
-"""A ```graph ``plot``: a graph the server drew from a checked ```draw description.
+"""A ```graph ``plot``: a graph the server drew from a checked ```draw description, or from
+its own reading of an earlier problem's area (``tools/block/graph_area.py``).
 
 Every coordinate is the server's: curves sampled and split where they break, lines cut to
 the window, shaded regions as polygons, points with the labels the server wrote. The phone

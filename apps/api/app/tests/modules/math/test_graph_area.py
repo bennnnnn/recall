@@ -5,10 +5,16 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.math.schemas import GraphArea
+from app.modules.math.fence import validate_math_fences_worker
+from app.modules.math.match.scan import prepare
+from app.modules.math.schemas import GraphArea, MathIntent
+from app.modules.math.tool_check import _integrates_the_gap
 from app.modules.math.tools import extract_math_intent
 from app.modules.math.tools.block.graph_area import shaded_area
+from app.modules.math.tools.extractors.calculus_applications import area_question_region
 from app.modules.math.tools.graph_followup import area_of, drawn_area
+from app.modules.math.tools.prompt import read_math_request
+from app.services.solving import VerifiedMathBlock
 
 _AREA = "random math q: whats the area under y = 3x^2 from 0 to 2"
 
@@ -60,3 +66,99 @@ def test_a_signed_integral_shades_each_side_of_the_axis() -> None:
     assert len(spec.regions) == 3
     assert {region.color for region in spec.regions} == {0, 2}
     assert "from $x = -1$ to $x = 2$" in caption
+
+
+def _read_drawing(problem: str) -> MathIntent | None:
+    """The graph reading "graph it" gets after ``problem``, as maths reads the turn."""
+    return read_math_request(
+        "graph it",
+        has_image_attachment=False,
+        image_math_extract=None,
+        needs_math=None,
+        prior_user_messages=[problem],
+    ).intent
+
+
+@pytest.mark.parametrize(
+    "problem, shaded",
+    [
+        (_AREA, True),
+        ("find the area between y = x^2 and y = x", True),
+        # The drawing is another curve than the area's: its own graph, unshaded.
+        ("what is the slope of y = 3x + 1 and the area under y = x^2 from 0 to 2", False),
+        # The drawing holds a curve the area does not bound: both curves, unshaded.
+        ("Given y = x^2 and y = 2x, integrate x^2 from 0 to 2", False),
+    ],
+)
+def test_the_area_rides_only_a_drawing_of_its_own_edges(problem: str, shaded: bool) -> None:
+    intent = _read_drawing(problem)
+    assert intent is not None and intent.kind in {"graph", "graph_pair"}
+    assert (intent.graph_area is not None) is shaded
+
+
+@pytest.mark.parametrize(
+    "question, region",
+    [
+        ("area under y = x^2 from 0 to 2", ("x^2", "0", "0", "2")),
+        ("area between x=1 and x=4 under y = x^2 + 1", ("x^2 + 1", "0", "1", "4")),
+        # "bounded by" one curve: the between-reader reads no two curves, the under-reader
+        # reads it whole, as the extractor does.
+        ("area bounded by y = x^2 from 0 to 2", ("x^2", "0", "0", "2")),
+        ("area between y = x^2 and y = x", ("x^2", "x", "0", "1")),
+        # Two intervals, one in the lead: no one region.
+        ("From 0 to 1, find the area between x=2 and x=3 under y=x^2", None),
+        ("area between x=1 and x=4 under y = x^2 from 0 to 2", None),
+    ],
+)
+def test_area_question_region_reads_the_regions_the_extractor_reads(
+    question: str, region: tuple[str, str, str, str] | None
+) -> None:
+    cleaned = prepare(question)
+    assert cleaned is not None and area_question_region(cleaned) == region
+    intent = extract_math_intent(question)
+    read = intent is not None and intent.integral_lower is not None
+    assert read is (region is not None)
+
+
+@pytest.mark.parametrize(
+    "expr, lower, upper, question, held",
+    [
+        ("x^2", "0", "2", "area bounded by y = x^2 from 0 to 2", True),
+        ("x^2", "1", "2", "area bounded by y = x^2 from 0 to 2", False),
+        ("x^2 + 1", "1", "4", "area between x=1 and x=4 under y = x^2 + 1", True),
+        ("x^2", "2", "3", "From 0 to 1, find the area between x=2 and x=3 under y=x^2", False),
+    ],
+)
+def test_a_tool_integral_is_held_to_the_region_read(
+    expr: str, lower: str, upper: str, question: str, held: bool
+) -> None:
+    assert _integrates_the_gap(expr, lower, upper, question) is held
+
+
+def _plot_block() -> VerifiedMathBlock:
+    shaded = shaded_area(GraphArea(curve="3x^2", start="0", end="2"))
+    assert shaded is not None
+    return VerifiedMathBlock(text="graph", canonical_fence=shaded[0].model_dump())
+
+
+_MODEL_CURVE = '{"type":"function","expr":"3x^2","x_min":-3,"x_max":3,"points":[[0,0],[1,3]]}'
+
+
+def test_the_plot_takes_the_place_of_the_models_own_curve() -> None:
+    reply = f"Here it is.\n\n```graph\n{_MODEL_CURVE}\n```\n\nThe shaded part is 8."
+    checked = validate_math_fences_worker(reply, _plot_block())
+    assert _MODEL_CURVE not in checked
+    assert checked.index('"type":"plot"') < checked.index("The shaded part is 8.")
+    assert checked.count("```graph") == 1
+
+
+def test_an_unclosed_curve_is_replaced_by_the_plot_in_place() -> None:
+    """A curve the model left open before its next block: the plot stands where it began,
+    above that block, never appended under it."""
+    reply = (
+        'Here it is.\n\n```graph\n{"type":"function","expr":"3x^2","points":[[0,0],\n'
+        "```python\nprint(8)\n```\n"
+    )
+    checked = validate_math_fences_worker(reply, _plot_block())
+    assert checked.count("```graph") == 1
+    assert checked.index('"type":"plot"') < checked.index("```python")
