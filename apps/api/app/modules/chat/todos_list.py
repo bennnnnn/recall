@@ -32,9 +32,21 @@ def _has_the_list(messages: list[dict[str, str]]) -> bool:
     )
 
 
+# The list loads for the reply from these odds, below the read-back's ``TODOS_AT``: "is my
+# dentist thing this week or next" reads under 0.9 and is the model's to answer, and a dentist
+# visit saved only as a to-do must still reach it (review of #2959; the line was 0.5 before).
+TODOS_LIST_AT = 0.5
+
+
+def _may_ask_the_list(read: TurnDecision) -> bool:
+    """The read says the message asks about the list, or may (``TODOS_LIST_AT``)."""
+    odds = read.todos_odds
+    return read.todos is True or (odds is not None and odds >= TODOS_LIST_AT)
+
+
 async def load_the_list(ctx: StreamContext, settings: Settings, read: TurnDecision | None) -> None:
     """The user's to-dos before their message, when the read says it asks about them."""
-    if read is None or read.todos is not True or ctx.user is None:
+    if read is None or not _may_ask_the_list(read) or ctx.user is None:
         return
     if _has_the_list(ctx.prompt_messages):
         return
