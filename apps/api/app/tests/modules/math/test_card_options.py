@@ -147,6 +147,18 @@ _FACTORED = ("$(2x + 1)(x + 3)$", "$(2x + 3)(x + 3)$", "$(x + 3)(x + 1)$", "$(2x
         ("\\left(x + 1\\right)^{2}", ("(x + 1)(x + 1)", "(x - 1)^2", "x^2 + 1"), 0),
         # A number moved into a factor leaves it unfinished: only 2(x + 1)² holds.
         ("2 \\left(x + 1\\right)^{2}", ("2(x + 1)^2", "(2x + 2)(x + 1)", "(x + 1)^2"), 0),
+        # A common factor and two others: SymPy's answer read as written, never with the 2
+        # moved into a factor, so (2x - 6)(x + 3) is unfinished (review of #2960).
+        (
+            "2 \\left(x - 3\\right) \\left(x + 3\\right)",
+            ("(2x - 6)(x + 3)", "2(x - 3)(x + 3)", "(x - 3)(x + 3)", "2(x - 9)(x + 1)"),
+            1,
+        ),
+        (
+            "3 \\left(x + 1\\right) \\left(x + 2\\right)",
+            ("(3x + 3)(x + 2)", "3(x + 1)(x + 2)", "(x + 1)(x + 2)"),
+            1,
+        ),
         # Two options that both hold: no verdict.
         (
             "\\left(x - 3\\right) \\left(x - 2\\right)",

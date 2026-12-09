@@ -110,7 +110,9 @@ def _parts(expr: Any) -> list[Any]:
 
 def _factored_option(answer: str, options: Sequence[str]) -> int | None:
     """The one option written as the server's factorisation (the module docstring)."""
-    server = read_tex(answer)
+    # As written, as the options are: evaluated, SymPy moves the 2 of 2(x - 3)(x + 3) into a
+    # factor, and the unfinished (2x - 6)(x + 3) would hold (review of #2960).
+    server = read_tex(answer, evaluate=False)
     wanted = _factors(server) if server is not None else None
     if wanted is None:
         return None
