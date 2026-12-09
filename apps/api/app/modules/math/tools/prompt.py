@@ -30,7 +30,12 @@ from app.modules.math.tools.extract import (
     trig_domain_would_be_dropped,
 )
 from app.modules.math.tools.function_def import has_assignment_evaluation_request
-from app.modules.math.tools.graph_followup import is_graph_followup, resolve_graph_followup
+from app.modules.math.tools.graph_followup import (
+    drawn_area,
+    is_graph_followup,
+    resolve_graph_followup,
+    with_area,
+)
 from app.modules.math.tools.image_intent import intent_from_image_extract
 from app.modules.math.tools.llm_extract import llm_extract_math_intent
 from app.modules.math.tools.model_readings import image_intent_on_the_page, unchecked_setup
@@ -235,13 +240,17 @@ def read_math_request(
     image_math_extract: MathImageExtract | None,
     needs_math: bool | None,
     prior_user_messages: list[str] | None,
+    rewritten: bool = False,
 ) -> MathReading:
     """The sync, CPU-bound half of ``build_math_augmentation``: runs in the SymPy pool.
 
     The graph reader parses with SymPy and solves; on the event loop one message held
-    it for 56 s (code-health audit SCALE-01).
+    it for 56 s (code-health audit SCALE-01). ``rewritten``: ``user_content`` is a
+    follow-up's rewrite of an earlier problem ("graph it" as "graph 3x^2").
     """
+    area = None
     if image_math_extract is None:
+        area = drawn_area(user_content, prior_user_messages, rewritten=rewritten)
         user_content, skip_math = resolve_graph_followup(user_content, prior_user_messages)
         if skip_math:
             return MathReading(user_content, note=NOTHING_TO_GRAPH, answered=True)
@@ -273,7 +282,7 @@ def read_math_request(
     else:
         intent = extract_math_intent(user_content)
     if intent is not None:
-        return MathReading(user_content, intent=intent)
+        return MathReading(user_content, intent=with_area(intent, area))
     if has_image_attachment:
         lines = [
             "Read a maths problem from the attached image only if its notation and measures "
@@ -348,6 +357,7 @@ async def build_math_augmentation(
         image_math_extract=image_math_extract,
         needs_math=needs_math,
         prior_user_messages=prior_user_messages,
+        rewritten=response_intent_text is not None,
         timeout=settings.subject_read_timeout_seconds,
     )
     if reading is None:

@@ -67,6 +67,7 @@ from app.modules.math.schemas.geometry import (
 )
 from app.modules.math.schemas.geometry_request import GeometryRequest
 from app.modules.math.schemas.graph import (
+    GraphArea,
     GraphBlockSpec,
     GraphSampleInput,
     GraphSampleResult,
@@ -90,6 +91,7 @@ __all__ = [
     "FractionWorkSpec",
     "GeometryBlockSpec",
     "GeometryRequest",
+    "GraphArea",
     "GraphBlockSpec",
     "GraphSampleInput",
     "GraphSampleResult",

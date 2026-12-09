@@ -56,6 +56,7 @@ from typing import Any
 import pint
 
 from app.modules.math.schemas.figure import FigureSpec, PointsGraphSpec
+from app.modules.math.schemas.plot import PlotGraphSpec
 from app.modules.physics.schemas.simulation import SimulationBlockSpec
 from app.services.stem.answer_fence import answer_fence_value
 from app.services.stem.workout import REQUIRED_HEADINGS, SOLUTION, as_formula_heading
@@ -557,9 +558,11 @@ def _in_bounds(point: list[float], spec: SimulationBlockSpec, slack: float) -> b
 def _drawn_kind(lang: str, data: dict[str, Any]) -> tuple[str, Problem | None] | None:
     """A figure, a points plot or another maths shape: its kind, and a problem when it fails
     the schema the server writes it to."""
-    schemas: dict[str, type[FigureSpec] | type[PointsGraphSpec]] = {
+    schemas: dict[str, type[FigureSpec] | type[PointsGraphSpec] | type[PlotGraphSpec]] = {
         "figure": FigureSpec,
         "points": PointsGraphSpec,
+        # A checked plot: a shaded area's graph (``block.graph_area``).
+        "plot": PlotGraphSpec,
     }
     schema = schemas.get(str(data.get("type")))
     if lang == "graph" and schema is None:

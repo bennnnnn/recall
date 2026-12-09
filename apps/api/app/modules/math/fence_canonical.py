@@ -81,6 +81,10 @@ def canonical_replacement(
             "trajectory",
         }:
             return json.dumps(fence, separators=(",", ":"))
+        # A graph of an earlier problem with its area shaded (``block.graph_area``): the
+        # model's own curve of it is that graph. Its own line x = 2 is none: dropped below.
+        if fence.get("type") == "plot" and data_type == "function":
+            return json.dumps(fence, separators=(",", ":"))
     for fence in fences:
         if _shape(data) is not None and _shape(fence) == _shape(data):
             return json.dumps(fence, separators=(",", ":"))  # a rectangle the server drew
