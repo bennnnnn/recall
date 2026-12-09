@@ -31,6 +31,10 @@ holds the shape, for the turn whose prompt carried the lesson contract
   retry of the same lesson ("retry"), get their missing card when the reply titles it: a reply without a title answered something else (a question, a
   cheat sheet) and stays as written.
 
+A lesson's one card carries the label the prompt gives it (``LessonCopy.exercise``, "Exercise
+1"): "teach me how to factor quadratics" in a chat whose earlier practice card was "Exercise 1"
+got "### Lesson 1" over an "Exercise 2" card (live chat, 2026-12-08).
+
 The practice heading is never numbered: "### 6. Your turn" after five taught sections read
 as a sixth item of the lesson (the owner's chat, 2026-11-14). Any reply with a lesson title
 gets its practice heading unnumbered, whichever turn wrote it.
@@ -54,9 +58,16 @@ from app.modules.chat.lesson.lesson_blocks import (
 from app.modules.chat.lesson.lesson_calls import QuizCard, lesson_practice
 from app.modules.chat.lesson.lesson_copy import PRACTICE_NAMES, LessonCopy, lesson_copy
 from app.modules.chat.lesson.lesson_layout import prompt_lesson_layout
+from app.modules.chat.quiz_cards import QUIZ_LANG, card_json
 from app.modules.memory.courses import PROGRESS_LINE
 from app.modules.turn_reading.lesson_flow import has_lesson_title, lesson_step, lesson_topic
-from app.services.text.md_fence_scan import iter_fences, without_fences
+from app.services.text.md_fence_scan import (
+    Fence,
+    block_end,
+    iter_fences,
+    map_fence_blocks,
+    without_fences,
+)
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -188,6 +199,26 @@ def unnumbered_practice(text: str) -> str:
     )
 
 
+def labelled_card(text: str, copy: LessonCopy) -> str:
+    """A titled lesson's one card under the practice label (the module docstring)."""
+    if not has_lesson_title(text):
+        return text
+    if sum(1 for fence in iter_fences(text) if fence.closed and fence.lang == QUIZ_LANG) != 1:
+        return text
+
+    def replace(fence: Fence, body: str) -> str:
+        original = text[fence.start : block_end(text, fence)]
+        card, _mended = card_json(body)
+        if card is None or not card.get("question") or card.get("label") == copy.exercise:
+            return original
+        opener = text[fence.start : fence.body_start]
+        closer = text[fence.body_end : block_end(text, fence)]
+        labelled = json.dumps({**card, "label": copy.exercise}, ensure_ascii=False)
+        return f"{opener}{fence.opener.prefix}{labelled}\n{closer}"
+
+    return map_fence_blocks(text, replace, lang=QUIZ_LANG)
+
+
 def _folded(name: str) -> str:
     return " ".join(name.casefold().split())
 
@@ -255,4 +286,5 @@ async def hold_lesson_shape(state: FinalizeState) -> str:
     # practice card under it would quiz nothing.
     if layout in ("walkthrough", "teaching") and asks_back(text):
         return text
-    return await hold_lesson(state, text, copy, by_words=layout == "walkthrough")
+    held = await hold_lesson(state, text, copy, by_words=layout == "walkthrough")
+    return labelled_card(held, copy)

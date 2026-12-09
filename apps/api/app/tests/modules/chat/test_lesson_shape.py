@@ -549,3 +549,43 @@ async def test_a_walkthrough_by_words_with_its_own_card_but_no_lesson_gets_no_ti
     message = "ok bet. what are good first cars that dont break down a lot. like under 6k"
     calls.answer = {**_PRACTICE, "teaches": False}
     assert await hold_lesson_shape(_state(reply, message)) == reply
+
+
+# Live chat, 2026-12-08: "teach me how to factor quadratics" after a practice card labelled
+# "Exercise 1" got "### Lesson 1" over an "Exercise 2" card.
+_FACTORING = (
+    "Here's a head start.\n\n### Lesson 1: Factoring Quadratics\n\n"
+    "Factoring reverses multiplying two brackets.\n\n### Your turn\n\n```quiz\n"
+    '{"label": "Exercise 2", "question": "Which pair factors x² + 7x + 12?", "options": '
+    '["3 and 4", "1 and 12"], "answer": 0, "explanation": "3 × 4 = 12 and 3 + 4 = 7."}\n```\n'
+)
+
+
+@pytest.mark.asyncio
+async def test_a_lessons_card_carries_the_practice_label(calls: _Calls) -> None:
+    out = await hold_lesson_shape(
+        _state(_FACTORING, "teach me how to factor quadratics", contract=TEACH_CONTRACT)
+    )
+    card = _quiz(out)
+    assert card["label"] == "Exercise 1"
+    assert card["question"] == "Which pair factors x² + 7x + 12?"
+    assert out.startswith("Here's a head start.") and calls.asked == []
+
+
+@pytest.mark.asyncio
+async def test_a_spanish_lessons_card_is_labelled_in_spanish(calls: _Calls) -> None:
+    out = await hold_lesson_shape(
+        _state(
+            _FACTORING.replace("Lesson 1", "Lección 1"),
+            "enséñame a factorizar cuadráticas",
+            contract=TEACH_CONTRACT,
+            locale="es",
+        )
+    )
+    assert _quiz(out)["label"] == "Ejercicio 1"
+
+
+@pytest.mark.asyncio
+async def test_a_reply_with_no_lesson_contract_keeps_its_label(calls: _Calls) -> None:
+    out = await hold_lesson_shape(_state(_FACTORING, "ok", contract=None))
+    assert _quiz(out)["label"] == "Exercise 2"
