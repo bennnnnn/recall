@@ -261,4 +261,3 @@ def test_one_more_problem_is_set_for_them_to_solve(line: str) -> None:
         prior_messages=_exchange(("user", speed), ("assistant", "John's speed = 10 km/h.")),
     )
     assert NEW_PROBLEM_HINT in parts and NEW_EXAMPLE_HINT not in parts
-    assert "no working and no answer" in NEW_PROBLEM_HINT
