@@ -37,7 +37,7 @@ _EVERYDAY = frozenset({"Christmas", "Easter", "Midway", "Oral", "Reunion", "Stan
 _TIME_WORDS = re.compile(
     r"\b(?:time|times|clock|o'clock|hour|hours|timezone|date|day|today|tomorrow|tonight|"
     r"yesterday|night|nighttime|morning|afternoon|evening|hora|horas|fecha|día|dia|mañana|"
-    r"noche|heure|heures|jour|demain|nuit|data|amanhã|noite|saat|tarih|gün|yar\u0131n|gece|"
+    r"noche|heure|heures|jour|demain|nuit|amanhã|noite|saat|tarih|gün|yar\u0131n|gece|"
     r"время|времени|час|часов|дата|день|завтра|ночь)\b|समय|बजे|तारीख|दिन|रात|ሰዓት|ቀን|ነገ|ሌሊት",
     re.IGNORECASE,
 )
@@ -150,6 +150,13 @@ def clock_note(message: str | None) -> str:
     clock (review of #2984)."""
     cities = [city for city, _key in named_zones(message)]
     return f"(The app shows the time now in {', '.join(cities)}.)" if cities else ""
+
+
+def with_clock_note(message: str, limit: int) -> str:
+    """``message`` with its ``clock_note`` after it, the two within ``limit`` characters: the
+    read cuts a long message, and the note at its end was cut with it (review of #2984)."""
+    note = clock_note(message)
+    return f"{message[: limit - len(note) - 1]}\n{note}" if note else message
 
 
 def place_clock_lines(now: datetime, message: str | None, clock: Callable[[datetime], str]) -> str:

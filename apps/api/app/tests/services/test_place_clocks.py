@@ -131,3 +131,43 @@ def test_the_read_is_told_only_the_places_the_app_shows() -> None:
     assert clock_note("what time is it in japan") == ""
     assert clock_note("whats the time in NYC right now") == ""
     assert clock_note("best day to visit paris") == ""
+
+
+def test_a_long_message_keeps_its_clock_note_within_the_cut() -> None:
+    from app.services.time.place_clocks import with_clock_note
+
+    long = "what time is it in tokyo rn? here's what my cousin sent: " + "ha " * 600
+    noted = with_clock_note(long, 1200)
+    assert len(noted) <= 1200 and noted.endswith("(The app shows the time now in Tokyo.)")
+    # "data" is no time word: an English data plan asks no clock (review of #2984).
+    assert named_zones("data plans in tokyo") == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("line", "noted"), [("what time is it in tokyo", True), ("what time is it in japan", False)]
+)
+async def test_the_read_is_given_the_clock_note(line: str, noted: bool) -> None:
+    """The wiring: the read's own message ends with the note for a place the app shows."""
+    from unittest.mock import AsyncMock, patch
+
+    from app.models.routing_lanes import ROUTING
+    from app.modules.chat.decision import turn_decision
+    from app.tests.fakes import isolated_settings
+
+    seen: list[str] = []
+
+    def spy(text: str, *args: object, **kwargs: object) -> list[dict[str, str]]:
+        seen.append(text)
+        return []
+
+    every = {ROUTING.decider, ROUTING.live_read, ROUTING.live_read_backup}
+    with (
+        patch.object(turn_decision, "decision_messages", spy),
+        patch.object(turn_decision, "_unsteady_readers", AsyncMock(return_value=every)),
+        patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=False)),
+        patch("app.core.redis.get_redis_client", lambda: object()),
+    ):
+        await turn_decision.read_decision(isolated_settings(), line, earlier=[])
+    note = "(The app shows the time now in Tokyo.)"
+    assert seen and seen[0].endswith(note) is noted
