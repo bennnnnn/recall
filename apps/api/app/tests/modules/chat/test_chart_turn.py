@@ -502,3 +502,8 @@ async def test_a_list_the_maths_reader_declined_is_still_charted() -> None:
         assert start_chart(_settings(), maths) is not None
     physics = _ctx(_RETRY, live_read=_read_says("graph"), unverified_subject="physics")
     assert start_chart(_settings(), physics) is None
+    # Points on a plane the maths reader declined are its figure's, no chart of data (review
+    # of #2992).
+    points = "Plot the points (1, 2), (3, 5) and (4, 7)"
+    unverified_points = _ctx(points, live_read=_read_says("graph"), unverified_subject="math")
+    assert start_chart(_settings(), unverified_points) is None
