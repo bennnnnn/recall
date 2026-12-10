@@ -489,3 +489,16 @@ async def test_asked_and_not_drawn_a_wrong_model_chart_goes() -> None:
         ctx.chart = start_chart(_settings(), ctx)
         text = await attach_chart(_state(ctx, f"Here it is:\n\n{_MODEL_CHART}"))
     assert "1300" not in text
+
+
+@pytest.mark.asyncio
+async def test_a_list_the_maths_reader_declined_is_still_charted() -> None:
+    """The maths reader tried "my chem quiz scores were ..." and declined it (unverified
+    maths): no curve of its own, so the read's chart still starts; an unverified physics
+    turn's graph is a curve and starts none (QA chat, 2026-12-10)."""
+    draw = AsyncMock(return_value=_drawn())
+    with patch.object(chart_turn, "draw_chart", draw):
+        maths = _ctx(_RETRY, live_read=_read_says("graph"), unverified_subject="math")
+        assert start_chart(_settings(), maths) is not None
+    physics = _ctx(_RETRY, live_read=_read_says("graph"), unverified_subject="physics")
+    assert start_chart(_settings(), physics) is None
