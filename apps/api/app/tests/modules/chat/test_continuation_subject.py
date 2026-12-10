@@ -16,6 +16,8 @@ from app.modules.chat.continuation_subject import (
 from app.modules.chat.model_routing.route import route_chat_model
 from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import (
+    NEW_EXAMPLE_HINT,
+    NEW_ONE_HINT,
     NEW_PROBLEM_HINT,
     STATISTICS_PRESENTATION_HINT,
 )
@@ -226,8 +228,9 @@ def test_one_more_asks_for_a_new_problem_after_the_subject_policy() -> None:
             compact=compact,
             prior_messages=repeated,
         )
-        assert NEW_PROBLEM_HINT in parts
-        assert parts.index(NEW_PROBLEM_HINT) > parts.index(PHYSICS_REPLY_POLICY)
+        # An example is shown worked.
+        assert NEW_EXAMPLE_HINT in parts and NEW_PROBLEM_HINT not in parts
+        assert parts.index(NEW_EXAMPLE_HINT) > parts.index(PHYSICS_REPLY_POLICY)
     plain = _style_format_hints(
         query_text="Why?",
         is_day_plan=False,
@@ -244,3 +247,73 @@ def test_one_more_does_not_replay_the_chemistry_problem() -> None:
     ]
     assert chemistry_working_followup_problem("One more", recent) is None
     assert chemistry_working_followup_problem("Another", recent) is None
+
+
+@pytest.mark.parametrize("line", ["next", "one more", "another one", "give me a harder one"])
+def test_one_more_problem_is_set_for_them_to_solve(line: str) -> None:
+    """ "next" after a quiz question got a physics problem made up and worked through (QA
+    chat, 2026-12-09): a new problem is theirs to solve, with no working and no answer, as a
+    yes to the practice offer gets (owner, 2026-12-04)."""
+    speed = "John drove 20 kms in 2 hours. What is his speed"
+    parts = _style_format_hints(
+        query_text=line,
+        is_day_plan=False,
+        minimal_personal_context=False,
+        prior_messages=_exchange(("user", speed), ("assistant", "John's speed = 10 km/h.")),
+    )
+    assert NEW_PROBLEM_HINT in parts and NEW_EXAMPLE_HINT not in parts
+
+
+def test_another_one_after_a_joke_is_a_new_one_told_whole() -> None:
+    """ "another one" after a joke is no problem to solve with its answer held back: a new
+    one of the kind, told whole (review of #2986)."""
+    parts = _style_format_hints(
+        query_text="another one",
+        is_day_plan=False,
+        minimal_personal_context=False,
+        prior_messages=_exchange(
+            ("user", "tell me a joke"),
+            ("assistant", "Why did the scarecrow win an award? He was outstanding in his field."),
+        ),
+    )
+    assert NEW_ONE_HINT in parts
+    assert NEW_PROBLEM_HINT not in parts and NEW_EXAMPLE_HINT not in parts
+
+
+def test_another_one_after_a_worked_example_is_another_worked_example() -> None:
+    """ "show me a worked example of the chain rule", then "another one": the example the
+    line goes on from is shown worked, never set as a bare problem (review of #2986)."""
+    parts = _style_format_hints(
+        query_text="another one",
+        is_day_plan=False,
+        minimal_personal_context=False,
+        prior_messages=_exchange(
+            ("user", "show me a worked example of the chain rule for y = (3x + 1)^2"),
+            ("assistant", "dy/dx = 2(3x + 1)(3) = 18x + 6"),
+        ),
+    )
+    assert NEW_EXAMPLE_HINT in parts and NEW_PROBLEM_HINT not in parts
+
+
+def test_next_in_a_lesson_is_the_next_lesson_not_a_problem() -> None:
+    """In a lesson, "next" is Lesson 2: no hint sets a lone problem (review of #2986)."""
+    parts = _style_format_hints(
+        query_text="next",
+        is_day_plan=False,
+        minimal_personal_context=False,
+        lesson=1,
+        prior_messages=_exchange(("user", "teach me derivatives"), ("assistant", "Lesson 1 ...")),
+    )
+    assert (
+        NEW_PROBLEM_HINT not in parts
+        and NEW_EXAMPLE_HINT not in parts
+        and NEW_ONE_HINT not in parts
+    )
+
+
+def test_one_more_in_statistics_is_a_new_one_told_whole() -> None:
+    """Statistics has no solver and no practice: "one more" there is any other turn's."""
+    from app.modules.chat.continuation_subject import new_one_hint
+
+    assert new_one_hint("one more", [], "statistics") == NEW_ONE_HINT
+    assert new_one_hint("why is that", [], "math") is None
