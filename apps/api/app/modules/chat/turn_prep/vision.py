@@ -9,19 +9,23 @@ it again would move every later turn onto a photo model for nothing.
 An earlier photo is read again only while the conversation is still about it: it
 was sent in the user's previous message (the reply in between was about it), or
 this message names a picture ("the photo", "that screenshot": the image intents'
-nouns plus the words people use for a picture they sent). Otherwise every later turn of a chat that once had a
-photo downloaded it again and ran on the vision model. A storage outage here
-cannot fail the turn: the user's message is already saved, so the turn goes on
-without the photo and the model is told it cannot see it.
+nouns plus the words people use for a picture they sent), or it came a few messages back
+and the turn's read says this line goes on with the chat. Otherwise every later turn of a
+chat that once had a photo downloaded it again and ran on the vision model. A storage
+outage here cannot fail the turn: the user's message is already saved, so the turn goes
+on without the photo and the model is told it cannot see it.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
+from app.core.aio import settled_result
 from app.core.config import Settings
 from app.core.db import SessionLocal
+from app.core.readings import LIVE_READ, kept_for_turn
 from app.gateways.storage_gateway import (
     StorageGateway,
     StorageUnavailableError,
@@ -32,6 +36,7 @@ from app.modules.attachments import content as attachment_content
 from app.modules.attachments import markers as attachment_markers
 from app.modules.attachments import service as attachments_service
 from app.modules.attachments import vision_input
+from app.modules.chat.decision.follow_kinds import GOES_ON
 from app.modules.chat.turn_prep.attachments import AttachmentProcessResult
 from app.modules.images.gen_intent import IMAGE_NOUNS
 
@@ -45,8 +50,10 @@ async def inject_turn_images(
     caption: str,
     settings: Settings,
     user: User,
+    light: bool = False,
 ) -> bool:
     """Put this turn's images, or else the previous turn's, into the last user message.
+    ``light``: small talk, which never waits on the turn's read for an earlier photo.
 
     Returns True when the previous turn's images went back in: the turn must then
     run on the vision model.
@@ -68,7 +75,12 @@ async def inject_turn_images(
     if attachments.has_image_attachment or not settings.attachments_enabled:
         return False
     return await _inject_prior_images(
-        prompt_messages, attachments.gateway, caption=caption, settings=settings, user=user
+        prompt_messages,
+        attachments.gateway,
+        caption=caption,
+        settings=settings,
+        user=user,
+        light=light,
     )
 
 
@@ -97,9 +109,29 @@ def names_a_picture(text: str) -> bool:
     return any(word in _PICTURE_NOUNS for word in words)
 
 
-def _prior_photo_still_in_play(user_turns: list[dict[str, Any]], caption: str) -> bool:
-    """The previous user message carried a photo, or this one names a picture."""
-    return attachment_markers.previous_user_turn_has_image(user_turns) or names_a_picture(caption)
+# How far back a photo stays in play for a line that goes on with the chat: a worksheet's
+# problems are asked one at a time ("ok i tried 6. i got width = 5 cm", two messages after
+# the photo, could not be checked: the photo was gone; QA chat, 2026-12-09).
+_GOES_ON_MESSAGES = 3
+
+
+async def _prior_photo_still_in_play(
+    user_turns: list[dict[str, Any]], caption: str, settings: Settings, *, light: bool
+) -> bool:
+    """The previous user message carried a photo, this one names a picture, or a photo
+    came in the last few messages and the turn's read says this line goes on with them."""
+    if attachment_markers.previous_user_turn_has_image(user_turns) or names_a_picture(caption):
+        return True
+    if light or not attachment_markers.previous_user_turn_has_image(
+        user_turns, within=_GOES_ON_MESSAGES
+    ):
+        return False
+    read = kept_for_turn(LIVE_READ)
+    if not isinstance(read, asyncio.Future):
+        return False
+    # The reply waits on the same read before its call: no turn waits longer than it did.
+    await asyncio.wait([read], timeout=settings.live_read_wait_seconds)
+    return getattr(settled_result(read), "follow", None) in GOES_ON
 
 
 def _sent_in(prompt_messages: list[dict[str, Any]], uid: Any) -> int | None:
@@ -121,10 +153,13 @@ async def _inject_prior_images(
     caption: str,
     settings: Settings,
     user: User,
+    light: bool,
 ) -> bool:
     user_turns = [message for message in prompt_messages if message.get("role") == "user"]
     prior_ids = attachment_markers.prior_image_attachment_ids(user_turns)
-    if not prior_ids or not _prior_photo_still_in_play(user_turns, caption):
+    if not prior_ids or not await _prior_photo_still_in_play(
+        user_turns, caption, settings, light=light
+    ):
         return False
     rehydrate_gateway = gateway or get_storage_gateway(settings)
     async with SessionLocal() as session:
