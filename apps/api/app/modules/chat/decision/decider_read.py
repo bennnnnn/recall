@@ -197,7 +197,8 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "answer": "gives a value or detail the last reply asked for (a number, a name, a "
             "place, how many), a quiz answer, or their own answer to check",
             "react": "a reaction, not a request, to a reply that asked and offered nothing "
-            "(ok, cool, lol, thanks, wow, makes sense)",
+            "(ok, cool, lol, thanks, wow, makes sense) and nothing more; a thanks then a "
+            "new question is none",
         },
     },
     # Rankings and a follow-up read in context ("Top 5 in Ethiopia" read 0.14, 2026-11-11) took
@@ -229,12 +230,11 @@ QUESTIONS: dict[str, dict[str, Any]] = {
     },
 }
 
-# Whether the reply works a result out, and so is laid out as working (Given, Required, the
-# steps, the Answer: ``chat.worked.worked_turn``). A digit alone said yes: "Translate the algebraic
-# expression 7x in different word phrases" got a Given and a Required, with "phrases" set as
-# a symbol (phone, 2026-11-13). Asked in a call of its own, beside the turn's: the Decider
-# weighs a call's questions together, and asked among them it moved the measured ``think``
-# (two thinking questions of the think corpus read as plain, 96% recall to 92%).
+# Whether the reply works a result out, and so is laid out as working (``chat.worked``). A
+# digit alone said yes: "Translate the algebraic expression 7x in different word phrases" got
+# a Given and a Required, "phrases" set as a symbol (phone, 2026-11-13). Asked in a call of
+# its own: the Decider weighs a call's questions together, and asked among them it moved the
+# measured ``think`` (two thinking questions of the think corpus read as plain, 96% to 92%).
 WORK_QUESTION: dict[str, dict[str, Any]] = {
     "work": {
         "type": "noul",

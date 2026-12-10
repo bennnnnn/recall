@@ -1959,5 +1959,95 @@
    ]
   ],
   "note": "review of #2798: a quiz answer writes numbers and must stay an answer, or grading breaks"
+ },
+ {
+  "id": "ack-then-ask-01",
+  "follow": "none",
+  "prompt": "ok thx. btw is it bad to study right before bed or should i do it in the morning",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "Here's a short intro you can tweak to sound like you."
+   ]
+  ]
+ },
+ {
+  "id": "ack-then-ask-02",
+  "follow": "none",
+  "prompt": "thanks! also how many calories are in a banana",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "Here's your intro, short and in your voice."
+   ]
+  ]
+ },
+ {
+  "id": "hold-ack-then-ask-01",
+  "follow": "none",
+  "prompt": "appreciate it! quick q tho, do cats see color",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "Here's your intro."
+   ]
+  ]
+ },
+ {
+  "id": "hold-ack-then-ask-02",
+  "follow": "none",
+  "prompt": "k cool. how do i unclog a drain",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "Done, the outline is above."
+   ]
+  ]
+ },
+ {
+  "id": "hold-ack-then-ask-03",
+  "follow": "none",
+  "prompt": "ty ty. can u recommend a good book about space",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "Here's the intro in your voice."
+   ]
+  ]
+ },
+ {
+  "id": "hold-react-ack-01",
+  "follow": "react",
+  "prompt": "ahh ok makes sense now, thank you!!",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "The hook grabs attention; the thesis states your side."
+   ]
+  ]
  }
 ]
