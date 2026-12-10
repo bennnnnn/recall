@@ -84,6 +84,20 @@ def test_working_note_rounds_a_tie_up_as_a_class_does() -> None:
     )
 
 
+def test_working_note_shows_an_expressions_value_to_its_own_places() -> None:
+    """The ramp turn (QA chat, 2026-12-09): 10 - 9.81 - 3.398288 is -3.208288, written
+    -3.198288. "= -1.60, not \\frac{-3.198288}{2}" named two values that both round to -1.60."""
+    reply = (
+        "**Substitution**\n"
+        "$a = \\frac{10 - 9.81 - 3.398288}{2}$\n"
+        "$a = \\frac{-3.198288}{2}$\n"
+        "$a = -1.599144$\n\n**Answer**\n$a = -1.60$"
+    )
+    note = working_note(reply)
+    assert note is not None
+    assert "-1.604144" in note and "\\frac{-3.198288}{2}" in note
+
+
 def test_working_note_is_none_when_the_working_adds_up() -> None:
     assert working_note("**Answer**\n$3 \\times 5 = 15$") is None
 

@@ -95,6 +95,22 @@ def shown_like(value: float, shown: str) -> str:
     return number + unit
 
 
+# A decimal's places in an expression a step was written as.
+_DECIMALS = re.compile(r"\d\.(\d+)")
+
+
+def precise_like(value: float, shown: str) -> str:
+    """``value`` written like ``shown``; for an expression ("\\frac{-3.198288}{2}"), with as
+    many places as its most precise number, so the two differ where the slip is. A note said
+    "= -1.60, not \\frac{-3.198288}{2}", two values that both round to -1.60 (QA chat,
+    2026-12-09)."""
+    written = shown_like(value, shown)
+    if _SHOWN.fullmatch(plain_arithmetic(shown) or "") is not None:
+        return written
+    places = max((len(digits) for digits in _DECIMALS.findall(shown)), default=0)
+    return f"{value:.{places}f}" if places > 2 else written
+
+
 def _places_for(value: float) -> int:
     """Two decimal places, or three significant figures for a value under 0.01."""
     if value == 0 or abs(value) >= 0.01:
