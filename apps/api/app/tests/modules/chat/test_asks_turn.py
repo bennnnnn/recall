@@ -212,10 +212,26 @@ async def test_a_note_the_prompt_already_carries_is_not_said_twice() -> None:
     read adds no second copy (review of #2989)."""
     block = VerifiedMathBlock(text="h = 4.8", subject="math", canonical_answer="4.8")
     ctx = _ctx(LADDER, instant_reply=None, verified_subject=block, live_read=_read(2))
+    # Inside a larger block, as a subject's own context carries it.
     ctx.prompt_messages = [
-        {"role": "system", "content": PARTIAL_RESULT_NOTE},
+        {"role": "system", "content": f"Verified: h = 4.8 m\n{PARTIAL_RESULT_NOTE}"},
         *ctx.prompt_messages,
     ]
     await write_the_rest(ctx, _settings())
-    said = [m for m in ctx.prompt_messages if m.get("content") == PARTIAL_RESULT_NOTE]
+    said = [m for m in ctx.prompt_messages if PARTIAL_RESULT_NOTE in str(m.get("content"))]
     assert len(said) == 1
+
+
+async def test_a_systems_card_answers_each_unknown() -> None:
+    """ "Find x and y if x + y = 5 and x - y = 1": its card "x = 3, y = 2" answers both
+    (review of #2989)."""
+    block = VerifiedMathBlock(text="x, y", subject="math", canonical_answer="x = 3, y = 2")
+    ctx = _ctx(
+        "Find x and y if x + y = 5 and x - y = 1",
+        instant_reply=None,
+        verified_subject=block,
+        live_read=_read(2),
+    )
+    before = list(ctx.prompt_messages)
+    await write_the_rest(ctx, _settings())
+    assert ctx.prompt_messages == before and ctx.verified_subject is block

@@ -453,7 +453,14 @@ def validate_math_fences(
         # whole model draft—not merely its answer fence—also blocks prose,
         # accessibility text, and copied equations from leaking the result.
         return verified.direct_reply.rstrip()
-    if correct and (left := contradicted_reading(content, verified, answer_body)) is not None:
+    # A partial card is no reading of the whole question to contradict: it lands under its
+    # own part (``_append_missing_canonical_fences``; review of #2989).
+    partial = verified is not None and verified.partial
+    if (
+        correct
+        and not partial
+        and (left := contradicted_reading(content, verified, answer_body)) is not None
+    ):
         return left  # a question in words worked to another value: no check
     answer_body = (reached := _working_form(content, verified, answer_body, correct)) or answer_body
     if answer_only:

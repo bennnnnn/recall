@@ -574,9 +574,11 @@ class MathSubject:
 
         if not isinstance(verified, VerifiedMathBlock) or verified.partial:
             return None
-        # A card of several values ("C ≈ 18.85, A ≈ 28.27", gcd and lcm, x and y) answers each.
+        # A card of several values ("C ≈ 18.85, A ≈ 28.27", gcd and lcm, a system's "x = 3,
+        # y = 2") answers each: its parts, or its named values.
         card = verified.display_answer or verified.canonical_answer or ""
-        answered = max(1, len(verified.question_parts), len(CARD_PARTS.split(card)))
+        values = max(len(CARD_PARTS.split(card)), card.count("="))
+        answered = max(1, len(verified.question_parts), values)
         if asked <= answered:
             return None
         return replace(verified, partial=True), PARTIAL_RESULT_NOTE

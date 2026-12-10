@@ -80,11 +80,14 @@ def test_a_partial_card_lands_under_its_own_part() -> None:
         "**Answer (a)**\n\n$h \\approx 4.80\\ \\mathrm{m}$\n\n"
         "**Answer (b)**\n\n$\\theta \\approx 73.7^\\circ$"
     )
+    # Read from the question's words, as the ladder's card is: no contradiction check first.
     verified = replace(
-        VerifiedMathBlock(text="h = 4.8", subject="math", canonical_answer="4.8"), partial=True
+        VerifiedMathBlock(text="h = 4.8", subject="math", canonical_answer="4.8"),
+        partial=True,
+        read_from_words=True,
     )
     result = validate_math_fences(reply, verified=verified)
-    assert result.count("```answer") <= 1
+    assert result.count("```answer") == 1
     assert "73.7" in result
     tail = result.split("**Answer (b)**", 1)[1]
     assert "```answer" not in tail

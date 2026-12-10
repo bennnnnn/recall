@@ -85,6 +85,6 @@ async def write_the_rest(ctx: StreamContext, settings: Settings) -> None:
     block, rule = partial
     ctx.instant_reply = None
     ctx.verified_subject = block
-    if all(message.get("content") != rule for message in ctx.prompt_messages):
+    if all(rule not in str(message.get("content") or "") for message in ctx.prompt_messages):
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, rule)
     note_prompt_rule(f"{verified.subject}.partial_by_read")
