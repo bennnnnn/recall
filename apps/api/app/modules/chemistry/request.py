@@ -31,6 +31,7 @@ from app.modules.chemistry.compound_words import (
 )
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.extractors.described import reaction_question
+from app.modules.chemistry.extractors.equations import BALANCE_ASK
 from app.modules.chemistry.extractors.parsing import leftover_of_reactant
 from app.modules.chemistry.extractors.shapes import shape_question
 from app.modules.chemistry.formula import LEADING_GROUP
@@ -253,7 +254,6 @@ def names_compound(text: str) -> bool:
     )
 
 
-_BALANCE_CUE = re.compile(r"\b(?:bal+[ae]nce[ds]?|coefficient)\b", re.IGNORECASE)
 _EQUATION_WORDS = re.compile(
     r"\b(?:moles?|grams?|limiting|yield)\b|(?<![A-Za-z0-9])(?:Kc|Qc)(?![A-Za-z])",
     re.IGNORECASE,
@@ -352,7 +352,7 @@ def is_chemistry_question(content: str) -> bool:
         return True
     if _salt_named(cleaned):
         return True
-    if _has_equation(cleaned) and (_BALANCE_CUE.search(cleaned) or _EQUATION_WORDS.search(cleaned)):
+    if _has_equation(cleaned) and (BALANCE_ASK.search(cleaned) or _EQUATION_WORDS.search(cleaned)):
         return True
     # What is left of a weighed reactant ("how much H2 is left over", "what mass of N2
     # remains"), never a graph's edges that remain or a nuclide left after its half-lives.

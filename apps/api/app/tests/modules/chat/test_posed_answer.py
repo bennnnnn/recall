@@ -165,3 +165,17 @@ async def test_no_key_for_more_than_the_maths_asks(question: str) -> None:
     await note_the_posed_key(ctx, _settings(), _read("answer"), ctx.recent_messages)
     notes = [m["content"] for m in ctx.prompt_messages if "Worked out by the app" in m["content"]]
     assert all("x = 2 or x = 3" not in note and "x = -3" not in note for note in notes)
+
+
+async def test_an_answer_to_a_lessons_balance_is_graded_against_the_servers_balance() -> None:
+    # Live chat (2026-12-09): a lesson ended "Try Fe + O2 -> Fe2O3 and tell me your
+    # coefficients"; "4 3 2?", right, was answered "No, nothing's written in your working
+    # yet". "Coefficients" asked no balance: the singular alone was read.
+    reply = (
+        "### Your Turn\n\nTry $\\mathrm{Fe + O_2 \\rightarrow Fe_2O_3}$ and tell me your "
+        "coefficients — I'll check them."
+    )
+    ctx = _ctx(reply, "4 3 2?")
+    await note_the_posed_key(ctx, _settings(), _read("answer", "chemistry"), ctx.recent_messages)
+    [note] = [m["content"] for m in ctx.prompt_messages if "Worked out by the app" in m["content"]]
+    assert "4 Fe + 3 O2 -> 2 Fe2O3" in note

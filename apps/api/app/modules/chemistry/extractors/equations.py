@@ -19,11 +19,13 @@ from app.modules.chemistry.species import counts_in_mass_action, parse_reaction
 
 _ACIDIC = re.compile(r"\b(?:acidic|in acid|an?\s+acid)\b", re.IGNORECASE)
 _BASIC = re.compile(r"\b(?:basic|alkaline|in base|an?\s+base)\b", re.IGNORECASE)
-# A misspelt "balance" ("balence", "ballance") is still the request.
-_BALANCE_WORD = r"bal+[ae]nce[ds]?"
-_BALANCE_REQUEST = re.compile(
-    rf"\b(?:{_BALANCE_WORD}|coefficients?|half[- ]reactions?)\b", re.IGNORECASE
-)
+# An ask to balance an equation: "balance" (misspelt "balence", "ballance" still) or its
+# coefficients. "Tell me your coefficients" asks it as "balance it" does: the gate and the
+# reader below took the singular alone, and a lesson's "Try Fe + O2 -> Fe2O3 and tell me your
+# coefficients" got no key, so a right "4 3 2?" was answered "No" (live chat, 2026-12-09).
+_BALANCE_WORD = r"bal+[ae]nce[ds]?|coefficients?"
+BALANCE_ASK = re.compile(rf"\b(?:{_BALANCE_WORD})\b", re.IGNORECASE)
+_BALANCE_REQUEST = re.compile(rf"\b(?:{_BALANCE_WORD}|half[- ]reactions?)\b", re.IGNORECASE)
 
 
 def extract_equations(text: str) -> ChemistryIntent | None:
@@ -38,7 +40,7 @@ def extract_equations(text: str) -> ChemistryIntent | None:
     half = _half_reaction(text, equation)
     if half is not None:
         return half
-    if re.search(rf"\b(?:{_BALANCE_WORD}|coefficient)\b", text, re.IGNORECASE):
+    if BALANCE_ASK.search(text):
         return ChemistryIntent(kind="equations", chemistry_op="balance", equation=equation)
     if re.search(r"\b(?:Kc|equilibrium constant|reaction quotient|Qc)\b", text, re.IGNORECASE):
         concentrations = {
