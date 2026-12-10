@@ -24,6 +24,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from app.modules.math.tools.block.measures import CARD_PARTS
 from app.services.stem.answer_check import Verdict, answer_of_another_kind, stated_verdict
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
@@ -84,7 +85,6 @@ def contradicted_reading(
     return land_answer_card(text.strip(), None)
 
 
-_CARD_PARTS = re.compile(r",\s*\\quad\s*")
 _PART_VALUE = re.compile(r"\s*(?:=|\\approx)\s*")
 _ARGUMENTS = re.compile(r"\([^()]*\)$")
 _PART_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
@@ -100,7 +100,7 @@ def _per_part_verdict(worked: str, answer_body: str) -> Verdict | None:
     "conflict" when one differs, "same" when each agrees, None when the card is one value
     or a part is not named in the Answer. A whole card held to the reply's last value
     demoted a complete correct gcd-and-lcm reply (2026-11-13 audit, MATH-04)."""
-    parts = _CARD_PARTS.split(answer_fence_value(answer_body))
+    parts = CARD_PARTS.split(answer_fence_value(answer_body))
     if len(parts) < 2:
         return None
     verdicts: list[Verdict | None] = []

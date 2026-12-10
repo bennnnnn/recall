@@ -45,6 +45,7 @@ from app.modules.math.tools.direct_counting import verified_counting_fence
 from app.modules.math.unverified_note import (
     tidy_and_drop_unverified_math_note as tidy_and_drop_unverified_math_note,
 )
+from app.services.part.part_cards import land_one_part_card
 from app.services.stem.answer_check import correction_line, stated_verdict
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
@@ -294,7 +295,14 @@ def _append_missing_canonical_fences(
         return content
     extras: list[str] = []
     correction: str | None = None
-    if answer_body and correct and stated_verdict(content, answer_body) == "conflict":
+    if answer_body and verified.partial:
+        # The card answers one part of several: under the reply's one Answer it would claim
+        # the whole question, and a correction would contradict another part's value (the
+        # ladder's angle after its checked height; review of #2989). It lands under its own
+        # part, or not at all, as physics' does.
+        content = land_one_part_card(content, answer_body) or content
+        answer_body = None
+    elif answer_body and correct and stated_verdict(content, answer_body) == "conflict":
         correction = correction_line(answer_body)
 
     specs = collect_canonical_specs(verified)
@@ -414,6 +422,16 @@ def _working_form(
     return in_working_form(content, answer_body, antiderivative=verified.antiderivative)
 
 
+def _contradicted(
+    content: str, verified: VerifiedMathBlock | None, answer_body: str | None
+) -> str | None:
+    """``contradicted_reading``, for a card that answers the whole question: a partial card is
+    no reading of it to contradict, and lands under its own part (review of #2989)."""
+    if verified is not None and verified.partial:
+        return None
+    return contradicted_reading(content, verified, answer_body)
+
+
 def validate_math_fences(
     content: str, *, verified: VerifiedMathBlock | None = None, correct: bool = True
 ) -> str:
@@ -445,7 +463,7 @@ def validate_math_fences(
         # whole model draft—not merely its answer fence—also blocks prose,
         # accessibility text, and copied equations from leaking the result.
         return verified.direct_reply.rstrip()
-    if correct and (left := contradicted_reading(content, verified, answer_body)) is not None:
+    if correct and (left := _contradicted(content, verified, answer_body)) is not None:
         return left  # a question in words worked to another value: no check
     answer_body = (reached := _working_form(content, verified, answer_body, correct)) or answer_body
     if answer_only:

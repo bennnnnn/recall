@@ -375,7 +375,9 @@ flowchart LR
    the turn's read counts the separate results a message asks for (`decision/decider_read.ASKS_QUESTION`,
    measured by `tests/behavior/asks_count_eval.py`): when it counts more than the verified
    block answers, the instant reply gives way, the block is marked partial and the model
-   writes the rest around the same card (`chat/asks_turn.py`, the adapter's `answers_part`).
+   writes the rest around the same card (`chat/asks_turn.py`, the adapter's `answers_part`);
+   a reply the model streams around the card is told the same, in every subject (the ladder's
+   height and angle, QA chat 2026-12-09), and the card lands under its own part.
    Only a message whose asking sentences join more than one thing waits for the read, at
    most `live_read_wait_seconds`; a late read keeps the instant reply. A SUVAT question in parts
    ("find (a) its final speed and (b) the distance") is answered whole.

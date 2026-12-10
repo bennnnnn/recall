@@ -57,7 +57,8 @@ _CARD_NAME = {
     "gcd": r"\gcd",
     "lcm": r"\operatorname{lcm}",
 }
-_CARD_PARTS = re.compile(r",\s*\\quad\s*")
+# The values of a card of several, joined as the card writes them: "C ≈ 18.85, \\quad A ≈ 28.27".
+CARD_PARTS = re.compile(r",\s*\\quad\s*")
 # Where a card part's name ends: its first "=", "≈" or "\\approx".
 _PART_SEPARATOR = re.compile(r"=|\\approx|\u2248")
 _ARGUMENTS = re.compile(r"\([^()]*\)$")
@@ -66,7 +67,7 @@ _ARGUMENTS = re.compile(r"\([^()]*\)$")
 def _names_every(card: str, asked: Sequence[str]) -> bool:
     """``card`` holds one named value for each quantity asked: "A = 15 m², P = 16 m"."""
     heads = set()
-    for part in _CARD_PARTS.split(card):
+    for part in CARD_PARTS.split(card):
         head = _part_head(part)
         if head is not None:
             heads.add(_ARGUMENTS.sub("", head).strip())

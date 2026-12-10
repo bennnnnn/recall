@@ -19,8 +19,8 @@ from app.core.config import Settings
 from app.modules.physics.fence import validate_physics_fences
 from app.modules.physics.parts import asks_count
 from app.modules.physics.prompt import build_physics_augmentation, solve_physics_request
-from app.modules.physics.reply_policy import PHYSICS_PARTIAL_POLICY
 from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
+from app.services.stem.question_parts import PARTIAL_RESULT_NOTE
 
 _SETTINGS = Settings(math_tools_enabled=True)
 _KICK = "A ball is kicked at 20 m/s at 30 degrees. How far does it land and why does air resistance matter?"
@@ -78,11 +78,11 @@ def test_a_result_that_answers_every_ask_is_whole(question: str) -> None:
 async def test_the_model_is_told_to_answer_the_rest() -> None:
     prompt, block, _, _ = await build_physics_augmentation(_KICK, _SETTINGS)
     assert block is not None and block.partial
-    assert prompt is not None and PHYSICS_PARTIAL_POLICY in prompt
+    assert prompt is not None and PARTIAL_RESULT_NOTE in prompt
     whole, _, _, _ = await build_physics_augmentation(
         "Whats the current through a 12 ohm resistor on a 9V battery", _SETTINGS
     )
-    assert whole is not None and PHYSICS_PARTIAL_POLICY not in whole
+    assert whole is not None and PARTIAL_RESULT_NOTE not in whole
 
 
 def test_a_partial_card_never_replaces_the_replys_one_answer() -> None:

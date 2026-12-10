@@ -68,3 +68,27 @@ def test_different_grouping_or_partial_expression_keeps_canonical_answer(
     verified = VerifiedMathBlock(text="unused", canonical_answer=answer)
     result = validate_math_fences(prose, verified=verified)
     assert f"```answer\nverified: true\n{answer}\n```" in result
+
+
+def test_a_partial_card_lands_under_its_own_part() -> None:
+    """The ladder (review of #2989): the checked height answers part (a); the reply works the
+    angle as part (b). The card lands under (a), never as a closing Answer that claims the
+    whole question, and no correction contradicts the angle."""
+    from dataclasses import replace
+
+    reply = (
+        "**Answer (a)**\n\n$h \\approx 4.80\\ \\mathrm{m}$\n\n"
+        "**Answer (b)**\n\n$\\theta \\approx 73.7^\\circ$"
+    )
+    # Read from the question's words, as the ladder's card is: no contradiction check first.
+    verified = replace(
+        VerifiedMathBlock(text="h = 4.8", subject="math", canonical_answer="4.8"),
+        partial=True,
+        read_from_words=True,
+    )
+    result = validate_math_fences(reply, verified=verified)
+    assert result.count("```answer") == 1
+    assert "73.7" in result
+    tail = result.split("**Answer (b)**", 1)[1]
+    assert "```answer" not in tail
+    assert "verified answer" not in result.lower()

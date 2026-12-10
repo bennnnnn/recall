@@ -13,10 +13,11 @@ from app.modules.physics.chain_solve import solve_chain
 from app.modules.physics.extract import extract_physics_intent, needs_physics
 from app.modules.physics.parts import answers_part_of, asks_count
 from app.modules.physics.place_parts import solve_at_places
-from app.modules.physics.reply_policy import PHYSICS_PARTIAL_POLICY, PHYSICS_REPLY_POLICY
+from app.modules.physics.reply_policy import PHYSICS_REPLY_POLICY
 from app.modules.physics.split_parts import solve_in_parts
 from app.services.solving import VerifiedPhysicsBlock, wrap_verified_physics
 from app.services.stem.latex_markup import without_markup
+from app.services.stem.question_parts import PARTIAL_RESULT_NOTE
 from app.services.stem.workout import PHYSICS_WORKOUT_PARTS_PROMPT, SELF_CHECK_PROMPT_RULE
 
 logger = logging.getLogger(__name__)
@@ -323,7 +324,7 @@ async def build_physics_augmentation(
     if block is None:
         return unverified_physics_note(), None, True, False
     policy = (
-        f"{PHYSICS_REPLY_POLICY}\n\n{PHYSICS_PARTIAL_POLICY}"
+        f"{PHYSICS_REPLY_POLICY}\n\n{PARTIAL_RESULT_NOTE}"
         if block.partial
         else PHYSICS_REPLY_POLICY
     )

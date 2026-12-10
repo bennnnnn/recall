@@ -24,12 +24,12 @@ from app.modules.physics.direct import maybe_direct_physics_reply
 from app.modules.physics.extract import extract_physics_intent
 from app.modules.physics.peak_conflict import stated_peak_conflict
 from app.modules.physics.prompt import solve_or_say_why, solve_physics_request
-from app.modules.physics.reply_policy import PHYSICS_PARTIAL_POLICY
 from app.modules.physics.stated_peak import without_redundant_peaks, without_stated_peaks
 from app.modules.physics.subject import PHYSICS_SUBJECT
 from app.modules.physics.working_steps import carried_to_answer
 from app.services.law_binding.reduction import reduce_substitution
 from app.services.solving import VerifiedPhysicsBlock
+from app.services.stem.question_parts import PARTIAL_RESULT_NOTE
 from app.services.stem.rounding_rule import RULE
 
 _SETTINGS = Settings(_env_file=None, math_tools_enabled=True)  # type: ignore[call-arg]
@@ -239,7 +239,7 @@ def test_a_result_answering_fewer_asks_than_read_is_partial(question: str, asked
     assert found is not None
     partial, rule = found
     assert isinstance(partial, VerifiedPhysicsBlock) and partial.partial
-    assert rule == PHYSICS_PARTIAL_POLICY
+    assert rule == PARTIAL_RESULT_NOTE
 
 
 def test_a_result_answering_every_ask_is_whole() -> None:
