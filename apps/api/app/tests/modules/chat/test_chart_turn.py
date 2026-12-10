@@ -358,3 +358,29 @@ def test_a_bold_or_italic_caption_goes_too(caption: str) -> None:
     """Local review of #2762: the bullet rule read "**" and "*" as list marks."""
     out = chart_turn.placed_charts(f"{caption}\n\n{_WRONG_PIE}", None, _WEEK)
     assert out.strip() == ""
+
+
+def test_a_numbered_chart_has_no_axis_title() -> None:
+    """The points are the server's count, not a word of the user's: "quiz" is written in the
+    message, yet the axis over 1..5 is untitled (review of #2979)."""
+    import json
+
+    from app.modules.charts.read import chart_from_request
+    from app.modules.charts.request import ChartRequest
+
+    text = "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart"
+    request = ChartRequest.model_validate(
+        {
+            "kind": "line",
+            "points": [
+                {"label": f"quiz {n}", "value": v} for n, v in enumerate(["72", "78", "85"], 1)
+            ]
+            + [{"label": "quiz 4", "value": "81"}, {"label": "quiz 5", "value": "90"}],
+            "label_name": "quiz",
+            "value_name": "score",
+        }
+    )
+    fence = chart_from_request(request, text)
+    assert fence is not None
+    spec = json.loads(fence.split("\n")[1])
+    assert spec["encoding"]["x"]["title"] is None

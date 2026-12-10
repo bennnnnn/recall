@@ -7,7 +7,12 @@ number after its label) or all "10 in Jan, 12 in Feb" (the number before it), ne
 never one number twice. A histogram's values are the whole run of numbers the user listed,
 in order, none left out and none added. Anything else draws nothing.
 
-One sum is the server's own: a bar or pie category the user gives the rest of a total to
+One numbering is the server's own: a line or bars over a list the user wrote with no names
+("my quiz scores were 72, 78, 85, 81 and 90") is drawn with its points numbered 1 to n in the
+order written, when the read counted the list too and its values are the whole list
+(``numbered_points``); never a pie, never over names or x values the user wrote.
+
+One sum is the server's own too: a bar or pie category the user gives the rest of a total to
 ("i make about 640 a month … food 160, phone 45, going out 120, spotify 6, rest goes to the
 car fund") is the total they wrote, less every other category. The read marks the category
 ``REST`` and copies the total, and never works it out. Drawn as nothing, the reply still said
@@ -220,6 +225,69 @@ def _neighbour(
     found = numbers[index]
     blocked = bisect.bisect_left(edges, found.end)
     return None if blocked < len(edges) and edges[blocked] < start else found
+
+
+# A line or bars over a list with no names, the shortest that is a series.
+_NUMBERED_MIN = 3
+# A list of words the user wrote: names joined by commas, "and" or "&" ("Monday, Wednesday
+# and Tuesday", "food, rent and fun"); each name a word or two.
+_NAME = r"[^\W\d_][\w'-]*(?: [^\W\d_][\w'-]*)?"
+_WORD_LIST = re.compile(rf"{_NAME}(?:, ?{_NAME})*(?:,? (?:and|&) {_NAME})|{_NAME}(?:, ?{_NAME})+")
+_LIST_JOIN = re.compile(r",? (?:and|&) |, ?")
+
+
+def _items(found: str) -> list[str]:
+    """The names of a word list, its joins taken out."""
+    return [item for item in _LIST_JOIN.split(found) if item]
+
+
+# A label that counts: an optional name, then its place ("quiz 3", "3").
+_COUNTED = re.compile(r"(?P<stem>[^\d]*?)\s*(?P<place>\d+)")
+
+
+def _counted(labels: list[str]) -> bool:
+    """The labels count the list from 1, under one name or none ("quiz 1".."quiz 5")."""
+    found = [_COUNTED.fullmatch(label) for label in labels]
+    if any(match is None for match in found):
+        return False
+    stems = {match.group("stem").strip().lower() for match in found if match is not None}
+    places = [int(match.group("place")) for match in found if match is not None]
+    return len(stems) == 1 and places == list(range(1, len(labels) + 1))
+
+
+def numbered_points(request: ChartRequest, text: str) -> list[tuple[str, float]] | None:
+    """A line or bars over a list the user wrote with no names ("my quiz scores were 72, 78,
+    85, 81 and 90"): the points numbered 1 to n in the order written, when the reading's
+    values are that whole list. The read named them ("quiz 1"), words the user never wrote,
+    so nothing was drawn under "can u make a chart so i can see if im improving" (QA chat,
+    2026-12-09); the order is the user's, and the server numbers it. Never a pie: a slice
+    is a share of something named; never over the user's own names or a second list."""
+    values = [number_value(point.value) for point in request.points]
+    if request.kind not in {"bar", "line"} or len(values) < _NUMBERED_MIN:
+        return None
+    if any(value is None for value in values):
+        return None
+    # The read numbered them too ("quiz 1".."quiz 5", "1".."5"): names it made up ("Food
+    # exp") or numbers the user wrote for the points ("at t = 0, 2, 4, 6 s") are not a
+    # count of the list, and the user's own are theirs to pair (review of the fix).
+    labels = [_SPACES.sub(" ", point.label).strip() for point in request.points]
+    if not _counted(labels) or any(_occurrences(text, label) for label in labels):
+        return None
+    # Names the user wrote as a list of their own ("on Monday, Wednesday and Tuesday") are the
+    # points' too, in their order: never numbered over (review of #2979).
+    if any(len(_items(found.group())) == len(labels) for found in _WORD_LIST.finditer(text)):
+        return None
+    numbers = _numbers(text)
+    lists = [run for run in _runs(text, numbers) if len(run) > 1]
+    matched = [run for run in lists if [n.value for n in run] == values]
+    if len(matched) != 1 or len(lists) > 1:
+        return None
+    # No other number: "72, 78, 85, 81 & 90" read without the 90, or "500, 800, 1200, then 2000
+    # by june" without the 2000, is not the whole list, and nothing pins a list with no names
+    # to its end as a name does, so a year-like number is no exception (review of #2979).
+    if len(numbers) != len(matched[0]):
+        return None
+    return [(str(at), n.value) for at, n in enumerate(matched[0], start=1)]
 
 
 def grounded_values(request: ChartRequest, text: str) -> list[float] | None:

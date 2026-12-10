@@ -13,7 +13,12 @@ import logging
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.modules.charts.build import chart_fence
-from app.modules.charts.grounding import grounded_points, grounded_title, grounded_values
+from app.modules.charts.grounding import (
+    grounded_points,
+    grounded_title,
+    grounded_values,
+    numbered_points,
+)
 from app.modules.charts.request import ChartRequest
 
 logger = logging.getLogger(__name__)
@@ -104,6 +109,9 @@ def chart_from_request(request: ChartRequest, data: str) -> str | None:
     if request.kind not in {"bar", "pie", "line"}:
         return None
     pairs = grounded_points(request, data)
+    if pairs is None:
+        # Numbered by the server: no word of the user's names its points' axis.
+        pairs, label_title = numbered_points(request, data), None
     if pairs is not None and request.kind == "pie":
         pairs = _pie_slices(pairs)
     if not pairs:
