@@ -428,3 +428,33 @@ async def test_a_read_that_asks_no_graph_draws_nothing_and_leaves_the_reply() ->
         is None
     )
     assert start_chart(_settings(), _ctx(_RETRY)) is None
+
+
+@pytest.mark.asyncio
+async def test_the_read_never_charts_what_the_word_rules_leave_out() -> None:
+    """Code that draws a chart, and a turn a subject solved (its own graph), get no data
+    chart from the read either (review of #2991)."""
+    from app.services.solving import VerifiedMathBlock
+
+    graph = _read_says("graph")
+    code = "Write python code that draws a bar chart of rent 1200, food 400, transport 150"
+    assert start_chart(_settings(), _ctx(code, live_read=graph)) is None
+    solved = VerifiedMathBlock(text="points", subject="math")
+    points = "Plot the points (1, 2), (3, 5) and (4, 7) and the rest 9, 10, 11"
+    assert start_chart(_settings(), _ctx(points, live_read=graph, verified_subject=solved)) is None
+
+
+@pytest.mark.asyncio
+async def test_a_read_later_than_the_replys_wait_still_draws() -> None:
+    """A read that says graph after the reply's own wait: the chart still draws (review of
+    #2991: giving up at 1.2 s left "I couldn't draw this graph")."""
+    from types import SimpleNamespace
+
+    loop = asyncio.get_running_loop()
+    late: asyncio.Future[Any] = loop.create_future()
+    loop.call_later(0.3, late.set_result, SimpleNamespace(picture="graph"))
+    draw = AsyncMock(return_value=_drawn())
+    with patch.object(chart_turn, "draw_chart", draw):
+        task = start_chart(_settings(live_read_wait_seconds=0.05), _ctx(_RETRY, live_read=late))
+        assert task is not None
+        assert await task == _drawn()

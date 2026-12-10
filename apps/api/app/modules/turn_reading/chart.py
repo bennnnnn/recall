@@ -267,19 +267,24 @@ def is_chart_question(text: str) -> bool:
     return _asks_for_a_chart(text.strip())
 
 
+def chart_ruled_out(text: str) -> bool:
+    """A message that asks no chart of its numbers whatever words ask for one: a chart
+    defined or refused, a diagram kind ("an org chart", "a Gantt chart": Mermaid), or code
+    that draws one (a code answer). Every path to a data chart asks this first."""
+    cleaned = text.strip()
+    return (
+        _is_chart_definition(cleaned)
+        or _chart_request_negated(cleaned)
+        or names_diagram_kind(cleaned)
+        or _CODE_ASK.search(cleaned) is not None
+    )
+
+
 @kept_per_turn
 def _asks_for_a_chart(cleaned: str) -> bool:
     """``is_chart_question`` of stripped text, kept for the turn: asked six times a turn
     (PERF-02)."""
-    if not cleaned:
-        return False
-    if _is_chart_definition(cleaned) or _chart_request_negated(cleaned):
-        return False
-    # "An org chart" or "a Gantt chart" is a Mermaid diagram, not numbers.
-    if names_diagram_kind(cleaned):
-        return False
-    # Code that draws a chart is a code answer.
-    if _CODE_ASK.search(cleaned):
+    if not cleaned or chart_ruled_out(cleaned):
         return False
     if _CHART_TURN.search(cleaned):
         return True

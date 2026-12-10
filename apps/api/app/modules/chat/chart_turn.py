@@ -2,7 +2,9 @@
 
 The model wrote these charts as Vega specs with numbers nobody checked (owner decision,
 2026-11-13). When the message asks for a bar, pie, line or histogram chart of numbers the
-user wrote (``turn_reading.chart.own_data_chart``), the server reads the data while the reply
+user wrote (``turn_reading.chart.own_data_chart``, or, for a line holding the user's numbers
+in words those miss, the turn's read saying graph: ``start_chart``), the server reads the
+data while the reply
 streams and draws it only when every label and value is the user's (``modules/charts``).
 Finalize waits for it at most ``chart_wait_seconds`` and puts it where the model's own chart
 of those shapes was, or under the reply. With no chart of its own in time, the model's chart
@@ -28,7 +30,7 @@ from app.modules.charts.read import MAX_DATA_CHARS, chart_from_request, draw_cha
 from app.modules.chat.chart_bodies import parse_chart_body
 from app.modules.chat.continuation_subject import exchange_pairs
 from app.modules.chat.finalize.finalize_subjects import fallback_text
-from app.modules.turn_reading.chart import chart_of_public_facts, holds_data
+from app.modules.turn_reading.chart import chart_of_public_facts, chart_ruled_out, holds_data
 from app.modules.turn_reading.chart_data import named_chart_kind, own_data_chart
 from app.services.prompt_safety import text_before_attachment_markers
 from app.services.text.md_fence_scan import iter_fences, line_fences
@@ -73,7 +75,8 @@ def start_chart(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | No
     if turn is not None:
         data, named = turn
         return asyncio.create_task(draw_chart(line, data, settings, named=named))
-    unworded = _data_the_read_may_chart(line)
+    # A turn a subject solved draws its own graph (points of a curve, a v-t graph).
+    unworded = None if ctx.verified_subject is not None else _data_the_read_may_chart(line)
     if unworded is None or ctx.live_read is None:
         return None
     task = asyncio.create_task(_drawn_if_the_read_asks(line, unworded, ctx.live_read, settings))
@@ -91,15 +94,17 @@ def _data_the_read_may_chart(line: str) -> str | None:
     data = " ".join(text_before_attachment_markers(line).split())
     if not data or len(data) > MAX_DATA_CHARS or not holds_data(data):
         return None
-    return None if chart_of_public_facts(data) else data
+    return None if chart_ruled_out(data) or chart_of_public_facts(data) else data
 
 
 async def _drawn_if_the_read_asks(
     line: str, data: str, read: asyncio.Future[Any], settings: Settings
 ) -> str | None:
     """The chart, once the turn's read says the message asks for a graph; None otherwise.
-    Waited for no longer than the reply waits for the read."""
-    await asyncio.wait([read], timeout=settings.live_read_wait_seconds)
+    The read is waited for as long as it runs (its own timeout bounds it, and finalize waits
+    for the chart no longer than ``chart_wait_seconds``): a read that answered after the
+    reply's own wait left "I couldn't draw this graph" (review of #2991)."""
+    await asyncio.wait([read])
     decided = settled_result(read)
     named = named_chart_kind(line)
     if decided is None or getattr(decided, "picture", None) != "graph" or named == "other":
