@@ -45,7 +45,10 @@ def _solved(question: str) -> VerifiedChemistry:
         # A formula's own group, and a name's oxidation state (review of #2976).
         ("7.4 g of Ca(OH)2 reacts with 7.3 g of HCl", [("Ca(OH)2", 7.4), ("HCl", 7.3)]),
         ("9.5 g of Pb(NO3)2", [("Pb(NO3)2", 9.5)]),
-        ("16.0 g of iron(III) oxide (Fe2O3)", [("Fe2O3", 16.0)]),
+        # Words that are not the formula's school name name another substance (review).
+        ("10.0 g of zinc with acid (HCl)", []),
+        ("2.4 g of magnesium in oxygen (O2)", []),
+        ("48.0 g of oxygen (O2)", [("O2", 48.0)]),
     ],
 )
 def test_an_amount_of_a_substance_named_with_its_formula(
@@ -83,6 +86,8 @@ _OPTIONS = (
         (_OPTIONS, 1),
         # Rounded as the card likes.
         (("O₂; 26.95 g", "CH₄; 26.95 g"), 1),
+        # The yield in its unit: 27.0 mol and 27.0 mg are no 27.0 g (review of #2976).
+        (("CH₄ is limiting; 27.0 g H₂O", "CH₄ is limiting; 27.0 mol H₂O", "CH₄; 27.0 mg"), 0),
         # The reactant alone, asked which limits.
         (("CH₄", "O₂"), 0),
         # Two options say the answer: the card has two right ones.

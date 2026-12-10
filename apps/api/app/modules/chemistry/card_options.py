@@ -95,9 +95,13 @@ def _coefficients_holding(
 # The operations whose answer names the limiting reagent and its yield.
 _LIMITING = frozenset({"limiting_mass", "limiting_solution"})
 # "Limiting reagent = CH4; 27.0 g H2O". A tie names two ("H2 and Cl2") and is never read.
-_LIMITING_ANSWER = re.compile(r"^Limiting reagent = (?P<limiting>[^\s;]+); (?P<value>[\d.]+)\s")
+_LIMITING_ANSWER = re.compile(
+    r"^Limiting reagent = (?P<limiting>[^\s;]+); (?P<value>[\d.]+) (?P<unit>[A-Za-z]+)\b"
+)
 # A number of its own, not a formula's count: the 27.0 of "27.0 g H2O", never its 2.
 _NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])")
+# A word for the grams of a yield: "27.0 g", "27.0 grams".
+_UNIT_WORDS = {"g": r"g(?:rams?)?", "mol": r"mol(?:es?)?"}
 # How near an option's yield is to the solve's: the card rounds it as it likes.
 _YIELD_TOLERANCE = 0.005
 
@@ -113,22 +117,28 @@ def _limiting_holding(
     if found is None or len(reactants) < 2 or len(options) < 2:
         return None
     limiting, value = found.group("limiting"), float(found.group("value"))
+    unit = _UNIT_WORDS.get(found.group("unit"), re.escape(found.group("unit")))
     holding = [
         index
         for index, option in enumerate(options)
-        if _says_limiting(read_chemistry_text(option), limiting, reactants, value)
+        if _says_limiting(read_chemistry_text(option), limiting, reactants, (value, unit))
     ]
     if len(holding) > 1:
         return SEVERAL_HOLD
     return holding[0] if holding else None
 
 
-def _says_limiting(option: str, limiting: str, reactants: Sequence[str], value: float) -> bool:
+def _says_limiting(
+    option: str, limiting: str, reactants: Sequence[str], yielded: tuple[float, str]
+) -> bool:
     """The option names the limiting reactant and no other, and, when it gives a number,
-    the yield."""
+    the yield in its unit: "27.0 mol" or "27.0 mg" is no 27.0 g (review of #2976)."""
     if [name for name in reactants if names_formula(option, name)] != [limiting]:
         return False
-    numbers = [float(number) for number in _NUMBER.findall(option)]
-    return not numbers or any(
-        abs(number - value) <= _YIELD_TOLERANCE * abs(value) for number in numbers
+    if not _NUMBER.search(option):
+        return True
+    value, unit = yielded
+    in_unit = re.finditer(rf"(?<![\w.])(\d+(?:\.\d+)?)\s*{unit}(?![A-Za-z])", option)
+    return any(
+        abs(float(found.group(1)) - value) <= _YIELD_TOLERANCE * abs(value) for found in in_unit
     )

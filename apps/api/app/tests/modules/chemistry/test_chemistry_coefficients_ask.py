@@ -38,3 +38,17 @@ def test_coefficients_asked_are_a_balance(question: str) -> None:
 def test_coefficients_without_an_equation_are_no_balance(text: str) -> None:
     intent = extract_chemistry_intent(text)
     assert intent is None or intent.chemistry_op != "balance"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Coefficients used, not asked: the amount or K is the ask (review of #2976).
+        "Using the coefficients of 2H2 + O2 -> 2H2O, how many moles of H2O form from 4.0 mol H2?",
+        "N2 + 3H2 <-> 2NH3, use the coefficients as exponents: find Kc if [N2] = 0.5 M, "
+        "[H2] = 0.2 M and [NH3] = 0.1 M",
+    ],
+)
+def test_coefficients_used_for_another_ask_are_no_balance(question: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op != "balance"

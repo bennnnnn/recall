@@ -23,9 +23,29 @@ _BASIC = re.compile(r"\b(?:basic|alkaline|in base|an?\s+base)\b", re.IGNORECASE)
 # coefficients. "Tell me your coefficients" asks it as "balance it" does: the gate and the
 # reader below took the singular alone, and a lesson's "Try Fe + O2 -> Fe2O3 and tell me your
 # coefficients" got no key, so a right "4 3 2?" was answered "No" (live chat, 2026-12-09).
-_BALANCE_WORD = r"bal+[ae]nce[ds]?|coefficients?"
-BALANCE_ASK = re.compile(rf"\b(?:{_BALANCE_WORD})\b", re.IGNORECASE)
-_BALANCE_REQUEST = re.compile(rf"\b(?:{_BALANCE_WORD}|half[- ]reactions?)\b", re.IGNORECASE)
+_BALANCE = re.compile(r"\bbal+[ae]nce[ds]?\b", re.IGNORECASE)
+_COEFFICIENTS = r"coefficients?"
+BALANCE_ASK = re.compile(rf"\b(?:bal+[ae]nce[ds]?|{_COEFFICIENTS})\b", re.IGNORECASE)
+_BALANCE_REQUEST = re.compile(
+    rf"\b(?:bal+[ae]nce[ds]?|{_COEFFICIENTS}|half[- ]reactions?)\b", re.IGNORECASE
+)
+# What the coefficients are used for instead of asked: "Using the coefficients of 2H2 + O2 ->
+# 2H2O, how many moles of H2O form from 4.0 mol H2?" asks an amount, "use the coefficients as
+# exponents" a K (review of #2976).
+_ANOTHER_ASK = re.compile(
+    r"\b(?:moles?|mol|grams?|mass|limiting|yield|Kc|Kp|Qc|equilibrium\s+constant|"
+    r"reaction\s+quotient|how\s+(?:many|much))\b",
+    re.IGNORECASE,
+)
+
+
+def asks_the_balance(text: str) -> bool:
+    """ "Balance it", or the coefficients asked for and nothing else worked out with them."""
+    if _BALANCE.search(text):
+        return True
+    return re.search(rf"\b{_COEFFICIENTS}\b", text, re.I) is not None and not _ANOTHER_ASK.search(
+        text
+    )
 
 
 def extract_equations(text: str) -> ChemistryIntent | None:
@@ -40,7 +60,7 @@ def extract_equations(text: str) -> ChemistryIntent | None:
     half = _half_reaction(text, equation)
     if half is not None:
         return half
-    if BALANCE_ASK.search(text):
+    if asks_the_balance(text):
         return ChemistryIntent(kind="equations", chemistry_op="balance", equation=equation)
     if re.search(r"\b(?:Kc|equilibrium constant|reaction quotient|Qc)\b", text, re.IGNORECASE):
         concentrations = {
