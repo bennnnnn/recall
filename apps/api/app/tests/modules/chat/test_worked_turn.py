@@ -7,6 +7,7 @@ import asyncio
 import re
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -309,14 +310,14 @@ async def test_the_model_cannot_mark_its_own_card_checked_or_unchecked(
 def test_a_prompt_with_a_photo_drops_the_contract_and_keeps_the_photo() -> None:
     """A message holding a photo is a list of parts: dropping the contract beside it failed
     the turn ("cannot use 'list' as a set element"; QA chat, 2026-12-09)."""
-    photo = {
+    photo: dict[str, Any] = {
         "role": "user",
         "content": [
             {"type": "text", "text": "new worksheet ugh"},
             {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
         ],
     }
-    messages = [
+    messages: list[dict[str, Any]] = [
         photo,
         {"role": "system", "content": WORKED_BLOCK_CONTRACT},
         {"role": "user", "content": "ok can u try that chart again?"},
