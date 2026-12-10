@@ -10,7 +10,9 @@ more) and points nowhere back ("same", "what if", "why?", "again", "more simply"
 problem (``follow_up_ground``). A follow-up
 the chat showed and the user tapped, a line that points back and a short line continue it,
 as before: a missed new topic shows odd questions, a lost follow-up shows none. A read of
-the user's To-do list follows up on nothing (``related_questions``).
+the user's To-do list follows up on nothing (``related_questions``). A photo the user sent
+since the problem ends its thread too: a worksheet's problems are in the photo, which no text
+names (QA chat, 2026-12-09).
 """
 
 from __future__ import annotations
@@ -21,16 +23,18 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.modules.chat.continuation_subject import is_new_problem_request, is_pure_continuation
+from app.modules.chat.decision.posed_read import same_problem_text
 from app.modules.chat.follow_up_ground import works_the_problem
 from app.modules.chat.follow_up_words import topic_words
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
-from app.services.prompt_safety import content_has_attachment_marker
 from app.services.stem.problem_followup import message_role_content
 from app.services.subjects.dispatch import detect_subject
 from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
 # A follow-up ("why?") belongs to a problem a few user lines back; further is stale.
 _THREAD_USER_TURNS = 3
+# A photo's marker in a stored message (``attachments.markers``).
+_IMAGE_MARKER = "[Image:"
 _FOLLOW_UP_LEADS = frozenset(
     {
         "why",
@@ -146,9 +150,9 @@ def thread_problem(
     since: list[tuple[str, str]] = []
     users = 0
     for message in reversed(prior):
-        role, content = message_role_content(message)
-        if role is None and _sent_a_photo(message):
-            # A photo put back in the prompt: a problem of its own the readers cannot see.
+        role, content = _role_text(message)
+        if role == "user" and not content and _sent_a_photo(message):
+            # A photo with no words: a problem of its own the readers cannot see.
             return None
         if role not in ("user", "assistant") or not content or not content.strip():
             continue
@@ -159,7 +163,7 @@ def thread_problem(
             if subject_for_related(content) is not None:
                 turn = (question, answer)
                 return content if _still_on(content, since[::-1], turn, shown) else None
-            if content_has_attachment_marker(content):
+            if _sent_a_photo(message):
                 # A photo since is a problem of its own the readers cannot see.
                 return None
         since.append((role, content))
@@ -171,16 +175,32 @@ def _photo_after(prior: Sequence[Any] | None, problem: str) -> bool:
     chat is on now, which no text names. "and for 2 my teacher got 10 cm" after one got the
     ladder's chips from three turns before ("Why use cosine for the angle?", QA chat,
     2026-12-09)."""
-    wanted = collapse_ws(problem)
+    wanted = same_problem_text(problem)
     for message in reversed(prior or ()):
-        _role, content = message_role_content(message)
-        # The message holding the problem: the user's line, or the reply that posed it (a
-        # practice card's problem is the read's copy of it; review of #2990).
-        if content and wanted in collapse_ws(content):
+        _role, content = _role_text(message)
+        # The message holding the problem: the user's line, its photo's caption, or the reply
+        # that posed it, emphasis aside (a practice card's problem is the read's plain copy).
+        if content and wanted in same_problem_text(content):
             return False
         if _sent_a_photo(message):
             return True
     return False
+
+
+def _role_text(message: Any) -> tuple[str | None, str | None]:
+    """(role, text) of a message, a photo's caption included: a photo put back in the prompt
+    is a list of parts, whose text parts are its words (review of #2990)."""
+    role, content = message_role_content(message)
+    if role is not None:
+        return role, content
+    if isinstance(message, Mapping):
+        role, parts = message.get("role"), message.get("content")
+    else:
+        role, parts = getattr(message, "role", None), getattr(message, "content", None)
+    if not isinstance(role, str) or not isinstance(parts, list):
+        return None, None
+    words = [str(part.get("text") or "") for part in parts if isinstance(part, Mapping)]
+    return role, " ".join(word for word in words if word) or None
 
 
 def _sent_a_photo(message: Any) -> bool:
@@ -193,7 +213,8 @@ def _sent_a_photo(message: Any) -> bool:
     if role != "user":
         return False
     if isinstance(content, str):
-        return content_has_attachment_marker(content)
+        # A photo's marker; a document or a pasted text is the user's own words, read.
+        return _IMAGE_MARKER in content
     return isinstance(content, list) and any(
         isinstance(part, Mapping) and part.get("type") == "image_url" for part in content
     )
