@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from app.modules.chemistry.extractors.parsing import names_formula
+from app.modules.chemistry.extractors.parsing import LEFT_OVER, names_formula
 from app.modules.chemistry.input_text import read_chemistry_text
 from app.services.solving import SEVERAL_HOLD, VerifiedSolveBlock
 
@@ -67,7 +67,7 @@ def option_holding(
 ) -> int | None:
     """The one option that says the solve's answer (``SEVERAL_HOLD`` for more), or None."""
     if getattr(getattr(verified, "intent", None), "chemistry_op", None) in _LIMITING:
-        return _limiting_holding(verified, options)
+        return _limiting_holding(verified, question, options)
     return _coefficients_holding(verified, question, options)
 
 
@@ -102,7 +102,12 @@ _NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])")
 _YIELD_TOLERANCE = 0.005
 
 
-def _limiting_holding(verified: VerifiedSolveBlock, options: Sequence[str]) -> int | None:
+def _limiting_holding(
+    verified: VerifiedSolveBlock, question: str, options: Sequence[str]
+) -> int | None:
+    # "Which reactant is in excess?": its right option names the other one (review of #2976).
+    if any(LEFT_OVER.search(text) for text in (question, *options)):
+        return None
     found = _LIMITING_ANSWER.match(verified.canonical_answer or "")
     reactants = tuple(getattr(getattr(verified, "intent", None), "species", None) or ())
     if found is None or len(reactants) < 2 or len(options) < 2:

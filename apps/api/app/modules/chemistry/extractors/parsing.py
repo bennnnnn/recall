@@ -201,9 +201,13 @@ def asked_quantity(text: str) -> AskedQuantity | None:
 _AMOUNT_UNITS = {"g": r"g(?:rams?)?", "mol": r"mol(?:e|es)?"}
 
 
-# A substance named in words with its formula in brackets after it: "methane (CH4)",
-# "sodium chloride (NaCl)". The formula is what the amount is of.
-_NAMED_AS = r"(?:(?-i:[A-Za-z][a-z-]*+(?:\s[a-z][a-z-]*+){0,2})\s?\(\s?(?=[A-Z(]))?"
+# A substance named in words with its formula in brackets after it: "methane (CH4)", "sodium
+# chloride (NaCl)", "iron(III) oxide (Fe2O3)". The formula is what the amount is of. The name
+# is lowercase words, a space before the bracket, and the bracket closes on the formula: a
+# formula's own group, "Ca(OH)2", or a name's oxidation state, "iron(III)", is no name (review
+# of #2976: "7.4 g of Ca(OH)2" was read as OH).
+_NAME_WORD = r"[a-z][a-z-]*+(?:\([IVX]{1,4}\))?"
+_NAMED_AS = rf"(?:(?-i:{_NAME_WORD}(?:\s{_NAME_WORD}){{0,2}})\s\(\s?(?={CHEMICAL_FORMULA}\s?\)))?"
 
 
 def amount_matches(text: str, unit: str) -> list[re.Match[str]]:

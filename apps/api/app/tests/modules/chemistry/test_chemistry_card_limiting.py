@@ -42,6 +42,10 @@ def _solved(question: str) -> VerifiedChemistry:
         ("12.0 g of CH4 (methane)", [("CH4", 12.0)]),
         # A bracket that holds no formula is no substance.
         ("12.0 g of sample (dry) and 4.0 g of H2", [("H2", 4.0)]),
+        # A formula's own group, and a name's oxidation state (review of #2976).
+        ("7.4 g of Ca(OH)2 reacts with 7.3 g of HCl", [("Ca(OH)2", 7.4), ("HCl", 7.3)]),
+        ("9.5 g of Pb(NO3)2", [("Pb(NO3)2", 9.5)]),
+        ("16.0 g of iron(III) oxide (Fe2O3)", [("Fe2O3", 16.0)]),
     ],
 )
 def test_an_amount_of_a_substance_named_with_its_formula(
@@ -98,3 +102,19 @@ def test_a_tie_is_never_read() -> None:
         "Find the limiting reagent and moles of HCl from 1 mol H2 and 1 mol Cl2 in H2 + Cl2 -> 2HCl"
     )
     assert option_holding(_solved(question), question, ("H₂; 2.0 mol", "Cl₂; 2.0 mol")) is None
+
+
+def test_a_card_asking_the_reactant_in_excess_is_never_read() -> None:
+    # Its right option names the other reactant (review of #2976).
+    question = _CARD.replace("Which reactant is limiting", "Which reactant is in excess")
+    options = ("O₂ is in excess; 27.0 g H₂O", "CH₄ is in excess; 27.0 g H₂O")
+    assert option_holding(_solved(_CARD), question, options) is None
+    assert option_holding(_solved(_CARD), _CARD, ("O₂ is left over", "CH₄")) is None
+
+
+def test_a_limiting_question_with_a_bracketed_formula_still_solves() -> None:
+    question = (
+        "Ca(OH)2 + 2HCl -> CaCl2 + 2H2O. 7.4 g of Ca(OH)2 reacts with 7.3 g of HCl. Which is "
+        "limiting, and how many grams of CaCl2 form?"
+    )
+    assert (_solved(question).canonical_answer or "").startswith("Limiting reagent = ")
