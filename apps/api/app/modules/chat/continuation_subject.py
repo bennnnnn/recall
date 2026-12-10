@@ -9,11 +9,17 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, get_args
 
 from app.core.readings import reading
+from app.modules.chat.prompt_constants.routing import (
+    NEW_EXAMPLE_HINT,
+    NEW_ONE_HINT,
+    NEW_PROBLEM_HINT,
+)
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
 from app.modules.turn_reading.writing_kind import is_writing_deliverable_request
+from app.services.solving import SubjectName
 from app.services.stem.problem_followup import adjacent_problem, message_role_content
 from app.services.text.text_normalize import collapse_ws
 
@@ -187,10 +193,33 @@ def is_new_problem_request(text: str | None) -> bool:
     return phrase in _NEW_PROBLEM_PHRASES or _NEW_PROBLEM_RE.fullmatch(phrase) is not None
 
 
-def asks_an_example(text: str | None) -> bool:
-    """A new-problem line that asks for an example ("another example"), which is shown
-    worked, not set for them to try."""
-    return is_new_problem_request(text) and "example" in (text or "").lower()
+def new_one_hint(
+    query: str | None, prior_messages: Sequence[tuple[str, str]] | None, subject: str | None
+) -> str | None:
+    """What "another one", "next" or "one more" asks for, or None for any other line: on a
+    maths, physics or chemistry turn a problem to solve with no working (owner, 2026-12-04),
+    or a worked example when the line or the one it goes on from asks for an example ("show
+    me a worked example of the chain rule", then "another one"); on any other turn a new one
+    of the kind, told whole, a joke's punchline included (review of #2986). Statistics has no
+    solver, and no practice: it is any other turn."""
+    if not is_new_problem_request(query):
+        return None
+    if subject not in get_args(SubjectName):
+        return NEW_ONE_HINT
+    asked = (query or "", _continued_line(prior_messages or ()) or "")
+    return (
+        NEW_EXAMPLE_HINT if any("example" in line.lower() for line in asked) else NEW_PROBLEM_HINT
+    )
+
+
+def _continued_line(messages: Sequence[tuple[str, str]]) -> str | None:
+    """The user's line a run of continuations goes on from: the nearest that is none."""
+    for role, content in reversed(messages):
+        if role == "user" and not (
+            is_pure_continuation(content) or is_new_problem_request(content)
+        ):
+            return content
+    return None
 
 
 def classify_presentation_subject(text: str | None) -> str | None:

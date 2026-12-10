@@ -17,11 +17,7 @@ from app.modules.chat.answer_photo_offer import (
     offers_answer_photo,
 )
 from app.modules.chat.clarify_turn import answers_last_card, last_reply_card
-from app.modules.chat.continuation_subject import (
-    asks_an_example,
-    effective_presentation_subject,
-    is_new_problem_request,
-)
+from app.modules.chat.continuation_subject import effective_presentation_subject, new_one_hint
 from app.modules.chat.lesson.lesson_again import asked_lesson, lesson_again_hint
 from app.modules.chat.prompt.prompt_rules import PromptRule, render_rules
 from app.modules.chat.prompt.prompt_subjects import (
@@ -47,9 +43,6 @@ from app.modules.chat.prompt_constants import (
     LEARNING_PLAN_HINT,
     MATH_FENCE_SAFETY_HINT,
     MIXED_LENGTH_HINT,
-    NEW_EXAMPLE_HINT,
-    NEW_ONE_HINT,
-    NEW_PROBLEM_HINT,
     NON_DRAFT_TURN_HINT,
     PERSONAL_DISCLOSURE_HINT,
     PRIVACY_HINT,
@@ -214,6 +207,9 @@ class StyleTurn:
     chart_data: str | None = None
     # Memory says they are partway through this subject: the reply asks where to pick up.
     resuming: bool = False
+    # "Another one", "next": what it asks for (``continuation_subject.new_one_hint``); none in
+    # a lesson, where "next" is the next lesson (review of #2986).
+    new_one: str | None = None
     # The last reply holds a send-ready draft: "Hindi" may change it (review of #2610).
     draft_in_play: bool = False
     # Rendered for ordinary chat (``ordinary_prompt``): the short layout guide in place of the
@@ -254,6 +250,7 @@ def _style_turn(
     walkthrough = open_shape and not teaching and is_walkthrough_request(query)
     # A new "teach me" starts its own lesson; otherwise the last lesson goes on.
     shaped = teaching or walkthrough or learning_plan or writing or code_hint
+    subject = effective_presentation_subject(query_text, prior_messages)
     return StyleTurn(
         query=query,
         length=reply_length(query),
@@ -276,7 +273,8 @@ def _style_turn(
         if lesson and not lesson_after_gap and asked_lesson(query_text) == lesson
         else lesson_turn_hint(lesson, outline_pick=outline_pick, after_gap=lesson_after_gap),
         viz_intent=asks_for_a_visual(query_text),
-        subject=effective_presentation_subject(query_text, prior_messages),
+        subject=subject,
+        new_one=None if lesson else new_one_hint(query_text, prior_messages, subject),
         multi=multi,
         after_card=last_reply_card(prior_messages) is not None,
         picks=answers_last_card(query_text, prior_messages),
@@ -303,14 +301,6 @@ def _asks(check: Callable[[str], bool]) -> Callable[[StyleTurn], bool]:
 
 def _hints(*hints: str) -> Callable[[StyleTurn], Sequence[str]]:
     return lambda _turn: hints
-
-
-def _new_one_hint(turn: StyleTurn) -> str:
-    """ "Another one": a worked example, or a problem to solve, on a maths, physics or
-    chemistry turn; a new one of the kind, told whole, on any other (a joke, a riddle)."""
-    if turn.subject is None:
-        return NEW_ONE_HINT
-    return NEW_EXAMPLE_HINT if asks_an_example(turn.query) else NEW_PROBLEM_HINT
 
 
 def _present(text: str | None) -> list[str]:
@@ -533,8 +523,8 @@ HINT_RULES: tuple[PromptRule[StyleTurn], ...] = (
     # After the subject policy, which forbids added examples: "one more" is a
     # request for exactly that, not for the last answer again.
     PromptRule(
-        _asks(is_new_problem_request),
-        lambda t: [_new_one_hint(t)],
+        lambda t: t.new_one is not None,
+        lambda t: _present(t.new_one),
         name="new_problem",
     ),
     # Turn-derived hard contracts come after generic format/math/copy guidance

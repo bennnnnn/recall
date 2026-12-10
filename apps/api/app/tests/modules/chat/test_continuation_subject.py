@@ -278,3 +278,42 @@ def test_another_one_after_a_joke_is_a_new_one_told_whole() -> None:
     )
     assert NEW_ONE_HINT in parts
     assert NEW_PROBLEM_HINT not in parts and NEW_EXAMPLE_HINT not in parts
+
+
+def test_another_one_after_a_worked_example_is_another_worked_example() -> None:
+    """ "show me a worked example of the chain rule", then "another one": the example the
+    line goes on from is shown worked, never set as a bare problem (review of #2986)."""
+    parts = _style_format_hints(
+        query_text="another one",
+        is_day_plan=False,
+        minimal_personal_context=False,
+        prior_messages=_exchange(
+            ("user", "show me a worked example of the chain rule for y = (3x + 1)^2"),
+            ("assistant", "dy/dx = 2(3x + 1)(3) = 18x + 6"),
+        ),
+    )
+    assert NEW_EXAMPLE_HINT in parts and NEW_PROBLEM_HINT not in parts
+
+
+def test_next_in_a_lesson_is_the_next_lesson_not_a_problem() -> None:
+    """In a lesson, "next" is Lesson 2: no hint sets a lone problem (review of #2986)."""
+    parts = _style_format_hints(
+        query_text="next",
+        is_day_plan=False,
+        minimal_personal_context=False,
+        lesson=1,
+        prior_messages=_exchange(("user", "teach me derivatives"), ("assistant", "Lesson 1 ...")),
+    )
+    assert (
+        NEW_PROBLEM_HINT not in parts
+        and NEW_EXAMPLE_HINT not in parts
+        and NEW_ONE_HINT not in parts
+    )
+
+
+def test_one_more_in_statistics_is_a_new_one_told_whole() -> None:
+    """Statistics has no solver and no practice: "one more" there is any other turn's."""
+    from app.modules.chat.continuation_subject import new_one_hint
+
+    assert new_one_hint("one more", [], "statistics") == NEW_ONE_HINT
+    assert new_one_hint("why is that", [], "math") is None
