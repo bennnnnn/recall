@@ -1161,6 +1161,12 @@ _CLARIFY_FIRST = (
     '"options":["School and browsing","Gaming","Video editing"],"multi":false}]}\n```'
 )
 _TODO_BUTTON = f"{SOURDOUGH_REPLY}\n\nYou can add or change it in **To-do**.\n\n```todo_link\n```"
+_QUIZ_QUESTION = (
+    "Here's the first one. Send me your answer and I'll tell you if it's right.\n\n```quiz\n"
+    '{"label": "Question 1 of 3", "question": "2Al + 3Cl2 -> 2AlCl3 with 5.4 g of Al and 14.2 g '
+    'of Cl2. Which is the limiting reactant?", "options": ["Cl2", "Al"], "answer": 0, '
+    '"explanation": "Cl2 gives fewer reaction units."}\n```'
+)
 
 
 @pytest.mark.parametrize(
@@ -1169,8 +1175,9 @@ _TODO_BUTTON = f"{SOURDOUGH_REPLY}\n\nYou can add or change it in **To-do**.\n\n
         ("Which laptop should I buy?", _CLARIFY_FIRST),
         (SOURDOUGH, f"{SOURDOUGH_REPLY}\n\n{_CLARIFY_FIRST.split(chr(10), 2)[2]}"),
         (f"{SOURDOUGH} Also add a reminder to feed it on Monday at 9am", _TODO_BUTTON),
+        ("can u quiz me on limiting reactants? like 3 questions, one at a time", _QUIZ_QUESTION),
     ],
-    ids=["clarify-first", "clarify-after", "todo-button"],
+    ids=["clarify-first", "clarify-after", "todo-button", "quiz-question"],
 )
 def test_a_card_waiting_for_a_tap_gets_no_follow_ups(question: str, answer: str) -> None:
     from app.modules.chat.related.related_questions import follow_up_topic
@@ -1480,3 +1487,22 @@ def test_only_a_heading_line_outside_fences_names_the_language() -> None:
     """A word list's "- **Найти** — to find" is no layout (review of #2873)."""
     answer = "Russian verbs:\n\n- **Найти** — to find\n\n```text\n**Datos**\n```"
     assert related_prompts._language_line(answer) == related_prompts._SAME_LANGUAGE
+
+
+def test_a_lesson_ending_on_its_practice_card_keeps_its_follow_ups() -> None:
+    """A lesson ends on a practice quiz after a whole lesson: it keeps its follow-up
+    questions; only a quiz handed over in a line waits for the answer (review of #2985)."""
+    from app.modules.chat.related.related_questions import follow_up_topic
+
+    lesson = (
+        "## Lesson 1: Projectile motion\n\n"
+        + "A projectile moves sideways at a steady speed while gravity pulls it down. " * 8
+        + "\n\n"
+        + _QUIZ_QUESTION.split("\n\n", 1)[1]
+    )
+    assert follow_up_topic("teach me projectile motion", lesson, None, allow_general=True)
+    # A short lesson keeps them too, and a long quiz-me recap still waits (review of #2985).
+    short = "### Lesson 2: Long division\n\nDivide, multiply, subtract.\n\n" + _QUIZ_QUESTION
+    assert follow_up_topic("teach me long division", short, None, allow_general=True)
+    recap = "Here's a recap. " + "Limiting reactants run out first. " * 20 + _QUIZ_QUESTION
+    assert follow_up_topic("quiz me", recap, None, allow_general=True) is None

@@ -23,6 +23,7 @@ from app.modules.chat.related.repeats import (
     changes_a_kept_unit,
     repeats_earlier,
 )
+from app.modules.turn_reading.lesson_flow import has_lesson_title
 from app.modules.turn_reading.personal import is_personal_disclosure_turn
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
 from app.modules.turn_reading.writing_kind import writing_request_kind
@@ -481,6 +482,20 @@ def _reads_own_list(text: str) -> bool:
 # A card the user answers with a tap is the reply's next step: a clarify card's
 # picks, or the button that opens To-do. Follow-up questions under it would compete.
 _AWAITS_A_TAP = frozenset({CLARIFY_FENCE, "todo_link"})
+# A quiz question handed over ("quiz me", a practice problem) waits for their answer too: a
+# chip under one gave the answer away ("Is Cl2 really limiting here?", QA chat, 2026-12-09).
+# A lesson, under its title in any language, ends on its practice card after a whole lesson
+# and keeps its follow-up questions (review of #2985).
+_QUIZ = "quiz"
+
+
+def _awaits_an_answer(answer: str) -> bool:
+    """The reply waits for a tap or an answer: a clarify card, the To-do button, or a quiz
+    question outside a lesson."""
+    langs = {fence.lang for fence in iter_fences(answer)}
+    if langs & _AWAITS_A_TAP:
+        return True
+    return _QUIZ in langs and not has_lesson_title(answer)
 
 
 def follow_up_topic(
@@ -497,10 +512,11 @@ def follow_up_topic(
     ``shown`` is what the chat offered under its last replies (None while not known): a
     line on a topic of its own continues a problem only when its reply still works it,
     and a tapped follow-up always does (``thread_problem``). A reply that ends on a card waiting for a tap has its follow-up already: a clarify
-    card's questions, the button that opens To-do. Suggestions under it only repeated them
-    ("What is your budget?"). A line that reads the To-do list back gets none.
+    card's questions, the button that opens To-do, a quiz question handed over (not a
+    lesson's practice card). Suggestions under it only repeated them ("What is your
+    budget?"), or gave a quiz's answer away. A line that reads the To-do list back gets none.
     """
-    if any(fence.lang in _AWAITS_A_TAP for fence in iter_fences(answer)):
+    if _awaits_an_answer(answer):
         return None
     if _reads_own_list(question):
         # Nothing to dig into, and no follow-up of the problem before it.
