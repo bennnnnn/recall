@@ -74,6 +74,8 @@ def solve_expression(intent: PhysicsIntent) -> PhysicsResult:
         # definition gives stays on the number (``Binding.keeps_sign``).
         value = value if binding.keeps_sign else abs(value)
         detail = binding.negative_detail
+    elif binding.nonnegative and value < 0 and binding.negative_case is not None:
+        raise NoSuchCaseError(binding.negative_case(params))
     elif binding.nonnegative and value < 0 and binding.negative_means:
         reached = plain_quantity(value, si_symbol(binding.result[0]), GIVEN_FIGURES)
         raise NoSuchCaseError(

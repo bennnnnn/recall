@@ -39,10 +39,17 @@ _SETTINGS = Settings(math_tools_enabled=True)
         ),
         # A force too weak to move the body (QA chat, 2026-12-09): the reply had the box "slide
         # down the ramp at 1.60 m/s²" though the push beat gravity along the slope.
+        # Which case the values give, worked out (review of #2980): 10 N holds it at rest.
         (
             "physics hw: a 2 kg box is pushed up a 30 degree ramp with a 10 N force, "
             "coefficient of friction 0.2. whats the acceleration",
-            "One at rest stays at rest (a = 0) while the force is at least mg(sin θ \u2212 μ cos θ)",
+            "F is at least mg sin θ \u2212 μmg cos θ = 6.41 N, so a body at rest stays at rest: a = 0",
+        ),
+        # 5 N does not: it slides down at (9.81 - 3.40 - 5)/2 = 0.71 m/s².
+        (
+            "physics hw: a 2 kg box is pushed up a 30 degree ramp with a 5 N force, "
+            "coefficient of friction 0.2. whats the acceleration",
+            "slides down the slope at a = (mg sin θ \u2212 μmg cos θ \u2212 F)/m = 0.71 m/s²",
         ),
         (
             "A 10 kg box is pushed with a 15 N horizontal force across a floor, coefficient of "
@@ -117,6 +124,13 @@ def test_a_name_that_starts_like_rod_is_no_rod() -> None:
         "friction is 0.2. Find the acceleration.",
         "a 2 kg box, coefficient of friction 0.2, im pushing it up the ramp with 20 N, the ramp "
         "is at 30 degrees. whats the acceleration",
+        # The object between the verb and "up", a hyphen, an adjective (review of #2980).
+        "A student pushes a 2 kg box up a 30 degree ramp with a 20 N force, mu 0.2. Find the "
+        "acceleration.",
+        "A 2 kg box is pushed up a 30-degree ramp with a 20 N force, mu 0.2. Find the "
+        "acceleration.",
+        "A 2 kg box is pushed up a rough 30 degree incline with a 20 N force, mu 0.2. Find the "
+        "acceleration.",
     ],
 )
 def test_a_push_up_a_ramp_acts_along_it(text: str) -> None:

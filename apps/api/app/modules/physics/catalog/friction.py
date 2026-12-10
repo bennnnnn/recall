@@ -2,7 +2,38 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Mapping
+
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
+
+
+def _too_weak_up_the_slope(v: Mapping[str, float]) -> str:
+    """What a force too weak to speed a body up a slope leaves, worked out from the values:
+    at rest it stays put while the force holds it against slipping, and slides down at its own
+    rate when it does not (review of #2980: a note giving both cases, and the law's negative
+    -1.60 m/s², invited "slides down at 1.60 m/s²"). One μ is taken for both frictions."""
+    m, g, theta, mu, force = v["m"], v["g"], v["angle"], v["mu"], v["F"]
+    weight_along, friction = m * g * math.sin(theta), mu * m * g * math.cos(theta)
+    said = (
+        f"The force up the slope, F = {force:.2f} N, is less than the weight's pull down it and "
+        f"friction together, mg sin θ + μmg cos θ = {weight_along + friction:.2f} N, so it "
+        "cannot speed the body up the slope; one already moving up slows down. "
+    )
+    if force >= weight_along - friction:
+        held = (
+            "friction alone holds it on this slope (tan θ ≤ μ)"
+            if weight_along <= friction
+            else f"F is at least mg sin θ \u2212 μmg cos θ = {weight_along - friction:.2f} N"
+        )
+        return f"{said}With these values {held}, so a body at rest stays at rest: a = 0."
+    down = (weight_along - friction - force) / m
+    return (
+        f"{said}With these values F is less than mg sin θ \u2212 μmg cos θ = "
+        f"{weight_along - friction:.2f} N, so a body at rest slides down the slope at "
+        f"a = (mg sin θ \u2212 μmg cos θ \u2212 F)/m = {down:.2f} m/s²."
+    )
+
 
 _STATE = (
     var("static_equilibrium", "static", dimensionless=True, visible=False),
@@ -254,9 +285,11 @@ SPECS: tuple[FormulaSpec, ...] = (
                 "up a slope",
                 "up an incline",
                 "up a ramp",
-                # "pushed up a 30 degree ramp": the push, then the slope, its angle between.
-                r"re:(?<![\w])(?:push|pull)\w*(?: it)? up (?:the|an?) (?:\d+(?:\.\d+)? ?"
-                r"(?:°|degrees?|deg) )?(?:ramp|slope|incline|hill)",
+                # "pushed up a 30 degree ramp", "pushes a 2 kg box up a rough 30-degree
+                # incline": the push, a few words, then the slope, its angle and a word before.
+                r"re:(?<![\w])(?:push|pull)\w*(?: [\w.-]+){0,4} up (?:the|an?) (?:[a-z]+ )?"
+                r"(?:\d+(?:\.\d+)?[ -]?(?:°|degrees?|deg)[ -])?(?:[a-z]+ )?"
+                r"(?:ramp|slope|incline|hill)",
             ),
             # A horizontal push up a slope presses it in as well (F cos θ along it), a push
             # that stops leaves a body slowing on its own, and a wall is no slope: none is
@@ -284,15 +317,12 @@ SPECS: tuple[FormulaSpec, ...] = (
                 "release",
                 "wall",
                 "vertical",
+                # A rope at an angle to the slope pulls partly into it.
+                r"re:\d ?(?:°|degrees?) (?:to|above|with) the (?:slope|incline|ramp|hill)",
             ),
             # A push too weak to move it up the slope: it does not accelerate up.
             nonnegative=True,
-            negative_means=(
-                "the force up the slope is weaker than the weight's pull down it and friction "
-                "together, mg(sin θ + μ cos θ), so it cannot speed the body up the slope: one "
-                "already moving up slows down. One at rest stays at rest (a = 0) while the force "
-                "is at least mg(sin θ \u2212 μ cos θ), and slides down the slope when it is less."
-            ),
+            negative_case=_too_weak_up_the_slope,
         ),
     ),
     # Pushed at a steady speed: the push only balances kinetic friction, μmg.

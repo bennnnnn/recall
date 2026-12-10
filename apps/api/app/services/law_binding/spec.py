@@ -11,7 +11,7 @@ each variable says how a question names it. An operation with an
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -140,6 +140,10 @@ class Binding:
     # of a vertical circle (``NoSuchCaseError``). The reply says this, and no card holds
     # the negative value.
     negative_means: str | None = None
+    # The same, said from the values when which case happens depends on them: a push too
+    # weak to move a body up a slope leaves it at rest, or lets it slide down at a rate of its
+    # own (``physics.catalog.friction``). Takes the givens in SI, by variable name.
+    negative_case: Callable[[Mapping[str, float]], str] | None = None
     # A result above this is not an answer: a floating fraction above 1 sinks.
     at_most: float | None = None
     # Expressions in the variable names that must come out positive for the
