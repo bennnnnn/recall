@@ -362,3 +362,110 @@ async def test_a_solve_pick_is_noted_unless_the_line_stands_alone(
     followed = followed_for_questions(ctx)
     assert followed is not None
     assert (followed.problem == _TICKETS) is noted
+
+
+def test_a_photo_since_the_problem_ends_its_thread() -> None:
+    """A worksheet photo sent after the ladder holds the problems the chat is on: "and for 2
+    my teacher got 10 cm" got the ladder's chips (QA chat, 2026-12-09)."""
+    ladder = (
+        "a 5 m ladder leans on a wall with its foot 1.4 m from the wall. how high up the wall "
+        "does it reach"
+    )
+    photo = "new worksheet ugh\n[Image: /attachments/00000000-0000-0000-0000-000000000001/file]"
+    prior = _rows(
+        [("user", ladder), ("assistant", "h = 4.8 m"), ("user", photo), ("assistant", "x = 6")]
+    )
+    line = "and for 2 my teacher got 10 cm, is that right?"
+    assert thread_problem(line, prior, followed=Followed(ladder)) is None
+    assert thread_problem("why?", prior) is None
+    # A photo whose own caption states the problem is that problem.
+    captioned = f"{ladder}\n[Image: /attachments/00000000-0000-0000-0000-000000000001/file]"
+    with_caption = _rows([("user", captioned), ("assistant", "h = 4.8 m")])
+    assert thread_problem("why?", with_caption, followed=Followed(captioned)) == captioned
+    # Without the photo the ladder is still the thread.
+    before = _rows([("user", ladder), ("assistant", "h = 4.8 m")])
+    assert thread_problem("why?", before, followed=Followed(ladder)) == ladder
+
+
+def test_a_photo_put_back_in_the_prompt_ends_the_thread_too() -> None:
+    """The live shape (review of #2990): the worksheet just sent comes back in the prompt as
+    a list of parts, which the walk read as no message at all."""
+    ladder = (
+        "a 5 m ladder leans on a wall with its foot 1.4 m from the wall. how high up the wall "
+        "does it reach"
+    )
+    photo = {
+        "role": "user",
+        "content": [
+            {"type": "text", "text": "new worksheet ugh"},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+        ],
+    }
+    prior = [
+        {"role": "user", "content": ladder},
+        {"role": "assistant", "content": "h = 4.8 m"},
+        photo,
+        {"role": "assistant", "content": "x = 6"},
+    ]
+    line = "and for 2 my teacher got 10 cm, is that right?"
+    assert thread_problem(line, prior, followed=Followed(ladder)) is None
+    assert thread_problem("why?", prior) is None
+
+
+def test_a_problem_the_assistant_posed_keeps_its_thread_after_an_older_photo() -> None:
+    """A chat opened with a scan, then a practice card's problem: "why divide by 5?" follows
+    the posed problem, which no user line holds (review of #2990)."""
+    posed = "A car accelerates from rest to 20 m/s in 5 s. What is its acceleration?"
+    scan = "Solve this\n[Image: /attachments/00000000-0000-0000-0000-000000000001/file]"
+    prior = _rows(
+        [
+            ("user", scan),
+            ("assistant", "x = 6"),
+            ("user", "give me one to practise"),
+            ("assistant", f"Try this one:\n\n**{posed}**"),
+        ]
+    )
+    assert thread_problem("why divide by 5?", prior, followed=Followed(posed)) == posed
+
+
+_LADDER = (
+    "a 5 m ladder leans on a wall with its foot 1.4 m from the wall. how high up the wall "
+    "does it reach"
+)
+
+
+def test_a_captioned_problem_photo_in_the_prompt_keeps_its_thread() -> None:
+    """The captioned photo comes back as a list of parts: its text part is the problem, and
+    the thread holds (review of #2990)."""
+    photo = {
+        "role": "user",
+        "content": [
+            {"type": "text", "text": _LADDER},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+        ],
+    }
+    prior = [photo, {"role": "assistant", "content": "h = 4.8 m"}]
+    assert thread_problem("why?", prior) == _LADDER
+    assert thread_problem("why?", prior, followed=Followed(_LADDER)) == _LADDER
+
+
+def test_a_posed_problem_with_bold_inside_keeps_its_thread() -> None:
+    """The read keeps a posed problem plain; the reply wrote part of it in bold (review of
+    #2990)."""
+    posed = "A car accelerates from rest to 20 m/s in 5 s. What is its acceleration?"
+    scan = "Solve this\n[Image: /attachments/00000000-0000-0000-0000-000000000001/file]"
+    reply = (
+        "Try this:\n\n**A car accelerates from rest to 20 m/s in 5 s.** What is its acceleration?"
+    )
+    prior = _rows([("user", scan), ("assistant", "x = 6"), ("assistant", reply)])
+    assert thread_problem("why divide by 5?", prior, followed=Followed(posed)) == posed
+
+
+def test_a_pasted_text_is_the_users_words_not_a_photo() -> None:
+    """A pasted text file or a document is read as the user's own words: only a photo ends
+    the thread (review of #2990)."""
+    pasted = "here's my working\n[File (text/plain; pasted)]\nh^2 = 25 - 1.96"
+    prior = _rows(
+        [("user", _LADDER), ("assistant", "h = 4.8 m"), ("user", pasted), ("assistant", "ok")]
+    )
+    assert thread_problem("why use cosine?", prior, followed=Followed(_LADDER)) == _LADDER

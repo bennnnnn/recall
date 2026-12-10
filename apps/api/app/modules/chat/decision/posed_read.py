@@ -176,6 +176,12 @@ def _plain(text: str) -> str:
     return collapse_ws(_EMPHASIS.sub("", text))
 
 
+def same_problem_text(text: str) -> str:
+    """``text`` as a stated problem is compared: emphasis and case aside, as the read's copy
+    of a posed problem is kept (``stated_problem``)."""
+    return _plain(text).casefold()
+
+
 def _unlatexed(text: str) -> str:
     # The micro sign and the Greek mu are one prefix: a read may copy "2.0 μC" as "2.0 µC";
     # scientific notation is one spelling, so "2e-6 C" is the line's "2 x 10^-6 C".
