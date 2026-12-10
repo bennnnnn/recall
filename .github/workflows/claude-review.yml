@@ -16,6 +16,9 @@ name: Claude Review
 # long write-up mostly repeating the diff, paid for in output on the Claude plan. The
 # checking stays; what it posts is the findings, each short, and one closing line.
 #
+# 2026-12-09 (owner): the free Nemotron 3 Ultra runs beside it on the same `review` label
+# (openrouter-review.yml), one advisory comment per run. Claude stays the main reviewer.
+#
 # 2026-11-23: the main and only routine reviewer. Gemini on OpenRouter (openrouter-review.yml)
 # cost too much per round, and on #2535 to #2555 it posted about ten times as many findings
 # as this review did, roughly two in three real. The Sonnet prompt here ruled out dead code,
