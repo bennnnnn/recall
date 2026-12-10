@@ -469,3 +469,51 @@ def test_a_pasted_text_is_the_users_words_not_a_photo() -> None:
         [("user", _LADDER), ("assistant", "h = 4.8 m"), ("user", pasted), ("assistant", "ok")]
     )
     assert thread_problem("why use cosine?", prior, followed=Followed(_LADDER)) == _LADDER
+
+
+@pytest.mark.asyncio
+async def test_a_line_about_no_subject_follows_no_problem() -> None:
+    """ "another one" after a joke: the turn's read calls it everyday, so the questions follow
+    no earlier problem, never the ramp's (QA chat, 2026-12-10)."""
+    readings.begin_turn()
+    everyday = TurnDecision.model_validate(
+        {"live": False, "subject": "everyday", "think": False, "follow": "more"}
+    )
+    assert followed_for_questions(_turn("another one", everyday)) == Followed(None)
+    # A read that names no subject is no answer: the questions are chosen as before.
+    unnamed = TurnDecision.model_validate({"live": False, "think": False, "follow": "more"})
+    assert followed_for_questions(_turn("why?", unnamed)) is None
+    # A line about the problem's own subject follows the problem the follow-up read names.
+    model = AsyncMock(return_value=PosedPick(kind="explain", message=4))
+    with patch.object(posed_read, "pick_posed", model):
+        start_posed_read(isolated_settings(), "why?", _rows(_CHAT))
+        await follow_up_for_turn("why?", seconds=1.0)
+    assert followed_for_questions(_turn("why?", _read("more"))) == Followed(_WATER)
+
+
+@pytest.mark.asyncio
+async def test_the_note_is_said_whatever_the_subject() -> None:
+    """The reply's note beside "explain step 2" is every subject's: a read that calls the
+    line everyday still notes it (review of #2993)."""
+    readings.begin_turn()
+    model = AsyncMock(return_value=PosedPick(kind="explain", message=4, part="step 2"))
+    everyday = TurnDecision.model_validate(
+        {"live": False, "subject": "everyday", "think": False, "follow": "explain"}
+    )
+    with patch.object(posed_read, "pick_posed", model):
+        start_posed_read(isolated_settings(), "explain step 2", _rows(_CHAT))
+        ctx = _turn("explain step 2", everyday)
+        loop = asyncio.get_running_loop()
+        await note_the_follow_up(ctx, isolated_settings(), loop.time() + 1.0)
+    assert ctx.prompt_messages[-2]["content"].startswith("Answer this message about your reply")
+
+
+@pytest.mark.asyncio
+async def test_a_money_line_keeps_its_thread() -> None:
+    """A tapped "What if the rate was 7%?" after a loan question is read as money: its
+    questions are chosen as before, never none (review of #2993)."""
+    readings.begin_turn()
+    money = TurnDecision.model_validate(
+        {"live": False, "subject": "money", "think": False, "follow": "change"}
+    )
+    assert followed_for_questions(_turn("What if the rate was 7%?", money)) is None

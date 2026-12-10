@@ -16,7 +16,8 @@ is kept in the line's words. Two things use it:
 - the reply, told beside the line which message, and which part of it, the line follows
   (``note_the_follow_up``), whatever the subject;
 - the follow-up questions, which stay on that problem, or on none when the turn's read says
-  the line stands alone (``followed_for_questions``).
+  the line stands alone or is about no maths, physics or chemistry
+  (``followed_for_questions``).
 
 With no read in time (off, mocked, failed or slow), nothing is said and the questions are
 chosen as before. Nothing here raises into a turn.
@@ -31,6 +32,7 @@ from typing import TYPE_CHECKING
 
 from app.core.aio import settled, settled_result
 from app.core.readings import keep_for_turn, kept_for_turn
+from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.posed_read import PosedPick, picked, posed_started, stated_problem
 from app.modules.chat.follow_up_thread import Followed
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
@@ -158,10 +160,25 @@ def _stands_alone(ctx: StreamContext) -> bool:
     return read is not None and read.follow == "none"
 
 
+# The read's subjects whose lines follow a problem: maths, physics, chemistry, and money (a
+# what-if on a loan is a money line whose problem maths keeps; review of #2993).
+_PROBLEM_SUBJECTS = frozenset({*READ_SUBJECTS, "money"})
+
+
+def _about_no_subject(ctx: StreamContext) -> bool:
+    """The turn's read names the line's subject, and it is no maths, physics, chemistry or money:
+    its follow-up questions follow no earlier problem ("another one" after a joke got the
+    ramp's chips from two turns before: QA chat, 2026-12-10). The note beside the message is
+    every subject's, and keeps its own rule."""
+    read = settled_result(ctx.live_read)
+    return read is not None and read.subject is not None and read.subject not in _PROBLEM_SUBJECTS
+
+
 def followed_for_questions(ctx: StreamContext) -> Followed | None:
     """What the follow-up questions under the reply follow: the problem the read named, or
-    nothing when the turn's read says the line stands alone; None with neither read, and the
-    questions are chosen as before (``follow_up_thread``)."""
+    nothing when the turn's read says the line stands alone or is about no problem's subject
+    (that ahead of any problem named); None with neither read, and the questions are chosen
+    as before (``follow_up_thread``)."""
     follow = kept_for_turn(_KEPT)
     if not isinstance(follow, FollowUp):
         follow = _read_by_now(ctx.user_message_content or "")
@@ -170,6 +187,8 @@ def followed_for_questions(ctx: StreamContext) -> Followed | None:
         # #2799).
         follow = None
     problem = follow.problem if follow is not None else None
+    if _about_no_subject(ctx):
+        return Followed(None)
     if problem is None and not _stands_alone(ctx):
         return None
     return Followed(problem)
