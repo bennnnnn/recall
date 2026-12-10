@@ -385,3 +385,44 @@ def test_a_photo_since_the_problem_ends_its_thread() -> None:
     # Without the photo the ladder is still the thread.
     before = _rows([("user", ladder), ("assistant", "h = 4.8 m")])
     assert thread_problem("why?", before, followed=Followed(ladder)) == ladder
+
+
+def test_a_photo_put_back_in_the_prompt_ends_the_thread_too() -> None:
+    """The live shape (review of #2990): the worksheet just sent comes back in the prompt as
+    a list of parts, which the walk read as no message at all."""
+    ladder = (
+        "a 5 m ladder leans on a wall with its foot 1.4 m from the wall. how high up the wall "
+        "does it reach"
+    )
+    photo = {
+        "role": "user",
+        "content": [
+            {"type": "text", "text": "new worksheet ugh"},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+        ],
+    }
+    prior = [
+        {"role": "user", "content": ladder},
+        {"role": "assistant", "content": "h = 4.8 m"},
+        photo,
+        {"role": "assistant", "content": "x = 6"},
+    ]
+    line = "and for 2 my teacher got 10 cm, is that right?"
+    assert thread_problem(line, prior, followed=Followed(ladder)) is None
+    assert thread_problem("why?", prior) is None
+
+
+def test_a_problem_the_assistant_posed_keeps_its_thread_after_an_older_photo() -> None:
+    """A chat opened with a scan, then a practice card's problem: "why divide by 5?" follows
+    the posed problem, which no user line holds (review of #2990)."""
+    posed = "A car accelerates from rest to 20 m/s in 5 s. What is its acceleration?"
+    scan = "Solve this\n[Image: /attachments/00000000-0000-0000-0000-000000000001/file]"
+    prior = _rows(
+        [
+            ("user", scan),
+            ("assistant", "x = 6"),
+            ("user", "give me one to practise"),
+            ("assistant", f"Try this one:\n\n**{posed}**"),
+        ]
+    )
+    assert thread_problem("why divide by 5?", prior, followed=Followed(posed)) == posed

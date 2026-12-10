@@ -16,7 +16,7 @@ the user's To-do list follows up on nothing (``related_questions``).
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -147,6 +147,9 @@ def thread_problem(
     users = 0
     for message in reversed(prior):
         role, content = message_role_content(message)
+        if role is None and _sent_a_photo(message):
+            # A photo put back in the prompt: a problem of its own the readers cannot see.
+            return None
         if role not in ("user", "assistant") or not content or not content.strip():
             continue
         if role == "user":
@@ -168,14 +171,32 @@ def _photo_after(prior: Sequence[Any] | None, problem: str) -> bool:
     chat is on now, which no text names. "and for 2 my teacher got 10 cm" after one got the
     ladder's chips from three turns before ("Why use cosine for the angle?", QA chat,
     2026-12-09)."""
+    wanted = collapse_ws(problem)
     for message in reversed(prior or ()):
-        role, content = message_role_content(message)
-        if role == "user" and content:
-            if collapse_ws(content) == collapse_ws(problem):
-                return False
-            if content_has_attachment_marker(content):
-                return True
+        _role, content = message_role_content(message)
+        # The message holding the problem: the user's line, or the reply that posed it (a
+        # practice card's problem is the read's copy of it; review of #2990).
+        if content and wanted in collapse_ws(content):
+            return False
+        if _sent_a_photo(message):
+            return True
     return False
+
+
+def _sent_a_photo(message: Any) -> bool:
+    """A user message that carries a photo: its stored marker, or, put back in the prompt for
+    the model to see, an image part (review of #2990: the worksheet just sent is a list)."""
+    if isinstance(message, Mapping):
+        role, content = message.get("role"), message.get("content")
+    else:
+        role, content = getattr(message, "role", None), getattr(message, "content", None)
+    if role != "user":
+        return False
+    if isinstance(content, str):
+        return content_has_attachment_marker(content)
+    return isinstance(content, list) and any(
+        isinstance(part, Mapping) and part.get("type") == "image_url" for part in content
+    )
 
 
 def _still_on(
