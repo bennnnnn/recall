@@ -1855,6 +1855,80 @@
    "reply": "",
    "expect": null,
    "note": "a second list in the message: which goes where is not the server's to guess"
+  },
+  {
+   "id": "numbered-read-numbers-them",
+   "prompt": "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart so i can see if im improving",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "1",
+      "value": "72"
+     },
+     {
+      "label": "2",
+      "value": "78"
+     },
+     {
+      "label": "3",
+      "value": "85"
+     },
+     {
+      "label": "4",
+      "value": "81"
+     },
+     {
+      "label": "5",
+      "value": "90"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": {
+    "kind": "line",
+    "labels": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    "values": [
+     72,
+     78,
+     85,
+     81,
+     90
+    ]
+   },
+   "note": "the read numbered them itself: the same count (review)"
+  },
+  {
+   "id": "numbered-not-over-made-up-names",
+   "prompt": "I spent 200, 300 and 50 on food, rent and fun. bar chart",
+   "earlier": [],
+   "reading": {
+    "kind": "bar",
+    "points": [
+     {
+      "label": "Food exp",
+      "value": "200"
+     },
+     {
+      "label": "Rent exp",
+      "value": "300"
+     },
+     {
+      "label": "Fun exp",
+      "value": "50"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "names the read made up are no count of the list (review)"
   }
  ]
 }

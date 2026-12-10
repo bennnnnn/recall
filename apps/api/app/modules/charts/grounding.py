@@ -224,6 +224,18 @@ def _neighbour(
 
 # A line or bars over a list with no names, the shortest that is a series.
 _NUMBERED_MIN = 3
+# A label that counts: an optional name, then its place ("quiz 3", "3").
+_COUNTED = re.compile(r"(?P<stem>[^\d]*?)\s*(?P<place>\d+)")
+
+
+def _counted(labels: list[str]) -> bool:
+    """The labels count the list from 1, under one name or none ("quiz 1".."quiz 5")."""
+    found = [_COUNTED.fullmatch(label) for label in labels]
+    if any(match is None for match in found):
+        return False
+    stems = {match.group("stem").strip().lower() for match in found if match is not None}
+    places = [int(match.group("place")) for match in found if match is not None]
+    return len(stems) == 1 and places == list(range(1, len(labels) + 1))
 
 
 def numbered_points(request: ChartRequest, text: str) -> list[tuple[str, float]] | None:
@@ -238,10 +250,11 @@ def numbered_points(request: ChartRequest, text: str) -> list[tuple[str, float]]
         return None
     if any(value is None for value in values):
         return None
-    # Names or numbers the user wrote for the points ("food, rent and fun", "at t = 0, 2,
-    # 4, 6 s") are theirs to pair, never to number over (review of the fix).
-    labels = [point.label for point in request.points]
-    if any(number_value(label) is not None or _occurrences(text, label) for label in labels):
+    # The read numbered them too ("quiz 1".."quiz 5", "1".."5"): names it made up ("Food
+    # exp") or numbers the user wrote for the points ("at t = 0, 2, 4, 6 s") are not a
+    # count of the list, and the user's own are theirs to pair (review of the fix).
+    labels = [_SPACES.sub(" ", point.label).strip() for point in request.points]
+    if not _counted(labels) or any(_occurrences(text, label) for label in labels):
         return None
     lists = [run for run in _runs(text, _numbers(text)) if len(run) > 1]
     matched = [run for run in lists if [n.value for n in run] == values]
