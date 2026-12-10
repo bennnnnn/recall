@@ -207,17 +207,25 @@ QUESTIONS: dict[str, dict[str, Any]] = {
     # follow-ups of ``search_need_corpus.json`` read in context ("follow-up in context": the
     # same words live after one question, settled after another) went from 10 of 15 live
     # searched to 15 of 15, none of the 15 settled; the rest 63 of 63 live and 1 of 90 settled.
+    # "who won the last world cup" after a reply giving the user's game time read 0.32 and was
+    # answered with 2022 in December 2026 (live chat, 2026-12-09): the model knows a past one.
+    # Naming the last World Cup as the latest one, the 14 turns of "the latest of a recurring
+    # thing" (the last of something ended for good, "the last tsar", stays settled) went from
+    # 5 of 7 live searched to 7 of 7, none of 7 settled; the whole set kept 100% recall and 3
+    # false searches (2.5%), none held out; think and follow read as before.
     "live": {
         "type": "noul",
         "instructions": (
             "Does the answer need facts that change, or that a model trained in the past "
-            "cannot know as of today: news, results, rankings, the latest of anything, who "
+            "cannot know as of today: news, results, rankings, the latest of anything (the "
+            "last World Cup is the latest one, however well an earlier one is known), who "
             "holds an office now, prices, weather, schedules, opening hours, places near the "
             f"user? {LIVE_IN_CONTEXT} "
             "Not advice, how-to, settled knowledge, maths, writing, the user's own life or "
             "chats, getting to a place already named, or work on the conversation itself; nor "
             "what changed or was invented over years or decades (the last 80 years, since the "
-            "1990s), settled history even when the span reaches today."
+            "1990s), settled history even when the span reaches today, or the last of "
+            "something that has ended for good (the last tsar)."
         ),
     },
     "asked": {
