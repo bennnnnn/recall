@@ -7,7 +7,10 @@ lands its card (``land_answer_card``), this leaves one label:
 - ``**Answer**`` and, under it, ``Answer: X``: the heading over ``X``, LaTeX as maths;
 - in a worked one-part reply (Required, Formula, Substitution or Steps, or a card), only
   the last label: earlier bare headings go, and an earlier ``Answer: X`` keeps only its
-  value, as working. A quiz's "**Answer:** 4" under each question is left alone;
+  value, as working. A label with new working after it, before the next one, answers a
+  problem of its own and stays: a photo of problems 4 and 5 worked 4 under its Given, then
+  "For **5**" in numbered steps, and lost 4's Answer heading (2026-12-09). A quiz's
+  "**Answer:** 4" under each question is left alone;
 - a reply in parts keeps one label per part (``**Answer (a)**``).
 
 Code fences are left alone.
@@ -75,7 +78,10 @@ def one_answer_label(text: str) -> str:
     for number in labels:
         section = sum(start <= number for start in starts)
         if any(
-            sum(start <= later for start in starts) == section for later in labels if later > number
+            sum(start <= later for start in starts) == section
+            and not _works_again(lines, outside, number, later)
+            for later in labels
+            if later > number
         ):
             inline = _INLINE.match(lines[number])
             lines[number] = _value(inline.group("value")) if inline else _DROP
@@ -84,6 +90,22 @@ def one_answer_label(text: str) -> str:
 
 # A worked solution's opening heading: "**Given**", as each laid-out block starts.
 _GIVEN_HEADING = re.compile(r"^\s*\*\*Given:?\*\*\s*$")
+# A line opening a step of working: a heading, or bold words leading their line ("**1. Expand
+# the left side** — …", "**Kinematics formula**"). Not an answer label, and not a value set
+# in bold ("**x = 4**", "**16.5 m**"): bold words with no = or maths.
+_WORKING_STEP = re.compile(
+    r"^\s*+(?:#{1,4}\s++(?!answer\b)\S|\*\*(?!\s*+answer\b)(?=[^*\n]*[^\W\d_]{3})[^*=$\n]+\*\*)",
+    re.I,
+)
+
+
+def _works_again(lines: list[str], outside: set[int], label: int, later: int) -> bool:
+    """Whether a step of working stands between two answer labels: the later one answers
+    another problem, not the earlier one's answer again."""
+    return any(
+        number in outside and _WORKING_STEP.match(lines[number])
+        for number in range(label + 1, later)
+    )
 
 
 _DROP = "\x00"
