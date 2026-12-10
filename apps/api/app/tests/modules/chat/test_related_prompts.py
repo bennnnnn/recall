@@ -1501,3 +1501,8 @@ def test_a_lesson_ending_on_its_practice_card_keeps_its_follow_ups() -> None:
         + _QUIZ_QUESTION.split("\n\n", 1)[1]
     )
     assert follow_up_topic("teach me projectile motion", lesson, None, allow_general=True)
+    # A short lesson keeps them too, and a long quiz-me recap still waits (review of #2985).
+    short = "### Lesson 2: Long division\n\nDivide, multiply, subtract.\n\n" + _QUIZ_QUESTION
+    assert follow_up_topic("teach me long division", short, None, allow_general=True)
+    recap = "Here's a recap. " + "Limiting reactants run out first. " * 20 + _QUIZ_QUESTION
+    assert follow_up_topic("quiz me", recap, None, allow_general=True) is None
