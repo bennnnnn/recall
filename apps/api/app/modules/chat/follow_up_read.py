@@ -160,19 +160,25 @@ def _stands_alone(ctx: StreamContext) -> bool:
     return read is not None and read.follow == "none"
 
 
+# The read's subjects whose lines follow a problem: maths, physics, chemistry, and money (a
+# what-if on a loan is a money line whose problem maths keeps; review of #2993).
+_PROBLEM_SUBJECTS = frozenset({*READ_SUBJECTS, "money"})
+
+
 def _about_no_subject(ctx: StreamContext) -> bool:
-    """The turn's read names the line's subject, and it is no maths, physics or chemistry:
+    """The turn's read names the line's subject, and it is no maths, physics, chemistry or money:
     its follow-up questions follow no earlier problem ("another one" after a joke got the
     ramp's chips from two turns before: QA chat, 2026-12-10). The note beside the message is
     every subject's, and keeps its own rule."""
     read = settled_result(ctx.live_read)
-    return read is not None and read.subject is not None and read.subject not in READ_SUBJECTS
+    return read is not None and read.subject is not None and read.subject not in _PROBLEM_SUBJECTS
 
 
 def followed_for_questions(ctx: StreamContext) -> Followed | None:
     """What the follow-up questions under the reply follow: the problem the read named, or
-    nothing when the turn's read says the line stands alone; None with neither read, and the
-    questions are chosen as before (``follow_up_thread``)."""
+    nothing when the turn's read says the line stands alone or is about no problem's subject
+    (that ahead of any problem named); None with neither read, and the questions are chosen
+    as before (``follow_up_thread``)."""
     follow = kept_for_turn(_KEPT)
     if not isinstance(follow, FollowUp):
         follow = _read_by_now(ctx.user_message_content or "")

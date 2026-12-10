@@ -506,3 +506,14 @@ async def test_the_note_is_said_whatever_the_subject() -> None:
         loop = asyncio.get_running_loop()
         await note_the_follow_up(ctx, isolated_settings(), loop.time() + 1.0)
     assert ctx.prompt_messages[-2]["content"].startswith("Answer this message about your reply")
+
+
+@pytest.mark.asyncio
+async def test_a_money_line_keeps_its_thread() -> None:
+    """A tapped "What if the rate was 7%?" after a loan question is read as money: its
+    questions are chosen as before, never none (review of #2993)."""
+    readings.begin_turn()
+    money = TurnDecision.model_validate(
+        {"live": False, "subject": "money", "think": False, "follow": "change"}
+    )
+    assert followed_for_questions(_turn("What if the rate was 7%?", money)) is None
