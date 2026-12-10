@@ -855,6 +855,37 @@ async def test_a_bare_scans_read_says_nothing_of_its_effort(
 
 
 @pytest.mark.parametrize(
+    ("follow", "attached", "kept"),
+    [
+        ("react", True, "none"),
+        ("decline", True, "none"),
+        ("react", False, "react"),
+        ("decline", False, "decline"),
+        ("answer", True, "answer"),
+        ("solve", True, "solve"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_line_with_a_photo_is_never_a_bare_reaction(
+    monkeypatch: pytest.MonkeyPatch, follow: str, attached: bool, kept: str
+) -> None:
+    """ "ugh these two r killing me" over a worksheet photo read as a reaction, and the
+    reply only sympathised (QA chat, 2026-12-09): the read sees the line, not the photo,
+    which is something new to answer. Any other follow stands."""
+    said = TurnDecision.model_validate({"live": False, "subject": "everyday", "follow": follow})
+    monkeypatch.setattr(turn_decision, "read_decision", AsyncMock(return_value=said))
+    task = turn_decision.start_turn_decision(
+        isolated_settings(live_read_enabled=True),
+        "ugh these two r killing me",
+        recent=[],
+        attached=attached,
+    )
+    assert task is not None
+    read = await task
+    assert read is not None and read.follow == kept
+
+
+@pytest.mark.parametrize(
     ("content", "unseen"),
     [
         ("Solve the math problem in this image step by step.", True),
@@ -1095,3 +1126,55 @@ def test_the_deciders_todos_odds_say_whether_the_list_is_read_back(
     assert fields is not None
     assert fields["todos"] is todos
     assert turn_decision.TurnDecision(**fields).todos is todos
+
+
+@pytest.mark.parametrize(
+    ("regenerate", "line", "attached", "told"),
+    [
+        (False, "ugh these two r killing me", True, True),
+        (False, "ugh these two r killing me", False, False),
+        (
+            True,
+            "ugh these two r killing me\n[Image: /attachments/00000000-0000-0000-0000-000000000001/file]",
+            False,
+            True,
+        ),
+        (True, "ugh these two r killing me", False, False),
+    ],
+)
+def test_the_read_is_told_a_photo_came_with_the_line(
+    regenerate: bool, line: str, attached: bool, told: bool
+) -> None:
+    """The wiring: a new turn's photo, or the marker of one in a line answered again."""
+    from uuid import uuid4
+
+    from app.core.config import Settings
+    from app.modules.chat.transport import stream_entry
+    from app.modules.chat.turn_load import RegenerateTurn
+
+    user = SimpleNamespace(
+        id=uuid4(),
+        memory_enabled=False,
+        memory_include_sensitive=False,
+        web_search_enabled=True,
+        location_enabled=False,
+        timezone=None,
+    )
+    turn: Any = (
+        RegenerateTurn(
+            user=user,  # type: ignore[arg-type]
+            chat=None,  # type: ignore[arg-type]
+            model="free-chat",
+            content=line,
+            prior_count=0,
+            turn_mode="normal",  # type: ignore[arg-type]
+            backup=None,
+            omit_message_ids=None,
+            recent=[],
+        )
+        if regenerate
+        else SimpleNamespace(user=user, recent=[])
+    )
+    with patch.object(turn_decision, "start_turn_decision", return_value=None) as started:
+        stream_entry._turn_settings(Settings(), turn, None, line, attached)
+    assert started.call_args.kwargs["attached"] is told
