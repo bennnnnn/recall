@@ -129,7 +129,11 @@ async def _prior_photo_still_in_play(
     read = kept_for_turn(LIVE_READ)
     if not isinstance(read, asyncio.Future):
         return False
-    # The reply waits on the same read before its call: no turn waits longer than it did.
+    # At most ``live_read_wait_seconds``, and only on this rare turn (a photo two or three
+    # messages back, no small talk, no other rule keeping it). The reply's own wait is counted
+    # from its own start, so a read still out after this one can be waited on again there: up
+    # to that much longer than before on such a turn (review of #2978; one deadline per turn
+    # would need the read's timing measured across every turn).
     await asyncio.wait([read], timeout=settings.live_read_wait_seconds)
     return getattr(settled_result(read), "follow", None) in GOES_ON
 
