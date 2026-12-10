@@ -238,6 +238,22 @@
   {"id": "recent-hold-settled-03", "area": "the latest of a recurring thing", "holdout": true, "live": false, "prompt": "what was the last dinosaur to go extinct"},
   {"id": "recent-hold-live-04", "area": "the latest of a recurring thing", "holdout": true, "live": true, "prompt": "who won the most recent tour de france"},
   {"id": "recent-hold-live-05", "area": "the latest of a recurring thing", "holdout": true, "live": true, "prompt": "which country won the last eurovision", "history": [["user", "can u write a quick text to coach saying ill be late"], ["assistant", "```message\nHey Coach, running about 15 min late to practice tmrw. See you soon!\n```"]]},
-  {"id": "recent-hold-settled-04", "area": "the latest of a recurring thing", "holdout": true, "live": false, "prompt": "who was the last pharaoh of egypt"}
+  {"id": "recent-hold-settled-04", "area": "the latest of a recurring thing", "holdout": true, "live": false, "prompt": "who was the last pharaoh of egypt"},
+  {"id": "place-time-01", "area": "the time in a place", "live": false, "prompt": "what time is it in tokyo rn, my cousin lives there"},
+  {"id": "place-time-02", "area": "the time in a place", "live": false, "prompt": "whats the time in london right now"},
+  {"id": "place-time-03", "area": "the time in a place", "live": false, "prompt": "is it already tomorrow in sydney?"},
+  {"id": "place-time-04", "area": "the time in a place", "live": false, "prompt": "what time is it in addis ababa"},
+  {"id": "place-time-live-01", "area": "the time in a place", "live": true, "prompt": "what time does the louvre open today"},
+  {"id": "place-time-live-02", "area": "the time in a place", "live": true, "prompt": "what time is the lakers game tonight"},
+  {"id": "place-time-live-03", "area": "the time in a place", "live": true, "prompt": "what time is sunset in tokyo today"},
+  {"id": "hold-place-time-01", "area": "the time in a place", "holdout": true, "live": false, "prompt": "whats the date in auckland rn"},
+  {"id": "hold-place-time-02", "area": "the time in a place", "holdout": true, "live": false, "prompt": "is it nighttime in paris right now"},
+  {"id": "hold-place-time-03", "area": "the time in a place", "holdout": true, "live": false, "prompt": "my aunt is in cairo, what time is it there"},
+  {"id": "hold-place-time-live-01", "area": "the time in a place", "holdout": true, "live": true, "prompt": "what time is the eclipse visible in tokyo"},
+  {"id": "hold-place-time-live-02", "area": "the time in a place", "holdout": true, "live": true, "prompt": "when is the next train from oakland to sacramento"},
+  {"id": "hold-place-time-live-03", "area": "the time in a place", "holdout": true, "live": true, "prompt": "is the apple store in paris open right now"},
+  {"id": "hold-place-time-noclock-01", "area": "the time in a place", "holdout": true, "live": true, "prompt": "what time is it in japan"},
+  {"id": "hold-place-time-noclock-02", "area": "the time in a place", "holdout": true, "live": true, "prompt": "whats the time in NYC right now"},
+  {"id": "hold-place-time-noclock-03", "area": "the time in a place", "holdout": true, "live": true, "prompt": "what time is it in california"}
  ]
 }

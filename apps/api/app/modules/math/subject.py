@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal
 
 from app.modules.math.drawing.contract import DRAW_CONTRACT
@@ -565,10 +565,23 @@ class MathSubject:
     def answers_part(
         self, verified: VerifiedSolveBlock, asked: int
     ) -> tuple[VerifiedSolveBlock, str] | None:
-        # Maths replies instantly only to a request its whole-request grammar reads end to
-        # end (``math.tools.direct``): an ask beside the solved one already goes to the model.
-        del verified, asked
-        return None
+        # A block answers one result, or each of the question's parts it verified; an ask
+        # beside them goes to the model, which wrote only the block's (the ladder's height
+        # without its angle, QA chat, 2026-12-09) until told the rest is its own.
+        from app.modules.math.tools.block.measures import CARD_PARTS
+        from app.services.solving import VerifiedMathBlock
+        from app.services.stem.question_parts import PARTIAL_RESULT_NOTE
+
+        if not isinstance(verified, VerifiedMathBlock) or verified.partial:
+            return None
+        # A card of several values ("C ≈ 18.85, A ≈ 28.27", gcd and lcm, a system's "x = 3,
+        # y = 2") answers each: its parts, or its named values.
+        card = verified.display_answer or verified.canonical_answer or ""
+        values = max(len(CARD_PARTS.split(card)), card.count("="))
+        answered = max(1, len(verified.question_parts), values)
+        if asked <= answered:
+            return None
+        return replace(verified, partial=True), PARTIAL_RESULT_NOTE
 
 
 MATH_SUBJECT = MathSubject()

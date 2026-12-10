@@ -1959,5 +1959,177 @@
    ]
   ],
   "note": "review of #2798: a quiz answer writes numbers and must stay an answer, or grading breaks"
+ },
+ {
+  "id": "ack-then-ask-01",
+  "follow": "none",
+  "prompt": "ok thx. btw is it bad to study right before bed or should i do it in the morning",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "Here's a short intro you can tweak to sound like you."
+   ]
+  ]
+ },
+ {
+  "id": "ack-then-ask-02",
+  "follow": "none",
+  "prompt": "thanks! also how many calories are in a banana",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "Here's your intro, short and in your voice."
+   ]
+  ]
+ },
+ {
+  "id": "hold-ack-then-ask-01",
+  "follow": "none",
+  "prompt": "appreciate it! quick q tho, do cats see color",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "Here's your intro."
+   ]
+  ],
+  "holdout": true
+ },
+ {
+  "id": "hold-ack-then-ask-02",
+  "follow": "none",
+  "prompt": "k cool. how do i unclog a drain",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "Done, the outline is above."
+   ]
+  ],
+  "holdout": true
+ },
+ {
+  "id": "hold-ack-then-ask-03",
+  "follow": "none",
+  "prompt": "ty ty. can u recommend a good book about space",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "Here's the intro in your voice."
+   ]
+  ],
+  "holdout": true
+ },
+ {
+  "id": "hold-react-ack-01",
+  "follow": "react",
+  "prompt": "ahh ok makes sense now, thank you!!",
+  "history": [
+   [
+    "user",
+    "can u help with my essay intro"
+   ],
+   [
+    "assistant",
+    "The hook grabs attention; the thesis states your side."
+   ]
+  ],
+  "holdout": true
+ },
+ {
+  "id": "ack-then-follow-01",
+  "follow": "practice",
+  "prompt": "thanks! can i get another one to try",
+  "history": [
+   [
+    "user",
+    "a ball is thrown up at 12 m/s, how high does it go"
+   ],
+   [
+    "assistant",
+    "It rises to h = 7.34 m. Want to try a similar problem?"
+   ]
+  ]
+ },
+ {
+  "id": "ack-then-follow-02",
+  "follow": "explain",
+  "prompt": "ok thx but why",
+  "history": [
+   [
+    "user",
+    "a ball is thrown up at 12 m/s, how high does it go"
+   ],
+   [
+    "assistant",
+    "It rises to h = 7.34 m."
+   ]
+  ]
+ },
+ {
+  "id": "hold-ack-then-follow-01",
+  "follow": "explain",
+  "prompt": "cool ty, but how did u get 7.34",
+  "history": [
+   [
+    "user",
+    "a ball is thrown up at 12 m/s, how high does it go"
+   ],
+   [
+    "assistant",
+    "It rises to h = 7.34 m."
+   ]
+  ],
+  "holdout": true
+ },
+ {
+  "id": "hold-ack-then-follow-02",
+  "follow": "practice",
+  "prompt": "thanks yes pls",
+  "history": [
+   [
+    "user",
+    "a ball is thrown up at 12 m/s, how high does it go"
+   ],
+   [
+    "assistant",
+    "It rises to h = 7.34 m. Want to try a similar problem?"
+   ]
+  ],
+  "holdout": true
+ },
+ {
+  "id": "hold-ack-then-follow-03",
+  "follow": "more",
+  "prompt": "ok nice, what else",
+  "history": [
+   [
+    "user",
+    "a ball is thrown up at 12 m/s, how high does it go"
+   ],
+   [
+    "assistant",
+    "It rises to h = 7.34 m."
+   ]
+  ],
+  "holdout": true
  }
 ]

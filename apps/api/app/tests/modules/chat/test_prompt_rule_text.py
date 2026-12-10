@@ -249,9 +249,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # owner, 2026-12-06, review of #2905).
 # then a practice card is told the problem it is like, named by the server, never memory's
 # (PRACTISED_PROBLEM_NOTE, PRACTISED_CARD_NOTE; owner, 2026-12-07).
-_RULES = 274
-_RULE_GRAMS = 22174
-_RULE_GRAMS_SHA = "b866e7c7a494c2d9"
+# then "next" or "one more" sets a problem to solve with no working, "another example" a worked
+# one (NEW_PROBLEM_HINT, NEW_EXAMPLE_HINT; QA chat, 2026-12-09), and "another one" after a joke a
+# new one told whole (NEW_ONE_HINT; review of #2986).
+_RULES = 276
+_RULE_GRAMS = 22225
+_RULE_GRAMS_SHA = "6ca9271892eadb8c"
 
 
 def _rules() -> list[str]:

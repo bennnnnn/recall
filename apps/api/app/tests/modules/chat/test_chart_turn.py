@@ -358,3 +358,134 @@ def test_a_bold_or_italic_caption_goes_too(caption: str) -> None:
     """Local review of #2762: the bullet rule read "**" and "*" as list marks."""
     out = chart_turn.placed_charts(f"{caption}\n\n{_WRONG_PIE}", None, _WEEK)
     assert out.strip() == ""
+
+
+def test_a_numbered_chart_has_no_axis_title() -> None:
+    """The points are the server's count, not a word of the user's: "quiz" is written in the
+    message, yet the axis over 1..5 is untitled (review of #2979)."""
+    import json
+
+    from app.modules.charts.read import chart_from_request
+    from app.modules.charts.request import ChartRequest
+
+    text = "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart"
+    request = ChartRequest.model_validate(
+        {
+            "kind": "line",
+            "points": [
+                {"label": f"quiz {n}", "value": v} for n, v in enumerate(["72", "78", "85"], 1)
+            ]
+            + [{"label": "quiz 4", "value": "81"}, {"label": "quiz 5", "value": "90"}],
+            "label_name": "quiz",
+            "value_name": "score",
+        }
+    )
+    fence = chart_from_request(request, text)
+    assert fence is not None
+    spec = json.loads(fence.split("\n")[1])
+    assert spec["encoding"]["x"]["title"] is None
+
+
+_RETRY = "ok can u try that chart again? my spending was rent 1200, food 400, transport 150"
+
+
+def _read_says(picture: str) -> asyncio.Future[Any]:
+    from types import SimpleNamespace
+
+    read: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+    read.set_result(SimpleNamespace(picture=picture))
+    return read
+
+
+@pytest.mark.asyncio
+async def test_a_chart_the_read_asks_for_in_other_words_is_drawn() -> None:
+    """ "ok can u try that chart again? my chem quiz scores were ..." asked for a chart in
+    no words the chart readers know: the turn's read called it a graph, and nothing was
+    drawn (QA chat, 2026-12-09). Now the read decides, and the server draws and places it."""
+    assert chart_turn.chart_turn(_RETRY, []) is None  # no word rule reads it
+    draw = AsyncMock(return_value=_drawn())
+    with patch.object(chart_turn, "draw_chart", draw):
+        ctx = _ctx(_RETRY, live_read=_read_says("graph"))
+        ctx.chart = start_chart(_settings(), ctx)
+        assert ctx.chart is not None
+        text = await attach_chart(_state(ctx, "Here are your numbers side by side."))
+    assert _drawn() in text
+    assert draw.await_args is not None and draw.await_args.args[1] == _RETRY
+
+
+@pytest.mark.asyncio
+async def test_a_read_that_asks_no_graph_draws_nothing_and_leaves_the_reply() -> None:
+    draw = AsyncMock(return_value=_drawn())
+    with patch.object(chart_turn, "draw_chart", draw):
+        ctx = _ctx(_RETRY, live_read=_read_says("none"))
+        ctx.chart = start_chart(_settings(), ctx)
+        reply = f"Here it is:\n\n{_MODEL_CHART}"
+        assert await attach_chart(_state(ctx, reply)) == reply
+    draw.assert_not_awaited()
+    # A line with no numbers of the user's, or no read, starts nothing.
+    assert (
+        start_chart(_settings(), _ctx("try that chart again", live_read=_read_says("graph")))
+        is None
+    )
+    assert start_chart(_settings(), _ctx(_RETRY)) is None
+
+
+@pytest.mark.asyncio
+async def test_the_read_never_charts_what_the_word_rules_leave_out() -> None:
+    """Code that draws a chart, and a turn a subject solved (its own graph), get no data
+    chart from the read either (review of #2991)."""
+    from app.services.solving import VerifiedMathBlock
+
+    graph = _read_says("graph")
+    code = "Write python code that draws a bar chart of rent 1200, food 400, transport 150"
+    assert start_chart(_settings(), _ctx(code, live_read=graph)) is None
+    solved = VerifiedMathBlock(text="points", subject="math")
+    points = "Plot the points (1, 2), (3, 5) and (4, 7) and the rest 9, 10, 11"
+    assert start_chart(_settings(), _ctx(points, live_read=graph, verified_subject=solved)) is None
+
+
+@pytest.mark.asyncio
+async def test_a_read_later_than_the_replys_wait_still_draws() -> None:
+    """A read that says graph after the reply's own wait: the chart still draws (review of
+    #2991: giving up at 1.2 s left "I couldn't draw this graph")."""
+    from types import SimpleNamespace
+
+    loop = asyncio.get_running_loop()
+    late: asyncio.Future[Any] = loop.create_future()
+    loop.call_later(0.3, late.set_result, SimpleNamespace(picture="graph"))
+    draw = AsyncMock(return_value=_drawn())
+    with patch.object(chart_turn, "draw_chart", draw):
+        task = start_chart(_settings(live_read_wait_seconds=0.05), _ctx(_RETRY, live_read=late))
+        assert task is not None
+        assert await task == _drawn()
+
+
+@pytest.mark.asyncio
+async def test_a_curve_on_a_money_or_physics_turn_is_no_chart_of_the_users_numbers() -> None:
+    """The read's graph is a curve there: a card's balance falling, a v-t graph (review of
+    #2991)."""
+    from types import SimpleNamespace
+
+    card = "I owe 5000 on my card at 22% APR and pay 200 a month, show me how the balance drops"
+    assert (
+        start_chart(_settings(), _ctx(card, live_read=_read_says("graph"), money=object())) is None
+    )
+    read: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+    read.set_result(SimpleNamespace(picture="graph", subject="physics"))
+    draw = AsyncMock(return_value=_drawn())
+    with patch.object(chart_turn, "draw_chart", draw):
+        task = start_chart(_settings(), _ctx(_RETRY, live_read=read))
+        assert task is not None and await task is None
+    draw.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_asked_and_not_drawn_a_wrong_model_chart_goes() -> None:
+    """The read asked for the chart and the server drew none: the model's own chart is held to
+    the same check, and its rent of 1300 (the user wrote 1200) goes (review of #2991)."""
+    draw = AsyncMock(return_value=None)
+    with patch.object(chart_turn, "draw_chart", draw):
+        ctx = _ctx(_RETRY, live_read=_read_says("graph"))
+        ctx.chart = start_chart(_settings(), ctx)
+        text = await attach_chart(_state(ctx, f"Here it is:\n\n{_MODEL_CHART}"))
+    assert "1300" not in text

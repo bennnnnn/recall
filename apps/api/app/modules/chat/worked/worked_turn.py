@@ -163,9 +163,13 @@ def without_worked_contract(messages: list[dict[str, Any]]) -> list[dict[str, An
     """The prompt without it (and its notes): a tool verified the turn after it was
     built."""
     notes = {WORKED_BLOCK_CONTRACT, WORKED_COLUMN_VECTORS_NOTE, *_all_subject_notes()}
-    return [
-        message
-        for message in messages
-        if message.get("content") not in notes
-        and not str(message.get("content") or "").startswith(WORKED_PARTS_NOTE)
-    ]
+
+    def contract(content: Any) -> bool:
+        # A note is a string; a message with a photo holds a list of parts, which a set
+        # cannot hold: "can u try that chart again" with the worksheet photo back in its
+        # prompt failed the turn (QA chat, 2026-12-09).
+        return isinstance(content, str) and (
+            content in notes or content.startswith(WORKED_PARTS_NOTE)
+        )
+
+    return [message for message in messages if not contract(message.get("content"))]

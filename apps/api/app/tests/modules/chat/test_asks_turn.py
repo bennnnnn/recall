@@ -18,8 +18,8 @@ import pytest
 from app.modules.chat.asks_turn import _may_ask_more, write_the_rest
 from app.modules.chat.decision.decider_read import ASKS_COUNTS, decision_fields
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.physics.reply_policy import PHYSICS_PARTIAL_POLICY
-from app.services.solving import VerifiedPhysicsBlock
+from app.services.solving import VerifiedMathBlock, VerifiedPhysicsBlock
+from app.services.stem.question_parts import PARTIAL_RESULT_NOTE
 from app.tests.modules.chat.test_drawing_turn import _ctx, _settings
 
 P30 = (
@@ -73,7 +73,7 @@ async def test_a_partial_result_gives_way_to_the_models_reply(question: str) -> 
     await write_the_rest(ctx, _settings())
     assert ctx.instant_reply is None
     assert isinstance(ctx.verified_subject, VerifiedPhysicsBlock) and ctx.verified_subject.partial
-    assert ctx.prompt_messages[-2]["content"] == PHYSICS_PARTIAL_POLICY
+    assert ctx.prompt_messages[-2]["content"] == PARTIAL_RESULT_NOTE
 
 
 @pytest.mark.parametrize(
@@ -151,3 +151,87 @@ async def test_a_read_already_in_is_used_whatever_the_words() -> None:
     await write_the_rest(ctx, _settings())
     # P8's words ask one thing; the read in hand counts two, and it decides.
     assert ctx.instant_reply is None
+
+
+LADDER = (
+    "a 5 m ladder leans on a wall with its foot 1.4 m from the wall. how high up the wall does "
+    "it reach and what angle does it make with the ground"
+)
+
+
+@pytest.mark.parametrize(("asks", "parts", "told"), [(2, 0, True), (1, 0, False), (2, 2, False)])
+async def test_a_streamed_reply_around_a_partial_card_answers_the_rest(
+    asks: int, parts: int, told: bool
+) -> None:
+    """The ladder (QA chat, 2026-12-09): SymPy checked the height, the model wrote it alone,
+    and the angle went unanswered. A reply the model writes around the card is told the rest
+    is its own, as an instant reply that gives way is; a block that verified each part, or a
+    read of one ask, is left as it was."""
+    block = VerifiedMathBlock(text="h = 4.8", subject="math", canonical_answer="4.8")
+    if parts:
+        block = VerifiedMathBlock(
+            text="h = 4.8",
+            subject="math",
+            canonical_answer="4.8",
+            question_parts=tuple(
+                VerifiedMathBlock(text=f"part {n}", subject="math") for n in range(parts)
+            ),
+        )
+    ctx = _ctx(LADDER, instant_reply=None, verified_subject=block, live_read=_read(asks))
+    before = list(ctx.prompt_messages)
+    await write_the_rest(ctx, _settings())
+    assert ctx.instant_reply is None
+    if told:
+        assert ctx.prompt_messages[-2]["content"] == PARTIAL_RESULT_NOTE
+        assert isinstance(ctx.verified_subject, VerifiedMathBlock) and ctx.verified_subject.partial
+    else:
+        assert ctx.prompt_messages == before and ctx.verified_subject is block
+
+
+async def test_a_card_of_several_values_answers_each() -> None:
+    """ "Find the circumference and area of a circle of radius 3": one card holds both, so a
+    read of two asks finds nothing missing (review of #2989)."""
+    block = VerifiedMathBlock(
+        text="C, A",
+        subject="math",
+        canonical_answer="C \\approx 18.85, \\quad A \\approx 28.27",
+    )
+    ctx = _ctx(
+        "Find the circumference and area of a circle of radius 3",
+        instant_reply=None,
+        verified_subject=block,
+        live_read=_read(2),
+    )
+    before = list(ctx.prompt_messages)
+    await write_the_rest(ctx, _settings())
+    assert ctx.prompt_messages == before and ctx.verified_subject is block
+
+
+async def test_a_note_the_prompt_already_carries_is_not_said_twice() -> None:
+    """A subject's own prompt may carry the rule already (chemistry's labelled parts): the
+    read adds no second copy (review of #2989)."""
+    block = VerifiedMathBlock(text="h = 4.8", subject="math", canonical_answer="4.8")
+    ctx = _ctx(LADDER, instant_reply=None, verified_subject=block, live_read=_read(2))
+    # Inside a larger block, as a subject's own context carries it.
+    ctx.prompt_messages = [
+        {"role": "system", "content": f"Verified: h = 4.8 m\n{PARTIAL_RESULT_NOTE}"},
+        *ctx.prompt_messages,
+    ]
+    await write_the_rest(ctx, _settings())
+    said = [m for m in ctx.prompt_messages if PARTIAL_RESULT_NOTE in str(m.get("content"))]
+    assert len(said) == 1
+
+
+async def test_a_systems_card_answers_each_unknown() -> None:
+    """ "Find x and y if x + y = 5 and x - y = 1": its card "x = 3, y = 2" answers both
+    (review of #2989)."""
+    block = VerifiedMathBlock(text="x, y", subject="math", canonical_answer="x = 3, y = 2")
+    ctx = _ctx(
+        "Find x and y if x + y = 5 and x - y = 1",
+        instant_reply=None,
+        verified_subject=block,
+        live_read=_read(2),
+    )
+    before = list(ctx.prompt_messages)
+    await write_the_rest(ctx, _settings())
+    assert ctx.prompt_messages == before and ctx.verified_subject is block

@@ -1,4 +1,5 @@
-"""A verified instant reply that answers part of what the message asks gives way to the model's.
+"""A verified result that answers part of what the message asks: an instant reply gives way to
+the model's, and a reply the model streams around the card is told to answer the rest.
 
 "An ambulance siren emits 700 Hz ... What frequency does a stationary listener hear as it
 approaches, and as it moves away?" got the approach's 767 Hz, verified, as the whole reply,
@@ -55,11 +56,14 @@ def _may_ask_more(text: str) -> bool:
 
 
 async def write_the_rest(ctx: StreamContext, settings: Settings) -> None:
-    """Drop a verified instant reply the read says answers fewer results than the message
-    asks for, the block marked partial and the reply told to answer the rest (the module
-    docstring)."""
+    """Tell the reply to answer the rest when the read says the verified block answers fewer
+    results than the message asks for: a verified instant reply is dropped first, and the
+    block marked partial (the module docstring). A rule the prompt already carries (a
+    subject's own, ``chemistry.context``) is not said twice (review of #2989)."""
     verified = ctx.verified_subject
-    if ctx.instant_reply is None or verified is None or verified.subject is None:
+    # An instant reply gives way; a reply the model writes around the card is told the rest
+    # is its own (the ladder's angle, dropped beside its checked height: QA chat, 2026-12-09).
+    if verified is None or verified.subject is None:
         return
     text = ctx.user_message_content or ""
     task = ctx.live_read
@@ -81,5 +85,6 @@ async def write_the_rest(ctx: StreamContext, settings: Settings) -> None:
     block, rule = partial
     ctx.instant_reply = None
     ctx.verified_subject = block
-    ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, rule)
+    if all(rule not in str(message.get("content") or "") for message in ctx.prompt_messages):
+        ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, rule)
     note_prompt_rule(f"{verified.subject}.partial_by_read")

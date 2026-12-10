@@ -84,6 +84,70 @@ def test_working_note_rounds_a_tie_up_as_a_class_does() -> None:
     )
 
 
+def test_working_note_shows_an_expressions_value_to_its_own_places() -> None:
+    """The ramp turn (QA chat, 2026-12-09): 10 - 9.81 - 3.398288 is -3.208288, written
+    -3.198288. "= -1.60, not \\frac{-3.198288}{2}" named two values that both round to -1.60."""
+    reply = (
+        "**Substitution**\n"
+        "$a = \\frac{10 - 9.81 - 3.398288}{2}$\n"
+        "$a = \\frac{-3.198288}{2}$\n"
+        "$a = -1.599144$\n\n**Answer**\n$a = -1.60$"
+    )
+    note = working_note(reply)
+    assert note is not None
+    assert "-1.604144" in note and "\\frac{-3.198288}{2}" in note
+
+
+@pytest.mark.parametrize(
+    ("value", "shown", "written"),
+    [
+        (-1.604144, r"\frac{-3.198288}{2}", "-1.604144"),
+        # A tiny value keeps its figures; a huge one, or one in powers of ten, its usual form.
+        (2.5e-5, r"\frac{0.005}{200}", "0.0000250"),
+        (3.98e20, r"3.98123 \times 10^{20}", None),
+        (123456789012.5, r"\frac{246913578025.125}{2}", None),
+        (1.5, r"\frac{3.0}{2}", "1.50"),
+        (1413.0947, r"\frac{3.0 \times 10^{3}}{2.123}", None),
+        # Thousands commas as the reply writes them (review).
+        (1234.5678, r"1{,}234.5 + 0.0678", "1,234.5678"),
+        # A decimal comma counts its places, and is no thousands mark (review of #2981).
+        (-1.604144, r"-3{,}198288 \div 2", "-1.604144"),
+        # A value between -1 and 0 keeps its sign beside a thousands comma.
+        (-0.604144, r"1,000.5 - 1,001.104144", "-0.604144"),
+    ],
+)
+def test_precise_like_writes_only_what_a_value_can_show(
+    value: float, shown: str, written: str | None
+) -> None:
+    from app.modules.chat.worked.working_numbers import precise_like, shown_like
+
+    assert precise_like(value, shown) == (written or shown_like(value, shown))
+
+
+def test_an_explanation_with_the_slip_still_gets_its_note() -> None:
+    """The reply's own wrong "1.60" is not the right value at the note's places (review of
+    #2981): the slip is named."""
+    from app.modules.chat.worked.working_pass import _checked_sums
+
+    text = (
+        "Here's why: $a = \\frac{10 - 9.81 - 3.398288}{2} = \\frac{-3.198288}{2} = -1.599144$, "
+        "so about 1.60 m/s² down the slope."
+    )
+    assert "-1.604144" in _checked_sums(text, "")
+
+
+def test_a_slip_quoted_beside_its_right_value_stands() -> None:
+    """ "1.73" beside a slip that comes to 1.23 is the right value, though the note would
+    write 1.734 (review of #2981)."""
+    from app.modules.chat.worked.working_pass import _checked_sums
+
+    text = (
+        "Many students write $\\frac{2.468 + 1}{2} = \\frac{2.468}{2}$. The right value is "
+        "$1.73$, not $1.23$."
+    )
+    assert _checked_sums(text, "") == text
+
+
 def test_working_note_is_none_when_the_working_adds_up() -> None:
     assert working_note("**Answer**\n$3 \\times 5 = 15$") is None
 

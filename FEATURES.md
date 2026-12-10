@@ -786,13 +786,18 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   a table and the source, never a blank card. A chart of a formula is sampled by SymPy into a
   ` ```graph` (`modules/math/chart_formula.py`); the phone never evaluates one. A chart of the
   user's own numbers is not a maths turn. A bar, pie, line or histogram chart of numbers the user
-  wrote (this message, or an earlier one "graph it" points back to) is the server's
+  wrote (this message, or an earlier one "graph it" points back to, or a line holding the
+  user's numbers in words those rules miss that the turn's read calls a graph, never on a money
+  or physics turn, whose graph is a curve) is the server's
   (`modules/charts/`, `modules/chat/chart_turn.py`, `data_charts_enabled`): one fast structured
   call reads the data beside the reply, every label and value is held to the user's words (each
   number next to its own label, all on the same side; a histogram's whole list, in order), and
   the server writes the chart in one of the contract's shapes, in the place of the model's own.
   Finalize waits for it at most 2 s (`chart_wait_seconds`). A reading that adds, drops, changes
-  or mis-pairs a number draws nothing, with one sum the server's own: a bar or pie category
+  or mis-pairs a number draws nothing. One numbering is the server's: a line or bars over a
+  list with no names ("my quiz scores were 72, 78, 85, 81 and 90") has its points numbered 1 to
+  n in the order written, when the read counted it too and its values are the whole list (never
+  a pie, never over names or x values the user wrote). And one sum: a bar or pie category
   the user gives the rest of a total to ("I make 640 a month: food 160, phone 45, the rest to
   savings") is the total the read names, less every category (one rest; the total written in
   the message, taken by no category, not beside the rest's own category, every other number
@@ -804,7 +809,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   quote or code line stays, and so does the first part of a caption wrapped over two lines. With the server's chart in, the model's charts of those
   kinds give way to it, so there are never two; with none, a model chart read as one series
   (a temporal axis, a Chart.js body) is held to the same check and drawn from its checked
-  numbers, or taken out. One of several series is not judged and stays, as a kind the user
+  numbers, or taken out (on a line the read charts, once the read asks for the chart; when it
+  asks none, the reply stands unjudged). One of several series is not judged and stays, as a kind the user
   names that is not one of the four (a scatter, a box plot, a line plot) is left to the model. `app/tests/behavior/chart_corpus.json` holds charts, refused readings and look-alikes.
 - ✅ **HTML/CSS/JS preview** — `html` fences get a sandboxed WebView preview ("run" → modal) plus
   "open in browser" (needs a dev build; see the code-execution policy below). Run may load
@@ -1551,7 +1557,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   before due). With push on, the server owns due-at (`server_todo_push_enabled` defaults
   true) and local scheduling is skipped so both do not fire. Turning push off cancels
   leftover local alerts then re-schedules them on-device.
-- ✅ **Follow-up questions** — up to three short questions (one line each, about 3–9 words) under the latest reply, about what the user just asked: a why, a what-if and a next step for a maths, physics or chemistry problem, and the next things a person would ask for any other real question with a full answer. Small talk, drafts, personal updates, to-do requests and settings get none. What a short line follows is the turn's one follow-up read (`modules/chat/follow_up_read.py`, the posed read begun as the turn loads): the reply is told beside the line which message it follows and the labelled part or step it names ("explain step 2", "and b?"), in every subject, and the questions stay on the problem it names, or on none when the turn's read says the line stands alone; word rules decide only with no read. One `memory-model` call per eligible turn after `done` (`modules/chat/related/related_prompts.py`), cached per message for reopen; rows in `features/suggestions/components/RelatedPromptLines.tsx`. The old proactive chips built from other chats are gone from the app, and the `suggestions` job, its generator and the `/suggestions` routes are removed; stored rows stay in the data export until a later release drops the table.
+- ✅ **Follow-up questions** — up to three short questions (one line each, about 3–9 words) under the latest reply, about what the user just asked: a why, a what-if and a next step for a maths, physics or chemistry problem, and the next things a person would ask for any other real question with a full answer. Small talk, drafts, personal updates, to-do requests and settings get none, nor does a reply that waits for a tap or an answer: a clarify card, the Open To-do button, or a quiz question outside a lesson (a lesson, under its title, ending on its practice card keeps them). What a short line follows is the turn's one follow-up read (`modules/chat/follow_up_read.py`, the posed read begun as the turn loads): the reply is told beside the line which message it follows and the labelled part or step it names ("explain step 2", "and b?"), in every subject, and the questions stay on the problem it names, or on none when the turn's read says the line stands alone; word rules decide only with no read. One `memory-model` call per eligible turn after `done` (`modules/chat/related/related_prompts.py`), cached per message for reopen; rows in `features/suggestions/components/RelatedPromptLines.tsx`. The old proactive chips built from other chats are gone from the app, and the `suggestions` job, its generator and the `/suggestions` routes are removed; stored rows stay in the data export until a later release drops the table.
 - 🔜 1-hour-early **email/push** nudges beyond the local lead picker.
 
 ## 15. Code execution policy

@@ -65,18 +65,6 @@ PHYSICS_REPLY_POLICY = (
 )
 
 
-# The verified result answers only part of the question: "how far does it land and what's
-# the max height" was answered with the height, then "Want me to work out the horizontal
-# range too?" (2026-11-04), since the policy says to copy the verified numbers.
-PHYSICS_PARTIAL_POLICY = (
-    "This verified result answers only part of the question. Answer every other part "
-    "the question asks yourself, in this reply: work it out from the givens and the "
-    "verified values, and check it before you write it. Give every part, in the order "
-    "asked, its own heading **Answer (a)**, **Answer (b)**, … with its value and units. "
-    "Never offer to work a part out later, and never leave one out."
-)
-
-
 # The owner's ball question (2026-11-25) went straight to I = m(v_f - v_i) and, from the
 # column 5 over 2, answered in \hat{i} and \hat{j}; once it wrote -10\hat{i} for 0.5 times -10.
 # A textbook works a momentum change in steps a student can check, in the question's

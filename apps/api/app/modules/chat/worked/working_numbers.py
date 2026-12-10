@@ -11,7 +11,7 @@ import math
 import re
 from decimal import InvalidOperation
 
-from app.modules.chat.worked.tex_arithmetic import MAX_EXPONENT, plain_arithmetic
+from app.modules.chat.worked.tex_arithmetic import MAX_EXPONENT, evaluate, plain_arithmetic
 from app.services.stem.school_rounding import round_places
 
 # A written result: 14.8, -3, or 1.204 * 10^24 once it is plain text.
@@ -89,10 +89,61 @@ def shown_like(value: float, shown: str) -> str:
         number = str(round_places(value, places))
     except InvalidOperation:
         number = f"{value:.{places}f}"
-    if "," in shown:
-        whole, _dot, decimals = number.partition(".")
-        number = f"{int(whole):,}" + (f".{decimals}" if decimals else "")
-    return number + unit
+    return _grouped(number, shown) + unit
+
+
+# A thousands mark: a comma, or LaTeX's {,}, before exactly three digits ("1,234", "1{,}234");
+# "2{,}5" is a decimal comma, never one.
+_THOUSANDS = re.compile(r"\d(?:,|\{,\})\d{3}(?!\d)")
+
+
+def _grouped(number: str, shown: str) -> str:
+    """``number`` with thousands commas when ``shown`` writes them, its sign kept ("-0.5")."""
+    if _THOUSANDS.search(shown) is None:
+        return number
+    whole, _dot, decimals = number.partition(".")
+    sign = "-" if whole.startswith("-") else ""
+    return f"{sign}{int(whole.lstrip('-')):,}" + (f".{decimals}" if decimals else "")
+
+
+# A decimal's places in an expression a step was written as.
+_DECIMALS = re.compile(r"\d\.(\d+)")
+
+
+def precise_like(value: float, shown: str) -> str:
+    """``value`` written like ``shown``; for an expression ("\\frac{-3.198288}{2}"), with as
+    many places as its most precise number, so the two differ where the slip is. A note said
+    "= -1.60, not \\frac{-3.198288}{2}", two values that both round to -1.60 (QA chat,
+    2026-12-09)."""
+    written = shown_like(value, shown)
+    plain = plain_arithmetic(shown) or ""
+    if _SHOWN.fullmatch(plain) is not None or "10^" in shown:
+        return written
+    # Counted on the plain arithmetic, where a decimal comma ("3{,}198288") is a point.
+    places = max((len(digits) for digits in _DECIMALS.findall(plain)), default=0)
+    # Only past the usual places, and never on a huge value, which would run to twenty
+    # figures (review).
+    if places <= _places_for(value) or abs(value) >= 1e9:
+        return written
+    try:
+        return _grouped(str(round_places(value, places)), shown)
+    except InvalidOperation:
+        return written
+
+
+def right_values(value: float, shown: str) -> tuple[str, ...]:
+    """How the right value may be written beside a slip: as the note writes it, and as the
+    usual places write it when those already tell it from what the wrong side comes to. The
+    ramp's "1.60" is both -1.604144 and the slip's -1.599144 rounded, so no right value; "1.73"
+    beside a slip that comes to 1.23 is one (review of #2981)."""
+    precise, usual = precise_like(value, shown), shown_like(value, shown)
+    if usual == precise:
+        return (precise,)
+    plain = plain_arithmetic(shown)
+    wrong = evaluate(plain) if plain else None
+    if wrong is not None and shown_like(wrong, shown) == usual:
+        return (precise,)
+    return (precise, usual)
 
 
 def _places_for(value: float) -> int:

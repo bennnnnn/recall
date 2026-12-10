@@ -1568,6 +1568,525 @@
    "reply": "",
    "expect": null,
    "note": "not a chart of the user's numbers"
+  },
+  {
+   "id": "numbered-quiz-scores",
+   "prompt": "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart so i can see if im improving",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "quiz 1",
+      "value": "72"
+     },
+     {
+      "label": "quiz 2",
+      "value": "78"
+     },
+     {
+      "label": "quiz 3",
+      "value": "85"
+     },
+     {
+      "label": "quiz 4",
+      "value": "81"
+     },
+     {
+      "label": "quiz 5",
+      "value": "90"
+     }
+    ],
+    "label_name": "quiz",
+    "value_name": "score"
+   },
+   "reply": "",
+   "expect": {
+    "kind": "line",
+    "labels": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    "values": [
+     72,
+     78,
+     85,
+     81,
+     90
+    ]
+   },
+   "note": "a list with no names: the server numbers it in the order written (QA chat, 2026-12-09)"
+  },
+  {
+   "id": "numbered-savings-bars",
+   "prompt": "show the growth of my savings in a chart: 500, 800, 1200, 1500, 2100",
+   "earlier": [],
+   "reading": {
+    "kind": "bar",
+    "points": [
+     {
+      "label": "month 1",
+      "value": "500"
+     },
+     {
+      "label": "month 2",
+      "value": "800"
+     },
+     {
+      "label": "month 3",
+      "value": "1200"
+     },
+     {
+      "label": "month 4",
+      "value": "1500"
+     },
+     {
+      "label": "month 5",
+      "value": "2100"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": {
+    "kind": "bar",
+    "labels": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    "values": [
+     500,
+     800,
+     1200,
+     1500,
+     2100
+    ]
+   },
+   "note": "a list with no names: numbered"
+  },
+  {
+   "id": "numbered-reading-sorts-the-list",
+   "prompt": "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart so i can see if im improving",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "quiz 1",
+      "value": "72"
+     },
+     {
+      "label": "quiz 2",
+      "value": "78"
+     },
+     {
+      "label": "quiz 3",
+      "value": "81"
+     },
+     {
+      "label": "quiz 4",
+      "value": "85"
+     },
+     {
+      "label": "quiz 5",
+      "value": "90"
+     }
+    ],
+    "label_name": "quiz",
+    "value_name": "score"
+   },
+   "reply": "",
+   "expect": null,
+   "note": "read in another order: not the user's list"
+  },
+  {
+   "id": "numbered-reading-drops-a-value",
+   "prompt": "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart so i can see if im improving",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "quiz 1",
+      "value": "72"
+     },
+     {
+      "label": "quiz 2",
+      "value": "78"
+     },
+     {
+      "label": "quiz 3",
+      "value": "85"
+     },
+     {
+      "label": "quiz 4",
+      "value": "81"
+     }
+    ],
+    "label_name": "quiz",
+    "value_name": "score"
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the list not read whole"
+  },
+  {
+   "id": "numbered-pie-has-no-names",
+   "prompt": "make a pie chart of 72, 78, 85, 81 and 90",
+   "earlier": [],
+   "reading": {
+    "kind": "pie",
+    "points": [
+     {
+      "label": "part 1",
+      "value": "72"
+     },
+     {
+      "label": "part 2",
+      "value": "78"
+     },
+     {
+      "label": "part 3",
+      "value": "85"
+     },
+     {
+      "label": "part 4",
+      "value": "81"
+     },
+     {
+      "label": "part 5",
+      "value": "90"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "a slice is a share of something named: an unnamed list is no pie"
+  },
+  {
+   "id": "numbered-not-over-written-x",
+   "prompt": "plot the distance 3, 7, 12, 20 m at t = 0, 2, 4, 6 s as a line chart",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "0",
+      "value": "3"
+     },
+     {
+      "label": "2",
+      "value": "7"
+     },
+     {
+      "label": "4",
+      "value": "12"
+     },
+     {
+      "label": "6",
+      "value": "20"
+     }
+    ],
+    "label_name": "t"
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the x values are written: numbering them 1..4 under 't' is a wrong chart (review of the fix)"
+  },
+  {
+   "id": "numbered-not-over-written-names",
+   "prompt": "i spent 50, 30, 20 on food, rent and fun. bar chart pls",
+   "earlier": [],
+   "reading": {
+    "kind": "bar",
+    "points": [
+     {
+      "label": "food",
+      "value": "50"
+     },
+     {
+      "label": "rent",
+      "value": "30"
+     },
+     {
+      "label": "fun",
+      "value": "20"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the user's own names, in a list of their own: never numbered over"
+  },
+  {
+   "id": "numbered-not-beside-a-second-list",
+   "prompt": "my scores were 72, 78, 85, 81, 90 and the class averages were 70, 75, 80, 79, 85. chart my scores",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "test 1",
+      "value": "72"
+     },
+     {
+      "label": "test 2",
+      "value": "78"
+     },
+     {
+      "label": "test 3",
+      "value": "85"
+     },
+     {
+      "label": "test 4",
+      "value": "81"
+     },
+     {
+      "label": "test 5",
+      "value": "90"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "a second list in the message: which goes where is not the server's to guess"
+  },
+  {
+   "id": "numbered-read-numbers-them",
+   "prompt": "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart so i can see if im improving",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "1",
+      "value": "72"
+     },
+     {
+      "label": "2",
+      "value": "78"
+     },
+     {
+      "label": "3",
+      "value": "85"
+     },
+     {
+      "label": "4",
+      "value": "81"
+     },
+     {
+      "label": "5",
+      "value": "90"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": {
+    "kind": "line",
+    "labels": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    "values": [
+     72,
+     78,
+     85,
+     81,
+     90
+    ]
+   },
+   "note": "the read numbered them itself: the same count (review)"
+  },
+  {
+   "id": "numbered-not-over-made-up-names",
+   "prompt": "I spent 200, 300 and 50 on food, rent and fun. bar chart",
+   "earlier": [],
+   "reading": {
+    "kind": "bar",
+    "points": [
+     {
+      "label": "Food exp",
+      "value": "200"
+     },
+     {
+      "label": "Rent exp",
+      "value": "300"
+     },
+     {
+      "label": "Fun exp",
+      "value": "50"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "names the read made up are no count of the list (review)"
+  },
+  {
+   "id": "numbered-not-past-a-split-list",
+   "prompt": "my scores were 72, 78, 85, 81 & 90. chart them",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "quiz 1",
+      "value": "72"
+     },
+     {
+      "label": "quiz 2",
+      "value": "78"
+     },
+     {
+      "label": "quiz 3",
+      "value": "85"
+     },
+     {
+      "label": "quiz 4",
+      "value": "81"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the list split at '&': the 90 left over is no year, so the list was not read whole (review of #2979)"
+  },
+  {
+   "id": "numbered-not-over-the-users-own-count",
+   "prompt": "quiz 1, quiz 2 and quiz 3 scores: 70, 80, 90. chart them",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "quiz 1",
+      "value": "70"
+     },
+     {
+      "label": "quiz 2",
+      "value": "80"
+     },
+     {
+      "label": "quiz 3",
+      "value": "90"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the user wrote the labels: theirs to pair, never numbered over (review of #2979)"
+  },
+  {
+   "id": "numbered-not-over-a-word-list",
+   "prompt": "my runs: 5, 3 and 4 km on Monday, Wednesday and Tuesday. line chart",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "run 1",
+      "value": "5"
+     },
+     {
+      "label": "run 2",
+      "value": "3"
+     },
+     {
+      "label": "run 3",
+      "value": "4"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the user's own names, in a list of their own: never numbered over (review of #2979)"
+  },
+  {
+   "id": "numbered-not-over-month-names",
+   "prompt": "Apr, Mar, Feb, Jan sales were 9, 15, 12, 10",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "month 1",
+      "value": "9"
+     },
+     {
+      "label": "month 2",
+      "value": "15"
+     },
+     {
+      "label": "month 3",
+      "value": "12"
+     },
+     {
+      "label": "month 4",
+      "value": "10"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "month names in an order of their own (review of #2979)"
+  },
+  {
+   "id": "numbered-not-past-a-year-like-number",
+   "prompt": "my savings went 500, 800, 1200, then 2000 by june. chart it",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "month 1",
+      "value": "500"
+     },
+     {
+      "label": "month 2",
+      "value": "800"
+     },
+     {
+      "label": "month 3",
+      "value": "1200"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "2000 left over is no year here: an unnamed list allows no other number (review of #2979)"
+  },
+  {
+   "id": "numbered-model-chart",
+   "prompt": "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart so i can see if im improving",
+   "earlier": [],
+   "reading": null,
+   "reply": "Here's your progress.\n\n```chart\n{\"data\":{\"values\":[{\"quiz\":\"Quiz 1\",\"score\":72},{\"quiz\":\"Quiz 2\",\"score\":78},{\"quiz\":\"Quiz 3\",\"score\":85},{\"quiz\":\"Quiz 4\",\"score\":81},{\"quiz\":\"Quiz 5\",\"score\":90}]},\"mark\":\"line\",\"encoding\":{\"x\":{\"field\":\"quiz\",\"type\":\"ordinal\"},\"y\":{\"field\":\"score\",\"type\":\"quantitative\"}}}\n```",
+   "expect": {
+    "kind": "line",
+    "labels": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    "values": [
+     72,
+     78,
+     85,
+     81,
+     90
+    ]
+   },
+   "note": "the model's own chart, labelled Quiz 1..5, read back and numbered (review of #2979)"
   }
  ]
 }
