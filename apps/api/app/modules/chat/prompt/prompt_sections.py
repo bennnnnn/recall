@@ -331,6 +331,10 @@ def may_be_ordinary(turn: PromptTurn) -> bool:
 
 
 def _integrations(turn: PromptTurn) -> list[str]:
+    """The turn's context blocks. Play gets no to-do list: the read called the line no request,
+    and an overdue list loaded for its nudge was brought into venting ("my dad says soccer
+    wont get me anywhere" got "Your chem lab report is due tomorrow at 7:00, and your cleats
+    need packing"; QA chat, 2026-12-10). A line asking about the list is a request, not play."""
     return integration_hints(
         settings=turn.settings,
         query_text=turn.query_text,
@@ -340,7 +344,7 @@ def _integrations(turn: PromptTurn) -> list[str]:
         prompt_location=turn.prompt_location,
         memory_block=turn.memory_block,
         attachment_rag_block=turn.attachment_rag_block,
-        todos_section=turn.todos_section,
+        todos_section=None if turn.play else turn.todos_section,
         chat_history_rag_block=turn.chat_history_rag_block,
     )
 
