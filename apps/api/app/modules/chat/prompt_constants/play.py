@@ -23,7 +23,8 @@ before: a play prompt never grows (ordinary chat must be fast).
 A tired morning ("ugh i slept like 4 hours") got "Coffee is off the table at home, so water and a
 banana will have to do", then "Get some water in you before the bus": a tip each turn, a fact it
 knew dropped in, a bus nobody named (QA chat, 2026-12-10). Venting gets a friend's reaction and
-question, never advice (``banter_corpus`` day chats).
+question, never advice (``banter_corpus`` day chats). The one sentence for it grows the hint by
+about sixty tokens, a measured fix; the rule above still holds for anything unmeasured.
 """
 
 PLAY_HINT = (
