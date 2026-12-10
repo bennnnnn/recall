@@ -105,10 +105,17 @@ def precise_like(value: float, shown: str) -> str:
     "= -1.60, not \\frac{-3.198288}{2}", two values that both round to -1.60 (QA chat,
     2026-12-09)."""
     written = shown_like(value, shown)
-    if _SHOWN.fullmatch(plain_arithmetic(shown) or "") is not None:
+    if _SHOWN.fullmatch(plain_arithmetic(shown) or "") is not None or "10^" in shown:
         return written
     places = max((len(digits) for digits in _DECIMALS.findall(shown)), default=0)
-    return f"{value:.{places}f}" if places > 2 else written
+    # Only past the usual places, and only for a value they can write: a tiny one would
+    # read 0.000, a huge one run to twenty figures (review).
+    if places <= _places_for(value) or not 10.0**-places <= abs(value) < 1e9:
+        return written
+    try:
+        return str(round_places(value, places))
+    except InvalidOperation:
+        return written
 
 
 def _places_for(value: float) -> int:

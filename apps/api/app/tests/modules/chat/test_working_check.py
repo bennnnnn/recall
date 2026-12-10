@@ -98,6 +98,25 @@ def test_working_note_shows_an_expressions_value_to_its_own_places() -> None:
     assert "-1.604144" in note and "\\frac{-3.198288}{2}" in note
 
 
+@pytest.mark.parametrize(
+    ("value", "shown", "written"),
+    [
+        (-1.604144, r"\frac{-3.198288}{2}", "-1.604144"),
+        # A tiny value keeps its figures; a huge one, or one in powers of ten, its usual form.
+        (2.5e-5, r"\frac{0.005}{200}", "0.0000250"),
+        (3.98e20, r"3.98123 \times 10^{20}", None),
+        (123456789012.5, r"\frac{246913578025.125}{2}", None),
+        (1.5, r"\frac{3.0}{2}", "1.50"),
+    ],
+)
+def test_precise_like_writes_only_what_a_value_can_show(
+    value: float, shown: str, written: str | None
+) -> None:
+    from app.modules.chat.worked.working_numbers import precise_like, shown_like
+
+    assert precise_like(value, shown) == (written or shown_like(value, shown))
+
+
 def test_working_note_is_none_when_the_working_adds_up() -> None:
     assert working_note("**Answer**\n$3 \\times 5 = 15$") is None
 
