@@ -139,15 +139,21 @@ def _back(uid, lines: int, caption: str) -> list[dict[str, Any]]:
     return [*messages, {"role": "user", "content": caption}]
 
 
-def _read_says(follow: str | None) -> None:
-    """The turn's read, settled, as the turn keeps it (``readings.LIVE_READ``)."""
+def _read_says(follow: str | None, *, after: float | None = 0.0) -> None:
+    """The turn's read as the turn keeps it (``readings.LIVE_READ``): settled at once, ``after``
+    seconds from now (still running when the images are put in, as in a real turn), or never
+    (``after=None``)."""
     from app.core.readings import LIVE_READ, begin_turn, keep_for_turn
 
     begin_turn()
     if follow is None:
         return
-    read: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
-    read.set_result(SimpleNamespace(follow=follow))
+    loop = asyncio.get_running_loop()
+    read: asyncio.Future[Any] = loop.create_future()
+    if after == 0.0:
+        read.set_result(SimpleNamespace(follow=follow))
+    elif after is not None:
+        loop.call_later(after, read.set_result, SimpleNamespace(follow=follow))
     keep_for_turn(LIVE_READ, read)
 
 
@@ -360,3 +366,31 @@ async def test_a_photo_sent_alone_is_never_small_talk(photo: bool, light: bool) 
     )
     identity = await _load_turn_identity(request, _ON)
     assert identity.mode.lightweight is light
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("after", "read_again"), [(0.05, True), (None, False)])
+async def test_a_recent_photo_waits_on_a_read_still_running(
+    after: float | None, read_again: bool
+) -> None:
+    """In a real turn the read is often still out when the images go in: it is waited on, up
+    to ``live_read_wait_seconds``; one that never answers leaves the photo out (review of
+    #2978)."""
+    uid = uuid4()
+    caption = "ok i tried 6. i got width = 5 cm. is that right"
+    _read_says("answer", after=after)
+    user: Any = SimpleNamespace(id=uuid4())
+    gateway = SimpleNamespace(read_bytes=AsyncMock(return_value=_png("red")))
+    with (
+        patch(f"{_MODULE}.SessionLocal", FakeSessionCM),
+        patch(f"{_MODULE}.attachments_service.get_by_ids", AsyncMock(return_value=[_row(uid)])),
+        patch(f"{_MODULE}.get_storage_gateway", return_value=gateway),
+    ):
+        needs_vision = await inject_turn_images(
+            _back(uid, 2, caption),
+            _attachments(),
+            caption=caption,
+            settings=Settings(attachments_enabled=True, live_read_wait_seconds=0.2),
+            user=user,
+        )
+    assert needs_vision is read_again
