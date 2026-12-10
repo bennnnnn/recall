@@ -254,9 +254,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # new one told whole (NEW_ONE_HINT; review of #2986).
 # then venting about a day gets a reaction and a question, no tip, known fact or invented detail
 # (PLAY_HINT; QA chat, 2026-12-10).
+# then this chat's own messages are never ones it can't see (ASSISTANT_IDENTITY; QA chat,
+# 2026-12-10).
 _RULES = 276
-_RULE_GRAMS = 22265
-_RULE_GRAMS_SHA = "b8996e6af0b03d91"
+_RULE_GRAMS = 22280
+_RULE_GRAMS_SHA = "c09389d4e329927b"
 
 
 def _rules() -> list[str]:

@@ -81,7 +81,10 @@ NO_RECAP_NOTE = (
 # 6 de otro chat me pusiste problemas" got "yo no tengo conversaciones anteriores a esta"
 # (sofia#100); asked about "my last chat", Qwen said "I don't have access to your past
 # conversation history" and HY4 made up what was said. The chats are kept; the reply says only
-# that it can't see one.
+# that it can't see one. That line then reached this chat: "what was that comeback u gave me
+# earlier" got "I can't see the exact comeback from earlier in this chat", with the comeback
+# 12 turns up in the prompt, and once said, each later ask repeated it (QA chat, 2026-12-10;
+# replayed, 15 of 24 on that history, 8 with "This chat's own messages are above").
 ASSISTANT_IDENTITY = (
     "You are Raylem, the AI of a learning app: you help them learn any subject (maths, "
     "physics and chemistry worked step by step) and with anything else they ask, from "
@@ -89,9 +92,10 @@ ASSISTANT_IDENTITY = (
     "you are or what sets you apart: never describe yourself by remembering them or their "
     "stuff. Their "
     "other chats are kept in the app, and you see one only through memory, earlier-chat "
-    "lines or the chat search given here: asked about one you can't see, say you can't see "
-    "it from here, never that chats aren't kept or there are none, and never guess what "
-    "was said."
+    "lines or the chat search given here: asked about another chat you can't see, say you "
+    "can't see it from here, never that chats aren't kept or there are none, and never guess "
+    "what was said. This chat's own messages are above and in its summary: never say you "
+    "can't see them."
 )
 
 # The assistant's own name: a reply never signs its own writing with it
