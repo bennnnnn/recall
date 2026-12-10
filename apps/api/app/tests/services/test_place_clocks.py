@@ -148,26 +148,27 @@ def test_a_long_message_keeps_its_clock_note_within_the_cut() -> None:
     ("line", "noted"), [("what time is it in tokyo", True), ("what time is it in japan", False)]
 )
 async def test_the_read_is_given_the_clock_note(line: str, noted: bool) -> None:
-    """The wiring: the read's own message ends with the note for a place the app shows."""
+    """The wiring: the read's own message ends with the note for a place the app shows. The
+    read is stopped once its message is built, through the public seam alone."""
     from unittest.mock import AsyncMock, patch
 
-    from app.models.routing_lanes import ROUTING
     from app.modules.chat.decision import turn_decision
     from app.tests.fakes import isolated_settings
+
+    class Built(Exception):
+        pass
 
     seen: list[str] = []
 
     def spy(text: str, *args: object, **kwargs: object) -> list[dict[str, str]]:
         seen.append(text)
-        return []
+        raise Built
 
-    every = {ROUTING.decider, ROUTING.live_read, ROUTING.live_read_backup}
     with (
         patch.object(turn_decision, "decision_messages", spy),
-        patch.object(turn_decision, "_unsteady_readers", AsyncMock(return_value=every)),
         patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=False)),
         patch("app.core.redis.get_redis_client", lambda: object()),
+        pytest.raises(Built),
     ):
         await turn_decision.read_decision(isolated_settings(), line, earlier=[])
-    note = "(The app shows the time now in Tokyo.)"
-    assert seen and seen[0].endswith(note) is noted
+    assert seen and seen[0].endswith("(The app shows the time now in Tokyo.)") is noted
