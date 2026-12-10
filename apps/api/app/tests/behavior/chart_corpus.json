@@ -1929,6 +1929,60 @@
    "reply": "",
    "expect": null,
    "note": "names the read made up are no count of the list (review)"
+  },
+  {
+   "id": "numbered-not-past-a-split-list",
+   "prompt": "my scores were 72, 78, 85, 81 & 90. chart them",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "quiz 1",
+      "value": "72"
+     },
+     {
+      "label": "quiz 2",
+      "value": "78"
+     },
+     {
+      "label": "quiz 3",
+      "value": "85"
+     },
+     {
+      "label": "quiz 4",
+      "value": "81"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the list split at '&': the 90 left over is no year, so the list was not read whole (review of #2979)"
+  },
+  {
+   "id": "numbered-not-over-the-users-own-count",
+   "prompt": "quiz 1, quiz 2 and quiz 3 scores: 70, 80, 90. chart them",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "quiz 1",
+      "value": "70"
+     },
+     {
+      "label": "quiz 2",
+      "value": "80"
+     },
+     {
+      "label": "quiz 3",
+      "value": "90"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the user wrote the labels: theirs to pair, never numbered over (review of #2979)"
   }
  ]
 }

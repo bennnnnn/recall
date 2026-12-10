@@ -792,7 +792,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   number next to its own label, all on the same side; a histogram's whole list, in order), and
   the server writes the chart in one of the contract's shapes, in the place of the model's own.
   Finalize waits for it at most 2 s (`chart_wait_seconds`). A reading that adds, drops, changes
-  or mis-pairs a number draws nothing, with one sum the server's own: a bar or pie category
+  or mis-pairs a number draws nothing. One numbering is the server's: a line or bars over a
+  list with no names ("my quiz scores were 72, 78, 85, 81 and 90") has its points numbered 1 to
+  n in the order written, when the read counted it too and its values are the whole list (never
+  a pie, never over names or x values the user wrote). And one sum: a bar or pie category
   the user gives the rest of a total to ("I make 640 a month: food 160, phone 45, the rest to
   savings") is the total the read names, less every category (one rest; the total written in
   the message, taken by no category, not beside the rest's own category, every other number

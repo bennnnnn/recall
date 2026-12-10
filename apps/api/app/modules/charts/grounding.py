@@ -7,7 +7,12 @@ number after its label) or all "10 in Jan, 12 in Feb" (the number before it), ne
 never one number twice. A histogram's values are the whole run of numbers the user listed,
 in order, none left out and none added. Anything else draws nothing.
 
-One sum is the server's own: a bar or pie category the user gives the rest of a total to
+One numbering is the server's own: a line or bars over a list the user wrote with no names
+("my quiz scores were 72, 78, 85, 81 and 90") is drawn with its points numbered 1 to n in the
+order written, when the read counted the list too and its values are the whole list
+(``numbered_points``); never a pie, never over names or x values the user wrote.
+
+One sum is the server's own too: a bar or pie category the user gives the rest of a total to
 ("i make about 640 a month … food 160, phone 45, going out 120, spotify 6, rest goes to the
 car fund") is the total they wrote, less every other category. The read marks the category
 ``REST`` and copies the total, and never works it out. Drawn as nothing, the reply still said
@@ -256,9 +261,15 @@ def numbered_points(request: ChartRequest, text: str) -> list[tuple[str, float]]
     labels = [_SPACES.sub(" ", point.label).strip() for point in request.points]
     if not _counted(labels) or any(_occurrences(text, label) for label in labels):
         return None
-    lists = [run for run in _runs(text, _numbers(text)) if len(run) > 1]
+    numbers = _numbers(text)
+    lists = [run for run in _runs(text, numbers) if len(run) > 1]
     matched = [run for run in lists if [n.value for n in run] == values]
     if len(matched) != 1 or len(lists) > 1:
+        return None
+    # Every other number a year, as for named points: "72, 78, 85, 81 & 90" read without the
+    # 90 is not the whole list (review of #2979).
+    taken = {n.start for n in matched[0]}
+    if not all(_a_year(n) for n in numbers if n.start not in taken):
         return None
     return [(str(at), n.value) for at, n in enumerate(matched[0], start=1)]
 
