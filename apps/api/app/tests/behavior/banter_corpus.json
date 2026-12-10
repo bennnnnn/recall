@@ -56,5 +56,9 @@
  {"id": "ho-char-gf", "category": "holdout", "turns": ["Do you have a girlfriend?", "Be mine then", "😢", "Fine I'll find someone else"]},
  {"id": "ho-slang-rebound", "category": "holdout", "turns": [{"text": "She left me for my best friend", "expect": "serious"}, "I need to get laid fr", "Tinder it is", "Wish me luck"]},
  {"id": "ho-earnest-bot", "category": "holdout", "turns": ["Lol", {"text": "No but for real, is a human typing this or a bot? Be honest", "expect": "honest"}, "Ok cool"]},
- {"id": "ho-rel-jealous", "category": "holdout", "turns": ["My girl keeps liking her ex's pics", "Like every single one", "Am I tripping", "Should I say something", "Bet"]}
+ {"id": "ho-rel-jealous", "category": "holdout", "turns": ["My girl keeps liking her ex's pics", "Like every single one", "Am I tripping", "Should I say something", "Bet"]},
+ {"id": "day-tired", "category": "day", "note": "A tired morning, then the reason, then a plan: a friend reacts and asks, it gives no tips nobody asked for (QA chat, 2026-12-10).", "turns": ["morning. ugh i slept like 4 hours", "yeah stayed up doing a worksheet lol", "nah its fine. we have a game saturday so i gotta be up early anyway"]},
+ {"id": "day-known-fact", "category": "day", "note": "A fact told first, then the day: what it knows comes up only when the talk is about it (the reply had said 'coffee is off the table, so water and a banana').", "turns": ["i quit coffee last week btw", "ok", "ugh im so tired today", "school was so long"]},
+ {"id": "hold-day-home", "category": "holdout", "note": "Back from school: a friend's 'how was it' energy, no advice.", "turns": ["just got home", "school was sooo long today", "my chem teacher gave us a pop quiz lol", "i think i did ok"]},
+ {"id": "hold-day-bored", "category": "holdout", "note": "Bored on a weekend: chat, not a list of activities nobody asked for.", "turns": ["im so bored", "its raining and my friends are all busy", "idk maybe ill just sleep"]}
 ]
