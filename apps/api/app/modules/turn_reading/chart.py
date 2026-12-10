@@ -233,10 +233,8 @@ def _asks_for_a_visual_in_other_words(cleaned: str) -> bool:
         or _KIND_OPENS.search(cleaned)
         or (_VISUALIZE.search(cleaned) and _TWO_NUMBERS.search(cleaned))
     )
-    if asked is None:
-        return False
     # Points on a plane with no chart kind named are maths' coordinate graph.
-    return not (_COORDINATE_PAIR.search(cleaned) and not re.search(_KIND, cleaned, re.I))
+    return asked is not None and not points_on_a_plane(cleaned)
 
 
 def _is_chart_definition(cleaned: str) -> bool:
@@ -278,6 +276,19 @@ def chart_ruled_out(text: str) -> bool:
         or names_diagram_kind(cleaned)
         or _CODE_ASK.search(cleaned) is not None
     )
+
+
+# A chart kind named as one: "a scatter plot", "line graph", never "the line joining them".
+_KIND_NAMED = re.compile(rf"\b{_KIND}\s+(?:charts?|graphs?|plots?|diagrams?)\b", re.IGNORECASE)
+
+
+def points_on_a_plane(text: str) -> bool:
+    """Points with no chart kind named ("Plot the points (1, 2), (3, 5)", "and the line
+    joining them"): maths' coordinate graph, never a chart of data; a scatter plot of the
+    same pairs names its kind. Asked where a chart is read in other words, and by the read's
+    own chart (``chat.chart_turn``); "make a chart of my weight: (1, 70), (2, 69)" asks a
+    chart in so many words (review of #2992)."""
+    return bool(_COORDINATE_PAIR.search(text) and not _KIND_NAMED.search(text))
 
 
 @kept_per_turn
