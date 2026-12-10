@@ -2003,7 +2003,8 @@
     "assistant",
     "Here's your intro."
    ]
-  ]
+  ],
+  "holdout": true
  },
  {
   "id": "hold-ack-then-ask-02",
@@ -2018,7 +2019,8 @@
     "assistant",
     "Done, the outline is above."
    ]
-  ]
+  ],
+  "holdout": true
  },
  {
   "id": "hold-ack-then-ask-03",
@@ -2033,7 +2035,8 @@
     "assistant",
     "Here's the intro in your voice."
    ]
-  ]
+  ],
+  "holdout": true
  },
  {
   "id": "hold-react-ack-01",
@@ -2048,6 +2051,7 @@
     "assistant",
     "The hook grabs attention; the thesis states your side."
    ]
-  ]
+  ],
+  "holdout": true
  }
 ]
