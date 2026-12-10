@@ -94,13 +94,18 @@ def one_answer_label(text: str) -> str:
 # A worked solution's opening heading: "**Given**", as each laid-out block starts.
 _GIVEN_HEADING = re.compile(r"^\s*\*\*Given:?\*\*\s*$")
 # A line opening a step of working: a heading, or bold words leading their line ("**1. Expand
-# the left side** — …", "**Kinematics formula**"). Not an answer label or a check of the
-# answer ("**Check**", which follows it), and not a value set in bold ("**x = 4**", "**16.5
-# metres**"): bold words open on a letter, or a step's number and a letter, with no = or maths.
-_NOT_WORKING = r"(?:answer|check|checking|verif\w*)\b"
+# the left side** — …", "**Step 2: Kinematics formula**"), or a problem's own label ("**Problem
+# 5**"). Not an answer label or a check of it ("**Check**", "**Quick check**", "**Final
+# answer:**"), and not a value set in bold ("**x = 4**", "**h ≈ 16.5 m**", "**Height: 16.5
+# m**", "**12 apples**"): past a step's number, bold words hold no digit and no relation.
+_NOT_WORKING = r"(?:[\w'\u2019-]+\s+){0,2}(?:answers?|checks?|checking|verif\w*)\b"
+# A step's number: "1.", "2)", "Step 3:" ("**12 apples**" is a value, not step 12).
+_STEP_NUMBER = r"(?:(?:step|part)\s+\d{1,2}[.):]?|\d{1,2}[.):])\s+"
+_PROBLEM_LABEL = r"(?:problem|question|exercise|task|no\.?)\s*#?\d{1,3}\b[^*\n]*"
 _WORKING_STEP = re.compile(
     rf"^\s*+(?:#{{1,4}}\s++(?!{_NOT_WORKING})\S"
-    rf"|\*\*\s*+(?!{_NOT_WORKING})(?:\d{{1,2}}[.)]\s++)?[^\W\d_][^*=$\n]*+\*\*)",
+    rf"|\*\*\s*+(?:{_PROBLEM_LABEL}|(?!{_NOT_WORKING})(?:{_STEP_NUMBER})?"
+    r"[^\W\d_][^*=$\d≈≤≥≠<>\n]*+)\*\*)",
     re.I,
 )
 

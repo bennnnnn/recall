@@ -99,6 +99,12 @@ def test_a_label_with_new_working_after_it_answers_its_own_problem() -> None:
         "**16.5 m**",
         "**16.5 metres**",
         "**12 apples**",
+        "**h ≈ 16.5 m**",
+        "**Height: 16.5 m**",
+        "**about 16.5 m**",
+        "$x = 4$\n\n**Quick check**\n$2(4) + 5 = 13$",
+        "$x = 4$\n\n**Checks**\n$2(4) + 5 = 13$",
+        "**Final answer:** x = 4",
         "$x = 4$\n\nSo the answer is 4.",
         # A check of the answer follows it (``SELF_CHECK_PROMPT_RULE``): no new working.
         "$x = 4$\n\n**Check**\n$2(4) + 5 = 13$",
@@ -111,6 +117,7 @@ def test_an_answer_said_again_is_no_new_working(between: str) -> None:
     assert one_answer_label(reply) == kept
 
 
+@pytest.mark.wall_clock
 def test_many_labels_are_read_in_linear_time() -> None:
     # One working step between each label: every later label was scanned for each one
     # (review of #2974: 2,500 labels took 1.9 s on the event loop).
@@ -120,3 +127,12 @@ def test_many_labels_are_read_in_linear_time() -> None:
     started = time.perf_counter()
     one_answer_label(reply)
     assert time.perf_counter() - started < 0.5
+
+
+@pytest.mark.parametrize(
+    "step",
+    ["**1. Expand the left side** — Distributive property", "**Step 2: Expand**", "**Problem 5**"],
+)
+def test_a_step_or_a_problem_label_is_new_working(step: str) -> None:
+    reply = f"**Given**\n$x$\n\n**Answer**\n\n$4$\n\n{step}\n$3x = 6$\n\n**Answer**\n\n$2$"
+    assert one_answer_label(reply) == reply
