@@ -1487,3 +1487,17 @@ def test_only_a_heading_line_outside_fences_names_the_language() -> None:
     """A word list's "- **Найти** — to find" is no layout (review of #2873)."""
     answer = "Russian verbs:\n\n- **Найти** — to find\n\n```text\n**Datos**\n```"
     assert related_prompts._language_line(answer) == related_prompts._SAME_LANGUAGE
+
+
+def test_a_lesson_ending_on_its_practice_card_keeps_its_follow_ups() -> None:
+    """A lesson ends on a practice quiz after a whole lesson: it keeps its follow-up
+    questions; only a quiz handed over in a line waits for the answer (review of #2985)."""
+    from app.modules.chat.related.related_questions import follow_up_topic
+
+    lesson = (
+        "## Lesson 1: Projectile motion\n\n"
+        + "A projectile moves sideways at a steady speed while gravity pulls it down. " * 8
+        + "\n\n"
+        + _QUIZ_QUESTION.split("\n\n", 1)[1]
+    )
+    assert follow_up_topic("teach me projectile motion", lesson, None, allow_general=True)
