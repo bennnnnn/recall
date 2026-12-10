@@ -41,9 +41,8 @@ _HARD_AT = 0.95
 _STEM_HARD_AT = 0.7
 _LIVE_AT = 0.35
 # Below the line but close to it: a reply that then says it can't check live facts is asked
-# again and made to search (``tool_loop.live_denial``); further off, it is only offered the
-# search. "Top 5 universities in Ethiopia" alone read 0.15 before rankings were named; the
-# settled reads this close are mostly about the user's own place ("is it far?", 0.26).
+# again and made to search (``tool_loop.live_denial``); further off, only offered it. "Top 5
+# universities in Ethiopia" read 0.15 before rankings were named (settled: "is it far?" 0.26).
 NEAR_LIVE_AT = 0.15
 _ASKED_AT = 0.5
 # A result to work out (``WORK_QUESTION``, its own call): on the work-need corpus's tuning
@@ -225,7 +224,8 @@ QUESTIONS: dict[str, dict[str, Any]] = {
         "type": "noul",
         "instructions": (
             "Does the last message ask to search the web or look something up online "
-            "(google it, check online)? A search of the user's own chats or notes is not."
+            "(google it, check online)? A search of what the user told you, their chats or "
+            "notes, is not, in any language."
         ),
     },
 }
