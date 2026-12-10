@@ -43,7 +43,7 @@ from app.modules.chat.worked.tex_arithmetic import (
 from app.modules.chat.worked.tex_spread import half_place, spread
 from app.modules.chat.worked.working_align import Piece, pieces
 from app.modules.chat.worked.working_exact import standard_values
-from app.modules.chat.worked.working_numbers import shown_like, shown_number
+from app.modules.chat.worked.working_numbers import precise_like, shown_like, shown_number
 from app.modules.chat.worked.working_systems import unheld_equations
 from app.modules.chat.worked.working_units import conversions
 from app.services.part.answer_cards import ANSWER_BOLD
@@ -656,7 +656,7 @@ def working_note(reply: str, question: str = "") -> str | None:
 
 def step_note(step: WrongStep) -> str:
     """The line that names ``step``: its value, and the number it was written as."""
-    right = shown_like(step.value, step.shown)
+    right = precise_like(step.value, step.shown)
     return (
         f"Check this step: ${step.left} = {right}$, not ${step.shown}$. "
         "The lines after it depend on it."
