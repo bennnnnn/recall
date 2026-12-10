@@ -384,3 +384,47 @@ def test_a_numbered_chart_has_no_axis_title() -> None:
     assert fence is not None
     spec = json.loads(fence.split("\n")[1])
     assert spec["encoding"]["x"]["title"] is None
+
+
+_RETRY = "ok can u try that chart again? my spending was rent 1200, food 400, transport 150"
+
+
+def _read_says(picture: str) -> asyncio.Future[Any]:
+    from types import SimpleNamespace
+
+    read: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+    read.set_result(SimpleNamespace(picture=picture))
+    return read
+
+
+@pytest.mark.asyncio
+async def test_a_chart_the_read_asks_for_in_other_words_is_drawn() -> None:
+    """ "ok can u try that chart again? my chem quiz scores were ..." asked for a chart in
+    no words the chart readers know: the turn's read called it a graph, and nothing was
+    drawn (QA chat, 2026-12-09). Now the read decides, and the server draws and places it."""
+    assert chart_turn.chart_turn(_RETRY, []) is None  # no word rule reads it
+    draw = AsyncMock(return_value=_drawn())
+    with patch.object(chart_turn, "draw_chart", draw):
+        ctx = _ctx(_RETRY, live_read=_read_says("graph"))
+        ctx.chart = start_chart(_settings(), ctx)
+        assert ctx.chart is not None
+        text = await attach_chart(_state(ctx, "Here are your numbers side by side."))
+    assert _drawn() in text
+    assert draw.await_args is not None and draw.await_args.args[1] == _RETRY
+
+
+@pytest.mark.asyncio
+async def test_a_read_that_asks_no_graph_draws_nothing_and_leaves_the_reply() -> None:
+    draw = AsyncMock(return_value=_drawn())
+    with patch.object(chart_turn, "draw_chart", draw):
+        ctx = _ctx(_RETRY, live_read=_read_says("none"))
+        ctx.chart = start_chart(_settings(), ctx)
+        reply = f"Here it is:\n\n{_MODEL_CHART}"
+        assert await attach_chart(_state(ctx, reply)) == reply
+    draw.assert_not_awaited()
+    # A line with no numbers of the user's, or no read, starts nothing.
+    assert (
+        start_chart(_settings(), _ctx("try that chart again", live_read=_read_says("graph")))
+        is None
+    )
+    assert start_chart(_settings(), _ctx(_RETRY)) is None

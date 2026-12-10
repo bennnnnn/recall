@@ -16,9 +16,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import weakref
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from app.core.aio import settled_result
 from app.core.config import Settings
 from app.modules.charts.answers import answer_values, chart_of_answers
 from app.modules.charts.model_chart import model_chart_kind, model_chart_request
@@ -26,7 +28,9 @@ from app.modules.charts.read import MAX_DATA_CHARS, chart_from_request, draw_cha
 from app.modules.chat.chart_bodies import parse_chart_body
 from app.modules.chat.continuation_subject import exchange_pairs
 from app.modules.chat.finalize.finalize_subjects import fallback_text
+from app.modules.turn_reading.chart import chart_of_public_facts, holds_data
 from app.modules.turn_reading.chart_data import named_chart_kind, own_data_chart
+from app.services.prompt_safety import text_before_attachment_markers
 from app.services.text.md_fence_scan import iter_fences, line_fences
 
 if TYPE_CHECKING:
@@ -58,15 +62,49 @@ def _turn_of(ctx: StreamContext) -> tuple[str, str | None] | None:
 
 
 def start_chart(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | None] | None:
-    """The chart's task, for a turn that asks to chart numbers the user wrote."""
+    """The chart's task, for a turn that asks to chart numbers the user wrote: in words the
+    chart readers know, or, for a message holding the user's numbers, in any words the
+    turn's read calls a graph ("ok can u try that chart again? my chem quiz scores were 72,
+    78, 85, 81 and 90" asked in none of theirs; QA chat, 2026-12-09)."""
     if not settings.data_charts_enabled or ctx.instant_reply:
         return None
-    turn = _turn_of(ctx)
-    if turn is None:
-        return None
-    data, named = turn
     line = ctx.user_message_content or ""
-    return asyncio.create_task(draw_chart(line, data, settings, named=named))
+    turn = _turn_of(ctx)
+    if turn is not None:
+        data, named = turn
+        return asyncio.create_task(draw_chart(line, data, settings, named=named))
+    unworded = _data_the_read_may_chart(line)
+    if unworded is None or ctx.live_read is None:
+        return None
+    task = asyncio.create_task(_drawn_if_the_read_asks(line, unworded, ctx.live_read, settings))
+    _BY_THE_READ[task] = unworded
+    return task
+
+
+# The chart tasks started for the read to decide, with the data each holds to.
+_BY_THE_READ: weakref.WeakKeyDictionary[asyncio.Task[str | None], str] = weakref.WeakKeyDictionary()
+
+
+def _data_the_read_may_chart(line: str) -> str | None:
+    """The user's own numbers in ``line`` (no formula, no chart of facts a search finds), as
+    the chart holds to them, or None."""
+    data = " ".join(text_before_attachment_markers(line).split())
+    if not data or len(data) > MAX_DATA_CHARS or not holds_data(data):
+        return None
+    return None if chart_of_public_facts(data) else data
+
+
+async def _drawn_if_the_read_asks(
+    line: str, data: str, read: asyncio.Future[Any], settings: Settings
+) -> str | None:
+    """The chart, once the turn's read says the message asks for a graph; None otherwise.
+    Waited for no longer than the reply waits for the read."""
+    await asyncio.wait([read], timeout=settings.live_read_wait_seconds)
+    decided = settled_result(read)
+    named = named_chart_kind(line)
+    if decided is None or getattr(decided, "picture", None) != "graph" or named == "other":
+        return None
+    return await draw_chart(line, data, settings, named=named)
 
 
 def stop_chart(ctx: StreamContext) -> None:
@@ -172,11 +210,15 @@ async def attach_chart(state: FinalizeState) -> str:
     if task is None:
         return state.text
     turn = _turn_of(state.ctx)
-    if state.was_cancelled or turn is None:
+    data = turn[0] if turn is not None else _BY_THE_READ.get(task)
+    if state.was_cancelled or data is None:
         stop_chart(state.ctx)
         return state.text
     drawn = await _drawn(task, state)
-    text = placed_charts(state.text, drawn, turn[0], _answers_before(state.ctx))
+    if drawn is None and turn is None:
+        # The read asked no graph, or drew none: the reply stands as it did before.
+        return state.text
+    text = placed_charts(state.text, drawn, data, _answers_before(state.ctx))
     if text == state.text:
         return text
     # Committed, so a later pass that falls back keeps the checked chart.
