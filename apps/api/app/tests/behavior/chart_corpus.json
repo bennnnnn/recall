@@ -1568,6 +1568,205 @@
    "reply": "",
    "expect": null,
    "note": "not a chart of the user's numbers"
+  },
+  {
+   "id": "numbered-quiz-scores",
+   "prompt": "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart so i can see if im improving",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "quiz 1",
+      "value": "72"
+     },
+     {
+      "label": "quiz 2",
+      "value": "78"
+     },
+     {
+      "label": "quiz 3",
+      "value": "85"
+     },
+     {
+      "label": "quiz 4",
+      "value": "81"
+     },
+     {
+      "label": "quiz 5",
+      "value": "90"
+     }
+    ],
+    "label_name": "quiz",
+    "value_name": "score"
+   },
+   "reply": "",
+   "expect": {
+    "kind": "line",
+    "labels": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    "values": [
+     72,
+     78,
+     85,
+     81,
+     90
+    ]
+   },
+   "note": "a list with no names: the server numbers it in the order written (QA chat, 2026-12-09)"
+  },
+  {
+   "id": "numbered-savings-bars",
+   "prompt": "show the growth of my savings in a chart: 500, 800, 1200, 1500, 2100",
+   "earlier": [],
+   "reading": {
+    "kind": "bar",
+    "points": [
+     {
+      "label": "month 1",
+      "value": "500"
+     },
+     {
+      "label": "month 2",
+      "value": "800"
+     },
+     {
+      "label": "month 3",
+      "value": "1200"
+     },
+     {
+      "label": "month 4",
+      "value": "1500"
+     },
+     {
+      "label": "month 5",
+      "value": "2100"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": {
+    "kind": "bar",
+    "labels": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    "values": [
+     500,
+     800,
+     1200,
+     1500,
+     2100
+    ]
+   },
+   "note": "a list with no names: numbered"
+  },
+  {
+   "id": "numbered-reading-sorts-the-list",
+   "prompt": "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart so i can see if im improving",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "quiz 1",
+      "value": "72"
+     },
+     {
+      "label": "quiz 2",
+      "value": "78"
+     },
+     {
+      "label": "quiz 3",
+      "value": "81"
+     },
+     {
+      "label": "quiz 4",
+      "value": "85"
+     },
+     {
+      "label": "quiz 5",
+      "value": "90"
+     }
+    ],
+    "label_name": "quiz",
+    "value_name": "score"
+   },
+   "reply": "",
+   "expect": null,
+   "note": "read in another order: not the user's list"
+  },
+  {
+   "id": "numbered-reading-drops-a-value",
+   "prompt": "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart so i can see if im improving",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "quiz 1",
+      "value": "72"
+     },
+     {
+      "label": "quiz 2",
+      "value": "78"
+     },
+     {
+      "label": "quiz 3",
+      "value": "85"
+     },
+     {
+      "label": "quiz 4",
+      "value": "81"
+     }
+    ],
+    "label_name": "quiz",
+    "value_name": "score"
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the list not read whole"
+  },
+  {
+   "id": "numbered-pie-has-no-names",
+   "prompt": "make a pie chart of 72, 78, 85, 81 and 90",
+   "earlier": [],
+   "reading": {
+    "kind": "pie",
+    "points": [
+     {
+      "label": "part 1",
+      "value": "72"
+     },
+     {
+      "label": "part 2",
+      "value": "78"
+     },
+     {
+      "label": "part 3",
+      "value": "85"
+     },
+     {
+      "label": "part 4",
+      "value": "81"
+     },
+     {
+      "label": "part 5",
+      "value": "90"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "a slice is a share of something named: an unnamed list is no pie"
   }
  ]
 }

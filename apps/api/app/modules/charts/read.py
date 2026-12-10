@@ -13,7 +13,12 @@ import logging
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.modules.charts.build import chart_fence
-from app.modules.charts.grounding import grounded_points, grounded_title, grounded_values
+from app.modules.charts.grounding import (
+    grounded_points,
+    grounded_title,
+    grounded_values,
+    numbered_points,
+)
 from app.modules.charts.request import ChartRequest
 
 logger = logging.getLogger(__name__)
@@ -103,7 +108,7 @@ def chart_from_request(request: ChartRequest, data: str) -> str | None:
         return chart_fence("histogram", values=values, value_title=value_title) if values else None
     if request.kind not in {"bar", "pie", "line"}:
         return None
-    pairs = grounded_points(request, data)
+    pairs = grounded_points(request, data) or numbered_points(request, data)
     if pairs is not None and request.kind == "pie":
         pairs = _pie_slices(pairs)
     if not pairs:

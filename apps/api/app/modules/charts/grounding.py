@@ -222,6 +222,28 @@ def _neighbour(
     return None if blocked < len(edges) and edges[blocked] < start else found
 
 
+# A line or bars over a list with no names, the shortest that is a series.
+_NUMBERED_MIN = 3
+
+
+def numbered_points(request: ChartRequest, text: str) -> list[tuple[str, float]] | None:
+    """A line or bars over a list the user wrote with no names ("my quiz scores were 72, 78,
+    85, 81 and 90"): the points numbered 1 to n in the order written, when the reading's
+    values are that whole list. The read named them ("quiz 1"), words the user never wrote,
+    so nothing was drawn under "can u make a chart so i can see if im improving" (QA chat,
+    2026-12-09); the order is the user's, and the server numbers it. Never a pie: a slice
+    is a share of something named."""
+    values = [number_value(point.value) for point in request.points]
+    if request.kind not in {"bar", "line"} or len(values) < _NUMBERED_MIN:
+        return None
+    if any(value is None for value in values):
+        return None
+    for run in _runs(text, _numbers(text)):
+        if [n.value for n in run] == values:
+            return [(str(at), n.value) for at, n in enumerate(run, start=1)]
+    return None
+
+
 def grounded_values(request: ChartRequest, text: str) -> list[float] | None:
     """A histogram's values when they are exactly a list of numbers the user wrote: the
     whole list, in order. A value missing or added draws a wrong histogram, so none."""
