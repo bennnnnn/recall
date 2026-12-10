@@ -125,3 +125,41 @@ def test_a_push_up_a_ramp_acts_along_it(text: str) -> None:
     outcome, block, no_answer = solve_or_say_why(text, _SETTINGS, None)
     assert outcome == "verified" and no_answer is None
     assert block is not None and block.display_answer == r"3.40\,\mathrm{m/s²}"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # A horizontal push up a slope presses into it too: F cos θ along it, not F (review).
+        "A 5 kg box is pushed up a 25 degree incline by a horizontal 60 N force, mu 0.1. Find "
+        "the acceleration.",
+        "A 5 kg box is pushed up a 25 degree incline with a horizontal push of 60 N, mu 0.1. "
+        "Find the acceleration.",
+        # After the push stops the body only slows (review).
+        "A 2 kg box is pushed up a 30 degree incline with 40 N, mu 0.2, then the push stops. "
+        "Find the acceleration after the push stops.",
+    ],
+)
+def test_no_push_along_the_slope_where_the_question_says_otherwise(text: str) -> None:
+    outcome, block, _no_answer = solve_or_say_why(text, _SETTINGS, None)
+    assert outcome != "verified" and block is None
+
+
+def test_a_case_said_of_a_variant_quotes_the_variants_own_equation() -> None:
+    """Pushed down at an angle, the floor presses back with mg + F sin θ (review)."""
+    text = (
+        "A 20 kg crate is pushed with 40 N at 30 degrees below the horizontal, coefficient of "
+        "friction 0.3. Find the acceleration."
+    )
+    reason = result_without_a_case(text, _SETTINGS)
+    assert reason is not None and r"\mu(mg + F\sin\theta)" in reason
+
+
+def test_a_rope_pulled_up_on_a_level_floor_is_still_the_angled_pull() -> None:
+    text = (
+        "A 20 kg box on a level floor is pulled up by a rope at 30 degrees above the horizontal "
+        "with 100 N, coefficient of friction 0.3. Find the acceleration."
+    )
+    outcome, block, _no_answer = solve_or_say_why(text, _SETTINGS, None)
+    assert outcome == "verified" and block is not None
+    assert block.display_answer == r"2.14\,\mathrm{m/s²}"

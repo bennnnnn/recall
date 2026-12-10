@@ -200,9 +200,9 @@ SPECS: tuple[FormulaSpec, ...] = (
             # Friction stronger than the pull leaves the body at rest.
             nonnegative=True,
             negative_means=(
-                "the pull's part along the floor, F cos θ, is weaker than friction, "
-                "μ(mg \u2212 F sin θ), so it cannot speed the body up: one at rest stays at rest "
-                "(a = 0), and one already sliding slows down."
+                "the force's part along the floor, F cos θ, is weaker than friction, μ times "
+                "the floor's normal force, so it cannot speed the body up: one at rest stays at "
+                "rest (a = 0), and one already sliding slows down."
             ),
             # A rope steep enough to lift the crate leaves no floor to press on.
             requires=("m*g - F*sin(angle)",),
@@ -255,11 +255,26 @@ SPECS: tuple[FormulaSpec, ...] = (
                 "up an incline",
                 "up a ramp",
                 "pushed up",
-                "pulled up",
                 "pushing it up",
-                "pulling it up",
             ),
-            excludes=("horizontal force", "horizontally", "down the", "static", "rests", "at rest"),
+            # A horizontal push up a slope presses it in as well (F cos θ along it), and a push
+            # that stops leaves a body slowing on its own: neither is this law (review).
+            excludes=(
+                "horizontal force",
+                "horizontally",
+                "a horizontal",
+                "horizontal push",
+                "horizontal pull",
+                "parallel to the ground",
+                "parallel to the floor",
+                "down the",
+                "static",
+                "rests",
+                "at rest",
+                "stops",
+                "removed",
+                "released",
+            ),
             # A push too weak to move it up the slope: it does not accelerate up.
             nonnegative=True,
             negative_means=(

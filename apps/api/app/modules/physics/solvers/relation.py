@@ -50,6 +50,7 @@ def solve_expression(intent: PhysicsIntent) -> PhysicsResult:
         raise SolveServiceError(f"{intent.physics_op} is not an expression operation")
     params = params_in_si(intent)
     unknown = solved_input(spec, params)
+    stated: str | None = None
     if unknown is not None:
         law, expression, value = _solve_for_input(spec, unknown, params, intent)
         symbol = law.result_symbol
@@ -61,6 +62,8 @@ def solve_expression(intent: PhysicsIntent) -> PhysicsResult:
         if variant is not None:
             expression = variant.expression or expression
             symbol = variant.result_symbol or symbol
+            # A case the variant pictures is said with its own equation, not the base's.
+            stated = variant.latex or stated
         value = _evaluated(spec, expression, params)
     binding = law.binding
     if binding is None:  # pragma: no cover - a law solved for an input keeps a binding
@@ -74,7 +77,7 @@ def solve_expression(intent: PhysicsIntent) -> PhysicsResult:
     elif binding.nonnegative and value < 0 and binding.negative_means:
         reached = plain_quantity(value, si_symbol(binding.result[0]), GIVEN_FIGURES)
         raise NoSuchCaseError(
-            f"With these values ${law.base_latex or symbol}$ gives {symbol} = {reached}: "
+            f"With these values ${stated or law.base_latex or symbol}$ gives {symbol} = {reached}: "
             f"{binding.negative_means}"
         )
     elif binding.nonnegative and value < 0:
