@@ -271,3 +271,14 @@ async def test_small_talk_built_as_play_tells_the_turn() -> None:
     }
     _messages_built, out = await render(resolve(case, _DEFAULTS))
     assert out.get("plays") is True
+
+
+@pytest.mark.asyncio
+async def test_play_loads_no_to_do_list() -> None:
+    """Venting got an overdue lab report and cleats to pack (QA chat, 2026-12-10): the list
+    stays in the turn's own context, never in play's."""
+    case = next(c for c in _CASES if c["id"] == "branch:sequence-nearby+rich+account+long-gap")
+    messages, out = await render(resolve(case, _DEFAULTS))
+    assert "Pay rent" in "\n".join(str(m["content"]) for m in messages)
+    assert out["play_context"]
+    assert "Pay rent" not in str(out["play_context"])

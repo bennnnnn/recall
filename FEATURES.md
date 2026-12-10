@@ -1547,7 +1547,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   screen, in their language; it saves nothing.
 - ✅ **To-dos in the prompt** — Schedule + overdue summary in the system prompt when a turn
   is about to-dos or one is overdue. “What time is my flight / meeting / …” loads Schedule
-  on the first turn.
+  on the first turn. A turn the read calls play carries no list, overdue or not
+  (`prompt_sections._integrations`): venting got the overdue lab report brought in; a play
+  line the read says asks about the list still gets it (`chat/todos_list.load_the_list`).
 - ✅ **Due dates** — `due_at` on items; mobile date/time picker on Reminders; relative
   labels in prompts (overdue, due today, due in N days); user timezone synced from
   device (`users.timezone`).
