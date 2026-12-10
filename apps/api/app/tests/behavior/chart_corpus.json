@@ -1983,6 +1983,110 @@
    "reply": "",
    "expect": null,
    "note": "the user wrote the labels: theirs to pair, never numbered over (review of #2979)"
+  },
+  {
+   "id": "numbered-not-over-a-word-list",
+   "prompt": "my runs: 5, 3 and 4 km on Monday, Wednesday and Tuesday. line chart",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "run 1",
+      "value": "5"
+     },
+     {
+      "label": "run 2",
+      "value": "3"
+     },
+     {
+      "label": "run 3",
+      "value": "4"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "the user's own names, in a list of their own: never numbered over (review of #2979)"
+  },
+  {
+   "id": "numbered-not-over-month-names",
+   "prompt": "Apr, Mar, Feb, Jan sales were 9, 15, 12, 10",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "month 1",
+      "value": "9"
+     },
+     {
+      "label": "month 2",
+      "value": "15"
+     },
+     {
+      "label": "month 3",
+      "value": "12"
+     },
+     {
+      "label": "month 4",
+      "value": "10"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "month names in an order of their own (review of #2979)"
+  },
+  {
+   "id": "numbered-not-past-a-year-like-number",
+   "prompt": "my savings went 500, 800, 1200, then 2000 by june. chart it",
+   "earlier": [],
+   "reading": {
+    "kind": "line",
+    "points": [
+     {
+      "label": "month 1",
+      "value": "500"
+     },
+     {
+      "label": "month 2",
+      "value": "800"
+     },
+     {
+      "label": "month 3",
+      "value": "1200"
+     }
+    ]
+   },
+   "reply": "",
+   "expect": null,
+   "note": "2000 left over is no year here: an unnamed list allows no other number (review of #2979)"
+  },
+  {
+   "id": "numbered-model-chart",
+   "prompt": "my chem quiz scores this semester were 72, 78, 85, 81 and 90. can u make a chart so i can see if im improving",
+   "earlier": [],
+   "reading": null,
+   "reply": "Here's your progress.\n\n```chart\n{\"data\":{\"values\":[{\"quiz\":\"Quiz 1\",\"score\":72},{\"quiz\":\"Quiz 2\",\"score\":78},{\"quiz\":\"Quiz 3\",\"score\":85},{\"quiz\":\"Quiz 4\",\"score\":81},{\"quiz\":\"Quiz 5\",\"score\":90}]},\"mark\":\"line\",\"encoding\":{\"x\":{\"field\":\"quiz\",\"type\":\"ordinal\"},\"y\":{\"field\":\"score\",\"type\":\"quantitative\"}}}\n```",
+   "expect": {
+    "kind": "line",
+    "labels": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    "values": [
+     72,
+     78,
+     85,
+     81,
+     90
+    ]
+   },
+   "note": "the model's own chart, labelled Quiz 1..5, read back and numbered (review of #2979)"
   }
  ]
 }

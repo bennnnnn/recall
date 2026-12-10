@@ -229,6 +229,18 @@ def _neighbour(
 
 # A line or bars over a list with no names, the shortest that is a series.
 _NUMBERED_MIN = 3
+# A list of words the user wrote: names joined by commas, "and" or "&" ("Monday, Wednesday
+# and Tuesday", "food, rent and fun"); each name a word or two.
+_NAME = r"[^\W\d_][\w'-]*(?: [^\W\d_][\w'-]*)?"
+_WORD_LIST = re.compile(rf"{_NAME}(?:, ?{_NAME})*(?:,? (?:and|&) {_NAME})|{_NAME}(?:, ?{_NAME})+")
+_LIST_JOIN = re.compile(r",? (?:and|&) |, ?")
+
+
+def _items(found: str) -> list[str]:
+    """The names of a word list, its joins taken out."""
+    return [item for item in _LIST_JOIN.split(found) if item]
+
+
 # A label that counts: an optional name, then its place ("quiz 3", "3").
 _COUNTED = re.compile(r"(?P<stem>[^\d]*?)\s*(?P<place>\d+)")
 
@@ -261,15 +273,19 @@ def numbered_points(request: ChartRequest, text: str) -> list[tuple[str, float]]
     labels = [_SPACES.sub(" ", point.label).strip() for point in request.points]
     if not _counted(labels) or any(_occurrences(text, label) for label in labels):
         return None
+    # Names the user wrote as a list of their own ("on Monday, Wednesday and Tuesday") are the
+    # points' too, in their order: never numbered over (review of #2979).
+    if any(len(_items(found.group())) == len(labels) for found in _WORD_LIST.finditer(text)):
+        return None
     numbers = _numbers(text)
     lists = [run for run in _runs(text, numbers) if len(run) > 1]
     matched = [run for run in lists if [n.value for n in run] == values]
     if len(matched) != 1 or len(lists) > 1:
         return None
-    # Every other number a year, as for named points: "72, 78, 85, 81 & 90" read without the
-    # 90 is not the whole list (review of #2979).
-    taken = {n.start for n in matched[0]}
-    if not all(_a_year(n) for n in numbers if n.start not in taken):
+    # No other number: "72, 78, 85, 81 & 90" read without the 90, or "500, 800, 1200, then 2000
+    # by june" without the 2000, is not the whole list, and nothing pins a list with no names
+    # to its end as a name does, so a year-like number is no exception (review of #2979).
+    if len(numbers) != len(matched[0]):
         return None
     return [(str(at), n.value) for at, n in enumerate(matched[0], start=1)]
 
