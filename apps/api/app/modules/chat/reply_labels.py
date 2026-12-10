@@ -19,6 +19,8 @@ Code fences are left alone.
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
+from itertools import pairwise
 
 from app.services.stem.workout import REQUIRED_PATTERN
 from app.services.text.md_fence_scan import iter_fences, line_fences
@@ -74,15 +76,16 @@ def one_answer_label(text: str) -> str:
         return "\n".join(lines)
     # Each worked solution keeps its own last label: two laid-out ```worked blocks are two
     # answers, and the first lost its Answer heading, so its card (review of #2602).
-    starts = [number for number in outside if _GIVEN_HEADING.match(lines[number])]
-    for number in labels:
-        section = sum(start <= number for start in starts)
-        if any(
-            sum(start <= later for start in starts) == section
-            and not _works_again(lines, outside, number, later)
-            for later in labels
-            if later > number
-        ):
+    starts = sorted(number for number in outside if _GIVEN_HEADING.match(lines[number]))
+
+    def section(number: int) -> int:
+        return bisect_right(starts, number)
+
+    # Each label against the next one only: a later label in its section follows it, and
+    # working before the next one stands before every later one. Linear in the reply (one
+    # finalize pass on the loop; every later label was quadratic, review of #2974).
+    for number, later in pairwise(labels):
+        if section(number) == section(later) and not _works_again(lines, outside, number, later):
             inline = _INLINE.match(lines[number])
             lines[number] = _value(inline.group("value")) if inline else _DROP
     return "\n".join(_without_dropped(lines))
@@ -91,10 +94,13 @@ def one_answer_label(text: str) -> str:
 # A worked solution's opening heading: "**Given**", as each laid-out block starts.
 _GIVEN_HEADING = re.compile(r"^\s*\*\*Given:?\*\*\s*$")
 # A line opening a step of working: a heading, or bold words leading their line ("**1. Expand
-# the left side** — …", "**Kinematics formula**"). Not an answer label, and not a value set
-# in bold ("**x = 4**", "**16.5 m**"): bold words with no = or maths.
+# the left side** — …", "**Kinematics formula**"). Not an answer label or a check of the
+# answer ("**Check**", which follows it), and not a value set in bold ("**x = 4**", "**16.5
+# metres**"): bold words open on a letter, or a step's number and a letter, with no = or maths.
+_NOT_WORKING = r"(?:answer|check|checking|verif\w*)\b"
 _WORKING_STEP = re.compile(
-    r"^\s*+(?:#{1,4}\s++(?!answer\b)\S|\*\*(?!\s*+answer\b)(?=[^*\n]*[^\W\d_]{3})[^*=$\n]+\*\*)",
+    rf"^\s*+(?:#{{1,4}}\s++(?!{_NOT_WORKING})\S"
+    rf"|\*\*\s*+(?!{_NOT_WORKING})(?:\d{{1,2}}[.)]\s++)?[^\W\d_][^*=$\n]*+\*\*)",
     re.I,
 )
 

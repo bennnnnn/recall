@@ -97,10 +97,26 @@ def test_a_label_with_new_working_after_it_answers_its_own_problem() -> None:
         # A value set in bold is the answer again, not working.
         "**x = 4**",
         "**16.5 m**",
+        "**16.5 metres**",
+        "**12 apples**",
         "$x = 4$\n\nSo the answer is 4.",
+        # A check of the answer follows it (``SELF_CHECK_PROMPT_RULE``): no new working.
+        "$x = 4$\n\n**Check**\n$2(4) + 5 = 13$",
+        "$x = 4$\n\n### Verification\n$2(4) + 5 = 13$",
     ],
 )
 def test_an_answer_said_again_is_no_new_working(between: str) -> None:
     reply = f"**Find**\n$x$\n\n**Answer**\n\n{between}\n\n**Answer**\n\n```answer\n4\n```"
     kept = f"**Find**\n$x$\n\n{between}\n\n**Answer**\n\n```answer\n4\n```"
     assert one_answer_label(reply) == kept
+
+
+def test_many_labels_are_read_in_linear_time() -> None:
+    # One working step between each label: every later label was scanned for each one
+    # (review of #2974: 2,500 labels took 1.9 s on the event loop).
+    import time
+
+    reply = "**Given**\n" + "Answer: 1\n## x\n" * 2500 + "**Answer**\n\n```answer\n1\n```"
+    started = time.perf_counter()
+    one_answer_label(reply)
+    assert time.perf_counter() - started < 0.5
