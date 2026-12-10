@@ -786,7 +786,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   a table and the source, never a blank card. A chart of a formula is sampled by SymPy into a
   ` ```graph` (`modules/math/chart_formula.py`); the phone never evaluates one. A chart of the
   user's own numbers is not a maths turn. A bar, pie, line or histogram chart of numbers the user
-  wrote (this message, or an earlier one "graph it" points back to) is the server's
+  wrote (this message, or an earlier one "graph it" points back to, or a line holding the
+  user's numbers in words those rules miss that the turn's read calls a graph, never on a money
+  or physics turn, whose graph is a curve) is the server's
   (`modules/charts/`, `modules/chat/chart_turn.py`, `data_charts_enabled`): one fast structured
   call reads the data beside the reply, every label and value is held to the user's words (each
   number next to its own label, all on the same side; a histogram's whole list, in order), and
@@ -807,7 +809,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   quote or code line stays, and so does the first part of a caption wrapped over two lines. With the server's chart in, the model's charts of those
   kinds give way to it, so there are never two; with none, a model chart read as one series
   (a temporal axis, a Chart.js body) is held to the same check and drawn from its checked
-  numbers, or taken out. One of several series is not judged and stays, as a kind the user
+  numbers, or taken out (on a line the read charts, once the read asks for the chart; when it
+  asks none, the reply stands unjudged). One of several series is not judged and stays, as a kind the user
   names that is not one of the four (a scatter, a box plot, a line plot) is left to the model. `app/tests/behavior/chart_corpus.json` holds charts, refused readings and look-alikes.
 - ✅ **HTML/CSS/JS preview** — `html` fences get a sandboxed WebView preview ("run" → modal) plus
   "open in browser" (needs a dev build; see the code-execution policy below). Run may load
