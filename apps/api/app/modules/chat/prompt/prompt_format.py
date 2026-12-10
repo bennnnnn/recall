@@ -48,6 +48,7 @@ from app.modules.chat.prompt_constants import (
     MATH_FENCE_SAFETY_HINT,
     MIXED_LENGTH_HINT,
     NEW_EXAMPLE_HINT,
+    NEW_ONE_HINT,
     NEW_PROBLEM_HINT,
     NON_DRAFT_TURN_HINT,
     PERSONAL_DISCLOSURE_HINT,
@@ -304,6 +305,14 @@ def _hints(*hints: str) -> Callable[[StyleTurn], Sequence[str]]:
     return lambda _turn: hints
 
 
+def _new_one_hint(turn: StyleTurn) -> str:
+    """ "Another one": a worked example, or a problem to solve, on a maths, physics or
+    chemistry turn; a new one of the kind, told whole, on any other (a joke, a riddle)."""
+    if turn.subject is None:
+        return NEW_ONE_HINT
+    return NEW_EXAMPLE_HINT if asks_an_example(turn.query) else NEW_PROBLEM_HINT
+
+
 def _present(text: str | None) -> list[str]:
     return [text] if text else []
 
@@ -525,7 +534,7 @@ HINT_RULES: tuple[PromptRule[StyleTurn], ...] = (
     # request for exactly that, not for the last answer again.
     PromptRule(
         _asks(is_new_problem_request),
-        lambda t: [NEW_EXAMPLE_HINT if asks_an_example(t.query) else NEW_PROBLEM_HINT],
+        lambda t: [_new_one_hint(t)],
         name="new_problem",
     ),
     # Turn-derived hard contracts come after generic format/math/copy guidance

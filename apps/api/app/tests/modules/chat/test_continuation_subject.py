@@ -17,6 +17,7 @@ from app.modules.chat.model_routing.route import route_chat_model
 from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import (
     NEW_EXAMPLE_HINT,
+    NEW_ONE_HINT,
     NEW_PROBLEM_HINT,
     STATISTICS_PRESENTATION_HINT,
 )
@@ -261,3 +262,19 @@ def test_one_more_problem_is_set_for_them_to_solve(line: str) -> None:
         prior_messages=_exchange(("user", speed), ("assistant", "John's speed = 10 km/h.")),
     )
     assert NEW_PROBLEM_HINT in parts and NEW_EXAMPLE_HINT not in parts
+
+
+def test_another_one_after_a_joke_is_a_new_one_told_whole() -> None:
+    """ "another one" after a joke is no problem to solve with its answer held back: a new
+    one of the kind, told whole (review of #2986)."""
+    parts = _style_format_hints(
+        query_text="another one",
+        is_day_plan=False,
+        minimal_personal_context=False,
+        prior_messages=_exchange(
+            ("user", "tell me a joke"),
+            ("assistant", "Why did the scarecrow win an award? He was outstanding in his field."),
+        ),
+    )
+    assert NEW_ONE_HINT in parts
+    assert NEW_PROBLEM_HINT not in parts and NEW_EXAMPLE_HINT not in parts

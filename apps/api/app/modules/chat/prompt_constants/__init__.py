@@ -83,6 +83,7 @@ from app.modules.chat.prompt_constants.routing import (
     LIGHTWEIGHT_ANSWER_HINT,
     LIGHTWEIGHT_REPLY_HINT,
     NEW_EXAMPLE_HINT,
+    NEW_ONE_HINT,
     NEW_PROBLEM_HINT,
     PERSONAL_DISCLOSURE_HINT,
 )
@@ -151,6 +152,7 @@ __all__ = [
     "MERMAID_FORMAT_HINT",
     "MIXED_LENGTH_HINT",
     "NEW_EXAMPLE_HINT",
+    "NEW_ONE_HINT",
     "NEW_PROBLEM_HINT",
     "NON_DRAFT_TURN_HINT",
     "NO_RECAP_NOTE",

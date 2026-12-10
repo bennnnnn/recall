@@ -40,6 +40,12 @@ NEW_PROBLEM_HINT = (
     "value it needs, and give no working and no answer. Do not repeat, restate, or re-answer "
     "the previous problem. Making it outranks any rule against adding examples."
 )
+# "Another one" after a joke, a riddle or a pick: a new one of the kind, told whole; a
+# problem to solve with no answer is a maths, physics or chemistry turn's (review of #2986).
+NEW_ONE_HINT = (
+    "Give a new one of the same kind as your last reply's (another joke, riddle, idea or "
+    "pick), different from every one before it; never the last one again."
+)
 # "Another example": an example is shown worked.
 NEW_EXAMPLE_HINT = (
     "Make up a NEW example "
