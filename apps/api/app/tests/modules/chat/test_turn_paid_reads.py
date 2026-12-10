@@ -350,3 +350,31 @@ def test_after_a_generated_picture_only_a_line_the_intercept_paints_passes_the_c
         )
         is paints
     )
+
+
+@pytest.mark.parametrize("photo", [True, False])
+async def test_a_new_turn_tells_its_read_whether_a_photo_came_with_it(
+    fake_redis: Any, photo: bool
+) -> None:
+    """The wiring of ``decision.unseen``: a line sent with a photo is never a bare reaction
+    (QA chat, 2026-12-09), so the read is told whether one came with it."""
+    user = make_user(plan="free")
+    with (
+        _turn_load(),
+        _watched_reads() as reads,
+        patch.object(stream_entry, "prepare_chat_turn", AsyncMock(side_effect=RuntimeError)),
+        pytest.raises(RuntimeError),
+    ):
+        async for _token in stream_entry.stream_chat_response(
+            _deps(),
+            fake_redis,
+            Settings(),
+            user_id=user.id,
+            chat_id=uuid4(),
+            content="ugh these two r killing me",
+            attachment_ids=[uuid4()] if photo else None,
+            user=user,
+            skip_usage_seed=True,
+        ):
+            pass
+    assert reads.start.call_args.kwargs["attached"] is photo
