@@ -41,9 +41,8 @@ _HARD_AT = 0.95
 _STEM_HARD_AT = 0.7
 _LIVE_AT = 0.35
 # Below the line but close to it: a reply that then says it can't check live facts is asked
-# again and made to search (``tool_loop.live_denial``); further off, it is only offered the
-# search. "Top 5 universities in Ethiopia" alone read 0.15 before rankings were named; the
-# settled reads this close are mostly about the user's own place ("is it far?", 0.26).
+# again and made to search (``tool_loop.live_denial``); further off, only offered it. "Top 5
+# universities in Ethiopia" read 0.15 before rankings were named (settled: "is it far?" 0.26).
 NEAR_LIVE_AT = 0.15
 _ASKED_AT = 0.5
 # A result to work out (``WORK_QUESTION``, its own call): on the work-need corpus's tuning
@@ -216,25 +215,26 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "Not advice, how-to, settled knowledge, maths, writing, the user's own life or "
             "chats, getting to a place already named, or work on the conversation itself; nor "
             "what changed or was invented over years or decades (the last 80 years, since the "
-            "1990s), settled history even when the span reaches today, or the last of "
-            "something that has ended for good (the last tsar)."
+            "1990s), settled history even when the span reaches today, the last of "
+            "something that has ended for good (the last tsar), or the time or date now in a "
+            "named place (the app gives it)."
         ),
     },
     "asked": {
         "type": "noul",
         "instructions": (
             "Does the last message ask to search the web or look something up online "
-            "(google it, check online)? A search of the user's own chats or notes is not."
+            "(google it, check online)? A search of what the user told you, their chats or "
+            "notes, is not, in any language."
         ),
     },
 }
 
-# Whether the reply works a result out, and so is laid out as working (Given, Required, the
-# steps, the Answer: ``chat.worked.worked_turn``). A digit alone said yes: "Translate the algebraic
-# expression 7x in different word phrases" got a Given and a Required, with "phrases" set as
-# a symbol (phone, 2026-11-13). Asked in a call of its own, beside the turn's: the Decider
-# weighs a call's questions together, and asked among them it moved the measured ``think``
-# (two thinking questions of the think corpus read as plain, 96% recall to 92%).
+# Whether the reply works a result out, and so is laid out as working (``chat.worked``). A
+# digit alone said yes: "Translate the algebraic expression 7x in different word phrases" got
+# a Given and a Required, "phrases" set as a symbol (phone, 2026-11-13). Asked in a call of
+# its own: the Decider weighs a call's questions together, and asked among them it moved the
+# measured ``think`` (two thinking questions of the think corpus read as plain, 96% to 92%).
 WORK_QUESTION: dict[str, dict[str, Any]] = {
     "work": {
         "type": "noul",
