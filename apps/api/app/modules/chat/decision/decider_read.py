@@ -203,7 +203,7 @@ QUESTIONS: dict[str, dict[str, Any]] = {
     # Rankings and a follow-up read in context ("Top 5 in Ethiopia" read 0.14, 2026-11-11) took
     # the 30 follow-ups from 10 of 15 live searched to 15 of 15. "who won the last world cup" read
     # 0.32, answered 2022 in December 2026 (2026-12-09): named, "the latest of a recurring thing"
-    # searched 7 of 7 tuned, 3 of 4 held out (not the Commonwealth Games), none of 8 settled;
+    # searched 4 of 4 tuned, 4 of 5 held out (not the Commonwealth Games), none of 8 settled;
     # naming the kind of event searched "shorter please" and "which city am I in?".
     "live": {
         "type": "noul",
