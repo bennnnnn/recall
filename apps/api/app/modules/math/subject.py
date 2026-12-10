@@ -565,10 +565,14 @@ class MathSubject:
     def answers_part(
         self, verified: VerifiedSolveBlock, asked: int
     ) -> tuple[VerifiedSolveBlock, str] | None:
-        # Maths replies instantly only to a request its whole-request grammar reads end to
-        # end (``math.tools.direct``): an ask beside the solved one already goes to the model.
-        del verified, asked
-        return None
+        # A block answers one result, or each of the question's parts it verified; an ask
+        # beside them goes to the model, which wrote only the block's (the ladder's height
+        # without its angle, QA chat, 2026-12-09) until told the rest is its own.
+        from app.services.stem.question_parts import PARTIAL_RESULT_NOTE
+
+        if asked <= max(1, len(verified.question_parts)):
+            return None
+        return verified, PARTIAL_RESULT_NOTE
 
 
 MATH_SUBJECT = MathSubject()

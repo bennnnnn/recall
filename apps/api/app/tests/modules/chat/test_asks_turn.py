@@ -18,8 +18,8 @@ import pytest
 from app.modules.chat.asks_turn import _may_ask_more, write_the_rest
 from app.modules.chat.decision.decider_read import ASKS_COUNTS, decision_fields
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.physics.reply_policy import PHYSICS_PARTIAL_POLICY
 from app.services.solving import VerifiedPhysicsBlock
+from app.services.stem.question_parts import PARTIAL_RESULT_NOTE
 from app.tests.modules.chat.test_drawing_turn import _ctx, _settings
 
 P30 = (
@@ -73,7 +73,7 @@ async def test_a_partial_result_gives_way_to_the_models_reply(question: str) -> 
     await write_the_rest(ctx, _settings())
     assert ctx.instant_reply is None
     assert isinstance(ctx.verified_subject, VerifiedPhysicsBlock) and ctx.verified_subject.partial
-    assert ctx.prompt_messages[-2]["content"] == PHYSICS_PARTIAL_POLICY
+    assert ctx.prompt_messages[-2]["content"] == PARTIAL_RESULT_NOTE
 
 
 @pytest.mark.parametrize(
@@ -151,3 +151,39 @@ async def test_a_read_already_in_is_used_whatever_the_words() -> None:
     await write_the_rest(ctx, _settings())
     # P8's words ask one thing; the read in hand counts two, and it decides.
     assert ctx.instant_reply is None
+
+
+LADDER = (
+    "a 5 m ladder leans on a wall with its foot 1.4 m from the wall. how high up the wall does "
+    "it reach and what angle does it make with the ground"
+)
+
+
+@pytest.mark.parametrize(("asks", "parts", "told"), [(2, 0, True), (1, 0, False), (2, 2, False)])
+async def test_a_streamed_reply_around_a_partial_card_answers_the_rest(
+    asks: int, parts: int, told: bool
+) -> None:
+    """The ladder (QA chat, 2026-12-09): SymPy checked the height, the model wrote it alone,
+    and the angle went unanswered. A reply the model writes around the card is told the rest
+    is its own, as an instant reply that gives way is; a block that verified each part, or a
+    read of one ask, is left as it was."""
+    from app.services.solving import VerifiedMathBlock
+
+    block = VerifiedMathBlock(text="h = 4.8", subject="math", canonical_answer="4.8")
+    if parts:
+        block = VerifiedMathBlock(
+            text="h = 4.8",
+            subject="math",
+            canonical_answer="4.8",
+            question_parts=tuple(
+                VerifiedMathBlock(text=f"part {n}", subject="math") for n in range(parts)
+            ),
+        )
+    ctx = _ctx(LADDER, instant_reply=None, verified_subject=block, live_read=_read(asks))
+    before = list(ctx.prompt_messages)
+    await write_the_rest(ctx, _settings())
+    assert ctx.instant_reply is None and ctx.verified_subject is block
+    if told:
+        assert ctx.prompt_messages[-2]["content"] == PARTIAL_RESULT_NOTE
+    else:
+        assert ctx.prompt_messages == before

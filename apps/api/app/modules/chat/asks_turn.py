@@ -59,7 +59,9 @@ async def write_the_rest(ctx: StreamContext, settings: Settings) -> None:
     asks for, the block marked partial and the reply told to answer the rest (the module
     docstring)."""
     verified = ctx.verified_subject
-    if ctx.instant_reply is None or verified is None or verified.subject is None:
+    # An instant reply gives way; a reply the model writes around the card is told the rest
+    # is its own (the ladder's angle, dropped beside its checked height: QA chat, 2026-12-09).
+    if verified is None or verified.subject is None:
         return
     text = ctx.user_message_content or ""
     task = ctx.live_read
