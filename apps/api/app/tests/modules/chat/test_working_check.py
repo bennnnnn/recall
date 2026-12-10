@@ -107,6 +107,9 @@ def test_working_note_shows_an_expressions_value_to_its_own_places() -> None:
         (3.98e20, r"3.98123 \times 10^{20}", None),
         (123456789012.5, r"\frac{246913578025.125}{2}", None),
         (1.5, r"\frac{3.0}{2}", "1.50"),
+        (1413.0947, r"\frac{3.0 \times 10^{3}}{2.123}", None),
+        # Thousands commas as the reply writes them (review).
+        (1234.5678, r"1{,}234.5 + 0.0678", "1,234.5678"),
     ],
 )
 def test_precise_like_writes_only_what_a_value_can_show(
@@ -115,6 +118,18 @@ def test_precise_like_writes_only_what_a_value_can_show(
     from app.modules.chat.worked.working_numbers import precise_like, shown_like
 
     assert precise_like(value, shown) == (written or shown_like(value, shown))
+
+
+def test_an_explanation_with_the_slip_still_gets_its_note() -> None:
+    """The reply's own wrong "1.60" is not the right value at the note's places (review of
+    #2981): the slip is named."""
+    from app.modules.chat.worked.working_pass import _checked_sums
+
+    text = (
+        "Here's why: $a = \\frac{10 - 9.81 - 3.398288}{2} = \\frac{-3.198288}{2} = -1.599144$, "
+        "so about 1.60 m/s² down the slope."
+    )
+    assert "-1.604144" in _checked_sums(text, "")
 
 
 def test_working_note_is_none_when_the_working_adds_up() -> None:

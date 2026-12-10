@@ -29,7 +29,7 @@ from app.modules.chat.worked.working_cards import (
 )
 from app.modules.chat.worked.working_check import WrongStep, working_note, wrong_steps
 from app.modules.chat.worked.working_fix import put_right
-from app.modules.chat.worked.working_numbers import shown_like
+from app.modules.chat.worked.working_numbers import precise_like
 from app.services.part.answer_cards import land_part_answer_cards
 from app.services.stem.answer_fence import land_answer_card
 from app.services.stem.rounding_rule import asked_precision
@@ -100,7 +100,8 @@ def _checked_sums(text: str, question: str) -> str:
 
 
 def _says_right_value(text: str, step: WrongStep) -> bool:
-    right = shown_like(step.value, step.shown).lstrip("-")
+    # As the note writes it: the ramp slip's own "1.60" is no right value (review of #2981).
+    right = precise_like(step.value, step.shown).lstrip("-")
     return re.search(rf"(?<![\d.,]){re.escape(right)}(?![\d]|[.,]\d)", text) is not None
 
 

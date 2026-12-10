@@ -89,10 +89,15 @@ def shown_like(value: float, shown: str) -> str:
         number = str(round_places(value, places))
     except InvalidOperation:
         number = f"{value:.{places}f}"
-    if "," in shown:
-        whole, _dot, decimals = number.partition(".")
-        number = f"{int(whole):,}" + (f".{decimals}" if decimals else "")
-    return number + unit
+    return _grouped(number, shown) + unit
+
+
+def _grouped(number: str, shown: str) -> str:
+    """``number`` with thousands commas when ``shown`` writes them."""
+    if "," not in shown:
+        return number
+    whole, _dot, decimals = number.partition(".")
+    return f"{int(whole):,}" + (f".{decimals}" if decimals else "")
 
 
 # A decimal's places in an expression a step was written as.
@@ -108,12 +113,12 @@ def precise_like(value: float, shown: str) -> str:
     if _SHOWN.fullmatch(plain_arithmetic(shown) or "") is not None or "10^" in shown:
         return written
     places = max((len(digits) for digits in _DECIMALS.findall(shown)), default=0)
-    # Only past the usual places, and only for a value they can write: a tiny one would
-    # read 0.000, a huge one run to twenty figures (review).
-    if places <= _places_for(value) or not 10.0**-places <= abs(value) < 1e9:
+    # Only past the usual places, and never on a huge value, which would run to twenty
+    # figures (review).
+    if places <= _places_for(value) or abs(value) >= 1e9:
         return written
     try:
-        return str(round_places(value, places))
+        return _grouped(str(round_places(value, places)), shown)
     except InvalidOperation:
         return written
 
