@@ -1,6 +1,7 @@
 name: OpenRouter Review
 
 # A second opinion from a non-Anthropic model when a pull request gets one of these labels:
+#   review           ->  nvidia/nemotron-3-ultra-550b-a55b:free  (every routine review)
 #   review-deepseek  ->  deepseek/deepseek-v4-pro
 #   review-gemini    ->  google/gemini-4-carbon
 # The model reads the project's rules, the diff and the changed files in full, and its
@@ -14,6 +15,9 @@ name: OpenRouter Review
 # find what Gemini found. This file stays as a manual second opinion: add one of these
 # labels by hand only when a change needs one.
 #
+# 2026-12-09 (owner): Nemotron 3 Ultra is free on OpenRouter, so it runs beside Claude on the
+# routine `review` label as the second reviewer (a trial review of #2986: about 4 minutes,
+# $0). Claude stays the main reviewer; Nemotron's findings are advisory like the others.
 # Needs the repository secret OPENROUTER_API_KEY. Dependabot and fork pull requests get no
 # secrets, so the steps skip there.
 
@@ -31,7 +35,7 @@ concurrency:
 jobs:
   review:
     name: openrouter review (${{ github.event.label.name }})
-    if: ${{ github.event.label.name == 'review-deepseek' || github.event.label.name == 'review-gemini' }}
+    if: ${{ github.event.label.name == 'review' || github.event.label.name == 'review-deepseek' || github.event.label.name == 'review-gemini' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -39,7 +43,7 @@ jobs:
       pull-requests: write
     env:
       HAS_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}
-      MODEL: ${{ github.event.label.name == 'review-gemini' && 'google/gemini-4-carbon' || 'deepseek/deepseek-v4-pro' }}
+      MODEL: ${{ github.event.label.name == 'review' && 'nvidia/nemotron-3-ultra-550b-a55b:free' || github.event.label.name == 'review-gemini' && 'google/gemini-4-carbon' || 'deepseek/deepseek-v4-pro' }}
     steps:
       - uses: actions/checkout@v7
         if: env.HAS_KEY == 'true'
