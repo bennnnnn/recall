@@ -1,6 +1,7 @@
 """A turn's photos reach the model: this turn's, or an earlier one read again while
 the chat is still about it."""
 
+import asyncio
 import base64
 import io
 from types import SimpleNamespace
@@ -122,6 +123,77 @@ async def test_a_photo_from_further_back_is_read_again_only_when_named(caption, 
     assert lookup.await_count == int(read_again)
     if not read_again:
         assert messages[-1]["content"] == caption
+
+
+def _back(uid, lines: int, caption: str) -> list[dict[str, Any]]:
+    """A photo, then ``lines`` user lines after it, the last ``caption``."""
+    messages = [
+        {"role": "user", "content": f"ugh these two\n\n[Image: /attachments/{uid}/file]"},
+        {"role": "assistant", "content": "Let's take them one at a time."},
+    ]
+    for n in range(lines - 1):
+        messages += [
+            {"role": "user", "content": f"line {n}"},
+            {"role": "assistant", "content": "ok"},
+        ]
+    return [*messages, {"role": "user", "content": caption}]
+
+
+def _read_says(follow: str | None, *, after: float | None = 0.0) -> None:
+    """The turn's read as the turn keeps it (``readings.LIVE_READ``): settled at once, ``after``
+    seconds from now (still running when the images are put in, as in a real turn), or never
+    (``after=None``)."""
+    from app.core.readings import LIVE_READ, begin_turn, keep_for_turn
+
+    begin_turn()
+    if follow is None:
+        return
+    loop = asyncio.get_running_loop()
+    read: asyncio.Future[Any] = loop.create_future()
+    if after == 0.0:
+        read.set_result(SimpleNamespace(follow=follow))
+    elif after is not None:
+        loop.call_later(after, read.set_result, SimpleNamespace(follow=follow))
+    keep_for_turn(LIVE_READ, read)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "lines, follow, light, read_again",
+    [
+        # "ok i tried 6. i got width = 5 cm", two lines after a worksheet: the read says it
+        # answers, so the worksheet is looked at again (QA chat, 2026-12-09).
+        (2, "answer", False, True),
+        (3, "solve", False, True),
+        (3, "more", False, True),
+        # A new question, a thanks, a no or small talk leave it out, as does no read.
+        (2, "none", False, False),
+        (2, "react", False, False),
+        (2, "decline", False, False),
+        (2, "answer", True, False),
+        (2, None, False, False),
+        # Past the last few lines it is out, whatever the read says.
+        (4, "answer", False, False),
+    ],
+)
+async def test_a_recent_photo_is_read_again_when_the_line_goes_on_with_it(
+    lines: int, follow: str | None, light: bool, read_again: bool
+) -> None:
+    uid = uuid4()
+    caption = "ok i tried 6. i got width = 5 cm. is that right"
+    messages = _back(uid, lines, caption)
+    _read_says(follow)
+    user: Any = SimpleNamespace(id=uuid4())
+    gateway = SimpleNamespace(read_bytes=AsyncMock(return_value=_png("red")))
+    with (
+        patch(f"{_MODULE}.SessionLocal", FakeSessionCM),
+        patch(f"{_MODULE}.attachments_service.get_by_ids", AsyncMock(return_value=[_row(uid)])),
+        patch(f"{_MODULE}.get_storage_gateway", return_value=gateway),
+    ):
+        needs_vision = await inject_turn_images(
+            messages, _attachments(), caption=caption, settings=_ON, user=user, light=light
+        )
+    assert needs_vision is read_again
 
 
 def _photo_parts(message: dict[str, Any]) -> list[dict[str, Any]]:
@@ -294,3 +366,31 @@ async def test_a_photo_sent_alone_is_never_small_talk(photo: bool, light: bool) 
     )
     identity = await _load_turn_identity(request, _ON)
     assert identity.mode.lightweight is light
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("after", "read_again"), [(0.05, True), (None, False)])
+async def test_a_recent_photo_waits_on_a_read_still_running(
+    after: float | None, read_again: bool
+) -> None:
+    """In a real turn the read is often still out when the images go in: it is waited on, up
+    to ``live_read_wait_seconds``; one that never answers leaves the photo out (review of
+    #2978)."""
+    uid = uuid4()
+    caption = "ok i tried 6. i got width = 5 cm. is that right"
+    _read_says("answer", after=after)
+    user: Any = SimpleNamespace(id=uuid4())
+    gateway = SimpleNamespace(read_bytes=AsyncMock(return_value=_png("red")))
+    with (
+        patch(f"{_MODULE}.SessionLocal", FakeSessionCM),
+        patch(f"{_MODULE}.attachments_service.get_by_ids", AsyncMock(return_value=[_row(uid)])),
+        patch(f"{_MODULE}.get_storage_gateway", return_value=gateway),
+    ):
+        needs_vision = await inject_turn_images(
+            _back(uid, 2, caption),
+            _attachments(),
+            caption=caption,
+            settings=Settings(attachments_enabled=True, live_read_wait_seconds=0.2),
+            user=user,
+        )
+    assert needs_vision is read_again

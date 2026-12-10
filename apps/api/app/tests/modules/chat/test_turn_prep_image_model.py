@@ -123,17 +123,19 @@ async def test_a_generated_image_is_not_sent_back_to_the_model() -> None:
 @contextmanager
 def _prepared(
     processed: AttachmentProcessResult, bundle: Any, *, images_back: bool
-) -> Iterator[None]:
-    """``prepare_chat_turn`` with its attachments, prompt and save stood in for."""
+) -> Iterator[AsyncMock]:
+    """``prepare_chat_turn`` with its attachments, prompt and save stood in for; yields the
+    stand-in for the images' injection."""
     from app.modules.chat.turn_prep import prepare
 
+    injected = AsyncMock(return_value=images_back)
     with (
         patch.object(prepare, "_process_attachments", AsyncMock(return_value=processed)),
         patch.object(prepare, "build_stream_prompt_context", AsyncMock(return_value=bundle)),
         patch.object(prepare, "_persist_and_report", AsyncMock(return_value=[])),
-        patch.object(prepare, "inject_turn_images", AsyncMock(return_value=images_back)),
+        patch.object(prepare, "inject_turn_images", injected),
     ):
-        yield
+        yield injected
 
 
 @pytest.mark.asyncio
@@ -213,3 +215,35 @@ async def test_only_a_model_the_user_named_runs_without_its_probe(
     assert ctx.probe_models == probing
     # Half-open is no cool-down: a lane may still move onto those models, and probe them.
     assert ctx.cooling_models == frozenset()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("light", [True, False])
+async def test_small_talk_tells_the_images_not_to_wait_on_the_read(light: bool) -> None:
+    """The wiring of ``light``: small talk never waits on the turn's read for an earlier
+    photo (review of #2978)."""
+    from app.modules.chat.turn_prep import prepare
+
+    user = _pro_user()
+    bundle = prompt_bundle(prompt_messages=[{"role": "user", "content": "lol"}])
+    processed = _attachments()
+    processed.user = user
+    with _prepared(processed, bundle, images_back=False) as injected:
+        ctx = await prepare.prepare_chat_turn(
+            user_id=user.id,
+            chat_id=uuid4(),
+            content="lol",
+            model_alias=None,
+            settings=_SETTINGS,
+            redis=redis_mock(),
+            reserved_tokens=100,
+            user=user,
+            chat=_stand_in(id=uuid4(), title=None),
+            turn_mode=_stand_in(lightweight=light, rich_context=False),
+            prior_count=2,
+            recent_messages=[],
+            resolved_model="free-chat",
+            unhealthy=frozenset(),
+        )
+        await await_user_message_persist(ctx)
+    assert injected.call_args.kwargs["light"] is light

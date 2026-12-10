@@ -163,8 +163,14 @@ async def _with_images(
         raise ChatNotFoundError("User not found.")
     # The photo's reading framed as the history frames the row (``frame_photo_reading``).
     caption = frame_photo_reading(turn.content)
+    light = turn.turn_mode is not None and turn.turn_mode.lightweight
     if await inject_turn_images(
-        bundle.prompt_messages, attachments, caption=caption, settings=settings, user=user
+        bundle.prompt_messages,
+        attachments,
+        caption=caption,
+        settings=settings,
+        user=user,
+        light=light,
     ):
         _route_to_vision(turn, user, model, bundle, settings)
     ctx = _stream_context(
