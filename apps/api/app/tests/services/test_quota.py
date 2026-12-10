@@ -943,3 +943,24 @@ async def test_record_usage_accumulates(fake_redis):
     await quota_tokens.record_usage(fake_redis, "u1", 500)
     await quota_tokens.record_usage(fake_redis, "u1", 300)
     assert await quota_service.get_daily_usage(fake_redis, "u1") == 800
+
+
+@pytest.mark.asyncio
+async def test_dev_reset_clears_the_days_dollars(fake_redis):
+    """The development reset through the chat service clears the key the user's own dollar
+    ceiling reads (``user_spend_key``), not only tokens and messages."""
+    from app.core.spend_counter import user_spend_key
+    from app.modules.chat import service as chats_service
+
+    user = MagicMock(id=uuid4())
+    # The day the quota counters see (tests fix it); live, the same UTC day.
+    key = user_spend_key(user.id, quota_service.utc_today())
+    await fake_redis.set(key, 600_000)
+    with (
+        patch.object(chats_service.usage_repo, "reset_for_date", AsyncMock()),
+        patch.object(chats_service, "today_usage", AsyncMock(return_value=None)),
+    ):
+        await chats_service.reset_today_usage(
+            AsyncMock(), fake_redis, Settings(dev_auth_enabled=True), user
+        )
+    assert await fake_redis.get(key) is None
