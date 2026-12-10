@@ -11,9 +11,9 @@ name: OpenRouter Review
 #
 # 2026-11-23: no longer a routine review. A Gemini round cost $0.10 to $0.95 on OpenRouter,
 # and a busy pull request had five or six rounds. The Claude review (claude-review.yml, the
-# `review` label) is now the main and only routine reviewer, and its prompt was widened to
-# find what Gemini found. This file stays as a manual second opinion: add one of these
-# labels by hand only when a change needs one.
+# `review` label) is now the main routine reviewer, and its prompt was widened to find what
+# Gemini found. The review-deepseek and review-gemini labels stay a manual second opinion:
+# add one by hand only when a change needs one.
 #
 # 2026-12-09 (owner): Nemotron 3 Ultra is free on OpenRouter, so it runs beside Claude on the
 # routine `review` label as the second reviewer (a trial review of #2986: about 4 minutes,
