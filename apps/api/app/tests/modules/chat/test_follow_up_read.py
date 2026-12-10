@@ -469,3 +469,16 @@ def test_a_pasted_text_is_the_users_words_not_a_photo() -> None:
         [("user", _LADDER), ("assistant", "h = 4.8 m"), ("user", pasted), ("assistant", "ok")]
     )
     assert thread_problem("why use cosine?", prior, followed=Followed(_LADDER)) == _LADDER
+
+
+@pytest.mark.asyncio
+async def test_a_line_about_no_subject_follows_no_problem() -> None:
+    """ "another one" after a joke: the turn's read calls it everyday, so the questions follow
+    no earlier problem, never the ramp's (QA chat, 2026-12-10)."""
+    readings.begin_turn()
+    everyday = TurnDecision.model_validate(
+        {"live": False, "subject": "everyday", "think": False, "follow": "more"}
+    )
+    assert followed_for_questions(_turn("another one", everyday)) == Followed(None)
+    # A line about the problem's own subject still has its thread chosen as before.
+    assert followed_for_questions(_turn("why?", _read("explain"))) is None

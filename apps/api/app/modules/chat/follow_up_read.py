@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING
 
 from app.core.aio import settled, settled_result
 from app.core.readings import keep_for_turn, kept_for_turn
+from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.posed_read import PosedPick, picked, posed_started, stated_problem
 from app.modules.chat.follow_up_thread import Followed
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
@@ -154,8 +155,11 @@ def _reads_its_own_way(ctx: StreamContext) -> bool:
 
 
 def _stands_alone(ctx: StreamContext) -> bool:
+    """The turn's read says the line follows no problem: it stands alone, or it is about no
+    maths, physics or chemistry ("another one" after a joke got the ramp's chips from two
+    turns before: QA chat, 2026-12-10)."""
     read = settled_result(ctx.live_read)
-    return read is not None and read.follow == "none"
+    return read is not None and (read.follow == "none" or read.subject not in READ_SUBJECTS)
 
 
 def followed_for_questions(ctx: StreamContext) -> Followed | None:
