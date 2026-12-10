@@ -77,8 +77,9 @@ def start_chart(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | No
         return asyncio.create_task(draw_chart(line, data, settings, named=named))
     # A turn a subject solved, or one a subject or the money card answers, draws its own
     # picture (points of a curve, a v-t graph, a balance falling): their "graph" is a curve.
-    owned = ctx.verified_subject is not None or ctx.unverified_subject is not None
-    unworded = None if owned or ctx.money is not None else _data_the_read_may_chart(line)
+    owned = ctx.verified_subject is not None or getattr(ctx, "unverified_subject", None)
+    money = getattr(ctx, "money", None) is not None
+    unworded = None if owned or money else _data_the_read_may_chart(line)
     if unworded is None or ctx.live_read is None:
         return None
     task = asyncio.create_task(_drawn_if_the_read_asks(line, unworded, ctx.live_read, settings))
