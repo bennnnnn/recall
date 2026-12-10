@@ -504,6 +504,18 @@ async def test_a_list_the_maths_reader_declined_is_still_charted() -> None:
     assert start_chart(_settings(), physics) is None
     # Points on a plane the maths reader declined are its figure's, no chart of data (review
     # of #2992).
-    points = "Plot the points (1, 2), (3, 5) and (4, 7)"
-    unverified_points = _ctx(points, live_read=_read_says("graph"), unverified_subject="math")
-    assert start_chart(_settings(), unverified_points) is None
+    for points in (
+        "Plot the points (1, 2), (3, 5) and (4, 7)",
+        "Show the points (1, 2), (3, 5) and (4, 7) and the line joining them",
+    ):
+        unverified = _ctx(points, live_read=_read_says("graph"), unverified_subject="math")
+        assert start_chart(_settings(), unverified) is None
+
+
+def test_a_chart_asked_in_so_many_words_keeps_its_pairs() -> None:
+    """ "Make a chart of my weight by week: (1, 70), (2, 69), (3, 68)" asks a chart: the
+    points rule is no exclusion of it (review of #2992)."""
+    from app.modules.turn_reading.chart import is_chart_question
+
+    assert is_chart_question("Make a chart of my weight by week: (1, 70), (2, 69), (3, 68)")
+    assert not is_chart_question("Plot the points (1, 2), (3, 5) and (4, 7)")

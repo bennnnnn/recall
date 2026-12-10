@@ -30,7 +30,12 @@ from app.modules.charts.read import MAX_DATA_CHARS, chart_from_request, draw_cha
 from app.modules.chat.chart_bodies import parse_chart_body
 from app.modules.chat.continuation_subject import exchange_pairs
 from app.modules.chat.finalize.finalize_subjects import fallback_text
-from app.modules.turn_reading.chart import chart_of_public_facts, chart_ruled_out, holds_data
+from app.modules.turn_reading.chart import (
+    chart_of_public_facts,
+    chart_ruled_out,
+    holds_data,
+    points_on_a_plane,
+)
 from app.modules.turn_reading.chart_data import named_chart_kind, own_data_chart
 from app.services.prompt_safety import text_before_attachment_markers
 from app.services.text.md_fence_scan import iter_fences, line_fences
@@ -104,7 +109,9 @@ def _data_the_read_may_chart(line: str) -> str | None:
     data = " ".join(text_before_attachment_markers(line).split())
     if not data or len(data) > MAX_DATA_CHARS or not holds_data(data):
         return None
-    return None if chart_ruled_out(data) or chart_of_public_facts(data) else data
+    if chart_ruled_out(data) or points_on_a_plane(data) or chart_of_public_facts(data):
+        return None
+    return data
 
 
 async def _drawn_if_the_read_asks(
