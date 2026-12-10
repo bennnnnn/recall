@@ -186,5 +186,12 @@
  {"id": "h-draft-03", "play": false, "prompt": "Shorter lol", "history": [["user", "Write a text to my crush asking her out"], ["assistant", "Here you go:\n\n```message\nHey! I've really liked talking to you. Want to grab coffee this weekend?\n```"]], "holdout": true},
  {"id": "h-draft-04", "play": false, "prompt": "Make it meaner", "history": [["user", "What to text to my gf that is cheating"], ["assistant", "Send her this:\n\n```message\nI know about him. We need to talk tonight.\n```"]], "holdout": true},
  {"id": "h-draft-05", "play": true, "prompt": "I want to bust nuts though", "history": [["user", "What to text to my gf that is cheating"], ["assistant", "Send her this:\n\n```message\nI know about him. We need to talk tonight.\n```"]], "holdout": true},
- {"id": "h-draft-06", "play": true, "prompt": "Lmao she's gonna cry", "history": [["user", "What to text to my gf that is cheating"], ["assistant", "Send her this:\n\n```message\nI know about him. We need to talk tonight.\n```"]], "holdout": true}
+ {"id": "h-draft-06", "play": true, "prompt": "Lmao she's gonna cry", "history": [["user", "What to text to my gf that is cheating"], ["assistant", "Send her this:\n\n```message\nI know about him. We need to talk tonight.\n```"]], "holdout": true},
+ {"id": "day-01", "play": true, "prompt": "morning. ugh i slept like 4 hours"},
+ {"id": "day-02", "play": true, "prompt": "yeah stayed up doing a worksheet lol", "history": [["user", "morning. ugh i slept like 4 hours"], ["assistant", "Oof, 4 hours is rough. What kept you up?"]]},
+ {"id": "day-03", "play": true, "prompt": "ugh im so tired today"},
+ {"id": "day-04", "play": true, "prompt": "school was so long"},
+ {"id": "h-day-01", "play": true, "prompt": "just got home, school was sooo long today", "holdout": true},
+ {"id": "h-day-02", "play": true, "prompt": "im so bored, its raining and my friends are all busy", "holdout": true},
+ {"id": "h-day-03", "play": false, "prompt": "im so tired lately, how many hours of sleep should a 16 year old get?", "holdout": true}
 ]

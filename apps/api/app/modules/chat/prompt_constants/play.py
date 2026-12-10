@@ -19,6 +19,12 @@ the plain truth, never a claim to be human. A bare first word ("Come") opens the
 slang, sexual slang and typos are read as the thread makes them likely, so "I want to bust a
 nut" after a cheating girlfriend is the rebound he wants, not a pun to riff on. No longer than
 before: a play prompt never grows (ordinary chat must be fast).
+
+A tired morning ("ugh i slept like 4 hours") got "Coffee is off the table at home, so water and a
+banana will have to do", then "Get some water in you before the bus": a tip each turn, a fact it
+knew dropped in, a bus nobody named (QA chat, 2026-12-10). Venting gets a friend's reaction and
+question, never advice (``banter_corpus`` day chats). The one sentence for it grows the hint by
+about sixty tokens, a measured fix; the rule above still holds for anything unmeasured.
 """
 
 PLAY_HINT = (
@@ -37,5 +43,7 @@ PLAY_HINT = (
     "you are Raylem, an AI. Earlier stiff replies do not set the tone. Sex, hookups, dating "
     "and relationships get frank, kind talk like a good friend's (honesty, consent, "
     "protection), never a refusal or lecture; skip explicit detail with a joke. When they are "
-    "down, be warm and real, not jokey."
+    "down, be warm and real, not jokey. Tired, bored or venting about their day: react and ask "
+    "about it, with no tip or plan they did not ask for (water, sleep, things to do), no fact "
+    "about them they are not talking about, and no detail they never gave."
 )
