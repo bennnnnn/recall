@@ -70,6 +70,7 @@ from app.modules.chat.turn_timing import TurnTimingTracker
 from app.modules.chat.turn_trace import traced_turn
 from app.modules.images.reply_picture import ReplyPicture
 from app.modules.memory.switch import memory_switch_on
+from app.services.prompt_safety import content_has_attachment_marker
 from app.services.quota import quota_exceeded_message
 from app.services.subject_scan import scan_problem_unseen
 from app.services.time import time_context as time_context_service
@@ -251,6 +252,7 @@ def _turn_settings(
     turn: NewTurn | RegenerateTurn,
     client_timezone: str | None,
     content: str = "",
+    attached: bool = False,
 ) -> tuple[Settings, asyncio.Task[TurnDecision | None] | None]:
     """The user's own switches (web search off) narrow the server's for this turn, and
     the turn's read starts under them as early as the turn allows, beside the intercepts and
@@ -258,7 +260,7 @@ def _turn_settings(
     user's own day (``client_timezone``, else their profile's). An intercepted turn stops both
     reads once the intercept has answered (the live read in ``turn_intercepts``, the follow-up
     read with ``stop_posed_read``). ``content``: a new turn's line; a line answered again is
-    its turn's own, read against the chat before it.
+    its turn's own, read against the chat before it, its photo in its markers (``attached``).
 
     A line answered again is read the same way: left to the reply's model alone, GPT-6
     Luna with its thinking raised searched a textbook physics problem (2026-11-09). A short
@@ -272,15 +274,13 @@ def _turn_settings(
     start_posed_read(settings, content, recent)
     # What each picture shown so far was, for the read and the prompt (``shown_pictures``).
     pictures = shown_pictures.start_labels(user.id, recent)
-    # A scan sent as the scanner's caption alone: the read sees the app's words, never the
-    # problem in the photo, and called every one hard, so the reply thought for 20 s first
-    # (QA walk, 2026-12-02). Its effort is no reading of the problem; the rest of it stands.
     read = turn_decision.start_turn_decision(
         settings,
         content,
         recent=recent,
         pictures=pictures,
         problem_unseen=scan_problem_unseen(content),
+        attached=attached or content_has_attachment_marker(content),
         timezone=time_context_service.effective_timezone(user.timezone, client_timezone),
     )
     # The prep asks it whether this turn's figure will be drawn (``figure_turn.will_draw``).
@@ -354,7 +354,8 @@ async def stream_chat_response(
             skip_usage_seed=skip_usage_seed,
         )
         await _refuse_a_spent_day(deps, settings, res, turn, content, attachment_ids)
-        settings, live_read = _turn_settings(settings, turn, client_timezone, content)
+        attached = bool(attachment_ids)
+        settings, live_read = _turn_settings(settings, turn, client_timezone, content, attached)
         misses: set[str] = set()
         with _reads_stopped_on_error(live_read):
             if not attachment_ids and await _new_turn_intercepted(

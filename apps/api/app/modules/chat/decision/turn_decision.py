@@ -42,6 +42,7 @@ from app.models.routing_lanes import ROUTING
 from app.modules.chat import shown_pictures
 from app.modules.chat.decision import decider_read, picture_read
 from app.modules.chat.decision.turn_decision_prompt import READ_INSTRUCTIONS
+from app.modules.chat.decision.unseen import as_sent
 from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
 from app.modules.chat.practice_offer import taken_offer
 from app.modules.chat.quiz_cards import (
@@ -574,6 +575,7 @@ def start_turn_decision(
     pictures: asyncio.Future[dict[UUID, ShownPicture]] | None = None,
     steps: bool = True,
     problem_unseen: bool = False,
+    attached: bool = False,
     timezone: str | None = None,
 ) -> asyncio.Task[TurnDecision | None] | None:
     """The read, started now so it runs beside the turn's prep; None when it is off.
@@ -581,7 +583,7 @@ def start_turn_decision(
     labels of the pictures it shows, being read (``shown_pictures.start_labels``). Search
     off still reads: the lane and the thinking come from it too. ``steps``: False for a
     read that only says whether a picture is asked for (``picture_ask``). ``problem_unseen``:
-    a bare scan, whose problem the read cannot see: its effort is none, as for a photo alone.
+    a bare scan; ``attached``: a photo or a file sent with the line (``unseen.as_sent``).
     ``timezone``: the user's, whose day a query about today is dated with."""
     if not settings.live_read_enabled:
         return None
@@ -601,11 +603,7 @@ def start_turn_decision(
             timezone=timezone,
         )
         decided = taken_offer(decided, recent)  # a yes to the server's practice offer
-        if decided is None or not problem_unseen:
-            return decided
-        return decided.model_copy(
-            update={"effort": "none", "think": False, "hard": False, "hard_odds": None}
-        )
+        return as_sent(decided, problem_unseen=problem_unseen, attached=attached)
 
     task = asyncio.create_task(read())
     note_steps_asked(task, asked)
