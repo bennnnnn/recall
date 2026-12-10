@@ -18,7 +18,7 @@ import pytest
 from app.modules.chat.asks_turn import _may_ask_more, write_the_rest
 from app.modules.chat.decision.decider_read import ASKS_COUNTS, decision_fields
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.services.solving import VerifiedPhysicsBlock
+from app.services.solving import VerifiedMathBlock, VerifiedPhysicsBlock
 from app.services.stem.question_parts import PARTIAL_RESULT_NOTE
 from app.tests.modules.chat.test_drawing_turn import _ctx, _settings
 
@@ -167,8 +167,6 @@ async def test_a_streamed_reply_around_a_partial_card_answers_the_rest(
     and the angle went unanswered. A reply the model writes around the card is told the rest
     is its own, as an instant reply that gives way is; a block that verified each part, or a
     read of one ask, is left as it was."""
-    from app.services.solving import VerifiedMathBlock
-
     block = VerifiedMathBlock(text="h = 4.8", subject="math", canonical_answer="4.8")
     if parts:
         block = VerifiedMathBlock(
@@ -182,8 +180,42 @@ async def test_a_streamed_reply_around_a_partial_card_answers_the_rest(
     ctx = _ctx(LADDER, instant_reply=None, verified_subject=block, live_read=_read(asks))
     before = list(ctx.prompt_messages)
     await write_the_rest(ctx, _settings())
-    assert ctx.instant_reply is None and ctx.verified_subject is block
+    assert ctx.instant_reply is None
     if told:
         assert ctx.prompt_messages[-2]["content"] == PARTIAL_RESULT_NOTE
+        assert isinstance(ctx.verified_subject, VerifiedMathBlock) and ctx.verified_subject.partial
     else:
-        assert ctx.prompt_messages == before
+        assert ctx.prompt_messages == before and ctx.verified_subject is block
+
+
+async def test_a_card_of_several_values_answers_each() -> None:
+    """ "Find the circumference and area of a circle of radius 3": one card holds both, so a
+    read of two asks finds nothing missing (review of #2989)."""
+    block = VerifiedMathBlock(
+        text="C, A",
+        subject="math",
+        canonical_answer="C \\approx 18.85, \\quad A \\approx 28.27",
+    )
+    ctx = _ctx(
+        "Find the circumference and area of a circle of radius 3",
+        instant_reply=None,
+        verified_subject=block,
+        live_read=_read(2),
+    )
+    before = list(ctx.prompt_messages)
+    await write_the_rest(ctx, _settings())
+    assert ctx.prompt_messages == before and ctx.verified_subject is block
+
+
+async def test_a_note_the_prompt_already_carries_is_not_said_twice() -> None:
+    """A subject's own prompt may carry the rule already (chemistry's labelled parts): the
+    read adds no second copy (review of #2989)."""
+    block = VerifiedMathBlock(text="h = 4.8", subject="math", canonical_answer="4.8")
+    ctx = _ctx(LADDER, instant_reply=None, verified_subject=block, live_read=_read(2))
+    ctx.prompt_messages = [
+        {"role": "system", "content": PARTIAL_RESULT_NOTE},
+        *ctx.prompt_messages,
+    ]
+    await write_the_rest(ctx, _settings())
+    said = [m for m in ctx.prompt_messages if m.get("content") == PARTIAL_RESULT_NOTE]
+    assert len(said) == 1

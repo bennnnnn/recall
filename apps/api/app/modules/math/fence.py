@@ -45,6 +45,7 @@ from app.modules.math.tools.direct_counting import verified_counting_fence
 from app.modules.math.unverified_note import (
     tidy_and_drop_unverified_math_note as tidy_and_drop_unverified_math_note,
 )
+from app.services.part.part_cards import land_one_part_card
 from app.services.stem.answer_check import correction_line, stated_verdict
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
@@ -294,7 +295,14 @@ def _append_missing_canonical_fences(
         return content
     extras: list[str] = []
     correction: str | None = None
-    if answer_body and correct and stated_verdict(content, answer_body) == "conflict":
+    if answer_body and verified.partial:
+        # The card answers one part of several: under the reply's one Answer it would claim
+        # the whole question, and a correction would contradict another part's value (the
+        # ladder's angle after its checked height; review of #2989). It lands under its own
+        # part, or not at all, as physics' does.
+        content = land_one_part_card(content, answer_body) or content
+        answer_body = None
+    elif answer_body and correct and stated_verdict(content, answer_body) == "conflict":
         correction = correction_line(answer_body)
 
     specs = collect_canonical_specs(verified)

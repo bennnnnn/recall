@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal
 
 from app.modules.math.drawing.contract import DRAW_CONTRACT
@@ -568,11 +568,18 @@ class MathSubject:
         # A block answers one result, or each of the question's parts it verified; an ask
         # beside them goes to the model, which wrote only the block's (the ladder's height
         # without its angle, QA chat, 2026-12-09) until told the rest is its own.
+        from app.modules.math.tools.block.measures import CARD_PARTS
+        from app.services.solving import VerifiedMathBlock
         from app.services.stem.question_parts import PARTIAL_RESULT_NOTE
 
-        if asked <= max(1, len(verified.question_parts)):
+        if not isinstance(verified, VerifiedMathBlock) or verified.partial:
             return None
-        return verified, PARTIAL_RESULT_NOTE
+        # A card of several values ("C ≈ 18.85, A ≈ 28.27", gcd and lcm, x and y) answers each.
+        card = verified.display_answer or verified.canonical_answer or ""
+        answered = max(1, len(verified.question_parts), len(CARD_PARTS.split(card)))
+        if asked <= answered:
+            return None
+        return replace(verified, partial=True), PARTIAL_RESULT_NOTE
 
 
 MATH_SUBJECT = MathSubject()

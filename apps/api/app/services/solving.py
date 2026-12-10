@@ -169,6 +169,9 @@ class VerifiedMathBlock(VerifiedSolveBlock):
     # whole-request grammar; calculus applications have their own extractors
     # and therefore leave this false.
     direct_requires_calculus_guard: bool = False
+    # The question asks for more than this card answers: the model answers the rest, and the
+    # card lands under its own part (``math.fence``), as physics' does.
+    partial: bool = False
     # Presentation is classified once for the turn, then enforced by direct
     # routing, prompt guidance, and final fence attachment. In particular,
     # ``reveal_answer=False`` is a hard policy boundary for tutoring hints.
