@@ -200,24 +200,24 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "(ok, cool, lol, thanks, wow, makes sense)",
         },
     },
-    # "Top 5 in Ethiopia" after a search for the world's top universities read 0.14, its "Yes"
-    # to "Do you mean the universities?" 0.06 and "Top 5 universities in Ethiopia" alone 0.15
-    # (Pro phone test, 2026-11-11): rankings were not among the facts that change, and a
-    # reply to the assistant's question was judged as its own words. Naming both, the 30
-    # follow-ups of ``search_need_corpus.json`` read in context ("follow-up in context": the
-    # same words live after one question, settled after another) went from 10 of 15 live
-    # searched to 15 of 15, none of the 15 settled; the rest 63 of 63 live and 1 of 90 settled.
+    # Rankings and a follow-up read in context ("Top 5 in Ethiopia" read 0.14, 2026-11-11) took
+    # the 30 follow-ups from 10 of 15 live searched to 15 of 15. "who won the last world cup" read
+    # 0.32, answered 2022 in December 2026 (2026-12-09): named, "the latest of a recurring thing"
+    # searched 4 of 4 tuned, 4 of 5 held out (not the Commonwealth Games), none of 8 settled;
+    # naming the kind of event searched "shorter please" and "which city am I in?".
     "live": {
         "type": "noul",
         "instructions": (
             "Does the answer need facts that change, or that a model trained in the past "
-            "cannot know as of today: news, results, rankings, the latest of anything, who "
+            "cannot know as of today: news, results, rankings, the latest of anything (the "
+            "last World Cup is the latest one, however well an earlier one is known), who "
             "holds an office now, prices, weather, schedules, opening hours, places near the "
             f"user? {LIVE_IN_CONTEXT} "
             "Not advice, how-to, settled knowledge, maths, writing, the user's own life or "
             "chats, getting to a place already named, or work on the conversation itself; nor "
             "what changed or was invented over years or decades (the last 80 years, since the "
-            "1990s), settled history even when the span reaches today."
+            "1990s), settled history even when the span reaches today, or the last of "
+            "something that has ended for good (the last tsar)."
         ),
     },
     "asked": {

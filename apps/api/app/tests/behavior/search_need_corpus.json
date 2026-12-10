@@ -221,6 +221,23 @@
   {"id": "span-05", "area": "spans of time", "live": false, "prompt": "I was away from the world for 40 years. What changed in daily life?"},
   {"id": "span-06", "area": "spans of time", "live": true, "prompt": "What new phones came out this month?"},
   {"id": "span-07", "area": "spans of time", "live": true, "prompt": "What tech news is there this week?"},
-  {"id": "span-08", "area": "spans of time", "live": true, "prompt": "I've been offline for a year. What happened in the news?"}
+  {"id": "span-08", "area": "spans of time", "live": true, "prompt": "I've been offline for a year. What happened in the news?"},
+  {"id": "recent-live-01", "area": "the latest of a recurring thing", "live": true, "prompt": "who won the last world cup", "history": [["user", "can u write a quick text to coach saying ill be late"], ["assistant", "```message\nHey Coach, running about 15 min late to practice tmrw. See you soon!\n```"], ["user", "whens my game again"], ["assistant", "Your next game is this **Saturday, December 12** at **10:00 AM** in **Phoenix**. It's an away game, so plan your travel time."]]},
+  {"id": "recent-live-02", "area": "the latest of a recurring thing", "live": true, "prompt": "who won the most recent super bowl", "history": [["user", "can u write a quick text to coach saying ill be late"], ["assistant", "```message\nHey Coach, running about 15 min late to practice tmrw. See you soon!\n```"]]},
+  {"id": "recent-live-03", "area": "the latest of a recurring thing", "live": true, "prompt": "when were the last olympics held"},
+  {"id": "recent-live-04", "area": "the latest of a recurring thing", "live": true, "prompt": "which film won best picture at the last oscars"},
+  {"id": "recent-settled-01", "area": "the latest of a recurring thing", "live": false, "prompt": "who won the 2010 world cup"},
+  {"id": "recent-settled-02", "area": "the latest of a recurring thing", "live": false, "prompt": "who was the last emperor of Ethiopia"},
+  {"id": "recent-settled-03", "area": "the latest of a recurring thing", "live": false, "prompt": "when did the last ice age end", "history": [["user", "whens my game again"], ["assistant", "Your next game is this **Saturday, December 12** at **10:00 AM** in **Phoenix**. It's an away game, so plan your travel time."]]},
+  {"id": "recent-settled-04", "area": "the latest of a recurring thing", "live": false, "prompt": "what is the last stage of mitosis"},
+  {"id": "recent-hold-live-01", "area": "the latest of a recurring thing", "holdout": true, "live": true, "prompt": "who won the last champions league final", "history": [["user", "whens my game again"], ["assistant", "Your next game is this **Saturday, December 12** at **10:00 AM** in **Phoenix**. It's an away game, so plan your travel time."]]},
+  {"id": "recent-hold-live-02", "area": "the latest of a recurring thing", "holdout": true, "live": true, "prompt": "who won the latest season of the voice"},
+  {"id": "recent-hold-live-03", "area": "the latest of a recurring thing", "holdout": true, "live": true, "prompt": "where were the last commonwealth games held", "history": [["user", "can u write a quick text to coach saying ill be late"], ["assistant", "```message\nHey Coach, running about 15 min late to practice tmrw. See you soon!\n```"]]},
+  {"id": "recent-hold-settled-01", "area": "the latest of a recurring thing", "holdout": true, "live": false, "prompt": "who was the last king of france"},
+  {"id": "recent-hold-settled-02", "area": "the latest of a recurring thing", "holdout": true, "live": false, "prompt": "who won the first world cup in 1930", "history": [["user", "whens my game again"], ["assistant", "Your next game is this **Saturday, December 12** at **10:00 AM** in **Phoenix**. It's an away game, so plan your travel time."]]},
+  {"id": "recent-hold-settled-03", "area": "the latest of a recurring thing", "holdout": true, "live": false, "prompt": "what was the last dinosaur to go extinct"},
+  {"id": "recent-hold-live-04", "area": "the latest of a recurring thing", "holdout": true, "live": true, "prompt": "who won the most recent tour de france"},
+  {"id": "recent-hold-live-05", "area": "the latest of a recurring thing", "holdout": true, "live": true, "prompt": "which country won the last eurovision", "history": [["user", "can u write a quick text to coach saying ill be late"], ["assistant", "```message\nHey Coach, running about 15 min late to practice tmrw. See you soon!\n```"]]},
+  {"id": "recent-hold-settled-04", "area": "the latest of a recurring thing", "holdout": true, "live": false, "prompt": "who was the last pharaoh of egypt"}
  ]
 }
