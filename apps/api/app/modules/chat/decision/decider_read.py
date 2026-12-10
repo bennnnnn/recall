@@ -46,11 +46,10 @@ _LIVE_AT = 0.35
 NEAR_LIVE_AT = 0.15
 _ASKED_AT = 0.5
 # A result to work out (``WORK_QUESTION``, its own call): on the work-need corpus's tuning
-# half every threshold from 0.3 to 0.7 laid out every calculation and nothing else, and 0.5 is
-# that range's middle; held out (69 turns, Spanish, French and Amharic, "explain how to find",
-# follow-ups, a lesson's pick and a quiz answer among them) it laid out 35 of 35 calculations
-# and none of the 34 other questions, where a number and a subject laid out 77% of them
-# (``tests/behavior/work_need_eval.py``).
+# half every threshold from 0.3 to 0.7 laid out every calculation and nothing else (0.5 is the
+# middle); held out (69 turns: Spanish, French, Amharic, "explain how to find", follow-ups, a
+# lesson's pick, a quiz answer) it laid out 35 of 35 calculations and none of the 34 others,
+# where a number and a subject laid out 77% (``tests/behavior/work_need_eval.py``).
 _WORK_AT = 0.5
 # Going on to the next lesson: the yes of a plain yes or no.
 _GOES_ON_AT = 0.5
@@ -216,8 +215,9 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "Not advice, how-to, settled knowledge, maths, writing, the user's own life or "
             "chats, getting to a place already named, or work on the conversation itself; nor "
             "what changed or was invented over years or decades (the last 80 years, since the "
-            "1990s), settled history even when the span reaches today, or the last of "
-            "something that has ended for good (the last tsar)."
+            "1990s), settled history even when the span reaches today, the last of "
+            "something that has ended for good (the last tsar), or the time or date now in a "
+            "place the app shows the time of."
         ),
     },
     "asked": {

@@ -54,6 +54,7 @@ from app.modules.chat.quiz_cards import (
 from app.modules.chat.read_day import DAYS, dated_query
 from app.modules.chat.shown_pictures import ShownPicture, ShownPictures
 from app.modules.turn_reading.lesson_flow import active_lesson_step
+from app.services.time.place_clocks import with_clock_note
 
 logger = logging.getLogger(__name__)
 
@@ -370,6 +371,7 @@ async def read_decision(
     question = text.strip()
     if not question:
         return None
+    question = with_clock_note(question, _MAX_INPUT_CHARS)
     # Imported here: SymPy pool workers import chat's readers, not the gateway.
     from app.core.redis import get_redis_client
     from app.services import quota as quota_service
