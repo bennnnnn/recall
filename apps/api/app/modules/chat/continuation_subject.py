@@ -187,6 +187,12 @@ def is_new_problem_request(text: str | None) -> bool:
     return phrase in _NEW_PROBLEM_PHRASES or _NEW_PROBLEM_RE.fullmatch(phrase) is not None
 
 
+def asks_an_example(text: str | None) -> bool:
+    """A new-problem line that asks for an example ("another example"), which is shown
+    worked, not set for them to try."""
+    return is_new_problem_request(text) and "example" in (text or "").lower()
+
+
 def classify_presentation_subject(text: str | None) -> str | None:
     """Subject of this text, or None when it does not name one.
 

@@ -18,6 +18,7 @@ from app.modules.chat.answer_photo_offer import (
 )
 from app.modules.chat.clarify_turn import answers_last_card, last_reply_card
 from app.modules.chat.continuation_subject import (
+    asks_an_example,
     effective_presentation_subject,
     is_new_problem_request,
 )
@@ -46,6 +47,7 @@ from app.modules.chat.prompt_constants import (
     LEARNING_PLAN_HINT,
     MATH_FENCE_SAFETY_HINT,
     MIXED_LENGTH_HINT,
+    NEW_EXAMPLE_HINT,
     NEW_PROBLEM_HINT,
     NON_DRAFT_TURN_HINT,
     PERSONAL_DISCLOSURE_HINT,
@@ -521,7 +523,11 @@ HINT_RULES: tuple[PromptRule[StyleTurn], ...] = (
     PromptRule(_always, lambda t: subject_closing_hints(t.subject), name="subject_closing"),
     # After the subject policy, which forbids added examples: "one more" is a
     # request for exactly that, not for the last answer again.
-    PromptRule(_asks(is_new_problem_request), _hints(NEW_PROBLEM_HINT), name="new_problem"),
+    PromptRule(
+        _asks(is_new_problem_request),
+        lambda t: [NEW_EXAMPLE_HINT if asks_an_example(t.query) else NEW_PROBLEM_HINT],
+        name="new_problem",
+    ),
     # Turn-derived hard contracts come after generic format/math/copy guidance
     # so smaller models cannot treat exact day coverage or a tagged example as
     # an optional style preference.

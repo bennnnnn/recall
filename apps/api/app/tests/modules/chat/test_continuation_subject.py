@@ -16,6 +16,7 @@ from app.modules.chat.continuation_subject import (
 from app.modules.chat.model_routing.route import route_chat_model
 from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import (
+    NEW_EXAMPLE_HINT,
     NEW_PROBLEM_HINT,
     STATISTICS_PRESENTATION_HINT,
 )
@@ -226,8 +227,9 @@ def test_one_more_asks_for_a_new_problem_after_the_subject_policy() -> None:
             compact=compact,
             prior_messages=repeated,
         )
-        assert NEW_PROBLEM_HINT in parts
-        assert parts.index(NEW_PROBLEM_HINT) > parts.index(PHYSICS_REPLY_POLICY)
+        # An example is shown worked.
+        assert NEW_EXAMPLE_HINT in parts and NEW_PROBLEM_HINT not in parts
+        assert parts.index(NEW_EXAMPLE_HINT) > parts.index(PHYSICS_REPLY_POLICY)
     plain = _style_format_hints(
         query_text="Why?",
         is_day_plan=False,
@@ -244,3 +246,19 @@ def test_one_more_does_not_replay_the_chemistry_problem() -> None:
     ]
     assert chemistry_working_followup_problem("One more", recent) is None
     assert chemistry_working_followup_problem("Another", recent) is None
+
+
+@pytest.mark.parametrize("line", ["next", "one more", "another one", "give me a harder one"])
+def test_one_more_problem_is_set_for_them_to_solve(line: str) -> None:
+    """ "next" after a quiz question got a physics problem made up and worked through (QA
+    chat, 2026-12-09): a new problem is theirs to solve, with no working and no answer, as a
+    yes to the practice offer gets (owner, 2026-12-04)."""
+    speed = "John drove 20 kms in 2 hours. What is his speed"
+    parts = _style_format_hints(
+        query_text=line,
+        is_day_plan=False,
+        minimal_personal_context=False,
+        prior_messages=_exchange(("user", speed), ("assistant", "John's speed = 10 km/h.")),
+    )
+    assert NEW_PROBLEM_HINT in parts and NEW_EXAMPLE_HINT not in parts
+    assert "no working and no answer" in NEW_PROBLEM_HINT

@@ -31,8 +31,18 @@ PERSONAL_DISCLOSURE_HINT = (
 )
 
 
+# "One more", "next": a problem for them to solve, with no working and no answer, as a yes to
+# the practice offer gets (owner, 2026-12-04). Told "state it, then solve it", "next" after a
+# quiz question got a physics problem made up and worked through (QA chat, 2026-12-09).
 NEW_PROBLEM_HINT = (
-    "Make up a NEW problem "
+    "Make up ONE new problem of the same kind for them to solve themselves, with a different "
+    "scenario and different numbers (harder or easier if they said so): state it with every "
+    "value it needs, and give no working and no answer. Do not repeat, restate, or re-answer "
+    "the previous problem. Making it outranks any rule against adding examples."
+)
+# "Another example": an example is shown worked.
+NEW_EXAMPLE_HINT = (
+    "Make up a NEW example "
     "of the same kind, with a different scenario and different numbers (harder or "
     "easier if they said so), state it, then solve it. Do not repeat, restate, or "
     "re-answer the previous problem. Making it outranks any rule against adding "
