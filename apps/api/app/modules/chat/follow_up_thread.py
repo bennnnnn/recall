@@ -114,7 +114,8 @@ def _continues_thread(text: str) -> bool:
 @dataclass(frozen=True)
 class Followed:
     """What the turn's reads say a line follows (``chat.follow_up_read``): the problem the
-    follow-up read named, or None when the turn's read says the line stands alone."""
+    follow-up read named, or None when the turn's read says the line stands alone or is about
+    no maths, physics or chemistry."""
 
     problem: str | None = None
 

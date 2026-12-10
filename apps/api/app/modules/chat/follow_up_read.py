@@ -16,7 +16,8 @@ is kept in the line's words. Two things use it:
 - the reply, told beside the line which message, and which part of it, the line follows
   (``note_the_follow_up``), whatever the subject;
 - the follow-up questions, which stay on that problem, or on none when the turn's read says
-  the line stands alone (``followed_for_questions``).
+  the line stands alone or is about no maths, physics or chemistry
+  (``followed_for_questions``).
 
 With no read in time (off, mocked, failed or slow), nothing is said and the questions are
 chosen as before. Nothing here raises into a turn.
@@ -155,11 +156,17 @@ def _reads_its_own_way(ctx: StreamContext) -> bool:
 
 
 def _stands_alone(ctx: StreamContext) -> bool:
-    """The turn's read says the line follows no problem: it stands alone, or it is about no
-    maths, physics or chemistry ("another one" after a joke got the ramp's chips from two
-    turns before: QA chat, 2026-12-10)."""
     read = settled_result(ctx.live_read)
-    return read is not None and (read.follow == "none" or read.subject not in READ_SUBJECTS)
+    return read is not None and read.follow == "none"
+
+
+def _about_no_subject(ctx: StreamContext) -> bool:
+    """The turn's read names the line's subject, and it is no maths, physics or chemistry:
+    its follow-up questions follow no earlier problem ("another one" after a joke got the
+    ramp's chips from two turns before: QA chat, 2026-12-10). The note beside the message is
+    every subject's, and keeps its own rule."""
+    read = settled_result(ctx.live_read)
+    return read is not None and read.subject is not None and read.subject not in READ_SUBJECTS
 
 
 def followed_for_questions(ctx: StreamContext) -> Followed | None:
@@ -174,6 +181,8 @@ def followed_for_questions(ctx: StreamContext) -> Followed | None:
         # #2799).
         follow = None
     problem = follow.problem if follow is not None else None
+    if _about_no_subject(ctx):
+        return Followed(None)
     if problem is None and not _stands_alone(ctx):
         return None
     return Followed(problem)
