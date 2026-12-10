@@ -135,9 +135,22 @@ def test_a_push_up_a_ramp_acts_along_it(text: str) -> None:
         "the acceleration.",
         "A 5 kg box is pushed up a 25 degree incline with a horizontal push of 60 N, mu 0.1. "
         "Find the acceleration.",
-        # After the push stops the body only slows (review).
+        "A 5 kg block is pushed up a 25 degree incline by a 60 N force that is horizontal, mu "
+        "0.1. Find the acceleration.",
+        "A 5 kg block is pushed up a 25 degree incline by a 60 N force parallel to the "
+        "horizontal, mu 0.1. Find the acceleration.",
+        # After the push stops the body only slows (review), in any tense or words.
         "A 2 kg box is pushed up a 30 degree incline with 40 N, mu 0.2, then the push stops. "
         "Find the acceleration after the push stops.",
+        "A 2 kg box is pushed up a 30 degree ramp with a 40 N force, mu 0.2. Once the pushing "
+        "stopped, what is its acceleration?",
+        "A 2 kg box is pushed up a 30 degree ramp with a 40 N force, mu 0.2, then the push ends. "
+        "Find the acceleration.",
+        "A 2 kg box is pushed up a 30 degree ramp with a 40 N force, mu 0.2. When the force is "
+        "let go, what is the acceleration?",
+        # A wall is no slope: "pushed up" alone names none (review).
+        "A 2 kg block is pushed up a vertical wall by a 40 N force at 30 degrees to the "
+        "vertical, coefficient of friction 0.2. Find the acceleration.",
     ],
 )
 def test_no_push_along_the_slope_where_the_question_says_otherwise(text: str) -> None:
