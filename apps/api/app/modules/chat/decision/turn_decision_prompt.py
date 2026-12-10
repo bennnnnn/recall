@@ -28,7 +28,7 @@ READ_INSTRUCTIONS = (
     "even when the span reaches today, and the last of something that has ended for good "
     "(the last tsar)\n"
     "- where the user is: the app knows their place\n"
-    "- the time or date now in a named place: you are given it\n"
+    "- the time or date now in a place the app shows: a note after the message names it\n"
     "- what the user told you or keeps here: their earlier chats, memory, notes, to-dos "
     "and files, even when they ask you to search or look them up\n"
     "- getting from the user to a place the conversation already named, on foot, by car, "

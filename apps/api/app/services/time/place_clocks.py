@@ -28,12 +28,17 @@ _ALIASES = frozenset({"ACT", "LHI", "NSW", "North", "South", "West", "Yancowinna
 # Zone cities that are everyday words: "a 9am flight to wake up for", "the family reunion",
 # "Christmas", "Easter", "an oral exam", "the Stanley Cup", "midway through".
 _EVERYDAY = frozenset({"Christmas", "Easter", "Midway", "Oral", "Reunion", "Stanley", "Wake"})
-# The word for the time or the hour in each of the app's languages: a place's clock is
-# given only when the message asks something about time. Devanagari and Ethiopic words end
-# in vowel signs no word boundary follows, so they carry none.
+# The words for the time, the hour, the date and the part of the day in each of the app's
+# languages: a place's clock (its weekday, date and time) is given only when the message asks
+# something about time. "whats the date in auckland rn", "is it already tomorrow in sydney?"
+# and "is it nighttime in paris right now" got none, and the read no longer searches them
+# (review of #2984). Devanagari and Ethiopic words end in vowel signs no word boundary
+# follows, so they carry none.
 _TIME_WORDS = re.compile(
-    r"\b(?:time|times|clock|o'clock|hour|hours|timezone|hora|horas|heure|heures|"
-    r"saat|время|времени|час|часов)\b|समय|बजे|ሰዓት",
+    r"\b(?:time|times|clock|o'clock|hour|hours|timezone|date|day|today|tomorrow|tonight|"
+    r"yesterday|night|nighttime|morning|afternoon|evening|hora|horas|fecha|día|dia|mañana|"
+    r"noche|heure|heures|jour|demain|nuit|data|amanhã|noite|saat|tarih|gün|yar\u0131n|gece|"
+    r"время|времени|час|часов|дата|день|завтра|ночь)\b|समय|बजे|तारीख|दिन|रात|ሰዓት|ቀን|ነገ|ሌሊት",
     re.IGNORECASE,
 )
 # The place a time is asked of: after "in", "at" or their peers ("time in Tokyo", "en
@@ -136,6 +141,15 @@ def _part_of_longer_name(text: str, match: re.Match[str], pattern: re.Pattern[st
         return False
     word_at = match.end() + joined_after.start(1)
     return pattern.match(text, word_at) is None
+
+
+def clock_note(message: str | None) -> str:
+    """The places whose time now the app shows for ``message``, as the turn's read is told
+    them ("(The app shows the time now in Tokyo.)"), or ``""``. The read leaves those to the
+    app and searches any other: a country or a city the zone database does not name gets no
+    clock (review of #2984)."""
+    cities = [city for city, _key in named_zones(message)]
+    return f"(The app shows the time now in {', '.join(cities)}.)" if cities else ""
 
 
 def place_clock_lines(now: datetime, message: str | None, clock: Callable[[datetime], str]) -> str:

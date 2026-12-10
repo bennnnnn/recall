@@ -251,6 +251,9 @@
   {"id": "hold-place-time-03", "area": "the time in a place", "holdout": true, "live": false, "prompt": "my aunt is in cairo, what time is it there"},
   {"id": "hold-place-time-live-01", "area": "the time in a place", "holdout": true, "live": true, "prompt": "what time is the eclipse visible in tokyo"},
   {"id": "hold-place-time-live-02", "area": "the time in a place", "holdout": true, "live": true, "prompt": "when is the next train from oakland to sacramento"},
-  {"id": "hold-place-time-live-03", "area": "the time in a place", "holdout": true, "live": true, "prompt": "is the apple store in paris open right now"}
+  {"id": "hold-place-time-live-03", "area": "the time in a place", "holdout": true, "live": true, "prompt": "is the apple store in paris open right now"},
+  {"id": "hold-place-time-noclock-01", "area": "the time in a place", "holdout": true, "live": true, "prompt": "what time is it in japan"},
+  {"id": "hold-place-time-noclock-02", "area": "the time in a place", "holdout": true, "live": true, "prompt": "whats the time in NYC right now"},
+  {"id": "hold-place-time-noclock-03", "area": "the time in a place", "holdout": true, "live": true, "prompt": "what time is it in california"}
  ]
 }

@@ -216,7 +216,7 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "what changed or was invented over years or decades (the last 80 years, since the "
             "1990s), settled history even when the span reaches today, the last of "
             "something that has ended for good (the last tsar), or the time or date now in a "
-            "named place (the app gives it)."
+            "place the app shows the time of."
         ),
     },
     "asked": {

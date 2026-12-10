@@ -106,3 +106,28 @@ def test_the_claim_check_reads_the_prompt_s_own_clock_line() -> None:
     evidence = _evidence(cast(Any, SimpleNamespace(ctx=ctx)))
     assert f"THE SERVER'S CLOCK:\n{line}" in evidence
     assert "Tokyo (Asia/Tokyo): Saturday, December 5, 14:14 JST." in evidence
+
+
+@pytest.mark.parametrize(
+    ("message", "zone"),
+    [
+        # Date and part-of-day words ask the time there too (review of #2984).
+        ("whats the date in auckland rn", "Pacific/Auckland"),
+        ("is it already tomorrow in sydney?", "Australia/Sydney"),
+        ("is it nighttime in paris right now", "Europe/Paris"),
+        ("what day is it in tokyo", "Asia/Tokyo"),
+    ],
+)
+def test_a_date_or_part_of_the_day_asks_the_time_there(message: str, zone: str) -> None:
+    assert [key for _city, key in named_zones(message)] == [zone]
+
+
+def test_the_read_is_told_only_the_places_the_app_shows() -> None:
+    """A place with a clock is noted for the read, which leaves it to the app; a country or
+    a city the zone database does not name gets no note, and the read searches it."""
+    from app.services.time.place_clocks import clock_note
+
+    assert clock_note("what time is it in tokyo rn") == "(The app shows the time now in Tokyo.)"
+    assert clock_note("what time is it in japan") == ""
+    assert clock_note("whats the time in NYC right now") == ""
+    assert clock_note("best day to visit paris") == ""
