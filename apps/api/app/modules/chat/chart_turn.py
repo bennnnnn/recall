@@ -75,8 +75,10 @@ def start_chart(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | No
     if turn is not None:
         data, named = turn
         return asyncio.create_task(draw_chart(line, data, settings, named=named))
-    # A turn a subject solved draws its own graph (points of a curve, a v-t graph).
-    unworded = None if ctx.verified_subject is not None else _data_the_read_may_chart(line)
+    # A turn a subject solved, or one a subject or the money card answers, draws its own
+    # picture (points of a curve, a v-t graph, a balance falling): their "graph" is a curve.
+    owned = ctx.verified_subject is not None or ctx.unverified_subject is not None
+    unworded = None if owned or ctx.money is not None else _data_the_read_may_chart(line)
     if unworded is None or ctx.live_read is None:
         return None
     task = asyncio.create_task(_drawn_if_the_read_asks(line, unworded, ctx.live_read, settings))
@@ -84,8 +86,12 @@ def start_chart(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | No
     return task
 
 
-# The chart tasks started for the read to decide, with the data each holds to.
+# The chart tasks started for the read to decide, with the data each holds to, and those
+# whose read asked for the chart.
 _BY_THE_READ: weakref.WeakKeyDictionary[asyncio.Task[str | None], str] = weakref.WeakKeyDictionary()
+_ASKED_BY_THE_READ: weakref.WeakSet[asyncio.Task[Any]] = weakref.WeakSet()
+# The read's subjects whose "graph" is a curve of their own (review of #2991).
+_CURVE_SUBJECTS = frozenset({"money", "physics"})
 
 
 def _data_the_read_may_chart(line: str) -> str | None:
@@ -109,6 +115,12 @@ async def _drawn_if_the_read_asks(
     named = named_chart_kind(line)
     if decided is None or getattr(decided, "picture", None) != "graph" or named == "other":
         return None
+    # A curve the read means on a money or physics turn is no chart of the user's numbers.
+    if getattr(decided, "subject", None) in _CURVE_SUBJECTS:
+        return None
+    # Asked: a model chart of these numbers is now held to the check, as on a word-rule turn.
+    if (task := asyncio.current_task()) is not None:
+        _ASKED_BY_THE_READ.add(task)
     return await draw_chart(line, data, settings, named=named)
 
 
@@ -220,8 +232,9 @@ async def attach_chart(state: FinalizeState) -> str:
         stop_chart(state.ctx)
         return state.text
     drawn = await _drawn(task, state)
-    if drawn is None and turn is None:
-        # The read asked no graph, or drew none: the reply stands as it did before.
+    if drawn is None and turn is None and task not in _ASKED_BY_THE_READ:
+        # The read asked no graph: the reply stands as it did before. Asked and none drawn,
+        # a model chart is held to the same check (review of #2991).
         return state.text
     text = placed_charts(state.text, drawn, data, _answers_before(state.ctx))
     if text == state.text:

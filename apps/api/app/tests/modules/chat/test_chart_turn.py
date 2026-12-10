@@ -458,3 +458,34 @@ async def test_a_read_later_than_the_replys_wait_still_draws() -> None:
         task = start_chart(_settings(live_read_wait_seconds=0.05), _ctx(_RETRY, live_read=late))
         assert task is not None
         assert await task == _drawn()
+
+
+@pytest.mark.asyncio
+async def test_a_curve_on_a_money_or_physics_turn_is_no_chart_of_the_users_numbers() -> None:
+    """The read's graph is a curve there: a card's balance falling, a v-t graph (review of
+    #2991)."""
+    from types import SimpleNamespace
+
+    card = "I owe 5000 on my card at 22% APR and pay 200 a month, show me how the balance drops"
+    assert (
+        start_chart(_settings(), _ctx(card, live_read=_read_says("graph"), money=object())) is None
+    )
+    read: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+    read.set_result(SimpleNamespace(picture="graph", subject="physics"))
+    draw = AsyncMock(return_value=_drawn())
+    with patch.object(chart_turn, "draw_chart", draw):
+        task = start_chart(_settings(), _ctx(_RETRY, live_read=read))
+        assert task is not None and await task is None
+    draw.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_asked_and_not_drawn_a_wrong_model_chart_goes() -> None:
+    """The read asked for the chart and the server drew none: the model's own chart is held to
+    the same check, and its rent of 1300 (the user wrote 1200) goes (review of #2991)."""
+    draw = AsyncMock(return_value=None)
+    with patch.object(chart_turn, "draw_chart", draw):
+        ctx = _ctx(_RETRY, live_read=_read_says("graph"))
+        ctx.chart = start_chart(_settings(), ctx)
+        text = await attach_chart(_state(ctx, f"Here it is:\n\n{_MODEL_CHART}"))
+    assert "1300" not in text
