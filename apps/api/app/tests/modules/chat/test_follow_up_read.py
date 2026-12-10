@@ -362,3 +362,26 @@ async def test_a_solve_pick_is_noted_unless_the_line_stands_alone(
     followed = followed_for_questions(ctx)
     assert followed is not None
     assert (followed.problem == _TICKETS) is noted
+
+
+def test_a_photo_since_the_problem_ends_its_thread() -> None:
+    """A worksheet photo sent after the ladder holds the problems the chat is on: "and for 2
+    my teacher got 10 cm" got the ladder's chips (QA chat, 2026-12-09)."""
+    ladder = (
+        "a 5 m ladder leans on a wall with its foot 1.4 m from the wall. how high up the wall "
+        "does it reach"
+    )
+    photo = "new worksheet ugh\n[Image: /attachments/00000000-0000-0000-0000-000000000001/file]"
+    prior = _rows(
+        [("user", ladder), ("assistant", "h = 4.8 m"), ("user", photo), ("assistant", "x = 6")]
+    )
+    line = "and for 2 my teacher got 10 cm, is that right?"
+    assert thread_problem(line, prior, followed=Followed(ladder)) is None
+    assert thread_problem("why?", prior) is None
+    # A photo whose own caption states the problem is that problem.
+    captioned = f"{ladder}\n[Image: /attachments/00000000-0000-0000-0000-000000000001/file]"
+    with_caption = _rows([("user", captioned), ("assistant", "h = 4.8 m")])
+    assert thread_problem("why?", with_caption, followed=Followed(captioned)) == captioned
+    # Without the photo the ladder is still the thread.
+    before = _rows([("user", ladder), ("assistant", "h = 4.8 m")])
+    assert thread_problem("why?", before, followed=Followed(ladder)) == ladder

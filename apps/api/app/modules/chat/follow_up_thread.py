@@ -24,6 +24,7 @@ from app.modules.chat.continuation_subject import is_new_problem_request, is_pur
 from app.modules.chat.follow_up_ground import works_the_problem
 from app.modules.chat.follow_up_words import topic_words
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
+from app.services.prompt_safety import content_has_attachment_marker
 from app.services.stem.problem_followup import message_role_content
 from app.services.subjects.dispatch import detect_subject
 from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
@@ -137,7 +138,9 @@ def thread_problem(
         return question
     if followed is not None:
         named = followed.problem
-        return named if named is not None and subject_for_related(named) is not None else None
+        if named is None or subject_for_related(named) is None:
+            return None
+        return None if _photo_after(prior, named) else named
     if not prior or not _continues_thread(question):
         return None
     since: list[tuple[str, str]] = []
@@ -153,8 +156,26 @@ def thread_problem(
             if subject_for_related(content) is not None:
                 turn = (question, answer)
                 return content if _still_on(content, since[::-1], turn, shown) else None
+            if content_has_attachment_marker(content):
+                # A photo since is a problem of its own the readers cannot see.
+                return None
         since.append((role, content))
     return None
+
+
+def _photo_after(prior: Sequence[Any] | None, problem: str) -> bool:
+    """A user photo came after ``problem``: a worksheet sent since holds the problems the
+    chat is on now, which no text names. "and for 2 my teacher got 10 cm" after one got the
+    ladder's chips from three turns before ("Why use cosine for the angle?", QA chat,
+    2026-12-09)."""
+    for message in reversed(prior or ()):
+        role, content = message_role_content(message)
+        if role == "user" and content:
+            if collapse_ws(content) == collapse_ws(problem):
+                return False
+            if content_has_attachment_marker(content):
+                return True
+    return False
 
 
 def _still_on(
