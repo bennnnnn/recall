@@ -14,8 +14,6 @@ from app.core.config import Settings
 from app.exceptions import RedisUnavailableError
 from app.models.orm import User
 from app.services.quota.counters import (
-    COUNTERS,
-    daily_key,
     limit,
     refund,
     reserve,
@@ -36,11 +34,6 @@ async def refund_message(redis: Redis, user_id: UUID, day: date) -> None:
 
 async def messages_used(redis: Redis, user_id: UUID) -> int:
     return await used("chat_message", redis, user_id)
-
-
-async def reset_messages(redis: Redis, user_id: UUID) -> None:
-    """Today's messages back to none (the development reset)."""
-    await redis.delete(daily_key(COUNTERS["chat_message"].prefix, user_id))
 
 
 async def has_message_left(redis: Redis, user: User, settings: Settings) -> bool:

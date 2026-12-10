@@ -11,6 +11,7 @@ from app.modules.billing.entitlements import setting_name
 from app.services import quota as quota_service
 from app.services.quota import counters
 from app.services.quota import tokens as quota_tokens
+from app.services.quota.carryover import DAILY_COUNTER_PREFIXES
 from app.services.quota.tokens import _usage_key
 from app.tests.fakes import redis_mock
 
@@ -886,11 +887,16 @@ async def test_record_usage_never_goes_below_zero(fake_redis):
 
 
 @pytest.mark.asyncio
-async def test_reset_daily_usage_clears_todays_counter(fake_redis):
-    await quota_tokens.record_usage(fake_redis, "u1", 50)
-    assert await quota_service.has_daily_usage_key(fake_redis, "u1") is True
-    await quota_service.reset_daily_usage(fake_redis, "u1")
-    assert await quota_service.has_daily_usage_key(fake_redis, "u1") is False
+async def test_reset_daily_counters_clears_every_daily_counter(fake_redis):
+    """Tokens, messages and the day's dollars all go: the dollar ceiling stopped an eval."""
+    user_id = uuid4()
+    await quota_tokens.record_usage(fake_redis, str(user_id), 50)
+    for prefix in DAILY_COUNTER_PREFIXES:
+        await fake_redis.set(counters.daily_key(prefix, user_id), 7)
+    await quota_service.reset_daily_counters(fake_redis, user_id)
+    assert await quota_service.has_daily_usage_key(fake_redis, str(user_id)) is False
+    for prefix in DAILY_COUNTER_PREFIXES:
+        assert await fake_redis.get(counters.daily_key(prefix, user_id)) is None
 
 
 @pytest.mark.parametrize("raw", ["garbage", "600:abc:2026-03", "600:123"])

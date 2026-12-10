@@ -84,3 +84,11 @@ async def apply_carried_usage(redis: Redis, user_id: UUID, carried: CarriedUsage
             carried.live_talk_seconds,
             ttl=MONTHLY_TTL,
         )
+
+
+async def reset_daily_counters(redis: Redis, user_id: UUID) -> None:
+    """Every one of today's counters for *user_id* back to none, the day's dollars among them
+    (the development reset: an eval resetting only tokens and messages stopped at the
+    account's own dollar ceiling, banter eval, 2026-12-10)."""
+    day = utc_today()
+    await redis.delete(*(daily_key(prefix, user_id, day) for prefix in DAILY_COUNTER_PREFIXES))

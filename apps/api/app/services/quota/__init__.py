@@ -14,13 +14,13 @@ from app.services.quota.carryover import (
     CarriedUsage,
     apply_carried_usage,
     read_carried_usage,
+    reset_daily_counters,
 )
 from app.services.quota.chat_messages import (
     daily_message_limit,
     messages_used,
     refund_message,
     reserve_message,
-    reset_messages,
     unlimited_messages,
 )
 from app.services.quota.counters import utc_today
@@ -85,7 +85,6 @@ from app.services.quota.tokens import (
     mark_usage_needs_heal,
     refund_usage,
     reserve_usage_up_to,
-    reset_daily_usage,
     seed_usage_if_missing,
     usage_needs_heal,
 )
@@ -146,8 +145,7 @@ __all__ = [
     "reserve_live_talk_seconds",
     "reserve_message",
     "reserve_usage_up_to",
-    "reset_daily_usage",
-    "reset_messages",
+    "reset_daily_counters",
     "said_on_their_clock",
     "seed_usage_if_missing",
     "settle_live_talk_session",

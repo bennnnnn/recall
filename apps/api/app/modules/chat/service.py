@@ -311,8 +311,7 @@ async def reset_today_usage(
 ) -> UsageOut:
     if not settings.dev_auth_enabled:
         raise ChatsError("Not found", status_code=404)
-    await quota_service.reset_daily_usage(redis, str(user.id))
-    await quota_service.reset_messages(redis, user.id)
+    await quota_service.reset_daily_counters(redis, user.id)
     # L9: also clear the DB row so today_usage (called next) returns 0 —
     # otherwise the UI still shows the DB-recorded total after reset.
     await usage_repo.reset_for_date(session, user.id, utc_today())

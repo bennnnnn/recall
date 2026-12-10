@@ -278,8 +278,3 @@ async def record_usage(
         await redis.set(key, daily_limit, ex=DAILY_TTL)
         new_total = daily_limit
     return new_total
-
-
-async def reset_daily_usage(redis: Redis, user_id: str, day: date | None = None) -> None:
-    """Clear Redis quota counter for a user/day (dev support)."""
-    await redis.delete(_usage_key(user_id, day or utc_today()))
