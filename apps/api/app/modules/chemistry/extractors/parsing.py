@@ -201,12 +201,19 @@ def asked_quantity(text: str) -> AskedQuantity | None:
 _AMOUNT_UNITS = {"g": r"g(?:rams?)?", "mol": r"mol(?:e|es)?"}
 
 
+# A substance named in words with its formula in brackets after it: "methane (CH4)",
+# "sodium chloride (NaCl)". The formula is what the amount is of.
+_NAMED_AS = r"(?:(?-i:[A-Za-z][a-z-]*+(?:\s[a-z][a-z-]*+){0,2})\s?\(\s?(?=[A-Z(]))?"
+
+
 def amount_matches(text: str, unit: str) -> list[re.Match[str]]:
     """Each amount ``text`` states in ``unit`` ("g" or "mol"), in order: group 1 the number,
-    group 2 the formula ("4.0 g of H2", "2.0 mol O2")."""
+    group 2 the formula ("4.0 g of H2", "2.0 mol O2", "12.0 g of methane (CH4)": a practice
+    card's methane was no amount, and its wrong key stood, 2026-12-09)."""
     return list(
         re.finditer(
-            rf"({_N})\s*{_AMOUNT_UNITS[unit]}(?:\s+of)?\s+({CHEMICAL_FORMULA}){FORMULA_END}",
+            rf"({_N})\s*{_AMOUNT_UNITS[unit]}(?:\s+of)?\s+{_NAMED_AS}({CHEMICAL_FORMULA})"
+            rf"{FORMULA_END}",
             text,
             re.IGNORECASE,
         )
