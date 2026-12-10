@@ -37,6 +37,23 @@ _SETTINGS = Settings(math_tools_enabled=True)
             "the top.",
             "a road can only push, so the car leaves the road at the crest",
         ),
+        # A force too weak to move the body (QA chat, 2026-12-09): the reply had the box "slide
+        # down the ramp at 1.60 m/s²" though the push beat gravity along the slope.
+        (
+            "physics hw: a 2 kg box is pushed up a 30 degree ramp with a 10 N force, "
+            "coefficient of friction 0.2. whats the acceleration",
+            "One at rest stays at rest (a = 0) while the force is at least mg(sin θ \u2212 μ cos θ)",
+        ),
+        (
+            "A 10 kg box is pushed with a 15 N horizontal force across a floor, coefficient of "
+            "friction 0.3. Find its acceleration.",
+            "the applied force is weaker than friction, μmg",
+        ),
+        (
+            "A 20 kg crate is pulled by a rope at 30 degrees above the horizontal with a 40 N "
+            "force, coefficient of friction 0.4. Find the acceleration.",
+            "F cos θ, is weaker than friction",
+        ),
     ],
 )
 def test_a_result_that_says_its_case_does_not_happen_is_the_answer(text: str, said: str) -> None:
@@ -91,3 +108,20 @@ def test_a_name_that_starts_like_rod_is_no_rod() -> None:
     outcome, block, no_answer = solve_or_say_why(text, _SETTINGS, None)
     assert outcome == "verified" and no_answer is None
     assert block is not None and block.display_answer == r"3.10\,\mathrm{N}"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A 2 kg box is pushed up a 30 degree ramp with a 20 N force. The coefficient of "
+        "friction is 0.2. Find the acceleration.",
+        "a 2 kg box, coefficient of friction 0.2, im pushing it up the ramp with 20 N, the ramp "
+        "is at 30 degrees. whats the acceleration",
+    ],
+)
+def test_a_push_up_a_ramp_acts_along_it(text: str) -> None:
+    """ "Pushed up a 30 degree ramp" names no "parallel to the ramp": the push is along it,
+    as textbooks write it. 20 N - 9.81 N - 3.40 N over 2 kg is 3.40 m/s² up the slope."""
+    outcome, block, no_answer = solve_or_say_why(text, _SETTINGS, None)
+    assert outcome == "verified" and no_answer is None
+    assert block is not None and block.display_answer == r"3.40\,\mathrm{m/s²}"

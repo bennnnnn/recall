@@ -125,6 +125,10 @@ SPECS: tuple[FormulaSpec, ...] = (
             # Friction stronger than the pull leaves the body at rest, not
             # accelerating backwards.
             nonnegative=True,
+            negative_means=(
+                "the applied force is weaker than friction, μmg, so it cannot speed the body up: "
+                "one at rest stays at rest (a = 0), and one already sliding slows down."
+            ),
         ),
     ),
     # Pulled along a level floor by a rope at an angle above the horizontal:
@@ -195,6 +199,11 @@ SPECS: tuple[FormulaSpec, ...] = (
             ),
             # Friction stronger than the pull leaves the body at rest.
             nonnegative=True,
+            negative_means=(
+                "the pull's part along the floor, F cos θ, is weaker than friction, "
+                "μ(mg \u2212 F sin θ), so it cannot speed the body up: one at rest stays at rest "
+                "(a = 0), and one already sliding slows down."
+            ),
             # A rope steep enough to lift the crate leaves no floor to press on.
             requires=("m*g - F*sin(angle)",),
         ),
@@ -229,6 +238,9 @@ SPECS: tuple[FormulaSpec, ...] = (
             asks=("acceleration",),
             result=("meter / second ** 2",),
             inputs=(frozenset({"F", "g", "m", "angle", "mu"}),),
+            # A force that pushes or pulls a body up a slope acts along it, as textbooks
+            # write it: "a 2 kg box is pushed up a 30 degree ramp with a 10 N force" (QA chat,
+            # 2026-12-09: unread, the reply had the box slide down the ramp).
             cues=(
                 "parallel to the slope",
                 "parallel to the incline",
@@ -236,10 +248,26 @@ SPECS: tuple[FormulaSpec, ...] = (
                 "along the slope",
                 "along the incline",
                 "along the ramp",
+                "up the slope",
+                "up the incline",
+                "up the ramp",
+                "up a slope",
+                "up an incline",
+                "up a ramp",
+                "pushed up",
+                "pulled up",
+                "pushing it up",
+                "pulling it up",
             ),
             excludes=("horizontal force", "horizontally", "down the", "static", "rests", "at rest"),
             # A push too weak to move it up the slope: it does not accelerate up.
             nonnegative=True,
+            negative_means=(
+                "the force up the slope is weaker than the weight's pull down it and friction "
+                "together, mg(sin θ + μ cos θ), so it cannot speed the body up the slope: one "
+                "already moving up slows down. One at rest stays at rest (a = 0) while the force "
+                "is at least mg(sin θ \u2212 μ cos θ), and slides down the slope when it is less."
+            ),
         ),
     ),
     # Pushed at a steady speed: the push only balances kinetic friction, μmg.
