@@ -1046,3 +1046,14 @@ def test_a_missing_input_is_refused_not_defaulted(
     intent = ChemistryIntent(kind=kind, chemistry_op=operation, params=params)
     with pytest.raises(SolveServiceError):
         solve_chemistry(intent)
+
+
+def test_limiting_reagent_requires_only_what_its_card_answers() -> None:
+    # The leftover is a step of working, not part of the answer: Required named an
+    # "excess" no reply gave (live chat, 2026-12-09).
+    result = _solve(
+        "10.0 g of H2 reacts with 64.0 g of O2 to make water. which is limiting and how many "
+        "grams of water form?"
+    )
+    assert result.answer == "Limiting reagent = O2; 72.1 g H2O"
+    assert result.find == "Limiting reagent and theoretical yield of H2O"

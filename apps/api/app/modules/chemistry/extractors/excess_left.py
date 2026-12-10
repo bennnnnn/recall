@@ -104,7 +104,7 @@ def extract_excess_left(text: str) -> ChemistryIntent | None:
         return None
     outside = f"{text[: written.start()]} {text[written.end() :]}"
     matches = {unit: amount_matches(outside, unit) for unit in ("g", "mol")}
-    named = [match.group(2) for found in matches.values() for match in found]
+    named = [match.group("formula") for found in matches.values() for match in found]
     if len(named) != len(set(named)):
         return None  # "…and 1.0 g of H2 remains": which amount is taken is not read
     asks = [match for sentence in sentences(outside) if (match := _LEFT_ASK.search(sentence))]
@@ -115,12 +115,14 @@ def extract_excess_left(text: str) -> ChemistryIntent | None:
         return None
     for known, found in matches.items():
         reactants = {
-            m.group(2): float(m.group(1)) for m in found if m.group(2) in balanced.reactants
+            m.group("formula"): float(m.group("amount"))
+            for m in found
+            if m.group("formula") in balanced.reactants
         }
         if set(reactants) != set(balanced.reactants):
             continue
         other = "mol" if known == "g" else "g"
-        if any(m.group(2) in balanced.reactants for m in matches[other]):
+        if any(m.group("formula") in balanced.reactants for m in matches[other]):
             return None
         find = _unit_asked(ask)
         if find is None:
@@ -147,7 +149,7 @@ def _only_setup(
     spans: list[tuple[int, int]] = []
     for found in matches.values():
         for match in found:
-            if match.group(2) in products:
+            if match.group("formula") in products:
                 # Any product's amount: below the theoretical yield, the reaction stopped short
                 # ("react to form 9.0 g of H2O"), and the leftover is no completion's.
                 return False

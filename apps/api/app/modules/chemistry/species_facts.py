@@ -132,6 +132,16 @@ KNOWN_SUBSTANCES = frozenset(
 ELEMENT_NAMES: dict[str, str] = BY_NAME
 
 
+def names_substance(name: str, formula: str) -> bool:
+    """Whether ``name`` is the school name of ``formula``: "methane" of CH4, "sodium chloride"
+    of NaCl, an element's name of that element alone ("oxygen" of O2, "iron" of Fe)."""
+    key = " ".join(name.lower().split())
+    if NAMED_COMPOUNDS.get(key) == formula:
+        return True
+    symbol = BY_NAME.get(key)
+    return symbol is not None and set(parse_formula(formula) or ()) == {symbol}
+
+
 def element_symbol(token: str) -> str | None:
     """An element named by symbol ("O", case as written) or in words ("oxygen")."""
     if token in BY_SYMBOL:

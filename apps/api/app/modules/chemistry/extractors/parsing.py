@@ -10,6 +10,7 @@ from app.modules.chemistry.equations import balance_equation
 from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
 from app.modules.chemistry.quantity import to_atm, to_kelvin
 from app.modules.chemistry.species import counts_in_mass_action
+from app.modules.chemistry.species_facts import names_substance
 from app.services.text.number_text import TEXT_NUMBER
 
 # The extractors' short name for the shared running-text number.
@@ -201,21 +202,41 @@ def asked_quantity(text: str) -> AskedQuantity | None:
 _AMOUNT_UNITS = {"g": r"g(?:rams?)?", "mol": r"mol(?:e|es)?"}
 
 
+# A substance named in words with its formula in brackets after it: "methane (CH4)", "sodium
+# chloride (NaCl)", "oxygen (O2)". The formula is what the amount is of, when the words are
+# its school name (``species_facts.names_substance``): "10.0 g of zinc with acid (HCl)" is
+# zinc, not HCl, and a formula's own group ("7.4 g of Ca(OH)2") is no name (reviews of #2976).
+_NAME_WORD = r"[a-z][a-z-]*+"
+_NAMED_AS = (
+    rf"(?:(?P<name>(?-i:{_NAME_WORD}(?:\s{_NAME_WORD}){{0,2}}))\s\(\s?"
+    rf"(?={CHEMICAL_FORMULA}\s?\)))?"
+)
+
+
 def amount_matches(text: str, unit: str) -> list[re.Match[str]]:
-    """Each amount ``text`` states in ``unit`` ("g" or "mol"), in order: group 1 the number,
-    group 2 the formula ("4.0 g of H2", "2.0 mol O2")."""
-    return list(
-        re.finditer(
-            rf"({_N})\s*{_AMOUNT_UNITS[unit]}(?:\s+of)?\s+({CHEMICAL_FORMULA}){FORMULA_END}",
-            text,
-            re.IGNORECASE,
-        )
+    """Each amount ``text`` states in ``unit`` ("g" or "mol"), in order: its ``amount`` and
+    its ``formula`` ("4.0 g of H2", "2.0 mol O2", "12.0 g of methane (CH4)": a practice
+    card's methane was no amount, and its wrong key stood, 2026-12-09)."""
+    found = re.finditer(
+        rf"(?P<amount>{_N})\s*{_AMOUNT_UNITS[unit]}(?:\s+of)?\s+{_NAMED_AS}"
+        rf"(?P<formula>{CHEMICAL_FORMULA}){FORMULA_END}",
+        text,
+        re.IGNORECASE,
     )
+    return [
+        match
+        for match in found
+        if match.group("name") is None
+        or names_substance(match.group("name"), match.group("formula"))
+    ]
 
 
 def amounts_stated(text: str, unit: str) -> list[tuple[str, float]]:
     """Each amount ``text`` states in ``unit``, in order, a formula stated twice twice."""
-    return [(match.group(2), float(match.group(1))) for match in amount_matches(text, unit)]
+    return [
+        (match.group("formula"), float(match.group("amount")))
+        for match in amount_matches(text, unit)
+    ]
 
 
 def stated_amounts(text: str, unit: str) -> dict[str, float]:

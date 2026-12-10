@@ -75,9 +75,11 @@ PRODUCT_VERB = (
     r"produc(?:es|ing)|giv(?:es|ing)|yield(?:s|ing))"
 )
 _PRODUCT_LIST = re.compile(rf"\b{PRODUCT_VERB}\b", re.IGNORECASE)
-# A product list ends at a clause mark or at a word that starts the next phrase.
+# A product list ends at a clause mark or at a word that starts the next phrase. A colon is
+# one: "to make water: CH4 + 2O2 -> CO2 + 2H2O" ran into its equation and read "H2O: CH4" as
+# a product (a practice card's question, 2026-12-09).
 _LIST_END = re.compile(
-    r"[?.!;]|\s(?:when|if|from|by|after|with|in|at|for|which|how|what|then|is|are|was|were)\b",
+    r"[?.!;:]|\s(?:when|if|from|by|after|with|in|at|for|which|how|what|then|is|are|was|were)\b",
     re.IGNORECASE,
 )
 _LIST_SPLIT = re.compile(r"\s*(?:,|\band\b|&|\+)\s*", re.IGNORECASE)

@@ -322,7 +322,9 @@ def solve_limiting_amounts(intent: ChemistryIntent, *, unit: str) -> ChemistryRe
     return verified(
         "Verified limiting reagent",
         compared.given,
-        f"Limiting reagent, theoretical yield of {target}, and excess",
+        # What the card answers: the leftover is a step of working, never part of the
+        # answer, so Required promised an excess no reply gave (live chat, 2026-12-09).
+        f"Limiting reagent and theoretical yield of {target}",
         *stated(intent.chemistry_op),
         steps,
         f"Limiting reagent = {' and '.join(compared.limiting)}; {value}",
