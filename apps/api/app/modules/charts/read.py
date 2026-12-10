@@ -108,7 +108,10 @@ def chart_from_request(request: ChartRequest, data: str) -> str | None:
         return chart_fence("histogram", values=values, value_title=value_title) if values else None
     if request.kind not in {"bar", "pie", "line"}:
         return None
-    pairs = grounded_points(request, data) or numbered_points(request, data)
+    pairs = grounded_points(request, data)
+    if pairs is None:
+        # Numbered by the server: no word of the user's names its points' axis.
+        pairs, label_title = numbered_points(request, data), None
     if pairs is not None and request.kind == "pie":
         pairs = _pie_slices(pairs)
     if not pairs:

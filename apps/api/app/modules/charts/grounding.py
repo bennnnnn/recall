@@ -232,16 +232,22 @@ def numbered_points(request: ChartRequest, text: str) -> list[tuple[str, float]]
     values are that whole list. The read named them ("quiz 1"), words the user never wrote,
     so nothing was drawn under "can u make a chart so i can see if im improving" (QA chat,
     2026-12-09); the order is the user's, and the server numbers it. Never a pie: a slice
-    is a share of something named."""
+    is a share of something named; never over the user's own names or a second list."""
     values = [number_value(point.value) for point in request.points]
     if request.kind not in {"bar", "line"} or len(values) < _NUMBERED_MIN:
         return None
     if any(value is None for value in values):
         return None
-    for run in _runs(text, _numbers(text)):
-        if [n.value for n in run] == values:
-            return [(str(at), n.value) for at, n in enumerate(run, start=1)]
-    return None
+    # Names or numbers the user wrote for the points ("food, rent and fun", "at t = 0, 2,
+    # 4, 6 s") are theirs to pair, never to number over (review of the fix).
+    labels = [point.label for point in request.points]
+    if any(number_value(label) is not None or _occurrences(text, label) for label in labels):
+        return None
+    lists = [run for run in _runs(text, _numbers(text)) if len(run) > 1]
+    matched = [run for run in lists if [n.value for n in run] == values]
+    if len(matched) != 1 or len(lists) > 1:
+        return None
+    return [(str(at), n.value) for at, n in enumerate(matched[0], start=1)]
 
 
 def grounded_values(request: ChartRequest, text: str) -> list[float] | None:
