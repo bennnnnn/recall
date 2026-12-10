@@ -479,8 +479,10 @@ def _reads_own_list(text: str) -> bool:
 
 
 # A card the user answers with a tap is the reply's next step: a clarify card's
-# picks, or the button that opens To-do. Follow-up questions under it would compete.
-_AWAITS_A_TAP = frozenset({CLARIFY_FENCE, "todo_link"})
+# picks, the button that opens To-do, or a quiz question waiting for their answer.
+# Follow-up questions under it would compete, and under a quiz one gave the answer away
+# ("Is Cl2 really limiting here?", QA chat, 2026-12-09).
+_AWAITS_A_TAP = frozenset({CLARIFY_FENCE, "todo_link", "quiz"})
 
 
 def follow_up_topic(

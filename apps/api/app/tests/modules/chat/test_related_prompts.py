@@ -1161,6 +1161,12 @@ _CLARIFY_FIRST = (
     '"options":["School and browsing","Gaming","Video editing"],"multi":false}]}\n```'
 )
 _TODO_BUTTON = f"{SOURDOUGH_REPLY}\n\nYou can add or change it in **To-do**.\n\n```todo_link\n```"
+_QUIZ_QUESTION = (
+    "Here's the first one. Send me your answer and I'll tell you if it's right.\n\n```quiz\n"
+    '{"label": "Question 1 of 3", "question": "2Al + 3Cl2 -> 2AlCl3 with 5.4 g of Al and 14.2 g '
+    'of Cl2. Which is the limiting reactant?", "options": ["Cl2", "Al"], "answer": 0, '
+    '"explanation": "Cl2 gives fewer reaction units."}\n```'
+)
 
 
 @pytest.mark.parametrize(
@@ -1169,8 +1175,9 @@ _TODO_BUTTON = f"{SOURDOUGH_REPLY}\n\nYou can add or change it in **To-do**.\n\n
         ("Which laptop should I buy?", _CLARIFY_FIRST),
         (SOURDOUGH, f"{SOURDOUGH_REPLY}\n\n{_CLARIFY_FIRST.split(chr(10), 2)[2]}"),
         (f"{SOURDOUGH} Also add a reminder to feed it on Monday at 9am", _TODO_BUTTON),
+        ("can u quiz me on limiting reactants? like 3 questions, one at a time", _QUIZ_QUESTION),
     ],
-    ids=["clarify-first", "clarify-after", "todo-button"],
+    ids=["clarify-first", "clarify-after", "todo-button", "quiz-question"],
 )
 def test_a_card_waiting_for_a_tap_gets_no_follow_ups(question: str, answer: str) -> None:
     from app.modules.chat.related.related_questions import follow_up_topic
