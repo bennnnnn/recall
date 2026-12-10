@@ -2053,5 +2053,83 @@
    ]
   ],
   "holdout": true
+ },
+ {
+  "id": "ack-then-follow-01",
+  "follow": "practice",
+  "prompt": "thanks! can i get another one to try",
+  "history": [
+   [
+    "user",
+    "a ball is thrown up at 12 m/s, how high does it go"
+   ],
+   [
+    "assistant",
+    "It rises to h = 7.34 m. Want to try a similar problem?"
+   ]
+  ]
+ },
+ {
+  "id": "ack-then-follow-02",
+  "follow": "explain",
+  "prompt": "ok thx but why",
+  "history": [
+   [
+    "user",
+    "a ball is thrown up at 12 m/s, how high does it go"
+   ],
+   [
+    "assistant",
+    "It rises to h = 7.34 m."
+   ]
+  ]
+ },
+ {
+  "id": "hold-ack-then-follow-01",
+  "follow": "explain",
+  "prompt": "cool ty, but how did u get 7.34",
+  "history": [
+   [
+    "user",
+    "a ball is thrown up at 12 m/s, how high does it go"
+   ],
+   [
+    "assistant",
+    "It rises to h = 7.34 m."
+   ]
+  ],
+  "holdout": true
+ },
+ {
+  "id": "hold-ack-then-follow-02",
+  "follow": "practice",
+  "prompt": "thanks yes pls",
+  "history": [
+   [
+    "user",
+    "a ball is thrown up at 12 m/s, how high does it go"
+   ],
+   [
+    "assistant",
+    "It rises to h = 7.34 m. Want to try a similar problem?"
+   ]
+  ],
+  "holdout": true
+ },
+ {
+  "id": "hold-ack-then-follow-03",
+  "follow": "more",
+  "prompt": "ok nice, what else",
+  "history": [
+   [
+    "user",
+    "a ball is thrown up at 12 m/s, how high does it go"
+   ],
+   [
+    "assistant",
+    "It rises to h = 7.34 m."
+   ]
+  ],
+  "holdout": true
  }
 ]
