@@ -110,6 +110,10 @@ def test_working_note_shows_an_expressions_value_to_its_own_places() -> None:
         (1413.0947, r"\frac{3.0 \times 10^{3}}{2.123}", None),
         # Thousands commas as the reply writes them (review).
         (1234.5678, r"1{,}234.5 + 0.0678", "1,234.5678"),
+        # A decimal comma counts its places, and is no thousands mark (review of #2981).
+        (-1.604144, r"-3{,}198288 \div 2", "-1.604144"),
+        # A value between -1 and 0 keeps its sign beside a thousands comma.
+        (-0.604144, r"1,000.5 - 1,001.104144", "-0.604144"),
     ],
 )
 def test_precise_like_writes_only_what_a_value_can_show(
@@ -130,6 +134,18 @@ def test_an_explanation_with_the_slip_still_gets_its_note() -> None:
         "so about 1.60 m/s² down the slope."
     )
     assert "-1.604144" in _checked_sums(text, "")
+
+
+def test_a_slip_quoted_beside_its_right_value_stands() -> None:
+    """ "1.73" beside a slip that comes to 1.23 is the right value, though the note would
+    write 1.734 (review of #2981)."""
+    from app.modules.chat.worked.working_pass import _checked_sums
+
+    text = (
+        "Many students write $\\frac{2.468 + 1}{2} = \\frac{2.468}{2}$. The right value is "
+        "$1.73$, not $1.23$."
+    )
+    assert _checked_sums(text, "") == text
 
 
 def test_working_note_is_none_when_the_working_adds_up() -> None:
