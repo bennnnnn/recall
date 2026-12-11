@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import unicodedata
+from typing import Any
 
 from pydantic import (
     BaseModel,
@@ -337,6 +338,92 @@ def _bare_card_end(lines: list[str], owners: list[Fence | None], start: int) -> 
         if lines[end - 1].rstrip().endswith("}") and _is_card_json("\n".join(lines[start:end])):
             return end
     return None
+
+
+# How an earlier card reads in the history the model sees (``clarify_turn.card_as_line``):
+# "Asked: Where do you want to go? [Beach / Big city / Mountains]". A trip plan's reply copied
+# it above its own card (QA chat, 2026-12-11): the app's own notation, never a line to show.
+ASKED_PREFIX = "Asked: "
+# The history's notation exactly: choices joined by " / " in brackets that open no link, so
+# "Asked: Reverse a linked list [LeetCode 206]" in an interview-prep reply stays.
+_ASKED_LINE = re.compile(
+    rf"^{re.escape(ASKED_PREFIX)}[^\n]*?\[[^\]\n]* / [^\]\n]*\](?!\()[^\n]*\n?", re.MULTILINE
+)
+
+
+def without_asked_lines(text: str) -> str:
+    """``text`` without the history's card lines it copied, outside code and cards."""
+    if ASKED_PREFIX not in text:
+        return text
+    from app.modules.chat.markdown_regions import map_prose_outside_fences
+
+    def drop(prose: str) -> str:
+        kept, removed = _ASKED_LINE.subn("", prose)
+        if not removed:
+            return prose
+        # The blank line the removed one stood under goes with it: the piece ends as it did.
+        ending = len(prose) - len(prose.rstrip("\n"))
+        return re.sub(r"\n{3,}", "\n\n", kept).rstrip("\n") + "\n" * ending
+
+    kept = map_prose_outside_fences(text, drop)
+    return kept.strip("\n") if kept != text else text
+
+
+# One question of the history's line: "What's your budget? [Under $500 / $500-$900]".
+_ASKED_QUESTION = re.compile(r"([^;\[\]\n]+)\[([^\[\]\n]+)\]")
+
+
+def _asked_line_questions(text: str) -> list[dict[str, Any]]:
+    """The questions of the first history card line copied outside code, as card JSON."""
+    from app.modules.chat.markdown_regions import map_prose_outside_fences
+
+    lines: list[str] = []
+
+    def collect(prose: str) -> str:
+        lines.extend(match.group(0) for match in _ASKED_LINE.finditer(prose))
+        return prose
+
+    map_prose_outside_fences(text, collect)
+    if not lines:
+        return []
+    asked = lines[0].strip()[len(ASKED_PREFIX) :]
+    return [
+        {
+            "id": f"q{index}",
+            "label": question.strip().rstrip("?").strip()[:_MAX_LABEL].strip(),
+            "question": question.strip(),
+            "options": [choice.strip() for choice in choices.split(" / ")],
+        }
+        for index, (question, choices) in enumerate(_ASKED_QUESTION.findall(asked), start=1)
+        if " / " in choices
+    ]
+
+
+def asked_line_card(text: str) -> ClarifyCard | None:
+    """The card a copied history line meant: "i want to get a laptop" got the line in place of
+    a card, its questions and choices with nothing to tap (QA chat, 2026-12-11). The first line
+    outside code is read back; its question is the label the sent message names."""
+    questions = _asked_line_questions(text)
+    return read_card(json.dumps({"questions": questions})) if questions else None
+
+
+def asked_line_prose(text: str) -> str:
+    """The copied line's questions as words, for when no card can be built from it."""
+    return _questions_only(json.dumps({"questions": _asked_line_questions(text)}))
+
+
+def only_asks(text: str) -> bool:
+    """A reply short enough to be only an ask: a full answer echoing the history's card line
+    as a recap gets no card asking again (review of #3006), as ``settle_clarify_cards`` keeps a
+    long answer's prose."""
+    return len(text.split()) <= _ANSWER_WORDS
+
+
+def holds_card(text: str) -> bool:
+    """Whether ``text`` holds a card: a ```clarify fence, or our card's JSON fenced or bare. A
+    word "clarify" in the prose is none (review of #3006)."""
+    fenced = _fence_bare_cards(text)
+    return any(_holds_a_card(fenced, fence) for fence in iter_fences(fenced))
 
 
 def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) -> str:

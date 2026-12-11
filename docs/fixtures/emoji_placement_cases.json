@@ -225,5 +225,26 @@
     "user_wrote_emoji": false,
     "text": "#️⃣ Hashtags to use\n1️⃣0️⃣ points",
     "expected": "Hashtags to use\n10. points"
+  },
+  {
+    "name": "an emoji-only reply is never emptied",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "text": "🐐🐂🐄",
+    "expected": "🐐🐂🐄"
+  },
+  {
+    "name": "an emoji-only reply at None is never emptied",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "🐐🐂",
+    "expected": "🐐🐂"
+  },
+  {
+    "name": "a flag before a bold label leads it",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "text": "🇨🇭 **Switzerland** — scenery",
+    "expected": "🇨🇭 **Switzerland** — scenery"
   }
 ]

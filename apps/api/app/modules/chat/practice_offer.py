@@ -26,6 +26,7 @@ import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
+from app.modules.chat.continuation_subject import is_new_problem_request
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.follow_kinds import stands_alone
 from app.modules.chat.practice_offer_line import (
@@ -79,12 +80,19 @@ def taken_offer(
 
 
 # A yes to another problem after a card: a bare "ok" or "k" acknowledges the card the
-# student is about to work, never a yes to another (review of #3001).
-_YES = re.compile(r"^(?:yes|yeah|yep|yup|yea|ya|sure)(?:\s+please)?[!.… ]*$", re.IGNORECASE)
+# student is about to work, never a yes to another (review of #3001). "yap" after a card was
+# read as accept and lost the card's plain mark (QA chat, 2026-12-11): the yes family as
+# people type it, and any ask for a new problem chat already reads as one ("another one", "a
+# harder one", "give me another"; ``continuation_subject.is_new_problem_request``).
+_YES = re.compile(
+    r"^(?:ye+s+|ye+a*h*|ya+[psh]*|yep+|yup+|sure(?: thing)?)"
+    r"(?:[,!.]?\s+(?:please|pls|plz))?[!?.… ]*$",
+    re.IGNORECASE,
+)
 
 
 def _yes(text: str) -> bool:
-    return _YES.match(" ".join(text.split())) is not None
+    return _YES.match(" ".join(text.split())) is not None or is_new_problem_request(text)
 
 
 def practises(decision: TurnDecision | None) -> bool:
