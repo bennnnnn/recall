@@ -161,7 +161,7 @@ STATED_RULES = (
     "themselves ('I'm a woman', 'my husband and I'); a picked option ('female' for a voice), "
     "a name or a guess says none of them.\n"
     "- Never add a fact an existing fact already says in other words: update that fact, "
-    "with its same text when nothing changed, which keeps it current."
+    "or add nothing."
 )
 
 # One fact a row: "hey so i work as a nurse and my son is 7" was saved as "User works as a

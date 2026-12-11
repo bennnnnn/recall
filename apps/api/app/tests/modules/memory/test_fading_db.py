@@ -110,3 +110,20 @@ async def test_deleting_a_fact_said_again_deletes_its_faded_copy(db_session):
     (new_id,) = await apply_fact_ops(db_session, user_id, [add], None, active_cap=150)
     removed = await delete_fact_rows(db_session, user_id, new_id, purge=False)
     assert faded_id in removed
+
+
+@pytest.mark.asyncio
+async def test_nothing_fades_while_memory_is_off(db_session):
+    user = await users_repo.create(
+        db_session,
+        email=f"{uuid4()}@example.com",
+        name="Test User",
+        avatar_url=None,
+        google_sub=str(uuid4()),
+    )
+    user.memory_enabled = False
+    await db_session.flush()
+    user_id = user.id
+    await _fact(db_session, user_id, "User is building an invoicing app", "recent-work", 90)
+    changed = await fade_stale_facts(db_session, _NOW, limit=10_000)
+    assert user_id not in changed

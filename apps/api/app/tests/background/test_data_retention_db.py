@@ -105,7 +105,11 @@ async def test_a_lost_lock_stops_the_cycle() -> None:
 
 @pytest.mark.asyncio
 async def test_memory_fading_runs_in_batches_and_drops_the_caches_of_users_it_changed() -> None:
-    settings = Settings(data_retention_delete_batch=2, data_retention_max_deletes_per_cycle=10)
+    settings = Settings(
+        data_retention_delete_batch=2,
+        data_retention_max_deletes_per_cycle=10,
+        memory_fading_enabled=True,
+    )
     first, second = uuid4(), uuid4()
     fade = AsyncMock(side_effect=[[first, second], [first]])
     invalidate = AsyncMock()
@@ -128,3 +132,17 @@ async def test_memory_fading_off_fades_nothing() -> None:
         )
     assert faded == 0
     fade.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_the_retention_cycle_runs_memory_fading() -> None:
+    fade = AsyncMock(return_value=0)
+    lock = AsyncMock()
+    lock.refresh = AsyncMock(return_value=True)
+    with (
+        patch.object(data_retention_scheduler, "run_retention", AsyncMock(return_value=0)),
+        patch.object(data_retention_scheduler, "sweep_shared_photos", AsyncMock(return_value=0)),
+        patch.object(data_retention_scheduler, "fade_memories", fade),
+    ):
+        await data_retention_scheduler._retention_cycle(Settings(), lock)
+    fade.assert_awaited_once()

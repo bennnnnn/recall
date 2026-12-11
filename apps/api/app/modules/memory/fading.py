@@ -6,7 +6,12 @@ reply reads it, the Memory page no longer lists it, and it no longer counts towa
 active-fact cap. Said again, it is saved afresh, since a superseded fact is no exact match
 (``ops.exact_fact``). Who the user is (profile, preferences, interests, tech stack, notes)
 never fades, and nor does a fact they asked to keep ("remember …", ``EXPLICIT_IMPORTANCE``).
-A muted fact is the server's own verdict and stays as it is.
+A muted fact is the server's own verdict and stays as it is, and nothing fades while memory
+is off.
+
+Off by default (``memory_fading_enabled``) until two gaps close: saying a fact again moves its
+clock only when a write rewrites it, and the extraction model writes nothing for a fact it
+already holds; and a "forget" matches active and muted facts, never a faded one.
 """
 
 from __future__ import annotations
@@ -17,6 +22,7 @@ from uuid import UUID
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.orm import User
 from app.modules.memory.models import Memory
 from app.modules.memory.ops import ACTIVE_STATUS, EXPLICIT_IMPORTANCE, SUPERSEDED_STATUS
 
@@ -39,15 +45,15 @@ async def fade_stale_facts(session: AsyncSession, now: datetime, *, limit: int) 
         )
     )
     kept = or_(Memory.importance.is_(None), Memory.importance < EXPLICIT_IMPORTANCE)
-    ids = (
-        select(Memory.id)
-        .where(Memory.status == ACTIVE_STATUS, stale, kept)
-        .limit(limit)
-        .scalar_subquery()
-    )
+    # Memory off: nothing can say a fact again, so nothing fades (review of #3012).
+    memory_on = select(User.id).where(User.id == Memory.user_id, User.memory_enabled.is_(True))
+    conditions = (Memory.status == ACTIVE_STATUS, stale, kept, memory_on.exists())
+    ids = select(Memory.id).where(*conditions).limit(limit).scalar_subquery()
     result = await session.execute(
         update(Memory)
-        .where(Memory.id.in_(ids))
+        # Said again, kept or muted while the fade waited on the row: Postgres re-reads only
+        # this outer condition, so it repeats them.
+        .where(Memory.id.in_(ids), *conditions)
         .values(status=SUPERSEDED_STATUS, superseded_at=now)
         .returning(Memory.user_id)
         .execution_options(synchronize_session=False)

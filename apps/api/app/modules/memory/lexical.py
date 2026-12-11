@@ -22,23 +22,42 @@ _WORD_TAIL = frozenset("+#")
 
 
 def _words(text: str) -> list[str]:
+    """The words of ``text``. A Latin word ends where another script starts: "React를" and
+    "我想学Python" hold "react" and "python", as the English facts say them (review of #3012)."""
     words: list[str] = []
     start: int | None = None
+    latin = False
     for index, char in enumerate(text):
         kind = unicodedata.category(char)[0]
-        if start is None:
-            if kind in "LN":
-                start = index
-        elif kind not in "LNM" and char not in _WORD_TAIL:
+        in_word = kind in "LNM" or char in _WORD_TAIL
+        if start is not None and (not in_word or (kind == "L" and _latin(char) != latin)):
             words.append(text[start:index])
             start = None
+        if start is None and kind in "LN":
+            start, latin = index, _latin(char)
     if start is not None:
         words.append(text[start:])
     return words
 
 
 _MIN_TERM_CHARS = 4
-_MIN_OTHER_SCRIPT_CHARS = 2
+# A syllabic script's letter is a syllable, so its words are short: Ethiopic ("ቡና", coffee),
+# Hangul, kana and Han. An alphabet's word needs four letters, as a Latin one does: two let
+# "по" and "как" match (review of #3012).
+_MIN_SYLLABIC_CHARS = 2
+_SYLLABIC = (
+    (0x1200, 0x139F),
+    (0x1100, 0x11FF),
+    (0x3040, 0x30FF),
+    (0x3400, 0x9FFF),
+    (0xAC00, 0xD7AF),
+)
+
+
+def _syllabic(word: str) -> bool:
+    return any(low <= ord(word[0]) <= high for low, high in _SYLLABIC)
+
+
 # Question and filler words: shared, they say nothing about the topic.
 _STOP_TERMS = frozenset(
     {
@@ -124,12 +143,14 @@ _STOP_TERMS = frozenset(
 
 
 def terms(text: str | None) -> set[str]:
-    """Topic words of ``text``: four letters or more, plural folded, no filler."""
+    """Topic words of ``text``: four letters or more (two in a syllabic script), an English
+    plural folded, no English filler."""
     found: set[str] = set()
     for raw in _words(normalize_memory_text(text or "")):
         word = raw.casefold()
         if not _latin(word):
-            if len(word) >= _MIN_OTHER_SCRIPT_CHARS:
+            least = _MIN_SYLLABIC_CHARS if _syllabic(word) else _MIN_TERM_CHARS
+            if len(word) >= least:
                 found.add(word)
             continue
         if len(word) > _MIN_TERM_CHARS and word.endswith("s") and not word.endswith("ss"):

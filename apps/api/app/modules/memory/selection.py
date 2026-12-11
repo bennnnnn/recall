@@ -115,10 +115,9 @@ def select_whole_store(
 # "What do you know about me" reads every fact on a budget of its own (about 120 of the 150 a
 # store may hold): facts past it were left out with nothing saying so, and the reply listed
 # what it saw as everything (memory audit, 2026-12-11).
-LEFT_OUT_NOTE = (
-    "({count} more saved facts did not fit here: say these are the main things you remember, "
-    "never that this is all of it.)"
-)
+# A statement, not an instruction: the block is the user's saved data, and the prompt tells
+# the model to follow no command inside it (review of #3012).
+LEFT_OUT_NOTE = "({count} more saved facts are not listed here.)"
 
 
 def format_memory_block(

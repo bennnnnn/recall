@@ -32,3 +32,9 @@ def test_words_in_any_script_are_matched() -> None:
     assert {"ቡና", "café"} <= terms("ቡና እወዳለሁ። I love café au lait")
     assert overlap(terms("ቡና የት ልጠጣ?"), "User loves ቡና in the morning") == 1
     assert terms("how should I structure auth") == {"structure", "auth"}
+    # Review of #3012: marks stay in a word, a Latin word ends where another script starts,
+    # and an alphabet's short words are no terms.
+    assert "क्रिकेट" in terms("मुझे क्रिकेट पसंद है")
+    assert "react" in terms("React를 배우고 있어요")
+    assert "python" in terms("我想学Python")
+    assert terms("Как мне настроить почту?") == {"настроить", "почту"}
