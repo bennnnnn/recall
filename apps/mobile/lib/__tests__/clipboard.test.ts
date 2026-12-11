@@ -1,6 +1,12 @@
 import * as Clipboard from "expo-clipboard";
 
-import { clipboardIsImageOnly, copyToClipboard } from "@/lib/clipboard";
+import { Platform } from "react-native";
+
+import { clipboardIsImageOnly, copyToClipboard, systemConfirmsCopy } from "@/lib/clipboard";
+
+// A plain object: the real Platform's Version is a getter, and this project runs in Node.
+jest.mock("react-native", () => ({ Platform: { OS: "ios", Version: 0 } }));
+const platform = Platform as { OS: string; Version: number | string };
 
 jest.mock("expo-clipboard", () => ({
   getStringAsync: jest.fn(),
@@ -41,5 +47,18 @@ describe("clipboardIsImageOnly", () => {
     (Clipboard.hasImageAsync as jest.Mock).mockResolvedValue(true);
     (Clipboard.getStringAsync as jest.Mock).mockResolvedValue("notes");
     await expect(clipboardIsImageOnly()).resolves.toBe(false);
+  });
+});
+
+describe("systemConfirmsCopy", () => {
+  it.each([
+    ["android", 33, true],
+    ["android", 35, true],
+    ["android", 32, false],
+    ["ios", 18, false],
+  ])("on %s %s is %s", (os, version, expected) => {
+    platform.OS = os;
+    platform.Version = version;
+    expect(systemConfirmsCopy()).toBe(expected);
   });
 });

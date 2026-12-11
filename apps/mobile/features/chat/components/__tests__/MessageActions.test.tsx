@@ -1,6 +1,7 @@
 import { act, fireEvent, render, within } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import { Dimensions } from "react-native";
+import * as clipboard from "@/lib/clipboard";
 
 import { AssistantActions, UserActions } from "@/features/chat/components/MessageActions";
 import type { RateReply } from "@/features/chat/model/replyFeedback";
@@ -81,6 +82,18 @@ describe("copying a message", () => {
     });
     expect(Clipboard.setStringAsync).toHaveBeenCalled();
     expect(mockToast.success).toHaveBeenCalledWith("common.copied", { haptic: false });
+  });
+
+  // Android 13+ shows its own clipboard popup: the app's toast was a second one (2026-12-10).
+  it("leaves Copied to the system where it says so itself", async () => {
+    jest.spyOn(clipboard, "systemConfirmsCopy").mockReturnValue(true);
+    const view = await reply(null, jest.fn(() => true));
+    await fireEvent.press(view.getByLabelText("common.copy"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(Clipboard.setStringAsync).toHaveBeenCalled();
+    expect(mockToast.success).not.toHaveBeenCalled();
   });
 });
 

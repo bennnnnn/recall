@@ -323,7 +323,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   ` ```answer ` results; skips reminder/control JSON). Dedicated copy per code
   block. Read-aloud uses a separate spoken form (prose + the visible result;
   a short label for charts/diagrams; never control JSON). Copying a message (a reply or a sent
-  one) shows the check and the toast "Copied".
+  one) shows the check and the toast "Copied"; on Android 13 and later the system's own
+  clipboard popup says it, so the app adds no toast (`lib/clipboard.systemConfirmsCopy`).
 - ✅ **Like / dislike** — thumbs up/down persist per message (saved to the backend and restored on
   load); tapping the active rating clears it, with no toast. A thumbs up says "Thanks for the
   feedback!". A thumbs down is saved at once and a sheet opens under the title "What went

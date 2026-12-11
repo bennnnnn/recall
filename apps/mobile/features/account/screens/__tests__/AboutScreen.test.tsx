@@ -2,6 +2,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { setStringAsync } from "expo-clipboard";
 
 import AboutScreen from "@/features/account/screens/AboutScreen";
+import * as clipboard from "@/lib/clipboard";
 
 const mockOpenUrl = jest.fn();
 const mockReportError = jest.fn();
@@ -80,4 +81,16 @@ it("keeps the update id off the page and copies it with the version on a long pr
   });
   expect(setStringAsync).toHaveBeenCalledWith("settings.about_version: 2.3.4\nsettings.about_update: ab12cd34");
   expect(mockFeedback.success).toHaveBeenCalledWith("common.copied");
+});
+
+// Android 13+ shows its own clipboard popup: the app's toast was a second one (2026-12-10).
+it("leaves Copied to the system where it says so itself", async () => {
+  jest.spyOn(clipboard, "systemConfirmsCopy").mockReturnValue(true);
+  const view = await render(<AboutScreen />);
+  await act(async () => {
+    fireEvent(view.getByText("2.3.4"), "longPress");
+  });
+  expect(setStringAsync).toHaveBeenCalled();
+  expect(mockFeedback.success).not.toHaveBeenCalled();
+  jest.restoreAllMocks();
 });

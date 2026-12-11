@@ -1,4 +1,5 @@
 import * as Clipboard from "expo-clipboard";
+import { Platform } from "react-native";
 
 type ClipboardWithImage = typeof Clipboard & {
   hasImageAsync?: () => Promise<boolean>;
@@ -10,6 +11,16 @@ type ClipboardWithImage = typeof Clipboard & {
  */
 export async function copyToClipboard(text: string): Promise<void> {
   await Clipboard.setStringAsync(text);
+}
+
+/**
+ * The system says "Copied" itself: Android 13 (API 33) and later show their own clipboard
+ * popup on every copy, so an app toast saying the same was a second popup, grey beside the
+ * system's black one (owner, 2026-12-10). A toast that tells more (no mail app, paste into
+ * Gmail) still shows.
+ */
+export function systemConfirmsCopy(): boolean {
+  return Platform.OS === "android" && Number(Platform.Version) >= 33;
 }
 
 /** The clipboard's text handed to `paste`, when there is any (the math pad's Paste key). */
