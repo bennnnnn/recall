@@ -69,12 +69,14 @@ account's **Settings → Privacy**, also set:
       since 2026-12-10, answered by Makora under `deny`),
       text-embedding-3-small, FLUX.2 Klein, Kokoro, Whisper Large V3 Turbo, the Decider;
       GLM 5.3 Flash, Qwen3.8 Flash and GPT-6 Luna too, removed since). With `zdr: true`,
-      Qwen3.7 Flash (`title-model`, `memory-model`, `vision-chat`, `qwen-3.7-flash`) had no
-      endpoint (Alibaba only, not ZDR), FLUX.2 Klein (`image-gen-model`) has no ZDR endpoint,
-      and Haiku keeps only Google and Bedrock. So the code does not send `zdr`, and the account must not
-      require it while those models are in the catalog.
-- [ ] **Guardrails / allowed providers:** none that excludes Alibaba, Perplexity, Black
-      Forest Labs, DeepInfra or Together (the only hosts of some catalog models).
+      FLUX.2 Klein (`image-gen-model`) has no ZDR endpoint and Haiku keeps only Google and
+      Bedrock; Qwen4 (`qwen-4`, `title-model`, `memory-model`, `vision-chat`) still answers,
+      on Makora (2026-12-10; Qwen3.7 Flash before it had no ZDR host). So the code does not
+      send `zdr`, and the account must not require it while FLUX.2 is in the catalog.
+- [ ] **Guardrails / allowed providers:** none that excludes Makora, Perplexity, Black
+      Forest Labs, DeepInfra or Together (the only hosts of some catalog models: Makora is
+      Qwen4's only host under `deny`, so excluding it leaves titles, memory, the text read,
+      photos and Free's maths lane with no endpoint).
 
 Re-run the probe after a catalog change: one tiny request per OpenRouter model with
 `"provider": {"data_collection": "deny"}`; a 404 "No endpoints found matching your data
