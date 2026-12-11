@@ -13,6 +13,7 @@ from sqlalchemy.orm import aliased
 import app.modules.memory.erase as erase
 from app.models.orm import Memory, Message, User
 from app.modules.memory.fact_quality import is_learning_line
+from app.modules.memory.fading import link_faded
 from app.modules.memory.ops import (
     ACTIVE_STATUS,
     EXPLICIT_IMPORTANCE,
@@ -139,6 +140,7 @@ async def apply_fact_ops(
             row = _new_fact(user_id, write, clean, _write_topic(write))
             session.add(row)
             await session.flush()
+            await link_faded(session, row)
             facts.append(row)
             _retire_same_slot(facts, row)
             touched.append(row.id)

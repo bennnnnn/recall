@@ -12,11 +12,31 @@ syllable, two.
 
 from __future__ import annotations
 
-import re
+import unicodedata
 
 from app.modules.memory.ops import normalize_memory_text
 
-_TERM = re.compile(r"[^\W_][\w+#]*")
+# A word: a letter or digit, then letters, digits, combining marks, "+" or "#". Hindi's vowel
+# signs and virama are marks, and \w alone split "क्रिकेट" at each of them (review of #3012).
+_WORD_TAIL = frozenset("+#")
+
+
+def _words(text: str) -> list[str]:
+    words: list[str] = []
+    start: int | None = None
+    for index, char in enumerate(text):
+        kind = unicodedata.category(char)[0]
+        if start is None:
+            if kind in "LN":
+                start = index
+        elif kind not in "LNM" and char not in _WORD_TAIL:
+            words.append(text[start:index])
+            start = None
+    if start is not None:
+        words.append(text[start:])
+    return words
+
+
 _MIN_TERM_CHARS = 4
 _MIN_OTHER_SCRIPT_CHARS = 2
 # Question and filler words: shared, they say nothing about the topic.
@@ -106,7 +126,7 @@ _STOP_TERMS = frozenset(
 def terms(text: str | None) -> set[str]:
     """Topic words of ``text``: four letters or more, plural folded, no filler."""
     found: set[str] = set()
-    for raw in _TERM.findall(normalize_memory_text(text or "")):
+    for raw in _words(normalize_memory_text(text or "")):
         word = raw.casefold()
         if not _latin(word):
             if len(word) >= _MIN_OTHER_SCRIPT_CHARS:

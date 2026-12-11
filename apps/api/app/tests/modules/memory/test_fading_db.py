@@ -80,3 +80,33 @@ async def test_current_work_and_plans_fade_and_who_they_are_never_does(db_sessio
 
 def test_only_pages_about_now_fade() -> None:
     assert set(FADE_AFTER_DAYS) == {"recent-work", "schedule", "goals", "side-projects"}
+
+
+@pytest.mark.asyncio
+async def test_deleting_a_fact_said_again_deletes_its_faded_copy(db_session):
+    """Review of #3012: a faded row had no successor, so no delete reached it."""
+    from app.modules.memory.erase import delete_fact_rows
+    from app.modules.memory.writes_repository import MemoryFactWrite, apply_fact_ops
+
+    user = await users_repo.create(
+        db_session,
+        email=f"{uuid4()}@example.com",
+        name="Test User",
+        avatar_url=None,
+        google_sub=str(uuid4()),
+    )
+    user_id = user.id
+    faded = await _fact(db_session, user_id, "User is building an invoicing app", "recent-work", 90)
+    faded_id = faded.id
+    await fade_stale_facts(db_session, _NOW, limit=10_000)
+    add = MemoryFactWrite(
+        op="add",
+        text="User is building an invoicing app",
+        type="project",
+        topic="recent-work",
+        confidence=0.9,
+        importance=0.6,
+    )
+    (new_id,) = await apply_fact_ops(db_session, user_id, [add], None, active_cap=150)
+    removed = await delete_fact_rows(db_session, user_id, new_id, purge=False)
+    assert faded_id in removed

@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.memory.models import Memory
@@ -53,3 +53,22 @@ async def fade_stale_facts(session: AsyncSession, now: datetime, *, limit: int) 
         .execution_options(synchronize_session=False)
     )
     return list(result.scalars())
+
+
+async def link_faded(session: AsyncSession, fact: Memory) -> None:
+    """A fact said afresh is what its faded copies became: each points to it, so deleting it
+    deletes them too (``erase.delete_fact_rows`` follows ``superseded_by_id``). Unlinked, a
+    faded row outlived the user's delete in the export and the recall index (review of
+    #3012)."""
+    await session.execute(
+        update(Memory)
+        .where(
+            Memory.user_id == fact.user_id,
+            Memory.status == SUPERSEDED_STATUS,
+            Memory.superseded_by_id.is_(None),
+            Memory.id != fact.id,
+            func.lower(Memory.text) == fact.text.lower(),
+        )
+        .values(superseded_by_id=fact.id)
+        .execution_options(synchronize_session=False)
+    )
