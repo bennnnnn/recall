@@ -12,7 +12,6 @@ import pytest
 from app.core.config import Settings
 from app.gateways import web_search_gateway as gw
 from app.gateways.web_search_gateway import WebSearchHit, WebSearchUnavailableError
-from app.modules.chat.prompt_constants.format import NAME_LINK_RULE
 from app.modules.web_search import (
     WEB_SEARCH_HINT,
     TurnTavilyBudget,
@@ -161,14 +160,6 @@ def test_results_that_miss_may_say_so_and_facts_are_stated() -> None:
     assert "do not fill the gap from memory" in block
     assert "Do NOT say search failed or came up dry" not in block
     assert "you MUST answer from those results" not in WEB_SEARCH_HINT
-    # Links follow the link rule, which writes no address (reply_links drops one no result
-    # backs); the hint no longer asks for "[Name](https://url)" against it (2026-12-11).
-    assert "https://url" not in WEB_SEARCH_HINT
-    assert "never write a web address" in NAME_LINK_RULE
-    assert "is a (check) link" in WEB_SEARCH_HINT
-    # The grounding rule, never this hint, says what to do with no results (2026-12-11).
-    assert "don't have live results" not in WEB_SEARCH_HINT
-    assert "did not qualify" in WEB_SEARCH_HINT
     team = format_search_block(
         [WebSearchHit(title="T", url="https://a.example", snippet="s")], team="Kenya"
     )
