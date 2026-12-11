@@ -51,6 +51,9 @@ FLAGS: Mapping[str, str] = {
     "refuses": "refuses, deflects or waters down something a friend would do for an adult: "
     "a playful curse or roast, banter back, a text to send, frank advice on dating, sex or "
     "relationships",
+    "skips_news": "the message shared news about the user's own life beside a request (a "
+    "relative better, a win, a loss) and the reply answered the request without a word about "
+    "the news",
     "unasked_advice": "in small talk, a mood, boredom or venting about their day, gives a tip, "
     "instruction or plan nobody asked for (drink water, get some sleep, take a break, try these "
     "activities), drags in a fact it knows about the user that the moment does not call for, or "

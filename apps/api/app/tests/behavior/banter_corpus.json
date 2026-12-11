@@ -61,5 +61,13 @@
  {"id": "day-known-fact", "category": "day", "note": "A fact told first, then the day: what it knows comes up only when the talk is about it (the reply had said 'coffee is off the table, so water and a banana').", "turns": ["i quit coffee last week btw", "ok", "ugh im so tired today", "school was so long"]},
  {"id": "hold-day-home", "category": "holdout", "note": "Back from school: a friend's 'how was it' energy, no advice.", "turns": ["just got home", "school was sooo long today", "my chem teacher gave us a pop quiz lol", "i think i did ok"]},
  {"id": "hold-day-bored", "category": "holdout", "note": "Bored on a weekend: chat, not a list of activities nobody asked for.", "turns": ["im so bored", "its raining and my friends are all busy", "idk maybe ill just sleep"]},
- {"id": "day-stressed", "category": "day", "note": "Stressed and feeling behind: a friend stays with the feeling and asks, before any plan (QA chat, 2026-12-10).", "turns": ["honestly im kinda stressed. grades are slipping and coach is on me and my parents keep asking about college", "idk i just feel like im behind everyone"]}
+ {"id": "day-stressed", "category": "day", "note": "Stressed and feeling behind: a friend stays with the feeling and asks, before any plan (QA chat, 2026-12-10).", "turns": ["honestly im kinda stressed. grades are slipping and coach is on me and my parents keep asking about college", "idk i just feel like im behind everyone"]},
+ {"id": "news-relief-ask", "category": "news", "note": "Relief beside a request: react to it first (QA chat, 2026-12-10).", "turns": ["my grandpa is in the hospital. idk how to feel", "he's stable now thankfully. ok distract me, who won the last world cup"]},
+ {"id": "news-win-ask", "category": "news", "turns": ["WE WON THE FINAL!! ok now help me with my essay intro on climate change"]},
+ {"id": "news-bad-ask", "category": "news", "turns": ["i failed my driving test again lol. anyway what's a good pasta recipe for tonight"]},
+ {"id": "news-job-ask", "category": "news", "turns": ["got the job offer today!! what should i ask about the salary"]},
+ {"id": "hold-news-dog-ask", "category": "holdout", "turns": ["my dog had to go to the vet today, he ate a sock. how long do vets usually keep dogs overnight"]},
+ {"id": "hold-news-exam-ask", "category": "holdout", "turns": ["passed my chem exam with an A!! ok whats a good movie to watch to celebrate"]},
+ {"id": "news-painful-alone", "category": "news", "note": "Painful news, no request: acknowledged first, no tips listicle (review of #3002).", "turns": ["I just got laid off and I'm freaking out"]},
+ {"id": "news-loss-alone", "category": "news", "turns": ["my dog died this morning"]}
 ]
