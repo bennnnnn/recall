@@ -83,8 +83,8 @@ def taken_offer(
 # read as accept and lost the card's plain mark (QA chat, 2026-12-11): the yes family as
 # people type it, and "another one", "next one", "one more".
 _YES = re.compile(
-    r"^(?:ye+s+|ye+a*h*|ya+[psh]*|yep+|yup+|sure|(?:another|next)(?: one)?|one more)"
-    r"(?:\s+(?:please|pls|plz))?[!?.… ]*$",
+    r"^(?:ye+s+|ye+a*h*|ya+[psh]*|yep+|yup+|sure(?: thing)?|(?:another|next)(?: one)?|one more)"
+    r"(?:[,!.]?\s+(?:please|pls|plz))?[!?.… ]*$",
     re.IGNORECASE,
 )
 
