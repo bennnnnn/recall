@@ -31,9 +31,9 @@ from app.services.text.md_fence_scan import (
 # write "[Name](https://url)" where the link rule says never write an address (a name linked
 # from memory then lost its link, where a marked name opens Maps or a search), and to "answer
 # from knowledge or say you don't have live results" where the grounding rule says never to
-# say so and to offer a look-up. Both went, and the team and tournament rules, which the
-# results block holds. Without any link line, "best coffee shops in Addis Ababa" named its
-# shops unlinked 3 times in 9 (0 on main): a recommendation from the results is a (check) link.
+# say so and to offer a look-up. Both went. Without any link line, "best coffee shops in Addis
+# Ababa" named its shops unlinked 3 times in 9 (0 on main): a place or product recommended from
+# the results is a (check) link; a result's own page may still be linked by its address.
 WEB_SEARCH_HINT = (
     "Live web search results come as a **Web search results** block just before the "
     "user's latest message, or as the web_search tool's result. When either is present, "
@@ -47,8 +47,10 @@ WEB_SEARCH_HINT = (
     "saying you couldn't find theirs, never an answer about the other one. Every figure you "
     "give (a temperature, a score, a time, a price) is one a page states, in the user's "
     "units; never one no page gives, such as a feels-like temperature. Keep your own "
-    "background apart from what the pages say. A place, product or page from them you "
-    "recommend is a (check) link as the link rule says, never an address. Today's news is only what a result dates "
+    "background apart from what the pages say. A place or product from them you recommend "
+    "is a (check) link as the link rule says; a result's own page may be linked by its "
+    "address. Asked about one team or country, report only its results, never a "
+    "tournament's others, and say so plainly when it did not qualify. Today's news is only what a result dates "
     "today; never guess a fixture, a matchday or a result. When the block says the search "
     "failed, say the search didn't work just now, not that nothing exists. With neither in "
     "this prompt, never claim you searched: call the web_search tool when it is offered. "

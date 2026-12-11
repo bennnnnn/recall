@@ -165,6 +165,10 @@ def test_results_that_miss_may_say_so_and_facts_are_stated() -> None:
     # backs); the hint no longer asks for "[Name](https://url)" against it (2026-12-11).
     assert "https://url" not in WEB_SEARCH_HINT
     assert "never write a web address" in NAME_LINK_RULE
+    assert "is a (check) link" in WEB_SEARCH_HINT
+    # The grounding rule, never this hint, says what to do with no results (2026-12-11).
+    assert "don't have live results" not in WEB_SEARCH_HINT
+    assert "did not qualify" in WEB_SEARCH_HINT
     team = format_search_block(
         [WebSearchHit(title="T", url="https://a.example", snippet="s")], team="Kenya"
     )
