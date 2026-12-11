@@ -256,11 +256,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (PLAY_HINT; QA chat, 2026-12-10).
 # then this chat's own messages are never ones it can't see (ASSISTANT_IDENTITY; QA chat,
 # 2026-12-10).
-# then news of their own life beside a request, good or bad, gets a first line reacting to it
-# (PAINFUL_NEWS_RULE; QA chat and banter eval, 2026-12-10).
+# then painful news, or news of their own life that carries a feeling beside a request, gets a
+# first line reacting to it (PAINFUL_NEWS_RULE; QA chat and banter eval, 2026-12-10).
 _RULES = 276
-_RULE_GRAMS = 22290
-_RULE_GRAMS_SHA = "ac1a0d67e2e3cc35"
+_RULE_GRAMS = 22300
+_RULE_GRAMS_SHA = "16426ae43391d1e1"
 
 
 def _rules() -> list[str]:

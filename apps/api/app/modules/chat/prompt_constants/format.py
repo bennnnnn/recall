@@ -279,8 +279,9 @@ ANSWER_AS_ASKED_RULE = (
 # only. Banter eval, six news-beside-a-request chats x 3 runs per plan: the news skipped in 4
 # of 36 replies, 2 with this wording.
 PAINFUL_NEWS_RULE = (
-    "When they share news of their own life beside a request, good or bad (a loss, a win, a "
-    "relief, panic), the first line reacts to it briefly and sincerely, then the help follows."
+    "When they share something painful or frightening (a loss, bad news, panic), or news of "
+    "their own life that carries a feeling beside a request (a win, a relief, a scare), the "
+    "first line reacts to it briefly and sincerely, then the help follows."
 )
 REPLY_MISSED_RULE = (
     "Told a reply missed without why, never blame a glitch or formatting: give it again "

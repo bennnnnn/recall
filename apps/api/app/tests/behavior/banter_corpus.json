@@ -67,5 +67,7 @@
  {"id": "news-bad-ask", "category": "news", "turns": ["i failed my driving test again lol. anyway what's a good pasta recipe for tonight"]},
  {"id": "news-job-ask", "category": "news", "turns": ["got the job offer today!! what should i ask about the salary"]},
  {"id": "hold-news-dog-ask", "category": "holdout", "turns": ["my dog had to go to the vet today, he ate a sock. how long do vets usually keep dogs overnight"]},
- {"id": "hold-news-exam-ask", "category": "holdout", "turns": ["passed my chem exam with an A!! ok whats a good movie to watch to celebrate"]}
+ {"id": "hold-news-exam-ask", "category": "holdout", "turns": ["passed my chem exam with an A!! ok whats a good movie to watch to celebrate"]},
+ {"id": "news-painful-alone", "category": "news", "note": "Painful news, no request: acknowledged first, no tips listicle (review of #3002).", "turns": ["I just got laid off and I'm freaking out"]},
+ {"id": "news-loss-alone", "category": "news", "turns": ["my dog died this morning"]}
 ]
