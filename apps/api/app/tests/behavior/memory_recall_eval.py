@@ -15,6 +15,11 @@ loads and its scope) and the context blocks (``prompt_context._load_context_bloc
 scope's selection, the private-fact filter, the slim cap), with the saved facts, their
 vectors and the cache patched in.
 
+The prompt is built without the turn's live read, which on a real turn sends a line asking
+what Raylem knows of the user to every fact, in any language ("¿qué sabes de mí?") and as
+"what car do I have" (2026-12-11: the API read all 27 facts of a store where this script read
+the profile page alone). Its self and ambient numbers are a floor, not the app's.
+
 - Coverage: of the facts a question needs that the store holds, the share in the prompt.
   "what do you know about me" needs every fact.
 - ``--large``: each store also holds ``FILLER`` (25 unrelated facts), past the size read
