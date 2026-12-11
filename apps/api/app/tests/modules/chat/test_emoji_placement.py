@@ -370,3 +370,22 @@ def test_a_lesson_outside_school_keeps_its_own_emoji() -> None:
     state = _state(reply, "some", said="teach me python lists")
     state.ctx.live_read = _read("everyday")
     assert place_reply_emoji(state) == reply
+
+
+@pytest.mark.parametrize(
+    ("text", "user_wrote_emoji", "placed"),
+    [
+        # Prompt audit, 2026-12-11: a riff on an emoji run saved empty at "A few".
+        ("🐐🐂🐄", False, "🐐🐂🐄"),
+        # The user's own emoji may be mirrored at "A few", as at "off".
+        ("Haha 😂", True, "Haha 😂"),
+        # Without one, "A few" still drops an emoji in a sentence.
+        ("Haha 😂", False, "Haha"),
+        # A flag before a bold label leads it, as the clarify card's example writes it.
+        ("🇨🇭 **Switzerland** — scenery", False, "🇨🇭 **Switzerland** — scenery"),
+    ],
+)
+def test_a_few_mirrors_the_users_emoji_and_never_empties_a_reply(
+    text: str, user_wrote_emoji: bool, placed: str
+) -> None:
+    assert place_emoji(text, "some", user_wrote_emoji=user_wrote_emoji) == placed
