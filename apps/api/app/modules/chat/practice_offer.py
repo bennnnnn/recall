@@ -147,7 +147,9 @@ def practising(ctx: Any) -> bool:
     yes to it sets a card, which keeps it away too, until the read says a message stands
     alone (a new problem, never an answer to the card): "solve 2x^2 - 8x + 6 = 0" after three
     physics cards ended on its card with no offer, and its yes got a fourth physics card (QA
-    chat, 2026-12-10). An offer in the window still keeps it away."""
+    chat, 2026-12-10). An offer in the window still keeps it away unless it was taken (a
+    later reply in the window set a card): a physics problem after a taken maths offer and its
+    two cards got no offer, and its yes lost the cards' plain mark (QA chat, 2026-12-10)."""
     from app.modules.chat.answered_window import answered_window
     from app.modules.chat.quiz_cards import practice_cards
 
@@ -158,9 +160,13 @@ def practising(ctx: Any) -> bool:
         if getattr(message, "role", None) == "assistant"
         and isinstance(content := getattr(message, "content", None), str)
     ][:_PRACTISED_REPLIES]
-    if any(ends_on_practice_offer(reply) for reply in replies):
+    # Newest first: an offer is taken when a reply after it (nearer the start) set a card.
+    carded = [bool(practice_cards(reply)) for reply in replies]
+    if any(
+        ends_on_practice_offer(reply) and not any(carded[:at]) for at, reply in enumerate(replies)
+    ):
         return True
-    return any(practice_cards(reply) for reply in replies) and not stands_alone(ctx)
+    return any(carded) and not stands_alone(ctx)
 
 
 def offer_practice(state: FinalizeState) -> str:

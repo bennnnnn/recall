@@ -436,6 +436,27 @@ async def test_a_new_problem_after_practice_cards_gets_the_offer() -> None:
         assert offer_practice(state).rstrip().endswith(OFFERS["en"]) is offered
 
 
+async def test_a_taken_offer_keeps_no_new_problem_from_its_own() -> None:
+    """QA chat, 2026-12-10: a maths answer's offer, taken (two cards set after it), kept the
+    offer from the physics problem asked next, and its yes lost the plain mark. A taken offer
+    holds nothing back for a message that stands alone; an untaken one still does."""
+    import asyncio
+
+    card = '```quiz\n{"label": "Exercise 1", "question": "F?", "options": ["1 N", "2 N"], "answer": 1, "plain": true}\n```'
+    offered = with_practice_offer(_ANSWER, "en")
+    loop = asyncio.get_running_loop()
+    for window, expected in (
+        ([offered, card, card], True),  # oldest first: the offer was taken
+        ([card, card, offered], False),  # the offer is the last reply, untaken
+    ):
+        read: asyncio.Future[TurnDecision] = loop.create_future()
+        read.set_result(_read("none", "physics"))
+        state = _state(_ANSWER, instant=_ANSWER, verified=object(), line="a ball dropped from 20 m")
+        state.ctx.recent_messages = [_row("assistant", reply) for reply in window]
+        state.ctx.live_read = read
+        assert offer_practice(state).rstrip().endswith(OFFERS["en"]) is expected
+
+
 def test_the_offer_comes_back_once_the_cards_are_four_replies_back() -> None:
     """The cap on how far back a practice card keeps the offer away (review of #2755)."""
     card = '```quiz\n{"label": "Exercise 1", "question": "Solve 2x = 6", "options": ["3", "4"], "answer": 0}\n```'
