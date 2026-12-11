@@ -1,22 +1,19 @@
 """The memory audit's fixes (2026-12-11): self-recall says what it left out, and the word
 fallback reads every script."""
 
-from types import SimpleNamespace
-
 from app.modules.memory.lexical import overlap, terms
+from app.modules.memory.models import Memory
 from app.modules.memory.selection import LEFT_OUT_NOTE, format_memory_block
 
 
-def _fact(index: int) -> SimpleNamespace:
-    return SimpleNamespace(
+def _fact(index: int) -> Memory:
+    return Memory(
         text=f"User fact number {index} about something they said once",
         type="fact",
         topic="notes",
         sensitivity="normal",
         status="active",
         importance=0.5,
-        last_confirmed_at=None,
-        created_at=None,
     )
 
 
