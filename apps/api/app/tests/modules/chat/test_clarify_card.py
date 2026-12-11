@@ -580,5 +580,30 @@ def test_a_copied_history_card_line_never_shows() -> None:
         "Asked: see [Python docs / tutorial](https://docs.python.org)",
     ):
         assert without_asked_lines(kept) == kept
-    # Through the finalize pass, with no card in the reply.
-    assert settle_clarify(_state(f"{history_line}\nPick a beach.")) == "Pick a beach."
+    # Through the finalize pass: a copied line in place of a card becomes the card it meant.
+    settled = settle_clarify(_state(f"Pick a beach.\n\n{history_line}"))
+    assert "Asked:" not in settled
+    meant = _card(settled)
+    assert meant is not None and meant["questions"][0]["options"] == ["Beach", "City"]
+
+
+def test_a_copied_line_in_place_of_a_card_is_the_card_it_meant() -> None:
+    """QA chat, 2026-12-11: "i want to get a laptop" got three questions as the history's line,
+    with nothing to tap."""
+    line = (
+        "Asked: What will you use the laptop for? [Schoolwork / Coding or STEM / Gaming]; "
+        "What's your budget? [Under $500 / $500-$900 / $900+]"
+    )
+    settled = settle_clarify(_state(f"A good pick depends on a few things.\n\n{line}"))
+    card = _card(settled)
+    assert card is not None
+    assert [q["question"] for q in card["questions"]] == [
+        "What will you use the laptop for?",
+        "What's your budget?",
+    ]
+    assert card["questions"][1]["options"] == ["Under $500", "$500-$900", "$900+"]
+    assert card["questions"][0]["label"] == "What will you use the laptop for"
+    assert settled.startswith("A good pick depends on a few things.")
+    # A turn that may not ask keeps the questions as words, never the notation.
+    after = settle_clarify(_state(f"Here you go.\n\n{line}", after_card=True))
+    assert "Asked:" not in after and "```clarify" not in after

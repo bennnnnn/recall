@@ -13,6 +13,7 @@ from app.modules.chat.chart_sanitize import sanitize_chart_fences
 from app.modules.chat.clarify_card import (
     CLARIFY_FENCE,
     NEVER_WITH_CARD,
+    asked_line_card,
     settle_clarify_cards,
     without_asked_lines,
 )
@@ -186,8 +187,13 @@ def _turn_may_ask(state: FinalizeState) -> bool:
 
 
 def settle_clarify(state: FinalizeState) -> str:
-    """The finalize pass: one checked card, or none, and no copy of the history's card line."""
+    """The finalize pass: one checked card, or none, and no copy of the history's card line;
+    a copied line in place of a card becomes the card it meant (``asked_line_card``)."""
     text = without_asked_lines(state.text)
+    if text != state.text and CLARIFY_FENCE not in text and '"questions"' not in text:
+        meant = asked_line_card(state.text)
+        if meant is not None:
+            text = f"{text}\n\n{meant.fence()}"
     # A card the model wrote as bare JSON names no fence, only its questions.
     if CLARIFY_FENCE in text or '"questions"' in text:
         allowed = _turn_may_ask(state)

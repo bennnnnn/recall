@@ -368,6 +368,39 @@ def without_asked_lines(text: str) -> str:
     return kept.strip("\n") if kept != text else text
 
 
+# One question of the history's line: "What's your budget? [Under $500 / $500-$900]".
+_ASKED_QUESTION = re.compile(r"([^;\[\]\n]+)\[([^\[\]\n]+)\]")
+
+
+def asked_line_card(text: str) -> ClarifyCard | None:
+    """The card a copied history line meant: "i want to get a laptop" got the line in place of
+    a card, its questions and choices with nothing to tap (QA chat, 2026-12-11). The first line
+    outside code is read back; its question is the label the sent message names."""
+    from app.modules.chat.markdown_regions import map_prose_outside_fences
+
+    lines: list[str] = []
+
+    def collect(prose: str) -> str:
+        lines.extend(match.group(0) for match in _ASKED_LINE.finditer(prose))
+        return prose
+
+    map_prose_outside_fences(text, collect)
+    if not lines:
+        return None
+    asked = lines[0].strip()[len(ASKED_PREFIX) :]
+    questions = [
+        {
+            "id": f"q{index}",
+            "label": question.strip().rstrip("?").strip()[:_MAX_LABEL].strip(),
+            "question": question.strip(),
+            "options": [choice.strip() for choice in choices.split(" / ")],
+        }
+        for index, (question, choices) in enumerate(_ASKED_QUESTION.findall(asked), start=1)
+        if " / " in choices
+    ]
+    return read_card(json.dumps({"questions": questions})) if questions else None
+
+
 def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) -> str:
     """At most one valid card, last in the reply; none when the turn may not ask.
 
