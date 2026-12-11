@@ -283,13 +283,10 @@ FOLLOW_NOTES = {
         "an example if it helps. Don't repeat it as you wrote it, don't ask what was meant, "
         "and never quote this message back." + CHECK_BEFORE_VERDICT
     ),
-    # "ok" after a practice card got "Got it. Hope the rest of your day is calm." (QA chat,
-    # 2026-12-10): a goodbye with the problem still open.
     "react": (
         "Answer the way a friend texts back: a few warm words, an emoji only where the Emoji "
         "line allows one. No new information, no summary, no question or offer, and don't "
-        "use their name. A problem this chat set them that they have not answered yet stays "
-        "theirs: say in a few words to take their time and send their answer, never a goodbye."
+        "use their name."
     ),
     "answer": (
         "Take this message as the answer to what your last reply asked or offered: "
@@ -332,6 +329,14 @@ FOLLOW_NOTES = {
 # The practice note's problem, named by the server (``practice_problem``): told only "the
 # latest problem a reply in this chat worked", "Yes" after a unit conversion got an integral
 # from the memory's "Learning Integral" line (owner, 2026-12-07).
+# Beside a reaction to the practice card the last reply set ("ok"), which got "Got it. Hope
+# the rest of your day is calm." (QA chat, 2026-12-10): a goodbye with the problem still open.
+# Said only then (``practice_offer.follow_note``), never under a thanks for something else.
+OPEN_PROBLEM_NOTE = (
+    "The problem your last reply set them stays theirs: say in a few words to take their "
+    "time and send their answer, never a goodbye."
+)
+
 PRACTISED_PROBLEM_NOTE = (
     'Make it like the problem this chat worked in reply to "{problem}", read with the '
     "messages before it when it continues one: the same skill and kind of question, never "

@@ -181,3 +181,27 @@ def offer_practice(state: FinalizeState) -> str:
     )
     language = plain_language(prose) or layout_language(state.ctx)
     return with_practice_offer(state.text, language)
+
+
+def follow_note(ctx: Any, follow: str | None) -> str | None:
+    """The read's follow note for the message, and, beside a reaction to the practice card
+    the last reply set ("ok"), that the problem stays theirs (``OPEN_PROBLEM_NOTE``)."""
+    from app.modules.chat.answered_window import answered_window
+    from app.modules.chat.prompt_constants.conversation import FOLLOW_NOTES, OPEN_PROBLEM_NOTE
+
+    note = FOLLOW_NOTES.get(follow or "")
+    if follow != "react" or note is None:
+        return note
+    last = next(
+        (
+            getattr(row, "content", None)
+            for row in reversed(answered_window(ctx))
+            if getattr(row, "role", None) == "assistant"
+        ),
+        None,
+    )
+    return (
+        f"{note} {OPEN_PROBLEM_NOTE}"
+        if isinstance(last, str) and sets_practice_card(last)
+        else note
+    )
