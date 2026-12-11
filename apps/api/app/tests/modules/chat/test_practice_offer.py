@@ -92,6 +92,10 @@ def test_yes_after_a_practice_card_is_another_one(subject: str) -> None:
         "yeh",
         "yah",
         "yaa",
+        "yes, please",
+        "sure thing",
+        "next one",
+        "yes plz",
     ):
         taken = taken_offer(_read("accept", subject), set_card, yes)
         assert taken is not None and taken.follow == "practice", yes
