@@ -198,6 +198,14 @@ def test_a_stem_lane_falls_back_to_its_backup(pool: list[str], chain: tuple[str,
     assert math_backups("everyday", lane, pool) == []
 
 
+def test_a_paid_hard_turn_with_its_lanes_off_gets_the_strongest_model_left() -> None:
+    """Review of #2999: with DeepSeek and Claude Haiku both off, a hard turn takes the
+    strongest model left, by price Qwen4 (built for code, ahead of HY4 Flash on physics).
+    Only maths keeps off Free's maths lane, so that lane is never a paid plan's lane."""
+    pool = [alias for alias in _POOL if alias not in _PAID_MATHS]
+    assert decided_lane("code", "high", pool) == ROUTING.math_free
+
+
 def test_a_paid_plan_never_gets_frees_maths_lane() -> None:
     """With DeepSeek and Claude Haiku 5.5 both switched off, a paid STEM turn goes to the
     strongest model left, not to Free's Qwen lane."""
