@@ -111,6 +111,25 @@ _CONE = "The radius r of a right circular cone is increasing at a rate of 2 cm/m
             "Draw a right triangle with legs 3 cm and 4 cm.",
             True,
         ),
+        # A difference between two sides is no side (QA, 2026-12-11).
+        (
+            {
+                "kind": "polygon",
+                "shape": "rectangle",
+                "measures": [{"what": "side", "value": 3}],
+            },
+            "A rectangular garden is 3 m longer than it is wide and its area is 88 m^2. Find its dimensions.",
+            False,
+        ),
+        (
+            {
+                "kind": "polygon",
+                "shape": "rectangle",
+                "measures": [{"what": "side", "value": 8}, {"what": "side", "value": 11}],
+            },
+            "A rectangle is 8 m wide and 11 m long. Draw it.",
+            True,
+        ),
         # An open box is never drawn with its lid; any other box is.
         (
             {"kind": "solid", "shape": "cuboid"},

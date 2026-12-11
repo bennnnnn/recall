@@ -14,7 +14,8 @@ matched to a number the question writes with the same sign, unit and role:
 - a polygon's number of sides by its name (a hexagon's six) or as a bare count.
 
 A rate ("2 cm/min") is no length, and a value the question gives a changing quantity
-("when r = 3 cm", where "h = 3r") is no size of the figure (``changing_values``). A
+("when r = 3 cm", where "h = 3r") is no size of the figure (``changing_values``), nor is a
+difference ("3 m longer than it is wide", ``compared_values``). A
 number counts in digits ("12", "2.54", "5/2", "1 1/2") or in words ("twelve"). The last
 message's numbers are the question's; the earlier messages count only when it states none
 ("now draw it"). A formula's own numbers are held to the formula and an inequality's to the
@@ -73,6 +74,11 @@ _THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 # A letter given a value ("r = 3 cm"), and a letter tied to another ("h = 3r", "h = r").
 ASSIGNED = re.compile(r"(?<![A-Za-z\\])([A-Za-z])\s*=\s*(\d+(?:\.\d+)?)(?![\d.A-Za-z])")
 _TIED = re.compile(r"(?<![a-z\\])([a-z])\s*=\s*(?:\d+(?:\.\d+)?)?\*?([a-z])(?![a-z])")
+# A number a comparison gives, its unit or none: "3 m longer than", "5 cm shorter", "2 more".
+_COMPARED = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(?:[a-z]+\s+)?(?:longer|shorter|wider|narrower|taller|higher|lower|"
+    r"deeper|more|less|greater|smaller|bigger|larger)\b"
+)
 # What follows a unit that makes it a rate: "/min", "/s", " per hour".
 _RATE = re.compile(r"\s*(?:/\s*[a-z]|per\b)")
 
@@ -171,6 +177,13 @@ def written_numbers(text: str) -> list[Written]:
         formula = _in_formula(lowered, match.start(), match.end(), subtracted, glued)
         found.append(Written(-number if negated else number, unit, formula))
     return found
+
+
+def compared_values(texts: Sequence[str]) -> set[Fraction]:
+    """The values a question gives as a difference between two sizes ("a garden 3 m longer
+    than it is wide", "5 cm shorter"), never a size of its figure: a teaching figure drew the
+    garden as a 3 by 4 rectangle with one side labelled "3 m" (QA, 2026-12-11)."""
+    return {Fraction(value) for text in texts for value in _COMPARED.findall(text.lower())}
 
 
 def changing_values(texts: Sequence[str]) -> set[Fraction]:
@@ -300,7 +313,7 @@ def grounded(request: FigureRequest, texts: Sequence[str], x_values: Sequence[An
     found = [w for text in own for w in written_numbers(text)]
     if not _measures_hold(request, found) or not _numbers_hold(request, found):
         return False
-    changing = changing_values(own)
+    changing = changing_values(own) | compared_values(own)
     if any(
         Fraction(measure.value).limit_denominator(10_000) in changing
         for measure in request.measures
