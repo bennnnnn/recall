@@ -75,9 +75,19 @@ _THOUSANDS = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 ASSIGNED = re.compile(r"(?<![A-Za-z\\])([A-Za-z])\s*=\s*(\d+(?:\.\d+)?)(?![\d.A-Za-z])")
 _TIED = re.compile(r"(?<![a-z\\])([a-z])\s*=\s*(?:\d+(?:\.\d+)?)?\*?([a-z])(?![a-z])")
 # A number a comparison gives, its unit or none: "3 m longer than", "5 cm shorter", "2 more".
+# A number a comparison gives, in digits or a word, its unit or degrees or none: "3 m longer
+# than", "three metres longer", "30° more", "5 cm shorter"; or the comparison first, "longer
+# than it is wide by 3 m".
+_COMPARATIVE = (
+    r"(?:longer|shorter|wider|narrower|taller|higher|lower|deeper|more|less|greater|smaller|"
+    r"bigger|larger)"
+)
 _COMPARED = re.compile(
-    r"(\d+(?:\.\d+)?)\s*(?:[a-z]+\s+)?(?:longer|shorter|wider|narrower|taller|higher|lower|"
-    r"deeper|more|less|greater|smaller|bigger|larger)\b"
+    rf"(?<![\w.])(?:(\d+(?:\.\d+)?)\s*(?:°|º|[a-z]+)?|([a-z]+)\s+(?:[a-z]+\s+)?)\s*"
+    rf"{_COMPARATIVE}\b"
+)
+_COMPARED_BY = re.compile(
+    rf"\b{_COMPARATIVE}\s+than\b[^.;\n]{{0,60}}?\bby\s+(?:(\d+(?:\.\d+)?)|([a-z]+))\b"
 )
 # What follows a unit that makes it a rate: "/min", "/s", " per hour".
 _RATE = re.compile(r"\s*(?:/\s*[a-z]|per\b)")
@@ -183,7 +193,15 @@ def compared_values(texts: Sequence[str]) -> set[Fraction]:
     """The values a question gives as a difference between two sizes ("a garden 3 m longer
     than it is wide", "5 cm shorter"), never a size of its figure: a teaching figure drew the
     garden as a 3 by 4 rectangle with one side labelled "3 m" (QA, 2026-12-11)."""
-    return {Fraction(value) for text in texts for value in _COMPARED.findall(text.lower())}
+    found: set[Fraction] = set()
+    for text in texts:
+        lowered = text.lower()
+        for pattern in (_COMPARED, _COMPARED_BY):
+            for digits, word in pattern.findall(lowered):
+                value = Fraction(digits) if digits else number_word_value(word)
+                if value is not None:
+                    found.add(Fraction(value))
+    return found
 
 
 def changing_values(texts: Sequence[str]) -> set[Fraction]:

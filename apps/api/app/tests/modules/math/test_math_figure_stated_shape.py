@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 
 from app.modules.math.figure.build import figure_fence
-from app.modules.math.figure.grounding import changing_values, written_numbers
+from app.modules.math.figure.grounding import changing_values, compared_values, written_numbers
 from app.modules.math.figure.request import FigureRequest
 from app.modules.math.figure.shape_names import lid_said, names_shape
 from app.modules.math.tool_check import matched_user_text
@@ -50,6 +50,30 @@ def test_a_rate_is_no_length(text: str, unit: str) -> None:
 )
 def test_a_changing_quantity_has_no_size(text: str, changing: set[int]) -> None:
     assert changing_values([text]) == changing
+
+
+@pytest.mark.parametrize(
+    ("text", "compared"),
+    [
+        ("A rectangular garden is 3 m longer than it is wide.", {3}),
+        ("A garden is three metres longer than it is wide.", {3}),
+        ("One angle is 30° more than the other.", {30}),
+        ("It is longer than it is wide by 3 m.", {3}),
+        ("A box is 3 m by 4 m. Draw it.", set()),
+        ("A 5 cm side and more of them.", set()),
+    ],
+)
+def test_a_difference_has_no_size(text: str, compared: set[int]) -> None:
+    assert compared_values([text]) == compared
+
+
+def test_the_draw_path_holds_a_difference_to_no_size() -> None:
+    """Review of #3009: a reply's ```draw labelling the garden's side "3 m" is read against
+    the same values."""
+    from app.modules.math.drawing.question import read_question
+
+    question = read_question(["A rectangular garden is 3 m longer than it is wide."], "")
+    assert 3 in question.changing
 
 
 def _fence(request: dict[str, Any], question: str) -> str | None:
