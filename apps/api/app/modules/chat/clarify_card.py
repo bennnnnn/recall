@@ -391,12 +391,18 @@ def _restates(line: str, questions: list[set[str]]) -> bool:
     its own ("Would she enjoy a cruise?") shares too few, and a paragraph ending on the card's
     question says more (review of #3011)."""
     text = line.strip()
-    if not text.endswith("?"):
+    if not text.rstrip("*_ ").endswith("?"):
         return False
     body = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s*", "", text)
-    words = set(_WORD.findall(_ITEM_LABEL.sub("", body).casefold()))
+    # A bold label goes only when words follow it: "**How long is the trip?**" is the question.
+    question = _ITEM_LABEL.sub("", body).strip() or body
+    # One question, no second clause or sentence: "Yes, Lisbon works in May. How long…?" and
+    # "How long…, and a spa day?" say more than the card (review of #3011).
+    if re.search(r"[.!?;,](?=.)|\band\b", question.replace("*", "").rstrip("?")):
+        return False
+    words = set(_WORD.findall(question.casefold()))
     return bool(words) and any(
-        len(words & asked) >= 0.6 * len(asked) and len(words) <= len(asked) + 6
+        len(words & asked) >= 0.6 * len(asked) and len(words - asked) <= 4
         for asked in questions
         if asked
     )
