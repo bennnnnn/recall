@@ -80,8 +80,28 @@ def test_yes_after_a_practice_card_is_another_one(subject: str) -> None:
     subject; after a lesson's card (no plain mark) it stays accept."""
     card = '```quiz\n{"question": "F?", "options": ["1 N", "2 N"], "answer": 1, "plain": true}\n```'
     set_card = [_row("assistant", f"Try this.\n\n{card}")]
-    taken = taken_offer(_read("accept", subject), set_card, "yes")
-    assert taken is not None and taken.follow == "practice"
+    for yes in (
+        "yes",
+        "yap",
+        "yesss",
+        "yes please",
+        "another one",
+        "one more",
+        "another one?",
+        "yes pls",
+        "yeh",
+        "yah",
+        "yaa",
+        "yes, please",
+        "sure thing",
+        "next one",
+        "yes plz",
+        "another problem",
+        "give me another",
+        "a harder one",
+    ):
+        taken = taken_offer(_read("accept", subject), set_card, yes)
+        assert taken is not None and taken.follow == "practice", yes
     # Review of #3001: "ok let me try" read as accept is no yes to another; the card stands.
     for not_another in ("ok let me try", "ok", "k"):
         taken = taken_offer(_read("accept", subject), set_card, not_another)
