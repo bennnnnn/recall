@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import unicodedata
+from typing import Any
 
 from pydantic import (
     BaseModel,
@@ -372,10 +373,8 @@ def without_asked_lines(text: str) -> str:
 _ASKED_QUESTION = re.compile(r"([^;\[\]\n]+)\[([^\[\]\n]+)\]")
 
 
-def asked_line_card(text: str) -> ClarifyCard | None:
-    """The card a copied history line meant: "i want to get a laptop" got the line in place of
-    a card, its questions and choices with nothing to tap (QA chat, 2026-12-11). The first line
-    outside code is read back; its question is the label the sent message names."""
+def _asked_line_questions(text: str) -> list[dict[str, Any]]:
+    """The questions of the first history card line copied outside code, as card JSON."""
     from app.modules.chat.markdown_regions import map_prose_outside_fences
 
     lines: list[str] = []
@@ -386,9 +385,9 @@ def asked_line_card(text: str) -> ClarifyCard | None:
 
     map_prose_outside_fences(text, collect)
     if not lines:
-        return None
+        return []
     asked = lines[0].strip()[len(ASKED_PREFIX) :]
-    questions = [
+    return [
         {
             "id": f"q{index}",
             "label": question.strip().rstrip("?").strip()[:_MAX_LABEL].strip(),
@@ -398,7 +397,26 @@ def asked_line_card(text: str) -> ClarifyCard | None:
         for index, (question, choices) in enumerate(_ASKED_QUESTION.findall(asked), start=1)
         if " / " in choices
     ]
+
+
+def asked_line_card(text: str) -> ClarifyCard | None:
+    """The card a copied history line meant: "i want to get a laptop" got the line in place of
+    a card, its questions and choices with nothing to tap (QA chat, 2026-12-11). The first line
+    outside code is read back; its question is the label the sent message names."""
+    questions = _asked_line_questions(text)
     return read_card(json.dumps({"questions": questions})) if questions else None
+
+
+def asked_line_prose(text: str) -> str:
+    """The copied line's questions as words, for when no card can be built from it."""
+    return _questions_only(json.dumps({"questions": _asked_line_questions(text)}))
+
+
+def holds_card(text: str) -> bool:
+    """Whether ``text`` holds a card: a ```clarify fence, or our card's JSON fenced or bare. A
+    word "clarify" in the prose is none (review of #3006)."""
+    fenced = _fence_bare_cards(text)
+    return any(_holds_a_card(fenced, fence) for fence in iter_fences(fenced))
 
 
 def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) -> str:

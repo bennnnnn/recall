@@ -604,6 +604,13 @@ def test_a_copied_line_in_place_of_a_card_is_the_card_it_meant() -> None:
     assert card["questions"][1]["options"] == ["Under $500", "$500-$900", "$900+"]
     assert card["questions"][0]["label"] == "What will you use the laptop for"
     assert settled.startswith("A good pick depends on a few things.")
+    # The word "clarify" in the prose is no card (review of #3006).
+    worded = settle_clarify(_state(f"Let me clarify what you need first.\n\n{line}"))
+    assert _card(worded) is not None
+    # No card can be built (a choice too long to show): the questions stay as words.
+    long = "Asked: Which one? [" + "x" * 120 + " / " + "y" * 120 + "]"
+    kept = settle_clarify(_state(f"Hmm.\n\n{long}"))
+    assert "Asked:" not in kept and "Which one?" in kept
     # A turn that may not ask keeps the questions as words, never the notation.
     after = settle_clarify(_state(f"Here you go.\n\n{line}", after_card=True))
     assert "Asked:" not in after and "```clarify" not in after
