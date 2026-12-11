@@ -87,13 +87,12 @@ from app.modules.chat.ordinary_prompt import is_ordinary
 from app.modules.chat.photo_asked import open_with_the_photo
 from app.modules.chat.play_turn import take_the_play_prompt
 from app.modules.chat.posed_answer import note_the_posed_key
-from app.modules.chat.practice_offer import practises
+from app.modules.chat.practice_offer import follow_note, practises
 from app.modules.chat.practice_problem import practised_problem_note
 from app.modules.chat.prompt.prompt_format import without_confirmation_hints
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_sections import with_problem_pictures
 from app.modules.chat.prompt_constants.conversation import (
-    FOLLOW_NOTES,
     SHOW_IT_CARD_NOTE,
     SHOW_IT_DRAW_NOTE,
     SHOW_IT_NOTE,
@@ -619,7 +618,7 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
     # Practice is a maths, physics or chemistry problem's; anything else "another one" asks
     # for is a change (``practice_offer``).
     follow = "change" if read.follow == "practice" and not practises(read) else read.follow
-    note = FOLLOW_NOTES.get(follow or "")
+    note = follow_note(ctx, follow)
     if shows_it(read):
         # A request to see the problem: the same note whether or not a solve worked it again
         # for its picture ("can u show me a picture" after a ball thrown up).

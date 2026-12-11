@@ -523,3 +523,20 @@ def test_the_offer_comes_back_once_the_last_one_is_four_replies_back() -> None:
 
     assert offer_practice(with_offer_back(3)) == _ANSWER
     assert offer_practice(with_offer_back(4)).rstrip().endswith(OFFERS["en"])
+
+
+def test_a_reaction_to_a_practice_card_keeps_the_problem_open() -> None:
+    """QA chat, 2026-12-10: "ok" after a practice card got a goodbye. Beside a reaction to the
+    card the last reply set, the note says the problem stays theirs; beside a thanks for
+    anything else it does not (review of #3004)."""
+    from app.modules.chat.practice_offer import follow_note
+    from app.modules.chat.prompt_constants.conversation import FOLLOW_NOTES, OPEN_PROBLEM_NOTE
+
+    card = '```quiz\n{"question": "F?", "options": ["1 N", "2 N"], "answer": 1, "plain": true}\n```'
+
+    def ctx(last: str) -> Any:
+        return SimpleNamespace(recent_messages=[_row("assistant", last)])
+
+    assert OPEN_PROBLEM_NOTE in (follow_note(ctx(f"Try this.\n\n{card}"), "react") or "")
+    assert follow_note(ctx("Paris is the capital of France."), "react") == FOLLOW_NOTES["react"]
+    assert follow_note(ctx(card), "explain") == FOLLOW_NOTES["explain"]

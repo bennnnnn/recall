@@ -329,6 +329,14 @@ FOLLOW_NOTES = {
 # The practice note's problem, named by the server (``practice_problem``): told only "the
 # latest problem a reply in this chat worked", "Yes" after a unit conversion got an integral
 # from the memory's "Learning Integral" line (owner, 2026-12-07).
+# Beside a reaction to the practice card the last reply set ("ok"), which got "Got it. Hope
+# the rest of your day is calm." (QA chat, 2026-12-10): a goodbye with the problem still open.
+# Said only then (``practice_offer.follow_note``), never under a thanks for something else.
+OPEN_PROBLEM_NOTE = (
+    "The problem your last reply set them stays theirs: say in a few words to take their "
+    "time and send their answer, never a goodbye."
+)
+
 PRACTISED_PROBLEM_NOTE = (
     'Make it like the problem this chat worked in reply to "{problem}", read with the '
     "messages before it when it continues one: the same skill and kind of question, never "
