@@ -4,7 +4,8 @@
 phone draws a ```steps card as boxes joined by arrows. A word rule gave it to every "how to
 …" and "how do I …": "How to look handsome" got six independent tips in the card, its reply
 opening "It's a how-to" (the owner, 2026-11-27). Tips, ways and advice are the scan layout's
-numbered list (``prompt_constants.format.SCAN_LAYOUT``); the card is for a task or a method
+bulleted list, numbers being only for order (``prompt_constants.format.SCAN_LAYOUT``, owner,
+2026-12-11); the card is for a task or a method
 carried out step after step (tie a tie, renew a passport, balance a chemical equation).
 
 The read decides (``decider_read.STEPS_QUESTION``), on a turn whose words left its layout

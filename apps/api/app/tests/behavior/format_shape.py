@@ -24,8 +24,8 @@ _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 _NUMBERED = re.compile(r"^\d+[.)]\s")
 _BOLD = re.compile(r"\*\*[^*\n]+\*\*")
 # Flags are pairs of regional indicators (🇷🇺), below the pictographs.
-_EMOJI = re.compile("[\U0001f1e6-\U0001f1ff\U0001f300-\U0001faff☀-➿]")
-_LEAD = re.compile("^(?:[\U0001f1e6-\U0001f1ff\U0001f300-\U0001faff☀-➿️]\\s*)*")
+_EMOJI = re.compile(r"[\U0001f1e6-\U0001f1ff\U0001f300-\U0001faff\u2600-\u27bf]")
+_LEAD = re.compile(r"^(?:[\U0001f1e6-\U0001f1ff\U0001f300-\U0001faff\u2600-\u27bf\ufe0f]\s*)*")
 _SENTENCE = re.compile(r"[.!?](?:\s|$)")
 _TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")
 
