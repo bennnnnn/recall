@@ -13,6 +13,7 @@ polygon placed at coordinates is drawn there or not at all.
 from __future__ import annotations
 
 import json
+from fractions import Fraction
 from typing import Any
 
 import pytest
@@ -61,9 +62,15 @@ def test_a_changing_quantity_has_no_size(text: str, changing: set[int]) -> None:
         ("It is longer than it is wide by 3 m.", {3}),
         ("A box is 3 m by 4 m. Draw it.", set()),
         ("A 5 cm side and more of them.", set()),
+        # Review of #3009: a stated size beside a comparative word is no difference, and a
+        # fraction is read whole.
+        ("A frustum has larger radius 6 and smaller radius 3.", set()),
+        ("The upper base is 4 and lower base 10.", set()),
+        ("Is angle C 90 or greater?", set()),
+        ("A rectangle is 2 1/2 m longer than it is wide, and 2 m wide.", {Fraction(5, 2)}),
     ],
 )
-def test_a_difference_has_no_size(text: str, compared: set[int]) -> None:
+def test_a_difference_has_no_size(text: str, compared: set[Fraction | int]) -> None:
     assert compared_values([text]) == compared
 
 

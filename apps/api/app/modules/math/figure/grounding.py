@@ -82,12 +82,21 @@ _COMPARATIVE = (
     r"(?:longer|shorter|wider|narrower|taller|higher|lower|deeper|more|less|greater|smaller|"
     r"bigger|larger)"
 )
+# The number in digits, a fraction ("2 1/2", "5/2") or a word, then a length unit, degrees or
+# nothing: never any word, or "radius 6 and smaller radius 3" read the 6 as a difference
+# (review of #3009).
+_COMPARED_NUMBER = r"(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)"
+_COMPARED_UNIT = (
+    r"(?:[°º]|(?:"
+    + "|".join(sorted((*_LENGTH_UNITS, *_DEGREES - {"°", "º"}), key=len, reverse=True))
+    + r")\b\.?)"
+)
 _COMPARED = re.compile(
-    rf"(?<![\w.])(?:(\d+(?:\.\d+)?)\s*(?:°|º|[a-z]+)?|([a-z]+)\s+(?:[a-z]+\s+)?)\s*"
-    rf"{_COMPARATIVE}\b"
+    rf"(?<![\w./])(?<!\d )(?:{_COMPARED_NUMBER}\s*{_COMPARED_UNIT}?|"
+    rf"\b([a-z]+)\s+(?:{_COMPARED_UNIT}\s+)?)\s*{_COMPARATIVE}\b"
 )
 _COMPARED_BY = re.compile(
-    rf"\b{_COMPARATIVE}\s+than\b[^.;\n]{{0,60}}?\bby\s+(?:(\d+(?:\.\d+)?)|([a-z]+))\b"
+    rf"\b{_COMPARATIVE}\s+than\b[^.;\n]{{0,60}}?\bby\s+(?:{_COMPARED_NUMBER}|([a-z]+))\b"
 )
 # What follows a unit that makes it a rate: "/min", "/s", " per hour".
 _RATE = re.compile(r"\s*(?:/\s*[a-z]|per\b)")
@@ -198,7 +207,7 @@ def compared_values(texts: Sequence[str]) -> set[Fraction]:
         lowered = text.lower()
         for pattern in (_COMPARED, _COMPARED_BY):
             for digits, word in pattern.findall(lowered):
-                value = Fraction(digits) if digits else number_word_value(word)
+                value = number_value(digits) if digits else number_word_value(word)
                 if value is not None:
                     found.add(Fraction(value))
     return found
