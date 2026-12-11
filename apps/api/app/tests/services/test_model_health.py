@@ -111,12 +111,12 @@ async def test_one_rate_limit_opens_a_model_that_mostly_answers() -> None:
     redis = _redis()
     await _mostly_answering(
         redis,
-        "qwen-3.7-flash",
-        HealthSample("qwen-3.7-flash", 400, success=False, cause="rate_limit"),
+        "qwen-4",
+        HealthSample("qwen-4", 400, success=False, cause="rate_limit"),
     )
-    assert (await _health(redis, "qwen-3.7-flash")).healthy is False
-    found = await model_health.read_breakers(redis, _SETTINGS, ["qwen-3.7-flash"])
-    assert found == model_health.Breakers(cooling=frozenset({"qwen-3.7-flash"}))
+    assert (await _health(redis, "qwen-4")).healthy is False
+    found = await model_health.read_breakers(redis, _SETTINGS, ["qwen-4"])
+    assert found == model_health.Breakers(cooling=frozenset({"qwen-4"}))
 
 
 @pytest.mark.asyncio
@@ -149,19 +149,17 @@ async def test_one_other_failure_leaves_a_model_that_mostly_answers_closed(
 ) -> None:
     redis = _redis()
     await _mostly_answering(
-        redis, "qwen-3.7-flash", HealthSample("qwen-3.7-flash", 400, success=False, cause=cause)
+        redis, "qwen-4", HealthSample("qwen-4", 400, success=False, cause=cause)
     )
-    assert (await _health(redis, "qwen-3.7-flash")).healthy is True
+    assert (await _health(redis, "qwen-4")).healthy is True
 
 
 @pytest.mark.asyncio
 async def test_an_answer_after_an_overloaded_failure_closes_the_breaker() -> None:
     redis = _redis()
-    await _mostly_answering(
-        redis, "qwen-3.7-flash", HealthSample("qwen-3.7-flash", 400, False, cause="rate_limit")
-    )
-    await model_health.record_samples(redis, [HealthSample("qwen-3.7-flash", 800, success=True)])
-    assert (await _health(redis, "qwen-3.7-flash")).healthy is True
+    await _mostly_answering(redis, "qwen-4", HealthSample("qwen-4", 400, False, cause="rate_limit"))
+    await model_health.record_samples(redis, [HealthSample("qwen-4", 800, success=True)])
+    assert (await _health(redis, "qwen-4")).healthy is True
 
 
 @pytest.mark.asyncio
@@ -181,7 +179,7 @@ async def test_every_model_is_read_in_one_round_trip() -> None:
         "free-chat",
         "smart-chat",
         "hy4-flash",
-        "qwen-3.7-flash",
+        "qwen-4",
         "vision-chat",
         "fallback-vision-model",
     ]
@@ -198,10 +196,10 @@ async def test_aliases_on_one_provider_model_share_its_breaker() -> None:
         redis, [HealthSample("vision-chat", latency_ms=900, success=False) for _ in range(3)]
     )
     found = await model_health.read_breakers(
-        redis, _SETTINGS, ["qwen-3.7-flash", "vision-chat", "hy4-flash"]
+        redis, _SETTINGS, ["qwen-4", "vision-chat", "hy4-flash"]
     )
-    assert found.cooling == {"qwen-3.7-flash", "vision-chat"}
-    assert (await _health(redis, "qwen-3.7-flash")).sample_count == 3
+    assert found.cooling == {"qwen-4", "vision-chat"}
+    assert (await _health(redis, "qwen-4")).sample_count == 3
 
 
 @pytest.mark.asyncio

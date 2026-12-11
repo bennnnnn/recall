@@ -44,7 +44,7 @@ def _state(
     ctx = StreamContext(
         user_id=uuid4(),
         chat_id=uuid4(),
-        model="qwen-3.7-flash",
+        model="qwen-4",
         prompt_messages=[{"role": "user", "content": message}],
         run_title=False,
         user_message_content=message,

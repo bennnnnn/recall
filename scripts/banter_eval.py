@@ -11,7 +11,7 @@ tmp/banter/<label>.json; ``--rescore`` judges a saved run again, sending nothing
 Usage (the API must be running; the judge needs OPENROUTER_API_KEY in the environment):
     python3 scripts/banter_eval.py --api http://127.0.0.1:8010 --label main
     python3 scripts/banter_eval.py --plan pro --only owner-banter --label probe
-    python3 scripts/banter_eval.py --plan pro --model qwen-3.7-flash --account banter-q --label qwen
+    python3 scripts/banter_eval.py --plan pro --model qwen-4 --account banter-q --label qwen
     python3 scripts/banter_eval.py --rescore tmp/banter/main.json
     python3 scripts/banter_eval.py --compare tmp/banter/main.json tmp/banter/after.json
 """

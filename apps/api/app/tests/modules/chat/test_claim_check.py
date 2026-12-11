@@ -44,7 +44,7 @@ def _state(reply: str = _REPLY, **ctx_fields: Any) -> FinalizeState:
     ctx = StreamContext(
         user_id=uuid4(),
         chat_id=uuid4(),
-        model="qwen-3.7-flash",
+        model="qwen-4",
         prompt_messages=[
             {"role": "user", "content": "I earn 80,000 KES a month"},
             {"role": "assistant", "content": "Aka Capital pools T-bills from KES 3,000."},

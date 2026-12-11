@@ -224,7 +224,7 @@ def _tools(*names: str) -> list[dict[str, Any]]:
 def test_a_required_tool_is_named_to_the_provider(require: str | None, choice: Any) -> None:
     kwargs, calls = _call_kwargs(
         isolated_settings(openrouter_api_key="sk-or-test"),
-        model_catalog.get("qwen-3.7-flash"),
+        model_catalog.get("qwen-4"),
         False,
         ToolOffer(_tools("web_search", "recall_chats"), require),
     )

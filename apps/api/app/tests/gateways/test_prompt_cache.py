@@ -35,7 +35,7 @@ def test_only_a_model_that_needs_the_mark_gets_it() -> None:
     # The turn's own context and the user turn go as they were, after the mark.
     assert marked[1:] == _PROMPT[1:]
     # A provider that reuses an identical prefix by itself gets the prompt untouched.
-    for alias in ("qwen-3.7-flash", "smart-chat", "hy4-flash"):
+    for alias in ("qwen-4", "smart-chat", "hy4-flash"):
         assert with_cache_breakpoint(_PROMPT, model_catalog.get(alias)) is _PROMPT
 
 
@@ -159,7 +159,7 @@ class _OneChunk:
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "alias, enabled, marked",
-    [("free-chat", True, True), ("free-chat", False, False), ("qwen-3.7-flash", True, False)],
+    [("free-chat", True, True), ("free-chat", False, False), ("qwen-4", True, False)],
 )
 async def test_the_stream_sends_the_mark_for_its_route(
     alias: str, enabled: bool, marked: bool
@@ -240,7 +240,7 @@ _TOKENS = {"prompt_tokens": 5000, "completion_tokens": 40, "total_tokens": 5040}
         ),
         ("free-chat", False, _TOKENS, False, {}),
         (
-            "qwen-3.7-flash",
+            "qwen-4",
             True,
             {**_TOKENS, "prompt_tokens_details": {"cached_tokens": 4096}},
             False,

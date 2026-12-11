@@ -30,7 +30,7 @@ _CYLINDER_GIVEN = (
     "**Given**  \n$r = 3.5\\,\\mathrm{cm}$  \n$h = 10\\,\\mathrm{cm}$  \n$\\pi = 22/7$  \n\n"
     "**Required**  \n$V$\n\n**Solution**\n\n**Volume of a cylinder formula**  \n"
 )
-# lena#33's working (qwen-3.7-flash): a slip at 42.914.
+# lena#33's working (qwen-4): a slip at 42.914.
 _SLIPPED = (
     _CYLINDER_GIVEN + "$V = \\pi r²h$\n\n**Substitution**  \n$V = (22/7) × (3.5)² × 10$  \n"
     "$V = (22/7) × 12.25 × 10$  \n$V = 42.914... × 10$  \n$V = 429.143$\n\n**Answer**\n\n"

@@ -404,7 +404,7 @@ def pick_preferred_tier(preferred: str, pool: list[str]) -> str:
 def math_lane_for(user: User, settings: Settings) -> tuple[str, str]:
     """The plan's maths lane and its backup (``ROUTING.math_backups``), by what the plan
     includes, not by what the user left switched on: DeepSeek then Claude Haiku 5.5 on a plan
-    with DeepSeek, Qwen3.7 Flash then Claude Haiku 5.5 on Free."""
+    with DeepSeek, Qwen4 then Claude Haiku 5.5 on Free."""
     lane = ROUTING.math if ROUTING.math in allowed_model_ids(user, settings) else ROUTING.math_free
     return lane, ROUTING.math_backups[lane]
 
@@ -414,6 +414,12 @@ def pick_math_lane(chain: tuple[str, ...] | None, usable: list[str]) -> str:
     lane alone) in ``usable``; with neither (switched off or failing), the best of the maths
     lane's tier."""
     math = model_catalog.auto_math_alias()
-    return next((alias for alias in chain or (math,) if alias in usable), None) or (
-        pick_preferred_tier(math, usable)
-    )
+    lanes = chain or (math,)
+    chosen = next((alias for alias in lanes if alias in usable), None)
+    if chosen is not None:
+        return chosen
+    # A paid plan's maths never falls to Free's lane: ranked by price, Qwen4 (2026-12-10) came
+    # before HY4 Flash once DeepSeek and Claude Haiku were switched off.
+    if lanes[0] != ROUTING.math_free:
+        usable = [alias for alias in usable if alias != ROUTING.math_free] or usable
+    return pick_preferred_tier(math, usable)

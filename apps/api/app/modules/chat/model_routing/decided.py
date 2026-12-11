@@ -73,7 +73,7 @@ def math_backups(
     subject: str, lane: str, pool: list[str], cooling: frozenset[str] = frozenset()
 ) -> list[str]:
     """The model a STEM turn falls back to first when its maths lane fails: Claude Haiku 5.5
-    behind DeepSeek and behind Qwen3.7 Flash (``ROUTING.math_backups``), when
+    behind DeepSeek and behind Qwen4 (``ROUTING.math_backups``), when
     the pool has it and its breaker is closed. Other subjects keep the pool's order."""
     backup = ROUTING.math_backups.get(lane)
     if subject not in _STEM or backup is None or backup not in pool or backup in cooling:

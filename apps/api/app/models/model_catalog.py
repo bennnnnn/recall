@@ -136,9 +136,9 @@ class _Caps(TypedDict):
     context_tokens: int
 
 
-_QWEN_FLASH = _Caps(
-    supports_vision=True, supports_tools=True, json_mode=True, context_tokens=128_000
-)
+# Qwen4 35B A3B: of its hosts that keep no data (``openrouter_privacy``), the smallest serves
+# 262,144 tokens.
+_QWEN4 = _Caps(supports_vision=True, supports_tools=True, json_mode=True, context_tokens=262_144)
 _HAIKU = _Caps(supports_vision=True, supports_tools=True, json_mode=True, context_tokens=200_000)
 
 
@@ -206,46 +206,49 @@ CATALOG: tuple[ChatModel, ...] = (
         # One provider (Tencent) serves it, at 1,048,576 tokens.
         context_tokens=1_048_576,
     ),
-    # Free's maths lane (``ROUTING.math_free``), and the cheapest model on every plan: it
-    # reads photos and sends no reasoning at any level; Claude Haiku 5.5 is that lane's backup.
+    # Free's maths lane (``ROUTING.math_free``): it reads photos and sends no reasoning at any
+    # level; Claude Haiku 5.5 is that lane's backup. Qwen4 35B A3B took Qwen3.7 Flash's place
+    # in every job (owner, 2026-12-10): on 458 physics questions 81% right alone against 79%,
+    # first word 1.0 s against 1.9 s, photos read alike and faster, memory alike. Its hosts
+    # that keep no data charge about $0.06 / $0.36 (Makora), twice Qwen3.7's input.
     _or(
-        id="qwen-3.7-flash",
-        label="Qwen3.7 Flash",
-        model="qwen/qwen3.7-flash",
+        id="qwen-4",
+        label="Qwen4",
+        model="qwen/qwen4-35b-a3b",
         provider="qwen",
-        input_price_per_m=0.03,
-        output_price_per_m=0.13,
+        input_price_per_m=0.06,
+        output_price_per_m=0.36,
         description="Fast everyday answers; reads photos too.",
         tier="fast",
         plan_access="free",
         thinking_off="off",
         thinking_on="off",
         thinking_escalate="off",
-        **_QWEN_FLASH,
+        **_QWEN4,
     ),
     # Internal aliases — not user-selectable. Priced like the selectable entry
     # on the same model: the gateway adds their calls to the global spend.
     _or(
         id="title-model",
         label="Title",
-        model="qwen/qwen3.7-flash",
+        model="qwen/qwen4-35b-a3b",
         provider="qwen",
-        input_price_per_m=0.03,
-        output_price_per_m=0.13,
+        input_price_per_m=0.06,
+        output_price_per_m=0.36,
         selectable=False,
         thinking_off="off",
-        **_QWEN_FLASH,
+        **_QWEN4,
     ),
     _or(
         id="memory-model",
         label="Memory",
-        model="qwen/qwen3.7-flash",
+        model="qwen/qwen4-35b-a3b",
         provider="qwen",
-        input_price_per_m=0.03,
-        output_price_per_m=0.13,
+        input_price_per_m=0.06,
+        output_price_per_m=0.36,
         selectable=False,
         thinking_off="off",
-        **_QWEN_FLASH,
+        **_QWEN4,
     ),
     # Fallback for background LLM jobs (memory extraction, titles,
     # summaries). If the primary memory-model provider is down or slow, retry
@@ -285,18 +288,18 @@ CATALOG: tuple[ChatModel, ...] = (
         output_price_per_m=0.0,
         selectable=False,
     ),
-    # Qwen3.7 Flash reads photos at about a twentieth of Gemini 3.5 Flash-Lite's
-    # output price; Claude Haiku 5.5 below is the backup.
+    # Qwen4 reads photos (Qwen3.7 Flash before 2026-12-10, at about a twentieth of Gemini
+    # 3.5 Flash-Lite's output price); Claude Haiku 5.5 below is the backup.
     _or(
         id="vision-chat",
         label="Vision",
-        model="qwen/qwen3.7-flash",
+        model="qwen/qwen4-35b-a3b",
         provider="qwen",
-        input_price_per_m=0.03,
-        output_price_per_m=0.13,
+        input_price_per_m=0.06,
+        output_price_per_m=0.36,
         selectable=False,
         thinking_off="off",
-        **_QWEN_FLASH,
+        **_QWEN4,
     ),
     # Second photo reader for when vision-chat's provider fails: another company. It
     # can carry a photo turn's chat reply then, so it is priced and capable as free-chat,

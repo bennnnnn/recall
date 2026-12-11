@@ -34,8 +34,8 @@ compare_script = _load("battery_compare")
 
 def _case(**overrides: Any) -> dict[str, Any]:
     case: dict[str, Any] = {
-        "route": "model qwen-3.7-flash",
-        "model": "qwen-3.7-flash",
+        "route": "model qwen-4",
+        "model": "qwen-4",
         "misses": [],
         "error": None,
         "first_token_s": 0.8,
@@ -63,10 +63,10 @@ def test_identical_runs_have_no_regression() -> None:
         (_case(error="HTTP 500: boom"), "hi: now errors (HTTP 500: boom)"),
         (_case(misses=["did not search"]), "hi: now misses did not search"),
         (
-            _case(route="searched (3 sources); model qwen-3.7-flash"),
-            "hi: routing 'model qwen-3.7-flash' -> 'searched (3 sources); model qwen-3.7-flash'",
+            _case(route="searched (3 sources); model qwen-4"),
+            "hi: routing 'model qwen-4' -> 'searched (3 sources); model qwen-4'",
         ),
-        (_case(model="hy4-flash"), "hi: model qwen-3.7-flash -> hy4-flash"),
+        (_case(model="hy4-flash"), "hi: model qwen-4 -> hy4-flash"),
         (_case(first_token_s=4.0), "hi: first token 0.8s -> 4.0s"),
     ],
 )
@@ -112,7 +112,7 @@ def test_the_battery_run_record_is_what_the_compare_reads() -> None:
     case = next(c for c in CASES if c.id == "tone-plain")
     turn = battery.Turn(
         reply="Water helps your kidneys.",
-        model="qwen-3.7-flash",
+        model="qwen-4",
         first_token_s=0.81234,
         total_s=2.5,
         input_tokens=1_000,
@@ -120,10 +120,10 @@ def test_the_battery_run_record_is_what_the_compare_reads() -> None:
     )
     record = battery.run_record([(case, turn)], model="auto", sha="abc1234", api="http://x")
     row = record["cases"]["tone-plain"]
-    assert row["model"] == "qwen-3.7-flash"
+    assert row["model"] == "qwen-4"
     assert row["first_token_s"] == 0.81
     assert row["reply_chars"] == len(turn.reply)
-    assert row["est_cost_usd"] == pytest.approx((1_000 * 0.03 + 200 * 0.13) / 1_000_000)
+    assert row["est_cost_usd"] == pytest.approx((1_000 * 0.06 + 200 * 0.36) / 1_000_000)
     assert row["misses"] == []
     assert record["meta"]["sha"] == "abc1234"
     assert not compare_script.compare(record, record).failed

@@ -79,7 +79,7 @@ async def test_memory_model_bad_output_twice_is_logged_counted_and_dropped(
     )
     await drain_background_tasks()
     assert result is None
-    assert [model.rsplit("/", 1)[-1] for model in models] == ["qwen3.7-flash", "claude-haiku-5.5"]
+    assert [model.rsplit("/", 1)[-1] for model in models] == ["qwen4-35b-a3b", "claude-haiku-5.5"]
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert any(
         "alias=memory-model" in line and "schema=MemoryFactUpdateResult" in line
@@ -101,7 +101,7 @@ async def test_a_read_on_the_fallbacks_own_model_falls_back_to_another_provider(
         [RuntimeError("provider down"), _TODO], schema=_ActionList, alias="free-chat"
     )
     assert result is not None
-    assert models == ["openrouter/anthropic/claude-haiku-5.5", "openrouter/qwen/qwen3.7-flash"]
+    assert models == ["openrouter/anthropic/claude-haiku-5.5", "openrouter/qwen/qwen4-35b-a3b"]
 
 
 @pytest.mark.asyncio

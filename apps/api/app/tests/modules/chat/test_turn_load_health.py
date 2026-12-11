@@ -99,7 +99,7 @@ async def test_loading_a_turn_claims_no_probe() -> None:
     key = f"recall:model_health:samples:{model_health._model_of('smart-chat')}"
     stale = time.time() - 31
     await redis.zadd(key, {f"0|900|{int(stale * 1e9)}": stale})
-    deps, user, chat = _deps(MagicMock(return_value="qwen-3.7-flash"))
+    deps, user, chat = _deps(MagicMock(return_value="qwen-4"))
     turn = await _load(deps, user, chat, redis, "hi")
     assert turn.half_open == {"smart-chat"}
     assert await model_health.claim_probe(redis, Settings(), "smart-chat") is True

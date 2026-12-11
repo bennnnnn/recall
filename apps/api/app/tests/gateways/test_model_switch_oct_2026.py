@@ -106,7 +106,7 @@ async def test_structured_background_call_turns_thinking_off() -> None:
             messages=[{"role": "user", "content": "x"}],
             schema=MemoryFactUpdateResult,
         )
-    assert seen[0]["model"] == "openrouter/qwen/qwen3.7-flash"
+    assert seen[0]["model"] == "openrouter/qwen/qwen4-35b-a3b"
     assert seen[0]["extra_body"]["reasoning"] == {"enabled": False}
 
 
@@ -155,7 +155,7 @@ async def test_a_failed_photo_read_retries_on_the_fallback_model() -> None:
     response = await _vision(fake)
     assert response.choices[0].message.content == "x = 3"
     assert models == [
-        "openrouter/qwen/qwen3.7-flash",
+        "openrouter/qwen/qwen4-35b-a3b",
         "openrouter/anthropic/claude-haiku-5.5",
     ]
 
@@ -170,7 +170,7 @@ async def test_a_timed_out_photo_read_does_not_retry() -> None:
         return _response("late")
 
     assert await _vision(fake) is None
-    assert models == ["openrouter/qwen/qwen3.7-flash"]
+    assert models == ["openrouter/qwen/qwen4-35b-a3b"]
 
 
 @pytest.mark.asyncio
@@ -183,7 +183,7 @@ async def test_both_photo_readers_failing_returns_none() -> None:
 
     assert await _vision(fake) is None
     assert models == [
-        "openrouter/qwen/qwen3.7-flash",
+        "openrouter/qwen/qwen4-35b-a3b",
         "openrouter/anthropic/claude-haiku-5.5",
     ]
 
@@ -289,3 +289,15 @@ def test_a_stored_glm_52_becomes_qwen_38_in_its_place() -> None:
     # Qwen3.8 Flash left the catalog too (2026-12-06): a saved switch of it reads as off.
     assert m.NEW in REMOVED_ALIASES
     assert m.OLD not in model_catalog.known_ids()
+
+
+# ── Qwen3.7 Flash replaced by Qwen4 (alembic 0149) ─────────────────────────────
+
+
+def test_a_stored_qwen_37_becomes_qwen_4_in_its_place() -> None:
+    m = _migration("0149_qwen4_replaces_qwen37.py")
+    assert m.replaced(["auto", "qwen-3.7-flash", "free-chat"]) == ["auto", "qwen-4", "free-chat"]
+    # Both switched on: one Qwen4, where the first stood.
+    assert m.replaced(["auto", "qwen-3.7-flash", "qwen-4"]) == ["auto", "qwen-4"]
+    assert m.OLD in REMOVED_ALIASES
+    assert m.NEW in model_catalog.known_ids()

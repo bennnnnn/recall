@@ -30,7 +30,7 @@ def test_the_lanes_name_only_catalog_models() -> None:
     assert routing_lane_errors() == []
     check_routing_lanes()
     named = dict(lane_aliases(ROUTING))
-    assert named["math_backups['qwen-3.7-flash']"] == "free-chat"
+    assert named["math_backups['qwen-4']"] == "free-chat"
     assert named["tool_selectors[0]"] == ROUTING.tool_selectors[0]
 
 

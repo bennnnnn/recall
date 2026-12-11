@@ -131,7 +131,7 @@ def test_reasoning_body_sends_the_models_effort_for_the_level() -> None:
     deepseek = model_catalog.get("smart-chat")
     assert reasoning_body(deepseek, "hard") == {"effort": deepseek.thinking_on}
     assert reasoning_body(deepseek, False) == {"effort": "none"}
-    assert reasoning_body(model_catalog.get("qwen-3.7-flash"), "hard") == {"enabled": False}
+    assert reasoning_body(model_catalog.get("qwen-4"), "hard") == {"enabled": False}
 
 
 @pytest.mark.parametrize(
@@ -140,7 +140,7 @@ def test_reasoning_body_sends_the_models_effort_for_the_level() -> None:
         ("smart-chat", "hard", _BUDGET),
         ("smart-chat", "deep", _BUDGET),
         ("smart-chat", False, 0),
-        ("qwen-3.7-flash", "hard", 0),
+        ("qwen-4", "hard", 0),
     ],
 )
 def test_thinking_plan_gives_a_budget_and_ceiling_only_to_an_attempt_that_thinks(

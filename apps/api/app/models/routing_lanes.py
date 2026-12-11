@@ -43,12 +43,13 @@ class RoutingLanes:
     math: str
     # The maths lane on a plan without ``math`` (Free): Qwen3.7 Flash kept the owner's
     # Given/Required layout and solved "How many solutions does $4X^2 + 4 = 6$ have?"
-    # (2026-11-10), at the lowest price of the pool (the owner's call, 2026-11-11). It sends
-    # no reasoning at any level, so a hard question here does not think; a regenerate moves
+    # (2026-11-10), at the lowest price of the pool (the owner's call, 2026-11-11); Qwen4 in
+    # its place since 2026-12-10 (81% of 458 physics questions right alone, against 79%). It
+    # sends no reasoning at any level, so a hard question here does not think; a regenerate moves
     # to its backup below, which does (``model_routing.thinking.escalation_model``).
     math_free: str
     # Each maths lane's first backup, from another company: Claude Haiku 5.5 behind both
-    # DeepSeek and Qwen3.7 Flash (an upstream rate limit refuses Qwen at busy hours). It took
+    # DeepSeek and Qwen4 (an upstream rate limit refused Qwen3.7 at busy hours). It took
     # the place of Qwen3.8 Flash and GLM 5.3 Flash when the owner removed them (2026-12-06):
     # on the owner's test it answered 17 of 17 everyday-format and 9 of 10 hard physics
     # questions (GLM 13/17 and 9/10, Qwen3.8 9/17 and 9/10), and it thinks, so a regenerate on
@@ -59,7 +60,7 @@ class RoutingLanes:
     vision: str
     vision_backup: str
     # The tool-selection round, in order: one fast tool-capable model, then one
-    # from another company when the first fails (Qwen3.7 Flash behind Claude Haiku 5.5).
+    # from another company when the first fails (Qwen4 behind Claude Haiku 5.5).
     tool_selectors: tuple[str, ...]
     # A background structured call (memory, titles, word problems) asks this once when
     # its own model fails or answers out of shape. It must do JSON mode. A lane on this
@@ -102,7 +103,8 @@ class RoutingLanes:
     money_read: str
     # How to handle a message (``chat.decision.turn_decision``): live facts, subject, effort,
     # picture and follow-up. The reply waits on it, so the fastest JSON-mode model (Qwen3.7 Flash
-    # read 8 of 8 search questions right in about 0.7s; GPT-6 Luna took over 2s).
+    # read 8 of 8 search questions right in about 0.7s; GPT-6 Luna took over 2s; Qwen4, its
+    # successor, answers JSON in about 0.3 s).
     live_read: str
     # The read again when its model refuses at once (an upstream rate limit, 15-40% of calls
     # at busy hours on 2026-11-10), inside the same wait. Claude Haiku 5.5 read the decider
@@ -137,11 +139,11 @@ ROUTING = RoutingLanes(
     everyday_backup="free-chat",
     hard="smart-chat",
     math="smart-chat",
-    math_free="qwen-3.7-flash",
-    math_backups=MappingProxyType({"smart-chat": "free-chat", "qwen-3.7-flash": "free-chat"}),
+    math_free="qwen-4",
+    math_backups=MappingProxyType({"smart-chat": "free-chat", "qwen-4": "free-chat"}),
     vision="vision-chat",
     vision_backup="fallback-vision-model",
-    tool_selectors=("free-chat", "qwen-3.7-flash"),
+    tool_selectors=("free-chat", "qwen-4"),
     structured_fallback="fallback-memory-model",
     background="memory-model",
     titles="title-model",
