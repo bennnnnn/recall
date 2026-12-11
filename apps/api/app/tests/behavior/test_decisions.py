@@ -10,9 +10,11 @@ from app.tests.behavior import decisions, stem_sweep, sweep
 from app.tests.behavior.cases import CASES
 from app.tests.turn_trace_support import plain_record
 
-# A few turns of every corpus. cc-001 and cc-002 are sweep replies the finalize step rewrites:
-# the trace begun when the turn is read also holds what its passes changed.
-_REWRITTEN = ("cc-001", "cc-002")
+# A few turns of every corpus. cc-001 is a sweep reply the finalize step rewrites ("Hi! 👋 …"
+# loses its emoji at "A few"): the trace begun when the turn is read also holds what its passes
+# changed. cc-002, "hey 👋" answered with 👋, keeps it since a reply may mirror the user's own
+# emoji (2026-12-11).
+_REWRITTEN = ("cc-001",)
 _SAMPLE = {
     *(case.id for case in CASES[:6]),
     *(entry.id for entry in sweep.load()[:12]),
