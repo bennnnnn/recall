@@ -379,12 +379,36 @@ def _asked_words(line: str) -> str:
     return " ".join(plain.casefold().split()).rstrip("?.:!").strip()
 
 
+# A list item's label before its question: "**Vibe:** What kind of trip…?".
+_ITEM_LABEL = re.compile(r"^[^\w]*\*\*[^*\n]{1,40}?:?\*\*:?\s*")
+_WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)?")
+
+
+def _restates(line: str, questions: list[set[str]]) -> bool:
+    """A question line saying one of the card's questions in other words: most of its words
+    are that question's ("**Vibe:** What kind of trip do you think she'd enjoy most?" over
+    "What kind of trip would she enjoy most?", QA chat, 2026-12-11)."""
+    text = line.strip()
+    if not text.endswith("?"):
+        return False
+    body = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s*", "", text)
+    words = set(_WORD.findall(_ITEM_LABEL.sub("", body).casefold()))
+    return bool(words) and any(
+        len(words & asked) >= 0.6 * min(len(words), len(asked)) for asked in questions if asked
+    )
+
+
 def _without_card_questions(prose: str, card: ClarifyCard) -> str:
     """The prose without its last lines when they only ask the card's questions: "What will
     you mostly use it for?" stood just above the card and again as its first question (QA
     walk, 2026-12-02). A line that says more stays, and so does a question line with words
     under it (a section the reply answers)."""
     asked = {words for question in card.questions if (words := _asked_words(question.question))}
+    worded = [set(_WORD.findall(question.question.casefold())) for question in card.questions]
+
+    def repeats(line: str) -> bool:
+        return _asked_words(line) in asked or _restates(line, worded)
+
     lines = prose.rstrip().split("\n")
     end = len(lines)
     tail: list[str] = []
@@ -393,10 +417,10 @@ def _without_card_questions(prose: str, card: ClarifyCard) -> str:
     while end and (
         not lines[end - 1].strip()
         or _LEAD_IN.match(lines[end - 1].strip())
-        or _asked_words(lines[end - 1]) in asked
+        or repeats(lines[end - 1])
     ):
         end -= 1
-        if _asked_words(lines[end]) in asked and lines[end].strip():
+        if lines[end].strip() and repeats(lines[end]):
             dropped = True
         else:
             tail.insert(0, lines[end])

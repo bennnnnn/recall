@@ -553,3 +553,27 @@ def test_a_line_that_only_repeats_the_cards_question_goes(lead: str) -> None:
         allowed=True,
     )
     assert section.startswith("**What will you mostly use it for?**\nMost people")
+
+
+def test_the_cards_questions_listed_in_other_words_above_it_go() -> None:
+    """QA chat, 2026-12-11: a mother's birthday trip listed its three questions, labelled and
+    reworded, above the card asking them."""
+    card = (
+        '{"questions":[{"id":"vibe","label":"Trip vibe","question":"What kind of trip would '
+        'she enjoy most?","options":["Beach","City"]},{"id":"budget","label":"Budget",'
+        '"question":"About how much do you want to spend total?","options":["Under $300",'
+        '"$300+"]},{"id":"t","label":"Length","question":"How long should the trip be?",'
+        '"options":["2 days","4 days"]}]}'
+    )
+    listed = (
+        "1. **Vibe:** What kind of trip do you think she'd enjoy most?\n\n"
+        "2. **Budget:** About how much do you want to spend total?\n\n"
+        "3. **Timing:** How long do you want the trip to be?"
+    )
+    lead = "The right trip depends on her preferences."
+    settled = settle_clarify_cards(f"{lead}\n\n{listed}\n\n{_fence(card)}", allowed=True)
+    assert settled.startswith(lead) and "**Vibe:**" not in settled
+    # A question of the reply's own stays.
+    own = "Does she like surprises?"
+    kept = settle_clarify_cards(f"{lead}\n\n{own}\n\n{_fence(card)}", allowed=True)
+    assert own in kept
