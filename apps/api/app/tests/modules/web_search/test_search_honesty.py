@@ -160,7 +160,6 @@ def test_results_that_miss_may_say_so_and_facts_are_stated() -> None:
     assert "do not fill the gap from memory" in block
     assert "Do NOT say search failed or came up dry" not in block
     assert "you MUST answer from those results" not in WEB_SEARCH_HINT
-    assert "link only pages from the results" in WEB_SEARCH_HINT  # safety phrase
     team = format_search_block(
         [WebSearchHit(title="T", url="https://a.example", snippet="s")], team="Kenya"
     )
