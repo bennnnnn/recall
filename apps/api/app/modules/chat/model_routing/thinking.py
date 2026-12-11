@@ -98,8 +98,8 @@ def escalation_model(
     pool: list[str],
     cooling: frozenset[str] = frozenset(),
 ) -> str:
-    """The model a regenerate runs on: ``model`` when it thinks at the escalate level (Pro's
-    everyday model, the maths lane on a paid plan), else the plan's model that does. A
+    """The model a regenerate runs on: ``model`` when it thinks at the escalate level (the
+    maths lane on a paid plan), else the plan's model that does. A
     regenerate asks one level more (``thinking_level``), and the cheap everyday model sends
     no reasoning at any level, so "try again" on it repeated the same call (2026-11-13).
 
