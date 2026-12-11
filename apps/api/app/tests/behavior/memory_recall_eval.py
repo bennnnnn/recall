@@ -175,7 +175,12 @@ async def _vectors(settings: Any, texts: list[str]) -> dict[str, list[float]]:
 
 
 async def prompt_memory(
-    settings: Any, question: str, rows: list[Any], vectors: dict[str, list[float]]
+    settings: Any,
+    question: str,
+    rows: list[Any],
+    vectors: dict[str, list[float]],
+    *,
+    sensitive: bool = False,
 ) -> tuple[str, Any]:
     """The memory block a turn's prompt carries for ``question``, and the turn's mode."""
     import fakeredis
@@ -185,7 +190,15 @@ async def prompt_memory(
     from app.modules.chat.turn_prep.mode import classify_turn_mode
 
     mode = classify_turn_mode([], question)
-    user = SimpleNamespace(id=uuid.uuid4(), name=None, memory_enabled=True, timezone="UTC")
+    # Include sensitive topics off unless ``sensitive``: every account's default (owner,
+    # 2026-11-30).
+    user = SimpleNamespace(
+        id=uuid.uuid4(),
+        name=None,
+        memory_enabled=True,
+        memory_include_sensitive=sensitive,
+        timezone="UTC",
+    )
     chat_id = uuid.uuid4()
     plan = await _context_plan(
         user,  # type: ignore[arg-type]
@@ -267,7 +280,7 @@ def _uses(reply: str, key: str) -> bool:
     return any(re.search(rf"\b{re.escape(word)}", folded) for word in FACTS[key][4])
 
 
-async def run(*, large: bool, reply: bool, show: bool) -> dict[str, Tally]:
+async def run(*, large: bool, reply: bool, show: bool, sensitive: bool = False) -> dict[str, Tally]:
     from app.core.config import Settings
 
     settings = Settings()
@@ -282,8 +295,12 @@ async def run(*, large: bool, reply: bool, show: bool) -> dict[str, Tally]:
     async def one(store: tuple[str, ...], question: str, kind: str, needs: tuple[str, ...]):
         rows = [_row(*FACTS[key][:4]) for key in store] + filler
         async with building:
-            block, mode = await prompt_memory(settings, question, rows, vectors)
-        wanted = [key for key in needs if key in store]
+            block, mode = await prompt_memory(
+                settings, question, rows, vectors, sensitive=sensitive
+            )
+        # A private fact (health, love life) is read only with Include sensitive topics on:
+        # without it, the question needs only the rest.
+        wanted = [key for key in needs if key in store and (sensitive or FACTS[key][3] == "normal")]
         reached = [key for key in wanted if FACTS[key][0] in block]
         answer = ""
         if reply:
@@ -333,8 +350,13 @@ async def main() -> None:
     parser.add_argument("--large", action="store_true", help="add 25 unrelated facts a store")
     parser.add_argument("--reply", action="store_true", help="ask the everyday model too")
     parser.add_argument("--show", action="store_true", help="list the misses")
+    parser.add_argument(
+        "--sensitive", action="store_true", help="an account with Include sensitive topics on"
+    )
     args = parser.parse_args()
-    tallies = await run(large=args.large, reply=args.reply, show=args.show)
+    tallies = await run(
+        large=args.large, reply=args.reply, show=args.show, sensitive=args.sensitive
+    )
     report(tallies, reply=args.reply)
 
 

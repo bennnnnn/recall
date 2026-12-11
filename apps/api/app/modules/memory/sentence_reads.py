@@ -54,3 +54,27 @@ async def read_twice[S: BaseModel, T](
         reads = [None if isinstance(answer, BaseException) else answer for answer in answers]
         found.extend(agree(len(batch), reads))
     return found
+
+
+def _line_key(text: str) -> str:
+    return " ".join(text.casefold().split()).rstrip(".")
+
+
+def by_number[S: BaseModel](read: S | None, texts: Sequence[str]) -> S | None:
+    """``read`` with each fact its model named by its text, not its number, given that line's
+    number: the memory model wrote ``"fact": "User lives in Nairobi"`` for ``"fact": 1``, and
+    31 of the reads in two runs of the extraction eval failed whole and fell back (Qwen4,
+    2026-12-11). A fact naming no line is dropped, as a fact the model left out is."""
+    if read is None:
+        return None
+    lines = {_line_key(text): index for index, text in enumerate(texts, start=1)}
+    kept = []
+    for item in getattr(read, "facts", []):
+        ref = item.fact
+        if isinstance(ref, str):
+            number = int(ref) if ref.strip().isdigit() else lines.get(_line_key(ref))
+            if number is None:
+                continue
+            item = item.model_copy(update={"fact": number})
+        kept.append(item)
+    return read.model_copy(update={"facts": kept})

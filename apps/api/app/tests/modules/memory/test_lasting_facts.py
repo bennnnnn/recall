@@ -263,3 +263,23 @@ async def test_the_strict_recheck_reads_sentences_before_slots() -> None:
     assert by_text[bakery.text].keep
     assert not by_text[shift.text].keep
     assert by_text[_FEET].keep and by_text[_FEET].private
+
+
+def test_a_fact_named_by_its_text_is_read_by_its_number() -> None:
+    """Qwen4 wrote the line's text where its number goes (extraction eval, 2026-12-11): the
+    read held, where it failed whole and fell back."""
+    from app.modules.memory.lasting_facts import _Kinds, in_every_read
+    from app.modules.memory.sentence_reads import by_number
+
+    texts = ["User lives in Nairobi", "User is sleepy"]
+    raw = {
+        "facts": [
+            {"fact": "User lives in Nairobi", "lasting": "lasting"},
+            {"fact": "user is sleepy.", "lasting": "passing"},
+            {"fact": "User owns a boat", "lasting": "passing"},
+        ]
+    }
+    read = by_number(_Kinds.model_validate(raw), texts)
+    assert read is not None and [kind.fact for kind in read.facts] == [1, 2]
+    kinds = in_every_read(2, [read, read])
+    assert [kind.passing for kind in kinds] == [False, True]

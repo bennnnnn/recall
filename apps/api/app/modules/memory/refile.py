@@ -26,6 +26,7 @@ from app.models.orm import Memory
 from app.models.routing_lanes import ROUTING
 from app.modules.memory.cache import invalidate_memory_block
 from app.modules.memory.llm import documents_guide
+from app.modules.memory.sentence_reads import by_number
 from app.modules.memory.topics import (
     FALLBACK_TOPIC,
     LEGACY_AREA_PREFIX,
@@ -54,7 +55,8 @@ class Refiling:
 
 
 class _Filing(BaseModel):
-    fact: int
+    # Its line's number; a model's copy of the line's text is numbered by ``by_number``.
+    fact: int | str
     # A fixed topic, or None for anything else (an area included): then Other.
     topic: str | None = None
 
@@ -127,7 +129,8 @@ async def refilings(settings: Settings, user_id: UUID) -> list[Refiling]:
             # keeps its area topics for a later run, never all filed under Other unread.
             logger.warning("Refile read gave no answer user_id=%s facts=%s", user_id, len(batch))
             continue
-        chosen.extend(chosen_topics(batch, filings))
+        numbered = by_number(filings, [fact.text for fact in batch])
+        chosen.extend(chosen_topics(batch, numbered) if numbered is not None else [])
     return chosen
 
 

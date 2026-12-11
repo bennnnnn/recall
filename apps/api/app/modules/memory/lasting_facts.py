@@ -32,7 +32,13 @@ from app.core.config import Settings
 from app.gateways import litellm_gateway, mock_llm
 from app.models.routing_lanes import ROUTING
 from app.modules.memory.ops import EXPLICIT_IMPORTANCE
-from app.modules.memory.sentence_reads import every_read, numbered_messages, plain_yes, read_twice
+from app.modules.memory.sentence_reads import (
+    by_number,
+    every_read,
+    numbered_messages,
+    plain_yes,
+    read_twice,
+)
 from app.modules.memory.writes_repository import MemoryFactWrite
 
 logger = logging.getLogger(__name__)
@@ -61,7 +67,8 @@ PASSING_MEANS = (
 
 
 class _Kind(BaseModel):
-    fact: int
+    # Its line's number; a model's copy of the line's text is numbered by ``by_number``.
+    fact: int | str
     # "lasting" or "passing"; anything else is None, which keeps the fact.
     lasting: str | None = None
     sexual: bool = False
@@ -137,6 +144,10 @@ async def _read(settings: Settings, texts: Sequence[str]) -> _Kinds | None:
 
 
 async def _ask(settings: Settings, texts: Sequence[str]) -> _Kinds | None:
+    return by_number(await _complete(settings, texts), texts)
+
+
+async def _complete(settings: Settings, texts: Sequence[str]) -> _Kinds | None:
     return await litellm_gateway.complete_structured(
         settings=settings,
         model_alias=ROUTING.background,
