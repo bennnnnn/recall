@@ -37,7 +37,7 @@ def _stand_in(**fields: object) -> Any:
 
 def _generated_cat() -> list[SimpleNamespace]:
     return [
-        SimpleNamespace(role="user", content="draw me a cat", model="qwen-3.7-flash"),
+        SimpleNamespace(role="user", content="draw me a cat", model="qwen-4"),
         SimpleNamespace(
             role="assistant", content=f"[Image: /attachments/{uuid4()}/file]", model=None
         ),
@@ -85,7 +85,7 @@ def test_a_generated_image_earlier_does_not_move_a_hard_question_to_the_photo_mo
         (None, ROUTING.everyday_strong),
         ("auto", ROUTING.everyday_strong),
         ("free-chat", "free-chat"),
-        ("qwen-3.7-flash", "qwen-3.7-flash"),
+        ("qwen-4", "qwen-4"),
         ("smart-chat", "vision-chat"),
     ],
 )

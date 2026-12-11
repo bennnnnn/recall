@@ -45,7 +45,7 @@ def removed() -> str:
         (["auto"], ["auto"]),
         ([REMOVED], None),
         (["auto", REMOVED], ["auto"]),
-        ([REMOVED, "free-chat", "qwen-3.7-flash"], ["free-chat", "qwen-3.7-flash"]),
+        ([REMOVED, "free-chat", "qwen-4"], ["free-chat", "qwen-4"]),
         # Not a model the Settings switches can hold: an internal lane.
         (["title-model", "free-chat"], ["free-chat"]),
     ],
@@ -118,11 +118,11 @@ def test_the_profile_never_hands_the_phone_a_removed_model(removed: str) -> None
 
 
 def test_get_me_shows_a_valid_model_after_a_removal(removed: str) -> None:
-    user = api_user(enabled_models=[removed, "qwen-3.7-flash"])
+    user = api_user(enabled_models=[removed, "qwen-4"])
     body = TestClient(app_with_user(user)).get("/auth/me", headers={"Authorization": "Bearer t"})
     assert body.status_code == 200
-    assert body.json()["enabled_models"] == ["qwen-3.7-flash"]
-    assert body.json()["default_model"] == "qwen-3.7-flash"
+    assert body.json()["enabled_models"] == ["qwen-4"]
+    assert body.json()["default_model"] == "qwen-4"
 
 
 def _patch_me(user: MagicMock, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:

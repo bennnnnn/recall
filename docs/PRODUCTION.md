@@ -65,7 +65,8 @@ account's **Settings → Privacy**, also set:
 - [ ] **Input/output logging: off** (OpenRouter's own prompt logging, its discount
       included). The privacy policy does not say OpenRouter keeps prompts.
 - [ ] **ZDR endpoints only: off.** Measured 2026-11-30: with `data_collection: "deny"`
-      every catalog route still answered (Haiku, DeepSeek, HY4 Flash, Qwen3.7 Flash,
+      every catalog route still answered (Haiku, DeepSeek, HY4 Flash, Qwen3.7 Flash (Qwen4
+      since 2026-12-10, answered by Makora under `deny`),
       text-embedding-3-small, FLUX.2 Klein, Kokoro, Whisper Large V3 Turbo, the Decider;
       GLM 5.3 Flash, Qwen3.8 Flash and GPT-6 Luna too, removed since). With `zdr: true`,
       Qwen3.7 Flash (`title-model`, `memory-model`, `vision-chat`, `qwen-3.7-flash`) had no

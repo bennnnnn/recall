@@ -63,7 +63,7 @@ async def _decided(content: str, read: TurnDecision, plan: str = "pro") -> Strea
     )
     ctx.user = User(id=uuid4(), email="a@b.c", plan=plan)
     ctx.auto_routed, ctx.thinking = True, "off"
-    ctx.fallback_models = ["smart-chat", "qwen-3.7-flash"]
+    ctx.fallback_models = ["smart-chat", "qwen-4"]
     ctx.live_read = future  # type: ignore[assignment]
     await decide_from_the_read(ctx, _SETTINGS)
     return ctx

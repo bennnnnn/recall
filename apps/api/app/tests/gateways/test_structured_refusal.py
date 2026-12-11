@@ -89,7 +89,7 @@ async def _call(
 @pytest.mark.parametrize("refusal", [_rate_limited, _unavailable, _server_error, _dropped])
 async def test_a_refusal_asks_the_fallback(refusal: Any) -> None:
     asked, result = await _call(refusal(), timeout_seconds=3.0)
-    assert [model.rsplit("/", 1)[-1] for model in asked] == ["qwen3.7-flash", "claude-haiku-5.5"]
+    assert [model.rsplit("/", 1)[-1] for model in asked] == ["qwen4-35b-a3b", "claude-haiku-5.5"]
     assert result == _Read(answer="from the fallback")
 
 

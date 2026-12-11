@@ -23,7 +23,7 @@ AUTO = "auto"
 # Every alias the catalog has offered and taken out. Removing a model from the catalog
 # adds its alias here, so a phone that saved it still sends a message; a name not here
 # and not in the catalog was never an alias. Renamed ones are here too: migrations
-# 0108, 0109 and 0129 moved the saved choices, but a phone may still hold the old name.
+# 0108, 0109, 0129 and 0149 moved the saved choices, but a phone may still hold the old name.
 REMOVED_ALIASES: frozenset[str] = frozenset(
     {
         "gemini-flash",
@@ -40,6 +40,7 @@ REMOVED_ALIASES: frozenset[str] = frozenset(
         "mercury-2",
         "minimax-m2",
         "minimax-m3",
+        "qwen-3.7-flash",
         "qwen-3.8-flash",
         "qwen-3.8-max",
         "qwen-plus",

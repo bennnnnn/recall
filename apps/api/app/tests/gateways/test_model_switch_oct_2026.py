@@ -106,7 +106,7 @@ async def test_structured_background_call_turns_thinking_off() -> None:
             messages=[{"role": "user", "content": "x"}],
             schema=MemoryFactUpdateResult,
         )
-    assert seen[0]["model"] == "openrouter/qwen/qwen3.7-flash"
+    assert seen[0]["model"] == "openrouter/qwen/qwen4-35b-a3b"
     assert seen[0]["extra_body"]["reasoning"] == {"enabled": False}
 
 
@@ -155,7 +155,7 @@ async def test_a_failed_photo_read_retries_on_the_fallback_model() -> None:
     response = await _vision(fake)
     assert response.choices[0].message.content == "x = 3"
     assert models == [
-        "openrouter/qwen/qwen3.7-flash",
+        "openrouter/qwen/qwen4-35b-a3b",
         "openrouter/anthropic/claude-haiku-5.5",
     ]
 
@@ -170,7 +170,7 @@ async def test_a_timed_out_photo_read_does_not_retry() -> None:
         return _response("late")
 
     assert await _vision(fake) is None
-    assert models == ["openrouter/qwen/qwen3.7-flash"]
+    assert models == ["openrouter/qwen/qwen4-35b-a3b"]
 
 
 @pytest.mark.asyncio
@@ -183,7 +183,7 @@ async def test_both_photo_readers_failing_returns_none() -> None:
 
     assert await _vision(fake) is None
     assert models == [
-        "openrouter/qwen/qwen3.7-flash",
+        "openrouter/qwen/qwen4-35b-a3b",
         "openrouter/anthropic/claude-haiku-5.5",
     ]
 

@@ -6,8 +6,8 @@ Recall makes sends it: chat, structured and tool completions, vision, embeddings
 read-aloud (Kokoro), transcription and the Decider. Measured 2026-11-30, every catalog
 alias still had an eligible provider under it.
 
-``zdr: true`` (zero data retention only) is not sent: Qwen3.7 Flash (the title, memory and
-photo models) is served only by Alibaba, which is not ZDR, and FLUX.2 has no ZDR endpoint.
+``zdr: true`` (zero data retention only) is not sent: FLUX.2 has no ZDR endpoint (and Qwen3.7
+Flash, the title, memory and photo models before Qwen4, was served only by Alibaba, not ZDR).
 The account's privacy settings are the other half (docs/PRODUCTION.md, "OpenRouter privacy").
 """
 

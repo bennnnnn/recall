@@ -51,9 +51,9 @@ async def _metered(model_spend_redis) -> int:
 @pytest.mark.parametrize(
     "alias, response, expected_usd",
     [
-        ("memory-model", _completion("{}", prompt=1_000_000, completion=0), 0.03),
-        ("title-model", _completion("t", prompt=0, completion=1_000_000), 0.13),
-        ("vision-chat", _completion("t", prompt=500_000, completion=500_000), 0.08),
+        ("memory-model", _completion("{}", prompt=1_000_000, completion=0), 0.06),
+        ("title-model", _completion("t", prompt=0, completion=1_000_000), 0.36),
+        ("vision-chat", _completion("t", prompt=500_000, completion=500_000), 0.21),
         ("fallback-memory-model", _completion("t", prompt=1_000_000, completion=0), 0.10),
         ("fallback-vision-model", _completion("t", prompt=0, completion=1_000_000), 0.50),
         ("embedding-model", SimpleNamespace(usage=_usage(1_000_000, None)), 0.02),

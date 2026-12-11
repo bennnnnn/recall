@@ -107,7 +107,7 @@ def test_tool_selectors_are_tool_capable_catalog_aliases():
     from app.models import model_catalog
 
     selectors = model_catalog.tool_selector_aliases()
-    assert selectors[:2] == ("free-chat", "qwen-3.7-flash")
+    assert selectors[:2] == ("free-chat", "qwen-4")
     assert all(model_catalog.get(alias).supports_tools for alias in selectors)
     # Two companies, so one provider's outage leaves the other.
     assert len({model_catalog.get(alias).provider for alias in selectors}) == len(selectors)

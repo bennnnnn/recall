@@ -84,8 +84,8 @@ RESISTORS = (
     "Find the equivalent resistance of 10 ohm and 20 ohm in series, then that combination in "
     "parallel with 30 ohm"
 )
-_POOL = ["free-chat", "smart-chat", "hy4-flash", "qwen-3.7-flash"]
-_FREE_POOL = ["hy4-flash", "qwen-3.7-flash", "free-chat"]
+_POOL = ["free-chat", "smart-chat", "hy4-flash", "qwen-4"]
+_FREE_POOL = ["hy4-flash", "qwen-4", "free-chat"]
 _FREE_MATHS = (ROUTING.math_free, "free-chat")
 _PAID_MATHS = (ROUTING.math, "free-chat")
 
@@ -117,7 +117,7 @@ def _turn(content: str, read: TurnDecision | None, **fields: Any) -> StreamConte
     )
     ctx.user = User(id=uuid4(), email="a@b.c", plan="pro")
     ctx.auto_routed, ctx.thinking = True, "off"
-    ctx.fallback_models = ["smart-chat", "qwen-3.7-flash"]
+    ctx.fallback_models = ["smart-chat", "qwen-4"]
     ctx.live_read = _done(read)  # type: ignore[assignment]
     for name, value in fields.items():
         setattr(ctx, name, value)
@@ -207,7 +207,7 @@ async def test_a_stem_turn_tries_its_backup_before_the_rules_model() -> None:
     ctx = _turn(RESISTORS, _read("physics", False), model="hy4-flash")
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.model == ROUTING.math
-    assert ctx.fallback_models == ["free-chat", "hy4-flash", "qwen-3.7-flash"]
+    assert ctx.fallback_models == ["free-chat", "hy4-flash", "qwen-4"]
 
 
 def test_a_lane_never_goes_to_a_model_whose_breaker_is_open() -> None:
@@ -233,7 +233,7 @@ async def test_a_recovering_model_is_tried_again_by_the_read_s_lane(
     it again and the chat stayed on the fallback for 7 to 17 turns."""
     ctx = _turn("She is my gf", _read("everyday", False), cooling_models=cooling)
     ctx.probe_models = frozenset({"free-chat"})
-    ctx.fallback_models = ["qwen-3.7-flash", "smart-chat"]
+    ctx.fallback_models = ["qwen-4", "smart-chat"]
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.model == model
 
@@ -258,7 +258,7 @@ async def test_a_hard_everyday_question_moves_to_the_strong_lane_and_thinks_deep
     await decide_from_the_read(ctx, _SETTINGS)
     assert (ctx.model, ctx.thinking) == ("smart-chat", "deep")
     # The lane it left is the first backup.
-    assert ctx.fallback_models == ["free-chat", "qwen-3.7-flash"]
+    assert ctx.fallback_models == ["free-chat", "qwen-4"]
 
 
 _TWENTY_PARTS = "A probe orbits a Kerr black hole.\n" + "\n".join(

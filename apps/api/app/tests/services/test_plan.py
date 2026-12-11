@@ -289,7 +289,7 @@ def test_chat_fallback_models_prefer_nearby_tier_not_cheapest():
     assert thinks_on_escalate(fallbacks[0])
     # Behind the everyday lane the order is unchanged: Qwen3.7 Flash first, as before.
     free = plan_service.chat_fallback_models(_plan("free"), settings, "hy4-flash")
-    assert free[0] == "qwen-3.7-flash"
+    assert free[0] == "qwen-4"
 
 
 def _plan(plan: str, enabled_models: list[str] | None = None) -> Any:
@@ -317,7 +317,7 @@ def test_pro_everyday_lane_holds_for_a_pool_saved_before_the_lane_changed() -> N
     no hy4-flash in the pool; their everyday turn picked Qwen3.7 Flash and, no longer the
     everyday alias, skipped Pro's stronger model. A lightweight "hi" did the same."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    saved = ["qwen-3.7-flash", "free-chat", "smart-chat"]
+    saved = ["qwen-4", "free-chat", "smart-chat"]
     user = _plan("pro", ["auto", *saved])
     for content in (_EVERYDAY, "hi"):
         assert model_choice.resolve_user_model(user, content, settings) == ROUTING.everyday_strong
@@ -327,7 +327,7 @@ def test_pro_try_again_on_an_earlier_everyday_reply_gets_pro_s_everyday_model() 
     """A Qwen3.7 Flash reply from before 2026-11-20 (or a fallback) is an everyday reply."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     resolved = model_choice.resolve_regenerate_model(
-        _plan("pro"), None, _EVERYDAY, "qwen-3.7-flash", settings
+        _plan("pro"), None, _EVERYDAY, "qwen-4", settings
     )
     assert resolved == ROUTING.everyday_strong
 
@@ -378,7 +378,7 @@ def test_paid_maths_turns_skip_frees_lane_when_deepseek_is_off() -> None:
     """A Pro user who switched DeepSeek off gets its backup, Claude Haiku 5.5, never Free's
     Qwen3.7."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    user = _plan("pro", ["auto", "qwen-3.7-flash", "free-chat"])
+    user = _plan("pro", ["auto", "qwen-4", "free-chat"])
     assert model_choice.resolve_user_model(user, "solve x^2 - 5x + 6 = 0", settings) == "free-chat"
 
 

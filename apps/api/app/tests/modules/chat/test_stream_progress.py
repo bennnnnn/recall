@@ -229,7 +229,7 @@ def _ctx(**fields: Any) -> Any:
     return StreamContext(
         user_id=uuid4(),
         chat_id=uuid4(),
-        model="qwen-3.7-flash",
+        model="qwen-4",
         prompt_messages=[{"role": "user", "content": "integrate x^2 sin x"}],
         run_title=False,
         user_message_content="integrate x^2 sin x",

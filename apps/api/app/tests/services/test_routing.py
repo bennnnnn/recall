@@ -370,7 +370,7 @@ def test_prompt_weighted_reserve_tokens_uses_full_prompt() -> None:
         # explicit aliases pass through
         ("free-chat", "explain gravity", "free-chat"),
         ("smart-chat", "hi", "smart-chat"),
-        ("qwen-3.7-flash", "anything", "qwen-3.7-flash"),
+        ("qwen-4", "anything", "qwen-4"),
     ],
 )
 def test_resolve_alias(alias: str, content: str, expected: str) -> None:

@@ -69,7 +69,7 @@ def test_a_request_the_provider_refused_leaves_no_sample() -> None:
 
 def test_a_failed_tries_cause_goes_into_its_sample() -> None:
     attempts = [
-        StreamAttempt("qwen-3.7-flash", failed=True, cause="rate_limit", elapsed_ms=400),
+        StreamAttempt("qwen-4", failed=True, cause="rate_limit", elapsed_ms=400),
         StreamAttempt("free-chat", first_delta_ms=700),
     ]
     samples = health_samples(attempts, _end())
@@ -78,11 +78,11 @@ def test_a_failed_tries_cause_goes_into_its_sample() -> None:
 
 def test_a_stop_leaves_no_sample_for_the_model_it_cut_short() -> None:
     attempts = [
-        StreamAttempt("qwen-3.7-flash", failed=True, elapsed_ms=3000),
+        StreamAttempt("qwen-4", failed=True, elapsed_ms=3000),
         StreamAttempt("free-chat"),
     ]
     samples = health_samples(attempts, _end(stopped=True, answered=False))
-    assert _read(samples) == [("qwen-3.7-flash", False, 3000)]
+    assert _read(samples) == [("qwen-4", False, 3000)]
 
 
 @pytest.mark.parametrize(

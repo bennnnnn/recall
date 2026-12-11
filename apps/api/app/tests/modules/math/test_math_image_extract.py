@@ -192,7 +192,7 @@ async def test_extract_equation_bad_json_is_read_again_by_the_backup_photo_model
         result = await _extract(_real_path_settings(), content_type="image/jpeg", data=b"fake")
     assert result is not None and result.lhs == "2*x+3"
     models = [call.kwargs["model"] for call in completion.await_args_list]
-    assert models == ["openrouter/qwen/qwen3.7-flash", "openrouter/anthropic/claude-haiku-5.5"]
+    assert models == ["openrouter/qwen/qwen4-35b-a3b", "openrouter/anthropic/claude-haiku-5.5"]
 
 
 @pytest.mark.asyncio

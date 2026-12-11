@@ -171,7 +171,7 @@ async def build(count: int) -> None:
 
 # The setup's reader in the app (``ROUTING.physics_setup``), and a second one measured beside it.
 _READERS = ("smart-chat", "free-chat")
-_REPLY_MODELS = ("free-chat", "smart-chat", "qwen-3.7-flash")
+_REPLY_MODELS = ("free-chat", "smart-chat", "qwen-4")
 
 
 @dataclass

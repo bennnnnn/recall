@@ -75,7 +75,7 @@ def test_ordinary_question_turns_thinking_off_for_models_that_allow_it() -> None
 
     qwen = provider_call.litellm_kwargs(
         settings,
-        provider_call.resolve_route("qwen-3.7-flash"),
+        provider_call.resolve_route("qwen-4"),
         latency_sensitive=True,
         thinking=False,
     )
