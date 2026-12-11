@@ -6,13 +6,12 @@ system 🌡️") instead of leading its label, and 🌊 opened the reply. The se
 here:
 
 - ``off``: no emoji, unless the user wrote one (then the reply may mirror it).
-- ``some``: one emoji may lead a heading, a list item or a bold label line; one written
-  later in such a line moves to its front, and any in a sentence goes, unless the user wrote
-  one: a reply to "🐐" or "lol 😂" may mirror it at "A few" as at "off" (prompt audit,
-  2026-12-11: "A few" mirrored less than "off").
+- ``some``: one emoji may lead a heading, a list item or a bold label line (after the bullet,
+  or before a bold label: "🇨🇭 **Switzerland**"); one written later in such a line moves to
+  its front, and any in a sentence goes.
 
 A reply is never placed down to nothing: "🐐🐂🐄", a reply riffing on an emoji run, kept
-none at "A few" and saved empty; it stays as written.
+none at "A few" and saved empty (prompt audit, 2026-12-11); it stays as written.
 - ``more``: as written.
 
 A worked maths, physics or chemistry solution (Given, Required, Substitution, Answer…) has
@@ -254,17 +253,15 @@ def place_emoji(
         return text
     elif _is_worked_solution(text):
         level, user_wrote_emoji = "off", False
-    if level == "more":
+    if level == "more" or (level == "off" and user_wrote_emoji):
         return text
-    # Mirroring the user's own emoji keeps every emoji; keycap numbers still read as numbers.
-    mirrored = user_wrote_emoji
     lines = text.split("\n")
     owners = line_fences(text)
     for index, line in enumerate(lines):
         if owners[index] is not None or line.lstrip().startswith("|"):
             continue
         line = _keycaps_as_numbers(line)
-        if EMOJI.search(line) and not mirrored:
+        if EMOJI.search(line):
             line = _without_emoji(line) if level == "off" else _leading_emoji(line)
         lines[index] = line
     placed = "\n".join(lines)

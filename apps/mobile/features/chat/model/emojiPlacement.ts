@@ -25,7 +25,11 @@ const EMOJI_AND_SPACE = new RegExp(`(?:${EMOJI_UNIT})+[ \\t]*`, "g");
 const SPACE_BEFORE_CLOSE = /[ \t]+(\*\*|__)(?=[\s.,;:!?)]|$)|[ \t]+(?=[.,;:!?)])/g;
 // A heading, a list item or a bold label paragraph: its marker, then what it leads.
 const LABELLED = /^(\s*(?:#{1,6}\s+|(?:[-*+]|\d{1,3}[.)])\s+)?)(.*)$/;
-const BOLD_START = /^(?:\*\*|__)/;
+// A bold label opening its line, after one emoji or not: the clarify card's own example puts its
+// flag first ("🇨🇭 **Switzerland — …**", the server's `_BOLD_START`).
+const BOLD_START = new RegExp(`^(?:(?:${EMOJI_UNIT})+[ \\t]*)?(?:\\*\\*|__)`);
+// A reply placed down to nothing stays as written ("🐐🐂🐄", the server's `place_emoji`).
+const READABLE = /[\p{L}\p{N}]/u;
 const INLINE_CODE = /(`+)[^`]*?\1/g;
 // "### Lesson 2: Loops": a lesson keeps the emoji its own rules give it.
 const LESSON = /^#{1,6}\s.*\bLesson\s+\d/m;
@@ -192,10 +196,11 @@ export function placeEmoji(text: string, level: string | null | undefined, userW
   const use = placementUse(text, level, userWroteEmoji);
   if (use === null || !(EMOJI.test(text) || KEYCAP_ANY.test(text))) return text;
   const fenced = fencedLines(text);
-  return text
+  const placed = text
     .split("\n")
     .map((line, index) => placeLine(line, fenced[index] === true, use))
     .join("\n");
+  return READABLE.test(placed) ? placed : text;
 }
 
 /**
@@ -263,5 +268,7 @@ export function placeLiveEmoji(
 ): string | undefined {
   if (!content) return content;
   const use = noEmoji ? "off" : placementUse(content, level, EMOJI.test(priorUserText ?? ""));
-  return use === null ? content : placeGrowingDraft(content, use);
+  if (use === null) return content;
+  const placed = placeGrowingDraft(content, use);
+  return READABLE.test(placed) ? placed : content;
 }
