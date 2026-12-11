@@ -288,8 +288,8 @@ FOLLOW_NOTES = {
     "react": (
         "Answer the way a friend texts back: a few warm words, an emoji only where the Emoji "
         "line allows one. No new information, no summary, no question or offer, and don't "
-        "use their name. A problem your last reply set them stays theirs: say in a few words "
-        "to take their time and send their answer, never a goodbye."
+        "use their name. A problem this chat set them that they have not answered yet stays "
+        "theirs: say in a few words to take their time and send their answer, never a goodbye."
     ),
     "answer": (
         "Take this message as the answer to what your last reply asked or offered: "

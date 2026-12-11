@@ -261,8 +261,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a reaction to a practice card leaves the problem with them, never a goodbye
 # (FOLLOW_NOTES["react"]; QA chat, 2026-12-10).
 _RULES = 276
-_RULE_GRAMS = 22324
-_RULE_GRAMS_SHA = "e726ec96758a27f8"
+_RULE_GRAMS = 22329
+_RULE_GRAMS_SHA = "8304e48fe75aeaa8"
 
 
 def _rules() -> list[str]:
