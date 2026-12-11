@@ -9,6 +9,7 @@ fewer reads, changes nothing; nor does one that raises.
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable, Sequence
 
 from pydantic import BaseModel
@@ -64,17 +65,31 @@ def by_number[S: BaseModel](read: S | None, texts: Sequence[str]) -> S | None:
     """``read`` with each fact its model named by its text, not its number, given that line's
     number: the memory model wrote ``"fact": "User lives in Nairobi"`` for ``"fact": 1``, and
     31 of the reads in two runs of the extraction eval failed whole and fell back (Qwen4,
-    2026-12-11). A fact naming no line is dropped, as a fact the model left out is."""
+    2026-12-11). A line copied with its number ("1. User …") is that number. A fact naming
+    no line makes the read none, as a failed read is: dropped alone, one fact would go
+    unlabelled by this read while the others hold (review of #3013)."""
     if read is None:
         return None
     lines = {_line_key(text): index for index, text in enumerate(texts, start=1)}
-    kept = []
+    numbered = []
     for item in getattr(read, "facts", []):
         ref = item.fact
         if isinstance(ref, str):
-            number = int(ref) if ref.strip().isdigit() else lines.get(_line_key(ref))
+            number = _named_line(ref, lines)
             if number is None:
-                continue
+                return None
             item = item.model_copy(update={"fact": number})
-        kept.append(item)
-    return read.model_copy(update={"facts": kept})
+        numbered.append(item)
+    return read.model_copy(update={"facts": numbered})
+
+
+_NUMBERED_LINE = re.compile(r"^\s*(\d+)[.)]?(?:\s|$)")
+
+
+def _named_line(ref: str, lines: dict[str, int]) -> int | None:
+    """The line a fact given as text names: its number, written alone or before the line's
+    words, or the line's own words."""
+    numbered = _NUMBERED_LINE.match(ref)
+    if numbered is not None:
+        return int(numbered.group(1))
+    return lines.get(_line_key(ref))

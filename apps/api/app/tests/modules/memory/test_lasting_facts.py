@@ -275,11 +275,37 @@ def test_a_fact_named_by_its_text_is_read_by_its_number() -> None:
     raw = {
         "facts": [
             {"fact": "User lives in Nairobi", "lasting": "lasting"},
-            {"fact": "user is sleepy.", "lasting": "passing"},
-            {"fact": "User owns a boat", "lasting": "passing"},
+            {"fact": "2. User is sleepy", "lasting": "passing"},
         ]
     }
     read = by_number(_Kinds.model_validate(raw), texts)
     assert read is not None and [kind.fact for kind in read.facts] == [1, 2]
     kinds = in_every_read(2, [read, read])
     assert [kind.passing for kind in kinds] == [False, True]
+    # A fact naming no line fails the read, as an invalid one did (review of #3013).
+    stray = {"facts": [{"fact": "User owns a boat", "lasting": "passing"}]}
+    assert by_number(_Kinds.model_validate(stray), texts) is None
+
+
+@pytest.mark.asyncio
+async def test_the_reads_number_facts_named_by_text() -> None:
+    """Review of #3013: each read numbers its reply's facts, so a reply naming them by
+    text still labels them."""
+    from unittest.mock import AsyncMock, patch
+
+    from app.core.config import Settings
+    from app.modules.memory import lasting_facts, world_facts
+
+    texts = ["User is sleepy", "Paris is expensive"]
+    kinds = lasting_facts._Kinds.model_validate(
+        {"facts": [{"fact": text, "lasting": "passing"} for text in texts]}
+    )
+    abouts = world_facts._Abouts.model_validate(
+        {"facts": [{"fact": text, "about": "world"} for text in texts]}
+    )
+    with patch("app.gateways.litellm_gateway.complete_structured", AsyncMock(return_value=kinds)):
+        read = await lasting_facts._read(Settings(), texts)
+    assert read is not None and [kind.fact for kind in read.facts] == [1, 2]
+    with patch("app.gateways.litellm_gateway.complete_structured", AsyncMock(return_value=abouts)):
+        about = await world_facts._read(Settings(), texts)
+    assert about is not None and [item.fact for item in about.facts] == [1, 2]
