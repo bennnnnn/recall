@@ -19,9 +19,9 @@ from app.gateways import litellm_gateway
 from app.models.routing_lanes import ROUTING
 from app.modules.memory.schemas import ABOUT_USER, ABOUT_WORLD, fact_about
 from app.modules.memory.sentence_reads import (
-    by_number,
     every_read,
     numbered_messages,
+    numbered_schema,
     read_twice,
 )
 
@@ -29,8 +29,8 @@ _WORLD = "world"
 
 
 class _About(BaseModel):
-    # Its line's number; a model's copy of the line's text is numbered by ``by_number``.
-    fact: int | str
+    # Its line's number; a model's copy of the line's text is numbered (``numbered_schema``).
+    fact: int
     # "user" or "world"; anything else is None, which keeps the fact.
     about: str | None = None
 
@@ -64,15 +64,14 @@ def in_every_read(count: int, reads: Sequence[_Abouts | None]) -> list[bool]:
 
 
 async def _read(settings: Settings, texts: Sequence[str]) -> _Abouts | None:
-    read = await litellm_gateway.complete_structured(
+    return await litellm_gateway.complete_structured(
         settings=settings,
         model_alias=ROUTING.background,
         messages=numbered_messages(_RULES, texts),
-        schema=_Abouts,
+        schema=numbered_schema(_Abouts, texts),
         max_tokens=1024,
         fallback_on_invalid=True,
     )
-    return by_number(read, texts)
 
 
 async def about_the_world(settings: Settings, texts: Sequence[str]) -> list[bool]:

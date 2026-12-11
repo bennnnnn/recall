@@ -12,7 +12,7 @@ import asyncio
 import re
 from collections.abc import Awaitable, Callable, Sequence
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from app.services.prompt_safety import wrap_untrusted
 
@@ -58,38 +58,45 @@ async def read_twice[S: BaseModel, T](
 
 
 def _line_key(text: str) -> str:
-    return " ".join(text.casefold().split()).rstrip(".")
+    return " ".join(text.casefold().split()).strip("\"'").rstrip(".")
 
 
-def by_number[S: BaseModel](read: S | None, texts: Sequence[str]) -> S | None:
-    """``read`` with each fact its model named by its text, not its number, given that line's
-    number: the memory model wrote ``"fact": "User lives in Nairobi"`` for ``"fact": 1``, and
-    31 of the reads in two runs of the extraction eval failed whole and fell back (Qwen4,
-    2026-12-11). A line copied with its number ("1. User …") is that number. A fact naming
-    no line makes the read none, as a failed read is: dropped alone, one fact would go
-    unlabelled by this read while the others hold (review of #3013)."""
-    if read is None:
-        return None
+def numbered_schema[S: BaseModel](schema: type[S], texts: Sequence[str]) -> type[S]:
+    """``schema`` reading a fact named by its text as that line's number: the memory model
+    wrote ``"fact": "User lives in Nairobi"`` for ``"fact": 1``, and 31 of the reads in two
+    runs of the extraction eval failed whole and fell back (Qwen4, 2026-12-11). The line's
+    words come first, then a number written before them ("1. User …") within the batch. A
+    name matching no line stays text and fails ``fact: int``, so the backup model reads the
+    batch, as it did before (review of #3013)."""
     lines = {_line_key(text): index for index, text in enumerate(texts, start=1)}
-    numbered = []
-    for item in getattr(read, "facts", []):
-        ref = item.fact
-        if isinstance(ref, str):
-            number = _named_line(ref, lines)
-            if number is None:
-                return None
-            item = item.model_copy(update={"fact": number})
-        numbered.append(item)
-    return read.model_copy(update={"facts": numbered})
+
+    def number(item: object) -> object:
+        if not isinstance(item, dict) or not isinstance(item.get("fact"), str):
+            return item
+        named = _named_line(item["fact"], lines, len(texts))
+        return item if named is None else {**item, "fact": named}
+
+    class Numbered(schema):  # type: ignore[valid-type,misc]
+        @model_validator(mode="before")
+        @classmethod
+        def _numbered(cls, raw: object) -> object:
+            if isinstance(raw, dict) and isinstance(raw.get("facts"), list):
+                return {**raw, "facts": [number(item) for item in raw["facts"]]}
+            return raw
+
+    Numbered.__name__ = schema.__name__
+    return Numbered
 
 
 _NUMBERED_LINE = re.compile(r"^\s*(\d+)[.)]?(?:\s|$)")
 
 
-def _named_line(ref: str, lines: dict[str, int]) -> int | None:
-    """The line a fact given as text names: its number, written alone or before the line's
-    words, or the line's own words."""
+def _named_line(ref: str, lines: dict[str, int], count: int) -> int | None:
+    """The line a fact given as text names: the line's own words, else its number written
+    alone or before them, when the batch has that line."""
+    if (exact := lines.get(_line_key(ref))) is not None:
+        return exact
     numbered = _NUMBERED_LINE.match(ref)
-    if numbered is not None:
+    if numbered is not None and 1 <= int(numbered.group(1)) <= count:
         return int(numbered.group(1))
-    return lines.get(_line_key(ref))
+    return None

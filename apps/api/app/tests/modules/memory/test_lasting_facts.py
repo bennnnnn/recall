@@ -267,45 +267,62 @@ async def test_the_strict_recheck_reads_sentences_before_slots() -> None:
 
 def test_a_fact_named_by_its_text_is_read_by_its_number() -> None:
     """Qwen4 wrote the line's text where its number goes (extraction eval, 2026-12-11): the
-    read held, where it failed whole and fell back."""
-    from app.modules.memory.lasting_facts import _Kinds, in_every_read
-    from app.modules.memory.sentence_reads import by_number
+    read holds, where it failed whole and fell back."""
+    from pydantic import ValidationError
 
-    texts = ["User lives in Nairobi", "User is sleepy"]
+    from app.modules.memory.lasting_facts import _Kinds, in_every_read
+    from app.modules.memory.sentence_reads import numbered_schema
+
+    texts = ["User lives in Nairobi", "User is sleepy", "3 cats live with the user"]
+    schema = numbered_schema(_Kinds, texts)
     raw = {
         "facts": [
-            {"fact": "User lives in Nairobi", "lasting": "lasting"},
+            {"fact": '"User lives in Nairobi"', "lasting": "lasting"},
             {"fact": "2. User is sleepy", "lasting": "passing"},
+            {"fact": "3 cats live with the user", "lasting": "lasting"},
         ]
     }
-    read = by_number(_Kinds.model_validate(raw), texts)
-    assert read is not None and [kind.fact for kind in read.facts] == [1, 2]
-    kinds = in_every_read(2, [read, read])
-    assert [kind.passing for kind in kinds] == [False, True]
-    # A fact naming no line fails the read, as an invalid one did (review of #3013).
-    stray = {"facts": [{"fact": "User owns a boat", "lasting": "passing"}]}
-    assert by_number(_Kinds.model_validate(stray), texts) is None
+    read = schema.model_validate(raw)
+    assert [kind.fact for kind in read.facts] == [1, 2, 3]
+    kinds = in_every_read(3, [read, read])
+    assert [kind.passing for kind in kinds] == [False, True, False]
+    # A name matching no line fails the read as before, so the backup model reads the batch
+    # (review of #3013). A bare number is the schema's own int, as it always was: one past
+    # the batch labels no line.
+    with pytest.raises(ValidationError):
+        schema.model_validate({"facts": [{"fact": "User lives in Nairobi, Kenya"}]})
 
 
 @pytest.mark.asyncio
-async def test_the_reads_number_facts_named_by_text() -> None:
-    """Review of #3013: each read numbers its reply's facts, so a reply naming them by
-    text still labels them."""
+async def test_each_read_numbers_facts_named_by_text() -> None:
+    """Review of #3013: the lasting-facts, world-facts and refile reads each pass a schema
+    that numbers a reply's facts named by text."""
     from unittest.mock import AsyncMock, patch
+    from uuid import uuid4
 
     from app.core.config import Settings
-    from app.modules.memory import lasting_facts, world_facts
+    from app.modules.memory import lasting_facts, refile, world_facts
 
     texts = ["User is sleepy", "Paris is expensive"]
-    kinds = lasting_facts._Kinds.model_validate(
-        {"facts": [{"fact": text, "lasting": "passing"} for text in texts]}
-    )
-    abouts = world_facts._Abouts.model_validate(
-        {"facts": [{"fact": text, "about": "world"} for text in texts]}
-    )
-    with patch("app.gateways.litellm_gateway.complete_structured", AsyncMock(return_value=kinds)):
+
+    def reply(**fields: object) -> AsyncMock:
+        def validate(**kwargs: object) -> object:
+            schema = kwargs["schema"]
+            facts = [{"fact": text, **fields} for text in texts]
+            return schema.model_validate({"facts": facts})  # type: ignore[attr-defined]
+
+        return AsyncMock(side_effect=validate)
+
+    with patch("app.gateways.litellm_gateway.complete_structured", reply(lasting="passing")):
         read = await lasting_facts._read(Settings(), texts)
     assert read is not None and [kind.fact for kind in read.facts] == [1, 2]
-    with patch("app.gateways.litellm_gateway.complete_structured", AsyncMock(return_value=abouts)):
+    with patch("app.gateways.litellm_gateway.complete_structured", reply(about="world")):
         about = await world_facts._read(Settings(), texts)
     assert about is not None and [item.fact for item in about.facts] == [1, 2]
+    facts = [refile.AreaFact(id=uuid4(), text=text, area="area:x") for text in texts]
+    with (
+        patch.object(refile, "area_facts", AsyncMock(return_value=facts)),
+        patch("app.gateways.litellm_gateway.complete_structured", reply(topic="notes")),
+    ):
+        chosen = await refile.refilings(Settings(), uuid4())
+    assert [choice.topic for choice in chosen] == ["notes", "notes"]
