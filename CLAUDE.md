@@ -294,7 +294,7 @@ already worked out is one line, and a young child's homework plain steps with th
 bold (`prompt_constants/worked.py`); a maths, physics or chemistry
 working keeps its worked layout: no answer above the working, the answer once, at the end, in
 its card (a lead stating a card's value goes, `modules/chat/worked/worked_lead.py`); a worked maths,
-physics or chemistry answer ending on its card then gets one line offering a similar problem (not after a no, nor while one of the last three replies set a practice card, unless the read says the message is a new problem, or ended on the offer), and a yes to it, or "give me a similar
+physics or chemistry answer ending on its card then gets one line offering a similar problem (not after a no, nor while one of the last three replies set a practice card or ended on an offer not taken, unless, for a card or a taken offer, the read says the message is a new problem), and a yes to it, or "give me a similar
 one", gets one practice card with no working (the read's `practice`, `modules/chat/practice_offer.py`),
 shown as a plain question: a line the model writes, then the question in bold and any options on
 lettered lines, no Check answer (owner, 2026-12-04; `modules/chat/practice_question.py`).

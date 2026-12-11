@@ -445,9 +445,11 @@ async def test_a_taken_offer_keeps_no_new_problem_from_its_own() -> None:
     card = '```quiz\n{"label": "Exercise 1", "question": "F?", "options": ["1 N", "2 N"], "answer": 1, "plain": true}\n```'
     offered = with_practice_offer(_ANSWER, "en")
     loop = asyncio.get_running_loop()
+    lesson = card.replace(', "plain": true', "")
     for window, expected in (
         ([offered, card, card], True),  # oldest first: the offer was taken
         ([card, card, offered], False),  # the offer is the last reply, untaken
+        ([offered, lesson], False),  # a lesson's card after it: declined, not taken
     ):
         read: asyncio.Future[TurnDecision] = loop.create_future()
         read.set_result(_read("none", "physics"))

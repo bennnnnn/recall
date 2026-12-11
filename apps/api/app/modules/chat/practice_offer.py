@@ -1,8 +1,9 @@
 """A worked school answer ends on one offer: a similar problem to try. A yes takes it.
 
 Not after a no (the read's "decline") or while the chat is practising or was just offered it
-(a card, or the offer, in one of its last three replies; a card no longer, once the read says
-a message stands alone, a new problem): the offer again was a nag (leo#2,
+(a card, or the offer, in one of its last three replies; a card, or an offer taken (a plain
+card set after it), no longer, once the read says a message stands alone, a new problem): the
+offer again was a nag (leo#2,
 #13; 2026-12-03; jordan#27, #129, #150, 2026-12-06).
 
 Physics QA round 2 (2026-12-02): a kinetic energy question answered by its solver, Given to
@@ -126,8 +127,8 @@ def server_answered(state: FinalizeState) -> bool:
     if ctx.verified_subject is not None and ctx.instant_reply:
         return True
     # A yes to practice gets a card, no offer; a problem of the message's own read as one
-    # (p-a#32, m-b#78, 2026-12-03) is answered, and offered once no offer is among the last
-    # three replies and no card is either, or the message stands alone (``practising``).
+    # (p-a#32, m-b#78, 2026-12-03) is answered, and offered once no untaken offer is among the
+    # last three replies and no card is either, or the message stands alone (``practising``).
     if read is None or (read.follow == "practice" and not poses_its_own_problem(ctx)):
         return False
     return read.subject in READ_SUBJECTS and read.work is not False
@@ -160,13 +161,14 @@ def practising(ctx: Any) -> bool:
         if getattr(message, "role", None) == "assistant"
         and isinstance(content := getattr(message, "content", None), str)
     ][:_PRACTISED_REPLIES]
-    # Newest first: an offer is taken when a reply after it (nearer the start) set a card.
-    carded = [bool(practice_cards(reply)) for reply in replies]
+    # Newest first: an offer is taken when a reply after it (nearer the start) set the plain
+    # card a yes to it gets; a lesson's card marks nothing taken (review of #3003).
+    taken_by = [sets_practice_card(reply) for reply in replies]
     if any(
-        ends_on_practice_offer(reply) and not any(carded[:at]) for at, reply in enumerate(replies)
+        ends_on_practice_offer(reply) and not any(taken_by[:at]) for at, reply in enumerate(replies)
     ):
         return True
-    return any(carded) and not stands_alone(ctx)
+    return any(practice_cards(reply) for reply in replies) and not stands_alone(ctx)
 
 
 def offer_practice(state: FinalizeState) -> str:
