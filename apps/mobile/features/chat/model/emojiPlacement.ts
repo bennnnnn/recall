@@ -268,7 +268,7 @@ export function placeLiveEmoji(
 ): string | undefined {
   if (!content) return content;
   const use = noEmoji ? "off" : placementUse(content, level, EMOJI.test(priorUserText ?? ""));
-  if (use === null) return content;
-  const placed = placeGrowingDraft(content, use);
-  return READABLE.test(placed) ? placed : content;
+  // The draft keeps its placed text even when no letter has come yet: "🌊" first, then
+  // "Water…", never flashes the 🌊. The saved reply brings back an emoji-only run.
+  return use === null ? content : placeGrowingDraft(content, use);
 }

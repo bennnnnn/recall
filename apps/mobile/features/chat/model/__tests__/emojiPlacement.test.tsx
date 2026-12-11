@@ -58,10 +58,20 @@ describe("placeLiveEmoji", () => {
       for (const step of [1, 3, 17]) {
         for (let end = 1; end < text.length + step; end += step) {
           const draft = text.slice(0, Math.min(end, text.length));
-          expect(placeLiveEmoji(draft, level, prior)).toBe(placeEmoji(draft, level, prior.includes("👋")));
+          const live = placeLiveEmoji(draft, level, prior) ?? "";
+          // A draft with no letter yet streams placed (empty), where the saved reply keeps its
+          // emoji-only run.
+          if (/[\p{L}\p{N}]/u.test(live)) {
+            expect(live).toBe(placeEmoji(draft, level, prior.includes("👋")));
+          }
         }
       }
     }
+  });
+
+  it("never flashes a reply's opening emoji before its words arrive", () => {
+    expect(placeLiveEmoji("🌊", "some", "hi")).toBe("");
+    expect(placeLiveEmoji("🌊 Water keeps you going", "some", "hi")).toBe("Water keeps you going");
   });
 
   it("places only a growing draft's new lines on each flush", () => {
