@@ -84,7 +84,7 @@ def taken_offer(
 # people type it, and "another one", "next one", "one more".
 _YES = re.compile(
     r"^(?:ye+s+|ya+[ps]+|yep+|yup+|yeah*|ya|sure|(?:another|next)(?: one)?|one more)"
-    r"(?:\s+please)?[!.… ]*$",
+    r"(?:\s+please)?[!?.… ]*$",
     re.IGNORECASE,
 )
 
