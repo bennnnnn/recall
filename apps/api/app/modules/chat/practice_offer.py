@@ -29,6 +29,8 @@ from app.modules.chat.practice_offer_line import (
     ends_on_practice_offer,
     practice_offer,
 )
+from app.modules.chat.practice_question import sets_practice_card
+from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.services.text.md_fence_scan import without_fences
 
 if TYPE_CHECKING:
@@ -45,7 +47,9 @@ def with_practice_offer(text: str, language: str) -> str:
 
 def taken_offer(decision: TurnDecision | None, recent: Sequence[Any] | None) -> TurnDecision | None:
     """The read as the turn takes it: an acceptance of the server's practice offer (the
-    last reply's own last line) is a request for practice, and practice outside maths,
+    last reply's own last line), or of the practice problem the last reply set (a yes after
+    one is "another one": QA chat, 2026-12-10, the second of three yeses read as accept lost
+    its plain mark and showed the lesson's card), is a request for practice, and practice outside maths,
     physics and chemistry is a change ("write another one" after an email), so every check
     of the read sees one follow (review of #2715)."""
     if decision is None:
@@ -62,9 +66,25 @@ def taken_offer(decision: TurnDecision | None, recent: Sequence[Any] | None) -> 
         ),
         None,
     )
-    if not isinstance(last, str) or not ends_on_practice_offer(last):
+    if not isinstance(last, str) or not _takes_a_yes_as_practice(last):
         return decision
     return decision.model_copy(update={"follow": "practice"})
+
+
+def _takes_a_yes_as_practice(last: str) -> bool:
+    """The last reply ended on the offer, set a practice card, or ended on its answer card with
+    no question of its own after it: an answer whose offer was held back (``practising``).
+    "solve 2x^2 - 8x + 6 = 0" after three physics cards ended on its card, and the "yes" to
+    it, read as accept, got a fourth physics card (QA chat, 2026-12-10)."""
+    from app.modules.chat.worked.card_walk import answer_cards
+
+    if ends_on_practice_offer(last) or sets_practice_card(last):
+        return True
+    cards = list(answer_cards(last))
+    if not cards or f"```{QUIZ_LANG}" in last:
+        return False
+    after = without_fences(last[cards[-1].fence.end :]).strip()
+    return not after.rstrip("*_ ").endswith("?")
 
 
 def practises(decision: TurnDecision | None) -> bool:

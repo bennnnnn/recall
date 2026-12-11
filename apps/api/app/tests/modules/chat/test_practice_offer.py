@@ -73,6 +73,30 @@ def test_yes_to_the_offer_is_practice() -> None:
     assert taken is not None and taken.follow == "practice"
 
 
+@pytest.mark.parametrize("subject", ["physics", "maths", "chemistry"])
+def test_yes_after_a_practice_card_is_another_one(subject: str) -> None:
+    """QA chat, 2026-12-10: three yeses after a physics answer; the second, read as accept,
+    lost the card's plain mark. A yes after a practice card asks for another, in every
+    subject; after a lesson's card (no plain mark) it stays accept."""
+    card = '```quiz\n{"question": "F?", "options": ["1 N", "2 N"], "answer": 1, "plain": true}\n```'
+    taken = taken_offer(_read("accept", subject), [_row("assistant", f"Try this.\n\n{card}")])
+    assert taken is not None and taken.follow == "practice"
+    lesson = card.replace(', "plain": true', "")
+    taken = taken_offer(_read("accept", subject), [_row("assistant", f"Quiz:\n\n{lesson}")])
+    assert taken is not None and taken.follow == "accept"
+
+
+def test_yes_after_an_answer_whose_offer_was_held_back_is_practice() -> None:
+    """QA chat, 2026-12-10: a maths answer after three physics cards ended on its card with no
+    offer, and its yes got a fourth physics card. A yes after an answer card is practice on
+    it; one after a question of the reply's own stays accept."""
+    taken = taken_offer(_read("accept", "maths"), [_row("assistant", _ANSWER)])
+    assert taken is not None and taken.follow == "practice"
+    asked = f"{_ANSWER}\n\nDoes that make sense?"
+    taken = taken_offer(_read("accept", "maths"), [_row("assistant", asked)])
+    assert taken is not None and taken.follow == "accept"
+
+
 def test_yes_to_another_offer_stays_accept() -> None:
     recent = [_row("assistant", f"{_ANSWER}\n\nWant me to draw the graph?")]
     taken = taken_offer(_read("accept"), recent)
