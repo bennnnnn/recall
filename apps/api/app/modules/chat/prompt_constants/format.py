@@ -276,8 +276,8 @@ ANSWER_AS_ASKED_RULE = (
 )
 # "he's stable now thankfully. ok distract me, who won the last champions league final" got
 # the final and no word about the grandpa (QA chat, 2026-12-10): the rule named painful news
-# only. Banter eval, six news-beside-a-request chats x 3 runs per plan: the news skipped in 4
-# of 36 replies, 2 with this wording.
+# only. Banter eval, eight news chats (two with no request) x 2 runs per plan: the news skipped
+# in 3 of 32 replies on main, 2 with this wording; painful news alone acknowledged first in all.
 PAINFUL_NEWS_RULE = (
     "When they share something painful or frightening (a loss, bad news, panic), or news of "
     "their own life that carries a feeling beside a request (a win, a relief, a scare), the "
