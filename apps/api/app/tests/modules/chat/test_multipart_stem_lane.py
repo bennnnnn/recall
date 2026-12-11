@@ -128,7 +128,7 @@ async def test_everyday_stays_everyday_without_a_solve_among_several(
     content: str, read: TurnDecision
 ) -> None:
     ctx = await _decided(content, read)
-    assert (ctx.model, ctx.thinking) == ("free-chat", "off")
+    assert (ctx.model, ctx.thinking) == (ROUTING.everyday, "off")
 
 
 async def test_money_keeps_the_rules_lane() -> None:

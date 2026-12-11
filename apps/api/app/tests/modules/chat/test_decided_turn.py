@@ -59,6 +59,9 @@ _LESSON = (
     "equal parts.\n\nWhich is bigger, 1/2 or 1/3?"
 )
 _SETTINGS = isolated_settings()
+# Pro's stronger everyday model switched on: off on every plan since 2026-12-10 (owner), the
+# mechanism kept behind its setting.
+_STRONG = isolated_settings(strong_everyday_model_pro=True)
 
 
 @pytest.fixture(autouse=True)
@@ -234,7 +237,7 @@ async def test_a_recovering_model_is_tried_again_by_the_read_s_lane(
     ctx = _turn("She is my gf", _read("everyday", False), cooling_models=cooling)
     ctx.probe_models = frozenset({"free-chat"})
     ctx.fallback_models = ["qwen-3.7-flash", "smart-chat"]
-    await decide_from_the_read(ctx, _SETTINGS)
+    await decide_from_the_read(ctx, _STRONG)
     assert ctx.model == model
 
 
@@ -360,7 +363,7 @@ async def test_an_easy_question_answers_at_once() -> None:
     """E21, a packing list: the check-up thought 4.5 s on it."""
     ctx = _turn("What should I pack for Iceland?", _read("everyday", False), thinking="hard")
     await decide_from_the_read(ctx, _SETTINGS)
-    assert (ctx.model, ctx.thinking) == ("free-chat", "off")
+    assert (ctx.model, ctx.thinking) == (ROUTING.everyday, "off")
 
 
 @pytest.mark.asyncio
@@ -495,7 +498,8 @@ async def test_a_hard_stem_problem_still_thinks() -> None:
 async def test_a_low_everyday_question_thinks_on_the_everyday_model() -> None:
     ctx = _turn("How do I fix git push rejected non-fast-forward?", _read("code", True))
     await decide_from_the_read(ctx, _SETTINGS)
-    assert (ctx.model, ctx.thinking) == ("free-chat", "hard")
+    # Pro's everyday model is HY4 Flash (owner, 2026-12-10), which sends no reasoning.
+    assert (ctx.model, ctx.thinking) == (ROUTING.everyday, "hard")
 
 
 @pytest.mark.parametrize(

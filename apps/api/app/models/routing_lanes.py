@@ -29,6 +29,10 @@ class RoutingLanes:
     # and wrote a web_search fence as text instead of searching. Claude Haiku 5.5
     # answers everyday turns carefully at a few times Qwen's price per token.
     everyday_strong: str
+    # The everyday lane's first backup when its model fails, from another company: Claude
+    # Haiku 5.5 behind HY4 Flash (owner, 2026-12-10). Ordered by tier and price alone, HY4's
+    # first backup was Qwen3.7 Flash, which an upstream rate limit refuses at busy hours.
+    everyday_backup: str
     hard: str
     # Maths, physics and chemistry no solver verified, written as a ```worked block. GLM 5.2
     # held the block on the harness's prompt but answered the owner's "How many solutions
@@ -130,6 +134,7 @@ class RoutingLanes:
 ROUTING = RoutingLanes(
     everyday="hy4-flash",
     everyday_strong="free-chat",
+    everyday_backup="free-chat",
     hard="smart-chat",
     math="smart-chat",
     math_free="qwen-3.7-flash",

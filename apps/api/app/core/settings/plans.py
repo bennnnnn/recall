@@ -75,9 +75,14 @@ class PlanAllowanceSettings(BaseModel):
     library_storage_bytes_pro: int = 4 * 1024**3
 
     # Auto's everyday turns on the stronger model (``ROUTING.everyday_strong``), not
-    # the cheap one (``ROUTING.everyday``). Hard and maths turns route as before.
+    # the cheap one (``ROUTING.everyday``). Hard and maths turns route as before. Off on
+    # every plan since 2026-12-10 (owner): on the banter eval, ~335 casual turns judged as
+    # a friend's texts, Pro passed 55.3% on HY4 Flash against 31-37% on Claude Haiku 5.5,
+    # which re-greeted, ended on offers of help and asked what was meant when the chat made
+    # it clear, whatever the prompt said. Haiku answers when HY4 fails
+    # (``ROUTING.everyday_backup``).
     strong_everyday_model: bool = False
-    strong_everyday_model_pro: bool = True
+    strong_everyday_model_pro: bool = False
 
     # Chat messages per UTC day: what each plan offers and the meter shows. A turn's
     # prompt (rules, memory, history) cost about 10k tokens, so a token allowance gave

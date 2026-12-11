@@ -298,6 +298,10 @@ def chat_fallback_models(
         )
 
     candidates.sort(key=_fallback_sort_key)
+    # The everyday lane's own backup goes first (``ROUTING.everyday_backup``).
+    if primary == ROUTING.everyday and ROUTING.everyday_backup in candidates:
+        candidates.remove(ROUTING.everyday_backup)
+        candidates.insert(0, ROUTING.everyday_backup)
     if needs_vision:
         backup = model_catalog.get(model_catalog.vision_backup_alias())
         used = {model_catalog.get(model_id).model for model_id in candidates}
