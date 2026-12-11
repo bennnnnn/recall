@@ -14,7 +14,7 @@ the rules' (``model_routing.decided``):
   number ("Translate the algebraic expression 7x in different word phrases");
 - a message the read calls one procedure done in order, whose words left its layout open,
   gets the ```steps card's layout beside it (``steps_turn``); tips and ways keep the scan
-  layout's numbered list;
+  layout's bullets;
 - a message the read calls an answer to the last reply, or a change to what the
   conversation is about, gets a note beside it saying so (``FOLLOW_NOTES``), whatever its
   subject: "the language" after "Python the language, or the snake?" was asked back on

@@ -134,8 +134,8 @@ NAME_LINK_RULE = (
 SCAN_LAYOUT = (
     "An answer that informs or explains (what something is, its kinds or parts, how it "
     "works, how to do it, tips, reasons, picks, a comparison, a history) is laid out to scan: "
-    '(1) one or two sentences giving the answer, its key phrase **bold** ("For most people, '
-    '**mornings suit hard subjects**"); '
+    '(1) one or two sentences giving the answer, its key phrase **bold** ("Most adults need '
+    '**7 to 9 hours of sleep**"); '
     '(2) a `##` title naming what follows ("## Types of Science"), never "Overview" or '
     '"Introduction"; '
     "(3) the main items as a list, each opening with its **bold name**, a dash and one or two "

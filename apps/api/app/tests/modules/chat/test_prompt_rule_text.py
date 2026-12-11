@@ -263,8 +263,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then main items are numbered only when order matters, bullets otherwise, and the answer's key
 # phrase is bold (SCAN_LAYOUT, _FORMAT_LAYOUT, ORDINARY_FORMAT_GUIDE; owner, 2026-12-11).
 _RULES = 277
-_RULE_GRAMS = 22364
-_RULE_GRAMS_SHA = "90fc85fb1e738a21"
+_RULE_GRAMS = 22366
+_RULE_GRAMS_SHA = "069ffac6c51408d9"
 
 
 def _rules() -> list[str]:
