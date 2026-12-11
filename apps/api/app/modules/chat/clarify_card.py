@@ -385,16 +385,20 @@ _WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)?")
 
 
 def _restates(line: str, questions: list[set[str]]) -> bool:
-    """A question line saying one of the card's questions in other words: most of its words
-    are that question's ("**Vibe:** What kind of trip do you think she'd enjoy most?" over
-    "What kind of trip would she enjoy most?", QA chat, 2026-12-11)."""
+    """A question line saying one of the card's questions in other words: it holds most of that
+    question's words and few more ("**Vibe:** What kind of trip do you think she'd enjoy
+    most?" over "What kind of trip would she enjoy most?", QA chat, 2026-12-11). A question of
+    its own ("Would she enjoy a cruise?") shares too few, and a paragraph ending on the card's
+    question says more (review of #3011)."""
     text = line.strip()
     if not text.endswith("?"):
         return False
     body = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s*", "", text)
     words = set(_WORD.findall(_ITEM_LABEL.sub("", body).casefold()))
     return bool(words) and any(
-        len(words & asked) >= 0.6 * min(len(words), len(asked)) for asked in questions if asked
+        len(words & asked) >= 0.6 * len(asked) and len(words) <= len(asked) + 6
+        for asked in questions
+        if asked
     )
 
 
