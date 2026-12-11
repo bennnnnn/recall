@@ -29,6 +29,10 @@ class RoutingLanes:
     # and wrote a web_search fence as text instead of searching. Claude Haiku 5.5
     # answers everyday turns carefully at a few times Qwen's price per token.
     everyday_strong: str
+    # The everyday lane's first backup when its model fails, from another company: Claude
+    # Haiku 5.5 behind HY4 Flash (owner, 2026-12-10). Ordered by tier and price alone, HY4's
+    # first backup was Qwen3.7 Flash, which an upstream rate limit refuses at busy hours.
+    everyday_backup: str
     hard: str
     # Maths, physics and chemistry no solver verified, written as a ```worked block. GLM 5.2
     # held the block on the harness's prompt but answered the owner's "How many solutions
@@ -117,9 +121,9 @@ class RoutingLanes:
     # A subject not here (money: its calculator card holds the numbers) keeps the word
     # rules' lane. Only a hard question goes to the strong lane on a plan that has it (the
     # owner's call, 2026-11-10): a low one, code too, stays on the everyday lane (a git how-to
-    # read as low code waited 7.8 s on DeepSeek), which thinks only where its model can: Pro's
-    # does, HY4 Flash on Free sends no reasoning. STEM nothing verified goes to
-    # the maths lane, hard or not (the owner's call, 2026-11-11).
+    # read as low code waited 7.8 s on DeepSeek), which thinks only where its model can: HY4
+    # Flash, the everyday model on every plan since 2026-12-10, sends no reasoning. STEM nothing
+    # verified goes to the maths lane, hard or not (the owner's call, 2026-11-11).
     decided: Mapping[str, tuple[str, str, str]]
     # Listen, in order: a text goes to the first model that speaks its language
     # (``ChatModel.speaks_languages``) and, when that one fails, to the next that does. The
@@ -130,6 +134,7 @@ class RoutingLanes:
 ROUTING = RoutingLanes(
     everyday="hy4-flash",
     everyday_strong="free-chat",
+    everyday_backup="free-chat",
     hard="smart-chat",
     math="smart-chat",
     math_free="qwen-3.7-flash",

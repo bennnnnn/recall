@@ -287,9 +287,11 @@ def test_chat_fallback_models_prefer_nearby_tier_not_cheapest():
     assert "smart-chat" not in fallbacks
     assert fallbacks[0] == "free-chat"
     assert thinks_on_escalate(fallbacks[0])
-    # Behind the everyday lane the order is unchanged: Qwen3.7 Flash first, as before.
-    free = plan_service.chat_fallback_models(_plan("free"), settings, "hy4-flash")
-    assert free[0] == "qwen-3.7-flash"
+    # Behind the everyday lane its own backup comes first, Claude Haiku 5.5 (owner,
+    # 2026-12-10), on every plan.
+    for plan in ("free", "pro"):
+        backups = plan_service.chat_fallback_models(_plan(plan), settings, ROUTING.everyday)
+        assert backups[0] == ROUTING.everyday_backup
 
 
 def _plan(plan: str, enabled_models: list[str] | None = None) -> Any:
@@ -297,14 +299,17 @@ def _plan(plan: str, enabled_models: list[str] | None = None) -> Any:
 
 
 _EVERYDAY = "hi, how is your day?"
+# The stronger everyday model's switch on for Pro: off on every plan since 2026-12-10 (owner),
+# the mechanism kept behind its setting.
+_STRONG = Settings(mock_llm_enabled=True, openrouter_api_key="", strong_everyday_model_pro=True)
 
 
 @pytest.mark.parametrize(
     ("plan", "everyday"),
     [
         ("free", model_catalog.auto_fast_alias()),
-        # Pro's everyday turns get the stronger model (live 60-turn chat, 2026-10-25).
-        ("pro", ROUTING.everyday_strong),
+        # Pro's everyday turns run on HY4 Flash too (owner, 2026-12-10: banter eval).
+        ("pro", model_catalog.auto_fast_alias()),
     ],
 )
 def test_auto_everyday_lane_follows_the_plan(plan: str, everyday: str) -> None:
@@ -312,20 +317,35 @@ def test_auto_everyday_lane_follows_the_plan(plan: str, everyday: str) -> None:
     assert model_choice.resolve_user_model(_plan(plan), _EVERYDAY, settings) == everyday
 
 
+def test_the_stronger_everyday_switch_still_routes_pro_to_it() -> None:
+    assert model_choice.resolve_user_model(_plan("pro"), _EVERYDAY, _STRONG) == (
+        ROUTING.everyday_strong
+    )
+
+
 def test_pro_everyday_lane_holds_for_a_pool_saved_before_the_lane_changed() -> None:
     """Review, 2026-11-20: a Pro user who saved Settings → Models before HY4 Flash existed has
     no hy4-flash in the pool; their everyday turn picked Qwen3.7 Flash and, no longer the
     everyday alias, skipped Pro's stronger model. A lightweight "hi" did the same."""
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
+    settings = _STRONG
     saved = ["qwen-3.7-flash", "free-chat", "smart-chat"]
     user = _plan("pro", ["auto", *saved])
     for content in (_EVERYDAY, "hi"):
         assert model_choice.resolve_user_model(user, content, settings) == ROUTING.everyday_strong
 
 
+def test_a_list_saved_before_hy4_gets_the_everyday_lanes_backup_not_the_cheapest() -> None:
+    """Review of #2998: with no hy4-flash in a saved list, the everyday lane fell to the cheapest
+    fast model (Qwen3.7 Flash); it goes to the lane's own backup."""
+    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
+    user = _plan("pro", ["auto", "qwen-3.7-flash", "free-chat", "smart-chat"])
+    for content in (_EVERYDAY, "hi"):
+        assert model_choice.resolve_user_model(user, content, settings) == (ROUTING.everyday_backup)
+
+
 def test_pro_try_again_on_an_earlier_everyday_reply_gets_pro_s_everyday_model() -> None:
     """A Qwen3.7 Flash reply from before 2026-11-20 (or a fallback) is an everyday reply."""
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
+    settings = _STRONG
     resolved = model_choice.resolve_regenerate_model(
         _plan("pro"), None, _EVERYDAY, "qwen-3.7-flash", settings
     )
@@ -383,7 +403,7 @@ def test_paid_maths_turns_skip_frees_lane_when_deepseek_is_off() -> None:
 
 
 def test_pro_everyday_falls_back_when_the_strong_model_is_off_or_failing() -> None:
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
+    settings = _STRONG
     strong = ROUTING.everyday_strong
     switched_off = _plan("pro", ["auto", model_catalog.auto_fast_alias(), "smart-chat"])
     assert model_choice.resolve_user_model(switched_off, _EVERYDAY, settings) == (
@@ -396,7 +416,7 @@ def test_pro_everyday_falls_back_when_the_strong_model_is_off_or_failing() -> No
 
 
 def test_pro_everyday_keeps_a_photo_turn() -> None:
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
+    settings = _STRONG
     strong = ROUTING.everyday_strong
     user = _plan("pro")
     assert plan_service.image_turn_model(user, settings, strong, explicit=False) == strong
@@ -414,8 +434,8 @@ def test_pro_everyday_keeps_a_photo_turn() -> None:
 @pytest.mark.parametrize(
     ("plan", "expected"),
     [
-        # Pro's everyday model thinks at the escalate level itself.
-        ("pro", ROUTING.everyday_strong),
+        # Pro's everyday model never thinks either: "try again" moves to its maths lane.
+        ("pro", ROUTING.math),
         # Free's maths lane is the everyday model, which never thinks: its backup does.
         ("free", ROUTING.math_backups[ROUTING.math_free]),
     ],
@@ -455,8 +475,9 @@ def test_a_regenerate_with_no_prior_model_also_thinks(plan: str) -> None:
 def test_a_first_reply_keeps_its_everyday_lane(plan: str) -> None:
     """Only a regenerate moves: the first reply to an everyday line is unchanged."""
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    expected = ROUTING.everyday_strong if plan == "pro" else model_catalog.auto_fast_alias()
-    assert model_choice.resolve_user_model(_plan(plan), _EVERYDAY, settings) == expected
+    assert model_choice.resolve_user_model(_plan(plan), _EVERYDAY, settings) == (
+        model_catalog.auto_fast_alias()
+    )
 
 
 def test_a_regenerate_passes_over_a_failing_thinking_model() -> None:

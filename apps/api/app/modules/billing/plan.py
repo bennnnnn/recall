@@ -298,6 +298,10 @@ def chat_fallback_models(
         )
 
     candidates.sort(key=_fallback_sort_key)
+    # The everyday lane's own backup goes first (``ROUTING.everyday_backup``).
+    if primary == ROUTING.everyday and ROUTING.everyday_backup in candidates:
+        candidates.remove(ROUTING.everyday_backup)
+        candidates.insert(0, ROUTING.everyday_backup)
     if needs_vision:
         backup = model_catalog.get(model_catalog.vision_backup_alias())
         used = {model_catalog.get(model_id).model for model_id in candidates}
@@ -384,9 +388,13 @@ def pick_smart_from_pool(pool: list[str]) -> str:
 
 
 def pick_preferred_tier(preferred: str, pool: list[str]) -> str:
-    """``preferred`` when the pool has it, else the pool's best model of its tier."""
+    """``preferred`` when the pool has it, else the everyday lane's own backup for the everyday
+    lane, else the pool's best model of its tier. A list saved before HY4 Flash existed fell to
+    the cheapest fast model, Qwen3.7 Flash, the backup the lane avoids (review of #2998)."""
     if preferred in pool:
         return preferred
+    if preferred == ROUTING.everyday and ROUTING.everyday_backup in pool:
+        return ROUTING.everyday_backup
     preferred_model = model_catalog.get(preferred)
     if preferred_model.tier in {"smart", "max"}:
         return pick_smart_from_pool(pool)
