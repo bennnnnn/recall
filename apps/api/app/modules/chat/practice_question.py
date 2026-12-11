@@ -38,6 +38,19 @@ PLAIN = "plain"
 _HEADING = re.compile(r"^(?:#{1,6}\s|\*\*[^*\n]+\*\*:?$)")
 
 
+def sets_practice_card(text: str | None) -> bool:
+    """``text`` set a practice problem: a closed quiz card the server marked plain (a lesson's
+    card is never marked, ``practice_question``)."""
+    if not text or f"```{QUIZ_LANG}" not in text:
+        return False
+    for fence in iter_fences(text):
+        if fence.closed and fence.lang == QUIZ_LANG:
+            card, _mended = card_json(text[fence.body_start : fence.body_end])
+            if card is not None and card.get(PLAIN) is True:
+                return True
+    return False
+
+
 def plain_questions(text: str, *, plain: bool = True) -> str:
     """Each quiz card in ``text`` marked to show as a plain question, or, with ``plain``
     False, its mark taken off."""

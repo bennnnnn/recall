@@ -73,6 +73,24 @@ def test_yes_to_the_offer_is_practice() -> None:
     assert taken is not None and taken.follow == "practice"
 
 
+@pytest.mark.parametrize("subject", ["physics", "maths", "chemistry"])
+def test_yes_after_a_practice_card_is_another_one(subject: str) -> None:
+    """QA chat, 2026-12-10: three yeses after a physics answer; the second, read as accept,
+    lost the card's plain mark. A yes after a practice card asks for another, in every
+    subject; after a lesson's card (no plain mark) it stays accept."""
+    card = '```quiz\n{"question": "F?", "options": ["1 N", "2 N"], "answer": 1, "plain": true}\n```'
+    set_card = [_row("assistant", f"Try this.\n\n{card}")]
+    taken = taken_offer(_read("accept", subject), set_card, "yes")
+    assert taken is not None and taken.follow == "practice"
+    # Review of #3001: "ok let me try" read as accept is no yes to another; the card stands.
+    for not_another in ("ok let me try", "ok", "k"):
+        taken = taken_offer(_read("accept", subject), set_card, not_another)
+        assert taken is not None and taken.follow == "accept"
+    lesson = card.replace(', "plain": true', "")
+    taken = taken_offer(_read("accept", subject), [_row("assistant", f"Quiz:\n\n{lesson}")], "yes")
+    assert taken is not None and taken.follow == "accept"
+
+
 def test_yes_to_another_offer_stays_accept() -> None:
     recent = [_row("assistant", f"{_ANSWER}\n\nWant me to draw the graph?")]
     taken = taken_offer(_read("accept"), recent)
@@ -399,6 +417,23 @@ async def test_no_offer_after_a_no_thanks_or_while_practising() -> None:
     practising = _state(_ANSWER, instant=_ANSWER, verified=object())
     practising.ctx.recent_messages = [_row("assistant", card), _row("user", "x=3?")]
     assert offer_practice(practising) == _ANSWER
+
+
+async def test_a_new_problem_after_practice_cards_gets_the_offer() -> None:
+    """QA chat, 2026-12-10: a maths problem after three physics cards ended on its card with
+    no offer, and its yes got a fourth physics card. A message the read calls a new one gets
+    the offer; an answer to the card does not."""
+    import asyncio
+
+    card = '```quiz\n{"label": "Exercise 1", "question": "F?", "options": ["1 N", "2 N"], "answer": 1, "plain": true}\n```'
+    loop = asyncio.get_running_loop()
+    for follow, offered in (("none", True), ("answer", False)):
+        read: asyncio.Future[TurnDecision] = loop.create_future()
+        read.set_result(_read(follow, "maths"))
+        state = _state(_ANSWER, instant=_ANSWER, verified=object(), line="solve 2x^2 - 8x + 6 = 0")
+        state.ctx.recent_messages = [_row("assistant", card)] * 3
+        state.ctx.live_read = read
+        assert offer_practice(state).rstrip().endswith(OFFERS["en"]) is offered
 
 
 def test_the_offer_comes_back_once_the_cards_are_four_replies_back() -> None:
