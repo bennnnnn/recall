@@ -16,6 +16,7 @@ from app.modules.chat.clarify_card import (
     asked_line_card,
     asked_line_prose,
     holds_card,
+    only_asks,
     settle_clarify_cards,
     without_asked_lines,
 )
@@ -192,7 +193,7 @@ def settle_clarify(state: FinalizeState) -> str:
     """The finalize pass: one checked card, or none, and no copy of the history's card line;
     a copied line in place of a card becomes the card it meant (``asked_line_card``)."""
     text = without_asked_lines(state.text)
-    if text != state.text and not holds_card(text):
+    if text != state.text and only_asks(text) and not holds_card(text):
         meant = asked_line_card(state.text)
         # No card can be built (a choice too long to show): the questions stay as words.
         added = meant.fence() if meant is not None else asked_line_prose(state.text)

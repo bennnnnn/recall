@@ -611,6 +611,13 @@ def test_a_copied_line_in_place_of_a_card_is_the_card_it_meant() -> None:
     long = "Asked: Which one? [" + "x" * 120 + " / " + "y" * 120 + "]"
     kept = settle_clarify(_state(f"Hmm.\n\n{long}"))
     assert "Asked:" not in kept and "Which one?" in kept
-    # A turn that may not ask keeps the questions as words, never the notation.
+    # The turn after a card answers: neither the notation nor the questions again.
     after = settle_clarify(_state(f"Here you go.\n\n{line}", after_card=True))
     assert "Asked:" not in after and "```clarify" not in after
+    # A turn that may not ask (play) keeps the questions as words.
+    played = settle_clarify(_state(f"Ha.\n\n{line}", play=True))
+    assert "```clarify" not in played and "What's your budget?" in played
+    # A full answer echoing the line as a recap gets no card asking again.
+    answer = "Here is your plan. " + "Pack light and book early. " * 12
+    recap = settle_clarify(_state(f"{answer}\n\n{line}"))
+    assert "Asked:" not in recap and "```clarify" not in recap

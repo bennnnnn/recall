@@ -412,6 +412,13 @@ def asked_line_prose(text: str) -> str:
     return _questions_only(json.dumps({"questions": _asked_line_questions(text)}))
 
 
+def only_asks(text: str) -> bool:
+    """A reply short enough to be only an ask: a full answer echoing the history's card line
+    as a recap gets no card asking again (review of #3006), as ``settle_clarify_cards`` keeps a
+    long answer's prose."""
+    return len(text.split()) <= _ANSWER_WORDS
+
+
 def holds_card(text: str) -> bool:
     """Whether ``text`` holds a card: a ```clarify fence, or our card's JSON fenced or bare. A
     word "clarify" in the prose is none (review of #3006)."""
