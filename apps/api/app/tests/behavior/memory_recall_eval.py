@@ -15,10 +15,10 @@ loads and its scope) and the context blocks (``prompt_context._load_context_bloc
 scope's selection, the private-fact filter, the slim cap), with the saved facts, their
 vectors and the cache patched in.
 
-The prompt is built without the turn's live read, which on a real turn sends a line asking
-what Raylem knows of the user to every fact, in any language ("¿qué sabes de mí?") and as
-"what car do I have" (2026-12-11: the API read all 27 facts of a store where this script read
-the profile page alone). Its self and ambient numbers are a floor, not the app's.
+- ``--read``: each question's self read is asked of the Decider, as a turn asks it
+  (``decision.self_read``), and a yes reads every fact: "¿qué sabes de mí?" and "what car do
+  I have" do on a real turn. Without it the prompt is the word rules' alone, a floor
+  (2026-12-11: the API read all 27 facts of a store where the script read the profile page).
 
 - Coverage: of the facts a question needs that the store holds, the share in the prompt.
   "what do you know about me" needs every fact.
@@ -186,6 +186,7 @@ async def prompt_memory(
     vectors: dict[str, list[float]],
     *,
     sensitive: bool = False,
+    about_self: bool = False,
 ) -> tuple[str, Any]:
     """The memory block a turn's prompt carries for ``question``, and the turn's mode."""
     import fakeredis
@@ -233,6 +234,11 @@ async def prompt_memory(
         ),
         patch("app.core.background_tasks.create_background_task", side_effect=_closed),
         patch("app.modules.todos.build_todos_system_section", AsyncMock(return_value=None)),
+        # The turn's self read, asked by ``run`` when ``--read``: a yes reads every fact.
+        patch(
+            "app.modules.chat.prompt.prompt_context.asks_about_self",
+            AsyncMock(return_value=about_self),
+        ),
     ):
         blocks = await _load_context_blocks(
             user,  # type: ignore[arg-type]
@@ -285,7 +291,21 @@ def _uses(reply: str, key: str) -> bool:
     return any(re.search(rf"\b{re.escape(word)}", folded) for word in FACTS[key][4])
 
 
-async def run(*, large: bool, reply: bool, show: bool, sensitive: bool = False) -> dict[str, Tally]:
+async def _self_reads(settings: Any) -> dict[str, bool]:
+    """Each question's self read, as the turn asks the Decider (``decision.self_read``)."""
+    from app.modules.chat.decision.memory_odds import decider_odds
+    from app.modules.chat.decision.self_read import SELF_AT, SELF_QUESTION
+
+    questions = list(dict.fromkeys(question for question, _, _ in QUESTIONS))
+    odds = await asyncio.gather(
+        *(decider_odds(settings, question, [], SELF_QUESTION, None) for question in questions)
+    )
+    return {q: o is not None and o >= SELF_AT for q, o in zip(questions, odds, strict=True)}
+
+
+async def run(
+    *, large: bool, reply: bool, show: bool, sensitive: bool = False, read: bool = False
+) -> dict[str, Tally]:
     from app.core.config import Settings
 
     settings = Settings()
@@ -293,6 +313,7 @@ async def run(*, large: bool, reply: bool, show: bool, sensitive: bool = False) 
     vectors = await _vectors(settings, texts + (FILLER if large else []))
     filler = [_row(text, "fact", "notes", "normal") for text in FILLER] if large else []
     tallies: dict[str, Tally] = defaultdict(Tally)
+    reads = await _self_reads(settings) if read else {}
     gate = asyncio.Semaphore(_CONCURRENCY)
     # The patches are global: one prompt is built at a time, the replies overlap.
     building = asyncio.Lock()
@@ -301,7 +322,12 @@ async def run(*, large: bool, reply: bool, show: bool, sensitive: bool = False) 
         rows = [_row(*FACTS[key][:4]) for key in store] + filler
         async with building:
             block, mode = await prompt_memory(
-                settings, question, rows, vectors, sensitive=sensitive
+                settings,
+                question,
+                rows,
+                vectors,
+                sensitive=sensitive,
+                about_self=reads.get(question, False),
             )
         # A private fact (health, love life) is read only with Include sensitive topics on:
         # without it, the question needs only the rest.
@@ -358,9 +384,16 @@ async def main() -> None:
     parser.add_argument(
         "--sensitive", action="store_true", help="an account with Include sensitive topics on"
     )
+    parser.add_argument(
+        "--read", action="store_true", help="ask the turn's self read, as a turn does"
+    )
     args = parser.parse_args()
     tallies = await run(
-        large=args.large, reply=args.reply, show=args.show, sensitive=args.sensitive
+        large=args.large,
+        reply=args.reply,
+        show=args.show,
+        sensitive=args.sensitive,
+        read=args.read,
     )
     report(tallies, reply=args.reply)
 
