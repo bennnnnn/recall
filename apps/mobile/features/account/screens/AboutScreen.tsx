@@ -10,6 +10,7 @@ import {
 import { openSettingsLink } from "@/features/account/model/openSettingsLink";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { appVersion, supportVersionText, versionLabel } from "@/lib/appVersion";
+import { systemConfirmsCopy } from "@/lib/clipboard";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "@/lib/legalUrls";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { useCopyText } from "@/ui/share/useCopyText";
@@ -27,7 +28,7 @@ export default function AboutScreen() {
   // long press here and in every report Help writes.
   const copyVersion = () =>
     void copy(supportVersionText(app, t)).then((copied) => {
-      if (copied) feedback?.success(t("common.copied"));
+      if (copied && !systemConfirmsCopy()) feedback?.success(t("common.copied"));
     });
 
   return (

@@ -17,6 +17,7 @@ import {
 import { readAloudSession } from "@/features/speech/model/readAloudSession";
 import { listenVoiceKey } from "@/features/speech/model/voices";
 import type { Feedback, FeedbackDetail } from "@/lib/api/types";
+import { systemConfirmsCopy } from "@/lib/clipboard";
 import { extractPrimaryCopyText } from "@/lib/copyBlock";
 import { notifySuccess, notifyWarning, tap } from "@/lib/haptics";
 import { speechLocale } from "@/lib/i18n/languages";
@@ -31,7 +32,8 @@ import { useCopyText } from "@/ui/share/useCopyText";
 /** Each action's touch target (the platform minimum). */
 const ACTION_SIZE = Space.minTouch;
 
-/** Copy `text`, show the check and say "Copied"; a refused copy says so. */
+/** Copy `text`, show the check and say "Copied" where the system does not; a refused copy
+ * says so. */
 function useCopyAction(text: string) {
   const { t } = useTranslation();
   const feedback = useActionFeedbackOptional();
@@ -43,7 +45,7 @@ function useCopyAction(text: string) {
     // The copy already played its haptic: the toast adds none.
     copy: () =>
       void copy(text).then((done) => {
-        if (done) feedback?.success(t("common.copied"), { haptic: false });
+        if (done && !systemConfirmsCopy()) feedback?.success(t("common.copied"), { haptic: false });
       }),
   };
 }
