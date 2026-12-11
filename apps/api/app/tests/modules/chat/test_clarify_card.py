@@ -573,3 +573,12 @@ def test_a_copied_history_card_line_never_shows() -> None:
     assert without_asked_lines(plain) == plain
     code = f"```text\n{history_line}\n```"
     assert without_asked_lines(code) == code
+    # Brackets that are not the card's choices stay (review of #3006).
+    for kept in (
+        "Asked: Reverse a linked list [LeetCode 206]",
+        "Asked: what does `nums[0]` return on an empty list?",
+        "Asked: see [Python docs / tutorial](https://docs.python.org)",
+    ):
+        assert without_asked_lines(kept) == kept
+    # Through the finalize pass, with no card in the reply.
+    assert settle_clarify(_state(f"{history_line}\nPick a beach.")) == "Pick a beach."

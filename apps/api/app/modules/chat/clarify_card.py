@@ -343,7 +343,11 @@ def _bare_card_end(lines: list[str], owners: list[Fence | None], start: int) -> 
 # "Asked: Where do you want to go? [Beach / Big city / Mountains]". A trip plan's reply copied
 # it above its own card (QA chat, 2026-12-11): the app's own notation, never a line to show.
 ASKED_PREFIX = "Asked: "
-_ASKED_LINE = re.compile(rf"^{re.escape(ASKED_PREFIX)}[^\n]*\[[^\]\n]*\][^\n]*\n?", re.MULTILINE)
+# The history's notation exactly: choices joined by " / " in brackets that open no link, so
+# "Asked: Reverse a linked list [LeetCode 206]" in an interview-prep reply stays.
+_ASKED_LINE = re.compile(
+    rf"^{re.escape(ASKED_PREFIX)}[^\n]*?\[[^\]\n]* / [^\]\n]*\](?!\()[^\n]*\n?", re.MULTILINE
+)
 
 
 def without_asked_lines(text: str) -> str:
