@@ -553,3 +553,71 @@ def test_a_line_that_only_repeats_the_cards_question_goes(lead: str) -> None:
         allowed=True,
     )
     assert section.startswith("**What will you mostly use it for?**\nMost people")
+
+
+def test_a_copied_history_card_line_never_shows() -> None:
+    """QA chat, 2026-12-11: a trip plan's reply copied the history's card line ("Asked: Where
+    do you want to go? [Beach / Big city]") above its own card. The app's notation is removed
+    from the reply; prose that only says "Asked:" stays, and so does code."""
+    from app.modules.chat.clarify_card import without_asked_lines
+    from app.modules.chat.clarify_turn import card_as_line
+
+    card = '{"questions":[{"id":"q","label":"Where","question":"Where to?","options":["Beach","City"]}]}'
+    history_line = card_as_line(card).strip()
+    reply = f"A good plan depends on a few things.\n\n{history_line}\n\n```clarify\n{card}\n```"
+    assert (
+        without_asked_lines(reply)
+        == f"A good plan depends on a few things.\n\n```clarify\n{card}\n```"
+    )
+    plain = "Asked: why the sky is blue. Light scatters."
+    assert without_asked_lines(plain) == plain
+    code = f"```text\n{history_line}\n```"
+    assert without_asked_lines(code) == code
+    # Brackets that are not the card's choices stay (review of #3006).
+    for kept in (
+        "Asked: Reverse a linked list [LeetCode 206]",
+        "Asked: what does `nums[0]` return on an empty list?",
+        "Asked: see [Python docs / tutorial](https://docs.python.org)",
+    ):
+        assert without_asked_lines(kept) == kept
+    # Through the finalize pass: a copied line in place of a card becomes the card it meant.
+    settled = settle_clarify(_state(f"Pick a beach.\n\n{history_line}"))
+    assert "Asked:" not in settled
+    meant = _card(settled)
+    assert meant is not None and meant["questions"][0]["options"] == ["Beach", "City"]
+
+
+def test_a_copied_line_in_place_of_a_card_is_the_card_it_meant() -> None:
+    """QA chat, 2026-12-11: "i want to get a laptop" got three questions as the history's line,
+    with nothing to tap."""
+    line = (
+        "Asked: What will you use the laptop for? [Schoolwork / Coding or STEM / Gaming]; "
+        "What's your budget? [Under $500 / $500-$900 / $900+]"
+    )
+    settled = settle_clarify(_state(f"A good pick depends on a few things.\n\n{line}"))
+    card = _card(settled)
+    assert card is not None
+    assert [q["question"] for q in card["questions"]] == [
+        "What will you use the laptop for?",
+        "What's your budget?",
+    ]
+    assert card["questions"][1]["options"] == ["Under $500", "$500-$900", "$900+"]
+    assert card["questions"][0]["label"] == "What will you use the laptop for"
+    assert settled.startswith("A good pick depends on a few things.")
+    # The word "clarify" in the prose is no card (review of #3006).
+    worded = settle_clarify(_state(f"Let me clarify what you need first.\n\n{line}"))
+    assert _card(worded) is not None
+    # No card can be built (a choice too long to show): the questions stay as words.
+    long = "Asked: Which one? [" + "x" * 120 + " / " + "y" * 120 + "]"
+    kept = settle_clarify(_state(f"Hmm.\n\n{long}"))
+    assert "Asked:" not in kept and "Which one?" in kept
+    # The turn after a card answers: neither the notation nor the questions again.
+    after = settle_clarify(_state(f"Here you go.\n\n{line}", after_card=True))
+    assert "Asked:" not in after and "```clarify" not in after
+    # A turn that may not ask (play) keeps the questions as words.
+    played = settle_clarify(_state(f"Ha.\n\n{line}", play=True))
+    assert "```clarify" not in played and "What's your budget?" in played
+    # A full answer echoing the line as a recap gets no card asking again.
+    answer = "Here is your plan. " + "Pack light and book early. " * 12
+    recap = settle_clarify(_state(f"{answer}\n\n{line}"))
+    assert "Asked:" not in recap and "```clarify" not in recap
