@@ -121,9 +121,9 @@ class RoutingLanes:
     # A subject not here (money: its calculator card holds the numbers) keeps the word
     # rules' lane. Only a hard question goes to the strong lane on a plan that has it (the
     # owner's call, 2026-11-10): a low one, code too, stays on the everyday lane (a git how-to
-    # read as low code waited 7.8 s on DeepSeek), which thinks only where its model can: Pro's
-    # does, HY4 Flash on Free sends no reasoning. STEM nothing verified goes to
-    # the maths lane, hard or not (the owner's call, 2026-11-11).
+    # read as low code waited 7.8 s on DeepSeek), which thinks only where its model can: HY4
+    # Flash, the everyday model on every plan since 2026-12-10, sends no reasoning. STEM nothing
+    # verified goes to the maths lane, hard or not (the owner's call, 2026-11-11).
     decided: Mapping[str, tuple[str, str, str]]
     # Listen, in order: a text goes to the first model that speaks its language
     # (``ChatModel.speaks_languages``) and, when that one fails, to the next that does. The

@@ -76,8 +76,7 @@ from app.modules.chat.model_routing.decided import (
     Effort,
     decided_lane,
     decided_level,
-    everyday_backups,
-    math_backups,
+    lane_backups,
 )
 from app.modules.chat.model_routing.thinking import (
     resumes_a_cut_off_reply,
@@ -450,13 +449,8 @@ def _follow_the_lane(
         return
     note_route(f"read.{'parts.' if by_parts else ''}{subject}.{effort}")
     # A lane's own backup first (Haiku), then the rules' model, then the pool's order.
-    cooling = ctx.cooling_models
-    first = [
-        *math_backups(subject, lane, pool, cooling),
-        *everyday_backups(lane, pool, cooling),
-        ctx.model,
-    ]
-    backups = [alias for alias in dict.fromkeys([*first, *ctx.fallback_models]) if alias != lane]
+    own = lane_backups(subject, lane, pool, ctx.cooling_models)
+    backups = [a for a in dict.fromkeys([*own, ctx.model, *ctx.fallback_models]) if a != lane]
     ctx.model, ctx.fallback_models = lane, backups
 
 

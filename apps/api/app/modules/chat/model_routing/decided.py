@@ -91,3 +91,11 @@ def everyday_backups(
     if lane != ROUTING.everyday or backup not in pool or backup in cooling:
         return []
     return [backup]
+
+
+def lane_backups(
+    subject: str, lane: str, pool: list[str], cooling: frozenset[str] = frozenset()
+) -> list[str]:
+    """A lane's own backups, first in its fallbacks: a STEM lane's (``math_backups``), the
+    everyday lane's (``everyday_backups``)."""
+    return math_backups(subject, lane, pool, cooling) + everyday_backups(lane, pool, cooling)

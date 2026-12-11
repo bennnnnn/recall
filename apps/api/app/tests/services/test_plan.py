@@ -334,6 +334,15 @@ def test_pro_everyday_lane_holds_for_a_pool_saved_before_the_lane_changed() -> N
         assert model_choice.resolve_user_model(user, content, settings) == ROUTING.everyday_strong
 
 
+def test_a_list_saved_before_hy4_gets_the_everyday_lanes_backup_not_the_cheapest() -> None:
+    """Review of #2998: with no hy4-flash in a saved list, the everyday lane fell to the cheapest
+    fast model (Qwen3.7 Flash); it goes to the lane's own backup."""
+    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
+    user = _plan("pro", ["auto", "qwen-3.7-flash", "free-chat", "smart-chat"])
+    for content in (_EVERYDAY, "hi"):
+        assert model_choice.resolve_user_model(user, content, settings) == (ROUTING.everyday_backup)
+
+
 def test_pro_try_again_on_an_earlier_everyday_reply_gets_pro_s_everyday_model() -> None:
     """A Qwen3.7 Flash reply from before 2026-11-20 (or a fallback) is an everyday reply."""
     settings = _STRONG
