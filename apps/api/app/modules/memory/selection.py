@@ -112,9 +112,25 @@ def select_whole_store(
     return ordered
 
 
-def format_memory_block(memories: list[Memory], *, max_chars: int = 0) -> str:
+# "What do you know about me" reads every fact on a budget of its own (about 120 of the 150 a
+# store may hold): facts past it were left out with nothing saying so, and the reply listed
+# what it saw as everything (memory audit, 2026-12-11).
+LEFT_OUT_NOTE = (
+    "({count} more saved facts did not fit here: say these are the main things you remember, "
+    "never that this is all of it.)"
+)
+
+
+def format_memory_block(
+    memories: list[Memory], *, max_chars: int = 0, say_left_out: bool = False
+) -> str:
+    """The facts that fit ``max_chars``; with ``say_left_out``, a line saying how many did not."""
     packed = pack_memories(memories, max_chars=max_chars)
-    return render_memory_block(packed)
+    block = render_memory_block(packed)
+    left_out = len(memories) - len(packed)
+    if say_left_out and left_out and block:
+        return f"{block}\n\n{LEFT_OUT_NOTE.format(count=left_out)}"
+    return block
 
 
 def select_memories_semantic(

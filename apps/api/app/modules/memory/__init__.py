@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from app.modules.memory.fact_quality import asks_to_keep as asks_to_keep
     from app.modules.memory.fact_quality import memory_command as memory_command
     from app.modules.memory.facts import SECTION_LABELS as SECTION_LABELS
+    from app.modules.memory.fading import fade_stale_facts as fade_stale_facts
     from app.modules.memory.forget_asks import holding_back as holding_back
     from app.modules.memory.retrieval import MemoryLoadReport as MemoryLoadReport
     from app.modules.memory.retrieval import MemoryScope as MemoryScope
@@ -55,6 +56,7 @@ _EXPORTS = {
     "delete_all_memories": "crud",
     "exclude_sensitive_for_query": "text",
     "facts_for_export": "crud",
+    "fade_stale_facts": "fading",
     "get_memory_block": "retrieval",
     "holding_back": "forget_asks",
     "invalidate_memory_block": "cache",

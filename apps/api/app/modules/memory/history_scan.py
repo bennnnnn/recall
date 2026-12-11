@@ -32,7 +32,8 @@ from app.repositories import users as users_repo
 logger = logging.getLogger(__name__)
 
 HISTORY_SCAN_JOB = "memory_history_scan"
-HISTORY_SCAN_CHATS = 20
+# Forty chats: many are a few lines (owner, 2026-12-11; was twenty).
+HISTORY_SCAN_CHATS = 40
 _QUEUED_TTL_SECONDS = 60 * 30
 # A pass that missed chats waits this long before the next one may start.
 _RETRY_AFTER_SECONDS = 60 * 30
