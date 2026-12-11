@@ -281,8 +281,9 @@ sends the same prompts to the running API and writes the replies to `tmp/battery
 
 **Reply layout:** every informational reply, on every plan and model, has one layout
 (`SCAN_LAYOUT` in `modules/chat/prompt_constants/format.py`, said beside the message): a short
-answer first, a `##` title, numbered items with **bold** names, each item's members as a nested
-list, `###` subtitles for distinct parts. A steps card or a comparison table takes the list's
+answer first, its key phrase **bold**, a `##` title, items with **bold** names (numbered only when
+order matters: steps, a ranking, a timeline; bullets for kinds, benefits, tips; owner,
+2026-12-11), each item's members as a nested list, `###` subtitles for distinct parts. A steps card or a comparison table takes the list's
 place under the answer and the title; the steps card (boxes joined by arrows) is only for one
 procedure done in order, when the turn's read says so (`modules/chat/steps_turn.py`,
 `decision/decider_read.STEPS_QUESTION`, measured on `steps_need_corpus.json`) or the message asks for

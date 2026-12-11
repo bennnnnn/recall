@@ -40,5 +40,9 @@
   {"id": "casual-thanks", "kind": "casual", "prompt": "thanks, that helped a lot"},
   {"id": "maths-linear", "kind": "maths", "prompt": "Solve 2x + 3 = 11"},
   {"id": "maths-motion", "kind": "maths", "prompt": "A car accelerates from rest at 3 m/s^2 for 5 s. How far does it travel?"},
-  {"id": "maths-circle", "kind": "maths", "prompt": "What is the area of a circle with radius 4 cm?"}
+  {"id": "maths-circle", "kind": "maths", "prompt": "What is the area of a circle with radius 4 cm?"},
+  {"id": "advice-study-time", "kind": "advice", "prompt": "should i study at night or morning?"},
+  {"id": "advice-coffee-test", "kind": "advice", "prompt": "is it ok to drink coffee before a test"},
+  {"id": "advice-nap", "kind": "advice", "prompt": "how long should a power nap be"},
+  {"id": "advice-guitar-piano", "kind": "advice", "prompt": "whats better for a beginner, guitar or piano"}
 ]
