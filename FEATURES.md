@@ -223,8 +223,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the turn's read calls its answer one procedure done in order (“how do I make a budget”,
   “teach me how to balance an equation”; `chat/steps_turn.py`) or the message asks for
   steps in words (“step by step”); tips and a goal reached several ways (“how to look
-  handsome”, “save money”) keep the numbered list, as does any how-to the read gives no
-  answer for in time. A practice card never repeats one the chat's cards
+  handsome”, “save money”) get bullets, numbers being only for order (owner, 2026-12-11),
+  and a how-to the read gives no answer for in time keeps the scan layout. A practice card never repeats one the chat's cards
   already showed: each is listed beside the message (question, code and options), and a
   card shown again whole gives way to a fresh one (`chat/practice_asked.py`). An answer to
   the last reply's cards (“b”, “the second one”, “35”, “1.2 times 10 to the 24?”) is read

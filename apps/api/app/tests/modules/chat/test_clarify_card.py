@@ -555,6 +555,42 @@ def test_a_line_that_only_repeats_the_cards_question_goes(lead: str) -> None:
     assert section.startswith("**What will you mostly use it for?**\nMost people")
 
 
+def test_the_cards_questions_listed_in_other_words_above_it_go() -> None:
+    """QA chat, 2026-12-11: a mother's birthday trip listed its three questions, labelled and
+    reworded, above the card asking them."""
+    card = (
+        '{"questions":[{"id":"vibe","label":"Trip vibe","question":"What kind of trip would '
+        'she enjoy most?","options":["Beach","City"]},{"id":"budget","label":"Budget",'
+        '"question":"About how much do you want to spend total?","options":["Under $300",'
+        '"$300+"]},{"id":"t","label":"Length","question":"How long should the trip be?",'
+        '"options":["2 days","4 days"]}]}'
+    )
+    listed = (
+        "1. **Vibe:** What kind of trip do you think she'd enjoy most?\n\n"
+        "2. **Budget:** About how much do you want to spend total?\n\n"
+        "3. **Timing:** How long do you want the trip to be?"
+    )
+    lead = "The right trip depends on her preferences."
+    settled = settle_clarify_cards(f"{lead}\n\n{listed}\n\n{_fence(card)}", allowed=True)
+    assert settled.startswith(lead) and "**Vibe:**" not in settled
+    # A question in bold is still the question (review of #3011).
+    bold = "**How long do you want the trip to be?**"
+    assert bold not in settle_clarify_cards(f"{lead}\n\n{bold}\n\n{_fence(card)}", allowed=True)
+    # A question of the reply's own stays, and so does a paragraph ending on the card's.
+    for own in (
+        "Does she like surprises?",
+        "Would she enjoy a cruise?",
+        "Do you want to fly?",
+        "There are lots of lovely options near the coast and inland, and I can sort them by "
+        "season too, but before I pick one, what kind of trip would she enjoy most?",
+        "Yes, Lisbon works well in May. How long should the trip be?",
+        "How long should the trip be, and should it include a spa day?",
+        "Does she like surprises, and what kind of trip would she enjoy most?",
+    ):
+        kept = settle_clarify_cards(f"{lead}\n\n{own}\n\n{_fence(card)}", allowed=True)
+        assert own in kept, own
+
+
 def test_a_copied_history_card_line_never_shows() -> None:
     """QA chat, 2026-12-11: a trip plan's reply copied the history's card line ("Asked: Where
     do you want to go? [Beach / Big city]") above its own card. The app's notation is removed

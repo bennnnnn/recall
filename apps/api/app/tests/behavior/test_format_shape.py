@@ -9,21 +9,22 @@ import pytest
 
 from app.tests.behavior.format_shape import STRUCTURED, misses, shape_of
 
-# The owner's shape for "what are types of science" (2026-11-26).
-_TARGET = """Science is the study of the world, usually split into three main groups.
+# The owner's shape for "what are types of science" (2026-11-26), its kinds as bullets and its
+# answer's key phrase bold (2026-12-11).
+_TARGET = """Science is the study of the world, usually split into **three main groups**.
 
 ## Types of Sciences
 
-1. **Natural science** — studies the physical and living world.
-   - Chemistry
-   - Biology
-   - Physics
-2. **Social science** — studies people and societies.
-   - History
-   - Economics
-3. **Formal science** — studies abstract systems.
-   - Mathematics
-   - Logic
+- **Natural science** — studies the physical and living world.
+    - Chemistry
+    - Biology
+    - Physics
+- **Social science** — studies people and societies.
+    - History
+    - Economics
+- **Formal science** — studies abstract systems.
+    - Mathematics
+    - Logic
 """
 
 # What the app wrote on 2026-11-26: no title, members in a sentence.
@@ -40,7 +41,11 @@ def test_the_owner_s_example_is_the_shape_wanted() -> None:
 
 
 def test_today_s_reply_lacks_a_title_and_nested_members() -> None:
-    assert misses("overview", shape_of(_TODAY)) == ["no title", "no nested members"]
+    assert misses("overview", shape_of(_TODAY)) == [
+        "intro not bold",
+        "no title",
+        "no nested members",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -56,6 +61,21 @@ def test_today_s_reply_lacks_a_title_and_nested_members() -> None:
         ("casual", "Congrats!\n\n- Celebrate\n- Rest", ["list in conversation"]),
         ("maths", "**Given**\n\n```answer\nx = 4\n```", []),
         ("maths", "x is 4.", ["no answer card"]),
+        # Numbers only when order matters, and the answer's key phrase bold (owner, 2026-12-11).
+        (
+            "tips",
+            "Sleep comes easier with **a routine**.\n\n## Better Sleep\n\n"
+            "1. **Same bedtime** — every night.\n2. **No screens** — an hour before.",
+            ["unordered items numbered"],
+        ),
+        (
+            "howto",
+            "It takes **two steps**.\n\n## Install Python\n\n"
+            "- **Download** — the installer.\n- **Run** — the installer.",
+            ["steps not numbered"],
+        ),
+        ("advice", "Mornings work best: **memory is sharper after sleep**.", []),
+        ("advice", "Mornings work best because memory is sharper.", ["intro not bold"]),
         (
             "howto",
             "You need beans and water.\n\n## Making Coffee\n\n```steps\n1. **Grind**\nFine.\n```",
@@ -91,6 +111,11 @@ def test_code_and_card_fences_are_not_read_as_layout() -> None:
 
 def test_every_corpus_entry_names_a_known_kind() -> None:
     corpus = json.loads((Path(__file__).parent / "format_corpus.json").read_text())
-    kinds = STRUCTURED | {"fact", "casual", "maths"}
+    kinds = STRUCTURED | {"fact", "casual", "maths", "advice"}
     assert {entry["kind"] for entry in corpus} <= kinds
     assert len({entry["id"] for entry in corpus}) == len(corpus)
+
+
+def test_a_flag_before_a_bold_name_is_a_bold_name() -> None:
+    reply = "Germany entered.\n\n## Chain\n\n- 🇷🇺 **Russia mobilized** — x.\n- 🇩🇪 **Germany** — y."
+    assert shape_of(reply).bold_labels == 2

@@ -260,9 +260,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # first line reacting to it (PAINFUL_NEWS_RULE; QA chat and banter eval, 2026-12-10).
 # then a reaction to a practice card leaves the problem with them, never a goodbye
 # (OPEN_PROBLEM_NOTE; QA chat, 2026-12-10).
+# then main items are numbered only when order matters, bullets otherwise, and the answer's key
+# phrase is bold (SCAN_LAYOUT, _FORMAT_LAYOUT, ORDINARY_FORMAT_GUIDE; owner, 2026-12-11).
 _RULES = 277
-_RULE_GRAMS = 22320
-_RULE_GRAMS_SHA = "55d41ab67b117fa6"
+_RULE_GRAMS = 22366
+_RULE_GRAMS_SHA = "069ffac6c51408d9"
 
 
 def _rules() -> list[str]:

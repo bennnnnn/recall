@@ -466,12 +466,46 @@ def _asked_words(line: str) -> str:
     return " ".join(plain.casefold().split()).rstrip("?.:!").strip()
 
 
+# A list item's label before its question: "**Vibe:** What kind of trip…?".
+_ITEM_LABEL = re.compile(r"^[^\w]*\*\*[^*\n]{1,40}?:?\*\*:?\s*")
+_WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)?")
+
+
+def _restates(line: str, questions: list[set[str]]) -> bool:
+    """A question line saying one of the card's questions in other words: it holds most of that
+    question's words and few more ("**Vibe:** What kind of trip do you think she'd enjoy
+    most?" over "What kind of trip would she enjoy most?", QA chat, 2026-12-11). A question of
+    its own ("Would she enjoy a cruise?") shares too few, and a paragraph ending on the card's
+    question says more (review of #3011)."""
+    text = line.strip()
+    if not text.rstrip("*_ ").endswith("?"):
+        return False
+    body = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s*", "", text)
+    # A bold label goes only when words follow it: "**How long is the trip?**" is the question.
+    question = _ITEM_LABEL.sub("", body).strip() or body
+    # One question, no second clause or sentence: "Yes, Lisbon works in May. How long…?" and
+    # "How long…, and a spa day?" say more than the card (review of #3011).
+    if re.search(r"[.!?;,](?=.)|\band\b", question.replace("*", "").rstrip("?")):
+        return False
+    words = set(_WORD.findall(question.casefold()))
+    return bool(words) and any(
+        len(words & asked) >= 0.6 * len(asked) and len(words - asked) <= 4
+        for asked in questions
+        if asked
+    )
+
+
 def _without_card_questions(prose: str, card: ClarifyCard) -> str:
     """The prose without its last lines when they only ask the card's questions: "What will
     you mostly use it for?" stood just above the card and again as its first question (QA
     walk, 2026-12-02). A line that says more stays, and so does a question line with words
     under it (a section the reply answers)."""
     asked = {words for question in card.questions if (words := _asked_words(question.question))}
+    worded = [set(_WORD.findall(question.question.casefold())) for question in card.questions]
+
+    def repeats(line: str) -> bool:
+        return _asked_words(line) in asked or _restates(line, worded)
+
     lines = prose.rstrip().split("\n")
     end = len(lines)
     tail: list[str] = []
@@ -480,10 +514,10 @@ def _without_card_questions(prose: str, card: ClarifyCard) -> str:
     while end and (
         not lines[end - 1].strip()
         or _LEAD_IN.match(lines[end - 1].strip())
-        or _asked_words(lines[end - 1]) in asked
+        or repeats(lines[end - 1])
     ):
         end -= 1
-        if _asked_words(lines[end]) in asked and lines[end].strip():
+        if lines[end].strip() and repeats(lines[end]):
             dropped = True
         else:
             tail.insert(0, lines[end])
