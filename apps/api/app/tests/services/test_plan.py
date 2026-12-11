@@ -394,7 +394,7 @@ def test_paid_maths_turns_skip_frees_lane_when_deepseek_is_off() -> None:
 
 
 def test_pro_everyday_falls_back_when_the_strong_model_is_off_or_failing() -> None:
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
+    settings = _STRONG
     strong = ROUTING.everyday_strong
     switched_off = _plan("pro", ["auto", model_catalog.auto_fast_alias(), "smart-chat"])
     assert model_choice.resolve_user_model(switched_off, _EVERYDAY, settings) == (
@@ -407,7 +407,7 @@ def test_pro_everyday_falls_back_when_the_strong_model_is_off_or_failing() -> No
 
 
 def test_pro_everyday_keeps_a_photo_turn() -> None:
-    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
+    settings = _STRONG
     strong = ROUTING.everyday_strong
     user = _plan("pro")
     assert plan_service.image_turn_model(user, settings, strong, explicit=False) == strong

@@ -206,6 +206,17 @@ def test_a_paid_plan_never_gets_frees_maths_lane() -> None:
 
 
 @pytest.mark.asyncio
+async def test_an_everyday_turn_tries_the_lanes_backup_before_the_rules_model() -> None:
+    """Review of #2998: the rules sent "debug this crash" to DeepSeek and the read moved it to
+    the everyday lane; when HY4 Flash fails, Claude Haiku 5.5 answers, not DeepSeek."""
+    ctx = _turn("debug this crash", _read("code", False), model="smart-chat")
+    ctx.fallback_models = ["qwen-3.7-flash", "free-chat"]
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.model == ROUTING.everyday
+    assert ctx.fallback_models[:2] == [ROUTING.everyday_backup, "smart-chat"]
+
+
+@pytest.mark.asyncio
 async def test_a_stem_turn_tries_its_backup_before_the_rules_model() -> None:
     ctx = _turn(RESISTORS, _read("physics", False), model="hy4-flash")
     await decide_from_the_read(ctx, _SETTINGS)

@@ -77,7 +77,8 @@ class PlanAllowanceSettings(BaseModel):
     # Auto's everyday turns on the stronger model (``ROUTING.everyday_strong``), not
     # the cheap one (``ROUTING.everyday``). Hard and maths turns route as before. Off on
     # every plan since 2026-12-10 (owner): on the banter eval, ~335 casual turns judged as
-    # a friend's texts, Pro passed 55.3% on HY4 Flash against 31-37% on Claude Haiku 5.5,
+    # a friend's texts, Pro passed 55.3% and 61.2% on HY4 Flash (two runs) against 31-37% on
+    # Claude Haiku 5.5,
     # which re-greeted, ended on offers of help and asked what was meant when the chat made
     # it clear, whatever the prompt said. Haiku answers when HY4 fails
     # (``ROUTING.everyday_backup``).

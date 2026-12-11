@@ -893,8 +893,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   switch of one reads as off and a request naming one is Auto (`models/model_removal.py`).
   Maths, physics and chemistry no solver verified go to the maths lane, hard
   ones too. Auto's everyday turns run on HY4 Flash on every plan, Pro included since 2026-12-10
-  (the owner's call: on the banter eval Pro passed 55.3% on HY4 Flash against 31-37% on Claude
-  Haiku 5.5), with Claude Haiku 5.5 as the lane's first backup (`ROUTING.everyday_backup`). The
+  (the owner's call: on the banter eval Pro passed 55.3% and 61.2% on HY4 Flash, two runs,
+  against 31-37% on Claude Haiku 5.5), with Claude Haiku 5.5 as the lane's first backup (`ROUTING.everyday_backup`). The
   stronger-everyday switch (`ROUTING.everyday_strong`, `entitlements.has_strong_everyday_model`,
   one per plan in `core/settings/plans.py`) is off on both plans. No OpenRouter-auto “Max” chip.
 - ✅ **The decider** — Perplexity's Decider (`modules/chat/decision/decider_read.py`, through
@@ -1225,12 +1225,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   automatic (`modules/chat/model_routing/thinking.py`): the turn's live read says whether the
   answer must be reasoned out first (`think`), the word rules decide when it gives no answer
   in time, and a regenerate or a disputed answer thinks one level more. Thinking needs a
-  model that can: Free's everyday model (HY4 Flash) and Free's maths lane (Qwen3.7
+  model that can: the everyday model on every plan (HY4 Flash) and Free's maths lane (Qwen3.7
   Flash) send no reasoning at any level, so their first replies never think, by the owner's call.
   On Auto a regenerate moves off a model like that to the plan's maths lane or its backup,
   whichever thinks (Claude Haiku 5.5 on Free, DeepSeek on Pro when HY4 Flash answered there), at
-  its escalate level (`model_routing/thinking.escalation_model`); Pro's stronger everyday model
-  thinks there itself. A
+  its escalate level (`model_routing/thinking.escalation_model`). A
   model the user picked with Auto off keeps the regenerate. The old `users.response_style` column is
   dropped (migration `0134`).
 - ✅ **Voice** — two voices, what you pick is what you hear; short rows, no subtitles under

@@ -79,3 +79,15 @@ def math_backups(
     if subject not in _STEM or backup is None or backup not in pool or backup in cooling:
         return []
     return [backup]
+
+
+def everyday_backups(
+    lane: str, pool: list[str], cooling: frozenset[str] = frozenset()
+) -> list[str]:
+    """The everyday lane's own first backup (``ROUTING.everyday_backup``, Claude Haiku 5.5),
+    when the read put the turn on that lane, the pool has it and its breaker is closed: the
+    rules' model behind it may be one the lane meant to avoid (review of #2998)."""
+    backup = ROUTING.everyday_backup
+    if lane != ROUTING.everyday or backup not in pool or backup in cooling:
+        return []
+    return [backup]
