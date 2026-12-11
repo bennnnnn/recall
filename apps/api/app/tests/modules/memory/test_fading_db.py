@@ -127,3 +127,93 @@ async def test_nothing_fades_while_memory_is_off(db_session):
     await _fact(db_session, user_id, "User is building an invoicing app", "recent-work", 90)
     changed = await fade_stale_facts(db_session, _NOW, limit=10_000)
     assert user_id not in changed
+
+
+_TOWARD = [1.0] + [0.0] * 1535
+_AWAY = [0.0, 1.0] + [0.0] * 1534
+
+
+async def _said(session, user_id, vector: list[float]):
+    from app.models.orm import Chat, Message, MessageChunk
+
+    chat = Chat(user_id=user_id, title="t")
+    session.add(chat)
+    await session.flush()
+    message = Message(chat_id=chat.id, user_id=user_id, role="user", content="x")
+    session.add(message)
+    await session.flush()
+    session.add(
+        MessageChunk(
+            user_id=user_id,
+            message_id=message.id,
+            chat_id=chat.id,
+            role="user",
+            chunk_index=0,
+            text="User: x",
+            embedding=vector,
+        )
+    )
+    await session.flush()
+    return message.id
+
+
+@pytest.mark.asyncio
+async def test_a_message_saying_a_fact_again_keeps_it_current(db_session):
+    """Review of #3012: the model writes nothing for a fact it holds, so the message's own
+    vector keeps the clock moving."""
+    from app.modules.memory.fading import confirm_said_again
+
+    user = await users_repo.create(
+        db_session,
+        email=f"{uuid4()}@example.com",
+        name="Test User",
+        avatar_url=None,
+        google_sub=str(uuid4()),
+    )
+    user_id = user.id
+    app_fact = await _fact(
+        db_session, user_id, "User is building an invoicing app", "recent-work", 59
+    )
+    app_fact.embedding = _TOWARD
+    home = await _fact(db_session, user_id, "User lives in Addis Ababa", "profile", 59)
+    home.embedding = _TOWARD
+    await db_session.flush()
+    app_id, home_id = app_fact.id, home.id
+
+    unrelated = await _said(db_session, user_id, _AWAY)
+    assert await confirm_said_again(db_session, user_id, unrelated, _NOW) == 0
+    same = await _said(db_session, user_id, _TOWARD)
+    # Only the fading page's fact moves: who they are never fades and keeps its own clock.
+    assert await confirm_said_again(db_session, user_id, same, _NOW) == 1
+    rows = await db_session.execute(
+        select(Memory.id, Memory.last_confirmed_at).where(Memory.id.in_([app_id, home_id]))
+    )
+    clocks = dict(rows.all())
+    assert clocks[app_id] == _NOW and clocks[home_id] < _NOW
+
+
+@pytest.mark.asyncio
+async def test_a_forget_reaches_a_faded_fact(db_session):
+    from app.modules.memory.writes_repository import MemoryFactWrite, apply_fact_ops
+
+    user = await users_repo.create(
+        db_session,
+        email=f"{uuid4()}@example.com",
+        name="Test User",
+        avatar_url=None,
+        google_sub=str(uuid4()),
+    )
+    user_id = user.id
+    faded = await _fact(db_session, user_id, "User is building an invoicing app", "recent-work", 90)
+    faded_id = faded.id
+    await fade_stale_facts(db_session, _NOW, limit=10_000)
+    forget = MemoryFactWrite(
+        op="delete",
+        type="project",
+        text="",
+        confidence=0.9,
+        match_text="User is building an invoicing app",
+    )
+    await apply_fact_ops(db_session, user_id, [forget], None, active_cap=150)
+    rows = await db_session.execute(select(Memory.id).where(Memory.id == faded_id))
+    assert rows.first() is None

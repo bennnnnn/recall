@@ -17,11 +17,10 @@ class MemorySettings(BaseModel):
     memory_ambient_read_enabled: bool = True
     memory_active_fact_cap: int = 150
     # Facts about what the user is doing now fade when unsaid for their page's span
-    # (``memory.fading.FADE_AFTER_DAYS``; owner, 2026-12-11). Off until saying a fact again
-    # keeps it current and a "forget" reaches a faded one (review of #3012): a fact moves
-    # its clock only when a write rewrites it, and the model writes nothing for a fact it
-    # already holds. Nothing can fade before 60 days, so launch loses nothing.
-    memory_fading_enabled: bool = False
+    # (``memory.fading.FADE_AFTER_DAYS``; owner, 2026-12-11): a message saying one again
+    # keeps it current (``fading.confirm_said_again``), and a forget reaches a faded one.
+    # Off: they stay until changed.
+    memory_fading_enabled: bool = True
     # The most the model may take over one memory edit the user typed (POST
     # /memories/instruct), its fallback included. It held the memory lock for up to two
     # background timeouts (120 s) while the phone gave up at 30 s, said "Can't reach

@@ -9,9 +9,11 @@ never fades, and nor does a fact they asked to keep ("remember …", ``EXPLICIT_
 A muted fact is the server's own verdict and stays as it is, and nothing fades while memory
 is off.
 
-Off by default (``memory_fading_enabled``) until two gaps close: saying a fact again moves its
-clock only when a write rewrites it, and the extraction model writes nothing for a fact it
-already holds; and a "forget" matches active and muted facts, never a faded one.
+"Unsaid" is the user's messages': the extraction model writes nothing for a fact it already
+holds, so each message the chat-history index embeds moves the clock of the fading facts it
+says again (``confirm_said_again``, after ``message_index``). A forget reaches a faded fact
+(``repository.list_for_user(include_faded=True)``, a delete in ``writes_repository``), and a
+fact said afresh deletes with its faded copies (``link_faded``).
 """
 
 from __future__ import annotations
@@ -21,10 +23,17 @@ from uuid import UUID
 
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
-from app.models.orm import User
+from app.models.orm import MessageChunk, User
 from app.modules.memory.models import Memory
 from app.modules.memory.ops import ACTIVE_STATUS, EXPLICIT_IMPORTANCE, SUPERSEDED_STATUS
+
+# How close a message's vector comes to a fact for the message to say it again: "still
+# grinding on my invoicing app lol" is 0.56 from "User is building an invoicing app", "my
+# knees hurt after the run" 0.31 from "User wants to run a 10k", and an unrelated message
+# never past 0.17 (12 pairs, 2026-12-11).
+SAID_AGAIN_SIMILARITY = 0.30
 
 # Days since the user last said it, by page.
 FADE_AFTER_DAYS: dict[str, int] = {
@@ -78,3 +87,41 @@ async def link_faded(session: AsyncSession, fact: Memory) -> None:
         .values(superseded_by_id=fact.id)
         .execution_options(synchronize_session=False)
     )
+
+
+async def confirm_said_again(
+    session: AsyncSession, user_id: UUID, message_id: UUID, now: datetime
+) -> int:
+    """Move the clock of each fading fact the user's message says again, by the vectors the
+    chat-history index already holds: the extraction model writes nothing for a fact it
+    already has, so a fact talked about every week would otherwise fade (review of #3012).
+    The caller commits. Returns how many facts it kept current."""
+    said = (
+        select(MessageChunk.id)
+        .where(
+            MessageChunk.message_id == message_id,
+            MessageChunk.user_id == user_id,
+            MessageChunk.role == "user",
+            MessageChunk.embedding.is_not(None),
+            MessageChunk.embedding.cosine_distance(Memory.embedding) <= 1 - SAID_AGAIN_SIMILARITY,
+        )
+        .exists()
+    )
+    result = await session.execute(
+        update(Memory)
+        .where(
+            Memory.user_id == user_id,
+            Memory.status == ACTIVE_STATUS,
+            Memory.topic.in_(FADE_AFTER_DAYS),
+            Memory.embedding.is_not(None),
+            said,
+        )
+        .values(last_confirmed_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
+def faded_row() -> ColumnElement[bool]:
+    """A fact that faded: superseded with nothing that replaced it."""
+    return and_(Memory.status == SUPERSEDED_STATUS, Memory.superseded_by_id.is_(None))
