@@ -604,7 +604,7 @@ def start_turn_decision(
             asked=asked,
             timezone=timezone,
         )
-        decided = taken_offer(decided, recent)  # a yes to the server's practice offer
+        decided = taken_offer(decided, recent, text)  # a yes to the practice offer or card
         return as_sent(decided, problem_unseen=problem_unseen, attached=attached)
 
     task = asyncio.create_task(read())

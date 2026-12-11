@@ -30,7 +30,7 @@ from app.modules.chat.practice_offer_line import (
     practice_offer,
 )
 from app.modules.chat.practice_question import sets_practice_card
-from app.modules.chat.quiz_cards import QUIZ_LANG
+from app.modules.turn_reading.routing import is_short_confirmation
 from app.services.text.md_fence_scan import without_fences
 
 if TYPE_CHECKING:
@@ -45,11 +45,14 @@ def with_practice_offer(text: str, language: str) -> str:
     return f"{text.rstrip()}\n\n{practice_offer(language)}\n"
 
 
-def taken_offer(decision: TurnDecision | None, recent: Sequence[Any] | None) -> TurnDecision | None:
+def taken_offer(
+    decision: TurnDecision | None, recent: Sequence[Any] | None, text: str = ""
+) -> TurnDecision | None:
     """The read as the turn takes it: an acceptance of the server's practice offer (the
-    last reply's own last line), or of the practice problem the last reply set (a yes after
-    one is "another one": QA chat, 2026-12-10, the second of three yeses read as accept lost
-    its plain mark and showed the lesson's card), is a request for practice, and practice outside maths,
+    last reply's own last line), or a bare yes (``text``: "yes", "sure") after the practice
+    problem the last reply set, which asks for another (QA chat, 2026-12-10: the second of
+    three yeses, read as accept, lost its plain mark and showed the lesson's card; "ok let me
+    try" is no such yes), is a request for practice, and practice outside maths,
     physics and chemistry is a change ("write another one" after an email), so every check
     of the read sees one follow (review of #2715)."""
     if decision is None:
@@ -66,25 +69,13 @@ def taken_offer(decision: TurnDecision | None, recent: Sequence[Any] | None) -> 
         ),
         None,
     )
-    if not isinstance(last, str) or not _takes_a_yes_as_practice(last):
+    if not isinstance(last, str):
+        return decision
+    if not (
+        ends_on_practice_offer(last) or (sets_practice_card(last) and is_short_confirmation(text))
+    ):
         return decision
     return decision.model_copy(update={"follow": "practice"})
-
-
-def _takes_a_yes_as_practice(last: str) -> bool:
-    """The last reply ended on the offer, set a practice card, or ended on its answer card with
-    no question of its own after it: an answer whose offer was held back (``practising``).
-    "solve 2x^2 - 8x + 6 = 0" after three physics cards ended on its card, and the "yes" to
-    it, read as accept, got a fourth physics card (QA chat, 2026-12-10)."""
-    from app.modules.chat.worked.card_walk import answer_cards
-
-    if ends_on_practice_offer(last) or sets_practice_card(last):
-        return True
-    cards = list(answer_cards(last))
-    if not cards or f"```{QUIZ_LANG}" in last:
-        return False
-    after = without_fences(last[cards[-1].fence.end :]).strip()
-    return not after.rstrip("*_ ").endswith("?")
 
 
 def practises(decision: TurnDecision | None) -> bool:
@@ -145,7 +136,10 @@ def practising(ctx: Any) -> bool:
     down or three replies old: "no im good" and the next worked answer offered again
     (jordan#26-27), and a question on about the last problem, the offer left untaken, got
     it under every answer (jordan#128-129, #149-150; round-2 chat test, 2026-12-06). A
-    yes to it sets a card, which keeps it away too."""
+    yes to it sets a card, which keeps it away too, until the read says a message stands
+    alone (a new problem, never an answer to the card): "solve 2x^2 - 8x + 6 = 0" after three
+    physics cards ended on its card with no offer, and its yes got a fourth physics card (QA
+    chat, 2026-12-10). An offer in the window still keeps it away."""
     from app.modules.chat.answered_window import answered_window
     from app.modules.chat.quiz_cards import practice_cards
 
@@ -156,7 +150,18 @@ def practising(ctx: Any) -> bool:
         if getattr(message, "role", None) == "assistant"
         and isinstance(content := getattr(message, "content", None), str)
     ][:_PRACTISED_REPLIES]
-    return any(practice_cards(reply) or ends_on_practice_offer(reply) for reply in replies)
+    if any(ends_on_practice_offer(reply) for reply in replies):
+        return True
+    return any(practice_cards(reply) for reply in replies) and not _stands_alone(ctx)
+
+
+def _stands_alone(ctx: Any) -> bool:
+    """The turn's read says the message is a new question, not one on the last reply."""
+    from app.core.aio import settled_result
+
+    live = getattr(ctx, "live_read", None)
+    read = settled_result(live) if live is not None else None
+    return read is not None and read.follow == "none"
 
 
 def offer_practice(state: FinalizeState) -> str:
