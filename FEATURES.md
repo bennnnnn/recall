@@ -1222,7 +1222,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   question, and dropped once the read makes the turn one, `drop_on_school_turn`); the reply
   is never cut for repeating one (owner, 2026-12-05). The finalize pass `emoji_use` (`modules/chat/emoji_placement.py`)
   keeps it whatever the model wrote: at A few an emoji moves to the front of its label
-  and any in a sentence goes; at None they all go unless the user wrote one. There is no response-length setting:
+  and any in a sentence goes; at None they all go unless the user wrote one. A reply made only of emoji keeps them at any setting. There is no response-length setting:
   each message sets its own ("briefly", "in detail"), and how hard a turn thinks is
   automatic (`modules/chat/model_routing/thinking.py`): the turn's live read says whether the
   answer must be reasoned out first (`think`), the word rules decide when it gives no answer

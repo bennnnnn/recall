@@ -6,8 +6,12 @@ system 🌡️") instead of leading its label, and 🌊 opened the reply. The se
 here:
 
 - ``off``: no emoji, unless the user wrote one (then the reply may mirror it).
-- ``some``: one emoji may lead a heading, a list item or a bold label line; one written
-  later in such a line moves to its front, and any in a sentence goes.
+- ``some``: one emoji may lead a heading, a list item or a bold label line (after the bullet,
+  or before a bold label: "🇨🇭 **Switzerland**"); one written later in such a line moves to
+  its front, and any in a sentence goes.
+
+A reply is never placed down to nothing: "🐐🐂🐄", a reply riffing on an emoji run, kept
+none at "A few" and saved empty (prompt audit, 2026-12-11); it stays as written.
 - ``more``: as written.
 
 A worked maths, physics or chemistry solution (Given, Required, Substitution, Answer…) has
@@ -58,12 +62,15 @@ if TYPE_CHECKING:
 _LESSON_HEADING = re.compile(r"^#{1,6}\s.*\bLesson\s+\d", re.MULTILINE)
 # A heading, a list item or a bold label paragraph: its marker, then the text it leads.
 _LABELLED = re.compile(r"^(?P<lead>\s*(?:#{1,6}\s+|(?:[-*+]|\d{1,3}[.)])\s+)?)(?P<body>.*)$")
-_BOLD_START = re.compile(r"^(?:\*\*|__)")
 _INLINE_CODE = re.compile(r"(`+)[^`]*?\1")
 # A worked solution's sections, an emoji before one or not ("🎯 **Required**", "**✅ Answer**"):
 # none belongs there at any setting, and "✅ **Answer**" was no Answer heading, so a Class 8
 # speed came back with no answer box (2026-10-30).
 _EMOJI_LEAD = rf"(?:(?:{EMOJI.pattern})[ \t]*)?"
+# A bold label opening its line, after one emoji or not: the clarify card's own example puts its
+# flag first ("🇨🇭 **Switzerland — …**", ``CLARIFY_CARD_HINT``), and the flag went at "A few"
+# (prompt audit, 2026-12-11).
+_BOLD_START = re.compile(rf"^{_EMOJI_LEAD}(?:\*\*|__)")
 _WORKED_SECTION = re.compile(
     rf"^[^\S\n]*(?:#{{1,4}}[ \t]+)?{_EMOJI_LEAD}\*\*{_EMOJI_LEAD}"
     rf"(?P<name>Given|{REQUIRED_PATTERN}|Solution|Formula|Substitution|Answer|Check)"
@@ -257,7 +264,9 @@ def place_emoji(
         if EMOJI.search(line):
             line = _without_emoji(line) if level == "off" else _leading_emoji(line)
         lines[index] = line
-    return "\n".join(lines)
+    placed = "\n".join(lines)
+    # Nothing left to read: the reply was its emoji.
+    return placed if any(char.isalnum() for char in placed) else text
 
 
 # A person and the object of a job side by side, "👩🚀" for 👩‍🚀: the model behind a searched
