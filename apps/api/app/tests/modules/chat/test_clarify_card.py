@@ -553,3 +553,23 @@ def test_a_line_that_only_repeats_the_cards_question_goes(lead: str) -> None:
         allowed=True,
     )
     assert section.startswith("**What will you mostly use it for?**\nMost people")
+
+
+def test_a_copied_history_card_line_never_shows() -> None:
+    """QA chat, 2026-12-11: a trip plan's reply copied the history's card line ("Asked: Where
+    do you want to go? [Beach / Big city]") above its own card. The app's notation is removed
+    from the reply; prose that only says "Asked:" stays, and so does code."""
+    from app.modules.chat.clarify_card import without_asked_lines
+    from app.modules.chat.clarify_turn import card_as_line
+
+    card = '{"questions":[{"id":"q","label":"Where","question":"Where to?","options":["Beach","City"]}]}'
+    history_line = card_as_line(card).strip()
+    reply = f"A good plan depends on a few things.\n\n{history_line}\n\n```clarify\n{card}\n```"
+    assert (
+        without_asked_lines(reply)
+        == f"A good plan depends on a few things.\n\n```clarify\n{card}\n```"
+    )
+    plain = "Asked: why the sky is blue. Light scatters."
+    assert without_asked_lines(plain) == plain
+    code = f"```text\n{history_line}\n```"
+    assert without_asked_lines(code) == code

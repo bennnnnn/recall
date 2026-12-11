@@ -339,6 +339,31 @@ def _bare_card_end(lines: list[str], owners: list[Fence | None], start: int) -> 
     return None
 
 
+# How an earlier card reads in the history the model sees (``clarify_turn.card_as_line``):
+# "Asked: Where do you want to go? [Beach / Big city / Mountains]". A trip plan's reply copied
+# it above its own card (QA chat, 2026-12-11): the app's own notation, never a line to show.
+ASKED_PREFIX = "Asked: "
+_ASKED_LINE = re.compile(rf"^{re.escape(ASKED_PREFIX)}[^\n]*\[[^\]\n]*\][^\n]*\n?", re.MULTILINE)
+
+
+def without_asked_lines(text: str) -> str:
+    """``text`` without the history's card lines it copied, outside code and cards."""
+    if ASKED_PREFIX not in text:
+        return text
+    from app.modules.chat.markdown_regions import map_prose_outside_fences
+
+    def drop(prose: str) -> str:
+        kept, removed = _ASKED_LINE.subn("", prose)
+        if not removed:
+            return prose
+        # The blank line the removed one stood under goes with it: the piece ends as it did.
+        ending = len(prose) - len(prose.rstrip("\n"))
+        return re.sub(r"\n{3,}", "\n\n", kept).rstrip("\n") + "\n" * ending
+
+    kept = map_prose_outside_fences(text, drop)
+    return kept.strip("\n") if kept != text else text
+
+
 def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) -> str:
     """At most one valid card, last in the reply; none when the turn may not ask.
 

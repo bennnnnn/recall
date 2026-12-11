@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from app.modules.chat.clarify_card import CLARIFY_FENCE, ClarifyCard, read_card
+from app.modules.chat.clarify_card import ASKED_PREFIX, CLARIFY_FENCE, ClarifyCard, read_card
 from app.modules.chat.prompt_constants.clarify import CLARIFY_PICKS_HINT, CLARIFY_UNANSWERED_HINT
 from app.services.text.md_fence_scan import iter_fences
 
@@ -37,7 +37,7 @@ def card_as_line(body: str) -> str:
     if card is None:
         return ""
     asked = "; ".join(f"{q.question} [{' / '.join(q.values)}]" for q in card.questions)
-    return f"Asked: {asked}\n"
+    return f"{ASKED_PREFIX}{asked}\n"
 
 
 def _picked(message: str, label: str) -> bool:

@@ -10,7 +10,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.modules.chat.chart_sanitize import sanitize_chart_fences
-from app.modules.chat.clarify_card import CLARIFY_FENCE, NEVER_WITH_CARD, settle_clarify_cards
+from app.modules.chat.clarify_card import (
+    CLARIFY_FENCE,
+    NEVER_WITH_CARD,
+    settle_clarify_cards,
+    without_asked_lines,
+)
 from app.modules.chat.clock_denial import model_denies_clock
 from app.modules.chat.drawn_picture import app_draws_the_picture
 from app.modules.chat.finalize.finalize_subjects import fallback_text
@@ -181,12 +186,12 @@ def _turn_may_ask(state: FinalizeState) -> bool:
 
 
 def settle_clarify(state: FinalizeState) -> str:
-    """The finalize pass: one checked card, or none."""
+    """The finalize pass: one checked card, or none, and no copy of the history's card line."""
+    text = without_asked_lines(state.text)
     # A card the model wrote as bare JSON names no fence, only its questions.
-    if CLARIFY_FENCE not in state.text and '"questions"' not in state.text:
-        return state.text
-    allowed = _turn_may_ask(state)
-    text = settle_clarify_cards(state.text, allowed=allowed, after_card=state.ctx.after_card)
+    if CLARIFY_FENCE in text or '"questions"' in text:
+        allowed = _turn_may_ask(state)
+        text = settle_clarify_cards(text, allowed=allowed, after_card=state.ctx.after_card)
     if text != state.text:
         state.committed = fallback_text(text, server_text=state.server_text)
     return text
