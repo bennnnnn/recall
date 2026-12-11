@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING
 from app.core.aio import settled, settled_result
 from app.core.readings import keep_for_turn, kept_for_turn
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.follow_kinds import stands_alone
 from app.modules.chat.decision.posed_read import PosedPick, picked, posed_started, stated_problem
 from app.modules.chat.follow_up_thread import Followed
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
@@ -130,12 +131,12 @@ async def note_the_follow_up(ctx: StreamContext, settings: Settings, deadline: f
     left = deadline - asyncio.get_running_loop().time()
     # Small talk, or a line the turn's read says stands alone, waits for nothing: a read that
     # is in by now still counts.
-    seconds = 0.0 if ctx.lightweight_turn or _stands_alone(ctx) else left
+    seconds = 0.0 if ctx.lightweight_turn or stands_alone(ctx) else left
     follow = await follow_up_for_turn(ctx.user_message_content or "", seconds=seconds)
     # A line the turn's read says stands alone solves no earlier problem: "Graph y = 2x - 1
     # and y = -x + 5 and find where they meet" was told it followed the ticket problem
     # before it, and the reply worked the tickets again (stem-math-a#24, 2026-12-03).
-    if follow is None or (follow.kind == "solve" and _stands_alone(ctx)):
+    if follow is None or (follow.kind == "solve" and stands_alone(ctx)):
         return
     note_prompt_rule(f"follow_up.{follow.kind}")
     note = follow_up_note(
@@ -153,11 +154,6 @@ def _reads_its_own_way(ctx: StreamContext) -> bool:
     reply their own way (``message_notes``), as the turn read's notes leave them."""
     recent = ctx.recent_messages
     return bool(ctx.after_card or active_lesson_step(recent) or outline_awaits_pick(recent))
-
-
-def _stands_alone(ctx: StreamContext) -> bool:
-    read = settled_result(ctx.live_read)
-    return read is not None and read.follow == "none"
 
 
 # The read's subjects whose lines follow a problem: maths, physics, chemistry, and money (a
@@ -182,14 +178,14 @@ def followed_for_questions(ctx: StreamContext) -> Followed | None:
     follow = kept_for_turn(_KEPT)
     if not isinstance(follow, FollowUp):
         follow = _read_by_now(ctx.user_message_content or "")
-    if follow is not None and follow.kind == "solve" and _stands_alone(ctx):
+    if follow is not None and follow.kind == "solve" and stands_alone(ctx):
         # The note dropped it: the questions follow no earlier problem either (review of
         # #2799).
         follow = None
     problem = follow.problem if follow is not None else None
     if _about_no_subject(ctx):
         return Followed(None)
-    if problem is None and not _stands_alone(ctx):
+    if problem is None and not stands_alone(ctx):
         return None
     return Followed(problem)
 

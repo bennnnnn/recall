@@ -83,8 +83,9 @@ def test_yes_after_a_practice_card_is_another_one(subject: str) -> None:
     taken = taken_offer(_read("accept", subject), set_card, "yes")
     assert taken is not None and taken.follow == "practice"
     # Review of #3001: "ok let me try" read as accept is no yes to another; the card stands.
-    taken = taken_offer(_read("accept", subject), set_card, "ok let me try")
-    assert taken is not None and taken.follow == "accept"
+    for not_another in ("ok let me try", "ok", "k"):
+        taken = taken_offer(_read("accept", subject), set_card, not_another)
+        assert taken is not None and taken.follow == "accept"
     lesson = card.replace(', "plain": true', "")
     taken = taken_offer(_read("accept", subject), [_row("assistant", f"Quiz:\n\n{lesson}")], "yes")
     assert taken is not None and taken.follow == "accept"
