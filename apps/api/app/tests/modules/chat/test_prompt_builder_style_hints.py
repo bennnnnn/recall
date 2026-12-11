@@ -12,7 +12,7 @@ import pytest
 
 from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import MATH_FENCE_SAFETY_HINT, UNIVERSAL_FORMAT_BASELINE
-from app.modules.chat.prompt_constants.format import NAME_LINK_RULE
+from app.modules.chat.prompt_constants.format import NAME_LINK_RULE, PAINFUL_NEWS_RULE
 from app.modules.math.reply_policy import MATH_TUTORING_HINT, SHORT_MATH_SAFETY_HINT
 
 
@@ -241,7 +241,7 @@ def test_every_turn_carries_the_users_emoji_setting(level: str) -> None:
 def test_a_painful_message_is_acknowledged_before_the_help(query: str) -> None:
     hints = _style_format_hints(query_text=query, is_day_plan=False, minimal_personal_context=False)
     assert UNIVERSAL_FORMAT_BASELINE in hints
-    assert "acknowledges" in UNIVERSAL_FORMAT_BASELINE
+    assert PAINFUL_NEWS_RULE in UNIVERSAL_FORMAT_BASELINE
 
 
 def test_rich_math_turn_keeps_full_math_solver_hint():

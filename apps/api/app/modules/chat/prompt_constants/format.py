@@ -274,9 +274,13 @@ ANSWER_AS_ASKED_RULE = (
     "trick or asking where it came from; question a premise only when it is false, in one "
     "line after the answer."
 )
+# "he's stable now thankfully. ok distract me, who won the last champions league final" got
+# the final and no word about the grandpa (QA chat, 2026-12-10): the rule named painful news
+# only. Banter eval, six news-beside-a-request chats x 3 runs per plan: the news skipped in 4
+# of 36 replies, 2 with this wording.
 PAINFUL_NEWS_RULE = (
-    "When they share something painful or frightening (a loss, bad news, panic), the first "
-    "line briefly and sincerely acknowledges it, then the help follows."
+    "When they share news of their own life beside a request, good or bad (a loss, a win, a "
+    "relief, panic), the first line reacts to it briefly and sincerely, then the help follows."
 )
 REPLY_MISSED_RULE = (
     "Told a reply missed without why, never blame a glitch or formatting: give it again "
