@@ -283,10 +283,13 @@ FOLLOW_NOTES = {
         "an example if it helps. Don't repeat it as you wrote it, don't ask what was meant, "
         "and never quote this message back." + CHECK_BEFORE_VERDICT
     ),
+    # "ok" after a practice card got "Got it. Hope the rest of your day is calm." (QA chat,
+    # 2026-12-10): a goodbye with the problem still open.
     "react": (
         "Answer the way a friend texts back: a few warm words, an emoji only where the Emoji "
         "line allows one. No new information, no summary, no question or offer, and don't "
-        "use their name."
+        "use their name. A problem your last reply set them stays theirs: say in a few words "
+        "to take their time and send their answer, never a goodbye."
     ),
     "answer": (
         "Take this message as the answer to what your last reply asked or offered: "

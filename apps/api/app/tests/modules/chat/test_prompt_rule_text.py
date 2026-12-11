@@ -258,9 +258,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # 2026-12-10).
 # then painful news, or news of their own life that carries a feeling beside a request, gets a
 # first line reacting to it (PAINFUL_NEWS_RULE; QA chat and banter eval, 2026-12-10).
+# then a reaction to a practice card leaves the problem with them, never a goodbye
+# (FOLLOW_NOTES["react"]; QA chat, 2026-12-10).
 _RULES = 276
-_RULE_GRAMS = 22300
-_RULE_GRAMS_SHA = "16426ae43391d1e1"
+_RULE_GRAMS = 22324
+_RULE_GRAMS_SHA = "e726ec96758a27f8"
 
 
 def _rules() -> list[str]:
