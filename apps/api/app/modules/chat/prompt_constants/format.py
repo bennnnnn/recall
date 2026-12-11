@@ -127,14 +127,20 @@ NAME_LINK_RULE = (
 # A calculation is the exception to its short answer: told only that a working "keeps its
 # worked layout", a circle's area opened "The area of the circle is **28.27 square units**."
 # over its working and card (owner, 2026-11-30: "dont put answer before working").
+# Lists numbered only when order matters, bullets otherwise, and the answer's key phrase bold
+# (owner, 2026-12-11, after a review of the formatting): "1. 2. 3." under "Benefits of
+# exercise" read as steps, and "Yes, for most people it's okay to drink coffee before a test"
+# opened unbolded, the line a reader scans first.
 SCAN_LAYOUT = (
     "An answer that informs or explains (what something is, its kinds or parts, how it "
     "works, how to do it, tips, reasons, picks, a comparison, a history) is laid out to scan: "
-    "(1) one or two sentences giving the answer, its key part **bold**; "
+    '(1) one or two sentences giving the answer, its key phrase **bold** ("Most adults need '
+    '**7 to 9 hours of sleep**"); '
     '(2) a `##` title naming what follows ("## Types of Science"), never "Overview" or '
     '"Introduction"; '
-    "(3) the main items as a numbered list, each opening with its **bold name**, a dash and "
-    "one or two short sentences, steps in order; "
+    "(3) the main items as a list, each opening with its **bold name**, a dash and one or two "
+    "short sentences: numbered only when order matters (steps in order, a ranking, a "
+    "timeline), `- ` bullets for kinds, parts, benefits, tips or reasons; "
     "(4) an item's members, kinds, parts or examples in a nested bullet list indented four "
     "spaces, one per line, never run into a sentence, a name with words after it **bold** "
     "(**Physics**: matter and energy); "
@@ -189,8 +195,8 @@ _FORMAT_OPEN = (
 )
 _FORMAT_LAYOUT = (
     "  - Layout: the layout note beside the message (a short answer first, a `##` title, "
-    "numbered items with bold names, their members nested under them). Main items are "
-    "numbered, each a **bold "
+    "main items with bold names, their members nested under them). Main items, numbered only "
+    "for steps, a ranking or a timeline and bulleted otherwise, are each a **bold "
     "name** of 2-5 words (after an emoji when the Emoji line asks for one), a dash and one "
     "or two short sentences; about 5-8, over 8 grouped under 2-4 `###` subtitles with "
     "numbering continuing; members nested four spaces in (under 1. and 10. alike). Letters "
@@ -403,7 +409,8 @@ TONE_FORMAT_GUARD = (
 ORDINARY_FORMAT_GUIDE = (
     f"{ANSWER_AS_ASKED_RULE} {PAINFUL_NEWS_RULE} {REPLY_MISSED_RULE}\n"
     "Layout: an explicit format request wins; otherwise the layout note beside the message: "
-    "a short answer first, a `##` title, numbered main items with **bold names**, their "
+    "a short answer first, its key phrase **bold**, a `##` title, main items with **bold "
+    "names** (numbered only for steps, a ranking or a timeline; bullets otherwise), their "
     "members nested under them, `###` subtitles for distinct parts. "
     "No decorative headings (Introduction, Overview, Conclusion) or rhetorical hook; letters "
     "only for answer choices. A pipe table: 2-3 columns, one short phrase per cell, each row "

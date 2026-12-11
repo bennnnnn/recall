@@ -278,7 +278,7 @@ PHOTO_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
 # a ```steps card of boxes joined by arrows (``chat.steps_turn``), asked in a call of its own
 # beside the turn's, as the work question is. A word rule gave every "how to …" the card:
 # "How to look handsome" got six independent tips in it, the reply opening "It's a how-to"
-# (the owner, 2026-11-27). Tips, ways and advice take the scan layout's numbered list.
+# (the owner, 2026-11-27). Tips, ways and advice take the scan layout's bullets.
 # Measured on ``steps_need_corpus.json`` (``tests/behavior/steps_need_eval.py``). Its examples
 # are tuning turns only: the held-out groups (proc, tips, pick) were once its examples, so the
 # held-out score measured recall of the prompt's own words (review of #2610).
@@ -551,7 +551,7 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "resumes": _yes(get("resumes", "noul"), _RESUMES_AT),
         # None (unasked or late): the word rules offer the photo.
         "seen": _yes(get("seen", "noul"), SEEN_AT),
-        # None (unasked or late): the scan layout's numbered list, never the steps card.
+        # None (unasked or late): the scan layout's list, never the steps card.
         "steps": _yes(get("steps", "noul"), STEPS_AT),
         # None (unasked or late): the rules alone ask for the names' links.
         "names": _yes(get("names", "noul"), NAMES_AT),

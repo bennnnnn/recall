@@ -281,12 +281,13 @@ sends the same prompts to the running API and writes the replies to `tmp/battery
 
 **Reply layout:** every informational reply, on every plan and model, has one layout
 (`SCAN_LAYOUT` in `modules/chat/prompt_constants/format.py`, said beside the message): a short
-answer first, a `##` title, numbered items with **bold** names, each item's members as a nested
-list, `###` subtitles for distinct parts. A steps card or a comparison table takes the list's
+answer first, its key phrase **bold**, a `##` title, items with **bold** names (numbered only when
+order matters: steps, a ranking, a timeline; bullets for kinds, benefits, tips; owner,
+2026-12-11), each item's members as a nested list, `###` subtitles for distinct parts. A steps card or a comparison table takes the list's
 place under the answer and the title; the steps card (boxes joined by arrows) is only for one
 procedure done in order, when the turn's read says so (`modules/chat/steps_turn.py`,
 `decision/decider_read.STEPS_QUESTION`, measured on `steps_need_corpus.json`) or the message asks for
-steps in words ("step by step"); tips and ways ("how to look handsome") keep the numbered list,
+steps in words ("step by step"); tips and ways ("how to look handsome") get bullets, numbers being only for order,
 and no hint names the kind of turn, which a reply repeats ("It's a how-to"; `test_hints_name_no_turn.py`); a message with several requests puts each under its own
 `###` heading (`prompt_constants/multi_part.py`); a lesson lays out its own sections. A one-line
 fact stays a line or two; a conversation stays plain lines; a yes or no on a figure the chat
@@ -298,7 +299,7 @@ physics or chemistry answer ending on its card then gets one line offering a sim
 one", gets one practice card with no working (the read's `practice`, `modules/chat/practice_offer.py`),
 shown as a plain question: a line the model writes, then the question in bold and any options on
 lettered lines, no Check answer (owner, 2026-12-04; `modules/chat/practice_question.py`).
-`apps/api/app/tests/behavior/format_corpus.json` holds 42 chat questions by kind and
+`apps/api/app/tests/behavior/format_corpus.json` holds 46 chat questions by kind (advice included) and
 `format_shape.py` judges a reply's layout; `python3 scripts/format_eval.py` sends them to the
 running API (Free and Pro) and reports each kind (`--rescore tmp/format/run.json` re-judges).
 

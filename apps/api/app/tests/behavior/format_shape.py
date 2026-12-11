@@ -11,18 +11,33 @@ workout keeps its own worked layout with its answer card. ``format_eval`` sends
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 # Kinds an informational reply answers, laid out to be scanned.
 STRUCTURED = frozenset({"overview", "explain", "howto", "tips", "compare", "picks"})
+# Kinds whose items have no order: bullets, never numbers (owner, 2026-12-11).
+_UNORDERED = frozenset({"overview", "tips"})
 
 _FENCE = re.compile(r"^```.*?^```[^\n]*$", re.MULTILINE | re.DOTALL)
 _HEADING = re.compile(r"^(#{1,6})\s+\S")
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 _NUMBERED = re.compile(r"^\d+[.)]\s")
 _BOLD = re.compile(r"\*\*[^*\n]+\*\*")
-_EMOJI = re.compile("[\U0001f300-\U0001faff☀-➿]")
-_LEAD = re.compile("^(?:[\U0001f300-\U0001faff☀-➿️]\\s*)*")
+# Flags are pairs of regional indicators (🇷🇺), below the pictographs.
+_EMOJI = re.compile(r"[\U0001f1e6-\U0001f1ff\U0001f300-\U0001faff\u2600-\u27bf]")
+# What may stand before an item's bold name: symbols (emoji, ⭐, ⏰), joiners, selectors, spaces.
+_LEAD_CATEGORIES = frozenset({"So", "Sk", "Mn", "Cf", "Zs"})
+
+
+def _without_lead(text: str) -> str:
+    """``text`` without the emoji (a ZWJ sequence, a flag) and spaces before its first word."""
+    start = 0
+    while start < len(text) and unicodedata.category(text[start]) in _LEAD_CATEGORIES:
+        start += 1
+    return text[start:]
+
+
 _SENTENCE = re.compile(r"[.!?](?:\s|$)")
 _TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")
 
@@ -37,6 +52,7 @@ class Shape:
     subtitles: int
     items: int
     numbered: int
+    intro_bold: bool
     bold_labels: int
     nested: int
     bold: int
@@ -67,7 +83,8 @@ def shape_of(reply: str) -> Shape:
         subtitles=sum(1 for level in headings if level >= 3),
         items=len(top),
         numbered=sum(1 for line in lines if _NUMBERED.match(line)),
-        bold_labels=sum(1 for m in top if _LEAD.sub("", m.group(2)).startswith("**")),
+        intro_bold=intro and _BOLD.search(first) is not None,
+        bold_labels=sum(1 for m in top if _without_lead(m.group(2)).startswith("**")),
         nested=len(nested),
         bold=len(_BOLD.findall(text)),
         emoji=len(_EMOJI.findall(text)),
@@ -93,8 +110,16 @@ def misses(kind: str, shape: Shape) -> list[str]:
             found.append("no intro")
         elif shape.intro_sentences > 3:
             found.append("long intro")
+        elif not shape.intro_bold:
+            found.append("intro not bold")
         if not shape.title:
             found.append("no title")
+        # Numbers only when order matters (owner, 2026-12-11): kinds and tips are bullets,
+        # a how-to's steps are numbered.
+        if kind in _UNORDERED and shape.numbered >= 2:
+            found.append("unordered items numbered")
+        if kind == "howto" and shape.items >= 2 and shape.numbered < 2:
+            found.append("steps not numbered")
         if shape.items < 2 and shape.subtitles < 2:
             found.append("no main items")
         if shape.items >= 2 and shape.bold_labels * 5 < shape.items * 4:
@@ -113,6 +138,12 @@ def misses(kind: str, shape: Shape) -> list[str]:
             found.append("heading in conversation")
         if shape.items or shape.nested:
             found.append("list in conversation")
+    elif kind == "advice":
+        # A short everyday answer: its opening line's key phrase bold (owner, 2026-12-11).
+        if not shape.intro:
+            found.append("no intro")
+        elif not shape.intro_bold:
+            found.append("intro not bold")
     elif kind == "maths" and not shape.answer_card:
         found.append("no answer card")
     return found
