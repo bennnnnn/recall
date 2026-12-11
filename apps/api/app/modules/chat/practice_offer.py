@@ -79,8 +79,14 @@ def taken_offer(
 
 
 # A yes to another problem after a card: a bare "ok" or "k" acknowledges the card the
-# student is about to work, never a yes to another (review of #3001).
-_YES = re.compile(r"^(?:yes|yeah|yep|yup|yea|ya|sure)(?:\s+please)?[!.… ]*$", re.IGNORECASE)
+# student is about to work, never a yes to another (review of #3001). "yap" after a card was
+# read as accept and lost the card's plain mark (QA chat, 2026-12-11): the yes family as
+# people type it, and "another one", "next one", "one more".
+_YES = re.compile(
+    r"^(?:ye+s+|ya+[ps]+|yep+|yup+|yeah*|ya|sure|(?:another|next)(?: one)?|one more)"
+    r"(?:\s+please)?[!.… ]*$",
+    re.IGNORECASE,
+)
 
 
 def _yes(text: str) -> bool:
