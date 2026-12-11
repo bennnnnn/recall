@@ -26,8 +26,9 @@ from app.services.text.md_fence_scan import (
 # fan found Atlético v Real Madrid pages and answered with them (#167); "it'll feel like the
 # low 20s" came from no page (jordan#88). The block's "saying which site a fact comes from"
 # had outlived the rule above it (2026-11-06) that the source chips name the sources.
-# Said on every rich turn, searched or not; the results block repeats what matters once
-# results came (``format_search_block``). Prompt audit, 2026-12-11: the hint told the model to
+# Said on every rich turn, searched or not, and the only place these rules are said: live
+# results reach the model with ``tool._with_rules`` (the search-done, newest-source and units
+# rules) and none of these. Prompt audit, 2026-12-11: the hint told the model to
 # write "[Name](https://url)" where the link rule says never write an address (a name linked
 # from memory then lost its link, where a marked name opens Maps or a search), and to "answer
 # from knowledge or say you don't have live results" where the grounding rule says never to
