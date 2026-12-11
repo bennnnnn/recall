@@ -381,6 +381,8 @@ def test_a_lesson_outside_school_keeps_its_own_emoji() -> None:
         ("Haha 😂", True, "Haha 😂"),
         # Without one, "A few" still drops an emoji in a sentence.
         ("Haha 😂", False, "Haha"),
+        # Mirroring keeps the emoji; keycap numbers still read as numbers (review of #3007).
+        ("Steps 😂\n1️⃣ First", True, "Steps 😂\n1. First"),
         # A flag before a bold label leads it, as the clarify card's example writes it.
         ("🇨🇭 **Switzerland** — scenery", False, "🇨🇭 **Switzerland** — scenery"),
     ],

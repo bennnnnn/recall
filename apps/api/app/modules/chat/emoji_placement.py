@@ -254,15 +254,17 @@ def place_emoji(
         return text
     elif _is_worked_solution(text):
         level, user_wrote_emoji = "off", False
-    if level == "more" or user_wrote_emoji:
+    if level == "more":
         return text
+    # Mirroring the user's own emoji keeps every emoji; keycap numbers still read as numbers.
+    mirrored = user_wrote_emoji
     lines = text.split("\n")
     owners = line_fences(text)
     for index, line in enumerate(lines):
         if owners[index] is not None or line.lstrip().startswith("|"):
             continue
         line = _keycaps_as_numbers(line)
-        if EMOJI.search(line):
+        if EMOJI.search(line) and not mirrored:
             line = _without_emoji(line) if level == "off" else _leading_emoji(line)
         lines[index] = line
     placed = "\n".join(lines)
