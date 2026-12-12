@@ -21,7 +21,11 @@ from app.modules.chat import picture_ask
 from app.modules.chat.decision import decider_read, turn_decision
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.prompt_constants.format import STEPS_FORMAT_HINT
+from app.modules.chat.prompt_constants.format import (
+    SCHOOL_STEPS_HINT,
+    STEPS_CONTRACT,
+    STEPS_FORMAT_HINT,
+)
 from app.modules.chat.steps_turn import gives_the_steps_card, lay_out_the_steps
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
@@ -285,15 +289,18 @@ async def test_continue_after_a_cut_off_reply_waits_for_no_steps_answer() -> Non
     pending.cancel()
 
 
-def test_a_calculation_in_a_subject_gets_no_card_when_the_work_answer_was_late() -> None:
-    """A physics question with a value, the steps call yes and the work call late: the worked
-    layout's, never both layouts (review of #2605)."""
-    read = _read(True, subject="physics")
+@pytest.mark.parametrize("subject", ["maths", "physics", "chemistry"])
+def test_a_school_subject_gets_no_card(subject: str) -> None:
+    """A calculation with a value (the work call late, review of #2605) and a method with
+    none ("What if the coefficient of x is a fraction?", the owner, 2026-12-12) alike: a
+    worked example teaches it, never a how-to card."""
+    read = _read(True, subject=subject)
     assert read.work is None
     ctx = _turn(read, user_message_content="A ball falls 20 m. How do I find its speed?")
     assert not gives_the_steps_card(ctx, read)
-    method = _read(True, subject="chemistry")
-    assert gives_the_steps_card(_turn(method), method)
+    assert not gives_the_steps_card(_turn(read), read)
+    everyday = _read(True)
+    assert gives_the_steps_card(_turn(everyday), everyday)
 
 
 @pytest.mark.asyncio
@@ -427,3 +434,30 @@ def test_a_brief_length_alone_closes_the_layout(monkeypatch: pytest.MonkeyPatch)
     assert not _open(query)
     monkeypatch.setattr(prompt_format, "reply_length", lambda _text: "balanced")
     assert _open(query)
+
+
+@pytest.mark.parametrize("subject", ["maths", "physics", "chemistry"])
+def test_a_school_subjects_worded_steps_become_numbered_lines(subject: str) -> None:
+    """ "walk me through balancing a chemical equation": its words put the card's hint and
+    contract in the prompt, and the read names chemistry, so both become numbered steps
+    (the owner, 2026-12-12)."""
+    read = _read(True, subject=subject)
+    ctx = _turn(read, steps_open=False)
+    ctx.prompt_messages = [
+        {"role": "system", "content": f"rules {STEPS_FORMAT_HINT}"},
+        {"role": "system", "content": STEPS_CONTRACT},
+        {"role": "user", "content": "walk me through balancing a chemical equation"},
+    ]
+    trace = begin_turn_trace("new")
+    lay_out_the_steps(ctx, read)
+    contents = " ".join(str(message["content"]) for message in ctx.prompt_messages)
+    assert STEPS_FORMAT_HINT not in contents and STEPS_CONTRACT not in contents
+    assert SCHOOL_STEPS_HINT in contents and "read.school_steps" in trace.prompt_rules
+
+
+def test_an_everyday_turns_worded_steps_keep_the_card() -> None:
+    read = _read(True)
+    ctx = _turn(read, steps_open=False)
+    ctx.prompt_messages = [{"role": "system", "content": STEPS_CONTRACT}]
+    lay_out_the_steps(ctx, read)
+    assert ctx.prompt_messages == [{"role": "system", "content": STEPS_CONTRACT}]
