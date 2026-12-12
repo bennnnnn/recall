@@ -68,3 +68,29 @@ def test_the_models_own_histogram_stays_one_when_the_line_asked_for_it() -> None
     )
     placed = placed_charts(model, None, data, (), "now make it a histogram")
     assert '"label"' not in placed
+
+
+def test_a_spreadsheet_is_no_spread() -> None:
+    from app.modules.charts.read import _ASKS_A_SPREAD
+
+    assert _ASKS_A_SPREAD.search("my scores from the spreadsheet: 72, 85, 90") is None
+    assert _ASKS_A_SPREAD.search("show the spread of my scores") is not None
+
+
+def test_the_line_before_may_ask_for_the_histogram() -> None:
+    """ "can you make a histogram of my test scores?" -> "Sure, what are they?" -> the scores
+    (review of #3030)."""
+    from types import SimpleNamespace
+    from typing import cast
+
+    from app.modules.chat.chart_turn import asked_lines
+    from app.modules.chat.turn_prep.context import StreamContext
+
+    ctx = SimpleNamespace(
+        user_message_content="72, 85, 90, 64, 88",
+        recent_messages=[
+            SimpleNamespace(role="user", content="can you make a histogram of my test scores?"),
+            SimpleNamespace(role="assistant", content="Sure, what are they?"),
+        ],
+    )
+    assert "histogram" in asked_lines(cast(StreamContext, ctx))

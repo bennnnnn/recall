@@ -105,8 +105,8 @@ async def read_chart(settings: Settings, question: str, data: str) -> ChartReque
 _SPREAD_MIN = 10  # the chart hint says "under ten" (prompt_constants/chart.py)
 # Asked by name in the app's languages (histograma, histogramme, гистограмма, हिस्टोग्राम …).
 _ASKS_A_SPREAD = re.compile(
-    r"histogra|гистограм|हिस्टोग्राम|\b(?:distribution|frequenc(?:y|ies)|spread|distribuci|"
-    r"distribuição|répartition|da\u011f\u0131l\u0131m|распределени)",
+    r"histogra|гистограм|हिस्टोग्राम|\b(?:distribution|frequenc(?:y|ies)|spread(?!sheet)|"
+    r"distribuci|distribuição|répartition|da\u011f\u0131l\u0131m|распределени)",
     re.IGNORECASE,
 )
 
@@ -152,14 +152,21 @@ def _pie_slices(pairs: list[tuple[str, float]]) -> list[tuple[str, float]] | Non
 
 
 async def draw_chart(
-    question: str, data: str, settings: Settings, *, named: str | None = None
+    question: str,
+    data: str,
+    settings: Settings,
+    *,
+    named: str | None = None,
+    asked: str | None = None,
 ) -> str | None:
     """The fence of the chart of the user's own numbers (``data``: the message that holds
     them, the question itself or an earlier one), or None. ``named``: the kind the user
-    asked for, which the reading must be ("a scatter plot" read as a line is no chart)."""
+    asked for, which the reading must be ("a scatter plot" read as a line is no chart).
+    ``asked``: the lines that may name its kind, the question itself when not given."""
     if not settings.data_charts_enabled or not data.strip() or len(data) > MAX_DATA_CHARS:
         return None
-    return chart_for_reading(await read_chart(settings, question, data), data, named, question)
+    reading = await read_chart(settings, question, data)
+    return chart_for_reading(reading, data, named, question if asked is None else asked)
 
 
 def chart_for_reading(
