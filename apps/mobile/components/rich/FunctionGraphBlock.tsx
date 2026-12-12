@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { CoordinatePlaneChart } from "@/components/rich/CoordinatePlaneChart";
@@ -19,6 +19,7 @@ import { Theme, useTheme } from "@/lib/theme/colors";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
+import { useReadingWidth } from "@/hooks/useReadingWidth";
 
 type Props = { content: string };
 
@@ -27,7 +28,7 @@ const GRAPH_BODY = { json: true, kinds: { field: "type", known: GRAPH_KINDS } };
 export function FunctionGraphBlock({ content }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { width: screenWidth } = useWindowDimensions();
+  const screenWidth = useReadingWidth();
   const spec = useMemo(() => parseGraphSpec(content), [content]);
   const plane = useMemo(() => (spec ? null : parsePointsGraph(content)), [content, spec]);
   const plot = useMemo(() => (spec || plane ? null : parsePlotGraph(content)), [content, spec, plane]);

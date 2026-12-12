@@ -4,7 +4,7 @@ import { type StyleProp, useWindowDimensions, type ViewStyle } from "react-nativ
 import { readingColumnInset } from "@/lib/theme/space";
 
 /** The extra side inset that keeps the chat to its reading column on a tablet (`READING_COLUMN`). */
-export function useReadingColumnInset(): number {
+function useReadingColumnInset(): number {
   return readingColumnInset(useWindowDimensions().width);
 }
 

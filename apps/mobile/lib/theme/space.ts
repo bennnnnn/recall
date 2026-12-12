@@ -33,3 +33,8 @@ export function readingColumnInset(windowWidth: number): number {
   return Math.max(0, Math.round((windowWidth - READING_COLUMN) / 2));
 }
 
+/** The width a reply lays out in: the window, at most a `READING_COLUMN`. */
+export function readingWidth(windowWidth: number): number {
+  return Math.min(windowWidth, READING_COLUMN);
+}
+
