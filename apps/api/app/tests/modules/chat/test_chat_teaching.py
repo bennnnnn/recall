@@ -745,8 +745,9 @@ def test_the_turn_after_a_lesson_never_shows_its_card_again() -> None:
     assert "never show its card again" in hint and "Never work the practice out" in hint
 
 
-# A task to learn is no lesson: its layout stays open for the read, which calls it one
-# procedure (``steps_need_corpus.json``: "teach me how to balance an equation", 0.99).
+# A task to learn is no lesson: its layout stays open for the read, which decides whether it
+# is one practical procedure (``steps_need_corpus.json``); a school method never is (the
+# owner, 2026-12-12).
 @pytest.mark.parametrize(
     "query",
     [

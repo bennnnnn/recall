@@ -273,9 +273,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # the self-question hint, and a missing detail is "not that detail", never "not to hand".
 # then nothing they told is claimed noted or saved unless they asked to remember it
 # (NO_SENDING_RULE; QA chat, 2026-12-12).
+# then a school method in the steps hint is numbered lines and a worked example, never the
+# card (STEPS_FORMAT_HINT; the owner, 2026-12-12).
 _RULES = 279
-_RULE_GRAMS = 22469
-_RULE_GRAMS_SHA = "3521224ea54ca9d6"
+_RULE_GRAMS = 22479
+_RULE_GRAMS_SHA = "e4a5e2c4d16ce299"
 
 
 def _rules() -> list[str]:

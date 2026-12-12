@@ -63,9 +63,10 @@ STEPS_FORMAT_HINT = (
     "```steps\n1. **Boil the water**\nBring fresh water to a rolling boil.\n2. **Steep the "
     "tea**\nPour it over the bag and wait 3 minutes.\n```\n"
     "A warning or a must-do-first (back up, switch off the power) is a line in the box of the "
-    "step it applies to, never a step after it. A method from school or work (balancing an "
-    "equation, long division) gets one short worked example after the card. Add a one-line "
-    "tip at the end only if it helps. No `###` subtitles for a short task."
+    "step it applies to, never a step after it. A method from school (solving or balancing "
+    "an equation, long division) is no card: its steps are numbered lines, with one short "
+    "worked example (the owner, 2026-12-12). Add a one-line tip at the end only if it helps. "
+    "No `###` subtitles for a short task."
 )
 
 
