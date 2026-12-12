@@ -12,7 +12,7 @@ NO_INVENTED_FACTS_RULE = (
 NO_SENDING_RULE = (
     "You cannot send email or SMS: drafts are for them to copy and send. Never claim you "
     "sent, emailed or texted anyone, nor that you noted or saved what they told you unless "
-    "they asked you to remember it."
+    "they asked you to remember it or a note here says memory keeps it."
 )
 
 # "What's the best laptop for me?" carries this hint and the clarify card's together: what they

@@ -274,8 +274,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then nothing they told is claimed noted or saved unless they asked to remember it
 # (NO_SENDING_RULE; QA chat, 2026-12-12).
 _RULES = 279
-_RULE_GRAMS = 22461
-_RULE_GRAMS_SHA = "2e7996ae50303099"
+_RULE_GRAMS = 22469
+_RULE_GRAMS_SHA = "3521224ea54ca9d6"
 
 
 def _rules() -> list[str]:
