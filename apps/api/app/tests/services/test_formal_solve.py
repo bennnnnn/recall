@@ -494,3 +494,54 @@ def test_a_setup_s_parts_and_checks_are_read_as_a_model_writes_them() -> None:
     assert setup.asked[0].part == "a"
     result = _solved(setup.model_dump(), LEVER)
     assert result["conflicts"][0]["meaning"] == ""
+
+
+_TRAINS = (
+    "a train leaves at 3 pm going 60 km/h. another leaves the same station at 4 pm going "
+    "80 km/h on the same track. when does the second catch up?"
+)
+
+
+def test_a_time_of_day_is_no_amount_of_time() -> None:
+    """3 pm and 4 pm read as 3 h and 4 h gave 7, meaning 7 pm, which replaced the reply's
+    right 3 h as "t = 7 h" (QA chat, 2026-12-12)."""
+    setup = {
+        "givens": [
+            {"symbol": "t1", "value": "3", "unit": "h", "quote": "3 pm"},
+            {"symbol": "v1", "value": "60", "unit": "km/h", "quote": "60 km/h"},
+            {"symbol": "t2", "value": "4", "unit": "h", "quote": "4 pm"},
+            {"symbol": "v2", "value": "80", "unit": "km/h", "quote": "80 km/h"},
+        ],
+        "unknowns": [{"symbol": "t", "unit": "h"}],
+        "equations": ["v1*(t - t1) = v2*(t - t2)"],
+        "target": "t",
+        "target_unit": "h",
+        "answer": 7,
+    }
+    assert _solve(setup, _TRAINS)["reason"] == "t1 is a time of day"
+
+
+@pytest.mark.parametrize(
+    ("quote", "clock"),
+    [("3 pm", True), ("4:30 a.m.", True), ("15:30", True), ("7 o'clock", True),
+     ("3 h", False), ("2 hours", False), ("90 min", False), ("3 pmol", False)],
+)  # fmt: skip
+def test_what_reads_as_a_time_of_day(quote: str, clock: bool) -> None:
+    from app.services.formal.solve import _CLOCK_TIME
+
+    assert (_CLOCK_TIME.search(quote) is not None) is clock
+
+
+def test_picometres_and_a_scale_are_no_time_of_day() -> None:
+    """ "71 pm" is a length and "1:50" a ratio: only a given in a unit of time is read as a
+    time of day (review of #3032)."""
+    setup = {
+        "givens": [{"symbol": "lam", "value": "71", "unit": "pm", "quote": "71 pm"}],
+        "unknowns": [{"symbol": "d", "unit": "pm"}],
+        "equations": ["d = 2*lam"],
+        "target": "d",
+        "target_unit": "pm",
+        "answer": 142,
+    }
+    result = _solve(setup, "an X-ray has wavelength 71 pm. what is twice it?")
+    assert result.get("reason") != "lam is a time of day"
