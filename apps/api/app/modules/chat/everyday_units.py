@@ -15,10 +15,11 @@ import re
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.services.time.zone_units import IMPERIAL_UNITS, everyday_units
 
-# A figure and its unit, not an aside in brackets after another figure.
-_CELSIUS = re.compile(r"(?<![\d.(])(-?\d+(?:\.\d+)?)\s?°\s?C\b")
-_KMH = re.compile(r"(?<![\d.(])(\d+(?:\.\d+)?)\s?km/h\b")
-_KM = re.compile(r"(?<![\d.(])(\d+(?:\.\d+)?)\s?km\b(?!/)")
+# A figure and its unit, not an aside in brackets after another figure; lengths bounded, so
+# a run of digits is read in linear time (CodeQL, #3018).
+_CELSIUS = re.compile(r"(?<![\d.(])(-?\d{1,6}(?:\.\d{1,3})?)\s?°\s?C\b")
+_KMH = re.compile(r"(?<![\d.(])(\d{1,6}(?:\.\d{1,3})?)\s?km/h\b")
+_KM = re.compile(r"(?<![\d.(])(\d{1,6}(?:\.\d{1,3})?)\s?km\b(?!/)")
 _MILES_PER_KM = 0.621371
 
 
