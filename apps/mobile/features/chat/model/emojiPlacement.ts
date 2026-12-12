@@ -90,7 +90,29 @@ function stripBlankEnd(pieces: string[]): void {
  * before each emoji is read from the end of the text kept so far, never by searching all
  * of it again: on a long line every emoji re-read the whole line (the server's twin).
  */
-function dropEmoji(part: string): string {
+// A mark's own text: its blanks and variation marks trimmed (the server's `strip`).
+function markOf(run: string): string {
+  return run.replace(/^[ \t\uFE0F]+|[ \t\uFE0F]+$/g, "");
+}
+
+/** Adds the emoji of a table row (outside a fence) to `marks`. */
+function addMarks(line: string, fenced: boolean, marks: Set<string>): void {
+  if (fenced || !line.trimStart().startsWith("|")) return;
+  for (const run of line.match(EMOJI_ALL) ?? []) marks.add(markOf(run));
+}
+
+/**
+ * The marks a table of `content` holds (✅, ❌): a sentence naming one keeps it, as the
+ * server's `place_emoji` does ("Counting the ✅:" read "Counting the:").
+ */
+function marksOf(content: string): Set<string> {
+  const marks = new Set<string>();
+  const fenced = fencedLines(content);
+  content.split("\n").forEach((line, index) => addMarks(line, fenced[index] === true, marks));
+  return marks;
+}
+
+function dropEmoji(part: string, marks?: ReadonlySet<string>): string {
   const pieces: string[] = [];
   // The word the kept text ends with, and the one it ends with once its trailing blanks
   // go (each cut to `WORD_KEEP` letters).
@@ -99,6 +121,9 @@ function dropEmoji(part: string): string {
   let last = 0;
   for (const match of part.matchAll(EMOJI_AND_SPACE)) {
     const start = match.index ?? 0;
+    // A mark after a word stays; one leading a heading or a label is a decoration.
+    const named = part.slice(0, start).replace(/^[ \t*_#>-]+|[ \t*_#>-]+$/g, "");
+    if (named !== "" && marks?.has(markOf(match[0]))) continue;
     const between = part.slice(last, start);
     const text = trimBlankEnd(between);
     let word: string;
@@ -134,9 +159,9 @@ function dropEmoji(part: string): string {
   return pieces.join("");
 }
 
-function withoutEmoji(line: string): string {
+function withoutEmoji(line: string, marks?: ReadonlySet<string>): string {
   const indent = line.slice(0, line.length - line.trimStart().length);
-  const body = outsideCode(line.slice(indent.length), dropEmoji)
+  const body = outsideCode(line.slice(indent.length), (part) => dropEmoji(part, marks))
     .replace(SPACE_BEFORE_CLOSE, (_match, marker: string | undefined) => marker ?? "");
   return `${indent}${body}`.trimEnd();
 }
@@ -146,15 +171,15 @@ function firstEmoji(text: string): string | null {
   return runs.find((run) => run.replace(/[\uFE0F\u200D]/g, "") !== "") ?? null;
 }
 
-function leadingEmoji(line: string): string {
+function leadingEmoji(line: string, marks?: ReadonlySet<string>): string {
   const match = LABELLED.exec(line);
-  if (!match) return withoutEmoji(line);
+  if (!match) return withoutEmoji(line, marks);
   const lead = match[1] ?? "";
   const body = match[2] ?? "";
   const labelled = lead.trim() !== "" || BOLD_START.test(body);
   const emoji = firstEmoji(body);
-  if (!labelled || emoji === null) return withoutEmoji(line);
-  const rest = withoutEmoji(body);
+  if (!labelled || emoji === null) return withoutEmoji(line, marks);
+  const rest = withoutEmoji(body, marks);
   return rest ? `${lead}${emoji} ${rest}` : line;
 }
 
@@ -175,11 +200,12 @@ function keycapsAsNumbers(line: string): string {
 }
 
 /** One line placed: a fenced line, a table row and a line with no emoji stay as they are. */
-function placeLine(line: string, fenced: boolean, use: string): string {
+function placeLine(line: string, fenced: boolean, use: string, marks?: ReadonlySet<string> | null): string {
   if (fenced || line.trimStart().startsWith("|")) return line;
   const numbered = keycapsAsNumbers(line);
   if (!EMOJI.test(numbered)) return numbered;
-  return use === "off" ? withoutEmoji(numbered) : leadingEmoji(numbered);
+  const kept = marks ?? undefined;
+  return use === "off" ? withoutEmoji(numbered, kept) : leadingEmoji(numbered, kept);
 }
 
 /** How `text` places its emoji at `level`, or null when it stays as written (the whole-text gates). */
@@ -196,10 +222,10 @@ export function placeEmoji(text: string, level: string | null | undefined, userW
   const use = placementUse(text, level, userWroteEmoji);
   if (use === null || !(EMOJI.test(text) || KEYCAP_ANY.test(text))) return text;
   const fenced = fencedLines(text);
-  const placed = text
-    .split("\n")
-    .map((line, index) => placeLine(line, fenced[index] === true, use))
-    .join("\n");
+  const lines = text.split("\n");
+  const marks = new Set<string>();
+  lines.forEach((line, index) => addMarks(line, fenced[index] === true, marks));
+  const placed = lines.map((line, index) => placeLine(line, fenced[index] === true, use, marks)).join("\n");
   return READABLE.test(placed) ? placed : text;
 }
 
@@ -216,6 +242,8 @@ type PlacedLines = {
   placed: string;
   /** The fence open after them (`fencedLines`, loose). */
   open: OpenFence | null;
+  /** The marks of the draft's tables they were placed with (`marksOf`), null for none. */
+  marks: ReadonlySet<string> | null;
 };
 
 let placedDraft: PlacedLines | null = null;
@@ -225,12 +253,28 @@ export function clearPlacedDraft(): void {
   placedDraft = null;
 }
 
+/** Whether `text` has a table row holding an emoji not in `marks` (fences not read). */
+function hasNewMark(text: string, marks: ReadonlySet<string> | null): boolean {
+  for (const line of text.split("\n")) {
+    if (!line.trimStart().startsWith("|")) continue;
+    for (const run of line.match(EMOJI_ALL) ?? []) if (!marks?.has(markOf(run))) return true;
+  }
+  return false;
+}
+
 /** `placeEmoji(content, …)` for a draft, from the lines its last flush placed. */
 function placeGrowingDraft(content: string, use: string): string {
   let done = placedDraft;
   if (!done || done.use !== use || !content.startsWith(done.raw)) {
-    done = { use, raw: "", placed: "", open: null };
+    done = { use, raw: "", placed: "", open: null, marks: null };
   }
+  // A new table mark changes how earlier sentences read: those lines are placed again. Only a
+  // table row with an emoji is read for it, so a draft with none never rescans.
+  if (hasNewMark(content.slice(done.raw.length), done.marks)) {
+    const marks = marksOf(content);
+    if (marks.size !== (done.marks?.size ?? 0)) done = { use, raw: "", placed: "", open: null, marks };
+  }
+  const { marks } = done;
   const placeFrom = (from: number, state: { open: OpenFence | null }, upTo: number) => {
     let placed = "";
     for (let at = from; at < upTo; ) {
@@ -239,7 +283,7 @@ function placeGrowingDraft(content: string, use: string): string {
       const line = content.slice(at, end);
       const before = state.open;
       state.open = fenceAfterLine(before, line, true);
-      placed += placeLine(line, before != null || state.open != null, use) + (end < upTo ? "\n" : "");
+      placed += placeLine(line, before != null || state.open != null, use, marks) + (end < upTo ? "\n" : "");
       at = end + 1;
     }
     return placed;
@@ -248,7 +292,7 @@ function placeGrowingDraft(content: string, use: string): string {
   if (lineEnd > done.raw.length) {
     const state = { open: done.open };
     const placed = done.placed + placeFrom(done.raw.length, state, lineEnd);
-    done = { use, raw: content.slice(0, lineEnd), placed, open: state.open };
+    done = { use, raw: content.slice(0, lineEnd), placed, open: state.open, marks };
   }
   placedDraft = done;
   return done.placed + placeFrom(lineEnd, { open: done.open }, content.length);

@@ -156,7 +156,10 @@ def _drop_emoji(part: str, marks: frozenset[str] = frozenset()) -> str:
     word_at_end = word_before_blanks = ""
     last = 0
     for match in _EMOJI_AND_SPACE.finditer(part):
-        if match.group(0).strip(" \t\ufe0f") in marks:
+        # A mark after a word stays ("Counting the ✅:"); one leading a heading or a label
+        # ("✅ **Answer**") is a decoration and goes (review of #3033).
+        named = part[: match.start()].strip(" \t*_#>-")
+        if named and match.group(0).strip(" \t\ufe0f") in marks:
             continue
         between = part[last : match.start()]
         text = between.rstrip(" \t")
@@ -204,17 +207,17 @@ def _first_emoji(text: str) -> str | None:
     return next((run for run in runs if run.strip("\ufe0f\u200d")), None)
 
 
-def _leading_emoji(line: str) -> str:
-    """``line`` with at most one emoji, at the front of its label."""
+def _leading_emoji(line: str, marks: frozenset[str] = frozenset()) -> str:
+    """``line`` with at most one emoji, at the front of its label, and its ``marks``."""
     match = _LABELLED.match(line)
     if match is None:
-        return _without_emoji(line)
+        return _without_emoji(line, marks)
     lead, body = match.group("lead"), match.group("body")
     labelled = bool(lead.strip()) or _BOLD_START.match(body) is not None
     emoji = _first_emoji(body)
     if not labelled or emoji is None:
-        return _without_emoji(line)
-    rest = _without_emoji(body)
+        return _without_emoji(line, marks)
+    rest = _without_emoji(body, marks)
     return f"{lead}{emoji} {rest}" if rest else line
 
 
@@ -275,7 +278,7 @@ def place_emoji(
             continue
         line = _keycaps_as_numbers(line)
         if EMOJI.search(line):
-            line = _without_emoji(line, marks) if level == "off" else _leading_emoji(line)
+            line = _without_emoji(line, marks) if level == "off" else _leading_emoji(line, marks)
         lines[index] = line
     placed = "\n".join(lines)
     # Nothing left to read: the reply was its emoji.

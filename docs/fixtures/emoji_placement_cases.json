@@ -246,5 +246,26 @@
     "user_wrote_emoji": false,
     "text": "🇨🇭 **Switzerland** — scenery",
     "expected": "🇨🇭 **Switzerland** — scenery"
+  },
+  {
+    "name": "a table's mark kept where a sentence names it, None",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "| | 1 | 6 |\n|---|---|---|\n| **1** | – | ✅ |\n| **6** | ✅ | ✅ |\n\nCounting the ✅: the last column has 6. Nice work 🎉 keep going.",
+    "expected": "| | 1 | 6 |\n|---|---|---|\n| **1** | – | ✅ |\n| **6** | ✅ | ✅ |\n\nCounting the ✅: the last column has 6. Nice work keep going."
+  },
+  {
+    "name": "a table's mark kept where a sentence names it, A few",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "text": "| Mon | ✅ |\n|---|---|\n\nDays marked ✅ are free.",
+    "expected": "| Mon | ✅ |\n|---|---|\n\nDays marked ✅ are free."
+  },
+  {
+    "name": "a table's mark leading a heading is a decoration",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "| | 1 | 6 |\n|---|---|---|\n| **1** | – | ✅ |\n| **6** | ✅ | ✅ |\n\n✅ **Answer**\n\n11 of 36.",
+    "expected": "| | 1 | 6 |\n|---|---|---|\n| **1** | – | ✅ |\n| **6** | ✅ | ✅ |\n\n**Answer**\n\n11 of 36."
   }
 ]
