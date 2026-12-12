@@ -191,6 +191,8 @@ async def prompt_memory(
     """The memory block a turn's prompt carries for ``question``, and the turn's mode."""
     import fakeredis
 
+    from app.core.readings import begin_turn, keep_for_turn
+    from app.modules.chat.decision.self_read import SELF_READ
     from app.modules.chat.prompt.prompt_builder import _context_plan
     from app.modules.chat.prompt.prompt_context import _load_context_blocks
     from app.modules.chat.turn_prep.mode import classify_turn_mode
@@ -234,12 +236,11 @@ async def prompt_memory(
         ),
         patch("app.core.background_tasks.create_background_task", side_effect=_closed),
         patch("app.modules.todos.build_todos_system_section", AsyncMock(return_value=None)),
-        # The turn's self read, asked by ``run`` when ``--read``: a yes reads every fact.
-        patch(
-            "app.modules.chat.prompt.prompt_context.asks_about_self",
-            AsyncMock(return_value=about_self),
-        ),
     ):
+        # The turn's self read, asked by ``run`` when ``--read``, kept as a turn keeps it: a
+        # yes reads every fact.
+        begin_turn()
+        keep_for_turn(SELF_READ, asyncio.create_task(_odds(1.0 if about_self else 0.0)))
         blocks = await _load_context_blocks(
             user,  # type: ignore[arg-type]
             chat_id,
@@ -256,6 +257,10 @@ async def prompt_memory(
         )
     await redis.aclose()
     return blocks.memory_block, mode
+
+
+async def _odds(value: float) -> float:
+    return value
 
 
 def _closed(coro: Any, **_kwargs: Any) -> Any:
