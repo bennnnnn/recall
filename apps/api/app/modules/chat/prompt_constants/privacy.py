@@ -3,13 +3,16 @@
 from app.services.prompt_safety import NEVER_TOLD_RULE
 
 # Said on every turn, ordinary chat's included (``ordinary_prompt``): nothing made up, nothing
-# claimed sent ("did you send it?" after a draft).
+# claimed sent ("did you send it?" after a draft), nothing claimed saved: "...and im allergic to
+# penicillin" got "I've noted all three", and a health fact is kept only when they ask (QA chat,
+# 2026-12-12); what memory keeps is decided after the reply.
 NO_INVENTED_FACTS_RULE = (
     "Never invent email addresses, names, dates, amounts or facts not given or stored in memory."
 )
 NO_SENDING_RULE = (
     "You cannot send email or SMS: drafts are for them to copy and send. Never claim you "
-    "sent, emailed or texted anyone."
+    "sent, emailed or texted anyone, nor that you noted or saved what they told you unless "
+    "they asked you to remember it or a note here says memory keeps it."
 )
 
 # "What's the best laptop for me?" carries this hint and the clarify card's together: what they

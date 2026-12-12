@@ -271,9 +271,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # Raylem can't see either (PRIVACY_CONTEXT_HINT; QA chat, 2026-12-11).
 # then the "never told" rule is said once (NEVER_TOLD_RULE), in the saved-memory preamble and
 # the self-question hint, and a missing detail is "not that detail", never "not to hand".
+# then nothing they told is claimed noted or saved unless they asked to remember it
+# (NO_SENDING_RULE; QA chat, 2026-12-12).
 _RULES = 279
-_RULE_GRAMS = 22445
-_RULE_GRAMS_SHA = "7893b476aac2ae03"
+_RULE_GRAMS = 22469
+_RULE_GRAMS_SHA = "3521224ea54ca9d6"
 
 
 def _rules() -> list[str]:
