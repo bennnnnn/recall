@@ -265,10 +265,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a practice card is told to take a new case and different numbers, never the problem it
 # is like (PRACTISED_PROBLEM_NOTE, PRACTISED_CARD_NOTE; QA chat, 2026-12-11).
 # then a graded card's answer is "the right answer" to the learner, never "the keyed answer"
-# (KEY_STANDS; QA chat, 2026-12-11).
-_RULES = 277
-_RULE_GRAMS = 22395
-_RULE_GRAMS_SHA = "1507cde1db1cb3ce"
+# (KEY_STANDS; QA chat, 2026-12-11), in both grading notes (RIGHT_ANSWER_WORDS), and a
+# self-question with nothing saved never says they never told it (BROAD_SELF_ANSWER_HINT).
+_RULES = 278
+_RULE_GRAMS = 22413
+_RULE_GRAMS_SHA = "e9e9ec3e3a5f4410"
 
 
 def _rules() -> list[str]:

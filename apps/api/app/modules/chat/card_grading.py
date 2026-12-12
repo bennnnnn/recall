@@ -301,11 +301,11 @@ def verdict_line(item: AnsweredCard) -> str | None:
         # working, which grades a right answer none of the options is (p-a#33; review).
         return (
             f"{name}: the app worked this question out and none of the card's options is "
-            f"right, so the card's key, {key}, is wrong; work the question out from its own "
+            f"right, so the card's answer, {key}, is wrong; work the question out from its own "
             "numbers and grade the answer against that value."
         )
     right = _named(card, server.right)
-    wrong_key = "" if server.right == card.answer else f" The card's key, {key}, is wrong."
+    wrong_key = "" if server.right == card.answer else f" The card's answer, {key}, is wrong."
     if chosen is None:
         none = "the answer given is none of the options"
         return f"{name}: {none}; the right answer is {right}.{wrong_key}"

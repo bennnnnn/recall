@@ -88,15 +88,16 @@ NAMED_OPTION = (
 # working that reaches no option makes the card wrong, so a right 5.18 m/s² that is none of
 # the options is graded right (p-a#33, kept in review of #2877). Half right is wrong: "IMA 4
 # effort 320 N" for IMA 4 and 160 N opened "Right answer —" (ravi#59, 2026-12-06).
+# "The keyed answer '2.0 mol' is correct" (QA chat, 2026-12-11): the notes' word is not theirs.
+RIGHT_ANSWER_WORDS = 'To them it is "the right answer", never "the key" or "the keyed answer".'
 KEY_STANDS = (
     "The key is the answer the card was written with. An answer that is the keyed option, or "
     'means it rounded or reworded, is right: open with "Correct!". One that is not is wrong, '
     'a part of it right included: open with "Not quite", then the one fix. Only your own '
-    "working of the question, from its own numbers, overrides the key: when it reaches another option, the key is wrong, said plainly, and the answer is "
+    "working of the question, from its own numbers, overrides the key: when it reaches another option, say plainly the card's answer was wrong, and the answer is "
     "graded against that option; when it reaches none, the card is wrong, said plainly, and an "
     "answer that means your value is right. Settle the verdict before your first word and give "
-    'it once, never one verdict and then the other. To them it is "the right answer", never '
-    '"the key" or "the keyed answer".'
+    f"it once, never one verdict and then the other. {RIGHT_ANSWER_WORDS}"
 )
 
 
@@ -144,8 +145,8 @@ def quiz_verdict_note(
         'Open with that verdict in a sentence or two, the way a tutor does ("Correct! 🎉", or '
         '"Not quite" and the one fix), and give it once. An answer that is none of the options '
         "is right only when it means the same as the right one, rounded or reworded. "
-        f"{THEIR_SLIPS_ONLY} {NAMED_OPTION} No Given, Required or worked layout and no answer "
-        "card. Then go on as the conversation does."
+        f"{THEIR_SLIPS_ONLY} {NAMED_OPTION} {RIGHT_ANSWER_WORDS} No Given, Required or worked "
+        "layout and no answer card. Then go on as the conversation does."
     )
 
 
