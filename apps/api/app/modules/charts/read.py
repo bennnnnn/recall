@@ -102,7 +102,7 @@ async def read_chart(settings: Settings, question: str, data: str) -> ChartReque
 
 # Fewer values than this show no spread: a bar each says more (asked for by name, a
 # histogram is still drawn).
-_SPREAD_MIN = 10
+_SPREAD_MIN = 10  # the chart hint says "under ten" (prompt_constants/chart.py)
 # Asked by name in the app's languages (histograma, histogramme, гистограмма, हिस्टोग्राम …).
 _ASKS_A_SPREAD = re.compile(
     r"histogra|гистограм|हिस्टोग्राम|\b(?:distribution|frequenc(?:y|ies)|spread|distribuci|"

@@ -47,7 +47,8 @@ CHART_FORMAT_HINT = (
     "layer with the regression transform: the app fits it to the data, so never compute "
     "or write the line's points yourself.\n"
     '- histogram: the raw values as data.values, x with "bin", y '
-    '{"aggregate": "count"}. Never pre-bin the values, never "bin": "binned".\n'
+    '{"aggregate": "count"}. Never pre-bin the values, never "bin": "binned". Under ten '
+    "values not asked as a histogram are bars, one per value, and called bars.\n"
     "- pie: mark arc, theta is the number, color is the category.\n"
     "- box plot: mark boxplot over the raw values as data.values, one row per value; a "
     "category on x gives one box per group, no x gives one box. Never compute the "
