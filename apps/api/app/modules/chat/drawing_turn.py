@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Literal
 
 from app.core.aio import settled_result
 from app.core.config import Settings
+from app.modules.chat.answered_window import answered_window
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.referent_read import kept_referent
 from app.modules.chat.decision.turn_decision import TurnDecision
@@ -487,6 +488,31 @@ def _under_its_heading(text: str, fences: Sequence[str]) -> str:
     return into_its_section(body.strip(), fences) or text
 
 
+# A digit or an operator: the user wrote some maths of their own.
+_USERS_MATHS = re.compile(r"[0-9=^+*/]")
+# Each reply's start a picture of it is drawn from, and how many replies back.
+_TAUGHT_CHARS = 1500
+_TAUGHT_REPLIES = 2
+
+
+def _what_the_reply_taught(ctx: StreamContext, texts: Sequence[str]) -> str | None:
+    """The last replies, when the user's own lines hold no maths: "show it on a graph" after
+    "what even is a derivative?" and "nope still lost" meant the first reply's y = x² at x = 3
+    (the second explained it by a speedometer), and a picture of it named nothing of the
+    user's lines, so none was drawn ("I couldn't draw this graph", QA chat 2026-12-12). A
+    user who wrote maths has a problem of their own, which the picture is held to, as
+    before."""
+    if any(_USERS_MATHS.search(text) for text in texts):
+        return None
+    replies = [
+        content[:_TAUGHT_CHARS]
+        for message in reversed(answered_window(ctx))
+        if getattr(message, "role", None) == "assistant"
+        and isinstance(content := getattr(message, "content", None), str)
+    ][:_TAUGHT_REPLIES]
+    return "\n\n".join(reversed(replies)) or None
+
+
 async def attach_drawing(state: FinalizeState) -> str:
     """The reply's described picture under the empty heading the reply gave its kind, else
     under the reply, what stood in for it taken out; in a reply in parts, each part's
@@ -507,6 +533,9 @@ async def attach_drawing(state: FinalizeState) -> str:
         return text
     line = ctx.user_message_content or ""
     texts = [line, *earlier_user_lines(ctx.recent_messages, line)]
+    taught = _what_the_reply_taught(ctx, texts)
+    if taught:
+        texts.append(taught)
     # A physics scene is of the problem a follow-up points back to, when there is one
     # (maths reads its own follow-ups from the lines); a field picture, of the line.
     problem = ctx.followup_problem if drawing.subject == "physics" else None
@@ -527,7 +556,11 @@ async def attach_drawing(state: FinalizeState) -> str:
         # Held to the problem shown, never an older line's numbers (review): the one a
         # follow-up resolved or the referent read named, else the user's last message.
         problem = ctx.followup_problem or kept_referent(line)
-        shown = [line, problem or (texts[1] if len(texts) > 1 else "")]
+        shown = [
+            line,
+            problem or (texts[1] if len(texts) > 1 else ""),
+            *([taught] if taught else []),
+        ]
         fences = [fence for fence in fences if not names_nothing(fence, shown)]
     if not fences:
         return text
