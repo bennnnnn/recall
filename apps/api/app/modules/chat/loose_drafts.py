@@ -25,7 +25,10 @@ from app.modules.turn_reading.writing_kind import writing_request_kind
 # One bold span holding the whole paragraph, with no bold inside it.
 _WHOLE_BOLD = re.compile(r"\*\*(?P<body>[^*\n](?:[^*]|\*(?!\*))*?[^*\s])\*\*")
 # A sentence's end: a stop, then a space or the end (a closing quote may stand between).
-_SENTENCE_END = re.compile(r"[.!?][\"'\u201d\u2019)]?(?=\s|$)")
+# A stop before a lowercase word ("The U.S. should …") ends no sentence.
+_SENTENCE_END = re.compile(r"[.!?][\"'\u201d\u2019)]?(?=\s+[^a-z\s]|\s*$)")
+# A draft card the reply already holds: its piece is set apart, a bold tip after it is none.
+_DRAFT_CARD = re.compile(r"^```(?:copy|email|message)\b", re.MULTILINE)
 # A paragraph that is a list item, a heading, a quote or a table row.
 _STRUCTURED = re.compile(r"^\s*(?:[-*+•]\s|\d{1,3}[.)]\s|#|>|\|)")
 _MIN_SENTENCES = 2
@@ -89,4 +92,5 @@ def without_bold_paragraphs(text: str, *, writing: bool = False) -> str:
 def settle_loose_draft(text: str, asked: str) -> str:
     """``text`` with no paragraph bold from end to end: on a prose request (``asked``) that
     paragraph is the piece's card, on any other turn plain."""
-    return without_bold_paragraphs(text, writing=writing_request_kind(asked) == "prose")
+    writing = writing_request_kind(asked) == "prose" and not _DRAFT_CARD.search(text)
+    return without_bold_paragraphs(text, writing=writing)

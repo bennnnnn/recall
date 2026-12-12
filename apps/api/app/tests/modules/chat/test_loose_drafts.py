@@ -65,6 +65,18 @@ def test_a_bold_question_back_or_refusal_is_set_plain_not_carded(body: str) -> N
     assert settle_loose_draft(f"**{body}**", _ASK) == body
 
 
+def test_a_bold_tip_after_the_card_only_loses_its_bold() -> None:
+    reply = f"```copy\n{_PLAIN}\n```\n\n**Tip: end on your thesis. It says where you are going.**"
+    assert settle_loose_draft(reply, _ASK) == (
+        f"```copy\n{_PLAIN}\n```\n\nTip: end on your thesis. It says where you are going."
+    )
+
+
+def test_an_abbreviation_ends_no_sentence() -> None:
+    thesis = "**The U.S. should ban TikTok for teens under sixteen.**"
+    assert settle_loose_draft(thesis, _ASK) == thesis
+
+
 def test_only_a_prose_request_gets_the_card() -> None:
     assert settle_loose_draft(_BOLD, "what do critics say about social media?") == _PIECE
 

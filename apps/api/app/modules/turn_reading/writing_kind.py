@@ -153,7 +153,7 @@ _PROSE_WRITING = re.compile(
     r"(?!['\u2019]s|-|\s+(?:topics?|ideas?|prompts?|questions?|structure|format|tips|outlines?|"
     r"examples?|writing|feedback|help|advice|plans?|hooks?|breakdown|summary|summaries|rubric|"
     r"checker|grader|suggestions?|reviews?|corrections?|points?|grades?|ratings?|checklists?|"
-    r"word|count|back)\b)",
+    r"word|count|back|titles?|thesis|answers?|of\s+(?:feedback|notes|comments))\b)",
     re.IGNORECASE,
 )
 
