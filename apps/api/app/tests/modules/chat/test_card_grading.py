@@ -19,7 +19,11 @@ from app.modules.chat import card_grading
 from app.modules.chat.card_grading import AnsweredCard, answered_cards, verdict_line
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.prompt_constants.lesson_flow import lesson_judge_contract
-from app.modules.chat.prompt_constants.practice import KEY_STANDS, quiz_verdict_note
+from app.modules.chat.prompt_constants.practice import (
+    KEY_STANDS,
+    RIGHT_ANSWER_WORDS,
+    quiz_verdict_note,
+)
 from app.modules.chat.quiz_cards import PracticeCard
 from app.modules.chat.quiz_values import Verdict
 from app.modules.chat.turn_trace import begin_turn_trace
@@ -62,20 +66,20 @@ async def test_the_server_solves_each_answered_card() -> None:
 def test_a_right_answer_to_a_wrong_key_is_graded_right() -> None:
     line = verdict_line(AnsweredCard(_REMAINDER, "b", Verdict(1)))
     assert line == (
-        "Exercise 1: the answer given, B ($3$), is right. The card's key, A ($7$), is wrong."
+        "Exercise 1: the answer given, B ($3$), is right. The card's answer, A ($7$), is wrong."
     )
     wrong = verdict_line(AnsweredCard(_REMAINDER, "a", Verdict(1)))
     assert wrong == (
         "Exercise 1: the answer given, A ($7$), is wrong; the right answer is B ($3$). The "
-        "card's key, A ($7$), is wrong."
+        "card's answer, A ($7$), is wrong."
     )
 
 
 def test_an_unconfirmed_key_is_context_not_a_verdict() -> None:
     line = str(verdict_line(AnsweredCard(_SLOPE, "other", None)))
     assert line == (
-        "Exercise 1: the answer given is none of the options; the card was keyed to A "
-        "(5.35 m/s²) when it was written, and the app has not worked this question out."
+        "Exercise 1: the answer given is none of the options; the card's answer as written is A "
+        "(5.35 m/s²), and the app has not worked this question out."
     )
     assert "the right answer is" not in line
     note = quiz_verdict_note([line], checked=False)
@@ -87,7 +91,7 @@ def test_a_card_no_option_of_is_right_says_so() -> None:
     line = verdict_line(AnsweredCard(_SLOPE, "a", Verdict(None)))
     assert line == (
         "Exercise 1: the app worked this question out and none of the card's options is "
-        "right, so the card's key, A (5.35 m/s²), is wrong; work the question out from its own "
+        "right, so the card's answer, A (5.35 m/s²), is wrong; work the question out from its own "
         "numbers and grade the answer against that value."
     )
 
@@ -139,7 +143,7 @@ async def test_p_a_33_is_graded_on_its_merits(
     note = _note(ctx)
     assert "the right answer is 5.35" not in note
     assert "as the app checked it" not in note
-    assert "keyed to A (5.35 m/s²) when it was written" in note
+    assert "the card's answer as written is A (5.35 m/s²)" in note
     assert "read.quiz_answer" in trace.prompt_rules
 
 
@@ -148,7 +152,7 @@ async def test_m_a_42_is_graded_against_the_server() -> None:
     ctx = _turn("i got 3", _card_read(["b"], follow="answer"), recent_messages=_after(_REMAINDER))
     await decide_from_the_read(ctx, _SETTINGS)
     note = _note(ctx)
-    assert "the answer given, B ($3$), is right. The card's key, A ($7$), is wrong." in note
+    assert "the answer given, B ($3$), is right. The card's answer, A ($7$), is wrong." in note
 
 
 def _lesson(card: PracticeCard) -> list[Any]:
@@ -373,3 +377,9 @@ async def test_a_slow_working_is_never_waited_on(monkeypatch: pytest.MonkeyPatch
     (found,) = await answered_cards([(_SQUARES, "d")], _SETTINGS)
     assert found.server == Verdict(0)
     assert found.server is not None and found.server.worked == ()
+
+
+@pytest.mark.parametrize("checked", [True, False])
+def test_both_grading_notes_say_the_right_answer_not_the_key(checked: bool) -> None:
+    """ "The keyed answer '2.0 mol' is correct" (QA chat, 2026-12-11)."""
+    assert RIGHT_ANSWER_WORDS in quiz_verdict_note(["Exercise 1: B is right."], checked=checked)

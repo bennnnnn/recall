@@ -264,9 +264,14 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # phrase is bold (SCAN_LAYOUT, _FORMAT_LAYOUT, ORDINARY_FORMAT_GUIDE; owner, 2026-12-11).
 # then a practice card is told to take a new case and different numbers, never the problem it
 # is like (PRACTISED_PROBLEM_NOTE, PRACTISED_CARD_NOTE; QA chat, 2026-12-11).
-_RULES = 277
-_RULE_GRAMS = 22381
-_RULE_GRAMS_SHA = "b95910a4dcc6e3f7"
+# then a graded card's answer is "the right answer" to the learner, never "the keyed answer"
+# (KEY_STANDS; QA chat, 2026-12-11), in both grading notes (RIGHT_ANSWER_WORDS), and a
+# self-question with nothing saved never says they never told it (BROAD_SELF_ANSWER_HINT).
+# then what an email or their calendar says, told by them, is taken as said, with no word that
+# Raylem can't see either (PRIVACY_CONTEXT_HINT; QA chat, 2026-12-11).
+_RULES = 278
+_RULE_GRAMS = 22445
+_RULE_GRAMS_SHA = "c2c2af1967fe5965"
 
 
 def _rules() -> list[str]:
