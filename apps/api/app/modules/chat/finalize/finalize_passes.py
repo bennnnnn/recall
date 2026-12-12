@@ -258,6 +258,7 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         lambda s: in_their_units(
             s.text,
             s.ctx.user_timezone,
+            asked=s.ctx.user_message_content or "",
             school=school_turn(s.ctx, s.ctx.user_message_content or ""),
         ),
         kind=TEXT,

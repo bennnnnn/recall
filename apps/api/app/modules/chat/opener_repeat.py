@@ -6,8 +6,9 @@ the next copied it. As with a repeated emoji (``emoji_repeat``), the owner's way
 the model, never to cut: when the last reply opened with an exclamation, the note beside the
 message names it and the reply opens another way.
 
-Only an exclamation counts: a word in capitals ("HAHA", "LOL"), a laugh ("haha", "hehe") or a
-word followed by "!" ("Ugh!"). A reply opening "I", "The" or "Here's" is no habit to name.
+Only an exclamation counts: a laugh ("HAHA", "lol", "hehe") or a word followed by "!" ("Ugh!").
+A reply opening "I", "The", "Here's", a greeting ("Hello!") or a name in capitals ("API keys
+let you…", review of #3018) is no habit to name.
 """
 
 from __future__ import annotations
@@ -18,16 +19,17 @@ from collections.abc import Sequence
 # The first word of a reply, after any emoji or punctuation, and what follows it.
 _FIRST = re.compile(r"^[^\w]*(?P<word>[A-Za-z]+)(?P<after>[!,.]?)")
 _LAUGH = re.compile(r"(?:ha|he|hi|ho){2,}h?|lo+l|lmao|lmfao|rofl", re.IGNORECASE)
+_GREETINGS = frozenset({"hello", "hey", "hiya", "howdy", "heya", "welcome"})
 _NOTE_LEAD = "Your last reply opened with "
 _NOTE_ASK = "Open this one another way."
 
 
 def _exclaims(word: str, after: str) -> bool:
-    """An exclamation of three letters or more: in capitals, a laugh, or a word and "!"."""
-    if len(word) < 3:
-        # "Hi!" opens a greeting, no habit.
-        return False
-    return word.isupper() or bool(_LAUGH.fullmatch(word)) or after == "!"
+    """A laugh ("HAHA", "lol"), or a word of three letters or more and "!" ("Ugh!"), never a
+    greeting ("Hello!") nor a name in capitals ("API keys…", "NASA says…")."""
+    if _LAUGH.fullmatch(word):
+        return True
+    return after == "!" and len(word) >= 3 and word.lower() not in _GREETINGS
 
 
 def opener(reply: str) -> str | None:
