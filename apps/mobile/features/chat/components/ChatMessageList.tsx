@@ -4,7 +4,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -27,7 +26,8 @@ import {
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
 import { Radius } from "@/lib/theme/radius";
-import { readingColumnInset, Space } from "@/lib/theme/space";
+import { useListContentStyle } from "@/features/chat/hooks/useReadingColumn";
+import { Space } from "@/lib/theme/space";
 
 type Props = {
   listRef: RefObject<FlashListRef<Message> | null>;
@@ -91,17 +91,7 @@ function ChatMessageListComponent({
   useWarmRenderers(messages);
   const s = useMemo(() => makeStyles(theme), [theme]);
   const composerActive = useComposerDraftActivity();
-  // Memoized: an inline style object re-laid FlashList out on every parent render, every
-  // composer keystroke included; it changes only with the insets.
-  // A tablet's width centres the messages in a reading column (``READING_COLUMN``).
-  const columnInset = readingColumnInset(useWindowDimensions().width);
-  const contentContainerStyle = useMemo(
-    () => [
-      s.listContent,
-      { paddingTop: headerInset, paddingBottom: listBottomPad, paddingHorizontal: columnInset },
-    ],
-    [s.listContent, headerInset, listBottomPad, columnInset],
-  );
+  const contentContainerStyle = useListContentStyle(s.listContent, headerInset, listBottomPad);
   // Latched per chat: a value kept from earlier renders, adjusted while rendering.
   const [startLatch, setStartLatch] = useState({ chatKey: "", value: false });
   const chatKey = `${routeChatId ?? "new"}:${messages.length === 0 ? "empty" : "live"}`;

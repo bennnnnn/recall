@@ -38,6 +38,7 @@ import {
 import { ComposerSendControls } from "@/features/chat/components/ComposerSendControls";
 import { ComposerTextMeasure } from "@/features/chat/components/ComposerTextMeasure";
 import { MathComposerCaret } from "@/features/chat/components/MathComposerCaret";
+import { useReadingColumnStyle } from "@/features/chat/hooks/useReadingColumn";
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { liveAnswerShows, MATH_LIVE_ANSWER_HEIGHT, MathLiveAnswer, mathCardStyles } from "@/features/chat/components/MathLiveAnswer";
 import { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
@@ -63,7 +64,7 @@ import {
 } from "@/features/chat/model/composerLogic";
 import { pasteClipboardText } from "@/lib/clipboard";
 import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/keyboard/draftSlots";
-import { readingColumnInset, Space } from "@/lib/theme/space";
+import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 import { DYNAMIC_TYPE_MAX } from "@/lib/theme/type";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
@@ -167,7 +168,7 @@ export const ChatComposer = memo(function ChatComposer({
   const token = useAuthToken();
   const insets = useSafeAreaInsets();
   // Native text scales the field's line box with the system text size.
-  const { fontScale, width: windowWidth } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
   const theme = useTheme();
   const s = useMemo(() => makeChatComposerStyles(theme), [theme]);
   const draft = useComposerDraftValueOptional();
@@ -275,13 +276,7 @@ export const ChatComposer = memo(function ChatComposer({
     [math.mathBarOpen, onSend, toggleMathBar, tooLong, isOffline],
   );
 
-  // The composer keeps to the messages' reading column on a tablet (``READING_COLUMN``); the
-  // maths keypad inside it spans the screen, as a keyboard does.
-  const columnInset = math.mathBarOpen ? 0 : readingColumnInset(windowWidth);
-  const blockStyle = useMemo(
-    () => (columnInset ? [s.composerBlock, { paddingHorizontal: Space.md + columnInset }] : s.composerBlock),
-    [s.composerBlock, columnInset],
-  );
+  const blockStyle = useReadingColumnStyle(s.composerBlock, Space.md, !math.mathBarOpen);
   if (!visible || liveTalkActive) return null;
 
   const hasSendableContent = Boolean(input.trim() || pendingAttachment);
