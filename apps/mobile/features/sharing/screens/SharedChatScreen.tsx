@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 
@@ -12,7 +12,7 @@ import { useAccountViewOwner } from "@/hooks/useAccountViewOwner";
 import { api } from "@/lib/api";
 import { isGone } from "@/lib/api/gone";
 import { Radius } from "@/lib/theme/radius";
-import { Space } from "@/lib/theme/space";
+import { readingColumnInset, Space } from "@/lib/theme/space";
 import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { SkeletonList } from "@/ui/feedback/SkeletonLoader";
@@ -42,6 +42,10 @@ function SharedChatContent({ isCurrentView }: { isCurrentView: () => boolean }) 
   const { id } = useLocalSearchParams<{ id?: string }>();
   const shareId = routeShareId(id);
   const { t } = useTranslation();
+  // A tablet reads the copy in the chat's column, as the figures inside it already measure
+  // (review of #3014).
+  const inset = readingColumnInset(useWindowDimensions().width);
+  const sides = inset ? { paddingHorizontal: Space.md + inset } : null;
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const [load, setLoad] = useState<Load>({ state: "loading" });
@@ -79,7 +83,12 @@ function SharedChatContent({ isCurrentView }: { isCurrentView: () => boolean }) 
 
   const { chat } = load;
   return (
-    <ScrollView style={s.root} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" testID="shared-chat">
+    <ScrollView
+      style={s.root}
+      contentContainerStyle={[s.content, sides]}
+      keyboardShouldPersistTaps="handled"
+      testID="shared-chat"
+    >
       <Text style={s.title} accessibilityRole="header">
         {chat.title?.trim() || t("shared_chat.title")}
       </Text>

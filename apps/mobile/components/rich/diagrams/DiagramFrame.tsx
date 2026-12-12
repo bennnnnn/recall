@@ -4,7 +4,7 @@
  * font, and the fallback line a malformed fence shows instead.
  */
 import { useMemo, type ReactNode } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Canvas, type SkFont } from "@shopify/react-native-skia";
 
@@ -17,6 +17,7 @@ import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
+import { useReadingWidth } from "@/hooks/useReadingWidth";
 
 /**
  * The invisible markers exist for component tests, which cannot see inside a
@@ -43,7 +44,7 @@ export function useDiagramFont(): SkFont | null {
  * on this screen, and the height its bounds take at that width.
  */
 export function useWorldCanvas(bounds: WorldBounds): { width: number; height: number } {
-  const { width: screenWidth } = useWindowDimensions();
+  const screenWidth = useReadingWidth();
   const width = figureWidth(screenWidth);
   const height = useMemo(() => worldViewportHeight(bounds, width), [bounds, width]);
   return { width, height };

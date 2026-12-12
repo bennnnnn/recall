@@ -1383,7 +1383,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Screen transitions** — shared stack presets: iOS-native push + back gestures on nested
   stacks, fade for auth/onboarding, fade-from-bottom for drawer utility screens (memory, todos).
 - ✅ **Shared Button / type / space / motion tokens** — primary CTAs via `ui/controls/Button.tsx`;
-  `lib/theme/type.ts`, `lib/theme/space.ts`, `lib/theme/motion.ts` for high-traffic roles (incremental migration).
+  `lib/theme/type.ts`, `lib/theme/space.ts`, `lib/theme/motion.ts`; lint holds every style outside the domain graphics to them.
 - ✅ **Full typography/spacing ownership on screens** — `app/*` screens and settings
   chrome use `Type` / `Space` for body, caption, label, title, and display roles.
   Compact chip/pill controls stay specialized (not the shared Button). Login
@@ -1767,8 +1767,12 @@ Infra + store steps live in Lists → **Launch** (local Dev User) and
 - 🔜 **Mobile gate + on-device pass** — **future.** `pnpm typecheck && pnpm lint && pnpm test`
   locally, then an iOS **and** Android dev-build pass (Google Sign-In, HTML/chart WebView,
   push, RevenueCat, deck Modal, autoscroll, markdown throttle).
+- ✅ **Tablet reading width** — on a wide screen the chat (messages, composer, and the
+  figures, tables and formulas inside replies) keeps to a centred 760-point column
+  (`READING_COLUMN`, `hooks/useReadingWidth.ts`); the maths keypad and full-screen views keep the
+  window.
 - 🔜 **Frontend launch-readiness (audit, deferred)** — Pressable a11y coverage, `textTertiary`
-  contrast, tablet readable-width, icon stroke unification, web KaTeX/Mermaid/Vega /
+  contrast, icon stroke unification, web KaTeX/Mermaid/Vega /
   stream virtualization, QA matrix assistive-tech pass. Not the current
   backlog.
 - ✅ **FlashList migration** — `ConversationList` and Schedule now use `FlashList`

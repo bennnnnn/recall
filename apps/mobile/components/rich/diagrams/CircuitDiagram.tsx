@@ -1,6 +1,5 @@
 /** A static circuit schematic: the source on the left, the network along the top. */
 import { useMemo } from "react";
-import { useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Circle, Group, Path, Skia, type SkFont } from "@shopify/react-native-skia";
 
@@ -23,6 +22,7 @@ import {
   type TextMark,
 } from "@/lib/physics/circuit";
 import { useTheme, type Theme } from "@/lib/theme/colors";
+import { useReadingWidth } from "@/hooks/useReadingWidth";
 
 const WIRE_STROKE = 1.5;
 const PLATE_STROKE = 3;
@@ -44,7 +44,7 @@ function Label({ mark, font, color, theme }: { mark: TextMark; font: SkFont; col
 export function CircuitDiagram({ spec }: { spec: CircuitDiagramSpec }) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { width: screenWidth } = useWindowDimensions();
+  const screenWidth = useReadingWidth();
   const width = figureWidth(screenWidth);
   const font = useDiagramFont();
   const title = useDiagramTitle(spec);
