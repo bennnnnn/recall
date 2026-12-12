@@ -6,13 +6,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 import app.modules.memory.erase as erase
 from app.models.orm import Memory, Message, User
 from app.modules.memory.fact_quality import is_learning_line
+from app.modules.memory.fading import faded_row, link_faded
 from app.modules.memory.ops import (
     ACTIVE_STATUS,
     EXPLICIT_IMPORTANCE,
@@ -106,12 +107,9 @@ async def apply_fact_ops(
         return []
     # Every rule below reads active facts, and an add's exact match a muted one too; a
     # superseded row is history no write reads (each one was loaded, every write, forever).
-    result = await session.execute(
-        select(Memory).where(
-            Memory.user_id == user_id, Memory.status.in_((ACTIVE_STATUS, MUTED_STATUS))
-        )
+    facts, faded = await _load_facts(
+        session, user_id, with_faded=any(write.op == "delete" for write in writes)
     )
-    facts = list(result.scalars().all())
     touched: list[UUID] = []
 
     for write in writes:
@@ -139,6 +137,7 @@ async def apply_fact_ops(
             row = _new_fact(user_id, write, clean, _write_topic(write))
             session.add(row)
             await session.flush()
+            await link_faded(session, row)
             facts.append(row)
             _retire_same_slot(facts, row)
             touched.append(row.id)
@@ -147,12 +146,15 @@ async def apply_fact_ops(
 
         needle = write.match_text or write.text
         matched = _matched(facts, write, needle)
+        if matched is None and op == "delete":
+            matched = _faded_named(faded, needle)
         if matched is None or not _snapshot_ok(matched, expected_facts):
             continue
         if op == "delete":
             purge = purge_history and not write.stale
-            removed = await erase.delete_fact_rows(session, user_id, matched.id, purge=purge)
+            removed = await _delete_with_copies(session, user_id, matched, faded, purge=purge)
             facts = [fact for fact in facts if fact.id not in removed]
+            faded = [fact for fact in faded if fact.id not in removed]
             _note(applied, op)
             continue
         if op == "update":
@@ -180,6 +182,49 @@ async def apply_fact_ops(
             touched.append(replacement.id)
             _note(applied, op)
     return list(dict.fromkeys(touched))
+
+
+async def _load_facts(
+    session: AsyncSession, user_id: UUID, *, with_faded: bool
+) -> tuple[list[Memory], list[Memory]]:
+    """The facts every rule reads (active, and muted for an add's exact match), and for a
+    batch that deletes, the faded ones (``memory.fading``): a faded fact is only ever deleted,
+    so a forget reaches it while no add, update or cap reads it (review of #3012). A fact a
+    newer one replaced is history no write reads."""
+    shown = Memory.status.in_((ACTIVE_STATUS, MUTED_STATUS))
+    result = await session.execute(
+        select(Memory).where(
+            Memory.user_id == user_id, or_(shown, faded_row()) if with_faded else shown
+        )
+    )
+    loaded = list(result.scalars().all())
+    faded = [fact for fact in loaded if fact.status == SUPERSEDED_STATUS]
+    return [fact for fact in loaded if fact.status != SUPERSEDED_STATUS], faded
+
+
+async def _delete_with_copies(
+    session: AsyncSession, user_id: UUID, fact: Memory, faded: list[Memory], *, purge: bool
+) -> set[UUID]:
+    """Delete ``fact``, and its faded copies with it: one an update or an edit left unlinked
+    kept the fact in the export and the forget's "nothing removed" (review of #3012)."""
+    removed = await erase.delete_fact_rows(session, user_id, fact.id, purge=purge)
+    for copy in _faded_copies(faded, fact.text, removed):
+        removed |= await erase.delete_fact_rows(session, user_id, copy.id, purge=purge)
+    return removed
+
+
+def _faded_copies(faded: list[Memory], text: str, removed: set[UUID]) -> list[Memory]:
+    """The faded facts saying ``text`` that a delete has not removed yet."""
+    wanted = normalize_memory_text(text).lower()
+    return [
+        f for f in faded if f.id not in removed and normalize_memory_text(f.text).lower() == wanted
+    ]
+
+
+def _faded_named(faded: list[Memory], needle: str) -> Memory | None:
+    """The faded fact a delete names exactly, as a delete names any fact."""
+    wanted = normalize_memory_text(needle).lower()
+    return next((f for f in faded if normalize_memory_text(f.text).lower() == wanted), None)
 
 
 def _matched(facts: list[Memory], write: MemoryFactWrite, needle: str) -> Memory | None:
@@ -361,10 +406,13 @@ async def _said_later_first(
     unclear, and both stay.
 
     Two clocks say when: ``last_confirmed_at``, set whenever the fact's text is written
-    (an ``update`` op and a hand edit included; ``created_at`` is not), and the time of the
-    message it quotes. A history-scan fact is written now from an old message, so the
-    message's time keeps it from beating a fact the user said since (the scan only fills
-    gaps); a hand edit keeps the message it once quoted, so the write's time counts too.
+    (an ``update`` op and a hand edit included; ``created_at`` is not) or a message says a
+    fading fact again (``fading.confirm_said_again``), and the time of the message it
+    quotes. One message near two facts gives both the same ``last_confirmed_at``: then the
+    message clock alone decides (review of #3012). A history-scan fact is written now from
+    an old message, so the message's time keeps it from beating a fact the user said since
+    (the scan only fills gaps); a hand edit keeps the message it once quoted, so the
+    write's time counts too.
     One fact is later only on both clocks. ``said_at`` caches message times for the call.
     """
     if first is None or second is None:
@@ -375,6 +423,8 @@ async def _said_later_first(
         return first, second
     if second.last_confirmed_at > first.last_confirmed_at and second_said >= first_said:
         return second, first
+    if first.last_confirmed_at == second.last_confirmed_at and first_said != second_said:
+        return (first, second) if first_said > second_said else (second, first)
     return None
 
 

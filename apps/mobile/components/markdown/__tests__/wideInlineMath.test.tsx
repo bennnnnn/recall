@@ -77,9 +77,11 @@ describe("a formula wider than the line", () => {
   });
 
   it("is judged once for its width, and again for another width", () => {
-    expect(formulaMayScroll(SUM, 18)).toBe(true);
-    expect(formulaMayScroll(SUM, 18)).toBe(true);
+    expect(formulaMayScroll(SUM, 12)).toBe(true);
+    expect(formulaMayScroll(SUM, 12)).toBe(true);
+    // A wide tablet: the room is the chat's reading column, not the window (review of #3014).
     jest.spyOn(Dimensions, "get").mockReturnValue({ width: 2400, height: 956, scale: 3, fontScale: 1 });
-    expect(formulaMayScroll(SUM, 18)).toBe(false);
+    expect(formulaMayScroll(SUM, 12)).toBe(false);
+    expect(formulaMayScroll(SUM, 18)).toBe(true);
   });
 });

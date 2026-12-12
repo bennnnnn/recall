@@ -38,6 +38,7 @@ import {
 import { ComposerSendControls } from "@/features/chat/components/ComposerSendControls";
 import { ComposerTextMeasure } from "@/features/chat/components/ComposerTextMeasure";
 import { MathComposerCaret } from "@/features/chat/components/MathComposerCaret";
+import { useReadingColumnStyle } from "@/features/chat/hooks/useReadingColumn";
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { liveAnswerShows, MATH_LIVE_ANSWER_HEIGHT, MathLiveAnswer, mathCardStyles } from "@/features/chat/components/MathLiveAnswer";
 import { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
@@ -275,6 +276,7 @@ export const ChatComposer = memo(function ChatComposer({
     [math.mathBarOpen, onSend, toggleMathBar, tooLong, isOffline],
   );
 
+  const blockStyle = useReadingColumnStyle(s.composerBlock, Space.md, !math.mathBarOpen);
   if (!visible || liveTalkActive) return null;
 
   const hasSendableContent = Boolean(input.trim() || pendingAttachment);
@@ -292,7 +294,6 @@ export const ChatComposer = memo(function ChatComposer({
     voiceTranscribing,
     hasSendableContent,
   });
-  const blockStyle = s.composerBlock;
   const expandedBlockStyle = composerExpanded ? [s.composerBlockExpanded, expandedTop(mathBarOpen, insets.top)] : null;
   const containerStyle = [blockStyle, animatedContainerStyle, expandedBlockStyle];
   const attachButton = mathBarOpen ? null : (

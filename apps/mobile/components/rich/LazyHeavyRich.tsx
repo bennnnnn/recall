@@ -4,7 +4,7 @@
  * parsers that size a scene's placeholder off the chat import graph.
  */
 import React, { Suspense, useEffect, useMemo, useState, type ComponentType } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { FIGURE_TITLE_HEIGHT } from "@/components/rich/figure";
@@ -15,6 +15,7 @@ import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { SkeletonBlock } from "@/ui/feedback/SkeletonLoader";
+import { useReadingWidth } from "@/hooks/useReadingWidth";
 
 /** The height each block's placeholder holds while its chunk loads, close to the drawn card. */
 const PLACEHOLDER_HEIGHT = {
@@ -206,7 +207,7 @@ function useSimulationSizing(): SimulationSizing | null {
 }
 
 export function LazySimulationBlock({ content }: { content: string }) {
-  const { width: screenWidth } = useWindowDimensions();
+  const screenWidth = useReadingWidth();
   // A circuit, a ray diagram or a wave has no bodies to walk: its own renderer.
   const kind = useMemo(() => diagramKind(content), [content]);
   const sizing = useSimulationSizing();

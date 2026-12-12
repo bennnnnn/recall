@@ -75,7 +75,7 @@ async def test_the_owners_true_facts_are_kept_and_the_lake_is_muted() -> None:
     calls: list[dict[str, Any]] = []
 
     async def complete(**call: Any) -> _Abouts | _Kinds:
-        if call["schema"] is _Kinds:
+        if issubclass(call["schema"], _Kinds):
             # The passing-and-sexual read (``lasting_facts``): every fact lasts.
             return _Kinds.model_validate(
                 {"facts": [{"fact": n, "lasting": "lasting"} for n in range(1, len(facts) + 1)]}
@@ -137,7 +137,7 @@ async def test_the_gentle_pass_labels_a_fact_every_read_calls_sexual_private() -
     facts = [_saved("User wants to bust a nut"), _saved("User speaks Amharic")]
 
     async def complete(**call: Any) -> _Abouts | _Kinds:
-        if call["schema"] is _Kinds:
+        if issubclass(call["schema"], _Kinds):
             return _Kinds.model_validate(
                 {
                     "facts": [
