@@ -84,17 +84,20 @@ _HANGING = re.compile(
 )
 _FALLING = re.compile(
     r"\b(?:falling|falls|dropped|free[\s-]?fall|thrown|tossed|projectile)\b"
-    r"|\b(?:in|through)\s+the\s+air\b|\bmid-?air\b|\bin\s+flight\b"
-    r"|\btop\s+of\s+(?:its|the)\s+(?:path|flight|trajectory|arc)\b",
+    r"|\b(?:in|through)\s+the\s+air\b|\bmid-?air\b|\bin\s+flight\b",
     re.IGNORECASE,
 )
+# The top of a path is flight only for a body nothing holds: a pendulum bob or a swing at the
+# top of its arc is still on its string (review of #3028).
+_TOP_OF_FLIGHT = re.compile(r"\btop\s+of\s+(?:its|the)\s+(?:path|flight|trajectory|arc)\b", re.I)
 # A projectile launched at an angle is a body in the air too: "a ball is kicked at 20 m/s at
 # 30 degrees ... draw the forces on the ball at the top" drew nothing (QA chat, 2026-12-12).
 # The gap may hold a decimal speed ("20.5 m/s"). Never one on a surface ("struck by the cue at
 # 30° on a table", "hit at 30° across the ice", "kicked across the floor") nor one held by a
-# string or a swing, whose top is no flight (review of #3028).
+# string or a swing, whose top is no flight; nor a gun or a cannon that fires, whose recoil
+# question asks about the body that fires (review of #3028).
 _LAUNCHED = re.compile(
-    r"\b(?:kick|launch|fire|shoot|shot|lob|hurl|throw|threw|project)\w*\b(?:[^.]|\.\d){0,40}?"
+    r"\b(?:kick|launch|lob|hurl|throw|threw|project)\w*\b(?:[^.]|\.\d){0,40}?"
     r"\bat\s+(?:an\s+angle|\d+(?:\.\d+)?\s*(?:°|\u00ba|deg(?:rees?)?))",
     re.IGNORECASE,
 )
@@ -106,14 +109,22 @@ _HELD_OR_ON_A_SURFACE = re.compile(
 
 
 # Where a projectile starts, which names a surface without putting the body on it.
-_LAUNCH_SPOT = re.compile(r"\b(?:from|off)\s+(?:the\s+)?ground\b|\bground\s+level\b", re.I)
+# "from level ground", "off a table top", "hits the ground 60 m away", "lands on the floor".
+_LAUNCH_SPOT = re.compile(
+    r"\b(?:from|off)\s+(?:a\s+|the\s+)?(?:(?:level|horizontal|flat)\s+)?"
+    r"(?:ground|floor|table(?:\s*top)?|desk|cliff|roof)\b|\bground\s+level\b"
+    r"|\b(?:hits?|lands?|strikes?|reach(?:es)?)\s+(?:on\s+)?(?:the\s+)?(?:(?:level|horizontal)\s+)?"
+    r"(?:ground|floor)\b",
+    re.IGNORECASE,
+)
 
 
 def _launched_into_the_air(text: str) -> bool:
     """Launched at an angle, and nothing puts the body on a surface ("on a smooth table",
     "on frictionless ice") or on a string; an impact ("hits the floor at 30°") is no launch
     (review of #3028)."""
-    if _LAUNCHED.search(text) is None or _HELD_OR_ON_A_SURFACE.search(text) is not None:
+    launched = _LAUNCHED.search(text) is not None or _TOP_OF_FLIGHT.search(text) is not None
+    if not launched or _HELD_OR_ON_A_SURFACE.search(text) is not None:
         return False
     return _SURFACE.search(_LAUNCH_SPOT.sub(" ", text)) is None
 
@@ -190,7 +201,9 @@ _AIR = re.compile(r"\b(?:air\s+resistance|drag\s+force|air\s+friction|with\s+dra
 # Air resistance the question sets aside: "ignore air resistance", "neglecting air
 # resistance", "no air resistance", "without drag" (review of #3028: a kicked ball "Ignore air
 # resistance" got an air-resistance arrow).
+# "Do not neglect air resistance" keeps it, as the set-aside reader's guards do (set_aside).
 _NO_AIR = re.compile(
+    r"(?<!not\s)(?<!never\s)(?<!n't\s)(?<!without\s)"
     r"\b(?:ignor\w*|neglect\w*|no|without|disregard\w*)\s+(?:the\s+)?"
     r"(?:air\s+(?:resistance|friction)|drag)\b"
     r"|\b(?:air\s+resistance|drag)\s+(?:is\s+|can\s+be\s+)?(?:ignored|neglected|negligible)\b",

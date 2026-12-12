@@ -441,3 +441,44 @@ def test_air_resistance_set_aside_draws_no_drag(text: str) -> None:
     (review of #3028)."""
     picture = force_picture(text)
     assert picture is not None and "air" not in picture.shows.replace("in the air", "")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A pendulum bob swings. Draw the forces on the bob at the top of its path.",
+        "a child on a swing. draw the forces on the child at the top of the arc",
+        "A cannon mounted on a cart fires a shell at 30 degrees. Draw the forces on the cart.",
+        "A man fires a rifle at 30 degrees. Draw the forces on the man.",
+    ],
+)
+def test_held_or_firing_bodies_are_not_in_flight(text: str) -> None:
+    """A bob on its string or a body that fires is no projectile (review of #3028)."""
+    picture = force_picture(text)
+    assert picture is None or "in the air" not in picture.shows
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a ball is kicked from level ground at 25 m/s at 37 degrees. draw the forces at the top",
+        "a ball is launched at 30 degrees from a table top. draw the forces at the top of its path",
+        "a ball is kicked at 20 m/s at 30 degrees and hits the ground 60 m away. draw the forces "
+        "at the top",
+    ],
+)
+def test_where_a_projectile_starts_or_lands_is_no_surface_it_rests_on(text: str) -> None:
+    picture = force_picture(text)
+    assert picture is not None and "in the air" in picture.shows
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A ball is dropped. Do not neglect air resistance. Draw the forces on the ball",
+        "a ball is dropped; don't ignore air resistance. draw the forces",
+    ],
+)
+def test_air_resistance_kept_by_a_negation_draws_drag(text: str) -> None:
+    picture = force_picture(text)
+    assert picture is not None and "air" in picture.shows.replace("in the air", "")
