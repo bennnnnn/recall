@@ -50,6 +50,12 @@ if TYPE_CHECKING:
 
 Kind = Literal["graph", "diagram", "molecule"]
 
+# The Decider's odds a picture is asked for, at or past which one not drawn is said to be.
+# "Traingle", "Rectangle", "circle" sent alone read "diagram" at 0.34-0.78 and got "I couldn't
+# draw this diagram." under a reply nobody asked a picture of (the owner's chat, 2026-12-12);
+# "draw a triangle", "plot y = x^2", "what does a trapezoid look like" read 0.87-1.0.
+SURE_PICTURE_AT = 0.85
+
 _MERMAID = "mermaid"
 
 _NOT_DRAWN: dict[str, dict[Kind, str]] = {
@@ -128,6 +134,9 @@ def owed_kind(decision: TurnDecision | None, ctx: StreamContext) -> Kind | None:
         # Asked to see the chat's problem, its picture named none: still owed (review).
         return "molecule" if decision.subject == "chemistry" else "diagram"
     if decision.subject not in READ_SUBJECTS or decision.picture not in DRAWN_PICTURES:
+        return None
+    if decision.picture_odds is not None and decision.picture_odds < SURE_PICTURE_AT:
+        # Not sure it asked: drawn if a picture path can, never said not to be.
         return None
     picture = decision.picture
     return picture if picture in ("graph", "diagram", "molecule") else None

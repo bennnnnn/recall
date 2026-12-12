@@ -120,8 +120,7 @@ class TurnDecision(BaseModel):
     # weekend as five days on), so the read names the day and the server counts.
     day: str | None = None
     live: bool
-    # The Decider's probability that the answer needs live facts or a search was asked for;
-    # None from the text read, which answers yes or no.
+    # The Decider's odds of live facts or an asked search; None from the text read (yes or no).
     live_odds: float | None = None
     # What the message is about, how hard it is, the picture it asks to see and how it
     # follows the turn before. None: the read gave no usable answer for that field, and the
@@ -131,13 +130,14 @@ class TurnDecision(BaseModel):
     think: bool | None = None
     hard: bool = False
     effort: Effort | None = None
-    # The Decider's odds that the message is hard, kept so a maths, physics or chemistry
-    # problem among its requests is weighed as one (``decided_turn``); None from the text read.
+    # The Decider's odds it is hard (a STEM problem among its requests weighed as one,
+    # ``decided_turn``) and of its picture (``owed_picture``); None from the text read.
     hard_odds: float | None = None
     picture: Picture | None = None
+    picture_odds: float | None = None
     follow: Follow | None = None
-    # Whether the reply works a result out, laid out as working (``chat.decision.decided_turn``). The
-    # Decider's alone: None from the text read, and the rules decide.
+    # Whether the reply works a result out, laid out as working (``decided_turn``): the
+    # Decider's alone; None from the text read, and the rules decide.
     work: bool | None = None
     # How many separate results the message asks for, four standing for four or more
     # (``decider_read.ASKS_QUESTION``). The Decider's alone: None from the text read, and the
