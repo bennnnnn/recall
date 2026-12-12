@@ -203,20 +203,28 @@ def real_redis(_hermetic_redis):
     carry-over tests sign in over HTTP, which queues a welcome email, and on the developer's
     Redis the dev worker read 1,120 of them for accounts the test had already deleted
     (2,512 "user not found" warnings in two days; with real keys, real emails)."""
+    import contextlib
+    import sys
+
     import redis as sync_redis
 
     from app.core import redis as redis_module
     from app.core.config import get_settings
-    from app.core.jobs import delayed, queue
 
     stream = f"test:jobs:{uuid.uuid4().hex}"
     delayed_set = f"{stream}:delayed"
+    names = {"JOBS_STREAM": stream, "DELAYED_ZSET": delayed_set}
     redis_module.get_redis_client.cache_clear()
-    with (
-        patch.object(redis_module, "_connect", _REAL_CONNECT["connect"]),
-        patch.object(queue, "JOBS_STREAM", stream),
-        patch.object(delayed, "DELAYED_ZSET", delayed_set),
-    ):
+    with contextlib.ExitStack() as patches:
+        patches.enter_context(patch.object(redis_module, "_connect", _REAL_CONNECT["connect"]))
+        # Every module of the job package that holds the names by value: the queue, the
+        # delayed set, and the purge a deleted account runs (``admin.purge_user_jobs``).
+        for module_name, module in list(sys.modules.items()):
+            if module is None or not module_name.startswith("app.core.jobs"):
+                continue
+            for name, key in names.items():
+                if hasattr(module, name):
+                    patches.enter_context(patch.object(module, name, key))
         yield
     try:
         with sync_redis.Redis.from_url(get_settings().redis_url) as client:
