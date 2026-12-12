@@ -101,3 +101,61 @@ async def test_a_lost_lock_stops_the_cycle() -> None:
         )
     assert deleted == 0
     drafts.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_memory_fading_runs_in_batches_and_drops_the_caches_of_users_it_changed() -> None:
+    settings = Settings(
+        data_retention_delete_batch=2,
+        data_retention_max_deletes_per_cycle=10,
+        memory_fading_enabled=True,
+    )
+    first, second = uuid4(), uuid4()
+    fade = AsyncMock(side_effect=[[first, second], [first]])
+    invalidate = AsyncMock()
+    with (
+        patch.object(data_retention_scheduler, "fade_stale_facts", fade),
+        patch.object(data_retention_scheduler, "invalidate_memory_block", invalidate),
+    ):
+        faded = await data_retention_scheduler.fade_memories(settings, AsyncMock(return_value=True))
+    # The second batch came back short: the cycle stops there.
+    assert faded == 3 and fade.await_count == 2
+    assert {call.args[0] for call in invalidate.await_args_list} == {first, second}
+
+
+@pytest.mark.asyncio
+async def test_memory_fading_off_fades_nothing() -> None:
+    fade = AsyncMock()
+    with patch.object(data_retention_scheduler, "fade_stale_facts", fade):
+        faded = await data_retention_scheduler.fade_memories(
+            Settings(memory_fading_enabled=False), AsyncMock(return_value=True)
+        )
+    assert faded == 0
+    fade.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_the_retention_cycle_runs_memory_fading() -> None:
+    fade = AsyncMock(return_value=0)
+    lock = AsyncMock()
+    lock.refresh = AsyncMock(return_value=True)
+    with (
+        patch.object(data_retention_scheduler, "run_retention", AsyncMock(return_value=0)),
+        patch.object(data_retention_scheduler, "sweep_shared_photos", AsyncMock(return_value=0)),
+        patch.object(data_retention_scheduler, "fade_memories", fade),
+    ):
+        await data_retention_scheduler._retention_cycle(Settings(), lock)
+    fade.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_memory_fading_waits_for_the_index_that_moves_its_clock() -> None:
+    """Review of #3012: with chat-history RAG off nothing says a fact again, so nothing fades."""
+    fade = AsyncMock()
+    with patch.object(data_retention_scheduler, "fade_stale_facts", fade):
+        faded = await data_retention_scheduler.fade_memories(
+            Settings(memory_fading_enabled=True, chat_history_rag_enabled=False),
+            AsyncMock(return_value=True),
+        )
+    assert faded == 0
+    fade.assert_not_awaited()

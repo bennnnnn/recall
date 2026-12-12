@@ -8,6 +8,7 @@ import { splitWorkoutNote } from "@/lib/markdown/workoutSection";
 import { fittedIndent, inlineMathNeedsScroll, layoutMath } from "@/lib/math/layout";
 import { fixImplicitExponents } from "@/lib/math/normalizeImplicit";
 import { parseSimpleLatex } from "@/lib/math/text";
+import { readingWidth } from "@/lib/theme/space";
 
 const ColumnInset = createContext(0);
 
@@ -36,7 +37,7 @@ export function useMathColumnInset(): number {
 export function formulaLinesIndent(latexLines: string[], indent: number, fontSize: number): number {
   const fontScale = PixelRatio.getFontScale();
   const widest = Math.max(0, ...latexLines.map((latex) => formulaWidth(latex, fontSize, fontScale)));
-  return fittedIndent(indent, widest, Dimensions.get("window").width);
+  return fittedIndent(indent, widest, readingWidth(Dimensions.get("window").width));
 }
 
 function formulaWidth(latex: string, fontSize: number, fontScale: number): number {
@@ -53,7 +54,7 @@ function formulaWidth(latex: string, fontSize: number, fontScale: number): numbe
  */
 export function formulaMayScroll(latex: string, fontSize: number): boolean {
   const fontScale = PixelRatio.getFontScale();
-  const room = Dimensions.get("window").width - WORK_INDENT;
+  const room = readingWidth(Dimensions.get("window").width) - WORK_INDENT;
   // Asked of every formula in a paragraph each time a streamed reply's text changes, by
   // the paragraph, its text runs and its inline flow: each answer is laid out once.
   const key = `${fontSize}|${fontScale}|${room}|${latex}`;
@@ -90,7 +91,7 @@ function workingLinePull(line: string, indent: number, fontSize: number): number
   const fontScale = PixelRatio.getFontScale();
   const formulas = splitInlineMath(splitWorkoutNote(line).state).filter((part) => part.type === "math");
   const widest = Math.max(0, ...formulas.map((part) => formulaWidth(part.value, fontSize, fontScale)));
-  return indent - fittedIndent(indent, widest, Dimensions.get("window").width);
+  return indent - fittedIndent(indent, widest, readingWidth(Dimensions.get("window").width));
 }
 
 /**

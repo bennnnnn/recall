@@ -1,6 +1,5 @@
 /** What `SimulationBlock` draws from: the scene read from its fence, laid out, and its clock. */
 import { useCallback, useMemo } from "react";
-import { useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -36,6 +35,7 @@ import { measureRuns } from "@/components/rich/skia/fontRuns";
 import { pointsPath } from "@/components/rich/skia/paths";
 import { LABEL_FONT_SIZE } from "@/components/rich/simulation/labels";
 import { useFenceRefused } from "@/components/rich/useFenceRefused";
+import { useReadingWidth } from "@/hooks/useReadingWidth";
 
 /** The math faces set a size larger, so a fallback glyph stands as tall as the labels beside it. */
 const FALLBACK_FONT_SIZE = 13;
@@ -49,7 +49,7 @@ const PERIODIC: readonly SimulationSpec["type"][] = ["orbit", "spring", "pendulu
 export function useSimulationScene(content: string) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { width: screenWidth } = useWindowDimensions();
+  const screenWidth = useReadingWidth();
   const font = useFigureFont(LABEL_FONT_SIZE);
   // A symbol the system face has no glyph for comes from the math faces instead,
   // upright first, then italic.

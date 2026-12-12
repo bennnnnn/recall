@@ -6,6 +6,8 @@
   one row per user per active day was kept for ever.
 - Shared answer-photo copies older than ``answer_photo_cache_days`` (``images.photo_cache``):
   their record has expired, and no account owns them to delete them.
+- Saved facts about what the user was doing then, unsaid for their page's span, fade
+  (``memory.fading``): marked superseded, not deleted.
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,6 +32,7 @@ from app.core.redis import get_redis_client
 from app.gateways.storage_gateway import UnconfiguredStorageGateway, get_storage_gateway
 from app.modules.conversation import service as conversation_service
 from app.modules.images import photo_cache
+from app.modules.memory import fade_stale_facts, invalidate_memory_block
 from app.repositories import usage as usage_repo
 
 logger = logging.getLogger(__name__)
@@ -78,9 +82,37 @@ async def run_retention(settings: Settings, keep_going: Callable[[], Awaitable[b
     return drafts + usage
 
 
+async def fade_memories(settings: Settings, keep_going: Callable[[], Awaitable[bool]]) -> int:
+    """Fade stale facts a batch at a time, each batch committed, then drop the memory caches
+    of the users whose facts faded."""
+    # The clock moves only on the chat-history index (``fading.confirm_said_again``): with it
+    # off, a fact talked about every week would fade, so nothing does (review of #3012).
+    if not (settings.memory_fading_enabled and settings.chat_history_rag_enabled):
+        return 0
+    batch = max(1, settings.data_retention_delete_batch)
+    budget = max(batch, settings.data_retention_max_deletes_per_cycle)
+    users: set[UUID] = set()
+    faded = 0
+    now = datetime.now(UTC)
+    while faded < budget and await keep_going():
+        async with SessionLocal() as session:
+            changed = await fade_stale_facts(session, now, limit=batch)
+            await session.commit()
+        users.update(changed)
+        faded += len(changed)
+        if len(changed) < batch:
+            break
+    for user_id in users:
+        await invalidate_memory_block(user_id)
+    if faded:
+        logger.info("Memory fading superseded facts=%s users=%s", faded, len(users))
+    return faded
+
+
 async def _retention_cycle(settings: Settings, lock: CycleLock) -> None:
     await run_retention(settings, lock.refresh)
     await sweep_shared_photos(settings, lock.refresh)
+    await fade_memories(settings, lock.refresh)
 
 
 async def sweep_shared_photos(

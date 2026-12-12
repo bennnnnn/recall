@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { CircleDiagram } from "@/components/rich/geometry/CircleDiagram";
 import { FigureDiagram } from "@/components/rich/geometry/FigureDiagram";
@@ -18,6 +18,7 @@ import { Theme, useTheme } from "@/lib/theme/colors";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
+import { useReadingWidth } from "@/hooks/useReadingWidth";
 
 type Props = { content: string };
 
@@ -25,7 +26,7 @@ const GEOMETRY_BODY = { json: true, kinds: { field: "type", known: GEOMETRY_KIND
 
 export function GeometryBlock({ content }: Props) {
   const theme = useTheme();
-  const { width: screenWidth } = useWindowDimensions();
+  const screenWidth = useReadingWidth();
   const spec = useMemo(() => parseGeometrySpec(content), [content]);
   const styles = useMemo(() => makeStyles(theme), [theme]);
   useFenceRefused("geometry", content, spec === null, GEOMETRY_BODY);

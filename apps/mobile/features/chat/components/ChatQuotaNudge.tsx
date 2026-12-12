@@ -7,6 +7,8 @@ import type { ChatScreenStyles } from "@/features/chat/components/chatScreenStyl
 import type { Theme } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
 import { useBottomLiftStyle } from "@/ui/hooks/useBottomLiftStyle";
+import { Space } from "@/lib/theme/space";
+import { useReadingSides } from "@/hooks/useReadingWidth";
 
 type Props = {
   styles: ChatScreenStyles;
@@ -36,6 +38,7 @@ export function ChatQuotaNudge({
 }: Props) {
   const { t } = useTranslation();
   const liftStyle = useBottomLiftStyle(lift);
+  const sides = useReadingSides(Space.xs);
   const body = (
     <>
       <Icon name="zap" size={IconSize.xs} color={theme.primary} style={s.quotaNudgeIcon} />
@@ -45,7 +48,7 @@ export function ChatQuotaNudge({
 
   return (
     <Animated.View
-      style={[s.quotaNudge, { bottom: bottomOffset }, lift ? liftStyle : null]}
+      style={[s.quotaNudge, sides, { bottom: bottomOffset }, lift ? liftStyle : null]}
       onLayout={onHeightChange ? (event) => onHeightChange(event.nativeEvent.layout.height) : undefined}
       testID="chat-quota-nudge"
     >

@@ -26,6 +26,7 @@ import {
 } from "@/components/rich/mathText/render";
 import { italicEdge } from "@/components/rich/mathText/runs";
 import { italicLeanEm } from "@/lib/math/glyphs";
+import { useReadingWidth } from "@/hooks/useReadingWidth";
 
 /** React Native's own answer to whether a Text is nested in another Text. The export is
  * unstable: should a release drop it, every formula reads as a box of its own (keeping its
@@ -162,7 +163,8 @@ export const MathText = memo(function MathText({
 }: Props) {
   const theme = useTheme();
   const color = textColor ?? theme.text;
-  const { fontScale, width: windowWidth } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
+  const windowWidth = useReadingWidth();
   const inset = useMathColumnInset();
   const styles = useMemo(
     () => makeStyles(theme, textColor, compact, fontSize, fontScale),

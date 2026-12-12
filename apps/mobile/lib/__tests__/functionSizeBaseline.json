@@ -43,7 +43,7 @@
   "features/auth/hooks/useLoginActions.ts::useLoginActions": 109,
   "features/auth/screens/LoginScreen.tsx::makeStyles": 122,
   "features/chat/components/ChatComposer.tsx::ChatComposer": 390,
-  "features/chat/components/ChatMessageList.tsx::ChatMessageListComponent": 113,
+  "features/chat/components/ChatMessageList.tsx::ChatMessageListComponent": 108,
   "features/chat/components/MathConverterPad.tsx::MathConverterPad": 154,
   "features/chat/components/MathDraftPreview.tsx::makeStyles": 128,
   "features/chat/components/MathKeyboardBar.tsx::MathKeyboardBar": 117,
