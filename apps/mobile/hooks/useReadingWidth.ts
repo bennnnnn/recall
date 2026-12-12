@@ -1,6 +1,6 @@
 import { useWindowDimensions } from "react-native";
 
-import { readingWidth } from "@/lib/theme/space";
+import { readingColumnInset, readingWidth } from "@/lib/theme/space";
 
 /**
  * The width a reply's content lays out in: the window on a phone, the chat's reading column on
@@ -11,3 +11,14 @@ import { readingWidth } from "@/lib/theme/space";
 export function useReadingWidth(): number {
   return readingWidth(useWindowDimensions().width);
 }
+
+/**
+ * Left and right for a banner placed over the chat (an error, the quota nudge), `gutter` from
+ * the edge of the reading column: on a tablet it sits over the centred composer, not the
+ * whole window (review of #3014).
+ */
+export function useReadingSides(gutter: number): { left: number; right: number } {
+  const side = gutter + readingColumnInset(useWindowDimensions().width);
+  return { left: side, right: side };
+}
+

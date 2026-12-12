@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 import { LazyAttachmentImageViewer } from "@/features/attachments/components/LazyAttachmentImageViewer";
 import { ChatMessageImage } from "@/features/attachments/components/ChatMessageImage";
 import { Space } from "@/lib/theme/space";
+import { useReadingWidth } from "@/hooks/useReadingWidth";
 
 /** Matches MessageBubble row `paddingHorizontal`. */
 const CHAT_ROW_GUTTER = Space.md;
@@ -32,7 +33,7 @@ type Props = {
  * horizontal strip: one large tile plus a peek of the next, swipe for the rest.
  */
 export function ChatMessageImageStrip({ images }: Props) {
-  const { width: screenWidth } = useWindowDimensions();
+  const screenWidth = useReadingWidth();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   if (images.length === 0) {

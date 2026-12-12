@@ -35,6 +35,7 @@ export function readingColumnInset(windowWidth: number): number {
 
 /** The width a reply lays out in: the window, at most a `READING_COLUMN`. */
 export function readingWidth(windowWidth: number): number {
-  return Math.min(windowWidth, READING_COLUMN);
+  // From the inset, so the rows and the content measure one column (review of #3014).
+  return windowWidth - 2 * readingColumnInset(windowWidth);
 }
 
