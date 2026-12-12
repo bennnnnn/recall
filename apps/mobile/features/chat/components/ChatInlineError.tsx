@@ -13,6 +13,7 @@ import { Space } from "@/lib/theme/space";
 import { IconSize } from "@/ui/icons/sizes";
 import { useBottomLiftStyle } from "@/ui/hooks/useBottomLiftStyle";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
+import { useReadingSides } from "@/hooks/useReadingWidth";
 
 type Props = {
   error: ResolvedChatError | null;
@@ -47,6 +48,7 @@ export function ChatInlineError({
   lift,
   onHeightChange,
 }: Props) {
+  const sides = useReadingSides(Space.sm);
   const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
@@ -59,7 +61,7 @@ export function ChatInlineError({
 
   return (
     <Animated.View
-      style={[s.wrap, { bottom }, lift ? liftStyle : null]}
+      style={[s.wrap, sides, { bottom }, lift ? liftStyle : null]}
       onLayout={onHeightChange ? (event) => onHeightChange(event.nativeEvent.layout.height) : undefined}
       testID="chat-inline-error"
     >

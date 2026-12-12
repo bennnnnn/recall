@@ -168,9 +168,10 @@ async def _remove(
         return ChatMemoryDone(command=asked, outcome="unavailable")
     keeper = locks.keep_memory_write_lock(user.id, token)
     try:
-        # A forget reaches a muted fact too (one recheck muted): it is deleted all the same.
+        # A forget reaches a muted fact too (one recheck muted), and one that faded
+        # (``memory.fading``): it is deleted all the same.
         async with SessionLocal() as session:
-            rows = await memories_repo.list_for_user(session, user.id)
+            rows = await memories_repo.list_for_user(session, user.id, include_faded=True)
         saved = {row.id: row.text for row in rows}
         # With Include sensitive topics off, the memory model reads no private fact the
         # user did not ask Recall to keep; the user's own words can still name one.
@@ -196,7 +197,7 @@ async def _remove(
         if not writes:
             return ChatMemoryDone(command=asked, outcome="nothing")
         async with SessionLocal() as session:
-            after = await memories_repo.list_for_user(session, user.id)
+            after = await memories_repo.list_for_user(session, user.id, include_faded=True)
     finally:
         locks.stop_keeping(keeper)
         await locks.release_memory_write_lock(user.id, token)

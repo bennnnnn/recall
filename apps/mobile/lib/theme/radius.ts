@@ -1,6 +1,7 @@
 /**
  * Shared corner radii. Prefer these over one-off 10/12/14/16/999 mixes
- * for the same control role. Full app migration is incremental.
+ * for the same control role. Lint holds every style outside the domain graphics
+ * (`RAW_DESIGN_VALUES_ALLOWED` in eslint.config.js) to these; 0, 1 and 2 stay raw hairlines.
  */
 export const Radius = {
   /** 4 — rows inside a rounded list group, so the group keeps the big curve */

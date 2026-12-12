@@ -21,7 +21,8 @@ class WorkerSettings(BaseModel):
     # Deadline for one attempt of one background job. Each job holds one of the
     # worker's slots (``jobs.inflight``), so a hung handler holds that slot until
     # this ends it. An attempt that runs this long goes to the DLQ (not retried).
-    # Generous: the memory history scan reads 20 chats and resumes where it stopped.
+    # Generous: the memory history scan reads 40 chats (one extraction each, some seconds)
+    # and resumes where it stopped.
     job_timeout_seconds: float = 900.0
     # Port of the worker's tiny /health/ready (deploy checks, uptime monitors;
     # Fly never restarts on a failing check, worker_main exits instead). 0

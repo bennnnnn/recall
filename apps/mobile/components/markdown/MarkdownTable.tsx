@@ -21,6 +21,7 @@ import {
   tableColumnWidths,
   type TableColumnText,
 } from "@/components/markdown/tableLayout";
+import { useReadingWidth } from "@/hooks/useReadingWidth";
 
 type CellProps = { isLast?: boolean; columnIndex?: number };
 
@@ -101,7 +102,8 @@ type Props = {
 export function MarkdownTable({ nodeKey, columns, children }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const { width: screenWidth, fontScale } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
+  const screenWidth = useReadingWidth();
   const [viewportW, setViewportW] = useState(0);
   // Some message parents report the intrinsic table width during their first
   // layout pass. Never let that measurement exceed the physical chat canvas,

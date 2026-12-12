@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.modules.memory.erase as erase
 from app.models.orm import Memory, User
+from app.modules.memory.fading import faded_row
 from app.modules.memory.ops import (
     ACTIVE_STATUS,
     EXPLICIT_IMPORTANCE,
@@ -33,13 +34,16 @@ async def list_for_user(
     *,
     include_muted: bool = True,
     include_superseded: bool = False,
+    include_faded: bool = False,
 ) -> list[Memory]:
+    """``include_faded``: the facts that faded (``memory.fading``) too, for a forget."""
     statuses = [ACTIVE_STATUS]
     if include_muted:
         statuses.append(MUTED_STATUS)
     filters = [Memory.user_id == user_id]
     if not include_superseded:
-        filters.append(Memory.status.in_(statuses))
+        shown = Memory.status.in_(statuses)
+        filters.append(or_(shown, faded_row()) if include_faded else shown)
     result = await session.execute(
         select(Memory)
         .where(*filters)

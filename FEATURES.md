@@ -1021,7 +1021,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `python -m app.modules.memory.recheck --apply` files it (`modules/memory/refile.py`). Facts
   stay atomic rows; `type` follows the topic and still drives prompt priority.
 - ✅ **Reads your recent chats once** — the first time the Memory screen opens, a
-  `memory_history_scan` job reads the user lines of the 20 most recent non-quiz chats and
+  `memory_history_scan` job reads the user lines of the 40 most recent non-quiz chats and
   records `users.memory_history_scanned_at`; the screen shows "Reading your recent chats…"
   until it finishes. Chats are read newest first and a pass only adds facts memory is
   missing, so an old line never overrules a newer fact. Lines written before the user's last
@@ -1029,6 +1029,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   plain-words edit that changed saved facts) are skipped, so a deleted fact cannot come back.
   A chat the model or database could not read is retried on a later pass (30 minutes apart,
   3 passes at most); the chats already read are skipped.
+- ✅ **Facts about now fade** — a recent-work, schedule, goals or side-projects fact no message
+  of the user's has said again for 60 to 180 days stops being read or listed and no longer
+  counts toward the 150 (`memory/fading.py`; owner, 2026-12-11). Who the user is, and a fact
+  they asked to keep, never fade; a forget still reaches a faded fact, and said again it is
+  saved afresh.
 - ✅ **Plain-words edits (API only)** — `POST /memories/instruct` ("You can disagree with me
   more") turns words into fact edits (saved like "remember this") and replies in a sentence,
   30 an hour per user. The phone has no box for it any more: a page is edited whole (its ⋯
@@ -1378,7 +1383,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Screen transitions** — shared stack presets: iOS-native push + back gestures on nested
   stacks, fade for auth/onboarding, fade-from-bottom for drawer utility screens (memory, todos).
 - ✅ **Shared Button / type / space / motion tokens** — primary CTAs via `ui/controls/Button.tsx`;
-  `lib/theme/type.ts`, `lib/theme/space.ts`, `lib/theme/motion.ts` for high-traffic roles (incremental migration).
+  `lib/theme/type.ts`, `lib/theme/space.ts`, `lib/theme/motion.ts`; lint holds every style outside the domain graphics to them.
 - ✅ **Full typography/spacing ownership on screens** — `app/*` screens and settings
   chrome use `Type` / `Space` for body, caption, label, title, and display roles.
   Compact chip/pill controls stay specialized (not the shared Button). Login
@@ -1762,8 +1767,12 @@ Infra + store steps live in Lists → **Launch** (local Dev User) and
 - 🔜 **Mobile gate + on-device pass** — **future.** `pnpm typecheck && pnpm lint && pnpm test`
   locally, then an iOS **and** Android dev-build pass (Google Sign-In, HTML/chart WebView,
   push, RevenueCat, deck Modal, autoscroll, markdown throttle).
+- ✅ **Tablet reading width** — on a wide screen the chat (messages, composer, and the
+  figures, tables and formulas inside replies) keeps to a centred 760-point column
+  (`READING_COLUMN`, `hooks/useReadingWidth.ts`); the maths keypad and full-screen views keep the
+  window.
 - 🔜 **Frontend launch-readiness (audit, deferred)** — Pressable a11y coverage, `textTertiary`
-  contrast, tablet readable-width, icon stroke unification, web KaTeX/Mermaid/Vega /
+  contrast, icon stroke unification, web KaTeX/Mermaid/Vega /
   stream virtualization, QA matrix assistive-tech pass. Not the current
   backlog.
 - ✅ **FlashList migration** — `ConversationList` and Schedule now use `FlashList`
