@@ -17,15 +17,14 @@ _RANKING = re.compile(
 # are still unknown, and the card may ask them. Nor does a person or an occasion: "what
 # should I get my girlfriend for her birthday" turns on her taste and the budget, and got
 # a generic list where a card would have asked them (QA chat, 2026-12-11).
-_PEOPLE = (
-    r"(?:her|him|them|(?:my|our|his|her|their)\s+(?:\w+\s+)?(?:mom|mum|mother|dad|father"
-    r"|parents?|wife|husband|girlfriend|boyfriend|partner|friends?|sister|brother|son"
-    r"|daughter|kids?|children|family|boss|teacher|grandma|grandpa|birthday|anniversary"
-    r"|wedding)|christmas|valentine'?s|mother'?s\s+day|father'?s\s+day|eid|hanukkah)"
-)
 _PURPOSE = re.compile(
     r"\b(?:for|to|under|below|within|in)\s+(?!(?:me|us|myself|ourselves|the\s+world|general"
-    rf"|my\s+(?:needs|situation|case|life)|{_PEOPLE})\b)[\w$€£]",
+    r"|my\s+(?:needs|situation|case|life)"
+    r"|her|him|them|(?:my|our|his|her|their)\s+(?:\w+\s+)?(?:mom|mum|mother|dad|father"
+    r"|parents?|wife|husband|girlfriend|boyfriend|partner|friends?|sister|brother|son"
+    r"|daughter|kids?|children|family|boss|teacher|grandma|grandpa|birthday|anniversary"
+    r"|wedding)|christmas|valentine'?s|mother'?s\s+day|father'?s\s+day|eid|hanukkah)\b)"
+    r"[\w$€£]",
     re.IGNORECASE,
 )
 
