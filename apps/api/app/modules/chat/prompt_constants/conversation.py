@@ -337,14 +337,18 @@ OPEN_PROBLEM_NOTE = (
     "time and send their answer, never a goodbye."
 )
 
+# "how many moles are in 36 g of water" then "yes please" got a card asking the same 36 g of
+# water, its lead saying "new substance" (QA chat, 2026-12-11): like it, never it.
 PRACTISED_PROBLEM_NOTE = (
     'Make it like the problem this chat worked in reply to "{problem}", read with the '
-    "messages before it when it continues one: the same skill and kind of question, never "
-    "one from memory or another chat."
+    "messages before it when it continues one: the same skill and kind of question, with a "
+    "new case and different numbers, never that problem again, nor one from memory or "
+    "another chat."
 )
 PRACTISED_CARD_NOTE = (
     'Make it like the practice card this chat set last: "{problem}". The same skill and kind '
-    "of question, never one from memory or another chat."
+    "of question, with a new case and different numbers, never that card again, nor one from "
+    "memory or another chat."
 )
 
 # Beside a message the turn's read says asks to see what the conversation is about ("can u
