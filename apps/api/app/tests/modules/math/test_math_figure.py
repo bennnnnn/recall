@@ -706,3 +706,54 @@ def test_an_isosceles_or_equilateral_triangles_legs_make_no_right_angle(shape: s
         a, b, c = (_at(spec, name) for name in ("A", "B", "C"))
         assert all(abs(angle - 90) > 1 for angle in (angle_at(a, b, c), angle_at(b, c, a)))
         assert abs(angle_at(c, a, b) - 90) > 1
+
+
+@pytest.mark.parametrize(
+    ("question", "measures"),
+    [
+        ("show me sin 30 on the unit circle", [{"what": "angle", "value": 30}]),
+        (
+            "draw 135 degrees on the unit circle",
+            [{"what": "radius", "value": 1}, {"what": "angle", "value": 135}],
+        ),
+    ],
+)
+def test_an_angle_on_the_unit_circle_draws_its_triangle(
+    question: str, measures: list[dict[str, Any]]
+) -> None:
+    """ "show me on the unit circle" after "what's sin 30" drew nothing (QA chat, 2026-12-12):
+    the circle, the radius at the angle, and the right triangle of its cosine and sine."""
+    spec = _figure(question, {"kind": "circle", "shape": "circle", "measures": measures})
+    assert spec.shape == "unit_circle"
+    labels = [angle.label for angle in spec.angles]
+    assert labels[0] == f"{measures[-1]['value']}°" and any(angle.right for angle in spec.angles)
+
+
+def test_a_circle_with_more_than_an_angle_is_no_unit_circle() -> None:
+    reading = {
+        "kind": "circle",
+        "shape": "circle",
+        "measures": [{"what": "chord", "value": 6}, {"what": "angle", "value": 30}],
+    }
+    drawn = _draw("a chord of 6 cm subtends 30 degrees", reading)
+    assert drawn is None or drawn[1].get("shape") != "unit_circle"
+
+
+def test_a_chord_in_the_unit_circle_keeps_its_radius() -> None:
+    """Only the unit circle's own reading drops the radius of 1: a chord in it is drawn on a
+    circle of radius 1 (review of #3031)."""
+    reading = {
+        "kind": "circle",
+        "shape": "circle",
+        "measures": [{"what": "radius", "value": 1}, {"what": "chord", "value": 1}],
+    }
+    spec = _figure("In the unit circle, a chord AB has length 1. Find angle AOB.", reading)
+    assert spec.shape != "unit_circle" and spec.arcs and abs(spec.arcs[0].rx - 1) < 1e-9
+
+
+def test_an_angle_past_180_is_no_unit_circle_figure() -> None:
+    """210° would be marked as its 150° side and refused: it is left to the other builders
+    (review of #3031)."""
+    reading = {"kind": "circle", "shape": "circle", "measures": [{"what": "angle", "value": 210}]}
+    drawn = _draw("show 210 degrees on the unit circle", reading)
+    assert drawn is None or drawn[1].get("shape") != "unit_circle"
