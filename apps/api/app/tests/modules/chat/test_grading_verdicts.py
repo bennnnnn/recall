@@ -143,8 +143,8 @@ def test_kebede_21_says_the_pick_is_the_keyed_option() -> None:
     # to, and the note that such an answer is right unless the working reaches another.
     line = str(verdict_line(AnsweredCard(_ALUMINIUM, "d", None)))
     assert line == (
-        "Exercise 1: the answer given, D (4, 3, 2), is the option the card was keyed to when "
-        "it was written; the app has not worked this question out."
+        "Exercise 1: the answer given, D (4, 3, 2), is the card's answer as written; the app "
+        "has not worked this question out."
     )
     note = quiz_verdict_note([line], checked=False)
     assert KEY_STANDS in note
@@ -154,9 +154,8 @@ def test_kebede_21_says_the_pick_is_the_keyed_option() -> None:
 def test_an_unchecked_wrong_pick_names_the_key_it_is_not() -> None:
     line = verdict_line(AnsweredCard(_PARTS, "c", None))
     assert line == (
-        "Exercise 1: the answer given, C ($x \\sin x - \\cos x + C$), is not the option the "
-        "card was keyed to, B ($x \\sin x + \\cos x + C$); the app has not worked this "
-        "question out."
+        "Exercise 1: the answer given, C ($x \\sin x - \\cos x + C$), is not the card's answer "
+        "as written, B ($x \\sin x + \\cos x + C$); the app has not worked this question out."
     )
 
 
@@ -221,9 +220,10 @@ async def test_sofia_53_one_answer_to_two_cards_of_one_question_is_graded(
     assert "read.quiz_answer" in trace.prompt_rules
     note = str(ctx.prompt_messages[-2]["content"])
     assert (
-        "Exercise 1: the answer given is none of the options; the card was keyed to C (283 " in note
+        "Exercise 1: the answer given is none of the options; the card's answer as written is "
+        "C (283 " in note
     )
-    assert "the answer given, D (278.5 mOsm/kg), is the option the card was keyed to" in note
+    assert "the answer given, D (278.5 mOsm/kg), is the card's answer as written" in note
 
 
 @pytest.mark.asyncio

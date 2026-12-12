@@ -284,16 +284,13 @@ def verdict_line(item: AnsweredCard) -> str | None:
         unsolved = "the app has not worked this question out"
         if chosen is None:
             return (
-                f"{name}: the answer given is none of the options; the card was keyed to "
-                f"{key} when it was written, and {unsolved}."
+                f"{name}: the answer given is none of the options; the card's answer as "
+                f"written is {key}, and {unsolved}."
             )
         if index == card.answer:
-            return (
-                f"{name}: {ANSWER_GIVEN}{chosen}, is the option the card was keyed to "
-                f"when it was written; {unsolved}."
-            )
+            return f"{name}: {ANSWER_GIVEN}{chosen}, is the card's answer as written; {unsolved}."
         return (
-            f"{name}: {ANSWER_GIVEN}{chosen}, is not the option the card was keyed to, "
+            f"{name}: {ANSWER_GIVEN}{chosen}, is not the card's answer as written, "
             f"{key}; {unsolved}."
         )
     if server.right is None:

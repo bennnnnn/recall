@@ -74,8 +74,8 @@ def test_a_right_answer_to_a_wrong_key_is_graded_right() -> None:
 def test_an_unconfirmed_key_is_context_not_a_verdict() -> None:
     line = str(verdict_line(AnsweredCard(_SLOPE, "other", None)))
     assert line == (
-        "Exercise 1: the answer given is none of the options; the card was keyed to A "
-        "(5.35 m/s²) when it was written, and the app has not worked this question out."
+        "Exercise 1: the answer given is none of the options; the card's answer as written is A "
+        "(5.35 m/s²), and the app has not worked this question out."
     )
     assert "the right answer is" not in line
     note = quiz_verdict_note([line], checked=False)
@@ -139,7 +139,7 @@ async def test_p_a_33_is_graded_on_its_merits(
     note = _note(ctx)
     assert "the right answer is 5.35" not in note
     assert "as the app checked it" not in note
-    assert "keyed to A (5.35 m/s²) when it was written" in note
+    assert "the card's answer as written is A (5.35 m/s²)" in note
     assert "read.quiz_answer" in trace.prompt_rules
 
 
