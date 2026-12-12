@@ -95,11 +95,13 @@ LESSON_CONCEPT_SHAPE = (
     "worked through to its result (a problem to its answer, a reaction, a date and what "
     "happened). Two to four sections, never one per term.\n"
 )
+# A school method's steps are numbered lines, never the card (the owner, 2026-12-12: "how to
+# solve this doesn't require the card"); a practical task's are the card.
 LESSON_PROCESS_SHAPE = (
-    "  - A process or method the learner will carry out (balancing an equation, long division, "
-    "writing an electron configuration, setting up a project, kneading dough): the idea in a "
-    "line, its steps in one ```steps card, then one worked example. Never a ```mermaid "
-    "flowchart or a plain numbered list for the steps.\n"
+    "  - A method from school (balancing an equation, long division, an electron "
+    "configuration): the idea in a line, its steps as numbered lines, then one worked "
+    "example. A practical task (setting up a project, kneading dough): its steps in one "
+    "```steps card. Never a ```mermaid flowchart for the steps.\n"
 )
 # The practice, last: never numbered, so never read as one more taught item. Its card's
 # options are bare answers (``QUIZ_OPTIONS_BARE``), said between its two parts.

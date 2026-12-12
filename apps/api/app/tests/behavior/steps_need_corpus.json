@@ -79,7 +79,7 @@
  {"id": "owner-1212-01", "steps": false, "prompt": "how do I write a thesis statement"},
  {"id": "owner-1212-02", "steps": false, "prompt": "how do I find the main idea of a passage"},
  {"id": "owner-1212-03", "steps": false, "prompt": "how do you solve a quadratic equation"},
- {"id": "owner-1212-04", "steps": false, "prompt": "what if the coefficient of x is a fraction?"},
+ {"id": "owner-1212-04", "steps": false, "prompt": "What if the coefficient of x is a fraction?", "history": [["user", "how do i solve 2x + 5 = 17"], ["assistant", "Subtract 5 from both sides: 2x = 12. Divide both sides by 2: x = 6."]]},
  {"id": "owner-1212-05", "steps": true, "prompt": "how do I fix a squeaky door"},
  {"id": "owner-1212-06", "steps": true, "prompt": "how do I set up a printer on my laptop"}
 ]
