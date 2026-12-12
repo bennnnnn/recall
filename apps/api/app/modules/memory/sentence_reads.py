@@ -76,7 +76,7 @@ def numbered_schema[S: BaseModel](schema: type[S], texts: Sequence[str]) -> type
         named = _named_line(item["fact"], lines, len(texts))
         return item if named is None else {**item, "fact": named}
 
-    class Numbered(schema):  # type: ignore[valid-type,misc]
+    class Numbered(schema):  # type: ignore[valid-type,misc]  # a class made per call, from a type parameter
         @model_validator(mode="before")
         @classmethod
         def _numbered(cls, raw: object) -> object:
