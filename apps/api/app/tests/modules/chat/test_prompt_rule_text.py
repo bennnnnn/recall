@@ -262,9 +262,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (OPEN_PROBLEM_NOTE; QA chat, 2026-12-10).
 # then main items are numbered only when order matters, bullets otherwise, and the answer's key
 # phrase is bold (SCAN_LAYOUT, _FORMAT_LAYOUT, ORDINARY_FORMAT_GUIDE; owner, 2026-12-11).
+# then a practice card is told to take a new case and different numbers, never the problem it
+# is like (PRACTISED_PROBLEM_NOTE, PRACTISED_CARD_NOTE; QA chat, 2026-12-11).
 _RULES = 277
-_RULE_GRAMS = 22366
-_RULE_GRAMS_SHA = "069ffac6c51408d9"
+_RULE_GRAMS = 22381
+_RULE_GRAMS_SHA = "b95910a4dcc6e3f7"
 
 
 def _rules() -> list[str]:
