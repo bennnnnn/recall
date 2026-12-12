@@ -58,6 +58,10 @@ def test_a_prose_requests_loose_piece_goes_in_a_card() -> None:
         f"{_PIECE}\n\nLet me know if you'd like it more formal.",
         f"{_PIECE}\n\nThis paragraph uses a clear topic sentence and a link back to the thesis.",
         f"{_PIECE}\n\n{_PIECE}",
+        # A question back that ends on a statement talks about the ask: no piece.
+        "I'd love to help with that intro! To write a strong one, I need to know your essay's "
+        "topic and the side you are arguing, plus how formal it should be. Once you tell me "
+        "the topic and your position, I'll draft an intro with a hook and a clear thesis.",
         # A refusal long enough to be a piece is still none.
         "I can't write your whole essay for you, since handing in my work as yours would break "
         "your school's honesty rules. But I can help you plan it, find your three reasons, and "

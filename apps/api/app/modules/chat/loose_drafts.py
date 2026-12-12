@@ -35,6 +35,13 @@ _MIN_SENTENCES = 2
 _ASIDE_MAX_WORDS = 30
 # Bold or italic around words, which a card would show as asterisks.
 _EMPHASIS = re.compile(r"(\*\*|\*)(?P<inner>[^\s*](?:[^*\n]*[^\s*])?)\1")
+# A paragraph that talks to them about the ask rather than being the piece: "To write a
+# strong one, I need your topic… Once you tell me, I'll draft it" (review of #3019).
+_ABOUT_THE_ASK = re.compile(
+    r"\b(?:tell me|let me know|once you|send me|share (?:your|the)|i need (?:to know|your|the)|"
+    r"i'll (?:draft|write)|i can (?:draft|write))\b",
+    re.IGNORECASE,
+)
 # A paragraph that declines rather than writes.
 _REFUSAL = re.compile(
     r"(?:sorry|i can(?:no|')t|i won't|i'm not able|i am not able|i'm unable)\b", re.IGNORECASE
@@ -113,7 +120,7 @@ def in_a_card(text: str) -> str:
     piece = _piece(paragraphs)
     if piece is None or _words(piece) < _PIECE_MIN_WORDS or piece.endswith("?"):
         return text
-    if _sentences(piece) < _MIN_SENTENCES or _REFUSAL.match(piece):
+    if _sentences(piece) < _MIN_SENTENCES or _REFUSAL.match(piece) or _ABOUT_THE_ASK.search(piece):
         return text
     return text.replace(piece, f"```copy\n{_plain(piece)}\n```", 1)
 
