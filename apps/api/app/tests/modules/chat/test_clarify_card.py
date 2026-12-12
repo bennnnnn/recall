@@ -677,3 +677,18 @@ def test_a_card_fence_glued_to_a_sentence_is_still_the_card(raw: str) -> None:
     assert settled.count("```clarify") == 1
     assert _card(settled) is not None
     assert "things. ```" not in settled and "```\n```" not in settled
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "> ```clarify\n> {}\n> ```",
+        "Wrap it in a fence like this: ````clarify",
+        "```text\nLet me ask you a few things. ```clarify\n```",
+    ],
+)
+def test_a_card_opener_that_is_no_glued_sentence_stays(text: str) -> None:
+    """Review of #3015: a quoted fence, a longer run and code stay as written."""
+    from app.modules.chat.clarify_card import _unglue_card_fences
+
+    assert _unglue_card_fences(text) == text

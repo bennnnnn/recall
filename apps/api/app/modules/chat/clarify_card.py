@@ -26,7 +26,7 @@ from pydantic import (
 )
 
 from app.services.stem.answer_fence import ANSWER_FENCE_LANGS
-from app.services.text.md_fence_scan import Fence, iter_fences, line_fences
+from app.services.text.md_fence_scan import Fence, iter_fences, line_fences, read_fence_marker
 
 logger = logging.getLogger(__name__)
 
@@ -429,12 +429,25 @@ def holds_card(text: str) -> bool:
 # A card's fence opened at the end of a sentence ("Let me ask you a few things. ```clarify"):
 # Markdown opens a fence only at a line's start, so the card stayed text, its backticks and an
 # empty block on screen (QA chat, 2026-12-11).
-_GLUED_CARD_FENCE = re.compile(r"(?m)(\S)[ \t]*(```(?:clarify|json))[ \t]*$")
+_CARD_OPENER = f"```{CLARIFY_FENCE}"
 
 
 def _unglue_card_fences(text: str) -> str:
-    """``text`` with each card fence glued to a line's end on a line of its own."""
-    return _GLUED_CARD_FENCE.sub(r"\1\n\2", text) if "```" in text else text
+    """``text`` with a card's opener that ends a sentence's line on a line of its own: prose
+    before it, nothing after, and the line no fence the scanner already reads (a quoted
+    "> ```clarify" stays). A line inside a fence is code and stays."""
+    if _CARD_OPENER not in text:
+        return text
+    lines = text.split("\n")
+    owners = line_fences(text)
+    for index, line in enumerate(lines):
+        if owners[index] is not None or read_fence_marker(line, lenient=True) is not None:
+            continue
+        before, found, after = line.rpartition(_CARD_OPENER)
+        prose = before.rstrip()
+        if found and prose and not after.strip() and prose[-1:] != "`":
+            lines[index] = f"{prose}\n{_CARD_OPENER}"
+    return "\n".join(lines)
 
 
 def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) -> str:
