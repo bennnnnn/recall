@@ -6,7 +6,8 @@ phone draws a ```steps card as boxes joined by arrows. A word rule gave it to ev
 opening "It's a how-to" (the owner, 2026-11-27). Tips, ways and advice are the scan layout's
 bulleted list, numbers being only for order (``prompt_constants.format.SCAN_LAYOUT``, owner,
 2026-12-11); the card is for a task or a method
-carried out step after step (tie a tie, renew a passport, balance a chemical equation).
+carried out step after step (tie a tie, renew a passport), never a school subject's method:
+maths, physics and chemistry teach with a worked example (the owner, 2026-12-12).
 
 The read decides (``decider_read.STEPS_QUESTION``), on a turn whose words left its layout
 open (``prompt_format.layout_is_open``: no draft, code, lesson, plan, comparison, checklist
@@ -26,7 +27,6 @@ from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt_constants.format import STEPS_FORMAT_HINT
 from app.modules.chat.turn_trace import note_prompt_rule
-from app.modules.chat.worked.worked_turn import states_a_quantity
 
 if TYPE_CHECKING:
     from app.modules.chat.decision.turn_decision import TurnDecision
@@ -51,10 +51,12 @@ def gives_the_steps_card(ctx: StreamContext, read: TurnDecision | None) -> bool:
         return False
     if read.subject == "money" or read.work is True:
         return False
-    # A maths, physics or chemistry question with a value is a calculation, the worked
-    # layout's (``decided_turn._worked_layout``), even when the read's work answer was late.
-    content = ctx.user_message_content or ""
-    if READ_SUBJECTS.get(read.subject or "") is not None and states_a_quantity(content):
+    # A maths, physics or chemistry question is taught with a worked example, never a how-to
+    # card: "What if the coefficient of x is a fraction?" got "What You Need: … Patience;
+    # fractions rarely bite" and boxes of "undo whatever is added" (the owner, 2026-12-12: no
+    # how-to card for maths). A question with a value is the worked layout's besides
+    # (``decided_turn._worked_layout``), even when the read's work answer was late.
+    if READ_SUBJECTS.get(read.subject or "") is not None:
         return False
     return read.picture is None or read.picture in _STEPS_PICTURES
 

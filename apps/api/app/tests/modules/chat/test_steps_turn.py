@@ -285,15 +285,18 @@ async def test_continue_after_a_cut_off_reply_waits_for_no_steps_answer() -> Non
     pending.cancel()
 
 
-def test_a_calculation_in_a_subject_gets_no_card_when_the_work_answer_was_late() -> None:
-    """A physics question with a value, the steps call yes and the work call late: the worked
-    layout's, never both layouts (review of #2605)."""
-    read = _read(True, subject="physics")
+@pytest.mark.parametrize("subject", ["maths", "physics", "chemistry"])
+def test_a_school_subject_gets_no_card(subject: str) -> None:
+    """A calculation with a value (the work call late, review of #2605) and a method with
+    none ("What if the coefficient of x is a fraction?", the owner, 2026-12-12) alike: a
+    worked example teaches it, never a how-to card."""
+    read = _read(True, subject=subject)
     assert read.work is None
     ctx = _turn(read, user_message_content="A ball falls 20 m. How do I find its speed?")
     assert not gives_the_steps_card(ctx, read)
-    method = _read(True, subject="chemistry")
-    assert gives_the_steps_card(_turn(method), method)
+    assert not gives_the_steps_card(_turn(read), read)
+    everyday = _read(True)
+    assert gives_the_steps_card(_turn(everyday), everyday)
 
 
 @pytest.mark.asyncio
