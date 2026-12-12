@@ -139,18 +139,21 @@ _PROSE_WRITING = re.compile(
     # 2026-12-11). The words before it only say which kind, never what is asked about one
     # ("give me feedback on paragraph 2", "tips for essay writing"), and never its topics,
     # ideas, feedback or summary ("give me essay ideas", "the paragraph's main idea").
-    # "give me" only where it opens the ask ("can u give me …", "ok give me …"), never in a
-    # sentence about someone else ("my teacher will give me an essay", review of #3019).
-    r"\b(?:(?:write|draft|compose)(?: me| us)?|(?:(?<!.)|(?<=[.!?,;:] )|(?<=\bok )|(?<=okay )|"
+    # The ask opens the clause ("can u give me …", "ok write a …", "write me a …"), never a
+    # sentence about it ("my teacher will give me an essay", "should I write a conclusion
+    # paragraph?", review of #3019).
+    r"\b(?:(?:write|draft|compose) (?:me|us)|(?:(?<!.)|(?<=[.!?,;:] )|(?<=\bok )|(?<=okay )|"
     r"(?<=\band )|(?<=\bso )|(?<=\bnow )|(?<=also )|(?<=then )|(?<=\bpls )|(?<=please )|"
     r"(?<=\bplz )|(?<=\bjust )|(?<=\bcan you )|(?<=could you )|(?<=would you )|(?<=\bcan u )|"
-    r"(?<=could u )|(?<=would u )|(?<=\bwant you to )|(?<=\bneed you to ))give (?:me|us))\s+"
+    r"(?<=could u )|(?<=would u )|(?<=\bwant you to )|(?<=\bneed you to ))"
+    r"(?:(?:write|draft|compose)(?: me| us)?|give (?:me|us)))\s+"
     r"(?:(?:an?|one|the|another|my)\s+)?"
     r"(?:(?!(?:on|for|of|about|in|to|with|from|feedback|tips?|help|notes?|advice|ideas?|"
-    r"summary|examples?|quick|main)\b)[a-z0-9-]+\s+){0,3}(?:paragraph|essay)\b"
+    r"summary|main)\b)[a-z0-9-]+\s+){0,3}(?:paragraph|essay)\b"
     r"(?!['\u2019]s|-|\s+(?:topics?|ideas?|prompts?|questions?|structure|format|tips|outlines?|"
     r"examples?|writing|feedback|help|advice|plans?|hooks?|breakdown|summary|summaries|rubric|"
-    r"checker|grader|suggestions?|reviews?|corrections?|points?)\b)",
+    r"checker|grader|suggestions?|reviews?|corrections?|points?|grades?|ratings?|checklists?|"
+    r"word|count|back)\b)",
     re.IGNORECASE,
 )
 
