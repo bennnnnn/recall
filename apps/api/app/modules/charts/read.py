@@ -9,6 +9,7 @@ draws nothing.
 from __future__ import annotations
 
 import logging
+import re
 
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
@@ -99,13 +100,36 @@ async def read_chart(settings: Settings, question: str, data: str) -> ChartReque
         return None
 
 
-def chart_from_request(request: ChartRequest, data: str) -> str | None:
-    """The fence for a reading that holds against the user's words (``data``), else None."""
+# Fewer values than this show no spread: a bar each says more (asked for by name, a
+# histogram is still drawn).
+_SPREAD_MIN = 10  # the chart hint says "under ten" (prompt_constants/chart.py)
+# Asked by name in the app's languages (histograma, histogramme, гистограмма, हिस्टोग्राम …),
+# or as counts ("how many times each number came up").
+_ASKS_A_SPREAD = re.compile(
+    r"histogra|гистограм|हिस्टोग्राम|\b(?:distribution|frequenc(?:y|ies)|spread(?!sheet)|"
+    r"distribuci|distribuição|répartition|da\u011f\u0131l\u0131m|распределени|"
+    r"how\s+(?:many\s+times|often)|tall(?:y|ies)|counts?\b)",
+    re.IGNORECASE,
+)
+
+
+def chart_from_request(request: ChartRequest, data: str, asked: str = "") -> str | None:
+    """The fence for a reading that holds against the user's words (``data``), else None.
+    ``asked``: the message that asked for the chart, when it is not the data's ("now make it
+    a histogram" after the scores)."""
     label_title = grounded_title(request.label_name, data)
     value_title = grounded_title(request.value_name, data)
     if request.kind == "histogram":
         values = grounded_values(request, data)
-        return chart_fence("histogram", values=values, value_title=value_title) if values else None
+        if not values:
+            return None
+        if len(values) < _SPREAD_MIN and not _ASKS_A_SPREAD.search(f"{data}\n{asked}"):
+            # "my test scores were 72, 85, 90, 64 and 88 … can you chart them" drew a
+            # histogram: five scores in bins say nothing a bar each does not (QA chat,
+            # 2026-12-12). A few values are bars, numbered 1 to n as written.
+            bars = [(str(at), value) for at, value in enumerate(values, start=1)]
+            return chart_fence("bar", pairs=bars, label_title=None, value_title=value_title)
+        return chart_fence("histogram", values=values, value_title=value_title)
     if request.kind not in {"bar", "pie", "line"}:
         return None
     pairs = grounded_points(request, data)
@@ -130,21 +154,30 @@ def _pie_slices(pairs: list[tuple[str, float]]) -> list[tuple[str, float]] | Non
 
 
 async def draw_chart(
-    question: str, data: str, settings: Settings, *, named: str | None = None
+    question: str,
+    data: str,
+    settings: Settings,
+    *,
+    named: str | None = None,
+    asked: str | None = None,
 ) -> str | None:
     """The fence of the chart of the user's own numbers (``data``: the message that holds
     them, the question itself or an earlier one), or None. ``named``: the kind the user
-    asked for, which the reading must be ("a scatter plot" read as a line is no chart)."""
+    asked for, which the reading must be ("a scatter plot" read as a line is no chart).
+    ``asked``: the lines that may name its kind, the question itself when not given."""
     if not settings.data_charts_enabled or not data.strip() or len(data) > MAX_DATA_CHARS:
         return None
-    return chart_for_reading(await read_chart(settings, question, data), data, named)
+    reading = await read_chart(settings, question, data)
+    return chart_for_reading(reading, data, named, question if asked is None else asked)
 
 
-def chart_for_reading(request: ChartRequest | None, data: str, named: str | None) -> str | None:
+def chart_for_reading(
+    request: ChartRequest | None, data: str, named: str | None, asked: str = ""
+) -> str | None:
     """The fence for the read's reading: of the kind the user named, when they named one,
     and holding against their words (``chart_from_request``); else None."""
     if request is None or request.kind == "none":
         return None
     if named is not None and request.kind != named:
         return None
-    return chart_from_request(request, data)
+    return chart_from_request(request, data, asked)

@@ -275,10 +275,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (NO_SENDING_RULE; QA chat, 2026-12-12).
 # then a school method in the steps hint is numbered lines and a worked example, never the
 # card: a lesson's LESSON_PROCESS_SHAPE and _LESSON_SHAPE, and SCHOOL_STEPS_HINT in place of the
-# card's hint and contract once the read names a school subject (the owner, 2026-12-12).
+# card's hint and contract once the read names a school subject (the owner, 2026-12-12),
+# then a few values not asked as a histogram or a distribution drawn as bars and called bars (chart hint; QA
+# chat, 2026-12-12).
 _RULES = 280
-_RULE_GRAMS = 22477
-_RULE_GRAMS_SHA = "4c10242c4a16f5cb"
+_RULE_GRAMS = 22496
+_RULE_GRAMS_SHA = "1862aace56902957"
 
 
 def _rules() -> list[str]:
