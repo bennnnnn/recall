@@ -13,12 +13,13 @@ polygon placed at coordinates is drawn there or not at all.
 from __future__ import annotations
 
 import json
+from fractions import Fraction
 from typing import Any
 
 import pytest
 
 from app.modules.math.figure.build import figure_fence
-from app.modules.math.figure.grounding import changing_values, written_numbers
+from app.modules.math.figure.grounding import changing_values, compared_values, written_numbers
 from app.modules.math.figure.request import FigureRequest
 from app.modules.math.figure.shape_names import lid_said, names_shape
 from app.modules.math.tool_check import matched_user_text
@@ -50,6 +51,36 @@ def test_a_rate_is_no_length(text: str, unit: str) -> None:
 )
 def test_a_changing_quantity_has_no_size(text: str, changing: set[int]) -> None:
     assert changing_values([text]) == changing
+
+
+@pytest.mark.parametrize(
+    ("text", "compared"),
+    [
+        ("A rectangular garden is 3 m longer than it is wide.", {3}),
+        ("A garden is three metres longer than it is wide.", {3}),
+        ("One angle is 30° more than the other.", {30}),
+        ("It is longer than it is wide by 3 m.", {3}),
+        ("A box is 3 m by 4 m. Draw it.", set()),
+        ("A 5 cm side and more of them.", set()),
+        # Review of #3009: a stated size beside a comparative word is no difference, and a
+        # fraction is read whole.
+        ("A frustum has larger radius 6 and smaller radius 3.", set()),
+        ("The upper base is 4 and lower base 10.", set()),
+        ("Is angle C 90 or greater?", set()),
+        ("A rectangle is 2 1/2 m longer than it is wide, and 2 m wide.", {Fraction(5, 2)}),
+    ],
+)
+def test_a_difference_has_no_size(text: str, compared: set[Fraction | int]) -> None:
+    assert compared_values([text]) == compared
+
+
+def test_the_draw_path_holds_a_difference_to_no_size() -> None:
+    """Review of #3009: a reply's ```draw labelling the garden's side "3 m" is read against
+    the same values."""
+    from app.modules.math.drawing.question import read_question
+
+    question = read_question(["A rectangular garden is 3 m longer than it is wide."], "")
+    assert 3 in question.changing
 
 
 def _fence(request: dict[str, Any], question: str) -> str | None:
@@ -109,6 +140,25 @@ _CONE = "The radius r of a right circular cone is increasing at a rate of 2 cm/m
                 "measures": [{"what": "leg", "value": 3}, {"what": "leg", "value": 4}],
             },
             "Draw a right triangle with legs 3 cm and 4 cm.",
+            True,
+        ),
+        # A difference between two sides is no side (QA, 2026-12-11).
+        (
+            {
+                "kind": "polygon",
+                "shape": "rectangle",
+                "measures": [{"what": "side", "value": 3}],
+            },
+            "A rectangular garden is 3 m longer than it is wide and its area is 88 m^2. Find its dimensions.",
+            False,
+        ),
+        (
+            {
+                "kind": "polygon",
+                "shape": "rectangle",
+                "measures": [{"what": "side", "value": 8}, {"what": "side", "value": 11}],
+            },
+            "A rectangle is 8 m wide and 11 m long. Draw it.",
             True,
         ),
         # An open box is never drawn with its lid; any other box is.

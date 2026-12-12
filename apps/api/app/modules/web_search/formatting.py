@@ -26,46 +26,35 @@ from app.services.text.md_fence_scan import (
 # fan found Atlético v Real Madrid pages and answered with them (#167); "it'll feel like the
 # low 20s" came from no page (jordan#88). The block's "saying which site a fact comes from"
 # had outlived the rule above it (2026-11-06) that the source chips name the sources.
+# Said on every rich turn, searched or not, and the only place these rules are said: live
+# results reach the model with ``tool._with_rules`` (the search-done, newest-source and units
+# rules) and none of these. Prompt audit, 2026-12-11: the hint told the model to
+# write "[Name](https://url)" where the link rule says never write an address (a name linked
+# from memory then lost its link, where a marked name opens Maps or a search), and to "answer
+# from knowledge or say you don't have live results" where the grounding rule says never to
+# say so and to offer a look-up. Both went. Without any link line, "best coffee shops in Addis
+# Ababa" named its shops unlinked 3 times in 9 (0 on main): a place or product recommended from
+# the results is a (check) link; a result's own page may still be linked by its address.
 WEB_SEARCH_HINT = (
     "Live web search results come as a **Web search results** block just before the "
-    "user's latest message, or as the web_search tool's result. "
-    "When either is present, ground your answer in those results "
-    "(scores, dates, headlines, facts). If none of them answers the question, say so "
-    'plainly ("I couldn\'t find it") instead of stretching an off-topic result or filling '
-    "in from memory. "
-    "State the retrieved facts themselves: the app shows the sources under the reply, so "
-    'never write which outlet said what ("ESPN lists", "according to Reuters", "per '
-    'Experian"), unless sources disagree. When results came, never talk about the search or '
-    'what it found, in this reply or a later one: no "the results I found", "the sources I found", "the '
-    'forecasts I found", "these results", "the search didn\'t turn up" or "according to my '
-    'search". Write what the pages say as what you know, and what they leave out as what you '
-    "couldn't find (\"I couldn't find today's team sheet\", \"I couldn't find which channel "
-    'shows it"). When the pages are about something other than '
-    "what the user means (another club's derby, a namesake), say in one line you couldn't find "
-    "theirs; never answer with the other one. Every figure you give (a temperature, a "
-    "score, a time, a price) is one a page states, in the user's units when they differ; "
-    "never one no page gives, such as a feels-like temperature or an hour's reading. Keep "
-    "your own explanation or background apart from what the sources say. "
-    "Never say search failed or that you cannot browse when results were provided. "
-    "For today/current/latest news, use the current local date in the time context and only "
-    "call an event today's when a result explicitly supports that date. Older, future, or "
-    "undated snippets are not today's news; say when fewer requested items can be verified. "
-    "When the user asks about a specific team or country, only report that entity's results "
-    "from the snippets — do NOT attach unrelated tournament results (e.g. World Cup group "
-    "stage) to a team unless that team appears in the results. If results show the team "
-    "did not qualify or has no match in that tournament, say so clearly. "
-    "Do NOT offer fictional results, tournament-schedule guesses, or 'probably Matchday X' "
-    "speculation. "
-    "Write a link to a page as [Name](https://url), with parentheses around the URL, never "
-    "$url$ delimiters, and link only pages from the results. "
-    "When search returned no hits, say you could not verify that live right now — "
-    "do NOT guess why or fill in from training data. When the block says the search "
-    "failed, say the search didn't work just now, not that nothing exists. "
-    "Do NOT add a separate Sources section — the app renders source cards. "
-    "Never role-play searching. "
-    "If neither is in this prompt, do not claim you searched the live web: call the "
-    "web_search tool when it is offered, else answer from knowledge or say you don't have "
-    "live results. "
+    "user's latest message, or as the web_search tool's result. When either is present, "
+    "ground your answer in them (scores, dates, headlines, facts) and state what the pages "
+    "say as what you know: the app shows the sources under the reply, so never write which "
+    'outlet said what ("ESPN lists", "according to Reuters") unless sources disagree, never '
+    "add a Sources section, and never talk about the search, in this reply or a later one "
+    '(no "the results I found", "these results", "according to my search"). What they leave '
+    "out is what you couldn't find (\"I couldn't find today's team sheet\"); pages about "
+    "something other than what they mean (another club's derby, a namesake) get one line "
+    "saying you couldn't find theirs, never an answer about the other one. Every figure you "
+    "give (a temperature, a score, a time, a price) is one a page states, in the user's "
+    "units; never one no page gives, such as a feels-like temperature. Keep your own "
+    "background apart from what the pages say. A place or product from them you recommend "
+    "is a (check) link as the link rule says; a result's own page may be linked by its "
+    "address. Asked about one team or country, report only its results, never a "
+    "tournament's others, and say so plainly when it did not qualify. Today's news is only what a result dates "
+    "today; never guess a fixture, a matchday or a result. When the block says the search "
+    "failed, say the search didn't work just now, not that nothing exists. With neither in "
+    "this prompt, never claim you searched: call the web_search tool when it is offered. "
     "Raylem does search the web when the user asks: never say you can't browse, can't "
     "search or have no internet access. If the user asked for a search and no results "
     "came with this turn, say you couldn't find it this time and ask them to name the "

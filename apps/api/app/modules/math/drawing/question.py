@@ -18,6 +18,7 @@ from app.modules.math.figure.grounding import (
     ASSIGNED,
     Written,
     changing_values,
+    compared_values,
     own_texts,
     written_numbers,
     written_pairs,
@@ -323,7 +324,8 @@ def read_question(texts: Sequence[str], reply: str) -> Question:
     words = " ".join(texts).lower()
     return Question(
         numbers,
-        frozenset(changing_values(own)),
+        # A difference between two sizes ("3 m longer than it is wide") is none either.
+        frozenset(changing_values(own) | compared_values(own)),
         pairs,
         triples,
         letters,
