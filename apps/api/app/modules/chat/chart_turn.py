@@ -152,7 +152,9 @@ async def _drawn(task: asyncio.Task[str | None], state: FinalizeState) -> str | 
     return task.result()
 
 
-def placed_charts(text: str, drawn: str | None, data: str, answers: Sequence[float] = ()) -> str:
+def placed_charts(
+    text: str, drawn: str | None, data: str, answers: Sequence[float] = (), asked: str = ""
+) -> str:
     """The reply with its charts of the four kinds settled. With the server's chart, it takes
     the first one's place and the others go. Without it, a model chart read here (a temporal
     axis and a Chart.js body are read) is rebuilt from its numbers when they hold and taken
@@ -178,7 +180,9 @@ def placed_charts(text: str, drawn: str | None, data: str, answers: Sequence[flo
             continue  # several series: not read here, so not judged (as a scatter is not)
         else:
             replacement = (
-                chart_from_request(request, data) or chart_of_answers(request, data, answers) or ""
+                chart_from_request(request, data, asked)
+                or chart_of_answers(request, data, answers)
+                or ""
             )
         before = text[cursor : fence.start]
         # A model chart taken out with none in its place: its caption ("Your week's hours as a
@@ -247,7 +251,10 @@ async def attach_chart(state: FinalizeState) -> str:
         # The read asked no graph: the reply stands as it did before. Asked and none drawn,
         # a model chart is held to the same check (review of #2991).
         return state.text
-    text = placed_charts(state.text, drawn, data, _answers_before(state.ctx))
+    # The asking line too: "now make it a histogram" after the scores, when the read gave
+    # no chart in time and the model's own histogram is the one judged (review of #3030).
+    asked = state.ctx.user_message_content or ""
+    text = placed_charts(state.text, drawn, data, _answers_before(state.ctx), asked)
     if text == state.text:
         return text
     # Committed, so a later pass that falls back keeps the checked chart.

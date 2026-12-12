@@ -53,3 +53,18 @@ def test_a_histogram_asked_in_a_later_message_or_another_language_is_one(asked: 
     data = "my test scores this term were 72, 85, 90, 64 and 88. can you chart them"
     request = ChartRequest(kind="histogram", values=["72", "85", "90", "64", "88"])
     assert "label" not in _points(chart_from_request(request, data, asked))[0]
+
+
+def test_the_models_own_histogram_stays_one_when_the_line_asked_for_it() -> None:
+    """The read gave no chart in time and the model's histogram is judged: the asking line
+    ("now make it a histogram") keeps it a histogram (review of #3030)."""
+    from app.modules.chat.chart_turn import placed_charts
+
+    data = "my test scores this term were 72, 85, 90, 64 and 88. can you chart them"
+    model = (
+        '```chart\n{"$schema":"https://vega.github.io/schema/vega-lite/v5.json","data":{"values":'
+        '[{"value":72},{"value":85},{"value":90},{"value":64},{"value":88}]},"mark":"bar",'
+        '"encoding":{"x":{"field":"value","bin":true},"y":{"aggregate":"count"}}}\n```\n'
+    )
+    placed = placed_charts(model, None, data, (), "now make it a histogram")
+    assert '"label"' not in placed
