@@ -47,3 +47,21 @@ def test_a_reply_of_one_card_is_still_held_to_the_servers_value() -> None:
     reply = "Add 6 and 7.\n\n**Answer**\n\n```answer\nverified: false\nx = 12\n```\n"
     out = held_to_server(reply, [_value(13.0, (6.0, 7.0))], _LINE, check=True)
     assert _LINE in out and "13" in out
+
+
+def test_a_card_left_after_the_lettered_ones_is_still_held() -> None:
+    """(a) and (b) paired by letter, then an unlettered total card: it is the one card left,
+    so the server's third value still corrects it (review of #3029)."""
+    reply = (
+        "Add 7 and 5, then 6 and 4.\n\n**Answer (a)**\n\n```answer\nverified: false\n12\n```\n\n"
+        "**Answer (b)**\n\n```answer\nverified: false\n10\n```\n\n**Total fruit**\n\n"
+        "```answer\nverified: false\n21\n```\n"
+    )
+    uses = (7.0, 5.0, 6.0, 4.0)
+    values = [
+        FormalValue(part="a", symbol="a", value=12, unit="", low=12, high=12, uses=uses),
+        FormalValue(part="b", symbol="b", value=10, unit="", low=10, high=10, uses=uses),
+        FormalValue(part="c", symbol="c", value=22, unit="", low=22, high=22, uses=uses),
+    ]
+    out = held_to_server(reply, values, _LINE, check=True)
+    assert "21" not in out.split("**Total fruit**")[1] and "22" in out.split("**Total fruit**")[1]

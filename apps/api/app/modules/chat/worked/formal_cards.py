@@ -465,7 +465,9 @@ def _pairs(
     if not rest:
         return lettered
     left = [card for card in cards if id(card) not in paired_cards]
-    return lettered + _by_kind(left, rest, every_card=every_card)
+    # The cards a letter paired are no longer in play: what is left is counted alone.
+    unpaired = None if every_card is None else every_card - len(paired_cards)
+    return lettered + _by_kind(left, rest, every_card=unpaired)
 
 
 def _by_kind(
