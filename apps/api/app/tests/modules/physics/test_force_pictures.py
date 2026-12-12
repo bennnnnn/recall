@@ -426,3 +426,18 @@ def test_a_projectile_is_a_body_in_the_air(text: str, air: bool) -> None:
     picture = force_picture(text)
     assert picture is not None
     assert ("in the air" in picture.shows) is air
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A ball is kicked at 20 m/s at 30 degrees. Ignore air resistance. Draw the forces at the top",
+        "a ball is thrown into the air, neglecting air resistance. draw the forces on it",
+        "a ball is dropped; air resistance is negligible. draw the forces",
+    ],
+)
+def test_air_resistance_set_aside_draws_no_drag(text: str) -> None:
+    """ "Ignore air resistance" named the force it sets aside: it drew an air-resistance arrow
+    (review of #3028)."""
+    picture = force_picture(text)
+    assert picture is not None and "air" not in picture.shows.replace("in the air", "")

@@ -187,6 +187,15 @@ _DOWNHILL = re.compile(
 _HORIZONTAL = re.compile(r"\bhorizontal(?:ly)?\b", re.IGNORECASE)
 _RISING = re.compile(r"\b(?:thrown|tossed|launched|going|moving)\s+(?:straight\s+)?up", re.I)
 _AIR = re.compile(r"\b(?:air\s+resistance|drag\s+force|air\s+friction|with\s+drag)\b", re.I)
+# Air resistance the question sets aside: "ignore air resistance", "neglecting air
+# resistance", "no air resistance", "without drag" (review of #3028: a kicked ball "Ignore air
+# resistance" got an air-resistance arrow).
+_NO_AIR = re.compile(
+    r"\b(?:ignor\w*|neglect\w*|no|without|disregard\w*)\s+(?:the\s+)?"
+    r"(?:air\s+(?:resistance|friction)|drag)\b"
+    r"|\b(?:air\s+resistance|drag)\s+(?:is\s+|can\s+be\s+)?(?:ignored|neglected|negligible)\b",
+    re.I,
+)
 # A rope or a second body: more than one free-body picture, or one this file does not draw.
 _TOO_MANY = re.compile(
     r"\b(?:two|three|both|pair\s+of)\s+(?:ropes|strings|cables|blocks|boxes|masses)\b"
@@ -376,7 +385,7 @@ def _hanging() -> ForcePicture:
 def _in_the_air(text: str) -> ForcePicture:
     vectors = [SimulationVector(anchor=[0.0, 0.0], dx=0.0, dy=-1.0, label="mg", body=0)]
     forces = ["its weight mg down"]
-    if _AIR.search(text) is not None:
+    if _AIR.search(text) is not None and _NO_AIR.search(text) is None:
         # Drag opposes the motion: down while it rises, up while it falls.
         rising = _RISING.search(text) is not None
         vectors.append(
