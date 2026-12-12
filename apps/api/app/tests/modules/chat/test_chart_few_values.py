@@ -102,3 +102,20 @@ def test_counts_asked_in_words_keep_the_histogram() -> None:
 
     asked = "can you chart how many times each number came up? my dice rolls: 3, 5, 3, 6, 3"
     assert _ASKS_A_SPREAD.search(asked) is not None
+
+
+@pytest.mark.parametrize(
+    ("asked", "spread"),
+    [
+        ("my daily step counts were 5200, 7100, 8300, 6400 and 9000, can you chart them", False),
+        ("does the last one count?", False),
+        ("ሂስቶግራም ስራልኝ 72, 85, 90, 64, 88", True),
+        ("haz un gráfico de frecuencia: 3, 5, 3, 6", True),
+    ],
+)
+def test_a_count_noun_is_no_ask_for_counts(asked: str, spread: bool) -> None:
+    """A data noun ("step counts") asks for no counts; a histogram or frequency asked in
+    Amharic or Spanish does (review of #3030)."""
+    from app.modules.charts.read import _ASKS_A_SPREAD
+
+    assert (_ASKS_A_SPREAD.search(asked) is not None) is spread

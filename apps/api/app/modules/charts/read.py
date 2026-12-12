@@ -108,7 +108,8 @@ _SPREAD_MIN = 10  # the chart hint says "under ten" (prompt_constants/chart.py)
 _ASKS_A_SPREAD = re.compile(
     r"histogra|гистограм|हिस्टोग्राम|\b(?:distribution|frequenc(?:y|ies)|spread(?!sheet)|"
     r"distribuci|distribuição|répartition|da\u011f\u0131l\u0131m|распределени|"
-    r"how\s+(?:many\s+times|often)|tall(?:y|ies)|counts?\b)",
+    r"how\s+(?:many\s+times|often)|tall(?:y|ies)|count\s+(?:how|each|them)|"
+    r"frecuencia|fr[ée]quence|frequ[êe]ncia|частот|s[\u0131i]kl[\u0131i]k|आवृत्ति|ድግግሞሽ)|ሂስቶግራም",
     re.IGNORECASE,
 )
 
