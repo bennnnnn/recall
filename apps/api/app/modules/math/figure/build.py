@@ -172,9 +172,22 @@ def _plane_fence(request: FigureRequest, texts: list[str]) -> str | None:
     return None if graph is None else _fence("graph", graph)
 
 
+_UNIT_CIRCLE = re.compile(r"\bunit\s+circle\b", re.IGNORECASE)
+
+
+def _unit_radius_said(request: FigureRequest, texts: list[str]) -> FigureRequest:
+    """A "unit circle" states its radius of 1 in words: the read's 1 is the question's, not a
+    number it made up, so it is no measure to hold to a written number."""
+    if request.kind != "circle" or not any(_UNIT_CIRCLE.search(text) for text in texts):
+        return request
+    kept = [m for m in request.measures if not (m.what == "radius" and abs(m.value - 1) < 1e-9)]
+    return request.model_copy(update={"measures": kept})
+
+
 def figure_fence(request: FigureRequest, texts: list[str]) -> str | None:
     """The picture's fence (```geometry or ```graph), or None when nothing is drawn."""
     request = with_unit(request, texts)
+    request = _unit_radius_said(request, texts)
     if request.kind == "polygon":
         request = read_whole(request)
     x_values = read_plot_question(texts).x_values if request.bounds() != (None, None) else ()
