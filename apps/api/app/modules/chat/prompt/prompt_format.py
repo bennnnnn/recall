@@ -423,8 +423,8 @@ def _open_layout(turn: StyleTurn) -> bool:
     """The turn's words give its reply no layout of their own (``_shaped``), no length cap
     and no layout hint (a comparison, a checklist, steps asked for in words, a quote, picks).
     Its reply takes the scan layout unless the read calls it one procedure (``steps_turn``).
-    A subject's question may still be one ("how do I balance a chemical equation"): a solve,
-    a money card or a calculation laid out keeps its own layout there (``steps_turn``)."""
+    A maths, physics or chemistry question never gets the card: a worked example teaches it
+    (``steps_turn``; the owner, 2026-12-12)."""
     if _shaped(turn, by_subject=False) or not turn.query or turn.length == "brief":
         return False
     if is_brevity_request(turn.query):

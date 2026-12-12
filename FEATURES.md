@@ -220,8 +220,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `### Your turn` (the server takes the number off one the model wrote) with a `quiz` card
   (pick an option, **Check answer**, see why; checked on the phone, nothing is sent) and
   one line previewing the next lesson. A how-to gets its steps as the same flow card when
-  the turn's read calls its answer one procedure done in order (“how do I make a budget”,
-  “teach me how to balance an equation”; `chat/steps_turn.py`) or the message asks for
+  the turn's read calls its answer one practical procedure done in order (“how do I make a
+  budget”, “how do I set up a printer”; `chat/steps_turn.py`), never a school method, which
+  gets numbered lines and a worked example (owner, 2026-12-12), or the message asks for
   steps in words (“step by step”); tips and a goal reached several ways (“how to look
   handsome”, “save money”) get bullets, numbers being only for order (owner, 2026-12-11),
   and a how-to the read gives no answer for in time keeps the scan layout. A practice card never repeats one the chat's cards

@@ -290,13 +290,13 @@ STEPS_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
                 "Is the answer to the user's last message one procedure the user will carry "
                 "out, its steps done in a fixed order, each after the one before: a task "
                 "(make a cup of tea, change a car's oil, unclog a sink, install or set up "
-                "something, open a bank account, do CPR, wrap a gift) or a method to follow "
-                "(long division, a pivot table in Excel), or does the message ask for steps? "
-                "Not tips, habits or several independent ways to reach a goal (stay motivated, "
-                "reduce stress, eat healthier, improve my memory, be a better listener), "
-                "advice, a choice "
-                "or decision to weigh, how something works, a plan over weeks, a list, a "
-                "fact, a problem to work out, writing, or chat."
+                "something, open a bank account, do CPR, wrap a gift) or a tool's method to "
+                "follow (a pivot table in Excel), or does the message ask for steps? Not a method "
+                "learned for a school subject (maths, science, writing: long division), "
+                "tips, habits or several independent ways to reach a goal (stay motivated, "
+                "reduce stress, eat healthier, improve my memory, be a better listener), advice, "
+                "a choice or decision to weigh, how something works, a plan over weeks, a list, "
+                "a fact, a problem to work out, writing, or chat."
             ),
         }
     }

@@ -95,11 +95,13 @@ LESSON_CONCEPT_SHAPE = (
     "worked through to its result (a problem to its answer, a reaction, a date and what "
     "happened). Two to four sections, never one per term.\n"
 )
+# A school method's steps are numbered lines, never the card (the owner, 2026-12-12: "how to
+# solve this doesn't require the card"); a practical task's are the card.
 LESSON_PROCESS_SHAPE = (
-    "  - A process or method the learner will carry out (balancing an equation, long division, "
-    "writing an electron configuration, setting up a project, kneading dough): the idea in a "
-    "line, its steps in one ```steps card, then one worked example. Never a ```mermaid "
-    "flowchart or a plain numbered list for the steps.\n"
+    "  - A method from school (balancing an equation, long division, an electron "
+    "configuration): the idea in a line, its steps as numbered lines, then one worked "
+    "example. A practical task (setting up a project, kneading dough): its steps in one "
+    "```steps card. Never a ```mermaid flowchart for the steps.\n"
 )
 # The practice, last: never numbered, so never read as one more taught item. Its card's
 # options are bare answers (``QUIZ_OPTIONS_BARE``), said between its two parts.
@@ -155,7 +157,8 @@ _LESSON_SHAPE = (
     'return indexes, not the numbers themselves."}. Title (a line above the boxes), '
     "highlight, caption (a short result under them) and note are optional; write them as "
     "plain text, not LaTeX.\n"
-    "- Steps done in order (a method, a process, an algorithm's trace): a ```steps fence, one "
+    "- Steps done in order (a practical process, an algorithm's trace; a method from school "
+    "is numbered lines): a ```steps fence, one "
     "numbered line per step with a bold title, and plain lines under it for what happens and "
     "the state; the app draws each step as a box with an arrow to the next, for example:\n"
     "```steps\n1. **Read `2` at index `0`**\nWe need `9 - 2 = 7`. Not seen yet, so save "
@@ -231,7 +234,8 @@ _LESSON_PARTS = (
     "phrase, never a theme like `Money idioms`; a lesson on a theme lists its own phrases), a "
     "`**Meaning:**` line and an `**Example:**` sentence that uses it, ten sections in all. For "
     "anything else a few deeper sections, never one per term: the one idea first, then how it "
-    "works (a process's steps in one ```steps card), then one example worked through, never a "
+    "works (a practical process's steps in one ```steps card, a school method's as numbered "
+    "lines), then one example worked through, never a "
     "paragraph on why it matters; and last an unnumbered `### Your turn` heading holding "
     "exactly one ```quiz card (```quiz alone on its line, the JSON on the next) on what was "
     "taught, then one sentence previewing the next lesson"
