@@ -327,7 +327,9 @@ def _is_unit_circle(request: FigureRequest) -> bool:
         return False
     radius = request.first("radius")
     degrees = angles[0].value
-    return (radius is None or close(radius, 1.0)) and 0 < degrees < 360 and degrees % 90 != 0
+    # Under 180°: the angle at O is marked as the smaller of its two sides, so 210° would be
+    # checked as 150° and refused (review of #3031).
+    return (radius is None or close(radius, 1.0)) and 0 < degrees < 180 and degrees != 90
 
 
 def _unit_circle(request: FigureRequest) -> FigureSpec | None:

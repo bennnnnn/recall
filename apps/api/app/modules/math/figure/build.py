@@ -181,6 +181,10 @@ def _unit_radius_said(request: FigureRequest, texts: list[str]) -> FigureRequest
     if request.kind != "circle" or not any(_UNIT_CIRCLE.search(text) for text in texts):
         return request
     kept = [m for m in request.measures if not (m.what == "radius" and abs(m.value - 1) < 1e-9)]
+    # Only the unit circle's own reading (one angle, nothing else measured) drops it: a chord
+    # in the unit circle keeps the radius it is drawn to (review of #3031).
+    if len(kept) != 1 or kept[0].what != "angle":
+        return request
     return request.model_copy(update={"measures": kept})
 
 

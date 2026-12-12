@@ -737,3 +737,23 @@ def test_a_circle_with_more_than_an_angle_is_no_unit_circle() -> None:
     }
     drawn = _draw("a chord of 6 cm subtends 30 degrees", reading)
     assert drawn is None or drawn[1].get("shape") != "unit_circle"
+
+
+def test_a_chord_in_the_unit_circle_keeps_its_radius() -> None:
+    """Only the unit circle's own reading drops the radius of 1: a chord in it is drawn on a
+    circle of radius 1 (review of #3031)."""
+    reading = {
+        "kind": "circle",
+        "shape": "circle",
+        "measures": [{"what": "radius", "value": 1}, {"what": "chord", "value": 1}],
+    }
+    spec = _figure("In the unit circle, a chord AB has length 1. Find angle AOB.", reading)
+    assert spec.shape != "unit_circle" and spec.arcs and abs(spec.arcs[0].rx - 1) < 1e-9
+
+
+def test_an_angle_past_180_is_no_unit_circle_figure() -> None:
+    """210° would be marked as its 150° side and refused: it is left to the other builders
+    (review of #3031)."""
+    reading = {"kind": "circle", "shape": "circle", "measures": [{"what": "angle", "value": 210}]}
+    drawn = _draw("show 210 degrees on the unit circle", reading)
+    assert drawn is None or drawn[1].get("shape") != "unit_circle"
