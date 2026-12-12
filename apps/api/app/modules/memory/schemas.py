@@ -189,6 +189,14 @@ class MemoryFactOp(BaseModel):
                 # The user's "stop mentioning my job" deletes the fact, as a forget does
                 # (owner, 2026-12-05): a model's "mute" is that delete.
                 **({"op": "delete"} if data.get("op") == "mute" else {}),
+                # A delete is sure or it is not written: one with no confidence ("forget the
+                # soccer thing actually", QA chat 2026-12-11) failed the op, and nothing was
+                # deleted.
+                **(
+                    {"confidence": 1.0}
+                    if data.get("op") in ("delete", "mute") and data.get("confidence") is None
+                    else {}
+                ),
                 "type": _op_type(data.get("type"), data.get("topic")),
                 "topic": parse_topic(raw) if isinstance(raw := data.get("topic"), str) else None,
                 "stated_as": _stated_as(data.get("stated_as")),

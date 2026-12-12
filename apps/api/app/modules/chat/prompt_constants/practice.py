@@ -95,7 +95,8 @@ KEY_STANDS = (
     "working of the question, from its own numbers, overrides the key: when it reaches another option, the key is wrong, said plainly, and the answer is "
     "graded against that option; when it reaches none, the card is wrong, said plainly, and an "
     "answer that means your value is right. Settle the verdict before your first word and give "
-    "it once, never one verdict and then the other."
+    'it once, never one verdict and then the other. To them it is "the right answer", never '
+    '"the key" or "the keyed answer".'
 )
 
 
