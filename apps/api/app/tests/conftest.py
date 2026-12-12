@@ -204,12 +204,20 @@ def real_redis(_hermetic_redis):
     Redis the dev worker read 1,120 of them for accounts the test had already deleted
     (2,512 "user not found" warnings in two days; with real keys, real emails)."""
     import contextlib
+    import importlib
+    import pkgutil
     import sys
 
     import redis as sync_redis
 
+    import app.core.jobs as jobs_package
     from app.core import redis as redis_module
     from app.core.config import get_settings
+
+    # Every module of the job package, imported now: a carry-over file run alone loads them
+    # only inside its app, after this fixture (review of #3024).
+    for info in pkgutil.walk_packages(jobs_package.__path__, f"{jobs_package.__name__}."):
+        importlib.import_module(info.name)
 
     stream = f"test:jobs:{uuid.uuid4().hex}"
     delayed_set = f"{stream}:delayed"
