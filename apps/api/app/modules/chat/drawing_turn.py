@@ -533,7 +533,13 @@ async def attach_drawing(state: FinalizeState) -> str:
     line = ctx.user_message_content or ""
     users = [line, *earlier_user_lines(ctx.recent_messages, line)]
     texts = list(users)
-    taught = _what_the_reply_taught(ctx, texts)
+    # Maths only: a physics illustration is drawn only from text with no value in it, and the
+    # replies' numbers would refuse it (review of #3027).
+    taught = (
+        _what_the_reply_taught(ctx, texts)
+        if drawing is not None and drawing.subject == "math"
+        else None
+    )
     if taught:
         texts.append(taught)
     # A physics scene is of the problem a follow-up points back to, when there is one
