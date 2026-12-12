@@ -15,6 +15,13 @@ loads and its scope) and the context blocks (``prompt_context._load_context_bloc
 scope's selection, the private-fact filter, the slim cap), with the saved facts, their
 vectors and the cache patched in.
 
+- ``--read``: each question's self read is asked of the Decider, as a turn asks it
+  (``decision.self_read``), and a yes reads every fact: "¿qué sabes de mí?" and "what car
+  do I have" do on a real turn. It goes through the real Redis (the spend cap and the
+  breaker), so it needs Redis reachable; a failed read counts as a no. Without it the
+  prompt is the word rules' alone, a floor (2026-12-11: the API read all 27 facts of a
+  store where the script read the profile page).
+
 - Coverage: of the facts a question needs that the store holds, the share in the prompt.
   "what do you know about me" needs every fact.
 - ``--large``: each store also holds ``FILLER`` (25 unrelated facts), past the size read
@@ -175,17 +182,33 @@ async def _vectors(settings: Any, texts: list[str]) -> dict[str, list[float]]:
 
 
 async def prompt_memory(
-    settings: Any, question: str, rows: list[Any], vectors: dict[str, list[float]]
+    settings: Any,
+    question: str,
+    rows: list[Any],
+    vectors: dict[str, list[float]],
+    *,
+    sensitive: bool = False,
+    about_self: bool = False,
 ) -> tuple[str, Any]:
     """The memory block a turn's prompt carries for ``question``, and the turn's mode."""
     import fakeredis
 
+    from app.core.readings import begin_turn, keep_for_turn
+    from app.modules.chat.decision.self_read import SELF_READ
     from app.modules.chat.prompt.prompt_builder import _context_plan
     from app.modules.chat.prompt.prompt_context import _load_context_blocks
     from app.modules.chat.turn_prep.mode import classify_turn_mode
 
     mode = classify_turn_mode([], question)
-    user = SimpleNamespace(id=uuid.uuid4(), name=None, memory_enabled=True, timezone="UTC")
+    # Include sensitive topics off unless ``sensitive``: every account's default (owner,
+    # 2026-11-30).
+    user = SimpleNamespace(
+        id=uuid.uuid4(),
+        name=None,
+        memory_enabled=True,
+        memory_include_sensitive=sensitive,
+        timezone="UTC",
+    )
     chat_id = uuid.uuid4()
     plan = await _context_plan(
         user,  # type: ignore[arg-type]
@@ -216,6 +239,10 @@ async def prompt_memory(
         patch("app.core.background_tasks.create_background_task", side_effect=_closed),
         patch("app.modules.todos.build_todos_system_section", AsyncMock(return_value=None)),
     ):
+        # The turn's self read, asked by ``run`` when ``--read``, kept as a turn keeps it: a
+        # yes reads every fact.
+        begin_turn()
+        keep_for_turn(SELF_READ, asyncio.create_task(_odds(1.0 if about_self else 0.0)))
         blocks = await _load_context_blocks(
             user,  # type: ignore[arg-type]
             chat_id,
@@ -232,6 +259,10 @@ async def prompt_memory(
         )
     await redis.aclose()
     return blocks.memory_block, mode
+
+
+async def _odds(value: float) -> float:
+    return value
 
 
 def _closed(coro: Any, **_kwargs: Any) -> Any:
@@ -267,7 +298,21 @@ def _uses(reply: str, key: str) -> bool:
     return any(re.search(rf"\b{re.escape(word)}", folded) for word in FACTS[key][4])
 
 
-async def run(*, large: bool, reply: bool, show: bool) -> dict[str, Tally]:
+async def _self_reads(settings: Any) -> dict[str, bool]:
+    """Each question's self read, as the turn asks the Decider (``decision.self_read``)."""
+    from app.modules.chat.decision.memory_odds import decider_odds
+    from app.modules.chat.decision.self_read import SELF_AT, SELF_QUESTION
+
+    questions = list(dict.fromkeys(question for question, _, _ in QUESTIONS))
+    odds = await asyncio.gather(
+        *(decider_odds(settings, question, [], SELF_QUESTION, None) for question in questions)
+    )
+    return {q: o is not None and o >= SELF_AT for q, o in zip(questions, odds, strict=True)}
+
+
+async def run(
+    *, large: bool, reply: bool, show: bool, sensitive: bool = False, read: bool = False
+) -> dict[str, Tally]:
     from app.core.config import Settings
 
     settings = Settings()
@@ -275,6 +320,7 @@ async def run(*, large: bool, reply: bool, show: bool) -> dict[str, Tally]:
     vectors = await _vectors(settings, texts + (FILLER if large else []))
     filler = [_row(text, "fact", "notes", "normal") for text in FILLER] if large else []
     tallies: dict[str, Tally] = defaultdict(Tally)
+    reads = await _self_reads(settings) if read else {}
     gate = asyncio.Semaphore(_CONCURRENCY)
     # The patches are global: one prompt is built at a time, the replies overlap.
     building = asyncio.Lock()
@@ -282,8 +328,17 @@ async def run(*, large: bool, reply: bool, show: bool) -> dict[str, Tally]:
     async def one(store: tuple[str, ...], question: str, kind: str, needs: tuple[str, ...]):
         rows = [_row(*FACTS[key][:4]) for key in store] + filler
         async with building:
-            block, mode = await prompt_memory(settings, question, rows, vectors)
-        wanted = [key for key in needs if key in store]
+            block, mode = await prompt_memory(
+                settings,
+                question,
+                rows,
+                vectors,
+                sensitive=sensitive,
+                about_self=reads.get(question, False),
+            )
+        # A private fact (health, love life) is read only with Include sensitive topics on:
+        # without it, the question needs only the rest.
+        wanted = [key for key in needs if key in store and (sensitive or FACTS[key][3] == "normal")]
         reached = [key for key in wanted if FACTS[key][0] in block]
         answer = ""
         if reply:
@@ -333,8 +388,20 @@ async def main() -> None:
     parser.add_argument("--large", action="store_true", help="add 25 unrelated facts a store")
     parser.add_argument("--reply", action="store_true", help="ask the everyday model too")
     parser.add_argument("--show", action="store_true", help="list the misses")
+    parser.add_argument(
+        "--sensitive", action="store_true", help="an account with Include sensitive topics on"
+    )
+    parser.add_argument(
+        "--read", action="store_true", help="ask the turn's self read, as a turn does"
+    )
     args = parser.parse_args()
-    tallies = await run(large=args.large, reply=args.reply, show=args.show)
+    tallies = await run(
+        large=args.large,
+        reply=args.reply,
+        show=args.show,
+        sensitive=args.sensitive,
+        read=args.read,
+    )
     report(tallies, reply=args.reply)
 
 
