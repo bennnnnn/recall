@@ -488,8 +488,6 @@ def _under_its_heading(text: str, fences: Sequence[str]) -> str:
     return into_its_section(body.strip(), fences) or text
 
 
-# A digit or an operator: the user wrote some maths of their own.
-_USERS_MATHS = re.compile(r"[0-9=^+*/]")
 # Each reply's start a picture of it is drawn from, and how many replies back.
 _TAUGHT_CHARS = 1500
 _TAUGHT_REPLIES = 2
@@ -499,10 +497,11 @@ def _what_the_reply_taught(ctx: StreamContext, texts: Sequence[str]) -> str | No
     """The last replies, when the user's own lines hold no maths: "show it on a graph" after
     "what even is a derivative?" and "nope still lost" meant the first reply's y = x² at x = 3
     (the second explained it by a speedometer), and a picture of it named nothing of the
-    user's lines, so none was drawn ("I couldn't draw this graph", QA chat 2026-12-12). A
-    user who wrote maths has a problem of their own, which the picture is held to, as
-    before."""
-    if any(_USERS_MATHS.search(text) for text in texts):
+    user's lines, so none was drawn ("I couldn't draw this graph", QA chat 2026-12-12). They
+    are the drawing's text, never the guard's: a bare figure under "show me a picture" is
+    still held to the user's lines (``names_nothing``). A user who wrote maths has a problem
+    of their own, which the picture is held to, as before."""
+    if any(may_be_a_maths_picture(text) for text in texts):
         return None
     replies = [
         content[:_TAUGHT_CHARS]
@@ -556,11 +555,7 @@ async def attach_drawing(state: FinalizeState) -> str:
         # Held to the problem shown, never an older line's numbers (review): the one a
         # follow-up resolved or the referent read named, else the user's last message.
         problem = ctx.followup_problem or kept_referent(line)
-        shown = [
-            line,
-            problem or (texts[1] if len(texts) > 1 else ""),
-            *([taught] if taught else []),
-        ]
+        shown = [line, problem or (texts[1] if len(texts) > 1 else "")]
         fences = [fence for fence in fences if not names_nothing(fence, shown)]
     if not fences:
         return text
