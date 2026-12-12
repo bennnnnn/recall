@@ -695,17 +695,14 @@ def test_a_hypotenuse_in_a_plain_triangle_makes_it_right_angled() -> None:
     assert _draw(question, {**reading, "measures": contradiction}) is None
 
 
-def test_an_isosceles_triangles_legs_are_its_equal_sides_not_a_right_angle() -> None:
-    """In an isosceles triangle "legs" are the equal sides: no right angle is drawn for them
-    (review of #3026)."""
-    reading = {
-        "kind": "polygon",
-        "shape": "isosceles_triangle",
-        "measures": [{"what": "leg", "value": 5}, {"what": "base", "value": 6}],
-    }
-    drawn = _draw("an isosceles triangle has legs of 5 cm and a base of 6 cm, draw it", reading)
+@pytest.mark.parametrize("shape", ["isosceles_triangle", "equilateral_triangle"])
+def test_an_isosceles_or_equilateral_triangles_legs_make_no_right_angle(shape: str) -> None:
+    """In an isosceles triangle "legs" are its equal sides, and an equilateral one has no
+    right angle: a leg there marks none (review of #3026)."""
+    reading = {"kind": "polygon", "shape": shape, "measures": [{"what": "leg", "value": 5}]}
+    drawn = _draw("an isosceles triangle with legs of 5 cm, draw it", reading)
     if drawn is not None:
         spec = FigureSpec.model_validate(drawn[1])
         a, b, c = (_at(spec, name) for name in ("A", "B", "C"))
-        corners = [angle_at(a, b, c), angle_at(b, c, a), angle_at(c, a, b)]
-        assert all(abs(corner - 90) > 1 for corner in corners)
+        assert all(abs(angle - 90) > 1 for angle in (angle_at(a, b, c), angle_at(b, c, a)))
+        assert abs(angle_at(c, a, b) - 90) > 1

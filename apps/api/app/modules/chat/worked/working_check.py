@@ -562,7 +562,9 @@ def _chain(
         before is not None
         and before.name == name
         and before.expression == before.worked
-        and not _reached_value(before.expression)
+        # A line that reached a value, then a new expression to work: the second root, never
+        # the same value carried on ("x = 1/2" then "x = 0.6" is still held to it).
+        and not (_reached_value(before.expression) and _worked_out(first_tex))
         and not _branches(before.expression, first_tex)
         and _restates_side(before.expression, first_tex)
     ):

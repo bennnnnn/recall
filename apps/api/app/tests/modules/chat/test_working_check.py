@@ -616,6 +616,9 @@ def test_a_root_worked_to_a_fraction_ends_its_chain() -> None:
         ("$x = \\frac{-8}{4}$  \n$x = -3$", True),
         ("$t = 3.5/9.8$  \n$t = 0.38$", True),
         ("$v = \\frac{45}{9}$  \n$v = 5$", False),
+        # A reduced fraction then a wrong decimal of it is still held.
+        ("$t = \\frac{7}{8}$  \n$t = 0.785$", True),
+        ("$x = \\frac{1}{2}$  \n$x = 0.6$", True),
     ],
 )
 def test_only_a_fraction_in_lowest_terms_ends_a_chain(text: str, noted: bool) -> None:
