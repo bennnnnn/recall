@@ -406,6 +406,8 @@ def test_every_vehicle_word_is_drawn_as_a_vehicle(text: str) -> None:
         "a ball is launched at 30 degrees from a table top. draw the forces at the top of its path",
         "A man throws a stone at 30 degrees. Draw the forces acting on the man.",
         "A launcher on a cart launches a ball at 30 degrees. Draw the forces on the cart",
+        # Thrown at an angle, with drag: drag's direction at the top is the reply's to read.
+        "a ball is thrown at 20 m/s at 30 degrees with air resistance. draw the forces at the top",
         # Textbook wording: the angle 52 characters after the verb (review of #3028).
         "A football is kicked from the ground with an initial velocity of 25 m/s at an angle of "
         "37° above the horizontal. Draw the forces on the ball at its highest point.",
@@ -441,6 +443,8 @@ def test_a_body_on_a_surface_keeps_its_surface_picture(text: str) -> None:
         "a ball is dropped with negligible air resistance. draw the forces on it",
         "a stone is dropped from a cliff; air resistance may be neglected. draw the forces",
         "a ball falls in the absence of air resistance. draw the forces on it",
+        "a ball is dropped; air resistance is assumed negligible. draw the forces",
+        "a ball falls. Don\u2019t neglect it: air friction is negligible. draw the forces",
     ],
 )
 def test_air_resistance_set_aside_draws_no_drag(text: str) -> None:
@@ -455,6 +459,7 @@ def test_air_resistance_set_aside_draws_no_drag(text: str) -> None:
     [
         "A ball is dropped. Do not neglect air resistance. Draw the forces on the ball",
         "a ball is dropped; don't ignore air resistance. draw the forces",
+        "a ball falls. Don\u2019t neglect air resistance. draw the forces",
     ],
 )
 def test_air_resistance_kept_by_a_negation_draws_drag(text: str) -> None:

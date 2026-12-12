@@ -224,6 +224,29 @@ def air_resistance_acts(lower: str) -> bool:
     return False
 
 
+# A set-aside said before the mention: "neglecting air resistance", "in the absence of drag".
+_SET_ASIDE_BEFORE = re.compile(
+    r"\b(?:ignor\w*|neglect\w*|disregard\w*|without|no|negligible|absence\s+of)\s+"
+    r"(?:the\s+|any\s+)?$"
+)
+
+
+def air_resistance_set_aside(lower: str) -> bool:
+    """The question sets air resistance aside, before its mention ("neglecting air
+    resistance") or after it ("air resistance is assumed negligible"); a negation turns
+    either ("do not neglect air resistance", "don't ignore drag")."""
+    for found in _AIR.finditer(lower):
+        if _said_after(lower, found.end()) == "aside":
+            return True
+        before = lower[max(0, found.start() - 40) : found.start()]
+        aside = _SET_ASIDE_BEFORE.search(before)
+        if aside is None:
+            continue
+        if _NEGATION.search(before, max(0, aside.start() - 12), aside.start()) is None:
+            return True
+    return False
+
+
 def _said_after(lower: str, end: int) -> str | None:
     """What the words right after a mention say of it: "acts", "aside", or nothing. A
     negation before the word turns it: "cannot be ignored" acts, "not included" is aside."""

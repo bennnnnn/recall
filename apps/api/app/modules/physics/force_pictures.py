@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from app.modules.physics.extractors.cues import no_friction_acts
 from app.modules.physics.force_joined import joined_blocks
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
+from app.modules.physics.law_refusals import air_resistance_set_aside
 from app.modules.physics.schemas import (
     SimulationAngle,
     SimulationBlockSpec,
@@ -180,18 +181,6 @@ _DOWNHILL = re.compile(
 _HORIZONTAL = re.compile(r"\bhorizontal(?:ly)?\b", re.IGNORECASE)
 _RISING = re.compile(r"\b(?:thrown|tossed|launched|going|moving)\s+(?:straight\s+)?up", re.I)
 _AIR = re.compile(r"\b(?:air\s+resistance|drag\s+force|air\s+friction|with\s+drag)\b", re.I)
-# Air resistance the question sets aside: "ignore air resistance", "neglecting air
-# resistance", "no air resistance", "without drag" (review of #3028: a kicked ball "Ignore air
-# resistance" got an air-resistance arrow).
-# "Do not neglect air resistance" keeps it, as the set-aside reader's guards do (set_aside).
-_NO_AIR = re.compile(
-    r"(?<!not\s)(?<!never\s)(?<!n't\s)(?<!without\s)"
-    r"\b(?:ignor\w*|neglect\w*|no|without|disregard\w*|negligible|absence\s+of)\s+(?:the\s+|any\s+)?"
-    r"(?:air\s+(?:resistance|friction)|drag)\b"
-    r"|\b(?:air\s+resistance|drag)\s+(?:is\s+|can\s+be\s+|may\s+be\s+)?"
-    r"(?:ignored|neglected|negligible)\b",
-    re.I,
-)
 # A rope or a second body: more than one free-body picture, or one this file does not draw.
 _TOO_MANY = re.compile(
     r"\b(?:two|three|both|pair\s+of)\s+(?:ropes|strings|cables|blocks|boxes|masses)\b"
@@ -249,10 +238,10 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
         return _on_incline(text, rubs)
     if _HANGING.search(text) is not None:
         return _hanging()
-    if _FALLING.search(text) is not None:
-        return _in_the_air(text)
     if _launched_at_an_angle(text):
         return None
+    if _FALLING.search(text) is not None:
+        return _in_the_air(text)
     if _SURFACE.search(text) is not None:
         # A round body pulled or pushed (a cylinder pulled by a string off its top), or rolling
         # on a rough surface, is no box sliding: its friction and the point the pull acts at
@@ -383,7 +372,9 @@ def _hanging() -> ForcePicture:
 def _in_the_air(text: str) -> ForcePicture:
     vectors = [SimulationVector(anchor=[0.0, 0.0], dx=0.0, dy=-1.0, label="mg", body=0)]
     forces = ["its weight mg down"]
-    if _AIR.search(text) is not None and _NO_AIR.search(text) is None:
+    # No drag the question sets aside: one reader of air resistance's set-asides (law_refusals),
+    # negations and "assumed negligible" included (review of #3028).
+    if _AIR.search(text) is not None and not air_resistance_set_aside(text.lower()):
         # Drag opposes the motion: down while it rises, up while it falls.
         rising = _RISING.search(text) is not None
         vectors.append(
