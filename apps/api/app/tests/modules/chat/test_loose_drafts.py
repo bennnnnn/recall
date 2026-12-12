@@ -72,9 +72,34 @@ def test_a_bold_tip_after_the_card_only_loses_its_bold() -> None:
     )
 
 
-def test_an_abbreviation_ends_no_sentence() -> None:
-    thesis = "**The U.S. should ban TikTok for teens under sixteen.**"
+@pytest.mark.parametrize(
+    "thesis",
+    [
+        "**The U.S. should ban TikTok for teens under sixteen.**",
+        "**Dr. King changed America forever.**",
+    ],
+)
+def test_an_abbreviation_or_a_title_ends_no_sentence(thesis: str) -> None:
     assert settle_loose_draft(thesis, _ASK) == thesis
+
+
+@pytest.mark.parametrize(
+    "closer",
+    [
+        "**Want me to make it more formal? Or add a hook?**",
+        "**Tip: Read it aloud before you submit. It helps you catch errors.**",
+    ],
+)
+def test_a_bold_closer_after_a_plain_piece_only_loses_its_bold(closer: str) -> None:
+    reply = f"{_PIECE}\n\n{closer}"
+    assert settle_loose_draft(reply, _ASK) == f"{_PIECE}\n\n{closer.strip('*')}"
+
+
+def test_a_bold_piece_in_a_list_item_only_loses_its_bold() -> None:
+    reply = "1. Intro:\n\n   **Social media is everywhere. Teens use it every single day.**"
+    assert settle_loose_draft(reply, _ASK) == (
+        "1. Intro:\n\n   Social media is everywhere. Teens use it every single day."
+    )
 
 
 def test_only_a_prose_request_gets_the_card() -> None:
