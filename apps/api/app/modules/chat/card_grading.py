@@ -284,16 +284,13 @@ def verdict_line(item: AnsweredCard) -> str | None:
         unsolved = "the app has not worked this question out"
         if chosen is None:
             return (
-                f"{name}: the answer given is none of the options; the card was keyed to "
-                f"{key} when it was written, and {unsolved}."
+                f"{name}: the answer given is none of the options; the card's answer as "
+                f"written is {key}, and {unsolved}."
             )
         if index == card.answer:
-            return (
-                f"{name}: {ANSWER_GIVEN}{chosen}, is the option the card was keyed to "
-                f"when it was written; {unsolved}."
-            )
+            return f"{name}: {ANSWER_GIVEN}{chosen}, is the card's answer as written; {unsolved}."
         return (
-            f"{name}: {ANSWER_GIVEN}{chosen}, is not the option the card was keyed to, "
+            f"{name}: {ANSWER_GIVEN}{chosen}, is not the card's answer as written, "
             f"{key}; {unsolved}."
         )
     if server.right is None:
@@ -301,11 +298,11 @@ def verdict_line(item: AnsweredCard) -> str | None:
         # working, which grades a right answer none of the options is (p-a#33; review).
         return (
             f"{name}: the app worked this question out and none of the card's options is "
-            f"right, so the card's key, {key}, is wrong; work the question out from its own "
+            f"right, so the card's answer, {key}, is wrong; work the question out from its own "
             "numbers and grade the answer against that value."
         )
     right = _named(card, server.right)
-    wrong_key = "" if server.right == card.answer else f" The card's key, {key}, is wrong."
+    wrong_key = "" if server.right == card.answer else f" The card's answer, {key}, is wrong."
     if chosen is None:
         none = "the answer given is none of the options"
         return f"{name}: {none}; the right answer is {right}.{wrong_key}"
