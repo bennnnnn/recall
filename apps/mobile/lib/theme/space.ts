@@ -1,6 +1,7 @@
 /**
  * Shared spacing scale (4pt base). Prefer these over one-off 6/10/14 mixes
- * for the same layout role. Full app migration is incremental.
+ * for the same layout role. Lint holds every style outside the domain graphics
+ * (`RAW_DESIGN_VALUES_ALLOWED` in eslint.config.js) to these; 0, 1 and 2 stay raw hairlines.
  */
 export const Space = {
   /** 4 — hair gaps, icon hit padding */
