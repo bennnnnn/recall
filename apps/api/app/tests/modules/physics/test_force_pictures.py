@@ -408,6 +408,16 @@ def test_every_vehicle_word_is_drawn_as_a_vehicle(text: str) -> None:
         # On a surface, struck at an angle: still on it (review of #3028).
         ("A billiard ball on a table is struck by the cue at 30 degrees. Draw the forces", False),
         ("a puck is hit at 30° across the ice. draw the forces on the puck", False),
+        (
+            "A billiard ball on a smooth table is struck by the cue at 30 degrees. Draw the forces",
+            False,
+        ),
+        ("A ball hits the floor at 30° to the vertical and bounces. Draw the forces on it", False),
+        # The ground it starts from is no surface it rests on.
+        (
+            "a ball is kicked from the ground at 15 m/s at 40 degrees. draw the forces at the top",
+            True,
+        ),
     ],
 )
 def test_a_projectile_is_a_body_in_the_air(text: str, air: bool) -> None:

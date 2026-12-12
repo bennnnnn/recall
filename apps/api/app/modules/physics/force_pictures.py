@@ -94,7 +94,7 @@ _FALLING = re.compile(
 # 30° on a table", "hit at 30° across the ice", "kicked across the floor") nor one held by a
 # string or a swing, whose top is no flight (review of #3028).
 _LAUNCHED = re.compile(
-    r"\b(?:kick|launch|fire|hit|struck|strike|shoot|shot|lob|hurl)\w*\b(?:[^.]|\.\d){0,40}?"
+    r"\b(?:kick|launch|fire|shoot|shot|lob|hurl|throw|threw|project)\w*\b(?:[^.]|\.\d){0,40}?"
     r"\bat\s+(?:an\s+angle|\d+(?:\.\d+)?\s*(?:°|\u00ba|deg(?:rees?)?))",
     re.IGNORECASE,
 )
@@ -105,8 +105,17 @@ _HELD_OR_ON_A_SURFACE = re.compile(
 )
 
 
+# Where a projectile starts, which names a surface without putting the body on it.
+_LAUNCH_SPOT = re.compile(r"\b(?:from|off)\s+(?:the\s+)?ground\b|\bground\s+level\b", re.I)
+
+
 def _launched_into_the_air(text: str) -> bool:
-    return _LAUNCHED.search(text) is not None and _HELD_OR_ON_A_SURFACE.search(text) is None
+    """Launched at an angle, and nothing puts the body on a surface ("on a smooth table",
+    "on frictionless ice") or on a string; an impact ("hits the floor at 30°") is no launch
+    (review of #3028)."""
+    if _LAUNCHED.search(text) is None or _HELD_OR_ON_A_SURFACE.search(text) is not None:
+        return False
+    return _SURFACE.search(_LAUNCH_SPOT.sub(" ", text)) is None
 
 
 _SURFACE = re.compile(
