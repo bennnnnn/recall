@@ -7,8 +7,10 @@ import pytest
 from app.modules.chat.loose_drafts import in_a_card, settle_loose_draft, without_bold_paragraphs
 
 _PIECE = (
-    "Opponents argue that social media harms teens. They believe comparison hurts. "
-    "While these concerns are valid, the problem is how it is used."
+    "Opponents argue that social media harms teens by feeding anxiety and comparison. They "
+    "believe edited photos and likes make teens feel they are never enough. While these "
+    "concerns are valid, the harm comes from how it is used, and teens who set limits keep "
+    "the good parts without the worst of it."
 )
 _BOLD = f"**{_PIECE}**"
 
@@ -43,6 +45,21 @@ def test_a_prose_requests_loose_piece_goes_in_a_card() -> None:
     )
     # The whole reply is the piece: all of it in the card.
     assert in_a_card(f"{_PIECE}\n\n{_PIECE}") == f"```copy\n{_PIECE}\n\n{_PIECE}\n```"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # A question back, and a refusal: no piece.
+        "What topic should the essay be on? And how long should it be?",
+        "I can't write that essay for you. It would break your school's rules.",
+        # A remark first or last that is no lead or question: the edges are not clear.
+        f"Sure! Here's a body paragraph about connection.\n\n{_PIECE}",
+        f"{_PIECE}\n\nLet me know if you'd like it more formal.",
+    ],
+)
+def test_no_piece_or_unclear_edges_get_no_card(reply: str) -> None:
+    assert in_a_card(reply) == reply
 
 
 @pytest.mark.parametrize(

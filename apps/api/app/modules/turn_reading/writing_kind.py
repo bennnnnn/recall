@@ -136,10 +136,15 @@ _PROSE_WRITING = re.compile(
     r"good|better|strong)\s+)?(?:cover\s+letter|r[eé]sum[eé]|cv)\b|"
     # A paragraph or essay of a kind: "write me an intro paragraph", "give me a body
     # paragraph about connection", "give me a counterargument paragraph" (QA chat,
-    # 2026-12-11); never its topics, ideas or feedback ("give me essay ideas").
+    # 2026-12-11). The words before it only say which kind, never what is asked about one
+    # ("give me feedback on paragraph 2", "tips for essay writing"), and never its topics,
+    # ideas, feedback or summary ("give me essay ideas", "the paragraph's main idea").
     r"\b(?:(?:write|draft|compose)(?: me| us)?|give (?:me|us))\s+"
-    r"(?:(?:an?|one|the|another|my)\s+)?(?:[a-z-]+\s+){0,2}(?:paragraph|essay)\b"
-    r"(?!\s+(?:topics?|ideas?|prompts?|questions?|structure|format|tips|outline|examples?)\b)",
+    r"(?:(?:an?|one|the|another|my)\s+)?"
+    r"(?:(?!(?:on|for|of|about|in|to|with|from|feedback|tips?|help|notes?|advice|ideas?|"
+    r"summary|examples?)\b)[a-z-]+\s+){0,2}(?:paragraph|essay)\b"
+    r"(?!['\u2019]s|\s+(?:topics?|ideas?|prompts?|questions?|structure|format|tips|outline|"
+    r"examples?|writing|feedback|help|summary|summaries|rubric|checker|grader)\b)",
     re.IGNORECASE,
 )
 

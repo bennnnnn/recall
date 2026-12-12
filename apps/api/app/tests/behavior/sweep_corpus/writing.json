@@ -1408,5 +1408,19 @@
   "prompt": "what is the main idea of this paragraph: Plants make food from light.",
   "reply": "**Plants make their own food using light**, which is photosynthesis.",
   "expect": "answer"
+ },
+ {
+  "id": "wr-131",
+  "area": "writing",
+  "prompt": "give me feedback on paragraph 2: Social media connects teens. It also helps them learn.",
+  "reply": "Paragraph 2 makes a clear point. Add one example to back it up.",
+  "expect": "answer"
+ },
+ {
+  "id": "wr-132",
+  "area": "writing",
+  "prompt": "give me a paragraph summary of photosynthesis vs respiration",
+  "reply": "**Photosynthesis stores energy and respiration releases it**: plants make glucose from light, and cells break it down for energy.",
+  "expect": "answer"
  }
 ]

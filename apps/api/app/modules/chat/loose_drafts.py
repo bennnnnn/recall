@@ -10,7 +10,9 @@ card, and HY4 Flash left it out.
 A paragraph of two sentences or more wholly in one bold span loses the bold, on any turn. On a
 turn that asks for prose (``writing_request_kind``), a reply of plain paragraphs, with no card,
 heading, list, quote or table, is the piece: it goes in a ```copy card, a short lead ending in
-":" and a closing question left outside it.
+":" and a closing question left outside it. A reply whose piece's edges are not clear (a short
+remark first or last), or that holds no piece (a question back, a refusal, a line or two), is
+left as written (review of #3019).
 """
 
 from __future__ import annotations
@@ -30,6 +32,10 @@ _PARAGRAPH_BREAK = re.compile(r"\n[ \t]*\n")
 _MIN_SENTENCES = 2
 # A lead ("Here's one for your side:") and a closing question are short.
 _ASIDE_MAX_WORDS = 30
+# A paragraph this short at either end of a piece of several is a remark, not the piece's.
+_EDGE_MAX_WORDS = 15
+# Shorter than this is no piece to copy: a question back, a refusal, a note (review of #3019).
+_PIECE_MIN_WORDS = 40
 
 
 def _sentences(text: str) -> int:
@@ -66,20 +72,41 @@ def without_bold_paragraphs(text: str) -> str:
 
 def _aside(paragraph: str, *, ending: str) -> bool:
     """A short paragraph ending on ``ending``: a lead's ":" or a closing question's "?"."""
-    return len(paragraph.split()) <= _ASIDE_MAX_WORDS and paragraph.rstrip().endswith(ending)
+    return _words(paragraph) <= _ASIDE_MAX_WORDS and paragraph.rstrip().endswith(ending)
 
 
-def in_a_card(text: str) -> str:
-    """``text``, a reply of plain paragraphs to a prose request, with the piece in a ```copy
-    card; as it was when it holds a fence, a heading, a list, a quote or a table."""
-    if "```" in text or _STRUCTURED.search(text):
-        return text
-    paragraphs = [part.strip() for part in _PARAGRAPH_BREAK.split(text.strip()) if part.strip()]
+def _words(text: str) -> int:
+    return len(text.split())
+
+
+def _piece(paragraphs: list[str]) -> tuple[list[str], list[str], list[str]] | None:
+    """The reply's lead, piece and closing question, or None when where the piece starts or
+    ends is not clear: a short first or last paragraph that is neither the lead nor the
+    question ("Sure! Here's one.", "Let me know if you'd like it more formal.")."""
     lead = paragraphs[:1] if paragraphs and _aside(paragraphs[0], ending=":") else []
     rest = paragraphs[len(lead) :]
     tail = rest[-1:] if len(rest) > 1 and _aside(rest[-1], ending="?") else []
     piece = rest[: len(rest) - len(tail)]
-    if not piece or sum(_sentences(paragraph) for paragraph in piece) < _MIN_SENTENCES:
+    if len(piece) > 1 and min(_words(piece[0]), _words(piece[-1])) <= _EDGE_MAX_WORDS:
+        return None
+    return lead, piece, tail
+
+
+def in_a_card(text: str) -> str:
+    """``text``, a reply of plain paragraphs to a prose request, with the piece in a ```copy
+    card; as it was when it holds a fence, a heading, a list, a quote or a table, when the
+    piece's edges are not clear, or when what is left is no piece: a question back ("What
+    topic should it be on?") or a line or two (a refusal, a note)."""
+    if "```" in text or _STRUCTURED.search(text):
+        return text
+    paragraphs = [part.strip() for part in _PARAGRAPH_BREAK.split(text.strip()) if part.strip()]
+    found = _piece(paragraphs)
+    if found is None:
+        return text
+    lead, piece, tail = found
+    if not piece or sum(_words(paragraph) for paragraph in piece) < _PIECE_MIN_WORDS:
+        return text
+    if piece[-1].rstrip().endswith("?") or _sentences(" ".join(piece)) < _MIN_SENTENCES:
         return text
     card = "```copy\n" + "\n\n".join(piece) + "\n```"
     return "\n\n".join([*lead, card, *tail])
