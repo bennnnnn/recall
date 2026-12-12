@@ -20,7 +20,7 @@ from app.modules.math.figure.circle_frame import (
     start,
     stated_size,
 )
-from app.modules.math.figure.drawing import Drawing, Point, length_label, polar
+from app.modules.math.figure.drawing import Drawing, Point, angle_label, length_label, polar
 from app.modules.math.figure.polygon import build_polygon
 from app.modules.math.figure.request import FigureRequest
 from app.modules.math.schemas.figure import FigureSpec
@@ -84,6 +84,8 @@ def _theorem(request: FigureRequest) -> Builder | None:
 
 
 def build_circle(request: FigureRequest) -> FigureSpec | None:
+    if _is_unit_circle(request):
+        return _unit_circle(request)
     theorem = _theorem(request)
     if theorem is not None:
         return theorem(request)
@@ -308,3 +310,43 @@ def incircle(corners: list[Point]) -> tuple[Point, float] | None:
 def _gap(point: Point, a: Point, b: Point) -> float:
     (px, py), (ax, ay), (bx, by) = point, a, b
     return abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / math.hypot(bx - ax, by - ay)
+
+
+def _is_unit_circle(request: FigureRequest) -> bool:
+    """One angle on a circle of radius 1 (or none stated), and nothing else measured: the
+    unit circle a trigonometry question draws. "show me on the unit circle" after "what's sin
+    30" read as a circle with a 30° angle, and no builder drew it (QA chat, 2026-12-12)."""
+    angles = request.given("angle")
+    if request.shape != "circle" or request.point or request.vertices or request.apex:
+        return False
+    if len(angles) != 1 or set(request.parts) - {"radius"}:
+        return False
+    if request.inscribed or request.circumscribed:
+        return False
+    if any(m.what not in {"angle", "radius"} for m in request.measures):
+        return False
+    radius = request.first("radius")
+    degrees = angles[0].value
+    # Under 180°: the angle at O is marked as the smaller of its two sides, so 210° would be
+    # checked as 150° and refused (review of #3031).
+    return (radius is None or close(radius, 1.0)) and 0 < degrees < 180 and degrees != 90
+
+
+def _unit_circle(request: FigureRequest) -> FigureSpec | None:
+    """The unit circle, the angle from the positive x-axis to the radius OP, and the right
+    triangle under P whose legs are its cosine (along the axis) and its sine (to P)."""
+    degrees = request.given("angle")[0].value
+    figure = start(request, "unit_circle", 1.0)
+    drawing = figure.drawing
+    drawing.arc(figure.centre, 1.0)
+    left, right = drawing.point((-1.25, 0.0)), drawing.point((1.25, 0.0))
+    drawing.line(left, right, dashed=True)
+    x, y = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    tip = figure.named((x, y), "P")
+    foot = drawing.point((x, 0.0))
+    drawing.line(figure.centre, tip)
+    drawing.line(figure.centre, foot)
+    drawing.line(foot, tip, dashed=True)
+    drawing.angle(figure.centre, right, tip, angle_label(degrees))
+    drawing.angle(foot, figure.centre, tip, right=True)
+    return drawing.spec()
