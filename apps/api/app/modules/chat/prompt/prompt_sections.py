@@ -33,6 +33,7 @@ from app.modules.chat.lesson.lesson_layout import lesson_contract, steps_contrac
 from app.modules.chat.lesson.lesson_progress import resumes_course
 from app.modules.chat.message_notes import message_notes
 from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
+from app.modules.chat.opener_repeat import repeated_opener_note
 from app.modules.chat.prompt.prompt_context_hints import (
     integration_hints,
     lookup_hints,
@@ -569,6 +570,12 @@ CONTEXT_SECTIONS: tuple[PromptSection, ...] = (
             t.query, t.exchange, t.user.emoji_use, multi=t.multi, followup=t.followup is not None
         ),
         name="emoji_repeat",
+    ),
+    # An exclamation the last reply opened with ("HAHA"), named: this one opens another way.
+    PromptSection(
+        _always,
+        lambda t: [n] if (n := repeated_opener_note(exchange_pairs(t.exchange))) else [],
+        name="opener_repeat",
     ),
     # A turn that only continues a subject's last problem: that subject's follow-up hints.
     *(_followup_section(adapter.name) for adapter in SUBJECTS),

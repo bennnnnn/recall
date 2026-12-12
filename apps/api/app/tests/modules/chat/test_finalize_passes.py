@@ -82,6 +82,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "control_tokens",
         "prepare_model_reply",
         "worked_again",
+        "everyday_units",
         "answer_labels",
         "untrusted_media",
         "reply_links",
