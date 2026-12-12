@@ -188,3 +188,25 @@ async def test_a_count_that_fails_never_raises_and_a_bug_is_a_warning(
 
     (record,) = [r for r in caplog.records if "invalid count not recorded" in r.getMessage()]
     assert record.levelno == level
+
+
+@pytest.mark.asyncio
+async def test_bad_json_says_why_never_what(caplog: pytest.LogCaptureFixture) -> None:
+    """A cut reply says so (finish=length) with its size, never its text: 11 picture reads in
+    two days were "bad JSON" with nothing to tell a short budget from a broken model."""
+    caplog.set_level(logging.WARNING, logger="app.gateways.structured_completion")
+    cut = '{"actions": [{"action": "add", "topic": "secret words'
+    response = _completion(cut)
+    response.choices[0].finish_reason = "length"
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=response)):
+        result = await litellm_gateway.complete_structured(
+            settings=_SETTINGS,
+            model_alias="free-chat",
+            messages=[{"role": "user", "content": "x"}],
+            schema=_ActionList,
+            allow_fallback=False,
+        )
+    assert result is None
+    warnings = [r.getMessage() for r in caplog.records if "bad JSON" in r.getMessage()]
+    assert warnings and f"finish=length chars={len(cut)}" in warnings[0]
+    assert "secret words" not in " ".join(warnings)
