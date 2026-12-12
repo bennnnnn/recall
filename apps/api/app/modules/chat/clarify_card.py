@@ -432,22 +432,52 @@ def holds_card(text: str) -> bool:
 _CARD_OPENER = f"```{CLARIFY_FENCE}"
 
 
-def _unglue_card_fences(text: str) -> str:
+def unglue_card_fences(text: str) -> str:
     """``text`` with a card's opener that ends a sentence's line on a line of its own: prose
-    before it, nothing after, and the line no fence the scanner already reads (a quoted
-    "> ```clarify" stays). A line inside a fence is code and stays."""
+    before it, nothing after, the line no fence the scanner already reads (a quoted
+    "> ```clarify" stays), and the card's JSON after it up to the next fence line, so prose
+    explaining the format ("start the block with ```clarify") stays. An opener closed with
+    nothing in it goes with its closer. Run before the fence closer, which read the card's
+    closer as an opener of its own (review of #3015)."""
     if _CARD_OPENER not in text:
         return text
     lines = text.split("\n")
     owners = line_fences(text)
+    out: list[str] = []
+    skip = -1
     for index, line in enumerate(lines):
-        if owners[index] is not None or read_fence_marker(line, lenient=True) is not None:
+        if index == skip:
             continue
         before, found, after = line.rpartition(_CARD_OPENER)
         prose = before.rstrip()
-        if found and prose and not after.strip() and prose[-1:] != "`":
-            lines[index] = f"{prose}\n{_CARD_OPENER}"
-    return "\n".join(lines)
+        glued = (
+            found
+            and prose
+            and not after.strip()
+            and prose[-1:] != "`"
+            and owners[index] is None
+            and read_fence_marker(line, lenient=True) is None
+        )
+        if not glued:
+            out.append(line)
+            continue
+        end = _next_fence_line(lines, index + 1)
+        body = "\n".join(lines[index + 1 : end]).strip()
+        if not body and end < len(lines):
+            out.append(prose)
+            skip = end
+        elif read_card(body) is not None:
+            out.extend((prose, _CARD_OPENER))
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
+def _next_fence_line(lines: list[str], start: int) -> int:
+    for index in range(start, len(lines)):
+        if read_fence_marker(lines[index], lenient=True) is not None:
+            return index
+    return len(lines)
 
 
 def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) -> str:
@@ -457,7 +487,7 @@ def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) 
     its questions as prose, so the user still knows what to answer. The turn after a
     card (``after_card``) keeps no questions at all: the user already answered.
     """
-    text = _fence_bare_cards(_unglue_card_fences(text))
+    text = _fence_bare_cards(unglue_card_fences(text))
     fences = [fence for fence in iter_fences(text) if _holds_a_card(text, fence)]
     if not fences:
         return text

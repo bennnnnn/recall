@@ -94,6 +94,13 @@ def test_a_best_question_that_says_what_it_is_for_does_not_ask(query: str) -> No
         "what should i buy my wife for our anniversary",
         "best present for christmas",
         "best gift for my sons",
+        # Review of #3015: an occasion after a person, a day, a trailing occasion, "to get",
+        # and the iPhone's curly apostrophe.
+        "best gift for my girlfriend's birthday",
+        "best gift for valentine's day",
+        "best gift for my wife on our anniversary",
+        "what is the best gift to get my mom",
+        "best gift for mother\u2019s day",
     ],
 )
 def test_a_best_question_without_a_purpose_names_none(query: str) -> None:
