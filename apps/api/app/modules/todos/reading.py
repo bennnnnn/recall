@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.todos import repository as todos_repo
 from app.modules.todos.chat_language import TODO_LINK_FENCE
-from app.modules.todos.due_day import has_time
+from app.modules.todos.due_day import has_time, overdue_from
 from app.modules.todos.recurrence import RecurrenceRule, is_recurrence_rule
 from app.services.time import time_context as time_context_service
 
@@ -113,16 +113,11 @@ def format_schedule_when(
 
 
 def _overdue(item: Any, due: datetime, user_timezone: str | None, now: datetime) -> bool:
-    """Past its time, and not one that repeats: "Study bio — Wednesday, Dec 9, 6:00 PM" was
-    read back on Friday as if it were still to come (QA chat, 2026-12-11). A reminder with a
-    date alone is overdue from the next day, where the user is."""
-    if _kept_repeat(item) is not None:
-        return False
-    stamp = due if due.tzinfo else due.replace(tzinfo=UTC)
-    if has_time(item):
-        return stamp < now
-    tz = time_context_service.resolve_timezone(user_timezone)
-    return stamp.astimezone(tz).date() < now.astimezone(tz).date()
+    """Past its time, or for a date alone past its day, by the rule the To-do screen and the
+    model's list both use (``due_day.overdue_from``): "Study bio — Wednesday, Dec 9, 6:00 PM"
+    was read back on Friday as if still to come (QA chat, 2026-12-11), and a weekly one not
+    moved on is overdue too (review of #3016)."""
+    return overdue_from(due, user_timezone, has_time=has_time(item)) < now
 
 
 def _kept_repeat(item: Any) -> RecurrenceRule | None:

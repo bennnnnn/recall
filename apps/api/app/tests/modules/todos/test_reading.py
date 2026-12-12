@@ -41,6 +41,25 @@ def test_a_reminder_past_its_time_reads_overdue() -> None:
     assert "(overdue)" not in reading.format_reminder_reading(rows, "UTC", now=due)
 
 
+def test_a_dated_reminder_is_overdue_once_its_day_ends_and_a_weekly_one_too() -> None:
+    """Review of #3016: the read-back calls overdue what the model's list does."""
+    monday = datetime(2026, 12, 7, 5, tzinfo=UTC)
+    rows = [
+        SimpleNamespace(
+            content="Gym",
+            checked=False,
+            due_at=monday,
+            due_has_time=False,
+            recurrence_rule="weekly",
+            topic="",
+        )
+    ]
+    same_day = datetime(2026, 12, 7, 20, tzinfo=UTC)
+    friday = datetime(2026, 12, 11, 12, tzinfo=UTC)
+    assert "(overdue)" not in reading.format_reminder_reading(rows, "UTC", now=same_day)
+    assert "(overdue)" in reading.format_reminder_reading(rows, "UTC", now=friday)
+
+
 async def test_an_empty_list_says_so_with_the_to_do_button(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
