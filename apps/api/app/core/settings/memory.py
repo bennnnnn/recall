@@ -16,6 +16,11 @@ class MemorySettings(BaseModel):
     # (``prompt_builder._context_plan``, the "ambient" scope). Off: such a turn reads none.
     memory_ambient_read_enabled: bool = True
     memory_active_fact_cap: int = 150
+    # Facts about what the user is doing now fade when unsaid for their page's span
+    # (``memory.fading.FADE_AFTER_DAYS``; owner, 2026-12-11): a message saying one again
+    # keeps it current (``fading.confirm_said_again``), and a forget reaches a faded one.
+    # Off: they stay until changed.
+    memory_fading_enabled: bool = True
     # The most the model may take over one memory edit the user typed (POST
     # /memories/instruct), its fallback included. It held the memory lock for up to two
     # background timeouts (120 s) while the phone gave up at 30 s, said "Can't reach

@@ -316,3 +316,21 @@ def test_sensitive_memory_on_reads_only_a_set_switch(value, on):
 
     assert sensitive_memory_on(SimpleNamespace(memory_include_sensitive=value)) is on
     assert sensitive_memory_on(None) is False
+
+
+async def test_what_do_you_know_about_me_says_how_many_facts_did_not_fit(fake_redis):
+    """Memory audit, 2026-12-11: past ``memory_self_max_chars`` the rest went unsaid."""
+    from app.modules.memory.selection import LEFT_OUT_NOTE
+
+    store = _store() + [_fact(f"User likes hobby number {n} a great deal") for n in range(60)]
+    with patch("app.modules.memory.repository.list_for_user", AsyncMock(return_value=store)):
+        block = await get_memory_block(
+            AsyncMock(),
+            _user(),
+            Settings(memory_self_max_chars=800),
+            query_text="what do you know about me",
+            scope="self",
+        )
+
+    shown = block.count("\n- ")
+    assert block.endswith(LEFT_OUT_NOTE.format(count=len(store) - shown))

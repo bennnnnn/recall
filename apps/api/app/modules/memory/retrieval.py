@@ -339,6 +339,7 @@ async def _scoped_block(
             report=report,
             select=lambda rows: selection.select_every_fact(rows, settings, profile_name=user.name),
             max_chars=settings.memory_self_max_chars,
+            say_left_out=True,
         )
     if not (query_text and settings.semantic_memory_enabled):
         return await _cached_block(
@@ -516,9 +517,11 @@ async def _cached_block(
     report: MemoryLoadReport,
     select: Callable[[list[Memory]], list[Memory]] | None,
     max_chars: int | None = None,
+    say_left_out: bool = False,
 ) -> str:
     """A block that does not depend on the question: everything, or the work scope.
-    ``max_chars``: its budget, the prompt's usual one when None."""
+    ``max_chars``: its budget, the prompt's usual one when None; ``say_left_out``: the block
+    says how many facts did not fit (every fact was asked for)."""
     redis = get_redis_client()
     key = cache.memory_block_key(user.id)
     cache_key = f"{key}:{suffix}" if suffix else key
@@ -550,7 +553,7 @@ async def _cached_block(
             memories = []
     memories = filter_surface_memories(memories, exclude_sensitive=exclude_sensitive)
     budget = settings.memory_inject_max_chars if max_chars is None else max_chars
-    block = selection.format_memory_block(memories, max_chars=budget)
+    block = selection.format_memory_block(memories, max_chars=budget, say_left_out=say_left_out)
     # No generation read (Redis failed) means nothing to tie the block to: not cached.
     if report.status == "ok" and generation is not None:
         try:
