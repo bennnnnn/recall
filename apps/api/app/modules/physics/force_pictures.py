@@ -82,9 +82,16 @@ _HANGING = re.compile(
     r"|\bfrom\s+(?:a|the)\s+(?:ceiling|rope|string|cable|hook|chain|thread|beam)\b",
     re.IGNORECASE,
 )
+# A projectile is a body in the air too: launched at an angle ("a ball is kicked at 20 m/s at
+# 30 degrees ... draw the forces on the ball at the top" drew nothing, QA chat 2026-12-12), in
+# flight, or at the top of its path. A launch verb alone is no flight ("a box is kicked across
+# the floor" slides).
 _FALLING = re.compile(
     r"\b(?:falling|falls|dropped|free[\s-]?fall|thrown|tossed|projectile)\b"
-    r"|\b(?:in|through)\s+the\s+air\b|\bmid-?air\b",
+    r"|\b(?:in|through)\s+the\s+air\b|\bmid-?air\b|\bin\s+flight\b|\bhighest\s+point\b"
+    r"|\btop\s+of\s+(?:its|the)\s+(?:path|flight|trajectory|arc)\b"
+    r"|\b(?:kick|launch|fire|hit|struck|strike|shoot|shot|lob|hurl)\w*\b[^.]{0,40}?"
+    r"\bat\s+(?:an\s+angle|\d+(?:\.\d+)?\s*(?:°|degrees?))",
     re.IGNORECASE,
 )
 _SURFACE = re.compile(

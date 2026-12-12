@@ -394,3 +394,21 @@ def test_every_vehicle_word_is_drawn_as_a_vehicle(text: str) -> None:
     """One vocabulary for bodies and vehicles (review of #2603, round 2): a van got only mg
     and N, as a box on a surface."""
     assert _labels(text) == {"mg", "N", "F", "f"}
+
+
+@pytest.mark.parametrize(
+    ("text", "air"),
+    [
+        ("a ball is kicked at 20 m/s at 30 degrees. draw the forces on the ball at the top", True),
+        ("draw the forces on a ball in flight", True),
+        ("a ball is hit at an angle; draw the forces at the top of its path", True),
+        # A launch verb alone is no flight: the box slides on the floor.
+        ("a box is kicked across the floor and slides. draw the forces on it", False),
+    ],
+)
+def test_a_projectile_is_a_body_in_the_air(text: str, air: bool) -> None:
+    """ "a ball is kicked at 20 m/s at 30 degrees … draw the forces on the ball at the top"
+    drew nothing: the server read no situation it draws (QA chat, 2026-12-12)."""
+    picture = force_picture(text)
+    assert picture is not None
+    assert ("in the air" in picture.shows) is air
