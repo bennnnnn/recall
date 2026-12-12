@@ -134,4 +134,5 @@ async def test_the_job_keeps_facts_the_line_says_again_current(fading: bool) -> 
         )
     assert confirm.await_count == (1 if fading else 0)
     if fading:
+        assert confirm.await_args is not None
         assert confirm.await_args.args[1:3] == (user_id, line_id)
