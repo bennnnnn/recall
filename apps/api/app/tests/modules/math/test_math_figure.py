@@ -677,3 +677,19 @@ def test_a_question_pasted_as_latex_is_drawn(question: str, reading: dict[str, A
 
     fence = build_figure_fence(json.dumps(reading), [question])
     assert fence is not None and fence.startswith("```geometry")
+
+
+def test_a_hypotenuse_in_a_plain_triangle_makes_it_right_angled() -> None:
+    """A triangle "has sides 5, 12 and 13 … draw it", read as two sides and a hypotenuse of a
+    "triangle" drew nothing, and the reply said "I couldn't draw this diagram" (QA chat,
+    2026-12-12)."""
+    question = "a triangle has sides 5, 12 and 13. find its area and draw it"
+    sides = [{"what": "side", "value": 5}, {"what": "side", "value": 12}]
+    reading = {"kind": "polygon", "shape": "triangle"}
+    spec = _figure(question, {**reading, "measures": [*sides, {"what": "hypotenuse", "value": 13}]})
+    a, b, c = (_at(spec, name) for name in ("A", "B", "C"))
+    lengths = sorted(round(distance(p, q), 6) for p, q in ((a, b), (b, c), (c, a)))
+    assert lengths == [5.0, 12.0, 13.0]
+    # Legs that cannot meet their hypotenuse still draw nothing.
+    contradiction = [{"what": "leg", "value": 5}, {"what": "hypotenuse", "value": 4}]
+    assert _draw(question, {**reading, "measures": contradiction}) is None

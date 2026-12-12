@@ -562,6 +562,7 @@ def _chain(
         before is not None
         and before.name == name
         and before.expression == before.worked
+        and not _reached_value(before.expression)
         and not _branches(before.expression, first_tex)
         and _restates_side(before.expression, first_tex)
     ):
@@ -579,6 +580,19 @@ def _chain(
     else:
         first = _values(exprs[0], memory)
     return _Line(name, exprs[-1], worked[-1], first)
+
+
+# A number or a fraction of two numbers, its brackets dropped: "1/2", "-8/4", "0.5".
+_PLAIN_VALUE = re.compile(r"-?\d+(?:\.\d+)?(?:/-?\d+(?:\.\d+)?)?")
+
+
+def _reached_value(tex: str) -> bool:
+    """The line ended on a value, a fraction included: the same name on the next line is
+    another case. A quadratic's roots worked one after the other, "x = 2/4", "x = 1/2", then
+    "x = (-3-5)/4", got "Check this step: 1/2 = 0.50, not (-3-5)/4" under a right lesson
+    (QA chat, 2026-12-12)."""
+    plain = plain_arithmetic(tex)
+    return plain is not None and bool(_PLAIN_VALUE.fullmatch(re.sub(r"[()\s]", "", plain)))
 
 
 def _worked_out(tex: str) -> bool:

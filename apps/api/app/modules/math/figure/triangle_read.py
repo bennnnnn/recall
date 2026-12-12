@@ -132,8 +132,12 @@ def place(request: FigureRequest) -> Placed | None:
     letters, lettered = _letters(request)
     shape = request.shape
     named = any(m.name.strip() for m in request.measures)
+    # A hypotenuse or a leg names a right triangle: "sides 5, 12 and 13" read as two sides
+    # and a hypotenuse of a "triangle" drew nothing (QA chat, 2026-12-12).
     right = shape == "right_triangle" or any(
-        m.what in ANGLE_ROLES and abs(m.value - 90) < _TOLERANCE for m in request.measures
+        (m.what in ANGLE_ROLES and abs(m.value - 90) < _TOLERANCE)
+        or m.what in {"hypotenuse", "leg"}
+        for m in request.measures
     )
     isosceles = shape == "isosceles_triangle"
     ok, right_at = _right_letter(request, letters)

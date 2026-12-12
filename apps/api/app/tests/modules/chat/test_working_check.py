@@ -591,3 +591,19 @@ def test_a_colon_answer_heading_is_worked_only_on_a_school_question(
     reply: str, school: bool, worked: bool
 ) -> None:
     assert is_worked_solution(reply, school=school) is worked
+
+
+_TWO_ROOTS = (
+    "$x = \\frac{-3+5}{4}$  \n$x = \\frac{2}{4}$  \n$x = \\frac{1}{2}$\n\n"
+    "$x = \\frac{-3-5}{4}$  \n$x = \\frac{-8}{4}$  \n$x = -2$"
+)
+
+
+def test_a_root_worked_to_a_fraction_ends_its_chain() -> None:
+    """A lesson's two roots worked one after the other: "x = 1/2" ended the first, and the
+    second's "x = (-3-5)/4" was held to it, "Check this step: 1/2 = 0.50, not (-3-5)/4"
+    (QA chat, 2026-12-12)."""
+    assert working_note(_TWO_ROOTS) is None
+    # A slip inside either root's working is still caught.
+    assert working_note(_TWO_ROOTS.replace("\\frac{2}{4}", "\\frac{3}{4}")) is not None
+    assert working_note(_TWO_ROOTS.replace("\\frac{-8}{4}", "\\frac{-6}{4}")) is not None
