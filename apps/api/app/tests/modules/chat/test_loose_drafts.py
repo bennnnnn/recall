@@ -1,0 +1,113 @@
+"""No paragraph bold from end to end: plain, or on a prose request the piece's card."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
+from app.modules.chat.loose_drafts import settle_loose_draft, without_bold_paragraphs
+
+_PIECE = (
+    "Opponents argue that social media harms teens by feeding anxiety and comparison. They "
+    "believe edited photos and likes make teens feel they are never enough. While these "
+    "concerns are *valid*, the harm comes from how it is used."
+)
+_PLAIN = _PIECE.replace("*valid*", "valid")
+_BOLD = f"**{_PIECE}**"
+_ASK = "give me a counterargument paragraph for my side"
+
+
+def test_a_bold_paragraph_is_set_plain() -> None:
+    reply = f"Here's a paragraph for your side:\n\n{_BOLD}\n\nWant a conclusion too?"
+    assert without_bold_paragraphs(reply) == (
+        f"Here's a paragraph for your side:\n\n{_PIECE}\n\nWant a conclusion too?"
+    )
+
+
+def test_on_a_prose_request_it_is_the_pieces_card_as_text() -> None:
+    reply = f"Here's one for your side:\n\n{_BOLD}\n\nWant a conclusion too?"
+    assert settle_loose_draft(reply, _ASK) == (
+        f"Here's one for your side:\n\n```copy\n{_PLAIN}\n```\n\nWant a conclusion too?"
+    )
+
+
+@pytest.mark.parametrize(
+    "kept",
+    [
+        "**Social media does more good than harm for teens.**",
+        'You could end with: **"Therefore, teach teens to use it well. It works."**',
+        "- **Hook.** Start broad. Then narrow it down.",
+        "> **A quote. In bold.**",
+        "**Given**  \n$m = 25$ g. **Required** n.",
+        "Most adults need **7 to 9 hours of sleep**. Teens need more.",
+        f"```copy\n{_BOLD}\n```",
+        # A plain paragraph is never carded: its edges are no edge to trust.
+        _PIECE,
+    ],
+)
+def test_a_line_a_list_item_a_quote_a_card_and_plain_text_stay(kept: str) -> None:
+    assert settle_loose_draft(kept, _ASK) == kept
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        # A question back that ends on a statement.
+        "I'd love to help with that intro. To write a strong one, I need to know your topic. "
+        "Once you tell me the topic, I'll draft an intro with a hook and a clear thesis.",
+        # A refusal, a curly apostrophe and "sorry" first.
+        "I'm sorry, but I can\u2019t write your whole essay for you. But I can help you plan it.",
+    ],
+)
+def test_a_bold_question_back_or_refusal_is_set_plain_not_carded(body: str) -> None:
+    assert settle_loose_draft(f"**{body}**", _ASK) == body
+
+
+def test_a_bold_tip_after_the_card_only_loses_its_bold() -> None:
+    reply = f"```copy\n{_PLAIN}\n```\n\n**Tip: end on your thesis. It says where you are going.**"
+    assert settle_loose_draft(reply, _ASK) == (
+        f"```copy\n{_PLAIN}\n```\n\nTip: end on your thesis. It says where you are going."
+    )
+
+
+@pytest.mark.parametrize(
+    "thesis",
+    [
+        "**The U.S. should ban TikTok for teens under sixteen.**",
+        "**Dr. King changed America forever.**",
+    ],
+)
+def test_an_abbreviation_or_a_title_ends_no_sentence(thesis: str) -> None:
+    assert settle_loose_draft(thesis, _ASK) == thesis
+
+
+@pytest.mark.parametrize(
+    "closer",
+    [
+        "**Want me to make it more formal? Or add a hook?**",
+        "**Tip: Read it aloud before you submit. It helps you catch errors.**",
+    ],
+)
+def test_a_bold_closer_after_a_plain_piece_only_loses_its_bold(closer: str) -> None:
+    reply = f"{_PIECE}\n\n{closer}"
+    assert settle_loose_draft(reply, _ASK) == f"{_PIECE}\n\n{closer.strip('*')}"
+
+
+def test_a_bold_piece_in_a_list_item_only_loses_its_bold() -> None:
+    reply = "1. Intro:\n\n   **Social media is everywhere. Teens use it every single day.**"
+    assert settle_loose_draft(reply, _ASK) == (
+        "1. Intro:\n\n   Social media is everywhere. Teens use it every single day."
+    )
+
+
+def test_only_a_prose_request_gets_the_card() -> None:
+    assert settle_loose_draft(_BOLD, "what do critics say about social media?") == _PIECE
+
+
+def test_the_finalize_pass_puts_the_piece_in_its_card() -> None:
+    """The pass is wired to the turn's message."""
+    loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
+    state = SimpleNamespace(text=_BOLD, ctx=SimpleNamespace(user_message_content=_ASK))
+    assert loose.run(state) == f"```copy\n{_PLAIN}\n```"  # type: ignore[arg-type]  # a state's two fields

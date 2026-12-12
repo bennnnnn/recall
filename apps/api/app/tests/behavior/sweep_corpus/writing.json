@@ -1373,5 +1373,54 @@
   "prompt": "create a toast notification in react native",
   "reply": "```tsx\nimport Toast from 'react-native-toast-message';\n```",
   "expect": "answer"
+ },
+ {
+  "id": "wr-126",
+  "area": "writing",
+  "prompt": "can u give me a counterargument paragraph for my side",
+  "reply": "Here's one for your side:\n\n```copy\nCritics say social media harms teens. These harms come from how it is used.\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wr-127",
+  "area": "writing",
+  "prompt": "give me a body paragraph about connection",
+  "reply": "```copy\nSocial media helps teens stay connected. It keeps friendships alive.\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wr-128",
+  "area": "writing",
+  "prompt": "give me essay ideas about climate change",
+  "reply": "Some angles you could take:\n\n- **Carbon taxes**: do they work?\n- **Climate migration**: who moves, and where?",
+  "expect": "answer"
+ },
+ {
+  "id": "wr-129",
+  "area": "writing",
+  "prompt": "can you give me feedback on my essay? it starts: Social media is everywhere.",
+  "reply": "It's a clear start. Add your position in the first paragraph so the reader knows your side.",
+  "expect": "answer"
+ },
+ {
+  "id": "wr-130",
+  "area": "writing",
+  "prompt": "what is the main idea of this paragraph: Plants make food from light.",
+  "reply": "**Plants make their own food using light**, which is photosynthesis.",
+  "expect": "answer"
+ },
+ {
+  "id": "wr-131",
+  "area": "writing",
+  "prompt": "give me feedback on paragraph 2: Social media connects teens. It also helps them learn.",
+  "reply": "Paragraph 2 makes a clear point. Add one example to back it up.",
+  "expect": "answer"
+ },
+ {
+  "id": "wr-132",
+  "area": "writing",
+  "prompt": "give me a paragraph summary of photosynthesis vs respiration",
+  "reply": "**Photosynthesis stores energy and respiration releases it**: plants make glucose from light, and cells break it down for energy.",
+  "expect": "answer"
  }
 ]

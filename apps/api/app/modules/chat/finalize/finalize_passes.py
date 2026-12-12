@@ -101,6 +101,7 @@ from app.modules.chat.generic_closer import strip_generic_closer
 from app.modules.chat.json_output import check_requested_json
 from app.modules.chat.lesson.lesson_again import keep_to_lesson_again_pass
 from app.modules.chat.lesson.lesson_shape import hold_lesson_shape
+from app.modules.chat.loose_drafts import settle_loose_draft
 from app.modules.chat.meta_notes import unwrap_meta_notes
 from app.modules.chat.name_use import spare_name_pass
 from app.modules.chat.option_letters import plain_options_pass
@@ -250,6 +251,13 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         kind=TEXT,
         after=frozenset({"prepare_model_reply"}),
         before=frozenset({"answer_labels", "working_check"}),
+    ),
+    # No paragraph bold end to end; a prose request's piece in its card.
+    FinalizePass(
+        "loose_draft",
+        lambda s: settle_loose_draft(s.text, s.ctx.user_message_content or ""),
+        kind=TEXT,
+        after=frozenset({"prepare_model_reply"}),
     ),
     # Before a subject lands its card under the reply's Answer heading.
     FinalizePass(
