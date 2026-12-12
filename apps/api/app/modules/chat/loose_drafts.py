@@ -104,15 +104,17 @@ def without_bold_paragraphs(text: str, *, writing: bool = False) -> str:
                 continue
             paragraph = paragraphs[index]
             lead = paragraph[: len(paragraph) - len(paragraph.lstrip())]
+            # The line ends before a fence stay: the card is its own block.
+            trail = paragraph[len(paragraph.rstrip()) :]
             # Indented under a list item, a card's unindented body would end the item.
             carded = writing and not carded_one and not lead.strip("\n")
             carded = carded and _words(paragraph) == longest
             if carded and not body.rstrip().endswith("?") and _is_piece(body):
                 carded_one = True
                 plain = _ITALIC.sub(lambda match: match["inner"], body)
-                paragraphs[index] = f"{lead}```copy\n{plain}\n```"
+                paragraphs[index] = f"{lead}```copy\n{plain}\n```{trail}"
             else:
-                paragraphs[index] = lead + body
+                paragraphs[index] = lead + body + trail
         return "".join(paragraphs)
 
     return map_prose_outside_fences(text, rewrite)
