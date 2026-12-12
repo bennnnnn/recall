@@ -531,7 +531,8 @@ async def attach_drawing(state: FinalizeState) -> str:
     if not descriptions or not _still_wanted(ctx, drawing, state.settings):
         return text
     line = ctx.user_message_content or ""
-    texts = [line, *earlier_user_lines(ctx.recent_messages, line)]
+    users = [line, *earlier_user_lines(ctx.recent_messages, line)]
+    texts = list(users)
     taught = _what_the_reply_taught(ctx, texts)
     if taught:
         texts.append(taught)
@@ -555,7 +556,9 @@ async def attach_drawing(state: FinalizeState) -> str:
         # Held to the problem shown, never an older line's numbers (review): the one a
         # follow-up resolved or the referent read named, else the user's last message.
         problem = ctx.followup_problem or kept_referent(line)
-        shown = [line, problem or (texts[1] if len(texts) > 1 else "")]
+        # The user's own lines only: the replies are the drawing's text, never the guard's
+        # (a caption-less photo leaves no earlier line, and texts[1] was the replies').
+        shown = [line, problem or (users[1] if len(users) > 1 else "")]
         fences = [fence for fence in fences if not names_nothing(fence, shown)]
     if not fences:
         return text
