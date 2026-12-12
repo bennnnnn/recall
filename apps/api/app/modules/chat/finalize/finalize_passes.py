@@ -39,9 +39,8 @@ from app.modules.chat.chart_turn import attach_chart
 from app.modules.chat.claim_check import cut_unsupported_claims
 from app.modules.chat.control_tokens import drop_control_tokens, strip_control_tokens
 from app.modules.chat.drawing_turn import attach_drawing
-from app.modules.chat.emoji_placement import place_reply_emoji, school_turn
+from app.modules.chat.emoji_placement import place_reply_emoji
 from app.modules.chat.evaluated_end import end_on_values
-from app.modules.chat.everyday_units import in_their_units
 from app.modules.chat.figure_turn import attach_figure
 from app.modules.chat.finalize.finalize_contracts import (
     CARD_PASSES,
@@ -251,18 +250,6 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         kind=TEXT,
         after=frozenset({"prepare_model_reply"}),
         before=frozenset({"answer_labels", "working_check"}),
-    ),
-    # The weather, a trip: a figure a page gave in °C or km, in the user's own units.
-    FinalizePass(
-        "everyday_units",
-        lambda s: in_their_units(
-            s.text,
-            s.ctx.user_timezone,
-            asked=s.ctx.user_message_content or "",
-            school=school_turn(s.ctx, s.ctx.user_message_content or ""),
-        ),
-        kind=TEXT,
-        after=frozenset({"prepare_model_reply"}),
     ),
     # Before a subject lands its card under the reply's Answer heading.
     FinalizePass(
