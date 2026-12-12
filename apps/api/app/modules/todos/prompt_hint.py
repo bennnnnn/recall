@@ -25,13 +25,16 @@ TODO_READ_HINT = (
 # Chat only reads the list (owner, 2026-11-27): to-dos are added and changed in To-do. The
 # one rule every prompt that names to-dos gives (this hint, the opening rules and a
 # multi-part message's reminder part), so none of them tells the model otherwise.
+# What the To-do screen is called in each app language, for the model to name it in theirs.
+# A reply copied the whole list ("You can add it in To-do (in the app: To-do, Tareas, …)"),
+# and finalize cuts that copy (``chat.finalize.finalize_todos``; QA chat, 2026-12-11).
+TODO_SCREEN_NAMES = "(in the app: To-do, Tareas, Tâches, Tarefas, Задачи, Yapılacaklar, የሚደረጉ, टू-डू)"  # noqa: RUF001 - the Turkish name for To-do has a dotless i
 TODO_CHANGE_RULE = (
     "You can't add or change to-dos or set a reminder or alarm: when asked, write one short "
-    "line, in their language, that they can do it in To-do (in the app: To-do, Tareas, "
-    "Tâches, Tarefas, Задачи, Yapılacaklar, የሚደረጉ, टू-डू), then an empty ```todo_link fence "  # noqa: RUF001 - the Turkish name for To-do has a dotless i
-    "(a button that opens the list), asking for no detail. Never say one was set, added or "
-    "changed, and never offer to set one. A list, plan or checklist they ask for is written "
-    "in full, with no button."
+    f"line, in their language, that they can do it in To-do {TODO_SCREEN_NAMES}, then an "
+    "empty ```todo_link fence (a button that opens the list), asking for no detail. Never "
+    "say one was set, added or changed, and never offer to set one. A list, plan or "
+    "checklist they ask for is written in full, with no button."
 )
 _TODO_READ_ONLY_TURN = (
     "This chat can only read the user's to-dos. "

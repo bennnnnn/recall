@@ -74,6 +74,9 @@ if TYPE_CHECKING:
     from app.modules.todos.prompt_hint import (
         TODO_HINT as TODO_HINT,
     )
+    from app.modules.todos.prompt_hint import (
+        TODO_SCREEN_NAMES as TODO_SCREEN_NAMES,
+    )
     from app.modules.todos.read_asks import (
         asks_to_read_reminders as asks_to_read_reminders,
     )
@@ -99,6 +102,7 @@ if TYPE_CHECKING:
 _EXPORTS = {
     "TODO_HINT": ("prompt_hint", "TODO_HINT"),
     "TODO_CHANGE_RULE": ("prompt_hint", "TODO_CHANGE_RULE"),
+    "TODO_SCREEN_NAMES": ("prompt_hint", "TODO_SCREEN_NAMES"),
     "TODO_LINK_FENCE": ("chat_language", "TODO_LINK_FENCE"),
     "answer_language": ("chat_language", "answer_language"),
     "asks_in_english": ("write_asks_english", "asks_in_english"),

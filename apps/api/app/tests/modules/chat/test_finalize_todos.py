@@ -343,3 +343,14 @@ async def test_an_empty_fence_of_the_replys_own_stays() -> None:
     reply = "Steps:\n```\n```\nAdd it. ```todo_link"
     out = await _pass("can you remind me to call mom", reply)
     assert out == f"Steps:\n```\n```\nAdd it.\n\n{_LINK}"
+
+
+def test_a_copied_list_of_the_screens_names_is_cut() -> None:
+    """QA chat, 2026-12-11: "add buy milk to it" got the rule's whole list of the To-do
+    screen's names in eight languages."""
+    from app.modules import todos
+    from app.modules.chat.finalize.finalize_todos import _without_screen_names
+
+    reply = f'You can add "Buy milk" in To-do {todos.TODO_SCREEN_NAMES}.'
+    assert _without_screen_names(reply) == 'You can add "Buy milk" in To-do.'
+    assert _without_screen_names("Open To-do to add it.") == "Open To-do to add it."

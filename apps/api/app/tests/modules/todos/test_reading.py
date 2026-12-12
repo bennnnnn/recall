@@ -25,10 +25,20 @@ def test_a_read_back_lists_open_rows_by_time_then_the_done_ones() -> None:
         ),
         SimpleNamespace(content="Milk", checked=True, due_at=None, topic="General"),
     ]
-    assert reading.format_reminder_reading(rows, "Africa/Nairobi") == (
+    before = datetime(2026, 10, 1, tzinfo=UTC)
+    assert reading.format_reminder_reading(rows, "Africa/Nairobi", now=before) == (
         "Dentist — Tuesday, Oct 20, 3:00 PM · Health.\nDone: Milk."
     )
     assert reading.format_reminder_reading([], "UTC") == reading.EMPTY_READING
+
+
+def test_a_reminder_past_its_time_reads_overdue() -> None:
+    """QA chat, 2026-12-11: a reminder two days past read as if it were still to come."""
+    due = datetime(2026, 12, 9, 18, tzinfo=UTC)
+    rows = [SimpleNamespace(content="Study bio", checked=False, due_at=due, topic="")]
+    later = datetime(2026, 12, 11, 12, tzinfo=UTC)
+    assert "(overdue)" in reading.format_reminder_reading(rows, "UTC", now=later)
+    assert "(overdue)" not in reading.format_reminder_reading(rows, "UTC", now=due)
 
 
 async def test_an_empty_list_says_so_with_the_to_do_button(

@@ -278,7 +278,9 @@ def test_the_prompt_says_a_date_alone_has_no_time() -> None:
 
 
 def test_a_reading_aloud_names_the_day_alone() -> None:
-    reading = format_reminder_reading([_date_alone()], "America/New_York")
+    reading = format_reminder_reading(
+        [_date_alone()], "America/New_York", now=datetime(2026, 11, 1, tzinfo=UTC)
+    )
     assert reading == "Pay rent — Tuesday, Nov 10."
     assert format_schedule_when(NOV_10_NY, "America/New_York", has_time=True).endswith("12:00 AM")
 

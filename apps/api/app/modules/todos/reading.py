@@ -40,8 +40,12 @@ async def read_back(session: AsyncSession, user_id: UUID, user_timezone: str | N
     return EMPTY_REPLY if reading == EMPTY_READING else reading
 
 
-def format_reminder_reading(items: Sequence[Any], user_timezone: str | None) -> str:
-    """One line per saved reminder. Nothing in this text is invented."""
+def format_reminder_reading(
+    items: Sequence[Any], user_timezone: str | None, *, now: datetime | None = None
+) -> str:
+    """One line per saved reminder, one past its time marked overdue. Nothing in this text
+    is invented."""
+    now = now or datetime.now(UTC)
     open_lines: list[tuple[datetime, str]] = []
     done_names: list[str] = []
     for item in items:
@@ -61,6 +65,8 @@ def format_reminder_reading(items: Sequence[Any], user_timezone: str | None) -> 
             when = "no time"
             stamp = _FAR
         topic = (getattr(item, "topic", None) or "").strip()
+        if isinstance(due, datetime) and _overdue(item, due, user_timezone, now):
+            when = f"{when} (overdue)"
         line = f"{title} — {when}"
         if topic not in _HIDDEN_TOPICS:
             line = f"{line} · {topic}"
@@ -104,6 +110,19 @@ def format_schedule_when(
     if repeat:
         when = f"{when} · {repeat}"
     return when
+
+
+def _overdue(item: Any, due: datetime, user_timezone: str | None, now: datetime) -> bool:
+    """Past its time, and not one that repeats: "Study bio — Wednesday, Dec 9, 6:00 PM" was
+    read back on Friday as if it were still to come (QA chat, 2026-12-11). A reminder with a
+    date alone is overdue from the next day, where the user is."""
+    if _kept_repeat(item) is not None:
+        return False
+    stamp = due if due.tzinfo else due.replace(tzinfo=UTC)
+    if has_time(item):
+        return stamp < now
+    tz = time_context_service.resolve_timezone(user_timezone)
+    return stamp.astimezone(tz).date() < now.astimezone(tz).date()
 
 
 def _kept_repeat(item: Any) -> RecurrenceRule | None:
