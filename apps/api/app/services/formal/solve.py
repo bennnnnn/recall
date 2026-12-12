@@ -4,7 +4,9 @@
 the question, and answers with a ``FormalResult``. In order, a setup is refused when:
 
 1. a given's words are not in the question, or its number is not in those words: the
-   setup used a value the student never gave;
+   setup used a value the student never gave; or its words are a time of day ("3 pm",
+   "15:30"), which is no amount of time: an answer worked from it is a clock reading that
+   a card would show as hours;
 2. a constant the question does not state is not a standard one (``formal.constants``);
 3. an equation does not parse as plain arithmetic in the declared symbols (the tree is
    walked, never executed: ``law_binding.expression.parse``);
@@ -65,6 +67,14 @@ _RESERVED = frozenset(
 )
 _NUMBER = re.compile(
     "[-\u2212]?\\d[\\d\\s.,]*(?:\\s*(?:[eE]|[\u00d7x*]\\s*10\\s*\\^?\\*{0,2})\\s*[-\u2212+]?\\d+)?"
+)
+
+
+# A time of day: "3 pm", "4:30 a.m.", "15:30", "7 o'clock" (QA chat, 2026-12-12: trains
+# leaving at 3 pm and 4 pm were read as 3 h and 4 h, and the server's 7, meaning 7 pm,
+# replaced the reply's right 3 h as "t = 7 h").
+_CLOCK_TIME = re.compile(
+    r"\b\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s?m\b\.?|o'?clock\b)|\b\d{1,2}:\d{2}\b", re.IGNORECASE
 )
 
 
@@ -272,6 +282,8 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
             setup.constants.add(symbol)
         elif not grounded(number, given.quote, question, count=bool(base.dimensionless)):
             raise _Refused(f"{given.symbol} is not in the question")
+        elif _CLOCK_TIME.search(given.quote) is not None:
+            raise _Refused(f"{given.symbol} is a time of day")
         setup.values[symbol] = float(base.magnitude)
         setup.written[symbol] = number
         setup.units[symbol] = base.units
