@@ -103,18 +103,25 @@ async def read_chart(settings: Settings, question: str, data: str) -> ChartReque
 # Fewer values than this show no spread: a bar each says more (asked for by name, a
 # histogram is still drawn).
 _SPREAD_MIN = 10
-_ASKS_A_SPREAD = re.compile(r"\b(?:histogram|distribution|frequenc(?:y|ies)|spread)\b", re.I)
+# Asked by name in the app's languages (histograma, histogramme, гистограмма, हिस्टोग्राम …).
+_ASKS_A_SPREAD = re.compile(
+    r"histogra|гистограм|हिस्टोग्राम|\b(?:distribution|frequenc(?:y|ies)|spread|distribuci|"
+    r"distribuição|répartition|da\u011f\u0131l\u0131m|распределени)",
+    re.IGNORECASE,
+)
 
 
-def chart_from_request(request: ChartRequest, data: str) -> str | None:
-    """The fence for a reading that holds against the user's words (``data``), else None."""
+def chart_from_request(request: ChartRequest, data: str, asked: str = "") -> str | None:
+    """The fence for a reading that holds against the user's words (``data``), else None.
+    ``asked``: the message that asked for the chart, when it is not the data's ("now make it
+    a histogram" after the scores)."""
     label_title = grounded_title(request.label_name, data)
     value_title = grounded_title(request.value_name, data)
     if request.kind == "histogram":
         values = grounded_values(request, data)
         if not values:
             return None
-        if len(values) < _SPREAD_MIN and not _ASKS_A_SPREAD.search(data):
+        if len(values) < _SPREAD_MIN and not _ASKS_A_SPREAD.search(f"{data}\n{asked}"):
             # "my test scores were 72, 85, 90, 64 and 88 … can you chart them" drew a
             # histogram: five scores in bins say nothing a bar each does not (QA chat,
             # 2026-12-12). A few values are bars, numbered 1 to n as written.
@@ -152,14 +159,16 @@ async def draw_chart(
     asked for, which the reading must be ("a scatter plot" read as a line is no chart)."""
     if not settings.data_charts_enabled or not data.strip() or len(data) > MAX_DATA_CHARS:
         return None
-    return chart_for_reading(await read_chart(settings, question, data), data, named)
+    return chart_for_reading(await read_chart(settings, question, data), data, named, question)
 
 
-def chart_for_reading(request: ChartRequest | None, data: str, named: str | None) -> str | None:
+def chart_for_reading(
+    request: ChartRequest | None, data: str, named: str | None, asked: str = ""
+) -> str | None:
     """The fence for the read's reading: of the kind the user named, when they named one,
     and holding against their words (``chart_from_request``); else None."""
     if request is None or request.kind == "none":
         return None
     if named is not None and request.kind != named:
         return None
-    return chart_from_request(request, data)
+    return chart_from_request(request, data, asked)

@@ -45,3 +45,11 @@ def test_a_histogram_asked_for_or_of_many_values_stays_one(
 ) -> None:
     points = _points(chart_from_request(ChartRequest(kind="histogram", values=values), question))
     assert "label" not in points[0]
+
+
+@pytest.mark.parametrize("asked", ["now make it a histogram", "haz un histograma de mis notas"])
+def test_a_histogram_asked_in_a_later_message_or_another_language_is_one(asked: str) -> None:
+    """The scores, then "now make it a histogram" (review of #3030)."""
+    data = "my test scores this term were 72, 85, 90, 64 and 88. can you chart them"
+    request = ChartRequest(kind="histogram", values=["72", "85", "90", "64", "88"])
+    assert "label" not in _points(chart_from_request(request, data, asked))[0]
