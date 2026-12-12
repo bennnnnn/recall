@@ -141,8 +141,13 @@ async def _store_each_that_can(settings: Settings, user_id: UUID, rows: _Rows) -
     try:
         await _store(settings, user_id, rows)
         return sum(len(chunks) for *_ids, chunks in rows)
-    except SQLAlchemyError:
-        logger.warning("Chat-history RAG backfill: one write failed user_id=%s", user_id)
+    except SQLAlchemyError as exc:
+        # The kind, never the statement or its values (32 in two days, 2026-12-12: unknown).
+        logger.warning(
+            "Chat-history RAG backfill: one write failed user_id=%s error=%s",
+            user_id,
+            type(getattr(exc, "orig", None) or exc).__name__,
+        )
     stored = 0
     for row in rows:
         try:

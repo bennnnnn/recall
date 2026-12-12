@@ -130,10 +130,15 @@ async def _complete_structured_once[T: BaseModel](
         )
     apply_usage(usage, response)
     llm_spend.meter_model_call(model_alias, response)
+    choice = response.choices[0]
+    content = choice.message.content or "{}"
     try:
-        data = parse_model_json(response.choices[0].message.content or "{}")
+        data = parse_model_json(content)
     except ValueError:
-        _invalid_output(model_alias, schema, "bad JSON")
+        # Why, never what: a cut reply (finish=length) wants more tokens, anything else a
+        # fallback (11 picture reads in two days, 2026-12-12, could not tell which).
+        finish = getattr(choice, "finish_reason", None)
+        _invalid_output(model_alias, schema, f"bad JSON finish={finish} chars={len(content)}")
         return None  # the call succeeded; only fallback_on_invalid asks again
     # Models occasionally return a bare array for a single-list schema; wrap it.
     if isinstance(data, list):
