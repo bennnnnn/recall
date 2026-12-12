@@ -63,7 +63,7 @@ import {
 } from "@/features/chat/model/composerLogic";
 import { pasteClipboardText } from "@/lib/clipboard";
 import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/keyboard/draftSlots";
-import { Space } from "@/lib/theme/space";
+import { readingColumnInset, Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 import { DYNAMIC_TYPE_MAX } from "@/lib/theme/type";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
@@ -167,7 +167,7 @@ export const ChatComposer = memo(function ChatComposer({
   const token = useAuthToken();
   const insets = useSafeAreaInsets();
   // Native text scales the field's line box with the system text size.
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width: windowWidth } = useWindowDimensions();
   const theme = useTheme();
   const s = useMemo(() => makeChatComposerStyles(theme), [theme]);
   const draft = useComposerDraftValueOptional();
@@ -275,6 +275,13 @@ export const ChatComposer = memo(function ChatComposer({
     [math.mathBarOpen, onSend, toggleMathBar, tooLong, isOffline],
   );
 
+  // The composer keeps to the messages' reading column on a tablet (``READING_COLUMN``); the
+  // maths keypad inside it spans the screen, as a keyboard does.
+  const columnInset = math.mathBarOpen ? 0 : readingColumnInset(windowWidth);
+  const blockStyle = useMemo(
+    () => (columnInset ? [s.composerBlock, { paddingHorizontal: Space.md + columnInset }] : s.composerBlock),
+    [s.composerBlock, columnInset],
+  );
   if (!visible || liveTalkActive) return null;
 
   const hasSendableContent = Boolean(input.trim() || pendingAttachment);
@@ -292,7 +299,6 @@ export const ChatComposer = memo(function ChatComposer({
     voiceTranscribing,
     hasSendableContent,
   });
-  const blockStyle = s.composerBlock;
   const expandedBlockStyle = composerExpanded ? [s.composerBlockExpanded, expandedTop(mathBarOpen, insets.top)] : null;
   const containerStyle = [blockStyle, animatedContainerStyle, expandedBlockStyle];
   const attachButton = mathBarOpen ? null : (

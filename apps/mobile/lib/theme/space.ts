@@ -20,3 +20,15 @@ export const Space = {
   /** 44 — minimum interactive target (WCAG 2.5.5 / Apple HIG) */
   minTouch: 44,
 } as const;
+
+/**
+ * The widest the chat column reads: on an iPad a reply ran the whole 1,300-point width, a line
+ * too long to follow (iPad pass, 2026-12-11). A phone is narrower, so nothing changes there.
+ */
+export const READING_COLUMN = 760;
+
+/** The extra side inset that centres a `READING_COLUMN`-wide column in `windowWidth`. */
+export function readingColumnInset(windowWidth: number): number {
+  return Math.max(0, Math.round((windowWidth - READING_COLUMN) / 2));
+}
+
