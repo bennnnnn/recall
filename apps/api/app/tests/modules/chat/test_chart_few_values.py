@@ -94,3 +94,11 @@ def test_the_line_before_may_ask_for_the_histogram() -> None:
         ],
     )
     assert "histogram" in asked_lines(cast(StreamContext, ctx))
+
+
+def test_counts_asked_in_words_keep_the_histogram() -> None:
+    """ "how many times each number came up" asks for counts (review of #3030)."""
+    from app.modules.charts.read import _ASKS_A_SPREAD
+
+    asked = "can you chart how many times each number came up? my dice rolls: 3, 5, 3, 6, 3"
+    assert _ASKS_A_SPREAD.search(asked) is not None
