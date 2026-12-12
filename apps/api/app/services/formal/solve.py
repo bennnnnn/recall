@@ -75,9 +75,31 @@ _NUMBER = re.compile(
 # replaced the reply's right 3 h as "t = 7 h").
 _CLOCK_TIME = re.compile(
     r"\b\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s?m\b\.?|o['\u2019]?clock\b)|\b\d{1,2}:\d{2}\b"
-    r"|\b(?:[01]?\d|2[0-3])\.[0-5]\d\b(?!\s*(?:h\b|hours?\b|hrs?\b))",
+    # In the app's other languages: "à 15 h", "a las 3", "às 15h", "3 de la tarde", "saat 15'te",
+    # "в 15 часов", "3 बजे" (review of #3032).
+    r"|\b(?:à|às)\s+\d{1,2}\s*h(?:\d{2})?\b|\ba\s+las?\s+\d{1,2}\b"
+    r"|\b\d{1,2}\s*(?:de\s+la\s+(?:mañana|tarde|noche)|da\s+(?:manhã|tarde|noite)"
+    r"|du\s+(?:matin|soir)|बजे|час(?:\u0430|ов)?\s+(?:утра|дня|вечера))"
+    r"|\bsaat\s+\d{1,2}\b|\bв\s+\d{1,2}\s*час",
     re.IGNORECASE,
 )
+
+
+def _a_time_of_day(quote: str, question: str) -> bool:
+    """The quote, read with the question's words around it ("un train part à 15 h" quoted as
+    "15 h"), is a time of day."""
+    folded, said = _folded(question), _folded(quote)
+    at = folded.find(said)
+    if at < 0:
+        return _CLOCK_TIME.search(quote) is not None
+    start = max(0, at - 8)
+    window = folded[start : at + len(said) + 20]
+    quoted = (at - start, at - start + len(said))
+    # The time read must hold the quote: "pendant 3 h, arrive à 18 h" is no time for "3 h".
+    return any(
+        found.start() < quoted[1] and found.end() > quoted[0]
+        for found in _CLOCK_TIME.finditer(window)
+    )
 
 
 @dataclass
@@ -284,7 +306,7 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
             setup.constants.add(symbol)
         elif not grounded(number, given.quote, question, count=bool(base.dimensionless)):
             raise _Refused(f"{given.symbol} is not in the question")
-        elif base.check("[time]") and _CLOCK_TIME.search(given.quote) is not None:
+        elif base.check("[time]") and _a_time_of_day(given.quote, question):
             # A time only: "71 pm" may be picometres and "1:50" a scale (review of #3032).
             raise _Refused(f"{given.symbol} is a time of day")
         setup.values[symbol] = float(base.magnitude)

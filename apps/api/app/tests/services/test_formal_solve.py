@@ -549,10 +549,35 @@ def test_picometres_and_a_scale_are_no_time_of_day() -> None:
 
 @pytest.mark.parametrize(
     ("quote", "clock"),
-    [("7 o’clock", True), ("15.30", True), ("2.50 h", False), ("4.5", False)],
+    [
+        ("7 o\u2019clock", True),
+        ("à 15 h", True),
+        ("às 15h", True),
+        ("a las 3", True),
+        ("3 de la tarde", True),
+        ("saat 15", True),
+        ("в 15 часов", True),
+        ("3 बजे", True),
+        ("0.50 s", False),
+        ("1.20 s", False),
+        ("à 60 km/h", False),
+        ("15 h", False),
+    ],
 )
-def test_a_curly_oclock_and_a_dotted_time_are_times_of_day(quote: str, clock: bool) -> None:
-    """iPhone's curly apostrophe and the UK's "15.30" (review of #3032)."""
+def test_a_time_of_day_in_the_apps_languages(quote: str, clock: bool) -> None:
+    """iPhone's curly apostrophe and the app's other languages; a two-decimal duration
+    ("0.50 s") is no time of day (review of #3032)."""
     from app.services.formal.solve import _CLOCK_TIME
 
     assert (_CLOCK_TIME.search(quote) is not None) is clock
+
+
+def test_a_time_of_day_quoted_without_its_words() -> None:
+    """ "un train part à 15 h" quoted as "15 h" is a time of day; "pendant 3 h" is not
+    (review of #3032)."""
+    from app.services.formal.solve import _a_time_of_day
+
+    question = "un train part à 15 h à 60 km/h et roule pendant 3 h"
+    assert _a_time_of_day("15 h", question)
+    assert not _a_time_of_day("3 h", question)
+    assert not _a_time_of_day("3 h", "il roule pendant 3 h, puis arrive à 18 h")
