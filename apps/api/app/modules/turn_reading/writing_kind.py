@@ -143,10 +143,11 @@ _PROSE_WRITING = re.compile(
     # sentence about someone else ("my teacher will give me an essay", review of #3019).
     r"\b(?:(?:write|draft|compose)(?: me| us)?|(?:(?<!.)|(?<=[.!?,;:] )|(?<=\bok )|(?<=okay )|"
     r"(?<=\band )|(?<=\bso )|(?<=\bnow )|(?<=also )|(?<=then )|(?<=\bpls )|(?<=please )|"
-    r"(?<=\bplz )|(?<=\byou )|(?<=\bu ))give (?:me|us))\s+"
+    r"(?<=\bplz )|(?<=\bjust )|(?<=\bcan you )|(?<=could you )|(?<=would you )|(?<=\bcan u )|"
+    r"(?<=could u )|(?<=would u )|(?<=\bwant you to )|(?<=\bneed you to ))give (?:me|us))\s+"
     r"(?:(?:an?|one|the|another|my)\s+)?"
     r"(?:(?!(?:on|for|of|about|in|to|with|from|feedback|tips?|help|notes?|advice|ideas?|"
-    r"summary|examples?|quick|main)\b)[a-z-]+\s+){0,2}(?:paragraph|essay)\b"
+    r"summary|examples?|quick|main)\b)[a-z0-9-]+\s+){0,3}(?:paragraph|essay)\b"
     r"(?!['\u2019]s|-|\s+(?:topics?|ideas?|prompts?|questions?|structure|format|tips|outlines?|"
     r"examples?|writing|feedback|help|advice|plans?|hooks?|breakdown|summary|summaries|rubric|"
     r"checker|grader|suggestions?|reviews?|corrections?|points?)\b)",

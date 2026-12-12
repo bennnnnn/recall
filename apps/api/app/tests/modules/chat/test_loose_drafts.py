@@ -62,6 +62,10 @@ def test_a_prose_requests_loose_piece_goes_in_a_card() -> None:
         "I'd love to help with that intro! To write a strong one, I need to know your essay's "
         "topic and the side you are arguing, plus how formal it should be. Once you tell me "
         "the topic and your position, I'll draft an intro with a hook and a clear thesis.",
+        # A refusal with a curly apostrophe, or after "sorry", is none either.
+        "I'm sorry, but I can\u2019t write your whole essay for you, since handing in my work "
+        "as yours would break your school's honesty rules. But I can help you plan it and "
+        "check each paragraph you write so that it is yours.",
         # A refusal long enough to be a piece is still none.
         "I can't write your whole essay for you, since handing in my work as yours would break "
         "your school's honesty rules. But I can help you plan it, find your three reasons, and "
