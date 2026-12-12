@@ -59,7 +59,8 @@ _FIRST_PARTY_PREAMBLE = (
 # and in the self-question hint (``BROAD_SELF_ANSWER_HINT``).
 NEVER_TOLD_RULE = "never say they never told you: they may have, and asked you to forget it"
 MISSING_DETAIL_RULE = (
-    f"When a detail about them is not below, say you don't have that detail; {NEVER_TOLD_RULE}."
+    "When a detail about them is not below (the block may hold only some of what is saved), "
+    f"say you don't know that detail; {NEVER_TOLD_RULE}."
 )
 _SAVED_MEMORY_PREAMBLE = (
     "The block below is the user's saved memory: facts they told you in earlier chats, "
