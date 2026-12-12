@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.todos import repository as todos_repo
 from app.modules.todos.chat_language import TODO_LINK_FENCE
-from app.modules.todos.due_day import has_time
+from app.modules.todos.due_day import has_time, overdue_from
 from app.modules.todos.recurrence import RecurrenceRule, is_recurrence_rule
 from app.services.time import time_context as time_context_service
 
@@ -40,8 +40,12 @@ async def read_back(session: AsyncSession, user_id: UUID, user_timezone: str | N
     return EMPTY_REPLY if reading == EMPTY_READING else reading
 
 
-def format_reminder_reading(items: Sequence[Any], user_timezone: str | None) -> str:
-    """One line per saved reminder. Nothing in this text is invented."""
+def format_reminder_reading(
+    items: Sequence[Any], user_timezone: str | None, *, now: datetime | None = None
+) -> str:
+    """One line per saved reminder, one past its time marked overdue. Nothing in this text
+    is invented."""
+    now = now or datetime.now(UTC)
     open_lines: list[tuple[datetime, str]] = []
     done_names: list[str] = []
     for item in items:
@@ -61,6 +65,8 @@ def format_reminder_reading(items: Sequence[Any], user_timezone: str | None) -> 
             when = "no time"
             stamp = _FAR
         topic = (getattr(item, "topic", None) or "").strip()
+        if isinstance(due, datetime) and _overdue(item, due, user_timezone, now):
+            when = f"{when} (overdue)"
         line = f"{title} — {when}"
         if topic not in _HIDDEN_TOPICS:
             line = f"{line} · {topic}"
@@ -104,6 +110,14 @@ def format_schedule_when(
     if repeat:
         when = f"{when} · {repeat}"
     return when
+
+
+def _overdue(item: Any, due: datetime, user_timezone: str | None, now: datetime) -> bool:
+    """Past its time, or for a date alone past its day, by the rule the To-do screen and the
+    model's list both use (``due_day.overdue_from``): "Study bio — Wednesday, Dec 9, 6:00 PM"
+    was read back on Friday as if still to come (QA chat, 2026-12-11), and a weekly one not
+    moved on is overdue too (review of #3016)."""
+    return overdue_from(due, user_timezone, has_time=has_time(item)) < now
 
 
 def _kept_repeat(item: Any) -> RecurrenceRule | None:

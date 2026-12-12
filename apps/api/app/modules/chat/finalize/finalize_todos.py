@@ -70,6 +70,7 @@ async def apply_todo_pass(
         if _asks_what_is_saved(ctx, message):
             return await _read_back(deps, ctx)
         text = without_remember_turn_claims(message, ctx.user, _with_one_button(text))
+        text = _without_screen_names(text)
         return _without_changes(text, ctx, message)
     except Exception:
         logger.exception("To-do pass failed; keeping the finished reply")
@@ -88,6 +89,13 @@ def _asks_what_is_saved(ctx: StreamContext, message: str) -> bool:
         return False
     note_prompt_rule("read.todos")
     return True
+
+
+def _without_screen_names(text: str) -> str:
+    """The reply without the list of the To-do screen's names the rule gives the model, copied
+    whole ("…in To-do (in the app: To-do, Tareas, Tâches, …)"; QA chat, 2026-12-11)."""
+    names = todos_service.TODO_SCREEN_NAMES
+    return text.replace(f" {names}", "").replace(names, "") if names in text else text
 
 
 def _with_one_button(text: str) -> str:

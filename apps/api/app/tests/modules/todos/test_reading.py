@@ -25,10 +25,39 @@ def test_a_read_back_lists_open_rows_by_time_then_the_done_ones() -> None:
         ),
         SimpleNamespace(content="Milk", checked=True, due_at=None, topic="General"),
     ]
-    assert reading.format_reminder_reading(rows, "Africa/Nairobi") == (
+    before = datetime(2026, 10, 1, tzinfo=UTC)
+    assert reading.format_reminder_reading(rows, "Africa/Nairobi", now=before) == (
         "Dentist — Tuesday, Oct 20, 3:00 PM · Health.\nDone: Milk."
     )
     assert reading.format_reminder_reading([], "UTC") == reading.EMPTY_READING
+
+
+def test_a_reminder_past_its_time_reads_overdue() -> None:
+    """QA chat, 2026-12-11: a reminder two days past read as if it were still to come."""
+    due = datetime(2026, 12, 9, 18, tzinfo=UTC)
+    rows = [SimpleNamespace(content="Study bio", checked=False, due_at=due, topic="")]
+    later = datetime(2026, 12, 11, 12, tzinfo=UTC)
+    assert "(overdue)" in reading.format_reminder_reading(rows, "UTC", now=later)
+    assert "(overdue)" not in reading.format_reminder_reading(rows, "UTC", now=due)
+
+
+def test_a_dated_reminder_is_overdue_once_its_day_ends_and_a_weekly_one_too() -> None:
+    """Review of #3016: the read-back calls overdue what the model's list does."""
+    monday = datetime(2026, 12, 7, 5, tzinfo=UTC)
+    rows = [
+        SimpleNamespace(
+            content="Gym",
+            checked=False,
+            due_at=monday,
+            due_has_time=False,
+            recurrence_rule="weekly",
+            topic="",
+        )
+    ]
+    same_day = datetime(2026, 12, 7, 20, tzinfo=UTC)
+    friday = datetime(2026, 12, 11, 12, tzinfo=UTC)
+    assert "(overdue)" not in reading.format_reminder_reading(rows, "UTC", now=same_day)
+    assert "(overdue)" in reading.format_reminder_reading(rows, "UTC", now=friday)
 
 
 async def test_an_empty_list_says_so_with_the_to_do_button(
