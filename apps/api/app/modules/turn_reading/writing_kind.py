@@ -149,7 +149,7 @@ _PROSE_WRITING = re.compile(
     r"(?:(?:write|draft|compose)(?: me| us)?|give (?:me|us)))\s+"
     r"(?:(?:an?|one|the|another|my)\s+)?"
     r"(?:(?!(?:on|for|of|about|in|to|with|from|feedback|tips?|help|notes?|advice|ideas?|"
-    r"summary|main)\b)[a-z0-9-]+\s+){0,3}(?:paragraph|essay)\b"
+    r"summary|main)\b)[a-z0-9-]+\s+){0,3}(?:paragraph(?!\s+(?:essay|by\b))|essay)\b"
     r"(?!['\u2019]s|-|\s+(?:topics?|ideas?|prompts?|questions?|structure|format|tips|outlines?|"
     r"examples?|writing|feedback|help|advice|plans?|hooks?|breakdown|summary|summaries|rubric|"
     r"checker|grader|suggestions?|reviews?|corrections?|points?|grades?|ratings?|checklists?|"

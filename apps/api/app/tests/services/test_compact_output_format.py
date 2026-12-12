@@ -337,6 +337,8 @@ def test_writing_request_kinds_cover_each_output_shape():
         "can you give me my essay back": None,
         "give me an example paragraph about dogs": "prose",
         "ok write a conclusion paragraph for my side": "prose",
+        "give me a 5 paragraph essay outline": None,
+        "give me a paragraph by paragraph breakdown of my essay": None,
         "Is this sentence correct?": "edit",
         "Please help me proofread this paragraph": "edit",
         "I want you to proofread this paragraph": "edit",
