@@ -94,12 +94,17 @@ _FALLING = re.compile(
 # are the reply's to read, and words read them wrong (reviews of #3028), so the server
 # draws none and the reply describes it.
 _LAUNCHED = re.compile(
-    r"\b(?:kick|launch|lob|hurl|throw|threw|project)\w*\b(?:[^.]|\.\d){0,40}?"
+    r"\b(?:kick|launch|lob|hurl|throw|threw|project)\w*\b(?:[^.]|\.\d){0,90}?"
     r"\bat\s+(?:an\s+angle|\d+(?:\.\d+)?\s*(?:°|\u00ba|deg(?:rees?)?))",
     re.IGNORECASE,
 )
-# Moved along a surface: "kicked across the floor at 30°" is a body on it.
-_ALONG_A_SURFACE = re.compile(r"\b(?:across|along|slides?|sliding|rolls?|rolling)\b", re.I)
+# Moved along a surface: "kicked across the floor at 30°" is a body on it; "along its path"
+# is no surface (review of #3028).
+_ALONG_A_SURFACE = re.compile(
+    r"\b(?:slides?|sliding|rolls?|rolling)\b|\b(?:across|along)\s+(?:a|the)\s+"
+    r"(?:\w+\s+)?(?:floor|ground|ice|table|surface|road|track|desk|field)\b",
+    re.I,
+)
 
 
 def _launched_at_an_angle(text: str) -> bool:

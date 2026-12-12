@@ -406,6 +406,11 @@ def test_every_vehicle_word_is_drawn_as_a_vehicle(text: str) -> None:
         "a ball is launched at 30 degrees from a table top. draw the forces at the top of its path",
         "A man throws a stone at 30 degrees. Draw the forces acting on the man.",
         "A launcher on a cart launches a ball at 30 degrees. Draw the forces on the cart",
+        # Textbook wording: the angle 52 characters after the verb (review of #3028).
+        "A football is kicked from the ground with an initial velocity of 25 m/s at an angle of "
+        "37° above the horizontal. Draw the forces on the ball at its highest point.",
+        "a ball is kicked from the ground at 20 m/s at 30 degrees. draw the forces on the ball "
+        "at a point along its path",
     ],
 )
 def test_a_body_launched_at_an_angle_gets_no_server_picture(text: str) -> None:
