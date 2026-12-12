@@ -657,3 +657,23 @@ def test_a_copied_line_in_place_of_a_card_is_the_card_it_meant() -> None:
     answer = "Here is your plan. " + "Pack light and book early. " * 12
     recap = settle_clarify(_state(f"{answer}\n\n{line}"))
     assert "Asked:" not in recap and "```clarify" not in recap
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "Let me ask you a few things. ```clarify\n{card}\n```",
+        "Let me ask you a few things. ```clarify\n```\n\n```clarify\n{card}\n```",
+    ],
+)
+def test_a_card_fence_glued_to_a_sentence_is_still_the_card(raw: str) -> None:
+    """QA chat, 2026-12-11: the opener ended the lead-in's line, and the reply showed
+    "```clarify" and an empty block above the card."""
+    card = (
+        '{"questions":[{"id":"i","label":"Her interests","question":"What is she into?",'
+        '"options":["Art","Games"]}]}'
+    )
+    settled = settle_clarify_cards(raw.format(card=card), allowed=True)
+    assert settled.count("```clarify") == 1
+    assert _card(settled) is not None
+    assert "things. ```" not in settled and "```\n```" not in settled

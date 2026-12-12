@@ -85,6 +85,11 @@ def test_a_best_question_that_says_what_it_is_for_does_not_ask(query: str) -> No
         "which laptop should I buy?",
         "best country in the world",
         "who is the best footballer ever",
+        # A person or an occasion is no purpose: the gift turns on taste and budget.
+        "what should i get my girlfriend for her birthday",
+        "best gift for my dad",
+        "what should i buy my wife for our anniversary",
+        "best present for christmas",
     ],
 )
 def test_a_best_question_without_a_purpose_names_none(query: str) -> None:

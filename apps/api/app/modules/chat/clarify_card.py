@@ -426,6 +426,17 @@ def holds_card(text: str) -> bool:
     return any(_holds_a_card(fenced, fence) for fence in iter_fences(fenced))
 
 
+# A card's fence opened at the end of a sentence ("Let me ask you a few things. ```clarify"):
+# Markdown opens a fence only at a line's start, so the card stayed text, its backticks and an
+# empty block on screen (QA chat, 2026-12-11).
+_GLUED_CARD_FENCE = re.compile(r"(?m)(\S)[ \t]*(```(?:clarify|json))[ \t]*$")
+
+
+def _unglue_card_fences(text: str) -> str:
+    """``text`` with each card fence glued to a line's end on a line of its own."""
+    return _GLUED_CARD_FENCE.sub(r"\1\n\2", text) if "```" in text else text
+
+
 def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) -> str:
     """At most one valid card, last in the reply; none when the turn may not ask.
 
@@ -433,7 +444,7 @@ def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) 
     its questions as prose, so the user still knows what to answer. The turn after a
     card (``after_card``) keeps no questions at all: the user already answered.
     """
-    text = _fence_bare_cards(text)
+    text = _fence_bare_cards(_unglue_card_fences(text))
     fences = [fence for fence in iter_fences(text) if _holds_a_card(text, fence)]
     if not fences:
         return text
