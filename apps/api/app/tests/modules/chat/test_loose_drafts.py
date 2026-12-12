@@ -123,3 +123,11 @@ def test_the_longest_paragraph_is_the_whole_replys_and_one_card_at_most() -> Non
 def test_a_reply_with_any_draft_card_gets_no_second_one() -> None:
     reply = f"```sms\nSee you at 6!\n```\n\n{_BOLD}"
     assert settle_loose_draft(reply, _ASK) == f"```sms\nSee you at 6!\n```\n\n{_PIECE}"
+
+
+@pytest.mark.parametrize("between", ["\n\n", "\n\n```mermaid\ngraph TD; A-->B\n```\n\n"])
+def test_two_equal_bold_pieces_get_one_card(between: str) -> None:
+    first = "Teens use phones a lot every day. Schools should teach them balance now."
+    second = "Parents can set limits at home too. Families should talk about it often."
+    reply = f"**{first}**{between}**{second}**"
+    assert settle_loose_draft(reply, _ASK) == f"```copy\n{first}\n```{between}{second}"
