@@ -143,8 +143,9 @@ def _strip_blank_end(pieces: list[str]) -> None:
         pieces.pop()
 
 
-def _drop_emoji(part: str) -> str:
-    """``part`` without its emoji; one that broke two sentences becomes a full stop.
+def _drop_emoji(part: str, marks: frozenset[str] = frozenset()) -> str:
+    """``part`` without its emoji, but for ``marks``; one that broke two sentences becomes a
+    full stop.
 
     The word before each emoji is read from the end of the text kept so far, never by
     searching all of it again: on a long line every emoji re-read the whole line.
@@ -155,6 +156,8 @@ def _drop_emoji(part: str) -> str:
     word_at_end = word_before_blanks = ""
     last = 0
     for match in _EMOJI_AND_SPACE.finditer(part):
+        if match.group(0).strip(" \t\ufe0f") in marks:
+            continue
         between = part[last : match.start()]
         text = between.rstrip(" \t")
         if not text:
@@ -186,10 +189,11 @@ def _drop_emoji(part: str) -> str:
     return "".join(pieces)
 
 
-def _without_emoji(line: str) -> str:
-    """``line`` with no emoji outside inline code; its indent and list marker kept."""
+def _without_emoji(line: str, marks: frozenset[str] = frozenset()) -> str:
+    """``line`` with no emoji outside inline code but ``marks``; its indent and list marker
+    kept."""
     indent = line[: len(line) - len(line.lstrip())]
-    body = _outside_code(line[len(indent) :], _drop_emoji)
+    body = _outside_code(line[len(indent) :], lambda part: _drop_emoji(part, marks))
     body = _SPACE_BEFORE_CLOSE.sub(lambda m: m.group(1) or "", body)
     return f"{indent}{body}".rstrip()
 
@@ -257,12 +261,21 @@ def place_emoji(
         return text
     lines = text.split("\n")
     owners = line_fences(text)
+    kept = [owners[i] is not None or line.lstrip().startswith("|") for i, line in enumerate(lines)]
+    # A table's marks (✅, ❌) stay where the reply's sentences name them: "Counting the ✅:
+    # the last column has 6" read "Counting the:" (QA chat, 2026-12-12).
+    marks = frozenset(
+        run.strip("\ufe0f")
+        for index, line in enumerate(lines)
+        if owners[index] is None and line.lstrip().startswith("|")
+        for run in EMOJI.findall(line)
+    )
     for index, line in enumerate(lines):
-        if owners[index] is not None or line.lstrip().startswith("|"):
+        if kept[index]:
             continue
         line = _keycaps_as_numbers(line)
         if EMOJI.search(line):
-            line = _without_emoji(line) if level == "off" else _leading_emoji(line)
+            line = _without_emoji(line, marks) if level == "off" else _leading_emoji(line)
         lines[index] = line
     placed = "\n".join(lines)
     # Nothing left to read: the reply was its emoji.
