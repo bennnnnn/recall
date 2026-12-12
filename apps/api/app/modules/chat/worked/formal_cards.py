@@ -451,7 +451,7 @@ def agrees(
 
 
 def _pairs(
-    cards: list[ReplyCard], values: Sequence[FormalValue]
+    cards: list[ReplyCard], values: Sequence[FormalValue], *, every_card: int | None = None
 ) -> list[tuple[ReplyCard, FormalValue]]:
     """Each server value with the card that answers its part: by letter when both name
     parts and every lettered pair is of one kind, then the values no letter paired among
@@ -465,20 +465,28 @@ def _pairs(
     if not rest:
         return lettered
     left = [card for card in cards if id(card) not in paired_cards]
-    return lettered + _by_kind(left, rest)
+    # The cards a letter paired are no longer in play: what is left is counted alone.
+    unpaired = None if every_card is None else every_card - len(paired_cards)
+    return lettered + _by_kind(left, rest, every_card=unpaired)
 
 
 def _by_kind(
-    cards: list[ReplyCard], values: Sequence[FormalValue]
+    cards: list[ReplyCard], values: Sequence[FormalValue], *, every_card: int | None = None
 ) -> list[tuple[ReplyCard, FormalValue]]:
     """The cards and values of each kind, when they are as many: one with one, several by
-    the cards' own names (``_by_label``)."""
+    the cards' own names (``_by_label``). ``every_card``: the reply's answer cards, those
+    no card reader parsed included; one card is the answer alone only when it is the only
+    one."""
     pairs: list[tuple[ReplyCard, FormalValue]] = []
     kinds = {str(_kind(value.unit)) for value in values}
+    # A mean and a median carded (a) and (b), the mean's "\bar{x} = 79.80" no card the
+    # reader parsed: the median's card was taken for the only one, and the server's mean
+    # written into it, "M = 79.80" under working that reaches 85 (QA chat, 2026-12-12).
+    only = len(cards) == 1 and (every_card is None or every_card <= 1)
     for kind in kinds:
         own = [value for value in values if str(_kind(value.unit)) == kind]
         of_kind = [card for card in cards if card.unit and str(_kind(card.unit)) == kind]
-        alone = len(own) == 1 and len(cards) == 1
+        alone = len(own) == 1 and only
         if not of_kind and alone and (not cards[0].unit or _kind(cards[0].unit) is None):
             # The card left its unit off, or names what it counts ("10 pencils").
             of_kind = cards
@@ -554,8 +562,9 @@ def held_to_server(
     numbers = written_numbers(text)
     marks = [mark for value in values if (mark := currency_mark(value.unit)) is not None]
     cards = reply_cards(text, marks)
-    pairs = _pairs(cards, values)
-    if check and not pairs and len(values) == len(cards) == 1 and _in_words(cards[0]):
+    every_card = sum(1 for _ in answer_cards(text))
+    pairs = _pairs(cards, values, every_card=every_card)
+    if check and not pairs and len(values) == len(cards) == every_card == 1 and _in_words(cards[0]):
         # One value asked, one card that names what it counts or measures in words of its
         # own ("24 years", "7.50 cups", "4 dollars"): it answers it. A card in a unit of
         # another kind ("60 km" for a speed) answers something else.
