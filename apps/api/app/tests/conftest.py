@@ -1,6 +1,7 @@
 import os
 import re
 import sqlite3
+import uuid
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -196,12 +197,32 @@ def _fresh_db_pool():
 @pytest.fixture
 def real_redis(_hermetic_redis):
     """The configured Redis, for a test that needs a real server
-    (``security/test_quota_carryover_link.py``)."""
-    from app.core import redis as redis_module
+    (``security/test_quota_carryover_link.py``).
 
+    Its jobs go to a stream and a delayed set of the test's own, deleted after it: the
+    carry-over tests sign in over HTTP, which queues a welcome email, and on the developer's
+    Redis the dev worker read 1,120 of them for accounts the test had already deleted
+    (2,512 "user not found" warnings in two days; with real keys, real emails)."""
+    import redis as sync_redis
+
+    from app.core import redis as redis_module
+    from app.core.config import get_settings
+    from app.core.jobs import delayed, queue
+
+    stream = f"test:jobs:{uuid.uuid4().hex}"
+    delayed_set = f"{stream}:delayed"
     redis_module.get_redis_client.cache_clear()
-    with patch.object(redis_module, "_connect", _REAL_CONNECT["connect"]):
+    with (
+        patch.object(redis_module, "_connect", _REAL_CONNECT["connect"]),
+        patch.object(queue, "JOBS_STREAM", stream),
+        patch.object(delayed, "DELAYED_ZSET", delayed_set),
+    ):
         yield
+    try:
+        with sync_redis.Redis.from_url(get_settings().redis_url) as client:
+            client.delete(stream, delayed_set)
+    except sync_redis.exceptions.ConnectionError:
+        pass  # no server to clean: the test wrote nothing there either
 
 
 _LOCAL_HOSTS = frozenset({"testserver", "test", "localhost", "127.0.0.1"})
