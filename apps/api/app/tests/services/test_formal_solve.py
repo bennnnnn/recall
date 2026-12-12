@@ -545,3 +545,14 @@ def test_picometres_and_a_scale_are_no_time_of_day() -> None:
     }
     result = _solve(setup, "an X-ray has wavelength 71 pm. what is twice it?")
     assert result.get("reason") != "lam is a time of day"
+
+
+@pytest.mark.parametrize(
+    ("quote", "clock"),
+    [("7 o’clock", True), ("15.30", True), ("2.50 h", False), ("4.5", False)],
+)
+def test_a_curly_oclock_and_a_dotted_time_are_times_of_day(quote: str, clock: bool) -> None:
+    """iPhone's curly apostrophe and the UK's "15.30" (review of #3032)."""
+    from app.services.formal.solve import _CLOCK_TIME
+
+    assert (_CLOCK_TIME.search(quote) is not None) is clock

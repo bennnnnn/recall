@@ -74,7 +74,9 @@ _NUMBER = re.compile(
 # leaving at 3 pm and 4 pm were read as 3 h and 4 h, and the server's 7, meaning 7 pm,
 # replaced the reply's right 3 h as "t = 7 h").
 _CLOCK_TIME = re.compile(
-    r"\b\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s?m\b\.?|o'?clock\b)|\b\d{1,2}:\d{2}\b", re.IGNORECASE
+    r"\b\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s?m\b\.?|o['\u2019]?clock\b)|\b\d{1,2}:\d{2}\b"
+    r"|\b(?:[01]?\d|2[0-3])\.[0-5]\d\b(?!\s*(?:h\b|hours?\b|hrs?\b))",
+    re.IGNORECASE,
 )
 
 
