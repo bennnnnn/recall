@@ -190,6 +190,9 @@ async def test_a_message_saying_a_fact_again_keeps_it_current(db_session):
     )
     clocks = dict(rows.all())
     assert clocks[app_id] == _NOW and clocks[home_id] < _NOW
+    # Said again is no edit: the page keeps its "Updated" date (review of #3012).
+    edited = await db_session.execute(select(Memory.updated_at).where(Memory.id == app_id))
+    assert edited.scalar_one() != _NOW
 
 
 @pytest.mark.asyncio
@@ -217,3 +220,35 @@ async def test_a_forget_reaches_a_faded_fact(db_session):
     await apply_fact_ops(db_session, user_id, [forget], None, active_cap=150)
     rows = await db_session.execute(select(Memory.id).where(Memory.id == faded_id))
     assert rows.first() is None
+
+
+@pytest.mark.asyncio
+async def test_deleting_a_fact_deletes_an_unlinked_faded_copy(db_session):
+    """Review of #3012: an update gave an active fact a faded copy's text, unlinked; a forget
+    of it left the copy and said nothing was removed."""
+    from app.modules.memory.writes_repository import MemoryFactWrite, apply_fact_ops
+
+    user = await users_repo.create(
+        db_session,
+        email=f"{uuid4()}@example.com",
+        name="Test User",
+        avatar_url=None,
+        google_sub=str(uuid4()),
+    )
+    user_id = user.id
+    text = "User is building an invoicing app"
+    copy = await _fact(db_session, user_id, text, "recent-work", 90)
+    copy_id = copy.id
+    await fade_stale_facts(db_session, _NOW, limit=10_000)
+    # The fade is another session's bulk update in production: the forget reads it fresh.
+    db_session.expire_all()
+    live = await _fact(db_session, user_id, text, "recent-work", 1)
+    live_id = live.id
+    forget = MemoryFactWrite(op="delete", type="project", text="", confidence=0.9, match_text=text)
+    await apply_fact_ops(db_session, user_id, [forget], None, active_cap=150)
+    rows = await db_session.execute(
+        select(Memory.id, Memory.status, Memory.superseded_by_id).where(
+            Memory.id.in_([copy_id, live_id])
+        )
+    )
+    assert rows.all() == []

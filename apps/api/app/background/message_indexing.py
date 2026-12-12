@@ -45,7 +45,7 @@ async def index_message_job(settings: Settings, payload: dict[str, Any]) -> None
             chat_id,
             assistant_message_id,
         )
-    if user_message_id is not None:
+    if user_message_id is not None and settings.memory_fading_enabled:
         await _keep_said_facts_current(user_id, user_message_id)
 
 

@@ -1029,6 +1029,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   plain-words edit that changed saved facts) are skipped, so a deleted fact cannot come back.
   A chat the model or database could not read is retried on a later pass (30 minutes apart,
   3 passes at most); the chats already read are skipped.
+- ✅ **Facts about now fade** — a recent-work, schedule, goals or side-projects fact no message
+  of the user's has said again for 60 to 180 days stops being read or listed and no longer
+  counts toward the 150 (`memory/fading.py`; owner, 2026-12-11). Who the user is, and a fact
+  they asked to keep, never fade; a forget still reaches a faded fact, and said again it is
+  saved afresh.
 - ✅ **Plain-words edits (API only)** — `POST /memories/instruct` ("You can disagree with me
   more") turns words into fact edits (saved like "remember this") and replies in a sentence,
   30 an hour per user. The phone has no box for it any more: a page is edited whole (its ⋯

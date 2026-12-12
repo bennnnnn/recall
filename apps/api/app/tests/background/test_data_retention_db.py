@@ -146,3 +146,16 @@ async def test_the_retention_cycle_runs_memory_fading() -> None:
     ):
         await data_retention_scheduler._retention_cycle(Settings(), lock)
     fade.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_memory_fading_waits_for_the_index_that_moves_its_clock() -> None:
+    """Review of #3012: with chat-history RAG off nothing says a fact again, so nothing fades."""
+    fade = AsyncMock()
+    with patch.object(data_retention_scheduler, "fade_stale_facts", fade):
+        faded = await data_retention_scheduler.fade_memories(
+            Settings(memory_fading_enabled=True, chat_history_rag_enabled=False),
+            AsyncMock(return_value=True),
+        )
+    assert faded == 0
+    fade.assert_not_awaited()

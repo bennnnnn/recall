@@ -85,7 +85,9 @@ async def run_retention(settings: Settings, keep_going: Callable[[], Awaitable[b
 async def fade_memories(settings: Settings, keep_going: Callable[[], Awaitable[bool]]) -> int:
     """Fade stale facts a batch at a time, each batch committed, then drop the memory caches
     of the users whose facts faded."""
-    if not settings.memory_fading_enabled:
+    # The clock moves only on the chat-history index (``fading.confirm_said_again``): with it
+    # off, a fact talked about every week would fade, so nothing does (review of #3012).
+    if not (settings.memory_fading_enabled and settings.chat_history_rag_enabled):
         return 0
     batch = max(1, settings.data_retention_delete_batch)
     budget = max(batch, settings.data_retention_max_deletes_per_cycle)

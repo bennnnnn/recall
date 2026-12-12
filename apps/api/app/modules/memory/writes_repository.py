@@ -152,7 +152,7 @@ async def apply_fact_ops(
             continue
         if op == "delete":
             purge = purge_history and not write.stale
-            removed = await erase.delete_fact_rows(session, user_id, matched.id, purge=purge)
+            removed = await _delete_with_copies(session, user_id, matched, faded, purge=purge)
             facts = [fact for fact in facts if fact.id not in removed]
             faded = [fact for fact in faded if fact.id not in removed]
             _note(applied, op)
@@ -200,6 +200,25 @@ async def _load_facts(
     loaded = list(result.scalars().all())
     faded = [fact for fact in loaded if fact.status == SUPERSEDED_STATUS]
     return [fact for fact in loaded if fact.status != SUPERSEDED_STATUS], faded
+
+
+async def _delete_with_copies(
+    session: AsyncSession, user_id: UUID, fact: Memory, faded: list[Memory], *, purge: bool
+) -> set[UUID]:
+    """Delete ``fact``, and its faded copies with it: one an update or an edit left unlinked
+    kept the fact in the export and the forget's "nothing removed" (review of #3012)."""
+    removed = await erase.delete_fact_rows(session, user_id, fact.id, purge=purge)
+    for copy in _faded_copies(faded, fact.text, removed):
+        removed |= await erase.delete_fact_rows(session, user_id, copy.id, purge=purge)
+    return removed
+
+
+def _faded_copies(faded: list[Memory], text: str, removed: set[UUID]) -> list[Memory]:
+    """The faded facts saying ``text`` that a delete has not removed yet."""
+    wanted = normalize_memory_text(text).lower()
+    return [
+        f for f in faded if f.id not in removed and normalize_memory_text(f.text).lower() == wanted
+    ]
 
 
 def _faded_named(faded: list[Memory], needle: str) -> Memory | None:
@@ -387,10 +406,13 @@ async def _said_later_first(
     unclear, and both stay.
 
     Two clocks say when: ``last_confirmed_at``, set whenever the fact's text is written
-    (an ``update`` op and a hand edit included; ``created_at`` is not), and the time of the
-    message it quotes. A history-scan fact is written now from an old message, so the
-    message's time keeps it from beating a fact the user said since (the scan only fills
-    gaps); a hand edit keeps the message it once quoted, so the write's time counts too.
+    (an ``update`` op and a hand edit included; ``created_at`` is not) or a message says a
+    fading fact again (``fading.confirm_said_again``), and the time of the message it
+    quotes. One message near two facts gives both the same ``last_confirmed_at``: then the
+    message clock alone decides (review of #3012). A history-scan fact is written now from
+    an old message, so the message's time keeps it from beating a fact the user said since
+    (the scan only fills gaps); a hand edit keeps the message it once quoted, so the
+    write's time counts too.
     One fact is later only on both clocks. ``said_at`` caches message times for the call.
     """
     if first is None or second is None:
@@ -401,6 +423,8 @@ async def _said_later_first(
         return first, second
     if second.last_confirmed_at > first.last_confirmed_at and second_said >= first_said:
         return second, first
+    if first.last_confirmed_at == second.last_confirmed_at and first_said != second_said:
+        return (first, second) if first_said > second_said else (second, first)
     return None
 
 

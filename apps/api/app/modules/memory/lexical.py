@@ -146,8 +146,14 @@ def terms(text: str | None) -> set[str]:
     """Topic words of ``text``: four letters or more (two in a syllabic script), an English
     plural folded, no English filler."""
     found: set[str] = set()
-    for raw in _words(normalize_memory_text(text or "")):
+    # Composed: "tiếng" as one letter a sound, not "e" and two marks (review of #3012).
+    for raw in _words(unicodedata.normalize("NFC", normalize_memory_text(text or ""))):
         word = raw.casefold()
+        if _unspaced(word):
+            # Chinese and Japanese write a clause with no spaces: its character pairs are its
+            # terms, so "我想学数学" and a fact holding "数学" share one (review of #3012).
+            found.update(word[i : i + 2] for i in range(max(1, len(word) - 1)))
+            continue
         if not _latin(word):
             least = _MIN_SYLLABIC_CHARS if _syllabic(word) else _MIN_TERM_CHARS
             if len(word) >= least:
@@ -161,8 +167,14 @@ def terms(text: str | None) -> set[str]:
 
 
 def _latin(word: str) -> bool:
-    """Written in Latin letters (accents included) or digits: "café", "chess", "2fa"."""
-    return all(char < "\u0250" for char in word)
+    """Written in Latin letters (accents included, Vietnamese's "ố" and "ệ" too) or digits:
+    "café", "chess", "2fa", "tiếng"."""
+    return all(char < "\u0250" or "\u1e00" <= char <= "\u1eff" for char in word)
+
+
+def _unspaced(word: str) -> bool:
+    """Han or kana: a script written with no spaces between words."""
+    return 0x3040 <= ord(word[0]) <= 0x30FF or 0x3400 <= ord(word[0]) <= 0x9FFF
 
 
 def overlap(query_terms: set[str], text: str | None) -> int:

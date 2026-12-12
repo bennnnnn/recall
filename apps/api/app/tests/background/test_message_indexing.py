@@ -1,6 +1,6 @@
 """message_index job: parse payload and call chat-history RAG."""
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
@@ -105,3 +105,33 @@ async def test_index_message_job_skips_when_disabled_or_bad_payload():
         await index_message_job(Settings(chat_history_rag_enabled=False), {"user_id": "x"})
         await index_message_job(Settings(chat_history_rag_enabled=True), {"user_id": "not-a-uuid"})
     index.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fading", [True, False])
+async def test_the_job_keeps_facts_the_line_says_again_current(fading: bool) -> None:
+    """Review of #3012: the user's indexed line moves its fading facts' clock, and only while
+    fading is on."""
+    from app.background import message_indexing
+
+    user_id, line_id = uuid4(), uuid4()
+    confirm = AsyncMock(return_value=1)
+    with (
+        patch.object(
+            message_indexing.chat_history_rag, "index_turn_messages", AsyncMock(return_value=2)
+        ),
+        patch.object(message_indexing, "confirm_said_again", confirm),
+        patch.object(message_indexing, "SessionLocal", MagicMock()),
+    ):
+        await message_indexing.index_message_job(
+            Settings(chat_history_rag_enabled=True, memory_fading_enabled=fading),
+            {
+                "user_id": str(user_id),
+                "chat_id": str(uuid4()),
+                "assistant_message_id": str(uuid4()),
+                "user_message_id": str(line_id),
+            },
+        )
+    assert confirm.await_count == (1 if fading else 0)
+    if fading:
+        assert confirm.await_args.args[1:3] == (user_id, line_id)

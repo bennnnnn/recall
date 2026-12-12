@@ -92,11 +92,17 @@ async def _snapshot(
     did not ask to keep (B2, pre-launch review): the switch keeps them out of every model
     call, a background pass's too. ``existing_facts`` keeps them, so "forget my
     diagnosis" still finds and deletes the row. ``all_to_model``: a plain-words edit on
-    the Memory page, where the user sees and edits every fact.
+    the Memory page, where the user sees and edits every fact; it reads the faded ones too,
+    so "forget my invoicing app" there reaches one as the chat's forget does (review of
+    #3012). A write reads a faded fact only to delete it (``writes_repository``).
     """
     existing = (
         await memories_repo.list_for_user(
-            session, user.id, include_muted=False, include_superseded=False
+            session,
+            user.id,
+            include_muted=False,
+            include_superseded=False,
+            include_faded=all_to_model,
         )
         if facts
         else []

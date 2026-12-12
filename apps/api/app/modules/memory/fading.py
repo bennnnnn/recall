@@ -116,7 +116,9 @@ async def confirm_said_again(
             Memory.embedding.is_not(None),
             said,
         )
-        .values(last_confirmed_at=now)
+        # Said again is no edit: the page keeps its "Updated" date (``updated_at`` would take
+        # ``now()`` on any update; review of #3012).
+        .values(last_confirmed_at=now, updated_at=Memory.updated_at)
         .execution_options(synchronize_session=False)
     )
     return int(getattr(result, "rowcount", 0) or 0)

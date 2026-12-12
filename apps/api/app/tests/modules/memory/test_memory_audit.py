@@ -38,3 +38,6 @@ def test_words_in_any_script_are_matched() -> None:
     assert "react" in terms("React를 배우고 있어요")
     assert "python" in terms("我想学Python")
     assert terms("Как мне настроить почту?") == {"настроить", "почту"}
+    # Vietnamese letters are Latin, whole; Chinese and Japanese are read in character pairs.
+    assert {"tiếng", "nhật"} <= terms("Tôi muốn học tiếng Nhật")
+    assert overlap(terms("我想学数学"), "User studies 数学") == 1
