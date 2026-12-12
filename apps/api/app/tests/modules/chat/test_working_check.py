@@ -607,3 +607,18 @@ def test_a_root_worked_to_a_fraction_ends_its_chain() -> None:
     # A slip inside either root's working is still caught.
     assert working_note(_TWO_ROOTS.replace("\\frac{2}{4}", "\\frac{3}{4}")) is not None
     assert working_note(_TWO_ROOTS.replace("\\frac{-8}{4}", "\\frac{-6}{4}")) is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "noted"),
+    [
+        ("$v = \\frac{45}{9}$  \n$v = 4$", True),
+        ("$x = \\frac{-8}{4}$  \n$x = -3$", True),
+        ("$t = 3.5/9.8$  \n$t = 0.38$", True),
+        ("$v = \\frac{45}{9}$  \n$v = 5$", False),
+    ],
+)
+def test_only_a_fraction_in_lowest_terms_ends_a_chain(text: str, noted: bool) -> None:
+    """An unreduced fraction still has work left in it, so the next line is held to it
+    (review of #3026)."""
+    assert (working_note(text) is not None) is noted
