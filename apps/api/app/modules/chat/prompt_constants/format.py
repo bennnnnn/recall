@@ -79,7 +79,8 @@ STEPS_FORMAT_HINT = (
 STEPS_CONTRACT = (
     "Give the steps in one ```steps card, never a plain numbered list: one numbered line per "
     "step with its action in bold and a plain line or two under it, never a code fence "
-    "inside; code goes after the card."
+    "inside; code goes after the card. A method from school is no card: its steps are "
+    "numbered lines with one short worked example."
 )
 
 
