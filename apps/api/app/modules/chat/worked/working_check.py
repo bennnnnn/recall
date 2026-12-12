@@ -562,6 +562,9 @@ def _chain(
         before is not None
         and before.name == name
         and before.expression == before.worked
+        # A line that reached a value, then a new expression to work: the second root, never
+        # the same value carried on ("x = 1/2" then "x = 0.6" is still held to it).
+        and not (_reached_value(before.expression) and _worked_out(first_tex))
         and not _branches(before.expression, first_tex)
         and _restates_side(before.expression, first_tex)
     ):
@@ -579,6 +582,27 @@ def _chain(
     else:
         first = _values(exprs[0], memory)
     return _Line(name, exprs[-1], worked[-1], first)
+
+
+# A number, or a fraction of two whole numbers, its brackets dropped: "1/2", "0.5", "-8/4".
+_PLAIN_VALUE = re.compile(r"(?P<top>-?\d+(?:\.\d+)?)(?:/(?P<bottom>-?\d+))?")
+
+
+def _reached_value(tex: str) -> bool:
+    """The line ended on a value, a fraction included: the same name on the next line is
+    another case. A quadratic's roots worked one after the other, "x = 2/4", "x = 1/2", then
+    "x = (-3-5)/4", got "Check this step: 1/2 = 0.50, not (-3-5)/4" under a right lesson
+    (QA chat, 2026-12-12)."""
+    plain = plain_arithmetic(tex)
+    value = _PLAIN_VALUE.fullmatch(re.sub(r"[()\s]", "", plain)) if plain is not None else None
+    if value is None:
+        return False
+    if value["bottom"] is None:
+        return True
+    # A fraction is a value only in lowest terms: "45/9" then "4" is a slip to catch, and so
+    # is "-8/4" then "-3" (review of #3026).
+    top, bottom = value["top"], int(value["bottom"])
+    return "." not in top and abs(bottom) > 1 and math.gcd(int(top), bottom) == 1
 
 
 def _worked_out(tex: str) -> bool:
