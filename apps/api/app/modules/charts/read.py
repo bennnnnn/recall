@@ -9,6 +9,7 @@ draws nothing.
 from __future__ import annotations
 
 import logging
+import re
 
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
@@ -99,13 +100,27 @@ async def read_chart(settings: Settings, question: str, data: str) -> ChartReque
         return None
 
 
+# Fewer values than this show no spread: a bar each says more (asked for by name, a
+# histogram is still drawn).
+_SPREAD_MIN = 10
+_ASKS_A_SPREAD = re.compile(r"\b(?:histogram|distribution|frequenc(?:y|ies)|spread)\b", re.I)
+
+
 def chart_from_request(request: ChartRequest, data: str) -> str | None:
     """The fence for a reading that holds against the user's words (``data``), else None."""
     label_title = grounded_title(request.label_name, data)
     value_title = grounded_title(request.value_name, data)
     if request.kind == "histogram":
         values = grounded_values(request, data)
-        return chart_fence("histogram", values=values, value_title=value_title) if values else None
+        if not values:
+            return None
+        if len(values) < _SPREAD_MIN and not _ASKS_A_SPREAD.search(data):
+            # "my test scores were 72, 85, 90, 64 and 88 … can you chart them" drew a
+            # histogram: five scores in bins say nothing a bar each does not (QA chat,
+            # 2026-12-12). A few values are bars, numbered 1 to n as written.
+            bars = [(str(at), value) for at, value in enumerate(values, start=1)]
+            return chart_fence("bar", pairs=bars, label_title=None, value_title=value_title)
+        return chart_fence("histogram", values=values, value_title=value_title)
     if request.kind not in {"bar", "pie", "line"}:
         return None
     pairs = grounded_points(request, data)

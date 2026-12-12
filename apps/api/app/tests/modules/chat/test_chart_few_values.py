@@ -1,0 +1,47 @@
+"""A few values are a bar each; a histogram only when there is a spread to show or it is asked."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+
+from app.modules.charts.read import chart_from_request
+from app.modules.charts.request import ChartRequest
+
+
+def _points(fence: str | None) -> list[dict[str, Any]]:
+    assert fence is not None
+    spec = json.loads(fence.split("\n", 1)[1].rsplit("\n```", 1)[0])
+    return list(spec["data"]["values"])
+
+
+def test_five_scores_are_a_bar_each_numbered_as_written() -> None:
+    """ "my test scores this term were 72, 85, 90, 64 and 88 … can you chart them" drew five
+    scores in bins (QA chat, 2026-12-12)."""
+    question = "my test scores this term were 72, 85, 90, 64 and 88. can you chart them"
+    request = ChartRequest(kind="histogram", values=["72", "85", "90", "64", "88"])
+    points = _points(chart_from_request(request, question))
+    assert [point["label"] for point in points] == ["1", "2", "3", "4", "5"]
+    assert [point["value"] for point in points] == [72, 85, 90, 64, 88]
+
+
+@pytest.mark.parametrize(
+    ("question", "values"),
+    [
+        (
+            "show me the distribution of 72, 85, 90, 64 and 88 as a histogram",
+            ["72", "85", "90", "64", "88"],
+        ),
+        (
+            "heights: 150, 152, 155, 158, 160, 161, 163, 165, 168, 170, 172, 175",
+            ["150", "152", "155", "158", "160", "161", "163", "165", "168", "170", "172", "175"],
+        ),
+    ],
+)
+def test_a_histogram_asked_for_or_of_many_values_stays_one(
+    question: str, values: list[str]
+) -> None:
+    points = _points(chart_from_request(ChartRequest(kind="histogram", values=values), question))
+    assert "label" not in points[0]
