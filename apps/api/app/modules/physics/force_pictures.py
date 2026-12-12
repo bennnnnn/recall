@@ -82,18 +82,33 @@ _HANGING = re.compile(
     r"|\bfrom\s+(?:a|the)\s+(?:ceiling|rope|string|cable|hook|chain|thread|beam)\b",
     re.IGNORECASE,
 )
-# A projectile is a body in the air too: launched at an angle ("a ball is kicked at 20 m/s at
-# 30 degrees ... draw the forces on the ball at the top" drew nothing, QA chat 2026-12-12), in
-# flight, or at the top of its path. A launch verb alone is no flight ("a box is kicked across
-# the floor" slides).
 _FALLING = re.compile(
     r"\b(?:falling|falls|dropped|free[\s-]?fall|thrown|tossed|projectile)\b"
-    r"|\b(?:in|through)\s+the\s+air\b|\bmid-?air\b|\bin\s+flight\b|\bhighest\s+point\b"
-    r"|\btop\s+of\s+(?:its|the)\s+(?:path|flight|trajectory|arc)\b"
-    r"|\b(?:kick|launch|fire|hit|struck|strike|shoot|shot|lob|hurl)\w*\b[^.]{0,40}?"
-    r"\bat\s+(?:an\s+angle|\d+(?:\.\d+)?\s*(?:°|degrees?))",
+    r"|\b(?:in|through)\s+the\s+air\b|\bmid-?air\b|\bin\s+flight\b"
+    r"|\btop\s+of\s+(?:its|the)\s+(?:path|flight|trajectory|arc)\b",
     re.IGNORECASE,
 )
+# A projectile launched at an angle is a body in the air too: "a ball is kicked at 20 m/s at
+# 30 degrees ... draw the forces on the ball at the top" drew nothing (QA chat, 2026-12-12).
+# The gap may hold a decimal speed ("20.5 m/s"). Never one on a surface ("struck by the cue at
+# 30° on a table", "hit at 30° across the ice", "kicked across the floor") nor one held by a
+# string or a swing, whose top is no flight (review of #3028).
+_LAUNCHED = re.compile(
+    r"\b(?:kick|launch|fire|hit|struck|strike|shoot|shot|lob|hurl)\w*\b(?:[^.]|\.\d){0,40}?"
+    r"\bat\s+(?:an\s+angle|\d+(?:\.\d+)?\s*(?:°|\u00ba|deg(?:rees?)?))",
+    re.IGNORECASE,
+)
+_HELD_OR_ON_A_SURFACE = re.compile(
+    r"\b(?:across|along|slides?|sliding|rolls?|rolling|pendulum|swing|bob|string|rope)\b"
+    r"|\bon\s+(?:a|the)\s+(?:table|floor|ice|surface|road|desk|track|ground)\b",
+    re.IGNORECASE,
+)
+
+
+def _launched_into_the_air(text: str) -> bool:
+    return _LAUNCHED.search(text) is not None and _HELD_OR_ON_A_SURFACE.search(text) is None
+
+
 _SURFACE = re.compile(
     r"\b(?:table|floor|ground|desk|surface|road|ice|counter|shelf)\b", re.IGNORECASE
 )
@@ -220,7 +235,7 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
         return _on_incline(text, rubs)
     if _HANGING.search(text) is not None:
         return _hanging()
-    if _FALLING.search(text) is not None:
+    if _FALLING.search(text) is not None or _launched_into_the_air(text):
         return _in_the_air(text)
     if _SURFACE.search(text) is not None:
         # A round body pulled or pushed (a cylinder pulled by a string off its top), or rolling

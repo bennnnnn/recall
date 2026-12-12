@@ -402,8 +402,12 @@ def test_every_vehicle_word_is_drawn_as_a_vehicle(text: str) -> None:
         ("a ball is kicked at 20 m/s at 30 degrees. draw the forces on the ball at the top", True),
         ("draw the forces on a ball in flight", True),
         ("a ball is hit at an angle; draw the forces at the top of its path", True),
+        ("a ball is kicked at 20.5 m/s at 30º. draw the forces on the ball at the top", True),
         # A launch verb alone is no flight: the box slides on the floor.
         ("a box is kicked across the floor and slides. draw the forces on it", False),
+        # On a surface, struck at an angle: still on it (review of #3028).
+        ("A billiard ball on a table is struck by the cue at 30 degrees. Draw the forces", False),
+        ("a puck is hit at 30° across the ice. draw the forces on the puck", False),
     ],
 )
 def test_a_projectile_is_a_body_in_the_air(text: str, air: bool) -> None:
