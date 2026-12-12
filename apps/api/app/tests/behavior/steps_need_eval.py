@@ -7,7 +7,7 @@ OpenRouter key in the environment, and nothing else (no database).
     python -m app.tests.behavior.steps_need_eval read --runs 3 --at 0.5
 
 Every turn of ``steps_need_corpus.json`` is labelled ``steps`` (a task or a method carried
-out in a fixed order: tie a tie, renew a passport, balance a chemical equation) or not (tips
+out in a fixed order: tie a tie, renew a passport, set up a printer) or not (a school method, tips
 and ways to reach a goal, advice, a choice to weigh, how something works, a plan, a fact,
 chat). ``read`` asks the Decider's ``steps`` question in the call the turn sends it
 (``decider_read.LAYOUT_QUESTIONS``, with the names, to-dos and place questions) at
