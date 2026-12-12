@@ -18,6 +18,7 @@ from app.modules.chat.clarify_card import (
     holds_card,
     only_asks,
     settle_clarify_cards,
+    unglue_card_fences,
     without_asked_lines,
 )
 from app.modules.chat.clock_denial import model_denies_clock
@@ -114,7 +115,9 @@ def close_open_fences(state: FinalizeState) -> str:
     """A provider can report a normal finish while still omitting a fence
     closer. Always repair odd fence parity so settled rendering never leaves raw
     backticks or an open streaming-style block behind."""
-    return close_unclosed_fences(state.text)
+    # A card's opener glued to its sentence is put on its own line first: closed after, the
+    # card's closer read as an opener and a stray ``` stood above the card (review of #3015).
+    return close_unclosed_fences(unglue_card_fences(state.text))
 
 
 def strip_recipient_placeholders(state: FinalizeState) -> str:

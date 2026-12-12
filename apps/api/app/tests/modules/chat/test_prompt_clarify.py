@@ -67,6 +67,9 @@ def test_a_turn_with_its_own_shape_does_not_ask(query: str) -> None:
         "top universities for computer science",
         "which laptop should I buy for video editing",
         "best restaurants in Paris",
+        # A person before a real purpose keeps it (review of #3015).
+        "best laptop for her programming course",
+        "best laptop for my mom's business",
     ],
 )
 def test_a_best_question_that_says_what_it_is_for_does_not_ask(query: str) -> None:
@@ -85,6 +88,19 @@ def test_a_best_question_that_says_what_it_is_for_does_not_ask(query: str) -> No
         "which laptop should I buy?",
         "best country in the world",
         "who is the best footballer ever",
+        # A person or an occasion is no purpose: the gift turns on taste and budget.
+        "what should i get my girlfriend for her birthday",
+        "best gift for my dad",
+        "what should i buy my wife for our anniversary",
+        "best present for christmas",
+        "best gift for my sons",
+        # Review of #3015: an occasion after a person, a day, a trailing occasion, "to get",
+        # and the iPhone's curly apostrophe.
+        "best gift for my girlfriend's birthday",
+        "best gift for valentine's day",
+        "best gift for my wife on our anniversary",
+        "what is the best gift to get my mom",
+        "best gift for mother\u2019s day",
     ],
 )
 def test_a_best_question_without_a_purpose_names_none(query: str) -> None:

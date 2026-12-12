@@ -657,3 +657,56 @@ def test_a_copied_line_in_place_of_a_card_is_the_card_it_meant() -> None:
     answer = "Here is your plan. " + "Pack light and book early. " * 12
     recap = settle_clarify(_state(f"{answer}\n\n{line}"))
     assert "Asked:" not in recap and "```clarify" not in recap
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "Let me ask you a few things. ```clarify\n{card}\n```",
+        "Let me ask you a few things. ```clarify\n```\n\n```clarify\n{card}\n```",
+    ],
+)
+def test_a_card_fence_glued_to_a_sentence_is_still_the_card(raw: str) -> None:
+    """QA chat, 2026-12-11: the opener ended the lead-in's line, and the reply showed
+    "```clarify" and an empty block above the card."""
+    card = (
+        '{"questions":[{"id":"i","label":"Her interests","question":"What is she into?",'
+        '"options":["Art","Games"]}]}'
+    )
+    settled = settle_clarify_cards(raw.format(card=card), allowed=True)
+    assert settled.count("```clarify") == 1
+    assert _card(settled) is not None
+    assert "things. ```" not in settled and "```\n```" not in settled
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "> ```clarify\n> {}\n> ```",
+        "Wrap it in a fence like this: ````clarify",
+        "```text\nLet me ask you a few things. ```clarify\n```",
+        # Prose explaining the format: what follows is no card (review of #3015).
+        "Start the block with ```clarify\nThen put the questions JSON in it.",
+    ],
+)
+def test_a_card_opener_that_is_no_glued_sentence_stays(text: str) -> None:
+    """Review of #3015: a quoted fence, a longer run and code stay as written."""
+    from app.modules.chat.clarify_card import unglue_card_fences
+
+    assert unglue_card_fences(text) == text
+
+
+def test_a_glued_card_survives_the_fence_closer_before_the_card_pass() -> None:
+    """Review of #3015: the closer ran first, read the card's closer as an opener, and a
+    stray ``` stood above the card."""
+    from app.modules.chat.clarify_card import unglue_card_fences
+    from app.services.text.md_fence_scan import close_unclosed_fences
+
+    card = (
+        '{"questions":[{"id":"i","label":"Her interests","question":"What is she into?",'
+        '"options":["Art","Games"]}]}'
+    )
+    raw = f"Let me ask you a few things. ```clarify\n{card}\n```"
+    closed = close_unclosed_fences(unglue_card_fences(raw))
+    settled = settle_clarify_cards(closed, allowed=True)
+    assert settled.count("```") == 2 and _card(settled) is not None
