@@ -133,7 +133,13 @@ _PROSE_WRITING = re.compile(
     # The user's own record: "write my resume", "make a CV for a nurse", "polish my cover letter".
     r"\b(?:write|draft|compose|rewrite|create|make|build|prepare|redo|polish|improve)"
     r"(?: me| up)?\s+(?:(?:an?|one|the|my)\s+)?(?:(?:new|short|professional|simple|basic|"
-    r"good|better|strong)\s+)?(?:cover\s+letter|r[eé]sum[eé]|cv)\b",
+    r"good|better|strong)\s+)?(?:cover\s+letter|r[eé]sum[eé]|cv)\b|"
+    # A paragraph or essay of a kind: "write me an intro paragraph", "give me a body
+    # paragraph about connection", "give me a counterargument paragraph" (QA chat,
+    # 2026-12-11); never its topics, ideas or feedback ("give me essay ideas").
+    r"\b(?:(?:write|draft|compose)(?: me| us)?|give (?:me|us))\s+"
+    r"(?:(?:an?|one|the|another|my)\s+)?(?:[a-z-]+\s+){0,2}(?:paragraph|essay)\b"
+    r"(?!\s+(?:topics?|ideas?|prompts?|questions?|structure|format|tips|outline|examples?)\b)",
     re.IGNORECASE,
 )
 
