@@ -19,7 +19,11 @@ from app.modules.chat import card_grading
 from app.modules.chat.card_grading import AnsweredCard, answered_cards, verdict_line
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.prompt_constants.lesson_flow import lesson_judge_contract
-from app.modules.chat.prompt_constants.practice import KEY_STANDS, quiz_verdict_note
+from app.modules.chat.prompt_constants.practice import (
+    KEY_STANDS,
+    RIGHT_ANSWER_WORDS,
+    quiz_verdict_note,
+)
 from app.modules.chat.quiz_cards import PracticeCard
 from app.modules.chat.quiz_values import Verdict
 from app.modules.chat.turn_trace import begin_turn_trace
@@ -373,3 +377,9 @@ async def test_a_slow_working_is_never_waited_on(monkeypatch: pytest.MonkeyPatch
     (found,) = await answered_cards([(_SQUARES, "d")], _SETTINGS)
     assert found.server == Verdict(0)
     assert found.server is not None and found.server.worked == ()
+
+
+@pytest.mark.parametrize("checked", [True, False])
+def test_both_grading_notes_say_the_right_answer_not_the_key(checked: bool) -> None:
+    """ "The keyed answer '2.0 mol' is correct" (QA chat, 2026-12-11)."""
+    assert RIGHT_ANSWER_WORDS in quiz_verdict_note(["Exercise 1: B is right."], checked=checked)

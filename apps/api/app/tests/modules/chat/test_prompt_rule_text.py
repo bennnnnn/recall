@@ -270,8 +270,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then what an email or their calendar says, told by them, is taken as said, with no word that
 # Raylem can't see either (PRIVACY_CONTEXT_HINT; QA chat, 2026-12-11).
 _RULES = 278
-_RULE_GRAMS = 22441
-_RULE_GRAMS_SHA = "8f0fdbf2eacc77ff"
+_RULE_GRAMS = 22445
+_RULE_GRAMS_SHA = "c2c2af1967fe5965"
 
 
 def _rules() -> list[str]:

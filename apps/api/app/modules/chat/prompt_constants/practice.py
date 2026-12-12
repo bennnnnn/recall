@@ -89,7 +89,10 @@ NAMED_OPTION = (
 # the options is graded right (p-a#33, kept in review of #2877). Half right is wrong: "IMA 4
 # effort 320 N" for IMA 4 and 160 N opened "Right answer —" (ravi#59, 2026-12-06).
 # "The keyed answer '2.0 mol' is correct" (QA chat, 2026-12-11): the notes' word is not theirs.
-RIGHT_ANSWER_WORDS = 'To them it is "the right answer", never "the key" or "the keyed answer".'
+RIGHT_ANSWER_WORDS = (
+    'Call the option that is right "the right answer" to them, never "the key" or "the keyed '
+    'answer".'
+)
 KEY_STANDS = (
     "The key is the answer the card was written with. An answer that is the keyed option, or "
     'means it rounded or reworded, is right: open with "Correct!". One that is not is wrong, '
