@@ -21,7 +21,7 @@ import re
 
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.turn_reading.writing_kind import writing_request_kind
-from app.services.text.md_fence_scan import iter_fences
+from app.services.text.draft_fences import has_draft
 
 # One bold span holding the whole paragraph, with no bold inside it.
 _WHOLE_BOLD = re.compile(r"\*\*(?P<body>[^*\n](?:[^*]|\*(?!\*))*?[^*\s])\*\*")
@@ -32,8 +32,6 @@ _SENTENCE_END = re.compile(
     r"(?<!\bDr)(?<!\bMr)(?<!\bMrs)(?<!\bMs)(?<!\bSt)(?<!\bJr)(?<!\bSr)(?<!\bvs)"
     r"[.!?][\"'\u201d\u2019)]?(?=\s+[^a-z\s]|\s*$)"
 )
-# A draft card the reply already holds: its piece is set apart, a bold tip after it is none.
-_DRAFT_LANGS = frozenset({"copy", "email", "message"})
 # A paragraph that is a list item, a heading, a quote or a table row.
 _STRUCTURED = re.compile(r"^\s*(?:[-*+•]\s|\d{1,3}[.)]\s|#|>|\|)")
 _MIN_SENTENCES = 2
@@ -74,17 +72,32 @@ def _words(text: str) -> int:
     return len(text.split())
 
 
+def _prose_paragraphs(text: str) -> list[str]:
+    """Every paragraph of ``text`` outside its fences."""
+    found: list[str] = []
+
+    def collect(prose: str) -> str:
+        found.extend(re.split(r"\n[ \t]*\n", prose))
+        return prose
+
+    map_prose_outside_fences(text, collect)
+    return found
+
+
 def without_bold_paragraphs(text: str, *, writing: bool = False) -> str:
     """``text`` with each paragraph bold from end to end set plain, or, on a prose request
     (``writing``), in a ```copy card when it is the piece."""
     if "**" not in text:
         return text
+    # The piece is the whole reply's longest paragraph, fences or not between: a bold tip or
+    # question after a plain piece is shorter, and only loses its bold; one card at most
+    # (review of #3019).
+    longest = max((_words(part) for part in _prose_paragraphs(text)), default=0)
+    carded_one = False
 
     def rewrite(prose: str) -> str:
+        nonlocal carded_one
         paragraphs = re.split(r"(\n[ \t]*\n)", prose)
-        # The piece is the reply's longest paragraph: a bold tip or question after a plain
-        # piece is shorter, and only loses its bold (review of #3019).
-        longest = max((_words(part) for part in paragraphs[::2]), default=0)
         for index in range(0, len(paragraphs), 2):
             body = _whole_bold_body(paragraphs[index])
             if body is None:
@@ -92,8 +105,10 @@ def without_bold_paragraphs(text: str, *, writing: bool = False) -> str:
             paragraph = paragraphs[index]
             lead = paragraph[: len(paragraph) - len(paragraph.lstrip())]
             # Indented under a list item, a card's unindented body would end the item.
-            carded = writing and not lead.strip("\n") and _words(paragraph) == longest
+            carded = writing and not carded_one and not lead.strip("\n")
+            carded = carded and _words(paragraph) == longest
             if carded and not body.rstrip().endswith("?") and _is_piece(body):
+                carded_one = True
                 plain = _ITALIC.sub(lambda match: match["inner"], body)
                 paragraphs[index] = f"{lead}```copy\n{plain}\n```"
             else:
@@ -106,6 +121,5 @@ def without_bold_paragraphs(text: str, *, writing: bool = False) -> str:
 def settle_loose_draft(text: str, asked: str) -> str:
     """``text`` with no paragraph bold from end to end: on a prose request (``asked``) that
     paragraph is the piece's card, on any other turn plain."""
-    carded = any(fence.lang in _DRAFT_LANGS for fence in iter_fences(text))
-    writing = writing_request_kind(asked) == "prose" and not carded
+    writing = writing_request_kind(asked) == "prose" and not has_draft(text)
     return without_bold_paragraphs(text, writing=writing)

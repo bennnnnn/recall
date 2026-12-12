@@ -111,3 +111,15 @@ def test_the_finalize_pass_puts_the_piece_in_its_card() -> None:
     loose = next(each for each in FINALIZE_PASSES if each.name == "loose_draft")
     state = SimpleNamespace(text=_BOLD, ctx=SimpleNamespace(user_message_content=_ASK))
     assert loose.run(state) == f"```copy\n{_PLAIN}\n```"  # type: ignore[arg-type]  # a state's two fields
+
+
+def test_the_longest_paragraph_is_the_whole_replys_and_one_card_at_most() -> None:
+    """A tip after a fence is still shorter than the piece before it (review of #3019)."""
+    tip = "**Tip: read it aloud. It helps you hear the rhythm.**"
+    reply = f"{_PIECE}\n\n```mermaid\ngraph TD; A-->B\n```\n\n{tip}"
+    assert settle_loose_draft(reply, _ASK) == reply.replace(tip, tip.strip("*"))
+
+
+def test_a_reply_with_any_draft_card_gets_no_second_one() -> None:
+    reply = f"```sms\nSee you at 6!\n```\n\n{_BOLD}"
+    assert settle_loose_draft(reply, _ASK) == f"```sms\nSee you at 6!\n```\n\n{_PIECE}"
