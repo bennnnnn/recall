@@ -25,7 +25,11 @@ from typing import TYPE_CHECKING
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
-from app.modules.chat.prompt_constants.format import STEPS_FORMAT_HINT
+from app.modules.chat.prompt_constants.format import (
+    SCHOOL_STEPS_HINT,
+    STEPS_CONTRACT,
+    STEPS_FORMAT_HINT,
+)
 from app.modules.chat.turn_trace import note_prompt_rule
 
 if TYPE_CHECKING:
@@ -63,8 +67,34 @@ def gives_the_steps_card(ctx: StreamContext, read: TurnDecision | None) -> bool:
 
 def lay_out_the_steps(ctx: StreamContext, read: TurnDecision | None) -> None:
     """The steps card's layout beside the message when the read calls the answer one
-    procedure; otherwise the prompt stands, and the reply takes the scan layout."""
+    procedure; otherwise the prompt stands, and the reply takes the scan layout. A school
+    subject's steps asked for in words ("walk me through balancing a chemical equation")
+    get numbered lines instead of the card the words put in the prompt."""
+    if read is not None and READ_SUBJECTS.get(read.subject or "") is not None:
+        _numbered_not_carded(ctx)
     if not gives_the_steps_card(ctx, read):
         return
     note_prompt_rule("read.steps")
     ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, STEPS_FORMAT_HINT)
+
+
+def _numbered_not_carded(ctx: StreamContext) -> None:
+    """The card's hint and contract, put in the prompt by the message's words, become the
+    numbered steps a school method takes (the owner, 2026-12-12)."""
+    swapped = False
+    messages = []
+    for message in ctx.prompt_messages:
+        content = message.get("content")
+        if (
+            message.get("role") == "system"
+            and isinstance(content, str)
+            and (STEPS_FORMAT_HINT in content or STEPS_CONTRACT in content)
+        ):
+            content = content.replace(STEPS_FORMAT_HINT, SCHOOL_STEPS_HINT)
+            content = content.replace(STEPS_CONTRACT, SCHOOL_STEPS_HINT)
+            message = {**message, "content": content}
+            swapped = True
+        messages.append(message)
+    if swapped:
+        note_prompt_rule("read.school_steps")
+        ctx.prompt_messages = messages

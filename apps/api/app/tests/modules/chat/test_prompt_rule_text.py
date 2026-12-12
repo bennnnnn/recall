@@ -274,11 +274,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then nothing they told is claimed noted or saved unless they asked to remember it
 # (NO_SENDING_RULE; QA chat, 2026-12-12).
 # then a school method in the steps hint is numbered lines and a worked example, never the
-# card (STEPS_FORMAT_HINT, STEPS_CONTRACT beside the message and a lesson's
-# LESSON_PROCESS_SHAPE; the owner, 2026-12-12).
-_RULES = 279
-_RULE_GRAMS = 22485
-_RULE_GRAMS_SHA = "e7f8f30a19552112"
+# card: a lesson's LESSON_PROCESS_SHAPE and _LESSON_SHAPE, and SCHOOL_STEPS_HINT in place of the
+# card's hint and contract once the read names a school subject (the owner, 2026-12-12).
+_RULES = 280
+_RULE_GRAMS = 22477
+_RULE_GRAMS_SHA = "4c10242c4a16f5cb"
 
 
 def _rules() -> list[str]:

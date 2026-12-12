@@ -63,10 +63,8 @@ STEPS_FORMAT_HINT = (
     "```steps\n1. **Boil the water**\nBring fresh water to a rolling boil.\n2. **Steep the "
     "tea**\nPour it over the bag and wait 3 minutes.\n```\n"
     "A warning or a must-do-first (back up, switch off the power) is a line in the box of the "
-    "step it applies to, never a step after it. A method from school (solving or balancing "
-    "an equation, long division) is no card: its steps are numbered lines, with one short "
-    "worked example (the owner, 2026-12-12). Add a one-line tip at the end only if it helps. "
-    "No `###` subtitles for a short task."
+    "step it applies to, never a step after it. Add a one-line tip at the end only if it "
+    "helps. No `###` subtitles for a short task."
 )
 
 
@@ -76,11 +74,17 @@ STEPS_FORMAT_HINT = (
 # equation" came as a list 9 of 9 (review, 2026-11-14). The read's card is said there whole.
 # "How to smooth signal with numpy?" put a ```python fence in each step of the card, and the
 # first inner fence closed the card (aisha#56, live test 2026-12-03): a card holds words.
+# A school subject's steps asked for in words ("walk me through balancing a chemical
+# equation"): numbered lines and a worked example, never the card (the owner, 2026-12-12).
+# It replaces the card's hint and contract once the read names the subject (``steps_turn``).
+SCHOOL_STEPS_HINT = (
+    "Give the steps as numbered lines, never a ```steps card: one line per step with its "
+    "action in bold, then one short worked example."
+)
 STEPS_CONTRACT = (
     "Give the steps in one ```steps card, never a plain numbered list: one numbered line per "
     "step with its action in bold and a plain line or two under it, never a code fence "
-    "inside; code goes after the card. A method from school is no card: its steps are "
-    "numbered lines with one short worked example."
+    "inside; code goes after the card."
 )
 
 
