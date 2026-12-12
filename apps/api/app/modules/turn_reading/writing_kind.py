@@ -143,8 +143,9 @@ _PROSE_WRITING = re.compile(
     r"(?:(?:an?|one|the|another|my)\s+)?"
     r"(?:(?!(?:on|for|of|about|in|to|with|from|feedback|tips?|help|notes?|advice|ideas?|"
     r"summary|examples?)\b)[a-z-]+\s+){0,2}(?:paragraph|essay)\b"
-    r"(?!['\u2019]s|\s+(?:topics?|ideas?|prompts?|questions?|structure|format|tips|outline|"
-    r"examples?|writing|feedback|help|summary|summaries|rubric|checker|grader)\b)",
+    r"(?!['\u2019]s|-|\s+(?:topics?|ideas?|prompts?|questions?|structure|format|tips|outlines?|"
+    r"examples?|writing|feedback|help|advice|plans?|hooks?|breakdown|summary|summaries|rubric|"
+    r"checker|grader)\b)",
     re.IGNORECASE,
 )
 
