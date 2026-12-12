@@ -84,49 +84,26 @@ _HANGING = re.compile(
 )
 _FALLING = re.compile(
     r"\b(?:falling|falls|dropped|free[\s-]?fall|thrown|tossed|projectile)\b"
-    r"|\b(?:in|through)\s+the\s+air\b|\bmid-?air\b|\bin\s+flight\b",
+    r"|\b(?:in|through)\s+the\s+air\b|\bmid-?air\b",
     re.IGNORECASE,
 )
-# The top of a path is flight only for a body nothing holds: a pendulum bob or a swing at the
-# top of its arc is still on its string (review of #3028).
-_TOP_OF_FLIGHT = re.compile(r"\btop\s+of\s+(?:its|the)\s+(?:path|flight|trajectory|arc)\b", re.I)
-# A projectile launched at an angle is a body in the air too: "a ball is kicked at 20 m/s at
-# 30 degrees ... draw the forces on the ball at the top" drew nothing (QA chat, 2026-12-12).
-# The gap may hold a decimal speed ("20.5 m/s"). Never one on a surface ("struck by the cue at
-# 30° on a table", "hit at 30° across the ice", "kicked across the floor") nor one held by a
-# string or a swing, whose top is no flight; nor a gun or a cannon that fires, whose recoil
-# question asks about the body that fires (review of #3028).
+# A body kicked, launched or thrown at an angle: its surface words say where it starts or
+# lands ("kicked from the ground at 30°"), never what it rests on, so no level-surface picture
+# with a normal force is drawn for it (QA chat, 2026-12-12). Nor a picture in the air: which
+# body the question asks about (the ball, or the man who throws it) and whether drag acts
+# are the reply's to read, and words read them wrong (reviews of #3028), so the server
+# draws none and the reply describes it.
 _LAUNCHED = re.compile(
     r"\b(?:kick|launch|lob|hurl|throw|threw|project)\w*\b(?:[^.]|\.\d){0,40}?"
     r"\bat\s+(?:an\s+angle|\d+(?:\.\d+)?\s*(?:°|\u00ba|deg(?:rees?)?))",
     re.IGNORECASE,
 )
-_HELD_OR_ON_A_SURFACE = re.compile(
-    r"\b(?:across|along|slides?|sliding|rolls?|rolling|pendulum|swing|bob|string|rope)\b"
-    r"|\bon\s+(?:a|the)\s+(?:table|floor|ice|surface|road|desk|track|ground)\b",
-    re.IGNORECASE,
-)
+# Moved along a surface: "kicked across the floor at 30°" is a body on it.
+_ALONG_A_SURFACE = re.compile(r"\b(?:across|along|slides?|sliding|rolls?|rolling)\b", re.I)
 
 
-# Where a projectile starts, which names a surface without putting the body on it.
-# "from level ground", "off a table top", "hits the ground 60 m away", "lands on the floor".
-_LAUNCH_SPOT = re.compile(
-    r"\b(?:from|off)\s+(?:a\s+|the\s+)?(?:(?:level|horizontal|flat)\s+)?"
-    r"(?:ground|floor|table(?:\s*top)?|desk|cliff|roof)\b|\bground\s+level\b"
-    r"|\b(?:hits?|lands?|strikes?|reach(?:es)?)\s+(?:on\s+)?(?:the\s+)?(?:(?:level|horizontal)\s+)?"
-    r"(?:ground|floor)\b",
-    re.IGNORECASE,
-)
-
-
-def _launched_into_the_air(text: str) -> bool:
-    """Launched at an angle, and nothing puts the body on a surface ("on a smooth table",
-    "on frictionless ice") or on a string; an impact ("hits the floor at 30°") is no launch
-    (review of #3028)."""
-    launched = _LAUNCHED.search(text) is not None or _TOP_OF_FLIGHT.search(text) is not None
-    if not launched or _HELD_OR_ON_A_SURFACE.search(text) is not None:
-        return False
-    return _SURFACE.search(_LAUNCH_SPOT.sub(" ", text)) is None
+def _launched_at_an_angle(text: str) -> bool:
+    return _LAUNCHED.search(text) is not None and _ALONG_A_SURFACE.search(text) is None
 
 
 _SURFACE = re.compile(
@@ -204,9 +181,10 @@ _AIR = re.compile(r"\b(?:air\s+resistance|drag\s+force|air\s+friction|with\s+dra
 # "Do not neglect air resistance" keeps it, as the set-aside reader's guards do (set_aside).
 _NO_AIR = re.compile(
     r"(?<!not\s)(?<!never\s)(?<!n't\s)(?<!without\s)"
-    r"\b(?:ignor\w*|neglect\w*|no|without|disregard\w*)\s+(?:the\s+)?"
+    r"\b(?:ignor\w*|neglect\w*|no|without|disregard\w*|negligible|absence\s+of)\s+(?:the\s+|any\s+)?"
     r"(?:air\s+(?:resistance|friction)|drag)\b"
-    r"|\b(?:air\s+resistance|drag)\s+(?:is\s+|can\s+be\s+)?(?:ignored|neglected|negligible)\b",
+    r"|\b(?:air\s+resistance|drag)\s+(?:is\s+|can\s+be\s+|may\s+be\s+)?"
+    r"(?:ignored|neglected|negligible)\b",
     re.I,
 )
 # A rope or a second body: more than one free-body picture, or one this file does not draw.
@@ -266,8 +244,10 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
         return _on_incline(text, rubs)
     if _HANGING.search(text) is not None:
         return _hanging()
-    if _FALLING.search(text) is not None or _launched_into_the_air(text):
+    if _FALLING.search(text) is not None:
         return _in_the_air(text)
+    if _launched_at_an_angle(text):
+        return None
     if _SURFACE.search(text) is not None:
         # A round body pulled or pushed (a cylinder pulled by a string off its top), or rolling
         # on a rough surface, is no box sliding: its friction and the point the pull acts at

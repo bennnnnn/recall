@@ -397,79 +397,52 @@ def test_every_vehicle_word_is_drawn_as_a_vehicle(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("text", "air"),
+    "text",
     [
-        ("a ball is kicked at 20 m/s at 30 degrees. draw the forces on the ball at the top", True),
-        ("draw the forces on a ball in flight", True),
-        ("a ball is hit at an angle; draw the forces at the top of its path", True),
-        ("a ball is kicked at 20.5 m/s at 30º. draw the forces on the ball at the top", True),
-        # A launch verb alone is no flight: the box slides on the floor.
-        ("a box is kicked across the floor and slides. draw the forces on it", False),
-        # On a surface, struck at an angle: still on it (review of #3028).
-        ("A billiard ball on a table is struck by the cue at 30 degrees. Draw the forces", False),
-        ("a puck is hit at 30° across the ice. draw the forces on the puck", False),
-        (
-            "A billiard ball on a smooth table is struck by the cue at 30 degrees. Draw the forces",
-            False,
-        ),
-        ("A ball hits the floor at 30° to the vertical and bounces. Draw the forces on it", False),
-        # The ground it starts from is no surface it rests on.
-        (
-            "a ball is kicked from the ground at 15 m/s at 40 degrees. draw the forces at the top",
-            True,
-        ),
+        "a ball is kicked from the ground at 15 m/s at 40 degrees. draw the forces at the top",
+        "a ball is kicked from level ground at 25 m/s at 37 degrees. draw the forces at the top",
+        "a ball is kicked at 20 m/s at 30 degrees and lands on the ground 40 m away. draw the "
+        "forces on the ball at the top",
+        "a ball is launched at 30 degrees from a table top. draw the forces at the top of its path",
+        "A man throws a stone at 30 degrees. Draw the forces acting on the man.",
+        "A launcher on a cart launches a ball at 30 degrees. Draw the forces on the cart",
     ],
 )
-def test_a_projectile_is_a_body_in_the_air(text: str, air: bool) -> None:
-    """ "a ball is kicked at 20 m/s at 30 degrees … draw the forces on the ball at the top"
-    drew nothing: the server read no situation it draws (QA chat, 2026-12-12)."""
-    picture = force_picture(text)
-    assert picture is not None
-    assert ("in the air" in picture.shows) is air
+def test_a_body_launched_at_an_angle_gets_no_server_picture(text: str) -> None:
+    """ "kicked from the ground at 40°" drew a ball on a level surface with a normal force (QA
+    chat, 2026-12-12). Which body is asked about and what acts on it in flight are the
+    reply's to read: words read them wrong (reviews of #3028), so none is drawn."""
+    assert force_picture(text) is None
 
 
 @pytest.mark.parametrize(
     "text",
     [
-        "A ball is kicked at 20 m/s at 30 degrees. Ignore air resistance. Draw the forces at the top",
+        "a box is kicked across the floor and slides. draw the forces on it",
+        "A billiard ball on a smooth table is struck by the cue at 30 degrees. Draw the forces",
+        "A ball hits the floor at 30° to the vertical and bounces. Draw the forces on it",
+    ],
+)
+def test_a_body_on_a_surface_keeps_its_surface_picture(text: str) -> None:
+    picture = force_picture(text)
+    assert picture is not None and "N" in _labels(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
         "a ball is thrown into the air, neglecting air resistance. draw the forces on it",
         "a ball is dropped; air resistance is negligible. draw the forces",
+        "a ball is dropped with negligible air resistance. draw the forces on it",
+        "a stone is dropped from a cliff; air resistance may be neglected. draw the forces",
+        "a ball falls in the absence of air resistance. draw the forces on it",
     ],
 )
 def test_air_resistance_set_aside_draws_no_drag(text: str) -> None:
-    """ "Ignore air resistance" named the force it sets aside: it drew an air-resistance arrow
-    (review of #3028)."""
+    """ "Neglecting air resistance" named the force it sets aside, and an air-resistance arrow
+    was drawn (review of #3028)."""
     picture = force_picture(text)
     assert picture is not None and "air" not in picture.shows.replace("in the air", "")
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "A pendulum bob swings. Draw the forces on the bob at the top of its path.",
-        "a child on a swing. draw the forces on the child at the top of the arc",
-        "A cannon mounted on a cart fires a shell at 30 degrees. Draw the forces on the cart.",
-        "A man fires a rifle at 30 degrees. Draw the forces on the man.",
-    ],
-)
-def test_held_or_firing_bodies_are_not_in_flight(text: str) -> None:
-    """A bob on its string or a body that fires is no projectile (review of #3028)."""
-    picture = force_picture(text)
-    assert picture is None or "in the air" not in picture.shows
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "a ball is kicked from level ground at 25 m/s at 37 degrees. draw the forces at the top",
-        "a ball is launched at 30 degrees from a table top. draw the forces at the top of its path",
-        "a ball is kicked at 20 m/s at 30 degrees and hits the ground 60 m away. draw the forces "
-        "at the top",
-    ],
-)
-def test_where_a_projectile_starts_or_lands_is_no_surface_it_rests_on(text: str) -> None:
-    picture = force_picture(text)
-    assert picture is not None and "in the air" in picture.shows
 
 
 @pytest.mark.parametrize(
