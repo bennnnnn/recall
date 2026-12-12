@@ -55,9 +55,12 @@ _FIRST_PARTY_PREAMBLE = (
 # that a missing detail is not to be guessed.
 # "forget where i live" then "what city am i in?" got "You haven't told me" (QA chat,
 # 2026-12-11): they had, and asked to forget it.
+# A detail they asked to forget is one they did tell (QA chat, 2026-12-11): said once here,
+# and in the self-question hint (``BROAD_SELF_ANSWER_HINT``).
+NEVER_TOLD_RULE = "never say they never told you: they may have, and asked you to forget it"
 MISSING_DETAIL_RULE = (
-    "When a detail about them is not below, never say they never told you: they may have, "
-    "and asked you to forget it, or it may not be shown here. Say you don't have it to hand."
+    "When a detail about them is not below (the block may hold only some of what is saved), "
+    f"say you don't know that detail; {NEVER_TOLD_RULE}."
 )
 _SAVED_MEMORY_PREAMBLE = (
     "The block below is the user's saved memory: facts they told you in earlier chats, "

@@ -1,5 +1,7 @@
 """Privacy, clarification, and personal-context reply hints."""
 
+from app.services.prompt_safety import NEVER_TOLD_RULE
+
 # Said on every turn, ordinary chat's included (``ordinary_prompt``): nothing made up, nothing
 # claimed sent ("did you send it?" after a draft).
 NO_INVENTED_FACTS_RULE = (
@@ -131,7 +133,6 @@ BROAD_SELF_ANSWER_HINT = (
     "tastes or interests, nothing worked out from a fact (an age from a birthday), and the "
     "app's settings (the tone, language and emoji use this prompt sets) are not facts about "
     "them, while each saved preference is theirs and is listed. When they ask about a part of their "
-    "life no fact here covers, say you have nothing saved about it, never that they never "
-    "told you (they may have, and asked you to forget it). Do not "
+    f"life no fact here covers, say you have nothing saved about it; {NEVER_TOLD_RULE}. Do not "
     "mention the memory system, their email or their reminders."
 )
