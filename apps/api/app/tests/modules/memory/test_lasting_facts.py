@@ -289,8 +289,9 @@ def test_a_fact_named_by_its_text_is_read_by_its_number() -> None:
     # A name matching no line fails the read as before, so the backup model reads the batch
     # (review of #3013). A bare number is the schema's own int, as it always was: one past
     # the batch labels no line.
-    with pytest.raises(ValidationError):
-        schema.model_validate({"facts": [{"fact": "User lives in Nairobi, Kenya"}]})
+    for stray in ("User lives in Nairobi, Kenya", "3 cats live with user"):
+        with pytest.raises(ValidationError):
+            schema.model_validate({"facts": [{"fact": stray}]})
 
 
 @pytest.mark.asyncio

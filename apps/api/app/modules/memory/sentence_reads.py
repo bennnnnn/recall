@@ -88,7 +88,9 @@ def numbered_schema[S: BaseModel](schema: type[S], texts: Sequence[str]) -> type
     return Numbered
 
 
-_NUMBERED_LINE = re.compile(r"^\s*(\d+)[.)]?(?:\s|$)")
+# A number as the prompt writes one: alone ("2") or before the line's words with its mark
+# ("2. User …"). "2 cats live with user", a reworded line, is no number (review of #3013).
+_NUMBERED_LINE = re.compile(r"^\s*(\d+)(?:[.)](?:\s|$)|\s*$)")
 
 
 def _named_line(ref: str, lines: dict[str, int], count: int) -> int | None:

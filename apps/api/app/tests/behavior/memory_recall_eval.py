@@ -16,9 +16,11 @@ scope's selection, the private-fact filter, the slim cap), with the saved facts,
 vectors and the cache patched in.
 
 - ``--read``: each question's self read is asked of the Decider, as a turn asks it
-  (``decision.self_read``), and a yes reads every fact: "¿qué sabes de mí?" and "what car do
-  I have" do on a real turn. Without it the prompt is the word rules' alone, a floor
-  (2026-12-11: the API read all 27 facts of a store where the script read the profile page).
+  (``decision.self_read``), and a yes reads every fact: "¿qué sabes de mí?" and "what car
+  do I have" do on a real turn. It goes through the real Redis (the spend cap and the
+  breaker), so it needs Redis reachable; a failed read counts as a no. Without it the
+  prompt is the word rules' alone, a floor (2026-12-11: the API read all 27 facts of a
+  store where the script read the profile page).
 
 - Coverage: of the facts a question needs that the store holds, the share in the prompt.
   "what do you know about me" needs every fact.
