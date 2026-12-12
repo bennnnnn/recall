@@ -530,3 +530,18 @@ def test_what_reads_as_a_time_of_day(quote: str, clock: bool) -> None:
     from app.services.formal.solve import _CLOCK_TIME
 
     assert (_CLOCK_TIME.search(quote) is not None) is clock
+
+
+def test_picometres_and_a_scale_are_no_time_of_day() -> None:
+    """ "71 pm" is a length and "1:50" a ratio: only a given in a unit of time is read as a
+    time of day (review of #3032)."""
+    setup = {
+        "givens": [{"symbol": "lam", "value": "71", "unit": "pm", "quote": "71 pm"}],
+        "unknowns": [{"symbol": "d", "unit": "pm"}],
+        "equations": ["d = 2*lam"],
+        "target": "d",
+        "target_unit": "pm",
+        "answer": 142,
+    }
+    result = _solve(setup, "an X-ray has wavelength 71 pm. what is twice it?")
+    assert result.get("reason") != "lam is a time of day"

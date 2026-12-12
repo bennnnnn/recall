@@ -282,7 +282,8 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
             setup.constants.add(symbol)
         elif not grounded(number, given.quote, question, count=bool(base.dimensionless)):
             raise _Refused(f"{given.symbol} is not in the question")
-        elif _CLOCK_TIME.search(given.quote) is not None:
+        elif base.check("[time]") and _CLOCK_TIME.search(given.quote) is not None:
+            # A time only: "71 pm" may be picometres and "1:50" a scale (review of #3032).
             raise _Refused(f"{given.symbol} is a time of day")
         setup.values[symbol] = float(base.magnitude)
         setup.written[symbol] = number
