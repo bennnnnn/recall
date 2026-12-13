@@ -26,6 +26,8 @@ describe("layoutLabelLines", () => {
     expect(layoutLabelLines("- **Operators** — + − × ÷")).toBe("- **Operators**\\\n  \\+ − × ÷");
     expect(layoutLabelLines("- **Greater** — > means larger")).toBe("- **Greater**\\\n  \\> means larger");
     expect(layoutLabelLines("- **Steps** — 1. Add the numbers")).toBe("- **Steps**\\\n  1\\. Add the numbers");
+    // An italic opening stays italic.
+    expect(layoutLabelLines("- **Spanish** — *Hola* means hello")).toBe("- **Spanish**\\\n  *Hola* means hello");
   });
 
   it("drops a dash that ends its label's line", () => {
@@ -55,6 +57,8 @@ describe("layoutLabelLines", () => {
       "- **3**–**5** years",
       "- **9:00 AM** – **10:30 AM**: Breakfast",
       "- **Monday** - **Friday**: open",
+      // A word in another script before the bold is no emoji (review of #3036).
+      "- Это **кошка** — домашнее животное",
     ];
     for (const text of kept) expect(layoutLabelLines(text)).toBe(text);
   });

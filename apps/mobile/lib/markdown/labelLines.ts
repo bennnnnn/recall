@@ -17,7 +17,10 @@ import { fencedLines } from "@/lib/fence/scan";
 // any run of symbols past ASCII, read without a u-flag class (Metro's Babel rewrites one).
 // Only a list item: outside one, "**Answer** — 6" laid out on two lines read as a worked
 // solution's section (review of #3036).
-const LEAD = String.raw`(\s*(?:[-*+]|\d{1,3}[.)])\s+(?:[^\x00-\x7F\s\w—–]{1,8}[ \t]+)?)`;
+// Emoji only, as surrogate pairs and the symbol blocks, never a word in another script ("- Это
+// **кошка** — …", review of #3036): the emoji placement's own units.
+const EMOJI_UNIT = String.raw`\uD83C[\uDDE6-\uDDFF\uDF00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDEFF]|[\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]`;
+const LEAD = String.raw`(\s*(?:[-*+]|\d{1,3}[.)])\s+(?:(?:${EMOJI_UNIT})+[ \t]+)?)`;
 const LABEL = String.raw`([^*\n]{1,60}?)`;
 // "**Label** — text", "**Label** – text", "**Label** - text", "**Label —** text": a dash with
 // a space or the line's end after it, so a range stays whole ("**1939**–1945", "**Mon**–**Fri**",
@@ -31,7 +34,8 @@ const DASHED = new RegExp(
 const STEP = /^\d+\.\s/;
 // What would open a block at a line's start ("+ − × ÷", "> means larger", "1. Add", "# 1",
 // "---"): escaped, so the description stays text under its label (review of #3036).
-const BLOCK_START = /^(?:[-+*>#]|\d{1,9}[.)](?=\s|$)|=+\s*$)/;
+// A "*" or "-" only as a bullet, so "*Hola* means hello" stays italic (review of #3036).
+const BLOCK_START = /^(?:[-+*](?=\s|$)|[>#]|\d{1,9}[.)](?=\s|$)|=+\s*$)/;
 
 /** One line laid out: the label, then its description under it, or the line as it was. */
 function layoutLine(line: string): string {
