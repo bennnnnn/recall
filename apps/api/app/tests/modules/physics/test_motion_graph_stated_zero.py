@@ -87,3 +87,21 @@ def test_a_written_zero_is_taken_once() -> None:
 
 def test_a_zero_that_is_a_position_is_no_speed() -> None:
     assert described_motion(_body("0", "5 s"), ["a car starts at x = 0 with 20 m/s for 5 s."]) == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A car moves at 20 m/s for 5 s, then brakes to 0 m/s in 4 s.",
+        "A car moves at 20 m/s for 5 s, then accelerates from 0 to 30 m/s in 4 s.",
+    ],
+)
+def test_a_zero_later_in_the_question_starts_no_earlier_stage(question: str) -> None:
+    """The car moves at a steady 20 m/s: a first stage from 0 is none the question wrote
+    (review of #3037)."""
+    body = json.dumps(
+        {"kind": "motion", "graphs": ["velocity"],
+         "stages": [{"from": "0", "to": "20 m/s", "time": "5 s"},
+                    {"from": "20 m/s", "to": "0 m/s", "time": "4 s"}]}
+    )  # fmt: skip
+    assert described_motion(body, [question]) == []

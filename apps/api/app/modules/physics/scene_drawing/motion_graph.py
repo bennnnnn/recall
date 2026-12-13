@@ -137,8 +137,9 @@ class _Reading:
         self.left = sorted(Stated.of(_units(text)).left, key=lambda given: given.start)
         self.after = -1
         self.reached = -1
-        # The written zeros a stage has not taken, each taken once (review of #3037).
-        self.zeros = [found.start() for found in _STATED_ZERO.finditer(text)]
+        # The written zeros a stage has not taken, each taken once and in order (reviews of
+        # #3037), placed as the stated values are.
+        self.zeros = [found.start() for found in _STATED_ZERO.finditer(_units(text))]
 
     def take(self, written: str, sample: str) -> Given | None:
         read = list(read_givens(_units(written), PHYSICS_UNITS))
@@ -156,6 +157,20 @@ class _Reading:
         self.left.remove(one)
         self.reached = max(self.reached, one.start)
         return one
+
+    def take_zero(self) -> bool:
+        """The zero the question writes next, when no speed it states comes before it: "moves
+        at 20 m/s …, then brakes to 0 m/s" starts at no zero (review of #3037)."""
+        speed = read_givens("1 m/s", PHYSICS_UNITS)[0].dimension
+        for at in self.zeros:
+            if at <= self.after:
+                continue
+            if any(self.after < g.start < at and g.dimension == speed for g in self.left):
+                return False
+            self.zeros.remove(at)
+            self.reached = max(self.reached, at)
+            return True
+        return False
 
     def next_stage(self) -> None:
         self.after = self.reached
@@ -228,12 +243,11 @@ def _velocity(written: str, reading: _Reading) -> _Velocity | None:
     if re.fullmatch(r"-?0+(?:\.0+)?(?:\s+\S+)?", cleaned):
         # A zero the question writes is taken, so the next velocity is the one after it; its
         # unit is no axis's ("0 km/h to 60 km/h" is drawn in km/h, as "from rest" is).
-        if reading.take("0 m/s", "m/s") is not None:
-            if reading.zeros:
-                reading.zeros.pop(0)
+        written_zero = reading.take("0 m/s", "m/s")
+        if written_zero is not None:
+            reading.zeros = [at for at in reading.zeros if abs(at - written_zero.start) > 1]
             return 0.0, None
-        if reading.zeros:
-            reading.zeros.pop(0)
+        if reading.take_zero():
             return 0.0, None
         rest = _AT_REST.search(_NEAR_REST.sub("", reading.text))
         return (0.0, None) if rest else None
