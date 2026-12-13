@@ -599,5 +599,9 @@ def test_a_time_of_day_quoted_without_its_words() -> None:
     assert _a_time_of_day("15 h", question)
     assert not _a_time_of_day("3 h", question)
     assert not _a_time_of_day("3 h", "il roule pendant 3 h, puis arrive à 18 h")
+    # A quote inside a longer number is not it, and durations stay durations (review of #3032).
+    assert not _a_time_of_day("5 h", "un train part à 15 h et roule pendant 5 h")
+    assert not _a_time_of_day("2 horas", "¿a qué distancia estará a las 2 horas?")
+    assert not _a_time_of_day("2 saat", "60 km/saat 2 saat boyunca gider")
     # A long part of the day before the hour (review of #3032).
     assert _a_time_of_day("3 ሰዓት", "አንድ ባቡር ከሰዓት በኋላ 3 ሰዓት ላይ ይነሳል")
