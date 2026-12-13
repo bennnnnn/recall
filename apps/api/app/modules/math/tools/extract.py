@@ -307,7 +307,7 @@ def _linear(intent: MathIntent) -> bool:
     unknown = intent.variable or "x"
     try:
         difference = parse_expression(f"({intent.lhs})-({intent.rhs})", [unknown])
-        return sympy.Poly(sympy.expand(difference), sympy.Symbol(unknown)).degree() == 1
+        return bool(sympy.Poly(sympy.expand(difference), sympy.Symbol(unknown)).degree() == 1)
     except (PolynomialError, sympy.SympifyError, TypeError, ValueError):
         # An expression SymPy does not read as a polynomial is no linear equation (a refused
         # one's SolveServiceError is a ValueError).
