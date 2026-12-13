@@ -50,6 +50,14 @@ if TYPE_CHECKING:
 
 Kind = Literal["graph", "diagram", "molecule"]
 
+# The Decider's odds a picture is asked for at all (every kind's but none's), at or past which
+# one not drawn is said to be. "Traingle", "Rectangle", "circle", "U make up" sent alone read
+# 0.61-0.89 and got "I couldn't draw this diagram." under a reply nobody asked a picture of
+# (the owner's chat, 2026-12-12); "draw a triangle", "plot y = x^2", "what does a trapezoid
+# look like" read 0.99-1.0. Every kind's odds, not the one named: a clear ask split between
+# a graph and a diagram is still asked (review of #3034).
+SURE_PICTURE_AT = 0.95
+
 _MERMAID = "mermaid"
 
 _NOT_DRAWN: dict[str, dict[Kind, str]] = {
@@ -118,16 +126,25 @@ def mermaid_stands_in(decision: TurnDecision | None, line: str) -> bool:
     return decision.subject in READ_SUBJECTS or decision.picture in ("photo", "image")
 
 
-def owed_kind(decision: TurnDecision | None, ctx: StreamContext) -> Kind | None:
+def owed_kind(
+    decision: TurnDecision | None, ctx: StreamContext, *, sure: bool = True
+) -> Kind | None:
     """The picture the app owes the turn: what the read says a maths, physics or chemistry
     message asks to see; or, with no read in, a picture the reply was asked to describe on
-    the message's words (``drawing_turn``)."""
+    the message's words (``drawing_turn``). ``sure``: only a read sure a picture was asked
+    owes the line that none was drawn; a drawn one is owed whatever the odds."""
     if decision is None:
         return "diagram" if ctx.drawing is not None and ctx.drawing.asked == "words" else None
     if shows_it(decision) and decision.picture not in DRAWN_PICTURES:
         # Asked to see the chat's problem, its picture named none: still owed (review).
         return "molecule" if decision.subject == "chemistry" else "diagram"
     if decision.subject not in READ_SUBJECTS or decision.picture not in DRAWN_PICTURES:
+        return None
+    none = decision.no_picture_odds
+    unsure = none is not None and 1.0 - none < SURE_PICTURE_AT
+    if sure and unsure and not shows_it(decision):
+        # Not sure it asked: drawn if a picture path can, never said not to be. "draw it"
+        # about the chat's problem is asked whatever the odds of the picture it names (review).
         return None
     picture = decision.picture
     return picture if picture in ("graph", "diagram", "molecule") else None
@@ -246,7 +263,7 @@ def held_to_the_ask(
     if shows_a_picture(out):
         # Drawn as asked: the reply's words about drawing it ("the app has no scene for
         # this", "I can draw the graphs if you want") are false beside it (``picture_talk``).
-        if owed_kind(decision, ctx) is None:
+        if owed_kind(decision, ctx, sure=False) is None:
             return out
         # A program offered to draw or animate it is no answer beside it either.
         code = not asks_for_code(line)
@@ -264,10 +281,16 @@ def held_to_the_ask(
         # was not drawn answers only a message that asked for one: "I couldn't draw this
         # molecule" under a question that asked to see none read as a failure (chemistry
         # round, 2026-12-02). With no such lead the reply stands as it is.
-        if dropped is None:
+        # A picture the reply described, its description dropped, leaves its lead too ("Here
+        # is a sketch of the rectangle:" over nothing, review of #3034).
+        if dropped is None and ctx.drawing is None:
             return out
         placed = in_place_of_the_lead(out, "")
-        return re.sub(r"\n{3,}", "\n\n", placed).strip() + "\n" if placed is not None else out
+        if placed is None:
+            return out
+        kept = re.sub(r"\n{3,}", "\n\n", placed).strip()
+        # The lead was all the reply said: never an empty reply (review of #3034).
+        return f"{kept}\n" if kept else f"{not_drawn_line(dropped or 'diagram', language)}\n"
     # A request to see the chat's problem was answered in words what its picture shows:
     # said first, the line leads into them; after them it read as taking them back ("A
     # ball rises 20.4 m … I couldn't draw this diagram.", QA round 2026-11-22).

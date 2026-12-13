@@ -536,12 +536,12 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "hard": effort == "high",
         "hard_odds": hard,
         "picture": get("picture", "choice"),
+        "no_picture_odds": (get("picture", "probabilities") or {}).get("none"),
         "follow": get("follow", "choice") if has_earlier else "none",
         "live": max(live, asked) >= _LIVE_AT,
         "live_odds": max(live, asked),
         "asked": asked >= _ASKED_AT,
-        # None (unanswered): the rules decide the layout.
-        "work": None if work is None else work >= _WORK_AT,
+        "work": None if work is None else work >= _WORK_AT,  # None: the rules lay it out
         # None (unanswered): the word rules count the asks.
         "asks": ASKS_COUNTS.get(str(get_choice(answers, "asks"))),
         "card_picks": _picks(answers),
