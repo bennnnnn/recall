@@ -1574,6 +1574,48 @@
       "area": "lists",
       "input": "2. **Series**:\n   $\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$,\n   known as the **Basel problem**, famously solved by Euler in 1734.",
       "expected": "2. **Series**:\n    - $\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$,\n   known as the **Basel problem**, famously solved by Euler in 1734."
+    },
+    {
+      "id": "a-bold-title-keeps-its-description",
+      "area": "lists",
+      "input": "1. 🧠 **Do a focused review**\n   Pick only the highest-value topics. For each one, write:\n   - the main idea\n   - one worked example\n\n2. 📝 **Make a short sheet**\n   Put the formulas on one page.",
+      "expected": "1. 🧠 **Do a focused review**\\\n   Pick only the highest-value topics. For each one, write:\n   - the main idea\n   - one worked example\n\n2. 📝 **Make a short sheet**\\\n   Put the formulas on one page."
+    },
+    {
+      "id": "an-item-with-its-text-still-nests-its-members",
+      "area": "lists",
+      "input": "1. **Scalar vs vector** - size alone or size and direction.\n    distance, speed, mass are scalars",
+      "expected": "1. **Scalar vs vector** - size alone or size and direction.\n    - distance, speed, mass are scalars"
+    },
+    {
+      "id": "a-titles-unmarked-names-stay-members",
+      "area": "lists",
+      "input": "1. **Vector quantities**\n   displacement\n   velocity\n   force",
+      "expected": "1. **Vector quantities**\n    - displacement\n    - velocity\n    - force"
+    },
+    {
+      "id": "a-titles-wrapped-description-stays-whole",
+      "area": "lists",
+      "input": "1. **Sleep well**\n   Your memory consolidates\n   while you sleep.\n   - eight hours",
+      "expected": "1. **Sleep well**\\\n   Your memory consolidates\n   while you sleep.\n   - eight hours"
+    },
+    {
+      "id": "a-symbol-emoji-title-keeps-its-description",
+      "area": "lists",
+      "input": "1. ⏰ **Set an alarm**\n   Wake up early tomorrow morning.",
+      "expected": "1. ⏰ **Set an alarm**\\\n   Wake up early tomorrow morning."
+    },
+    {
+      "id": "a-short-line-with-a-trailing-space-stays-a-member",
+      "area": "lists",
+      "input": "1. **Sleep**\n   Sleep well tonight ",
+      "expected": "1. **Sleep**\n    - Sleep well tonight "
+    },
+    {
+      "id": "a-titles-two-points-stay-two",
+      "area": "lists",
+      "input": "1. **Sleep well**\n   Aim for eight hours tonight\n   Skip the all-nighter.",
+      "expected": "1. **Sleep well**\n    - Aim for eight hours tonight\n    - Skip the all-nighter."
     }
   ]
 }

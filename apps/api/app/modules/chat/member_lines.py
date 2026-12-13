@@ -40,6 +40,15 @@ _CODE_INDENT = re.compile(r"^(?: {4,}|\t)")
 # it go on with the sentence ("1. It's a" then "   **linear equation**"), so only a formula
 # among them is a member.
 _MID_SENTENCE = re.compile(r"(?:[^\W_]|,)$")
+# An item whose line is a bold title alone ("1. 🧠 **Do a focused review**"): the unmarked line
+# just under it says what the title means, so it stays a line of text under the title (a hard
+# break ends the title, as a dashed label's is drawn, the owner's layout of 2026-12-12), never
+# a member: "Pick only the highest-value topics. For each one, write:" was made a bullet beside
+# the very members it introduced (QA chat, 2026-12-12).
+_SENTENCE_END = re.compile(r"[.!?:]\s*$")
+_TITLE_ONLY = re.compile(
+    r"^[ \t]*(?:[0-9]{1,3}[.)]|[-*+])[ \t]+(?:[^\w\s*]{1,8}[ \t]+)?\*\*[^*\n]+\*\*:?[ \t]*\\?$"
+)
 
 
 def _width(indent: str) -> int:
@@ -58,6 +67,52 @@ def _hard_break(line: str) -> bool:
 def _content_column(item: re.Match[str]) -> int:
     """Where the item's own text starts ("1. " puts it at 3)."""
     return _width(item.string[: item.end() - 1])
+
+
+def _plain_line(line: str, owner: re.Match[str]) -> str | None:
+    """``line``'s text when it is unmarked and indented within ``owner``'s item."""
+    indented = _INDENTED.match(line)
+    # A formula under the title is a member, as before ("**Series**:" over "$\\sum …$").
+    if indented is None or _NOT_A_MEMBER.match(indented.group("body")):
+        return None
+    if indented.group("body").startswith(("$", "```", "~~~")):
+        # A formula is a member, and a fence ends the description: its lines are its own.
+        return None
+    width = _width(indented.group("indent"))
+    inside = _width(owner.group("indent")) < width < _content_column(owner) + 4
+    return indented.group("body") if inside else None
+
+
+def _description(lines: list[str], index: int, owner: re.Match[str] | None) -> int:
+    """How many lines from ``index``, just under ``owner``'s bold title alone, are the title's
+    description: unmarked, up to the first that ends a sentence. One line is a description
+    when it is a sentence (four words or a closing mark); several, when they end one, so a
+    list with no marks ("displacement", "velocity", "force") stays members (review of #3038).
+    0 when they are none."""
+    above = lines[index - 1] if index else ""
+    if owner is None or above != owner.string or not _TITLE_ONLY.match(above):
+        return 0
+    texts: list[str] = []
+    for line in lines[index:]:
+        text = _plain_line(line, owner)
+        # A line goes on with the description only when it continues its sentence (lower
+        # case): "Skip the all-nighter." after "Aim for eight hours tonight" is a point of its
+        # own (review of #3038).
+        if text is None or (texts and not text[:1].islower()):
+            break
+        texts.append(text)
+        if _SENTENCE_END.search(text):
+            break
+    if not texts:
+        return 0
+    # Another unmarked point right after it: the lines are a list with no marks, members all.
+    after = index + len(texts)
+    if after < len(lines) and _plain_line(lines[after], owner) is not None:
+        return 0
+    ended = _SENTENCE_END.search(texts[-1]) is not None
+    if len(texts) == 1:
+        return 1 if ended or len(texts[0].split()) >= 4 else 0
+    return len(texts) if ended else 0
 
 
 def _member(line: str, above: str, owner: re.Match[str] | None) -> str | None:
@@ -132,6 +187,13 @@ def _nest(prose: str) -> str:
             index += 1
             continue
         above = lines[index - 1] if index else ""
+        described = 0 if display[index] else _description(lines, index, owner)
+        if described:
+            # Once: a presented reply's title already ends in its break.
+            out[-1] = out[-1].rstrip().removesuffix("\\") + "\\"
+            out.extend(lines[index : index + described])
+            index += described
+            continue
         member = None if display[index] else _member(line, above, owner)
         if member is not None:
             out.append(member)
