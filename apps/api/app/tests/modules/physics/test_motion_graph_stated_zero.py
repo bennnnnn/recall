@@ -105,3 +105,17 @@ def test_a_zero_later_in_the_question_starts_no_earlier_stage(question: str) -> 
                     {"from": "20 m/s", "to": "0 m/s", "time": "4 s"}]}
     )  # fmt: skip
     assert described_motion(body, [question]) == []
+
+
+def test_a_written_zero_is_placed_as_the_stated_values_are() -> None:
+    """Typeset values before the zero moved it against the stated values (review of #3037)."""
+    body = json.dumps(
+        {"kind": "motion", "graphs": ["velocity"],
+         "stages": [{"from": "0 m/s", "to": "20 m/s", "time": "5 s"},
+                    {"from": "20 m/s", "to": "0 m/s", "time": "4 s"}]}
+    )  # fmt: skip
+    question = (
+        "A car of mass $m = 1200\\,\\text{kg}$ and $F = 3.0 \\times 10^{3}\\,\\text{N}$ accelerates "
+        "from 0 m/s to 20 m/s in 5 s, then slows to 10 m/s in 4 s."
+    )
+    assert described_motion(body, [question]) == []

@@ -278,3 +278,86 @@ def test_an_added_line_follows_the_reply_when_the_message_is_too_short(
     from app.modules.chat.reply_language import line_language
 
     assert line_language(line, locale, reply) == language
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("odds", "said"), [(0.61, False), (0.89, False), (0.99, True)])
+async def test_the_line_only_answers_a_read_sure_a_picture_was_asked(
+    odds: float, said: bool
+) -> None:
+    """ "Traingle" sent alone read a picture at 0.61-0.89 and got "I couldn't draw this
+    diagram." under a reply nobody asked a picture of (the owner's chat, 2026-12-12); "draw a
+    triangle" reads 0.99 and still gets it."""
+    read = TurnDecision.model_validate(
+        {"live": False, "think": False, "subject": "maths", "picture": "diagram",
+         "no_picture_odds": round(1 - odds, 2)}
+    )  # fmt: skip
+    reply = "A triangle has three sides.\n"
+    text = held_to_the_ask(reply, _ctx("Traingle", read), "en")
+    assert ("I couldn't draw this diagram." in text) is said
+
+
+def test_the_read_carries_its_pictures_odds() -> None:
+    from app.modules.chat.decision.decider_read import decision_fields
+
+    answers: dict[str, Any] = {
+        "subject": {"choice": "maths"},
+        "picture": {"choice": "diagram", "probabilities": {"diagram": 0.46, "none": 0.26}},
+        **{name: {"noul": 0.0} for name in ("think", "hard", "live", "asked")},
+    }
+    fields = decision_fields(answers, has_earlier=False) or {}
+    # Every kind's odds but none's: a clear ask split between two kinds is still asked.
+    assert fields["picture"] == "diagram" and fields["no_picture_odds"] == 0.26
+
+
+@pytest.mark.asyncio
+async def test_draw_it_about_the_problem_owes_its_line_at_any_odds() -> None:
+    """ "draw it" after a problem names its picture unsure, and is still asked (review of #3034)."""
+    read = TurnDecision.model_validate(
+        {"live": False, "think": False, "subject": "maths", "picture": "diagram",
+         "no_picture_odds": 0.6, "follow": "draw"}
+    )  # fmt: skip
+    text = held_to_the_ask("A trapezoid with bases 3 and 5.\n", _ctx("draw it", read), "en")
+    assert "I couldn't draw this diagram." in text
+
+
+@pytest.mark.asyncio
+async def test_a_drawn_picture_loses_the_talk_denying_it_at_any_odds() -> None:
+    """ "Rectangle" read "diagram" at 0.78 and a figure path drew it: the reply's "I can't draw
+    diagrams here" beside it is still false (review of #3034)."""
+    read = TurnDecision.model_validate(
+        {"live": False, "think": False, "subject": "maths", "picture": "diagram",
+         "no_picture_odds": 0.22}
+    )  # fmt: skip
+    figure = '```geometry\n{"type":"figure","shape":"rectangle"}\n```'
+    reply = f"A rectangle has four right angles. I can't draw diagrams here.\n\n{figure}\n"
+    text = held_to_the_ask(reply, _ctx("Rectangle", read), "en")
+    assert "can't draw" not in text and figure in text
+
+
+@pytest.mark.asyncio
+async def test_a_dropped_description_leaves_no_lead_when_no_line_is_owed() -> None:
+    """ "Rectangle" read a picture at 0.78: the reply described one, its check dropped it, and
+    "Here is a sketch of the rectangle:" pointed at nothing (review of #3034)."""
+    read = TurnDecision.model_validate(
+        {"live": False, "think": False, "subject": "maths", "picture": "diagram",
+         "no_picture_odds": 0.22}
+    )  # fmt: skip
+    drawing = ReplyDrawing(asked="read", subject="math")
+    ctx = _ctx("Rectangle", read, drawing=drawing)
+    reply = "A rectangle has four right angles.\n\nHere is a sketch of the rectangle:\n"
+    text = held_to_the_ask(reply, ctx, "en")
+    assert "sketch" not in text and "four right angles" in text
+
+
+@pytest.mark.asyncio
+async def test_a_reply_that_was_only_its_dropped_lead_says_it_was_not_drawn() -> None:
+    """The reply was only "Here is a sketch of the rectangle:" over a dropped description:
+    never an empty reply (review of #3034)."""
+    read = TurnDecision.model_validate(
+        {"live": False, "think": False, "subject": "maths", "picture": "diagram",
+         "no_picture_odds": 0.22}
+    )  # fmt: skip
+    ctx = _ctx("Rectangle", read, drawing=ReplyDrawing(asked="read", subject="math"))
+    text = held_to_the_ask("Here is a sketch of the rectangle:\n", ctx, "en")
+    assert text == "I couldn't draw this diagram.\n"

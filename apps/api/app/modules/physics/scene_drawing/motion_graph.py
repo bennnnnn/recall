@@ -134,12 +134,15 @@ class _Reading:
 
     def __init__(self, text: str) -> None:
         self.text = text
-        self.left = sorted(Stated.of(_units(text)).left, key=lambda given: given.start)
+        stated = Stated.of(_units(text))
+        self.left = sorted(stated.left, key=lambda given: given.start)
         self.after = -1
         self.reached = -1
         # The written zeros a stage has not taken, each taken once and in order (reviews of
         # #3037), placed as the stated values are.
-        self.zeros = [found.start() for found in _STATED_ZERO.finditer(_units(text))]
+        # On the stated values' own plain text, so the two are placed alike (markup and
+        # powers of ten folded, review of #3037).
+        self.zeros = [found.start() for found in _STATED_ZERO.finditer(stated.text)]
 
     def take(self, written: str, sample: str) -> Given | None:
         read = list(read_givens(_units(written), PHYSICS_UNITS))
