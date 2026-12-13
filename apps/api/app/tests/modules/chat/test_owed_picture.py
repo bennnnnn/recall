@@ -307,3 +307,18 @@ async def test_a_drawn_picture_loses_the_talk_denying_it_at_any_odds() -> None:
     reply = f"A rectangle has four right angles. I can't draw diagrams here.\n\n{figure}\n"
     text = held_to_the_ask(reply, _ctx("Rectangle", read), "en")
     assert "can't draw" not in text and figure in text
+
+
+@pytest.mark.asyncio
+async def test_a_dropped_description_leaves_no_lead_when_no_line_is_owed() -> None:
+    """ "Rectangle" read a picture at 0.78: the reply described one, its check dropped it, and
+    "Here is a sketch of the rectangle:" pointed at nothing (review of #3034)."""
+    read = TurnDecision.model_validate(
+        {"live": False, "think": False, "subject": "maths", "picture": "diagram",
+         "no_picture_odds": 0.22}
+    )  # fmt: skip
+    drawing = ReplyDrawing(asked="read", subject="math")
+    ctx = _ctx("Rectangle", read, drawing=drawing)
+    reply = "A rectangle has four right angles.\n\nHere is a sketch of the rectangle:\n"
+    text = held_to_the_ask(reply, ctx, "en")
+    assert "sketch" not in text and "four right angles" in text

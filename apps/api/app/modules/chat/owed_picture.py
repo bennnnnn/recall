@@ -281,7 +281,9 @@ def held_to_the_ask(
         # was not drawn answers only a message that asked for one: "I couldn't draw this
         # molecule" under a question that asked to see none read as a failure (chemistry
         # round, 2026-12-02). With no such lead the reply stands as it is.
-        if dropped is None:
+        # A picture the reply described, its description dropped, leaves its lead too ("Here
+        # is a sketch of the rectangle:" over nothing, review of #3034).
+        if dropped is None and ctx.drawing is None:
             return out
         placed = in_place_of_the_lead(out, "")
         return re.sub(r"\n{3,}", "\n\n", placed).strip() + "\n" if placed is not None else out
