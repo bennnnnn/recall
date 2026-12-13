@@ -350,9 +350,6 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     FinalizePass("server_answer_cards", mark_server_cards, kind=TEXT),
     FinalizePass("unverified_notes", tidy_and_drop_unverified_notes, kind=TEXT),
     FinalizePass("working_check", check_working, kind=TEXT),
-    # A sentence about money in a card is its bold line: drawn as maths, its "$" read as
-    # delimiters (``worked.money_sentence_card``).
-    FinalizePass("money_sentence_card", lambda s: money_sentence_cards(s.text), kind=TEXT),
     # Once the working's own Answer has become its card: a lead above the working that
     # guesses or repeats that card goes (a model's "**x = 3**" over its steps). The
     # working's last line, worked to its value, stays above the card, as a textbook's does.
@@ -469,6 +466,9 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     FinalizePass("clock", fix_clock, kind=TEXT),
     # After every picture: a worked school answer ends on its offer, in the reply's language.
     FinalizePass("practice_offer", offer_practice, kind=TEXT),
+    # After the offer, which reads the card: a sentence about money in a card is its bold
+    # line, drawn as maths its "$" read as delimiters (``worked.money_sentence_card``).
+    FinalizePass("money_sentence_card", lambda s: money_sentence_cards(s.text), kind=TEXT),
     # Last: every pass above reads the worked layout's words in English.
     FinalizePass("worked_language", localize_working_pass, kind=TEXT),
 )

@@ -6,7 +6,8 @@ per day." (the owner's chat, 2026-12-13). Drawn as maths, its dollar signs read 
 delimiters, the amounts went italic ("4.76*B*") and its bold marks showed as text. A sentence
 with an amount of money in it is no card: it stays under its Answer heading as one bold line,
 where the reply's prose shows money as money. A card of values ("x = 4", "12\\,\\text{cm}^2",
-"\\$12.50") is untouched.
+"\\$12.50", "\\text{Total} = $800") is untouched. It runs after the practice offer, which
+reads the card.
 """
 
 from __future__ import annotations
@@ -18,8 +19,10 @@ from app.services.stem.answer_fence import ANSWER_HEADER_LINES
 
 # An amount of money written with its sign: "$4.76B", "$ 80", never an escaped "\$".
 _MONEY = re.compile(r"(?<![\\\w])\$\s?\d")
-# A word of three letters or more: "About", "per", "month".
-_WORD = re.compile(r"[A-Za-z]{3,}")
+# A word of three letters or more, in any script: "About", "per", "в месяц".
+_WORD = re.compile(r"[^\W\d_]{3,}")
+# A TeX command ("\text{per month}"): such a card is maths written out, and stays one.
+_COMMAND = re.compile(r"\\[A-Za-z]+")
 _SENTENCE_WORDS = 3
 
 
@@ -34,7 +37,11 @@ def money_sentence_cards(text: str) -> str:
             if line.strip() and line.strip() not in ANSWER_HEADER_LINES
         ]
         sentence = " ".join(lines)
-        if not _MONEY.search(sentence) or len(_WORD.findall(sentence)) < _SENTENCE_WORDS:
+        if (
+            not _MONEY.search(sentence)
+            or _COMMAND.search(sentence)
+            or len(_WORD.findall(sentence)) < _SENTENCE_WORDS
+        ):
             continue
         plain = " ".join(sentence.replace("**", "").split())
         pieces += [text[last : card.fence.start], f"**{plain}**\n"]

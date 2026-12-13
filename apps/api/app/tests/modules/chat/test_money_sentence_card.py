@@ -26,7 +26,42 @@ def test_a_sentence_about_money_leaves_its_card() -> None:
         "```answer\nverified: true\n12\\,\\text{cm}^2\n```",
         "```answer\nverified: false\n\\$12.50 per month\n```",
         "```answer\nverified: false\nnot prime\n```",
+        # TeX is maths written out (review of #3041).
+        "```answer\nverified: false\n\\text{Total cost} = $800\n```",
+        "```answer\nverified: false\n$1{,}250 \\text{ per month}\n```",
     ],
 )
 def test_a_card_of_values_stays(card: str) -> None:
     assert money_sentence_cards(f"**Answer**\n\n{card}\n") == f"**Answer**\n\n{card}\n"
+
+
+def test_a_sentence_in_any_script_leaves_its_card() -> None:
+    reply = "```answer\nverified: false\nВы будете получать $4.76B в год и $396.8M в месяц.\n```\n"
+    assert money_sentence_cards(reply) == (
+        "**Вы будете получать $4.76B в год и $396.8M в месяц.**\n"
+    )
+
+
+def test_the_practice_offer_survives_the_cards_bold_line() -> None:
+    """The offer reads the card, so it runs first; the card then becomes its line, and the
+    offer stays after it (review of #3041)."""
+    from types import SimpleNamespace
+
+    from app.modules.chat.practice_offer import offer_practice
+    from app.modules.chat.practice_offer_line import OFFERS
+
+    ctx = SimpleNamespace(
+        instant_reply=_REPLY,
+        verified_subject=object(),
+        user=SimpleNamespace(locale="en", custom_instructions=None),
+        user_message_content="what if we make 10b every 2.1 years",
+        worked_language=None,
+        recent_messages=[],
+        live_read=None,
+    )
+    state = SimpleNamespace(ctx=ctx, text=_REPLY, cut_off=False, user_stopped=False)
+    offered = offer_practice(state)
+    assert OFFERS["en"] in offered
+    final = money_sentence_cards(offered)
+    assert "```answer" not in final
+    assert final.rstrip().endswith(OFFERS["en"])
