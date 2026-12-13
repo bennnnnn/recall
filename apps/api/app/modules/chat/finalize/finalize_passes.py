@@ -126,6 +126,7 @@ from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.turn_trace import note_pass, note_pass_failed
 from app.modules.chat.untrusted_media import drop_media_lines, neutralize_untrusted_media
 from app.modules.chat.worked.card_numbers import format_card_numbers
+from app.modules.chat.worked.money_sentence_card import money_sentence_cards
 from app.modules.chat.worked.worked_again import drop_working_again_pass
 from app.modules.chat.worked.worked_language import localize_working_pass
 from app.modules.chat.worked.worked_lead import drop_guessed_lead, sent_a_picture
@@ -349,6 +350,9 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     FinalizePass("server_answer_cards", mark_server_cards, kind=TEXT),
     FinalizePass("unverified_notes", tidy_and_drop_unverified_notes, kind=TEXT),
     FinalizePass("working_check", check_working, kind=TEXT),
+    # A sentence about money in a card is its bold line: drawn as maths, its "$" read as
+    # delimiters (``worked.money_sentence_card``).
+    FinalizePass("money_sentence_card", lambda s: money_sentence_cards(s.text), kind=TEXT),
     # Once the working's own Answer has become its card: a lead above the working that
     # guesses or repeats that card goes (a model's "**x = 3**" over its steps). The
     # working's last line, worked to its value, stays above the card, as a textbook's does.

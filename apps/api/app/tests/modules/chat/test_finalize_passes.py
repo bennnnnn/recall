@@ -110,6 +110,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "server_answer_cards",
         "unverified_notes",
         "working_check",
+        "money_sentence_card",
         "worked_lead",
         "formal_answer",
         "claim_check",
