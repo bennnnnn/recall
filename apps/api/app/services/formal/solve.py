@@ -83,11 +83,14 @@ _CLOCK_TIME = re.compile(
     r"|\b\d{1,2}\s*(?:de\s+la\s+(?:mañana|tarde|noche)|da\s+(?:manhã|tarde|noite)"
     r"|du\s+(?:matin|soir)|बजे|час(?:\u0430|ов)?\s+(?:утра|дня|вечера))"
     # Turkish "saat 15" and never a speed's "km/saat 2 saat boyunca" (review of #3032).
-    r"|(?<!/)\bsaat\s+\d{1,2}\b(?!\s*saat\b)|\bв\s+\d{1,2}\s*час"
+    # Turkish "saat 15'te", "saat 3'te": the hour with its case ending, never a duration's
+    # "3 saat 60 km/h" or "2 saat 30 dakika" (review of #3032).
+    r"|(?<!/)\bsaat\s+\d{1,2}['\u2019](?:de|da|te|ta|e|a)\b|\bв\s+\d{1,2}\s*час"
     # A bare hour after "at", with no unit after it ("leaves at 3 going 60 km/h"; "at 3 s" is
     # a time taken), one of the day's parts ("3 in the afternoon"), and French "vers 15 h"
     # (review of #3032).
-    r"|\bat\s+\d{1,2}\b(?!\s*(?:[.,:]\d|[mnpµμu]?s\b|secs?\b|seconds?\b|mins?\b|minutes?\b"
+    r"|\bat\s+\d{1,2}\b(?!\s*(?:[.,:]\d|[mnpµμu]?s\b|(?:milli|micro|nano|pico)?secs?\b"
+    r"|(?:milli|micro|nano|pico)?seconds?\b|mins?\b|minutes?\b"
     r"|h\b|hrs?\b|hours?\b|days?\b|w(?:ee)?ks?\b|months?\b|mo\b|y(?:ea)?rs?\b|decades?\b"
     r"|centur(?:y|ies)\b|m\b|cm\b|mm\b|km\b|kg\b|g\b|mph\b|m/s|km/h|°|%))"
     r"|\b\d{1,2}\s+(?:in\s+the\s+(?:morning|afternoon|evening)|at\s+night)\b"
