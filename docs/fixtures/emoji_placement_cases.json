@@ -281,5 +281,12 @@
     "user_wrote_emoji": false,
     "text": "In △ABC the side ■ AB is 5 → BC is 4 ⌚",
     "expected": "In △ABC the side ■ AB is 5 → BC is 4"
+  },
+  {
+    "name": "a mark a labelled line names is not led with again",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "text": "| Mon | ✅ |\n|---|---|\n\n- Days marked ✅ are free.",
+    "expected": "| Mon | ✅ |\n|---|---|\n\n- Days marked ✅ are free."
   }
 ]

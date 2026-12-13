@@ -215,7 +215,9 @@ def _leading_emoji(line: str, marks: frozenset[str] = frozenset()) -> str:
     lead, body = match.group("lead"), match.group("body")
     labelled = bool(lead.strip()) or _BOLD_START.match(body) is not None
     emoji = _first_emoji(body)
-    if not labelled or emoji is None:
+    # A mark the line names stays where it is named, never led with again: "- Days marked ✅
+    # are free." read "- ✅ Days marked ✅ are free." (review of #3033).
+    if not labelled or emoji is None or emoji.strip("\ufe0f") in marks:
         return _without_emoji(line, marks)
     rest = _without_emoji(body, marks)
     return f"{lead}{emoji} {rest}" if rest else line

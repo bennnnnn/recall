@@ -179,7 +179,8 @@ function leadingEmoji(line: string, marks?: ReadonlySet<string>): string {
   const body = match[2] ?? "";
   const labelled = lead.trim() !== "" || BOLD_START.test(body);
   const emoji = firstEmoji(body);
-  if (!labelled || emoji === null) return withoutEmoji(line, marks);
+  // A mark the line names stays where it is named, never led with again.
+  if (!labelled || emoji === null || marks?.has(markOf(emoji))) return withoutEmoji(line, marks);
   const rest = withoutEmoji(body, marks);
   return rest ? `${lead}${emoji} ${rest}` : line;
 }
@@ -254,6 +255,11 @@ export function clearPlacedDraft(): void {
   placedDraft = null;
 }
 
+/** The same marks: a cell's run that grew (⭐ to ⭐⭐) is another mark of the same count. */
+function sameMarks(a: ReadonlySet<string>, b: ReadonlySet<string> | null): boolean {
+  return a.size === (b?.size ?? 0) && [...a].every((mark) => b?.has(mark) === true);
+}
+
 /** Whether `text` has a table row holding an emoji not in `marks` (fences not read). */
 function hasNewMark(text: string, marks: ReadonlySet<string> | null): boolean {
   for (const line of text.split("\n")) {
@@ -273,7 +279,7 @@ function placeGrowingDraft(content: string, use: string): string {
   // table row with an emoji is read for it, so a draft with none never rescans.
   if (hasNewMark(content.slice(done.raw.length), done.marks)) {
     const marks = marksOf(content);
-    if (marks.size !== (done.marks?.size ?? 0)) done = { use, raw: "", placed: "", open: null, marks };
+    if (!sameMarks(marks, done.marks)) done = { use, raw: "", placed: "", open: null, marks };
   }
   const { marks } = done;
   const placeFrom = (from: number, state: { open: OpenFence | null }, upTo: number) => {

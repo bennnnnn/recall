@@ -55,6 +55,8 @@ describe("placeLiveEmoji", () => {
       [`${fenced}~~~\n\`\`\`\n🚀 inside\n~~~\nafter 🚀 Done`, "off", "hi"] as const,
       // A table's mark arriving after the sentence naming it: the sentence is placed again.
       ["Days marked ✅ are free 🎉 today.\n\n| Mon | ✅ |\n|---|---|\n| Tue | ❌ |\n", "off", "hi"] as const,
+      // A cell's run that grows across flushes (⭐ to ⭐⭐) is a new mark of the same count.
+      ["| Ease | ⭐⭐ |\n|---|---|\n\nRated ⭐ for ease.\n", "off", "hi"] as const,
     ];
     for (const [text, level, prior] of drafts) {
       for (const step of [1, 3, 17]) {
