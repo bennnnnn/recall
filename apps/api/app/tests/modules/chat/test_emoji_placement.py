@@ -370,3 +370,21 @@ def test_a_lesson_outside_school_keeps_its_own_emoji() -> None:
     state = _state(reply, "some", said="teach me python lists")
     state.ctx.live_read = _read("everyday")
     assert place_reply_emoji(state) == reply
+
+
+def test_a_tables_marks_stay_where_the_reply_names_them() -> None:
+    """ "Counting the ✅: the last column has 6" read "Counting the:" once homework lost its
+    emoji, while the table above kept its ✅ (QA chat, 2026-12-12)."""
+    reply = (
+        "| | 1 | 6 |\n|---|---|---|\n| **1** | – | ✅ |\n| **6** | ✅ | ✅ |\n\n"
+        "Counting the ✅: the last column has 6. Nice work 🎉 keep going."
+    )
+    placed = place_emoji(reply, "some", user_wrote_emoji=False, homework=True)
+    assert "Counting the ✅: the last column has 6." in placed
+    assert "🎉" not in placed
+
+
+def test_an_emoji_in_a_code_block_is_no_mark() -> None:
+    reply = "```python\nprint('✅')\n```\n\nIt prints a tick ✅ when it passes."
+    placed = place_emoji(reply, "some", user_wrote_emoji=False, homework=True)
+    assert "print('✅')" in placed and "tick ✅" not in placed
