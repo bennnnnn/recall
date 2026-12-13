@@ -202,8 +202,13 @@ def ask_replaced(prior: str, phrase: str) -> str:
     """The prior problem asking "Find the <phrase>." in place of its own ask sentence."""
     parts = SENTENCE_BREAK.split(prior.strip())
     replacement = f"Find the {phrase}."
-    if parts and _ASK_SENTENCE.search(parts[-1]):
-        parts[-1] = replacement
+    ask = _ASK_SENTENCE.search(parts[-1]) if parts else None
+    if ask is not None:
+        # A setup written in the ask's own sentence stays: "ball dropped from 20m how long to
+        # hit the ground" asks the speed as "ball dropped from 20m. Find the speed." (QA chat,
+        # 2026-12-12: the setup went, and "and how fast" was answered unchecked).
+        setup = parts[-1][: ask.start()].strip(" ,;:-")
+        parts[-1] = f"{setup}. {replacement}" if setup else replacement
         return " ".join(parts)
     return prior.rstrip(".?! ") + ". " + replacement
 

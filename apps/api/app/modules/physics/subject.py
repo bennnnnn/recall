@@ -159,7 +159,7 @@ class PhysicsFollowups:
     ) -> str | None:
         # "Draw it": the problem it shows is read for its quantities here, in the pool, as a
         # changed one is, so the setup contract finds the reading kept (Gemini, PR #2490).
-        return _read_quantities(shown_physics_problem(line, referent, asked=asked))
+        return _read_quantities(shown_physics_problem(line, referent, asked=asked, recent=recent))
 
 
 @dataclass(frozen=True)

@@ -29,7 +29,6 @@ from app.services.law_binding.units import unit_dimension
 from app.services.stem.problem_followup import (
     EXPLAIN_RE,
     GivenRewriter,
-    adjacent_problem,
     ask_replaced,
     asked_unit,
     changes_relatively,
@@ -37,6 +36,7 @@ from app.services.stem.problem_followup import (
     followup_line,
     given_name,
     in_unit,
+    message_role_content,
     new_value,
     remove_given,
     replace_given,
@@ -56,7 +56,11 @@ PHYSICS_FOLLOWUP_HINT = (
     "verified numbers; do not recompute them."
 )
 
-_ABOUT = re.compile(r"^(?:and )?what about (?:the |its )?(?P<ask>[a-z][a-z ]{0,40}?)\??$")
+_ABOUT = re.compile(
+    r"^(?:and )?what about (?:the |its )?(?P<ask>[a-z][a-z ]{0,40}?)\??$"
+    # "and the speed", "so its height": another quantity of the same setup.
+    r"|^(?:and|so) (?:the|its) (?P<short>[a-z][a-z ]{0,40}?)\??$"
+)
 _CHANGED = re.compile(
     r"^(?:but )?(?:what )?if "
     r"(?:it (?:was|were|is) |"
@@ -65,13 +69,15 @@ _CHANGED = re.compile(
     r"(?P<unit>[a-zμµ°/^0-9][a-zμµ°/^0-9. ]{0,16})?\??$"
 )
 # "how far does it go?" asks another quantity of the same setup.
+# The verb is optional: "and how fast", "how fast does it hit", "how fast is it going when it
+# lands" ask it too (QA chat, 2026-12-12: "and how fast" after a drop was answered unchecked).
 _HOW = re.compile(
-    r"^(?:(?:and|so|ok(?:ay)?|now|then)[ ,]+)?how (?P<word>far|long|high|fast) "
-    r"(?:does|did|will|would|is|was|can) (?:it|she|he|they|the [a-z]+) "
-    r"(?:go|travel|get|take|fall|rise|climb|move|moving|going|travelling|traveling"
+    r"^(?:(?:and|so|ok(?:ay)?|now|then)[ ,]+)?how (?P<word>far|long|high|fast)"
+    r"(?: (?:does|did|will|would|is|was|can) (?:it|she|he|they|the [a-z]+) "
+    r"(?:go|travel|get|take|fall|rise|climb|move|moving|going|travelling|traveling|hit|land"
     r"|stay in the air|be in the air)"
     r"(?: (?:for|in total|altogether|(?:in|during|over) (?:that|this|the same) time"
-    r"|before (?:it )?(?:stops|lands|hits the ground)))?$"
+    r"|before (?:it )?(?:stops|lands|hits the ground)|when it (?:lands|hits the ground)))?)?$"
 )
 _HOW_QUANTITY = {"far": "distance", "long": "time", "high": "maximum height", "fast": "speed"}
 
@@ -97,11 +103,42 @@ def physics_followup_whole(query: str | None) -> bool:
     )
 
 
+# How many follow-ups back a chain is replayed: "and how fast", "what if it was 40m", "and how
+# long", "what if it was 60m", … (review of #3040).
+_CHAIN = 6
+
+
+def _chain(recent: Sequence[Any], depth: int = 0) -> tuple[str, str] | None:
+    """The problem the chat's last exchange left, and the problem its chain of follow-ups
+    started from, resolved oldest first: each user line is replayed as a follow-up of the
+    problem before it when it is one, else taken as a problem of its own (QA chat,
+    2026-12-12: "what if it was 40m" after "and how fast" found no problem, and "draw it"
+    drew the 20 m drop; review of #3040: a follow-up worded as a problem ("what if it was
+    dropped from 40 m") is replayed, never taken as a new start). None with no problem."""
+    if len(recent) < 2:
+        return None
+    role, line = message_role_content(recent[-2])
+    answer_role, answer = message_role_content(recent[-1])
+    if role != "user" or answer_role != "assistant" or not line or not answer:
+        return None
+    earlier = _chain(recent[:-2], depth + 1) if depth < _CHAIN else None
+    if earlier is not None:
+        replayed = _followed(line, earlier[0])
+        if replayed is not None:
+            return replayed, earlier[1]
+    return (line, line) if needs_physics(line) else None
+
+
 def physics_followup_problem(query: str | None, recent: Sequence[Any]) -> str | None:
     """The problem to verify again, or None when this line is not that follow-up."""
+    chain = _chain(recent)
+    return None if chain is None else _followed(query, chain[0])
+
+
+def _followed(query: str | None, prior: str) -> str | None:
+    """``prior`` as the line ``query`` continues it, or None when the line is no follow-up."""
     written = followup_line(query)
-    prior = adjacent_problem(recent, needs_physics)
-    if written is None or prior is None:
+    if written is None:
         return None
     line = written.lower()
     if extract_physics_intent(line) is not None:
@@ -119,7 +156,7 @@ def physics_followup_problem(query: str | None, recent: Sequence[Any]) -> str | 
         return _kept_or_declined(prior, rewritten) if _held_fixed(prior) else rewritten
     about = _ABOUT.fullmatch(line)
     if about is not None:
-        return _another_quantity(prior, about.group("ask"))
+        return _another_quantity(prior, about.group("ask") or about.group("short"))
     changed = _CHANGED.fullmatch(line)
     if changed is not None:
         rewritten = _GIVENS.changed(
@@ -145,13 +182,28 @@ def physics_followup_problem(query: str | None, recent: Sequence[Any]) -> str | 
     return None if _held_fixed(prior) else _restated(prior, written)
 
 
-def shown_physics_problem(line: str, referent: str | None, *, asked: bool = False) -> str | None:
+def shown_physics_problem(
+    line: str,
+    referent: str | None,
+    *,
+    asked: bool = False,
+    recent: Sequence[Any] = (),
+) -> str | None:
     """ "Draw it" after a physics problem: the problem a model read as "it"
     (``chat.decision.referent_read``), solved again for its scene; None when it is no physics.
-    ``asked``: the turn's read says the line asks to see it, whatever its words."""
-    if not referent or not (asked or asks_to_see(line)) or not needs_physics(referent):
+    ``asked``: the turn's read says the line asks to see it, whatever its words. A referent
+    that is a follow-up ("what if it was 40m") is the problem it was replayed as, from the
+    chat before it: "draw it" drew the 20 m drop it changed (QA chat, 2026-12-12)."""
+    if not referent or not (asked or asks_to_see(line)):
         return None
-    return referent
+    chain = _chain(recent)
+    if needs_physics(referent):
+        # The problem the chat's latest follow-ups changed, when they start from it: "draw it"
+        # after "and how fast", "what if it was 40m" shows the 40 m drop.
+        return chain[0] if chain is not None and chain[1] == referent else referent
+    said = [index for index, message in enumerate(recent)
+            if message_role_content(message) == ("user", referent)]  # fmt: skip
+    return physics_followup_problem(referent, recent[: said[-1]]) if said else None
 
 
 # A result that is a property of the object or its medium, not of what is done to it:
