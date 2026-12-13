@@ -79,8 +79,7 @@ _SET_ASIDE_WORD = re.compile(
     r"\b(?:neglected|negligible|ignored|disregarded|zero|absent|omitted|excluded)\b"
 )
 _ACTS_WORD = re.compile(
-    # "air resistance acts on it" says it acts (review of #3028).
-    r"\b(?:acts|acting|significant|important|present|included|considered|large|considerable|appreciable"
+    r"\b(?:significant|important|present|included|considered|large|considerable|appreciable"
     r"|taken\s+into\s+account|accounted\s+for)\b"
 )
 _NEGATION = re.compile(r"\b(?:not|never|cannot)\b|n['\u2019]t\b")

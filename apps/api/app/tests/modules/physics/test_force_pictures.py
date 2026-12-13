@@ -518,11 +518,20 @@ def test_a_noun_like_project_launches_nothing(text: str) -> None:
     assert picture is not None and "N" in _labels(text)
 
 
-def test_no_names_only_the_next_thing() -> None:
-    from app.modules.physics.law_refusals import air_resistance_set_aside
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A ball is dropped from 20 m. Assume no air resistance acts on it.",
+        "Ignore the air resistance acting on the ball.",
+        "the air resistance acting on the ball is negligible",
+    ],
+)
+def test_common_set_asides_with_acts_stay_set_aside(text: str) -> None:
+    """ "acts" is no word that says it acts: the shared reader the solver uses keeps these set
+    aside, as on main (review of #3028)."""
+    from app.modules.physics.law_refusals import air_resistance_acts
 
-    text = "a ball is dropped. there is no wind and air resistance acts on it."
-    assert not air_resistance_set_aside(text)
+    assert not air_resistance_acts(text.lower())
 
 
 def test_a_passive_throw_takes_the_body_nearest_before_it() -> None:
@@ -540,3 +549,9 @@ def test_no_or_without_over_a_one_word_list_sets_air_resistance_aside() -> None:
         "a ball is dropped. assume there is no friction or air resistance."
     )
     assert air_resistance_set_aside("a ball is dropped without friction and air resistance.")
+
+
+def test_a_body_with_its_mass_is_the_one_thrown() -> None:
+    text = "A ball of mass 0.5 kg is thrown at 30 degrees. Draw the forces on the ball at the top."
+    picture = force_picture(text)
+    assert picture is not None and "in the air" in picture.shows
