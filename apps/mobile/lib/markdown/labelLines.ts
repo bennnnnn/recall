@@ -32,6 +32,7 @@ const DASHED = new RegExp(
 // A lesson's numbered step ("**1. Add 3 to both sides** — addition property of equality"):
 // the lesson renderer draws its reason under it from the dash (components/markdown/rules/lesson.tsx).
 const STEP = /^\d+\.\s/;
+const NUMERIC = /^[\d.,:/\s$€£%+-]+(?:[AaPp]\.?[Mm]\.?)?$/;
 // What would open a block at a line's start ("+ − × ÷", "> means larger", "1. Add", "# 1",
 // "---"): escaped, so the description stays text under its label (review of #3036).
 // A "*" or "-" only as a bullet, so "*Hola* means hello" stays italic (review of #3036).
@@ -45,8 +46,10 @@ function layoutLine(line: string): string {
   // "**Theocracy:** — text": the colon goes with the dash.
   const label = rawLabel.trim().replace(/:$/, "");
   const text = rawText.trim();
-  // Two bolds joined by the dash are a range ("**9:00 AM** – **10:30 AM**"), kept whole.
-  if (!label || STEP.test(label) || text.startsWith("**")) return line;
+  // Two bolds joined by the dash are a range ("**9:00 AM** – **10:30 AM**"), and a label that
+  // is only a number, a time or a year is one end of a range or a sum ("**1939** – 1945",
+  // "**5** - 3 = 2", review of #3036): kept whole.
+  if (!label || STEP.test(label) || text.startsWith("**") || NUMERIC.test(label)) return line;
   if (!text) return `${lead}**${label}**`;
   // A hard break: the description starts the next line, held in the list item by the
   // marker's width of indent (its emoji is no part of the marker).

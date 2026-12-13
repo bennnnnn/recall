@@ -57,6 +57,9 @@ describe("layoutLabelLines", () => {
       "- **3**–**5** years",
       "- **9:00 AM** – **10:30 AM**: Breakfast",
       "- **Monday** - **Friday**: open",
+      "- **9:00 AM** – 10:30 AM: Breakfast",
+      "- **1939** – 1945: World War II",
+      "- **5** - 3 = 2",
       // A word in another script before the bold is no emoji (review of #3036).
       "- Это **кошка** — домашнее животное",
     ];
