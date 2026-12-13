@@ -248,6 +248,27 @@
     "expected": "🇨🇭 **Switzerland** — scenery"
   },
   {
+    "name": "a table's mark kept where a sentence names it, None",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "| | 1 | 6 |\n|---|---|---|\n| **1** | – | ✅ |\n| **6** | ✅ | ✅ |\n\nCounting the ✅: the last column has 6. Nice work 🎉 keep going.",
+    "expected": "| | 1 | 6 |\n|---|---|---|\n| **1** | – | ✅ |\n| **6** | ✅ | ✅ |\n\nCounting the ✅: the last column has 6. Nice work keep going."
+  },
+  {
+    "name": "a table's mark kept where a sentence names it, A few",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "text": "| Mon | ✅ |\n|---|---|\n\nDays marked ✅ are free.",
+    "expected": "| Mon | ✅ |\n|---|---|\n\nDays marked ✅ are free."
+  },
+  {
+    "name": "a table's mark leading a heading is a decoration",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "| | 1 | 6 |\n|---|---|---|\n| **1** | – | ✅ |\n| **6** | ✅ | ✅ |\n\n✅ **Answer**\n\n11 of 36.",
+    "expected": "| | 1 | 6 |\n|---|---|---|\n| **1** | – | ✅ |\n| **6** | ✅ | ✅ |\n\n**Answer**\n\n11 of 36."
+  },
+  {
     "name": "a geometric shape drawn as an emoji goes whole",
     "level": "off",
     "user_wrote_emoji": false,
@@ -260,5 +281,54 @@
     "user_wrote_emoji": false,
     "text": "In △ABC the side ■ AB is 5 → BC is 4 ⌚",
     "expected": "In △ABC the side ■ AB is 5 → BC is 4"
+  },
+  {
+    "name": "a mark a labelled line names is not led with again",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "text": "| Mon | ✅ |\n|---|---|\n\n- Days marked ✅ are free.",
+    "expected": "| Mon | ✅ |\n|---|---|\n\n- Days marked ✅ are free."
+  },
+  {
+    "name": "a table's mark leading a label keeps its lead at A few",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "text": "| Sync | ✅ |\n|---|---|\n\n- ✅ **Sync** works offline",
+    "expected": "| Sync | ✅ |\n|---|---|\n\n- ✅ **Sync** works offline"
+  },
+  {
+    "name": "a numbered item's leading mark is a decoration in homework",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "| A | ✅ |\n|---|---|\n\n1. ✅ Roll a six on die A\n+ ✅ Then on die B",
+    "expected": "| A | ✅ |\n|---|---|\n\n1. Roll a six on die A\n+ Then on die B"
+  },
+  {
+    "name": "a table's mark ending its line is a decoration",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\n**Answer** ✅\n\n**Answer:** 11/36 ✅",
+    "expected": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\n**Answer**\n\n**Answer:** 11/36"
+  },
+  {
+    "name": "a table's mark opening a legend line stays",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\n✅ = at least one six\n✅ means the pair has a six.",
+    "expected": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\n✅ = at least one six\n✅ means the pair has a six."
+  },
+  {
+    "name": "a mark leading its line is placed once at A few",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "text": "| Mon | ✅ |\n|---|---|\n\n- ✅ Days are free\n## ✅ What you get",
+    "expected": "| Mon | ✅ |\n|---|---|\n\n- ✅ Days are free\n## ✅ What you get"
+  },
+  {
+    "name": "a table's mark used as a sentence's decoration goes",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\nCorrect ✅ Well done.\n\n**Answer:** ✅ 11/36",
+    "expected": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\nCorrect. Well done.\n\n**Answer:** 11/36"
   }
 ]
