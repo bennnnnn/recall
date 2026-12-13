@@ -196,6 +196,8 @@ def extract_math_intent(text: str) -> MathIntent | None:
         return intent
     if intent is None or (intent.kind == "graph" and not intent.expr):
         intent = _heard_math_intent(text) or intent
+    if intent is None:
+        intent = _lone_equation_intent(text)
     if intent is None or _numeric_statement(text, intent):
         return None
     if functions_dropped(text, intent):
@@ -228,6 +230,52 @@ def _letter_i_reading(text: str, intent: MathIntent) -> MathIntent | None:
     )
     reread._request_text = intent._request_text
     return reread
+
+
+# An equation written as one run: "2x+3=12", "2x + 3 = 12" (single spaces about its signs).
+_EQUATION_RUN = re.compile(r"[\w^.()]+(?: ?[-+*/^=] ?[\w^.()]+)+")
+_SIGN = re.compile(r"[-+*/^]")
+_LETTER = re.compile(r"[A-Za-z]")
+_WORDS_AROUND = 10
+_LONE_LETTER = re.compile(r"(?<![A-Za-z])[A-Za-z](?![A-Za-z])")
+_ASKED_OPERATION = re.compile(
+    r"\b(?:solve|find|calculate|compute|evaluate|simplify|factor|expand|graph|plot|prove|"
+    r"show|check|verify|resolve|resuelve|résous|resolva|реши|çöz|हल)\w*",
+    re.IGNORECASE,
+)
+
+
+def _lone_equation_intent(text: str) -> MathIntent | None:
+    """The one equation a message holds among a few words with no number of their own ("what
+    about if it was 2x+3=12", "now try 3x-2=10", "x/4+1=3 instead"), read as that equation
+    alone: a follow-up's new equation was read as no maths, and its answer came unchecked in
+    another layout (QA chat, 2026-12-12). Its words say nothing of its own operation ("what
+    is 2x+3 when x=4" has a number around it, and is left to the readers)."""
+    runs = [run for run in _EQUATION_RUN.finditer(text) if run.group().count("=") == 1]
+    if len(runs) != 1:
+        return None
+    equation = runs[0].group()
+    # An unknown and an operation of its own: "x=4" is an answer, not a problem. One unknown
+    # and a number: "v=d/t" or "m=(y2-y1)/(x2-x1)" is a formula quoted, nothing to solve.
+    if not _LETTER.search(equation) or not _SIGN.search(equation.replace("=", " ")):
+        return None
+    letters = {letter.lower() for letter in re.findall(r"[A-Za-z]", equation)}
+    if len(letters) != 1 or not re.search(r"\d", equation):
+        return None
+    around = f"{text[: runs[0].start()]} {text[runs[0].end() :]}"
+    if re.search(r"\d", around) or len(around.split()) > _WORDS_AROUND:
+        return None
+    # Words that ask an operation were the readers' to read, and one that returned nothing
+    # did so on purpose ("Solve x^2 = 9 positive", "Solve in N: x^2 = 4"); words naming the
+    # unknown restrict it ("for whole x", "with x natural"). Either is no follow-up's
+    # filler, so the equation is not read alone.
+    if _ASKED_OPERATION.search(around):
+        return None
+    unknowns = {letter.lower() for letter in _LONE_LETTER.findall(equation)}
+    if any(word.lower() in unknowns for word in _LONE_LETTER.findall(around)):
+        return None
+    intent = _extract_math_intent_any(equation)
+    return None if intent is None or is_declined(intent) or intent.kind != "equation" else intent
 
 
 def _heard_math_intent(text: str) -> MathIntent | None:
