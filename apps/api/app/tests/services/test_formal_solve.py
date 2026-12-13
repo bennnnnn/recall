@@ -562,6 +562,12 @@ def test_picometres_and_a_scale_are_no_time_of_day() -> None:
         ("às 15 horas", True),
         ("ከጠዋቱ 3 ሰዓት", True),
         ("pendant 3 heures", False),
+        ("leaves at 3 going 60 km/h", True),
+        ("at 3 in the afternoon", True),
+        ("vers 15 h", True),
+        ("at 3 s it reaches", False),
+        ("at 3 m/s", False),
+        ("at 4.5 h", False),
         ("3 ሰዓት", False),
         ("0.50 s", False),
         ("1.20 s", False),
@@ -586,3 +592,5 @@ def test_a_time_of_day_quoted_without_its_words() -> None:
     assert _a_time_of_day("15 h", question)
     assert not _a_time_of_day("3 h", question)
     assert not _a_time_of_day("3 h", "il roule pendant 3 h, puis arrive à 18 h")
+    # A long part of the day before the hour (review of #3032).
+    assert _a_time_of_day("3 ሰዓት", "አንድ ባቡር ከሰዓት በኋላ 3 ሰዓት ላይ ይነሳል")

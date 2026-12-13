@@ -82,7 +82,14 @@ _CLOCK_TIME = re.compile(
     r"|(?:ከጠዋቱ|ከቀኑ|ከሰዓት\s+በኋላ|ከምሽቱ|ከሌሊቱ)\s*\d{1,2}"
     r"|\b\d{1,2}\s*(?:de\s+la\s+(?:mañana|tarde|noche)|da\s+(?:manhã|tarde|noite)"
     r"|du\s+(?:matin|soir)|बजे|час(?:\u0430|ов)?\s+(?:утра|дня|вечера))"
-    r"|\bsaat\s+\d{1,2}\b|\bв\s+\d{1,2}\s*час",
+    r"|\bsaat\s+\d{1,2}\b|\bв\s+\d{1,2}\s*час"
+    # A bare hour after "at", with no unit after it ("leaves at 3 going 60 km/h"; "at 3 s" is
+    # a time taken), one of the day's parts ("3 in the afternoon"), and French "vers 15 h"
+    # (review of #3032).
+    r"|\bat\s+\d{1,2}\b(?!\s*(?:[.,:]\d|s\b|secs?\b|seconds?\b|mins?\b|minutes?\b|h\b|hrs?\b"
+    r"|hours?\b|days?\b|m\b|cm\b|mm\b|km\b|kg\b|g\b|mph\b|m/s|km/h|°|%))"
+    r"|\b\d{1,2}\s+(?:in\s+the\s+(?:morning|afternoon|evening)|at\s+night)\b"
+    r"|\b(?:vers|dès)\s+\d{1,2}\s*h\b",
     re.IGNORECASE,
 )
 
@@ -94,14 +101,10 @@ def _a_time_of_day(quote: str, question: str) -> bool:
     at = folded.find(said)
     if at < 0:
         return _CLOCK_TIME.search(quote) is not None
-    start = max(0, at - 8)
-    window = folded[start : at + len(said) + 20]
-    quoted = (at - start, at - start + len(said))
-    # The time read must hold the quote: "pendant 3 h, arrive à 18 h" is no time for "3 h".
-    return any(
-        found.start() < quoted[1] and found.end() > quoted[0]
-        for found in _CLOCK_TIME.finditer(window)
-    )
+    # Read over the whole question, so a long part of the day ("ከሰዓት በኋላ 3") is seen; the
+    # time read must hold the quote: "pendant 3 h, arrive à 18 h" is no time for "3 h".
+    end = at + len(said)
+    return any(found.start() < end and found.end() > at for found in _CLOCK_TIME.finditer(folded))
 
 
 @dataclass
