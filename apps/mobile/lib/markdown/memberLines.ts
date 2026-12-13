@@ -79,11 +79,15 @@ function description(lines: string[], index: number, owner: Item | null): number
   const texts: string[] = [];
   for (const line of lines.slice(index)) {
     const text = plainLine(line, owner);
-    if (text == null) break;
+    // A line goes on with the description only when it continues its sentence (lower case).
+    if (text == null || (texts.length > 0 && !/^\p{Ll}/u.test(text))) break;
     texts.push(text);
     if (SENTENCE_END.test(text)) break;
   }
   if (texts.length === 0) return 0;
+  // Another unmarked point right after it: the lines are a list with no marks, members all.
+  const after = index + texts.length;
+  if (after < lines.length && plainLine(lines[after]!, owner) != null) return 0;
   const ended = SENTENCE_END.test(texts[texts.length - 1]!);
   // Words as Python's split() counts them: a trailing space adds none.
   if (texts.length === 1) return ended || texts[0]!.trim().split(/\s+/).length >= 4 ? 1 : 0;

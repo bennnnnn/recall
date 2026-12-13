@@ -95,12 +95,19 @@ def _description(lines: list[str], index: int, owner: re.Match[str] | None) -> i
     texts: list[str] = []
     for line in lines[index:]:
         text = _plain_line(line, owner)
-        if text is None:
+        # A line goes on with the description only when it continues its sentence (lower
+        # case): "Skip the all-nighter." after "Aim for eight hours tonight" is a point of its
+        # own (review of #3038).
+        if text is None or (texts and not text[:1].islower()):
             break
         texts.append(text)
         if _SENTENCE_END.search(text):
             break
     if not texts:
+        return 0
+    # Another unmarked point right after it: the lines are a list with no marks, members all.
+    after = index + len(texts)
+    if after < len(lines) and _plain_line(lines[after], owner) is not None:
         return 0
     ended = _SENTENCE_END.search(texts[-1]) is not None
     if len(texts) == 1:

@@ -1610,6 +1610,12 @@
       "area": "lists",
       "input": "1. **Sleep**\n   Sleep well tonight ",
       "expected": "1. **Sleep**\n    - Sleep well tonight "
+    },
+    {
+      "id": "a-titles-two-points-stay-two",
+      "area": "lists",
+      "input": "1. **Sleep well**\n   Aim for eight hours tonight\n   Skip the all-nighter.",
+      "expected": "1. **Sleep well**\n    - Aim for eight hours tonight\n    - Skip the all-nighter."
     }
   ]
 }
