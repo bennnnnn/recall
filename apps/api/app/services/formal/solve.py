@@ -77,7 +77,9 @@ _CLOCK_TIME = re.compile(
     r"\b\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s?m\b\.?|o['\u2019]?clock\b)|\b\d{1,2}:\d{2}\b"
     # In the app's other languages: "à 15 h", "a las 3", "às 15h", "3 de la tarde", "saat 15'te",
     # "в 15 часов", "3 बजे" (review of #3032).
-    r"|\b(?:à|às)\s+\d{1,2}\s*h(?:\d{2})?\b|\ba\s+las?\s+\d{1,2}\b"
+    r"|\b(?:à|às)\s+\d{1,2}\s*(?:h(?:\d{2})?|heures?|horas?)\b|\ba\s+las?\s+\d{1,2}\b"
+    # Amharic: the part of the day before the hour ("ከጠዋቱ 3 ሰዓት", 3 in the morning).
+    r"|(?:ከጠዋቱ|ከቀኑ|ከሰዓት\s+በኋላ|ከምሽቱ|ከሌሊቱ)\s*\d{1,2}"
     r"|\b\d{1,2}\s*(?:de\s+la\s+(?:mañana|tarde|noche)|da\s+(?:manhã|tarde|noite)"
     r"|du\s+(?:matin|soir)|बजे|час(?:\u0430|ов)?\s+(?:утра|дня|вечера))"
     r"|\bsaat\s+\d{1,2}\b|\bв\s+\d{1,2}\s*час",
