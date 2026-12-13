@@ -26,7 +26,12 @@ from __future__ import annotations
 
 import re
 
-_SECTION = re.compile(r"^(?P<name>Facts|Topics|Open):[ \t]*(?P<rest>.*)$", re.IGNORECASE)
+# A heading as the model may decorate it: "Facts:", "**Facts:**", "**Facts**:", "## Topics".
+# A summary written with bold headings (2026-12-13) was read as one Facts section: its topic
+# lines were no longer carried from fold to fold, and its Topics and Open came out empty.
+_SECTION = re.compile(
+    r"^[#>*_ \t-]*(?P<name>Facts|Topics|Open)[*_ \t]*:[*_]*[ \t]*(?P<rest>.*)$", re.IGNORECASE
+)
 _SECTIONS = ("Facts", "Topics", "Open")
 # An old topic line shortened to make room keeps this much, then only its subject.
 _SHORT_TOPIC = 90

@@ -55,6 +55,7 @@ from app.modules.images.lookup_intent import (
 from app.modules.images.reply_picture import ReplyPicture
 from app.modules.images.schemas import PHOTO_LOOKUP_MODEL as _IMAGE_SEARCH_MODEL
 from app.modules.images.search import ImageSearchError
+from app.modules.images.shape import asked_shape
 from app.services.solving import VerifiedSolveBlock
 from app.services.subjects.dispatch import asks_a_subject_to_show, subject_shows_it
 
@@ -199,6 +200,8 @@ async def try_image_gen_for_turn(
             user=user,
             chat_id=chat_id,
             prompt=request.prompt,
+            # The shape the line asks for ("make it tall", "as my lock screen").
+            aspect_ratio=asked_shape(content),
             user_message_content=(content.strip() if create_user_message else None),
             create_user_message=create_user_message,
             reference_attachment_ids=reference_ids,

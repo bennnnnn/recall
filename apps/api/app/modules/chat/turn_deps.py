@@ -245,6 +245,7 @@ class ImageGeneration(Protocol):
         user: User,
         chat_id: UUID,
         prompt: str,
+        aspect_ratio: str | None = ...,
         user_message_content: str | None = ...,
         create_user_message: bool = ...,
         reference_attachment_ids: list[UUID] | None = ...,

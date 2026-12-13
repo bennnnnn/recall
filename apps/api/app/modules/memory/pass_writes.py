@@ -26,7 +26,13 @@ from app.modules.memory.fact_quality import (
 )
 from app.modules.memory.facts import should_skip_sensitive_persist
 from app.modules.memory.forget_match import names_nothing, phrase_names_fact
-from app.modules.memory.grounding import SourceLine, grounded_source, joins_quotes, quoted_line
+from app.modules.memory.grounding import (
+    Grounding,
+    SourceLine,
+    ground_fact,
+    joins_quotes,
+    quoted_line,
+)
 from app.modules.memory.name_claim import is_unclaimed_user_name
 from app.modules.memory.ops import EXPLICIT_IMPORTANCE, MODEL_IMPORTANCE_MAX, normalize_memory_text
 from app.modules.memory.schemas import MemoryFactOp, MemoryFactUpdateResult
@@ -293,9 +299,10 @@ def writes_from_ops(
             continue
         # The model's slot, only when the fact answers it: a slot replaces older facts.
         slot = answered_slot(op.slot, text) if writes_text else None
-        source = _grounding(op, text, slot, sources, english) if writes_text else None
+        grounding = _grounding(op, text, slot, sources, english) if writes_text else None
+        source = grounding.line if grounding is not None else None
         if writes_text and sources is not None and source is None:
-            logger.info("Skipping memory fact not stated by the user op=%s", op.op)
+            _log_ungrounded(op, grounding)
             skipped += 1
             continue
         if (
@@ -365,14 +372,21 @@ def _short_reply(source: SourceLine | None) -> bool:
     return source is not None and len(source.text.split()) <= _SHORT_REPLY_WORDS
 
 
+def _log_ungrounded(op: MemoryFactOp, grounding: Grounding | None) -> None:
+    """Why a fact was dropped: the check's own reason, a fixed phrase, never the user's words."""
+    reason = grounding.reason if grounding is not None else "no lines"
+    logger.info("Skipping memory fact not stated by the user op=%s reason=%s", op.op, reason)
+
+
 def _grounding(
     op: MemoryFactOp,
     text: str,
     slot: str | None,
     sources: Sequence[SourceLine] | None,
     english: bool,
-) -> SourceLine | None:
-    """The line that states the op's fact about the user; None when it has none.
+) -> Grounding | None:
+    """The line that states the op's fact about the user, or why none does; None with no
+    lines read.
 
     "Remember …" stands in for own_life only on the line the fact is quoted from: one
     role-play opener that says "remember" must not keep every story fact of the pass.
@@ -380,7 +394,7 @@ def _grounding(
     if sources is None:
         return None
     line = quoted_line(op.quote, sources)
-    return grounded_source(
+    return ground_fact(
         quote=op.quote,
         fact=text,
         stated_as=op.stated_as,

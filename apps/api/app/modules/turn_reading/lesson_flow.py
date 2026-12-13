@@ -26,8 +26,16 @@ _LESSON_WORDS = r"lesson|lecci[oó]n|le[cç]on|li[cç][aã]o|aula|урок|ders|
 # chat's next "ok next" as no lesson's (the owner's chat, 2026-11-14). Spaces and tabs only,
 # never a line break: from every line's start a ``\s*`` ran on over the blank lines after it,
 # 6.2 s on a reply of 32,000 of them (review, 2026-11-14), and every reply is read at finalize.
+# A subject's name may stand before the word: "## SQL Lesson 3: LIKE and IN" was read as no
+# lesson (the owner's long chat, 2026-12-13), so its next turn lost the lesson. Up to two
+# short words, each bounded, so the run never backtracks far.
+_SUBJECT_BEFORE = r"(?:[^\W\d_][\w+#.]{0,15}[ \t]+){0,2}"
 _TITLE_OPENING = (
-    r"^[ \t]*(?:#{1,4}[ \t]+|\*\*)[ \t]*(?:[^\w\s#]{1,4}[ \t]*)?(?:" + _LESSON_WORDS + r")[ \t]+"
+    r"^[ \t]*(?:#{1,4}[ \t]+|\*\*)[ \t]*(?:[^\w\s#]{1,4}[ \t]*)?"
+    + _SUBJECT_BEFORE
+    + r"(?:"
+    + _LESSON_WORDS
+    + r")[ \t]+"
 )
 _LESSON_TITLE = re.compile(
     _TITLE_OPENING + r"(\d{1,2})\s*[:.\-—–]",

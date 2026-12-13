@@ -189,6 +189,26 @@ def bare_year(text: str) -> bool:
     return _YEAR.fullmatch(text.strip()) is not None
 
 
+# A list of labelled amounts ("rent 1450, car 380, groceries 500, student loan 310"): a
+# budget, where a product named is one line among several, never a request about it. "Make
+# me a pie chart of my monthly essentials" got a student-loan card that took the $310 payment
+# for the loan (the owner's long chat, 2026-12-13). A request names its sums around one
+# product ("a $35,000 car, $5,000 down, 5% for 60 months"), never three labels in a row.
+_LABELLED_ITEM = re.compile(
+    # After a list's separator, a label of one to three words (never "at 6%", "for 5 years":
+    # a request's own words), then its amount, never a rate.
+    r"[,;:\n?!][ \t]*(?:and[ \t]+)?(?!(?:at|for|of|in|to|by|per|over|with)\b)"
+    r"[^\W\d_][^\W\d_]{0,20}(?:[ \t]+(?!(?:at|for|of|in|to|by|per|over|with)\b)[^\W\d_]{1,20}){0,2}"
+    r"[ \t]+(?:is[ \t]+|was[ \t]+|=[ \t]*)?[$€£]?[ \t]?\d+(?:[.,]\d+)*(?![\d.,]*[ \t]?%)",
+)
+_LIST_ITEMS = 3
+
+
+def labelled_list(text: str) -> bool:
+    """Whether ``text`` lists three or more labelled amounts, one after another."""
+    return len(_LABELLED_ITEM.findall(text)) >= _LIST_ITEMS
+
+
 @kept_per_turn
 def read_money_request(text: str) -> MoneyRequest | None:
     """The money request in ``text``, or None when it is not one.
@@ -202,6 +222,8 @@ def read_money_request(text: str) -> MoneyRequest | None:
         return None
     found = named_product(text)
     if found is None or _HOMEWORK_INTEREST.search(text) or measures_without_money(text):
+        return None
+    if labelled_list(text):
         return None
     if names_another_loan(found, text):
         return None

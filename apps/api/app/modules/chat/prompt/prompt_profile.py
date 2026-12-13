@@ -58,6 +58,13 @@ USE_THE_LOCATION = (
     "say it. Never say you can't see their location while it is given here. "
     f"{web_search.DIRECTIONS_LINK_RULE}"
 )
+# With Location off the rule still holds: "she lives in milwaukee. how long is that drive"
+# got an invented "1 hour 30 minutes to 2 hours" (2026-12-13), the rule being sent only
+# beside a location. The model reads the wording; the link needs no starting point.
+TRAVEL_WITHOUT_LOCATION = (
+    "Location is off: you do not know where the user is unless they say. "
+    f"{web_search.DIRECTIONS_LINK_RULE}"
+)
 
 
 def format_user_profile_block(
@@ -87,8 +94,7 @@ def format_user_profile_block(
         "email or location in a general 'who am I' answer. Do not say their name is missing "
         "from memory if it is listed here."
     )
-    if location:
-        lines.append(USE_THE_LOCATION)
+    lines.append(USE_THE_LOCATION if location else TRAVEL_WITHOUT_LOCATION)
     if user.name and user.name.strip():
         lines.append(_SIGN_DRAFTS_WITH.format(first=user.name.strip().split()[0]))
     else:

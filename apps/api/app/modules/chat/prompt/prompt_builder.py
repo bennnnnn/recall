@@ -40,7 +40,11 @@ from app.modules.chat.prompt.prompt_window import (
     history_messages,
     load_prompt_window,
 )
-from app.modules.chat.transport.stream_status import StreamStatusFn, status_phase_for_subject
+from app.modules.chat.transport.stream_status import (
+    StreamStatusFn,
+    announced_if_slow,
+    status_phase_for_subject,
+)
 from app.modules.chat.turn_prep.followups import read_prompt_inputs, role_content_dicts
 from app.modules.chat.turn_trace import untraced
 from app.modules.conversation import history_rag as chat_history_rag_service
@@ -131,20 +135,28 @@ async def fetch_subject(
             has_image_attachment=has_image_attachment,
             image_math_extract=image_math_extract,
         )
-    if on_status is not None and subject is not None and subject_adapter(subject).enabled(settings):
-        await on_status(status_phase_for_subject(subject))
-    subject_result = await build_subject_augmentation(
-        subject_user_content,
-        settings,
-        math_user_content=math_user_content,
-        has_image_attachment=has_image_attachment,
-        image_math_extract=image_math_extract,
-        prior_user_messages=prior_user_messages,
-        response_intent_text=user_content if math_followup_problem is not None else None,
-        detected_subject=subject,
-        redis=redis,
-        parts=() if math_followup_problem or physics_followup_problem else parts,
-        parts_answer_all=parts_answer_all,
+    # The subject's label only for a solve that takes a while: a word read of the line
+    # ("the 300mg limit") may name a subject the solve then finds nothing in, and a label
+    # flashed for it says "Working through the physics…" over a question about eggs.
+    labelled = (
+        on_status is not None and subject is not None and subject_adapter(subject).enabled(settings)
+    )
+    subject_result = await announced_if_slow(
+        build_subject_augmentation(
+            subject_user_content,
+            settings,
+            math_user_content=math_user_content,
+            has_image_attachment=has_image_attachment,
+            image_math_extract=image_math_extract,
+            prior_user_messages=prior_user_messages,
+            response_intent_text=user_content if math_followup_problem is not None else None,
+            detected_subject=subject,
+            redis=redis,
+            parts=() if math_followup_problem or physics_followup_problem else parts,
+            parts_answer_all=parts_answer_all,
+        ),
+        on_status if labelled else None,
+        status_phase_for_subject(subject) if subject is not None else "calculating",
     )
     return SubjectFetch(
         subject_block=subject_result.prompt_block,

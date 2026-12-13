@@ -48,6 +48,14 @@ _EMOJI_NEVER = (
     "setting, and without a word about it."
 )
 
+# A user's face is how they feel: copied back it reads as the reply's own, "My bad 😑", "🙄"
+# back at a joke, "🥺" over a refusal (a 43-turn chat, 2026-12-13); main sent such a face
+# back in most replies to one. A 😂 or 🎉 shared is laughing or celebrating along.
+EMOJI_NOT_THEIRS = (
+    "Never send back an eye-roll, an annoyed, blank or pleading face the user wrote (🙄 😑 "
+    "😒 🥺 🙃): from you it reads as mocking them. Laughing or celebrating with them is fine."
+)
+
 # At "Lots", a 💛 ended the opening line of 58 of 80 replies in one chat, the same heart
 # whatever the line said (2026-11-19): plenty still means each one fitting its line.
 EMOJI_FITS = "Each emoji fits its line; never the same one reply after reply as a sign-off."
@@ -64,13 +72,18 @@ EMOJI_HINTS: dict[str, str] = {
     "some": (
         "Emoji: a few. One fitting emoji may lead a heading or a list item's bold label "
         "(### 🧠 Memory, 1. 💧 **Drink water** — …); none in a sentence, an opening line or a "
-        "closing question, and none in a short plain answer. " + _EMOJI_NEVER + " " + _EMOJI_SETTING
+        "closing question, and none in a short plain answer. "
+        + EMOJI_NOT_THEIRS
+        + " "
+        + _EMOJI_NEVER
+        + " "
+        + _EMOJI_SETTING
     ),
     "more": (
         "Emoji: plenty. A fitting emoji leads every heading and every main item's bold name, "
         + EMOJI_MAIN_ITEMS_ONLY
         + ", ✅ and ❌ may mark yes and no in a comparison, and a short friendly line may carry "
-        "one. " + EMOJI_FITS + " " + _EMOJI_NEVER + " " + _EMOJI_SETTING
+        "one. " + EMOJI_FITS + " " + EMOJI_NOT_THEIRS + " " + _EMOJI_NEVER + " " + _EMOJI_SETTING
     ),
 }
 

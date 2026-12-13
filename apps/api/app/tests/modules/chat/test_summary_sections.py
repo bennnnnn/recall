@@ -214,3 +214,17 @@ def test_facts_split_in_other_scripts_and_keep_titles_whole() -> None:
         "ቤት አለኝ።",
         "መኪና አለኝ።",
     ]
+
+
+@pytest.mark.parametrize(
+    "heading",
+    ["**Facts:**", "**Facts**:", "## Facts:", "Facts:", "- **Facts:**"],
+)
+def test_sections_reads_a_decorated_heading(heading: str) -> None:
+    """Bold or marked headings are the model's own decoration (2026-12-13): each still
+    starts its section."""
+    topics_heading = heading.replace("Facts", "Topics")
+    summary = f"{heading}\n- User has a cat named Mochi.\n{topics_heading}\n- Night shifts\n"
+    found = sections(summary)
+    assert found["Facts"] == ["- User has a cat named Mochi."]
+    assert found["Topics"] == ["- Night shifts"]

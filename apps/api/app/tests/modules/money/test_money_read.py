@@ -285,3 +285,27 @@ def test_a_sum_in_any_spelling_is_still_money(text: str, amount: float) -> None:
 )
 def test_a_rate_of_a_quantity_is_no_interest_rate(text: str) -> None:
     assert read_money_request(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # The owner's long chat (2026-12-13): a budget's student loan is one line among many.
+        "can you make me a pie chart of my monthly essentials? rent 1450, car 380, groceries "
+        "500, phone 70, student loan 310, insurance 180 now, utilities 120",
+        "my expenses: rent 1200, car 300, student loan 250. is that too much?",
+    ],
+)
+def test_a_budget_list_is_no_money_request(text: str) -> None:
+    assert read_money_request(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Car loan at 6% for 5 years: price 30 000, down 5 000",
+        "credit card balance 4000 at 24% apr, paying 200 a month",
+    ],
+)
+def test_a_request_with_its_own_sums_is_still_read(text: str) -> None:
+    assert read_money_request(text) is not None
