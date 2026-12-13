@@ -205,10 +205,14 @@ def plain_language(text: str) -> str | None:
     return _plainly(text)
 
 
-def line_language(text: str, locale: Any) -> str:
+def line_language(text: str, locale: Any, reply: str = "") -> str:
     """The language of a line the server adds to the reply to ``text``: the message's own
-    when it is plainly one of the app's languages (the reply follows it), else the app's.
+    when it is plainly one of the app's languages (the reply follows it), else the reply's
+    (``reply``, when the caller has it), else the app's.
 
-    A Spanish app asked in English got an English answer with a Spanish line under it.
+    A Spanish app asked in English got an English answer with a Spanish line under it; a
+    Spanish chat's "dibújalo", one word, too few to read, got "I couldn't draw this diagram."
+    over a Spanish reply (QA chat, 2026-12-12).
     """
-    return _plainly(text) or normalize_locale_code(locale if isinstance(locale, str) else None)
+    found = _plainly(text) or (_plainly(reply) if reply.strip() else None)
+    return found or normalize_locale_code(locale if isinstance(locale, str) else None)

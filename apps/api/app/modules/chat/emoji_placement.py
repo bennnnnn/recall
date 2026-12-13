@@ -143,8 +143,40 @@ def _strip_blank_end(pieces: list[str]) -> None:
         pieces.pop()
 
 
-def _drop_emoji(part: str) -> str:
-    """``part`` without its emoji; one that broke two sentences becomes a full stop.
+_LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d{1,3}[.)])\s+")
+
+
+# A line that opens a heading, a list item or a bold label: a mark at its front is its lead.
+_LABELLED_LINE = re.compile(r"^(?:#{1,6}\s|(?:[-*+]|\d{1,3}[.)])\s|[*_]{2})")
+_A_WORD = re.compile(r"[^\W_]")
+_REFERS_BEFORE = re.compile(r"\b(?:the|a|an|each|every|marked|with|as|one|all)$", re.IGNORECASE)
+_REFERS_AFTER = re.compile(r"[ \t]*[=:]")
+_LEADING_EMOJI = re.compile(rf"^(?:{EMOJI.pattern})[ \t]*")
+
+
+def _kept_mark(part: str, match: re.Match[str], marks: frozenset[str], labelled: bool) -> bool:
+    """A table's mark the line names: words go on after it ("Counting the ✅: the last
+    column"), and it follows a word or opens a plain line ("✅ = at least one six", a legend).
+    One ending its line ("**Answer** ✅") or leading a heading, an item or a label is a
+    decoration (reviews of #3033)."""
+    if match.group(0).strip(" \t\ufe0f") not in marks or not _A_WORD.search(part, match.end()):
+        return False
+    # A list's own marker ("1. ✅ Roll", "+ ✅ …") is no word before it.
+    named = _LIST_MARKER.sub("", part[: match.start()]).strip(" \t*_#>-")
+    if not named:
+        return not labelled
+    # Referred to, never a sentence's decoration: after "the", "marked", "with" ("Counting the
+    # ✅", "Days marked ✅"), or before "=" or ":"; "Correct ✅ Well done" and "I hope this helps
+    # 😊 Let me know" lose it, as before (review of #3033).
+    return (
+        _REFERS_BEFORE.search(named) is not None
+        or _REFERS_AFTER.match(part, match.end()) is not None
+    )
+
+
+def _drop_emoji(part: str, marks: frozenset[str] = frozenset(), labelled: bool = True) -> str:
+    """``part`` without its emoji, but for ``marks``; one that broke two sentences becomes a
+    full stop.
 
     The word before each emoji is read from the end of the text kept so far, never by
     searching all of it again: on a long line every emoji re-read the whole line.
@@ -155,6 +187,8 @@ def _drop_emoji(part: str) -> str:
     word_at_end = word_before_blanks = ""
     last = 0
     for match in _EMOJI_AND_SPACE.finditer(part):
+        if _kept_mark(part, match, marks, labelled):
+            continue
         between = part[last : match.start()]
         text = between.rstrip(" \t")
         if not text:
@@ -186,10 +220,13 @@ def _drop_emoji(part: str) -> str:
     return "".join(pieces)
 
 
-def _without_emoji(line: str) -> str:
-    """``line`` with no emoji outside inline code; its indent and list marker kept."""
+def _without_emoji(line: str, marks: frozenset[str] = frozenset()) -> str:
+    """``line`` with no emoji outside inline code but ``marks``; its indent and list marker
+    kept."""
     indent = line[: len(line) - len(line.lstrip())]
-    body = _outside_code(line[len(indent) :], _drop_emoji)
+    # Read past a leading emoji: "✅ **Answer**" opens a bold label.
+    labelled = _LABELLED_LINE.match(_LEADING_EMOJI.sub("", line[len(indent) :])) is not None
+    body = _outside_code(line[len(indent) :], lambda part: _drop_emoji(part, marks, labelled))
     body = _SPACE_BEFORE_CLOSE.sub(lambda m: m.group(1) or "", body)
     return f"{indent}{body}".rstrip()
 
@@ -200,18 +237,30 @@ def _first_emoji(text: str) -> str | None:
     return next((run for run in runs if run.strip("\ufe0f\u200d")), None)
 
 
-def _leading_emoji(line: str) -> str:
-    """``line`` with at most one emoji, at the front of its label."""
+def _leading_emoji(line: str, marks: frozenset[str] = frozenset()) -> str:
+    """``line`` with at most one emoji, at the front of its label, and its ``marks``."""
     match = _LABELLED.match(line)
     if match is None:
-        return _without_emoji(line)
+        return _without_emoji(line, marks)
     lead, body = match.group("lead"), match.group("body")
     labelled = bool(lead.strip()) or _BOLD_START.match(body) is not None
     emoji = _first_emoji(body)
-    if not labelled or emoji is None:
-        return _without_emoji(line)
-    rest = _without_emoji(body)
+    # A mark the line names stays where it is named, never led with again: "- Days marked ✅
+    # are free." read "- ✅ Days marked ✅ are free." (review of #3033).
+    # A mark that leads the label ("- ✅ **Sync** works offline") is its one lead (review of
+    # #3033).
+    named = emoji is not None and emoji.strip("\ufe0f") in marks and not _leads(body, emoji)
+    if not labelled or emoji is None or named:
+        return _without_emoji(line, marks)
+    # The lead is placed once: its mark is not kept again in the line ("- ✅ ✅ Days are
+    # free", review of #3033).
+    rest = _without_emoji(body, marks - {emoji.strip("\ufe0f")})
     return f"{lead}{emoji} {rest}" if rest else line
+
+
+def _leads(body: str, emoji: str) -> bool:
+    """``body`` opens with ``emoji``, bold markers aside."""
+    return body.lstrip(" \t*_").startswith(emoji)
 
 
 def _is_worked_solution(text: str) -> bool:
@@ -257,12 +306,21 @@ def place_emoji(
         return text
     lines = text.split("\n")
     owners = line_fences(text)
+    kept = [owners[i] is not None or line.lstrip().startswith("|") for i, line in enumerate(lines)]
+    # A table's marks (✅, ❌) stay where the reply's sentences name them: "Counting the ✅:
+    # the last column has 6" read "Counting the:" (QA chat, 2026-12-12).
+    marks = frozenset(
+        run.strip("\ufe0f")
+        for index, line in enumerate(lines)
+        if owners[index] is None and line.lstrip().startswith("|")
+        for run in EMOJI.findall(line)
+    )
     for index, line in enumerate(lines):
-        if owners[index] is not None or line.lstrip().startswith("|"):
+        if kept[index]:
             continue
         line = _keycaps_as_numbers(line)
         if EMOJI.search(line):
-            line = _without_emoji(line) if level == "off" else _leading_emoji(line)
+            line = _without_emoji(line, marks) if level == "off" else _leading_emoji(line, marks)
         lines[index] = line
     placed = "\n".join(lines)
     # Nothing left to read: the reply was its emoji.

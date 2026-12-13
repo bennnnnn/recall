@@ -56,6 +56,23 @@ _UNIT_NORMALIZATIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     # "(v sound = 343 m/s)": the speed of sound, as the wave readers name it.
     (re.compile(r"\bv[ _]?sound\b", re.IGNORECASE), "speed of sound"),
+    # Time written in the app's languages after its number ("5 segundos", "3 minutos", "2
+    # heures", "10 секунд", "5 saniye", "5 सेकंड"): the unit the readers know (QA chat,
+    # 2026-12-12: a Spanish question's "5 segundos" read no time).
+    (
+        re.compile(
+            r"(?<=\d)(\s*)(?:segundos?|secondes?|секунд[аы]?|saniye|सेकंड)(?!\w)", re.IGNORECASE
+        ),
+        r"\1s",
+    ),
+    (
+        re.compile(r"(?<=\d)(\s*)(?:minutos?|минут[аы]?|dakika|मिनट)(?!\w)", re.IGNORECASE),
+        r"\1min",
+    ),
+    (
+        re.compile(r"(?<=\d)(\s*)(?:horas?|heures?|час(?:а|ов)?|saat|घंटे|घंटा)(?!\w)", re.IGNORECASE),
+        r"\1h",
+    ),
     # "120 kph": the speed readers split a speed at its slash.
     (re.compile(r"(?<=\d)(\s*)(?:kph|kmph|kmh)\b", re.IGNORECASE), r"\1km/h"),
     # "9.8 m s-2", "m s^-2", "m·s⁻¹": a unit written as a product of powers, which
