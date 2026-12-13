@@ -16,7 +16,8 @@ import { normalizeEmojiUse } from "@/lib/responseTone";
 // rewritten pattern matched nothing.
 const EMOJI_UNIT =
   "\\uD83C[\\uDDE6-\\uDDFF\\uDF00-\\uDFFF]|\\uD83D[\\uDC00-\\uDFFF]|\\uD83E[\\uDC00-\\uDEFF]" +
-  "|[\\u2600-\\u27BF\\u2B00-\\u2BFF\\uFE0F\\u200D]";
+  "|[\\u2600-\\u27BF\\u2B00-\\u2BFF\\uFE0F\\u200D\\u231A\\u231B\\u2328\\u23CF\\u23E9-\\u23F3\\u23F8-\\u23FA" +
+  "\\u25AA\\u25AB\\u25B6\\u25C0\\u25FB-\\u25FE]";
 const EMOJI = new RegExp(`(?:${EMOJI_UNIT})+`);
 const EMOJI_ALL = new RegExp(`(?:${EMOJI_UNIT})+`, "g");
 // An emoji with the spaces after it: "🧠 Brain" leaves "Brain", "**🧠 Brain**" "**Brain**".
