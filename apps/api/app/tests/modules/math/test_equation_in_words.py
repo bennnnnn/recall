@@ -34,6 +34,15 @@ def test_one_equation_in_a_few_words_is_solved(text: str) -> None:
         "is 2x+3=12 true when x is 4",
         # A value changed in words is the chat's.
         "what if the 11 was a 12",
+        # A restriction with no verb, held to the readers' check; a power picks among roots
+        # (review of #3039).
+        "x^2 = 4 in N",
+        "x^2 = 9 positive",
+        "x^2=9 for natural numbers",
+        "x^2-5x+6=0 smallest solution",
+        "x^2 = 9 with x natural",
+        "what about x^2=9",
+        "2x+3=12 in N",
         # A formula quoted, nothing to solve.
         "my teacher wrote v=d/t on the board",
         "the slope formula m=(y2-y1)/(x2-x1)",
@@ -41,3 +50,12 @@ def test_one_equation_in_a_few_words_is_solved(text: str) -> None:
 )
 def test_what_is_no_lone_equation_is_read_as_none(text: str) -> None:
     assert extract_math_intent(text) is None
+
+
+def test_a_long_text_is_never_read_as_a_follow_up() -> None:
+    """A pasted 32,000-character sequence took 19 s in the run's pattern (review of #3039)."""
+    import time
+
+    started = time.monotonic()
+    assert extract_math_intent("ACGT" * 8000) is None
+    assert time.monotonic() - started < 2

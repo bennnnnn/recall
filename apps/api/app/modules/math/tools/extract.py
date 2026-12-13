@@ -237,6 +237,7 @@ _EQUATION_RUN = re.compile(r"[\w^.()]+(?: ?[-+*/^=] ?[\w^.()]+)+")
 _SIGN = re.compile(r"[-+*/^]")
 _LETTER = re.compile(r"[A-Za-z]")
 _WORDS_AROUND = 10
+_FOLLOW_UP_CHARS = 200
 _LONE_LETTER = re.compile(r"(?<![A-Za-z])[A-Za-z](?![A-Za-z])")
 _ASKED_OPERATION = re.compile(
     r"\b(?:solve|find|calculate|compute|evaluate|simplify|factor|expand|graph|plot|prove|"
@@ -251,6 +252,10 @@ def _lone_equation_intent(text: str) -> MathIntent | None:
     alone: a follow-up's new equation was read as no maths, and its answer came unchecked in
     another layout (QA chat, 2026-12-12). Its words say nothing of its own operation ("what
     is 2x+3 when x=4" has a number around it, and is left to the readers)."""
+    # A follow-up is short: a long text (a pasted sequence) is never read this way, and the
+    # run is never tried over it (review of #3039).
+    if len(text) > _FOLLOW_UP_CHARS:
+        return None
     runs = [run for run in _EQUATION_RUN.finditer(text) if run.group().count("=") == 1]
     if len(runs) != 1:
         return None
@@ -275,7 +280,25 @@ def _lone_equation_intent(text: str) -> MathIntent | None:
     if any(word.lower() in unknowns for word in _LONE_LETTER.findall(around)):
         return None
     intent = _extract_math_intent_any(equation)
-    return None if intent is None or is_declined(intent) or intent.kind != "equation" else intent
+    if intent is None or is_declined(intent) or intent.kind != "equation":
+        return None
+    # The whole message held to the readers' own restriction check: "x^2 = 4 in N", "x^2 = 9
+    # positive", "smallest solution" are no plain solve (review of #3039, high); and one
+    # answer only, a linear equation, so no domain left unsaid picks among roots.
+    from app.modules.math.request_consumption import request_consumption_complete
+
+    if not _linear(equation, letters) or not request_consumption_complete(text, intent):
+        return None
+    return intent
+
+
+def _linear(equation: str, letters: set[str]) -> bool:
+    """The equation is of the first degree in its one unknown (no power, no product of it)."""
+    unknown = next(iter(letters))
+    flat = equation.lower().replace(" ", "")
+    if re.search(rf"{unknown}\s*(?:\^|\*\*|[²³])", flat) or f"{unknown}{unknown}" in flat:
+        return False
+    return re.search(rf"{unknown}\)?\s*[*(]?\s*{unknown}", flat) is None
 
 
 def _heard_math_intent(text: str) -> MathIntent | None:
