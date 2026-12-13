@@ -191,7 +191,7 @@ async def attach_formal(state: FinalizeState) -> str:
     if answer is None:
         return state.text
     locale = ctx.user.locale if ctx.user is not None else None
-    language = line_language(ctx.user_message_content or "", locale)
+    language = line_language(ctx.user_message_content or "", locale, state.text)
     if answer.conflicts:
         # The question's values cannot all hold: no value is the answer, so no card changes.
         logger.info("formal answer: %d stated values conflict", len(answer.conflicts))

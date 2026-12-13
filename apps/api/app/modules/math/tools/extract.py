@@ -196,6 +196,8 @@ def extract_math_intent(text: str) -> MathIntent | None:
         return intent
     if intent is None or (intent.kind == "graph" and not intent.expr):
         intent = _heard_math_intent(text) or intent
+    if intent is None:
+        intent = _lone_equation_intent(text)
     if intent is None or _numeric_statement(text, intent):
         return None
     if functions_dropped(text, intent):
@@ -228,6 +230,88 @@ def _letter_i_reading(text: str, intent: MathIntent) -> MathIntent | None:
     )
     reread._request_text = intent._request_text
     return reread
+
+
+# An equation written as one run: "2x+3=12", "2x + 3 = 12" (single spaces about its signs).
+_EQUATION_RUN = re.compile(r"[\w^.()]+(?: ?[-+*/^=] ?[\w^.()]+)+")
+_SIGN = re.compile(r"[-+*/^]")
+_LETTER = re.compile(r"[A-Za-z]")
+_WORDS_AROUND = 10
+_PLAIN_WORDS = re.compile(r"[^\W\d_\s]*(?:[\s,.!?¿¡'\u2019][^\W\d_]*)*\s*", re.UNICODE)
+_FOLLOW_UP_CHARS = 200
+_LONE_LETTER = re.compile(r"(?<![A-Za-z])[A-Za-z](?![A-Za-z])")
+_ASKED_OPERATION = re.compile(
+    r"\b(?:solve|find|calculate|compute|evaluate|simplify|factor|expand|graph|plot|prove|"
+    r"show|check|verify|resolve|resuelve|résous|resolva|реши|çöz|हल)\w*",
+    re.IGNORECASE,
+)
+
+
+def _lone_equation_intent(text: str) -> MathIntent | None:
+    """The one equation a message holds among a few words with no number of their own ("what
+    about if it was 2x+3=12", "now try 3x-2=10", "x/4+1=3 instead"), read as that equation
+    alone: a follow-up's new equation was read as no maths, and its answer came unchecked in
+    another layout (QA chat, 2026-12-12). Its words say nothing of its own operation ("what
+    is 2x+3 when x=4" has a number around it, and is left to the readers)."""
+    # A follow-up is short: a long text (a pasted sequence) is never read this way, and the
+    # run is never tried over it (review of #3039).
+    if len(text) > _FOLLOW_UP_CHARS:
+        return None
+    runs = [run for run in _EQUATION_RUN.finditer(text) if run.group().count("=") == 1]
+    if len(runs) != 1:
+        return None
+    equation = runs[0].group()
+    # An unknown and an operation of its own: "x=4" is an answer, not a problem. One unknown
+    # and a number: "v=d/t" or "m=(y2-y1)/(x2-x1)" is a formula quoted, nothing to solve.
+    if not _LETTER.search(equation) or not _SIGN.search(equation.replace("=", " ")):
+        return None
+    letters = {letter.lower() for letter in re.findall(r"[A-Za-z]", equation)}
+    if len(letters) != 1 or not re.search(r"\d", equation):
+        return None
+    around = f"{text[: runs[0].start()]} {text[runs[0].end() :]}"
+    # Only words and a stop around it: any other sign ("√x+1=3", an en dash, "±x", "12%")
+    # belongs to the equation, which the run would have read without it (review of #3039).
+    if not _PLAIN_WORDS.fullmatch(around) or len(around.split()) > _WORDS_AROUND:
+        return None
+    # Words that ask an operation were the readers' to read, and one that returned nothing
+    # did so on purpose ("Solve x^2 = 9 positive", "Solve in N: x^2 = 4"); words naming the
+    # unknown restrict it ("for whole x", "with x natural"). Either is no follow-up's
+    # filler, so the equation is not read alone.
+    if _ASKED_OPERATION.search(around):
+        return None
+    unknowns = {letter.lower() for letter in _LONE_LETTER.findall(equation)}
+    if any(word.lower() in unknowns for word in _LONE_LETTER.findall(around)):
+        return None
+    intent = _extract_math_intent_any(equation)
+    if intent is None or is_declined(intent) or intent.kind != "equation":
+        return None
+    # The whole message held to the readers' own restriction check: "x^2 = 4 in N", "x^2 = 9
+    # positive", "smallest solution" are no plain solve (review of #3039, high); and one
+    # answer only, a linear equation, so no domain left unsaid picks among roots.
+    from app.modules.math.request_consumption import request_consumption_complete
+
+    if not _linear(intent) or not request_consumption_complete(text, intent):
+        return None
+    return intent
+
+
+def _linear(intent: MathIntent) -> bool:
+    """The equation, as SymPy reads it, is of the first degree in its unknown: a power or a
+    product in brackets ("(x-2)^2=9", "(x+1)(x-1)=8") is no linear equation (review of
+    #3039)."""
+    import sympy
+    from sympy.polys.polyerrors import PolynomialError
+
+    from app.modules.math.solve.parse import parse_expression
+
+    unknown = intent.variable or "x"
+    try:
+        difference = parse_expression(f"({intent.lhs})-({intent.rhs})", [unknown])
+        return bool(sympy.Poly(sympy.expand(difference), sympy.Symbol(unknown)).degree() == 1)
+    except (PolynomialError, sympy.SympifyError, TypeError, ValueError):
+        # An expression SymPy does not read as a polynomial is no linear equation (a refused
+        # one's SolveServiceError is a ValueError).
+        return False
 
 
 def _heard_math_intent(text: str) -> MathIntent | None:

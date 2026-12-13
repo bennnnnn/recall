@@ -66,9 +66,10 @@ function memberRing(t: Theme): ViewStyle {
 type ListItemNode = AstNode & { index: number; markup?: string };
 
 /*
- * A main item's **bold name**, dash and text are one run that wraps (the owner's layout,
- * #2601), and its number keeps the body weight: every item of a list is drawn alike, emoji
- * or not, while it streams and once it settles, so nothing reflows as its line ends.
+ * A main item's **bold name** and its text are one run that wraps (the owner's layout, #2601),
+ * with no dash between them; a text past one line starts on the line under the name
+ * (`lib/markdown/labelLines.ts`, owner 2026-12-12). Its number keeps the body weight: every
+ * item of a list is drawn alike, emoji or not, while it streams and once it settles.
  */
 
 /**

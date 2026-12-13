@@ -66,9 +66,10 @@ describe("an informational reply's nested members", () => {
       "    1. History",
     ].join("\n");
     const list = items(reply);
+    // Each name with its text on the line under it (labelLines.ts, owner 2026-12-12).
     expect(main(list)).toEqual([
-      "**Natural science** — the physical world.",
-      "**Social science** — people and societies.",
+      "**Natural science**\\\nthe physical world.",
+      "**Social science**\\\npeople and societies.",
     ]);
     expect(members(list)).toEqual(["Chemistry", "Biology", "History"]);
   });

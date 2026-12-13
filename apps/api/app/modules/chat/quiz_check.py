@@ -248,7 +248,9 @@ async def hold_quiz_cards(state: FinalizeState, *, fresh: FreshCard = fresh_prac
     else:
         verdicts = [None] * len(cards)
     user = state.ctx.user
-    language = line_language(state.ctx.user_message_content or "", user.locale if user else None)
+    language = line_language(
+        state.ctx.user_message_content or "", user.locale if user else None, state.text
+    )
     earlier = _earlier_replies(state)
     held = held_cards(text, verdicts, earlier=earlier, language=language)
     asked = practice_cards(text)
