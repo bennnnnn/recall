@@ -1,0 +1,46 @@
+import { layoutLabelLines } from "@/lib/markdown/labelLines";
+
+// The owner's layout (2026-12-12): no dash between a bold label and its description, the
+// label on its own line and the description under it, short or long alike.
+describe("layoutLabelLines", () => {
+  it("puts every description on the line under its label, held in its list item", () => {
+    const line = "- **Right angle** — between the legs of length 3 and 4, opposite the hypotenuse";
+    expect(layoutLabelLines(line)).toBe(
+      "- **Right angle**\\\n  between the legs of length 3 and 4, opposite the hypotenuse",
+    );
+    expect(layoutLabelLines("- **Area** — 6")).toBe("- **Area**\\\n  6");
+    expect(layoutLabelLines("12. **Scaling** - multiply all three by any number")).toBe(
+      "12. **Scaling**\\\n    multiply all three by any number",
+    );
+    expect(layoutLabelLines("**Formula —** A = (a + b)/2 × h")).toBe("**Formula**\\\nA = (a + b)/2 × h");
+    expect(layoutLabelLines("- **Hypotenuse** – 5")).toBe("- **Hypotenuse**\\\n  5");
+    expect(layoutLabelLines("3. 🏛️ **Republic** — an elected head of state")).toBe(
+      "3. 🏛️ **Republic**\\\n   an elected head of state",
+    );
+    expect(layoutLabelLines("5. **Theocracy:** — religious leaders rule")).toBe(
+      "5. **Theocracy**\\\n   religious leaders rule",
+    );
+  });
+
+  it("drops a dash that ends its label's line", () => {
+    expect(layoutLabelLines("- **Angle opposite 3** —\n  $\\sin\\theta = \\frac{3}{5}$")).toBe(
+      "- **Angle opposite 3**\n  $\\sin\\theta = \\frac{3}{5}$",
+    );
+  });
+
+  it("leaves fences, tables, headings, quotes, prose, colons, hyphens and lesson steps alone", () => {
+    const kept = [
+      "```python\n- **Not** — a label inside code\n```",
+      "| **A** — b | c |",
+      "## **Lesson** — Loops",
+      "> **Note** — careful",
+      "The **3–4–5** triangle is a right triangle.",
+      "- **Food:** $30/day for local spots",
+      "- **Well-known** result",
+      "- **x**-intercept at 3",
+      "**(b) Left-hand limit as x → 5^-**",
+      "**1. Add 3 to both sides** – addition property of equality",
+    ];
+    for (const text of kept) expect(layoutLabelLines(text)).toBe(text);
+  });
+});

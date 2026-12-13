@@ -245,7 +245,8 @@ describe("preprocessing a stream in parts", () => {
     expect(firstDifference(reply)).toBeNull();
     const whole = preprocessMarkdown(reply, formatAssistantMathExpr);
     expect(preprocessSettledMarkdown(reply, streamedCache(reply), formatAssistantMathExpr)).toBe(whole);
-    expect(whole).toContain("- **[OPA!](check)** - again.");
+    // Its second mention stays one item, its text under its name (labelLines.ts).
+    expect(whole).toContain("- **[OPA!](check)**\\\n  again.");
   });
 
   it("cuts long replies into many parts", () => {

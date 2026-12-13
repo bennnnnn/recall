@@ -118,8 +118,9 @@ describe("markdown list item inline flow", () => {
   });
 
   it("keeps a bold-led ordered list item's continuation on the same run", async () => {
+    // A colon keeps the name on its text's line; a dash puts the text under it (labelLines.ts).
     const md =
-      "1. **1941** — Germany invades the USSR; Japan attacks Pearl Harbor.";
+      "1. **1941**: Germany invades the USSR; Japan attacks Pearl Harbor.";
     const { getByText } = await render(<MarkdownContent content={md} />);
 
     const bold = getByText("1941");
@@ -129,22 +130,23 @@ describe("markdown list item inline flow", () => {
     expect(outermostTextAncestor(after as never)).toBe(boldOuter);
   });
 
-  // The owner's layout (#2601): a titled item's name stays on its text's line, and its
-  // number keeps the body weight, as every sibling's does (listItemTitleShape.test.tsx).
-  it("keeps a titled item's name inline and its number regular", async () => {
+  // The owner's layout (#2601, with no dash since 2026-12-12): a titled item's name stands on
+  // its own line, its text under it, and its number keeps the body weight, as every sibling's
+  // does (listItemTitleShape.test.tsx).
+  it("draws a titled item's text under its name and its number regular", async () => {
     const md = [
       "1. **Read widely** – Consume diverse books and articles outside your comfort zone.",
       "2. **Prioritize sleep** – Aim for seven to nine hours every night.",
     ].join("\n");
     const { getByText } = await render(<MarkdownContent content={md} />);
     expect(StyleSheet.flatten(getByText("1.").props.style).fontWeight).toBe("400");
-    const name = getByText("Read widely");
-    const run = outermostTextAncestor(name as never);
-    expect(outermostTextAncestor(getByText(/Consume diverse books/) as never)).toBe(run);
-    // A title on a line of its own is a "\n" (a hard break) inside this same run.
-    expect(drawnText(run)).toBe(
-      "Read widely – Consume diverse books and articles outside your comfort zone.",
-    );
+    const name = outermostTextAncestor(getByText("Read widely") as never);
+    const text = outermostTextAncestor(getByText(/Consume diverse books/) as never);
+    expect(name).not.toBeNull();
+    // Two runs, stacked by the item's column, with nothing between them.
+    expect(text).not.toBe(name);
+    expect(drawnText(name)).toBe("Read widely");
+    expect(drawnText(text)).toBe("Consume diverse books and articles outside your comfort zone.");
   });
 
   it("keeps a plain numbered step's number regular", async () => {

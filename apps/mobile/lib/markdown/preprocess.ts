@@ -1,3 +1,4 @@
+import { layoutLabelLines } from "@/lib/markdown/labelLines";
 import { retagMoleculeMathToSmiles } from "@/lib/chemistry/fence";
 import {
   collapseAdjacentMoleculeFences,
@@ -159,7 +160,7 @@ export function preprocessMarkdown(
   // Presented text skips the prose repairs the server already made. The passes
   // above still build maths of their own from it (display maths and retagged
   // fences become ```math), so the calculation rows are laid out either way.
-  return attachAnswerHeadingToFence(
-    options.presented ? layoutCalculations(out) : presentAssistantMarkdown(out, worked),
-  );
+  // Last: a bold label and its description without the dash between them (owner, 2026-12-12).
+  const presented = options.presented ? layoutCalculations(out) : presentAssistantMarkdown(out, worked);
+  return attachAnswerHeadingToFence(layoutLabelLines(presented));
 }

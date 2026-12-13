@@ -1,7 +1,8 @@
 /**
  * The owner's layout for an informational reply (#2601): numbered main items, each a
- * **bold name**, a dash and a sentence or two, its members nested under it. The name
- * stays inline with its text, which wraps under it, for every item of a list: a short
+ * **bold name** and a sentence or two, its members nested under it. Since 2026-12-12 (the
+ * owner) the dash between them goes: the name stands on its own line and its text on the
+ * line under it (`lib/markdown/labelLines.ts`), for every item of a list alike, a short
  * description or a long one, with an emoji in front or none, while it streams and once it
  * settles. Before (review H10, 2026-11-27), a long description put its name on a line of
  * its own and a bold number beside it, a short one or an emoji-led one did not, and only
@@ -98,8 +99,8 @@ const REPLY = [
   "",
 ].join("\n");
 
-/** What each item draws once whole: the name and its text on one run. */
-const WHOLE = ITEMS.map(([name, text]) => `${name.replace(/\*\*/g, "")} — ${text}`);
+/** What each item's first run draws once whole: its name alone, its text on the line under it. */
+const WHOLE = ITEMS.map(([name]) => name.replace(/\*\*/g, "").replace(/:$/, ""));
 
 async function shapes(content: string, streaming: boolean): Promise<ItemShape[]> {
   const view = await render(<MarkdownContent content={content} streaming={streaming} />);
@@ -109,7 +110,7 @@ async function shapes(content: string, streaming: boolean): Promise<ItemShape[]>
 }
 
 describe("a list's main items draw alike", () => {
-  it.each([false, true])("settled and streamed whole (streaming %s): name inline, number regular", async (streaming) => {
+  it.each([false, true])("settled and streamed whole (streaming %s): name on its line, number regular", async (streaming) => {
     const items = await shapes(REPLY, streaming);
     expect(items.map((item) => item.firstRun)).toEqual(WHOLE);
     expect(new Set(items.map((item) => item.weight)).size).toBe(1);
