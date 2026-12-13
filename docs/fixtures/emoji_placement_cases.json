@@ -302,5 +302,19 @@
     "user_wrote_emoji": false,
     "text": "| A | ✅ |\n|---|---|\n\n1. ✅ Roll a six on die A\n+ ✅ Then on die B",
     "expected": "| A | ✅ |\n|---|---|\n\n1. Roll a six on die A\n+ Then on die B"
+  },
+  {
+    "name": "a table's mark ending its line is a decoration",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\n**Answer** ✅\n\n**Answer:** 11/36 ✅",
+    "expected": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\n**Answer**\n\n**Answer:** 11/36"
+  },
+  {
+    "name": "a table's mark opening a legend line stays",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\n✅ = at least one six\n✅ means the pair has a six.",
+    "expected": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\n✅ = at least one six\n✅ means the pair has a six."
   }
 ]

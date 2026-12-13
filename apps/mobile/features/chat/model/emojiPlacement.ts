@@ -113,7 +113,27 @@ function marksOf(content: string): Set<string> {
   return marks;
 }
 
-function dropEmoji(part: string, marks?: ReadonlySet<string>): string {
+// A line that opens a heading, a list item or a bold label: a mark at its front is its lead.
+const LABELLED_LINE = /^(?:#{1,6}\s|(?:[-*+]|\d{1,3}[.)])\s|[*_]{2})/;
+const A_WORD = /[\p{L}\p{N}]/u;
+const LEADING_EMOJI = new RegExp(`^(?:${EMOJI_UNIT})+[ \\t]*`);
+
+/**
+ * A table's mark the line names: words go on after it, and it follows a word or opens a plain
+ * line (a legend's "✅ = at least one six"). One ending its line ("**Answer** ✅") or leading a
+ * heading, an item or a label is a decoration.
+ */
+function keptMark(part: string, start: number, run: string, marks: ReadonlySet<string> | undefined, labelled: boolean): boolean {
+  if (!marks?.has(markOf(run)) || !A_WORD.test(part.slice(start + run.length))) return false;
+  // A list's own marker ("1. ✅ Roll", "+ ✅ …") is no word before it.
+  const named = part
+    .slice(0, start)
+    .replace(/^\s*(?:[-*+]|\d{1,3}[.)])\s+/, "")
+    .replace(/^[ \t*_#>-]+|[ \t*_#>-]+$/g, "");
+  return named !== "" || !labelled;
+}
+
+function dropEmoji(part: string, marks?: ReadonlySet<string>, labelled = true): string {
   const pieces: string[] = [];
   // The word the kept text ends with, and the one it ends with once its trailing blanks
   // go (each cut to `WORD_KEEP` letters).
@@ -122,13 +142,7 @@ function dropEmoji(part: string, marks?: ReadonlySet<string>): string {
   let last = 0;
   for (const match of part.matchAll(EMOJI_AND_SPACE)) {
     const start = match.index ?? 0;
-    // A mark after a word stays; one leading a heading or a label is a decoration.
-    // A list's own marker ("1. ✅ Roll", "+ ✅ …") is no word before it.
-    const named = part
-      .slice(0, start)
-      .replace(/^\s*(?:[-*+]|\d{1,3}[.)])\s+/, "")
-      .replace(/^[ \t*_#>-]+|[ \t*_#>-]+$/g, "");
-    if (named !== "" && marks?.has(markOf(match[0]))) continue;
+    if (keptMark(part, start, match[0], marks, labelled)) continue;
     const between = part.slice(last, start);
     const text = trimBlankEnd(between);
     let word: string;
@@ -166,7 +180,9 @@ function dropEmoji(part: string, marks?: ReadonlySet<string>): string {
 
 function withoutEmoji(line: string, marks?: ReadonlySet<string>): string {
   const indent = line.slice(0, line.length - line.trimStart().length);
-  const body = outsideCode(line.slice(indent.length), (part) => dropEmoji(part, marks))
+  // Read past a leading emoji: "✅ **Answer**" opens a bold label.
+  const labelled = LABELLED_LINE.test(line.slice(indent.length).replace(LEADING_EMOJI, ""));
+  const body = outsideCode(line.slice(indent.length), (part) => dropEmoji(part, marks, labelled))
     .replace(SPACE_BEFORE_CLOSE, (_match, marker: string | undefined) => marker ?? "");
   return `${indent}${body}`.trimEnd();
 }

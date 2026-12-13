@@ -146,7 +146,25 @@ def _strip_blank_end(pieces: list[str]) -> None:
 _LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d{1,3}[.)])\s+")
 
 
-def _drop_emoji(part: str, marks: frozenset[str] = frozenset()) -> str:
+# A line that opens a heading, a list item or a bold label: a mark at its front is its lead.
+_LABELLED_LINE = re.compile(r"^(?:#{1,6}\s|(?:[-*+]|\d{1,3}[.)])\s|[*_]{2})")
+_A_WORD = re.compile(r"[^\W_]")
+_LEADING_EMOJI = re.compile(rf"^(?:{EMOJI.pattern})[ \t]*")
+
+
+def _kept_mark(part: str, match: re.Match[str], marks: frozenset[str], labelled: bool) -> bool:
+    """A table's mark the line names: words go on after it ("Counting the ✅: the last
+    column"), and it follows a word or opens a plain line ("✅ = at least one six", a legend).
+    One ending its line ("**Answer** ✅") or leading a heading, an item or a label is a
+    decoration (reviews of #3033)."""
+    if match.group(0).strip(" \t\ufe0f") not in marks or not _A_WORD.search(part, match.end()):
+        return False
+    # A list's own marker ("1. ✅ Roll", "+ ✅ …") is no word before it.
+    named = _LIST_MARKER.sub("", part[: match.start()]).strip(" \t*_#>-")
+    return bool(named) or not labelled
+
+
+def _drop_emoji(part: str, marks: frozenset[str] = frozenset(), labelled: bool = True) -> str:
     """``part`` without its emoji, but for ``marks``; one that broke two sentences becomes a
     full stop.
 
@@ -159,11 +177,7 @@ def _drop_emoji(part: str, marks: frozenset[str] = frozenset()) -> str:
     word_at_end = word_before_blanks = ""
     last = 0
     for match in _EMOJI_AND_SPACE.finditer(part):
-        # A mark after a word stays ("Counting the ✅:"); one leading a heading or a label
-        # ("✅ **Answer**") is a decoration and goes (review of #3033).
-        # A list's own marker ("1. ✅ Roll", "+ ✅ …") is no word before it (review of #3033).
-        named = _LIST_MARKER.sub("", part[: match.start()]).strip(" \t*_#>-")
-        if named and match.group(0).strip(" \t\ufe0f") in marks:
+        if _kept_mark(part, match, marks, labelled):
             continue
         between = part[last : match.start()]
         text = between.rstrip(" \t")
@@ -200,7 +214,9 @@ def _without_emoji(line: str, marks: frozenset[str] = frozenset()) -> str:
     """``line`` with no emoji outside inline code but ``marks``; its indent and list marker
     kept."""
     indent = line[: len(line) - len(line.lstrip())]
-    body = _outside_code(line[len(indent) :], lambda part: _drop_emoji(part, marks))
+    # Read past a leading emoji: "✅ **Answer**" opens a bold label.
+    labelled = _LABELLED_LINE.match(_LEADING_EMOJI.sub("", line[len(indent) :])) is not None
+    body = _outside_code(line[len(indent) :], lambda part: _drop_emoji(part, marks, labelled))
     body = _SPACE_BEFORE_CLOSE.sub(lambda m: m.group(1) or "", body)
     return f"{indent}{body}".rstrip()
 
