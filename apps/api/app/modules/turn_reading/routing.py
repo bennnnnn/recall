@@ -167,7 +167,11 @@ def prior_looks_like_offer(prior_assistant: str | None) -> bool:
 # and media buttons (⏳ stayed in homework), never maths brackets. Escapes, not characters.
 EMOJI = re.compile(
     r"[\U0001f1e6-\U0001f1ff\U0001f300-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f\u200d"
-    r"\u231a\u231b\u2328\u23cf\u23e9-\u23f3\u23f8-\u23fa]+"
+    r"\u231a\u231b\u2328\u23cf\u23e9-\u23f3\u23f8-\u23fa"
+    # The geometric shapes drawn as emoji (▪ ▫ ▶ ◀ ◻ ◼ ◽ ◾): "◻️ **Right**" lost only its
+    # variation mark and kept a box (the owner's chat, 2026-12-12). Never △ or ■, which are
+    # a triangle's name and a text bullet.
+    r"\u25aa\u25ab\u25b6\u25c0\u25fb-\u25fe]+"
 )
 
 
