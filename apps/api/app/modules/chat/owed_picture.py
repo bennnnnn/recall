@@ -50,11 +50,13 @@ if TYPE_CHECKING:
 
 Kind = Literal["graph", "diagram", "molecule"]
 
-# The Decider's odds a picture is asked for, at or past which one not drawn is said to be.
-# "Traingle", "Rectangle", "circle" sent alone read "diagram" at 0.34-0.78 and got "I couldn't
-# draw this diagram." under a reply nobody asked a picture of (the owner's chat, 2026-12-12);
-# "draw a triangle", "plot y = x^2", "what does a trapezoid look like" read 0.87-1.0.
-SURE_PICTURE_AT = 0.85
+# The Decider's odds a picture is asked for at all (every kind's but none's), at or past which
+# one not drawn is said to be. "Traingle", "Rectangle", "circle", "U make up" sent alone read
+# 0.61-0.89 and got "I couldn't draw this diagram." under a reply nobody asked a picture of
+# (the owner's chat, 2026-12-12); "draw a triangle", "plot y = x^2", "what does a trapezoid
+# look like" read 0.99-1.0. Every kind's odds, not the one named: a clear ask split between
+# a graph and a diagram is still asked (review of #3034).
+SURE_PICTURE_AT = 0.95
 
 _MERMAID = "mermaid"
 
@@ -138,7 +140,8 @@ def owed_kind(
         return "molecule" if decision.subject == "chemistry" else "diagram"
     if decision.subject not in READ_SUBJECTS or decision.picture not in DRAWN_PICTURES:
         return None
-    unsure = decision.picture_odds is not None and decision.picture_odds < SURE_PICTURE_AT
+    none = decision.no_picture_odds
+    unsure = none is not None and 1.0 - none < SURE_PICTURE_AT
     if sure and unsure and not shows_it(decision):
         # Not sure it asked: drawn if a picture path can, never said not to be. "draw it"
         # about the chat's problem is asked whatever the odds of the picture it names (review).

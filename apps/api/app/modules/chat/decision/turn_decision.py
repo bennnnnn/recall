@@ -131,10 +131,10 @@ class TurnDecision(BaseModel):
     hard: bool = False
     effort: Effort | None = None
     # The Decider's odds it is hard (a STEM problem among its requests weighed as one,
-    # ``decided_turn``) and of its picture (``owed_picture``); None from the text read.
+    # ``decided_turn``) and that it asks no picture (``owed_picture``); None from the text read.
     hard_odds: float | None = None
     picture: Picture | None = None
-    picture_odds: float | None = None
+    no_picture_odds: float | None = None
     follow: Follow | None = None
     # Whether the reply works a result out, laid out as working (``decided_turn``): the
     # Decider's alone; None from the text read, and the rules decide.

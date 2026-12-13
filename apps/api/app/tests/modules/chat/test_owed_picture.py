@@ -255,16 +255,16 @@ async def test_a_request_to_see_the_problem_loses_the_lead_to_its_missing_pictur
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("odds", "said"), [(0.46, False), (0.78, False), (0.91, True)])
+@pytest.mark.parametrize(("odds", "said"), [(0.61, False), (0.89, False), (0.99, True)])
 async def test_the_line_only_answers_a_read_sure_a_picture_was_asked(
     odds: float, said: bool
 ) -> None:
-    """ "Traingle" sent alone read "diagram" at 0.46 and got "I couldn't draw this diagram."
-    under a reply nobody asked a picture of (the owner's chat, 2026-12-12); "draw a
-    triangle" reads 0.91 and still gets it."""
+    """ "Traingle" sent alone read a picture at 0.61-0.89 and got "I couldn't draw this
+    diagram." under a reply nobody asked a picture of (the owner's chat, 2026-12-12); "draw a
+    triangle" reads 0.99 and still gets it."""
     read = TurnDecision.model_validate(
         {"live": False, "think": False, "subject": "maths", "picture": "diagram",
-         "picture_odds": odds}
+         "no_picture_odds": round(1 - odds, 2)}
     )  # fmt: skip
     reply = "A triangle has three sides.\n"
     text = held_to_the_ask(reply, _ctx("Traingle", read), "en")
@@ -280,7 +280,8 @@ def test_the_read_carries_its_pictures_odds() -> None:
         **{name: {"noul": 0.0} for name in ("think", "hard", "live", "asked")},
     }
     fields = decision_fields(answers, has_earlier=False) or {}
-    assert fields["picture"] == "diagram" and fields["picture_odds"] == 0.46
+    # Every kind's odds but none's: a clear ask split between two kinds is still asked.
+    assert fields["picture"] == "diagram" and fields["no_picture_odds"] == 0.26
 
 
 @pytest.mark.asyncio
@@ -288,7 +289,7 @@ async def test_draw_it_about_the_problem_owes_its_line_at_any_odds() -> None:
     """ "draw it" after a problem names its picture unsure, and is still asked (review of #3034)."""
     read = TurnDecision.model_validate(
         {"live": False, "think": False, "subject": "maths", "picture": "diagram",
-         "picture_odds": 0.4, "follow": "draw"}
+         "no_picture_odds": 0.6, "follow": "draw"}
     )  # fmt: skip
     text = held_to_the_ask("A trapezoid with bases 3 and 5.\n", _ctx("draw it", read), "en")
     assert "I couldn't draw this diagram." in text
@@ -300,7 +301,7 @@ async def test_a_drawn_picture_loses_the_talk_denying_it_at_any_odds() -> None:
     diagrams here" beside it is still false (review of #3034)."""
     read = TurnDecision.model_validate(
         {"live": False, "think": False, "subject": "maths", "picture": "diagram",
-         "picture_odds": 0.78}
+         "no_picture_odds": 0.22}
     )  # fmt: skip
     figure = '```geometry\n{"type":"figure","shape":"rectangle"}\n```'
     reply = f"A rectangle has four right angles. I can't draw diagrams here.\n\n{figure}\n"
