@@ -86,8 +86,9 @@ _CLOCK_TIME = re.compile(
     # A bare hour after "at", with no unit after it ("leaves at 3 going 60 km/h"; "at 3 s" is
     # a time taken), one of the day's parts ("3 in the afternoon"), and French "vers 15 h"
     # (review of #3032).
-    r"|\bat\s+\d{1,2}\b(?!\s*(?:[.,:]\d|s\b|secs?\b|seconds?\b|mins?\b|minutes?\b|h\b|hrs?\b"
-    r"|hours?\b|days?\b|m\b|cm\b|mm\b|km\b|kg\b|g\b|mph\b|m/s|km/h|°|%))"
+    r"|\bat\s+\d{1,2}\b(?!\s*(?:[.,:]\d|[mnpµμu]?s\b|secs?\b|seconds?\b|mins?\b|minutes?\b"
+    r"|h\b|hrs?\b|hours?\b|days?\b|w(?:ee)?ks?\b|months?\b|mo\b|y(?:ea)?rs?\b|decades?\b"
+    r"|centur(?:y|ies)\b|m\b|cm\b|mm\b|km\b|kg\b|g\b|mph\b|m/s|km/h|°|%))"
     r"|\b\d{1,2}\s+(?:in\s+the\s+(?:morning|afternoon|evening)|at\s+night)\b"
     r"|\b(?:vers|dès)\s+\d{1,2}\s*h\b",
     re.IGNORECASE,
