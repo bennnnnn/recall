@@ -59,8 +59,9 @@ _AT_REST = re.compile(
 _VELOCITY_UNIT = r"(?:m/s|km/h|kmph|mph|ft/s)(?![²^\d/])"
 _STATED_ZERO = re.compile(
     rf"(?<![\w.,])0(?:[.,]0+)?(?:\s*{_VELOCITY_UNIT}|\s*[-\u2013]\s*\d+(?:[.,]\d+)?\s*{_VELOCITY_UNIT}"
-    # The word between is a word ("to", "a", "à", "до"), never an option's letter ("b)").
-    rf"|\s+[^\W\d_]{{1,4}}\s+\d+(?:[.,]\d+)?\s*{_VELOCITY_UNIT})",
+    # The word between is a range's ("to", "a", "à", "até", "hasta", "до", "से"), never an
+    # option's letter ("b)") nor "with" ("starts at x = 0 with 20 m/s", review of #3037).
+    rf"|\s+(?:to|a|à|até|hasta|до|से)\s+\d+(?:[.,]\d+)?\s*{_VELOCITY_UNIT})",
     re.IGNORECASE,
 )
 # Words that bring a body close to rest and no further ("decelerates almost to rest",
@@ -136,6 +137,8 @@ class _Reading:
         self.left = sorted(Stated.of(_units(text)).left, key=lambda given: given.start)
         self.after = -1
         self.reached = -1
+        # The written zeros a stage has not taken, each taken once (review of #3037).
+        self.zeros = [found.start() for found in _STATED_ZERO.finditer(text)]
 
     def take(self, written: str, sample: str) -> Given | None:
         read = list(read_givens(_units(written), PHYSICS_UNITS))
@@ -226,9 +229,14 @@ def _velocity(written: str, reading: _Reading) -> _Velocity | None:
         # A zero the question writes is taken, so the next velocity is the one after it; its
         # unit is no axis's ("0 km/h to 60 km/h" is drawn in km/h, as "from rest" is).
         if reading.take("0 m/s", "m/s") is not None:
+            if reading.zeros:
+                reading.zeros.pop(0)
+            return 0.0, None
+        if reading.zeros:
+            reading.zeros.pop(0)
             return 0.0, None
         rest = _AT_REST.search(_NEAR_REST.sub("", reading.text))
-        return (0.0, None) if rest or _STATED_ZERO.search(reading.text) else None
+        return (0.0, None) if rest else None
     backward = cleaned.startswith("-")
     if backward and not _two_ways(reading.text):
         return None

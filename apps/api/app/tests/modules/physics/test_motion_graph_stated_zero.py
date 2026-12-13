@@ -71,3 +71,19 @@ def test_a_written_zero_keeps_the_question_s_unit_on_the_axis() -> None:
 )
 def test_time_units_in_the_apps_languages_are_read(written: str, read: str) -> None:
     assert normalize_physics_units(written).replace(" ", "") == read.replace(" ", "")
+
+
+def test_a_written_zero_is_taken_once() -> None:
+    """Stage 1 took "0 m/s": stage 2's "to 0 m/s" is none the question wrote (review of
+    #3037)."""
+    body = json.dumps(
+        {"kind": "motion", "graphs": ["velocity"],
+         "stages": [{"from": "0 m/s", "to": "20 m/s", "time": "5 s"},
+                    {"from": "20 m/s", "to": "0 m/s", "time": "4 s"}]}
+    )  # fmt: skip
+    question = "A car accelerates from 0 m/s to 20 m/s in 5 s, then slows to 10 m/s in 4 s."
+    assert described_motion(body, [question]) == []
+
+
+def test_a_zero_that_is_a_position_is_no_speed() -> None:
+    assert described_motion(_body("0", "5 s"), ["a car starts at x = 0 with 20 m/s for 5 s."]) == []
