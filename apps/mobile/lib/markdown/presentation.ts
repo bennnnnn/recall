@@ -9,6 +9,7 @@
  * Every saved row was presented by the server before it was saved.
  */
 
+import { layoutLabelLines } from "@/lib/markdown/labelLines";
 import { layoutCalculations } from "@/lib/markdown/calculationLayout";
 import { repairInlineTokenBoundaries } from "@/lib/markdown/inlineBoundaries";
 import { displayDollarPairEnd, displayDollarsMayOpen } from "@/lib/markdown/displayDollars";
@@ -180,9 +181,9 @@ function presentOpenTail(tail: string, presented: boolean, workedAbove: boolean)
       : tildeAt === -1
         ? fenceAt
         : Math.min(fenceAt, tildeAt);
-  if (fence === -1) return presentStreamProse(holdBackPendingTableHeader(tail), presented, workedAbove);
+  // A label streams as it settles, its text under it from its first letter (labelLines.ts).
+  const prose = (text: string) => layoutLabelLines(presentStreamProse(text, presented, workedAbove));
+  if (fence === -1) return prose(holdBackPendingTableHeader(tail));
   if (fence === 0) return tail;
-  return (
-    presentStreamProse(tail.slice(0, fence), presented, workedAbove) + tail.slice(fence)
-  );
+  return prose(tail.slice(0, fence)) + tail.slice(fence);
 }

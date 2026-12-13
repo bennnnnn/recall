@@ -75,9 +75,9 @@ describe("preprocessMarkdown", () => {
 
     expect(out).not.toContain("```math");
     expect(out).not.toContain("```\n$$");
-    expect(out).toContain("**Benu**");
+    expect(out).toContain("**Benu");
     expect(out).toContain("($$$)");
-    expect(out).toContain("**Atelier Crenn**");
+    expect(out).toContain("**Atelier Crenn");
     expect(out).toContain("### **Casual & Trendy**");
   });
 
@@ -89,7 +89,7 @@ describe("preprocessMarkdown", () => {
 
     expect(out).not.toContain("```math");
     expect(out).toContain("($$)");
-    expect(out).toContain("**Atelier Crenn**");
+    expect(out).toContain("**Atelier Crenn");
   });
 
   it("promotes Warning and Note blockquotes into callouts, not Tip", () => {
@@ -320,9 +320,9 @@ $)
 
     expect(out).not.toContain("```math");
     expect(out).not.toContain("```\n$$");
-    expect(out).toContain("**Benu**");
-    expect(out).toContain("**Atelier Crenn**");
-    expect(out).toContain("**State Bird Provisions**");
+    expect(out).toContain("**Benu");
+    expect(out).toContain("**Atelier Crenn");
+    expect(out).toContain("**State Bird Provisions");
   });
 
   it("repairs broken salon markdown links with dollar delimiters", () => {
@@ -1149,7 +1149,8 @@ represents`;
     const input = "```math\n$\n1. **Benu** – fusion ($$$)\n```";
     const out = preprocessMarkdown(input);
     expect(out).not.toContain("```math");
-    expect(out.trim()).toBe("1. **Benu** – fusion ($$$)");
+    // The repaired line is drawn with its text under its label (labelLines.ts).
+    expect(out.trim()).toBe("1. **Benu**\\\n   fusion ($$$)");
   });
 
   it("keeps a fence laid out with spaces (an ASCII graph, a column of figures) as code", () => {

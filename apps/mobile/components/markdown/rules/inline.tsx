@@ -7,6 +7,7 @@ import {
   inHeading,
   inTableCell,
   inTableHeader,
+  immediateAncestorType,
   parentHasType,
 } from "@/components/markdown/markdownAstHelpers";
 import type {
@@ -53,6 +54,23 @@ export function wrapInlineChildren(
   );
 }
 
+/**
+ * The break after a list item's bold label alone (``labelLines.ts``, owner 2026-12-12): it
+ * parts the item's runs, which the item's column already stacks, so a "\n" of its own drew
+ * an empty line between the label and its text. Any other break keeps its "\n".
+ */
+function breaksAfterALabel(node: { key: string }, parent: unknown): boolean {
+  if (immediateAncestorType(parent) !== "list_item") return false;
+  const kids = ((parent as AstNode[])[0]?.children ?? []) as AstNode[];
+  const before = kids[kids.findIndex((kid) => kid.key === node.key) - 1];
+  const label = before?.type === "textgroup" ? (before.children ?? []) : [];
+  // The bold label, after an emoji or none ("🏛️ **Republic**").
+  return (
+    label.at(-1)?.type === "strong" &&
+    label.slice(0, -1).every((kid) => kid.type === "text" && !/[\p{L}\p{N}]/u.test(astText(kid)))
+  );
+}
+
 export function inlineRules(mdTable: MdTableStyles, mdMath: MdMathStyles) {
   return {
     textgroup: (
@@ -89,11 +107,12 @@ export function inlineRules(mdTable: MdTableStyles, mdMath: MdMathStyles) {
       }
       return <Fragment key={node.key}>{children}</Fragment>;
     },
-    hardbreak: (node: { key: string }, _c: unknown, _p: unknown, styles: StyleMap) => (
-      <Text key={node.key} style={styles.hardbreak} selectable>
-        {"\n"}
-      </Text>
-    ),
+    hardbreak: (node: { key: string }, _c: unknown, parent: unknown, styles: StyleMap) =>
+      breaksAfterALabel(node, parent) ? null : (
+        <Text key={node.key} style={styles.hardbreak} selectable>
+          {"\n"}
+        </Text>
+      ),
     softbreak: (node: { key: string }) => (
       // CommonMark softbreak is a newline in source. HTML treats it as a
       // space; RN Text treats "\n" as a hard line break — that's why list
