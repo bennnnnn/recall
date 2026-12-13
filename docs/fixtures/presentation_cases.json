@@ -1586,6 +1586,18 @@
       "area": "lists",
       "input": "1. **Scalar vs vector** - size alone or size and direction.\n    distance, speed, mass are scalars",
       "expected": "1. **Scalar vs vector** - size alone or size and direction.\n    - distance, speed, mass are scalars"
+    },
+    {
+      "id": "a-titles-unmarked-names-stay-members",
+      "area": "lists",
+      "input": "1. **Vector quantities**\n   displacement\n   velocity\n   force",
+      "expected": "1. **Vector quantities**\n    - displacement\n    - velocity\n    - force"
+    },
+    {
+      "id": "a-titles-wrapped-description-stays-whole",
+      "area": "lists",
+      "input": "1. **Sleep well**\n   Your memory consolidates\n   while you sleep.\n   - eight hours",
+      "expected": "1. **Sleep well**\\\n   Your memory consolidates\n   while you sleep.\n   - eight hours"
     }
   ]
 }

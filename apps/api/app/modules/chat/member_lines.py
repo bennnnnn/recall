@@ -45,8 +45,9 @@ _MID_SENTENCE = re.compile(r"(?:[^\W_]|,)$")
 # break ends the title, as a dashed label's is drawn, the owner's layout of 2026-12-12), never
 # a member: "Pick only the highest-value topics. For each one, write:" was made a bullet beside
 # the very members it introduced (QA chat, 2026-12-12).
+_SENTENCE_END = re.compile(r"[.!?:]\s*$")
 _TITLE_ONLY = re.compile(
-    r"^[ \t]*(?:[0-9]{1,3}[.)]|[-*+])[ \t]+(?:[^\w\s*]{1,8}[ \t]+)?\*\*[^*\n]+\*\*:?[ \t]*$"
+    r"^[ \t]*(?:[0-9]{1,3}[.)]|[-*+])[ \t]+(?:[^\w\s*]{1,8}[ \t]+)?\*\*[^*\n]+\*\*:?[ \t]*\\?$"
 )
 
 
@@ -68,19 +69,42 @@ def _content_column(item: re.Match[str]) -> int:
     return _width(item.string[: item.end() - 1])
 
 
-def _describes(line: str, above: str, owner: re.Match[str] | None) -> bool:
-    """``line`` is the first line under ``owner``'s bold title alone, unmarked and indented
-    within the item: the title's description."""
-    if owner is None or above != owner.string or not _TITLE_ONLY.match(above):
-        return False
+def _plain_line(line: str, owner: re.Match[str]) -> str | None:
+    """``line``'s text when it is unmarked and indented within ``owner``'s item."""
     indented = _INDENTED.match(line)
     # A formula under the title is a member, as before ("**Series**:" over "$\\sum …$").
     if indented is None or _NOT_A_MEMBER.match(indented.group("body")):
-        return False
+        return None
     if indented.group("body").startswith("$"):
-        return False
+        return None
     width = _width(indented.group("indent"))
-    return _width(owner.group("indent")) < width < _content_column(owner) + 4
+    inside = _width(owner.group("indent")) < width < _content_column(owner) + 4
+    return indented.group("body") if inside else None
+
+
+def _description(lines: list[str], index: int, owner: re.Match[str] | None) -> int:
+    """How many lines from ``index``, just under ``owner``'s bold title alone, are the title's
+    description: unmarked, up to the first that ends a sentence. One line is a description
+    when it is a sentence (four words or a closing mark); several, when they end one, so a
+    list with no marks ("displacement", "velocity", "force") stays members (review of #3038).
+    0 when they are none."""
+    above = lines[index - 1] if index else ""
+    if owner is None or above != owner.string or not _TITLE_ONLY.match(above):
+        return 0
+    texts: list[str] = []
+    for line in lines[index:]:
+        text = _plain_line(line, owner)
+        if text is None:
+            break
+        texts.append(text)
+        if _SENTENCE_END.search(text):
+            break
+    if not texts:
+        return 0
+    ended = _SENTENCE_END.search(texts[-1]) is not None
+    if len(texts) == 1:
+        return 1 if ended or len(texts[0].split()) >= 4 else 0
+    return len(texts) if ended else 0
 
 
 def _member(line: str, above: str, owner: re.Match[str] | None) -> str | None:
@@ -155,10 +179,12 @@ def _nest(prose: str) -> str:
             index += 1
             continue
         above = lines[index - 1] if index else ""
-        if not display[index] and _describes(line, above, owner):
-            out[-1] = out[-1].rstrip() + "\\"
-            out.append(line)
-            index += 1
+        described = 0 if display[index] else _description(lines, index, owner)
+        if described:
+            # Once: a presented reply's title already ends in its break.
+            out[-1] = out[-1].rstrip().removesuffix("\\") + "\\"
+            out.extend(lines[index : index + described])
+            index += described
             continue
         member = None if display[index] else _member(line, above, owner)
         if member is not None:

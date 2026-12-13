@@ -36,7 +36,11 @@ const MID_SENTENCE = /(?:[\p{L}\p{N}]|,)$/u;
 // An item whose line is a bold title alone ("1. 🧠 **Do a focused review**"): the unmarked line
 // just under it says what the title means, so it stays a line of text under the title (a hard
 // break ends the title, the owner's layout of 2026-12-12), never a member.
-const TITLE_ONLY = /^[ \t]*(?:[0-9]{1,3}[.)]|[-*+])[ \t]+(?:[^\w\s*]{1,8}[ \t]+)?\*\*[^*\n]+\*\*:?[ \t]*$/;
+// Its emoji slot takes emoji only, as the server's Unicode-aware class does (review of #3038).
+const TITLE_ONLY = new RegExp(
+  String.raw`^[ \t]*(?:[0-9]{1,3}[.)]|[-*+])[ \t]+(?:(?:\uD83C[\uDDE6-\uDDFF\uDF00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDEFF]|[\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D])+[ \t]+)?\*\*[^*\n]+\*\*:?[ \t]*\\?$`,
+);
+const SENTENCE_END = /[.!?:]\s*$/;
 
 // `content`: the column where the item's own text starts ("1. " puts it at 3).
 type Item = { indent: string; mark: string; line: string; content: number };
@@ -53,15 +57,34 @@ function hardBreak(line: string): boolean {
   return line.endsWith("  ") || line.endsWith("\\");
 }
 
-/** `line` is the first line under `owner`'s bold title alone, unmarked and indented within the
- * item: the title's description. */
-function describes(line: string, above: string, owner: Item | null): boolean {
-  if (owner == null || above !== owner.line || !TITLE_ONLY.test(above)) return false;
+/** `line`'s text when it is unmarked and indented within `owner`'s item. */
+function plainLine(line: string, owner: Item): string | null {
   const indented = INDENTED.exec(line);
   // A formula under the title is a member, as before.
-  if (indented == null || NOT_A_MEMBER.test(indented[2]!) || indented[2]!.startsWith("$")) return false;
+  if (indented == null || NOT_A_MEMBER.test(indented[2]!) || indented[2]!.startsWith("$")) return null;
   const indent = width(indented[1]!);
-  return indent > width(owner.indent) && indent < owner.content + 4;
+  return indent > width(owner.indent) && indent < owner.content + 4 ? indented[2]! : null;
+}
+
+/**
+ * How many lines from `index`, just under `owner`'s bold title alone, are the title's
+ * description: unmarked, up to the first that ends a sentence. One line is one when it is a
+ * sentence (four words or a closing mark); several, when they end one. 0 when none.
+ */
+function description(lines: string[], index: number, owner: Item | null): number {
+  const above = index > 0 ? lines[index - 1]! : "";
+  if (owner == null || above !== owner.line || !TITLE_ONLY.test(above)) return 0;
+  const texts: string[] = [];
+  for (const line of lines.slice(index)) {
+    const text = plainLine(line, owner);
+    if (text == null) break;
+    texts.push(text);
+    if (SENTENCE_END.test(text)) break;
+  }
+  if (texts.length === 0) return 0;
+  const ended = SENTENCE_END.test(texts[texts.length - 1]!);
+  if (texts.length === 1) return ended || texts[0]!.split(/\s+/).length >= 4 ? 1 : 0;
+  return ended ? texts.length : 0;
 }
 
 function member(line: string, above: string, owner: Item | null): string | null {
@@ -119,10 +142,12 @@ function nest(prose: string): string {
       continue;
     }
     const above = index > 0 ? lines[index - 1]! : "";
-    if (!display[index] && describes(line, above, owner)) {
-      out[out.length - 1] = `${out[out.length - 1]!.trimEnd()}\\`;
-      out.push(line);
-      index += 1;
+    const described = display[index] ? 0 : description(lines, index, owner);
+    if (described > 0) {
+      // Once: a presented reply's title already ends in its break.
+      out[out.length - 1] = `${out[out.length - 1]!.trimEnd().replace(/\\$/, "")}\\`;
+      out.push(...lines.slice(index, index + described));
+      index += described;
       continue;
     }
     const nested = display[index] ? null : member(line, above, owner);
