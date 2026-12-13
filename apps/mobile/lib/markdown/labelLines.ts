@@ -7,19 +7,24 @@
  * (review H10, 2026-11-27). A label whose dash ends its line ("- **Angle opposite 3** —", its
  * working below) only loses the dash.
  *
- * Fences, tables, headings, quotes and a lesson's numbered steps are never read; a label
- * written with a colon ("**Food:** $30/day") stays as written.
+ * Only list items are read: never fences, tables, headings, quotes, a paragraph, a lesson's
+ * numbered steps or a range ("**1939**–1945"); a label written with a colon ("**Food:**
+ * $30/day") stays as written.
  */
 import { fencedLines } from "@/lib/fence/scan";
 
-// A list marker (or none) and its indent, and an emoji before the label or none ("🏛️ **Republic**"):
+// A list marker and its indent, and an emoji before the label or none ("🏛️ **Republic**"):
 // any run of symbols past ASCII, read without a u-flag class (Metro's Babel rewrites one).
-const LEAD = String.raw`(\s*(?:(?:[-*+]|\d{1,3}[.)])\s+)?(?:[^\x00-\x7F\s\w—–]{1,8}[ \t]+)?)`;
+// Only a list item: outside one, "**Answer** — 6" laid out on two lines read as a worked
+// solution's section (review of #3036).
+const LEAD = String.raw`(\s*(?:[-*+]|\d{1,3}[.)])\s+(?:[^\x00-\x7F\s\w—–]{1,8}[ \t]+)?)`;
 const LABEL = String.raw`([^*\n]{1,60}?)`;
-// "**Label** — text", "**Label** – text", "**Label** - text", "**Label —** text"; a dash
-// inside the bold follows a space, so "**Limit as x → 5^-**" (a power) is no label.
+// "**Label** — text", "**Label** – text", "**Label** - text", "**Label —** text": a dash with
+// a space or the line's end after it, so a range stays whole ("**1939**–1945", "**Mon**–**Fri**",
+// review of #3036); a dash inside the bold follows a space, so "**Limit as x → 5^-**" (a power)
+// is no label.
 const DASHED = new RegExp(
-  String.raw`^${LEAD}\*\*${LABEL}(?:\*\*[ \t]*(?:[—–]|-(?=[ \t]|$))|[ \t]+[—–-]\*\*)[ \t]*(.*)$`,
+  String.raw`^${LEAD}\*\*${LABEL}(?:\*\*[ \t]*[—–-]|[ \t]+[—–-]\*\*)(?=[ \t]|$)[ \t]*(.*)$`,
 );
 // A lesson's numbered step ("**1. Add 3 to both sides** — addition property of equality"):
 // the lesson renderer draws its reason under it from the dash (components/markdown/rules/lesson.tsx).
@@ -37,7 +42,7 @@ function layoutLine(line: string): string {
   if (!text) return `${lead}**${label}**`;
   // A hard break: the description starts the next line, held in the list item by the
   // marker's width of indent (its emoji is no part of the marker).
-  const indent = (/^\s*(?:(?:[-*+]|\d{1,3}[.)])\s+)?/.exec(lead)?.[0] ?? "").replace(/\S/g, " ");
+  const indent = (/^\s*(?:[-*+]|\d{1,3}[.)])\s+/.exec(lead)?.[0] ?? "").replace(/\S/g, " ");
   return `${lead}**${label}**\\\n${indent}${text}`;
 }
 

@@ -12,7 +12,7 @@ describe("layoutLabelLines", () => {
     expect(layoutLabelLines("12. **Scaling** - multiply all three by any number")).toBe(
       "12. **Scaling**\\\n    multiply all three by any number",
     );
-    expect(layoutLabelLines("**Formula —** A = (a + b)/2 × h")).toBe("**Formula**\\\nA = (a + b)/2 × h");
+    expect(layoutLabelLines("- **Formula —** A = (a + b)/2 × h")).toBe("- **Formula**\\\n  A = (a + b)/2 × h");
     expect(layoutLabelLines("- **Hypotenuse** – 5")).toBe("- **Hypotenuse**\\\n  5");
     expect(layoutLabelLines("3. 🏛️ **Republic** — an elected head of state")).toBe(
       "3. 🏛️ **Republic**\\\n   an elected head of state",
@@ -40,6 +40,13 @@ describe("layoutLabelLines", () => {
       "- **x**-intercept at 3",
       "**(b) Left-hand limit as x → 5^-**",
       "**1. Add 3 to both sides** – addition property of equality",
+      // A paragraph: "**Answer** — 6" on two lines read as a worked solution's section.
+      "**Answer** — 6",
+      // Ranges.
+      "- **1939**–1945 — World War II",
+      "- **Mon**–**Fri**: 9 AM – 5 PM",
+      "- **$10**–$20 a month",
+      "- **3**–**5** years",
     ];
     for (const text of kept) expect(layoutLabelLines(text)).toBe(text);
   });
