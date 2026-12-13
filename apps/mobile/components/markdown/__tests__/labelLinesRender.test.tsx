@@ -58,4 +58,12 @@ describe("a bold label and its description, as drawn", () => {
     expect(drawn).not.toContain("—");
     expect(drawn).not.toContain("\n");
   });
+
+  it("draws a description that opens like a block as text, with no backslash", async () => {
+    const screen = await render(<MarkdownContent content={"- **Operators** — + − × ÷\n- **Greater** — > means larger"} />);
+    const drawn = drawnText(screen.toJSON());
+    expect(drawn).toContain("+ − × ÷");
+    expect(drawn).toContain("> means larger");
+    expect(drawn).not.toContain("\\");
+  });
 });

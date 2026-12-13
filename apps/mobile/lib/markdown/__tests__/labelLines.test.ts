@@ -22,6 +22,12 @@ describe("layoutLabelLines", () => {
     );
   });
 
+  it("keeps a description that opens like a block as text", () => {
+    expect(layoutLabelLines("- **Operators** — + − × ÷")).toBe("- **Operators**\\\n  \\+ − × ÷");
+    expect(layoutLabelLines("- **Greater** — > means larger")).toBe("- **Greater**\\\n  \\> means larger");
+    expect(layoutLabelLines("- **Steps** — 1. Add the numbers")).toBe("- **Steps**\\\n  1\\. Add the numbers");
+  });
+
   it("drops a dash that ends its label's line", () => {
     expect(layoutLabelLines("- **Angle opposite 3** —\n  $\\sin\\theta = \\frac{3}{5}$")).toBe(
       "- **Angle opposite 3**\n  $\\sin\\theta = \\frac{3}{5}$",
@@ -47,6 +53,8 @@ describe("layoutLabelLines", () => {
       "- **Mon**–**Fri**: 9 AM – 5 PM",
       "- **$10**–$20 a month",
       "- **3**–**5** years",
+      "- **9:00 AM** – **10:30 AM**: Breakfast",
+      "- **Monday** - **Friday**: open",
     ];
     for (const text of kept) expect(layoutLabelLines(text)).toBe(text);
   });

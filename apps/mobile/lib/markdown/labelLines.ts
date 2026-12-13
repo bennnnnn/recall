@@ -29,6 +29,9 @@ const DASHED = new RegExp(
 // A lesson's numbered step ("**1. Add 3 to both sides** — addition property of equality"):
 // the lesson renderer draws its reason under it from the dash (components/markdown/rules/lesson.tsx).
 const STEP = /^\d+\.\s/;
+// What would open a block at a line's start ("+ − × ÷", "> means larger", "1. Add", "# 1",
+// "---"): escaped, so the description stays text under its label (review of #3036).
+const BLOCK_START = /^(?:[-+*>#]|\d{1,9}[.)](?=\s|$)|=+\s*$)/;
 
 /** One line laid out: the label, then its description under it, or the line as it was. */
 function layoutLine(line: string): string {
@@ -38,12 +41,14 @@ function layoutLine(line: string): string {
   // "**Theocracy:** — text": the colon goes with the dash.
   const label = rawLabel.trim().replace(/:$/, "");
   const text = rawText.trim();
-  if (!label || STEP.test(label)) return line;
+  // Two bolds joined by the dash are a range ("**9:00 AM** – **10:30 AM**"), kept whole.
+  if (!label || STEP.test(label) || text.startsWith("**")) return line;
   if (!text) return `${lead}**${label}**`;
   // A hard break: the description starts the next line, held in the list item by the
   // marker's width of indent (its emoji is no part of the marker).
   const indent = (/^\s*(?:[-*+]|\d{1,3}[.)])\s+/.exec(lead)?.[0] ?? "").replace(/\S/g, " ");
-  return `${lead}**${label}**\\\n${indent}${text}`;
+  const shown = BLOCK_START.test(text) ? text.replace(/^(\d{1,9})([.)])/, "$1\\$2").replace(/^([-+*>#=])/, "\\$1") : text;
+  return `${lead}**${label}**\\\n${indent}${shown}`;
 }
 
 /** `content` with every bold label laid out without its dash, outside fences and tables. */
