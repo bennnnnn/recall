@@ -43,6 +43,14 @@ def test_one_equation_in_a_few_words_is_solved(text: str) -> None:
         "x^2 = 9 with x natural",
         "what about x^2=9",
         "2x+3=12 in N",
+        # A sign outside the run belongs to the equation; a power in brackets is no linear
+        # equation (review of #3039).
+        "what about √x+1=3",
+        "what about \u20132x+3=12",
+        "try ±x+1=3",
+        "what about 2x+3=12%",
+        "what about (x-2)^2=9",
+        "what about (x+1)(x-1)=8",
         # A formula quoted, nothing to solve.
         "my teacher wrote v=d/t on the board",
         "the slope formula m=(y2-y1)/(x2-x1)",
@@ -52,6 +60,7 @@ def test_what_is_no_lone_equation_is_read_as_none(text: str) -> None:
     assert extract_math_intent(text) is None
 
 
+@pytest.mark.wall_clock
 def test_a_long_text_is_never_read_as_a_follow_up() -> None:
     """A pasted 32,000-character sequence took 19 s in the run's pattern (review of #3039)."""
     import time

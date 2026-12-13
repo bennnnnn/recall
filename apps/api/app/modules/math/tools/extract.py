@@ -237,6 +237,7 @@ _EQUATION_RUN = re.compile(r"[\w^.()]+(?: ?[-+*/^=] ?[\w^.()]+)+")
 _SIGN = re.compile(r"[-+*/^]")
 _LETTER = re.compile(r"[A-Za-z]")
 _WORDS_AROUND = 10
+_PLAIN_WORDS = re.compile(r"[^\W\d_\s]*(?:[\s,.!?¿¡'\u2019][^\W\d_]*)*\s*", re.UNICODE)
 _FOLLOW_UP_CHARS = 200
 _LONE_LETTER = re.compile(r"(?<![A-Za-z])[A-Za-z](?![A-Za-z])")
 _ASKED_OPERATION = re.compile(
@@ -268,7 +269,9 @@ def _lone_equation_intent(text: str) -> MathIntent | None:
     if len(letters) != 1 or not re.search(r"\d", equation):
         return None
     around = f"{text[: runs[0].start()]} {text[runs[0].end() :]}"
-    if re.search(r"\d", around) or len(around.split()) > _WORDS_AROUND:
+    # Only words and a stop around it: any other sign ("√x+1=3", an en dash, "±x", "12%")
+    # belongs to the equation, which the run would have read without it (review of #3039).
+    if not _PLAIN_WORDS.fullmatch(around) or len(around.split()) > _WORDS_AROUND:
         return None
     # Words that ask an operation were the readers' to read, and one that returned nothing
     # did so on purpose ("Solve x^2 = 9 positive", "Solve in N: x^2 = 4"); words naming the
@@ -287,18 +290,28 @@ def _lone_equation_intent(text: str) -> MathIntent | None:
     # answer only, a linear equation, so no domain left unsaid picks among roots.
     from app.modules.math.request_consumption import request_consumption_complete
 
-    if not _linear(equation, letters) or not request_consumption_complete(text, intent):
+    if not _linear(intent) or not request_consumption_complete(text, intent):
         return None
     return intent
 
 
-def _linear(equation: str, letters: set[str]) -> bool:
-    """The equation is of the first degree in its one unknown (no power, no product of it)."""
-    unknown = next(iter(letters))
-    flat = equation.lower().replace(" ", "")
-    if re.search(rf"{unknown}\s*(?:\^|\*\*|[²³])", flat) or f"{unknown}{unknown}" in flat:
+def _linear(intent: MathIntent) -> bool:
+    """The equation, as SymPy reads it, is of the first degree in its unknown: a power or a
+    product in brackets ("(x-2)^2=9", "(x+1)(x-1)=8") is no linear equation (review of
+    #3039)."""
+    import sympy
+    from sympy.polys.polyerrors import PolynomialError
+
+    from app.modules.math.solve.parse import parse_expression
+
+    unknown = intent.variable or "x"
+    try:
+        difference = parse_expression(f"({intent.lhs})-({intent.rhs})", [unknown])
+        return sympy.Poly(sympy.expand(difference), sympy.Symbol(unknown)).degree() == 1
+    except (PolynomialError, sympy.SympifyError, TypeError, ValueError):
+        # An expression SymPy does not read as a polynomial is no linear equation (a refused
+        # one's SolveServiceError is a ValueError).
         return False
-    return re.search(rf"{unknown}\)?\s*[*(]?\s*{unknown}", flat) is None
 
 
 def _heard_math_intent(text: str) -> MathIntent | None:
