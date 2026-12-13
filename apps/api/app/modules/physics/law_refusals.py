@@ -82,8 +82,10 @@ _ACTS_WORD = re.compile(
     r"\b(?:significant|important|present|included|considered|large|considerable|appreciable"
     r"|taken\s+into\s+account|accounted\s+for)\b"
 )
-# "non-negligible" is a negation too: the drag acts (review of #3028).
-_NEGATION = re.compile(r"\b(?:not|never|cannot|non)\b|n['\u2019]t\b")
+_NEGATION = re.compile(r"\b(?:not|never|cannot)\b|n['\u2019]t\b")
+# "non-negligible", "non zero": a "non" on the set-aside word itself turns it (review of #3028);
+# one on another word ("the non-spherical ball is negligible") does not.
+_NON = re.compile(r"\bnon[-\s]?$")
 _WORDS_AFTER = 6
 # Laws of a motion under gravity alone.
 _MOTION_KINDS = frozenset({"kinematics", "projectile", "suvat", "energy"})
@@ -226,9 +228,11 @@ def air_resistance_acts(lower: str) -> bool:
 
 
 # A set-aside said before the mention: "neglecting air resistance", "in the absence of drag".
+# A short list or "the effect of" may stand between: "neglecting friction and air resistance",
+# "neglect the effect of air resistance" (review of #3028).
 _SET_ASIDE_BEFORE = re.compile(
     r"\b(?:ignor\w*|neglect\w*|disregard\w*|without|no|(?<!non-)negligible|absence\s+of)\s+"
-    r"(?:the\s+|any\s+)?$"
+    r"(?:the\s+|any\s+)?(?:effects?\s+of\s+(?:the\s+)?)?(?:[a-z]+\s+(?:and|or)\s+(?:the\s+)?)?$"
 )
 
 
@@ -257,7 +261,10 @@ def _said_after(lower: str, end: int) -> str | None:
     if not found:
         return None
     first = min(found, key=lambda match: match.start())
-    negated = _NEGATION.search(words, 0, first.start()) is not None
+    negated = (
+        _NEGATION.search(words, 0, first.start()) is not None
+        or _NON.search(words, 0, first.start()) is not None
+    )
     aside = _SET_ASIDE_WORD.fullmatch(first.group()) is not None
     return "aside" if aside != negated else "acts"
 

@@ -108,6 +108,18 @@ _ALONG_A_SURFACE = re.compile(
 )
 
 
+def _asks_the_launcher(text: str) -> bool:
+    """The forces asked are on another body than the one thrown or launched: "A stone is
+    thrown by a man at 30°. Draw the forces on the man." asks the man's (review of #3028)."""
+    asked = _FORCES_ON.search(text)
+    launch = _LAUNCHED.search(text)
+    if asked is None or launch is None:
+        return False
+    on = _BODY.search(text, asked.end(), asked.end() + 40)
+    thrown = _BODY.search(text, 0, launch.start())
+    return on is not None and thrown is not None and on.group(0).lower() != thrown.group(0).lower()
+
+
 def _launched_at_an_angle(text: str) -> bool:
     """Launched at an angle and not moved along a surface on the way to it: what the ball does
     after the angle ("travels across the field") is no surface it rests on (review of #3028)."""
@@ -244,7 +256,7 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
     if _FALLING.search(text) is not None:
         # Thrown at an angle with drag: which way the drag points at that moment is the
         # reply's to read; thrown with none, its weight alone is its picture (review of #3028).
-        if _launched_at_an_angle(text) and _drag_acts(text):
+        if _launched_at_an_angle(text) and (_drag_acts(text) or _asks_the_launcher(text)):
             return None
         return _in_the_air(text)
     if _launched_at_an_angle(text):
