@@ -64,7 +64,7 @@ export function ChatScrollFab({ visible, bottomOffset, lift, scrollAwayCount, on
         testID="chat-scroll-fab-button"
       >
         <View style={s.button} pointerEvents="none">
-          <Icon name="chevron-down" size={IconSize.md} color={C.text} />
+          <Icon name="arrow-down" size={IconSize.md} color={C.text} />
           {badgeLabel ? (
             <CountBadge count={scrollAwayCount} max={9} style={s.badge} />
           ) : null}

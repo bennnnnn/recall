@@ -113,8 +113,19 @@ APP_LINES_STAND = (
 )
 
 
+# A wrong answer to a practice problem set after a worked answer: the owner (2026-12-13), after
+# "Not quite — the right answer is $10. Profit is 5 x $6 - 5 x $4 = …": the working follows the
+# method the chat already showed, in its layout, never a new way of its own.
+WORK_AS_BEFORE = (
+    "Then work this card's problem the way the worked answer before the practice did it: the "
+    "same headings (Given, Required, the formula, Substitution, Answer), the same letters and "
+    "formula, with this card's numbers, its answer in a card; no other method."
+)
+_NO_LAYOUT = "No Given, Required or worked layout and no answer card."
+
+
 def quiz_verdict_note(
-    verdicts: Sequence[str], *, checked: bool = True, solved: bool = False
+    verdicts: Sequence[str], *, checked: bool = True, solved: bool = False, rework: bool = False
 ) -> str:
     """Beside a message that answers the last reply's cards: the verdict on each.
 
@@ -132,15 +143,17 @@ def quiz_verdict_note(
     wrong one whose key was right (round-2 live chat, kebede#21, #95, #141, 2026-12-05): each
     line now says whether the answer is the keyed option, and the key stands unless the
     working reaches another. ``solved``: the app worked at least one card out, so its line
-    on that card stands over the card's key (``APP_LINES_STAND``)."""
+    on that card stands over the card's key (``APP_LINES_STAND``). ``rework``: a practice
+    problem answered wrong, worked again as the chat first worked it (``WORK_AS_BEFORE``)."""
     listed = "\n".join(f"- {verdict}" for verdict in verdicts)
+    layout = WORK_AS_BEFORE if rework else _NO_LAYOUT
     if not checked:
         stands = f"{APP_LINES_STAND} {KEY_STANDS}" if solved else KEY_STANDS
         return (
             "This message answers the practice card in your last reply:\n"
             f"{listed}\n"
-            f"{stands} {THEIR_SLIPS_ONLY} {NAMED_OPTION} No Given, Required or worked "
-            "layout and no answer card. Then go on as the conversation does."
+            f"{stands} {THEIR_SLIPS_ONLY} {NAMED_OPTION} {layout} Then go on as the "
+            "conversation does."
         )
     return (
         "Grade this message's answer to the practice card in your last reply as the app "
@@ -148,8 +161,8 @@ def quiz_verdict_note(
         'Open with that verdict in a sentence or two, the way a tutor does ("Correct! 🎉", or '
         '"Not quite" and the one fix), and give it once. An answer that is none of the options '
         "is right only when it means the same as the right one, rounded or reworded. "
-        f"{THEIR_SLIPS_ONLY} {NAMED_OPTION} {RIGHT_ANSWER_WORDS} No Given, Required or worked "
-        "layout and no answer card. Then go on as the conversation does."
+        f"{THEIR_SLIPS_ONLY} {NAMED_OPTION} {RIGHT_ANSWER_WORDS} {layout} Then go on as the "
+        "conversation does."
     )
 
 

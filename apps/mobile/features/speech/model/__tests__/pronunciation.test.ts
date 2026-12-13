@@ -454,6 +454,26 @@ describe("the read-aloud player", () => {
     expect(mockPlayers).toHaveLength(0);
   });
 
+  // The Simulator's audio output failed to open: the player sat at 0:00, "playing", for five
+  // minutes (the owner, 2026-12-13). A clip that never moves fails, and the phone's voice reads.
+  it("reads in the phone's voice when the first clip never starts", async () => {
+    const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");
+    speak.mockImplementationOnce((_text: string, options: { onDone: () => void }) => options.onDone());
+    const reading = readReplyAloud("m1", "first|second", "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    expect(mockPlayers).toHaveLength(1);
+    // The stalled player says it is playing, at 0:00, and never moves.
+    mockPlayers[0].playing = true;
+    mockPlayers[0].emit({ playing: true, currentTime: 0 });
+    for (let step = 0; step < 12; step += 1) {
+      jest.advanceTimersByTime(500);
+      await flush();
+    }
+    await expect(reading).resolves.toEqual({ ok: true });
+    expect(speak).toHaveBeenCalledWith("first|second", expect.anything());
+    expect(mockPlayers[0].remove).toHaveBeenCalled();
+  });
+
   // A stale plan (a Pro that lapsed elsewhere): the phone's voice still reads, and the account is
   // read again. It fell back silently and kept asking for a voice the plan lacks.
   it("reads in the phone's voice and asks for the account again when the plan has no natural voice", async () => {

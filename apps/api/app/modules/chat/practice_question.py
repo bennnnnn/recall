@@ -101,12 +101,31 @@ def lead_and_questions(text: str) -> str:
     return "\n\n".join(part for part in [lead, *cards, after] if part) + "\n"
 
 
+def checks_a_lesson(state: FinalizeState) -> bool:
+    """The reply's cards check a lesson, or a quiz the message asks for ("quiz me on X"): they
+    keep the card with Check answer. Every other card is a problem to try, a plain question:
+    "Do it" after three practice problems got "Exercise 4" with Check answer, its turn read as
+    no practice (the owner, 2026-12-13: that card is for quizzes, never a question posed)."""
+    from app.modules.chat.lesson.lesson_layout import prompt_lesson_layout
+    from app.modules.turn_reading.lesson_flow import has_lesson_title
+    from app.modules.turn_reading.practice import is_practice_request
+
+    ctx = state.ctx
+    asked = getattr(ctx, "user_message_content", None) or ""
+    return (
+        prompt_lesson_layout(getattr(ctx, "prompt_messages", None) or []) is not None
+        or has_lesson_title(state.text)
+        or is_practice_request(asked)
+    )
+
+
 def practice_question(state: FinalizeState) -> str:
-    """Pass entry: a practice turn's reply as its lead and plain questions; any other turn's
-    cards unmarked. The mark is the server's: a lesson's card copied "plain": true from a
-    practice card in the history and lost its Check answer (live chat, 2026-12-07)."""
+    """Pass entry: a practice turn's reply as its lead and plain questions; a lesson's or an
+    asked quiz's cards unmarked, and any other card a plain question. The mark is the
+    server's: a lesson's card copied "plain": true from a practice card in the history and
+    lost its Check answer (live chat, 2026-12-07)."""
     if not getattr(state.ctx, "practising", False):
-        return plain_questions(state.text, plain=False)
+        return plain_questions(state.text, plain=not checks_a_lesson(state))
     # A message with other requests beside the practice has each answered under its own
     # heading: only the cards are made plain (review of #2836).
     asked = getattr(state.ctx, "user_message_content", None) or ""

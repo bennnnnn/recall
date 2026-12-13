@@ -26,26 +26,45 @@ def _cards(text: str) -> list[dict[str, object]]:
     return [json.loads(body.split("\n```")[0]) for body in bodies]
 
 
-@pytest.mark.parametrize("practising", [True, False])
-def test_only_a_practice_turns_cards_are_plain(practising: bool) -> None:
-    state = SimpleNamespace(text=_REPLY, ctx=SimpleNamespace(practising=practising))
+def test_a_practice_turns_cards_are_plain() -> None:
+    state = SimpleNamespace(text=_REPLY, ctx=SimpleNamespace(practising=True))
 
-    done = practice_question(state)  # type: ignore[arg-type]
+    (card,) = _cards(practice_question(state))  # type: ignore[arg-type]
 
-    if not practising:
-        assert done == _REPLY
-        return
-    (card,) = _cards(done)
     assert card == {**_CARD, "plain": True}
     # The model's own lead line stays as it wrote it, above the card.
-    assert done.startswith("Take your time with this one.\n\n```quiz\n")
+    assert practice_question(state).startswith("Take your time with this one.\n\n```quiz\n")  # type: ignore[arg-type]
 
 
-def test_a_lesson_card_that_copied_the_mark_from_the_history_loses_it() -> None:
-    """Live chat, 2026-12-07: a lesson's card came "plain": true, copied from a practice card
-    earlier in the chat, and would have shown with no Check answer. The mark is the server's."""
-    copied = f"Lesson 1.\n\n```quiz\n{json.dumps({**_CARD, 'plain': True})}\n```\n"
-    state = SimpleNamespace(text=copied, ctx=SimpleNamespace(practising=False))
+def test_a_card_outside_a_lesson_or_an_asked_quiz_is_a_plain_question() -> None:
+    """The owner (2026-12-13): "Do it" after three practice problems, its turn read as no
+    practice, got "Exercise 4" with Check answer; that card is for quizzes only."""
+    state = SimpleNamespace(
+        text=_REPLY, ctx=SimpleNamespace(practising=False, user_message_content="Do it")
+    )
+
+    (card,) = _cards(practice_question(state))  # type: ignore[arg-type]
+
+    assert card == {**_CARD, "plain": True}
+
+
+@pytest.mark.parametrize(
+    ("text", "asked"),
+    [
+        # A lesson's card (its title), which copied the mark from a practice card earlier in
+        # the chat (live chat, 2026-12-07): the mark is the server's.
+        (
+            f"### Lesson 1: Heights\n\n```quiz\n{json.dumps({**_CARD, 'plain': True})}\n```\n",
+            "next",
+        ),
+        # A quiz the message asks for.
+        (_REPLY, "quiz me on projectile motion"),
+    ],
+)
+def test_a_lessons_or_an_asked_quizs_card_keeps_check_answer(text: str, asked: str) -> None:
+    state = SimpleNamespace(
+        text=text, ctx=SimpleNamespace(practising=False, user_message_content=asked)
+    )
 
     (card,) = _cards(practice_question(state))  # type: ignore[arg-type]
 

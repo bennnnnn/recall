@@ -176,12 +176,24 @@ const CLOUD_PLAYBACK_MAX_MS = 300_000;
 const DEVICE_SPEECH_RATE = 0.92;
 let cloudPlaybackFinish: (() => void) | null = null;
 
-function waitUntilPlaybackEnds(player: PlaybackHandle, maxMs = CLOUD_PLAYBACK_MAX_MS): Promise<void> {
+/**
+ * A clip that has not moved this long after play() never will: the Simulator's audio output
+ * failed to open (CoreMedia -12746, "no audio render pipeline") and the player sat at 0:00,
+ * "playing", for its five-minute backstop (the owner, 2026-12-13). The reading then counts it
+ * failed, and the phone's own voice reads instead. A local clip starts in milliseconds.
+ */
+const CLOUD_START_DEADLINE_MS = 4_000;
+
+/** True when the clip played to its end (or was stopped); false when it never started. */
+function waitUntilPlaybackEnds(player: PlaybackHandle, maxMs = CLOUD_PLAYBACK_MAX_MS): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false;
     let sawPlaying = false;
+    let moved = false;
+    // Poll ticks spent unmoved and unpaused: a paused clip's wait does not count.
+    let stillTicks = 0;
     let sub: { remove: () => void } | null = null;
-    const finish = () => {
+    const finish = (played = true) => {
       if (settled) return;
       settled = true;
       if (cloudPlaybackFinish === finish) cloudPlaybackFinish = null;
@@ -192,17 +204,26 @@ function waitUntilPlaybackEnds(player: PlaybackHandle, maxMs = CLOUD_PLAYBACK_MA
       } catch {
         /* ignore */
       }
-      resolve();
+      resolve(played);
     };
     cloudPlaybackFinish = finish;
     // A paused clip stopped playing but has not finished: the player's pause holds it.
     sub = player.addListener("playbackStatusUpdate", (status) => {
       if (status.playing) sawPlaying = true;
+      if ((status.currentTime ?? 0) > 0 || status.didJustFinish) moved = true;
       readAloudClipTime(status.currentTime, status.duration);
       if (!readAloudPaused() && playbackStatusFinished({ ...status, sawPlaying })) finish();
     });
     const poll = setInterval(() => {
       if (player.playing) sawPlaying = true;
+      if ((player.currentTime ?? 0) > 0) moved = true;
+      if (!moved && !readAloudPaused()) {
+        stillTicks += 1;
+        if (stillTicks * PLAYBACK_POLL_MS >= CLOUD_START_DEADLINE_MS) {
+          finish(false);
+          return;
+        }
+      }
       if (
         !readAloudPaused() &&
         playbackStatusFinished({
@@ -266,7 +287,7 @@ async function playCloudBase64(
     player.play();
     logTtsSpeechStarted();
     readAloudPlaying({ pause: () => player.pause(), resume: () => player.play(), canPause: true }, true);
-    await waitUntilPlaybackEnds(player, maxWaitMs ?? CLOUD_PLAYBACK_MAX_MS);
+    const played = await waitUntilPlaybackEnds(player, maxWaitMs ?? CLOUD_PLAYBACK_MAX_MS);
     // Release on finish, not on the next tap: a finished player keeps the
     // audio session in playback and holds the decoder.
     if (cloudPlayerCleanup === release) {
@@ -274,7 +295,8 @@ async function playCloudBase64(
       release();
       readAloudClipEnded();
     }
-    return { ok: true };
+    // Never started: the reading counts the clip failed, and the phone's voice reads instead.
+    return played ? { ok: true } : { ok: false, reason: "error" };
   } catch {
     if (written) discardClip(written);
     return { ok: false, reason: "error" };

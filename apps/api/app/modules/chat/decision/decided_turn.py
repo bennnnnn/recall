@@ -585,7 +585,7 @@ def _grades_the_card(ctx: StreamContext, answered: list[AnsweredCard], *, unplac
         note_prompt_rule("read.quiz_which")
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, QUIZ_WHICH_NOTE)
         return True
-    if (note := grading_note(answered, ctx.user_message_content or "")) is not None:
+    if note := grading_note(answered, ctx.user_message_content or "", answered_window(ctx)):
         note_prompt_rule("read.quiz_answer")
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)
     return True

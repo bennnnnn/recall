@@ -278,9 +278,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # card's hint and contract once the read names a school subject (the owner, 2026-12-12),
 # then a few values not asked as a histogram, a distribution, a spread or counts drawn as bars
 # and called bars (chart hint; QA chat, 2026-12-12).
-_RULES = 280
-_RULE_GRAMS = 22503
-_RULE_GRAMS_SHA = "6cde176cde5a6894"
+# then a wrong answer to a practice problem worked as the chat first worked it (WORK_AS_BEFORE;
+# the owner, 2026-12-13).
+_RULES = 282
+_RULE_GRAMS = 22547
+_RULE_GRAMS_SHA = "73a8a55b2721d8a0"
 
 
 def _rules() -> list[str]:

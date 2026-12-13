@@ -47,7 +47,16 @@ export function linkRules(mdImg: MdImgStyles) {
       // before the OS link handler: Linking.openURL runs the payload on some platforms. A
       // target it would refuse ("#", "zunicafe.com") is drawn as the words, never as a dead
       // link.
-      if (isNameMark(target) || !isAllowedLinkUrl(target)) {
+      // A name still marked is drawn blue already (not tappable until placed): a link that turned
+      // blue only once the reply finished looked like it changed colour (the owner, 2026-12-13).
+      if (isNameMark(target)) {
+        return (
+          <Text key={node.key} style={styles.link}>
+            {children}
+          </Text>
+        );
+      }
+      if (!isAllowedLinkUrl(target)) {
         return <Text key={node.key}>{children}</Text>;
       }
       return (

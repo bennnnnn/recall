@@ -23,6 +23,9 @@ export type Theme = {
   primaryLight: string;
   primaryDark: string;
 
+  /** Every link in a reply: one blue, whatever accent the user picks (the owner, 2026-12-13). */
+  link: string;
+
   // Same indigo as primary — reserved name for AI-in-progress moments
   accent: string;
   accentLight: string;
@@ -156,6 +159,7 @@ export const lightTheme: Theme = {
   isDark: false,
 
   primary: "#4F56E5",
+  link: "#1565D8",
   primaryLight: "#EAEBFF",
   primaryDark: "#3E45C9",
 
@@ -222,6 +226,7 @@ export const darkTheme: Theme = {
   isDark: true,
 
   primary: "#B4B8FF",
+  link: "#6AA8FF",
   primaryLight: "#2A2D6A",
   primaryDark: "#9AA0F5",
 

@@ -367,7 +367,7 @@ describe("markdown render rules", () => {
     expect(getByRole("link", { name: /the docs/ })).toBeOnTheScreen();
   });
 
-  it("draws every link one way: blue, the app's accent, no underline (2026-11-28)", async () => {
+  it("draws every link one way: one blue whatever the accent, no underline (2026-11-28, 2026-12-13)", async () => {
     const placed = "https://www.google.com/maps/search/?api=1&query=Zuni%20Caf%C3%A9%2C%20San%20Francisco";
     const { getByText } = await render(
       <MarkdownContent
@@ -376,7 +376,7 @@ describe("markdown render rules", () => {
     );
     for (const words of ["Zuni Café", "the docs"]) {
       const style = StyleSheet.flatten(getByText(words).props.style);
-      expect(style).toMatchObject({ color: lightTheme.primary, textDecorationLine: "none" });
+      expect(style).toMatchObject({ color: lightTheme.link, textDecorationLine: "none" });
     }
   });
 
@@ -1538,7 +1538,7 @@ describe("reply rhythm", () => {
       lightTheme.textSecondary,
     );
     // A link keeps its own look inside the quote: blue.
-    expect(StyleSheet.flatten(getByText("a link").props.style).color).toBe(lightTheme.primary);
+    expect(StyleSheet.flatten(getByText("a link").props.style).color).toBe(lightTheme.link);
   });
 
   it("outlines a quote card with a visible border and keeps its quote in body ink", async () => {
