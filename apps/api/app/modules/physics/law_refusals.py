@@ -231,9 +231,12 @@ def air_resistance_acts(lower: str) -> bool:
 # A short list or "the effect of" may stand between: "neglecting friction and air resistance",
 # "neglect the effect of air resistance" (review of #3028).
 _SET_ASIDE_BEFORE = re.compile(
-    r"\b(?:ignor\w*|neglect\w*|disregard\w*|without|no|(?<!non-)(?<!non )negligible"
-    r"|absence\s+of)\s+"
-    r"(?:the\s+|any\s+)?(?:effects?\s+of\s+(?:the\s+)?)?(?:[a-z]+\s+(?:and|or)\s+(?:the\s+)?)?$"
+    # A verb that sets aside may run over a short list or "the effect of" ("neglecting
+    # friction and air resistance"); "no" only names the next thing ("no wind and air
+    # resistance acts" sets the wind aside, review of #3028).
+    r"\b(?:ignor\w*|neglect\w*|disregard\w*)\s+(?:the\s+|any\s+)?(?:effects?\s+of\s+(?:the\s+)?)?"
+    r"(?:[a-z]+\s+(?:and|or)\s+(?:the\s+)?)?$"
+    r"|\b(?:without|no|(?<!non-)(?<!non )negligible|absence\s+of)\s+(?:the\s+|any\s+)?$"
 )
 
 

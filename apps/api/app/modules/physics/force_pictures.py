@@ -95,7 +95,9 @@ _FALLING = re.compile(
 # are the reply's to read, and words read them wrong (reviews of #3028), so the server
 # draws none and the reply describes it.
 _LAUNCHED = re.compile(
-    r"\b(?:kick|launch|lob|hurl|throw|threw|project)\w*\b(?:[^.]|\.\d){0,90}?"
+    # The verbs' forms only: "a physics project", "the lobby floor" launch nothing (review).
+    r"\b(?:kick(?:s|ed|ing)?|launch(?:es|ed|ing)?|lob(?:s|bed|bing)?|hurl(?:s|ed|ing)?"
+    r"|throw(?:s|n|ing)?|threw|project(?:ed|ing))\b(?:[^.]|\.\d){0,90}?"
     r"\bat\s+(?:an\s+angle|\d+(?:\.\d+)?\s*(?:°|\u00ba|deg(?:rees?)?))",
     re.IGNORECASE,
 )

@@ -502,3 +502,24 @@ def test_the_thrown_body_asked_keeps_its_picture() -> None:
         "A man throws a ball at 30 degrees. Draw the forces on the ball as it falls."
     )
     assert picture is not None and "in the air" in picture.shows
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "For my physics project: a box on the floor is pulled with a rope at 30 degrees. Draw the "
+        "forces on the box.",
+        "a box on the lobby floor is pushed at 30 degrees. draw the forces on the box",
+    ],
+)
+def test_a_noun_like_project_launches_nothing(text: str) -> None:
+    """Only the verbs' forms read a launch (review of #3028)."""
+    picture = force_picture(text)
+    assert picture is not None and "N" in _labels(text)
+
+
+def test_no_names_only_the_next_thing() -> None:
+    from app.modules.physics.law_refusals import air_resistance_set_aside
+
+    text = "a ball is dropped. there is no wind and air resistance acts on it."
+    assert not air_resistance_set_aside(text)
