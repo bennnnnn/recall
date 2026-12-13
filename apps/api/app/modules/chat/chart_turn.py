@@ -29,6 +29,7 @@ from app.modules.charts.model_chart import model_chart_kind, model_chart_request
 from app.modules.charts.read import MAX_DATA_CHARS, chart_from_request, draw_chart
 from app.modules.chat.chart_bodies import parse_chart_body
 from app.modules.chat.continuation_subject import exchange_pairs
+from app.modules.chat.figure_turn import earlier_user_lines
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.turn_reading.chart import (
     chart_of_public_facts,
@@ -68,6 +69,14 @@ def _turn_of(ctx: StreamContext) -> tuple[str, str | None] | None:
     return chart_turn(line, exchange_pairs(ctx.recent_messages or [])) if line.strip() else None
 
 
+def asked_lines(ctx: StreamContext) -> str:
+    """The turn's line and the user's one before it, which may name the chart's kind: "can you
+    make a histogram of my scores?" -> "Sure, what are they?" -> "72, 85, 90, 64, 88"
+    (review of #3030)."""
+    line = ctx.user_message_content or ""
+    return "\n".join([line, *earlier_user_lines(ctx.recent_messages, line, 1)])
+
+
 def start_chart(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | None] | None:
     """The chart's task, for a turn that asks to chart numbers the user wrote: in words the
     chart readers know, or, for a message holding the user's numbers, in any words the
@@ -79,7 +88,9 @@ def start_chart(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | No
     turn = _turn_of(ctx)
     if turn is not None:
         data, named = turn
-        return asyncio.create_task(draw_chart(line, data, settings, named=named))
+        return asyncio.create_task(
+            draw_chart(line, data, settings, named=named, asked=asked_lines(ctx))
+        )
     # A turn a subject solved, or one a subject or the money card answers, draws its own
     # picture (points of a curve, a v-t graph, a balance falling): their "graph" is a curve.
     # A maths reader that tried the user's list and declined it owns nothing: "my chem quiz
@@ -90,7 +101,9 @@ def start_chart(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | No
     unworded = None if owned or money else _data_the_read_may_chart(line)
     if unworded is None or ctx.live_read is None:
         return None
-    task = asyncio.create_task(_drawn_if_the_read_asks(line, unworded, ctx.live_read, settings))
+    task = asyncio.create_task(
+        _drawn_if_the_read_asks(line, unworded, ctx.live_read, settings, asked_lines(ctx))
+    )
     _BY_THE_READ[task] = unworded
     return task
 
@@ -115,7 +128,7 @@ def _data_the_read_may_chart(line: str) -> str | None:
 
 
 async def _drawn_if_the_read_asks(
-    line: str, data: str, read: asyncio.Future[Any], settings: Settings
+    line: str, data: str, read: asyncio.Future[Any], settings: Settings, asked: str
 ) -> str | None:
     """The chart, once the turn's read says the message asks for a graph; None otherwise.
     The read is waited for as long as it runs (its own timeout bounds it, and finalize waits
@@ -132,7 +145,7 @@ async def _drawn_if_the_read_asks(
     # Asked: a model chart of these numbers is now held to the check, as on a word-rule turn.
     if (task := asyncio.current_task()) is not None:
         _ASKED_BY_THE_READ.add(task)
-    return await draw_chart(line, data, settings, named=named)
+    return await draw_chart(line, data, settings, named=named, asked=asked)
 
 
 def stop_chart(ctx: StreamContext) -> None:
@@ -152,7 +165,9 @@ async def _drawn(task: asyncio.Task[str | None], state: FinalizeState) -> str | 
     return task.result()
 
 
-def placed_charts(text: str, drawn: str | None, data: str, answers: Sequence[float] = ()) -> str:
+def placed_charts(
+    text: str, drawn: str | None, data: str, answers: Sequence[float] = (), asked: str = ""
+) -> str:
     """The reply with its charts of the four kinds settled. With the server's chart, it takes
     the first one's place and the others go. Without it, a model chart read here (a temporal
     axis and a Chart.js body are read) is rebuilt from its numbers when they hold and taken
@@ -178,7 +193,9 @@ def placed_charts(text: str, drawn: str | None, data: str, answers: Sequence[flo
             continue  # several series: not read here, so not judged (as a scatter is not)
         else:
             replacement = (
-                chart_from_request(request, data) or chart_of_answers(request, data, answers) or ""
+                chart_from_request(request, data, asked)
+                or chart_of_answers(request, data, answers)
+                or ""
             )
         before = text[cursor : fence.start]
         # A model chart taken out with none in its place: its caption ("Your week's hours as a
@@ -247,7 +264,10 @@ async def attach_chart(state: FinalizeState) -> str:
         # The read asked no graph: the reply stands as it did before. Asked and none drawn,
         # a model chart is held to the same check (review of #2991).
         return state.text
-    text = placed_charts(state.text, drawn, data, _answers_before(state.ctx))
+    # The asking line too: "now make it a histogram" after the scores, when the read gave
+    # no chart in time and the model's own histogram is the one judged (review of #3030).
+    asked = asked_lines(state.ctx)
+    text = placed_charts(state.text, drawn, data, _answers_before(state.ctx), asked)
     if text == state.text:
         return text
     # Committed, so a later pass that falls back keeps the checked chart.
