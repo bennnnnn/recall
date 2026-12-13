@@ -288,5 +288,19 @@
     "user_wrote_emoji": false,
     "text": "| Mon | ✅ |\n|---|---|\n\n- Days marked ✅ are free.",
     "expected": "| Mon | ✅ |\n|---|---|\n\n- Days marked ✅ are free."
+  },
+  {
+    "name": "a table's mark leading a label keeps its lead at A few",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "text": "| Sync | ✅ |\n|---|---|\n\n- ✅ **Sync** works offline",
+    "expected": "| Sync | ✅ |\n|---|---|\n\n- ✅ **Sync** works offline"
+  },
+  {
+    "name": "a numbered item's leading mark is a decoration in homework",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "| A | ✅ |\n|---|---|\n\n1. ✅ Roll a six on die A\n+ ✅ Then on die B",
+    "expected": "| A | ✅ |\n|---|---|\n\n1. Roll a six on die A\n+ Then on die B"
   }
 ]

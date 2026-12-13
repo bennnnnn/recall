@@ -143,6 +143,9 @@ def _strip_blank_end(pieces: list[str]) -> None:
         pieces.pop()
 
 
+_LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d{1,3}[.)])\s+")
+
+
 def _drop_emoji(part: str, marks: frozenset[str] = frozenset()) -> str:
     """``part`` without its emoji, but for ``marks``; one that broke two sentences becomes a
     full stop.
@@ -158,7 +161,8 @@ def _drop_emoji(part: str, marks: frozenset[str] = frozenset()) -> str:
     for match in _EMOJI_AND_SPACE.finditer(part):
         # A mark after a word stays ("Counting the ✅:"); one leading a heading or a label
         # ("✅ **Answer**") is a decoration and goes (review of #3033).
-        named = part[: match.start()].strip(" \t*_#>-")
+        # A list's own marker ("1. ✅ Roll", "+ ✅ …") is no word before it (review of #3033).
+        named = _LIST_MARKER.sub("", part[: match.start()]).strip(" \t*_#>-")
         if named and match.group(0).strip(" \t\ufe0f") in marks:
             continue
         between = part[last : match.start()]
@@ -217,10 +221,18 @@ def _leading_emoji(line: str, marks: frozenset[str] = frozenset()) -> str:
     emoji = _first_emoji(body)
     # A mark the line names stays where it is named, never led with again: "- Days marked ✅
     # are free." read "- ✅ Days marked ✅ are free." (review of #3033).
-    if not labelled or emoji is None or emoji.strip("\ufe0f") in marks:
+    # A mark that leads the label ("- ✅ **Sync** works offline") is its one lead (review of
+    # #3033).
+    named = emoji is not None and emoji.strip("\ufe0f") in marks and not _leads(body, emoji)
+    if not labelled or emoji is None or named:
         return _without_emoji(line, marks)
     rest = _without_emoji(body, marks)
     return f"{lead}{emoji} {rest}" if rest else line
+
+
+def _leads(body: str, emoji: str) -> bool:
+    """``body`` opens with ``emoji``, bold markers aside."""
+    return body.lstrip(" \t*_").startswith(emoji)
 
 
 def _is_worked_solution(text: str) -> bool:

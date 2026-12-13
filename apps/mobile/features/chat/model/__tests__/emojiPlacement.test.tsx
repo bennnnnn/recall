@@ -57,6 +57,8 @@ describe("placeLiveEmoji", () => {
       ["Days marked ✅ are free 🎉 today.\n\n| Mon | ✅ |\n|---|---|\n| Tue | ❌ |\n", "off", "hi"] as const,
       // A cell's run that grows across flushes (⭐ to ⭐⭐) is a new mark of the same count.
       ["| Ease | ⭐⭐ |\n|---|---|\n\nRated ⭐ for ease.\n", "off", "hi"] as const,
+      // A flush cut inside a later row's run: its marks are read again when the row ends.
+      ["| A | ⭐⭐ |\n|---|---|\n| B | ⭐⭐ |\n\nOne ⭐ means poor.\n", "off", "hi"] as const,
     ];
     for (const [text, level, prior] of drafts) {
       for (const step of [1, 3, 17]) {
