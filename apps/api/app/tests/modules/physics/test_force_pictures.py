@@ -394,3 +394,164 @@ def test_every_vehicle_word_is_drawn_as_a_vehicle(text: str) -> None:
     """One vocabulary for bodies and vehicles (review of #2603, round 2): a van got only mg
     and N, as a box on a surface."""
     assert _labels(text) == {"mg", "N", "F", "f"}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a ball is kicked from the ground at 15 m/s at 40 degrees. draw the forces at the top",
+        "a ball is kicked from level ground at 25 m/s at 37 degrees. draw the forces at the top",
+        "a ball is kicked at 20 m/s at 30 degrees and lands on the ground 40 m away. draw the "
+        "forces on the ball at the top",
+        "a ball is launched at 30 degrees from a table top. draw the forces at the top of its path",
+        "A man throws a stone at 30 degrees. Draw the forces acting on the man.",
+        "A stone is thrown by a man at 30 degrees. Draw the forces on the man.",
+        "A man throws a ball at 30 degrees. Draw the forces on the man while the ball is in the air.",
+        "A launcher on a cart launches a ball at 30 degrees. Draw the forces on the cart",
+        # Thrown at an angle, with drag: drag's direction at the top is the reply's to read.
+        "a ball is thrown at 20 m/s at 30 degrees with air resistance. draw the forces at the top",
+        # What it does after the angle is no surface it rests on (review of #3028).
+        "A football is kicked from the ground at 20 m/s at 35° and travels across the field. "
+        "Draw the forces on the ball at its highest point.",
+        # Textbook wording: the angle 52 characters after the verb (review of #3028).
+        "A football is kicked from the ground with an initial velocity of 25 m/s at an angle of "
+        "37° above the horizontal. Draw the forces on the ball at its highest point.",
+        "a ball is kicked from the ground at 20 m/s at 30 degrees. draw the forces on the ball "
+        "at a point along its path",
+    ],
+)
+def test_a_body_launched_at_an_angle_gets_no_server_picture(text: str) -> None:
+    """ "kicked from the ground at 40°" drew a ball on a level surface with a normal force (QA
+    chat, 2026-12-12). Which body is asked about and what acts on it in flight are the
+    reply's to read: words read them wrong (reviews of #3028), so none is drawn."""
+    assert force_picture(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a box is kicked across the floor and slides. draw the forces on it",
+        "A billiard ball on a smooth table is struck by the cue at 30 degrees. Draw the forces",
+        "A ball hits the floor at 30° to the vertical and bounces. Draw the forces on it",
+    ],
+)
+def test_a_body_on_a_surface_keeps_its_surface_picture(text: str) -> None:
+    picture = force_picture(text)
+    assert picture is not None and "N" in _labels(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "a ball is thrown into the air, neglecting air resistance. draw the forces on it",
+        "a ball is dropped; air resistance is negligible. draw the forces",
+        "a ball is dropped with negligible air resistance. draw the forces on it",
+        "a stone is dropped from a cliff; air resistance may be neglected. draw the forces",
+        "a ball falls in the absence of air resistance. draw the forces on it",
+        "a ball is dropped, neglecting friction and air resistance. draw the forces on it",
+        "a ball is dropped; neglect the effect of air resistance. draw the forces on it",
+        "a ball is dropped; air resistance is assumed negligible. draw the forces",
+        "a ball falls. Don\u2019t neglect it: air friction is negligible. draw the forces",
+    ],
+)
+def test_air_resistance_set_aside_draws_no_drag(text: str) -> None:
+    """ "Neglecting air resistance" named the force it sets aside, and an air-resistance arrow
+    was drawn (review of #3028)."""
+    picture = force_picture(text)
+    assert picture is not None and "air" not in picture.shows.replace("in the air", "")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A ball is dropped. Do not neglect air resistance. Draw the forces on the ball",
+        "a ball is dropped; don't ignore air resistance. draw the forces",
+        "a ball falls. Don\u2019t neglect air resistance. draw the forces",
+        "a ball falls with non-negligible air resistance. draw the forces on it",
+        "a ball falls with non negligible air resistance. draw the forces on it",
+        "a ball is dropped. there is no wind and air resistance is significant. draw the forces on it",
+        "a ball is dropped; air resistance is non-negligible. draw the forces",
+    ],
+)
+def test_air_resistance_kept_by_a_negation_draws_drag(text: str) -> None:
+    picture = force_picture(text)
+    assert picture is not None and "air" in picture.shows.replace("in the air", "")
+
+
+def test_a_throw_at_an_angle_with_no_drag_keeps_its_picture_in_the_air() -> None:
+    """With no digits the picture is what makes the line physics (``needs_physics``): a throw
+    at an angle with no drag keeps its weight-only picture (review of #3028)."""
+    picture = force_picture("A ball is thrown at an angle. Draw the forces on the ball at the top.")
+    assert picture is not None and "in the air" in picture.shows
+
+
+def test_a_non_on_another_word_sets_nothing_aside() -> None:
+    """ "the non-spherical ball is negligible" sets the air resistance aside; only a "non" on
+    the set-aside word itself turns it (review of #3028)."""
+    from app.modules.physics.law_refusals import air_resistance_acts, air_resistance_set_aside
+
+    text = "a ball is dropped from 20 m. air resistance on the non-spherical ball is negligible."
+    assert air_resistance_set_aside(text) and not air_resistance_acts(text)
+    assert not air_resistance_set_aside("a ball falls with non-negligible air resistance.")
+
+
+def test_the_thrown_body_asked_keeps_its_picture() -> None:
+    """ "A man throws a ball at 30°. Draw the forces on the ball as it falls." asks the ball's:
+    its weight alone, in the air (review of #3028)."""
+    picture = force_picture(
+        "A man throws a ball at 30 degrees. Draw the forces on the ball as it falls."
+    )
+    assert picture is not None and "in the air" in picture.shows
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "For my physics project: a box on the floor is pulled with a rope at 30 degrees. Draw the "
+        "forces on the box.",
+        "a box on the lobby floor is pushed at 30 degrees. draw the forces on the box",
+    ],
+)
+def test_a_noun_like_project_launches_nothing(text: str) -> None:
+    """Only the verbs' forms read a launch (review of #3028)."""
+    picture = force_picture(text)
+    assert picture is not None and "N" in _labels(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A ball is dropped from 20 m. Assume no air resistance acts on it.",
+        "Ignore the air resistance acting on the ball.",
+        "the air resistance acting on the ball is negligible",
+    ],
+)
+def test_common_set_asides_with_acts_stay_set_aside(text: str) -> None:
+    """ "acts" is no word that says it acts: the shared reader the solver uses keeps these set
+    aside, as on main (review of #3028)."""
+    from app.modules.physics.law_refusals import air_resistance_acts
+
+    assert not air_resistance_acts(text.lower())
+
+
+def test_a_passive_throw_takes_the_body_nearest_before_it() -> None:
+    picture = force_picture(
+        "The mass of the ball is 0.4 kg. The ball is thrown at 30 degrees. Draw the forces on "
+        "the ball at the top."
+    )
+    assert picture is not None and "in the air" in picture.shows
+
+
+def test_no_or_without_over_a_one_word_list_sets_air_resistance_aside() -> None:
+    from app.modules.physics.law_refusals import air_resistance_set_aside
+
+    assert air_resistance_set_aside(
+        "a ball is dropped. assume there is no friction or air resistance."
+    )
+    assert air_resistance_set_aside("a ball is dropped without friction and air resistance.")
+
+
+def test_a_body_with_its_mass_is_the_one_thrown() -> None:
+    text = "A ball of mass 0.5 kg is thrown at 30 degrees. Draw the forces on the ball at the top."
+    picture = force_picture(text)
+    assert picture is not None and "in the air" in picture.shows

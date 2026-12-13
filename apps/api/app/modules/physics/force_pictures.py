@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from app.modules.physics.extractors.cues import no_friction_acts
 from app.modules.physics.force_joined import joined_blocks
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
+from app.modules.physics.law_refusals import air_resistance_set_aside
 from app.modules.physics.schemas import (
     SimulationAngle,
     SimulationBlockSpec,
@@ -87,6 +88,61 @@ _FALLING = re.compile(
     r"|\b(?:in|through)\s+the\s+air\b|\bmid-?air\b",
     re.IGNORECASE,
 )
+# A body kicked, launched or thrown at an angle: its surface words say where it starts or
+# lands ("kicked from the ground at 30°"), never what it rests on, so no level-surface picture
+# with a normal force is drawn for it (QA chat, 2026-12-12). Nor a picture in the air: which
+# body the question asks about (the ball, or the man who throws it) and whether drag acts
+# are the reply's to read, and words read them wrong (reviews of #3028), so the server
+# draws none and the reply describes it.
+_LAUNCHED = re.compile(
+    # The verbs' forms only: "a physics project", "the lobby floor" launch nothing (review).
+    r"\b(?:kick(?:s|ed|ing)?|launch(?:es|ed|ing)?|lob(?:s|bed|bing)?|hurl(?:s|ed|ing)?"
+    r"|throw(?:s|n|ing)?|threw|project(?:ed|ing))\b(?:[^.]|\.\d){0,90}?"
+    r"\bat\s+(?:an\s+angle|\d+(?:\.\d+)?\s*(?:°|\u00ba|deg(?:rees?)?))",
+    re.IGNORECASE,
+)
+# Moved along a surface: "kicked across the floor at 30°" is a body on it; "along its path"
+# is no surface (review of #3028).
+_ALONG_A_SURFACE = re.compile(
+    r"\b(?:slides?|sliding|rolls?|rolling)\b|\b(?:across|along)\s+(?:a|the)\s+"
+    r"(?:\w+\s+)?(?:floor|ground|ice|table|surface|road|track|desk|field)\b",
+    re.I,
+)
+
+
+_PASSIVE = re.compile(r"\b(?:is|was|are|were|gets?|got|been|being)\s+$", re.IGNORECASE)
+
+
+def _asks_the_launcher(text: str) -> bool:
+    """The forces asked are on another body than the one thrown or launched: "A stone is
+    thrown by a man at 30°. Draw the forces on the man." asks the man's (review of #3028)."""
+    asked = _FORCES_ON.search(text)
+    launch = _LAUNCHED.search(text)
+    if asked is None or launch is None:
+        return False
+    on = _BODY.search(text, asked.end(), asked.end() + 40)
+    # The body thrown: the subject of "is thrown", or the object of "throws" (review of #3028).
+    passive = _PASSIVE.search(text, max(0, launch.start() - 12), launch.start()) is not None
+    if passive:
+        # The body asked about, named before "is thrown" in its sentence, is the one thrown
+        # ("A ball of mass 0.5 kg is thrown…", "The ball is thrown…"); else the nearest body.
+        sentence = re.split(r"[.!?]\s", text[: launch.start()])[-1].lower()
+        if on is not None and on.group(0).lower() in sentence:
+            return False
+        before = list(_BODY.finditer(text, 0, launch.start()))
+        thrown = before[-1] if before else None
+    else:
+        thrown = _BODY.search(text, launch.start(), launch.end())
+    return on is not None and thrown is not None and on.group(0).lower() != thrown.group(0).lower()
+
+
+def _launched_at_an_angle(text: str) -> bool:
+    """Launched at an angle and not moved along a surface on the way to it: what the ball does
+    after the angle ("travels across the field") is no surface it rests on (review of #3028)."""
+    launch = _LAUNCHED.search(text)
+    return launch is not None and _ALONG_A_SURFACE.search(text, 0, launch.end()) is None
+
+
 _SURFACE = re.compile(
     r"\b(?:table|floor|ground|desk|surface|road|ice|counter|shelf)\b", re.IGNORECASE
 )
@@ -214,7 +270,13 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
     if _HANGING.search(text) is not None:
         return _hanging()
     if _FALLING.search(text) is not None:
+        # Thrown at an angle with drag: which way the drag points at that moment is the
+        # reply's to read; thrown with none, its weight alone is its picture (review of #3028).
+        if _launched_at_an_angle(text) and (_drag_acts(text) or _asks_the_launcher(text)):
+            return None
         return _in_the_air(text)
+    if _launched_at_an_angle(text):
+        return None
     if _SURFACE.search(text) is not None:
         # A round body pulled or pushed (a cylinder pulled by a string off its top), or rolling
         # on a rough surface, is no box sliding: its friction and the point the pull acts at
@@ -342,10 +404,17 @@ def _hanging() -> ForcePicture:
     return ForcePicture(spec[0], "a hanging mass with " + listed(forces))
 
 
+def _drag_acts(text: str) -> bool:
+    """The question names air resistance and does not set it aside."""
+    return _AIR.search(text) is not None and not air_resistance_set_aside(text.lower())
+
+
 def _in_the_air(text: str) -> ForcePicture:
     vectors = [SimulationVector(anchor=[0.0, 0.0], dx=0.0, dy=-1.0, label="mg", body=0)]
     forces = ["its weight mg down"]
-    if _AIR.search(text) is not None:
+    # No drag the question sets aside: one reader of air resistance's set-asides (law_refusals),
+    # negations and "assumed negligible" included (review of #3028).
+    if _drag_acts(text):
         # Drag opposes the motion: down while it rises, up while it falls.
         rising = _RISING.search(text) is not None
         vectors.append(
