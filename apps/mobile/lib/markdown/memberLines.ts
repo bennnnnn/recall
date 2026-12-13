@@ -38,7 +38,7 @@ const MID_SENTENCE = /(?:[\p{L}\p{N}]|,)$/u;
 // break ends the title, the owner's layout of 2026-12-12), never a member.
 // Its emoji slot takes emoji only, as the server's Unicode-aware class does (review of #3038).
 const TITLE_ONLY = new RegExp(
-  String.raw`^[ \t]*(?:[0-9]{1,3}[.)]|[-*+])[ \t]+(?:(?:\uD83C[\uDDE6-\uDDFF\uDF00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDEFF]|[\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D])+[ \t]+)?\*\*[^*\n]+\*\*:?[ \t]*\\?$`,
+  String.raw`^[ \t]*(?:[0-9]{1,3}[.)]|[-*+])[ \t]+(?:(?:\uD83C[\uDDE6-\uDDFF\uDF00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDEFF]|[\u00A9\u00AE\u203C\u2049\u2122\u2139\u2190-\u21FF\u2300-\u23FF\u25A0-\u25FF\u2600-\u27BF\u2B00-\u2BFF\u2014\uFE0F\u200D])+[ \t]+)?\*\*[^*\n]+\*\*:?[ \t]*\\?$`,
 );
 const SENTENCE_END = /[.!?:]\s*$/;
 
@@ -62,6 +62,8 @@ function plainLine(line: string, owner: Item): string | null {
   const indented = INDENTED.exec(line);
   // A formula under the title is a member, as before.
   if (indented == null || NOT_A_MEMBER.test(indented[2]!) || indented[2]!.startsWith("$")) return null;
+  // A fence ends the description: its lines are its own.
+  if (/^(?:`{3,}|~{3,})/.test(indented[2]!)) return null;
   const indent = width(indented[1]!);
   return indent > width(owner.indent) && indent < owner.content + 4 ? indented[2]! : null;
 }
@@ -83,7 +85,8 @@ function description(lines: string[], index: number, owner: Item | null): number
   }
   if (texts.length === 0) return 0;
   const ended = SENTENCE_END.test(texts[texts.length - 1]!);
-  if (texts.length === 1) return ended || texts[0]!.split(/\s+/).length >= 4 ? 1 : 0;
+  // Words as Python's split() counts them: a trailing space adds none.
+  if (texts.length === 1) return ended || texts[0]!.trim().split(/\s+/).length >= 4 ? 1 : 0;
   return ended ? texts.length : 0;
 }
 

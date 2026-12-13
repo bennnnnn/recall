@@ -75,7 +75,8 @@ def _plain_line(line: str, owner: re.Match[str]) -> str | None:
     # A formula under the title is a member, as before ("**Series**:" over "$\\sum …$").
     if indented is None or _NOT_A_MEMBER.match(indented.group("body")):
         return None
-    if indented.group("body").startswith("$"):
+    if indented.group("body").startswith(("$", "```", "~~~")):
+        # A formula is a member, and a fence ends the description: its lines are its own.
         return None
     width = _width(indented.group("indent"))
     inside = _width(owner.group("indent")) < width < _content_column(owner) + 4
