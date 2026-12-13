@@ -119,3 +119,17 @@ def test_a_count_noun_is_no_ask_for_counts(asked: str, spread: bool) -> None:
     from app.modules.charts.read import _ASKS_A_SPREAD
 
     assert (_ASKS_A_SPREAD.search(asked) is not None) is spread
+
+
+def test_a_histogram_of_part_of_the_numbers_is_never_numbered_bars() -> None:
+    """ "…88, then 95 in the final" read without the 95 is no whole list to number: it stays
+    the read's histogram, as before (review of #3030)."""
+    from app.modules.charts.read import chart_from_request
+    from app.modules.charts.request import ChartRequest
+
+    data = "my scores were 72, 85, 90, 64 and 88, then 95 in the final. chart them"
+    request = ChartRequest.model_validate(
+        {"kind": "histogram", "values": ["72", "85", "90", "64", "88"]}
+    )
+    fence = chart_from_request(request, data) or ""
+    assert '"label"' not in fence

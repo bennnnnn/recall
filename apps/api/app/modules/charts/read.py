@@ -19,6 +19,7 @@ from app.modules.charts.grounding import (
     grounded_title,
     grounded_values,
     numbered_points,
+    the_whole_list,
 )
 from app.modules.charts.request import ChartRequest
 
@@ -124,7 +125,10 @@ def chart_from_request(request: ChartRequest, data: str, asked: str = "") -> str
         values = grounded_values(request, data)
         if not values:
             return None
-        if len(values) < _SPREAD_MIN and not _ASKS_A_SPREAD.search(f"{data}\n{asked}"):
+        few = len(values) < _SPREAD_MIN and not _ASKS_A_SPREAD.search(f"{data}\n{asked}")
+        # Numbered bars only over the whole list: "…88, then 95 in the final" read without
+        # the 95 is no list to number (review of #3030).
+        if few and the_whole_list(values, data):
             # "my test scores were 72, 85, 90, 64 and 88 … can you chart them" drew a
             # histogram: five scores in bins say nothing a bar each does not (QA chat,
             # 2026-12-12). A few values are bars, numbered 1 to n as written.
