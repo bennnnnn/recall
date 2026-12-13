@@ -1574,6 +1574,18 @@
       "area": "lists",
       "input": "2. **Series**:\n   $\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$,\n   known as the **Basel problem**, famously solved by Euler in 1734.",
       "expected": "2. **Series**:\n    - $\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$,\n   known as the **Basel problem**, famously solved by Euler in 1734."
+    },
+    {
+      "id": "a-bold-title-keeps-its-description",
+      "area": "lists",
+      "input": "1. 🧠 **Do a focused review**\n   Pick only the highest-value topics. For each one, write:\n   - the main idea\n   - one worked example\n\n2. 📝 **Make a short sheet**\n   Put the formulas on one page.",
+      "expected": "1. 🧠 **Do a focused review**\\\n   Pick only the highest-value topics. For each one, write:\n   - the main idea\n   - one worked example\n\n2. 📝 **Make a short sheet**\\\n   Put the formulas on one page."
+    },
+    {
+      "id": "an-item-with-its-text-still-nests-its-members",
+      "area": "lists",
+      "input": "1. **Scalar vs vector** - size alone or size and direction.\n    distance, speed, mass are scalars",
+      "expected": "1. **Scalar vs vector** - size alone or size and direction.\n    - distance, speed, mass are scalars"
     }
   ]
 }

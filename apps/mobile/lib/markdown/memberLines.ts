@@ -33,6 +33,11 @@ const CODE_INDENT = /^(?: {4,}|\t)/;
 // it go on with the sentence, so only a formula among them is a member.
 const MID_SENTENCE = /(?:[\p{L}\p{N}]|,)$/u;
 
+// An item whose line is a bold title alone ("1. 🧠 **Do a focused review**"): the unmarked line
+// just under it says what the title means, so it stays a line of text under the title (a hard
+// break ends the title, the owner's layout of 2026-12-12), never a member.
+const TITLE_ONLY = /^[ \t]*(?:[0-9]{1,3}[.)]|[-*+])[ \t]+(?:[^\w\s*]{1,8}[ \t]+)?\*\*[^*\n]+\*\*:?[ \t]*$/;
+
 // `content`: the column where the item's own text starts ("1. " puts it at 3).
 type Item = { indent: string; mark: string; line: string; content: number };
 
@@ -46,6 +51,17 @@ function memberIndent(item: Item): string {
 
 function hardBreak(line: string): boolean {
   return line.endsWith("  ") || line.endsWith("\\");
+}
+
+/** `line` is the first line under `owner`'s bold title alone, unmarked and indented within the
+ * item: the title's description. */
+function describes(line: string, above: string, owner: Item | null): boolean {
+  if (owner == null || above !== owner.line || !TITLE_ONLY.test(above)) return false;
+  const indented = INDENTED.exec(line);
+  // A formula under the title is a member, as before.
+  if (indented == null || NOT_A_MEMBER.test(indented[2]!) || indented[2]!.startsWith("$")) return false;
+  const indent = width(indented[1]!);
+  return indent > width(owner.indent) && indent < owner.content + 4;
 }
 
 function member(line: string, above: string, owner: Item | null): string | null {
@@ -103,6 +119,12 @@ function nest(prose: string): string {
       continue;
     }
     const above = index > 0 ? lines[index - 1]! : "";
+    if (!display[index] && describes(line, above, owner)) {
+      out[out.length - 1] = `${out[out.length - 1]!.trimEnd()}\\`;
+      out.push(line);
+      index += 1;
+      continue;
+    }
     const nested = display[index] ? null : member(line, above, owner);
     if (nested != null) {
       out.push(nested);

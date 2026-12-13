@@ -40,6 +40,14 @@ _CODE_INDENT = re.compile(r"^(?: {4,}|\t)")
 # it go on with the sentence ("1. It's a" then "   **linear equation**"), so only a formula
 # among them is a member.
 _MID_SENTENCE = re.compile(r"(?:[^\W_]|,)$")
+# An item whose line is a bold title alone ("1. 🧠 **Do a focused review**"): the unmarked line
+# just under it says what the title means, so it stays a line of text under the title (a hard
+# break ends the title, as a dashed label's is drawn, the owner's layout of 2026-12-12), never
+# a member: "Pick only the highest-value topics. For each one, write:" was made a bullet beside
+# the very members it introduced (QA chat, 2026-12-12).
+_TITLE_ONLY = re.compile(
+    r"^[ \t]*(?:[0-9]{1,3}[.)]|[-*+])[ \t]+(?:[^\w\s*]{1,8}[ \t]+)?\*\*[^*\n]+\*\*:?[ \t]*$"
+)
 
 
 def _width(indent: str) -> int:
@@ -58,6 +66,21 @@ def _hard_break(line: str) -> bool:
 def _content_column(item: re.Match[str]) -> int:
     """Where the item's own text starts ("1. " puts it at 3)."""
     return _width(item.string[: item.end() - 1])
+
+
+def _describes(line: str, above: str, owner: re.Match[str] | None) -> bool:
+    """``line`` is the first line under ``owner``'s bold title alone, unmarked and indented
+    within the item: the title's description."""
+    if owner is None or above != owner.string or not _TITLE_ONLY.match(above):
+        return False
+    indented = _INDENTED.match(line)
+    # A formula under the title is a member, as before ("**Series**:" over "$\\sum …$").
+    if indented is None or _NOT_A_MEMBER.match(indented.group("body")):
+        return False
+    if indented.group("body").startswith("$"):
+        return False
+    width = _width(indented.group("indent"))
+    return _width(owner.group("indent")) < width < _content_column(owner) + 4
 
 
 def _member(line: str, above: str, owner: re.Match[str] | None) -> str | None:
@@ -132,6 +155,11 @@ def _nest(prose: str) -> str:
             index += 1
             continue
         above = lines[index - 1] if index else ""
+        if not display[index] and _describes(line, above, owner):
+            out[-1] = out[-1].rstrip() + "\\"
+            out.append(line)
+            index += 1
+            continue
         member = None if display[index] else _member(line, above, owner)
         if member is not None:
             out.append(member)
