@@ -62,3 +62,18 @@ def test_draw_it_shows_the_problem_as_last_changed(referent: str) -> None:
 def test_draw_it_with_no_follow_up_shows_the_problem_itself() -> None:
     recent = _chat(_DROP, "thanks")
     assert shown_physics_problem("draw it", _DROP, asked=True, recent=recent) == _DROP
+
+
+def test_a_follow_up_worded_as_a_problem_is_replayed_and_a_long_chain_followed() -> None:
+    """Review of #3040: "what if it was dropped from 40 m" is replayed, never a new start, and
+    four follow-ups still draw the last change."""
+    assert (
+        physics_followup_problem("and how fast", _chat(_DROP, "what if it was dropped from 40 m"))
+        == "ball dropped from 40 m. Find the speed."
+    )
+    recent = _chat(
+        _DROP, "and how fast", "what if it was 40m", "and how long", "what if it was 60m"
+    )
+    assert shown_physics_problem("draw it", _DROP, asked=True, recent=recent) == (
+        "ball dropped from 60 m. Find the time."
+    )

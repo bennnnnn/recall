@@ -29,7 +29,6 @@ from app.services.law_binding.units import unit_dimension
 from app.services.stem.problem_followup import (
     EXPLAIN_RE,
     GivenRewriter,
-    adjacent_problem,
     ask_replaced,
     asked_unit,
     changes_relatively,
@@ -104,48 +103,42 @@ def physics_followup_whole(query: str | None) -> bool:
     )
 
 
-# How many follow-ups back a chain is replayed: "and how fast", then "what if it was 40m".
-_CHAIN = 3
+# How many follow-ups back a chain is replayed: "and how fast", "what if it was 40m", "and how
+# long", "what if it was 60m", … (review of #3040).
+_CHAIN = 6
 
 
-def _prior_problem(recent: Sequence[Any], depth: int) -> str | None:
-    """The problem the line before left: the last exchange's own problem, or, when that line
-    was itself a follow-up, the problem it was replayed as (QA chat, 2026-12-12: "what if it
-    was 40m" after "and how fast" found no problem, and "draw it" drew the 20 m drop)."""
-    prior = adjacent_problem(recent, needs_physics)
-    if prior is not None or depth >= _CHAIN or len(recent) < 2:
-        return prior
-    role, line = message_role_content(recent[-2])
-    if role != "user" or not line:
+def _chain(recent: Sequence[Any], depth: int = 0) -> tuple[str, str] | None:
+    """The problem the chat's last exchange left, and the problem its chain of follow-ups
+    started from, resolved oldest first: each user line is replayed as a follow-up of the
+    problem before it when it is one, else taken as a problem of its own (QA chat,
+    2026-12-12: "what if it was 40m" after "and how fast" found no problem, and "draw it"
+    drew the 20 m drop; review of #3040: a follow-up worded as a problem ("what if it was
+    dropped from 40 m") is replayed, never taken as a new start). None with no problem."""
+    if len(recent) < 2:
         return None
-    return physics_followup_problem(line, recent[:-2], _depth=depth + 1)
+    role, line = message_role_content(recent[-2])
+    answer_role, answer = message_role_content(recent[-1])
+    if role != "user" or answer_role != "assistant" or not line or not answer:
+        return None
+    earlier = _chain(recent[:-2], depth + 1) if depth < _CHAIN else None
+    if earlier is not None:
+        replayed = _followed(line, earlier[0])
+        if replayed is not None:
+            return replayed, earlier[1]
+    return (line, line) if needs_physics(line) else None
 
 
-def _latest_change(recent: Sequence[Any]) -> tuple[str | None, str | None]:
-    """The problem the chat's last user line was replayed as, and the problem its chain of
-    follow-ups starts from; (None, None) when that line is no follow-up."""
-    users = [i for i, message in enumerate(recent) if message_role_content(message)[0] == "user"]
-    if not users:
-        return None, None
-    last = users[-1]
-    latest = physics_followup_problem(message_role_content(recent[last])[1], recent[:last])
-    if latest is None:
-        return None, None
-    # The chain's start: the newest user line before it that is a problem of its own.
-    for index in reversed(users[:-1][-_CHAIN:]):
-        line = message_role_content(recent[index])[1] or ""
-        if needs_physics(line):
-            return latest, line
-    return latest, None
-
-
-def physics_followup_problem(
-    query: str | None, recent: Sequence[Any], *, _depth: int = 0
-) -> str | None:
+def physics_followup_problem(query: str | None, recent: Sequence[Any]) -> str | None:
     """The problem to verify again, or None when this line is not that follow-up."""
+    chain = _chain(recent)
+    return None if chain is None else _followed(query, chain[0])
+
+
+def _followed(query: str | None, prior: str) -> str | None:
+    """``prior`` as the line ``query`` continues it, or None when the line is no follow-up."""
     written = followup_line(query)
-    prior = _prior_problem(recent, _depth)
-    if written is None or prior is None:
+    if written is None:
         return None
     line = written.lower()
     if extract_physics_intent(line) is not None:
@@ -203,11 +196,11 @@ def shown_physics_problem(
     chat before it: "draw it" drew the 20 m drop it changed (QA chat, 2026-12-12)."""
     if not referent or not (asked or asks_to_see(line)):
         return None
+    chain = _chain(recent)
     if needs_physics(referent):
         # The problem the chat's latest follow-ups changed, when they start from it: "draw it"
         # after "and how fast", "what if it was 40m" shows the 40 m drop.
-        latest, root = _latest_change(recent)
-        return latest if latest is not None and root == referent else referent
+        return chain[0] if chain is not None and chain[1] == referent else referent
     said = [index for index, message in enumerate(recent)
             if message_role_content(message) == ("user", referent)]  # fmt: skip
     return physics_followup_problem(referent, recent[: said[-1]]) if said else None
