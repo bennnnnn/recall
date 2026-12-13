@@ -406,6 +406,7 @@ def test_every_vehicle_word_is_drawn_as_a_vehicle(text: str) -> None:
         "a ball is launched at 30 degrees from a table top. draw the forces at the top of its path",
         "A man throws a stone at 30 degrees. Draw the forces acting on the man.",
         "A stone is thrown by a man at 30 degrees. Draw the forces on the man.",
+        "A man throws a ball at 30 degrees. Draw the forces on the man while the ball is in the air.",
         "A launcher on a cart launches a ball at 30 degrees. Draw the forces on the cart",
         # Thrown at an angle, with drag: drag's direction at the top is the reply's to read.
         "a ball is thrown at 20 m/s at 30 degrees with air resistance. draw the forces at the top",
@@ -467,6 +468,8 @@ def test_air_resistance_set_aside_draws_no_drag(text: str) -> None:
         "a ball is dropped; don't ignore air resistance. draw the forces",
         "a ball falls. Don\u2019t neglect air resistance. draw the forces",
         "a ball falls with non-negligible air resistance. draw the forces on it",
+        "a ball falls with non negligible air resistance. draw the forces on it",
+        "a ball is dropped. there is no wind and air resistance is significant. draw the forces on it",
         "a ball is dropped; air resistance is non-negligible. draw the forces",
     ],
 )
@@ -490,3 +493,12 @@ def test_a_non_on_another_word_sets_nothing_aside() -> None:
     text = "a ball is dropped from 20 m. air resistance on the non-spherical ball is negligible."
     assert air_resistance_set_aside(text) and not air_resistance_acts(text)
     assert not air_resistance_set_aside("a ball falls with non-negligible air resistance.")
+
+
+def test_the_thrown_body_asked_keeps_its_picture() -> None:
+    """ "A man throws a ball at 30°. Draw the forces on the ball as it falls." asks the ball's:
+    its weight alone, in the air (review of #3028)."""
+    picture = force_picture(
+        "A man throws a ball at 30 degrees. Draw the forces on the ball as it falls."
+    )
+    assert picture is not None and "in the air" in picture.shows

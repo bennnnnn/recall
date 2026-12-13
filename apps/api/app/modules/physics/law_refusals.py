@@ -231,7 +231,8 @@ def air_resistance_acts(lower: str) -> bool:
 # A short list or "the effect of" may stand between: "neglecting friction and air resistance",
 # "neglect the effect of air resistance" (review of #3028).
 _SET_ASIDE_BEFORE = re.compile(
-    r"\b(?:ignor\w*|neglect\w*|disregard\w*|without|no|(?<!non-)negligible|absence\s+of)\s+"
+    r"\b(?:ignor\w*|neglect\w*|disregard\w*|without|no|(?<!non-)(?<!non )negligible"
+    r"|absence\s+of)\s+"
     r"(?:the\s+|any\s+)?(?:effects?\s+of\s+(?:the\s+)?)?(?:[a-z]+\s+(?:and|or)\s+(?:the\s+)?)?$"
 )
 
@@ -241,8 +242,13 @@ def air_resistance_set_aside(lower: str) -> bool:
     resistance") or after it ("air resistance is assumed negligible"); a negation turns
     either ("do not neglect air resistance", "don't ignore drag")."""
     for found in _AIR.finditer(lower):
-        if _said_after(lower, found.end()) == "aside":
+        said = _said_after(lower, found.end())
+        if said == "aside":
             return True
+        # Said after to act ("there is no wind and air resistance is significant"): no word
+        # before it sets it aside (review of #3028).
+        if said == "acts":
+            continue
         before = lower[max(0, found.start() - 40) : found.start()]
         aside = _SET_ASIDE_BEFORE.search(before)
         if aside is None:

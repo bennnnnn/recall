@@ -108,6 +108,9 @@ _ALONG_A_SURFACE = re.compile(
 )
 
 
+_PASSIVE = re.compile(r"\b(?:is|was|are|were|gets?|got|been|being)\s+$", re.IGNORECASE)
+
+
 def _asks_the_launcher(text: str) -> bool:
     """The forces asked are on another body than the one thrown or launched: "A stone is
     thrown by a man at 30°. Draw the forces on the man." asks the man's (review of #3028)."""
@@ -116,7 +119,12 @@ def _asks_the_launcher(text: str) -> bool:
     if asked is None or launch is None:
         return False
     on = _BODY.search(text, asked.end(), asked.end() + 40)
-    thrown = _BODY.search(text, 0, launch.start())
+    # The body thrown: the subject of "is thrown", or the object of "throws" (review of #3028).
+    passive = _PASSIVE.search(text, max(0, launch.start() - 12), launch.start()) is not None
+    if passive:
+        thrown = _BODY.search(text, 0, launch.start())
+    else:
+        thrown = _BODY.search(text, launch.start(), launch.end())
     return on is not None and thrown is not None and on.group(0).lower() != thrown.group(0).lower()
 
 
