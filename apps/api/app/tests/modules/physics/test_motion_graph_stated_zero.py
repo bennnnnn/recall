@@ -33,8 +33,29 @@ def test_a_start_from_zero_the_question_writes_is_drawn(
     assert len(described_motion(_body(start, time), [question])) == 1
 
 
-def test_a_zero_the_question_never_states_is_still_refused() -> None:
-    assert described_motion(_body("0", "5 s"), ["a car moves at 20 m/s for 5 s."]) == []
+@pytest.mark.parametrize(
+    "question",
+    [
+        "a car moves at 20 m/s for 5 s.",
+        # A zero that is no velocity (review of #3037).
+        "a car moves at 20 m/s for 5 s; its acceleration is 0 m/s².",
+        "a car reaches 20 m/s in 5 s. its acceleration is a) 0 b) 4 m/s² c) 100 m/s²",
+        # "спокойно" (calmly) holds no "покоя" (rest).
+        "Машина спокойно едет со скоростью 20 m/s 5 s.",
+    ],
+)
+def test_a_zero_the_question_never_states_as_a_speed_is_refused(question: str) -> None:
+    assert described_motion(_body("0", "5 s"), [question]) == []
+
+
+def test_a_written_zero_keeps_the_question_s_unit_on_the_axis() -> None:
+    """ "from 0 km/h to 60 km/h" was drawn in m/s, ending at 16.67 (review of #3037)."""
+    body = json.dumps(
+        {"kind": "motion", "graphs": ["velocity"],
+         "stages": [{"from": "0 km/h", "to": "60 km/h", "time": "10 s"}]}
+    )  # fmt: skip
+    graphs = described_motion(body, ["a car speeds up from 0 km/h to 60 km/h in 10 s."])
+    assert len(graphs) == 1 and "km/h" in graphs[0].model_dump_json()
 
 
 @pytest.mark.parametrize(

@@ -11,10 +11,11 @@ coordinate:
 "time": "5 min"}, {"from": "60 km/h", "to": "-80 m/s", "time": "20 s"}]}
 
 Each value must be one the question states, with its unit; a speed of 0 only when the
-question says the body is at rest or stops; a minus sign (the other way) only when it names
-two opposite directions. Every stage needs its time. The server works out every point and
-every acceleration, in the question's own units for time and speed (m/s² for acceleration,
-m for distance). A description that does not check draws nothing.
+question writes it ("0 m/s", "from 0 to 20 m/s") or says the body is at rest or stops; a
+minus sign (the other way) only when it names two opposite directions. Every stage needs its
+time. The server works out every point and every acceleration, in the question's own units
+for time and speed (m/s² for acceleration, m for distance). A description that does not
+check draws nothing.
 """
 
 from __future__ import annotations
@@ -47,16 +48,19 @@ _AT_REST = re.compile(
     r"\b(?:from|at|to)\s+rest\b|\b(?:stops?|stopped|stopping|stationary|parked|halts?|halted)\b"
     # The app's languages: "desde el reposo", "au repos", "do repouso", "из состояния покоя",
     # "durgun", "विराम".
-    r"|\b(?:reposo|repos|repouso|parado|durgun|duruştan)\b|поко[йяе]|विराम",
+    # Russian's "покоя" whole, never inside "спокойно" (calmly).
+    r"|\b(?:reposo|repos|repouso|parado|durgun|duruştan)\b|(?<![\u0430-\u044f\u0451])поко[йяе]|विराम",
     re.IGNORECASE,
 )
 # A zero the question writes: "0 m/s", or "from 0 to 20 m/s" in any language, the 0 taking
 # the unit of the value it runs to ("de 0 a 20 m/s"). Only "from rest" drew before (QA chat,
 # 2026-12-12: "from 0 m/s to 20 m/s in 5 s" drew nothing).
-_VELOCITY_UNIT = r"(?:m/s|km/h|kmph|mph|ft/s)"
+# Never an acceleration's "m/s²" or "m/s^2" (review of #3037).
+_VELOCITY_UNIT = r"(?:m/s|km/h|kmph|mph|ft/s)(?![²^\d/])"
 _STATED_ZERO = re.compile(
     rf"(?<![\w.,])0(?:[.,]0+)?(?:\s*{_VELOCITY_UNIT}|\s*[-\u2013]\s*\d+(?:[.,]\d+)?\s*{_VELOCITY_UNIT}"
-    rf"|\s+\S{{1,4}}\s+\d+(?:[.,]\d+)?\s*{_VELOCITY_UNIT})",
+    # The word between is a word ("to", "a", "à", "до"), never an option's letter ("b)").
+    rf"|\s+[^\W\d_]{{1,4}}\s+\d+(?:[.,]\d+)?\s*{_VELOCITY_UNIT})",
     re.IGNORECASE,
 )
 # Words that bring a body close to rest and no further ("decelerates almost to rest",
@@ -219,10 +223,10 @@ def _velocity(written: str, reading: _Reading) -> _Velocity | None:
     cleaned = written.strip().replace("\u2212", "-")
     # "0" or "0 km/h", never "0.5m/s".
     if re.fullmatch(r"-?0+(?:\.0+)?(?:\s+\S+)?", cleaned):
-        # A zero the question writes is taken, so the next velocity is the one after it.
-        written_zero = reading.take("0 m/s", "m/s")
-        if written_zero is not None:
-            return 0.0, written_zero
+        # A zero the question writes is taken, so the next velocity is the one after it; its
+        # unit is no axis's ("0 km/h to 60 km/h" is drawn in km/h, as "from rest" is).
+        if reading.take("0 m/s", "m/s") is not None:
+            return 0.0, None
         rest = _AT_REST.search(_NEAR_REST.sub("", reading.text))
         return (0.0, None) if rest or _STATED_ZERO.search(reading.text) else None
     backward = cleaned.startswith("-")
