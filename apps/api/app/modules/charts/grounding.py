@@ -277,17 +277,20 @@ def numbered_points(request: ChartRequest, text: str) -> list[tuple[str, float]]
     # points' too, in their order: never numbered over (review of #2979).
     if any(len(_items(found.group())) == len(labels) for found in _WORD_LIST.finditer(text)):
         return None
+    if not the_whole_list([value for value in values if value is not None], text):
+        return None
+    return [(str(at), value) for at, value in enumerate(values, start=1) if value is not None]
+
+
+def the_whole_list(values: list[float], text: str) -> bool:
+    """``values`` are the one list the user wrote, in order, and every number in ``text``.
+    No other number: "72, 78, 85, 81 & 90" read without the 90, or "500, 800, 1200, then 2000
+    by june" without the 2000, is not the whole list, and nothing pins a list with no names to
+    its end as a name does, so a year-like number is no exception (review of #2979)."""
     numbers = _numbers(text)
     lists = [run for run in _runs(text, numbers) if len(run) > 1]
     matched = [run for run in lists if [n.value for n in run] == values]
-    if len(matched) != 1 or len(lists) > 1:
-        return None
-    # No other number: "72, 78, 85, 81 & 90" read without the 90, or "500, 800, 1200, then 2000
-    # by june" without the 2000, is not the whole list, and nothing pins a list with no names
-    # to its end as a name does, so a year-like number is no exception (review of #2979).
-    if len(numbers) != len(matched[0]):
-        return None
-    return [(str(at), n.value) for at, n in enumerate(matched[0], start=1)]
+    return len(matched) == 1 and len(lists) == 1 and len(numbers) == len(matched[0])
 
 
 def grounded_values(request: ChartRequest, text: str) -> list[float] | None:
