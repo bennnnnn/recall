@@ -281,3 +281,28 @@ def test_the_read_carries_its_pictures_odds() -> None:
     }
     fields = decision_fields(answers, has_earlier=False) or {}
     assert fields["picture"] == "diagram" and fields["picture_odds"] == 0.46
+
+
+@pytest.mark.asyncio
+async def test_draw_it_about_the_problem_owes_its_line_at_any_odds() -> None:
+    """ "draw it" after a problem names its picture unsure, and is still asked (review of #3034)."""
+    read = TurnDecision.model_validate(
+        {"live": False, "think": False, "subject": "maths", "picture": "diagram",
+         "picture_odds": 0.4, "follow": "draw"}
+    )  # fmt: skip
+    text = held_to_the_ask("A trapezoid with bases 3 and 5.\n", _ctx("draw it", read), "en")
+    assert "I couldn't draw this diagram." in text
+
+
+@pytest.mark.asyncio
+async def test_a_drawn_picture_loses_the_talk_denying_it_at_any_odds() -> None:
+    """ "Rectangle" read "diagram" at 0.78 and a figure path drew it: the reply's "I can't draw
+    diagrams here" beside it is still false (review of #3034)."""
+    read = TurnDecision.model_validate(
+        {"live": False, "think": False, "subject": "maths", "picture": "diagram",
+         "picture_odds": 0.78}
+    )  # fmt: skip
+    figure = '```geometry\n{"type":"figure","shape":"rectangle"}\n```'
+    reply = f"A rectangle has four right angles. I can't draw diagrams here.\n\n{figure}\n"
+    text = held_to_the_ask(reply, _ctx("Rectangle", read), "en")
+    assert "can't draw" not in text and figure in text

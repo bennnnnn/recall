@@ -124,10 +124,13 @@ def mermaid_stands_in(decision: TurnDecision | None, line: str) -> bool:
     return decision.subject in READ_SUBJECTS or decision.picture in ("photo", "image")
 
 
-def owed_kind(decision: TurnDecision | None, ctx: StreamContext) -> Kind | None:
+def owed_kind(
+    decision: TurnDecision | None, ctx: StreamContext, *, sure: bool = True
+) -> Kind | None:
     """The picture the app owes the turn: what the read says a maths, physics or chemistry
     message asks to see; or, with no read in, a picture the reply was asked to describe on
-    the message's words (``drawing_turn``)."""
+    the message's words (``drawing_turn``). ``sure``: only a read sure a picture was asked
+    owes the line that none was drawn; a drawn one is owed whatever the odds."""
     if decision is None:
         return "diagram" if ctx.drawing is not None and ctx.drawing.asked == "words" else None
     if shows_it(decision) and decision.picture not in DRAWN_PICTURES:
@@ -135,8 +138,10 @@ def owed_kind(decision: TurnDecision | None, ctx: StreamContext) -> Kind | None:
         return "molecule" if decision.subject == "chemistry" else "diagram"
     if decision.subject not in READ_SUBJECTS or decision.picture not in DRAWN_PICTURES:
         return None
-    if decision.picture_odds is not None and decision.picture_odds < SURE_PICTURE_AT:
-        # Not sure it asked: drawn if a picture path can, never said not to be.
+    unsure = decision.picture_odds is not None and decision.picture_odds < SURE_PICTURE_AT
+    if sure and unsure and not shows_it(decision):
+        # Not sure it asked: drawn if a picture path can, never said not to be. "draw it"
+        # about the chat's problem is asked whatever the odds of the picture it names (review).
         return None
     picture = decision.picture
     return picture if picture in ("graph", "diagram", "molecule") else None
@@ -255,7 +260,7 @@ def held_to_the_ask(
     if shows_a_picture(out):
         # Drawn as asked: the reply's words about drawing it ("the app has no scene for
         # this", "I can draw the graphs if you want") are false beside it (``picture_talk``).
-        if owed_kind(decision, ctx) is None:
+        if owed_kind(decision, ctx, sure=False) is None:
             return out
         # A program offered to draw or animate it is no answer beside it either.
         code = not asks_for_code(line)
