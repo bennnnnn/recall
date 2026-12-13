@@ -246,5 +246,19 @@
     "user_wrote_emoji": false,
     "text": "🇨🇭 **Switzerland** — scenery",
     "expected": "🇨🇭 **Switzerland** — scenery"
+  },
+  {
+    "name": "a geometric shape drawn as an emoji goes whole",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "- ◻️**Right** — one angle is exactly 90°.\n- ▶️ Watch the steps",
+    "expected": "- **Right** — one angle is exactly 90°.\n- Watch the steps"
+  },
+  {
+    "name": "a triangle's name and a text bullet stay",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "In △ABC the side ■ AB is 5 → BC is 4 ⌚",
+    "expected": "In △ABC the side ■ AB is 5 → BC is 4"
   }
 ]
