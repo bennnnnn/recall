@@ -523,3 +523,20 @@ def test_no_names_only_the_next_thing() -> None:
 
     text = "a ball is dropped. there is no wind and air resistance acts on it."
     assert not air_resistance_set_aside(text)
+
+
+def test_a_passive_throw_takes_the_body_nearest_before_it() -> None:
+    picture = force_picture(
+        "The mass of the ball is 0.4 kg. The ball is thrown at 30 degrees. Draw the forces on "
+        "the ball at the top."
+    )
+    assert picture is not None and "in the air" in picture.shows
+
+
+def test_no_or_without_over_a_one_word_list_sets_air_resistance_aside() -> None:
+    from app.modules.physics.law_refusals import air_resistance_set_aside
+
+    assert air_resistance_set_aside(
+        "a ball is dropped. assume there is no friction or air resistance."
+    )
+    assert air_resistance_set_aside("a ball is dropped without friction and air resistance.")

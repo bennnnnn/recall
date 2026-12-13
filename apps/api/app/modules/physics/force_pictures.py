@@ -124,7 +124,10 @@ def _asks_the_launcher(text: str) -> bool:
     # The body thrown: the subject of "is thrown", or the object of "throws" (review of #3028).
     passive = _PASSIVE.search(text, max(0, launch.start() - 12), launch.start()) is not None
     if passive:
-        thrown = _BODY.search(text, 0, launch.start())
+        # The body nearest before "is thrown": "The mass of the ball is 0.4 kg. The ball is
+        # thrown…" threw the ball, not the mass (review of #3028).
+        before = list(_BODY.finditer(text, 0, launch.start()))
+        thrown = before[-1] if before else None
     else:
         thrown = _BODY.search(text, launch.start(), launch.end())
     return on is not None and thrown is not None and on.group(0).lower() != thrown.group(0).lower()

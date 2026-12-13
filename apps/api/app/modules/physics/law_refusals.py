@@ -79,7 +79,8 @@ _SET_ASIDE_WORD = re.compile(
     r"\b(?:neglected|negligible|ignored|disregarded|zero|absent|omitted|excluded)\b"
 )
 _ACTS_WORD = re.compile(
-    r"\b(?:significant|important|present|included|considered|large|considerable|appreciable"
+    # "air resistance acts on it" says it acts (review of #3028).
+    r"\b(?:acts|acting|significant|important|present|included|considered|large|considerable|appreciable"
     r"|taken\s+into\s+account|accounted\s+for)\b"
 )
 _NEGATION = re.compile(r"\b(?:not|never|cannot)\b|n['\u2019]t\b")
@@ -236,7 +237,10 @@ _SET_ASIDE_BEFORE = re.compile(
     # resistance acts" sets the wind aside, review of #3028).
     r"\b(?:ignor\w*|neglect\w*|disregard\w*)\s+(?:the\s+|any\s+)?(?:effects?\s+of\s+(?:the\s+)?)?"
     r"(?:[a-z]+\s+(?:and|or)\s+(?:the\s+)?)?$"
-    r"|\b(?:without|no|(?<!non-)(?<!non )negligible|absence\s+of)\s+(?:the\s+|any\s+)?$"
+    # "no friction or air resistance", "without friction and air resistance": one word before
+    # the mention, and never "no wind and air resistance acts", read after (review of #3028).
+    r"|\b(?:without|no|(?<!non-)(?<!non )negligible|absence\s+of)\s+(?:the\s+|any\s+)?"
+    r"(?:[a-z]+\s+(?:or|and)\s+(?:the\s+)?)?$"
 )
 
 
