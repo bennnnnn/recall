@@ -242,7 +242,9 @@ def _leading_emoji(line: str, marks: frozenset[str] = frozenset()) -> str:
     named = emoji is not None and emoji.strip("\ufe0f") in marks and not _leads(body, emoji)
     if not labelled or emoji is None or named:
         return _without_emoji(line, marks)
-    rest = _without_emoji(body, marks)
+    # The lead is placed once: its mark is not kept again in the line ("- ✅ ✅ Days are
+    # free", review of #3033).
+    rest = _without_emoji(body, marks - {emoji.strip("\ufe0f")})
     return f"{lead}{emoji} {rest}" if rest else line
 
 

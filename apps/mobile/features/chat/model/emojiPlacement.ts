@@ -203,7 +203,8 @@ function leadingEmoji(line: string, marks?: ReadonlySet<string>): string {
   // A mark that leads the label is its one lead; one named further on is never led with.
   const named = emoji !== null && marks?.has(markOf(emoji)) && !body.replace(/^[ \t*_]+/, "").startsWith(emoji);
   if (!labelled || emoji === null || named) return withoutEmoji(line, marks);
-  const rest = withoutEmoji(body, marks);
+  // The lead is placed once: its mark is not kept again in the line.
+  const rest = withoutEmoji(body, marks ? new Set([...marks].filter((mark) => mark !== markOf(emoji))) : marks);
   return rest ? `${lead}${emoji} ${rest}` : line;
 }
 

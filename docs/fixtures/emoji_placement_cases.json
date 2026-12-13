@@ -316,5 +316,12 @@
     "user_wrote_emoji": false,
     "text": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\n✅ = at least one six\n✅ means the pair has a six.",
     "expected": "| | 6 |\n|---|---|\n| **6** | ✅ |\n\n✅ = at least one six\n✅ means the pair has a six."
+  },
+  {
+    "name": "a mark leading its line is placed once at A few",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "text": "| Mon | ✅ |\n|---|---|\n\n- ✅ Days are free\n## ✅ What you get",
+    "expected": "| Mon | ✅ |\n|---|---|\n\n- ✅ Days are free\n## ✅ What you get"
   }
 ]
