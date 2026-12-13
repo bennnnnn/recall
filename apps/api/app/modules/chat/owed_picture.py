@@ -286,7 +286,11 @@ def held_to_the_ask(
         if dropped is None and ctx.drawing is None:
             return out
         placed = in_place_of_the_lead(out, "")
-        return re.sub(r"\n{3,}", "\n\n", placed).strip() + "\n" if placed is not None else out
+        if placed is None:
+            return out
+        kept = re.sub(r"\n{3,}", "\n\n", placed).strip()
+        # The lead was all the reply said: never an empty reply (review of #3034).
+        return f"{kept}\n" if kept else f"{not_drawn_line(dropped or 'diagram', language)}\n"
     # A request to see the chat's problem was answered in words what its picture shows:
     # said first, the line leads into them; after them it read as taking them back ("A
     # ball rises 20.4 m … I couldn't draw this diagram.", QA round 2026-11-22).

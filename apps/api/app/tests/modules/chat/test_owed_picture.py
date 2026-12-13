@@ -322,3 +322,16 @@ async def test_a_dropped_description_leaves_no_lead_when_no_line_is_owed() -> No
     reply = "A rectangle has four right angles.\n\nHere is a sketch of the rectangle:\n"
     text = held_to_the_ask(reply, ctx, "en")
     assert "sketch" not in text and "four right angles" in text
+
+
+@pytest.mark.asyncio
+async def test_a_reply_that_was_only_its_dropped_lead_says_it_was_not_drawn() -> None:
+    """The reply was only "Here is a sketch of the rectangle:" over a dropped description:
+    never an empty reply (review of #3034)."""
+    read = TurnDecision.model_validate(
+        {"live": False, "think": False, "subject": "maths", "picture": "diagram",
+         "no_picture_odds": 0.22}
+    )  # fmt: skip
+    ctx = _ctx("Rectangle", read, drawing=ReplyDrawing(asked="read", subject="math"))
+    text = held_to_the_ask("Here is a sketch of the rectangle:\n", ctx, "en")
+    assert text == "I couldn't draw this diagram.\n"
