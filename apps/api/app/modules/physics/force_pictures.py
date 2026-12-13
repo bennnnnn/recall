@@ -109,7 +109,10 @@ _ALONG_A_SURFACE = re.compile(
 
 
 def _launched_at_an_angle(text: str) -> bool:
-    return _LAUNCHED.search(text) is not None and _ALONG_A_SURFACE.search(text) is None
+    """Launched at an angle and not moved along a surface on the way to it: what the ball does
+    after the angle ("travels across the field") is no surface it rests on (review of #3028)."""
+    launch = _LAUNCHED.search(text)
+    return launch is not None and _ALONG_A_SURFACE.search(text, 0, launch.end()) is None
 
 
 _SURFACE = re.compile(
@@ -238,10 +241,14 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
         return _on_incline(text, rubs)
     if _HANGING.search(text) is not None:
         return _hanging()
+    if _FALLING.search(text) is not None:
+        # Thrown at an angle with drag: which way the drag points at that moment is the
+        # reply's to read; thrown with none, its weight alone is its picture (review of #3028).
+        if _launched_at_an_angle(text) and _drag_acts(text):
+            return None
+        return _in_the_air(text)
     if _launched_at_an_angle(text):
         return None
-    if _FALLING.search(text) is not None:
-        return _in_the_air(text)
     if _SURFACE.search(text) is not None:
         # A round body pulled or pushed (a cylinder pulled by a string off its top), or rolling
         # on a rough surface, is no box sliding: its friction and the point the pull acts at
@@ -369,12 +376,17 @@ def _hanging() -> ForcePicture:
     return ForcePicture(spec[0], "a hanging mass with " + listed(forces))
 
 
+def _drag_acts(text: str) -> bool:
+    """The question names air resistance and does not set it aside."""
+    return _AIR.search(text) is not None and not air_resistance_set_aside(text.lower())
+
+
 def _in_the_air(text: str) -> ForcePicture:
     vectors = [SimulationVector(anchor=[0.0, 0.0], dx=0.0, dy=-1.0, label="mg", body=0)]
     forces = ["its weight mg down"]
     # No drag the question sets aside: one reader of air resistance's set-asides (law_refusals),
     # negations and "assumed negligible" included (review of #3028).
-    if _AIR.search(text) is not None and not air_resistance_set_aside(text.lower()):
+    if _drag_acts(text):
         # Drag opposes the motion: down while it rises, up while it falls.
         rising = _RISING.search(text) is not None
         vectors.append(

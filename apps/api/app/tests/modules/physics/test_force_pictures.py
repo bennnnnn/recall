@@ -408,6 +408,9 @@ def test_every_vehicle_word_is_drawn_as_a_vehicle(text: str) -> None:
         "A launcher on a cart launches a ball at 30 degrees. Draw the forces on the cart",
         # Thrown at an angle, with drag: drag's direction at the top is the reply's to read.
         "a ball is thrown at 20 m/s at 30 degrees with air resistance. draw the forces at the top",
+        # What it does after the angle is no surface it rests on (review of #3028).
+        "A football is kicked from the ground at 20 m/s at 35° and travels across the field. "
+        "Draw the forces on the ball at its highest point.",
         # Textbook wording: the angle 52 characters after the verb (review of #3028).
         "A football is kicked from the ground with an initial velocity of 25 m/s at an angle of "
         "37° above the horizontal. Draw the forces on the ball at its highest point.",
@@ -460,8 +463,17 @@ def test_air_resistance_set_aside_draws_no_drag(text: str) -> None:
         "A ball is dropped. Do not neglect air resistance. Draw the forces on the ball",
         "a ball is dropped; don't ignore air resistance. draw the forces",
         "a ball falls. Don\u2019t neglect air resistance. draw the forces",
+        "a ball falls with non-negligible air resistance. draw the forces on it",
+        "a ball is dropped; air resistance is non-negligible. draw the forces",
     ],
 )
 def test_air_resistance_kept_by_a_negation_draws_drag(text: str) -> None:
     picture = force_picture(text)
     assert picture is not None and "air" in picture.shows.replace("in the air", "")
+
+
+def test_a_throw_at_an_angle_with_no_drag_keeps_its_picture_in_the_air() -> None:
+    """With no digits the picture is what makes the line physics (``needs_physics``): a throw
+    at an angle with no drag keeps its weight-only picture (review of #3028)."""
+    picture = force_picture("A ball is thrown at an angle. Draw the forces on the ball at the top.")
+    assert picture is not None and "in the air" in picture.shows

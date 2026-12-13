@@ -82,7 +82,8 @@ _ACTS_WORD = re.compile(
     r"\b(?:significant|important|present|included|considered|large|considerable|appreciable"
     r"|taken\s+into\s+account|accounted\s+for)\b"
 )
-_NEGATION = re.compile(r"\b(?:not|never|cannot)\b|n['\u2019]t\b")
+# "non-negligible" is a negation too: the drag acts (review of #3028).
+_NEGATION = re.compile(r"\b(?:not|never|cannot|non)\b|n['\u2019]t\b")
 _WORDS_AFTER = 6
 # Laws of a motion under gravity alone.
 _MOTION_KINDS = frozenset({"kinematics", "projectile", "suvat", "energy"})
@@ -226,7 +227,7 @@ def air_resistance_acts(lower: str) -> bool:
 
 # A set-aside said before the mention: "neglecting air resistance", "in the absence of drag".
 _SET_ASIDE_BEFORE = re.compile(
-    r"\b(?:ignor\w*|neglect\w*|disregard\w*|without|no|negligible|absence\s+of)\s+"
+    r"\b(?:ignor\w*|neglect\w*|disregard\w*|without|no|(?<!non-)negligible|absence\s+of)\s+"
     r"(?:the\s+|any\s+)?$"
 )
 
