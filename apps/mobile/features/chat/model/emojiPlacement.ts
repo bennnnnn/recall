@@ -116,6 +116,8 @@ function marksOf(content: string): Set<string> {
 // A line that opens a heading, a list item or a bold label: a mark at its front is its lead.
 const LABELLED_LINE = /^(?:#{1,6}\s|(?:[-*+]|\d{1,3}[.)])\s|[*_]{2})/;
 const A_WORD = /[\p{L}\p{N}]/u;
+const REFERS_BEFORE = /\b(?:the|a|an|each|every|marked|with|as|one|all)$/i;
+const REFERS_AFTER = /^[ \t]*[=:]/;
 const LEADING_EMOJI = new RegExp(`^(?:${EMOJI_UNIT})+[ \\t]*`);
 
 /**
@@ -130,7 +132,9 @@ function keptMark(part: string, start: number, run: string, marks: ReadonlySet<s
     .slice(0, start)
     .replace(/^\s*(?:[-*+]|\d{1,3}[.)])\s+/, "")
     .replace(/^[ \t*_#>-]+|[ \t*_#>-]+$/g, "");
-  return named !== "" || !labelled;
+  if (named === "") return !labelled;
+  // Referred to, never a sentence's decoration: after "the", "marked", "with", or before "=" or ":".
+  return REFERS_BEFORE.test(named) || REFERS_AFTER.test(part.slice(start + run.length));
 }
 
 function dropEmoji(part: string, marks?: ReadonlySet<string>, labelled = true): string {

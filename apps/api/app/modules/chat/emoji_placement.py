@@ -149,6 +149,8 @@ _LIST_MARKER = re.compile(r"^\s*(?:[-*+]|\d{1,3}[.)])\s+")
 # A line that opens a heading, a list item or a bold label: a mark at its front is its lead.
 _LABELLED_LINE = re.compile(r"^(?:#{1,6}\s|(?:[-*+]|\d{1,3}[.)])\s|[*_]{2})")
 _A_WORD = re.compile(r"[^\W_]")
+_REFERS_BEFORE = re.compile(r"\b(?:the|a|an|each|every|marked|with|as|one|all)$", re.IGNORECASE)
+_REFERS_AFTER = re.compile(r"[ \t]*[=:]")
 _LEADING_EMOJI = re.compile(rf"^(?:{EMOJI.pattern})[ \t]*")
 
 
@@ -161,7 +163,15 @@ def _kept_mark(part: str, match: re.Match[str], marks: frozenset[str], labelled:
         return False
     # A list's own marker ("1. ✅ Roll", "+ ✅ …") is no word before it.
     named = _LIST_MARKER.sub("", part[: match.start()]).strip(" \t*_#>-")
-    return bool(named) or not labelled
+    if not named:
+        return not labelled
+    # Referred to, never a sentence's decoration: after "the", "marked", "with" ("Counting the
+    # ✅", "Days marked ✅"), or before "=" or ":"; "Correct ✅ Well done" and "I hope this helps
+    # 😊 Let me know" lose it, as before (review of #3033).
+    return (
+        _REFERS_BEFORE.search(named) is not None
+        or _REFERS_AFTER.match(part, match.end()) is not None
+    )
 
 
 def _drop_emoji(part: str, marks: frozenset[str] = frozenset(), labelled: bool = True) -> str:
