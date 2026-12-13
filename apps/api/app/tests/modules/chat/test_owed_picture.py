@@ -252,3 +252,29 @@ async def test_a_request_to_see_the_problem_loses_the_lead_to_its_missing_pictur
     reply = "Here is the diagram of the circuit:\n\nCurrent flows clockwise."
     text = held_to_the_ask(reply, _ctx("show me a diagram", read), "en")
     assert text == "I couldn't draw this diagram.\n\nCurrent flows clockwise.\n"
+
+
+@pytest.mark.parametrize(
+    ("line", "reply", "locale", "language"),
+    [
+        # One word, too few to read: the reply's own language decides.
+        (
+            "dibújalo",
+            "El coche parte del reposo y acelera en línea recta hasta 20 m/s.",
+            "en",
+            "es",
+        ),
+        # A message plainly in a language keeps deciding, whatever the reply says.
+        ("draw the graph please", "Voici le graphique de la vitesse.", "en", "en"),
+        # Nothing readable either way: the app's.
+        ("ok", "", "fr", "fr"),
+    ],
+)
+def test_an_added_line_follows_the_reply_when_the_message_is_too_short(
+    line: str, reply: str, locale: str, language: str
+) -> None:
+    """ "dibújalo" in a Spanish chat got "I couldn't draw this diagram." over a Spanish reply
+    (QA chat, 2026-12-12)."""
+    from app.modules.chat.reply_language import line_language
+
+    assert line_language(line, locale, reply) == language

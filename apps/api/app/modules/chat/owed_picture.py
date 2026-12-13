@@ -385,7 +385,7 @@ async def settle_owed_picture(state: FinalizeState) -> str:
     if (state.cut_off or state.user_stopped) and state.text.strip():
         return state.text
     locale = ctx.user.locale if ctx.user is not None else None
-    language = line_language(ctx.user_message_content or "", locale)
+    language = line_language(ctx.user_message_content or "", locale, state.text)
     # A picture of the reply's own that a pass took out is said not drawn, in the reply's
     # language, where the reply would be empty or its lead would point at nothing.
     text = held_to_the_ask(
