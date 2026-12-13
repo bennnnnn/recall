@@ -494,3 +494,119 @@ def test_a_setup_s_parts_and_checks_are_read_as_a_model_writes_them() -> None:
     assert setup.asked[0].part == "a"
     result = _solved(setup.model_dump(), LEVER)
     assert result["conflicts"][0]["meaning"] == ""
+
+
+_TRAINS = (
+    "a train leaves at 3 pm going 60 km/h. another leaves the same station at 4 pm going "
+    "80 km/h on the same track. when does the second catch up?"
+)
+
+
+def test_a_time_of_day_is_no_amount_of_time() -> None:
+    """3 pm and 4 pm read as 3 h and 4 h gave 7, meaning 7 pm, which replaced the reply's
+    right 3 h as "t = 7 h" (QA chat, 2026-12-12)."""
+    setup = {
+        "givens": [
+            {"symbol": "t1", "value": "3", "unit": "h", "quote": "3 pm"},
+            {"symbol": "v1", "value": "60", "unit": "km/h", "quote": "60 km/h"},
+            {"symbol": "t2", "value": "4", "unit": "h", "quote": "4 pm"},
+            {"symbol": "v2", "value": "80", "unit": "km/h", "quote": "80 km/h"},
+        ],
+        "unknowns": [{"symbol": "t", "unit": "h"}],
+        "equations": ["v1*(t - t1) = v2*(t - t2)"],
+        "target": "t",
+        "target_unit": "h",
+        "answer": 7,
+    }
+    assert _solve(setup, _TRAINS)["reason"] == "t1 is a time of day"
+
+
+@pytest.mark.parametrize(
+    ("quote", "clock"),
+    [("3 pm", True), ("4:30 a.m.", True), ("15:30", True), ("7 o'clock", True),
+     ("3 h", False), ("2 hours", False), ("90 min", False), ("3 pmol", False)],
+)  # fmt: skip
+def test_what_reads_as_a_time_of_day(quote: str, clock: bool) -> None:
+    from app.services.formal.solve import _CLOCK_TIME
+
+    assert (_CLOCK_TIME.search(quote) is not None) is clock
+
+
+def test_picometres_and_a_scale_are_no_time_of_day() -> None:
+    """ "71 pm" is a length and "1:50" a ratio: only a given in a unit of time is read as a
+    time of day (review of #3032)."""
+    setup = {
+        "givens": [{"symbol": "lam", "value": "71", "unit": "pm", "quote": "71 pm"}],
+        "unknowns": [{"symbol": "d", "unit": "pm"}],
+        "equations": ["d = 2*lam"],
+        "target": "d",
+        "target_unit": "pm",
+        "answer": 142,
+    }
+    result = _solve(setup, "an X-ray has wavelength 71 pm. what is twice it?")
+    assert result.get("reason") != "lam is a time of day"
+
+
+@pytest.mark.parametrize(
+    ("quote", "clock"),
+    [
+        ("7 o\u2019clock", True),
+        ("à 15 h", True),
+        ("às 15h", True),
+        ("a las 3", True),
+        ("3 de la tarde", True),
+        ("в 15 часов", True),
+        ("3 बजे", True),
+        ("à 15 heures", True),
+        ("às 15 horas", True),
+        ("ከጠዋቱ 3 ሰዓት", True),
+        ("pendant 3 heures", False),
+        ("leaves at 3 going 60 km/h", True),
+        ("at 3 in the afternoon", True),
+        ("vers 15 h", True),
+        ("at 3 s it reaches", False),
+        ("at 3 m/s", False),
+        ("at 4.5 h", False),
+        ("the voltage at 3 ms", False),
+        ("at 1 ns", False),
+        ("at 3 μs", False),
+        ("the population at 5 years", False),
+        ("at 2 weeks", False),
+        ("at 2 months", False),
+        ("at 6 yr", False),
+        ("the current at 5 milliseconds", False),
+        ("at 3 microseconds", False),
+        ("at 2 nanoseconds", False),
+        ("saat 15'te", True),
+        ("Bir araba 3 saat 60 km/h hızla gider", False),
+        ("2 saat 30 dakika", False),
+        ("3 ሰዓት", False),
+        ("0.50 s", False),
+        ("1.20 s", False),
+        ("à 60 km/h", False),
+        ("15 h", False),
+    ],
+)
+def test_a_time_of_day_in_the_apps_languages(quote: str, clock: bool) -> None:
+    """iPhone's curly apostrophe and the app's other languages; a two-decimal duration
+    ("0.50 s") is no time of day (review of #3032)."""
+    from app.services.formal.solve import _CLOCK_TIME
+
+    assert (_CLOCK_TIME.search(quote) is not None) is clock
+
+
+def test_a_time_of_day_quoted_without_its_words() -> None:
+    """ "un train part à 15 h" quoted as "15 h" is a time of day; "pendant 3 h" is not
+    (review of #3032)."""
+    from app.services.formal.solve import _a_time_of_day
+
+    question = "un train part à 15 h à 60 km/h et roule pendant 3 h"
+    assert _a_time_of_day("15 h", question)
+    assert not _a_time_of_day("3 h", question)
+    assert not _a_time_of_day("3 h", "il roule pendant 3 h, puis arrive à 18 h")
+    # A quote inside a longer number is not it, and durations stay durations (review of #3032).
+    assert not _a_time_of_day("5 h", "un train part à 15 h et roule pendant 5 h")
+    assert not _a_time_of_day("2 horas", "¿a qué distancia estará a las 2 horas?")
+    assert not _a_time_of_day("2 saat", "60 km/saat 2 saat boyunca gider")
+    # A long part of the day before the hour (review of #3032).
+    assert _a_time_of_day("3 ሰዓት", "አንድ ባቡር ከሰዓት በኋላ 3 ሰዓት ላይ ይነሳል")
