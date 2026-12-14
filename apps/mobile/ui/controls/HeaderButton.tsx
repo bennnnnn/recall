@@ -19,14 +19,15 @@ import { IconSize } from "../icons/sizes";
 /** Header buttons are 44 round: the touch target and the plate are the same circle. */
 export const HEADER_BUTTON_SIZE = Space.minTouch;
 
-type HeaderButtonVariant = "plate" | "plain" | "media";
+type HeaderButtonVariant = "plate" | "raised" | "plain" | "media";
 
 type Props = {
   icon: IconName;
   onPress: () => void;
   accessibilityLabel: string;
   /**
-   * `plate`: a round grey well (chat menu, back, close). `plain`: no well, for
+   * `plate`: a round grey well (back, close; it shows on white sheets too). `raised`: a white
+   * well, for the chat's header on its tinted page (the owner, 2026-12-14). `plain`: no well, for
    * buttons inside a HeaderButtonGroup. `media`: a see-through dark well with
    * a white icon, over photos and the camera.
    */
@@ -75,6 +76,7 @@ export function HeaderButton({
       style={({ pressed }) => [
         s.button,
         variant === "plate" && s.plate,
+        variant === "raised" && s.raised,
         variant === "media" && s.media,
         pressed && (variant === "plain" ? s.plainPressed : s.wellPressed),
         disabled && s.disabled,
@@ -90,7 +92,7 @@ export function HeaderButton({
   );
 }
 
-/** Two or more `plain` header buttons in one pill, like chat's new chat + ⋮. */
+/** Two or more `plain` header buttons in one white pill, the chat's new chat + ⋮ (`raised`). */
 export function HeaderButtonGroup({ children, testID }: { children: ReactNode; testID?: string }) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
@@ -115,9 +117,10 @@ function makeStyles(t: Theme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    // White on the faintly tinted page, as the composer is: the header's buttons sit on the
-    // page like its other controls, not as grey blots (the owner, 2026-12-14).
-    plate: { backgroundColor: headerPlate(t) },
+    plate: { backgroundColor: t.control },
+    // White on the faintly tinted page, as the composer is: the chat header's buttons sit on
+    // the page like its other controls, not as grey blots (the owner, 2026-12-14).
+    raised: { backgroundColor: headerPlate(t) },
     media: { backgroundColor: withAlpha(t.onMedia, 0.18) },
     wellPressed: { transform: [{ scale: 0.94 }], opacity: 0.85 },
     plainPressed: { backgroundColor: t.pressed },

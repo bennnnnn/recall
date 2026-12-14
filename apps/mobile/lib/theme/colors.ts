@@ -174,7 +174,7 @@ export const lightTheme: Theme = {
   settingsSurface: "#FFFFFF",
   surfaceAlt: "#EBEBED",
   elevated: "#FFFFFF",
-  control: "#F1F1F3",
+  control: "#E9E9EC",
   border: "#D9D9DE",
   borderStrong: "#C2C2C9",
   separator: "#DADADE",

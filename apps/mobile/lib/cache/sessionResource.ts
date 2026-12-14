@@ -42,7 +42,7 @@ export function asError(caught: unknown): Error {
 
 /**
  * Failures the user already hears about elsewhere: offline or timed out (the chat
- * composer's connection line, `lib/network/connectionLine.ts`), and a sign-in that
+ * chat body's connection line, `ChatConnectionNotice`), and a sign-in that
  * ended or changed (the app signs out).
  */
 export function isExpectedReadFailure(error: Error): boolean {

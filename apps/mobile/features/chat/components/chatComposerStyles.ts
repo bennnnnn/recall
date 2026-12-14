@@ -50,7 +50,7 @@ export function makeChatComposerStyles(theme: Theme) {
       paddingBottom: Space.xxs,
       ...shadowRaised(theme), // No border: white on the tinted page, lifted (owner, 2026-12-14).
     },
-    inputWrapMath: { borderWidth: 0, borderRadius: 0, backgroundColor: theme.bg },
+    inputWrapMath: { borderWidth: 0, borderRadius: 0, backgroundColor: theme.bg, shadowOpacity: 0, elevation: 0 },
     sendStatus: {
       marginTop: Space.xxs, marginLeft: Space.xl + Space.xs,
       ...Type.meta,

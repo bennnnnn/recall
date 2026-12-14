@@ -9,6 +9,10 @@ import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
+/** The room the notice takes under the header: the list moves down by it while the notice
+ * shows, so nothing at its top ("Load earlier", the first message) sits under it. */
+export const CONNECTION_NOTICE_SPACE = Space.sm + Type.meta.lineHeight + 2 * Space.xxs + Space.xs;
+
 /**
  * While the connection is down, a quiet line in the chat's body, under its header ("Can't reach
  * Raylem", "No internet"): never a popup, never inside the composer (the owner, 2026-12-14).

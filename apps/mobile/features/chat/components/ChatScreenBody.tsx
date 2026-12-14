@@ -32,7 +32,7 @@ import type { IconName } from "@/ui/icons/names";
 import type { Theme } from "@/lib/theme/colors";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { SheetCover } from "@/ui/overlay/Sheet";
-import { ChatConnectionNotice } from "@/features/chat/components/ChatConnectionNotice";
+import { CONNECTION_NOTICE_SPACE, ChatConnectionNotice } from "@/features/chat/components/ChatConnectionNotice";
 import { ChatKeyboardSpacer } from "@/features/chat/components/ChatKeyboardSpacer";
 import type { ComposerKeyboard } from "@/features/chat/hooks/useKeyboardInset";
 
@@ -193,7 +193,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
           <ChatMessageList
             listRef={list.listRef}
             messages={messages}
-            headerInset={layout.headerInset}
+            headerInset={layout.headerInset + (composer.isOffline ? CONNECTION_NOTICE_SPACE : 0)}
             listBottomPad={layout.restingListBottomPad}
             hasMoreOlder={list.hasMoreOlder}
             loadingOlder={list.loadingOlder}

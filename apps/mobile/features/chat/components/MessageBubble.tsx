@@ -34,7 +34,7 @@ import {
   shouldShowWaitingIndicator,
   useRotatingStreamStatus,
 } from "@/lib/streamStatusLabel";
-import { Theme, useTheme } from "@/lib/theme/colors";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
 import { useTranslation } from "react-i18next";
 import { Radius } from "@/lib/theme/radius";
@@ -294,7 +294,9 @@ function makeStyles(t: Theme) {
   return StyleSheet.create({
     row: { marginVertical: Space.xs, paddingHorizontal: Space.md },
     rowHighlighted: {
-      backgroundColor: t.primaryLight,
+      // Deeper than the user's bubble (which is the accent's light tint), so a highlighted
+      // message's bubble still shows on its band.
+      backgroundColor: withAlpha(t.primary, 0.16),
       borderRadius: Radius.md,
       marginHorizontal: Space.xs,
       paddingHorizontal: Space.xs,

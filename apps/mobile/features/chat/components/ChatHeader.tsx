@@ -82,7 +82,7 @@ export const ChatHeader = memo(function ChatHeader({
       >
         <HeaderButton
           icon="menu"
-          variant="plate"
+          variant="raised"
           onPress={onOpenDrawer}
           accessibilityLabel={t("chat.open_drawer_a11y")}
           testID="chat-header-leading"

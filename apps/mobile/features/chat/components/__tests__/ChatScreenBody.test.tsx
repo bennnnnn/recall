@@ -9,6 +9,7 @@ import {
   ChatScreenBody,
   type ChatScreenBodyProps,
 } from "@/features/chat/components/ChatScreenBody";
+import { CONNECTION_NOTICE_SPACE } from "@/features/chat/components/ChatConnectionNotice";
 import { useChatLayoutMetrics } from "@/features/chat/hooks/useChatLayoutMetrics";
 import { CHAT_FLOAT_GAP } from "@/features/chat/model/composerLogic";
 import type { Message } from "@/lib/api";
@@ -25,7 +26,10 @@ const mockQuotaNudge = jest.fn();
 const mockInlineError = jest.fn();
 
 // Memoized like the real list, so a test sees when the body hands it new props.
-jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => ({ status: "online", isOffline: false }) }));
+let mockNetworkStatus = "online";
+jest.mock("@/contexts/NetworkContext", () => ({
+  useNetwork: () => ({ status: mockNetworkStatus, isOffline: mockNetworkStatus !== "online" }),
+}));
 jest.mock("@/features/chat/components/ChatMessageList", () => {
   const { memo } = jest.requireActual("react") as typeof import("react");
   const { View: MockView } = jest.requireActual("react-native") as typeof import("react-native");
@@ -250,6 +254,23 @@ describe("ChatScreenBody", () => {
 
   // The bar while dictating: its Send and Cancel reach the composer (a dropped prop left a
   // Send that looked live and did nothing).
+  // The owner, 2026-12-14: a lost connection is said in the chat's body, never in the
+  // composer; the list moves down so nothing at its top sits under the line.
+  it("says a lost connection in the chat's body and makes room for it", async () => {
+    mockNetworkStatus = "no_internet";
+    try {
+      const { getByTestId } = await render(
+        <ChatScreenBody {...baseProps} composer={{ ...baseProps.composer, isOffline: true }} />,
+      );
+      expect(getByTestId("chat-connection-notice")).toBeTruthy();
+      expect(mockChatMessageList).toHaveBeenLastCalledWith(
+        expect.objectContaining({ headerInset: 72 + CONNECTION_NOTICE_SPACE }),
+      );
+    } finally {
+      mockNetworkStatus = "online";
+    }
+  });
+
   it("hands the composer the take's Send and Cancel", async () => {
     await render(<ChatScreenBody {...baseProps} />);
     expect(mockChatComposer).toHaveBeenLastCalledWith(
