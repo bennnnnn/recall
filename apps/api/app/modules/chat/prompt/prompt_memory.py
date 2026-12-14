@@ -35,7 +35,7 @@ from app.modules.turn_reading.profile_ask import (
     is_profile_recall_pushback,
 )
 from app.modules.turn_reading.routing import is_broad_self_question
-from app.services.prompt_safety import block_facts
+from app.services.prompt_safety import block_facts, wrap_untrusted
 from app.services.subject_scan import without_photo_reading
 
 if TYPE_CHECKING:
@@ -170,7 +170,8 @@ _MORE = "these facts, plus {count} more not listed here"
 def saved_facts_note(facts: Sequence[str], *, more: int = 0) -> str:
     """Which saved facts the reply may name, listed by the server, and that the rest is this
     chat's. ``more``: how many the block left out (``memory.left_out_count``)."""
-    listed = "\n".join(f"- {fact}" for fact in facts)
+    # The user's own facts, fenced as the block they come from is (``wrap_saved_memory``).
+    listed = wrap_untrusted("saved facts", "\n".join(f"- {fact}" for fact in facts))
     tail = _MORE.format(count=more) if more else "exactly these facts, and nothing else"
     return f"{_SAVED_LIST.format(more=tail, page=_PAGE, facts=listed)}\n{_NOT_SAVED}"
 
@@ -442,6 +443,7 @@ def late_self_note(turn: PromptTurn) -> str | None:
     the facts nearest the question is not all that is saved."""
     if turn.minimal_personal_context or not turn.memory_whole or turn.plays:
         return None
+    # Memory off reads no store today; the off note answers, never a list, if one ever did.
     if not memory_switch_on(turn.user):
         return None
     note = _saved_note(turn)
@@ -452,8 +454,8 @@ async def with_self_answer(
     settings: Settings, messages: list[dict[str, str]], note: str | None, *, wait: float
 ) -> list[dict[str, str]] | None:
     """``messages`` with ``late_self_note``'s note before the user's line, when the self read
-    says the line asks what Recall knows about them; None otherwise. ``wait``: what is left
-    of the reply's wait for the turn's read, so the self read never adds to it."""
+    says the line asks what Recall knows about them; None otherwise. ``wait``: how long to
+    wait for the self read (0: only one already in)."""
     if not note or not await asks_about_self(settings, wait=wait):
         return None
     return inject_before_last_user(messages, note)

@@ -9,8 +9,8 @@ and plan" over 22 saved facts, then guessed an age from a birthday (live chat, 2
 Asked in a call of its own, begun with the turn's read (``turn_decision``) for a user whose
 memory is on; the prompt's memory read waits for it only when the store is too large to
 read whole (``prompt.prompt_context``), and only as long as the reply waits for the read.
-A yes reads every saved fact (the "self" scope). A store read whole takes the yes later,
-within what is left of that same wait (``decision.self_answer``). Measured on ``self_need_corpus.json``
+A yes reads every saved fact (the "self" scope). A store read whole takes the yes later, only
+if it is in by then (``decision.self_answer``): nothing waits for it. Measured on ``self_need_corpus.json``
 (``tests/behavior/memory_read_eval.py``). Nothing here raises into a turn.
 """
 

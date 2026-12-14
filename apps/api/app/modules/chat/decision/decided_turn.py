@@ -157,7 +157,7 @@ async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
     read = await _the_read(ctx, settings)
     # First, before any note or hint is added or taken: the swap needs the rules as built.
     _take_the_ordinary_prompt(ctx, read)
-    await answer_a_self_question(ctx, settings, deadline)
+    await answer_a_self_question(ctx, settings)
     _settle_the_photo(ctx, read)
     no_lesson_for_a_picture(ctx, read)
     open_with_the_photo(ctx, settings, read)

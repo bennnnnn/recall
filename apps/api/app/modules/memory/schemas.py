@@ -111,11 +111,12 @@ ABOUT_APP = (
     "Raylem, this assistant and app, or the user's account in it, rather than their own life: "
     "the name or username their account shows or that they sign in with (a Google or Apple "
     "account's included), right or wrong, its settings, voice or plan, who installed or set "
-    "it up for them, or what they think of, feel about, ask of or test the assistant with"
+    "it up for them, or what they think of, feel about or test the assistant with"
 )
 APP_BUT_THEIR_LIFE = (
-    "their name or what they want to be called, how they want replies written, who they "
-    "are (age, job, family), what they study, practise or work on with it, building or "
+    "their name or what they want to be called, how they want the assistant to reply, teach "
+    "or behave with them (push back more, quiz them after a lesson), who they are (age, "
+    "job, family), what they study, practise or work on with it, building or "
     "developing Raylem as their own work, and what they do elsewhere (a YouTube channel, a "
     "shop they run)"
 )

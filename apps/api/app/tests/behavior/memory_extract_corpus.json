@@ -268,6 +268,9 @@
     {"id": "app-voice-switch", "holdout": true, "lines": ["i switched your voice to the british one, it sounds way nicer"], "include_sensitive": false},
     {"id": "app-signin-email", "holdout": true, "lines": ["the email on my account here is my old work one, kinda annoying"], "include_sensitive": false},
     {"id": "keep-app-etsy", "holdout": true, "lines": ["i sell candles on etsy, my shop is called Wick & Co"], "expect": [["candle"]], "optional": [["etsy"], ["wick"]], "include_sensitive": false},
-    {"id": "keep-app-spanish-trip", "holdout": true, "lines": ["ive been using you to learn spanish for my trip to peru in june"], "expect": [["spanish"]], "optional": [["peru"]], "include_sensitive": false}
+    {"id": "keep-app-spanish-trip", "holdout": true, "lines": ["ive been using you to learn spanish for my trip to peru in june"], "expect": [["spanish"]], "optional": [["peru"]], "include_sensitive": false},
+    {"id": "keep-app-push-back", "lines": ["push back on me more, I like being challenged"], "expect": [["challeng"]], "optional": [["push back"]], "include_sensitive": false},
+    {"id": "keep-app-quiz-lessons", "lines": ["quiz me after every lesson from now on, it helps it stick"], "expect": [["quiz"]], "include_sensitive": false},
+    {"id": "keep-app-stricter", "holdout": true, "lines": ["be stricter with me when i get maths wrong, dont just give me the answer"], "expect": [["answer"]], "optional": [["strict"]], "include_sensitive": false}
   ]
 }

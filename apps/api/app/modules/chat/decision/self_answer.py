@@ -9,7 +9,6 @@ prompt.
 
 from __future__ import annotations
 
-import asyncio
 from typing import TYPE_CHECKING
 
 from app.core.config import Settings
@@ -20,14 +19,14 @@ if TYPE_CHECKING:
     from app.modules.chat.turn_prep.context import StreamContext
 
 
-async def answer_a_self_question(ctx: StreamContext, settings: Settings, deadline: float) -> None:
-    """The self answer's note beside the line when the self read says yes, waited for only
-    until ``deadline``, the end of the reply's wait for the turn's read (loop time): a turn
-    whose read was not waited for, or was late, takes the self read only if it is in."""
+async def answer_a_self_question(ctx: StreamContext, settings: Settings) -> None:
+    """The self answer's note beside the line when the self read says yes, taken only if it is
+    in: begun with the turn's read, it is never waited for. Waited for until the read's
+    deadline, it gave a turn whose read was not waited for (Auto off, a lesson step) up to
+    1.2 s that main never had (review 2 of #3062)."""
     if ctx.play:
         return
-    wait = deadline - asyncio.get_running_loop().time()
-    messages = await with_self_answer(settings, ctx.prompt_messages, ctx.self_note, wait=wait)
+    messages = await with_self_answer(settings, ctx.prompt_messages, ctx.self_note, wait=0.0)
     if messages is None:
         return
     note_prompt_rule("read.self_answer")

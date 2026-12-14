@@ -326,11 +326,12 @@ async def test_a_prompt_built_with_the_self_answer_keeps_no_second_note():
         block="Known facts about the user:\n- x",
         about_self=True,
         stats=stats,
+        whole=True,
     )
     assert stats.self_note is None
     # Memory off: the off note answers, never a list of saved facts.
     off = PromptStats()
-    await _system_prompt("whats in your memory about me", memory=False, stats=off)
+    await _system_prompt("whats in your memory about me", memory=False, stats=off, whole=True)
     assert off.self_note is None
 
 

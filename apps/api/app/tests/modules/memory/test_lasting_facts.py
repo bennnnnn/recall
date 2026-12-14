@@ -195,7 +195,10 @@ async def test_a_username_the_user_asked_to_remember_is_kept_unread() -> None:
 def test_the_app_read_names_what_is_still_the_users_life() -> None:
     """The rules keep a name, a reply preference and building Raylem as the user's own."""
     rules = lasting_facts._RULES
-    for kept in ("User goes by Jess", "building Raylem", "how they want replies written"):
+    from app.modules.memory.schemas import APP_BUT_THEIR_LIFE
+
+    assert APP_BUT_THEIR_LIFE in rules
+    for kept in ("User goes by Jess", "building Raylem"):
         assert kept in rules
     assert "User's account name is Bini" in rules
 

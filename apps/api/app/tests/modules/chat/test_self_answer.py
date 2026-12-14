@@ -21,7 +21,6 @@ import pytest
 from app.core.readings import begin_turn, keep_for_turn
 from app.models.orm import User
 from app.modules.chat.decision.decided_turn import decide_from_the_read
-from app.modules.chat.decision.self_answer import answer_a_self_question
 from app.modules.chat.decision.self_read import SELF_READ
 from app.modules.chat.prompt.prompt_context import _ContextReads, _load_context_blocks
 from app.modules.chat.turn_prep.context import StreamContext
@@ -33,13 +32,18 @@ _LINE = "whats in your memory about me rn"
 _SETTINGS = isolated_settings()
 
 
-def _kept(odds: float | None, *, delay: float = 0.0) -> None:
+async def _kept(odds: float | None, *, delay: float | None = None) -> None:
+    """The self read kept for the turn: in already, or ``delay`` seconds from now."""
+
     async def read() -> float | None:
-        await asyncio.sleep(delay)
+        await asyncio.sleep(delay or 0.0)
         return odds
 
     begin_turn()
-    keep_for_turn(SELF_READ, asyncio.create_task(read()))
+    task = asyncio.create_task(read())
+    keep_for_turn(SELF_READ, task)
+    if delay is None:
+        await task
 
 
 def _ctx(*, note: str | None = _NOTE, play: bool = False) -> StreamContext:
@@ -81,7 +85,7 @@ def _noted(ctx: StreamContext) -> bool:
 async def test_the_turns_read_adds_the_self_note_beside_the_line(
     odds: float, note: str | None, play: bool, added: bool
 ) -> None:
-    _kept(odds)
+    await _kept(odds)
     ctx = _ctx(note=note, play=play)
     ctx.live_read = None
     await decide_from_the_read(ctx, _SETTINGS)
@@ -94,22 +98,18 @@ async def test_the_turns_read_adds_the_self_note_beside_the_line(
 
 @pytest.mark.wall_clock
 @pytest.mark.asyncio
-async def test_the_self_read_adds_no_wait_past_the_reads_deadline() -> None:
-    """A late self read is not waited for past the reply's own wait for the turn's read: it
-    was waited a fresh live_read_wait_seconds on top of it (review of #3062)."""
-    _kept(0.99, delay=5.0)
+async def test_a_self_read_not_in_yet_adds_no_wait() -> None:
+    """Begun with the turn's read, the self read is never waited for: a turn whose read was
+    not waited for (no read, Auto off, a lesson step) got up to the read's whole wait on top
+    (review 2 of #3062). One not in yet is left out; the turn starts at once."""
+    await _kept(0.99, delay=0.5)
     settings = isolated_settings(live_read_wait_seconds=5.0)
     ctx = _ctx()
+    ctx.live_read = None
     started = time.monotonic()
-    deadline = asyncio.get_running_loop().time() + 0.05
-    await answer_a_self_question(ctx, settings, deadline)
-    assert time.monotonic() - started < 1.0
+    await decide_from_the_read(ctx, settings)
+    assert time.monotonic() - started < 0.3
     assert not _noted(ctx)
-    # One already in is taken whatever the time.
-    _kept(0.99)
-    await asyncio.sleep(0)
-    await answer_a_self_question(ctx, settings, asyncio.get_running_loop().time() - 1.0)
-    assert _noted(ctx)
 
 
 def test_the_turn_carries_the_prompts_self_note() -> None:
@@ -136,7 +136,7 @@ def test_the_turn_carries_the_prompts_self_note() -> None:
 async def test_a_small_store_is_read_whole_and_says_so(fake_redis: Any, slim: bool) -> None:
     """The flag the late note is built on: a store small enough is read whole, never read again
     for the self read, and the blocks say every saved fact is in the block."""
-    _kept(0.99)
+    await _kept(0.99)
     store = [_fact("User is 29 years old"), _fact("User works as an accountant")]
     user = SimpleNamespace(
         id=uuid4(), name="Bini", memory_enabled=True, memory_include_sensitive=False

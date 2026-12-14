@@ -399,7 +399,8 @@ def _grounding(
         stated_as=op.stated_as,
         about=op.about,
         lines=sources,
-        explicit_remember=line is not None and is_explicit_memory_command(line.text),
+        explicit_remember=line is not None
+        and (op.remember or is_explicit_memory_command(line.text)),
         english=english,
         slot=slot,
         named=op.slot,
