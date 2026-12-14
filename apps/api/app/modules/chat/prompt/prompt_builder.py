@@ -159,7 +159,12 @@ async def fetch_subject(
         parts_answer_all=parts_answer_all,
     )
     subject_result = await (
-        announced_if_slow(solving, on_status, status_phase_for_subject(labelled))
+        announced_if_slow(
+            solving,
+            on_status,
+            status_phase_for_subject(labelled),
+            found=lambda solved: bool(solved.prompt_block),
+        )
         if labelled is not None
         else solving
     )

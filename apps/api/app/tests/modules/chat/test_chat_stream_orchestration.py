@@ -1027,10 +1027,17 @@ async def test_image_regen_deletes_prior_assistant_only_after_success():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("content", "shape"),
-    [("draw a tall giraffe", None), ("make it tall so it fits my phone screen", "9:16")],
+    ("content", "prompt", "shape"),
+    [
+        ("draw a tall giraffe", "a giraffe", None),
+        ("make it tall so it fits my phone screen", "a giraffe", "9:16"),
+        # An edit keeps the shape its prompt carries (review 2 of #3042).
+        ("now make it orange", "an orange cat in scrubs, for a lock screen", "9:16"),
+    ],
 )
-async def test_the_chats_picture_asks_for_the_shape_its_line_names(content: str, shape: str | None):
+async def test_the_chats_picture_asks_for_the_shape_its_line_names(
+    content: str, prompt: str, shape: str | None
+):
     """The shape the line asks for reaches the provider (review of #3042)."""
     from app.modules.chat.turn_intercepts import try_image_gen_for_turn
 
@@ -1050,7 +1057,7 @@ async def test_the_chats_picture_asks_for_the_shape_its_line_names(content: str,
         user=MagicMock(id=uuid4()),
         chat_id=uuid4(),
         content=content,
-        request=ImageGenRequest("a giraffe"),
+        request=ImageGenRequest(prompt),
         outcome=TurnOutcome(),
         create_user_message=True,
     )

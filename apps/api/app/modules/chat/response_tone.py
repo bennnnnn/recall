@@ -131,6 +131,8 @@ def emoji_note(level: str | None, memory_block: str) -> str | None:
             + ". "
             + EMOJI_FITS
             + " "
+            + EMOJI_NOT_THEIRS
+            + " "
             + _EMOJI_NEVER
             + " A lesson outside a school subject keeps its own emoji rule."
         )

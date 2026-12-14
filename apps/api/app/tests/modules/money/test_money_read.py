@@ -294,6 +294,10 @@ def test_a_rate_of_a_quantity_is_no_interest_rate(text: str) -> None:
         "can you make me a pie chart of my monthly essentials? rent 1450, car 380, groceries "
         "500, phone 70, student loan 310, insurance 180 now, utilities 120",
         "my expenses: rent 1200, car 300, student loan 250. is that too much?",
+        # Other spellings of the same list (review 2 of #3042).
+        "pie chart of my monthly costs: rent 1450, groceries 500 and student loan 310",
+        "rent 1200, food 400, student loan 310 — pie chart",
+        "my costs: rent ₹12000, food ₹4000, student loan ₹3100",
     ],
 )
 def test_a_budget_list_is_no_money_request(text: str) -> None:
@@ -309,6 +313,12 @@ def test_a_budget_list_is_no_money_request(text: str) -> None:
         "Car loan: price $30,000; down $5,000; term 60 months; rate 6%",
         "My credit card balance is 8000 at 24% apr. My budget: rent 1200, food 400, gas 150. "
         "How long to pay it off paying 300 a month?",
+        # A line that only holds one of the product's words is no line of it (review 2).
+        "Car loan 25000 at 6% for 5 years, what's my payment? My budget: rent 1200, "
+        "car insurance 150, gas 100",
+        "my mortgage is 300k at 6% for 30 years. other bills: home insurance 100, "
+        "electricity 80, water 40",
+        "Car loan: car price 30000, down 5000, fees 500, 60 months at 6%",
     ],
 )
 def test_a_request_with_its_own_sums_is_still_read(text: str) -> None:

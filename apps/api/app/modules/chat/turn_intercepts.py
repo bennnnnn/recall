@@ -200,8 +200,9 @@ async def try_image_gen_for_turn(
             user=user,
             chat_id=chat_id,
             prompt=request.prompt,
-            # The shape the line asks for ("make it tall", "as my lock screen").
-            aspect_ratio=asked_shape(content),
+            # The shape the line asks for ("make it tall", "as my lock screen"), else the one
+            # the picture's prompt carries ("now make it orange" keeps the lock screen).
+            aspect_ratio=asked_shape(content) or asked_shape(request.prompt),
             user_message_content=(content.strip() if create_user_message else None),
             create_user_message=create_user_message,
             reference_attachment_ids=reference_ids,

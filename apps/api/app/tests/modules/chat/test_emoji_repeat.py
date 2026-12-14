@@ -237,3 +237,14 @@ def test_the_section_passes_the_turns_follow_up_and_plan(
     )
     section = next(rule for rule in CONTEXT_SECTIONS if rule.name == "emoji_repeat")
     assert bool(section.render(cast(PromptTurn, turn))) is noted
+
+
+@pytest.mark.parametrize("level", ["off", "some", "more"])
+def test_every_emoji_level_says_never_to_send_their_face_back(level: str) -> None:
+    """An eye-roll the user wrote is never sent back, at any level, and the note beside the
+    message at "more" says so too (review 2 of #3042)."""
+    from app.modules.chat.response_tone import EMOJI_HINTS, EMOJI_NOT_THEIRS, emoji_note
+
+    assert EMOJI_NOT_THEIRS in EMOJI_HINTS[level]
+    if level == "more":
+        assert EMOJI_NOT_THEIRS in str(emoji_note(level, ""))

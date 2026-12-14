@@ -32,6 +32,15 @@ from app.modules.images.shape import asked_shape
         ("can i get a wide version", "16:9"),
         ("make the image square", "1:1"),
         ("make me an app icon of a fox", "1:1"),
+        # Review 2 of #3042: a turn-down, and words about what is in the picture.
+        ("don't make it tall, make it wide", "16:9"),
+        ("I don't want it tall, make it wide", "16:9"),
+        ("make it tall instead of wide", "9:16"),
+        ("draw a dog and give it wide eyes", None),
+        ("give it really tall legs", None),
+        ("draw a fishing reel", None),
+        ("a knight holding a banner", None),
+        ("a vertical banner for my shop", "9:16"),
     ],
 )
 def test_asked_shape(text: str, shape: str | None) -> None:

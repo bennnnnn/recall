@@ -21,23 +21,37 @@ from app.modules.images.generation import AspectRatio
 _PICTURE = r"(?:it|this|that|them|one|the\s+(?:picture|image|pic|photo|wallpaper|poster|drawing))"
 _FRAME = (
     r"(?:version|one|format|frame|image|picture|pic|photo|crop|ratio|aspect|orientation|"
-    r"shape|size|layout)"
+    r"shape|size|layout|banner|poster|wallpaper|flyer)"
 )
 
 
+# A verb that acts on the picture itself: "make it tall", never "give it wide eyes".
+_RESHAPE = r"(?:make|made|turn|crop|resize|format|change|set|do|want|need|keep|get)"
+
+
 def _of_the_picture(shape_word: str) -> str:
-    return rf"\b{_PICTURE}\s+(?:[a-z]+\s+){{0,2}}?{shape_word}\b|\b{shape_word}\s+{_FRAME}\b"
+    return (
+        rf"\b{_RESHAPE}\s+{_PICTURE}\s+(?:[a-z]+\s+){{0,2}}?{shape_word}\b"
+        rf"|\b{shape_word}\s+{_FRAME}\b"
+    )
 
 
-# A shape turned down: "not tall", "not too wide", "no square".
-_TURNED_DOWN = re.compile(r"\b(?:not|no|never)\s+(?:too\s+|so\s+|a\s+)?[a-z]+", re.IGNORECASE)
+# A shape turned down: "not tall", "not too wide", "no square", "don't make it tall", "I don't
+# want it tall", "tall instead of wide" (the shape after "instead of" or "rather than").
+_TURNED_DOWN = re.compile(
+    r"\b(?:not|no|never)\s+(?:too\s+|so\s+|a\s+)?[a-z]+"
+    r"|\b\w+n['\u2019]t\s+(?:\w+\s+){0,3}?(?:tall(?:er)?|wide(?:r)?|vertical|horizontal|square)\b"
+    r"|\b(?:instead\s+of|rather\s+than)\s+(?:a\s+)?[a-z]+",
+    re.IGNORECASE,
+)
 
 # A phone's screen, a story or a reel: tall. "Portrait" is the tall frame a painting of a
 # person is drawn in too, so it gets the 3:4 a portrait has.
 _TALL = re.compile(
     _of_the_picture(r"(?:tall(?:er)?|vertical(?:ly)?)")
     + r"|\b(?:lock\s*screen|home\s*screen|phone\s+(?:wallpaper|background|screen)|"
-    r"wallpaper\s+for\s+(?:my\s+)?phone|(?:ig|instagram)\s+story|tik\s*tok|reels?)\b",
+    r"wallpaper\s+for\s+(?:my\s+)?phone|(?:ig|instagram)\s+(?:story|reels?)|tik\s*tok|"
+    r"(?:for|as)\s+(?:a|my)\s+reels?)\b",
     re.IGNORECASE,
 )
 _PORTRAIT = re.compile(r"\bportrait\s+(?:mode|orientation|format)\b|\bin\s+portrait\b", re.I)
@@ -45,7 +59,9 @@ _PORTRAIT = re.compile(r"\bportrait\s+(?:mode|orientation|format)\b|\bin\s+portr
 # too ("a mountain landscape"), which is drawn wide.
 _WIDE = re.compile(
     _of_the_picture(r"(?:wide(?:r)?|horizontal(?:ly)?)")
-    + r"|\b(?:widescreen|landscape|banner|header|cover\s+photo|"
+    + r"|\b(?:widescreen|landscape|cover\s+photo|"
+    r"(?:make|draw|create|design|generate|paint)\s+(?:me\s+)?(?:a|an|my)\s+(?:[a-z]+\s+){0,2}?"
+    r"(?:banner|header)|(?:as|for)\s+(?:a|my)\s+(?:[a-z]+\s+)?(?:banner|header)|"
     r"(?:desktop|laptop|computer|pc|monitor)\s+(?:wallpaper|background|screen)|"
     r"youtube\s+thumbnail)\b",
     re.IGNORECASE,

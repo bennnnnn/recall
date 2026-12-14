@@ -199,10 +199,14 @@ def bare_year(text: str) -> bool:
 _LABELLED_ITEM = re.compile(
     # After a list's separator, a label of one to three words (never "at 6%", "for 5 years":
     # a request's own words), then its amount, never a rate.
-    r"[,;:\n?!][ \t]*(?:and[ \t]+)?(?!(?:at|for|of|in|to|by|per|over|with)\b)"
+    r"(?:^|[,;:\n?!]|[ \t](?=and[ \t]))[ \t]*(?:and[ \t]+)?"
+    r"(?!(?:at|for|of|in|to|by|per|over|with)\b)"
     r"(?P<label>[^\W\d_][^\W\d_]{0,20}"
     r"(?:[ \t]+(?!(?:at|for|of|in|to|by|per|over|with)\b)[^\W\d_]{1,20}){0,2})"
-    r"[ \t]+(?:is[ \t]+|was[ \t]+|=[ \t]*)?[$€£]?[ \t]?\d+(?:[.,]\d+)*(?![\d.,]*[ \t]?%)",
+    r"[ \t]+(?:is[ \t]+|was[ \t]+|=[ \t]*)?[$€£₹¥]?[ \t]?\d+(?:[.,]\d+)*[kK]?"
+    # Never a rate, nor a sum lent at a rate or over a term ("Car loan 25000 at 6%"): the
+    # request's own line.
+    r"(?![\d.,]*[ \t]?%)(?![\d.,]*[ \t]+(?:at|for|over)[ \t]+\d)",
 )
 _LIST_ITEMS = 3
 
@@ -211,8 +215,12 @@ def labelled_list(text: str, product: Product) -> bool:
     """Whether ``text`` lists three or more labelled amounts, one of them ``product``."""
     labels = [item["label"].lower() for item in _LABELLED_ITEM.finditer(text)]
     names = naming_words(product)
+    # The whole label is the product ("student loan", "my car payment"), never a line that
+    # only holds one of its words ("car insurance", "home insurance", "car price").
     return len(labels) >= _LIST_ITEMS and any(
-        re.search(rf"\b{re.escape(name.lower())}\b", label) for label in labels for name in names
+        re.fullmatch(rf"(?:my\s+)?{re.escape(name.lower())}(?:\s+(?:payments?|bill))?", label)
+        for label in labels
+        for name in names
     )
 
 

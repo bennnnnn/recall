@@ -53,7 +53,7 @@ async def generate_image(
         chat_id=body.chat_id,
         prompt=body.prompt,
         # The composer sends no shape: the line names one ("as my lock screen"), as in chat.
-        aspect_ratio=body.aspect_ratio or asked_shape(original or ""),
+        aspect_ratio=body.aspect_ratio or asked_shape(original or "") or asked_shape(body.prompt),
         user_message_content=original,
         reference_attachment_ids=body.reference_attachment_ids,
     )

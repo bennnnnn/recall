@@ -242,3 +242,17 @@ def test_a_bullet_never_switches_the_section(heading: str) -> None:
 
 def test_bold_around_a_whole_line_stays_out_of_its_fact() -> None:
     assert sections("**Facts: User has a cat.**")["Facts"] == ["User has a cat."]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Facts: User likes *Dune*",
+        "Facts: User asked about __init__",
+        "**Facts:** User likes **Dune**",
+    ],
+)
+def test_a_facts_own_marks_stay(line: str) -> None:
+    """Only bold the heading opened around the line is stripped (review 2 of #3042)."""
+    fact = line.split(":", 1)[1].lstrip("* ").strip()
+    assert sections(line)["Facts"] == [fact]
