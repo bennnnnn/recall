@@ -69,7 +69,7 @@ async def _paint(
     *,
     label: str = "",
     not_now: str | None = None,
-    shape: str = "none",
+    shape: str | None = "none",
 ) -> list[dict[str, Any]]:
     started: list[dict[str, Any]] = []
 
@@ -115,13 +115,21 @@ async def test_a_picture_the_read_asks_for_is_painted_in_any_language(line: str)
         # English words name it themselves, whatever the reading says.
         ("paint a cat for my lock screen", "none", "9:16"),
         ("dibújame un gato", "none", None),
+        # Portrait is its own frame in every language; a shape worded the model's own way
+        # costs only the shape (review of #3045).
+        ("pinta a mi abuela en formato retrato", "portrait", "3:4"),
+        ("hazlo vertical", "Tall", "9:16"),
+        ("hazlo otra vez", "vertical", None),
+        ("hazlo otra vez", None, None),
     ],
 )
 async def test_a_painting_takes_the_shape_its_message_asks_for(
-    line: str, shape: str, expected: str | None
+    line: str, shape: str | None, expected: str | None
 ) -> None:
     started = await _paint(_ctx(line, _read("everyday", "image")), "A cat.", shape=shape)
     assert [call["aspect_ratio"] for call in started] == [expected]
+    # The prompt the reading wrote is kept, whatever the shape said.
+    assert [call["prompt"] for call in started] == ["A cat."]
 
 
 async def test_with_no_written_prompt_the_message_is_painted() -> None:

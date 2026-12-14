@@ -407,11 +407,19 @@ async def _answer_by_read(
 
 def reply_picture_prompt(content: str, settings: Settings) -> str | None:
     """What to draw for the picture part of a multi-part message, if it has one."""
+    part = _picture_part(content, settings)
+    return extract_image_gen_prompt(request_body(part)) if part is not None else None
+
+
+def _picture_part(content: str, settings: Settings) -> str | None:
+    """The words of a multi-part message's picture part: what its shape is read from, never
+    the other parts ("draw a sunset and explain how to change my lock screen", review of
+    #3045)."""
     from app.modules.chat.turn_prep.reading import plan_of
 
     plan = plan_of(content, settings)
     asked = plan.of_kind("image") if plan.multi else ()
-    return extract_image_gen_prompt(request_body(asked[0].text)) if asked else None
+    return asked[0].text if asked else None
 
 
 def start_reply_picture(
@@ -455,8 +463,8 @@ def start_reply_picture(
         prompt=prompt,
         language=language,
         figure=figure,
-        # "draw a cat for my lock screen and explain black holes": the shape it asks for.
-        aspect_ratio=asked_shape(content),
+        # "draw a cat for my lock screen and explain black holes": the shape its part asks for.
+        aspect_ratio=asked_shape(_picture_part(content, settings) or ""),
     )
 
 

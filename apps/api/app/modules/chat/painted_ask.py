@@ -22,7 +22,7 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from redis.exceptions import RedisError
 
 from app.core.aio import settled_result
@@ -62,14 +62,22 @@ _SYSTEM = (
     "Leave out the request itself, who it is for and why. Then name the picture in two to "
     "six words in the language of the user's message, as a caption would. Then the shape "
     "the message asks the picture to be, from its own words in any language: tall (a phone's "
-    "lock or home screen, a story, a reel, vertical), wide (a desktop or laptop background, "
-    "a banner, a header, landscape, horizontal), square (a profile picture, an avatar, an "
-    "icon, square), or none when it names no shape or screen. Words about what is in the "
-    "picture (a tall giraffe, wide eyes) are none. Reply with JSON only: "
-    '{"prompt": "...", "label": "...", "shape": "tall" | "wide" | "square" | "none"}.'
+    "lock or home screen, a story, a reel, vertical), portrait (portrait mode or format, the "
+    "frame a painting of a person is drawn in), wide (a desktop or laptop background, a "
+    "banner, a header, landscape, horizontal), square (a profile picture, an avatar, an icon, "
+    "square), or none when it names no shape or screen. Words about what is in the picture "
+    "(a tall giraffe, wide eyes) are none. Reply with JSON only: "
+    '{"prompt": "...", "label": "...", "shape": "tall" | "portrait" | "wide" | "square" | '
+    '"none"}.'
 )
 # The shape the reading names, as the provider takes it.
-_SHAPES: dict[str, AspectRatio] = {"tall": "9:16", "wide": "16:9", "square": "1:1"}
+_SHAPES: dict[str, AspectRatio] = {
+    "tall": "9:16",
+    "portrait": "3:4",
+    "wide": "16:9",
+    "square": "1:1",
+}
+_SHAPE_WORDS = frozenset(_SHAPES) | {"none"}
 # The last exchanges, each line cut: enough to say what "it" is.
 _MESSAGES = 4
 _LINE_CHARS = 300
@@ -85,7 +93,15 @@ class PaintingPrompt(BaseModel):
     # The shape the message asks for, in any language ("para mi pantalla de bloqueo"): the
     # English words' reader (``images.shape``) finds none there, and the picture came back
     # square (review 2 of #3042).
-    shape: Literal["tall", "wide", "square", "none"] = "none"
+    shape: Literal["tall", "portrait", "wide", "square", "none"] = "none"
+
+    @field_validator("shape", mode="before")
+    @classmethod
+    def _any_other_shape_is_none(cls, value: object) -> str:
+        """A shape the model words its own way ("Tall", "vertical", null) costs only the
+        shape, never the prompt and label beside it (review of #3045)."""
+        word = str(value or "").strip().lower()
+        return word if word in _SHAPE_WORDS else "none"
 
 
 def asks_for_a_painting(ctx: StreamContext, settings: Settings, read: TurnDecision | None) -> bool:
@@ -181,7 +197,8 @@ async def _painting_prompt(
         line,
         conversation or "(none)",
         PaintingPrompt,
-        max_tokens=200,
+        # The shape comes last: a reply cut short would lose it and the JSON.
+        max_tokens=260,
         # The whole message: a story that ends "… hazme un dibujo de un gato astronauta".
         line_chars=_MESSAGE_CHARS,
     )
