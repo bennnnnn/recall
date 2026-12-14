@@ -12,7 +12,8 @@ export function parseFenceLang(info: string): string {
   const raw = info.trim();
   if (!raw) return "";
   const first = raw.split(/\s+/)[0] ?? "";
-  return first.replace(/[{:[].*$/, "").toLowerCase();
+  const options = first.search(/[{:[]/);
+  return (options < 0 ? first : first.slice(0, options)).toLowerCase();
 }
 
 /**

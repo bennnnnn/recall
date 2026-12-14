@@ -85,7 +85,7 @@ export function parseQuizFence(content: string): QuizFence | null {
   if (options.some((option) => !option)) return null;
   const answer = answerIndex(data.answer, options);
   if (answer < 0 || answer >= options.length) return null;
-  const code = typeof data.code === "string" ? data.code.replace(/^\n+|\s+$/g, "") : "";
+  const code = typeof data.code === "string" ? data.code.replace(/^\n+/, "").trimEnd() : "";
   return {
     label: trimmed(data.label) || null,
     question,
@@ -165,7 +165,7 @@ export function explanationParts(text: string): ExplanationPart[] {
     parts.push({
       kind: "code",
       lang: span.info.split(/\s/)[0] || "text",
-      code: span.body.replace(/\s+$/, ""),
+      code: span.body.trimEnd(),
     });
     last = span.end;
   }

@@ -7,6 +7,8 @@
  * back to the UI font. Callers paint a glyph the face does contain.
  */
 
+import { trailingRunStart } from "@/lib/textRuns";
+
 /** KaTeX `\@not` in KaTeX_Main. Advance matches `=`; ink is the negating slash. */
 export const MATH_NOT_GLYPH = "\uE020";
 export const NOT_ADVANCE_EM = 0.778;
@@ -123,8 +125,11 @@ export function isUprightMathWord(value: string): boolean {
 
 /** The run ends on an italic letter: a variable, not a digit, a symbol or `sin`. */
 export function endsOnItalicLetter(value: string): boolean {
-  const word = value.match(/(?:[A-Za-z]+|[Ͱ-Ͽ]+)$/)?.[0];
-  return word !== undefined && !isUprightMathWord(word);
+  // The Latin or Greek-block letters it ends on, read back from the end.
+  const last = value.at(-1) ?? "";
+  const inRun = isLatinLetter(last) ? isLatinLetter : isGreekBlock(last) ? isGreekBlock : null;
+  if (inRun === null) return false;
+  return !isUprightMathWord(value.slice(trailingRunStart(value, inRun)));
 }
 
 /** How far a run's last glyph leans past its advance, in em: its italic correction when
@@ -137,8 +142,17 @@ export function italicLeanEm(value: string): number {
  * unless they name a command (`\alpha`). For a host Text that ends on a formula nested
  * in it, which cannot give its own box room. */
 export function latexLeanEm(latex: string): number {
-  const tail = /(\\?)([A-Za-z]+)\s*$/.exec(latex);
-  return tail && !tail[1] ? italicLeanEm(tail[2]!) : 0;
+  const end = latex.trimEnd().length;
+  const start = trailingRunStart(latex, isLatinLetter, end);
+  return start < end && latex[start - 1] !== "\\" ? italicLeanEm(latex.slice(start, end)) : 0;
+}
+
+function isLatinLetter(ch: string): boolean {
+  return (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z");
+}
+
+function isGreekBlock(ch: string): boolean {
+  return ch >= "\u0370" && ch <= "\u03ff";
 }
 
 const WIDE = new Set(["m", "w", "M", "W"]);

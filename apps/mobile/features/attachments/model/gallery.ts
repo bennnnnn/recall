@@ -1,4 +1,5 @@
 import type { AttachmentListItem } from "@/features/attachments/types";
+import { trimTrailing } from "@/lib/textRuns";
 
 export const GALLERY_SEARCH_DEBOUNCE_MS = 300;
 export const GALLERY_PAGE_SIZE = 30;
@@ -144,7 +145,7 @@ function slugStem(text: string, max: number): string {
   if (slug.length <= max) return slug;
   const cut = slug.slice(0, max);
   const lastBreak = cut.lastIndexOf("-");
-  return (lastBreak > max / 2 ? cut.slice(0, lastBreak) : cut).replace(/-+$/, "");
+  return trimTrailing(lastBreak > max / 2 ? cut.slice(0, lastBreak) : cut, (ch) => ch === "-");
 }
 
 /**

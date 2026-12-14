@@ -21,10 +21,11 @@
 
 import { EMOJI } from "@/lib/emoji";
 
-/** A quoted label: its opening brackets (`>` opens the flag shape), its text (any lines), and the closing bracket after it. */
-const QUOTED_LABEL = /([[({|]+[/\\]?|>)"([\s\S]*?)"(?=[/\\]?[\])}|])/g;
+/** A quoted label: its opening brackets (`>` opens the flag shape), its text (any lines), and the closing bracket after it.
+ * A run of opening brackets is read from its first (`(?<![[({|])`): tried from each, a long run was quadratic. */
+const QUOTED_LABEL = /((?<![[({|])[[({|]+[/\\]?|>)"([\s\S]*?)"(?=[/\\]?[\])}|])/g;
 /** An unquoted label: its opening brackets (a name's `>` opens the flag shape), its text on one line (no quote, no bracket), and the closing bracket after it. */
-const BARE_LABEL = /([[({|]+[/\\]?|\w>)([^"[\](){}|\n]+?)(?=[/\\]?[\])}|])/g;
+const BARE_LABEL = /((?<![[({|])[[({|]+[/\\]?|\w>)([^"[\](){}|\n]+?)(?=[/\\]?[\])}|])/g;
 const LINE_BREAK = /<br\s*\/?>/i;
 
 /** A label's text without emoji and the space they leave; as written when nothing is left. */
