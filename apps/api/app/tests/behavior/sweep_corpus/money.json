@@ -3805,5 +3805,29 @@
   "history": [],
   "reply": "About $495.03 a month.",
   "expect": "answer"
+ },
+ {
+  "id": "mo-312",
+  "area": "money budget lookalike",
+  "prompt": "can you make me a pie chart of my monthly essentials? rent 1450, car 380, groceries 500, phone 70, student loan 310, insurance 180 now, utilities 120",
+  "history": [],
+  "reply": "Here's how your essentials split: rent is the biggest share at 1450.",
+  "expect": "answer"
+ },
+ {
+  "id": "mo-313",
+  "area": "money budget lookalike",
+  "prompt": "pie chart of my monthly costs: rent 1450, groceries 500 and student loan 310",
+  "history": [],
+  "reply": "Rent takes most of it, then groceries, then the student loan.",
+  "expect": "answer"
+ },
+ {
+  "id": "mo-314",
+  "area": "money budget lookalike",
+  "prompt": "rent 1200, food 400, student loan 310 — pie chart",
+  "history": [],
+  "reply": "Rent is about 63% of that, food 21% and the loan 16%.",
+  "expect": "answer"
  }
 ]

@@ -235,7 +235,15 @@ def test_generate_image_success():
     assert (added["label"], added["message_id"]) == ("a cat", assistant_msg.id)
 
 
-def test_generate_image_passes_original_user_message():
+@pytest.mark.parametrize(
+    ("line", "shape"),
+    [
+        ("create a cat image", None),
+        # The composer sends no shape: the line names it (review of #3042).
+        ("create a cat image as my lock screen", "9:16"),
+    ],
+)
+def test_generate_image_passes_original_user_message(line: str, shape: str | None):
     user = _fake_user(plan="pro")
     chat_id = uuid4()
     app = _app_with_user(user)
@@ -243,7 +251,7 @@ def test_generate_image_passes_original_user_message():
     user_msg = MagicMock(spec=Message)
     user_msg.id = uuid4()
     user_msg.role = "user"
-    user_msg.content = "create a cat image"
+    user_msg.content = line
     user_msg.model = None
     user_msg.feedback = None
     user_msg.completion = None
@@ -270,14 +278,17 @@ def test_generate_image_passes_original_user_message():
             json={
                 "chat_id": str(chat_id),
                 "prompt": "cat",
-                "user_message": "create a cat image",
+                "user_message": line,
             },
         )
 
     assert r.status_code == 200
-    assert r.json()["user_message"]["content"] == "create a cat image"
-    assert generate.await_args.kwargs["prompt"] == "cat"
-    assert generate.await_args.kwargs["user_message_content"] == "create a cat image"
+    assert r.json()["user_message"]["content"] == line
+    assert generate.await_args is not None
+    asked = generate.await_args.kwargs
+    assert asked["prompt"] == "cat"
+    assert asked["user_message_content"] == line
+    assert asked["aspect_ratio"] == shape
 
 
 def test_generate_image_deletes_storage_when_persist_fails(quota_clock):

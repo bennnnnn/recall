@@ -10,7 +10,7 @@ def quoting_model():
     tests are about what a pass does with a fact the user did state (``test_grounding``
     and ``test_removal_ops`` hold the quote checks themselves)."""
     from app.modules.memory import extraction_workflow
-    from app.modules.memory.grounding import grounded_source
+    from app.modules.memory.grounding import ground_fact
 
     compose = extraction_workflow.compose_writes
 
@@ -19,14 +19,14 @@ def quoting_model():
 
         def line_for(op):
             for line in sources:
-                if grounded_source(
+                if ground_fact(
                     quote=line.text,
                     fact=op.text,
                     stated_as="own_life",
                     about="user",
                     lines=sources,
                     explicit_remember=False,
-                ):
+                ).line:
                     return line.text
             return sources[-1].text if sources else None
 

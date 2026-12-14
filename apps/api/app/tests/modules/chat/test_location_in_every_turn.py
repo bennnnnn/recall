@@ -17,7 +17,11 @@ import pytest
 
 from app.core.config import get_settings
 from app.modules.chat.prompt.prompt_context_hints import slim_geo_hints
-from app.modules.chat.prompt.prompt_profile import USE_THE_LOCATION, format_user_profile_block
+from app.modules.chat.prompt.prompt_profile import (
+    TRAVEL_WITHOUT_LOCATION,
+    USE_THE_LOCATION,
+    format_user_profile_block,
+)
 from app.tests.fakes import make_user
 
 PLACE = "Oakland, California, United States"
@@ -61,8 +65,10 @@ def test_a_slim_turn_prefers_the_fix_the_turn_carries() -> None:
     assert parts[0].startswith("Their location: Jack London Square, Oakland. ")
 
 
-def test_a_slim_turn_states_no_place_without_one() -> None:
-    assert slim_geo_hints(turn("Can I walk?", user=saved(None))) == []
+def test_a_slim_turn_without_a_place_still_gets_the_directions_rule() -> None:
+    """Location off: no place is stated, and a travel question still gets a directions link,
+    never a made-up drive time (2026-12-13)."""
+    assert slim_geo_hints(turn("Can I walk?", user=saved(None))) == [TRAVEL_WITHOUT_LOCATION]
 
 
 def test_the_place_does_not_wait_for_web_search() -> None:

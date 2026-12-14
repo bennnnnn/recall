@@ -305,32 +305,6 @@ def answers_their_question(line: SourceLine, slots: frozenset[str]) -> bool:
     )
 
 
-def grounded_source(
-    *,
-    quote: str | None,
-    fact: str,
-    stated_as: str | None,
-    about: str | None,
-    lines: Sequence[SourceLine],
-    explicit_remember: bool,
-    english: bool = True,
-    slot: str | None = None,
-    named: str | None = None,
-) -> SourceLine | None:
-    """The user line that states ``fact`` about the user, or None to drop the fact."""
-    return ground_fact(
-        quote=quote,
-        fact=fact,
-        stated_as=stated_as,
-        about=about,
-        lines=lines,
-        explicit_remember=explicit_remember,
-        english=english,
-        slot=slot,
-        named=named,
-    ).line
-
-
 # A word this short left over between two quotes is a joiner ("so", "and", "lol").
 _JOINER_CHARS = 3
 

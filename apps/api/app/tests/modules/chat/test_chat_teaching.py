@@ -214,6 +214,15 @@ def test_learning_plan_request_declines_non_plans(text):
         ("### ⚖️ Lesson 4 — Ratios\n\nWhich one?", 4),
         ("### **Lesson 2: Dicts**\n\nWhat prints?", 2),
         ("### 💡 The one idea\n\nWhat is it?", None),
+        # The subject before the word (the owner's long chat, 2026-12-13).
+        ("## SQL Lesson 3: LIKE and IN\n\nWhich query?", 3),
+        # Advice and recap headings name no subject (review of #3042).
+        ("## Key Lesson 1: Don't panic\n\nReady?", None),
+        ("## Life Lesson 3: Patience\n\nMake sense?", None),
+        ("### Before Lesson 3: Setup\n\nReady?", None),
+        ("## Review of Lesson 4: Joins\n\nGot it?", None),
+        ("## Python Basics Lesson 4: Loops\n\nWhat prints?", 4),
+        ("## Lesson plan for March\n\nReady?", None),
         # Plans, parts and how-tos are not lessons.
         ("### Day 1: Arrive\n\nReady for day 2?", None),
         ("### Step 2/6 — Accessing values\n\nWhat does it print?", None),

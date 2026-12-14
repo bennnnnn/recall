@@ -26,7 +26,30 @@ from __future__ import annotations
 
 import re
 
-_SECTION = re.compile(r"^(?P<name>Facts|Topics|Open):[ \t]*(?P<rest>.*)$", re.IGNORECASE)
+# A heading as the model may decorate it: "Facts:", "**Facts:**", "**Facts**:", "## Topics".
+# A summary written with bold headings (2026-12-13) was read as one Facts section: its topic
+# lines were no longer carried from fold to fold, and its Topics and Open came out empty.
+# A bullet ("- Open: store hours") is a line of its section, never a heading, unless its
+# heading is bold ("- **Open:**"); bold around the whole line stays out of its text
+# ("**Facts: User has a cat.**"), and a heading needs no colon when nothing follows it.
+_SECTION = re.compile(
+    r"^[ \t]*(?:#{1,6}[ \t]*|>[ \t]*|-[ \t]*(?=[*_]))?(?P<marks>[*_]*)[ \t]*"
+    r"(?P<name>Facts|Topics|Open)(?P<closed>[*_]*)[ \t]*(?::(?P<after>[*_]*)[ \t]*(?P<rest>.*))?$",
+    re.IGNORECASE,
+)
+
+
+def _heading_rest(heading: re.Match[str]) -> str:
+    """What follows the heading on its line: bold the heading opened around the whole line
+    ("**Facts: User has a cat.**") closes there and stays out of the fact; a fact's own marks
+    ("User likes *Dune*") stay (review 2 of #3042)."""
+    rest = (heading["rest"] or "").rstrip()
+    marks = heading["marks"]
+    if marks and not heading["closed"] and not heading["after"] and rest.endswith(marks):
+        rest = rest[: -len(marks)].rstrip()
+    return rest
+
+
 _SECTIONS = ("Facts", "Topics", "Open")
 # An old topic line shortened to make room keeps this much, then only its subject.
 _SHORT_TOPIC = 90
@@ -60,7 +83,7 @@ def sections(summary: str | None) -> dict[str, list[str]]:
         heading = _SECTION.match(line.strip())
         if heading is not None:
             current = heading["name"].capitalize()
-            line = heading["rest"]
+            line = _heading_rest(heading)
         if line.strip():
             found[current].append(line.strip())
     return found

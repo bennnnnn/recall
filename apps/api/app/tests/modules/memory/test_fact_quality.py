@@ -486,3 +486,35 @@ def test_near_duplicate_pairs_keep_the_newest_and_their_order() -> None:
         ("User works at Stripe in Dublin office now", "User works at Stripe in Dublin office"),
         ("User likes green tea in the morning now", "User likes green tea in the morning"),
     ]
+
+
+def test_a_dropped_fact_logs_why_never_the_users_words(caplog: pytest.LogCaptureFixture):
+    """The pass logs the grounding check's own reason (review 2 of #3042)."""
+    import logging
+
+    from app.modules.memory.grounding import SourceLine
+
+    line = SourceLine(text="am I a nurse?", message_id=uuid4())
+    asked = MemoryFactOp(
+        op="add",
+        type="profile",
+        text="User is a nurse",
+        confidence=0.9,
+        topic="profile",
+        quote="am I a nurse?",
+        stated_as="question",
+        about="user",
+    )
+    with caplog.at_level(logging.INFO):
+        writes, skipped = writes_from_ops(
+            [asked],
+            chat_id=uuid4(),
+            explicit_remember=False,
+            include_sensitive=False,
+            min_confidence=0.5,
+            transcript="User: am I a nurse?",
+            sources=[line],
+        )
+    assert (writes, skipped) == ([], 1)
+    logged = [r.getMessage() for r in caplog.records if "not stated by the user" in r.getMessage()]
+    assert len(logged) == 1 and "reason=" in logged[0] and "nurse" not in logged[0]

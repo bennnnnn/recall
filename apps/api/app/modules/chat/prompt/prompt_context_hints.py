@@ -8,7 +8,7 @@ from typing import Protocol
 from app.core.config import Settings
 from app.models.orm import User
 from app.modules import web_search as web_search_service
-from app.modules.chat.prompt.prompt_profile import USE_THE_LOCATION
+from app.modules.chat.prompt.prompt_profile import TRAVEL_WITHOUT_LOCATION, USE_THE_LOCATION
 from app.modules.chat.prompt_constants import (
     IMAGE_SEARCH_OFF_HINT,
     PHOTO_LOOKUP_HINT,
@@ -67,7 +67,9 @@ def slim_geo_hints(turn: SlimTurn) -> list[str]:
     if not asks_place and (turn.lightweight or turn.minimal_personal_context):
         return []
     location = turn.prompt_location or profile_place(turn.user, turn.local_tz)
-    parts = [f"Their location: {location}. {USE_THE_LOCATION}"] if location else []
+    parts = [
+        f"Their location: {location}. {USE_THE_LOCATION}" if location else TRAVEL_WITHOUT_LOCATION
+    ]
     return parts + (_geo_hints(query, turn.prompt_location) if asks_place else [])
 
 
