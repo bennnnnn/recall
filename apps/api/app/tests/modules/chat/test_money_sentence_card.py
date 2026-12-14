@@ -32,10 +32,20 @@ def test_a_sentence_about_money_leaves_its_card() -> None:
         # TeX is maths written out (review of #3041).
         "```answer\nverified: false\n\\text{Total cost} = $800\n```",
         "```answer\nverified: false\n$1{,}250 \\text{ per month}\n```",
+        # Inline maths, and a checked card, keep their card (review of #3041, round 2).
+        "```answer\nverified: false\nThe speed is $20$ meters per second\n```",
+        "```answer\nverified: false\nBoth $3$ and $-2$ satisfy the equation.\n```",
+        "```answer\nverified: false\n$5$ hours and $30$ minutes\n```",
+        "```answer\nverified: true\nAbout $4.76B per year in all\n```",
     ],
 )
 def test_a_card_of_values_stays(card: str) -> None:
     assert money_sentence_cards(f"**Answer**\n\n{card}\n") == f"**Answer**\n\n{card}\n"
+
+
+def test_a_card_of_one_amount_a_line_keeps_them_apart() -> None:
+    reply = "```answer\nverified: false\n$1,250 per month\n$15,000 per year\n```\n"
+    assert money_sentence_cards(reply) == "**$1,250 per month; $15,000 per year**\n"
 
 
 def test_a_sentence_in_any_script_leaves_its_card() -> None:
