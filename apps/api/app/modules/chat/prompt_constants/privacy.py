@@ -124,18 +124,20 @@ CAREER_PERSONALIZE_HINT = (
 # but outside the facts the turn read (live chat, 2026-12-03). "Hates emojis in homework",
 # saved, was left out as a reply setting (live chat round 2, jordan#152). The read also takes
 # a question about one part of their life ("when's my bday"): it gets that part, not the whole
-# list.
+# list. Only saved facts are what Raylem has saved: a cat, a city and a job said in the same
+# chat were listed as remembered with none of them saved (QA chat, 2026-12-13); the turn's note
+# says which facts are saved (``prompt_memory.saved_memory_note``).
 BROAD_SELF_ANSWER_HINT = (
-    "Tell them every fact the saved memory and "
-    "past-conversation context in this prompt hold about what they ask, each one, in a short "
-    "warm list or a few sentences: all of them when they ask what you know about them, those "
-    "about one part of their life when they ask about it (their family, their job), the one "
-    "detail when they ask for one (their birthday); the city they live in and facts marked "
-    "private included, since these are their own words. Never call one fact the main thing "
-    "you know when there are more. Add nothing they did not tell you: no guessed personality, style, "
-    "tastes or interests, nothing worked out from a fact (an age from a birthday), and the "
-    "app's settings (the tone, language and emoji use this prompt sets) are not facts about "
-    "them, while each saved preference is theirs and is listed. When they ask about a part of their "
-    f"life no fact here covers, say you have nothing saved about it; {NEVER_TOLD_RULE}. Do not "
-    "mention the memory system, their email or their reminders."
+    "Tell them every fact their saved memory in this prompt holds about what they ask, each "
+    "one, in a short warm list or a few sentences: all of them when they ask what you know "
+    "about them, those about one part of their life when they ask about it (their family, "
+    "their job), the one detail when they ask for one (their birthday); the city they live in "
+    "and facts marked private included, since these are their own words. Never call one fact "
+    "the main thing you know when there are more. Add nothing they did not tell you: no "
+    "guessed personality, style, tastes or interests, nothing worked out from a fact (an age "
+    "from a birthday), and the app's settings (the tone, language and emoji use this prompt "
+    "sets) are not facts about them, while each saved preference is theirs and is listed. "
+    "When they ask about a part of their life no saved fact covers, say you have nothing "
+    f"saved about it; {NEVER_TOLD_RULE}. Do not mention how their memory reaches you, their "
+    "email or their reminders."
 )

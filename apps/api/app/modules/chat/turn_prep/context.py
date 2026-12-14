@@ -167,6 +167,8 @@ class StreamContext:
     ordinary_prompt: OrdinaryPrompt | None = None
     # The read called the message play and the turn took play's prompt (``play_turn``).
     play: bool = False
+    # The self answer's note, for the read to add (``prompt_memory.late_self_note``).
+    self_note: str | None = None
     # The turn's words leave its layout open: the read may give the reply the ```steps card
     # when it calls the answer one procedure (``steps_turn``).
     steps_open: bool = False
@@ -307,6 +309,7 @@ def stream_context_from_bundle(
         ordinary_prompt=bundle.stats.ordinary,
         steps_open=bundle.stats.steps_open,
         play=bundle.stats.plays,
+        self_note=bundle.stats.self_note,
         instant_reply=bundle.instant_reply,
         prior_count=prior_count,
         recent_messages=bundle.recent_messages,
