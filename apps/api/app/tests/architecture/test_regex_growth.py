@@ -290,7 +290,12 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
         "call",
         "x = 6 ✅" + "\t" * _N + "\n",
     ),
-    ("an operator before", "chat.quiz_values:_OPERATOR_BEFORE", "search", "**" + "\n" * _TWICE),
+    (
+        "an operator before",
+        "chat.quiz_values:_OPERATOR_BEFORE",
+        "search",
+        "*" + "\n" * _TWICE + "\x00",
+    ),
     ("a factor", "chat.worked.question_values:_FACTOR", "sub", "**" + _LONG_RUN),
     ("a product sign", "chat.worked.worked_solution:_PRODUCT_SIGN", "sub", "✅" + _LONG_RUN),
     ("a trailing note", "services.stem.answer_check:_TRAILING_NOTE", "sub", "✅" + "\t" * _TWICE),
