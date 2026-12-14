@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 import pytest
 
+from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.worked.money_sentence_card import money_sentence_cards
 
 _REPLY = (
@@ -60,7 +63,7 @@ def test_the_practice_offer_survives_the_cards_bold_line() -> None:
         live_read=None,
     )
     state = SimpleNamespace(ctx=ctx, text=_REPLY, cut_off=False, user_stopped=False)
-    offered = offer_practice(state)
+    offered = offer_practice(cast(FinalizeState, state))
     assert OFFERS["en"] in offered
     final = money_sentence_cards(offered)
     assert "```answer" not in final
