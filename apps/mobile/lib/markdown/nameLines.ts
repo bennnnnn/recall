@@ -61,33 +61,48 @@ function boldName(name: string): string {
   return `**[${words.replace(/\*\*/g, "")}](${target})**`;
 }
 
-/** Where an inline code span (`` `[x](check)` ``) that opens at `at` on a line ends, as
- * `/(`+)[^\n]*?\1/` reads it there (its longest run of backticks first), or -1. Read in one
- * pass: the closer is the first later run as long as the opener, or the longest later run
- * when that is longer than half the opener; else the opener's own second half closes it. */
-function codeSpanEnd(line: string, at: number): number {
-  let run = 0;
-  while (line[at + run] === "`") run += 1;
-  const later: { start: number; length: number }[] = [];
-  for (let k = at + run; k < line.length; ) {
+/**
+ * Where the inline code span (`` `[x](check)` ``) that opens at a backtick of `line` ends, as
+ * `/(`+)[^\n]*?\1/` reads it there (its longest run of backticks first), or -1. The line's
+ * backtick runs are read once: the closer is the first later run as long as the opener, or as
+ * the longest later run when that is longer than half the opener; else the opener's own second
+ * half closes it. Read again from every span, a long line of them was quadratic.
+ */
+function codeSpanReader(line: string): (at: number) => number {
+  const starts: number[] = [];
+  const ends: number[] = [];
+  const runOf = new Int32Array(line.length).fill(-1);
+  for (let k = 0; k < line.length; ) {
     if (line[k] !== "`") {
       k += 1;
       continue;
     }
-    const start = k;
-    while (line[k] === "`") k += 1;
-    later.push({ start, length: k - start });
+    starts.push(k);
+    while (line[k] === "`") runOf[k++] = starts.length - 1;
+    ends.push(k);
   }
-  const ticks = Math.min(run, Math.max(0, ...later.map((found) => found.length)));
-  if (ticks > run / 2) return later.find((found) => found.length >= ticks)!.start + ticks;
-  const half = Math.floor(run / 2);
-  return half > 0 ? at + 2 * half : -1;
+  // The longest run from each run to the line's end.
+  const longestFrom = new Int32Array(starts.length + 1);
+  for (let r = starts.length - 1; r >= 0; r -= 1) longestFrom[r] = Math.max(ends[r]! - starts[r]!, longestFrom[r + 1]!);
+  return (at) => {
+    const own = runOf[at]!;
+    const run = ends[own]! - at;
+    const ticks = Math.min(run, longestFrom[own + 1]!);
+    if (ticks > run / 2) {
+      let closer = own + 1;
+      while (ends[closer]! - starts[closer]! < ticks) closer += 1;
+      return starts[closer]! + ticks;
+    }
+    const half = Math.floor(run / 2);
+    return half > 0 ? at + 2 * half : -1;
+  };
 }
 
 /** `line` with each link replaced by `replace(found, link)`, past its inline code spans, which
  * stay as written: what `/(`+)[^\n]*?\1|<a link>/g` matched, leftmost first. */
 function replaceLinksOutsideCode(line: string, replace: (found: string, link: BracketLink) => string): string {
   const nextLink = lineLinks(line);
+  const codeSpanEnd = codeSpanReader(line);
   let out = "";
   let copied = 0;
   let i = 0;
@@ -99,7 +114,7 @@ function replaceLinksOutsideCode(line: string, replace: (found: string, link: Br
     let code = -1;
     let codeEnd = -1;
     for (let tick = line.indexOf("`", i); tick >= 0 && tick < linkAt; tick = line.indexOf("`", tick + 1)) {
-      codeEnd = codeSpanEnd(line, tick);
+      codeEnd = codeSpanEnd(tick);
       if (codeEnd >= 0) {
         code = tick;
         break;

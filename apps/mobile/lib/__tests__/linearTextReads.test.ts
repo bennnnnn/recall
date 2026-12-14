@@ -15,6 +15,7 @@ import { spokenWithoutEmoji } from "@/lib/emoji";
 import { parseQuizFence } from "@/lib/lesson/lessonFences";
 import { markdownToCopyText } from "@/lib/markdown/plain";
 import { preprocessMarkdown } from "@/lib/markdown/preprocess";
+import { marksAsSaved } from "@/lib/markdown/nameLines";
 import { layoutCheckVerificationLines } from "@/lib/markdown/preprocessMathChecks";
 import { separateStandaloneBoldLines } from "@/lib/markdown/preprocessNormalize";
 import { repairBrokenMarkdownLinks } from "@/lib/markdown/replyLinks";
@@ -94,6 +95,13 @@ describe("a long run is read once", () => {
     expectFast(() => repairBrokenMarkdownLinks(`${"[".repeat(24_000)}!`));
     expectFast(() => markdownToCopyText(`${"\n".repeat(16_000)}1${"[".repeat(16_000)}!`));
     expectFast(() => preprocessMarkdown(`See ${"[".repeat(24_000)} x`));
+  });
+
+  // A line's backtick runs are read once (review of #3065): read again from every code span,
+  // the first rewrite took 280 ms on the first line, and the old pattern 30 s on the long runs.
+  it("a name's marks past code spans: many spans on a line, long runs of backticks", () => {
+    expectFast(() => marksAsSaved(`${"Use `fooBar` and ".repeat(4_000)}[A](check)`));
+    expectFast(() => marksAsSaved(`${"`".repeat(4_000)}a${"`".repeat(1_999)} [A](check)`));
   });
 
   it("a diagram's labels: a run of opening brackets (old 680 ms)", () => {
