@@ -44,7 +44,7 @@ const mathTailRow = {
 };
 
 function acceptsStreamCaret(markdown: string): boolean {
-  const body = markdown.replace(/\s+$/, "");
+  const body = markdown.trimEnd();
   return Boolean(body) && !/(?:```|~~~)\s*$/.test(body);
 }
 

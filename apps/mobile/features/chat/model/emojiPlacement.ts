@@ -22,8 +22,9 @@ const EMOJI = new RegExp(`(?:${EMOJI_UNIT})+`);
 const EMOJI_ALL = new RegExp(`(?:${EMOJI_UNIT})+`, "g");
 // An emoji with the spaces after it: "🧠 Brain" leaves "Brain", "**🧠 Brain**" "**Brain**".
 const EMOJI_AND_SPACE = new RegExp(`(?:${EMOJI_UNIT})+[ \\t]*`, "g");
-// A space left before a closing bold marker ("**Brain power **") or punctuation.
-const SPACE_BEFORE_CLOSE = /[ \t]+(\*\*|__)(?=[\s.,;:!?)]|$)|[ \t]+(?=[.,;:!?)])/g;
+// A space left before a closing bold marker ("**Brain power **") or punctuation. Each run is
+// read from its first space only: tried from every space, a long run of them was quadratic.
+const SPACE_BEFORE_CLOSE = /(?<![ \t])[ \t]+(\*\*|__)(?=[\s.,;:!?)]|$)|(?<![ \t])[ \t]+(?=[.,;:!?)])/g;
 // A heading, a list item or a bold label paragraph: its marker, then what it leads.
 const LABELLED = /^(\s*(?:#{1,6}\s+|(?:[-*+]|\d{1,3}[.)])\s+)?)(.*)$/;
 // A bold label opening its line, after one emoji or not: the clarify card's own example puts its

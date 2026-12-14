@@ -14,10 +14,6 @@ const FUNCTION_NAMES = new Set([
   "sin", "cos", "tan", "sec", "csc", "cot", "arcsin", "arccos", "arctan", "sinh", "cosh",
   "tanh", "log", "ln", "lg", "exp", "max", "min", "sqrt", "pi",
 ]);
-// What may stand glued before a bracket: a name or a number, its scripts (x_1, log_2, x^2,
-// x^{n}) and the caret of a bracketed power. Leftmost first, so a script's digit stays with
-// its base.
-const HEAD = /(?:[A-Za-z]+|\d+(?:\.\d+)?)(?:[_^](?:[A-Za-z0-9]+|\{[^{}\n]*\}))*\^?$/;
 // A power written after a bracket: "^2", "^{n}", "^(…)" (read as a group).
 const POWER = /^\^(?:[A-Za-z0-9]+|\{[^{}\n]*\})/;
 const NAME = /^[A-Za-z]+/;
@@ -119,21 +115,69 @@ function groupInsides(run: string): string[] {
   return insides;
 }
 
+const isLetter = (ch: string | undefined) =>
+  ch !== undefined && ((ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z"));
+const isDigit = (ch: string | undefined) => ch !== undefined && ch >= "0" && ch <= "9";
+const isAlnum = (ch: string | undefined) => isLetter(ch) || isDigit(ch);
+
+/** Where each run of characters `inRun` accepts, starting at an index, ends. */
+function runEnds(text: string, inRun: (ch: string | undefined) => boolean): Int32Array {
+  const ends = new Int32Array(text.length + 1);
+  ends[text.length] = text.length;
+  for (let i = text.length - 1; i >= 0; i -= 1) ends[i] = inRun(text[i]) ? ends[i + 1]! : i;
+  return ends;
+}
+
+/**
+ * What may stand glued before a bracket, ending `text`: a name or a number, its scripts
+ * (x_1, log_2, x^2, x^{n}) and the caret of a bracketed power. The leftmost one (`/(?:[A-Za-z]+|\d+(?:\.\d+)?)(?:[_^](?:[A-Za-z0-9]+|\{[^{}\n]*\}))*\^?$/`),
+ * so a script's digit stays with its base. Read back from the end once: tried from every
+ * character, that pattern scanned a long run of digits again from each (quadratic).
+ */
+function glueHead(text: string): { index: number; head: string } | null {
+  const n = text.length;
+  // tail[q]: text from q on is scripts and an optional caret, to the end.
+  const tail = new Uint8Array(n + 1);
+  tail[n] = 1;
+  const alnumEnd = runEnds(text, isAlnum);
+  let braceStop = n; // the first `{`, `}` or newline at or after i + 2
+  for (let i = n - 1; i >= 0; i -= 1) {
+    if (i + 2 < n && "{}\n".includes(text[i + 2]!)) braceStop = i + 2;
+    const ch = text[i];
+    if (ch !== "_" && ch !== "^") continue;
+    if (ch === "^" && i === n - 1) tail[i] = 1;
+    else if (isAlnum(text[i + 1])) tail[i] = tail[alnumEnd[i + 1]!]!;
+    else if (text[i + 1] === "{" && braceStop < n && text[braceStop] === "}") tail[i] = tail[braceStop + 1]!;
+  }
+  const letterEnd = runEnds(text, isLetter);
+  const digitEnd = runEnds(text, isDigit);
+  for (let p = 0; p < n; p += 1) {
+    if (isLetter(text[p]) && tail[letterEnd[p]!]) return { index: p, head: text.slice(p) };
+    if (!isDigit(text[p])) continue;
+    const whole = digitEnd[p]!;
+    if (tail[whole]) return { index: p, head: text.slice(p) };
+    if (text[whole] === "." && isDigit(text[whole + 1]) && tail[digitEnd[whole + 1]!]) {
+      return { index: p, head: text.slice(p) };
+    }
+  }
+  return null;
+}
+
 /** Where a run's head starts, for the bracket at `open`; `open` itself when nothing glued
  * stands before it, and null when what does is not maths's (a command, a price). */
 function headStart(seg: string, open: number, floor: number): number | null {
-  const head = HEAD.exec(seg.slice(floor, open));
-  if (head === null) return open;
-  const start = floor + head.index;
+  const found = glueHead(seg.slice(floor, open));
+  if (found === null) return open;
+  const start = floor + found.index;
   const before = seg[start - 1] ?? "";
   // `\sqrt(`: a command's name, read by wrapInlineLatexCommands. "$5(": a price.
   if (before === "\\" || before === "$") return null;
   // The tail of something longer ("x2(", "2a(") is no head: the bracket alone is the run.
   if (/[A-Za-z0-9^_]/.test(before)) return open;
-  const word = /^[A-Za-z]{2,}/.exec(head[0])?.[0];
+  const word = /^[A-Za-z]{2,}/.exec(found.head)?.[0];
   if (word && !FUNCTION_NAMES.has(word.toLowerCase())) {
     // A word ("the area(r^2)") stays prose; the bracket beside it still groups.
-    return head[0] === word ? open : null;
+    return found.head === word ? open : null;
   }
   // "-3(x^2 + 1)": a leading minus is the term's sign.
   return before === "-" && /^[\s(=]?$/.test(seg[start - 2] ?? "") ? start - 1 : start;

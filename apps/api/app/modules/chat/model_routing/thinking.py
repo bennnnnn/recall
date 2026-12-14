@@ -98,10 +98,12 @@ def escalation_model(
     pool: list[str],
     cooling: frozenset[str] = frozenset(),
 ) -> str:
-    """The model a regenerate runs on: ``model`` when it thinks at the escalate level (the
-    maths lane on a paid plan), else the plan's model that does. A
-    regenerate asks one level more (``thinking_level``), and the cheap everyday model sends
-    no reasoning at any level, so "try again" on it repeated the same call (2026-11-13).
+    """The model a hard or STEM regenerate runs on (MODEL-02, owner, 2026-11-13; an everyday
+    one runs quick since the owner's 2026-12-14 call, ``decision.regenerate_pace``): ``model``
+    when it thinks at the escalate level (the maths lane on a paid plan), else the plan's model
+    that does. A regenerate asks one level more (``thinking_level``), and the cheap everyday
+    model sends no reasoning at any level, so "try again" on it repeated the same call
+    (2026-11-13).
 
     The plan's thinking model is the first of its maths lane and that lane's backup
     (billing's ``math_lane_for``) that thinks: DeepSeek on a plan that has it, Claude

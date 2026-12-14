@@ -19,6 +19,7 @@ import { isRequestId } from "@/lib/api/requestId";
 import type { FenceId } from "@/lib/fence/registry";
 import type { FenceRefusal, FenceReportName } from "@/lib/fence/reports";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
+import { trimTrailing } from "@/lib/textRuns";
 
 type SentrySdk = typeof import("@sentry/react-native");
 
@@ -122,7 +123,7 @@ export function scrubSentryEvent(
  * (`baggage` and `sentry-trace`, about 200 bytes).
  */
 function apiTraceTargets(apiUrl: string): RegExp[] {
-  const origin = apiUrl.replace(/\/+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const origin = trimTrailing(apiUrl, (ch) => ch === "/").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return [new RegExp(`^${origin}(?:[/?#]|$)`)];
 }
 
