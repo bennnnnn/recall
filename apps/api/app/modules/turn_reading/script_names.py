@@ -20,9 +20,12 @@ from app.core.validation import unify_devanagari
 
 StrayScriptName = Literal["han", "myanmar"]
 
+# The stem lists are named in lower case: ``prompt_rule_text`` reads turn_reading's upper-case
+# constants as the prompt's rules, and a word list is none ("lunar new year" in a reply is no
+# leaked rule).
 # Chinese characters: Chinese itself and its varieties, the places that write them, the
 # festivals and arts written in them, Japanese (kanji) and old Korean (hanja).
-_HAN_STEMS = (
+_han_stems = (
     # en, es, fr, pt: never "chinos" (trousers), "chinelos" (sandals), "fine china", or
     # "mandarinas" (tangerines).
     r"chinese", r"chinês", r"chinesa", r"chinois", r"chino(?!\w)", r"chine(?!\w)",
@@ -52,7 +55,7 @@ _HAN_STEMS = (
 )  # fmt: skip
 
 # Burmese: the model wrote its letters inside Amharic replies (2026-12-13).
-_MYANMAR_STEMS = (
+_myanmar_stems = (
     r"burm", r"birman", r"birmân", r"myanmar", r"бирм", r"мьянм",
     r"बर्म", r"म्यांमार", r"(?:[በለየከ]|ወደ)?(?:በርማ|ምያንማር)",
 )  # fmt: skip
@@ -63,8 +66,8 @@ def _names(stems: tuple[str, ...]) -> re.Pattern[str]:
 
 
 _NAMES: dict[StrayScriptName, re.Pattern[str]] = {
-    "han": _names(_HAN_STEMS),
-    "myanmar": _names(_MYANMAR_STEMS),
+    "han": _names(_han_stems),
+    "myanmar": _names(_myanmar_stems),
 }
 
 
