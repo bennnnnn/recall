@@ -224,11 +224,11 @@ export function makeMdStyles(t: Theme) {
       marginTop: 0,
       marginBottom: PARAGRAPH_GAP,
     },
-    // Every link a reply shows, a name to look up or a page, is blue (the owner, 2026-11-28):
-    // the app's accent, no underline. The dotted underline before was thin, packed and ran
-    // through g, p and y.
+    // Every link a reply shows, a name to look up or a page, is blue (the owner, 2026-11-28),
+    // one blue whatever accent the user picks (2026-12-13), no underline. The dotted underline
+    // before was thin, packed and ran through g, p and y.
     link: {
-      color: t.primary,
+      color: t.link,
       textDecorationLine: "none",
     },
   });

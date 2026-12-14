@@ -277,13 +277,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # card: a lesson's LESSON_PROCESS_SHAPE and _LESSON_SHAPE, and SCHOOL_STEPS_HINT in place of the
 # card's hint and contract once the read names a school subject (the owner, 2026-12-12),
 # then a few values not asked as a histogram, a distribution, a spread or counts drawn as bars
-# and called bars (chart hint; QA chat, 2026-12-12),
-# then the directions rule with Location off (TRAVEL_WITHOUT_LOCATION), an eye-roll or pleading
-# face never sent back (EMOJI_NOT_THEIRS) and a detail the summary does not hold never filled in
-# (SUMMARY_LEAD; the 100-turn life chat, 2026-12-13).
-_RULES = 282
-_RULE_GRAMS = 22565
-_RULE_GRAMS_SHA = "8fb08163a00f3fc9"
+# and called bars (chart hint; QA chat, 2026-12-12).
+# then a wrong answer to a practice problem worked as the chat first worked it (WORK_AS_BEFORE;
+# the owner, 2026-12-13).
+_RULES = 284
+_RULE_GRAMS = 22610
+_RULE_GRAMS_SHA = "a551efcc690b7625"
 
 
 def _rules() -> list[str]:

@@ -19,7 +19,7 @@ opens the name's own site when a result is on a host that names it, and otherwis
 its words: no link and no search ("Read More" is no name to search). A marked link that names
 nothing ("a taqueria"), a bare URL as its own words, a link on a heading and a name's second
 mark keep only their words too, and a mark inside a fence (a steps card, a draft) keeps its
-words: no raw ``check`` is ever saved, and the phone draws one only as words while it streams.
+words: no raw ``check`` is ever saved, and the phone draws one, not tappable, while it streams (blue when it will be linked).
 
 It runs after ``untrusted_media``, which turns a model's image into a link: the image's own
 address is not a source claim, so those links stay.

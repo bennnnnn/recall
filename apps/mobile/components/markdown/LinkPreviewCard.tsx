@@ -79,7 +79,7 @@ export function LinkPreviewCard({ url }: Props) {
         accessibilityRole="link"
         accessibilityLabel={url}
       >
-        <Icon name="link" size={IconSize.xs} color={theme.primary} />
+        <Icon name="link" size={IconSize.xs} color={theme.link} />
         <Text style={s.url} numberOfLines={2}>
           {url}
         </Text>
@@ -133,7 +133,7 @@ function makeStyles(theme: Theme) {
     loadingText: { ...Type.secondary, color: theme.textSecondary },
     title: { ...Type.callout, ...Weight.bold, color: theme.text },
     desc: { ...Type.secondary, lineHeight: 20, color: theme.textSecondary },
-    domain: { ...Type.meta, color: theme.primary, marginTop: 2 },
-    url: { flex: 1, ...Type.secondary, color: theme.primary },
+    domain: { ...Type.meta, color: theme.link, marginTop: 2 },
+    url: { flex: 1, ...Type.secondary, color: theme.link },
   });
 }

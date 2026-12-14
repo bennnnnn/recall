@@ -6,7 +6,8 @@ understood. A tutor hands the problem over in a few words of their own, then the
 bold, with any choices on lines of their own, and the student answers in the chat.
 
 So the reply opens on one short line the model writes (``FOLLOW_NOTES["practice"]``), and each
-card of a practice turn is marked ``"plain": true``. The reply is that line, its cards and what
+card of a practice turn is marked ``"plain": true``, as is a card set in a run of practice
+(``poses_practice``, the owner, 2026-12-13). The reply is that line, its cards and what
 follows the last (the server's source chips), nothing between: a model that doubted its first card
 wrote "The card's marked answer is wrong, so here is the same problem with correct options." and a
 second one, and ``quiz_cards`` dropped the first card but not the sentence about it (live check,
@@ -101,12 +102,38 @@ def lead_and_questions(text: str) -> str:
     return "\n\n".join(part for part in [lead, *cards, after] if part) + "\n"
 
 
+def poses_practice(state: FinalizeState) -> bool:
+    """The reply's cards are problems to try, plain questions: the chat is in a run of
+    practice, its last reply set a practice problem or offered one ("Want to try a similar
+    problem?"), and the reply checks no lesson. "Do it" after three practice problems got
+    "Exercise 4" with Check answer, its turn read as no practice (the owner, 2026-12-13: that
+    card is for quizzes, never a question posed). Any other card keeps Check answer: a quiz
+    asked in any words or language, and its next round (review 2 of #3043)."""
+    from app.modules.chat.answered_window import answered_window, last_reply
+    from app.modules.chat.lesson.lesson_layout import prompt_lesson_layout
+    from app.modules.chat.practice_offer_line import ends_on_practice_offer
+    from app.modules.turn_reading.lesson_flow import has_lesson_title
+    from app.modules.turn_reading.practice import is_practice_request
+
+    ctx = state.ctx
+    last = last_reply(answered_window(ctx))
+    if not (sets_practice_card(last) or ends_on_practice_offer(last)):
+        return False
+    asked = getattr(ctx, "user_message_content", None) or ""
+    return not (
+        prompt_lesson_layout(getattr(ctx, "prompt_messages", None) or []) is not None
+        or has_lesson_title(state.text)
+        or is_practice_request(asked)
+    )
+
+
 def practice_question(state: FinalizeState) -> str:
-    """Pass entry: a practice turn's reply as its lead and plain questions; any other turn's
-    cards unmarked. The mark is the server's: a lesson's card copied "plain": true from a
-    practice card in the history and lost its Check answer (live chat, 2026-12-07)."""
+    """Pass entry: a practice turn's reply as its lead and plain questions; a card set in a
+    run of practice a plain question too, and any other card unmarked. The mark is the
+    server's: a lesson's card copied "plain": true from a practice card in the history and
+    lost its Check answer (live chat, 2026-12-07)."""
     if not getattr(state.ctx, "practising", False):
-        return plain_questions(state.text, plain=False)
+        return plain_questions(state.text, plain=poses_practice(state))
     # A message with other requests beside the practice has each answered under its own
     # heading: only the cards are made plain (review of #2836).
     asked = getattr(state.ctx, "user_message_content", None) or ""

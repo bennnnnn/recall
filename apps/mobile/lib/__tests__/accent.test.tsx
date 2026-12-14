@@ -27,10 +27,14 @@ function contrast(a: string, b: string): number {
 const SCHEMES = [lightTheme, darkTheme];
 
 describe("accent presets", () => {
-  it.each(ACCENT_OPTIONS)("%s keeps links, buttons and the user bubble readable", (accent) => {
+  it.each(ACCENT_OPTIONS)("%s keeps links, selection, buttons and the user bubble readable", (accent) => {
     for (const base of SCHEMES) {
       const theme = applyAccent(base, accent);
-      // Links and selected text on the page and on cards.
+      // Links, one blue whatever the accent, on the page and on cards.
+      for (const surface of [theme.bg, theme.surface, theme.surfaceAlt, theme.elevated]) {
+        expect(contrast(theme.link, surface)).toBeGreaterThanOrEqual(4.5);
+      }
+      // Selected text on the page and on cards.
       expect(contrast(theme.primary, theme.bg)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(theme.primary, theme.surface)).toBeGreaterThanOrEqual(4.5);
       // ...in a pressed well, a menu and a Settings group.

@@ -193,7 +193,7 @@ function makeMdStyles(t: Theme) {
     hr: { backgroundColor: t.border, height: StyleSheet.hairlineWidth },
     table: { marginVertical: Space.xs, borderColor: t.border },
     tr: { borderColor: t.border },
-    link: { color: t.primary, textDecorationLine: "underline" },
+    link: { color: t.link, textDecorationLine: "underline" },
   });
 }
 

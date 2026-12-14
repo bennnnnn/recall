@@ -4,10 +4,10 @@
  * The reply's model marks each name it recommends to look up, `[Zuni Café](check "San
  * Francisco")`, and the server alone places it when the reply is saved: its own site from the
  * turn's search results, else Maps for a place, else a search (apps/api
- * `modules/chat/name_links.py`, `reply_links.py`). While the reply streams a mark is drawn as
- * its words, never as a link: which marks become links (a name, not "a taqueria"; not on a
- * heading; the first time only) is the server's rule, and the saved reply's link appears when
- * it settles. docs/fixtures/name_links.json holds what the server writes.
+ * `modules/chat/name_links.py`, `reply_links.py`). While the reply streams a mark the server
+ * will link (a name, not "a taqueria"; not on a heading; the first time only: `nameLines`) is
+ * drawn blue but not tappable, and any other mark as its words; the saved reply's link can be
+ * tapped once it settles. docs/fixtures/name_links.json holds what the server writes.
  */
 
 /** The address the reply's model writes for a name to look up (the API's `CHECK_MARKER`). */

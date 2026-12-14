@@ -1,5 +1,6 @@
 import nameLinks from "../../../../../docs/fixtures/name_links.json";
-import { nameLines } from "@/lib/markdown/nameLines";
+import { marksAsSaved, nameLines } from "@/lib/markdown/nameLines";
+import { preprocessMarkdownForStream } from "@/lib/markdown/preprocessStream";
 import { isLinkableName } from "@/lib/markdown/replyLinks";
 
 const URL = "https://www.google.com/maps/search/?api=1&query=OPA";
@@ -64,5 +65,37 @@ describe("nameLines", () => {
   it("leaves code alone", () => {
     const code = "```\n1. **[OPA!](x)** - y\n```";
     expect(nameLines(code)).toBe(code);
+  });
+  // Only a mark the server will link is drawn blue while streaming; the rest are their words
+  // already, so nothing changes colour when the reply settles (review of #3043).
+  it("leaves a streaming mark as a link only when the server will link it", () => {
+    const written = [
+      "Try [Zuni Café](check) or [a taqueria](check).",
+      "## [Zuni Café](check)",
+      "Back at [Zuni Café](check) again.",
+    ].join("\n");
+    expect(marksAsSaved(written)).toBe(
+      ["Try [Zuni Café](check) or a taqueria.", "## Zuni Café", "Back at Zuni Café again."].join("\n"),
+    );
+  });
+
+  it("leaves a heading's mark for the server, and the first mark after it, as the saved reply will", () => {
+    const written = "## [Zuni Café](check)\nGo to [Zuni Café](check).";
+    expect(marksAsSaved(written)).toBe("## Zuni Café\nGo to [Zuni Café](check).");
+  });
+
+  // The server reads no mark inside code (review 2 of #3043).
+  it("leaves a mark inside code as written, and never counts it", () => {
+    const written = "Write `[Zuni Café](check)` then visit [Zuni Café](check), not `[a taqueria](check)`.";
+    expect(marksAsSaved(written)).toBe(written);
+  });
+
+  // The open line streams through the same rule (review 2 of #3043): a second mark and a kind
+  // of thing are words before their line closes, never blue first.
+  it("treats the open line's marks as the saved reply will", () => {
+    const streamed = "Try [Zuni Café](check) first.\nBack at [Zuni Café](check) again, or try [a taqueria](check) near";
+    const { prepared } = preprocessMarkdownForStream(streamed, null);
+    expect(prepared).toContain("Back at Zuni Café again, or try a taqueria near");
+    expect(prepared).toContain("[Zuni Café](check)");
   });
 });

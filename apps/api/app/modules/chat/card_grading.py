@@ -165,11 +165,28 @@ def _said(item: AnsweredCard) -> str:
     return options[index].strip().casefold() if 0 <= index < len(options) else item.pick
 
 
-def grading_note(answered: Sequence[AnsweredCard], message: str = "") -> str | None:
+def graded_wrong(item: AnsweredCard) -> bool:
+    """The answer picks an option, and not the right one (the server's, else the card's key)."""
+    index = ord(item.pick[:1].lower() or "?") - ord("a")
+    if item.pick == OTHER_ANSWER or not 0 <= index < len(item.card.options):
+        return False
+    if item.server is not None and item.server.right is None:
+        # The server found no option right: the verdict calls this pick wrong too.
+        return True
+    right = item.server.right if item.server is not None else None
+    right = item.card.answer if right is None else right
+    return right is not None and index != right
+
+
+def grading_note(
+    answered: Sequence[AnsweredCard], message: str = "", recent: Sequence[Any] = ()
+) -> str | None:
     """The note beside the message, its verdict on each card: the app's, or the key's claim
     beside the app's lines on what it did work out. None when no card has a line. A
     ``message`` that writes no number beyond the options it gives is an answer alone, and
-    the note says so (``ANSWER_ALONE``)."""
+    the note says so (``ANSWER_ALONE``). ``recent``: the chat before the message, oldest first;
+    when its last reply set a practice problem after a worked answer, one answered wrong is
+    worked again as that answer was (``WORK_AS_BEFORE``)."""
     lined = [(item, found) for item in answered if (found := verdict_line(item))]
     if not lined:
         return None
@@ -183,7 +200,29 @@ def grading_note(answered: Sequence[AnsweredCard], message: str = "") -> str | N
     unsolved = any(item.server is None for item, _ in lined)
     solved = any(item.server is not None for item, _ in lined)
     verdicts = [line for _, line in lined]
-    return quiz_verdict_note(verdicts, checked=not unsolved, solved=solved)
+    rework = _reworks(recent) and any(graded_wrong(item) for item, _ in lined)
+    return quiz_verdict_note(verdicts, checked=not unsolved, solved=solved, rework=rework)
+
+
+def _reworks(recent: Sequence[Any]) -> bool:
+    """The last reply set a practice problem, and the reply that problem followed (the
+    nearest before it that sets none) worked an answer out: a wrong pick is worked again the
+    way that answer was. A plain card under an explanation ("What is the end product of
+    glycolysis?") has no working to follow, though "solve 2x = 8" was worked further back
+    (review of #3043)."""
+    from app.modules.chat.practice_asked_for import works_an_answer
+    from app.modules.chat.practice_question import sets_practice_card
+
+    replies = [
+        content
+        for row in recent
+        if getattr(row, "role", None) == "assistant"
+        and isinstance(content := getattr(row, "content", None), str)
+    ]
+    if not replies or not sets_practice_card(replies[-1]):
+        return False
+    followed = next((text for text in reversed(replies) if not sets_practice_card(text)), None)
+    return followed is not None and works_an_answer(followed)
 
 
 # Beside a verdict on an answer given alone: "8.20" was told "the subtraction slipped: 41 - 6

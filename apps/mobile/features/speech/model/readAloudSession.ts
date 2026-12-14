@@ -90,12 +90,14 @@ export function stopReadAloud(): void {
 }
 
 /**
- * A clip finished and its player was released: until the next clip plays there is nothing to
- * pause. Pause in that gap once reached the released player, and said "Paused" over nothing.
+ * A clip finished, or never started (`heard` false), and its player was released: until the
+ * next clip plays there is nothing to pause. Pause in that gap once reached the released player, and said "Paused" over nothing.
  */
-export function readAloudClipEnded(): void {
+export function readAloudClipEnded(heard = true): void {
   controls = null;
-  heardClipsMs += clipMs;
+  // A clip that never started was never heard: its length counts for nothing (a stalled
+  // clip at 0:00 that still knew its 5 s made the phone's voice count from 0:05).
+  heardClipsMs += heard ? clipMs : 0;
   clipMs = 0;
   // The wait for the next clip is not heard: the time stops until it plays.
   update({ phase: "preparing", canPause: false, elapsedMs: heardClipsMs });

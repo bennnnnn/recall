@@ -1,7 +1,7 @@
 /**
  * App theme — one palette via `useTheme()`. Neutral surfaces + one accent
  * (indigo by default, or the user's pick in `lib/theme/accent.ts`) for primary
- * actions, selection, progress, links, and focus.
+ * actions, selection, progress, and focus. Links are one fixed blue (`link`).
  * Success / goal-met stays jade green, and every accent (green included) keeps a
  * clear step from it, so “done” never reads as brand.
  * Do not hardcode hex in components — add a token here instead.
@@ -18,10 +18,13 @@ export type Theme = {
   scheme: "light" | "dark";
   isDark: boolean;
 
-  // Brand — actions, links, selection, progress, focus
+  // Brand — actions, selection, progress, focus
   primary: string;
   primaryLight: string;
   primaryDark: string;
+
+  /** Every link in a reply: one blue, whatever accent the user picks (the owner, 2026-12-13). */
+  link: string;
 
   // Same indigo as primary — reserved name for AI-in-progress moments
   accent: string;
@@ -156,6 +159,7 @@ export const lightTheme: Theme = {
   isDark: false,
 
   primary: "#4F56E5",
+  link: "#1565D8",
   primaryLight: "#EAEBFF",
   primaryDark: "#3E45C9",
 
@@ -222,6 +226,7 @@ export const darkTheme: Theme = {
   isDark: true,
 
   primary: "#B4B8FF",
+  link: "#6AA8FF",
   primaryLight: "#2A2D6A",
   primaryDark: "#9AA0F5",
 

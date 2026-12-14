@@ -575,17 +575,18 @@ def _replies_to_the_card(ctx: StreamContext, read: TurnDecision) -> bool:
 def _grades_the_card(ctx: StreamContext, answered: list[AnsweredCard], *, unplaced: bool) -> bool:
     """A message that answers the last reply's practice cards, in the read's words: each is
     graded against the server's solve of its card, or against its key as the card's claim
-    (``card_grading``), and the reply opens with that verdict, never a calculation laid out
-    of its own; one answer that may be any card's is asked about first. A new question asked
-    after a card answers none, and is worked as any question is."""
+    (``card_grading``), and the reply opens with that verdict, laid out as a calculation only
+    to rework a practice problem worked before (``WORK_AS_BEFORE``); one answer that may be any
+    card's is asked about first. A new question after a card is worked as any question is."""
     if not answered or _worked(ctx) or ctx.instant_reply:
         return False
     _without_worked_layout(ctx)
+    ctx.grading = True
     if unplaced:
         note_prompt_rule("read.quiz_which")
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, QUIZ_WHICH_NOTE)
         return True
-    if (note := grading_note(answered, ctx.user_message_content or "")) is not None:
+    if note := grading_note(answered, ctx.user_message_content or "", answered_window(ctx)):
         note_prompt_rule("read.quiz_answer")
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)
     return True

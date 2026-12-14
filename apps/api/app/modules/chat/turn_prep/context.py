@@ -195,6 +195,9 @@ class StreamContext:
     # The read says the message asks for a problem to try (``practice_offer.practises``): its
     # card is a plain question, not the lesson's checked card (``practice_question``).
     practising: bool = False
+    # The message answers the last reply's cards: the reply opens on its verdict, which no
+    # pass cuts as a lead guessing the card below it (``worked_lead``, review of #3043).
+    grading: bool = False
     # A loan, card or savings question: finalize adds its note and calculator card.
     money: MoneyTurn | None = None
     # A calculation nothing verified: its ```worked block is laid out as it streams.

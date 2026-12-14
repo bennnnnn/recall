@@ -454,6 +454,64 @@ describe("the read-aloud player", () => {
     expect(mockPlayers).toHaveLength(0);
   });
 
+  // The Simulator's audio output failed to open: the player sat at 0:00, "playing", for five
+  // minutes (the owner, 2026-12-13). A clip that never moves fails, and the phone's voice reads.
+  it("reads in the phone's voice when the first clip never starts", async () => {
+    const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");
+    let heardBefore: number | undefined;
+    speak.mockImplementationOnce((_text: string, options: { onDone: () => void }) => {
+      heardBefore = readAloudSession.get()?.elapsedMs;
+      options.onDone();
+    });
+    const reading = readReplyAloud("m1", "first|second", "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    expect(mockPlayers).toHaveLength(1);
+    // The stalled player says it is playing, at 0:00, and never moves; it knows its length.
+    mockPlayers[0].playing = true;
+    mockPlayers[0].emit({ playing: true, currentTime: 0, duration: 5 });
+    for (let step = 0; step < 12; step += 1) {
+      jest.advanceTimersByTime(500);
+      await flush();
+    }
+    // The phone's voice counts from 0:00, not from the 5 s never heard (review 2 of #3043).
+    await expect(reading).resolves.toEqual({ ok: true });
+    expect(heardBefore).toBe(0);
+    expect(speak).toHaveBeenCalledWith("first|second", expect.anything());
+    expect(mockPlayers[0].remove).toHaveBeenCalled();
+  });
+
+  // A pause starts the wait for the clip over (review of #3043): a clip that sat at 0:00 for
+  // 3.5 s, then was paused and resumed, gets its full 4 s again.
+  it("gives a clip paused before it started its full time to start after resume", async () => {
+    const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");
+    speak.mockClear();
+    const reading = readReplyAloud("m1", "first", "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    const [first] = mockPlayers;
+    first.playing = true;
+    first.emit({ playing: true, currentTime: 0 });
+    for (let step = 0; step < 7; step += 1) {
+      jest.advanceTimersByTime(500);
+      await flush();
+    }
+    pauseReadAloud();
+    first.playing = false;
+    jest.advanceTimersByTime(60_000);
+    await flush();
+    resumeReadAloud();
+    first.playing = true;
+    for (let step = 0; step < 6; step += 1) {
+      jest.advanceTimersByTime(500);
+      await flush();
+    }
+    // 3 s after resume, still waiting: no fallback yet.
+    expect(speak).not.toHaveBeenCalled();
+    first.emit({ playing: true, currentTime: 1 });
+    first.emit({ didJustFinish: true });
+    await expect(reading).resolves.toEqual({ ok: true });
+    expect(speak).not.toHaveBeenCalled();
+  });
+
   // A stale plan (a Pro that lapsed elsewhere): the phone's voice still reads, and the account is
   // read again. It fell back silently and kept asking for a voice the plan lacks.
   it("reads in the phone's voice and asks for the account again when the plan has no natural voice", async () => {

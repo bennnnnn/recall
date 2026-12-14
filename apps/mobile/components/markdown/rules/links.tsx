@@ -42,12 +42,21 @@ export function linkRules(mdImg: MdImgStyles) {
       styles: StyleMap,
     ) => {
       const target = (node.attributes?.href ?? "").trim();
-      // A name still marked to look up (the reply is streaming) is its words until the
-      // server places it (`replyLinks.ts`). The scheme guard rejects javascript:/data:/file:
-      // before the OS link handler: Linking.openURL runs the payload on some platforms. A
-      // target it would refuse ("#", "zunicafe.com") is drawn as the words, never as a dead
-      // link.
-      if (isNameMark(target) || !isAllowedLinkUrl(target)) {
+      // A name still marked to look up (the reply is streaming) is one the server will link:
+      // `nameLines` turned every other mark into its words. It is drawn blue already, not
+      // tappable until placed: a link that turned blue only once the reply finished looked like
+      // it changed colour (the owner, 2026-12-13). The scheme guard rejects
+      // javascript:/data:/file: before the OS link handler: Linking.openURL runs the payload on
+      // some platforms. A target it would refuse ("#", "zunicafe.com") is drawn as the words,
+      // never as a dead link.
+      if (isNameMark(target)) {
+        return (
+          <Text key={node.key} style={styles.link}>
+            {children}
+          </Text>
+        );
+      }
+      if (!isAllowedLinkUrl(target)) {
         return <Text key={node.key}>{children}</Text>;
       }
       return (
