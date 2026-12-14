@@ -259,6 +259,8 @@ async def test_a_picture_with_drawing_off_says_the_caps_line_in_the_replys_langu
         ("draw a cat wearing a hat and also explain what a black hole is", None),
         # Another part's words name no shape for the picture (review of #3045).
         ("draw a sunset and also explain how to change my lock screen", None),
+        # The statement before the requests names the screen (review 2 of #3045).
+        ("My lock screen is boring. Draw me a cat and also explain black holes.", "9:16"),
     ],
 )
 @pytest.mark.asyncio

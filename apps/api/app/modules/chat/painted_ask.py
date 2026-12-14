@@ -65,7 +65,9 @@ _SYSTEM = (
     "lock or home screen, a story, a reel, vertical), portrait (portrait mode or format, the "
     "frame a painting of a person is drawn in), wide (a desktop or laptop background, a "
     "banner, a header, landscape, horizontal), square (a profile picture, an avatar, an icon, "
-    "square), or none when it names no shape or screen. Words about what is in the picture "
+    'square), or none when it names no shape or screen. For it or that ("now make it orange"), '
+    "the shape the earlier picture in the conversation was asked for. Words about what is in "
+    "the picture "
     "(a tall giraffe, wide eyes) are none. Reply with JSON only: "
     '{"prompt": "...", "label": "...", "shape": "tall" | "portrait" | "wide" | "square" | '
     '"none"}.'
@@ -164,7 +166,9 @@ async def paint_what_the_read_asks(ctx: StreamContext, settings: Settings) -> No
         prompt=prompt,
         language=language,
         subject=label,
-        aspect_ratio=asked_shape(line) or shape,
+        # The reading's shape (``_painting_prompt``): the English reader would also hear another
+        # question's words ("… also, how do I change my lock screen?", review 2 of #3045).
+        aspect_ratio=shape,
     )
     ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, PAINTING_UNDER_WAY_NOTE)
 
@@ -204,8 +208,20 @@ async def _painting_prompt(
     )
     prompt = collapse_ws(written.prompt) if written is not None else ""
     label = collapse_ws(written.label) if written is not None else ""
-    shape = _SHAPES.get(written.shape) if written is not None else None
+    # The reading decides the shape: it reads the picture's own words in any language. With
+    # no reading, the English words do (``images.shape``).
+    shape = (
+        _SHAPES.get(written.shape)
+        if written is not None
+        else asked_shape(_shape_words(line, settings))
+    )
     return prompt or collapse_ws(line)[:_PROMPT_CHARS], label or _short(line), shape
+
+
+def _shape_words(line: str, settings: Settings) -> str:
+    from app.modules.chat.turn_intercepts import picture_shape_words
+
+    return picture_shape_words(line, settings)
 
 
 def _short(line: str) -> str:

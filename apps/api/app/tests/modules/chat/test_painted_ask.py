@@ -112,8 +112,8 @@ async def test_a_picture_the_read_asks_for_is_painted_in_any_language(line: str)
         # Another language names the screen: the reading's shape (review 2 of #3042).
         ("dibújame un gato para mi pantalla de bloqueo", "tall", "9:16"),
         ("нарисуй кота для обоев на рабочий стол", "wide", "16:9"),
-        # English words name it themselves, whatever the reading says.
-        ("paint a cat for my lock screen", "none", "9:16"),
+        # The reading decides: it names the shape the picture's own words ask for.
+        ("paint a cat for my lock screen", "tall", "9:16"),
         ("dibújame un gato", "none", None),
         # Portrait is its own frame in every language; a shape worded the model's own way
         # costs only the shape (review of #3045).
@@ -121,6 +121,8 @@ async def test_a_picture_the_read_asks_for_is_painted_in_any_language(line: str)
         ("hazlo vertical", "Tall", "9:16"),
         ("hazlo otra vez", "vertical", None),
         ("hazlo otra vez", None, None),
+        # Another question's screen is no shape for the picture (review 2 of #3045).
+        ("Can you whip up a dragon? Also, how do I change my lock screen?", "none", None),
     ],
 )
 async def test_a_painting_takes_the_shape_its_message_asks_for(
@@ -130,6 +132,12 @@ async def test_a_painting_takes_the_shape_its_message_asks_for(
     assert [call["aspect_ratio"] for call in started] == [expected]
     # The prompt the reading wrote is kept, whatever the shape said.
     assert [call["prompt"] for call in started] == ["A cat."]
+
+
+async def test_with_no_reading_the_english_words_name_the_shape() -> None:
+    """No reading came back: the English reader names the shape (review 2 of #3045)."""
+    started = await _paint(_ctx("paint a cat for my lock screen", _read("everyday", "image")), None)
+    assert [call["aspect_ratio"] for call in started] == ["9:16"]
 
 
 async def test_with_no_written_prompt_the_message_is_painted() -> None:

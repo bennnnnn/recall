@@ -422,6 +422,21 @@ def _picture_part(content: str, settings: Settings) -> str | None:
     return asked[0].text if asked else None
 
 
+def picture_shape_words(content: str, settings: Settings) -> str:
+    """What a picture's shape is read from: a one-request line whole; in a multi-part line,
+    the picture's part with the statements before the first request ("My lock screen is
+    boring. Draw me a cat and …"), and nothing when no part is the picture ("whip up a
+    dragon? Also, how do I change my lock screen?": the screen is the other question's,
+    review 2 of #3045)."""
+    from app.modules.chat.turn_prep.reading import plan_of
+
+    plan = plan_of(content, settings)
+    if not plan.multi:
+        return content
+    part = _picture_part(content, settings)
+    return f"{plan.context} {part}".strip() if part is not None else ""
+
+
 def start_reply_picture(
     deps: ChatTurnDeps,
     settings: Settings,
@@ -464,7 +479,7 @@ def start_reply_picture(
         language=language,
         figure=figure,
         # "draw a cat for my lock screen and explain black holes": the shape its part asks for.
-        aspect_ratio=asked_shape(_picture_part(content, settings) or ""),
+        aspect_ratio=asked_shape(picture_shape_words(content, settings)),
     )
 
 
