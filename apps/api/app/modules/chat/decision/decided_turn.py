@@ -62,6 +62,7 @@ from app.modules.chat.decision.decider_read import (
 )
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.referent_read import asks_for_a_referent
+from app.modules.chat.decision.self_answer import answer_a_self_question
 from app.modules.chat.decision.turn_decision import TurnDecision, asks_steps, turn_decision_result
 from app.modules.chat.drawing_turn import ask_for_a_drawing
 from app.modules.chat.drawn_picture import app_draws, solve_draws
@@ -163,6 +164,7 @@ async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
     read = await _the_read(ctx, settings)
     # First, before any note or hint is added or taken: the swap needs the rules as built.
     _take_the_ordinary_prompt(ctx, read)
+    await answer_a_self_question(ctx, settings)
     _settle_the_photo(ctx, read)
     no_lesson_for_a_picture(ctx, read)
     open_with_the_photo(ctx, settings, read)
@@ -227,10 +229,8 @@ def _take_the_ordinary_prompt(ctx: StreamContext, read: TurnDecision | None) -> 
     (``ordinary_prompt``), and play's prompt when it calls it play (``play_turn``). Not on a
     turn a server path worked, a calculation laid out, an instant reply, a photo the model
     reads, a regenerate or dispute, or a change to the draft before ("In Amharic" after an
-    ```email: its drafting rules stand), which keeps every rule it had. A play read after a
-    draft is no change to it and takes play's prompt; only a draft change play's prompt
-    cannot take keeps every rule. The read late or saying anything else, the full prompt
-    stands."""
+    ```email: its drafting rules stand). A play read after a draft is no change to it and
+    takes play's prompt. The read late or saying anything else, the full prompt stands."""
     ordinary = ctx.ordinary_prompt
     if ordinary is None or read is None or not is_ordinary(read):
         return

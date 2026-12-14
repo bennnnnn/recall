@@ -18,7 +18,11 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from app.core.config import Settings
 from app.models.orm import Chat, User
 from app.modules.chat.prompt import prompt_memory
-from app.modules.chat.prompt.prompt_builder import _context_plan, build_prompt_messages
+from app.modules.chat.prompt.prompt_builder import (
+    PromptStats,
+    _context_plan,
+    build_prompt_messages,
+)
 from app.modules.chat.prompt.prompt_context import PromptContextBlocks
 from app.modules.chat.prompt_constants import BROAD_SELF_ANSWER_HINT, PROFILE_FACT_HINT
 from app.modules.memory.chat_command import ChatMemoryDone
@@ -148,6 +152,8 @@ async def _system_prompt(
     capped: bool = False,
     saved_rows: list[SimpleNamespace] | None = None,
     about_self: bool = False,
+    stats: PromptStats | None = None,
+    whole: bool = False,
 ):
     user = _user(memory=memory)
     chat = Chat(id=uuid4(), user_id=user.id, title=None)
@@ -161,6 +167,7 @@ async def _system_prompt(
             chat=chat,
             memory_status=status,
             about_self=about_self,
+            memory_whole=whole,
         )
 
     with (
@@ -186,6 +193,7 @@ async def _system_prompt(
             rich_context=False,
             advice_memory=True,
             holds_attachment=holds_attachment,
+            stats=stats,
         )
     return "\n\n".join(m["content"] for m in messages if m["role"] == "system")
 
@@ -199,6 +207,104 @@ async def test_a_line_the_self_read_takes_lists_every_fact_and_guesses_none():
     system = await _system_prompt(line, block="Known facts about the user:\n- x", about_self=True)
     assert BROAD_SELF_ANSWER_HINT in system
     assert BROAD_SELF_ANSWER_HINT not in await _system_prompt(line, block="- x")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("block", "status", "note"),
+    [
+        ("Known facts about the user:\n- User is 29 years old", "ok", "saved"),
+        # The store holds nothing the prompt may read: nothing is saved, and the chat's own
+        # facts are not called saved.
+        ("", "ok", "nothing"),
+        # A partial read may have missed facts: never told nothing is saved.
+        ("", "partial", None),
+        # A failed read says it failed (``MEMORY_UNAVAILABLE_HINT``), never which facts are saved.
+        ("", "unavailable", None),
+    ],
+)
+async def test_a_self_question_is_told_which_facts_are_saved(block, status, note):
+    """ "whats in your memory about me rn" listed a cat, a city and a job said earlier in the
+    same chat as what Raylem has about them, with none of them saved (QA chat, 2026-12-13):
+    a self question is told, after the history, that only the saved facts are saved."""
+    line = "wait did that actually save? whats in your memory about me rn"
+    system = await _system_prompt(line, block=block, status=status, about_self=True)
+    expected = {
+        "saved": prompt_memory.saved_facts_note(["User is 29 years old"]),
+        "nothing": prompt_memory.NOTHING_SAVED_NOTE,
+    }
+    for key, text in expected.items():
+        assert (text in system) is (key == note)
+    # A turn that asks nothing about the user gets neither.
+    other = await _system_prompt("what's a good name for a cat?", block=block, status=status)
+    assert all(text not in other for text in expected.values())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("block", "said"),
+    [
+        ("Known facts about the user:\n- User is 29 years old", "saved"),
+        ("", "nothing"),
+    ],
+)
+async def test_a_store_read_whole_gets_the_self_answer_when_the_read_says_so(block, said):
+    """A small store is read whole and never again for the self read, so "whats in your memory
+    about me rn" (no phrase rule takes it) was built with no self rules, and four of eight app
+    languages called the chat's own facts saved (2026-12-14). The prompt keeps the note; the
+    turn's read adds it beside the line when the self read says yes."""
+    line = "wait did that save? whats in your memory about me rn"
+    stats = PromptStats()
+    system = await _system_prompt(line, block=block, stats=stats, whole=True)
+    assert BROAD_SELF_ANSWER_HINT not in system
+    expected = {
+        "saved": prompt_memory.saved_facts_note(["User is 29 years old"]),
+        "nothing": prompt_memory.NOTHING_SAVED_NOTE,
+    }[said]
+    assert stats.self_note == f"{BROAD_SELF_ANSWER_HINT}\n{expected}"
+    messages = [{"role": "system", "content": "rules"}, {"role": "user", "content": line}]
+    with patch.object(prompt_memory, "asks_about_self", AsyncMock(return_value=True)):
+        added = await prompt_memory.with_self_answer(Settings(), messages, stats.self_note)
+    assert added == [messages[0], {"role": "system", "content": stats.self_note}, messages[1]]
+    with patch.object(prompt_memory, "asks_about_self", AsyncMock(return_value=False)):
+        assert await prompt_memory.with_self_answer(Settings(), messages, stats.self_note) is None
+    # The facts nearest the question are not all that is saved: no list is offered for them.
+    near = PromptStats()
+    await _system_prompt(line, block=block, stats=near)
+    assert near.self_note is None
+
+
+def test_the_saved_list_is_the_blocks_facts_and_says_how_many_are_left_out():
+    """The server lists the saved facts by name, without the block's notes, and the count a
+    long store's block left out (``selection.LEFT_OUT_NOTE``)."""
+    from app.modules.memory.selection import LEFT_OUT_NOTE, format_memory_block
+
+    rows = [
+        SimpleNamespace(type="fact", text=f"User has fact {n}", created_at=None, confidence=None)
+        for n in range(3)
+    ]
+    block = format_memory_block(rows, say_left_out=True) + "\n\n" + LEFT_OUT_NOTE.format(count=4)
+    note = prompt_memory._saved_note(SimpleNamespace(memory_block=block, memory_status="ok"))
+    assert note == prompt_memory.saved_facts_note(
+        ["User has fact 0", "User has fact 1", "User has fact 2"], more=4
+    )
+    assert "- User has fact 2\n(4 more saved facts are not listed here.)" in note
+
+
+@pytest.mark.asyncio
+async def test_a_prompt_built_with_the_self_answer_keeps_no_second_note():
+    stats = PromptStats()
+    await _system_prompt(
+        "what's in your memory",
+        block="Known facts about the user:\n- x",
+        about_self=True,
+        stats=stats,
+    )
+    assert stats.self_note is None
+    # Memory off: the off note answers, never a list of saved facts.
+    off = PromptStats()
+    await _system_prompt("whats in your memory about me", memory=False, stats=off)
+    assert off.self_note is None
 
 
 @pytest.mark.asyncio

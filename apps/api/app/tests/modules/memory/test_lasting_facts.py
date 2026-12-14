@@ -160,6 +160,60 @@ async def test_the_owners_banter_saves_nothing() -> None:
     assert screened == []
 
 
+# Saved on the QA account from "bini is just the account thing", the user's real name being
+# Jess (2026-12-13): about the app's account, not their life.
+_ACCOUNT = "User's account/username is Bini"
+_JESS = "User goes by Jess"
+
+
+@pytest.mark.asyncio
+async def test_a_pass_keeps_no_fact_every_read_calls_about_the_app() -> None:
+    writes = [_write(_ACCOUNT), _write(_JESS), _write("User finds the assistant creepy")]
+    read = _reading(
+        {
+            _ACCOUNT: {"lasting": "lasting", "app": "yes"},
+            # One read's yes is no verdict: the other read keeps it.
+            "User finds the assistant creepy": {"lasting": "lasting", "app": "maybe"},
+        }
+    )
+    with patch.object(litellm_gateway, "complete_structured", read):
+        screened, dropped = await screen_writes(_live(), writes, include_sensitive=False)
+    assert [write.text for write in screened] == [_JESS, "User finds the assistant creepy"]
+    assert dropped == 1
+
+
+@pytest.mark.asyncio
+async def test_a_username_the_user_asked_to_remember_is_kept_unread() -> None:
+    asked = _write("User's username here is bini_g92", importance=EXPLICIT_IMPORTANCE)
+    read = _reading({asked.text: {"lasting": "lasting", "app": "yes"}})
+    with patch.object(litellm_gateway, "complete_structured", read):
+        screened, dropped = await screen_writes(_live(), [asked], include_sensitive=False)
+    assert (screened, dropped) == ([asked], 0)
+    read.assert_not_awaited()
+
+
+def test_the_app_read_names_what_is_still_the_users_life() -> None:
+    """The rules keep a name, a reply preference and building Raylem as the user's own."""
+    rules = lasting_facts._RULES
+    for kept in ("User goes by Jess", "building Raylem", "how they want replies written"):
+        assert kept in rules
+    assert "User's account name is Bini" in rules
+
+
+def test_a_fact_is_about_the_app_only_when_every_read_says_so() -> None:
+    both = _kinds({"fact": 1, "app": "yes"}, {"fact": 2, "app": "yes"})
+    other = _kinds({"fact": 1, "app": True}, {"fact": 2, "app": "no"})
+    assert in_every_read(2, [both, other]) == [FactKind(app=True), FactKind()]
+    assert in_every_read(1, [both, None]) == [FactKind()]
+
+
+def test_the_gentle_recheck_mutes_a_fact_about_the_app() -> None:
+    account = gentle_verdict(_saved(_ACCOUNT), False, FactKind(app=True))
+    assert verdict_values(account) == {"status": "muted"}
+    assert account.reason == "about the app, not the user's life, in every read"
+    assert verdict_values(gentle_verdict(_saved(_JESS), False, FactKind())) == {}
+
+
 def test_a_fact_is_passing_or_sexual_only_when_every_read_says_so() -> None:
     both = _kinds(
         {"fact": 1, "lasting": "passing", "sexual": "yes"},

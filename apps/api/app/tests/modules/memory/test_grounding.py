@@ -135,6 +135,14 @@ def test_asking_to_remember_keeps_it_however_it_was_labelled():
         ),
         ("Paris is so expensive", None, "User finds Paris expensive", "world", False),
         ("Ox bone is full of calcium", None, "Ox bone is full of calcium", "world", False),
+        # About the app's account, not their life (QA chat, 2026-12-13).
+        (
+            "lol wait no i meant jess is my real name, bini is just the account thing",
+            "bini is just the account thing",
+            "User's account/username is Bini",
+            "app",
+            False,
+        ),
         # A label the model left out or wrote wrong keeps nothing: when unsure, it is not theirs.
         (
             "I want a fishing company on Lake Tana",

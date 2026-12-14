@@ -280,9 +280,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # and called bars (chart hint; QA chat, 2026-12-12).
 # then a wrong answer to a practice problem worked as the chat first worked it (WORK_AS_BEFORE;
 # the owner, 2026-12-13).
+# then a self question answered from the saved facts alone, what this chat holds not called saved
+# (BROAD_SELF_ANSWER_HINT; QA chat, 2026-12-13).
 _RULES = 284
-_RULE_GRAMS = 22610
-_RULE_GRAMS_SHA = "a551efcc690b7625"
+_RULE_GRAMS = 22609
+_RULE_GRAMS_SHA = "d4a2dbf4953bd4d0"
 
 
 def _rules() -> list[str]:

@@ -19,6 +19,9 @@ from app.core.config import Settings
 from app.core.redis import REDIS_FAILURES
 from app.modules import memory as memory_service
 from app.modules.chat.decision.forget_read import asks_to_forget
+from app.modules.chat.decision.self_read import asks_about_self
+from app.modules.chat.prompt.prompt_inject import inject_before_last_user
+from app.modules.chat.prompt_constants.privacy import BROAD_SELF_ANSWER_HINT
 from app.modules.memory.switch import memory_switch_on
 from app.modules.todos import query_implies_todos
 from app.modules.turn_reading.coding import is_programming_turn
@@ -32,6 +35,7 @@ from app.modules.turn_reading.profile_ask import (
     is_profile_recall_pushback,
 )
 from app.modules.turn_reading.routing import is_broad_self_question
+from app.services.prompt_safety import block_facts
 from app.services.subject_scan import without_photo_reading
 
 if TYPE_CHECKING:
@@ -137,6 +141,38 @@ MEMORY_PARTIAL_HINT = (
     "is not listed, say you couldn't check all of their saved memory just now, not that it "
     "isn't saved."
 )
+# "Whats in your memory about me rn", asked in a long chat, listed a cat, a city and a job the
+# user had said in that chat as what Raylem has about them; none was on the Memory page (QA
+# chat, 2026-12-13; Spanish, Russian and Hindi replies said "it's all saved", 2026-12-14). The
+# chat's messages, its summary and earlier chats are not saved memory: a self question is
+# told, after the history, which facts are saved, and that the rest is this chat's.
+_NOT_SAVED = (
+    "What they told you in this conversation (its messages or its summary) or in an earlier "
+    "chat, that no saved fact says, is not in their saved memory: never list it as saved, "
+    "remembered or something you have about them, and never say it was saved. Give the saved "
+    "facts first; if you mention anything else, do it after them, in a sentence of its own "
+    "that says it is from this chat (or an earlier one) and not in their saved memory yet. "
+    "Never promise it will be saved."
+)
+NOTHING_SAVED_NOTE = (
+    "Nothing is saved in their memory yet: Settings → Memory is empty. Say so. " + _NOT_SAVED
+)
+# The facts listed one per line, as the server read them from the block: a model told "the
+# facts in this prompt" still added the chat's own (2026-12-14, Spanish, Russian, Turkish).
+_SAVED_LIST = (
+    "Their saved memory (what Settings → Memory shows) holds exactly these facts, and "
+    "nothing else:\n{facts}"
+)
+_MORE_SAVED = "\n({count} more saved facts are not listed here.)"
+
+
+def saved_facts_note(facts: Sequence[str], *, more: int = 0) -> str:
+    """Which facts are saved, listed by the server, and that the rest is this chat's."""
+    listed = "\n".join(f"- {fact}" for fact in facts)
+    tail = _MORE_SAVED.format(count=more) if more else ""
+    return f"{_SAVED_LIST.format(facts=listed)}{tail}\n{_NOT_SAVED}"
+
+
 # "Earlier" may be this conversation: the budget said ten messages up is in the history.
 NO_PAST_RECORD_HINT = (
     "No earlier chat about this was found. Answer from this conversation or saved memory "
@@ -376,6 +412,59 @@ def memory_status_note(turn: PromptTurn) -> str | None:
     return None
 
 
+def saved_memory_note(turn: PromptTurn) -> str | None:
+    """On a turn that asks what Recall knows about the user (``minimal_personal_context``: the
+    words or the self read), which facts are saved."""
+    return _saved_note(turn) if turn.minimal_personal_context else None
+
+
+def _saved_note(turn: PromptTurn) -> str | None:
+    """Which facts are saved: the block's, or none when the read found none. A failed read
+    says so instead (``memory_status_note``), and a partial one may have missed some, so it
+    is never told nothing is saved."""
+    if turn.memory_status == "unavailable":
+        return None
+    facts = block_facts(turn.memory_block)
+    if facts:
+        return saved_facts_note(facts, more=_left_out(turn.memory_block))
+    return NOTHING_SAVED_NOTE if turn.memory_status == "ok" else None
+
+
+_LEFT_OUT = re.compile(r"^\((\d+) more saved facts are not listed here\.\)$", re.MULTILINE)
+
+
+def _left_out(block: str) -> int:
+    """How many saved facts the block says it left out (``selection.LEFT_OUT_NOTE``)."""
+    found = _LEFT_OUT.search(block)
+    return int(found.group(1)) if found else 0
+
+
+def late_self_note(turn: PromptTurn) -> str | None:
+    """The self answer's rules and which facts are saved, for a turn whose prompt was built
+    without them: the turn's read adds them when the self read says the line asks what Recall
+    knows (``with_self_answer``). A store read whole is never read again for the self read
+    (``prompt_context``), so nothing waits for it there: "whats in your memory about me rn"
+    over three saved facts got no self rules, and four of eight app languages called the
+    chat's own facts saved (2026-12-14). None unless the turn read the whole store: a block of
+    the facts nearest the question is not all that is saved."""
+    if turn.minimal_personal_context or not turn.memory_whole or turn.plays:
+        return None
+    if not memory_switch_on(turn.user):
+        return None
+    note = _saved_note(turn)
+    return f"{BROAD_SELF_ANSWER_HINT}\n{note}" if note else None
+
+
+async def with_self_answer(
+    settings: Settings, messages: list[dict[str, str]], note: str | None
+) -> list[dict[str, str]] | None:
+    """``messages`` with ``late_self_note``'s note before the user's line, when the self read
+    says the line asks what Recall knows about them; None otherwise."""
+    if not note or not await asks_about_self(settings):
+        return None
+    return inject_before_last_user(messages, note)
+
+
 def memory_notes(turn: PromptTurn) -> list[str]:
     """Notes for a memory that is off, paused, failed, or has no record of the past. A memory
     command is read from the user's own words: a photographed "Forget that I am vegetarian."
@@ -397,6 +486,9 @@ def memory_notes(turn: PromptTurn) -> list[str]:
     status = memory_status_note(turn)
     if status:
         notes.append(status)
+    saved = saved_memory_note(turn)
+    if saved:
+        notes.append(saved)
     if (
         turn.recalls_shared_past
         and not turn.chat_history_rag_block
