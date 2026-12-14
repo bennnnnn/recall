@@ -126,10 +126,13 @@ async def announced_if_slow[T](
     *,
     after_seconds: float | None = None,
     then: StreamStatusPhase | None = None,
+    found: Callable[[T], bool] | None = None,
 ) -> T:
     """Await ``work``, sending ``phase`` only once it has run ``after_seconds``
     (``SLOW_STEP_SECONDS`` by default), and ``then`` once it ends, when ``phase``
-    went out: a label must not outlive its step."""
+    went out: a label must not outlive its step. A quick step whose result ``found`` calls
+    something still sends ``phase`` as it ends: the phone warms what that phase draws
+    (``useWarmRenderers``' figure phases) and the turn's analytics name its tool."""
     if on_status is None:
         return await work
     task = asyncio.ensure_future(work)
@@ -140,7 +143,10 @@ async def announced_if_slow[T](
         if not done:
             await on_status(phase)
             announced = True
-        return await task
+        result = await task
+        if not announced and found is not None and found(result):
+            await on_status(phase)
+        return result
     finally:
         if not task.done():
             task.cancel()

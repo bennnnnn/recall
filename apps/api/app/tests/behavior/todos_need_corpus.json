@@ -62,5 +62,10 @@
  {"id": "event-04", "todos": false, "prompt": "do i have practice tomorrow or is that thursday"},
  {"id": "hold-event-01", "todos": false, "holdout": true, "prompt": "what time is my flight on friday again"},
  {"id": "hold-event-02", "todos": false, "holdout": true, "prompt": "when did i say my exam was"},
- {"id": "hold-event-03", "todos": false, "holdout": true, "prompt": "is my dentist thing this week or next"}
+ {"id": "hold-event-03", "todos": false, "holdout": true, "prompt": "is my dentist thing this week or next"},
+ {"id": "forget-01", "todos": false, "prompt": "wait am i forgetting something this weekend 🤔", "history": [["user", "my moms birthday is next saturday, she loves gardening"], ["assistant", "A small herb garden kit would be a sweet gift."]]},
+ {"id": "forget-02", "todos": false, "prompt": "what do i have going on this weekend"},
+ {"id": "forget-03", "todos": false, "prompt": "hmm feel like im forgetting something important this week"},
+ {"id": "hold-forget-04", "todos": false, "holdout": true, "prompt": "anything i need to remember for saturday?"},
+ {"id": "hold-forget-05", "todos": false, "holdout": true, "prompt": "did i have something big coming up?"}
 ]

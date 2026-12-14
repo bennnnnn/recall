@@ -16,4 +16,6 @@ _MODULE_EXPORTS = (
     "photo_cache",
     "reply_picture",
     "search",
+    # The shape a chat's picture asks for (tall for a phone, wide for a screen).
+    "shape",
 )

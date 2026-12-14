@@ -89,6 +89,26 @@ async def test_a_quick_step_is_never_announced() -> None:
     assert statuses.sent == []
 
 
+@pytest.mark.parametrize(("result", "phases"), [("solved", ["physics"]), ("", [])])
+@pytest.mark.asyncio
+async def test_a_quick_step_that_found_something_still_sends_its_phase(
+    result: str, phases: list[str]
+) -> None:
+    """A quick solve that found something sends its phase as it ends: the phone warms its
+    figure renderers on it (review 2 of #3042); one that found nothing sends none."""
+    statuses = Statuses()
+
+    async def quick() -> str:
+        await asyncio.sleep(0)
+        return result
+
+    got = await announced_if_slow(
+        quick(), statuses, "physics", after_seconds=0.2, found=lambda solved: bool(solved)
+    )
+    assert got == result
+    assert statuses.phases == phases
+
+
 @pytest.mark.asyncio
 async def test_a_slow_step_is_announced_once_while_it_runs() -> None:
     statuses = Statuses()
