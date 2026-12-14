@@ -29,8 +29,13 @@ import re
 # A heading as the model may decorate it: "Facts:", "**Facts:**", "**Facts**:", "## Topics".
 # A summary written with bold headings (2026-12-13) was read as one Facts section: its topic
 # lines were no longer carried from fold to fold, and its Topics and Open came out empty.
+# A bullet ("- Open: store hours") is a line of its section, never a heading, unless its
+# heading is bold ("- **Open:**"); bold around the whole line stays out of its text
+# ("**Facts: User has a cat.**"), and a heading needs no colon when nothing follows it.
 _SECTION = re.compile(
-    r"^[#>*_ \t-]*(?P<name>Facts|Topics|Open)[*_ \t]*:[*_]*[ \t]*(?P<rest>.*)$", re.IGNORECASE
+    r"^[ \t]*(?:#{1,6}[ \t]*|>[ \t]*|-[ \t]*(?=[*_]))?[*_]*[ \t]*(?P<name>Facts|Topics|Open)"
+    r"[*_ \t]*(?::[*_]*[ \t]*(?P<rest>.*?)[*_]*[ \t]*)?$",
+    re.IGNORECASE,
 )
 _SECTIONS = ("Facts", "Topics", "Open")
 # An old topic line shortened to make room keeps this much, then only its subject.
@@ -65,7 +70,7 @@ def sections(summary: str | None) -> dict[str, list[str]]:
         heading = _SECTION.match(line.strip())
         if heading is not None:
             current = heading["name"].capitalize()
-            line = heading["rest"]
+            line = heading["rest"] or ""
         if line.strip():
             found[current].append(line.strip())
     return found

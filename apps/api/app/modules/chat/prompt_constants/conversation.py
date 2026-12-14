@@ -395,8 +395,8 @@ SUMMARY_LEAD = (
     "as from the messages. When two of its facts give different values, the later one holds. "
     # "What hand was it in again, i forgot if i told you" got "his left hand" (2026-12-13):
     # the user never said, and the summary keeps no such detail.
-    "A detail neither it nor the messages hold was not said, or not kept: never fill one "
-    "in; say they did not mention it. "
+    "A detail neither it nor the messages hold may never have been said, or not kept: never "
+    "fill one in; say you don't have that detail. "
     # The summary model writes "Assistant advises getting a lawyer" despite its rules
     # (2026-11-19); read as a fact above every turn, it came back in reply after reply.
     "Advice or a warning it says you gave was said already: do not give it again, unless "

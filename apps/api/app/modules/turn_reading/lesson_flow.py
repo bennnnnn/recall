@@ -28,8 +28,14 @@ _LESSON_WORDS = r"lesson|lecci[oó]n|le[cç]on|li[cç][aã]o|aula|урок|ders|
 # 6.2 s on a reply of 32,000 of them (review, 2026-11-14), and every reply is read at finalize.
 # A subject's name may stand before the word: "## SQL Lesson 3: LIKE and IN" was read as no
 # lesson (the owner's long chat, 2026-12-13), so its next turn lost the lesson. Up to two
-# short words, each bounded, so the run never backtracks far.
-_SUBJECT_BEFORE = r"(?:[^\W\d_][\w+#.]{0,15}[ \t]+){0,2}"
+# short words, each bounded, so the run never backtracks far. A word that says what kind of
+# lesson it is, or where it stands, names no subject: "## Key Lesson 1: Don't panic", "### Life
+# Lesson 3", "## Review of Lesson 4" are advice and recaps (review of #3042).
+_NO_SUBJECT = (
+    r"(?!(?:key|life|big|biggest|main|important|real|quick|hard|tough|valuable|before|after|"
+    r"of|review|recap|final|last|next|previous|first|my|your|the|a|from|in|on)[ \t])"
+)
+_SUBJECT_BEFORE = r"(?:" + _NO_SUBJECT + r"[^\W\d_][\w+#.]{0,15}[ \t]+){0,2}"
 _TITLE_OPENING = (
     r"^[ \t]*(?:#{1,4}[ \t]+|\*\*)[ \t]*(?:[^\w\s#]{1,4}[ \t]*)?"
     + _SUBJECT_BEFORE

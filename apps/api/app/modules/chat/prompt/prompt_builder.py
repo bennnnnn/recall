@@ -139,24 +139,29 @@ async def fetch_subject(
     # ("the 300mg limit") may name a subject the solve then finds nothing in, and a label
     # flashed for it says "Working through the physics…" over a question about eggs.
     labelled = (
-        on_status is not None and subject is not None and subject_adapter(subject).enabled(settings)
+        subject
+        if on_status is not None
+        and subject is not None
+        and subject_adapter(subject).enabled(settings)
+        else None
     )
-    subject_result = await announced_if_slow(
-        build_subject_augmentation(
-            subject_user_content,
-            settings,
-            math_user_content=math_user_content,
-            has_image_attachment=has_image_attachment,
-            image_math_extract=image_math_extract,
-            prior_user_messages=prior_user_messages,
-            response_intent_text=user_content if math_followup_problem is not None else None,
-            detected_subject=subject,
-            redis=redis,
-            parts=() if math_followup_problem or physics_followup_problem else parts,
-            parts_answer_all=parts_answer_all,
-        ),
-        on_status if labelled else None,
-        status_phase_for_subject(subject) if subject is not None else "calculating",
+    solving = build_subject_augmentation(
+        subject_user_content,
+        settings,
+        math_user_content=math_user_content,
+        has_image_attachment=has_image_attachment,
+        image_math_extract=image_math_extract,
+        prior_user_messages=prior_user_messages,
+        response_intent_text=user_content if math_followup_problem is not None else None,
+        detected_subject=subject,
+        redis=redis,
+        parts=() if math_followup_problem or physics_followup_problem else parts,
+        parts_answer_all=parts_answer_all,
+    )
+    subject_result = await (
+        announced_if_slow(solving, on_status, status_phase_for_subject(labelled))
+        if labelled is not None
+        else solving
     )
     return SubjectFetch(
         subject_block=subject_result.prompt_block,

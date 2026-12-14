@@ -62,8 +62,7 @@ USE_THE_LOCATION = (
 # got an invented "1 hour 30 minutes to 2 hours" (2026-12-13), the rule being sent only
 # beside a location. The model reads the wording; the link needs no starting point.
 TRAVEL_WITHOUT_LOCATION = (
-    "Location is off: you do not know where the user is unless they say. "
-    f"{web_search.DIRECTIONS_LINK_RULE}"
+    f"You do not know where the user is unless they say. {web_search.DIRECTIONS_LINK_RULE}"
 )
 
 

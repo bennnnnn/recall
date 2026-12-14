@@ -228,3 +228,17 @@ def test_sections_reads_a_decorated_heading(heading: str) -> None:
     found = sections(summary)
     assert found["Facts"] == ["- User has a cat named Mochi."]
     assert found["Topics"] == ["- Night shifts"]
+
+
+@pytest.mark.parametrize("heading", ["## Topics", "**Topics**", "Topics:"])
+def test_a_bullet_never_switches_the_section(heading: str) -> None:
+    """A bullet that starts with a heading's word is a line of its section; a heading with
+    nothing after it needs no colon (review of #3042)."""
+    summary = f"{heading}\n- Open: store hours discussion\n- Night shifts\n"
+    found = sections(summary)
+    assert found["Topics"] == ["- Open: store hours discussion", "- Night shifts"]
+    assert found["Open"] == []
+
+
+def test_bold_around_a_whole_line_stays_out_of_its_fact() -> None:
+    assert sections("**Facts: User has a cat.**")["Facts"] == ["User has a cat."]

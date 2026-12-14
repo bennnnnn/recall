@@ -281,9 +281,9 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the directions rule with Location off (TRAVEL_WITHOUT_LOCATION), an eye-roll or pleading
 # face never sent back (EMOJI_NOT_THEIRS) and a detail the summary does not hold never filled in
 # (SUMMARY_LEAD; the 100-turn life chat, 2026-12-13).
-_RULES = 280
-_RULE_GRAMS = 22535
-_RULE_GRAMS_SHA = "e7be2ab6e2deb9fa"
+_RULES = 282
+_RULE_GRAMS = 22565
+_RULE_GRAMS_SHA = "8fb08163a00f3fc9"
 
 
 def _rules() -> list[str]:

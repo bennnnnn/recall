@@ -299,9 +299,13 @@ def writes_from_ops(
             continue
         # The model's slot, only when the fact answers it: a slot replaces older facts.
         slot = answered_slot(op.slot, text) if writes_text else None
-        grounding = _grounding(op, text, slot, sources, english) if writes_text else None
+        grounding = (
+            _grounding(op, text, slot, sources, english)
+            if writes_text and sources is not None
+            else None
+        )
         source = grounding.line if grounding is not None else None
-        if writes_text and sources is not None and source is None:
+        if grounding is not None and source is None:
             _log_ungrounded(op, grounding)
             skipped += 1
             continue
@@ -372,27 +376,25 @@ def _short_reply(source: SourceLine | None) -> bool:
     return source is not None and len(source.text.split()) <= _SHORT_REPLY_WORDS
 
 
-def _log_ungrounded(op: MemoryFactOp, grounding: Grounding | None) -> None:
+def _log_ungrounded(op: MemoryFactOp, grounding: Grounding) -> None:
     """Why a fact was dropped: the check's own reason, a fixed phrase, never the user's words."""
-    reason = grounding.reason if grounding is not None else "no lines"
-    logger.info("Skipping memory fact not stated by the user op=%s reason=%s", op.op, reason)
+    logger.info(
+        "Skipping memory fact not stated by the user op=%s reason=%s", op.op, grounding.reason
+    )
 
 
 def _grounding(
     op: MemoryFactOp,
     text: str,
     slot: str | None,
-    sources: Sequence[SourceLine] | None,
+    sources: Sequence[SourceLine],
     english: bool,
-) -> Grounding | None:
-    """The line that states the op's fact about the user, or why none does; None with no
-    lines read.
+) -> Grounding:
+    """The line that states the op's fact about the user, or why none does.
 
     "Remember …" stands in for own_life only on the line the fact is quoted from: one
     role-play opener that says "remember" must not keep every story fact of the pass.
     """
-    if sources is None:
-        return None
     line = quoted_line(op.quote, sources)
     return ground_fact(
         quote=op.quote,

@@ -22,6 +22,16 @@ from app.modules.images.shape import asked_shape
         ("a cute pfp of a frog", "1:1"),
         ("draw a cat wearing a hat", None),
         ("a portrait of my grandmother", None),
+        # What is in the picture names no shape (review of #3042).
+        ("draw a tall giraffe", None),
+        ("draw a cat with wide eyes", None),
+        ("draw times square at night", None),
+        ("a horizontal line of ducks", None),
+        ("make it wide, not tall", "16:9"),
+        ("make it a bit taller", "9:16"),
+        ("can i get a wide version", "16:9"),
+        ("make the image square", "1:1"),
+        ("make me an app icon of a fox", "1:1"),
     ],
 )
 def test_asked_shape(text: str, shape: str | None) -> None:

@@ -68,6 +68,8 @@ EMOJI_MAIN_ITEMS_ONLY = "never on a nested member's line"
 _EMOJI_SETTING = "This is their Emoji setting; a saved memory never changes it."
 EMOJI_HINTS: dict[str, str] = {
     "off": "Emoji: none. None in a reply, lessons included, unless they write one. "
+    + EMOJI_NOT_THEIRS
+    + " "
     + _EMOJI_SETTING,
     "some": (
         "Emoji: a few. One fitting emoji may lead a heading or a list item's bold label "
