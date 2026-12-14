@@ -1359,3 +1359,36 @@ async def test_an_answer_to_a_question_set_as_text_gets_the_servers_key() -> Non
     assert "read.posed_key" in trace.prompt_rules
     assert any("Worked out by the app" in str(m["content"]) for m in ctx.prompt_messages)
     assert ctx.prompt_messages[-1] == {"role": "user", "content": answer}
+
+
+_WORKED = (
+    "**Given**\n\nCost = 5 × $4, revenue = 5 × $6\n\n**Required**\n\nProfit P\n\n"
+    "**Answer**\n\n```answer\nverified: false\nP = $10\n```\n\nWant to try a similar problem?"
+)
+_PLAIN_CARD = (
+    "Have a go.\n\n```quiz\n"
+    '{"question": "Abebe buys 4 pens at $2 and sells them at $3. Profit?", '
+    '"options": ["$4", "$8", "$12", "$2"], "answer": 0, "plain": true}\n```\n'
+)
+
+
+@pytest.mark.parametrize(("worked_first", "reworked"), [(True, True), (False, False)])
+@pytest.mark.asyncio
+async def test_a_wrong_practice_pick_is_worked_as_the_answer_before_it(
+    worked_first: bool, reworked: bool
+) -> None:
+    """The turn hands the chat to grading (review of #3043): a wrong pick on a practice card
+    set after a worked answer is worked again that way, and its verdict is no lead to cut."""
+    from app.modules.chat.prompt_constants.practice import WORK_AS_BEFORE
+
+    before = _WORKED if worked_first else "Profit is what is left after costs."
+    recent = [
+        SimpleNamespace(role="user", content="Meron buys 5 chickens at $4, sells at $6. Profit?"),
+        SimpleNamespace(role="assistant", content=before),
+        SimpleNamespace(role="user", content="yes"),
+        SimpleNamespace(role="assistant", content=_PLAIN_CARD),
+    ]
+    ctx = _turn("d", _card_read(["d"]), recent_messages=recent)
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.grading is True
+    assert (WORK_AS_BEFORE in _note(ctx)) is reworked

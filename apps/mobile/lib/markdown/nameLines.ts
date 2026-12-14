@@ -64,20 +64,27 @@ function boldName(name: string): string {
  * in bold, then what it says of it as the next paragraph of the same item. The name is a
  * blue link with no underline; inside a sentence it would sit among the words. Lines with no
  * name first, a mark the server will leave as its words, and code, are left as they are.
+ * While the reply streams, a mark the server will leave as its words ("a taqueria", one on a
+ * heading, a name's second mark) is its words already, so only a name that stays a link is
+ * drawn blue and none changes colour when the reply settles (review of #3043).
  */
 export function nameLines(markdown: string, { streaming = false }: { streaming?: boolean } = {}): string {
   const marked = new Set<string>();
   return applyOutsideFences(markdown, (prose) =>
     prose
       .split("\n")
-      .map((line) => {
-        const match = LINE.exec(line);
-        const split = match && keepsLink(linkOf(match[2] ?? match[3] ?? ""), marked, streaming);
-        for (const [, words = "", target = ""] of line.matchAll(LINKS)) {
-          if (isMark({ words, target }) && isLinkableName(words) && !line.trimStart().startsWith("#")) {
-            marked.add(nameText(words).toLowerCase());
-          }
-        }
+      .map((written) => {
+        const first = LINE.exec(written);
+        const split = first && keepsLink(linkOf(first[2] ?? first[3] ?? ""), marked, streaming);
+        const heading = written.trimStart().startsWith("#");
+        const line = written.replace(LINKS, (link, words: string, target: string) => {
+          if (!isMark({ words, target })) return link;
+          const name = nameText(words).toLowerCase();
+          const kept = isLinkableName(words) && !heading && !marked.has(name);
+          if (kept) marked.add(name);
+          return kept || !streaming ? link : words;
+        });
+        const match = line === written ? first : LINE.exec(line);
         if (!match || !split) return line;
         const [, marker = "", colonName, name = "", detail] = match;
         // The detail continues the item: indented to the item's text, after a blank line.

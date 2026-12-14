@@ -281,8 +281,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a wrong answer to a practice problem worked as the chat first worked it (WORK_AS_BEFORE;
 # the owner, 2026-12-13).
 _RULES = 282
-_RULE_GRAMS = 22547
-_RULE_GRAMS_SHA = "73a8a55b2721d8a0"
+_RULE_GRAMS = 22548
+_RULE_GRAMS_SHA = "9b4292aebcdab919"
 
 
 def _rules() -> list[str]:

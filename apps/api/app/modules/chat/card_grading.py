@@ -170,6 +170,9 @@ def graded_wrong(item: AnsweredCard) -> bool:
     index = ord(item.pick[:1].lower() or "?") - ord("a")
     if item.pick == OTHER_ANSWER or not 0 <= index < len(item.card.options):
         return False
+    if item.server is not None and item.server.right is None:
+        # The server found no option right: the verdict calls this pick wrong too.
+        return True
     right = item.server.right if item.server is not None else None
     right = item.card.answer if right is None else right
     return right is not None and index != right
@@ -182,8 +185,8 @@ def grading_note(
     beside the app's lines on what it did work out. None when no card has a line. A
     ``message`` that writes no number beyond the options it gives is an answer alone, and
     the note says so (``ANSWER_ALONE``). ``recent``: the chat before the message, oldest first;
-    when its last reply set a practice problem, one answered wrong is worked again as the chat
-    first worked it (``WORK_AS_BEFORE``)."""
+    when its last reply set a practice problem after a worked answer, one answered wrong is
+    worked again as that answer was (``WORK_AS_BEFORE``)."""
     lined = [(item, found) for item in answered if (found := verdict_line(item))]
     if not lined:
         return None
@@ -197,12 +200,29 @@ def grading_note(
     unsolved = any(item.server is None for item, _ in lined)
     solved = any(item.server is not None for item, _ in lined)
     verdicts = [line for _, line in lined]
-    from app.modules.chat.answered_window import last_reply
-    from app.modules.chat.practice_question import sets_practice_card
-
-    practice = sets_practice_card(last_reply(list(recent)))
-    rework = practice and any(graded_wrong(item) for item, _ in lined)
+    rework = _reworks(recent) and any(graded_wrong(item) for item, _ in lined)
     return quiz_verdict_note(verdicts, checked=not unsolved, solved=solved, rework=rework)
+
+
+def _reworks(recent: Sequence[Any]) -> bool:
+    """The last reply set a practice problem after a worked answer: a wrong pick is worked
+    again the way that answer was. A plain card under an explanation ("What is the end
+    product of glycolysis?") has no working to follow (review of #3043)."""
+    from app.modules.chat.practice_question import sets_practice_card
+    from app.modules.chat.worked.card_walk import answer_cards
+    from app.modules.chat.worked.working_check import is_worked_solution
+
+    replies = [
+        content
+        for row in recent
+        if getattr(row, "role", None) == "assistant"
+        and isinstance(content := getattr(row, "content", None), str)
+    ]
+    if not replies or not sets_practice_card(replies[-1]):
+        return False
+    return any(
+        is_worked_solution(text) or any(True for _ in answer_cards(text)) for text in replies[:-1]
+    )
 
 
 # Beside a verdict on an answer given alone: "8.20" was told "the subtraction slipped: 41 - 6

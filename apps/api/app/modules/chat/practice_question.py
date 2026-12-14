@@ -6,7 +6,8 @@ understood. A tutor hands the problem over in a few words of their own, then the
 bold, with any choices on lines of their own, and the student answers in the chat.
 
 So the reply opens on one short line the model writes (``FOLLOW_NOTES["practice"]``), and each
-card of a practice turn is marked ``"plain": true``. The reply is that line, its cards and what
+card of a practice turn is marked ``"plain": true``, as is any card outside a lesson or a quiz the
+user asked for (``checks_a_lesson``, the owner, 2026-12-13). The reply is that line, its cards and what
 follows the last (the server's source chips), nothing between: a model that doubted its first card
 wrote "The card's marked answer is wrong, so here is the same problem with correct options." and a
 second one, and ``quiz_cards`` dropped the first card but not the sentence about it (live check,
@@ -102,20 +103,25 @@ def lead_and_questions(text: str) -> str:
 
 
 def checks_a_lesson(state: FinalizeState) -> bool:
-    """The reply's cards check a lesson, or a quiz the message asks for ("quiz me on X"): they
-    keep the card with Check answer. Every other card is a problem to try, a plain question:
-    "Do it" after three practice problems got "Exercise 4" with Check answer, its turn read as
-    no practice (the owner, 2026-12-13: that card is for quizzes, never a question posed)."""
+    """The reply's cards check a lesson, or a quiz the message asks for ("quiz me on X") or
+    one still going (the last reply's cards had Check answer, so "yes" to "Want another
+    round?" keeps it, review of #3043): they keep the card with Check answer. Every other
+    card is a problem to try, a plain question: "Do it" after three practice problems got
+    "Exercise 4" with Check answer, its turn read as no practice (the owner, 2026-12-13:
+    that card is for quizzes, never a question posed)."""
+    from app.modules.chat.answered_window import answered_window, last_reply
     from app.modules.chat.lesson.lesson_layout import prompt_lesson_layout
     from app.modules.turn_reading.lesson_flow import has_lesson_title
     from app.modules.turn_reading.practice import is_practice_request
 
     ctx = state.ctx
     asked = getattr(ctx, "user_message_content", None) or ""
+    last = last_reply(answered_window(ctx)) or ""
     return (
         prompt_lesson_layout(getattr(ctx, "prompt_messages", None) or []) is not None
         or has_lesson_title(state.text)
         or is_practice_request(asked)
+        or (f"```{QUIZ_LANG}" in last and not sets_practice_card(last))
     )
 
 

@@ -117,7 +117,7 @@ APP_LINES_STAND = (
 # "Not quite — the right answer is $10. Profit is 5 x $6 - 5 x $4 = …": the working follows the
 # method the chat already showed, in its layout, never a new way of its own.
 WORK_AS_BEFORE = (
-    "Then work this card's problem the way the worked answer before the practice did it: the "
+    "Then work the problem answered wrong the way the worked answer before the practice did it: the "
     "same headings (Given, Required, the formula, Substitution, Answer), the same letters and "
     "formula, with this card's numbers, its answer in a card; no other method."
 )

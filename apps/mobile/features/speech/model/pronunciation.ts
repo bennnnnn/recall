@@ -217,7 +217,9 @@ function waitUntilPlaybackEnds(player: PlaybackHandle, maxMs = CLOUD_PLAYBACK_MA
     const poll = setInterval(() => {
       if (player.playing) sawPlaying = true;
       if ((player.currentTime ?? 0) > 0) moved = true;
-      if (!moved && !readAloudPaused()) {
+      // A pause starts the wait over: a clip resumed after one gets its full time to start.
+      if (readAloudPaused()) stillTicks = 0;
+      else if (!moved) {
         stillTicks += 1;
         if (stillTicks * PLAYBACK_POLL_MS >= CLOUD_START_DEADLINE_MS) {
           finish(false);

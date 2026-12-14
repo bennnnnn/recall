@@ -71,6 +71,27 @@ def test_a_lessons_or_an_asked_quizs_card_keeps_check_answer(text: str, asked: s
     assert card == _CARD
 
 
+@pytest.mark.parametrize(
+    ("last", "checked"),
+    [
+        # An asked quiz still going: "yes" to "Want another round?" (review of #3043).
+        (f"```quiz\n{json.dumps(_CARD)}\n```\n\nWant another round?", True),
+        # Practice problems set before: the next card is a problem posed, plain.
+        (f"```quiz\n{json.dumps({**_CARD, 'plain': True})}\n```\n", False),
+    ],
+)
+def test_a_quiz_still_going_keeps_check_answer(last: str, checked: bool) -> None:
+    recent = [SimpleNamespace(role="assistant", content=last)]
+    state = SimpleNamespace(
+        text=_REPLY,
+        ctx=SimpleNamespace(practising=False, user_message_content="yes", recent_messages=recent),
+    )
+
+    (card,) = _cards(practice_question(state))  # type: ignore[arg-type]
+
+    assert card == (_CARD if checked else {**_CARD, "plain": True})
+
+
 def test_the_mark_changes_nothing_the_server_reads() -> None:
     """Grading, repeats and keys read the card as before: the mark is the phone's alone."""
     assert practice_cards(plain_questions(_REPLY)) == practice_cards(_REPLY)
