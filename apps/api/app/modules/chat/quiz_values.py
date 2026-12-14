@@ -23,10 +23,20 @@ from app.modules.chat.worked.working_numbers import rounds_to
 _DECOR = re.compile(r"\$|\\[,;!]|\\approx|≈|~|\\quad")
 # A unit set as TeX: "\mathrm{V}" is "V".
 _TEX_UNIT = re.compile(r"\\(?:mathrm|text|operatorname)\s*\{([^{}]*)\}")
-# A value's name before it: "x = 4", "V_C = 0.68 V", "λ = 3".
-_NAMED = re.compile(r"^\s*([^\W\d][\w']*(?:_\{?[\w,]+\}?)?(?:\([^()]*\))?)\s*=\s*")
-# Several values in one answer: "x = 4 and x = -2", "x = -3 or x = 4".
-_SEVERAL = re.compile(r"\s+(?:and|or)\s+|\s*;\s*|,\s+(?=[^\W\d][\w']*\s*=)", re.IGNORECASE)
+# A value's name before it: "x = 4", "V_C = 0.68 V", "λ = 3" (``_named``): its run of letters,
+# a subscript's braces and commas, then its argument and its "=".
+_NAME_RUN = re.compile(r"[\w'{},]*+")
+_NAME_START = re.compile(r"[^\W\d]")
+_NAME_LETTERS = re.compile(r"[\w']*+")
+_SUBSCRIPT = re.compile(r"[\w,]")
+_NAME_END = re.compile(r"(\([^()]*\))?\s*=\s*")
+# Several values in one answer: "x = 4 and x = -2", "x = -3 or x = 4". Blanks are read from
+# where their run opens, a ";" right after a match's own too: a search from each blank of a
+# long run read the rest of it again (quadratic, the regex scan of 2026-12-14).
+_SEVERAL = re.compile(
+    r"(?<!\s)\s+(?:and|or)\s+|(?:(?<!\s)\s*|(?<=\s));\s*|,\s+(?=[^\W\d][\w']*\s*=)",
+    re.IGNORECASE,
+)
 # A unit run on to its number ("54.1g"): spaced, so the number reads alone.
 _RUN_ON = re.compile(r"(?<=\d)(?=[A-Za-zµμΩ°%])")
 # A word that may be a unit: letters, with powers, a slash or a dot between them ("m/s^2",
@@ -76,12 +86,54 @@ def unit_spelling(word: str) -> str:
     return word.replace("μ", "µ").replace("ohms", "Ω").replace("ohm", "Ω").rstrip(".,")
 
 
+def _named(text: str) -> tuple[str, int] | None:
+    """The name a value is given ("x", "V_C", "f(2)") and where its "=" and blanks end, or
+    None: what ``^\\s*([^\\W\\d][\\w']*(?:_\\{?[\\w,]+\\}?)?(?:\\([^()]*\\))?)\\s*=\\s*``
+    matches, read in one pass. The pattern split a long run of letters between the name and
+    its subscript every way, reading the rest each time (quadratic, the regex scan of
+    2026-12-14).
+
+    A name is its whole run of letters, braces and commas: none of them is a bracket, a
+    blank or an "=", which come next."""
+    start = len(text) - len(text.lstrip())
+    run = _NAME_RUN.match(text, start).end()
+    if not _is_name(text[start:run]):
+        return None
+    end = _NAME_END.match(text, run)
+    if end is None:
+        return None
+    return text[start : end.end(1) if end[1] else run], end.end()
+
+
+def _is_name(word: str) -> bool:
+    """``word`` is ``[^\\W\\d][\\w']*(?:_\\{?[\\w,]+\\}?)?``: a letter, letters, then
+    perhaps a subscript; read without splitting the letters every way."""
+    if not word or _NAME_START.match(word) is None:
+        return False
+    rest = word[1:]
+    letters = _NAME_LETTERS.match(rest).end()
+    if letters == len(rest):
+        return True
+    core = rest[:-1] if rest.endswith("}") else rest
+    if not core:
+        return False
+    # Where the subscript's letters and commas run on to the end: the subscript is all or
+    # part of that run, opened by "_{" just before it, or by a "_" inside it.
+    tail = len(core)
+    while tail > 0 and _SUBSCRIPT.match(core, tail - 1):
+        tail -= 1
+    if tail == len(core):
+        return False
+    braced = tail >= 2 and core[tail - 2 : tail] == "_{" and letters >= tail - 2
+    return braced or "_" in core[max(tail - 1, 0) : min(letters, len(core) - 1)]
+
+
 def _one(text: str) -> tuple[list[float], list[str], str, str] | None:
     """One value, its unit and its name ("0.68 V", "x = 1 + \\sqrt{13}", "1 \\pm 2"), or
     None."""
-    named = _NAMED.match(text)
-    name = named[1].replace(" ", "") if named else ""
-    text = text[named.end() :].strip() if named else text.strip()
+    named = _named(text)
+    name = named[0].replace(" ", "") if named else ""
+    text = text[named[1] :].strip() if named else text.strip()
     tokens = _RUN_ON.sub(" ", text).split()
     for cut in range(len(tokens), 0, -1):
         expression = " ".join(tokens[:cut])
@@ -328,7 +380,7 @@ _NUMBER_AT = re.compile(r"(?<![\w.])(-?\d+(?:\.\d+)?)(?!\d)")
 # "12.0/28.2", "9.81 m/s² × 0.5279".
 _OPERATOR_BEFORE = re.compile(r"(?:[×*·/÷+^]|\\times|\\cdot|\\div)\s*[({]?\s*$")
 _OPERATOR_AFTER = re.compile(
-    r"\s*(?:[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·^²³⁻¹-]*+\s*)?[)}]?\s*(?:[×*·/÷+^]|\\times|\\cdot|\\div)"
+    r"\s*+(?:[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·^²³⁻¹-]*+\s*+)?[)}]?\s*(?:[×*·/÷+^]|\\times|\\cdot|\\div)"
 )
 # A unit after a number, a spaced one with negative powers too ("m s^-2").
 _UNIT_AFTER = re.compile(r"\s*([A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·^²³⁻¹*()-]*(?:\s+[A-Za-zµΩ]+\^-\d)*)")
@@ -340,7 +392,7 @@ _SPELLINGS = (
     (re.compile(r"\bmins?\b|\bminutes?\b"), "min"),
     (re.compile(r"\bdeg(?:rees?)?\b"), "°"),
 )
-_NEGATIVE_POWER = re.compile(r"\s+([A-Za-zµΩ]+)\^-(\d)")
+_NEGATIVE_POWER = re.compile(r"(?<!\s)\s+([A-Za-zµΩ]+)\^-(\d)")
 
 
 def _one_spelling(unit: str) -> str:

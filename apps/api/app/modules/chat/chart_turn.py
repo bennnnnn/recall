@@ -215,7 +215,10 @@ def placed_charts(
 _CAPTION = re.compile(r"\b(?:charts?|graphs?|plots?)\b", re.IGNORECASE)
 _CAPTION_CHARS = 240
 # A line's sentences, each with the space before it; "15.50" ends none.
-_SENTENCES = re.compile(r"\s*\S.*?(?:[.!?]+(?=\s|$)|$)")
+# A sentence opens where its blanks do, and its closing marks are read from the first of a run
+# of them (or right after its first character): from each blank or mark of a long run the
+# search read the rest of it again (quadratic, the regex scan of 2026-12-14). On one line.
+_SENTENCES = re.compile(r"(?<!\s)\s*\S(?:[.!?]+(?=\s|$)|.*?(?:(?<![.!?])[.!?]+(?=\s|$)|$))")
 # A line that is no caption: a heading, a list item, a table row, a quote. A bullet is its
 # mark and a space: "**Your week as a pie chart.**" is a bold caption (local review).
 _NOT_PROSE = re.compile(r"\s*(?:#|[-*+](?=\s)|[>|]|\d+[.)])")

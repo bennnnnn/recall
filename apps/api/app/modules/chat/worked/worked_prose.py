@@ -26,6 +26,8 @@ _MARKED = re.compile(
     r"|(?<![\\$])\$(?=\S)(?P<dollar>(?:\\\$|[^$\n])*?\S)(?<!\\)\$"
 )
 _CODE_MARKS = re.compile(r"`")
+# A letter of a word: no digit, no underscore (``_letters_before``).
+_LETTER = re.compile(r"[^\W\d_]")
 _TEX_SPACE = re.compile(r"\\[,;:! ]")
 _EMPHASIS = re.compile(r"[*_]")
 # A backslash before anything but a letter or a dollar ("5\%") is no command.
@@ -104,6 +106,17 @@ def _island_end(text: str, at: int) -> int:
     return end
 
 
+def _letters_before(text: str, floor: int, end: int) -> int:
+    """How many letters run back from ``end`` to no further than ``floor``: what
+    ``[^\\W\\d_]+$`` matches in ``text[floor:end]``, counted back once. The search tried each
+    letter of the run, and the island's walk asked it again for each term of a sum (quadratic,
+    the regex scan of 2026-12-14)."""
+    start = end
+    while start > floor and _LETTER.match(text, start - 1):
+        start -= 1
+    return end - start
+
+
 def _island_start(text: str, at: int, floor: int) -> int:
     """Where the maths that reaches ``at`` starts: back over signs and numbers, the letters
     glued to it ("mv" of "mv^2"), and a symbol a sign joins on ("x =", "KE ="); never a word
@@ -128,10 +141,9 @@ def _island_start(text: str, at: int, floor: int) -> int:
                 "relation" if char in _RELATIONS else "sign" if char in _SIGNS else "number",
             )
             continue
-        run = re.search(r"[^\W\d_]+$", text[floor:before])
-        if run is None:
+        size = _letters_before(text, floor, before)
+        if not size:
             break
-        size = len(run.group())
         glued = not spaced and right in _GLUES
         joined = (right == "sign" and size == 1) or (right == "relation" and size <= _SIDE_LETTERS)
         if not (glued or joined):

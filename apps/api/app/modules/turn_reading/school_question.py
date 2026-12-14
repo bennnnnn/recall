@@ -125,8 +125,11 @@ _ORDER = re.compile(
 
 
 # A quantity a word problem gives: "24 m/s", "50 g", "6 s", "5 minutes", "70%".
+# It opens on a number's first digit: a search from each later digit of a long run read the
+# rest of it again (quadratic, the regex scan of 2026-12-14), and the first finds every match
+# a later one would.
 _QUANTITY = re.compile(
-    r"\d(?:[\d,]*\d)?(?:\.\d+)?\s*(?:%|°\s*[CF]\b|(?:km|cm|mm|m|kg|g|mg|s|min|minutes?|h|hours?"
+    r"(?<!\d)(?<!\d,)\d(?:[\d,]*\d)?(?:\.\d+)?\s*(?:%|°\s*[CF]\b|(?:km|cm|mm|m|kg|g|mg|s|min|minutes?|h|hours?"
     r"|seconds?|N|J|kJ|W|kW|Hz|kHz|K|Pa|L|mL|u|mol|V|A|Ω)"
     r"(?:\s*(?:/|per)\s*(?:s²|s\^?2|s|h|m³|m\^?3|L|mol))?\b)"
 )

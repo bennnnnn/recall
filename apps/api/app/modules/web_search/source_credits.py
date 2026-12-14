@@ -20,8 +20,10 @@ from app.services.stem.answer_fence import map_outside_fences
 if TYPE_CHECKING:
     from app.gateways.web_search_gateway import WebSearchHit
 
-_BRACKET = re.compile(r"[^\S\n]*\(([^()\n]{2,80})\)")
-_SEPARATOR = re.compile(r"\s*(?:[,;/&]|\band\b)\s*")
+_BRACKET = re.compile(r"(?<![^\S\n])[^\S\n]*\(([^()\n]{2,80})\)")
+# Its blanks open where their run does, or a separator a match's own blanks led to (quadratic
+# from each blank of a long run, the regex scan of 2026-12-14).
+_SEPARATOR = re.compile(r"(?:(?<!\s)\s*|(?<=\s))(?:[,;/&]|\band\b)\s*")
 # A name: it starts with a capital and holds no digits ("Experian", "USA.gov", "First
 # Southwest Bank"); "about 35%" and "e.g. rent" are asides.
 _NAME = re.compile(r"[A-Z][^\d]*")
@@ -30,7 +32,7 @@ _WORD = re.compile(r"[A-Za-z][A-Za-z.'-]*")
 
 # A title names its outlet after its last separator: "What Affects Your Credit Scores? -
 # Experian", "5 ways to build credit | First Southwest Bank".
-_TITLE_SEPARATOR = re.compile(r"\s+[|\-\u2013\u2014\u00b7:]\s+")
+_TITLE_SEPARATOR = re.compile(r"(?<!\s)\s+[|\-\u2013\u2014\u00b7:]\s+")
 
 
 @dataclass(frozen=True)

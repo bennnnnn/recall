@@ -31,8 +31,11 @@ from app.modules.chat.worked.working_numbers import half_last_place
 _UNKNOWN = re.compile(r"(?<![\\A-Za-z])([A-Za-z])(?:_\{?([A-Za-z0-9]{1,3})\}?)?(?![A-Za-z{])")
 _TOLERANCE = 0.005
 # A value's unit: \\mathrm or \\text, or a bare symbol after a space ("15/13 A"); "2k" is a
-# product, never 2 in kelvins (review, #2520).
+# product, never 2 in kelvins (review, #2520). It opens where its run of blanks and TeX spaces
+# does: a search from each of them read the whole run again (quadratic, the regex scan of
+# 2026-12-14), and the run's first finds every match a later one would.
 _TRAILING_UNIT = re.compile(
+    r"(?<!\s)(?<!\\[,;! ])"
     r"(?:(?:\s|\\[,;! ])*\\(?:mathrm|text)\s*\{[^{}]*\}|(?:\s|\\[,;! ])+(?P<bare>[A-Za-zΩ]{1,3}))\s*$"
 )
 _UNIT_MARK = re.compile(r"\\[,;! ]|\\(?:mathrm|text|operatorname)\b|[Ω°]")

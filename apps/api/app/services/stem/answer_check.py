@@ -97,8 +97,11 @@ _UNIT_TAIL = re.compile(r"(?:[A-Za-zµμΩ°%](?:\^-?\d+)?|[/·*]|\s|[()])*")
 # A note in brackets after an Answer line's value ("(in the direction of the push)"), no number.
 _TRAILING_NOTE = re.compile(r"[ \t]*\([^()\d\n]*\)[ \t]*$", re.MULTILINE)
 # A value ends at punctuation or a joining word ("pH = 2 for a strong acid"); 1,500 is one.
+# Its blanks open where their run does, or a separator a match's own blanks led to: a search
+# from each blank of a long run read the rest of it again (quadratic, the regex scan of
+# 2026-12-14).
 VALUE_SEPARATORS = re.compile(
-    r"\s*(?:,(?!\d{3}(?!\d))|;|\b(?:or|and|but|which|because|since|so|for|in|at|with|when|"
+    r"(?:(?<!\s)\s*|(?<=\s))(?:,(?!\d{3}(?!\d))|;|\b(?:or|and|but|which|because|since|so|for|in|at|with|when|"
     r"if|as|from|after|before|on)\b)\s*"
 )
 
@@ -309,7 +312,12 @@ def _segments_after(sentence: str, pattern: re.Pattern[str]) -> list[str]:
 
 
 # The joins of a list of values: "53.1°, 59.5°, and 67.4°", "2 or 3"; 1,500 is one value.
-_LIST_JOIN = re.compile(r"\s*,(?!\d{3}(?!\d))\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+")
+# Where the next value of a chain opens: "x = 2 or y = 3", "x = 2, y = 3", "x = 2; …". Blanks
+# from where their run opens (quadratic from each of a long run, the regex scan of 2026-12-14).
+_NEXT_VALUE = re.compile(r"(?<!\s)\s+(?:or|and)\s+[A-Za-z]\s*=|,\s*[A-Za-z]\s*=|[;]")
+_LIST_JOIN = re.compile(
+    r"(?:(?<!\s)\s*|(?<=\s)),(?!\d{3}(?!\d))\s*(?:(?:and|or)\s+)?|(?<!\s)\s+(?:and|or)\s+"
+)
 
 
 def _listed_values(segment: str) -> list[Number]:
@@ -341,7 +349,7 @@ def _label_values(sentence: str, label: str) -> list[Number]:
         if before and (before[-1].isdigit() or before[-1] in ")}]^*/·\u00d7"):
             continue  # "0.4 x = 0.8": a multiple of x, not a value for x
         rest = sentence[match.end() :]
-        chain = re.split(r"\s+(?:or|and)\s+[A-Za-z]\s*=|,\s*[A-Za-z]\s*=|[;]", rest, maxsplit=1)[0]
+        chain = _NEXT_VALUE.split(rest, maxsplit=1)[0]
         last = chain.rsplit("=", 1)[-1] if "=" in chain else chain
         value_text = VALUE_SEPARATORS.split(last, maxsplit=1)[0]
         value_text = re.split(r"[.!?](?=\s|$)", value_text, maxsplit=1)[0]

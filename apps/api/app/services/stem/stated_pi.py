@@ -28,11 +28,18 @@ _LINK = r"(?:\s+[a-z]+){0,3}?"
 _VERB = r"(?:use|using|take|taking|with|where|let|if)"
 # "take π = 22/7", "π ≈ 3.142", "(use π as 3.14)", "π being taken as 3.14": π, its value.
 _NAMED = re.compile(
-    rf"\(?\s*(?:\b{_VERB}\s+)?(?:the\s+value\s+of\s+)?{_PI}{_LINK}\s*{_SIGN}?\s*{_VALUE}\s*\)?",
+    # Blanks open where their run does, or after the bracket: never one inside a run of them
+    # (quadratic from each blank of a long run, the regex scan of 2026-12-14). So in
+    # ``_VALUE_FIRST``.
+    rf"(?:\(|(?<![\s(])|(?![\s(]))\s*(?:\b{_VERB}\s+)?(?:the\s+value\s+of\s+)?{_PI}{_LINK}\s*{_SIGN}?\s*{_VALUE}\s*\)?",
     re.IGNORECASE,
 )
 # "let 3.14 be π", "3.142 for π": the value first.
-_VALUE_FIRST = re.compile(rf"\(?\s*(?:\blet\s+)?{_VALUE}(?:\s+[a-z]+){{1,2}}\s+{_PI}\s*\)?", re.I)
+_VALUE_FIRST = re.compile(
+    rf"(?:\(|(?<![\s(])|(?![\s(]))\s*(?:\blet\s+)?(?:(?=\\)|(?<!\d)){_VALUE}(?:\s+[a-z]+){{1,2}}\s+{_PI}"
+    r"\s*\)?",
+    re.I,
+)
 # "use 3.14", "(use 22/7)", "taking 3.142 for π": an instruction with the value alone.
 _TOLD = re.compile(
     rf"\(?\s*\b(?:use|using|take|taking)\s+(?:the\s+value\s+)?{_VALUE}"

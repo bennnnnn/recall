@@ -144,7 +144,8 @@ _SUM_ASKS = (
         re.IGNORECASE,
     ),
 )
-_TERM_PARTS = re.compile(rf"(?P<n>\d+(?:\.\d+)?)\s*(?P<unit>{_UNIT})")
+# From a number's first digit (quadratic from each of a long run, the regex scan of 2026-12-14).
+_TERM_PARTS = re.compile(rf"(?<!\d)(?P<n>\d+(?:\.\d+)?)\s*(?P<unit>{_UNIT})")
 
 
 def extract_quantity_sum(cleaned: str) -> MathIntent | None:

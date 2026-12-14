@@ -54,7 +54,9 @@ _SUM = re.compile(
     re.IGNORECASE,
 )
 _TAYLOR = re.compile(rf"(.+) at ({_NUMBER}) (?:order|degree) ([0-9]{{1,3}})", re.IGNORECASE)
-_MACLAURIN = re.compile(r"(.+) (?:order|degree) ([0-9]{1,3})", re.IGNORECASE)
+# From a line's start: from any later character the search read the rest of the line again
+# (quadratic, the regex scan of 2026-12-14), and the line's start finds every match it would.
+_MACLAURIN = re.compile(r"(?<![^\n])(.+) (?:order|degree) ([0-9]{1,3})", re.IGNORECASE)
 _FUNCTIONS = MATH_FUNCTION_NAMES | {"pi"}
 _ORDERS = {
     "derivative of ": 1,

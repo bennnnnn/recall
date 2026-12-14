@@ -78,7 +78,9 @@ _CARD_NUMBER = re.compile(
 )
 # What may follow the number on a card: spacing and one unit group.
 _ONLY_UNIT = re.compile(
-    r"^(?:\\[,; !]|\s|~)*(?:\^\s*\{?\s*\\circ\s*\}?|°)?\s*"
+    # Each run of blanks and TeX spaces read once, whole (two side by side split a long one
+    # every way: quadratic, the regex scan of 2026-12-14).
+    r"^(?:\\[,; !]|\s|~)*+(?:\^\s*\{?\s*\\circ\s*\}?|°)?\s*+"
     r"(?:\\(?:mathrm|text|textrm|rm)\s*\{[^{}]*\}(?:\s*\^\s*(?:\{[^{}]*\}|-?\d))?)?\s*$"
 )
 

@@ -232,7 +232,11 @@ _NUMBERED_MIN = 3
 # A list of words the user wrote: names joined by commas, "and" or "&" ("Monday, Wednesday
 # and Tuesday", "food, rent and fun"); each name a word or two.
 _NAME = r"[^\W\d_][\w'-]*(?: [^\W\d_][\w'-]*)?"
-_WORD_LIST = re.compile(rf"{_NAME}(?:, ?{_NAME})*(?:,? (?:and|&) {_NAME})|{_NAME}(?:, ?{_NAME})+")
+# From a word's first letter: a search from each later one read the rest of a long word again
+# (quadratic, the regex scan of 2026-12-14).
+_WORD_LIST = re.compile(
+    rf"(?<![^\W\d_])(?:{_NAME}(?:, ?{_NAME})*(?:,? (?:and|&) {_NAME})|{_NAME}(?:, ?{_NAME})+)"
+)
 _LIST_JOIN = re.compile(r",? (?:and|&) |, ?")
 
 

@@ -56,11 +56,13 @@ _LINE_END = re.compile(r"[ \t]*\n")
 _EXACT_FORM = re.compile(r"[\d()*/+\-]*(?:sqrt\(\d+\)|pi)[\d()*/+\-]*")
 _POWER_OF_TEN = re.compile(r"^[-+]?\(?-?\d+(?:\.\d+)?e[-+]?\d+\)?$|^[-+]")
 _ROUNDED = re.compile(r"\\approx|≈")
-# What may stand before a card's number: its name and "=", or nothing.
-_NAME_HEAD = re.compile(r"\s*(?:[^=\\]*?[A-Za-z][^=]*?(?:=\s*)?)?[-\u2212]?")
+# A letter a card's name holds (``_name_head``).
+_LETTER = re.compile(r"[A-Za-z]")
 # What may follow it: a unit, wrapped or spaced as TeX writes it.
 _UNIT_TAIL = re.compile(
-    r"(?:\\[,;! ]|\s)*(?:\\(?:mathrm|text)\s*\{[^{}]*\}(?:\^\{?-?\d\}?)?|[A-Za-z°%/²³]+)?\s*"
+    # Its blanks and TeX spaces read once, whole (with the blanks after, a long run split every
+    # way: quadratic, the regex scan of 2026-12-14).
+    r"(?:\\[,;! ]|\s)*+(?:\\(?:mathrm|text)\s*\{[^{}]*\}(?:\^\{?-?\d\}?)?|[A-Za-z°%/²³]+)?\s*"
 )
 # Values past these are written in powers of ten, which this pass does not write.
 _LARGEST, _SMALLEST = 1e9, 1e-4
@@ -211,14 +213,36 @@ def _equal(worked: float, card: float) -> bool:
     return math.isclose(worked, card, rel_tol=1e-12, abs_tol=1e-12)
 
 
+def _name_head(head: str) -> bool:
+    """What may stand before a card's number: its name and "=", or nothing, then a sign: the
+    strings ``\\s*(?:[^=\\\\]*?[A-Za-z][^=]*?(?:=\\s*)?)?[-\\u2212]?`` matches whole. Read
+    once: the pattern's blanks and its lazy name split a long run every way (quadratic, the
+    regex scan of 2026-12-14). A name holds a letter before any "=" or backslash, and only
+    blanks follow its one "="."""
+    bodies = [head]
+    if head[-1:] in ("-", "\u2212"):
+        bodies.append(head[:-1])
+    return any(_named_or_blank(body) for body in bodies)
+
+
+def _named_or_blank(body: str) -> bool:
+    if not body.strip():
+        return True
+    equals = body.find("=")
+    if equals >= 0 and body[equals + 1 :].strip():
+        return False
+    stops = [at for at in (equals, body.find("\\")) if at >= 0]
+    return _LETTER.search(body, 0, min(stops, default=len(body))) is not None
+
+
 def _plain_unit(piece: str, written: re.Match[str]) -> str | None:
     """The card's unit as it writes it after its one number, or "" for none; None when the
     piece holds more than a name, a number and a unit (``6.25\\pi \\approx 19.63``,
     ``1{,}500``): a row copied from it would not be its value."""
     head, tail = _ROUNDED.sub("", piece[: written.start()]), piece[written.end() :]
-    if "=" in head and not _NAME_HEAD.fullmatch(head):
+    if "=" in head and not _name_head(head):
         return None
-    if not _NAME_HEAD.fullmatch(head) and head.strip():
+    if not _name_head(head) and head.strip():
         return None
     if tail.strip() and not _UNIT_TAIL.fullmatch(tail):
         return None

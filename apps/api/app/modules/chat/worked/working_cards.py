@@ -283,7 +283,12 @@ def said_again(closing: str, wrong: re.Pattern[str], said: str, *, dropped: bool
 
 
 # A vector's component as working writes one: "-9.0435\hat{i}", "8.6957 \hat{j}".
-_COMPONENT = re.compile(r"(?P<sign>[-+−]?)\s*(?P<number>\d+(?:\.\d+)?)\s*\\hat\s*\{?\s*[ijk]\b")
+# With no sign it opens where its blanks and its number's digits do, never inside a run of
+# either: a search from each read the rest of the run again (quadratic, the regex scan of
+# 2026-12-14), and the run's first finds every match a later one would.
+_COMPONENT = re.compile(
+    r"(?P<sign>[-+−]|(?<!\s))\s*(?<!\d)(?P<number>\d+(?:\.\d+)?)\s*\\hat\s*\{?\s*[ijk]\b"
+)
 # A number on a card, and whether an angle's mark follows it.
 _CARD_NUMBER = re.compile(
     r"(?<![\w.^_{])(?P<number>\d+(?:\.\d+)?)"
@@ -330,10 +335,13 @@ _SENSE_WORD = r"\(?\s*(?:(?:anti|counter)[\s-]?)?clockwise\s*\)?"
 # "\text{ anticlockwise}") or as words inside the unit's group or after it ("\text{N·m
 # (clockwise)}", "(clockwise)"). A group of its own goes whole, with the space before it;
 # words inside a group go and the group stays closed (review of #2604).
-_SENSE_GROUP = re.compile(rf"(?:\s|\\[,; ])*\\text\s*\{{\s*{_SENSE_WORD}\s*\}}", re.IGNORECASE)
-_SENSE = re.compile(rf"\s*{_SENSE_WORD}", re.IGNORECASE)
+# Each opens where its run of blanks and TeX spaces does (``_COMPONENT``).
+_SENSE_GROUP = re.compile(
+    rf"(?<!\s)(?<!\\[,; ])(?:\s|\\[,; ])*\\text\s*\{{\s*{_SENSE_WORD}\s*\}}", re.IGNORECASE
+)
+_SENSE = re.compile(rf"(?:(?<!\s)\s*+|(?<=\s)(?!\s)){_SENSE_WORD}", re.IGNORECASE)
 # What a card's value may not end on once its sense is gone: a TeX space or a comma.
-_LEFT_OVER = re.compile(r"(?:\s|\\[,; ]|\\$|,)+$")
+_LEFT_OVER = re.compile(r"(?<![\s,])(?<!\\[,; ])(?:\s|\\[,; ]|\\$|,)+$")
 
 
 def without_unbacked_senses(text: str) -> str:

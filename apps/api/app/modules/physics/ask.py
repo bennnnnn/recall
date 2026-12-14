@@ -67,7 +67,9 @@ SENTENCE = re.compile(r"(?:[^.?!]|(?<=\d)\.(?=\d))+[.?!]*")
 # "time to hit the ground?". The fragment after the last stop, before the "?".
 # A decimal point stays inside the question: "frequency of a 1.2 m long pendulum?".
 _BARE_QUESTION = re.compile(
-    r"(?:^|(?<!\d)[.,;:!?]\s*|[.,;:!?](?!\d)\s*|\n)\s*(?P<ask>(?:(?:the|its|their|what)\s+)?"
+    # A run of line breaks opens at its first: from each later one the search read the rest of
+    # the run again (quadratic, the regex scan of 2026-12-14).
+    r"(?:^|(?<!\d)[.,;:!?]\s*|[.,;:!?](?!\d)\s*|(?<!\n)\n)\s*(?P<ask>(?:(?:the|its|their|what)\s+)?"
     rf"(?:(?:{_ADJECTIVES})\s+)*[a-z](?:[^.,;:!?\n]|(?<=\d)\.(?=\d)){{0,60}})\?\s*$",
     re.IGNORECASE,
 )

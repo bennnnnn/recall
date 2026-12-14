@@ -74,7 +74,9 @@ _KEEP = re.compile(
     re.I,
 )
 # "4 : 5", "4/5", "\frac{4}{5}": a ratio is its pair, not two numbers any working holds.
-_RATIO = re.compile(r"(\d+)\s*[:/]\s*(\d+)|\\[dt]?frac\{(\d+)\}\{(\d+)\}")
+# From a number's first digit: a search from each later one read the rest of a long run again
+# (quadratic, the regex scan of 2026-12-14).
+_RATIO = re.compile(r"(?<!\d)(\d+)\s*[:/]\s*(\d+)|\\[dt]?frac\{(\d+)\}\{(\d+)\}")
 # "(15 milliseconds)": the same value in another unit, which the working need not reach.
 _ASIDE = re.compile(r"\([^()]*\)")
 _MOST_WORDS = 60

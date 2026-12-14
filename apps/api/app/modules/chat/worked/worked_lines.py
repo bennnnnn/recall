@@ -32,8 +32,10 @@ _OPENER = re.compile(
     re.IGNORECASE,
 )
 # A clause the maths runs into: ", where n = 6", " since x > 0".
+# Blanks open where their run does (a search from each blank of a long run read the rest of
+# it again: quadratic, the regex scan of 2026-12-14).
 _CLAUSE = re.compile(
-    r"(?:,\s*|\s+)(?=(?:where|since|because|which|so|so that|hence|thus|giving|i\.e\.|let)"
+    r"(?:,\s*|(?<!\s)\s+)(?=(?:where|since|because|which|so|so that|hence|thus|giving|i\.e\.|let)"
     r"\s)",
 )
 # Words in brackets at the end of the line: "(always true for positive length)".

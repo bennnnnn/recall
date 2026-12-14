@@ -1,0 +1,16 @@
+{
+  "app.modules.charts.grounding._COUNTED": "fullmatch on a chart label the read wrote, at most 60 characters (ChartPoint.label): bounded.",
+  "app.modules.chat.prose_arithmetic._SUM": "runs in the SymPy pool with the working check (check_working), under its timeout. A run of brackets read again from each: no start inside a run can be dropped exactly, since the pattern's own lookbehind may refuse the run's first.",
+  "app.modules.chemistry.glossary._GIVEN": "match on one given row of a chemistry answer (\"n(H2) = 4 mol\"): a line, never the message.",
+  "app.modules.math.drawing.plot_question._TASK_CLAUSES": "maths picture reader: runs in the SymPy pool with the figure's build, under its timeout, on one sentence.",
+  "app.modules.math.drawing.question._UNIT_RUN": "maths picture reader (SymPy pool, figure build timeout). Its lookbehind lets a run start after a letter (\"x12i\" reads \"2i\"), so a start inside a run of digits cannot be dropped exactly.",
+  "app.modules.math.drawing.question._UNIT_TERM": "findall on one _UNIT_RUN match, in the SymPy pool with the figure's build.",
+  "app.modules.math.match.circle_parts._FRACTION_OF": "maths reader in the SymPy pool (core/readings.py), under the reading timeout.",
+  "app.modules.math.tools.extractors.calculus_applications._X_AXIS_RE": "maths reader in the SymPy pool, on the part of a question between its lead and its end; a match's comma may close next to a later run, so its blanks cannot be anchored exactly.",
+  "app.modules.math.tools.school.function_value._CLAUSE_END": "searched from a position (search(body, pos)) inside a clause; maths reader in the SymPy pool.",
+  "app.modules.math.tools.school.geometry_measures.part_rule._DEGREES": "maths reader in the SymPy pool, under the reading timeout.",
+  "app.modules.physics.extractors.temperature_fall._FALL_AFTER": "match on 30 characters after a temperature (lower[end:end + 30]): bounded.",
+  "app.services.stem.scaled_followup._AS_ADJECTIVE": "physics and chemistry follow-up reader (\"twice as fast\") in the SymPy pool, under the reading timeout.",
+  "app.services.stem.scaled_followup._COMPARATIVE": "physics and chemistry follow-up reader in the SymPy pool, under the reading timeout.",
+  "app.services.stem.scaled_followup._OF_NAME": "physics and chemistry follow-up reader in the SymPy pool, under the reading timeout."
+}

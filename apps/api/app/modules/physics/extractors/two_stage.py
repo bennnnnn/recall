@@ -29,10 +29,12 @@ _LENGTH = "[length]^1"
 
 # Where the second stage starts: "…, then", "and then", "and holds it", "after which".
 _SECOND_STAGE_RE = re.compile(
-    r",?\s*\b(?:and\s+)?then\b"
-    r"|\s+and\s+(?=(?:holds?|maintains?|keeps?|continues?|cruises?|travels?|moves?|runs?"
+    # Blanks open where their run does, or after a comma (quadratic from each blank of a long
+    # run, the regex scan of 2026-12-14).
+    r"(?:,|(?<![\s,]))\s*\b(?:and\s+)?then\b"
+    r"|(?<!\s)\s+and\s+(?=(?:holds?|maintains?|keeps?|continues?|cruises?|travels?|moves?|runs?"
     r"|drives?|brakes?|decelerates?|slows?)\b)"
-    r"|,?\s*\bafter\s+which\b",
+    r"|(?:,|(?<![\s,]))\s*\bafter\s+which\b",
     re.IGNORECASE,
 )
 _SPEEDS_UP_RE = re.compile(

@@ -197,7 +197,11 @@ class _Memory:
 # A decimal written before a letter in maths ("4.9t").
 _COEFFICIENT = re.compile(r"(?<![\d.])(\d+\.\d+)\s*(?=[A-Za-z])")
 # A unit after a given's number: "\\ \\text{m/s}^2", "\\,\\mathrm{kg}".
-_UNIT_TAIL = re.compile(r"(?:\\[,; ]|\s)*\\(?:text|mathrm)\s*\{[^{}]*\}(?:\^\{?-?\d\}?)?\s*$")
+# From where its run of blanks and TeX spaces opens (quadratic from each of a long run, the
+# regex scan of 2026-12-14).
+_UNIT_TAIL = re.compile(
+    r"(?<!\s)(?<!\\[,; ])(?:\\[,; ]|\s)*\\(?:text|mathrm)\s*\{[^{}]*\}(?:\^\{?-?\d\}?)?\s*$"
+)
 
 
 def _key(plain: str) -> str:
@@ -509,7 +513,8 @@ def _piece_wrong(piece: Piece, approximate: bool, memory: _Memory) -> bool:
 
 # A log with no base written, as a plain side calls it.
 _UNBASED_LOG = "lgx("
-_SCIENTIFIC_PLAIN = re.compile(r"\(?-?\d+(?:\.\d+)?e[-+]?\d+\)?")
+# From a number's first digit (quadratic from each of a long run, the regex scan of 2026-12-14).
+_SCIENTIFIC_PLAIN = re.compile(r"\(?-?(?<!\d)\d+(?:\.\d+)?e[-+]?\d+\)?")
 
 
 def _units(tex: str) -> tuple[str, ...]:

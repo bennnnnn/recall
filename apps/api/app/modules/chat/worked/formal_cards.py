@@ -28,6 +28,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from app.modules.chat.worked.bracket_form import other_form
 from app.modules.chat.worked.card_walk import answer_cards, is_card
 from app.modules.chat.worked.working_numbers import half_last_place
 from app.services.formal.answer import FormalValue
@@ -48,10 +49,15 @@ logger = logging.getLogger(__name__)
 # rounded too soon (R = 220/0.27 = 814.8 Ω, live G8 t42) is 1% off and no rounding of it.
 _ROUNDING = 0.005
 # "**(b) Current through the lamp**": a part's own heading above its working.
-_PART_HEADING = re.compile(r"^\s*(?:#{1,4}\s+)?\*\*\((?P<letter>[a-h])\)", re.MULTILINE)
+# Its blanks are its own line's: blanks across blank lines found the heading below them from
+# each line's start again (quadratic on a run of them, the regex scan of 2026-12-14); that
+# line's own start finds it once.
+_PART_HEADING = re.compile(r"^[^\S\n]*(?:#{1,4}\s+)?\*\*\((?P<letter>[a-h])\)", re.MULTILINE)
 # A number the working writes: "1,200", "0.32", "2.4 \times 10^{3}".
+# It opens on a number's first digit: a later one finds no match the first does not
+# (``tex_arithmetic._SCIENTIFIC``).
 _POWER = re.compile(
-    r"(\d(?:[\d.]*\d)?)\s*(?:\\times|\\cdot|\u00d7|\*)\s*10\s*\^\s*\{?\s*([-+]?\d+)\s*\}?"
+    r"(?<!\d)(\d(?:[\d.]*\d)?)\s*(?:\\times|\\cdot|\u00d7|\*)\s*10\s*\^\s*\{?\s*([-+]?\d+)\s*\}?"
 )
 _NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)*(?:e[-+]?\d+)?")
 _TIGHT_SPACE = re.compile(r"(?<=\d)(?:\\,|\\ |\{,\}| )(?=\d{3}(?!\d))")
@@ -115,7 +121,9 @@ def _without_marks(body: str, marks: Sequence[str]) -> str:
 # The sides of a line of working: "a = \\frac{8.04}{0.2} \\approx 40.2 m/s^2" has three.
 _SIDES = re.compile(r"=|\\approx(?![A-Za-z])|≈")
 # A number on its own once read, a power of ten included: "40.2", "(3e-6)". It works nothing.
-_ONE_NUMBER = re.compile(r"\(*[-+]?\d*\.?\d+(?:e[-+]?\d+)?\)*")
+# "\\d*\\.?\\d+" split a long run of digits every way (quadratic, the regex scan of
+# 2026-12-14): the same numbers, read one way.
+_ONE_NUMBER = re.compile(r"\(*[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?\)*")
 # A decimal the arithmetic puts in, which may be an earlier value rounded too soon.
 _DECIMAL = re.compile(r"(?<![\d.])\d+\.\d+(?![\d.])")
 
@@ -232,8 +240,6 @@ def _held(plain: str, elsewhere: Sequence[float]) -> bool:
     return True
 
 
-# A value's other form in brackets after it, opened after a space: "0.840 (84.0 percent)".
-_OTHER_FORM = re.compile(r"^(?P<first>.*\d.*?)(?:\s|\\[ ,;])+\((?P<other>[^()]*\d[^()]*)\)\s*$")
 _PERCENT_WORD = re.compile(r"\\text\{\s*per\s*cent\s*\}|\bper\s*cent\b", re.IGNORECASE)
 
 
@@ -243,18 +249,17 @@ def _one_form(body: str) -> str:
     still held to the server's 84 % (the review of #2491's merge, owner's phone 2026-11-17).
     A bracket that states another value leaves the card unread: it says two things."""
     lines = body.rstrip("\n").split("\n")
-    match = _OTHER_FORM.match(lines[-1])
+    match = other_form(lines[-1])
     if match is None:
         return body
     first, other = (
-        read_verified_value(_plain_value(_PERCENT_WORD.sub(r"\\%", part)))
-        for part in (match["first"], match["other"])
+        read_verified_value(_plain_value(_PERCENT_WORD.sub(r"\\%", part))) for part in match
     )
     if first is None or other is None or len(first.numbers) != 1 or len(other.numbers) != 1:
         return body
     if not _same_value(first.numbers[0], other.numbers[0]):
         return body
-    return "\n".join([*lines[:-1], match["first"]])
+    return "\n".join([*lines[:-1], match[0]])
 
 
 def _same_value(one: Any, two: Any) -> bool:
