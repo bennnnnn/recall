@@ -134,6 +134,24 @@ def _call[T](fn: Callable[..., T], args: tuple[Any, ...]) -> T:
     return fn(*args)
 
 
+class _Steps[T](Generator[Any, Any, T]):
+    """The steps of an awaitable, each sent or thrown under ``run_bounded``: what ``await``
+    drives in its place (a value sent in, a cancel thrown in, a close)."""
+
+    def __init__(self, steps: Generator[Any, Any, T], budget: LoopBudget) -> None:
+        self._steps = steps
+        self._budget = budget
+
+    def send(self, value: Any) -> Any:
+        return run_bounded(self._steps.send, value, budget=self._budget)
+
+    def throw(self, error: Any, *_legacy: Any) -> Any:
+        return run_bounded(self._steps.throw, error, budget=self._budget)
+
+    def close(self) -> None:
+        self._steps.close()
+
+
 class _Bounded[T]:
     """An awaitable that runs each step of ``awaitable`` under ``run_bounded``."""
 
@@ -142,25 +160,7 @@ class _Bounded[T]:
         self._budget = budget
 
     def __await__(self) -> Generator[Any, Any, T]:
-        steps = self._awaitable.__await__()
-        sent: Any = None
-        thrown: BaseException | None = None
-        while True:
-            try:
-                if thrown is None:
-                    yielded = run_bounded(steps.send, sent, budget=self._budget)
-                else:
-                    yielded = run_bounded(steps.throw, thrown, budget=self._budget)
-            except StopIteration as stop:
-                return stop.value  # type: ignore[no-any-return]
-            sent, thrown = None, None
-            try:
-                sent = yield yielded
-            except GeneratorExit:
-                steps.close()
-                raise
-            except BaseException as exc:  # a cancel, thrown in by the task: passed on
-                thrown = exc
+        return _Steps(self._awaitable.__await__(), self._budget)
 
 
 def bounded[T](awaitable: Awaitable[T], *, budget: LoopBudget) -> Awaitable[T]:

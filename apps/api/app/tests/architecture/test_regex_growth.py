@@ -128,7 +128,7 @@ def _written(name: str, source: str) -> dict[str, tuple[re.Pattern[str], str]]:
             if isinstance(flags, ast.Attribute):
                 value = getattr(re, flags.attr)
             mode = func.attr if func.attr in ("match", "fullmatch") else "search"
-            found[f"{name}:{node.lineno}"] = (re.compile(first.value, value), mode)
+            found[f"{name}:{call.lineno}"] = (re.compile(first.value, value), mode)
     return found
 
 

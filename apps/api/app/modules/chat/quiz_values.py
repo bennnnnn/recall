@@ -96,7 +96,7 @@ def _named(text: str) -> tuple[str, int] | None:
     A name is its whole run of letters, braces and commas: none of them is a bracket, a
     blank or an "=", which come next."""
     start = len(text) - len(text.lstrip())
-    run = _NAME_RUN.match(text, start).end()
+    run = _run_end(_NAME_RUN, text, start)
     if not _is_name(text[start:run]):
         return None
     end = _NAME_END.match(text, run)
@@ -105,13 +105,19 @@ def _named(text: str) -> tuple[str, int] | None:
     return text[start : end.end(1) if end[1] else run], end.end()
 
 
+def _run_end(run: re.Pattern[str], text: str, start: int) -> int:
+    """Where ``run``, a pattern that may match nothing, stops from ``start``."""
+    found = run.match(text, start)
+    return found.end() if found is not None else start
+
+
 def _is_name(word: str) -> bool:
     """``word`` is ``[^\\W\\d][\\w']*(?:_\\{?[\\w,]+\\}?)?``: a letter, letters, then
     perhaps a subscript; read without splitting the letters every way."""
     if not word or _NAME_START.match(word) is None:
         return False
     rest = word[1:]
-    letters = _NAME_LETTERS.match(rest).end()
+    letters = _run_end(_NAME_LETTERS, rest, 0)
     if letters == len(rest):
         return True
     core = rest[:-1] if rest.endswith("}") else rest
