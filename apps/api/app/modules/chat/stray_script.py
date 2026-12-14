@@ -27,9 +27,10 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import cached_property
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from app.modules.chat.markdown_regions import map_prose_outside_fences
+from app.modules.chat.prompt_photos import holds_a_photo
 from app.modules.turn_reading.script_names import StrayScriptName, names_script_language
 
 if TYPE_CHECKING:
@@ -70,22 +71,24 @@ _SCRIPTS = (
     _Script("myanmar", "\u1000-\u109f\ua9e0-\ua9ff\uaa60-\uaa7f"),
 )
 
-# Spans of a prose line the pass never reads: inline code, a link's target, a bare URL.
-_KEPT_SPAN = re.compile(r"`[^`\n]*`|\]\([^)\s]*\)|<?https?://[^\s>)]+>?")
-# Where a line's own text begins: its indentation and a list, heading or quote marker.
-_LINE_LEAD = re.compile(r"[ \t]*(?:(?:[-*+]|\d+[.)]|#{1,6}|>)[ \t]+)?")
-# A line left with nothing but its markers (and a colon or comma) once the run went.
-_EMPTIED = re.compile(r"[ \t]*(?:(?:[-*+]|\d+[.)]|#{1,6}|>)[ \t]*)?[:,.;]?[ \t]*")
+# Spans of a prose line the pass never reads: inline code, a whole link (its text the reader
+# taps), a bare URL. Neither bracket part reads past a bracket, so a run of "](" stays linear.
+_KEPT_SPAN = re.compile(r"`[^`\n]*`|!?\[[^\[\]\n]*\]\([^()\s\[\]]*\)|<?https?://[^\s>)]+>?")
+# A list, heading or quote marker: a line's own text starts after it.
+_MARKER = re.compile(r"[-*+]|\d{1,9}[.)]|#{1,6}|>")
 # Bold and italic markers, longest first.
 _EMPHASIS = ("**", "__", "*", "_")
 # What wraps a run with nothing else inside: both sides go with it.
 _PAIRS = (
     ("**", "**"), ("__", "__"), ("(", ")"), ("[", "]"), ('"', '"'), ("“", "”"),
-    ("\u2018", "\u2019"), ("«", "»"), ("*", "*"), ("'", "'"),
+    ("\u2018", "\u2019"), ("«", "»"), ("*", "*"), ("_", "_"), ("'", "'"),
 )  # fmt: skip
 _OPENERS = "([{/\"'“\u2018«"
-# Punctuation that closes onto the word before it: no space in front.
-_CLOSERS = ",.;:!?)]}…%"
+# Punctuation that closes onto the word before it: no space in front. Amharic's and Hindi's
+# stops and commas too ("ቀን ነው ဘယ်လို።" is "ቀን ነው።").
+_CLOSERS = ",.;:!?)]}…%።፣፤፥፦।॥"
+# What a cut leaves to open a line, or right after a bracket: it goes ("(地址, zip)" is "(zip)").
+_LEADING_PUNCT = ",;:./"
 _BLANK = " \t"
 # A run's last mark that ends its clause stays, as its own: "the setting 地址。Then" is
 # "the setting. Then".
@@ -109,17 +112,35 @@ def cut_stray_scripts(state: FinalizeState) -> str:
 def cut_script(text: str, name: StrayScriptName) -> str:
     """``text``'s prose without the letters of the script ``name``, unless they are no stray."""
     script = next(item for item in _SCRIPTS if item.name == name)
-    prose = map_prose_outside_fences(text, lambda block: _KEPT_SPAN.sub(" ", block))
-    if not _is_stray(prose, script):
+    blocks: list[str] = []
+
+    def keep(block: str) -> str:
+        blocks.append(_KEPT_SPAN.sub(" ", block))
+        return block
+
+    # The share is read from the prose alone: a code block's letters are no reply's words.
+    map_prose_outside_fences(text, keep)
+    if not _is_stray("\n".join(blocks), script):
         return text
     return map_prose_outside_fences(text, lambda block: _cut_block(block, script))
 
 
 def _turn_uses(ctx: StreamContext, script: _Script) -> bool:
-    line = ctx.user_message_content or ""
-    if names_script_language(line, script.name) or _sends_a_photo(ctx.prompt_messages):
+    """Anything the turn read holds the script; the user's line, or one before it, names its
+    language ("how do you say thank you in Mandarin?", then "show me how it's written"); or a
+    photo the model sees, this turn's or an earlier one put back, may show it."""
+    if holds_a_photo(ctx.prompt_messages):
+        return True
+    if any(names_script_language(line, script.name) for line in _user_lines(ctx)):
         return True
     return any(script.letter.search(text) for text in _turn_texts(ctx))
+
+
+def _user_lines(ctx: StreamContext) -> Iterable[str]:
+    yield ctx.user_message_content or ""
+    for row in ctx.recent_messages or ():
+        if getattr(row, "role", None) == "user":
+            yield str(getattr(row, "content", "") or "")
 
 
 def _turn_texts(ctx: StreamContext) -> Iterable[str]:
@@ -133,15 +154,6 @@ def _turn_texts(ctx: StreamContext) -> Iterable[str]:
             yield content
         elif isinstance(content, list):
             yield from (str(part.get("text") or "") for part in content if isinstance(part, dict))
-
-
-def _sends_a_photo(messages: list[dict[str, Any]]) -> bool:
-    """The turn's own line carries a picture, which may show the script."""
-    users = [message for message in messages if message.get("role") == "user"]
-    content = users[-1].get("content") if users else None
-    return isinstance(content, list) and any(
-        isinstance(part, dict) and part.get("type") == "image_url" for part in content
-    )
 
 
 def _is_stray(prose: str, script: _Script) -> bool:
@@ -160,25 +172,47 @@ def _cut_block(block: str, script: _Script) -> str:
             lines.append(line)
             continue
         cut = _outside_kept_spans(line, script)
-        if line.strip() and _EMPTIED.fullmatch(cut):
+        if line.strip() and _emptied(cut):
             continue
         lines.append(cut)
     return "\n".join(lines)
 
 
+def _line_lead(text: str, *, spaced: bool = True) -> bool:
+    """``text`` is a line's indentation and at most one marker (with its space after it when
+    ``spaced``): the line's own words have not begun."""
+    body = text.lstrip(_BLANK)
+    marker = body.rstrip(_BLANK)
+    if not marker:
+        return True
+    if len(marker) > 10 or _MARKER.fullmatch(marker) is None:
+        return False
+    return not spaced or len(marker) < len(body)
+
+
+def _emptied(line: str) -> bool:
+    """A line left with nothing but its marker (and a colon or comma) once the run went."""
+    rest = line.strip(_BLANK)
+    if _line_lead(rest, spaced=False):
+        return True
+    return rest[-1:] in tuple(":,.;") and _line_lead(rest[:-1], spaced=False)
+
+
 def _outside_kept_spans(line: str, script: _Script) -> str:
-    """The line's runs cut between its kept spans; only its first piece starts the line."""
+    """The line's runs cut between its kept spans; only its first piece starts the line, and
+    each piece knows what follows it ("Visit 地址 https://…" keeps its space)."""
     parts: list[str] = []
     last = 0
     for span in _KEPT_SPAN.finditer(line):
-        parts.append(_cut_runs(line[last : span.start()], script, line_start=last == 0))
+        piece = line[last : span.start()]
+        parts.append(_cut_runs(piece, script, line_start=last == 0, after=span.group(0)[:1]))
         parts.append(span.group(0))
         last = span.end()
-    parts.append(_cut_runs(line[last:], script, line_start=last == 0))
+    parts.append(_cut_runs(line[last:], script, line_start=last == 0, after=""))
     return "".join(parts)
 
 
-def _cut_runs(piece: str, script: _Script, *, line_start: bool) -> str:
+def _cut_runs(piece: str, script: _Script, *, line_start: bool, after: str) -> str:
     marks = re.compile(f"[{script.marks}]") if script.marks else None
     head = ""
     last = 0
@@ -189,17 +223,22 @@ def _cut_runs(piece: str, script: _Script, *, line_start: bool) -> str:
             start -= 1
         head += piece[last:start]
         ending = _ENDINGS.get(match.group()[-1], "")
-        head, used = _join(head, piece[match.end() :], line_start=line_start, ending=ending)
+        head, used = _join(
+            head, piece[match.end() :], line_start=line_start, ending=ending, after=after
+        )
         last = match.end() + used
     return head + piece[last:]
 
 
-def _join(head: str, rest: str, *, line_start: bool, ending: str = "") -> tuple[str, int]:
+def _join(
+    head: str, rest: str, *, line_start: bool, ending: str = "", after: str = ""
+) -> tuple[str, int]:
     """``head`` and ``rest`` where a run between them went, and how much of ``rest`` went
-    with it: what wrapped the run alone, a slash it stood on one side of, a doubled space."""
-    if line_start and _LINE_LEAD.fullmatch(head):
+    with it: what wrapped the run alone, a slash it stood on one side of, a doubled space.
+    ``after`` is what follows ``rest`` on the line (a kept span's first mark)."""
+    if line_start and _line_lead(head):
         # At the line's start: its text starts on the word after the run.
-        kept = rest.lstrip(_BLANK + ",;:./")
+        kept = rest.lstrip(_BLANK + _LEADING_PUNCT)
         return head, len(rest) - len(kept)
     left = head.rstrip(_BLANK)
     right = rest.lstrip(_BLANK)
@@ -221,12 +260,19 @@ def _join(head: str, rest: str, *, line_start: bool, ending: str = "") -> tuple[
         right = right[1:].lstrip(_BLANK)
     elif left.endswith("/"):
         left = left[:-1].rstrip(_BLANK)
+    if line_start and _line_lead(left, spaced=False):
+        # "- **地址**: your street" is "- your street": the marker keeps its space.
+        right = right.lstrip(_BLANK + _LEADING_PUNCT)
+        return (left + " " if left.strip(_BLANK) else left), len(rest) - len(right)
+    if left[-1:] in tuple("([{") and right[:1] in tuple(",;:"):
+        right = right[1:].lstrip(_BLANK)
     used = len(rest) - len(right)
-    if line_start and _LINE_LEAD.fullmatch(left):
-        return left, used
-    if ending and left[-1:] not in ("", *_CLOSERS) and (not right or right[0] not in _CLOSERS):
-        return left + ending + (" " if right else ""), used
-    tight = not right or right[0] in _CLOSERS or _opens(left) or _closes(left, right)
+    nxt = right[:1] or after
+    if ending and left[-1:] not in ("", *_CLOSERS) and nxt not in ("", *_CLOSERS):
+        return left + ending + " ", used
+    if ending and left[-1:] not in ("", *_CLOSERS) and not nxt:
+        return left + ending, used
+    tight = not nxt or nxt in _CLOSERS or _opens(left) or _closes(left, right)
     return left + ("" if tight else " "), used
 
 

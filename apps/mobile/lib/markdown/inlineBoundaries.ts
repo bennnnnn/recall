@@ -1,5 +1,8 @@
 /**
- * Put a visible word space outside closed inline Markdown tokens.
+ * Put a visible word space outside closed inline Markdown tokens, and tidy a padded bold:
+ * a closed bold padded inside its markers (`** nighttime zoomies**`, drawn with its stars)
+ * loses those spaces, and a quote caught inside its opener moves out (`**" x**"` is
+ * `"**x**"`); a power written out (`2 ** 3 ** 2`) stays.
  * The API's twin is apps/api/app/modules/chat/inline_boundaries.py;
  * docs/fixtures/presentation_cases.json holds both to the same output.
  * Fenced code, indented code, blockquotes, URLs, and math bodies stay intact.
@@ -169,19 +172,32 @@ function wordInside(body: string): boolean {
  * a power written out ("2 ** 3 ** 2", "x ** y ** z"), left as written. */
 export function paddedBold(inner: string): boolean {
   const body = inner.replace(/^[ \t]+|[ \t]+$/g, "");
-  if (!body || body === inner) return false;
+  return body !== "" && body !== inner && !aPower(inner);
+}
+
+/** Spaced inside both markers around no word: the inside of a power written out. */
+function aPower(inner: string): boolean {
+  const body = inner.replace(/^[ \t]+|[ \t]+$/g, "");
   const both = /^[ \t]/.test(inner) && /[ \t]$/.test(inner);
-  return !both || wordInside(body);
+  return both && !(wordInside(body) && !operandEdge(body));
+}
+
+/** A body spaced inside both markers that starts or ends on a lone letter or digit is two
+ * powers' insides ("x ** y and z ** w" pairs "** y and z **"), never one bold. */
+function operandEdge(body: string): boolean {
+  const words = body.split(/\s+/);
+  return words[0].length === 1 || words[words.length - 1].length === 1;
 }
 
 /**
  * The closed bold at `index` with the spaces inside its markers gone, and where it ends:
  * CommonMark draws no bold that opens or closes on a space, so "** nighttime zoomies**"
- * showed its stars (2026-12-13). A power written out ("2 ** 3 ** 2", "x ** y ** z") is left
- * as written (`paddedBold`). The server's
+ * showed its stars (2026-12-13). A power written out ("2 ** 3 ** 2", "x ** y ** z") is no
+ * bold at all: null, and its stars are read as characters, so a bold after it on the line
+ * ("x ** y is a power; **Note:**") still pairs as written. The server's
  * twin is `_tidy_bold` in apps/api/app/modules/chat/inline_boundaries.py.
  */
-function tidyBold(text: string, index: number, end: number): [string, number] {
+function tidyBold(text: string, index: number, end: number): [string, number] | null {
   const marker = text.startsWith("***", index) ? "***" : "**";
   let inner = text.slice(index + marker.length, end - marker.length);
   const lead = inner.replace(/^[ \t]+/, "");
@@ -196,6 +212,7 @@ function tidyBold(text: string, index: number, end: number): [string, number] {
     inner = lead.slice(1);
     stop = end + 1;
   }
+  if (!quoted && aPower(inner)) return null;
   const body = inner.replace(/^[ \t]+|[ \t]+$/g, "");
   if (!(quoted ? wordInside(body) : paddedBold(inner))) return [text.slice(index, stop), stop];
   if (quoted) return [`${lead[0]}${marker}${body}${marker}${closer}`, stop];
@@ -274,8 +291,10 @@ function repairLine(line: string): string {
     for (const reader of readers) {
       const found = reader(line, index);
       if (found == null) continue;
-      const [span, end] =
+      const tidied: [string, number] | null =
         reader === readBold ? tidyBold(line, index, found) : [line.slice(index, found), found];
+      if (tidied == null) continue;
+      const [span, end] = tidied;
       emit(out, span, line.slice(end, end + 2), mnemonic);
       index = end;
       matched = true;

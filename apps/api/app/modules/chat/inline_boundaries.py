@@ -1,9 +1,12 @@
-"""Put a visible word space outside closed inline Markdown tokens.
+"""Put a visible word space outside closed inline Markdown tokens, and tidy a padded bold.
 
 Models sometimes emit ``at**40 km/h**``. CommonMark then draws ``at40``.
-This repairs that boundary in assistant prose. It does not rewrite code
-fences, indented code, blockquotes, URLs, math bodies, or punctuation. The
-phone's twin is apps/mobile/lib/markdown/inlineBoundaries.ts.
+This repairs that boundary in assistant prose. A closed bold padded inside its markers
+(``** nighttime zoomies**``, which CommonMark draws with its stars) loses those spaces, and a
+quote caught inside its opener moves out (``**" x**"`` is ``"**x**"``); a power written out
+(``2 ** 3 ** 2``) stays. It does not otherwise rewrite code fences, indented code,
+blockquotes, URLs, math bodies, or punctuation. The phone's twin is
+apps/mobile/lib/markdown/inlineBoundaries.ts.
 """
 
 from __future__ import annotations
@@ -30,7 +33,8 @@ _CLOSE_PUNCT = set('.,;:!?)]}"' + "\u201d\u2019\u00bb\u2026\u2014\u2013/%")
 
 
 def repair_inline_token_boundaries(text: str) -> str:
-    """Insert missing prose spaces around closed bold, code, links, and math."""
+    """Insert missing prose spaces around closed bold, code, links, and math, and tidy a bold
+    padded inside its markers (``_tidy_bold``)."""
     return map_prose_outside_fences(text, _repair_prose)
 
 
@@ -197,11 +201,12 @@ _QUOTE_CLOSERS = {'"': '"', "\u201c": "\u201d", "\u2018": "\u2019"}
 _OPERAND_ENDS = set("0123456789=+-*/^<>%")
 
 
-def _tidy_bold(text: str, index: int, end: int) -> tuple[str, int]:
+def _tidy_bold(text: str, index: int, end: int) -> tuple[str, int] | None:
     """The closed bold at ``index`` with the spaces inside its markers gone, and where it
     ends: CommonMark draws no bold that opens or closes on a space, so "** nighttime
     zoomies**" showed its stars (2026-12-13). A power written out ("2 ** 3 ** 2", "x ** y
-    ** z") is left as written (``_padded_bold``)."""
+    ** z") is no bold at all: None, and its stars are read as characters, so a bold after it
+    on the line ("x ** y is a power; **Note:**") still pairs as written."""
     marker = "***" if text.startswith("***", index) else "**"
     inner = text[index + len(marker) : end - len(marker)]
     lead = inner.lstrip(" \t")
@@ -214,6 +219,8 @@ def _tidy_bold(text: str, index: int, end: int) -> tuple[str, int]:
     )
     if quoted:
         inner, end = lead[1:], end + 1
+    if not quoted and _a_power(inner):
+        return None
     body = inner.strip(" \t")
     if not (_word_inside(body) if quoted else _padded_bold(inner)):
         return text[index:end], end
@@ -226,10 +233,21 @@ def _padded_bold(inner: str) -> bool:
     """One side padded ("**Why this works: **"), or both around words; spaced on both sides
     around no word, it is a power written out, left as written."""
     body = inner.strip(" \t")
-    if not body or body == inner:
-        return False
+    return bool(body) and body != inner and not _a_power(inner)
+
+
+def _a_power(inner: str) -> bool:
+    """Spaced inside both markers around no word: the inside of a power written out."""
+    body = inner.strip(" \t")
     both = inner[:1] in (" ", "\t") and inner[-1:] in (" ", "\t")
-    return not both or _word_inside(body)
+    return both and not (_word_inside(body) and not _operand_edge(body))
+
+
+def _operand_edge(body: str) -> bool:
+    """A body spaced inside both markers that starts or ends on a lone letter or digit is two
+    powers' insides ("x ** y and z ** w" pairs "** y and z **"), never one bold."""
+    words = body.split()
+    return len(words[0]) == 1 or len(words[-1]) == 1
 
 
 def _word_inside(body: str) -> bool:
@@ -342,7 +360,10 @@ def _repair_line(line: str) -> str:
                 continue
             span = line[index:span_end]
             if reader is _read_bold:
-                span, span_end = _tidy_bold(line, index, span_end)
+                tidied = _tidy_bold(line, index, span_end)
+                if tidied is None:
+                    continue
+                span, span_end = tidied
             _emit(out, span, line[span_end : span_end + 1], mnemonic)
             index = span_end
             break

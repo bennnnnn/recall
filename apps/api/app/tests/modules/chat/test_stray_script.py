@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from app.modules.chat.stray_script import cut_script, cut_stray_scripts
-from app.modules.turn_reading.script_names import names_script_language
+from app.modules.turn_reading.script_names import StrayScriptName, names_script_language
 
 _TAIL = " Keep the receipt, and tell your bank the same week you move house."
 
@@ -193,3 +193,76 @@ def test_burmese_names_its_language() -> None:
     assert names_script_language("ሰላም በበርማ ቋንቋ እንዴት ይባላል?", "myanmar")
     assert names_script_language("translate this to Burmese", "myanmar")
     assert not names_script_language("translate this to Burmese", "han")
+
+
+# Review of #3064, round 1.
+
+
+def test_the_share_is_read_from_the_prose_never_a_code_block() -> None:
+    code = "\n".join(f"def step_{n}(value):\n    return value + {n}" for n in range(15))
+    reply = f"这是一个函数列表。每个函数都加一个数。\n\n```python\n{code}\n```\n\n你可以按顺序调用它们。"
+    assert cut_script(reply, "han") == reply
+
+
+@pytest.mark.parametrize(
+    "reply, cut",
+    [
+        ("- **地址**: your street and number", "- your street and number"),
+        ("## **地址**: Addresses", "## Addresses"),
+        ("**地址**: your street and number", "your street and number"),
+    ],
+)
+def test_a_wrapped_run_opening_a_line_keeps_its_marker(reply: str, cut: str) -> None:
+    assert cut_script(reply + _TAIL, "han") == cut + _TAIL
+
+
+@pytest.mark.parametrize(
+    "reply, cut",
+    [
+        ("Visit 地址 https://example.com today.", "Visit https://example.com today."),
+        ("Run 地址 `npm i` now.", "Run `npm i` now."),
+        ("See [地址](http://x.com) for more.", "See [地址](http://x.com) for more."),
+        ("Text _地址_ more words.", "Text more words."),
+        ("Write a (地址, zip) pair.", "Write a (zip) pair."),
+        ("ሰላም ዛሬ ጥሩ ቀን ነው ဘယ်လို። ደህና", "ሰላም ዛሬ ጥሩ ቀን ነው። ደህና"),
+        ("यह शब्द नया है 地址। अगला", "यह शब्द नया है। अगला"),
+    ],
+)
+def test_what_follows_a_cut_reads_on(reply: str, cut: str) -> None:
+    name: StrayScriptName = "myanmar" if "ሰላም" in reply else "han"
+    assert cut_script(reply + _TAIL, name) == cut + _TAIL
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Çincede merhaba nasıl denir?", "Bunu Çinceye çevir", "Çinliler ne yer?", "ÇİNCE ÖĞRENİYORUM"],
+)
+def test_a_turkish_line_naming_chinese_in_any_form_keeps_it(line: str) -> None:
+    assert names_script_language(line, "han")
+    assert cut_stray_scripts(_state(_LEAK, line)) == _LEAK
+
+
+def test_a_language_an_earlier_line_named_keeps_it() -> None:
+    history = (
+        ("user", "How do you say thank you in Mandarin?"),
+        ("assistant", "It's xièxie."),
+    )
+    assert (
+        cut_stray_scripts(_state(_LEAK, "can you show me how it's written?", history=history))
+        == _LEAK
+    )
+
+
+def test_an_earlier_photo_put_back_keeps_it() -> None:
+    prompt: list[dict[str, Any]] = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "what's on this sign?"},
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+            ],
+        },
+        {"role": "assistant", "content": "A shop sign."},
+        {"role": "user", "content": "and the small line under it?"},
+    ]
+    assert cut_stray_scripts(_state(_LEAK, "and the small line under it?", prompt=prompt)) == _LEAK

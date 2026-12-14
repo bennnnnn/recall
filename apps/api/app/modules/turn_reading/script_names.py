@@ -24,8 +24,9 @@ _HAN_STEMS = (
     # en, es, fr, pt
     r"chin(?:a|e|o|ê)", r"mandar(?:in|ín|im)", r"canton(?:ese|és|ais|ês)",
     r"jap(?:an|ón|on|ão)", r"kanji", r"hanzi", r"hanja", r"pinyin",
-    # tr: "Çin", "Çince", "Çin'de", never "çini" (tile) or "çinko" (zinc).
-    r"çin(?:ce|li)?(?!\w)", r"kanton",
+    # tr: "Çince", "Çincede", "Çinliler", "Çin", "Çin'de"; never "çini" (tile) or "çinko"
+    # (zinc): only the bare "çin" must end there.
+    r"çince", r"çinli", r"çin(?!\w)", r"kanton",
     # ru
     r"кита[йяюе]", r"мандарин", r"кантон", r"япон", r"иероглиф", r"кандзи", r"пиньин",
     # hi
@@ -53,4 +54,6 @@ _NAMES: dict[StrayScriptName, re.Pattern[str]] = {
 
 def names_script_language(line: str, script: StrayScriptName) -> bool:
     """The line names a language, country or writing that ``script`` writes."""
-    return bool(line) and _NAMES[script].search(unify_devanagari(line).casefold()) is not None
+    # "ÇİNCE" casefolds its İ to i and a dot above it: the dot goes, so it reads "çince".
+    folded = unify_devanagari(line).casefold().replace("i\u0307", "i")
+    return bool(line) and _NAMES[script].search(folded) is not None

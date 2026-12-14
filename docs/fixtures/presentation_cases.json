@@ -1630,6 +1630,18 @@
       "expected": "So x ** y ** z groups from the right."
     },
     {
+      "id": "powers-two-on-a-line",
+      "area": "boundaries",
+      "input": "Here x ** y and z ** w are both powers.",
+      "expected": "Here x ** y and z ** w are both powers."
+    },
+    {
+      "id": "power-then-bold-label",
+      "area": "boundaries",
+      "input": "In Python x ** y is a power; **Note:** it binds right.",
+      "expected": "In Python x ** y is a power; **Note:** it binds right."
+    },
+    {
       "id": "power-code-kept",
       "area": "boundaries",
       "input": "Run `2 ** 3 ** 2` and you get 512.",
