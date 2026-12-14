@@ -225,6 +225,9 @@ _DIGITS = "1" * _N
 # Twice as long, for the patterns that grew more slowly (still over a second before).
 _TWICE = 2 * _N
 _LONG_RUN = " " * _TWICE
+# Three times, for the slowest-growing (each still over two seconds before).
+_THRICE = 3 * _N
+_LONGEST_RUN = " " * _THRICE
 # (what it is, "module:attribute", how it is called, the text).
 _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
     ("claim after a value", "chat.verification_claims:_VALUE_CLAIM", "sub", "x" + _RUN + "!"),
@@ -306,13 +309,18 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
     ("a reaction's list", "chemistry.extractors.reaction_ask:_LIST_SPLIT", "split", _RUN),
     ("a reaction's words", "chemistry.extractors.reaction_ask:_LIST_WORDS", "sub", _RUN),
     ("a semicolon's blanks", "chat.quiz_values:_SEMICOLONS", "split", "✅" + "\t" * _TWICE),
-    ("a bracketed note", "chat.worked.worked_lines:_BRACKETED_WORDS", "search", "✅" + "\t" * _N),
+    (
+        "a bracketed note",
+        "chat.worked.worked_lines:_BRACKETED_WORDS",
+        "search",
+        "✅" + "\t" * _TWICE,
+    ),
     ("a times sign's blanks", "chat.worked.working_units:_TIMES_SIGN", "sub", "✅" + _LONG_RUN),
-    ("a decimal", "chat.quiz_values:_DECIMAL", "search", "1" * _TWICE),
-    ("a read's clauses", "todos.read_asks:_CLAUSE", "split", _LONG_RUN),
-    ("an or on a card", "chat.worked.card_decimals:_OR", "split", _LONG_RUN),
-    ("a card's note", "chat.worked.formal_cards:_NOTE", "sub", _LONG_RUN),
-    ("blanks around an equals", "chat.worked.worked_lead:_AROUND_EQUALS", "sub", _LONG_RUN),
+    ("a decimal", "chat.quiz_values:_DECIMAL", "search", "1" * _THRICE),
+    ("a read's clauses", "todos.read_asks:_CLAUSE", "split", _LONGEST_RUN),
+    ("an or on a card", "chat.worked.card_decimals:_OR", "split", _LONGEST_RUN),
+    ("a card's note", "chat.worked.formal_cards:_NOTE", "sub", _LONGEST_RUN),
+    ("blanks around an equals", "chat.worked.worked_lead:_AROUND_EQUALS", "sub", _LONGEST_RUN),
     (
         "blanks after a check mark",
         "~chat.verification_claims:strip_verification_claims",
