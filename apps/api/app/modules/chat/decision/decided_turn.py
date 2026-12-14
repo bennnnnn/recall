@@ -439,8 +439,10 @@ def _follow_the_lane(
     )
     if lane is None:
         return
-    lane = everyday_for_language(lane, ctx.user_message_content or "", pool, ctx.cooling_models)
-    note_route(f"read.{'parts.' if by_parts else ''}{subject}.{effort}")
+    spoken = everyday_for_language(lane, ctx.user_message_content or "", pool, ctx.cooling_models)
+    moved = ".language" if spoken != lane else ""
+    lane = spoken
+    note_route(f"read.{'parts.' if by_parts else ''}{subject}.{effort}{moved}")
     # A lane's own backup first (Haiku), then the rules' model, then the pool's order.
     own = lane_backups(subject, lane, pool, ctx.cooling_models)
     backups = [a for a in dict.fromkeys([*own, ctx.model, *ctx.fallback_models]) if a != lane]

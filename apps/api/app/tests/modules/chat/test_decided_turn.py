@@ -217,9 +217,12 @@ def test_a_paid_plan_never_gets_frees_maths_lane() -> None:
 async def test_an_amharic_everyday_turn_the_read_decided_goes_to_haiku() -> None:
     """The read's everyday lane moves for Amharic too (the owner's pick, 2026-12-14): HY4
     Flash wrote it with Burmese and Chinese letters in it."""
+    trace = begin_turn_trace("new")
     ctx = _turn("ሰላም፣ ዛሬ ምን ልበላ? ቀላል ምግብ ንገረኝ።", _read("everyday", False), model="smart-chat")
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.model == ROUTING.everyday_by_language["am"]
+    # The trace says why (review of #3044).
+    assert (trace.route or "").endswith(".language")
 
 
 @pytest.mark.asyncio
