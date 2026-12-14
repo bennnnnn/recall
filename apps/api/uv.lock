@@ -1713,11 +1713,11 @@ wheels = [
 
 [[package]]
 name = "pypdf"
-version = "7.2.0"
+version = "7.3.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/89/7b/5dff016bef001c3556c5fdd7645ec80251b78bb496b049d2ab9ec497b087/pypdf-7.2.0.tar.gz", hash = "sha256:b2c637b6f0be3def1f762fd8be20118736bafdffc75badab80db003d7a9ed110", size = 7253070, upload-time = "2026-11-26T15:38:53.825Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/d0/f3a47dbd3f5b0cb678f4b58f0ee38e44eb168b0a9f0e1b462fa946be5a43/pypdf-7.3.1.tar.gz", hash = "sha256:b4ff1c72c540a8491e7bab197e34eb4f21db5d92e4c962a66b1cf4abf336e234", size = 7289174, upload-time = "2026-12-08T10:34:01.965Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9d/b5/36b52010264f40f35fcd469f62586c0d88753c16682f2e156c42347f884b/pypdf-7.2.0-py3-none-any.whl", hash = "sha256:5edb9b033dd55cecead9303370e6854c1a3b979669bde1c46024cde0228405b1", size = 428449, upload-time = "2026-11-26T15:38:52.262Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/27/855f823c6d03844599493065fe6128070150f623bd009eb1cb6c5aa9f7b3/pypdf-7.3.1-py3-none-any.whl", hash = "sha256:2068a8b29c28e498eb1c1fe531c53ef8f9be323252cb42fb9b3d1d3190ea91c3", size = 437077, upload-time = "2026-12-08T10:34:00.251Z" },
 ]
 
 [[package]]
@@ -1910,6 +1910,7 @@ dependencies = [
     { name = "pillow" },
 ]
 wheels = [
+    { url = "https://files.pythonhosted.org/packages/85/3c/b5869db6245defba434ab0432882cf05ad43ddb0cba0ed4dab3ef8d6d01c/rdkit-2026.9.3-1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:5a89db6069a78bfeaa7438264d5fb5fc0456ddb4eb3ba6dfe9e68adb449f8efd", size = 25699213, upload-time = "2026-12-11T08:24:16.956Z" },
     { url = "https://files.pythonhosted.org/packages/93/1a/a23579077f81775c984ffc0d3a3551f4129e23f9bfd92847e5c7d956489a/rdkit-2026.9.3-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:0b1b1a63edb43cf6cbfeeebad189add040597462aa71ba39ac4f48dfd5a079bd", size = 24715826, upload-time = "2026-11-30T07:11:25.263Z" },
     { url = "https://files.pythonhosted.org/packages/da/44/71c4a2ffb203574a1b14b11de0b3d053f92dcd688a9d43db68d3fbb4b4d6/rdkit-2026.9.3-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:0fa1fa53ed1f9e7e52a4cdac315efee370baa7c924b6421aebcfbe92f57f5656", size = 28205153, upload-time = "2026-11-30T07:11:28.704Z" },
     { url = "https://files.pythonhosted.org/packages/99/53/d11f35cfc493b1859a840187d1240c8832108a6b84d6622f2c4896970234/rdkit-2026.9.3-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:da6635735c00cb015f373cbdeedc6e7075163d0555823db37948f1d347267c53", size = 29677108, upload-time = "2026-11-30T07:11:32.27Z" },
@@ -1995,7 +1996,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.13.4,<3" },
     { name = "pydantic-settings", specifier = ">=2.6.0,<2.17" },
     { name = "pyjwt", specifier = ">=2.14.0,<2.16" },
-    { name = "pypdf", specifier = ">=5.1.0,<7.3" },
+    { name = "pypdf", specifier = ">=5.1.0,<7.4" },
     { name = "pypdfium2", specifier = ">=4.30.0,<6" },
     { name = "python-docx", specifier = ">=1.1.0,<1.3" },
     { name = "python-multipart", specifier = ">=0.0.20,<0.0.35" },
