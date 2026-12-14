@@ -175,13 +175,14 @@ async def test_the_read_is_given_the_clock_note(line: str, noted: bool) -> None:
 
 
 def test_a_long_crafted_message_is_read_in_linear_time() -> None:
-    """CodeQL py/polynomial-redos: the before-patterns read only the words just before a
-    city, so a long message of capitalised words and cities reads fast."""
+    """CodeQL py/polynomial-redos: what stands before a city is read from its last words,
+    with no regex searched over the message, so a long crafted message reads fast."""
     import time
 
     from app.services.time.place_clocks import named_zones
 
-    message = "what time is it in " + "Aaaa " * 4000 + "London and Tokyo " * 200
+    # The regexes this replaced took about 5.3 s on it; the word reads take about 0.2 s.
+    message = "what time is it in " + "Aaaa " * 12000 + "London and Tokyo " * 600
     started = time.perf_counter()
     named_zones(message)
     assert time.perf_counter() - started < 2.0
