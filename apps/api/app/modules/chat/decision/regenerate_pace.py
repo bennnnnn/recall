@@ -17,14 +17,18 @@ is the one that reads it). The read then picks, by the subject and effort the re
 routes by (``decided_turn._routed_by``):
 
 - hard (effort "high") or a maths, physics or chemistry subject: the escalation stands;
+- a line the subject readers claimed as maths, physics or chemistry (a solve, verified or
+  not, or a worked layout), whatever the read calls it: the escalation stands too, so numbers
+  a server path worked keep their lane and level as on any turn (``decided_turn``), and the
+  same line paces alike with the read in time or late (review of #3063: "What's 15% of $240?"
+  read as everyday ran quick, and escalated with the read late);
 - anything else: the quick model, thinking off, the escalation's model its first backup.
 
-With no read in time the subject readers decide: a line they claimed as maths, physics or
-chemistry (a solve, verified or not, or a worked layout) keeps the escalation, and any other
-line is quick. The read is in within its wait on nearly every turn; the word rules for "hard"
-are a rough fallback (``model_routing.thinking``) that would send the slow path back on long
-everyday questions, while the readers' own claims on a maths, physics or chemistry line are
-what MODEL-02 was decided on.
+With no read in time only the readers' claims decide: any other line is quick. The read is in
+within its wait on nearly every turn; the word rules for "hard" are a rough fallback
+(``model_routing.thinking``) that would send the slow path back on long everyday questions,
+while the readers' own claims on a maths, physics or chemistry line are what MODEL-02 was
+decided on.
 """
 
 from __future__ import annotations
@@ -59,13 +63,12 @@ def pace_the_regenerate(ctx: StreamContext, subject: str | None, effort: str | N
 
 
 def _thinks(ctx: StreamContext, subject: str | None, effort: str | None) -> bool:
-    """The question earns the escalation: hard or a school science by the read, or, with no
-    read, a maths, physics or chemistry line by the subject readers."""
-    if effort is not None:
-        return effort == "high" or subject in READ_SUBJECTS
-    return (
+    """The question earns the escalation: a maths, physics or chemistry line by the subject
+    readers, read or not, or hard or a school science by the read."""
+    claimed = (
         ctx.verified_subject is not None
         or ctx.unverified_subject is not None
         or ctx.solver_unverified
         or ctx.worked is not None
     )
+    return claimed or effort == "high" or subject in READ_SUBJECTS

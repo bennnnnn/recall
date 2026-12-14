@@ -22,8 +22,11 @@ from app.models.routing_lanes import ROUTING
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.model_routing import choice as model_choice
+from app.modules.chat.model_routing.thinking import thinks_on_escalate
 from app.modules.chat.turn_prep.context import RegenerateBackup, StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
+from app.modules.chat.worked.worked_render import WorkedLayout
+from app.services.solving import VerifiedSolveBlock
 from app.tests.fakes import isolated_settings, make_user
 
 _SETTINGS = isolated_settings()
@@ -43,8 +46,8 @@ def _user(plan: str, enabled_models: list[str] | None = None) -> Any:
 @pytest.mark.parametrize("plan", ["free", "pro"])
 def test_an_auto_regenerate_may_run_quick_on_claude_haiku(plan: str) -> None:
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    assert model_choice.resolve_regenerate_quick(_user(plan), None, settings) == _QUICK
-    assert model_choice.resolve_regenerate_quick(_user(plan), "auto", settings) == _QUICK
+    assert model_choice.resolve_regenerate_quick(_user(plan), None, _EVERYDAY, settings) == _QUICK
+    assert model_choice.resolve_regenerate_quick(_user(plan), "auto", _EVERYDAY, settings) == _QUICK
     # The quick model sends no reasoning when its thinking is off.
     assert model_catalog.get(_QUICK).thinking_off == "none"
 
@@ -53,23 +56,39 @@ def test_an_auto_regenerate_may_run_quick_on_claude_haiku(plan: str) -> None:
 def test_claude_haiku_switched_off_keeps_the_escalation(plan: str) -> None:
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     pool = ["auto", _EVERYDAY, ROUTING.math if plan == "pro" else ROUTING.math_free]
-    assert model_choice.resolve_regenerate_quick(_user(plan, pool), None, settings) is None
+    assert (
+        model_choice.resolve_regenerate_quick(_user(plan, pool), None, _EVERYDAY, settings) is None
+    )
 
 
 @pytest.mark.parametrize("plan", ["free", "pro"])
 def test_claude_haiku_failing_keeps_the_escalation(plan: str) -> None:
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
     cooling = frozenset({_QUICK})
-    quick = model_choice.resolve_regenerate_quick(_user(plan), None, settings, unhealthy=cooling)
+    quick = model_choice.resolve_regenerate_quick(
+        _user(plan), None, _EVERYDAY, settings, unhealthy=cooling
+    )
     assert quick is None
+
+
+@pytest.mark.parametrize("plan", ["free", "pro"])
+def test_a_reply_the_quick_model_wrote_is_never_redone_by_the_same_call(plan: str) -> None:
+    """The everyday model failed and its backup, Claude Haiku 5.5 with thinking off, wrote the
+    reply: quick, "Try again" would repeat that very call (review of #3063). It escalates, and
+    the escalation thinks on that model."""
+    settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
+    user = _user(plan)
+    assert model_choice.resolve_regenerate_quick(user, None, _QUICK, settings) is None
+    escalated = model_choice.resolve_regenerate_model(user, None, "hi", _QUICK, settings)
+    assert escalated == _QUICK and thinks_on_escalate(escalated)
 
 
 def test_a_model_the_user_picked_or_auto_off_keeps_its_regenerate() -> None:
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    picked = model_choice.resolve_regenerate_quick(_user("pro"), ROUTING.math, settings)
+    picked = model_choice.resolve_regenerate_quick(_user("pro"), ROUTING.math, _EVERYDAY, settings)
     assert picked is None
     manual = _user("pro", [_EVERYDAY, _QUICK])  # Auto switched off
-    assert model_choice.resolve_regenerate_quick(manual, None, settings) is None
+    assert model_choice.resolve_regenerate_quick(manual, None, _EVERYDAY, settings) is None
 
 
 # --- the read picks the pace (``decide_from_the_read``) ------------------------------------
@@ -174,15 +193,30 @@ async def test_with_no_read_a_line_the_readers_leave_runs_quick() -> None:
     assert (ctx.model, ctx.thinking) == (_QUICK, "off")
 
 
+_VERIFIED = VerifiedSolveBlock(text="15% of 240 = 36", subject="math")
+
+
 @pytest.mark.parametrize(
     "claim",
-    [{"unverified_subject": "physics"}, {"solver_unverified": True}],
+    [
+        {"verified_subject": _VERIFIED},
+        {"worked": WorkedLayout()},
+        {"unverified_subject": "physics"},
+        {"solver_unverified": True},
+    ],
+    ids=["verified", "worked", "unverified", "solver_unverified"],
+)
+@pytest.mark.parametrize(
+    "read", [None, ("everyday", "none"), ("money", "low")], ids=["no read", "everyday", "money"]
 )
 @pytest.mark.asyncio
-async def test_with_no_read_a_line_the_readers_claim_keeps_its_escalation(
-    claim: dict[str, Any],
+async def test_a_line_the_readers_claim_keeps_its_escalation_read_or_not(
+    claim: dict[str, Any], read: tuple[str, str] | None
 ) -> None:
-    ctx = _regenerate("pro", _done(None))
+    """ "What's 15% of $240?": the readers worked it, the read may call it everyday or money.
+    With the read in time it ran quick and with the read late it escalated (review of #3063):
+    a line a server path worked keeps its lane and level either way."""
+    ctx = _regenerate("pro", _done(None if read is None else _read(*read)))
     for name, value in claim.items():
         setattr(ctx, name, value)
     await decide_from_the_read(ctx, _SETTINGS)

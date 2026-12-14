@@ -359,7 +359,7 @@ async def load_regenerate_turn(
         user, model_alias, last_user.content, last.model, settings, unhealthy=health.cooling
     )
     quick = deps.model_choice.resolve_regenerate_quick(
-        user, model_alias, settings, unhealthy=health.cooling
+        user, model_alias, last.model, settings, unhealthy=health.cooling
     )
     backup: RegenerateBackup | None = None
     omit_message_ids: set[UUID] | None = None

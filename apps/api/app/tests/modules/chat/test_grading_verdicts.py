@@ -182,10 +182,14 @@ def test_a_wrong_verdict_takes_no_emoji(checked: bool) -> None:
         ["Exercise 1: the answer given, A (trabajo), is wrong."], checked=checked
     )
     assert MISS_TAKES_NO_EMOJI in note
-    # No emoji anywhere near the wrong verdict's own words.
+    # Every emoji in an example is tied to the right answer in words: the old example,
+    # ("Correct! 🎉", or "Not quite" and the one fix), offered it for either verdict.
     emoji = re.compile("[\U0001f300-\U0001faff\u2600-\u27bf]")
-    for found in re.finditer(r'"Not quite"[^.;]*', note):
-        assert not emoji.search(found.group(0)), found.group(0)
+    for found in emoji.finditer(note):
+        example = note[: found.start()].rsplit('"', 2)[-1] + note[found.start() :]
+        assert example.startswith("Correct! ") and note[found.end() :].startswith(
+            '" for a right answer'
+        ), note[max(0, found.start() - 40) : found.end() + 40]
 
 
 def test_jordan_135_an_explain_follow_up_checks_their_working_first() -> None:

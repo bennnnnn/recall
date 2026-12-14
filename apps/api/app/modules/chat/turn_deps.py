@@ -208,6 +208,7 @@ class ModelChoice(Protocol):
         self,
         user: User,
         model_alias: str | None,
+        prior_assistant_model: str | None,
         settings: Settings,
         *,
         unhealthy: frozenset[str] = ...,

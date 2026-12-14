@@ -206,6 +206,7 @@ def resolve_regenerate_model(
 def resolve_regenerate_quick(
     user: User,
     model_alias: str | None,
+    prior_assistant_model: str | None,
     settings: Settings,
     *,
     unhealthy: frozenset[str] = frozenset(),
@@ -215,12 +216,18 @@ def resolve_regenerate_quick(
     over a model the user picked, and only while that model is switched on in the user's pool
     and its breaker is not cooling. With None the regenerate escalates as before
     (``resolve_regenerate_model``); the turn's read picks between the two
-    (``decision.regenerate_pace``)."""
+    (``decision.regenerate_pace``).
+
+    None too when that model wrote the reply being redone (the everyday lane's backup when
+    its model failed): quick, the regenerate would be the very call the reply came from, the
+    repeat MODEL-02 ended, so it thinks instead (review of #3063)."""
     if not is_auto_enabled(user, settings):
         return None
     if is_explicit_pick(pick_for_plan(user, model_alias, settings)):
         return None
     quick = ROUTING.regenerate_everyday
+    if quick == prior_assistant_model:
+        return None
     if quick not in model_pool(user, settings) or quick in unhealthy:
         return None
     return quick
