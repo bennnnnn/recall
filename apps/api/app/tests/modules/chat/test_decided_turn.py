@@ -221,8 +221,22 @@ async def test_an_amharic_everyday_turn_the_read_decided_goes_to_haiku() -> None
     ctx = _turn("ሰላም፣ ዛሬ ምን ልበላ? ቀላል ምግብ ንገረኝ።", _read("everyday", False), model="smart-chat")
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.model == ROUTING.everyday_by_language["am"]
-    # The trace says why (review of #3044).
+    # The trace says why (review of #3044), and the first reply never thinks (review 2).
     assert (trace.route or "").endswith(".language")
+    assert ctx.thinking == "off"
+
+
+@pytest.mark.asyncio
+async def test_an_amharic_photo_turn_keeps_the_photo_lane() -> None:
+    """An Amharic caption under a photo stays on the photo lane (review 2 of #3044)."""
+    picture = [
+        {"type": "text", "text": "ይህ ምንድን ነው?"},
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
+    ]
+    ctx = _turn("ይህ ምንድን ነው?", _read("everyday", False), model="vision-chat")
+    ctx.prompt_messages = [{"role": "user", "content": picture}]
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.model == "vision-chat"
 
 
 @pytest.mark.asyncio

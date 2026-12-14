@@ -523,28 +523,32 @@ _SETTINGS = Settings(mock_llm_enabled=True, openrouter_api_key="")
 _AMHARIC = "ሰላም፣ ዛሬ ምን ልበላ? ቀላል ምግብ ንገረኝ።"
 
 
-@pytest.mark.parametrize("plan", ["free", "pro"])
-def test_an_amharic_everyday_message_goes_to_haiku(plan: str) -> None:
+def test_an_amharic_everyday_lane_moves_to_haiku() -> None:
     """HY4 Flash wrote Amharic with Burmese and Chinese letters in it (judged 4.9 of 10):
     Amharic everyday turns go to Claude Haiku 5.5 (the owner's pick, 2026-12-14)."""
     haiku = ROUTING.everyday_by_language["am"]
+    fast = model_catalog.auto_fast_alias()
     assert model_catalog.get(haiku).label == "Claude Haiku 5.5"
-    assert model_choice.resolve_user_model(_plan(plan), _AMHARIC, _SETTINGS) == haiku
+    assert model_choice.everyday_for_language(fast, _AMHARIC, [fast, haiku]) == haiku
     # Any other language stays on the everyday model.
-    assert model_choice.resolve_user_model(_plan(plan), _EVERYDAY, _SETTINGS) == (
-        model_catalog.auto_fast_alias()
-    )
+    assert model_choice.everyday_for_language(fast, _EVERYDAY, [fast, haiku]) == fast
 
 
-def test_amharic_stays_put_when_haiku_is_off_failing_or_not_auto() -> None:
+def test_the_word_rules_never_move_a_turn_for_its_language() -> None:
+    """Only the read's lane moves (review 2 of #3044): the rules' pick also feeds the photo
+    lane, which an Amharic caption must keep."""
+    fast = model_catalog.auto_fast_alias()
+    for plan in ("free", "pro"):
+        assert model_choice.resolve_user_model(_plan(plan), _AMHARIC, _SETTINGS) == fast
+
+
+def test_amharic_stays_put_when_haiku_is_off_or_failing() -> None:
     haiku = ROUTING.everyday_by_language["am"]
     fast = model_catalog.auto_fast_alias()
-    off = _plan("pro", ["auto", fast, "smart-chat"])
-    assert model_choice.resolve_user_model(off, _AMHARIC, _SETTINGS) == fast
-    failing = model_choice.resolve_user_model(
-        _plan("free"), _AMHARIC, _SETTINGS, unhealthy=frozenset({haiku})
-    )
-    assert failing != haiku
+    off = model_choice.everyday_for_language(fast, _AMHARIC, [fast, "smart-chat"])
+    assert off == fast
+    failing = model_choice.everyday_for_language(fast, _AMHARIC, [fast, haiku], frozenset({haiku}))
+    assert failing == fast
     # A hard or maths lane is never moved, Free's thinking-free maths lane included.
     for lane in ("smart-chat", ROUTING.math_free):
         assert model_choice.everyday_for_language(lane, _AMHARIC, [haiku, lane]) == lane

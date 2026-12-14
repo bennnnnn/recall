@@ -441,6 +441,10 @@ def _follow_the_lane(
         return
     spoken = everyday_for_language(lane, ctx.user_message_content or "", pool, ctx.cooling_models)
     moved = ".language" if spoken != lane else ""
+    if moved:
+        # The everyday lane's first reply never thinks (HY4 Flash sends none); moved for its
+        # language it stays so (review 2 of #3044).
+        ctx.thinking = "off"
     lane = spoken
     note_route(f"read.{'parts.' if by_parts else ''}{subject}.{effort}{moved}")
     # A lane's own backup first (Haiku), then the rules' model, then the pool's order.
