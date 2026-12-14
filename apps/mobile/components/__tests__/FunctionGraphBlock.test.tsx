@@ -54,7 +54,7 @@ describe("FunctionGraphBlock", () => {
     expect(plot.borderColor).toBe(lightTheme.primaryLight);
     expect(plot.borderWidth).toBe(1);
     expect(plot.borderRadius).toBeGreaterThanOrEqual(12);
-    expect(plot.backgroundColor).toBe("#F7F7F8");
+    expect(plot.backgroundColor).toBe("#FFFFFF");
     expect(expandCue.backgroundColor).toBeUndefined();
     expect(expandCue.borderWidth).toBeUndefined();
     expect(expandCue.width).toBe(28);
@@ -355,7 +355,7 @@ describe("FunctionGraphBlock", () => {
     const expandedPlot = getByLabelText("rich.graph_plot_a11y");
     expect(expandedPlot).toBeOnTheScreen();
     const expandedPlotStyle = StyleSheet.flatten(expandedPlot.props.style);
-    expect(expandedPlotStyle.backgroundColor).toBe("#F7F7F8");
+    expect(expandedPlotStyle.backgroundColor).toBe("#FFFFFF");
     expect(expandedPlotStyle.borderWidth).toBeGreaterThan(0);
     expect(expandedPlotStyle.borderRadius).toBeGreaterThanOrEqual(12);
     expect(expandedPlotStyle.marginHorizontal).toBe(12);

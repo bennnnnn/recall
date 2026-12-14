@@ -101,6 +101,11 @@ export function HeaderButtonGroup({ children, testID }: { children: ReactNode; t
   );
 }
 
+/** Light: the page is tinted, the plate white. Dark: a faint lift off the dark page. */
+function headerPlate(t: Theme): string {
+  return t.isDark ? withAlpha(t.text, 0.05) : t.elevated;
+}
+
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     button: {
@@ -110,7 +115,9 @@ function makeStyles(t: Theme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    plate: { backgroundColor: t.control },
+    // White on the faintly tinted page, as the composer is: the header's buttons sit on the
+    // page like its other controls, not as grey blots (the owner, 2026-12-14).
+    plate: { backgroundColor: headerPlate(t) },
     media: { backgroundColor: withAlpha(t.onMedia, 0.18) },
     wellPressed: { transform: [{ scale: 0.94 }], opacity: 0.85 },
     plainPressed: { backgroundColor: t.pressed },
@@ -119,7 +126,7 @@ function makeStyles(t: Theme) {
       flexDirection: "row",
       alignItems: "center",
       borderRadius: HEADER_BUTTON_SIZE / 2,
-      backgroundColor: t.control,
+      backgroundColor: headerPlate(t),
       overflow: "hidden",
     },
   });

@@ -32,6 +32,7 @@ import type { IconName } from "@/ui/icons/names";
 import type { Theme } from "@/lib/theme/colors";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { SheetCover } from "@/ui/overlay/Sheet";
+import { ChatConnectionNotice } from "@/features/chat/components/ChatConnectionNotice";
 import { ChatKeyboardSpacer } from "@/features/chat/components/ChatKeyboardSpacer";
 import type { ComposerKeyboard } from "@/features/chat/hooks/useKeyboardInset";
 
@@ -211,6 +212,8 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             homeFoot={homeFoot}
           />
         </StreamingDraftProvider>
+
+        <ChatConnectionNotice top={layout.headerInset} />
 
         <ChatComposer
           visible={!drawerOpen}

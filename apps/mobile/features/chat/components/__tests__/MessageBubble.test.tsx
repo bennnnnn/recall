@@ -150,6 +150,7 @@ afterEach(async () => {
   await act(async () => endReadAloud());
 });
 jest.mock("@/lib/theme/colors", () => ({
+  withAlpha: jest.requireActual("@/lib/theme/colors").withAlpha,
   useTheme: () => ({
     primary: "#36f",
     textSecondary: "#666",

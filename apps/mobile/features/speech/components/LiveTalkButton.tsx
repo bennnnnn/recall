@@ -53,12 +53,13 @@ export function LiveTalkButton({ size, disabled, dimmed, onPress }: Props) {
       accessibilityLabel={t("chat.live_talk_a11y")}
       testID="live-talk-button"
     >
-      {/* The user's bubble tint as a filled circle, so it follows their accent. */}
+      {/* The accent, filled: with nothing typed it is the composer's main action, as Send is
+          once there is (the owner, 2026-12-14). */}
       <View
         testID="live-talk-circle"
-        style={[styles.btn, box, { borderRadius: size / 2, backgroundColor: theme.userBubble }]}
+        style={[styles.btn, box, { borderRadius: size / 2, backgroundColor: theme.primary }]}
       >
-        <LiveTalkWaveformIcon size={IconSize.md} color={theme.text} />
+        <LiveTalkWaveformIcon size={IconSize.md} color={theme.onPrimary} />
       </View>
     </Pressable>
   );

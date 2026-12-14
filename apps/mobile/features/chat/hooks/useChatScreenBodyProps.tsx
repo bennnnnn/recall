@@ -72,7 +72,7 @@ type Params = {
   isPaid: boolean;
   isOffline: boolean;
   /** Offline, the mic and Live talk buzz and check the connection instead of starting; the
-   * composer's connection line says why (`lib/network/connectionLine.ts`). */
+   * chat body's connection line says why (`lib/network/connectionLine.ts`). */
   onOfflineBlocked?: () => void;
   /** The day's limit is reached (any plan by a refusal, Free by its count): Send is off. */
   quotaBlocked?: boolean;

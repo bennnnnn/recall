@@ -16,15 +16,10 @@ describe("connectionLineKey", () => {
 });
 
 describe("the composer's status line", () => {
-  it("says the connection is down while nothing is sending, and nothing once it is back", () => {
-    expect(sendStatusLine("idle", null, "no_internet", t)).toBe("common.no_internet");
-    expect(sendStatusLine("idle", null, "api_unreachable", t)).toBe("common.api_unreachable");
-    expect(sendStatusLine("idle", null, "online", t)).toBeUndefined();
-  });
-
-  it("keeps a send's own status over the connection's", () => {
-    expect(sendStatusLine("locating", null, "no_internet", t)).toBe("chat.locating");
-    expect(sendStatusLine("uploading", { progress: null, cancel: () => {} }, "no_internet", t)).toBe("chat.uploading");
+  it("says only a send's own status, never the connection (the chat's body does)", () => {
+    expect(sendStatusLine("idle", null, t)).toBeUndefined();
+    expect(sendStatusLine("locating", null, t)).toBe("chat.locating");
+    expect(sendStatusLine("uploading", { progress: null, cancel: () => {} }, t)).toBe("chat.uploading");
   });
 });
 

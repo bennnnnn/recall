@@ -11,17 +11,17 @@ describe("LiveTalkButton", () => {
     await act(async () => setAccentSnapshot("indigo"));
   });
 
-  it("sits in a circle of the user's bubble tint that follows their accent", async () => {
+  it("sits in a solid circle of their accent, the composer's main action (the owner, 2026-12-14)", async () => {
     const view = await render(<LiveTalkButton size={40} onPress={() => undefined} />);
     const circle = () => StyleSheet.flatten(view.getByTestId("live-talk-circle").props.style);
     expect(circle()).toMatchObject({
       width: 40,
       height: 40,
       borderRadius: 20,
-      backgroundColor: ACCENTS.indigo.light.userBubble,
+      backgroundColor: ACCENTS.indigo.light.primary,
     });
     await act(async () => setAccentSnapshot("berry"));
-    expect(circle().backgroundColor).toBe(ACCENTS.berry.light.userBubble);
+    expect(circle().backgroundColor).toBe(ACCENTS.berry.light.primary);
   });
 
   it("starts live talk when tapped", async () => {

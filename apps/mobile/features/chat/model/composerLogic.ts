@@ -17,6 +17,8 @@ export const CHAT_COMPOSER_MIN_BOTTOM_PAD = 10;
 export const COMPOSER_CONTROL_SIZE = 36;
 /** Extra Returns grow by one text line, not another full control. */
 export const COMPOSER_INPUT_LINE_HEIGHT = Space.lg;
+/** The composer's text, typed and placeholder alike: a size under the body (17). */
+export const COMPOSER_FONT_SIZE = 16;
 export const COMPOSER_INPUT_MAX_HEIGHT =
   COMPOSER_CONTROL_SIZE + COMPOSER_INPUT_LINE_HEIGHT * 5;
 /** Cap on the field at large text sizes: fewer than six lines when six would pass it. */

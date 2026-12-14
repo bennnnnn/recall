@@ -167,27 +167,29 @@ export const lightTheme: Theme = {
   accentLight: "#EAEBFF",
   accentDark: "#3E45C9",
 
-  bg: "#FCFCFC",
-  surface: "#F7F7F8",
-  settingsSurface: "#F3F3F3",
+  // A faint tint: the white controls on it (header buttons, composer, cards, settings
+  // groups) read without borders (the owner, 2026-12-14).
+  bg: "#F4F4F6",
+  surface: "#FFFFFF",
+  settingsSurface: "#FFFFFF",
   surfaceAlt: "#EBEBED",
   elevated: "#FFFFFF",
   control: "#F1F1F3",
   border: "#D9D9DE",
   borderStrong: "#C2C2C9",
-  separator: "#DCDCE0",
+  separator: "#DADADE",
   switchOff: "#808089",
   pressed: "rgba(17,17,19,0.06)",
 
   text: "#111113",
   textSecondary: "#5C5C64",
   textTertiary: "#67676F",
-  textDisabled: "#8E8E96",
+  textDisabled: "#8A8A92",
   placeholder: "#67676F",
 
-  userBubble: "#F0F1FF",
+  userBubble: "#EAEBFF",
   userText: "#111113",
-  assistantBubble: "#FCFCFC",
+  assistantBubble: "#F4F4F6",
   assistantText: "#111113",
 
   composerBg: "#FFFFFF",

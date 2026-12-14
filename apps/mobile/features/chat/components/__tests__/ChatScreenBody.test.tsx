@@ -25,6 +25,7 @@ const mockQuotaNudge = jest.fn();
 const mockInlineError = jest.fn();
 
 // Memoized like the real list, so a test sees when the body hands it new props.
+jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => ({ status: "online", isOffline: false }) }));
 jest.mock("@/features/chat/components/ChatMessageList", () => {
   const { memo } = jest.requireActual("react") as typeof import("react");
   const { View: MockView } = jest.requireActual("react-native") as typeof import("react-native");
