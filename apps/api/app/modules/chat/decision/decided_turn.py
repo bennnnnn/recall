@@ -508,9 +508,9 @@ def _goes_on_with_the_lesson(
     unplaced: bool,
 ) -> None:
     """A message that answers a lesson's card, or that the read says asks to go on ("ok
-    next"), gets the next lesson's contract beside it; one answer the server grades wrong
-    gets the same lesson again with a fresh card (daniel#27). A yes to another offer, a pick among
-    the choices the reply offered, or a question, one naming an option included ("why is 18
+    next"), gets the next lesson's contract beside it; one answer the server grades wrong gets
+    the fix and one fresh card, never the lesson again (daniel#27). A yes to another offer, a
+    pick among the choices the reply offered, or a question, one naming an option ("why is 18
     wrong?"), gets a note to do that instead: "the first one", after "Want to try a harder
     one, or move on to ions?", was graded "Correct!" and Lesson 2 followed (review,
     2026-11-14). An answer whose card is asked about first starts nothing."""
