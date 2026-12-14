@@ -64,7 +64,12 @@ def _ctx(line: str, read: asyncio.Future[TurnDecision | None], **extra: Any) -> 
 
 
 async def _paint(
-    ctx: SimpleNamespace, written: str | None, *, label: str = "", not_now: str | None = None
+    ctx: SimpleNamespace,
+    written: str | None,
+    *,
+    label: str = "",
+    not_now: str | None = None,
+    shape: str = "none",
 ) -> list[dict[str, Any]]:
     started: list[dict[str, Any]] = []
 
@@ -72,7 +77,13 @@ async def _paint(
         started.append(kwargs)
         return "picture"
 
-    answer = None if written is None else painted_ask.PaintingPrompt(prompt=written, label=label)
+    answer = (
+        None
+        if written is None
+        else painted_ask.PaintingPrompt.model_validate(
+            {"prompt": written, "label": label, "shape": shape}
+        )
+    )
     with (
         patch.object(painted_ask, "ask_read", AsyncMock(return_value=answer)),
         patch.object(ReplyPicture, "start", side_effect=start),
@@ -93,6 +104,24 @@ async def test_a_picture_the_read_asks_for_is_painted_in_any_language(line: str)
     notes = [m["content"] for m in ctx.prompt_messages if m["role"] == "system"]
     assert PAINTING_UNDER_WAY_NOTE in notes
     assert ctx.prompt_messages[-1] == {"role": "user", "content": line}
+
+
+@pytest.mark.parametrize(
+    ("line", "shape", "expected"),
+    [
+        # Another language names the screen: the reading's shape (review 2 of #3042).
+        ("dibújame un gato para mi pantalla de bloqueo", "tall", "9:16"),
+        ("нарисуй кота для обоев на рабочий стол", "wide", "16:9"),
+        # English words name it themselves, whatever the reading says.
+        ("paint a cat for my lock screen", "none", "9:16"),
+        ("dibújame un gato", "none", None),
+    ],
+)
+async def test_a_painting_takes_the_shape_its_message_asks_for(
+    line: str, shape: str, expected: str | None
+) -> None:
+    started = await _paint(_ctx(line, _read("everyday", "image")), "A cat.", shape=shape)
+    assert [call["aspect_ratio"] for call in started] == [expected]
 
 
 async def test_with_no_written_prompt_the_message_is_painted() -> None:

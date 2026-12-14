@@ -449,7 +449,14 @@ def start_reply_picture(
     if not deps.plan.can_use(user, "image_generation", settings):
         return ReplyPicture.refused(prompt, "not_in_plan", language, figure)
     return ReplyPicture.start(
-        settings, user=user, chat_id=chat_id, prompt=prompt, language=language, figure=figure
+        settings,
+        user=user,
+        chat_id=chat_id,
+        prompt=prompt,
+        language=language,
+        figure=figure,
+        # "draw a cat for my lock screen and explain black holes": the shape it asks for.
+        aspect_ratio=asked_shape(content),
     )
 
 

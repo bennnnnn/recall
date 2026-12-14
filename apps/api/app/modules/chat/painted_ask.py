@@ -20,7 +20,7 @@ a picture the app draws itself, a plan without pictures or painting switched off
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field
 from redis.exceptions import RedisError
@@ -40,7 +40,9 @@ from app.modules.chat.prompt_constants.visuals import (
 )
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_trace import note_prompt_rule
+from app.modules.images.generation import AspectRatio
 from app.modules.images.reply_picture import ReplyPicture
+from app.modules.images.shape import asked_shape
 from app.services import quota as quota_service
 from app.services.quota import counters
 from app.services.text.text_normalize import collapse_ws
@@ -58,9 +60,16 @@ _SYSTEM = (
     "picture shows (its subject, what they wear or do, the setting, the style), in one or "
     "two sentences, from the message and, for a word like it or that, the conversation. "
     "Leave out the request itself, who it is for and why. Then name the picture in two to "
-    "six words in the language of the user's message, as a caption would. Reply with JSON "
-    'only: {"prompt": "...", "label": "..."}.'
+    "six words in the language of the user's message, as a caption would. Then the shape "
+    "the message asks the picture to be, from its own words in any language: tall (a phone's "
+    "lock or home screen, a story, a reel, vertical), wide (a desktop or laptop background, "
+    "a banner, a header, landscape, horizontal), square (a profile picture, an avatar, an "
+    "icon, square), or none when it names no shape or screen. Words about what is in the "
+    "picture (a tall giraffe, wide eyes) are none. Reply with JSON only: "
+    '{"prompt": "...", "label": "...", "shape": "tall" | "wide" | "square" | "none"}.'
 )
+# The shape the reading names, as the provider takes it.
+_SHAPES: dict[str, AspectRatio] = {"tall": "9:16", "wide": "16:9", "square": "1:1"}
 # The last exchanges, each line cut: enough to say what "it" is.
 _MESSAGES = 4
 _LINE_CHARS = 300
@@ -73,6 +82,10 @@ class PaintingPrompt(BaseModel):
     prompt: str = Field(default="", max_length=_PROMPT_CHARS)
     # The picture named in the user's language, for the line under a reply it misses.
     label: str = Field(default="", max_length=_LABEL_CHARS)
+    # The shape the message asks for, in any language ("para mi pantalla de bloqueo"): the
+    # English words' reader (``images.shape``) finds none there, and the picture came back
+    # square (review 2 of #3042).
+    shape: Literal["tall", "wide", "square", "none"] = "none"
 
 
 def asks_for_a_painting(ctx: StreamContext, settings: Settings, read: TurnDecision | None) -> bool:
@@ -113,7 +126,7 @@ async def paint_what_the_read_asks(ctx: StreamContext, settings: Settings) -> No
         return
     user = ctx.user
     line = ctx.user_message_content or ""
-    prompt, label = await _painting_prompt(settings, line, ctx.recent_messages or [])
+    prompt, label, shape = await _painting_prompt(settings, line, ctx.recent_messages or [])
     language = line_language(line, user.locale)
     try:
         refusal = await not_now(settings, user, get_redis_client())
@@ -129,7 +142,13 @@ async def paint_what_the_read_asks(ctx: StreamContext, settings: Settings) -> No
         return
     note_prompt_rule("read.paints")
     ctx.reply_picture = ReplyPicture.start(
-        settings, user=user, chat_id=ctx.chat_id, prompt=prompt, language=language, subject=label
+        settings,
+        user=user,
+        chat_id=ctx.chat_id,
+        prompt=prompt,
+        language=language,
+        subject=label,
+        aspect_ratio=asked_shape(line) or shape,
     )
     ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, PAINTING_UNDER_WAY_NOTE)
 
@@ -146,10 +165,12 @@ async def not_now(settings: Settings, user: User, redis: Redis) -> str | None:
     return None
 
 
-async def _painting_prompt(settings: Settings, line: str, recent: list[object]) -> tuple[str, str]:
-    """What to paint, as a fast model writes it, and the picture's name in the user's words;
-    the message itself for both when there is no answer (an image model reads every
-    language)."""
+async def _painting_prompt(
+    settings: Settings, line: str, recent: list[object]
+) -> tuple[str, str, AspectRatio | None]:
+    """What to paint, as a fast model writes it, the picture's name in the user's words and
+    the shape the message asks for; the message itself for both when there is no answer (an
+    image model reads every language), and no shape."""
     before = chat_before(recent, line)[-_MESSAGES:]
     conversation = "\n".join(
         f"{role.capitalize()}: {collapse_ws(text)[:_LINE_CHARS]}" for role, text in before
@@ -166,7 +187,8 @@ async def _painting_prompt(settings: Settings, line: str, recent: list[object]) 
     )
     prompt = collapse_ws(written.prompt) if written is not None else ""
     label = collapse_ws(written.label) if written is not None else ""
-    return prompt or collapse_ws(line)[:_PROMPT_CHARS], label or _short(line)
+    shape = _SHAPES.get(written.shape) if written is not None else None
+    return prompt or collapse_ws(line)[:_PROMPT_CHARS], label or _short(line), shape
 
 
 def _short(line: str) -> str:
