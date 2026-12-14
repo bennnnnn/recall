@@ -17,10 +17,14 @@ import { markdownToCopyText } from "@/lib/markdown/plain";
 import { looksLikeMathFenceBody, stripEmbeddedDollarWraps } from "@/lib/math/fenceRetag";
 import { hasTwoWordsInARow } from "@/lib/math/proseWords";
 
+// A line's indent in these tests is `[^\S\n\r\u2028\u2029]*`, whitespace short of a line break:
+// with `m`, `^\s*` crossed blank lines, so a run of them was scanned again from each line
+// start (quadratic). Whether some line matches is the same.
+
 /** Markdown structure (a quote, a heading, a list): written for the reader, not source code. */
 function looksLikeMarkdownProse(content: string): boolean {
   const sample = content.slice(0, 1600).trim();
-  if (/^\s*>/m.test(sample)) return true;
+  if (/^[^\S\n\r\u2028\u2029]*>/m.test(sample)) return true;
   if (/^#{1,6}\s/m.test(sample)) return true;
   return sample.split("\n").filter((line) => /^[-*•]\s/.test(line.trim())).length >= 2;
 }
@@ -75,22 +79,22 @@ export function looksLikeCode(content: string): boolean {
   // Keywords as code spells them: "Class starts at 9" or "Update the wiki" opens
   // a sentence in a message, and read as code it lost the draft its card.
   if (
-    /^\s*(def |class |function |import |export |const |var |public |private |protected |#include |package |func |fn |interface |type |enum |struct |impl |module |namespace |using |SELECT |CREATE |INSERT |UPDATE |DELETE )/m.test(
+    /^[^\S\n\r\u2028\u2029]*(def |class |function |import |export |const |var |public |private |protected |#include |package |func |fn |interface |type |enum |struct |impl |module |namespace |using |SELECT |CREATE |INSERT |UPDATE |DELETE )/m.test(
       sample,
     ) ||
-    /^\s*(<!DOCTYPE|<\/?[a-z][\w-]*[\s/>])/im.test(sample)
+    /^[^\S\n\r\u2028\u2029]*(<!DOCTYPE|<\/?[a-z][\w-]*[\s/>])/im.test(sample)
   ) {
     return true;
   }
   // `Let me know...` is one of the most common message openings. Treat
   // lowercase `let` as code only when it has declaration syntax.
-  if (/^\s*let\s+[A-Za-z_$][\w$]*\s*(?::[^=\n;]+)?=/m.test(sample)) {
+  if (/^[^\S\n\r\u2028\u2029]*let\s+[A-Za-z_$][\w$]*\s*(?::[^=\n;]+)?=/m.test(sample)) {
     return true;
   }
   if (/^\s{4}\S/m.test(sample) || /^\t+\S/m.test(sample)) return true;
   // JSON or a literal opens on a bracket and a value; a draft opens on a "[Name]" placeholder.
-  if (/^\s*[\[{]\s*(?:["'{[\d-]|$)/m.test(sample.slice(0, 200)) && /[;\}\],]/.test(sample)) return true;
-  if (/^\s*(\/\/|\/\*|#(?!!)|\*)\s/m.test(sample)) return true;
+  if (/^[^\S\n\r\u2028\u2029]*[\[{]\s*(?:["'{[\d-]|$)/m.test(sample.slice(0, 200)) && /[;\}\],]/.test(sample)) return true;
+  if (/^[^\S\n\r\u2028\u2029]*(\/\/|\/\*|#(?!!)|\*)\s/m.test(sample)) return true;
   const mentionsLangPlusPlus = /\bC\+\+/m.test(sample);
   if (
     !mentionsLangPlusPlus &&
@@ -99,7 +103,7 @@ export function looksLikeCode(content: string): boolean {
     return true;
   }
   if (/^\s*@\w+|^\s*<\w+[\s/>]/.test(sample)) return true;
-  if (/^\s*(if|for|while|switch|return|await|async)\s*[\(\{]/m.test(sample))
+  if (/^[^\S\n\r\u2028\u2029]*(if|for|while|switch|return|await|async)\s*[\(\{]/m.test(sample))
     return true;
   if (
     /\b(console\.(log|error|warn|debug)|print\(|fmt\.Print|System\.out|useState\(|useEffect\()/m.test(

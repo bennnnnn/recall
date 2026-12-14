@@ -10,6 +10,8 @@
  * tapped once it settles. docs/fixtures/name_links.json holds what the server writes.
  */
 
+import { replaceBracketLinks } from "@/lib/markdown/bracketLinks";
+
 /** The address the reply's model writes for a name to look up (the API's `CHECK_MARKER`). */
 const CHECK_MARKER = "check";
 
@@ -25,10 +27,9 @@ export function isNameMark(href: string): boolean {
  * `[0,2]$ \times $` into `[0,2]( \times )`, leaking the `$` delimiters and
  * painting `0,2` as a blue link. */
 export function repairBrokenMarkdownLinks(content: string): string {
-  return content.replace(
-    /\[([^\]\n]+)\]\$([^$\n]+?)\$/g,
-    (full, label: string, url: string) =>
-      looksLikeUrl(url) ? `[${label}](${url})` : full,
+  // `/\[([^\]\n]+)\]\$([^$\n]+?)\$/g`, read in one pass (`replaceBracketLinks`).
+  return replaceBracketLinks(content, { urlOpen: "$", urlClose: "$", oneLine: true }, (full, label, url) =>
+    looksLikeUrl(url) ? `[${label}](${url})` : full,
   );
 }
 

@@ -45,7 +45,8 @@ function stripQuoted(s: string): string {
 function hasCodeSyntax(s: string): boolean {
   const forCode = stripLatexSpacing(s);
   if (/;|console\.|print\(|=>/.test(forCode)) return true;
-  return /(^|\n)\s*(?:def |class |import |from |function |const |let |var |return )/i.test(s);
+  // An indent short of a line break (`\s*` crossed blank lines, read again from each).
+  return /(^|\n)[^\S\n]*(?:def |class |import |from |function |const |let |var |return )/i.test(s);
 }
 
 /**

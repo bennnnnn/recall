@@ -15,9 +15,11 @@
  * 2026-11-25), so `typedByUser` keeps only the typed words.
  */
 import { SCANNER_CAMERA_PROMPTS } from "@/lib/scanner/subjects";
+import { trimTrailing } from "@/lib/textRuns";
 
 const URL_IN_TEXT = /https?:\/\/[^\s<>"'`]+/gi;
-const TRAILING_PUNCTUATION = /[.,;:!?'"\]}>]+$/;
+/** Punctuation a sentence puts after a URL, read back from its end. */
+const isTrailingPunctuation = (ch: string) => ".,;:!?'\"]}>".includes(ch);
 
 /** One spelling per URL: normalized by URL parsing, without its #fragment (never sent). */
 export function linkPreviewKey(url: string): string | null {
@@ -37,9 +39,9 @@ function count(text: string, char: string): number {
 
 /** A closing ")" belongs to the URL only when the URL opened one (Wikipedia's "Foo_(bar)"). */
 function trimUrlEnd(raw: string): string {
-  let url = raw.replace(TRAILING_PUNCTUATION, "");
+  let url = trimTrailing(raw, isTrailingPunctuation);
   while (url.endsWith(")") && count(url, "(") < count(url, ")")) {
-    url = url.slice(0, -1).replace(TRAILING_PUNCTUATION, "");
+    url = trimTrailing(url.slice(0, -1), isTrailingPunctuation);
   }
   return url;
 }
