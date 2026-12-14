@@ -131,8 +131,11 @@ _NEW_PROBLEM_PHRASES = frozenset(
         "make it trickier",
     }
 )
+# Words that may lead the ask, any number of them ("no i said give me another one"): taken off
+# one by one in ``_without_leads``, never repeated inside the pattern, which was polynomial on
+# crafted input (CodeQL py/polynomial-redos).
+_LEADS = ("no", "i said", "i asked for", "i want", "give me", "show me", "do", "try")
 _NEW_PROBLEM_RE = re.compile(
-    r"(?:(?:no|i said|i asked for|i want|give me|show me|do|try)\s+)*"
     r"(?:another|one more|a new|a different|new|different|next)"
     r"(?:\s+(?:harder|easier|trickier|similar|practice))?"
     r"(?:\s+(?:one|example|problem|question|exercise|exercises|examples|problems|questions))?"
@@ -190,7 +193,22 @@ def is_new_problem_request(text: str | None) -> bool:
         return False
     phrase = _phrase(collapsed).replace(",", "")
     phrase = " ".join(phrase.split())
-    return phrase in _NEW_PROBLEM_PHRASES or _NEW_PROBLEM_RE.fullmatch(phrase) is not None
+    return (
+        phrase in _NEW_PROBLEM_PHRASES
+        or _NEW_PROBLEM_RE.fullmatch(_without_leads(phrase)) is not None
+    )
+
+
+def _without_leads(phrase: str) -> str:
+    """``phrase`` with the words that lead an ask taken off its start ("no i said give me")."""
+    stripped = True
+    while stripped:
+        stripped = False
+        for lead in _LEADS:
+            if phrase.startswith(f"{lead} "):
+                phrase, stripped = phrase[len(lead) + 1 :], True
+                break
+    return phrase
 
 
 def new_one_hint(
