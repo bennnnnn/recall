@@ -203,8 +203,11 @@ _VERIFIED = VerifiedSolveBlock(text="15% of 240 = 36", subject="math")
         {"worked": WorkedLayout()},
         {"unverified_subject": "physics"},
         {"solver_unverified": True},
+        # "Monthly payment on a $300,000 mortgage at 6.5% over 30 years?": the money card
+        # worked it, and no subject reader claims it (review 2 of #3063).
+        {"money": SimpleNamespace(request=None)},
     ],
-    ids=["verified", "worked", "unverified", "solver_unverified"],
+    ids=["verified", "worked", "unverified", "solver_unverified", "money"],
 )
 @pytest.mark.parametrize(
     "read", [None, ("everyday", "none"), ("money", "low")], ids=["no read", "everyday", "money"]
@@ -233,3 +236,22 @@ async def test_a_regenerate_waits_for_the_read_to_pick_its_pace() -> None:
     ctx = _regenerate("pro", pending)
     await decide_from_the_read(ctx, _SETTINGS)
     assert (ctx.model, ctx.thinking) == (ROUTING.math, "escalate")
+
+
+@pytest.mark.parametrize(
+    "claim",
+    [{"verified_subject": _VERIFIED}, {"money": SimpleNamespace(request=None)}],
+    ids=["verified", "money"],
+)
+@pytest.mark.asyncio
+async def test_a_claimed_regenerate_does_not_wait_for_the_read(claim: dict[str, Any]) -> None:
+    """ "Solve 2x+3=7" verified: the escalation stands whatever the read says, so the turn does
+    not wait the read's 1.2 s for it (review 2 of #3063)."""
+    pending: asyncio.Future[Any] = asyncio.get_running_loop().create_future()
+    ctx = _regenerate("pro", pending)
+    for name, value in claim.items():
+        setattr(ctx, name, value)
+    await asyncio.wait_for(decide_from_the_read(ctx, _SETTINGS), timeout=0.5)
+    assert not pending.done()
+    assert (ctx.model, ctx.thinking) == (ROUTING.math, "escalate")
+    pending.cancel()

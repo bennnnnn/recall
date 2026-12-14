@@ -17,14 +17,17 @@ is the one that reads it). The read then picks, by the subject and effort the re
 routes by (``decided_turn._routed_by``):
 
 - hard (effort "high") or a maths, physics or chemistry subject: the escalation stands;
-- a line the subject readers claimed as maths, physics or chemistry (a solve, verified or
-  not, or a worked layout), whatever the read calls it: the escalation stands too, so numbers
-  a server path worked keep their lane and level as on any turn (``decided_turn``), and the
-  same line paces alike with the read in time or late (review of #3063: "What's 15% of $240?"
-  read as everyday ran quick, and escalated with the read late);
+- a line a server path claimed, whatever the read calls it: numbers a server path worked (a
+  verified solve or a money card, ``StreamContext.server_worked``) or a line the subject
+  readers took as maths, physics or chemistry (a solve the server could not verify, or a
+  worked layout): the escalation stands too, so worked numbers keep their lane and level as on
+  any turn (``decided_turn``), and the same line paces alike with the read in time or late
+  (reviews of #3063: "What's 15% of $240?" read as everyday, and a mortgage payment read as
+  money at low effort, ran quick, and escalated with the read late). Such a line does not
+  wait for the read: nothing it says would change the pace;
 - anything else: the quick model, thinking off, the escalation's model its first backup.
 
-With no read in time only the readers' claims decide: any other line is quick. The read is in
+With no read in time only those claims decide: any other line is quick. The read is in
 within its wait on nearly every turn; the word rules for "hard" are a rough fallback
 (``model_routing.thinking``) that would send the slow path back on long everyday questions,
 while the readers' own claims on a maths, physics or chemistry line are what MODEL-02 was
@@ -43,8 +46,9 @@ if TYPE_CHECKING:
 
 
 def pace_at_stake(ctx: StreamContext) -> bool:
-    """A regenerate the read still picks the pace of: the turn waits for it."""
-    return ctx.regenerate_quick is not None
+    """A regenerate the read still picks the pace of: the turn waits for it. A line a server
+    path claimed escalates whatever the read says, and waits for nothing."""
+    return ctx.regenerate_quick is not None and not server_claims(ctx)
 
 
 def pace_the_regenerate(ctx: StreamContext, subject: str | None, effort: str | None) -> None:
@@ -54,7 +58,7 @@ def pace_the_regenerate(ctx: StreamContext, subject: str | None, effort: str | N
     if quick is None:
         return
     ctx.regenerate_quick = None
-    if _thinks(ctx, subject, effort):
+    if escalates(server_claims(ctx), subject, effort):
         return
     note_route("regenerate_quick")
     backups = dict.fromkeys([ctx.model, *ctx.fallback_models])
@@ -62,13 +66,19 @@ def pace_the_regenerate(ctx: StreamContext, subject: str | None, effort: str | N
     ctx.model, ctx.thinking = quick, "off"
 
 
-def _thinks(ctx: StreamContext, subject: str | None, effort: str | None) -> bool:
-    """The question earns the escalation: a maths, physics or chemistry line by the subject
-    readers, read or not, or hard or a school science by the read."""
-    claimed = (
-        ctx.verified_subject is not None
+def escalates(claimed: bool, subject: str | None, effort: str | None) -> bool:
+    """The regenerate earns the escalation: a line a server path ``claimed``, read or not, or
+    hard or a school science by the read's ``subject`` and ``effort`` (None: no read). The
+    search eval paces its regenerated turns by it too (``search_need_eval``)."""
+    return claimed or effort == "high" or subject in READ_SUBJECTS
+
+
+def server_claims(ctx: StreamContext) -> bool:
+    """Numbers a server path worked (a verified solve, a money card), or a line the subject
+    readers took as maths, physics or chemistry (a solve it could not verify, a worked layout)."""
+    return (
+        ctx.server_worked
         or ctx.unverified_subject is not None
         or ctx.solver_unverified
         or ctx.worked is not None
     )
-    return claimed or effort == "high" or subject in READ_SUBJECTS

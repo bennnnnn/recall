@@ -220,6 +220,13 @@ class StreamContext:
     # The photo's reader was unsure of its read: nothing is certified (``uncheck_cards``).
     photo_uncertain: bool = False
 
+    @property
+    def server_worked(self) -> bool:
+        """A server path worked the numbers: a verified solve (maths, physics, chemistry, or a
+        tool's), or a money turn, whose calculator card holds them. The model only presents
+        them, so the read moves neither their lane nor their level (``decided_turn``)."""
+        return self.verified_subject is not None or self.money is not None
+
 
 @dataclass
 class TurnPromptBundle:
@@ -266,7 +273,6 @@ def stream_context_from_bundle(
     stored_user_message: str | None = None,
     timing: TurnTimingTracker | None = None,
     run_title: bool | None = None,
-    skip_memory_jobs: bool | None = None,
     regenerate_backup: RegenerateBackup | None = None,
     user_message_persist: asyncio.Task[None] | None = None,
     thinking: bool | str = False,
@@ -281,8 +287,6 @@ def stream_context_from_bundle(
     """
     if run_title is None:
         run_title = prior_count == 0
-    if skip_memory_jobs is None:
-        skip_memory_jobs = False
     return StreamContext(
         user_id=user_id,
         chat_id=chat_id,
@@ -304,7 +308,6 @@ def stream_context_from_bundle(
         steps_open=bundle.stats.steps_open,
         play=bundle.stats.plays,
         instant_reply=bundle.instant_reply,
-        skip_memory_jobs=skip_memory_jobs,
         prior_count=prior_count,
         recent_messages=bundle.recent_messages,
         regenerate_backup=regenerate_backup,

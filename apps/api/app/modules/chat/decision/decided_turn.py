@@ -33,10 +33,10 @@ reply's call the read says the subject and how hard the question is. Its answer 
 
 Numbers a server path already worked keep their lane and their level (a verified solve, a money
 card): the model only presents them. A lesson's step stays quick, a disputed answer keeps its
-escalation, a regenerate too unless the read calls it everyday (``regenerate_pace``), a model the
-user picked keeps its model. A turn that waited for the read to search has it already; one that
-did not waits for it as long as a search would, and only when the answer could move its lane or a
-regenerate's pace. With no answer in time the word rules stand (trace: ``note_decision``)."""
+escalation, a model the user picked keeps its model; a regenerate escalates only when hard, a school
+science or claimed by the readers, else runs quick, and with no read those claims alone pace it
+(``regenerate_pace``). A turn waits for the read as long as a search would, only when it could move
+its lane or a regenerate's pace; with none in time the word rules stand (``note_decision``)."""
 
 from __future__ import annotations
 
@@ -358,9 +358,9 @@ def _steps_at_stake(ctx: StreamContext) -> bool:
 
 
 def _worked(ctx: StreamContext) -> bool:
-    """A server path worked the numbers: a verified solve (maths, physics, chemistry, or a
-    tool's), or a money turn, whose calculator card holds them."""
-    return ctx.verified_subject is not None or ctx.money is not None
+    """A server path worked the numbers (``StreamContext.server_worked``): a solve or money
+    card, the regenerate's pace too (``regenerate_pace``)."""
+    return ctx.server_worked
 
 
 def _lane_may_move(ctx: StreamContext) -> bool:
