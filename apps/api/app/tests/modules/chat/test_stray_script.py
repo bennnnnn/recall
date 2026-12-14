@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from app.modules.chat.finalize.finalize_contracts import STOPPED_REPLY_PASSES
 from app.modules.chat.stray_script import cut_script, cut_stray_scripts
 from app.modules.turn_reading.script_names import StrayScriptName, names_script_language
 
@@ -101,16 +102,26 @@ def _state(
     history: tuple[tuple[str, str], ...] = (),
     prompt: list[dict[str, Any]] | None = None,
     server_text: bool = False,
+    redone: str | None = None,
 ) -> Any:
+    """``redone``: the id of the history row a regenerate redoes (each row's id is its index)."""
     ctx = SimpleNamespace(
         user_message_content=line,
         stored_user_message=line,
-        recent_messages=[SimpleNamespace(role=role, content=text) for role, text in history],
+        recent_messages=[
+            SimpleNamespace(id=str(index), role=role, content=text)
+            for index, (role, text) in enumerate(history)
+        ],
+        regenerate_backup=SimpleNamespace(message_id=redone) if redone is not None else None,
         prompt_messages=prompt
         if prompt is not None
         else [
             {"role": "system", "content": "You are Raylem."},
-            *({"role": role, "content": text} for role, text in history),
+            *(
+                {"role": role, "content": text}
+                for index, (role, text) in enumerate(history)
+                if str(index) != redone
+            ),
             {"role": "user", "content": line},
         ],
     )
@@ -266,3 +277,70 @@ def test_an_earlier_photo_put_back_keeps_it() -> None:
         {"role": "user", "content": "and the small line under it?"},
     ]
     assert cut_stray_scripts(_state(_LEAK, "and the small line under it?", prompt=prompt)) == _LEAK
+
+
+# Review of #3064, round 2.
+
+
+def test_a_regenerate_reads_no_leak_from_the_reply_it_redoes() -> None:
+    history = (("user", "when do I update my address?"), ("assistant", _LEAK))
+    state = _state(_LEAK, "when do I update my address?", history=history, redone="1")
+    assert cut_stray_scripts(state) == _CUT
+    # The same row kept (no regenerate): the chat holds Chinese, so it stays.
+    assert cut_stray_scripts(_state(_LEAK, "and my bank?", history=history)) == _LEAK
+
+
+def test_a_stopped_reply_runs_the_cut() -> None:
+    assert "stray_scripts" in STOPPED_REPLY_PASSES
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Run this:\n\n    print('地址')\n\nThat prints the word.",
+        "Use ``d['地址']`` as the key in the request body.",
+        'See [地址](http://x.com "the title") for more.',
+    ],
+)
+def test_indented_code_double_backticks_and_titled_links_keep_it(reply: str) -> None:
+    assert cut_script(reply + _TAIL, "han") == reply + _TAIL
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "How do I say thank you in Taiwanese?",
+        "How do I say thank you in Hokkien?",
+        "And in Hakka or Teochew?",
+        "teach me a Hong Kong phrase for the market",
+        "What should I write on a Lunar New Year card for grandma?",
+        "how do I start Chinese calligraphy at home",
+        "what's the character for 'water'?",
+        "show me the stroke order for that",
+        "¿Cómo se escribe agua en caracteres?",
+        "Comment écrire eau en caractères ?",
+        "Tayvanca teşekkürler nasıl denir?",
+        "चीन की राजधानी क्या है?",
+        "चीनी भाषा में नमस्ते कैसे कहते हैं?",
+        "Как это сказать на путунхуа?",
+    ],
+)
+def test_a_variety_place_festival_or_writing_word_keeps_it(line: str) -> None:
+    assert names_script_language(line, "han")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "चाय में कितनी चीनी डालूं?",
+        "I bought mandarinas today",
+        "Я поел с мандарином",
+        "my chinos are torn",
+        "meus chinelos sumiram",
+        "we use the fine china plates on Sundays",
+        "the characters in a story I'm writing",
+        "good characters for my novel",
+    ],
+)
+def test_an_everyday_word_names_no_language(line: str) -> None:
+    assert not names_script_language(line, "han")

@@ -1642,6 +1642,36 @@
       "expected": "In Python x ** y is a power; **Note:** it binds right."
     },
     {
+      "id": "power-chain-then-bold",
+      "area": "boundaries",
+      "input": "x ** y ** z, so **brackets** help.",
+      "expected": "x ** y ** z, so **brackets** help."
+    },
+    {
+      "id": "power-chain-then-bold-phrase",
+      "area": "boundaries",
+      "input": "Compute a ** b ** c, then **apply the rule**.",
+      "expected": "Compute a ** b ** c, then **apply the rule**."
+    },
+    {
+      "id": "power-word-exponent",
+      "area": "boundaries",
+      "input": "Write it as base ** exp ** 2 in Python.",
+      "expected": "Write it as base ** exp ** 2 in Python."
+    },
+    {
+      "id": "powers-two-short-line",
+      "area": "boundaries",
+      "input": "x ** y and z ** w are powers",
+      "expected": "x ** y and z ** w are powers"
+    },
+    {
+      "id": "bold-padded-emoji",
+      "area": "boundaries",
+      "input": "Grab this ** 🔥 hot deal ** now.",
+      "expected": "Grab this **🔥 hot deal** now."
+    },
+    {
       "id": "power-code-kept",
       "area": "boundaries",
       "input": "Run `2 ** 3 ** 2` and you get 512.",

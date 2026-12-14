@@ -170,31 +170,60 @@ function wordInside(body: string): boolean {
 /** A bold's inside, between its markers, that is bold padded with spaces: one side padded
  * ("**Why this works: **"), or both around words. Spaced on both sides around no word, it is
  * a power written out ("2 ** 3 ** 2", "x ** y ** z"), left as written. */
-export function paddedBold(inner: string): boolean {
+export function paddedBold(inner: string, after = ""): boolean {
   const body = inner.replace(/^[ \t]+|[ \t]+$/g, "");
-  return body !== "" && body !== inner && !aPower(inner);
+  return body !== "" && body !== inner && !aPower(inner, after);
 }
 
-/** Spaced inside both markers around no word: the inside of a power written out. */
-function aPower(inner: string): boolean {
+/** Spaced inside both markers around no word, around a lone operand at an edge, or around
+ * one word an operand follows ("base ** exp ** 2"): the inside of a power written out. */
+function aPower(inner: string, after = ""): boolean {
   const body = inner.replace(/^[ \t]+|[ \t]+$/g, "");
   const both = /^[ \t]/.test(inner) && /[ \t]$/.test(inner);
-  return both && !(wordInside(body) && !operandEdge(body));
+  if (!both) return false;
+  if (!wordInside(body) || operandEdge(body)) return true;
+  return !/\s/.test(body) && operandNext(after);
+}
+
+const ALNUM_CHAR = /^[\p{L}\p{N}]$/u;
+const DECIMAL = /^\p{Nd}+$/u;
+
+/** `word` without the punctuation at its edges ("z," is "z"), by code point. */
+function core(word: string): string[] {
+  const chars = [...word];
+  let start = 0;
+  let end = chars.length;
+  while (start < end && !ALNUM_CHAR.test(chars[start])) start += 1;
+  while (end > start && !ALNUM_CHAR.test(chars[end - 1])) end -= 1;
+  return chars.slice(start, end);
+}
+
+/** A lone letter or digit, or a number: what a power's operand is. */
+function operand(word: string): boolean {
+  const chars = core(word);
+  return DECIMAL.test(chars.join("")) || chars.length === 1;
 }
 
 /** A body spaced inside both markers that starts or ends on a lone letter or digit is two
- * powers' insides ("x ** y and z ** w" pairs "** y and z **"), never one bold. */
+ * powers' insides ("x ** y and z ** w" pairs "** y and z **", "x ** y ** z, so" pairs
+ * "** z, so **"), never one bold. An emoji is no operand ("** 🔥 hot deal **" is bold). */
 function operandEdge(body: string): boolean {
-  const words = body.split(/\s+/);
-  return words[0].length === 1 || words[words.length - 1].length === 1;
+  const words = body.trim().split(/\s+/);
+  return operand(words[0]) || operand(words[words.length - 1]);
+}
+
+/** The closer is followed by an operand ("** 2", "** x", "** (n + 1)"). */
+function operandNext(after: string): boolean {
+  const word = after.trim().split(/\s+/)[0] ?? "";
+  return word !== "" && (word.startsWith("(") || operand(word));
 }
 
 /**
  * The closed bold at `index` with the spaces inside its markers gone, and where it ends:
  * CommonMark draws no bold that opens or closes on a space, so "** nighttime zoomies**"
- * showed its stars (2026-12-13). A power written out ("2 ** 3 ** 2", "x ** y ** z") is no
- * bold at all: null, and its stars are read as characters, so a bold after it on the line
- * ("x ** y is a power; **Note:**") still pairs as written. The server's
+ * showed its stars (2026-12-13). A power written out ("2 ** 3 ** 2", "x ** y ** z",
+ * "base ** exp ** 2") is no bold at all: null, and its stars are read as characters, so a
+ * bold after it on the line ("x ** y ** z, so **brackets** help") still pairs. The server's
  * twin is `_tidy_bold` in apps/api/app/modules/chat/inline_boundaries.py.
  */
 function tidyBold(text: string, index: number, end: number): [string, number] | null {
@@ -212,9 +241,11 @@ function tidyBold(text: string, index: number, end: number): [string, number] | 
     inner = lead.slice(1);
     stop = end + 1;
   }
-  if (!quoted && aPower(inner)) return null;
+  if (!quoted && aPower(inner, text.slice(end))) return null;
   const body = inner.replace(/^[ \t]+|[ \t]+$/g, "");
-  if (!(quoted ? wordInside(body) : paddedBold(inner))) return [text.slice(index, stop), stop];
+  if (!(quoted ? wordInside(body) : paddedBold(inner, text.slice(end)))) {
+    return [text.slice(index, stop), stop];
+  }
   if (quoted) return [`${lead[0]}${marker}${body}${marker}${closer}`, stop];
   return [`${marker}${body}${marker}`, stop];
 }

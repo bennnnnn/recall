@@ -205,8 +205,8 @@ def _tidy_bold(text: str, index: int, end: int) -> tuple[str, int] | None:
     """The closed bold at ``index`` with the spaces inside its markers gone, and where it
     ends: CommonMark draws no bold that opens or closes on a space, so "** nighttime
     zoomies**" showed its stars (2026-12-13). A power written out ("2 ** 3 ** 2", "x ** y
-    ** z") is no bold at all: None, and its stars are read as characters, so a bold after it
-    on the line ("x ** y is a power; **Note:**") still pairs as written."""
+    ** z", "base ** exp ** 2") is no bold at all: None, and its stars are read as characters,
+    so a bold after it on the line ("x ** y ** z, so **brackets** help") still pairs."""
     marker = "***" if text.startswith("***", index) else "**"
     inner = text[index + len(marker) : end - len(marker)]
     lead = inner.lstrip(" \t")
@@ -219,35 +219,64 @@ def _tidy_bold(text: str, index: int, end: int) -> tuple[str, int] | None:
     )
     if quoted:
         inner, end = lead[1:], end + 1
-    if not quoted and _a_power(inner):
+    if not quoted and _a_power(inner, text[end:]):
         return None
     body = inner.strip(" \t")
-    if not (_word_inside(body) if quoted else _padded_bold(inner)):
+    if not (_word_inside(body) if quoted else _padded_bold(inner, text[end:])):
         return text[index:end], end
     if quoted:
         return f"{lead[0]}{marker}{body}{marker}{closer}", end
     return f"{marker}{body}{marker}", end
 
 
-def _padded_bold(inner: str) -> bool:
+def _padded_bold(inner: str, after: str = "") -> bool:
     """One side padded ("**Why this works: **"), or both around words; spaced on both sides
-    around no word, it is a power written out, left as written."""
+    around no word, it is a power written out, left as written. ``after`` is what follows the
+    closer."""
     body = inner.strip(" \t")
-    return bool(body) and body != inner and not _a_power(inner)
+    return bool(body) and body != inner and not _a_power(inner, after)
 
 
-def _a_power(inner: str) -> bool:
-    """Spaced inside both markers around no word: the inside of a power written out."""
+def _a_power(inner: str, after: str = "") -> bool:
+    """Spaced inside both markers around no word, around a lone operand at an edge, or around
+    one word an operand follows ("base ** exp ** 2"): the inside of a power written out."""
     body = inner.strip(" \t")
     both = inner[:1] in (" ", "\t") and inner[-1:] in (" ", "\t")
-    return both and not (_word_inside(body) and not _operand_edge(body))
+    if not both:
+        return False
+    if not _word_inside(body) or _operand_edge(body):
+        return True
+    return len(body.split()) == 1 and _operand_next(after)
+
+
+def _core(word: str) -> str:
+    """``word`` without the punctuation at its edges ("z," is "z")."""
+    start, end = 0, len(word)
+    while start < end and not word[start].isalnum():
+        start += 1
+    while end > start and not word[end - 1].isalnum():
+        end -= 1
+    return word[start:end]
+
+
+def _operand(word: str) -> bool:
+    """A lone letter or digit, or a number: what a power's operand is."""
+    core = _core(word)
+    return core.isdecimal() or (len(core) == 1 and core.isalnum())
 
 
 def _operand_edge(body: str) -> bool:
     """A body spaced inside both markers that starts or ends on a lone letter or digit is two
-    powers' insides ("x ** y and z ** w" pairs "** y and z **"), never one bold."""
+    powers' insides ("x ** y and z ** w" pairs "** y and z **", "x ** y ** z, so" pairs
+    "** z, so **"), never one bold. An emoji is no operand ("** 🔥 hot deal **" is bold)."""
     words = body.split()
-    return len(words[0]) == 1 or len(words[-1]) == 1
+    return _operand(words[0]) or _operand(words[-1])
+
+
+def _operand_next(after: str) -> bool:
+    """The closer is followed by an operand ("** 2", "** x", "** (n + 1)")."""
+    words = after.split(maxsplit=1)
+    return bool(words) and (words[0].startswith("(") or _operand(words[0]))
 
 
 def _word_inside(body: str) -> bool:

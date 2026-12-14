@@ -51,7 +51,7 @@ function trimBoldLine(line: string): string {
     }
     if (openAt >= 0) {
       const inner = line.slice(openAt + 2, index);
-      if (!inner.includes("*") && inner.trim() !== inner && paddedBold(inner)) {
+      if (!inner.includes("*") && inner.trim() !== inner && paddedBold(inner, line.slice(index + 2))) {
         out += line.slice(copied, openAt + 2) + inner.trim();
         copied = index;
       }

@@ -392,6 +392,13 @@ $)
     expect(trimBoldDelimiterWhitespace("So x ** y ** z groups right.")).toBe(
       "So x ** y ** z groups right.",
     );
+    for (const power of [
+      "x ** y ** z, so **brackets** help.",
+      "Compute a ** b ** c, then **apply the rule**.",
+      "Write it as base ** exp ** 2 in Python.",
+    ]) {
+      expect(trimBoldDelimiterWhitespace(power)).toBe(power);
+    }
     const rendered = markdownItInstance.renderInline(
       preprocessMarkdown('They call it **" nighttime zoomies**" for a reason.'),
     );

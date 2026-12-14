@@ -16,7 +16,8 @@ A script stays whenever the turn could want it:
 - it is no stray: a fifth or more of the reply's letters, or Chinese beside Japanese kana or
   Korean (that is Japanese or Korean text, which this pass leaves alone either way).
 
-Code, inline code, links and every fence (a card, a chart's data) are never touched. The
+Code (a fence, an indented block, inline code of any backtick run), links (their text and
+title too), bare URLs and every fence (a card, a chart's data) are never touched. The
 letters cut are the script's own; its punctuation goes only beside them (a full-width colon
 after them goes too).
 """
@@ -29,6 +30,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import TYPE_CHECKING
 
+from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.prompt_photos import holds_a_photo
 from app.modules.turn_reading.script_names import StrayScriptName, names_script_language
@@ -71,9 +73,10 @@ _SCRIPTS = (
     _Script("myanmar", "\u1000-\u109f\ua9e0-\ua9ff\uaa60-\uaa7f"),
 )
 
-# Spans of a prose line the pass never reads: inline code, a whole link (its text the reader
-# taps), a bare URL. Neither bracket part reads past a bracket, so a run of "](" stays linear.
-_KEPT_SPAN = re.compile(r"`[^`\n]*`|!?\[[^\[\]\n]*\]\([^()\s\[\]]*\)|<?https?://[^\s>)]+>?")
+# Spans of a prose line the pass never reads besides inline code (``read_inline_code_span``, a
+# backtick run of any length): a whole link, its text the reader taps and any title, and a
+# bare URL. Neither bracket part reads past a bracket, so a run of "](" stays linear.
+_LINK_OR_URL = re.compile(r"!?\[[^\[\]\n]*\]\([^()\n]*\)|<?https?://[^\s>)]+>?")
 # A list, heading or quote marker: a line's own text starts after it.
 _MARKER = re.compile(r"[-*+]|\d{1,9}[.)]|#{1,6}|>")
 # Bold and italic markers, longest first.
@@ -115,7 +118,7 @@ def cut_script(text: str, name: StrayScriptName) -> str:
     blocks: list[str] = []
 
     def keep(block: str) -> str:
-        blocks.append(_KEPT_SPAN.sub(" ", block))
+        blocks.extend(_without_kept(line) for line, code in _code_lines(block) if not code)
         return block
 
     # The share is read from the prose alone: a code block's letters are no reply's words.
@@ -136,9 +139,18 @@ def _turn_uses(ctx: StreamContext, script: _Script) -> bool:
     return any(script.letter.search(text) for text in _turn_texts(ctx))
 
 
+def _read_rows(ctx: StreamContext) -> Iterable[object]:
+    """The chat's rows the turn read, less the reply a regenerate redoes: the prompt leaves it
+    out (``omit_message_ids``), and its own leak would keep the new reply's."""
+    redone = ctx.regenerate_backup.message_id if ctx.regenerate_backup is not None else None
+    for row in ctx.recent_messages or ():
+        if redone is None or getattr(row, "id", None) != redone:
+            yield row
+
+
 def _user_lines(ctx: StreamContext) -> Iterable[str]:
     yield ctx.user_message_content or ""
-    for row in ctx.recent_messages or ():
+    for row in _read_rows(ctx):
         if getattr(row, "role", None) == "user":
             yield str(getattr(row, "content", "") or "")
 
@@ -146,7 +158,7 @@ def _user_lines(ctx: StreamContext) -> Iterable[str]:
 def _turn_texts(ctx: StreamContext) -> Iterable[str]:
     yield ctx.user_message_content or ""
     yield ctx.stored_user_message or ""
-    for row in ctx.recent_messages or ():
+    for row in _read_rows(ctx):
         yield str(getattr(row, "content", "") or "")
     for message in ctx.prompt_messages:
         content = message.get("content")
@@ -165,10 +177,55 @@ def _is_stray(prose: str, script: _Script) -> bool:
     return 0 < found and found * 5 < letters
 
 
+def _code_lines(block: str) -> Iterable[tuple[str, bool]]:
+    """Each line of a prose block, and whether it is indented code: four spaces or a tab in,
+    after a blank line or another such line."""
+    code = False
+    blank = True
+    for line in block.split("\n"):
+        code = (code or blank) and line.startswith(("    ", "\t")) and bool(line.strip())
+        blank = not line.strip()
+        yield line, code
+
+
+def _kept_spans(line: str) -> Iterable[tuple[int, int]]:
+    """Where the line's inline code, links and bare URLs are, in order."""
+    index = 0
+    while index < len(line):
+        tick = line.find("`", index)
+        stop = tick if tick >= 0 else len(line)
+        found = _LINK_OR_URL.search(line, index, stop)
+        if found is not None:
+            yield found.start(), found.end()
+            index = found.end()
+            continue
+        if tick < 0:
+            return
+        end = read_inline_code_span(line, tick)
+        if end is not None:
+            yield tick, end
+            index = end
+            continue
+        index = tick + 1
+        while index < len(line) and line[index] == "`":
+            index += 1
+
+
+def _without_kept(line: str) -> str:
+    """The line with its kept spans blanked out: what the share is read from."""
+    parts: list[str] = []
+    last = 0
+    for start, end in _kept_spans(line):
+        parts.append(line[last:start])
+        last = end
+    parts.append(line[last:])
+    return " ".join(parts)
+
+
 def _cut_block(block: str, script: _Script) -> str:
     lines: list[str] = []
-    for line in block.split("\n"):
-        if not script.letter.search(line):
+    for line, code in _code_lines(block):
+        if code or not script.letter.search(line):
             lines.append(line)
             continue
         cut = _outside_kept_spans(line, script)
@@ -203,11 +260,11 @@ def _outside_kept_spans(line: str, script: _Script) -> str:
     each piece knows what follows it ("Visit 地址 https://…" keeps its space)."""
     parts: list[str] = []
     last = 0
-    for span in _KEPT_SPAN.finditer(line):
-        piece = line[last : span.start()]
-        parts.append(_cut_runs(piece, script, line_start=last == 0, after=span.group(0)[:1]))
-        parts.append(span.group(0))
-        last = span.end()
+    for start, end in _kept_spans(line):
+        piece = line[last:start]
+        parts.append(_cut_runs(piece, script, line_start=last == 0, after=line[start]))
+        parts.append(line[start:end])
+        last = end
     parts.append(_cut_runs(line[last:], script, line_start=last == 0, after=""))
     return "".join(parts)
 

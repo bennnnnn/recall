@@ -207,5 +207,54 @@
   "prompt": "Как подготовиться к собеседованию?",
   "reply": "Изучите компанию, отрепетируйте ответы вслух и подготовьте вопросы к концу встречи准备. Keep practising a little every day and it will stick.",
   "expect": "answer"
+ },
+ {
+  "id": "hk-022",
+  "area": "chinese kept",
+  "prompt": "How do I say thank you in Taiwanese?",
+  "reply": "In Taiwanese Hokkien, thank you is **多謝** (to-siā). People also say **感謝** (kám-siā) to sound warmer. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-023",
+  "area": "chinese kept",
+  "prompt": "how do you say thank you in Hokkien",
+  "reply": "In Hokkien, thank you is **多謝** (to-siā), and a casual thanks is **感謝** (kám-siā). Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-024",
+  "area": "chinese kept",
+  "prompt": "teach me a Hong Kong phrase for the market",
+  "reply": "Try **幾多錢呀?** (géi dō chín a?), how much is it? Market sellers in Hong Kong hear it all day. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-025",
+  "area": "chinese kept",
+  "prompt": "What should I write on a Lunar New Year card for grandma?",
+  "reply": "A classic is **身體健康** (good health) with **新年快樂** (Happy New Year). Grandparents love both. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-026",
+  "area": "chinese kept",
+  "prompt": "how do I start Chinese calligraphy at home",
+  "reply": "Start with **永** (yǒng): its eight strokes hold every basic stroke you will use. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-027",
+  "area": "chinese kept",
+  "prompt": "what's the character for 'water'?",
+  "reply": "Water is **水** (shuǐ). It began as a picture of a flowing stream. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-028",
+  "area": "chinese kept",
+  "prompt": "how do I greet someone in Hakka?",
+  "reply": "In Hakka, a friendly hello is **你好** (ngì hó), much like Mandarin's. Keep practising a little every day and it will stick.",
+  "expect": "answer"
  }
 ]
