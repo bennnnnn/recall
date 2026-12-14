@@ -1,5 +1,6 @@
 import { preprocessMarkdown, type PreprocessOptions } from "@/lib/markdown/preprocess";
 import { presentStreamTail } from "@/lib/markdown/presentation";
+import { marksAsSaved } from "@/lib/markdown/nameLines";
 import {
   advanceSegmentedPrefix,
   finishSegmentedPrefix,
@@ -332,12 +333,15 @@ function scanStableMarkdownPrefix(
  * `presented` text is a saved row held in stream layout while it settles.
  */
 export function preprocessMarkdownForStream(
-  content: string,
+  written: string,
   cache: StreamingPreprocessCache | null,
   mathFormat?: (expr: string) => string,
   options: PreprocessOptions = {},
 ): { prepared: string; cache: StreamingPreprocessCache } {
   const presented = options.presented === true;
+  // Marks the server will leave as words are words already, the open line's too: only a name
+  // that stays a link streams blue (`marksAsSaved`, which only grows as the reply does).
+  const content = presented ? written : marksAsSaved(written);
   const scanState = scanStableMarkdownPrefix(content, cache?.scanState ?? null);
   const stableLen = scanState.stableEnd;
 

@@ -53,7 +53,7 @@ import { applyOutsideFences } from "@/lib/fence/scan";
 import { layoutCalculations } from "@/lib/markdown/calculationLayout";
 import { presentAssistantMarkdown } from "@/lib/markdown/presentation";
 import { isWorkedReply } from "@/lib/markdown/workoutSection";
-import { nameLines } from "@/lib/markdown/nameLines";
+import { marksAsSaved, nameLines } from "@/lib/markdown/nameLines";
 import { repairBrokenMarkdownLinks } from "@/lib/markdown/replyLinks";
 import { dashesAreRules } from "@/lib/markdown/ruleLines";
 
@@ -91,7 +91,8 @@ export function preprocessMarkdown(
   // SMILES ("CC(=O)O") becomes code first: the maths passes read "(=O)" as maths.
   let out = codeNotation(repairBrokenMarkdownLinks(content));
   // A recommended name on its own line, before the list and paragraph passes read the lines.
-  out = nameLines(out, { streaming: options.streaming === true });
+  // A stopped or dropped bubble keeps the marks it streamed: only those the server links stay.
+  out = nameLines(marksAsSaved(out), { streaming: options.streaming === true });
   out = trimBoldDelimiterWhitespace(out);
   // Do this before math normalization can reinterpret a punctuation-only
   // continuation line.

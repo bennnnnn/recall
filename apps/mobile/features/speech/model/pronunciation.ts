@@ -295,7 +295,7 @@ async function playCloudBase64(
     if (cloudPlayerCleanup === release) {
       cloudPlayerCleanup = null;
       release();
-      readAloudClipEnded();
+      readAloudClipEnded(played);
     }
     // Never started: the reading counts the clip failed, and the phone's voice reads instead.
     return played ? { ok: true } : { ok: false, reason: "error" };

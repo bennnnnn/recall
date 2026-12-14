@@ -36,11 +36,17 @@ def test_a_practice_turns_cards_are_plain() -> None:
     assert practice_question(state).startswith("Take your time with this one.\n\n```quiz\n")  # type: ignore[arg-type]
 
 
-def test_a_card_outside_a_lesson_or_an_asked_quiz_is_a_plain_question() -> None:
+def test_a_card_in_a_run_of_practice_is_a_plain_question() -> None:
     """The owner (2026-12-13): "Do it" after three practice problems, its turn read as no
     practice, got "Exercise 4" with Check answer; that card is for quizzes only."""
+    last = f"Have a go.\n\n```quiz\n{json.dumps({**_CARD, 'plain': True})}\n```\n"
     state = SimpleNamespace(
-        text=_REPLY, ctx=SimpleNamespace(practising=False, user_message_content="Do it")
+        text=_REPLY,
+        ctx=SimpleNamespace(
+            practising=False,
+            user_message_content="Do it",
+            recent_messages=[SimpleNamespace(role="assistant", content=last)],
+        ),
     )
 
     (card,) = _cards(practice_question(state))  # type: ignore[arg-type]
@@ -57,8 +63,11 @@ def test_a_card_outside_a_lesson_or_an_asked_quiz_is_a_plain_question() -> None:
             f"### Lesson 1: Heights\n\n```quiz\n{json.dumps({**_CARD, 'plain': True})}\n```\n",
             "next",
         ),
-        # A quiz the message asks for.
+        # A quiz the message asks for, in any words or language (review 2 of #3043).
         (_REPLY, "quiz me on projectile motion"),
+        (_REPLY, "Can I get a quiz on the French Revolution?"),
+        (_REPLY, "test my knowledge of cell biology"),
+        (_REPLY, "Hazme un quiz sobre capitales"),
     ],
 )
 def test_a_lessons_or_an_asked_quizs_card_keeps_check_answer(text: str, asked: str) -> None:

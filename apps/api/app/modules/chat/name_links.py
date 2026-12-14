@@ -12,8 +12,9 @@ and the server picks where it goes:
    part ("Chinchón, Chinchón" searches "Chinchón");
 3. else a Google search for the name.
 
-The phone draws a mark as its words while the reply streams (``lib/markdown/replyLinks.ts``)
-and the saved reply's link once the server placed it: one rule, the server's.
+While the reply streams the phone draws a mark this module will link in blue, not yet
+tappable, and any other mark as its words (``lib/markdown/nameLines.ts``, ``marksAsSaved``),
+then the saved reply's link once the server placed it: one rule, the server's.
 ``docs/fixtures/name_links.json`` holds the addresses it writes and what it leaves alone.
 """
 

@@ -54,6 +54,26 @@ def test_a_wrong_practice_answer_is_worked_as_before(
     assert ("No Given, Required or worked layout" in note) is not reworked
 
 
+def test_only_the_answer_the_practice_followed_is_reworked() -> None:
+    """ "solve 2x=8" worked, then "explain glycolysis", then a plain card on it: the card
+    followed an explanation, not the working (review 2 of #3043)."""
+    recent = [
+        SimpleNamespace(role="assistant", content=_WORKED),
+        SimpleNamespace(role="assistant", content=_EXPLAINED),
+        SimpleNamespace(role="assistant", content=_PRACTICE),
+    ]
+    note = str(grading_note([AnsweredCard(_CARD, "d", Verdict(1))], "D", recent))
+    assert WORK_AS_BEFORE not in note
+    # Two practice problems after one worked answer: the second still follows that answer.
+    recent = [
+        SimpleNamespace(role="assistant", content=_WORKED),
+        SimpleNamespace(role="assistant", content=_PRACTICE),
+        SimpleNamespace(role="assistant", content=_PRACTICE),
+    ]
+    note = str(grading_note([AnsweredCard(_CARD, "d", Verdict(1))], "D", recent))
+    assert WORK_AS_BEFORE in note
+
+
 def test_a_pick_on_a_card_with_no_right_option_is_wrong() -> None:
     """The server found no option right: the keyed pick is wrong too (review of #3043)."""
     assert graded_wrong(AnsweredCard(_CARD, "b", Verdict(None)))

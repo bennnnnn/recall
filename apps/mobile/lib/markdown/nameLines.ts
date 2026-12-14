@@ -59,32 +59,57 @@ function boldName(name: string): string {
   return `**[${words.replace(/\*\*/g, "")}](${target})**`;
 }
 
+/** An inline code span (`` `[x](check)` ``), which the server never reads a mark in, or a link. */
+const CODE_OR_LINK = new RegExp(String.raw`(\`+)[^\n]*?\1|${LINK_PARTS.source}`, "g");
+
+/**
+ * The reply with each mark the server will leave as its words ("a taqueria", one on a
+ * heading, a name's second mark: apps/api `reply_links._marked`) as those words, so only a
+ * name that stays a link is drawn blue while the reply streams, and none changes colour when
+ * it settles (review of #3043). It runs over the whole reply, the open line included, before
+ * the stream's parts are cut: each mark depends only on the text before it, so the text it
+ * gives only grows as the reply does. Marks inside code are left as written, as the server
+ * leaves them. A saved reply holds no marks: it passes as it is.
+ */
+export function marksAsSaved(markdown: string): string {
+  if (!markdown.includes("](check")) return markdown;
+  const marked = new Set<string>();
+  return applyOutsideFences(markdown, (prose) =>
+    prose
+      .split("\n")
+      .map((line) => {
+        const heading = line.trimStart().startsWith("#");
+        return line.replace(CODE_OR_LINK, (found, ticks: string | undefined, words: string, target: string) => {
+          if (ticks !== undefined || !isMark({ words, target })) return found;
+          const name = nameText(words).toLowerCase();
+          const kept = isLinkableName(words) && !heading && !marked.has(name);
+          if (kept) marked.add(name);
+          return kept ? found : words;
+        });
+      })
+      .join("\n"),
+  );
+}
+
 /**
  * A name a reply recommends, on its own line: "**[OPA!](…)** - Greek fare…" becomes the name,
  * in bold, then what it says of it as the next paragraph of the same item. The name is a
  * blue link with no underline; inside a sentence it would sit among the words. Lines with no
  * name first, a mark the server will leave as its words, and code, are left as they are.
- * While the reply streams, a mark the server will leave as its words ("a taqueria", one on a
- * heading, a name's second mark) is its words already, so only a name that stays a link is
- * drawn blue and none changes colour when the reply settles (review of #3043).
  */
 export function nameLines(markdown: string, { streaming = false }: { streaming?: boolean } = {}): string {
   const marked = new Set<string>();
   return applyOutsideFences(markdown, (prose) =>
     prose
       .split("\n")
-      .map((written) => {
-        const first = LINE.exec(written);
-        const split = first && keepsLink(linkOf(first[2] ?? first[3] ?? ""), marked, streaming);
-        const heading = written.trimStart().startsWith("#");
-        const line = written.replace(LINKS, (link, words: string, target: string) => {
-          if (!isMark({ words, target })) return link;
-          const name = nameText(words).toLowerCase();
-          const kept = isLinkableName(words) && !heading && !marked.has(name);
-          if (kept) marked.add(name);
-          return kept || !streaming ? link : words;
-        });
-        const match = line === written ? first : LINE.exec(line);
+      .map((line) => {
+        const match = LINE.exec(line);
+        const split = match && keepsLink(linkOf(match[2] ?? match[3] ?? ""), marked, streaming);
+        for (const [, words = "", target = ""] of line.matchAll(LINKS)) {
+          if (isMark({ words, target }) && isLinkableName(words) && !line.trimStart().startsWith("#")) {
+            marked.add(nameText(words).toLowerCase());
+          }
+        }
         if (!match || !split) return line;
         const [, marker = "", colonName, name = "", detail] = match;
         // The detail continues the item: indented to the item's text, after a blank line.

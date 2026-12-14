@@ -205,12 +205,13 @@ def grading_note(
 
 
 def _reworks(recent: Sequence[Any]) -> bool:
-    """The last reply set a practice problem after a worked answer: a wrong pick is worked
-    again the way that answer was. A plain card under an explanation ("What is the end
-    product of glycolysis?") has no working to follow (review of #3043)."""
+    """The last reply set a practice problem, and the reply that problem followed (the
+    nearest before it that sets none) worked an answer out: a wrong pick is worked again the
+    way that answer was. A plain card under an explanation ("What is the end product of
+    glycolysis?") has no working to follow, though "solve 2x = 8" was worked further back
+    (review of #3043)."""
+    from app.modules.chat.practice_asked_for import works_an_answer
     from app.modules.chat.practice_question import sets_practice_card
-    from app.modules.chat.worked.card_walk import answer_cards
-    from app.modules.chat.worked.working_check import is_worked_solution
 
     replies = [
         content
@@ -220,9 +221,8 @@ def _reworks(recent: Sequence[Any]) -> bool:
     ]
     if not replies or not sets_practice_card(replies[-1]):
         return False
-    return any(
-        is_worked_solution(text) or any(True for _ in answer_cards(text)) for text in replies[:-1]
-    )
+    followed = next((text for text in reversed(replies) if not sets_practice_card(text)), None)
+    return followed is not None and works_an_answer(followed)
 
 
 # Beside a verdict on an answer given alone: "8.20" was told "the subtraction slipped: 41 - 6

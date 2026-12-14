@@ -1,6 +1,6 @@
 /**
- * A reply's links as the phone reads them: a name still marked to look up is drawn as its words
- * until the server places it (apps/api `reply_links.py`).
+ * A reply's links as the phone reads them: a name still marked to look up cannot be tapped until
+ * the server places it (apps/api `reply_links.py`); one the server will link streams blue.
  */
 import { isNameMark, repairBrokenMarkdownLinks } from "@/lib/markdown/replyLinks";
 

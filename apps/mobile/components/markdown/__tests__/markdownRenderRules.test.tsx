@@ -403,11 +403,11 @@ describe("markdown render rules", () => {
     expect(getByText(/Zuni Café|OPA!/)).toBeOnTheScreen();
   });
 
-  // docs/fixtures/name_links.json: a mark still in the text (the reply is streaming) is its
-  // words, never a link; the server's placed link appears when the reply settles, so the
-  // phone never opens an address the saved reply does not have.
+  // docs/fixtures/name_links.json: a mark still in the text (the reply is streaming) is never a
+  // link to tap; the server's placed link appears when the reply settles, so the phone never
+  // opens an address the saved reply does not have.
   it.each(NAME_LINK_MARKDOWN.map((c) => [c.id, c] as const))(
-    "%s: a marked name is its words until the server places it",
+    "%s: a marked name cannot be tapped until the server places it",
     async (_id, c) => {
       const { getByText, queryByRole } = await render(<MarkdownContent content={c.markdown} />);
       // The typographer curls the apostrophe ("Joe’s Pizza").
@@ -415,6 +415,16 @@ describe("markdown render rules", () => {
       expect(queryByRole("link")).toBeNull();
     },
   );
+
+  // A mark the server will link streams in the link blue, not yet tappable (review 2 of #3043):
+  // it never changes colour when the reply settles.
+  it("draws a mark the server will link in the link blue, with no link to tap", async () => {
+    const { getByText, queryByRole } = await render(
+      <MarkdownContent content={"Try [Zuni Café](check) tonight."} />,
+    );
+    expect(StyleSheet.flatten(getByText("Zuni Café").props.style)).toMatchObject({ color: lightTheme.link });
+    expect(queryByRole("link")).toBeNull();
+  });
 
   // Maths and code whose brackets look like a link, and targets that are no web address,
   // draw no link (the server leaves them as written: test_reply_links.py).

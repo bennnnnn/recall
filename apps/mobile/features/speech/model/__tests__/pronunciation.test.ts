@@ -458,18 +458,24 @@ describe("the read-aloud player", () => {
   // minutes (the owner, 2026-12-13). A clip that never moves fails, and the phone's voice reads.
   it("reads in the phone's voice when the first clip never starts", async () => {
     const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");
-    speak.mockImplementationOnce((_text: string, options: { onDone: () => void }) => options.onDone());
+    let heardBefore: number | undefined;
+    speak.mockImplementationOnce((_text: string, options: { onDone: () => void }) => {
+      heardBefore = readAloudSession.get()?.elapsedMs;
+      options.onDone();
+    });
     const reading = readReplyAloud("m1", "first|second", "en-US", { token: "tok", preferCloud: true });
     await flush();
     expect(mockPlayers).toHaveLength(1);
-    // The stalled player says it is playing, at 0:00, and never moves.
+    // The stalled player says it is playing, at 0:00, and never moves; it knows its length.
     mockPlayers[0].playing = true;
-    mockPlayers[0].emit({ playing: true, currentTime: 0 });
+    mockPlayers[0].emit({ playing: true, currentTime: 0, duration: 5 });
     for (let step = 0; step < 12; step += 1) {
       jest.advanceTimersByTime(500);
       await flush();
     }
+    // The phone's voice counts from 0:00, not from the 5 s never heard (review 2 of #3043).
     await expect(reading).resolves.toEqual({ ok: true });
+    expect(heardBefore).toBe(0);
     expect(speak).toHaveBeenCalledWith("first|second", expect.anything());
     expect(mockPlayers[0].remove).toHaveBeenCalled();
   });
