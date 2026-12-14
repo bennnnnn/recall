@@ -44,34 +44,100 @@ _TIME_WORDS = re.compile(
 # The place a time is asked of: after "in", "at" or their peers ("time in Tokyo", "en
 # Madrid", "à Paris", "в Москве"), or before the time word or a locative ("Tokyo time",
 # "Kolkata में", "Tokyo'da").
-_BEFORE = re.compile(r"(?:\b(?:in|at|en|à|a|em|no|na|в|во)\s+(?:the\s+)?)$", re.IGNORECASE)
+# The word just before a city that asks its time ("in London", "à Paris", "в Москве"), with
+# "the" after it ("in the UK").
+_PLACE_WORDS = frozenset({"in", "at", "en", "à", "a", "em", "no", "na", "в", "во"})
 _AFTER = re.compile(r"^(?:'?(?:da|de|ta|te)\b|\s+(?:time|में|के)\b|\s*में)", re.IGNORECASE)
 # "The time difference between London and New York": both places are asked.
-_BETWEEN = re.compile(r"\bbetween\s+$", re.IGNORECASE)
 _BETWEEN_WORD = re.compile(r"\bbetween\b", re.IGNORECASE)
-_AND = re.compile(r"\band\s+$", re.IGNORECASE)
 # Cities in one list: "London and New York", "Tokyo, Seoul or Sydney" (and their peers).
 _LIST_JOIN = re.compile(
     r"\s*(?:,\s*)?(?:(?:and|or|y|o|et|ou|e|и|или|ve|veya|और|या)\s+)?|\s*,\s*", re.IGNORECASE
 )
 # Words that make a city part of another place's name, in any case: "new jersey", "jersey city".
-_NAME_PREFIX = re.compile(
-    r"\b(?:new|nueva|nuevo|nova|novo|nouvelle|san|santa|saint|st\.?|port|fort|mount|east|"
-    r"west|north|south|upper|lower|little|great)\s+$",
-    re.IGNORECASE,
+_NAME_PREFIX_WORDS = frozenset(
+    {
+        *("new", "nueva", "nuevo", "nova", "novo", "nouvelle", "san", "santa", "saint", "st"),
+        *("st.", "port", "fort", "mount", "east", "west", "north", "south", "upper", "lower"),
+        *("little", "great"),
+    }
 )
-_NAME_SUFFIX = re.compile(
-    r"\s+(?:city|county|state|island|islands|province|beach|heights|park)\b", re.IGNORECASE
+_NAME_SUFFIX_WORDS = frozenset(
+    {"city", "county", "state", "island", "islands", "province", "beach", "heights", "park"}
 )
-# A capitalised word joined to a city: "Paris Texas", "London, Ontario".
-_CAPITALISED_BEFORE = re.compile(r"\b[A-Z][\w'-]*\s+$")
-_CAPITALISED_AFTER = re.compile(r"(?:\s+|,\s*)([A-Z][\w'-]*)")
 # A clock time the message writes itself ("3 pm", "15:30"): a conversion or a word problem,
 # which the time now would mislead.
 _WRITTEN_TIME = re.compile(
     r"\b\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\b\d{1,2}:\d{2}\b", re.IGNORECASE
 )
 _MAX_PLACES = 3
+# What stands just before a city is read from its last words, never by a regex searched over
+# the message: a pattern ending in ``\s+$`` searched a long message from every start was
+# polynomial on crafted input (CodeQL py/polynomial-redos), and a length cut does not clear it.
+_EDGE_PUNCTUATION = "\"'([{«\u201c\u2018¿¡"
+
+
+def _words_before(before: str, count: int) -> list[str]:
+    """The last ``count`` words of ``before`` in lower case, when a space ends it (the city
+    stands apart); none when the city is glued to the word before it."""
+    if not before or not before[-1].isspace():
+        return []
+    return [_trailing_word(word).lower() for word in before.rsplit(None, count)[-count:]]
+
+
+def _trailing_word(token: str) -> str:
+    """The word that ends ``token``, after any punctuation glued before it ("now—in" is
+    "in", "...in" is "in", "London/in" is "in"), as a regex word boundary read it. A word's
+    own dot stays ("st.")."""
+    token = token.rstrip(".")
+    start = len(token)
+    while start > 0 and (token[start - 1].isalnum() or token[start - 1] in "_'-"):
+        start -= 1
+    return token[start:].lstrip("'-")
+
+
+def _word_after(after: str, *, comma: bool) -> tuple[int, str] | None:
+    """Where the word after a city starts and the word: past a space, or a comma and any
+    spaces when ``comma``; None when the city is glued to what follows."""
+    at = 0
+    if comma and after[:1] == ",":
+        at = 1
+    elif not after[:1].isspace():
+        return None
+    while at < len(after) and after[at].isspace():
+        at += 1
+    end = at
+    while end < len(after) and (after[end].isalnum() or after[end] in "_'-"):
+        end += 1
+    return (at, after[at:end]) if end > at else None
+
+
+def _place_word_before(before: str) -> bool:
+    """ "in London", "in the UK": a word that asks a place's time stands just before it."""
+    words = _words_before(before, 2)
+    if words and words[-1] in _PLACE_WORDS:
+        return True
+    return len(words) == 2 and words[-1] == "the" and words[0] in _PLACE_WORDS
+
+
+def _last_word_is(before: str, word: str) -> bool:
+    return _words_before(before, 1) == [word]
+
+
+def _capitalised_word_before(before: str) -> int | None:
+    """Where a capitalised word joined to the city starts ("Paris Texas"), or None."""
+    if not before or not before[-1].isspace():
+        return None
+    head = before.rstrip()
+    word = head.rsplit(None, 1)[-1] if head else ""
+    word = word.lstrip(_EDGE_PUNCTUATION)
+    if not word or not ("A" <= word[0] <= "Z"):
+        return None
+    if not all(char.isalnum() or char in "_'-" for char in word):
+        return None
+    return len(head) - len(word)
+
+
 PLACE_CLOCK_LEAD = (
     "The time now in the places they ask about, from the server's clock (for a question about "
     "the time there now; never work an hour out from another zone)"
@@ -106,10 +172,10 @@ def named_zones(message: str | None) -> list[tuple[str, str]]:
     for match in matches:
         before = text[: match.start()]
         asked = (
-            _BEFORE.search(before)
+            _place_word_before(before)
             or _AFTER.match(text[match.end() :])
-            or _BETWEEN.search(before)
-            or (_AND.search(before) and _BETWEEN_WORD.search(before))
+            or _last_word_is(before, "between")
+            or (_last_word_is(before, "and") and _BETWEEN_WORD.search(before))
             # "in London and New York", "in Tokyo, Seoul or Sydney": the list goes on.
             or (
                 last_asked_end is not None
@@ -130,16 +196,19 @@ def _part_of_longer_name(text: str, match: re.Match[str], pattern: re.Pattern[st
     "London, Ontario". A capitalised word joined to it on either side names another place,
     unless that word is itself a zone city ("Tokyo, Seoul and Sydney")."""
     before, after = text[: match.start()], text[match.end() :]
-    if _NAME_PREFIX.search(before) or _NAME_SUFFIX.match(after):
+    if any(word in _NAME_PREFIX_WORDS for word in _words_before(before, 1)):
         return True
-    joined_before = _CAPITALISED_BEFORE.search(before)
+    suffix = _word_after(after, comma=False)
+    if suffix is not None and suffix[1].lower() in _NAME_SUFFIX_WORDS:
+        return True
+    joined_before = _capitalised_word_before(before)
     # A capitalised word that opens the message is the question's own ("What's Tokyo time").
-    if joined_before is not None and joined_before.start() > 0:
+    if joined_before is not None and joined_before > 0:
         return True
-    joined_after = _CAPITALISED_AFTER.match(after)
-    if joined_after is None:
+    joined_after = _word_after(after, comma=True)
+    if joined_after is None or not ("A" <= joined_after[1][0] <= "Z"):
         return False
-    word_at = match.end() + joined_after.start(1)
+    word_at = match.end() + joined_after[0]
     return pattern.match(text, word_at) is None
 
 
