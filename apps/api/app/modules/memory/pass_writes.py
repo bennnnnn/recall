@@ -299,11 +299,8 @@ def writes_from_ops(
             continue
         # The model's slot, only when the fact answers it: a slot replaces older facts.
         slot = answered_slot(op.slot, text) if writes_text else None
-        grounding = (
-            _grounding(op, text, slot, sources, english)
-            if writes_text and sources is not None
-            else None
-        )
+        grounds = writes_text and sources is not None
+        grounding = _grounding(op, text, slot, sources or (), english) if grounds else None
         source = grounding.line if grounding is not None else None
         if grounding is not None and source is None:
             _log_ungrounded(op, grounding)
