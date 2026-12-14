@@ -58,6 +58,9 @@ _MODULES = (
 _ATOMS = (" ", "\t", "\n", "a", "1", ".", "(", "_", "é", "ሀ", "$$", "1 ", "a ")
 _ENDS = ("", "!", "\x00")
 _LEADS = ("", "x = ")
+# Blanks after a mark a pattern opens on: a check mark, a bracket, emphasis, a heading.
+_BLANK_LEADS = ("✅", "(", "**", "#", "a")
+_BLANKS = (" ", "\t", "\n")
 _SHORT, _LONG = 200, 800
 # A screen: a pattern this fast on the short run is linear enough to leave there.
 _SCREEN_SECONDS = 0.0001
@@ -149,21 +152,22 @@ def _growth(pattern: re.Pattern[str], mode: str, *, whole: bool) -> tuple[float,
     """The fastest-growing run's (growth, time on the long run, run); unless ``whole``, the
     first run that grows."""
     worst = (0.0, 0.0, "")
-    for lead in _LEADS:
-        for atom in _ATOMS:
-            for end in _ENDS:
-                short = lead + atom * (_SHORT // len(atom)) + end
-                screened = _time(pattern, mode, short, tries=1)
-                if screened < _SCREEN_SECONDS:
-                    continue
-                long = lead + atom * (_LONG // len(atom)) + end
-                # Slow already on the short run: one try on the long one is enough to see.
-                took = _time(pattern, mode, long, tries=1 if screened > _SLOW_SECONDS else 2)
-                growth = took / max(_time(pattern, mode, short), 1e-9)
-                if growth > worst[0]:
-                    worst = (growth, took, f"{lead!r} + {atom!r} x n + {end!r}")
-                if not whole and growth > _GROWS and took > _SLOW_SECONDS:
-                    return worst
+    runs = [(lead, atom) for lead in _LEADS for atom in _ATOMS]
+    runs += [(lead, atom) for lead in _BLANK_LEADS for atom in _BLANKS]
+    for lead, atom in runs:
+        for end in _ENDS:
+            short = lead + atom * (_SHORT // len(atom)) + end
+            screened = _time(pattern, mode, short, tries=1)
+            if screened < _SCREEN_SECONDS:
+                continue
+            long = lead + atom * (_LONG // len(atom)) + end
+            # Slow already on the short run: one try on the long one is enough to see.
+            took = _time(pattern, mode, long, tries=1 if screened > _SLOW_SECONDS else 2)
+            growth = took / max(_time(pattern, mode, short), 1e-9)
+            if growth > worst[0]:
+                worst = (growth, took, f"{lead!r} + {atom!r} x n + {end!r}")
+            if not whole and growth > _GROWS and took > _SLOW_SECONDS:
+                return worst
     return worst
 
 
@@ -280,6 +284,23 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
     ("a series' order", "math.tools.direct_calculus:_MACLAURIN", "search", _RUN),
     ("a reaction's list", "chemistry.extractors.reaction_ask:_LIST_SPLIT", "split", _RUN),
     ("a reaction's words", "chemistry.extractors.reaction_ask:_LIST_WORDS", "sub", _RUN),
+    (
+        "blanks after a check mark",
+        "~chat.verification_claims:strip_verification_claims",
+        "call",
+        "x = 6 ✅" + "\t" * _N + "\n",
+    ),
+    ("an operator before", "chat.quiz_values:_OPERATOR_BEFORE", "search", "**" + "\n" * _TWICE),
+    ("a factor", "chat.worked.question_values:_FACTOR", "sub", "**" + _LONG_RUN),
+    ("a product sign", "chat.worked.worked_solution:_PRODUCT_SIGN", "sub", "✅" + _LONG_RUN),
+    ("a trailing note", "services.stem.answer_check:_TRAILING_NOTE", "sub", "✅" + "\t" * _TWICE),
+    ("a line's values", "services.stem.answer_check:_VALUE_PARTS", "split", "✅" + _LONG_RUN),
+    (
+        "a row's trailing bars",
+        "chat.worked.worked_fields:_TRAILING_BARS",
+        "sub",
+        "✅" + "\t" * _TWICE,
+    ),
 )
 
 

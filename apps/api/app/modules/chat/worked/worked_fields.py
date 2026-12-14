@@ -8,7 +8,9 @@ import re
 # A bar a sizing command draws: \\right| of an evaluation, \\Big|, \\vert.
 _SIZED_BAR = re.compile(r"\\(?:right|left|middle|[bB]igg?[lrm]?)[ \t]*\|$")
 _SIZED_REACH = 12
-_TRAILING_BARS = re.compile(r"(?:[ \t]+\|)+[ \t]*$")
+# From where its blanks open (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_TRAILING_BARS = re.compile(r"(?<![ \t])(?:[ \t]+\|)+[ \t]*$")
 
 
 def separators(text: str) -> list[int]:

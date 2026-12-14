@@ -384,7 +384,7 @@ GROUPED = re.compile(r"(?<=\d)(?:,|\\,|\{,\}| )(?=\d{3}(?!\d))")
 _NUMBER_AT = re.compile(r"(?<![\w.])(-?\d+(?:\.\d+)?)(?!\d)")
 # An operator beside a number, or after its unit, makes it a factor: "× 17.031", "17.031 ×",
 # "12.0/28.2", "9.81 m/s² × 0.5279".
-_OPERATOR_BEFORE = re.compile(r"(?:[×*·/÷+^]|\\times|\\cdot|\\div)\s*[({]?\s*$")
+_OPERATOR_BEFORE = re.compile(r"(?:[×*·/÷+^]|\\times|\\cdot|\\div)\s*+[({]?\s*$")
 _OPERATOR_AFTER = re.compile(
     r"\s*+(?:[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·^²³⁻¹-]*+\s*+)?[)}]?\s*(?:[×*·/÷+^]|\\times|\\cdot|\\div)"
 )

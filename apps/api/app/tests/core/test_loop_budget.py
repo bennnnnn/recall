@@ -80,6 +80,7 @@ def test_each_step_of_a_coroutine_is_held_to_the_budget_and_the_loop_goes_on() -
         await asyncio.sleep(0.02)
         with pytest.raises(LoopBudgetExceeded):
             await bounded(slow_step(), budget=_budget())
+        await asyncio.sleep(0.02)  # the heartbeat records the gap the step left
         beat.cancel()
         return max(gaps)
 

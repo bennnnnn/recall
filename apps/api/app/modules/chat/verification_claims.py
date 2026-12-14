@@ -49,7 +49,8 @@ _BE = r"(?:was|is|were|are|has[ \t]+been|have[ \t]+been|had[ \t]+been|['\u2019]s
 _RESULT_NOUN = r"(?:results?|answers?|solutions?|values?|roots?)"
 # A span that opens on blanks opens where they do: a search tries no start inside a run of
 # them, each of which read the whole run again (quadratic on a long one, the regex scan of
-# 2026-12-14). The run's first blank finds every match a later one would.
+# 2026-12-14). The run's first blank finds every match a later one would. Two runs of blanks
+# side by side (around a mark or emphasis) are read once each, whole (``[ \t]*+``).
 _RUN_START = r"(?<![ \t])"
 # What a claim naming the app leaves: maths ("x = 4, confirmed by the app"), never an errand.
 _MATHS_VALUE = re.compile(r"\$|\\[(\[]|[A-Za-z][\w']{0,3}[ \t]*=")
@@ -106,26 +107,26 @@ _OWN_RELATIVE = re.compile(
 )
 # ✅ Verified with SymPy. / ✓ Checked, ending its sentence or line: "✅ Checked in online" stays.
 _MARK_CLAIM = re.compile(
-    rf"{_RUN_START}[ \t]*[{_CHECK_MARKS}]️?[ \t]*{_EMPHASIS}?[ \t]*{_CLAIM_VERB}\b(?:[ \t]+(?:"
+    rf"{_RUN_START}[ \t]*[{_CHECK_MARKS}]️?[ \t]*+{_EMPHASIS}?[ \t]*+{_CLAIM_VERB}\b(?:[ \t]+(?:"
     rf"{_BY}[ \t]+{_AGENT}|(?:with|using|via)[ \t]+[A-Za-z][\w.-]*))?"
-    rf"[ \t]*{_EMPHASIS}?[ \t]*(?:[.!]{_EMPHASIS}?(?=\s|$)|(?=[ \t]*(?:\n|$)))",
+    rf"[ \t]*+{_EMPHASIS}?[ \t]*+(?:[.!]{_EMPHASIS}?(?=\s|$)|(?=[ \t]*(?:\n|$)))",
     re.IGNORECASE,
 )
 # On any turn, a mark's claim that names the checker: "✅ Verified with SymPy."
 _MARK_CHECKER = re.compile(
-    rf"{_RUN_START}[ \t]*[{_CHECK_MARKS}]\ufe0f?[ \t]*{_EMPHASIS}?[ \t]*{_CLAIM_VERB}[ \t]+{_BY}[ \t]+"
-    rf"{_AGENT}\b[ \t]*{_EMPHASIS}?[ \t]*(?:[.!]{_EMPHASIS}?(?=\s|$)|(?=[ \t]*(?:\n|$)))",
+    rf"{_RUN_START}[ \t]*[{_CHECK_MARKS}]\ufe0f?[ \t]*+{_EMPHASIS}?[ \t]*+{_CLAIM_VERB}[ \t]+{_BY}[ \t]+"
+    rf"{_AGENT}\b[ \t]*+{_EMPHASIS}?[ \t]*+(?:[.!]{_EMPHASIS}?(?=\s|$)|(?=[ \t]*(?:\n|$)))",
     re.IGNORECASE,
 )
 # (verified) / (verified with SymPy) / [checked]
 _PAREN_CLAIM = re.compile(
-    rf"{_RUN_START}[ \t]*[(\[][ \t]*[{_CHECK_MARKS}]?️?[ \t]*{_CLAIM_VERB}"
+    rf"{_RUN_START}[ \t]*[(\[][ \t]*+[{_CHECK_MARKS}]?️?[ \t]*+{_CLAIM_VERB}"
     r"(?:[ \t]+(?:with|by|using|via|in)[ \t]+[^)\]\n]{1,40})?[ \t]*[)\]]",
     re.IGNORECASE,
 )
 # On any turn, brackets that name the checker: "(verified by SymPy)".
 _PAREN_CHECKER = re.compile(
-    rf"{_RUN_START}[ \t]*[(\[][ \t]*[{_CHECK_MARKS}]?\ufe0f?[ \t]*{_CLAIM_VERB}[ \t]+{_BY}[ \t]+"
+    rf"{_RUN_START}[ \t]*[(\[][ \t]*+[{_CHECK_MARKS}]?\ufe0f?[ \t]*+{_CLAIM_VERB}[ \t]+{_BY}[ \t]+"
     rf"{_AGENT}\b"
     r"[^)\]\n]{0,30}[)\]]",
     re.IGNORECASE,

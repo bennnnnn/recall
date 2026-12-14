@@ -141,6 +141,7 @@ async def test_a_pass_past_its_budget_is_stopped_and_the_loop_goes_on(
     beat = asyncio.create_task(heartbeat())
     await asyncio.sleep(0.02)
     went_on = await run_finalize_passes(state)
+    await asyncio.sleep(0.02)  # the heartbeat records the gap the pass left
     beat.cancel()
     assert went_on is (kind == TEXT)
     assert "(changed)" not in state.text

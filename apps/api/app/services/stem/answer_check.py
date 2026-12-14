@@ -95,7 +95,7 @@ _UNIT_LETTERS = frozenset("msghLNJWVAKCFTHMΩ")
 # What may follow a final value (a unit, °, %, a closing mark); one letter per repeat, not 2^n.
 _UNIT_TAIL = re.compile(r"(?:[A-Za-zµμΩ°%](?:\^-?\d+)?|[/·*]|\s|[()])*")
 # A note in brackets after an Answer line's value ("(in the direction of the push)"), no number.
-_TRAILING_NOTE = re.compile(r"[ \t]*\([^()\d\n]*\)[ \t]*$", re.MULTILINE)
+_TRAILING_NOTE = re.compile(r"(?<![ \t])[ \t]*\([^()\d\n]*\)[ \t]*$", re.MULTILINE)
 # A value ends at punctuation or a joining word ("pH = 2 for a strong acid"); 1,500 is one.
 # Its blanks open where their run does, or a separator a match's own blanks led to: a search
 # from each blank of a long run read the rest of it again (quadratic, the regex scan of
@@ -187,9 +187,7 @@ def read_verified_value(answer_body: str) -> VerifiedValue | None:
         return None
     text = _clean(value).replace("\u2248", "=")  # x ≈ 1.41421 is Newton's x = 1.41421
     # "≈ 53.1°, ≈ 59.5°": a value set to nothing is that value, rounded.
-    parts = [
-        part for part in re.split(r"\s+or\s+|\s+and\s+|;|,\s*(?=[A-Za-z]\s*=|=)", text) if part
-    ]
+    parts = [part for part in _VALUE_PARTS.split(text) if part]
     label: str | None = None
     numbers: list[Number] = []
     for part in parts:
@@ -312,6 +310,10 @@ def _segments_after(sentence: str, pattern: re.Pattern[str]) -> list[str]:
 
 
 # The joins of a list of values: "53.1°, 59.5°, and 67.4°", "2 or 3"; 1,500 is one value.
+# Where one of several values a line gives ends: "or", "and", ";", a comma before the next
+# name. Blanks from where their run opens (quadratic from each of a long run, the regex scan of
+# 2026-12-14).
+_VALUE_PARTS = re.compile(r"(?<!\s)\s+or\s+|(?<!\s)\s+and\s+|;|,\s*(?=[A-Za-z]\s*=|=)")
 # Where the next value of a chain opens: "x = 2 or y = 3", "x = 2, y = 3", "x = 2; …". Blanks
 # from where their run opens (quadratic from each of a long run, the regex scan of 2026-12-14).
 _NEXT_VALUE = re.compile(r"(?<!\s)\s+(?:or|and)\s+[A-Za-z]\s*=|,\s*[A-Za-z]\s*=|[;]")
