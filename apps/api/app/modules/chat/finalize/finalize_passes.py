@@ -126,6 +126,7 @@ from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.turn_trace import note_pass, note_pass_failed
 from app.modules.chat.untrusted_media import drop_media_lines, neutralize_untrusted_media
 from app.modules.chat.worked.card_numbers import format_card_numbers
+from app.modules.chat.worked.money_sentence_card import money_sentence_cards
 from app.modules.chat.worked.worked_again import drop_working_again_pass
 from app.modules.chat.worked.worked_language import localize_working_pass
 from app.modules.chat.worked.worked_lead import drop_guessed_lead, sent_a_picture
@@ -469,6 +470,9 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     FinalizePass("clock", fix_clock, kind=TEXT),
     # After every picture: a worked school answer ends on its offer, in the reply's language.
     FinalizePass("practice_offer", offer_practice, kind=TEXT),
+    # After the offer, which reads the card: a sentence about money in a card is its bold
+    # line, drawn as maths its "$" read as delimiters (``worked.money_sentence_card``).
+    FinalizePass("money_sentence_card", lambda s: money_sentence_cards(s.text), kind=TEXT),
     # Last: every pass above reads the worked layout's words in English.
     FinalizePass("worked_language", localize_working_pass, kind=TEXT),
 )

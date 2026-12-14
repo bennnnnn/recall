@@ -152,7 +152,8 @@ def sentence_answer(value: str) -> bool:
     """More than one sentence, which no card holds: "slope $2$, $y$-intercept $1$. A line from
     $(-3, -5)$ to $(3, 7)$" filled one (2026-11-13). One sentence keeps its card whatever its
     words ("The speed is $20$ meters per second", "Both $3$ and $-2$ satisfy the equation."),
-    and maths is never a sentence's end ("$4.5$", "$x = 3.$"). Twin: the phone's
-    ``isAnswerValue``."""
+    and maths is never a sentence's end ("$4.5$", "$x = 3.$"), except a sentence about money,
+    which finalize lays out as its bold line (``chat.worked.money_sentence_card``). Twin: the
+    phone's ``isAnswerValue``."""
     prose = _MATH.sub("M", value)
     return any(found.group(1).isupper() for found in _NEXT_SENTENCE.finditer(prose))
