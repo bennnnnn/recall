@@ -132,7 +132,8 @@ def extract_worded_conversion(cleaned: str) -> MathIntent | None:
 # "2 hr + 20 min + 60 sec are equal to how many minutes?" (the same book): a sum of
 # amounts in different units of one kind, asked in one unit.
 _TERM = rf"\d+(?:\.\d+)?\s*{_UNIT}"
-_SUM = rf"(?P<sum>{_TERM}(?:\s*\+\s*{_TERM})+)"
+# From a number's first digit (quadratic from each of a long run, the regex scan of 2026-12-14).
+_SUM = rf"(?<!\d)(?P<sum>{_TERM}(?:\s*\+\s*{_TERM})+)"
 _SUM_ASKS = (
     re.compile(
         rf"{_SUM}\s+(?:is|are|equals?|makes?|are\s+equal\s+to|is\s+equal\s+to)\s+"

@@ -14,7 +14,9 @@ import re
 PLAIN_FENCE_TAGS = frozenset({"", "text", "txt", "plaintext", "ascii"})
 _WORD = re.compile(r"[A-Za-z]{3,}")
 # ``12|``, ``  |``, ``0+--``: the y-axis at the start of a row.
-_Y_AXIS = re.compile(r"^\s*[-+]?\d*(?:\.\d+)?\s*[|+](?:\s|$|[-_*•●o/\\])")
+# Its blanks before the number read once, whole (quadratic otherwise, the regex scan of
+# 2026-12-14).
+_Y_AXIS = re.compile(r"^\s*+[-+]?\d*(?:\.\d+)?\s*[|+](?:\s|$|[-_*•●o/\\])")
 _X_AXIS = re.compile(r"[-_]{5,}")
 _MARK = re.compile(r"(?<![\w*])[*•●](?![\w*])|(?<![\w])o(?![\w])|[/\\]")
 # Each run of blanks read once, whole: two side by side split a long one every way (quadratic,
@@ -24,7 +26,10 @@ _TABLE_RULE = re.compile(r"^\s*+\|?\s*+:?-{3,}:?\s*+(?:\|\s*+:?-{3,}:?\s*+)+\|?\
 # arrowhead, and rows of numbers under or over it ("-1.2  -3/4  0.5", "9").
 _LINE_CHARS = re.compile(r"[─━═=\-_]")
 _LINE_MARK = re.compile(r"[●○•◦*oO|<>←→↔]")
-_NUMBER_ROW = re.compile("^[\\s\\d.,/+\\-\u2212x]*\\d[\\s\\d.,/+\\-\u2212x]*$")
+# A row of only these characters with a digit among them; the digit found by a lookahead, the
+# row read once (two runs of one class around it split a long row every way: quadratic, the
+# regex scan of 2026-12-14).
+_NUMBER_ROW = re.compile("^(?=\\D*\\d)[\\s\\d.,/+\\-\u2212x]*+$")
 _LINE_ROW_CHARS = 8
 
 

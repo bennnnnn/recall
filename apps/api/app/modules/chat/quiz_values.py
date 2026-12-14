@@ -48,12 +48,12 @@ _ONE_LETTER_UNITS = frozenset("msgKAVNJWCFHLTh%°Ω")
 _GOES_ON = re.compile(r"[-+*/^=×÷−\d]")
 # TeX's names for the letters units use.
 _TEX_LETTERS = {"^\\circ": "°", "\\circ": "°", "\\Omega": "Ω", "\\mu": "µ", "\\%": "%"}
-# A number written to decimal places: one a value may be rounded to. A whole number is
-# exact: 3 is no rounding of √14 - 1 (2.74), the root a card keyed x = 3 missed.
-# From a number's first digit (quadratic from each of a long run, the regex scan of 2026-12-14).
-# A semicolon's blanks from where their run opens (quadratic from each blank of a long run, the regex scan of
-# 2026-12-14).
+# A semicolon and its blanks, read from where they open (quadratic from each blank of a long
+# run, the regex scan of 2026-12-14).
 _SEMICOLONS = re.compile(r"(?:(?<!\s)\s*|(?<=\s)(?!\s));\s*")
+# A number written to decimal places: one a value may be rounded to. A whole number is
+# exact: 3 is no rounding of √14 - 1 (2.74), the root a card keyed x = 3 missed. From a
+# number's first digit (quadratic from each of a long run, the regex scan of 2026-12-14).
 _DECIMAL = re.compile(r"[-+]?(?<!\d)\d+\.\d+")
 _WHOLE = re.compile(r"[-+]?\d+")
 # A measured value this close to an option, held by none, may be that option written to fewer

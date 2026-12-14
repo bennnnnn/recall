@@ -56,9 +56,34 @@ _MODULES = (
     "app.services.part.part_cards",
     "app.services.stem.answer_check",
     "app.services.stem.remark_after_answer",
+    # The safety net a failed pass falls back on, which runs unbounded.
+    "app.modules.chat.control_tokens",
+    "app.modules.chat.prompt.prompt_leaks",
+    "app.modules.chat.reply_links",
+    "app.modules.chat.untrusted_media",
+    # The pool's readers this rewrite touched.
+    "app.modules.charts.grounding",
+    "app.modules.chemistry.extractors.reaction_ask",
+    "app.modules.math.tools.direct_calculus",
+    "app.modules.math.tools.extract",
+    "app.modules.math.tools.extractors.calculus_applications",
+    "app.modules.math.tools.extractors.teaching",
+    "app.modules.math.tools.graph_followup",
+    "app.modules.math.tools.school.worded_units",
+    "app.modules.money.change_line",
+    "app.modules.money.correction",
+    "app.modules.money.purchase",
+    "app.modules.money.read",
+    "app.modules.physics.ask",
+    "app.modules.physics.extractors.two_stage",
+    "app.modules.physics.scene_drawing.setup",
+    "app.modules.physics.unit_runs",
+    "app.services.stem.final_value",
+    "app.services.stem.sketches",
+    "app.services.stem.stated_pi",
 )
 # The scan's runs: blanks, letters, digits and the marks maths is written with.
-_ATOMS = (" ", "\t", "\n", "a", "1", ".", "(", "_", "é", "ሀ", "$$", "1 ", "a ")
+_ATOMS = (" ", "\t", "\n", "a", "1", ".", "(", "_", "é", "ሀ", "$$", "1 ", "a ", "\\ ", " |")
 _ENDS = ("", "\x00")
 _LEADS = ("", "x = ")
 # Blanks after a mark a pattern opens on: a check mark, a bracket, emphasis, a heading.
@@ -228,6 +253,7 @@ _LONG_RUN = " " * _TWICE
 # Three times, for the slowest-growing (each still over two seconds before).
 _THRICE = 3 * _N
 _LONGEST_RUN = " " * _THRICE
+_FOURFOLD = 4 * _N
 # (what it is, "module:attribute", how it is called, the text).
 _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
     ("claim after a value", "chat.verification_claims:_VALUE_CLAIM", "sub", "x" + _RUN + "!"),
@@ -308,6 +334,46 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
     ("a series' order", "math.tools.direct_calculus:_MACLAURIN", "search", _RUN),
     ("a reaction's list", "chemistry.extractors.reaction_ask:_LIST_SPLIT", "split", _RUN),
     ("a reaction's words", "chemistry.extractors.reaction_ask:_LIST_WORDS", "sub", _RUN),
+    # Round 1 of #3066's review: two-character runs, and the readers the screen now covers.
+    (
+        "a unit group after TeX spaces",
+        "chat.worked.working_check:_UNIT_TAIL",
+        "sub",
+        "5" + "\\ " * _N + "\\",
+    ),
+    (
+        "a value's unit after TeX spaces",
+        "chat.worked.working_systems:_TRAILING_UNIT",
+        "search",
+        "5" + "\\ " * (_N // 2) + ")",
+    ),
+    (
+        "bars after bars",
+        "chat.worked.worked_fields:_TRAILING_BARS",
+        "sub",
+        "x = " + " |" * _N + ".",
+    ),
+    ("TeX spaces left over", "chat.worked.working_cards:_LEFT_OVER", "sub", "\\ " * _N + "x"),
+    ("a sense after TeX spaces", "chat.worked.working_cards:_SENSE_GROUP", "sub", "\\ " * _N + "x"),
+    ("a value's note", "services.stem.final_value:_VALUE_NOTE", "sub", " " * _FOURFOLD + "x"),
+    ("a y axis", "services.stem.sketches:_Y_AXIS", "match", _LONG_RUN + "x"),
+    ("a row of numbers", "services.stem.sketches:_NUMBER_ROW", "match", "1" * _TWICE + "\x00"),
+    ("a list's gap", "charts.grounding:_LIST_GAP", "match", _LONG_RUN + "\x00"),
+    (
+        "an edge's break",
+        "math.tools.extractors.calculus_applications:_EDGE_BREAK",
+        "split",
+        _LONG_RUN,
+    ),
+    ("π told", "services.stem.stated_pi:_TOLD", "sub", _LONG_RUN),
+    ("a Taylor series' order", "math.tools.direct_calculus:_TAYLOR", "search", _LONG_RUN),
+    (
+        "words around an equation",
+        "math.tools.extract:_PLAIN_WORDS",
+        "fullmatch",
+        _LONG_RUN + "\x00",
+    ),
+    ("a sum of worded units", "math.tools.school.worded_units:_SUM_ASKS[0]", "search", _DIGITS),
     ("a semicolon's blanks", "chat.quiz_values:_SEMICOLONS", "split", "✅" + "\t" * _TWICE),
     (
         "a bracketed note",
@@ -349,7 +415,9 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
 def _target(spec: str) -> object:
     path, _, attr = spec.lstrip("~").partition(":")
     root = "app." if path.startswith("services.") else "app.modules."
-    return getattr(importlib.import_module(root + path), attr)
+    name, _, index = attr.partition("[")
+    found = getattr(importlib.import_module(root + path), name)
+    return found[int(index.rstrip("]"))] if index else found
 
 
 @pytest.mark.parametrize(
@@ -370,3 +438,46 @@ def test_a_rewritten_reader_reads_a_long_run_in_linear_time(
         getattr(target, how)(text)
     seconds = time.perf_counter() - start
     assert seconds < _SECONDS, f"{name}: {seconds:.2f}s on {len(text)} characters"
+
+
+def _read(spec: str, how: str, text: str) -> object:
+    target = _target(spec)
+    if how == "findall":
+        return target.findall(text)  # type: ignore[attr-defined]
+    return target.split(text)  # type: ignore[attr-defined]
+
+
+# What a rewrite reads where a match ends next to a run the next one opens in: each was
+# found once read the other way.
+_READS_AS_BEFORE: tuple[tuple[str, str, str, object], ...] = (
+    # A unit's digit, then a comma and a number (review of #3066).
+    (
+        "turn_reading.school_question:_QUANTITY",
+        "findall",
+        "g = 9.8 m/s2,5 kg mass. Weight?",
+        ["9.8 m/s2", "5 kg"],
+    ),
+    ("turn_reading.school_question:_QUANTITY", "findall", "1000 kg/m3,5 m", ["1000 kg/m3", "5 m"]),
+    (
+        "turn_reading.school_question:_QUANTITY",
+        "findall",
+        "12,500 kg and 3,4 m",
+        ["12,500 kg", "3,4 m"],
+    ),
+    # "and" right after a dash's own blank.
+    ("todos.read_asks:_CLAUSE", "split", "today —   also tomorrow", ["today", "", "tomorrow"]),
+    # A power of ten right after another one's digits.
+    (
+        "chat.worked.formal_cards:_POWER",
+        "findall",
+        "0.0 \\cdot 10^48.2.0 × 10^3",
+        [("0.0", "48"), ("2.0", "3")],
+    ),
+)
+
+
+@pytest.mark.parametrize(("spec", "how", "text", "expected"), _READS_AS_BEFORE)
+def test_a_rewritten_pattern_reads_what_it_read(
+    spec: str, how: str, text: str, expected: object
+) -> None:
+    assert _read(spec, how, text) == expected

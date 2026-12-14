@@ -200,7 +200,7 @@ _COEFFICIENT = re.compile(r"(?<![\d.])(\d+\.\d+)\s*(?=[A-Za-z])")
 # From where its run of blanks and TeX spaces opens (quadratic from each of a long run, the
 # regex scan of 2026-12-14).
 _UNIT_TAIL = re.compile(
-    r"(?<!\s)(?<!\\[,; ])(?:\\[,; ]|\s)*\\(?:text|mathrm)\s*\{[^{}]*\}(?:\^\{?-?\d\}?)?\s*$"
+    r"(?<!\s)(?<!\\[,; ])(?!(?<=\\) )(?:\\[,; ]|\s)*\\(?:text|mathrm)\s*\{[^{}]*\}(?:\^\{?-?\d\}?)?\s*$"
 )
 
 

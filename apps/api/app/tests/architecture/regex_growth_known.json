@@ -9,6 +9,7 @@
   "app.modules.math.tools.extractors.calculus_applications._X_AXIS_RE": "maths reader in the SymPy pool, on the part of a question between its lead and its end; a match's comma may close next to a later run, so its blanks cannot be anchored exactly.",
   "app.modules.math.tools.school.function_value._CLAUSE_END": "searched from a position (search(body, pos)) inside a clause; maths reader in the SymPy pool.",
   "app.modules.math.tools.school.geometry_measures.part_rule._DEGREES": "maths reader in the SymPy pool, under the reading timeout.",
+  "app.modules.physics.ask._CONNECTOR": "fullmatch between two quantity nouns of one clause (`fullmatch(clause, previous_end, noun.start())`); physics reader in the SymPy pool, under the reading timeout.",
   "app.modules.physics.extractors.temperature_fall._FALL_AFTER": "match on 30 characters after a temperature (lower[end:end + 30]): bounded.",
   "app.services.stem.scaled_followup._AS_ADJECTIVE": "physics and chemistry follow-up reader (\"twice as fast\") in the SymPy pool, under the reading timeout.",
   "app.services.stem.scaled_followup._COMPARATIVE": "physics and chemistry follow-up reader in the SymPy pool, under the reading timeout.",

@@ -10,7 +10,7 @@ _SIZED_BAR = re.compile(r"\\(?:right|left|middle|[bB]igg?[lrm]?)[ \t]*\|$")
 _SIZED_REACH = 12
 # From where its blanks open (quadratic from each blank of a long run, the regex scan of
 # 2026-12-14).
-_TRAILING_BARS = re.compile(r"(?<![ \t])(?:[ \t]+\|)+[ \t]*$")
+_TRAILING_BARS = re.compile(r"(?<![ \t])(?<![ \t]\|)(?:[ \t]+\|)+[ \t]*$")
 
 
 def separators(text: str) -> list[int]:

@@ -337,11 +337,12 @@ _SENSE_WORD = r"\(?\s*(?:(?:anti|counter)[\s-]?)?clockwise\s*\)?"
 # words inside a group go and the group stays closed (review of #2604).
 # Each opens where its run of blanks and TeX spaces does (``_COMPONENT``).
 _SENSE_GROUP = re.compile(
-    rf"(?<!\s)(?<!\\[,; ])(?:\s|\\[,; ])*\\text\s*\{{\s*{_SENSE_WORD}\s*\}}", re.IGNORECASE
+    rf"(?<!\s)(?<!\\[,; ])(?!(?<=\\) )(?:\s|\\[,; ])*\\text\s*\{{\s*{_SENSE_WORD}\s*\}}",
+    re.IGNORECASE,
 )
 _SENSE = re.compile(rf"(?:(?<!\s)\s*+|(?<=\s)(?!\s)){_SENSE_WORD}", re.IGNORECASE)
 # What a card's value may not end on once its sense is gone: a TeX space or a comma.
-_LEFT_OVER = re.compile(r"(?<![\s,])(?<!\\[,; ])(?:\s|\\[,; ]|\\$|,)+$")
+_LEFT_OVER = re.compile(r"(?<![\s,])(?<!\\[,; ])(?!(?<=\\)[ ,;])(?:\s|\\[,; ]|\\$|,)+$")
 
 
 def without_unbacked_senses(text: str) -> str:

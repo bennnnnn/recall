@@ -34,7 +34,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.config import Settings
-from app.core.loop_budget import LoopBudget, LoopBudgetExceeded, bounded, run_bounded
+from app.core.loop_budget import (
+    LoopBudget,
+    LoopBudgetExceeded,
+    bounded,
+    budget_for,
+    run_bounded,
+)
 from app.core.timezone import local_today
 from app.modules.chat.chart_turn import attach_chart
 from app.modules.chat.claim_check import cut_unsupported_claims
@@ -164,7 +170,7 @@ class FinalizeState:
     # When the first wait on a task started beside the reply began (``wait_beside``).
     beside_waits_from: float | None = None
     # What the passes may hold the event loop for, each step and together (``_run_pass``).
-    loop_budget: LoopBudget = field(default_factory=lambda: LoopBudget(step=1.0, total=4.0))
+    loop_budget: LoopBudget = field(default_factory=lambda: _budget(Settings.model_construct()))
 
     async def wait_beside(self, task: asyncio.Future[Any], seconds: float) -> None:
         """Wait for a task started beside the reply (the figure, the data chart, the formal
@@ -228,8 +234,11 @@ class FinalizePass:
 _SUBJECT_FENCES_STEP = "validate_math_fences"
 
 _AFTER_CLOSER = frozenset({"close_fences"})
-# The most the passes run back to back before the loop gets a turn (``run_finalize_passes``).
+# The most the passes run back to back before the loop gets a turn (``run_finalize_passes``),
+# and the turn: a timer, not ``sleep(0)``, whose call comes back ahead of the timers already
+# due and so ran the next pass before them.
 _HOLD_SLICE_SECONDS = 0.01
+_TURN_SECONDS = 0.0005
 
 FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     # First: no other pass reads a leaked end-of-turn token as the reply's text.
@@ -506,8 +515,9 @@ async def _run_pass(finalize_pass: FinalizePass, state: FinalizeState) -> str:
             logger.warning("%s timed out; %s", on_error.log_as, kept)
         else:
             logger.exception("%s failed; %s", on_error.log_as, kept)
+        # The safety net runs unbounded: past the budget a strip would save no text at all.
         if finalize_pass.closed is not None:
-            return run_bounded(finalize_pass.closed, state.text, budget=budget)
+            return finalize_pass.closed(state.text)
         return on_error.rewrite(state) if on_error.rewrite is not None else state.text
     finally:
         elapsed_ms = (time.perf_counter() - started) * 1000
@@ -516,7 +526,12 @@ async def _run_pass(finalize_pass: FinalizePass, state: FinalizeState) -> str:
 
 async def run_finalize_passes(state: FinalizeState) -> bool:
     """Every pass in order (a stopped reply's own list). False when one failed and
-    the text fell back."""
+    the text fell back. The tasks a pass starts are held to the reply's budget too."""
+    with budget_for(state.loop_budget):
+        return await _run_passes(state)
+
+
+async def _run_passes(state: FinalizeState) -> bool:
     # How many passes the committed text has been through: its fallback runs the
     # safety passes from there on, and any that failed before.
     passed = 0
@@ -534,7 +549,7 @@ async def run_finalize_passes(state: FinalizeState) -> bool:
             # Text passes run back to back without awaiting: past a slice, the loop gets a
             # turn between two of them, so it is held for one pass at a time, not all of them.
             if time.perf_counter() - held_since > _HOLD_SLICE_SECONDS:
-                await asyncio.sleep(0)
+                await asyncio.sleep(_TURN_SECONDS)
                 held_since = time.perf_counter()
     except Exception:
         logger.exception("Post-stream enrichment failed; persisting the last committed text")
@@ -567,11 +582,17 @@ async def _made_safe(state: FinalizeState, text: str, passes: tuple[FinalizePass
         except Exception:
             logger.exception("%s failed on the fallback text; stripping closed", finalize_pass.name)
             try:
-                text = run_bounded(finalize_pass.closed, text, budget=budget)
+                text = finalize_pass.closed(text)
             except Exception:
                 logger.exception("%s closed strip failed; saving no text", finalize_pass.name)
                 return ""
     return text
+
+
+def _budget(settings: Settings) -> LoopBudget:
+    """What a reply's passes may hold the loop for (``finalize_step_seconds``,
+    ``finalize_cpu_seconds``)."""
+    return LoopBudget(step=settings.finalize_step_seconds, total=settings.finalize_cpu_seconds)
 
 
 async def _todo_pass(state: FinalizeState) -> str:
@@ -617,9 +638,7 @@ async def enrich_final_content(
         should_cancel=should_cancel,
         user_stopped=user_stopped,
         on_status=on_status,
-        loop_budget=LoopBudget(
-            step=settings.finalize_step_seconds, total=settings.finalize_cpu_seconds
-        ),
+        loop_budget=_budget(settings),
     )
     await run_finalize_passes(state)
     # Last, on the finished text: a read-back stands in for the whole reply.

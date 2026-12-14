@@ -35,7 +35,7 @@ _TOLERANCE = 0.005
 # does: a search from each of them read the whole run again (quadratic, the regex scan of
 # 2026-12-14), and the run's first finds every match a later one would.
 _TRAILING_UNIT = re.compile(
-    r"(?<!\s)(?<!\\[,;! ])"
+    r"(?<!\s)(?<!\\[,;! ])(?!(?<=\\) )"
     r"(?:(?:\s|\\[,;! ])*\\(?:mathrm|text)\s*\{[^{}]*\}|(?:\s|\\[,;! ])+(?P<bare>[A-Za-zΩ]{1,3}))\s*$"
 )
 _UNIT_MARK = re.compile(r"\\[,;! ]|\\(?:mathrm|text|operatorname)\b|[Ω°]")

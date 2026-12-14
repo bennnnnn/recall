@@ -309,7 +309,6 @@ def _segments_after(sentence: str, pattern: re.Pattern[str]) -> list[str]:
     return out
 
 
-# The joins of a list of values: "53.1°, 59.5°, and 67.4°", "2 or 3"; 1,500 is one value.
 # Where one of several values a line gives ends: "or", "and", ";", a comma before the next
 # name. Blanks from where their run opens (quadratic from each of a long run, the regex scan of
 # 2026-12-14).
@@ -317,6 +316,7 @@ _VALUE_PARTS = re.compile(r"(?<!\s)\s+or\s+|(?<!\s)\s+and\s+|;|,\s*(?=[A-Za-z]\s
 # Where the next value of a chain opens: "x = 2 or y = 3", "x = 2, y = 3", "x = 2; …". Blanks
 # from where their run opens (quadratic from each of a long run, the regex scan of 2026-12-14).
 _NEXT_VALUE = re.compile(r"(?<!\s)\s+(?:or|and)\s+[A-Za-z]\s*=|,\s*[A-Za-z]\s*=|[;]")
+# The joins of a list of values: "53.1°, 59.5°, and 67.4°", "2 or 3"; 1,500 is one value.
 _LIST_JOIN = re.compile(
     r"(?:(?<!\s)\s*|(?<=\s)),(?!\d{3}(?!\d))\s*(?:(?:and|or)\s+)?|(?<!\s)\s+(?:and|or)\s+"
 )

@@ -16,10 +16,20 @@ holds what one piece of work may take: each step at most ``step`` seconds, all s
 together about ``total``, and once that is spent each step only ``floor``, so a hostile text
 costs a bounded time however many passes read it.
 
-The alarm is ``ITIMER_PROF`` (process CPU time, signal ``SIGPROF``): nothing else in the
-API uses it, while ``SIGALRM`` is pytest-timeout's. It works on the main thread only, where
-uvicorn runs the loop; elsewhere, or when another handler already owns ``SIGPROF``, the
-work runs unbounded.
+The alarm is ``ITIMER_PROF`` (signal ``SIGPROF``): nothing else in the API uses it, while
+``SIGALRM`` is pytest-timeout's. It counts the whole process's CPU, other threads' too, so it
+only wakes the handler: the stop is decided on the loop thread's own CPU time
+(``time.thread_time``), and work in another thread never cuts a step short. It is armed on
+the main thread only, where uvicorn runs the loop (each worker process its own), and only
+when ``SIGPROF`` is unused or ours and no profiling timer runs; otherwise the work runs
+unbounded. A timer is not inherited by a forked child, and the SymPy pool's workers are
+spawned fresh, so the pool never sees it. ``fn`` is Python code (a pass, a coroutine's
+``send``): the stop is raised in the frames ``fn`` runs, never in the bookkeeping around it,
+so a step that has returned keeps its result and a coroutine always sees its own stop.
+
+``within_budget(awaitable)`` holds a task a pass starts (a status-announced step, a quiz
+card's verdict) to the budget of the work that started it (``budget_for``), so the work a
+pass hands to another task is held too.
 """
 
 from __future__ import annotations
@@ -29,7 +39,9 @@ import signal
 import sys
 import threading
 import time
-from collections.abc import Awaitable, Callable, Generator
+from collections.abc import Awaitable, Callable, Generator, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from types import FrameType
 from typing import Any
@@ -77,10 +89,11 @@ _TIMER = getattr(signal, "ITIMER_PROF", None)
 
 def _on_alarm(signum: int, frame: FrameType | None) -> None:
     guard = _guard
-    # In run_bounded's own frame (arming, disarming) the alarm never raises.
+    # In run_bounded's or _call's own frame (arming, disarming, a step just returned) the
+    # alarm never raises: only in the frames the bounded work runs.
     if guard is None or not guard.active or frame is None or frame is guard.frame:
         return
-    if time.process_time() < guard.deadline:
+    if frame.f_code is _call.__code__ or time.thread_time() < guard.deadline:
         return
     current: FrameType | None = frame.f_back
     while current is not None:
@@ -117,7 +130,7 @@ def run_bounded[T](fn: Callable[..., T], *args: Any, budget: LoopBudget) -> T:
         # A system call another thread is in when it arrives restarts, never fails.
         signal.siginterrupt(_SIGNAL, False)
     started = time.perf_counter()
-    _guard = _Guard(frame=sys._getframe(), deadline=time.process_time() + seconds)
+    _guard = _Guard(frame=sys._getframe(), deadline=time.thread_time() + seconds)
     signal.setitimer(_TIMER, seconds, _REPEAT)
     try:
         return _call(fn, args)
@@ -129,8 +142,8 @@ def run_bounded[T](fn: Callable[..., T], *args: Any, budget: LoopBudget) -> T:
 
 
 def _call[T](fn: Callable[..., T], args: tuple[Any, ...]) -> T:
-    """``fn(*args)`` one frame below ``run_bounded``'s: the alarm raises in this frame and
-    those it calls, never in ``run_bounded``'s own bookkeeping, even when ``fn`` is C code."""
+    """``fn(*args)`` one frame below ``run_bounded``'s: the alarm raises in the frames ``fn``
+    runs, never in this one or ``run_bounded``'s."""
     return fn(*args)
 
 
@@ -166,3 +179,24 @@ class _Bounded[T]:
 def bounded[T](awaitable: Awaitable[T], *, budget: LoopBudget) -> Awaitable[T]:
     """``awaitable`` with each of its steps held to the budget (``run_bounded``)."""
     return _Bounded(awaitable, budget)
+
+
+_CURRENT: ContextVar[LoopBudget | None] = ContextVar("loop_budget", default=None)
+
+
+@contextmanager
+def budget_for(budget: LoopBudget) -> Iterator[None]:
+    """Within it, ``within_budget`` holds the tasks started here (and they inherit it) to
+    ``budget``."""
+    token = _CURRENT.set(budget)
+    try:
+        yield
+    finally:
+        _CURRENT.reset(token)
+
+
+async def within_budget[T](awaitable: Awaitable[T]) -> T:
+    """``awaitable``, each of its steps held to the budget of the work that started it, when
+    there is one (``budget_for``)."""
+    budget = _CURRENT.get()
+    return await (awaitable if budget is None else bounded(awaitable, budget=budget))

@@ -42,7 +42,7 @@ _VALUE_FIRST = re.compile(
 )
 # "use 3.14", "(use 22/7)", "taking 3.142 for π": an instruction with the value alone.
 _TOLD = re.compile(
-    rf"\(?\s*\b(?:use|using|take|taking)\s+(?:the\s+value\s+)?{_VALUE}"
+    rf"(?:\(|(?<![\s(])|(?![\s(]))\s*\b(?:use|using|take|taking)\s+(?:the\s+value\s+)?{_VALUE}"
     rf"(?:\s+(?:for|as)\s+(?:the\s+value\s+of\s+)?{_PI})?\s*\)?",
     re.IGNORECASE,
 )

@@ -35,7 +35,8 @@ _NUMBER = re.compile(
     r"(?P<frac>\.\d+)?%?(?![\w])"
 )
 # What may stand between the numbers of a histogram's list.
-_LIST_GAP = re.compile(r"^(?:\s*[,;/|]\s*|\s+|\s*,?\s*and\s+)$", re.IGNORECASE)
+# Its runs of blanks read once, whole (quadratic otherwise, the regex scan of 2026-12-14).
+_LIST_GAP = re.compile(r"^(?:\s*+[,;/|]\s*|\s+|\s*+,?\s*+and\s+)$", re.IGNORECASE)
 # What counts as a label's own spelling: case and runs of spaces aside.
 _SPACES = re.compile(r"\s+")
 # The read's value for the category the rest of a total goes to: the server works it out.

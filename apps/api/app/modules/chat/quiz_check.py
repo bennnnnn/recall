@@ -25,6 +25,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
+from app.core.loop_budget import within_budget
 from app.core.readings import read_aside, reads_aside
 from app.modules.chat.answered_window import answered_window
 from app.modules.chat.lesson.lesson_calls import fresh_practice
@@ -201,8 +202,13 @@ async def server_verdicts(
     for index, card in enumerate(cards[:_MAX_SOLVED]):
         question = _question(card)
         if card is not None and question is not None:
+            # Each card's own task, held to the quiz pass's budget on the loop.
             tasks[index] = asyncio.create_task(
-                _server_verdict(card, question, quiet, confirm_key=confirm_keys, deadline=deadline)
+                within_budget(
+                    _server_verdict(
+                        card, question, quiet, confirm_key=confirm_keys, deadline=deadline
+                    )
+                )
             )
     if not tasks:
         return [None] * len(cards)

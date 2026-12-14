@@ -40,8 +40,9 @@ INLINE_MATH = re.compile(r"(?<![\\$])\$(?!\$)([^$\n]+?)(?<!\\)\$(?!\$)")
 # 3.98 \times 10^{-19} is one number: "a * 10^-19 / b * 10^-19" divides two of them.
 # A closing brace is the power's only after its opening one: "\\frac{6.245 \\times 10^7}{…}"
 # keeps the fraction's own brace (the line was read as no arithmetic at all).
-# It opens on a number's first digit: a search from each digit of a long run read the rest of it
-# again (quadratic, the regex scan of 2026-12-14), and the first finds every match a later one would.
+# It opens on a number's first digit: a search from each digit of a long run read the rest of
+# it again (quadratic, the regex scan of 2026-12-14), and the first finds every match a later
+# one would.
 _SCIENTIFIC = re.compile(
     r"(?<!\d)(\d+(?:\.\d+)?)\s*(?:\\times|\\cdot|\u00d7|\*)\s*10\s*\^\s*"
     r"(?:\{\s*([-+]?\d+)\s*\}|([-+]?\d+))"
