@@ -172,3 +172,21 @@ async def test_the_read_is_given_the_clock_note(line: str, noted: bool) -> None:
     ):
         await turn_decision.read_decision(isolated_settings(), line, earlier=[])
     assert seen and seen[0].endswith("(The app shows the time now in Tokyo.)") is noted
+
+
+def test_a_long_crafted_message_is_read_in_linear_time() -> None:
+    """CodeQL py/polynomial-redos: the before-patterns read only the words just before a
+    city, so a long message of capitalised words and cities reads fast."""
+    import time
+
+    from app.services.time.place_clocks import named_zones
+
+    message = "what time is it in " + "Aaaa " * 4000 + "London and Tokyo " * 200
+    started = time.perf_counter()
+    named_zones(message)
+    assert time.perf_counter() - started < 2.0
+    # The words just before a city still decide, as before.
+    assert [city for city, _zone in named_zones("what time is it in London and New York")] == [
+        "London",
+        "New York",
+    ]

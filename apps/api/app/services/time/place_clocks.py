@@ -72,6 +72,18 @@ _WRITTEN_TIME = re.compile(
     r"\b\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\b\d{1,2}:\d{2}\b", re.IGNORECASE
 )
 _MAX_PLACES = 3
+# The patterns read just before a city ("in the ", "between ", "New ") end at the city: only
+# the text's last words can match. Searching a whole long message from every start was
+# polynomial on crafted input (CodeQL py/polynomial-redos); its tail holds every match.
+_TAIL_CHARS = 64
+
+
+def _tail(before: str) -> tuple[str, int]:
+    """The end of ``before`` the before-patterns read, and where it starts in it."""
+    start = max(0, len(before) - _TAIL_CHARS)
+    return before[start:], start
+
+
 PLACE_CLOCK_LEAD = (
     "The time now in the places they ask about, from the server's clock (for a question about "
     "the time there now; never work an hour out from another zone)"
@@ -105,11 +117,12 @@ def named_zones(message: str | None) -> list[tuple[str, str]]:
     last_asked_end: int | None = None
     for match in matches:
         before = text[: match.start()]
+        near, _start = _tail(before)
         asked = (
-            _BEFORE.search(before)
+            _BEFORE.search(near)
             or _AFTER.match(text[match.end() :])
-            or _BETWEEN.search(before)
-            or (_AND.search(before) and _BETWEEN_WORD.search(before))
+            or _BETWEEN.search(near)
+            or (_AND.search(near) and _BETWEEN_WORD.search(before))
             # "in London and New York", "in Tokyo, Seoul or Sydney": the list goes on.
             or (
                 last_asked_end is not None
@@ -130,11 +143,12 @@ def _part_of_longer_name(text: str, match: re.Match[str], pattern: re.Pattern[st
     "London, Ontario". A capitalised word joined to it on either side names another place,
     unless that word is itself a zone city ("Tokyo, Seoul and Sydney")."""
     before, after = text[: match.start()], text[match.end() :]
-    if _NAME_PREFIX.search(before) or _NAME_SUFFIX.match(after):
+    near, start = _tail(before)
+    if _NAME_PREFIX.search(near) or _NAME_SUFFIX.match(after):
         return True
-    joined_before = _CAPITALISED_BEFORE.search(before)
+    joined_before = _CAPITALISED_BEFORE.search(near)
     # A capitalised word that opens the message is the question's own ("What's Tokyo time").
-    if joined_before is not None and joined_before.start() > 0:
+    if joined_before is not None and start + joined_before.start() > 0:
         return True
     joined_after = _CAPITALISED_AFTER.match(after)
     if joined_after is None:

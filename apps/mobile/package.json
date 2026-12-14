@@ -143,6 +143,7 @@
       "test-exclude@6": "7.0.1",
       "ws@7": "7.5.14",
       "ws@8": "8.23.0",
+      "css-what": "8.1.0",
       "terser@5": "5.51.4"
     },
     "patchedDependencies": {
