@@ -1,10 +1,16 @@
 import { apiPath, isRefusedApiPath } from "@/lib/api/path";
 import { getApiUrl } from "@/lib/config";
+import { trimTrailing } from "@/lib/textRuns";
+
+/** The API's address without its trailing slashes. */
+function apiBase(): string {
+  return trimTrailing(getApiUrl(), (ch) => ch === "/");
+}
 
 /** Only the configured API origin and base path may receive Recall credentials. */
 export function recallAttachmentPath(uri: string): string | null {
   try {
-    const base = new URL(`${getApiUrl().replace(/\/+$/, "")}/`);
+    const base = new URL(`${apiBase()}/`);
     const url = new URL(uri);
     const basePath = base.pathname.replace(/\/$/, "");
     if (url.origin !== base.origin || url.username || url.password ||
@@ -38,7 +44,7 @@ export function resolveAttachmentUri(options: {
   if (options.attachmentId) {
     // The id is one segment; one that cannot be (`..`) names no file.
     const file = apiPath`/attachments/${options.attachmentId}/file`;
-    if (!isRefusedApiPath(file)) uri = `${getApiUrl().replace(/\/+$/, "")}${file}`;
+    if (!isRefusedApiPath(file)) uri = `${apiBase()}${file}`;
   } else {
     const path = options.path?.trim();
     if (!path) return null;
@@ -46,7 +52,7 @@ export function resolveAttachmentUri(options: {
     if (path.startsWith("https://") || (path.startsWith("http://") && recallAttachmentPath(path))) {
       uri = path;
     } else if (path.startsWith("/attachments/")) {
-      uri = `${getApiUrl().replace(/\/+$/, "")}${path}`;
+      uri = `${apiBase()}${path}`;
     }
   }
   if (!uri) return null;

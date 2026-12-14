@@ -90,6 +90,22 @@ describe("nameLines", () => {
     expect(marksAsSaved(written)).toBe(written);
   });
 
+  // A span of several backticks closes as `/(`+)[^\n]*?\1/` closes it (review of #3065): on
+  // the first later run as long as the opener, on the longest later run when that is longer
+  // than half the opener, or on the opener's own second half.
+  it.each([
+    ["a shorter closer longer than half", "```a`` [b](check) ``", "```a`` b ``"],
+    ["the opener's own half, then a one-tick span", "``` [b](check) `", "``` [b](check) `"],
+    ["the opener's own halves, nothing after", "```` [b](check)", "```` [b](check)"],
+    ["a closer as long as the opener", "``x`y [b](check) ``", "``x`y [b](check) ``"],
+    ["no closer at all", "`a [b](check)", "`a b"],
+    ["a span, then a mark after it", "``a` [b](check) `` [c](check)", "``a` [b](check) `` c"],
+    ["a name's second mark past a span", "Try `x` then [Zuni Café](check) and ``y`` [Zuni Café](check)",
+      "Try `x` then [Zuni Café](check) and ``y`` Zuni Café"],
+  ])("reads a code span's backticks: %s", (_what, written, saved) => {
+    expect(marksAsSaved(written)).toBe(saved);
+  });
+
   // The open line streams through the same rule (review 2 of #3043): a second mark and a kind
   // of thing are words before their line closes, never blue first.
   it("treats the open line's marks as the saved reply will", () => {

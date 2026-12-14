@@ -13,6 +13,7 @@ import {
   IMAGE_GEN_FAILED_ASSISTANT_ID,
   IMAGE_GEN_PENDING_ASSISTANT_ID,
 } from "@/features/images/model/imageGenMessages";
+import { trimTrailing } from "@/lib/textRuns";
 
 type Row = { id: string; role: string; content: string };
 
@@ -68,7 +69,7 @@ const OTHER_LANGUAGE_WORDS = new RegExp(
 const EDIT_WORDS = /(?:^|[^a-z0-9_])(?:edit|change|remove|replace|recolor|crop|transform|turn|make)/;
 /** "do it" after a picture request: the server reads one only in a line this short. */
 const SHORT_LINE = 40;
-const CLOSING_PUNCTUATION = /[.!?]+$/;
+const isClosingPunctuation = (ch: string) => ch === "." || ch === "!" || ch === "?";
 
 /** The words of each sentence, lowercased; a word keeps its apostrophe ("i'd"). */
 function sentences(folded: string): string[][] {
@@ -85,7 +86,8 @@ function headWord(words: readonly string[]): string | undefined {
 
 /** A sentence that asks a question opens with one of these: "where's" is "where". */
 function opensQuestion(words: readonly string[]): boolean {
-  return QUESTION_WORDS.has(words[0].replace(/'.*$/, ""));
+  // A word is letters, digits, `_` and `'` (`sentences`): no line break, so up to its first `'`.
+  return QUESTION_WORDS.has(words[0].split("'", 1)[0]!);
 }
 
 /** "of", and the French "de"/"d'un" the server reads after "une image". */
@@ -158,7 +160,7 @@ function isSpace(char: string): boolean {
 /** At most `SHORT_LINE` characters, not counting spaces or closing punctuation. */
 function isShortLine(text: string): boolean {
   const kept = Array.from(text).filter((char) => !isSpace(char)).join("");
-  return Array.from(kept.replace(CLOSING_PUNCTUATION, "")).length <= SHORT_LINE;
+  return Array.from(trimTrailing(kept, isClosingPunctuation)).length <= SHORT_LINE;
 }
 
 /** Rows the server has stored; a streaming, pending or optimistic row is the phone's alone. */

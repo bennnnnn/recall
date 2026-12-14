@@ -4,6 +4,8 @@
  * its own name. The tool's name is not something a reader needs.
  */
 
+import { trimTrailing } from "@/lib/textRuns";
+
 /** The declaration keyword (its first word) → the title's i18n key. */
 const KIND_KEYS: Record<string, string> = {
   graph: "rich.mermaid_kind_flowchart",
@@ -49,6 +51,18 @@ const NODE_TEXT = /\[([^\]\n]{1,80})\]|\(([^()\n]{1,80})\)|\{([^{}\n]{1,80})\}|"
 const NAMED_LINE = /^(?:participant|actor|title|section)\s+(.+?)(?:\s+as\s+(.+))?$/i;
 const MAX_PARTS = 12;
 
+const SHAPE_OPENS = "[({\"'/\\>";
+const SHAPE_CLOSES = "])}\"'/\\";
+
+/** A node's text without its shape's brackets and quotes at either end, the opening ones
+ * first (`replace(/^[[({"'/\\>]+|[\])}"'/\\]+$/g, "")`, whose end run was quadratic). */
+function withoutShapeMarks(raw: string): string {
+  let start = 0;
+  while (start < raw.length && SHAPE_OPENS.includes(raw[start]!)) start += 1;
+  const rest = raw.slice(start);
+  return trimTrailing(rest, (ch) => SHAPE_CLOSES.includes(ch));
+}
+
 /**
  * What a screen reader is told a Mermaid diagram shows: the texts its source names, in
  * order, once each ("Start, Is it raining?, Take an umbrella"). The WebView it draws in
@@ -57,7 +71,7 @@ const MAX_PARTS = 12;
 export function mermaidSpokenParts(source: string): string {
   const parts: string[] = [];
   const add = (raw: string | undefined) => {
-    const text = (raw ?? "").replace(/^[[({"'/\\>]+|[\])}"'/\\]+$/g, "").trim();
+    const text = withoutShapeMarks(raw ?? "").trim();
     if (text && !parts.includes(text) && parts.length < MAX_PARTS) parts.push(text);
   };
   const declaration = declarationLine(source);

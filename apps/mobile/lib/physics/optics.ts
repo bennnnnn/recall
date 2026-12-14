@@ -25,6 +25,7 @@ import {
 } from "@/lib/fence/validate";
 import { boxesOverlap, clipSegment, type Box, type Segment } from "@/lib/physics/boxes";
 import type { Translate } from "@/lib/i18n/translate";
+import { isSpaceChar, trimTrailing } from "@/lib/textRuns";
 
 type OpticsElement =
   | "converging_lens"
@@ -560,5 +561,5 @@ export function describeOptics(spec: OpticsSpec, angles: DiagramAngle[], t: Tran
   if (spec.rays.length > 0) sentences.push(t("rich.diagram_a11y_ray_count", { count: spec.rays.length }));
   const labels = angles.flatMap((angle) => (angle.label ? [angle.label] : []));
   if (labels.length > 0) sentences.push(labels.join(", "));
-  return sentences.map((sentence) => sentence.replace(/[.\s]+$/, "")).join(". ") + ".";
+  return sentences.map((sentence) => trimTrailing(sentence, (ch) => ch === "." || isSpaceChar(ch))).join(". ") + ".";
 }

@@ -16,6 +16,7 @@ import {
   fixImplicitExponents,
 } from "@/lib/math/normalizeImplicit";
 import { readGroup } from "@/lib/math/latexGroups";
+import { trailingNumberStart } from "@/lib/textRuns";
 
 type MathFormatOptions = {
   /** `x2` → `x^2` (OCR's dropped caret). Default true. */
@@ -104,12 +105,13 @@ function readAtom(s: string, i: number): { atom: string; next: number } | null {
 }
 
 function lastAtomStart(s: string): { atom: string; start: number } | null {
-  const t = s.replace(/\s+$/, "");
-  const m = t.match(/(?:\d+(?:\.\d+)?|[a-zA-Z])$/);
-  if (!m || m.index == null) return null;
+  const t = s.trimEnd();
+  // The number or the one letter it ends on, read back from the end.
+  const start = trailingNumberStart(t) ?? (/[a-zA-Z]/.test(t.at(-1) ?? "") ? t.length - 1 : null);
+  if (start === null) return null;
   // Do not steal an exponent, subscript, command tail, or product's last letter.
-  if (/[A-Za-z0-9._^/\\]\s*$/.test(t.slice(0, m.index))) return null;
-  return { atom: m[0], start: m.index };
+  if (/[A-Za-z0-9._^/\\]\s*$/.test(t.slice(0, start))) return null;
+  return { atom: t.slice(start), start };
 }
 
 /** Binary `*` → `\times`. Leaves `**` markdown alone. */
@@ -136,7 +138,7 @@ function timesOperators(s: string): string {
       const nextCh = s[k] ?? "";
       const binary = OPERAND_TAIL.test(prev) && /[a-zA-Z0-9.(\\[]/.test(nextCh);
       if (binary) {
-        out = out.replace(/\s+$/, "") + " \\times ";
+        out = out.trimEnd() + " \\times ";
         i += 1;
         continue;
       }
@@ -189,7 +191,7 @@ function implicitTimesBeforeSqrt(s: string): string {
   const n = s.length;
   while (i < n) {
     if (s.startsWith("\\sqrt", i) && s[i + 5] !== "[") {
-      const trimmed = out.replace(/\s+$/, "");
+      const trimmed = out.trimEnd();
       const prev = lastNonSpace(trimmed);
       const afterBareCommand = /\\[a-zA-Z]+$/.test(trimmed);
       if (OPERAND_TAIL.test(prev) && !afterBareCommand) {
@@ -232,7 +234,7 @@ function spaceOperators(s: string): string {
       continue;
     }
     if (ch === "=") {
-      out = out.replace(/\s+$/, "") + " = ";
+      out = out.trimEnd() + " = ";
       i += 1;
       continue;
     }
@@ -240,7 +242,7 @@ function spaceOperators(s: string): string {
       const prev = lastNonSpace(out);
       const binary = OPERAND_TAIL.test(prev) && prev !== "=";
       if (binary) {
-        out = out.replace(/\s+$/, "") + ` ${ch} `;
+        out = out.trimEnd() + ` ${ch} `;
       } else {
         out += ch;
       }

@@ -24,6 +24,7 @@ import { applyOutsideFences } from "@/lib/fence/scan";
 import { readGroup } from "@/lib/math/latexGroups";
 import { normalizeImplicitMath } from "@/lib/math/normalizeImplicit";
 import { applyOutsideInlineMath } from "@/lib/math/proseDollars";
+import { trailingRunStart } from "@/lib/textRuns";
 
 // Markup a span would cut through, and TeX written another way: the line is left as it is.
 const LEAVE_LINE = /\\[([]|\$\$|`|\]\(|\*\*|__|(?:^|\s)[*_]\S/;
@@ -47,11 +48,16 @@ const MAX_GROUP = 60;
 // "as x $\to 5$^+" showed its caret (2026-11-13). Never one a next formula opens on.
 const GLUED_SCRIPT = /\$([^$\n]+)\$([\^_])(\{[^{}\n]{1,60}\}|[+\-−]?\d+|[+\-−∗*′]|[A-Za-z](?![A-Za-z]))(?!\$)/g;
 
+/** A Latin or Greek letter (`[A-Za-zα-ωΑ-Ω]`). */
+function isScriptBaseLetter(ch: string): boolean {
+  return (ch >= "A" && ch <= "Z") || (ch >= "a" && ch <= "z") || (ch >= "α" && ch <= "ω") || (ch >= "Α" && ch <= "Ω");
+}
+
 /** What the script at `at` hangs on: an operator, one letter, a few letters, or another atom. */
 function baseBefore(word: string, at: number): "operator" | "letter" | "letters" | "atom" | null {
   const before = word.slice(0, at);
   if (BIG_OPERATOR.test(before.at(-1) ?? "")) return "operator";
-  const letters = /[A-Za-zα-ωΑ-Ω]+$/.exec(before)?.[0];
+  const letters = before.slice(trailingRunStart(before, isScriptBaseLetter));
   if (letters) {
     if (OPERATOR_NAMES.has(letters)) return "operator";
     if (letters.length === 1) return "letter";
@@ -101,7 +107,8 @@ function nested(text: string): boolean {
  */
 function readWord(word: string, plain: boolean): string | null {
   let start = /^[("“‘[]*/.exec(word)?.[0] ?? "";
-  let end = /[)"”’\].,;:!?]*$/.exec(word.slice(start.length))?.[0] ?? "";
+  const rest = word.slice(start.length);
+  let end = rest.slice(trailingRunStart(rest, (ch) => ')"”’].,;:!?'.includes(ch)));
   let core = word.slice(start.length, word.length - end.length);
   // A bracket the word opens or closes is its own: `(x^{2}+1)^{3}`, `f^{-1}(x)`.
   while (end.startsWith(")") && openBrackets(core) > 0) {

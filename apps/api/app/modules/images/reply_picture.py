@@ -38,7 +38,14 @@ logger = logging.getLogger(__name__)
 _WAIT_SECONDS = 90.0
 
 
-async def draw_unlinked(settings: Settings, *, user: User, chat_id: UUID, prompt: str) -> UUID:
+async def draw_unlinked(
+    settings: Settings,
+    *,
+    user: User,
+    chat_id: UUID,
+    prompt: str,
+    aspect_ratio: generation.AspectRatio | None = None,
+) -> UUID:
     """Draw one picture and store it unlinked, under ``generate_for_chat``'s rules.
 
     Raises ``ImageGenerationError`` as generation does; the slot is given back on a
@@ -60,7 +67,7 @@ async def draw_unlinked(settings: Settings, *, user: User, chat_id: UUID, prompt
             written,
             user_id=user.id,
             prompt=cleaned,
-            aspect_ratio=None,
+            aspect_ratio=aspect_ratio,
             references=[],
             copy_references=False,
             on_provider_call=slot.spend,
@@ -118,14 +125,18 @@ class ReplyPicture:
         language: str | None = None,
         figure: asyncio.Task[bool] | None = None,
         subject: str | None = None,
+        aspect_ratio: generation.AspectRatio | None = None,
     ) -> ReplyPicture:
-        """Start drawing once the read says the app does not draw it; a line saying why not
-        is in ``language`` (else the app's) and names ``subject`` (else the prompt)."""
+        """Start drawing once the read says the app does not draw it, in the shape the
+        message asks for (``aspect_ratio``, else the provider's square); a line saying why
+        not is in ``language`` (else the app's) and names ``subject`` (else the prompt)."""
 
         async def drawn() -> UUID | None:
             if figure is not None and await asyncio.shield(figure):
                 return None  # a picture the app draws itself
-            return await draw_unlinked(settings, user=user, chat_id=chat_id, prompt=prompt)
+            return await draw_unlinked(
+                settings, user=user, chat_id=chat_id, prompt=prompt, aspect_ratio=aspect_ratio
+            )
 
         task = asyncio.create_task(drawn(), name="reply_picture")
         locale = language or user.locale
