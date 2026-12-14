@@ -1033,6 +1033,72 @@ async def test_an_answer_to_the_card_is_graded_by_the_server(
     assert ("read.lesson_retry" in trace.prompt_rules) is wrong
 
 
+_SQL_LESSON = (
+    "### Lesson 1: Selecting data with SELECT\n\n### 1. Pick the columns\n\n"
+    "```sql\nSELECT first_name FROM students;\n```\n\n"
+    "### 2. Sort the rows\n\n`ORDER BY first_name ASC` sorts names A to Z.\n\n"
+    "### Your turn\n\n```quiz\n"
+    '{"label": "Exercise 1", "question": "What does this query return?", '
+    '"code": "SELECT first_name FROM students WHERE score >= 90 ORDER BY first_name;", '
+    '"options": ["The highest scores, high to low", "First names scoring 90 or more, A to Z", '
+    '"Every student, unsorted"], "answer": 1}\n```\n\n'
+    "Next: filtering with WHERE."
+)
+
+
+@pytest.mark.parametrize(
+    ("subject", "server_has_word", "rule"),
+    [
+        # A card the app checked: graded wrong, the retry contract.
+        ("everyday", True, "read.lesson_retry"),
+        # A code card the app cannot work out (the QA chat's own): the card's note grades it,
+        # and the judge contract's wrong branch is the same retry.
+        ("code", False, "read.lesson_judge"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_wrong_answer_to_a_lessons_card_gets_the_fix_and_a_fresh_card_only(
+    monkeypatch: pytest.MonkeyPatch, subject: str, server_has_word: bool, rule: str
+) -> None:
+    """A wrong pick on a SQL lesson's card came back as the whole lesson again, its sections
+    and code under its title: 7 s and about 15,000 tokens (QA chat, 2026-12-13). The contract
+    beside the answer asks a tutor's retry: "Not quite", why with the right answer, then the
+    title and one fresh card on the same idea, and the lesson is not taught again."""
+    if not server_has_word:
+
+        async def no_word(cards: list[Any], _settings: Any) -> list[Verdict | None]:
+            return [None for _ in cards]
+
+        monkeypatch.setattr(card_grading, "server_verdicts", no_word)
+    trace = begin_turn_trace("new")
+    content = "The highest scores, high to low"
+    recent = [
+        SimpleNamespace(role="user", content="teach me SQL"),
+        SimpleNamespace(role="assistant", content=_SQL_LESSON),
+    ]
+    read = _card_read(["a"]).model_copy(update={"subject": subject})
+    ctx = _turn(content, read, recent_messages=recent)
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert rule in trace.prompt_rules
+    assert "read.lesson_next" not in trace.prompt_rules
+    assert prompt_lesson_layout(ctx.prompt_messages) == "retry"
+    notes = "\n".join(str(m["content"]) for m in ctx.prompt_messages[:-1])
+    contract = (
+        lesson_retry_contract(1) if server_has_word else lesson_judge_contract(1, unchecked=True)
+    )
+    assert contract in notes
+    # The fix and a fresh card: the title kept so the chat reads the lesson on, its card new.
+    assert '"Not quite"' in contract and "what the right answer is" in contract
+    assert "`### Lesson 1: <its topic>`" in contract and "### Your turn" in contract
+    # Never the lesson again: no sections, no example, nothing new and no next lesson yet.
+    assert "Do not teach the lesson again" in contract
+    assert "in other words" not in contract and "fresh tiny example" not in contract
+    assert "Lesson 2 comes once they get one right" in contract
+    # The verdict names the wrong pick against the right option (or the card's answer).
+    assert "A (The highest scores, high to low), is" in notes
+    assert ctx.prompt_messages[-1] == {"role": "user", "content": content}
+
+
 @pytest.mark.parametrize(
     ("picks", "follow"),
     [
