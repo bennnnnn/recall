@@ -157,7 +157,7 @@ async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
     read = await _the_read(ctx, settings)
     # First, before any note or hint is added or taken: the swap needs the rules as built.
     _take_the_ordinary_prompt(ctx, read)
-    await answer_a_self_question(ctx, settings)
+    await answer_a_self_question(ctx, settings, deadline)
     _settle_the_photo(ctx, read)
     no_lesson_for_a_picture(ctx, read)
     open_with_the_photo(ctx, settings, read)
@@ -222,8 +222,8 @@ def _take_the_ordinary_prompt(ctx: StreamContext, read: TurnDecision | None) -> 
     (``ordinary_prompt``), and play's prompt when it calls it play (``play_turn``). Not on a
     turn a server path worked, a calculation laid out, an instant reply, a photo the model
     reads, a regenerate or dispute, or a change to the draft before ("In Amharic" after an
-    ```email: its drafting rules stand). A play read after a draft is no change to it and
-    takes play's prompt. The read late or saying anything else, the full prompt stands."""
+    ```email: its drafting rules stand). A play read after a draft takes play's prompt; only
+    a draft change play's prompt cannot take keeps every rule. Read late or else: full prompt."""
     ordinary = ctx.ordinary_prompt
     if ordinary is None or read is None or not is_ordinary(read):
         return

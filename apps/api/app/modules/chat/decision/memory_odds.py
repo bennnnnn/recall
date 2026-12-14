@@ -39,13 +39,17 @@ def start_odds(
     return task
 
 
-async def kept_yes(settings: Settings, kept_as: str, at: float) -> bool:
+async def kept_yes(
+    settings: Settings, kept_as: str, at: float, *, wait: float | None = None
+) -> bool:
     """Whether the call kept as ``kept_as`` said yes (odds at or past ``at``), waited for as
-    long as the reply waits for the turn's read. None started, late or failed: no."""
+    long as the reply waits for the turn's read, or ``wait`` seconds: what is left of a wait
+    already begun. None started, late or failed: no."""
     task = kept_for_turn(kept_as)
     if not isinstance(task, asyncio.Task):
         return False
-    done, _ = await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
+    timeout = settings.live_read_wait_seconds if wait is None else max(0.0, wait)
+    done, _ = await asyncio.wait([task], timeout=timeout)
     if not done or task.cancelled() or task.exception() is not None:
         return False
     odds = task.result()

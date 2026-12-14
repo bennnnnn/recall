@@ -154,23 +154,25 @@ _NOT_SAVED = (
     "that says it is from this chat (or an earlier one) and not in their saved memory yet. "
     "Never promise it will be saved."
 )
+# What the prompt may use, never what the Memory page shows: with Include sensitive topics off,
+# a private fact saved while it was on is on the page and kept out of every prompt
+# (``retrieval.usable_facts``), so "the page is empty" or "nothing else" would be false.
+_PAGE = "Settings → Memory shows everything saved"
 NOTHING_SAVED_NOTE = (
-    "Nothing is saved in their memory yet: Settings → Memory is empty. Say so. " + _NOT_SAVED
+    f"You have no saved facts about them to use. Say so, and that {_PAGE}. " + _NOT_SAVED
 )
 # The facts listed one per line, as the server read them from the block: a model told "the
 # facts in this prompt" still added the chat's own (2026-12-14, Spanish, Russian, Turkish).
-_SAVED_LIST = (
-    "Their saved memory (what Settings → Memory shows) holds exactly these facts, and "
-    "nothing else:\n{facts}"
-)
-_MORE_SAVED = "\n({count} more saved facts are not listed here.)"
+_SAVED_LIST = "What you have of their saved memory is {more} ({page}):\n{facts}"
+_MORE = "these facts, plus {count} more not listed here"
 
 
 def saved_facts_note(facts: Sequence[str], *, more: int = 0) -> str:
-    """Which facts are saved, listed by the server, and that the rest is this chat's."""
+    """Which saved facts the reply may name, listed by the server, and that the rest is this
+    chat's. ``more``: how many the block left out (``memory.left_out_count``)."""
     listed = "\n".join(f"- {fact}" for fact in facts)
-    tail = _MORE_SAVED.format(count=more) if more else ""
-    return f"{_SAVED_LIST.format(facts=listed)}{tail}\n{_NOT_SAVED}"
+    tail = _MORE.format(count=more) if more else "exactly these facts, and nothing else"
+    return f"{_SAVED_LIST.format(more=tail, page=_PAGE, facts=listed)}\n{_NOT_SAVED}"
 
 
 # "Earlier" may be this conversation: the budget said ten messages up is in the history.
@@ -426,17 +428,8 @@ def _saved_note(turn: PromptTurn) -> str | None:
         return None
     facts = block_facts(turn.memory_block)
     if facts:
-        return saved_facts_note(facts, more=_left_out(turn.memory_block))
+        return saved_facts_note(facts, more=memory_service.left_out_count(turn.memory_block))
     return NOTHING_SAVED_NOTE if turn.memory_status == "ok" else None
-
-
-_LEFT_OUT = re.compile(r"^\((\d+) more saved facts are not listed here\.\)$", re.MULTILINE)
-
-
-def _left_out(block: str) -> int:
-    """How many saved facts the block says it left out (``selection.LEFT_OUT_NOTE``)."""
-    found = _LEFT_OUT.search(block)
-    return int(found.group(1)) if found else 0
 
 
 def late_self_note(turn: PromptTurn) -> str | None:
@@ -456,11 +449,12 @@ def late_self_note(turn: PromptTurn) -> str | None:
 
 
 async def with_self_answer(
-    settings: Settings, messages: list[dict[str, str]], note: str | None
+    settings: Settings, messages: list[dict[str, str]], note: str | None, *, wait: float
 ) -> list[dict[str, str]] | None:
     """``messages`` with ``late_self_note``'s note before the user's line, when the self read
-    says the line asks what Recall knows about them; None otherwise."""
-    if not note or not await asks_about_self(settings):
+    says the line asks what Recall knows about them; None otherwise. ``wait``: what is left
+    of the reply's wait for the turn's read, so the self read never adds to it."""
+    if not note or not await asks_about_self(settings, wait=wait):
         return None
     return inject_before_last_user(messages, note)
 

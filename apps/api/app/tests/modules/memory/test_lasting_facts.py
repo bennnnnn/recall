@@ -303,11 +303,14 @@ async def test_the_strict_recheck_reads_sentences_before_slots() -> None:
         slot="job",
     )
     feet = SavedFact(uuid4(), _FEET, _NOW, _NOW, uuid4())
+    account = SavedFact(uuid4(), _ACCOUNT, _NOW, _NOW, uuid4())
     verdicts = [
         Verdict(fact, keep=True, reason="stated", read=True, slot=fact.slot)
-        for fact in (bakery, shift, feet)
+        for fact in (bakery, shift, feet, account)
     ]
-    kinds = AsyncMock(return_value=[FactKind(), FactKind(passing=True), FactKind(sexual=True)])
+    kinds = AsyncMock(
+        return_value=[FactKind(), FactKind(passing=True), FactKind(sexual=True), FactKind(app=True)]
+    )
 
     # No two facts say the same thing again (``_said_again`` finds no pair).
     with patch.object(lasting_facts, "read_kinds", kinds):
@@ -317,6 +320,9 @@ async def test_the_strict_recheck_reads_sentences_before_slots() -> None:
     assert by_text[bakery.text].keep
     assert not by_text[shift.text].keep
     assert by_text[_FEET].keep and by_text[_FEET].private
+    # A fact every read calls about the app is muted on --strict too (review of #3062).
+    assert not by_text[_ACCOUNT].keep
+    assert by_text[_ACCOUNT].reason == "about the app, not the user's life"
 
 
 def test_a_fact_named_by_its_text_is_read_by_its_number() -> None:

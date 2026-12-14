@@ -120,6 +120,36 @@ def test_asking_to_remember_keeps_it_however_it_was_labelled():
     assert source is lines[0]
 
 
+def test_the_about_label_reads_the_app() -> None:
+    """``app`` is a label the extraction and the strict recheck offer (review of #3062): it
+    parses as itself, and only ``user`` is kept."""
+    from app.modules.memory.schemas import MemoryFactOp, fact_about
+
+    assert fact_about("App") == "app"
+    assert fact_about("account") is None
+    op = MemoryFactOp.model_validate(
+        {
+            "op": "add",
+            "type": "fact",
+            "text": "User's account name is Bini",
+            "about": "app",
+            "confidence": 0.9,
+        }
+    )
+    assert op.about == "app"
+
+
+def test_the_strict_read_offers_every_about_label() -> None:
+    """The strict recheck's answer shape offers the labels its rules define (review of #3062)."""
+    import re
+
+    from app.modules.memory import recheck, schemas
+
+    offered = re.search(r'"about": "([^"]+)"', recheck._SHAPE)
+    assert offered is not None
+    assert set(offered.group(1).split("|")) == set(schemas._ABOUT)
+
+
 # What the fact is about, as the model read it: a place, a thing or the world in the user's
 # own words is not theirs to keep; something of theirs is (2026-11-28, "Lake Tana becomes
 # muddy in winter" beside a plan for a fishing company on it).

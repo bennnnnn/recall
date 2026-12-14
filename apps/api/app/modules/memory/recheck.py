@@ -144,7 +144,7 @@ class _Readings(BaseModel):
 _SHAPE = (
     '{"conversation": "real_life|story", "facts": [{"fact": 1, "quote": "the user\'s '
     'words that state it, copied exactly from one User line, else omit", "stated_as": '
-    '"own_life|story|question|request|someone_else", "about": "user|world", '
+    '"own_life|story|question|request|someone_else", "about": "user|world|app", '
     '"slot": "else omit"}]}'
 )
 
@@ -558,7 +558,7 @@ async def main(argv: Sequence[str] | None = None) -> None:
         "--strict",
         action="store_true",
         help="hold saved facts to every check a new extraction gets, passing facts muted "
-        "(default: world facts muted and sexual ones labelled private only)",
+        "(default: world and app facts muted and sexual ones labelled private only)",
     )
     args = parser.parse_args(argv)
     user_id = await _user_id(args.email, args.user_id)

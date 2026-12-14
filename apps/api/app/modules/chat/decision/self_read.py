@@ -9,7 +9,8 @@ and plan" over 22 saved facts, then guessed an age from a birthday (live chat, 2
 Asked in a call of its own, begun with the turn's read (``turn_decision``) for a user whose
 memory is on; the prompt's memory read waits for it only when the store is too large to
 read whole (``prompt.prompt_context``), and only as long as the reply waits for the read.
-A yes reads every saved fact (the "self" scope). Measured on ``self_need_corpus.json``
+A yes reads every saved fact (the "self" scope). A store read whole takes the yes later,
+within what is left of that same wait (``decision.self_answer``). Measured on ``self_need_corpus.json``
 (``tests/behavior/memory_read_eval.py``). Nothing here raises into a turn.
 """
 
@@ -59,8 +60,8 @@ def start_self_read(
     return start_odds(settings, text, earlier=earlier, questions=SELF_QUESTION, kept_as=SELF_READ)
 
 
-async def asks_about_self(settings: Settings) -> bool:
+async def asks_about_self(settings: Settings, *, wait: float | None = None) -> bool:
     """Whether this turn's line asks what Recall knows about the user: the self read, waited
-    for as long as the reply waits for the turn's read. No read, a late one or a failed
-    one: no, and the word rules' scope stands."""
-    return await kept_yes(settings, SELF_READ, SELF_AT)
+    for as long as the reply waits for the turn's read, or ``wait``, what is left of that
+    wait. No read, a late one or a failed one: no, and the word rules' scope stands."""
+    return await kept_yes(settings, SELF_READ, SELF_AT, wait=wait)

@@ -264,10 +264,15 @@ async def test_a_store_read_whole_gets_the_self_answer_when_the_read_says_so(blo
     assert stats.self_note == f"{BROAD_SELF_ANSWER_HINT}\n{expected}"
     messages = [{"role": "system", "content": "rules"}, {"role": "user", "content": line}]
     with patch.object(prompt_memory, "asks_about_self", AsyncMock(return_value=True)):
-        added = await prompt_memory.with_self_answer(Settings(), messages, stats.self_note)
+        added = await prompt_memory.with_self_answer(
+            Settings(), messages, stats.self_note, wait=1.0
+        )
     assert added == [messages[0], {"role": "system", "content": stats.self_note}, messages[1]]
     with patch.object(prompt_memory, "asks_about_self", AsyncMock(return_value=False)):
-        assert await prompt_memory.with_self_answer(Settings(), messages, stats.self_note) is None
+        assert (
+            await prompt_memory.with_self_answer(Settings(), messages, stats.self_note, wait=1.0)
+            is None
+        )
     # The facts nearest the question are not all that is saved: no list is offered for them.
     near = PromptStats()
     await _system_prompt(line, block=block, stats=near)
@@ -288,7 +293,29 @@ def test_the_saved_list_is_the_blocks_facts_and_says_how_many_are_left_out():
     assert note == prompt_memory.saved_facts_note(
         ["User has fact 0", "User has fact 1", "User has fact 2"], more=4
     )
-    assert "- User has fact 2\n(4 more saved facts are not listed here.)" in note
+    # A cut list never says it is all there is (review of #3062).
+    assert "these facts, plus 4 more not listed here" in note
+    assert "nothing else" not in note
+    assert "nothing else" in prompt_memory.saved_facts_note(["User has fact 0"])
+
+
+def test_the_left_out_count_reads_the_note_selection_writes():
+    """One wording: the count is read back with the note's own text (review of #3062)."""
+    from app.modules import memory as memory_service
+    from app.modules.memory.selection import LEFT_OUT_NOTE
+
+    assert memory_service.left_out_count(f"- x\n\n{LEFT_OUT_NOTE.format(count=12)}") == 12
+    assert memory_service.left_out_count("- x") == 0
+
+
+def test_the_notes_say_what_the_prompt_may_use_not_what_the_page_shows():
+    """With Include sensitive topics off, private facts saved while it was on stay on the
+    Memory page and out of the prompt: no note may say the page is empty or holds these
+    alone (review of #3062)."""
+    for note in (prompt_memory.NOTHING_SAVED_NOTE, prompt_memory.saved_facts_note(["x"])):
+        assert prompt_memory._PAGE in note
+        assert "is empty" not in note
+        assert "Memory shows only" not in note
 
 
 @pytest.mark.asyncio
