@@ -1,4 +1,4 @@
-"""A lesson's card answered wrong, as the server graded it: the lesson again with a fresh card.
+"""A lesson's card answered wrong, as the server graded it: the fix and one fresh card.
 
 The retry contract (``lesson_flow.lesson_retry_contract``) asks the reply to say "Not quite",
 give the fix, then repeat the lesson's title and set one new card on the same idea. Prompts do

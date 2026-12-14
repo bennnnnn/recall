@@ -32,9 +32,9 @@ def lesson_continue_hint(number: int, *, after_gap: bool = False) -> str:
         f"lesson. Do not repeat Lesson {number}. Read the latest message first:\n"
         '- An answer to the practice question: if right, start with "Correct!", say why '
         f"in one sentence, then teach Lesson {nxt}; never ask whether to go on. If wrong or "
-        'partial, start with "Not quite", fix that one misunderstanding in 1-3 sentences '
-        f"with a fresh tiny example under the same `### Lesson {number}: ...` title, and end "
-        f"with one fresh ```quiz on the same idea: Lesson {nxt} comes once they get one right.\n"
+        'partial, start with "Not quite" and say why, with the right answer, in one or two '
+        f"sentences, then the same `### Lesson {number}: ...` title and one fresh ```quiz on "
+        f"the same idea, teaching nothing again: Lesson {nxt} comes once they get one right.\n"
         f"- 'next', 'ok', 'got it', 'continue' or similar: teach Lesson {nxt}.\n"
         "- A yes or a pick answering another offer the reply ended on (a drawing, a harder "
         "one): do what it offered, not the next lesson.\n"
@@ -114,14 +114,19 @@ def lesson_next_contract(number: int, *, words: bool = False) -> str:
 LESSON_RETRY_OPENING = "The learner's answer to the card of Lesson "
 
 
+# A tutor's retry is the fix and a fresh try, never the lesson again: told to give "the idea
+# again in other words with a fresh tiny example", a wrong pick on a SQL lesson's card came
+# back as the whole lesson, its sections and code, under its title (QA chat, 2026-12-13: 7 s,
+# about 15,000 tokens). The lesson is just above; the title stays so the chat reads it on.
 def _retry(number: int) -> str:
     return (
-        f'Open with "Not quite" and the one fix in 1 to 3 sentences, then the same title '
-        f"`### Lesson {number}: <its topic>`, the idea again in other words with a fresh tiny "
-        "example, and an unnumbered `### Your turn` heading holding one new ```quiz card on "
-        f"the same idea with new values. Teach nothing new and preview nothing: Lesson "
-        f"{number + 1} comes once they get one right. Never ask whether to try again, and "
-        "never end on a question."
+        f'Open with "Not quite" and, in one or two sentences, why their answer is wrong and '
+        f"what the right answer is. After those sentences, the same title `### Lesson {number}: "
+        "<its topic>` and, right under it, an unnumbered `### Your turn` heading holding one "
+        "new ```quiz card on the same idea with new values. Do not teach the lesson again: "
+        "no sections, no example and no code outside the card; it is just above. Teach nothing "
+        f"new and preview nothing: Lesson {number + 1} comes once they get one right. Never "
+        "ask whether to try again, and never end on a question."
     )
 
 
