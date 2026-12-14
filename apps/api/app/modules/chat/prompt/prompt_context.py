@@ -90,6 +90,8 @@ class PromptContextBlocks:
     memory_hints: list[str] = field(default_factory=list)
     # The turn's read says the line asks what Recall knows about the user: every fact loaded.
     about_self: bool = False
+    # Every saved fact the prompt may read is in ``memory_block`` (a store read whole).
+    memory_whole: bool = False
 
 
 @dataclass
@@ -267,6 +269,7 @@ async def _slim_memory_blocks(reads: _ContextReads, chat: Chat | None) -> Prompt
         history_rag_query_vec=history_rag_query_vec or reads.self_history_vec,
         memory_status=reads.memory_report.status,
         about_self=reads.about_self,
+        memory_whole=reads.memory_report.whole_store,
     )
 
 
@@ -298,6 +301,7 @@ async def _full_blocks(reads: _ContextReads, chat: Chat | None) -> PromptContext
         recalled=len(hints),
         memory_hints=hints[:3],
         about_self=reads.about_self,
+        memory_whole=reads.memory_report.whole_store,
     )
 
 

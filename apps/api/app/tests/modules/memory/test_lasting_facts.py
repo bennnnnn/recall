@@ -160,6 +160,63 @@ async def test_the_owners_banter_saves_nothing() -> None:
     assert screened == []
 
 
+# Saved on the QA account from "bini is just the account thing", the user's real name being
+# Jess (2026-12-13): about the app's account, not their life.
+_ACCOUNT = "User's account/username is Bini"
+_JESS = "User goes by Jess"
+
+
+@pytest.mark.asyncio
+async def test_a_pass_keeps_no_fact_every_read_calls_about_the_app() -> None:
+    writes = [_write(_ACCOUNT), _write(_JESS), _write("User finds the assistant creepy")]
+    read = _reading(
+        {
+            _ACCOUNT: {"lasting": "lasting", "app": "yes"},
+            # One read's yes is no verdict: the other read keeps it.
+            "User finds the assistant creepy": {"lasting": "lasting", "app": "maybe"},
+        }
+    )
+    with patch.object(litellm_gateway, "complete_structured", read):
+        screened, dropped = await screen_writes(_live(), writes, include_sensitive=False)
+    assert [write.text for write in screened] == [_JESS, "User finds the assistant creepy"]
+    assert dropped == 1
+
+
+@pytest.mark.asyncio
+async def test_a_username_the_user_asked_to_remember_is_kept_unread() -> None:
+    asked = _write("User's username here is bini_g92", importance=EXPLICIT_IMPORTANCE)
+    read = _reading({asked.text: {"lasting": "lasting", "app": "yes"}})
+    with patch.object(litellm_gateway, "complete_structured", read):
+        screened, dropped = await screen_writes(_live(), [asked], include_sensitive=False)
+    assert (screened, dropped) == ([asked], 0)
+    read.assert_not_awaited()
+
+
+def test_the_app_read_names_what_is_still_the_users_life() -> None:
+    """The rules keep a name, a reply preference and building Raylem as the user's own."""
+    rules = lasting_facts._RULES
+    from app.modules.memory.schemas import APP_BUT_THEIR_LIFE
+
+    assert APP_BUT_THEIR_LIFE in rules
+    for kept in ("User goes by Jess", "building Raylem"):
+        assert kept in rules
+    assert "User's account name is Bini" in rules
+
+
+def test_a_fact_is_about_the_app_only_when_every_read_says_so() -> None:
+    both = _kinds({"fact": 1, "app": "yes"}, {"fact": 2, "app": "yes"})
+    other = _kinds({"fact": 1, "app": True}, {"fact": 2, "app": "no"})
+    assert in_every_read(2, [both, other]) == [FactKind(app=True), FactKind()]
+    assert in_every_read(1, [both, None]) == [FactKind()]
+
+
+def test_the_gentle_recheck_mutes_a_fact_about_the_app() -> None:
+    account = gentle_verdict(_saved(_ACCOUNT), False, FactKind(app=True))
+    assert verdict_values(account) == {"status": "muted"}
+    assert account.reason == "about the app, not the user's life, in every read"
+    assert verdict_values(gentle_verdict(_saved(_JESS), False, FactKind())) == {}
+
+
 def test_a_fact_is_passing_or_sexual_only_when_every_read_says_so() -> None:
     both = _kinds(
         {"fact": 1, "lasting": "passing", "sexual": "yes"},
@@ -249,11 +306,14 @@ async def test_the_strict_recheck_reads_sentences_before_slots() -> None:
         slot="job",
     )
     feet = SavedFact(uuid4(), _FEET, _NOW, _NOW, uuid4())
+    account = SavedFact(uuid4(), _ACCOUNT, _NOW, _NOW, uuid4())
     verdicts = [
         Verdict(fact, keep=True, reason="stated", read=True, slot=fact.slot)
-        for fact in (bakery, shift, feet)
+        for fact in (bakery, shift, feet, account)
     ]
-    kinds = AsyncMock(return_value=[FactKind(), FactKind(passing=True), FactKind(sexual=True)])
+    kinds = AsyncMock(
+        return_value=[FactKind(), FactKind(passing=True), FactKind(sexual=True), FactKind(app=True)]
+    )
 
     # No two facts say the same thing again (``_said_again`` finds no pair).
     with patch.object(lasting_facts, "read_kinds", kinds):
@@ -263,6 +323,9 @@ async def test_the_strict_recheck_reads_sentences_before_slots() -> None:
     assert by_text[bakery.text].keep
     assert not by_text[shift.text].keep
     assert by_text[_FEET].keep and by_text[_FEET].private
+    # A fact every read calls about the app is muted on --strict too (review of #3062).
+    assert not by_text[_ACCOUNT].keep
+    assert by_text[_ACCOUNT].reason == "about the app, not the user's life"
 
 
 def test_a_fact_named_by_its_text_is_read_by_its_number() -> None:

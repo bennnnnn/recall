@@ -118,6 +118,16 @@ def select_whole_store(
 # A statement, not an instruction: the block is the user's saved data, and the prompt tells
 # the model to follow no command inside it (review of #3012).
 LEFT_OUT_NOTE = "({count} more saved facts are not listed here.)"
+# The note read back from a block, built from the note itself: one wording.
+_LEFT_OUT_LINE = re.compile(
+    "^" + re.escape(LEFT_OUT_NOTE).replace(re.escape("{count}"), r"(\d+)") + "$", re.MULTILINE
+)
+
+
+def left_out_count(block: str) -> int:
+    """How many saved facts ``block`` says it left out (``LEFT_OUT_NOTE``); 0 when none."""
+    found = _LEFT_OUT_LINE.search(block)
+    return int(found.group(1)) if found else 0
 
 
 def format_memory_block(
