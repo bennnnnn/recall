@@ -4,6 +4,8 @@
  * Prose outside dollars is left alone (`sqrt{81}` in a sentence stays prose).
  */
 
+import { isSpaceChar, trailingRunStart } from "@/lib/textRuns";
+
 const BRACED_COMMANDS = [
   "operatorname",
   "varepsilon",
@@ -67,7 +69,18 @@ function eatenFracAt(text: string, i: number): boolean {
  */
 function stripLeakedTo(latex: string): string {
   if (!/\\[a-zA-Z]/.test(latex)) return latex;
-  return latex.replace(/^\s*(?:t o|to|ot)\s+/, "").replace(/\s+(?:o t|to|ot)\s*$/, "");
+  return withoutTrailingTo(latex.replace(/^\s*(?:t o|to|ot)\s+/, ""));
+}
+
+/** `replace(/\s+(?:o t|to|ot)\s*$/, "")`, read back from the end once: tried from every space,
+ * that pattern was quadratic in a long run of them. */
+function withoutTrailingTo(latex: string): string {
+  const body = latex.trimEnd();
+  const word = ["o t", "to", "ot"].find((leak) => body.endsWith(leak));
+  if (word === undefined) return latex;
+  const wordStart = body.length - word.length;
+  const spaces = trailingRunStart(body, isSpaceChar, wordStart);
+  return spaces < wordStart ? latex.slice(0, spaces) : latex;
 }
 
 /** Restore a fraction that lost `\f`, and drop a leaked "to" beside a real command. */

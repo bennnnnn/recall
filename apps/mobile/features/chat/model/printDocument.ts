@@ -5,6 +5,7 @@ import { fenceIdForLang, isPrintMathFenceLang } from "@/lib/fence/registry";
 import { fenceAfterLine, parseFenceLang, readFenceMarker } from "@/lib/fence/scan";
 import { preprocessMarkdown, splitInlineMath } from "@/lib/markdown/preprocess";
 import { lawHeading, workoutHeading } from "@/lib/markdown/workoutSection";
+import { replaceBracketLinks } from "@/lib/markdown/bracketLinks";
 import { fenceToCopyText } from "@/lib/markdown/plain";
 import { looksLikePipeRow } from "@/lib/markdown/streamTableHold";
 import { latexToHtmlSvg } from "@/lib/math/svgMath";
@@ -128,7 +129,7 @@ function paragraphHtml(lines: string[]): string {
   const section = isWorkedSection(lines);
   const runs: string[][] = [[]];
   for (const line of lines) {
-    const hardBreak = section || / {2,}$|\\$/.test(line);
+    const hardBreak = section || line.endsWith("  ") || line.endsWith("\\");
     runs[runs.length - 1]!.push(line.replace(/\\$/, "").trim());
     if (hardBreak) runs.push([]);
   }
@@ -399,8 +400,8 @@ function formatInlineText(text: string): string {
     codes.push(char);
     return `${CODE_SLOT}${codes.length - 1}${CODE_SLOT}`;
   });
-  out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, "$1");
-  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+  out = replaceBracketLinks(out, { urlOpen: "(", urlClose: ")", image: true }, (_whole, alt) => alt);
+  out = replaceBracketLinks(out, { urlOpen: "(", urlClose: ")" }, (_whole, label, url) => `<a href="${url}">${label}</a>`);
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   // Emphasis opens and closes at word edges, as in CommonMark: due_at stays a word.
   out = out.replace(/(^|[^\w])__(?!\s)([^_]+?)__(?!\w)/g, "$1<strong>$2</strong>");

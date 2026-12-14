@@ -8,7 +8,9 @@
  */
 import { applyOutsideFences } from "@/lib/fence/scan";
 
-const SOFT_BREAK = /([^\n])[ \t]*\n(?=[^\n])/g;
+// The character before a line's trailing spaces, or its first space when the line is only
+// spaces (`(?<![^\n])`): tried from every space of a long run, the pattern was quadratic.
+const SOFT_BREAK = /([^\n \t]|(?<![^\n])[ \t])[ \t]*\n(?=[^\n])/g;
 
 export function withTypedLineBreaks(text: string): string {
   return applyOutsideFences(text, (prose) => prose.replace(SOFT_BREAK, "$1  \n"));

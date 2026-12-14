@@ -164,7 +164,7 @@ function normalizeCheckLabelLine(line: string): string {
 /** A label line with its colon. A line that ends a sentence is no label:
  * "For x = 3." keeps its period rather than reading "3.:". */
 function withLabelColon(line: string): string {
-  const trimmed = line.replace(/\s+$/, "");
+  const trimmed = line.trimEnd();
   return /[.,;!?]$/.test(trimmed) ? line : `${trimmed}:`;
 }
 

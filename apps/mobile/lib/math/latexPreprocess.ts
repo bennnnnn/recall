@@ -9,6 +9,7 @@ import { braceFractionArguments, isParenthesizedArgument, readGroup } from "@/li
 import { latexNameKind, symbolGlyph } from "@/lib/math/latexNames";
 import { rewriteLatexStructure } from "@/lib/math/latexStructure";
 import { rewriteSolutionSeparatorBars } from "@/lib/math/solutionBars";
+import { trimTrailing } from "@/lib/textRuns";
 import {
   NATIVE_LITERAL_APOSTROPHE_MARKER,
   NATIVE_LITERAL_LEFT_BRACE_MARKER,
@@ -213,7 +214,7 @@ function preserveNativeUprightRuns(source: string): string {
         if (group) {
           // TeX ignores a space before \text. The brace holds the visible
           // space (`43 \text{ per hour}`); keeping both shows `43  per`.
-          if (/^\s/.test(group.value)) out = out.replace(/ +$/, "");
+          if (/^\s/.test(group.value)) out = trimTrailing(out, (ch) => ch === " ");
           // Markdown attaches sentence punctuation to a math run as
           // `\text{.}` / `\text{,}`. Keep that punctuation in the adjacent
           // run so copy, wrapping, and tests see one continuous expression.
@@ -277,11 +278,11 @@ function followsFunctionHead(source: string, at: number): boolean {
 
 /** TeX sets no space inside `\left( x \right)`. Drawn as written, SymPy's `x^{2} + 1 \right)`
  * read "x² + 1 )". Only beside a one-character bracket: `\left\langle x` keeps the space
- * that ends its name, and so does its `\right\rangle`. */
+ * that ends its name, and so does its `\right\rangle`. A run of spaces is read from its first. */
 function tightSizedDelimiters(source: string): string {
   return source
     .replace(/(\\left\s*[([|])\s+/g, "$1")
-    .replace(/\s+(\\right\s*[)\]|])/g, "$1");
+    .replace(/(?<!\s)\s+(\\right\s*[)\]|])/g, "$1");
 }
 
 /** Unwrap only SymPy's invisible function-argument group, before escaped
@@ -407,7 +408,11 @@ function preprocessUnmarkedLatex(latex: string): string {
   // Boxes, colours, labels, spacing, sized delimiters, \binom and labelled
   // arrows keep only what is seen, with every argument brace-matched. A line
   // break or an alignment mark left outside an environment is only a gap.
-  s = rewriteLatexStructure(s).replace(/\s*\\\\\s*/g, "; ").replace(/\s*(?<!\\)&\s*/g, " ");
+  // Spaces before a mark are read from their first (`(?<!\s)`): tried from each, a long run of
+  // them was quadratic.
+  s = rewriteLatexStructure(s)
+    .replace(/(?:(?<!\s)\s+)?\\\\\s*/g, "; ")
+    .replace(/(?:(?<!\s)\s+)?(?<!\\)&\s*/g, " ");
   // \dfrac / \tfrac / \cfrac are display/text-style fractions — KaTeX treats
   // them like \frac, so normalize before parsing so parseFrac catches them
   // (otherwise they leak as raw "\dfrac{a}{b}" inline).

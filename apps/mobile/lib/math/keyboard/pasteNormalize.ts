@@ -95,13 +95,15 @@ export function pastedDeltaLooksLikeMath(delta: string): boolean {
  */
 export function restoreCopiedFractions(raw: string): string {
   let s = raw.replace(/\u00a0/g, " ");
+  // A number is read from its first digit (`(?<!\d)`), and the spaces around its line break
+  // split one way: tried from every digit of a long run, each pattern was quadratic.
   s = s.replace(
-    /(\d+(?:\.\d+)?)\s*[\n\r]+\s*(\d+(?:\.\d+)?)(?=\s*[a-zA-Z=])/g,
+    /(?<!\d)(\d+(?:\.\d+)?)[^\S\n\r]*[\n\r]\s*(\d+(?:\.\d+)?)(?=\s*[a-zA-Z=])/g,
     "\\frac{$1}{$2}",
   );
-  if (!/\\frac/.test(s) && !/\d+\s*\/\s*\d/.test(s)) {
+  if (!/\\frac/.test(s) && !/(?<!\d)\d+\s*\/\s*\d/.test(s)) {
     s = s.replace(
-      /(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*([a-zA-Z])/g,
+      /(?<!\d)(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*([a-zA-Z])/g,
       "\\frac{$1}{$2} $3",
     );
   }

@@ -267,7 +267,7 @@ export function normalizeBoldInlineMath(content: string, worked = false): string
         continue;
       }
       const lead = part.value.match(/^\s+/)?.[0] ?? "";
-      const trail = part.value.match(/\s+$/)?.[0] ?? "";
+      const trail = part.value.slice(part.value.trimEnd().length);
       const core = part.value.trim();
       if (core) out += `${lead}**${core}**${trail}`;
       else out += part.value;

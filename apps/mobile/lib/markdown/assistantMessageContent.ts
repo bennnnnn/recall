@@ -70,8 +70,10 @@ const RETIRED_FENCE_LANGS: ReadonlySet<string> = new Set([
 /** One empty list, so a frozen reply's sources keep their identity flush to flush. */
 const NO_SOURCES: SearchSource[] = [];
 
+// Spaces before it are read from the first of their run (`(?<![ \t])`): tried from each
+// space, a long run of them was quadratic.
 const UNVERIFIED_RESULT_LINE =
-  /[ \t]*\*?I couldn't automatically verify this result\.\*?[ \t]*/g;
+  /(?:(?<![ \t])[ \t]+)?\*?I couldn't automatically verify this result\.\*?[ \t]*/g;
 
 function stripUnverifiedResultLine(text: string): string {
   if (!text.includes("automatically verify this result")) return text;

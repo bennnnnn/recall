@@ -1,4 +1,5 @@
 import { applyOutsideFences } from "@/lib/fence/scan";
+import { bracketLinkFinder, type BracketLink } from "@/lib/markdown/bracketLinks";
 import { isLinkableName, isNameMark, isPlacedSearch, nameText } from "@/lib/markdown/replyLinks";
 
 /** A link's target: up to its own closing bracket, holding one level of brackets of its own (a
@@ -6,10 +7,11 @@ import { isLinkableName, isNameMark, isPlacedSearch, nameText } from "@/lib/mark
 const TARGET = String.raw`(?:[^()\n]|\([^()\n]*\))*`;
 /** A markdown link: its words, then its target (a page, a placed search, or a name's mark). */
 const LINK = String.raw`\[[^\]\n]+\]\(${TARGET}\)`;
-/** The link's words and target, read back from a name. */
-const LINK_PARTS = new RegExp(String.raw`\[([^\]\n]+)\]\((${TARGET})\)`);
-/** Every link on a line, to note which names it marked. */
-const LINKS = new RegExp(LINK_PARTS.source, "g");
+/** A line's links, each its words and target (`\[([^\]\n]+)\]\((TARGET)\)`), read in one pass
+ * (`bracketLinkFinder`): tried from every `[`, the pattern read a long run of them to the
+ * line's end again from each (quadratic). */
+const lineLinks = (line: string) =>
+  bracketLinkFinder(line, { urlOpen: "(", urlClose: ")", oneLine: true, nested: true });
 /** A link as a name: bare, or in bold (`**[Name](…)**`). */
 const NAME = String.raw`(?:\*\*${LINK}\*\*|${LINK})`;
 /** A bold name that carries its own colon (`**[Name](…):**`): a space is its separator. */
@@ -24,8 +26,8 @@ const LINE = new RegExp(
 type Link = { words: string; target: string };
 
 function linkOf(name: string): Link {
-  const [, words = "", target = ""] = LINK_PARTS.exec(name) ?? [];
-  return { words, target };
+  const link = lineLinks(name)(0);
+  return { words: link?.label ?? "", target: link?.url ?? "" };
 }
 
 /** A name's mark, still in a streaming reply (`check "City"`): its first word is the marker. */
@@ -59,8 +61,75 @@ function boldName(name: string): string {
   return `**[${words.replace(/\*\*/g, "")}](${target})**`;
 }
 
-/** An inline code span (`` `[x](check)` ``), which the server never reads a mark in, or a link. */
-const CODE_OR_LINK = new RegExp(String.raw`(\`+)[^\n]*?\1|${LINK_PARTS.source}`, "g");
+/**
+ * Where the inline code span (`` `[x](check)` ``) that opens at a backtick of `line` ends, as
+ * `/(`+)[^\n]*?\1/` reads it there (its longest run of backticks first), or -1. The line's
+ * backtick runs are read once: the closer is the first later run as long as the opener, or as
+ * the longest later run when that is longer than half the opener; else the opener's own second
+ * half closes it. Read again from every span, a long line of them was quadratic.
+ */
+function codeSpanReader(line: string): (at: number) => number {
+  const starts: number[] = [];
+  const ends: number[] = [];
+  const runOf = new Int32Array(line.length).fill(-1);
+  for (let k = 0; k < line.length; ) {
+    if (line[k] !== "`") {
+      k += 1;
+      continue;
+    }
+    starts.push(k);
+    while (line[k] === "`") runOf[k++] = starts.length - 1;
+    ends.push(k);
+  }
+  // The longest run from each run to the line's end.
+  const longestFrom = new Int32Array(starts.length + 1);
+  for (let r = starts.length - 1; r >= 0; r -= 1) longestFrom[r] = Math.max(ends[r]! - starts[r]!, longestFrom[r + 1]!);
+  return (at) => {
+    const own = runOf[at]!;
+    const run = ends[own]! - at;
+    const ticks = Math.min(run, longestFrom[own + 1]!);
+    if (ticks > run / 2) {
+      let closer = own + 1;
+      while (ends[closer]! - starts[closer]! < ticks) closer += 1;
+      return starts[closer]! + ticks;
+    }
+    const half = Math.floor(run / 2);
+    return half > 0 ? at + 2 * half : -1;
+  };
+}
+
+/** `line` with each link replaced by `replace(found, link)`, past its inline code spans, which
+ * stay as written: what `/(`+)[^\n]*?\1|<a link>/g` matched, leftmost first. */
+function replaceLinksOutsideCode(line: string, replace: (found: string, link: BracketLink) => string): string {
+  const nextLink = lineLinks(line);
+  const codeSpanEnd = codeSpanReader(line);
+  let out = "";
+  let copied = 0;
+  let i = 0;
+  let link: BracketLink | null | undefined;
+  while (i < line.length) {
+    // The link found last is still the next one unless a code span ran past its start.
+    if (link === undefined || (link !== null && link.index < i)) link = nextLink(i);
+    const linkAt = link?.index ?? line.length;
+    let code = -1;
+    let codeEnd = -1;
+    for (let tick = line.indexOf("`", i); tick >= 0 && tick < linkAt; tick = line.indexOf("`", tick + 1)) {
+      codeEnd = codeSpanEnd(tick);
+      if (codeEnd >= 0) {
+        code = tick;
+        break;
+      }
+    }
+    if (code >= 0) {
+      i = codeEnd;
+      continue;
+    }
+    if (!link) break;
+    out += line.slice(copied, link.index) + replace(line.slice(link.index, link.end), link);
+    copied = i = link.end;
+  }
+  return out + line.slice(copied);
+}
 
 /**
  * The reply with each mark the server will leave as its words ("a taqueria", one on a
@@ -79,8 +148,8 @@ export function marksAsSaved(markdown: string): string {
       .split("\n")
       .map((line) => {
         const heading = line.trimStart().startsWith("#");
-        return line.replace(CODE_OR_LINK, (found, ticks: string | undefined, words: string, target: string) => {
-          if (ticks !== undefined || !isMark({ words, target })) return found;
+        return replaceLinksOutsideCode(line, (found, { label: words, url: target }) => {
+          if (!isMark({ words, target })) return found;
           const name = nameText(words).toLowerCase();
           const kept = isLinkableName(words) && !heading && !marked.has(name);
           if (kept) marked.add(name);
@@ -105,7 +174,9 @@ export function nameLines(markdown: string, { streaming = false }: { streaming?:
       .map((line) => {
         const match = LINE.exec(line);
         const split = match && keepsLink(linkOf(match[2] ?? match[3] ?? ""), marked, streaming);
-        for (const [, words = "", target = ""] of line.matchAll(LINKS)) {
+        const next = lineLinks(line);
+        for (let link = next(0); link; link = next(link.end)) {
+          const { label: words, url: target } = link;
           if (isMark({ words, target }) && isLinkableName(words) && !line.trimStart().startsWith("#")) {
             marked.add(nameText(words).toLowerCase());
           }

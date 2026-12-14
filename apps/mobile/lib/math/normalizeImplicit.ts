@@ -137,7 +137,9 @@ function unwrapParens(expr: string): string {
 
 // A word that joins maths ("x = 2 or 3"). Read as maths it went italic with its space
 // gone, "x = 2or 3" (2026-10-29): it is text in the formula, as solutionBars writes it.
-const MATH_JOINING_WORD_RE = /(?<![\\{])\s+(or|and|if|when|where|then)\s+(?![A-Za-z]*})/g;
+// Its spaces are read from the first of their run, or the second after `\` or `{`, as the
+// first match always started: tried from every space, a long run of them was quadratic.
+const MATH_JOINING_WORD_RE = /(?:(?<![\\{\s])|(?<=[\\{]\s))\s+(or|and|if|when|where|then)\s+(?![A-Za-z]*})/g;
 
 function uprightJoiningWords(expr: string): string {
   if (expr.includes("\\text")) return expr;
