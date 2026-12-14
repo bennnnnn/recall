@@ -9,6 +9,7 @@ phone's twin is apps/mobile/lib/markdown/inlineBoundaries.ts.
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 
 from app.modules.chat.display_dollars import display_dollar_pair_end
 from app.modules.chat.inline_code import (
@@ -189,6 +190,54 @@ def _read_bold(text: str, index: int) -> int | None:
     return close + marker_len
 
 
+# A quote the model put inside a bold's opener and outside its closer, and the one that
+# closes it: '**" nighttime zoomies**"' is '"**nighttime zoomies**"'.
+_QUOTE_CLOSERS = {'"': '"', "\u201c": "\u201d", "\u2018": "\u2019"}
+# What a power's operand starts or ends on: "2 ** 3 ** 2" is no bold padded with spaces.
+_OPERAND_ENDS = set("0123456789=+-*/^<>%")
+
+
+def _tidy_bold(text: str, index: int, end: int) -> tuple[str, int]:
+    """The closed bold at ``index`` with the spaces inside its markers gone, and where it
+    ends: CommonMark draws no bold that opens or closes on a space, so "** nighttime
+    zoomies**" showed its stars (2026-12-13). A power written out ("2 ** 3 ** 2", "x ** y
+    ** z") is left as written (``_padded_bold``)."""
+    marker = "***" if text.startswith("***", index) else "**"
+    inner = text[index + len(marker) : end - len(marker)]
+    lead = inner.lstrip(" \t")
+    closer = _QUOTE_CLOSERS.get(lead[:1], "")
+    quoted = (
+        bool(closer)
+        and lead[1:2] in (" ", "\t")
+        and text[end : end + 1] == closer
+        and closer not in lead[1:]
+    )
+    if quoted:
+        inner, end = lead[1:], end + 1
+    body = inner.strip(" \t")
+    if not (_word_inside(body) if quoted else _padded_bold(inner)):
+        return text[index:end], end
+    if quoted:
+        return f"{lead[0]}{marker}{body}{marker}{closer}", end
+    return f"{marker}{body}{marker}", end
+
+
+def _padded_bold(inner: str) -> bool:
+    """One side padded ("**Why this works: **"), or both around words; spaced on both sides
+    around no word, it is a power written out, left as written."""
+    body = inner.strip(" \t")
+    if not body or body == inner:
+        return False
+    both = inner[:1] in (" ", "\t") and inner[-1:] in (" ", "\t")
+    return not both or _word_inside(body)
+
+
+def _word_inside(body: str) -> bool:
+    if not body or body[0] in _OPERAND_ENDS or body[-1] in _OPERAND_ENDS:
+        return False
+    return any(left.isalpha() and right.isalpha() for left, right in pairwise(body))
+
+
 def _read_emphasis(text: str, index: int) -> int | None:
     if text[index] != "*" or text.startswith("**", index):
         return None
@@ -291,7 +340,10 @@ def _repair_line(line: str) -> str:
             span_end = reader(line, index)
             if span_end is None:
                 continue
-            _emit(out, line[index:span_end], line[span_end : span_end + 1], mnemonic)
+            span = line[index:span_end]
+            if reader is _read_bold:
+                span, span_end = _tidy_bold(line, index, span_end)
+            _emit(out, span, line[span_end : span_end + 1], mnemonic)
             index = span_end
             break
         else:

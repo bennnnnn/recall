@@ -152,6 +152,56 @@ function readBold(text: string, index: number): number | null {
   return close + markerLen;
 }
 
+// A quote the model put inside a bold's opener and outside its closer, and the one that
+// closes it: `**" nighttime zoomies**"` is `"**nighttime zoomies**"`.
+const QUOTE_CLOSERS: Record<string, string> = { '"': '"', "\u201c": "\u201d", "\u2018": "\u2019" };
+// What a power's operand starts or ends on: "2 ** 3 ** 2" is no bold padded with spaces.
+const OPERAND_ENDS = new Set("0123456789=+-*/^<>%".split(""));
+const TWO_LETTERS = /\p{L}\p{L}/u;
+
+function wordInside(body: string): boolean {
+  if (!body || OPERAND_ENDS.has(body[0]) || OPERAND_ENDS.has(body[body.length - 1])) return false;
+  return TWO_LETTERS.test(body);
+}
+
+/** A bold's inside, between its markers, that is bold padded with spaces: one side padded
+ * ("**Why this works: **"), or both around words. Spaced on both sides around no word, it is
+ * a power written out ("2 ** 3 ** 2", "x ** y ** z"), left as written. */
+export function paddedBold(inner: string): boolean {
+  const body = inner.replace(/^[ \t]+|[ \t]+$/g, "");
+  if (!body || body === inner) return false;
+  const both = /^[ \t]/.test(inner) && /[ \t]$/.test(inner);
+  return !both || wordInside(body);
+}
+
+/**
+ * The closed bold at `index` with the spaces inside its markers gone, and where it ends:
+ * CommonMark draws no bold that opens or closes on a space, so "** nighttime zoomies**"
+ * showed its stars (2026-12-13). A power written out ("2 ** 3 ** 2", "x ** y ** z") is left
+ * as written (`paddedBold`). The server's
+ * twin is `_tidy_bold` in apps/api/app/modules/chat/inline_boundaries.py.
+ */
+function tidyBold(text: string, index: number, end: number): [string, number] {
+  const marker = text.startsWith("***", index) ? "***" : "**";
+  let inner = text.slice(index + marker.length, end - marker.length);
+  const lead = inner.replace(/^[ \t]+/, "");
+  const closer = QUOTE_CLOSERS[lead.slice(0, 1)] ?? "";
+  const quoted =
+    closer !== "" &&
+    (lead[1] === " " || lead[1] === "\t") &&
+    text[end] === closer &&
+    !lead.slice(1).includes(closer);
+  let stop = end;
+  if (quoted) {
+    inner = lead.slice(1);
+    stop = end + 1;
+  }
+  const body = inner.replace(/^[ \t]+|[ \t]+$/g, "");
+  if (!(quoted ? wordInside(body) : paddedBold(inner))) return [text.slice(index, stop), stop];
+  if (quoted) return [`${lead[0]}${marker}${body}${marker}${closer}`, stop];
+  return [`${marker}${body}${marker}`, stop];
+}
+
 function readEmphasis(text: string, index: number): number | null {
   if (text[index] !== "*" || text.startsWith("**", index)) return null;
   if (text[index + 1] === " ") return null;
@@ -222,9 +272,11 @@ function repairLine(line: string): string {
     const readers = [readInlineCodeSpan, readMath, readLink, readBold, readEmphasis];
     let matched = false;
     for (const reader of readers) {
-      const end = reader(line, index);
-      if (end == null) continue;
-      emit(out, line.slice(index, end), line.slice(end, end + 2), mnemonic);
+      const found = reader(line, index);
+      if (found == null) continue;
+      const [span, end] =
+        reader === readBold ? tidyBold(line, index, found) : [line.slice(index, found), found];
+      emit(out, span, line.slice(end, end + 2), mnemonic);
       index = end;
       matched = true;
       break;

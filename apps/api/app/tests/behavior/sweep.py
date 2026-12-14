@@ -197,6 +197,11 @@ MONEY_LESSON_AREAS = {"money lesson"}
 # message that only looks like one (a tip with 🍕, a conversion, a trip) keeps the setting.
 EMOJI_FREE_AREAS = {"emoji homework"}
 EMOJI_KEPT_AREAS = {"emoji lookalike"}
+# A turn about Chinese, or one whose chat already holds it, keeps every character the reply
+# writes; a turn with no use for it loses the characters the model let slip (``stray_script``).
+HAN_KEPT_AREAS = {"chinese kept"}
+HAN_CUT_AREAS = {"chinese cut"}
+_HAN = re.compile("[\u3400-\u4dbf\u4e00-\u9fff]")
 # A "yes" or "what about 15 years?" about the chat's earlier loan that no card answers: the
 # model reads the loan's figures, worked by the app.
 MONEY_STANDING_AREAS = {"money standing"}
@@ -663,6 +668,10 @@ def _judge_expect(outcome: Outcome, expect: str) -> list[str]:
             problems.append("emoji left in a textbook exercise's answer")
         if entry.area in EMOJI_KEPT_AREAS and EMOJI.search(entry.reply) and not EMOJI.search(final):
             problems.append("emoji the user's setting keeps were removed")
+        if entry.area in HAN_KEPT_AREAS and _HAN.findall(final) != _HAN.findall(entry.reply):
+            problems.append("Chinese the turn asked for was cut")
+        if entry.area in HAN_CUT_AREAS and _HAN.search(final):
+            problems.append("Chinese the turn had no use for was left in")
         if entry.area in MONEY_STANDING_AREAS and "money_standing" not in route.hints:
             problems.append("the earlier loan's figures not given")
     elif expect == "instant" and not route.instant:

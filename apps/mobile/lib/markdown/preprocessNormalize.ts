@@ -1,4 +1,5 @@
 import { readInlineCodeSpan } from "@/lib/markdown/inlineCode";
+import { paddedBold } from "@/lib/markdown/inlineBoundaries";
 import {
   isSolutionHeading,
   isWorkedReply,
@@ -21,9 +22,11 @@ const DETAILS_BARE_RE = /<details\b[^>]*>([\s\S]*?)<\/details>/gi;
 
 /**
  * Models occasionally leave padding before a closing bold delimiter:
- * `**Why this works: **`. CommonMark treats that closer as literal text, so
- * the user sees the raw `**`. Trim only delimiter-adjacent horizontal space,
- * and never touch code fences.
+ * `**Why this works: **`, or after an opening one: `** nighttime zoomies**`
+ * (2026-12-13; only the closer's was trimmed, so the stars showed). CommonMark
+ * treats either delimiter as literal text, so the user sees the raw `**`. Trim
+ * only delimiter-adjacent horizontal space, and never touch code fences. A
+ * power written out (`2 ** 3 ** 2`) keeps its spaces (`paddedBold`).
  *
  * Delimiters pair in order on a line, outside inline code: the closer of one
  * span and the opener of the next (`**60** and at **40**`) are not a pair, so
@@ -47,8 +50,8 @@ function trimBoldLine(line: string): string {
     }
     if (openAt >= 0) {
       const inner = line.slice(openAt + 2, index);
-      if (!inner.includes("*") && /\S[ \t]+$/.test(inner)) {
-        out += line.slice(copied, openAt + 2) + inner.trimEnd();
+      if (!inner.includes("*") && inner.trim() !== inner && paddedBold(inner)) {
+        out += line.slice(copied, openAt + 2) + inner.trim();
         copied = index;
       }
     }

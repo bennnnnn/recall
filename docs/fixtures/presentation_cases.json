@@ -1558,6 +1558,84 @@
       "expected": "**No** problem, see you then."
     },
     {
+      "id": "bold-padded-opener",
+      "area": "boundaries",
+      "input": "Cats get the ** nighttime zoomies** after dinner.",
+      "expected": "Cats get the **nighttime zoomies** after dinner."
+    },
+    {
+      "id": "bold-padded-closer",
+      "area": "boundaries",
+      "input": "Cats get the **nighttime zoomies ** after dinner.",
+      "expected": "Cats get the **nighttime zoomies** after dinner."
+    },
+    {
+      "id": "bold-padded-both",
+      "area": "boundaries",
+      "input": "Cats get the ** nighttime zoomies ** after dinner.",
+      "expected": "Cats get the **nighttime zoomies** after dinner."
+    },
+    {
+      "id": "bold-quote-inside-opener",
+      "area": "boundaries",
+      "input": "They call it **\" nighttime zoomies**\" for a reason.",
+      "expected": "They call it \"**nighttime zoomies**\" for a reason."
+    },
+    {
+      "id": "bold-quote-outside-padded",
+      "area": "boundaries",
+      "input": "They call it \"** nighttime zoomies**\" for a reason.",
+      "expected": "They call it \"**nighttime zoomies**\" for a reason."
+    },
+    {
+      "id": "bold-curly-quotes-padded",
+      "area": "boundaries",
+      "input": "It is “** zoomies time **” again.",
+      "expected": "It is “**zoomies time**” again."
+    },
+    {
+      "id": "bold-glued-quote-inside",
+      "area": "boundaries",
+      "input": "Cats get the**\" nighttime zoomies**\" again.",
+      "expected": "Cats get the \"**nighttime zoomies**\" again."
+    },
+    {
+      "id": "bold-italic-padded",
+      "area": "boundaries",
+      "input": "*** very important *** note",
+      "expected": "***very important*** note"
+    },
+    {
+      "id": "bold-padded-closer-number",
+      "area": "boundaries",
+      "input": "The speed limit is **60 km/h ** on this road.",
+      "expected": "The speed limit is **60 km/h** on this road."
+    },
+    {
+      "id": "bold-padded-label",
+      "area": "boundaries",
+      "input": "- ** Step one:** preheat the oven.",
+      "expected": "- **Step one:** preheat the oven."
+    },
+    {
+      "id": "power-not-bold",
+      "area": "boundaries",
+      "input": "In Python 2 ** 3 ** 2 is 512.",
+      "expected": "In Python 2 ** 3 ** 2 is 512."
+    },
+    {
+      "id": "power-letters-not-bold",
+      "area": "boundaries",
+      "input": "So x ** y ** z groups from the right.",
+      "expected": "So x ** y ** z groups from the right."
+    },
+    {
+      "id": "power-code-kept",
+      "area": "boundaries",
+      "input": "Run `2 ** 3 ** 2` and you get 512.",
+      "expected": "Run `2 ** 3 ** 2` and you get 512."
+    },
+    {
       "id": "code-indented-under-an-item-stays",
       "area": "lists",
       "input": "1. Run this:\n        npm install\n2. Then start it.",

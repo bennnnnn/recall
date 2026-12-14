@@ -1,0 +1,195 @@
+"""Chinese (and Burmese) letters the turn has no use for are cut from a reply's prose."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from app.modules.chat.stray_script import cut_script, cut_stray_scripts
+from app.modules.turn_reading.script_names import names_script_language
+
+_TAIL = " Keep the receipt, and tell your bank the same week you move house."
+
+
+@pytest.mark.parametrize(
+    "reply, cut",
+    [
+        # The leak the owner saw (2026-12-13): the word glued on, a slash after it.
+        (
+            "Update it when your address or地址/zip changes.",
+            "Update it when your address or zip changes.",
+        ),
+        ("Make sure the zip/地址 matches.", "Make sure the zip matches."),
+        ("Write the street/地址/postcode.", "Write the street/postcode."),
+        (
+            "Your mailing address (地址) is where letters go.",
+            "Your mailing address is where letters go.",
+        ),
+        (
+            "Your mailing address（地址）is where letters go.",
+            "Your mailing address is where letters go.",
+        ),
+        ("**Address 地址**: where you live.", "**Address**: where you live."),
+        ("You should rest地址, then try again.", "You should rest, then try again."),
+        ("Open the setting 地址。Then restart.", "Open the setting. Then restart."),
+        ("Words 地址 邮编 between.", "Words between."),
+        ("Ends on a leak 地址", "Ends on a leak"),
+        ("Ends on a leak 地址。", "Ends on a leak."),
+    ],
+)
+def test_a_stray_run_is_cut_and_the_sentence_reads_on(reply: str, cut: str) -> None:
+    assert cut_script(reply + _TAIL, "han") == cut + _TAIL
+
+
+@pytest.mark.parametrize(
+    "reply, cut",
+    [
+        (
+            "- 地址: your street and number\n- Zip: the postal code",
+            "- your street and number\n- Zip: the postal code",
+        ),
+        ("1. Item one\n2. **地址**\n3. Item three", "1. Item one\n3. Item three"),
+        ("## 地址\nThe text under the heading.", "The text under the heading."),
+        ("  - 地址 nested item\n", "  - nested item\n"),
+    ],
+)
+def test_a_line_keeps_its_marker_or_goes_when_nothing_is_left(reply: str, cut: str) -> None:
+    assert cut_script(reply + _TAIL, "han") == cut + _TAIL
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "```python\nprint('地址')\n```\nThat prints the word to your console.",
+        "Use `地址` as the dictionary key in the request body.",
+        "See https://zh.wikipedia.org/wiki/地址 for the article.",
+        "The [article](https://zh.wikipedia.org/wiki/地址) explains it.",
+        '```chart\n{"labels": ["地址", "Zip"], "values": [1, 2]}\n```',
+    ],
+)
+def test_code_links_and_fences_keep_every_character(reply: str) -> None:
+    assert cut_script(reply + _TAIL, "han") == reply + _TAIL
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # Japanese: kanji beside kana is Japanese text, never a stray.
+        "東京 means Tokyo in Japanese: とうきょう." + _TAIL,
+        # Korean beside its hanja.
+        "학교 (學校) means school." + _TAIL,
+        # A reply written in Chinese is no stray of a few letters.
+        "你好！我是你的学习助手。今天想学什么？我们可以一起复习数学。",
+        "No characters at all here." + _TAIL,
+    ],
+)
+def test_a_reply_that_is_no_stray_is_left_whole(reply: str) -> None:
+    assert cut_script(reply, "han") == reply
+
+
+def test_burmese_letters_in_an_amharic_reply_are_cut() -> None:
+    reply = "ሰላም ነው ዛሬ ጥሩ ቀን ነው ለመማር ዝግጁ ነህ ወይ? ဘယ်လို ደህና ነህ"
+    assert cut_script(reply, "myanmar") == "ሰላም ነው ዛሬ ጥሩ ቀን ነው ለመማር ዝግጁ ነህ ወይ? ደህና ነህ"
+
+
+def _state(
+    reply: str,
+    line: str,
+    *,
+    history: tuple[tuple[str, str], ...] = (),
+    prompt: list[dict[str, Any]] | None = None,
+    server_text: bool = False,
+) -> Any:
+    ctx = SimpleNamespace(
+        user_message_content=line,
+        stored_user_message=line,
+        recent_messages=[SimpleNamespace(role=role, content=text) for role, text in history],
+        prompt_messages=prompt
+        if prompt is not None
+        else [
+            {"role": "system", "content": "You are Raylem."},
+            *({"role": role, "content": text} for role, text in history),
+            {"role": "user", "content": line},
+        ],
+    )
+    return SimpleNamespace(text=reply, ctx=ctx, server_text=server_text)
+
+
+_LEAK = "Update it when your address or地址/zip changes." + _TAIL
+_CUT = "Update it when your address or zip changes." + _TAIL
+
+
+def test_a_turn_with_no_use_for_chinese_loses_the_leak() -> None:
+    assert cut_stray_scripts(_state(_LEAK, "when do I update my bank address?")) == _CUT
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "How do you say address in Mandarin?",
+        "how do I write my name in Chinese",
+        "¿Cómo se dice dirección en chino?",
+        "Comment dit-on adresse en chinois ?",
+        "Como se diz endereço em mandarim?",
+        "Как будет адрес по-китайски?",
+        "Çince adres nasıl denir?",
+        "चीनी में पता कैसे कहते हैं?",
+        "በቻይንኛ አድራሻ እንዴት ይባላል?",
+        "what's the kanji for address",
+        "what does 地址 mean?",
+    ],
+)
+def test_a_turn_about_chinese_keeps_it(line: str) -> None:
+    assert cut_stray_scripts(_state(_LEAK, line)) == _LEAK
+
+
+def test_chinese_the_chat_already_holds_is_kept() -> None:
+    history = (("user", "teach me some Mandarin"), ("assistant", "**你好** (nǐ hǎo) means hello."))
+    assert cut_stray_scripts(_state(_LEAK, "and how do I say address?", history=history)) == _LEAK
+
+
+def test_chinese_in_the_prompt_is_kept() -> None:
+    prompt = [
+        {"role": "system", "content": "Saved: the user's Chinese name is 李明."},
+        {"role": "user", "content": "write my name on a card"},
+    ]
+    assert cut_stray_scripts(_state(_LEAK, "write my name on a card", prompt=prompt)) == _LEAK
+
+
+def test_a_photo_turn_keeps_it() -> None:
+    prompt = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "what does this sign say?"},
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+            ],
+        }
+    ]
+    assert cut_stray_scripts(_state(_LEAK, "what does this sign say?", prompt=prompt)) == _LEAK
+
+
+def test_a_server_reply_is_left_alone() -> None:
+    assert cut_stray_scripts(_state(_LEAK, "hi", server_text=True)) == _LEAK
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "my chin hurts after the dentist",
+        "Çini sanatı hakkında bilgi ver",
+        "Bu çinko mu?",
+        "the whale's song, кита песня",
+        "mandar un correo a mi jefe",
+    ],
+)
+def test_a_word_that_only_looks_like_a_name_names_nothing(line: str) -> None:
+    assert not names_script_language(line, "han")
+
+
+def test_burmese_names_its_language() -> None:
+    assert names_script_language("ሰላም በበርማ ቋንቋ እንዴት ይባላል?", "myanmar")
+    assert names_script_language("translate this to Burmese", "myanmar")
+    assert not names_script_language("translate this to Burmese", "han")
