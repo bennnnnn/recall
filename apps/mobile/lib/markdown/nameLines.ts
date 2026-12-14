@@ -62,15 +62,26 @@ function boldName(name: string): string {
 }
 
 /** Where an inline code span (`` `[x](check)` ``) that opens at `at` on a line ends, as
- * `/(`+)[^\n]*?\1/` reads it there (its longest run of backticks first), or -1. */
+ * `/(`+)[^\n]*?\1/` reads it there (its longest run of backticks first), or -1. Read in one
+ * pass: the closer is the first later run as long as the opener, or the longest later run
+ * when that is longer than half the opener; else the opener's own second half closes it. */
 function codeSpanEnd(line: string, at: number): number {
   let run = 0;
   while (line[at + run] === "`") run += 1;
-  for (let ticks = run; ticks > 0; ticks -= 1) {
-    const close = line.indexOf("`".repeat(ticks), at + ticks);
-    if (close >= 0) return close + ticks;
+  const later: { start: number; length: number }[] = [];
+  for (let k = at + run; k < line.length; ) {
+    if (line[k] !== "`") {
+      k += 1;
+      continue;
+    }
+    const start = k;
+    while (line[k] === "`") k += 1;
+    later.push({ start, length: k - start });
   }
-  return -1;
+  const ticks = Math.min(run, Math.max(0, ...later.map((found) => found.length)));
+  if (ticks > run / 2) return later.find((found) => found.length >= ticks)!.start + ticks;
+  const half = Math.floor(run / 2);
+  return half > 0 ? at + 2 * half : -1;
 }
 
 /** `line` with each link replaced by `replace(found, link)`, past its inline code spans, which

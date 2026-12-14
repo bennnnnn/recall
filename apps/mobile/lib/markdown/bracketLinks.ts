@@ -7,7 +7,7 @@
  * and the links are the pattern's, leftmost first.
  */
 
-export type BracketLinkShape = {
+type BracketLinkShape = {
   /** What opens and closes the address: `(` and `)`, or `$` and `$` for a model's `[a]$url$`. */
   urlOpen: string;
   urlClose: string;
@@ -24,7 +24,7 @@ export type BracketLink = { index: number; end: number; label: string; url: stri
 
 /**
  * The first link at or after `from`, as the pattern's `exec` with `lastIndex = from` finds it.
- * Read in one pass when each call asks from the last link's `end` or further.
+ * Right for any `from`; read in one pass when each call asks from the last link's `end` or further.
  */
 export function bracketLinkFinder(text: string, shape: BracketLinkShape): (from: number) => BracketLink | null {
   const { urlOpen, urlClose, oneLine = false, image = false, nested = false } = shape;

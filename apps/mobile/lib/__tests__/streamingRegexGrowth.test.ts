@@ -13,6 +13,9 @@
  * characters: four times the text takes a linear pattern about four times as long and a
  * quadratic one sixteen.
  *
+ * Not screened: a pattern built inside a function as it runs, and a hand-written loop (a
+ * reader retried from every opener); `linearTextReads.test.ts` times those passes whole.
+ *
  * KNOWN_SLOW pins a pattern that may stay slow, with why its text stays short. It only
  * shrinks: an entry no longer in the modules fails, so delete it with the pattern.
  */
@@ -43,7 +46,15 @@ const ENTRIES = [
 const READ_ONLY = ["components/markdown/streamingEnd.tsx", "components/markdown/StreamingCursor.tsx"];
 
 /** `file /source/flags` → why its text stays short. */
-const KNOWN_SLOW: Record<string, string> = {};
+const KNOWN_SLOW: Record<string, string> = {
+  // A lazy span read from every `\(` (or `\[`, `$$`) when none closes: about 35 ms at 16,000
+  // characters on a Mac, under the scan that found the 106. A reader that stops at the first
+  // opener with no closer after it (none later has one either) would make them linear.
+  "lib/markdown/workoutSection.ts /\\$\\$[\\s\\S]*?\\$\\$|\\$[^$\\n]*\\$|\\\\\\([\\s\\S]*?\\\\\\)|\\\\\\[[\\s\\S]*?\\\\\\]/g":
+    "a maths span with no closer: open, read it once (follow-up)",
+  "lib/math/normalizeImplicit.ts /\\\\\\[[\\s\\S]+?\\\\\\]|\\\\\\([\\s\\S]+?\\\\\\)/g":
+    "a display span with no closer: open, read it once (follow-up)",
+};
 
 /** The shapes that found them: one piece of text repeated, then an ending that fails it. */
 const ATOMS = [
@@ -167,7 +178,7 @@ function quadraticShape(pattern: Pattern): string | null {
       // The fastest of several runs, so a pause for garbage collection is never read as growth.
       const grows = (runs: number) => {
         const longTime = fastest(re, long, runs);
-        return longTime > 6 && longTime / Math.max(fastest(re, short, runs), 0.05) > 7;
+        return longTime > 4 && longTime / Math.max(fastest(re, short, runs), 0.05) > 7;
       };
       if (grows(2) && grows(5)) return `${JSON.stringify(atom)} repeated, then ${JSON.stringify(ending)}`;
     }
