@@ -258,8 +258,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   “is it 35 or 52?”) is answered, ungraded; one answer after several cards that says not
   which (“B”) is asked about first, unless the cards ask one question and it names at most
   one option.
-  An answer or “ok next” after a lesson gets the next lesson's contract (a pick the server
-  grades wrong gets the same lesson again, a fresh card on the same idea, instead); a yes to another
+  An answer or “ok next” after a lesson gets the next lesson's contract (a pick graded wrong
+  gets a tutor's retry instead: “Not quite”, why and the right answer in a sentence or two, then
+  the lesson's title and one fresh card on the same idea, never the lesson taught again,
+  `prompt_constants/lesson_flow.py`; QA chat, 2026-12-13); a yes to another
   offer, a pick among offered choices or a question of its own gets a note to do that
   instead of a new lesson (`chat/decision/decided_turn.py`). Every practice card is held at
   finalize (`chat/quiz_check.py`, `quiz_hold.py`, flag `quiz_check_enabled`): its question is
