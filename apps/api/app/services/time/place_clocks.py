@@ -62,11 +62,9 @@ _NAME_PREFIX_WORDS = frozenset(
         *("little", "great"),
     }
 )
-_NAME_SUFFIX = re.compile(
-    r"\s+(?:city|county|state|island|islands|province|beach|heights|park)\b", re.IGNORECASE
+_NAME_SUFFIX_WORDS = frozenset(
+    {"city", "county", "state", "island", "islands", "province", "beach", "heights", "park"}
 )
-# A capitalised word joined to a city: "Paris Texas", "London, Ontario".
-_CAPITALISED_AFTER = re.compile(r"(?:\s+|,\s*)([A-Z][\w'-]*)")
 # A clock time the message writes itself ("3 pm", "15:30"): a conversion or a word problem,
 # which the time now would mislead.
 _WRITTEN_TIME = re.compile(
@@ -84,7 +82,34 @@ def _words_before(before: str, count: int) -> list[str]:
     stands apart); none when the city is glued to the word before it."""
     if not before or not before[-1].isspace():
         return []
-    return [word.lstrip(_EDGE_PUNCTUATION).lower() for word in before.rsplit(None, count)[-count:]]
+    return [_trailing_word(word).lower() for word in before.rsplit(None, count)[-count:]]
+
+
+def _trailing_word(token: str) -> str:
+    """The word that ends ``token``, after any punctuation glued before it ("now—in" is
+    "in", "...in" is "in", "London/in" is "in"), as a regex word boundary read it. A word's
+    own dot stays ("st.")."""
+    token = token.rstrip(".")
+    start = len(token)
+    while start > 0 and (token[start - 1].isalnum() or token[start - 1] in "_'-"):
+        start -= 1
+    return token[start:].lstrip("'-")
+
+
+def _word_after(after: str, *, comma: bool) -> tuple[int, str] | None:
+    """Where the word after a city starts and the word: past a space, or a comma and any
+    spaces when ``comma``; None when the city is glued to what follows."""
+    at = 0
+    if comma and after[:1] == ",":
+        at = 1
+    elif not after[:1].isspace():
+        return None
+    while at < len(after) and after[at].isspace():
+        at += 1
+    end = at
+    while end < len(after) and (after[end].isalnum() or after[end] in "_'-"):
+        end += 1
+    return (at, after[at:end]) if end > at else None
 
 
 def _place_word_before(before: str) -> bool:
@@ -173,16 +198,17 @@ def _part_of_longer_name(text: str, match: re.Match[str], pattern: re.Pattern[st
     before, after = text[: match.start()], text[match.end() :]
     if any(word in _NAME_PREFIX_WORDS for word in _words_before(before, 1)):
         return True
-    if _NAME_SUFFIX.match(after):
+    suffix = _word_after(after, comma=False)
+    if suffix is not None and suffix[1].lower() in _NAME_SUFFIX_WORDS:
         return True
     joined_before = _capitalised_word_before(before)
     # A capitalised word that opens the message is the question's own ("What's Tokyo time").
     if joined_before is not None and joined_before > 0:
         return True
-    joined_after = _CAPITALISED_AFTER.match(after)
-    if joined_after is None:
+    joined_after = _word_after(after, comma=True)
+    if joined_after is None or not ("A" <= joined_after[1][0] <= "Z"):
         return False
-    word_at = match.end() + joined_after.start(1)
+    word_at = match.end() + joined_after[0]
     return pattern.match(text, word_at) is None
 
 

@@ -174,6 +174,7 @@ async def test_the_read_is_given_the_clock_note(line: str, noted: bool) -> None:
     assert seen and seen[0].endswith("(The app shows the time now in Tokyo.)") is noted
 
 
+@pytest.mark.wall_clock
 def test_a_long_crafted_message_is_read_in_linear_time() -> None:
     """CodeQL py/polynomial-redos: what stands before a city is read from its last words,
     with no regex searched over the message, so a long crafted message reads fast."""
@@ -191,3 +192,17 @@ def test_a_long_crafted_message_is_read_in_linear_time() -> None:
         "London",
         "New York",
     ]
+
+
+@pytest.mark.parametrize(
+    ("message", "cities"),
+    [
+        # A place word glued to punctuation still asks (review 2 of #3046).
+        ("What time is it right now\u2014in Tokyo?", ["Tokyo"]),
+        ("what's the time...in Tokyo", ["Tokyo"]),
+        ("time in London/in Paris", ["London", "Paris"]),
+        ("what time is it Tokyo;in London", ["London"]),
+    ],
+)
+def test_a_place_word_glued_to_punctuation_still_asks(message: str, cities: list[str]) -> None:
+    assert [city for city, _zone in named_zones(message)] == cities
