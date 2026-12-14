@@ -39,7 +39,9 @@ _CLAUSE = re.compile(
     r"\s)",
 )
 # Words in brackets at the end of the line: "(always true for positive length)".
-_BRACKETED_WORDS = re.compile(r"\s*\((?P<words>[A-Za-z][^()\\$]*)\)\s*$")
+# Blanks from where their run opens (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_BRACKETED_WORDS = re.compile(r"(?<!\s)\s*\((?P<words>[A-Za-z][^()\\$]*)\)\s*$")
 _WORD = re.compile(r"[A-Za-z]{3,}")
 # Signs a model typed for maths a renderer draws otherwise.
 _TYPED_SIGNS = ((" -> ", r" \Rightarrow "), ("->", r"\Rightarrow "), ("==", "="))

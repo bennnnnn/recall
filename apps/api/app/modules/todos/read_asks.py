@@ -68,7 +68,11 @@ _ELSEWHERE = re.compile(
 # The list's names, as one: "to-do list", "to do list", "todo-list", "to-dos".
 _LIST_NAME = re.compile(r"\bto[- ]do(?=s?\b)")
 _LIST_DASH = re.compile(r"\btodo-(?=lists?\b)")
-_CLAUSE = re.compile(r"(?:[,;:!?]|\.(?=\s))\s*|\s+(?:and|also)\s+|\s[\u2014\u2013-]\s")
+# Blanks from where their run opens, or right after a dash's own blank (quadratic from each
+# blank of a long run, the regex scan of 2026-12-14).
+_CLAUSE = re.compile(
+    r"(?:[,;:!?]|\.(?=\s))\s*|(?:(?<!\s)|(?<=[\u2014\u2013-]\s))\s+(?:and|also)\s+|\s[\u2014\u2013-]\s"
+)
 _DAY = r"(?:to(?:day|night|morrow)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|the weekend)"
 # What may follow the read in its clause: when, and words that ask nothing more.
 _READ_TAIL = re.compile(

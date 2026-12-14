@@ -107,7 +107,9 @@ def _numbers(text: str, comma: bool = False) -> set[str]:
 _LATEX_WRAPPER = re.compile(r"\\(?:text|mathrm|operatorname)\{([^{}]*)\}")
 _LATEX_SPACING = re.compile(r"\\[,;:! ]")
 _MARKUP = re.compile(r"[$*`{}]")
-_AROUND_EQUALS = re.compile(r"\s*=\s*")
+# Blanks from where their run opens (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_AROUND_EQUALS = re.compile(r"(?:(?<!\s)\s*|(?<=\s)(?!\s))=\s*")
 _NUMBER_UNIT_GAP = re.compile(r"(\d)\s+(?=[^\W\d_])")
 _MINUS_SIGN = "\u2212"
 # A card's protocol line ("part: a"), not what it says.

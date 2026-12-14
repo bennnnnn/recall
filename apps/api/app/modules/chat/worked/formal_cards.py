@@ -276,7 +276,9 @@ def _same_value(one: Any, two: Any) -> bool:
 
 
 # A note in brackets after the value, "(clockwise)", "(ratio)", brackets inside it too.
-_NOTE = re.compile(r"\s*\((?:[^()\d\n]|\([^()\d\n]*\))*\)\s*$")
+# Blanks from where their run opens (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_NOTE = re.compile(r"(?<!\s)\s*\((?:[^()\d\n]|\([^()\d\n]*\))*\)\s*$")
 # A direction or a label in words after the maths: "$10\,\mathrm{m/s}$ east".
 _WORDS_AFTER = re.compile(r"^(.*[}$])\s+[A-Za-z][A-Za-z ]*$")
 _UNIT_GROUP = re.compile(r"\\(?:text|mathrm)\s*\{([^{}]*)\}")

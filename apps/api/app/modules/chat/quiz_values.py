@@ -50,7 +50,11 @@ _GOES_ON = re.compile(r"[-+*/^=×÷−\d]")
 _TEX_LETTERS = {"^\\circ": "°", "\\circ": "°", "\\Omega": "Ω", "\\mu": "µ", "\\%": "%"}
 # A number written to decimal places: one a value may be rounded to. A whole number is
 # exact: 3 is no rounding of √14 - 1 (2.74), the root a card keyed x = 3 missed.
-_DECIMAL = re.compile(r"[-+]?\d+\.\d+")
+# From a number's first digit (quadratic from each of a long run, the regex scan of 2026-12-14).
+# A semicolon's blanks from where their run opens (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_SEMICOLONS = re.compile(r"(?:(?<!\s)\s*|(?<=\s)(?!\s));\s*")
+_DECIMAL = re.compile(r"[-+]?(?<!\d)\d+\.\d+")
 _WHOLE = re.compile(r"[-+]?\d+")
 # A measured value this close to an option, held by none, may be that option written to fewer
 # figures, or worked with g as 9.8 for 9.81: no verdict, never a dropped card. Wider, it held
@@ -269,7 +273,7 @@ def server_value(canonical: str, options: list[Value]) -> Value | None:
     units = {option.unit for option in options}
     found = [
         value
-        for piece in re.split(r"\s*;\s*", canonical)
+        for piece in _SEMICOLONS.split(canonical)
         if (value := read_value(piece)) is not None and value.unit in units
     ]
     return found[0] if len(found) == 1 else None

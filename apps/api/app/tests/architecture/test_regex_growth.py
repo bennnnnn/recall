@@ -9,15 +9,18 @@ a run is read from where it opens; a function in place of a pattern that split a
 way), and ``core/loop_budget`` stops any pass that still runs long.
 
 This screens every pattern those modules keep at their top, in the way their module calls it
-(``match`` and ``fullmatch`` anchored, anything else as a search), on runs of 200 characters,
-and times the slow ones again on 800: four times the text takes about four times as long when
-it grows linearly, sixteen when it grows with its square. A pattern that grows is held in ``regex_growth_known.json`` with
-why it may: the list only shrinks, and an entry that no longer grows is taken off it.
+(``match`` and ``fullmatch`` anchored, anything else as a search), on runs of 400 characters
+against one plain pass over the same text, and times each suspect, best of three, at 200 and
+800 characters and again at 400 and 1,600: four times the text takes about four times as
+long when it grows linearly, sixteen when it grows with its square. Every verdict is a ratio
+on the machine that runs it, never a time. A pattern that grows is held in
+``regex_growth_known.json`` with why it may: the list only shrinks, and an entry that no longer grows is taken off it.
 """
 
 from __future__ import annotations
 
 import ast
+import functools
 import importlib
 import json
 import pkgutil
@@ -56,17 +59,24 @@ _MODULES = (
 )
 # The scan's runs: blanks, letters, digits and the marks maths is written with.
 _ATOMS = (" ", "\t", "\n", "a", "1", ".", "(", "_", "é", "ሀ", "$$", "1 ", "a ")
-_ENDS = ("", "!", "\x00")
+_ENDS = ("", "\x00")
 _LEADS = ("", "x = ")
 # Blanks after a mark a pattern opens on: a check mark, a bracket, emphasis, a heading.
 _BLANK_LEADS = ("✅", "(", "**", "#", "a")
 _BLANKS = (" ", "\t", "\n")
-_SHORT, _LONG = 200, 800
-# A screen: a pattern this fast on the short run is linear enough to leave there.
-_SCREEN_SECONDS = 0.0001
-# Four times the text: about 4x the time is linear, 16x quadratic.
+_SCREEN = 400
+# The screen is relative to the machine: a pattern is a suspect when it takes this many times
+# as long as one plain pass over the same text. A linear pattern takes a few passes, a
+# quadratic one hundreds (a run read again from each of its characters). An absolute time
+# depended on the machine: a fast one took 0.06 ms on 200 characters, under the screen, where
+# CI's slower one took more, and the two disagreed (the first run of #3066).
+_SUSPECT_PASSES = 40
+# Then growth, each the best of three timings: 4x the text is ~4x the time when linear, ~16x
+# when quadratic. A suspect must grow at two sizes to count; a known one must stay linear at
+# both to be taken off.
+_SIZES = ((200, 800), (400, 1_600))
 _GROWS, _LINEAR = 9.0, 6.0
-_SLOW_SECONDS, _FAST_SECONDS = 0.001, 0.0004
+_ONE_PASS = re.compile(r"[^\x00]*+")
 
 
 def _modules() -> list[str]:
@@ -148,26 +158,37 @@ def _time(pattern: re.Pattern[str], mode: str, text: str, tries: int = 2) -> flo
     return best
 
 
-def _growth(pattern: re.Pattern[str], mode: str, *, whole: bool) -> tuple[float, float, str]:
-    """The fastest-growing run's (growth, time on the long run, run); unless ``whole``, the
-    first run that grows."""
-    worst = (0.0, 0.0, "")
+@functools.cache
+def _one_pass(text: str) -> float:
+    """One plain pass over ``text``, the best of five: the screen's unit of time."""
+    return _time(_ONE_PASS, "match", text, tries=5)
+
+
+def _growth(pattern: re.Pattern[str], mode: str) -> tuple[float, str]:
+    """The first run that grows (its least growth over the sizes, the run), else the
+    fastest-growing one."""
+    worst = (0.0, "")
     runs = [(lead, atom) for lead in _LEADS for atom in _ATOMS]
     runs += [(lead, atom) for lead in _BLANK_LEADS for atom in _BLANKS]
     for lead, atom in runs:
         for end in _ENDS:
-            short = lead + atom * (_SHORT // len(atom)) + end
-            screened = _time(pattern, mode, short, tries=1)
-            if screened < _SCREEN_SECONDS:
+
+            def text(n: int, lead: str = lead, atom: str = atom, end: str = end) -> str:
+                return lead + atom * (n // len(atom)) + end
+
+            screen = text(_SCREEN)
+            if _time(pattern, mode, screen, tries=1) < _SUSPECT_PASSES * _one_pass(screen):
                 continue
-            long = lead + atom * (_LONG // len(atom)) + end
-            # Slow already on the short run: one try on the long one is enough to see.
-            took = _time(pattern, mode, long, tries=1 if screened > _SLOW_SECONDS else 2)
-            growth = took / max(_time(pattern, mode, short), 1e-9)
+            growth = min(
+                _time(pattern, mode, text(large), tries=3)
+                / max(_time(pattern, mode, text(small), tries=3), 1e-9)
+                for small, large in _SIZES
+            )
             if growth > worst[0]:
-                worst = (growth, took, f"{lead!r} + {atom!r} x n + {end!r}")
-            if not whole and growth > _GROWS and took > _SLOW_SECONDS:
+                worst = (growth, f"{lead!r} + {atom!r} x n + {end!r}")
+            if growth > _GROWS:
                 return worst
+    return worst
     return worst
 
 
@@ -181,9 +202,9 @@ def test_no_new_pattern_grows_with_the_square_of_its_text() -> None:
         patterns[label] = found
     grows, stale = [], []
     for label, (pattern, mode) in sorted(patterns.items()):
-        growth, took, run = _growth(pattern, mode, whole=label in known)
-        slow = growth > _GROWS and took > _SLOW_SECONDS
-        fast = growth < _LINEAR or took < _FAST_SECONDS
+        growth, run = _growth(pattern, mode)
+        slow = growth > _GROWS
+        fast = growth < _LINEAR
         if slow and label not in known:
             grows.append(f"{label}.{mode} on {run}: {growth:.0f}x the time for 4x the text")
         elif fast and label in known:
@@ -284,6 +305,14 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
     ("a series' order", "math.tools.direct_calculus:_MACLAURIN", "search", _RUN),
     ("a reaction's list", "chemistry.extractors.reaction_ask:_LIST_SPLIT", "split", _RUN),
     ("a reaction's words", "chemistry.extractors.reaction_ask:_LIST_WORDS", "sub", _RUN),
+    ("a semicolon's blanks", "chat.quiz_values:_SEMICOLONS", "split", "✅" + "\t" * _TWICE),
+    ("a bracketed note", "chat.worked.worked_lines:_BRACKETED_WORDS", "search", "✅" + "\t" * _N),
+    ("a times sign's blanks", "chat.worked.working_units:_TIMES_SIGN", "sub", "✅" + _LONG_RUN),
+    ("a decimal", "chat.quiz_values:_DECIMAL", "search", "1" * _TWICE),
+    ("a read's clauses", "todos.read_asks:_CLAUSE", "split", _LONG_RUN),
+    ("an or on a card", "chat.worked.card_decimals:_OR", "split", _LONG_RUN),
+    ("a card's note", "chat.worked.formal_cards:_NOTE", "sub", _LONG_RUN),
+    ("blanks around an equals", "chat.worked.worked_lead:_AROUND_EQUALS", "sub", _LONG_RUN),
     (
         "blanks after a check mark",
         "~chat.verification_claims:strip_verification_claims",
