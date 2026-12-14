@@ -214,6 +214,32 @@ def test_a_paid_plan_never_gets_frees_maths_lane() -> None:
 
 
 @pytest.mark.asyncio
+async def test_an_amharic_everyday_turn_the_read_decided_goes_to_haiku() -> None:
+    """The read's everyday lane moves for Amharic too (the owner's pick, 2026-12-14): HY4
+    Flash wrote it with Burmese and Chinese letters in it."""
+    trace = begin_turn_trace("new")
+    ctx = _turn("ሰላም፣ ዛሬ ምን ልበላ? ቀላል ምግብ ንገረኝ።", _read("everyday", False), model="smart-chat")
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.model == ROUTING.everyday_by_language["am"]
+    # The trace says why (review of #3044), and the first reply never thinks (review 2).
+    assert (trace.route or "").endswith(".language")
+    assert ctx.thinking == "off"
+
+
+@pytest.mark.asyncio
+async def test_an_amharic_photo_turn_keeps_the_photo_lane() -> None:
+    """An Amharic caption under a photo stays on the photo lane (review 2 of #3044)."""
+    picture = [
+        {"type": "text", "text": "ይህ ምንድን ነው?"},
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
+    ]
+    ctx = _turn("ይህ ምንድን ነው?", _read("everyday", False), model="vision-chat")
+    ctx.prompt_messages = [{"role": "user", "content": picture}]
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.model == "vision-chat"
+
+
+@pytest.mark.asyncio
 async def test_an_everyday_turn_tries_the_lanes_backup_before_the_rules_model() -> None:
     """Review of #2998: the rules sent "debug this crash" to DeepSeek and the read moved it to
     the everyday lane; when HY4 Flash fails, Claude Haiku 5.5 answers, not DeepSeek."""
