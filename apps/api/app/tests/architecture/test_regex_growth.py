@@ -231,7 +231,7 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
     ("pasted lines", "~turn_reading.writing_kind:holds_pasted_text", "call", "\n" * _TWICE),
     ("a quiz value's name", "~chat.quiz_values:_named", "call", "_" * _N + "a"),
     ("several quiz values", "chat.quiz_values:_SEVERAL", "split", _RUN + "\x00"),
-    ("a unit's negative power", "chat.quiz_values:_NEGATIVE_POWER", "sub", _RUN),
+    ("a unit's negative power", "chat.quiz_values:_NEGATIVE_POWER", "sub", _LONG_RUN),
     ("an operator after", "chat.quiz_values:_OPERATOR_AFTER", "match", _RUN),
     ("a card's name", "~chat.evaluated_end:_name_head", "call", _RUN + "!"),
     ("a card's unit tail", "chat.evaluated_end:_UNIT_TAIL", "fullmatch", _LONG_RUN + "!"),
