@@ -16,7 +16,6 @@ from app.modules.memory.extract_backlog import _fallback_lines, format_context, 
 from app.modules.memory.grounding import (
     SourceLine,
     ground_fact,
-    grounded_source,
     quote_holds_fact,
     quoted_line,
 )
@@ -110,14 +109,14 @@ def test_only_their_own_life_is_kept(said_as):
 
 def test_asking_to_remember_keeps_it_however_it_was_labelled():
     lines = _lines("Remember that my favorite color is green")
-    source = grounded_source(
+    source = ground_fact(
         quote="my favorite color is green",
         fact="User's favorite color is green",
         stated_as="request",
         about=None,
         lines=lines,
         explicit_remember=True,
-    )
+    ).line
     assert source is lines[0]
 
 
@@ -251,14 +250,14 @@ def test_what_a_request_for_writing_hands_over_is_not_kept(line, quote, fact, ke
 
 def test_asking_to_remember_keeps_what_a_writing_request_says():
     lines = _lines("Remember that my heater is broken and write my landlord an email about it")
-    source = grounded_source(
+    source = ground_fact(
         quote="my heater is broken",
         fact="User's heater is broken",
         stated_as="request",
         about="user",
         lines=lines,
         explicit_remember=True,
-    )
+    ).line
     assert source is lines[0]
 
 
@@ -289,14 +288,14 @@ def test_a_writing_requests_material_is_dropped_from_a_whole_pass():
 
 def test_asking_to_remember_keeps_a_fact_about_the_world():
     lines = _lines("Remember that Lake Tana gets muddy in winter")
-    source = grounded_source(
+    source = ground_fact(
         quote="Lake Tana gets muddy in winter",
         fact="Lake Tana gets muddy in winter",
         stated_as="own_life",
         about="world",
         lines=lines,
         explicit_remember=True,
-    )
+    ).line
     assert source is lines[0]
 
 
