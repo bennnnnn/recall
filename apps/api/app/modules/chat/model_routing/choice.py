@@ -147,6 +147,11 @@ def resolve_regenerate_model(
     to the plan's model that does (``thinking.escalation_model``): Claude Haiku 5.5 on Free,
     DeepSeek on Pro when the everyday model answered there (its stronger one switched off
     or failing). Pro's stronger everyday model thinks there itself and keeps the turn.
+
+    That escalation (MODEL-02, owner, 2026-11-13) holds for a hard or a maths, physics or
+    chemistry question only since the owner's 2026-12-14 call: an everyday one, the turn's
+    read says, runs on ``resolve_regenerate_quick``'s model with thinking off instead
+    (``decision.regenerate_pace``). This model is the one it escalates to.
     """
     pool = override_pool(user, settings)
     model_alias = pick_for_plan(user, model_alias, settings)
@@ -176,3 +181,26 @@ def resolve_regenerate_model(
     if thinking != model:
         note_route("regenerate_thinks")
     return thinking
+
+
+def resolve_regenerate_quick(
+    user: User,
+    model_alias: str | None,
+    settings: Settings,
+    *,
+    unhealthy: frozenset[str] = frozenset(),
+) -> str | None:
+    """The model an everyday "Try again" runs on with thinking off (``ROUTING.
+    regenerate_everyday``, Claude Haiku 5.5; owner, 2026-12-14), or None: on Auto only, never
+    over a model the user picked, and only while that model is switched on in the user's pool
+    and its breaker is not cooling. With None the regenerate escalates as before
+    (``resolve_regenerate_model``); the turn's read picks between the two
+    (``decision.regenerate_pace``)."""
+    if not is_auto_enabled(user, settings):
+        return None
+    if is_explicit_pick(pick_for_plan(user, model_alias, settings)):
+        return None
+    quick = ROUTING.regenerate_everyday
+    if quick not in model_pool(user, settings) or quick in unhealthy:
+        return None
+    return quick

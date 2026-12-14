@@ -34,6 +34,14 @@ class RoutingLanes:
     # first backup was Qwen3.7 Flash, which an upstream rate limit refuses at busy hours.
     everyday_backup: str
     hard: str
+    # An everyday "Try again" (a regenerate the turn's read calls neither hard nor maths,
+    # physics or chemistry), thinking off, on every plan: the owner (2026-12-14) narrowed
+    # MODEL-02 (2026-11-13), which moved every regenerate to the plan's thinking model at its
+    # escalate level. A history question's regenerate waited 24.8 s for its first word on
+    # DeepSeek at high (QA chat, 2026-12-13); Claude Haiku 5.5 with no thinking answered in
+    # 1.3 to 1.8 s, another model's answer to the same question. Hard and STEM regenerates
+    # still escalate (``model_routing.choice.resolve_regenerate_model``).
+    regenerate_everyday: str
     # Maths, physics and chemistry no solver verified, written as a ```worked block. GLM 5.2
     # held the block on the harness's prompt but answered the owner's "How many solutions
     # does $4X^2 + 4 = 6$ have?" with no working (2026-11-10), at four times DeepSeek's cost
@@ -45,8 +53,8 @@ class RoutingLanes:
     # Given/Required layout and solved "How many solutions does $4X^2 + 4 = 6$ have?"
     # (2026-11-10), at the lowest price of the pool (the owner's call, 2026-11-11); Qwen4 in
     # its place since 2026-12-10 (81% of 458 physics questions right alone, against 79%). It
-    # sends no reasoning at any level, so a hard question here does not think; a regenerate moves
-    # to its backup below, which does (``model_routing.thinking.escalation_model``).
+    # sends no reasoning at any level, so a hard question here does not think; its regenerate
+    # moves to its backup below, which does (``model_routing.thinking.escalation_model``).
     math_free: str
     # Each maths lane's first backup, from another company: Claude Haiku 5.5 behind both
     # DeepSeek and Qwen4 (an upstream rate limit refused Qwen3.7 at busy hours). It took
@@ -138,6 +146,7 @@ ROUTING = RoutingLanes(
     everyday_strong="free-chat",
     everyday_backup="free-chat",
     hard="smart-chat",
+    regenerate_everyday="free-chat",
     math="smart-chat",
     math_free="qwen-4",
     math_backups=MappingProxyType({"smart-chat": "free-chat", "qwen-4": "free-chat"}),

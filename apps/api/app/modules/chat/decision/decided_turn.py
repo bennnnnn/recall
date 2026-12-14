@@ -1,46 +1,42 @@
 """The turn's read, applied before the reply's call: Auto's lane, the thinking, the layout.
 
-The read (``chat.decision.turn_decision``) starts when the turn loads and answers in about a second.
-The turn's lane was chosen by word rules then, and the prep ran beside the read; by the
-reply's call the read says the subject and how hard the question is. Its answer replaces
-the rules' (``model_routing.decided``):
+The read (``chat.decision.turn_decision``) starts when the turn loads and answers in about a
+second. The turn's lane was chosen by word rules then, and the prep ran beside the read; by the
+reply's call the read says the subject and how hard the question is. Its answer replaces the rules'
+(``model_routing.decided``):
 
-- the thinking level follows the effort, question by question (maths, physics and
-  chemistry think only when the read calls them hard);
+- the thinking level follows the effort, question by question (maths, physics and chemistry think
+  only when the read calls them hard);
 - Auto's lane follows the subject and the effort through catalog data;
-- a maths, physics or chemistry calculation no solver verified gets the ```worked block's
-  contract, as one the subject readers recognised does, when the readers missed it; a
-  message the read says works nothing out loses the contract the readers gave it for its
-  number ("Translate the algebraic expression 7x in different word phrases");
-- a message the read calls one procedure done in order, whose words left its layout open,
-  gets the ```steps card's layout beside it (``steps_turn``); tips and ways keep the scan
-  layout's bullets;
-- a message the read calls an answer to the last reply, or a change to what the
-  conversation is about, gets a note beside it saying so (``FOLLOW_NOTES``), whatever its
-  subject: "the language" after "Python the language, or the snake?" was asked back on
-  every try without it; and a short line the follow-up read ties to an earlier message gets
-  that message, and the part or step it names (``follow_up_read``);
-- an answer to the practice cards the last reply ended on (the option the read says it
-  gives) is graded by the server against each card, with no ```worked layout of its own
+- a maths, physics or chemistry calculation no solver verified gets the ```worked block's contract,
+  as one the subject readers recognised does, when the readers missed it; a message the read says
+  works nothing out loses the contract the readers gave it for its number ("Translate the algebraic
+  expression 7x in different word phrases");
+- a message the read calls one procedure done in order, whose words left its layout open, gets the
+  ```steps card's layout beside it (``steps_turn``); tips and ways keep the scan layout's bullets;
+- a message the read calls an answer to the last reply, or a change to what the conversation is
+  about, gets a note beside it saying so (``FOLLOW_NOTES``), whatever its subject: "the language"
+  after "Python the language, or the snake?" was asked back on every try without it; and a short
+  line the follow-up read ties to an earlier message gets that message, and the part or step it
+  names (``follow_up_read``);
+- an answer to the practice cards the last reply ended on (the option the read says it gives) is
+  graded by the server against each card, with no ```worked layout of its own
   (``quiz_verdict_note``); one answer to several cards that says not which is asked about
   (``QUIZ_WHICH_NOTE``); a question that names an option ("why is 18 wrong?") is answered,
-  ungraded, and a reply to the card that answers nothing ("is it 35 or 52?") is talked
-  through, never laid out as a calculation; and an
-  answer to a lesson's card or a message the read says goes on gets the next lesson's
-  contract (``lesson_next_contract``), unless the server graded its one answer wrong: then
-  the same lesson is tried again with a fresh card (``lesson_retry_contract``). On such a
-  turn the reply waits for the read. An answer to a question the last reply set as text,
-  with maths a solver reads, gets the server's result of it beside the message to grade
-  against (``posed_answer``).
+  ungraded, and a reply to the card that answers nothing ("is it 35 or 52?") is talked through,
+  never laid out as a calculation; and an answer to a lesson's card or a message the read says goes
+  on gets the next lesson's contract (``lesson_next_contract``), unless the server graded its one
+  answer wrong: then the same lesson is tried again with a fresh card (``lesson_retry_contract``).
+  On such a turn the reply waits for the read. An answer to a question the last reply set as text,
+  with maths a solver reads, gets the server's result of it beside the message to grade against
+  (``posed_answer``).
 
-Numbers a server path already worked keep their lane and their level (a verified solve, a
-money card): the model only presents them. A lesson's step stays quick, a regenerate or a
-disputed answer keeps its escalation, a model the user picked keeps its model. A turn that
-waited for the read to search (``reply_calls.search_the_live_read``) has it already; one
-that did not waits for it as long as a search would, and only when the answer could move
-its lane. With no answer in time the word rules stand. Each turn's trace says which
-decided (``turn_trace.note_decision``).
-"""
+Numbers a server path already worked keep their lane and their level (a verified solve, a money
+card): the model only presents them. A lesson's step stays quick, a disputed answer keeps its
+escalation, a regenerate too unless the read calls it everyday (``regenerate_pace``), a model the
+user picked keeps its model. A turn that waited for the read to search has it already; one that
+did not waits for it as long as a search would, and only when the answer could move its lane or a
+regenerate's pace. With no answer in time the word rules stand (trace: ``note_decision``)."""
 
 from __future__ import annotations
 
@@ -62,6 +58,7 @@ from app.modules.chat.decision.decider_read import (
 )
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.referent_read import asks_for_a_referent
+from app.modules.chat.decision.regenerate_pace import pace_at_stake, pace_the_regenerate
 from app.modules.chat.decision.turn_decision import TurnDecision, asks_steps, turn_decision_result
 from app.modules.chat.drawing_turn import ask_for_a_drawing
 from app.modules.chat.drawn_picture import app_draws, solve_draws
@@ -191,6 +188,7 @@ async def _apply_the_read(
     await note_the_follow_up(ctx, settings, deadline)
     if read is None or read.effort is None:
         note_decision("rules")
+        pace_the_regenerate(ctx, None, None)
         return
     note_decision(
         "read",
@@ -203,6 +201,7 @@ async def _apply_the_read(
     subject, effort = _routed_by(ctx, settings, read)
     ctx.thinking = _level(ctx, read, subject, effort)
     _follow_the_lane(ctx, settings, subject, effort, by_parts=subject != read.subject)
+    pace_the_regenerate(ctx, subject, effort)  # an everyday "Try again" quick, thinking off
     # Each answered card with the server's word on it, keyed to the server's option.
     answered = await answered_cards(_answered(ctx, read), settings, subject=read.subject)
     # One answer the read places on several cards ("B" after three): which is it for?
@@ -303,6 +302,7 @@ async def _the_read(ctx: StreamContext, settings: Settings) -> TurnDecision | No
         return settled_result(task)
     if not (
         _lane_may_move(ctx)
+        or pace_at_stake(ctx)
         or _layout_at_stake(ctx)
         or _steps_at_stake(ctx)
         or _reads_the_cards(ctx)

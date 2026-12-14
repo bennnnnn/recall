@@ -204,6 +204,15 @@ class ModelChoice(Protocol):
         unhealthy: frozenset[str] = ...,
     ) -> str: ...
 
+    def resolve_regenerate_quick(
+        self,
+        user: User,
+        model_alias: str | None,
+        settings: Settings,
+        *,
+        unhealthy: frozenset[str] = ...,
+    ) -> str | None: ...
+
 
 class TurnLocks(Protocol):
     async def acquire_lock(self, redis: Redis, key: str, ttl_seconds: int) -> str | None: ...

@@ -1238,9 +1238,15 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   in time, and a regenerate or a disputed answer thinks one level more. Thinking needs a
   model that can: the everyday model on every plan (HY4 Flash) and Free's maths lane (Qwen4)
   send no reasoning at any level, so their first replies never think, by the owner's call.
-  On Auto a regenerate moves off a model like that to the plan's maths lane or its backup,
-  whichever thinks (Claude Haiku 5.5 on Free, DeepSeek on Pro when HY4 Flash answered there), at
-  its escalate level (`model_routing/thinking.escalation_model`). A
+  On Auto a regenerate of a hard question, or of a maths, physics or chemistry one, moves off a
+  model like that to the plan's maths lane or its backup, whichever thinks (Claude Haiku 5.5 on
+  Free, DeepSeek on Pro when HY4 Flash answered there), at its escalate level
+  (`model_routing/thinking.escalation_model`; MODEL-02, owner, 2026-11-13). Since the owner's
+  2026-12-14 call that holds only there: an everyday regenerate (the turn's read says so; with no
+  read, a line the subject readers do not claim) runs on Claude Haiku 5.5 with thinking off,
+  `ROUTING.regenerate_everyday`, on every plan, its first word in about a second and a half
+  (24.8 s on DeepSeek before); switched off or failing, the escalation stands
+  (`chat/decision/regenerate_pace.py`, `choice.resolve_regenerate_quick`). A
   model the user picked with Auto off keeps the regenerate. The old `users.response_style` column is
   dropped (migration `0134`).
 - ✅ **Voice** — two voices, what you pick is what you hear; short rows, no subtitles under

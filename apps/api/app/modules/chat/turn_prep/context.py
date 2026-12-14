@@ -114,6 +114,9 @@ class StreamContext:
     # the chat from these instead of asking the database again.
     recent_messages: list[Any] | None = None
     regenerate_backup: RegenerateBackup | None = None
+    # A regenerate's quick model, thinking off, which the read takes in place of its
+    # escalation when it calls the question everyday (``decision.regenerate_pace``).
+    regenerate_quick: str | None = None
     fallback_models: list[str] = field(default_factory=list)
     # Half-open models of the pool: each is tried once the turn claims its probe.
     probe_models: frozenset[str] = frozenset()
@@ -269,6 +272,7 @@ def stream_context_from_bundle(
     thinking: bool | str = False,
     model_named: bool = False,
     user_message_id: UUID | None = None,
+    regenerate_quick: str | None = None,
 ) -> StreamContext:
     """Map a TurnPromptBundle into StreamContext; overrides preserve call-site semantics.
 
@@ -323,6 +327,7 @@ def stream_context_from_bundle(
         user_message_persist=user_message_persist,
         thinking=thinking,
         user_message_id=user_message_id,
+        regenerate_quick=regenerate_quick,
     )
 
 

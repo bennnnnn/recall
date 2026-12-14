@@ -1,11 +1,10 @@
 """A chat turn from the transports' side: a new message, or a regenerated reply.
 
 Each turn holds its prepare lock and quota (``turn_resources``), reads what it needs
-(``turn_load``), may be answered by a photo or a picture (``turn_intercepts``),
-and otherwise streams through ``stream_pipeline``. ``turn_resources`` keeps the
-prepare lock alive on its own task, so a Redis blip never cuts a stream or skips
-its save. ``deps`` is what a turn uses outside the chat module (``turn_deps``); the
-transports pass ``default_deps()``.
+(``turn_load``), may be answered by a photo or a picture (``turn_intercepts``), and otherwise
+streams through ``stream_pipeline``. ``turn_resources`` keeps the prepare lock alive on its own
+task, so a Redis blip never cuts a stream or skips its save. ``deps`` is what a turn uses
+outside the chat module (``turn_deps``); the transports pass ``default_deps()``.
 """
 
 import asyncio
@@ -616,12 +615,13 @@ async def _regenerate_context(
         prior_count=turn.prior_count,
         timing=timing,
         run_title=False,
-        skip_memory_jobs=False,
         regenerate_backup=turn.backup,
         user_message_id=turn.user_message_id,
-        # Its model runs whatever its health; a regenerate thinks one level more.
+        # Its model runs whatever its health and thinks a level more; an everyday line the read
+        # calls so runs quick instead, thinking off (``decision.regenerate_pace``).
         model_named=True,
         thinking=thinking_level(turn.content, regenerate=True, settings=settings),
+        regenerate_quick=None if image_ids else turn.quick_model,
     )
 
 

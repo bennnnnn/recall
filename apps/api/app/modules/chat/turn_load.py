@@ -66,6 +66,9 @@ class RegenerateTurn:
     unhealthy: frozenset[str] = frozenset()
     # The row of the line answered again.
     user_message_id: UUID | None = None
+    # The model an everyday "Try again" runs on, thinking off, in place of ``model``'s
+    # escalation; None keeps the escalation (``choice.resolve_regenerate_quick``).
+    quick_model: str | None = None
 
     @property
     def before_line(self) -> list[Any]:
@@ -355,6 +358,9 @@ async def load_regenerate_turn(
     model = deps.model_choice.resolve_regenerate_model(
         user, model_alias, last_user.content, last.model, settings, unhealthy=health.cooling
     )
+    quick = deps.model_choice.resolve_regenerate_quick(
+        user, model_alias, settings, unhealthy=health.cooling
+    )
     backup: RegenerateBackup | None = None
     omit_message_ids: set[UUID] | None = None
     if last.role == "assistant":
@@ -376,6 +382,7 @@ async def load_regenerate_turn(
         recent=recent,
         unhealthy=health.cooling,
         user_message_id=last_user.id,
+        quick_model=quick,
     )
 
 
