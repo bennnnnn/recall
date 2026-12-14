@@ -280,9 +280,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # and called bars (chart hint; QA chat, 2026-12-12).
 # then a wrong answer to a practice problem worked as the chat first worked it (WORK_AS_BEFORE;
 # the owner, 2026-12-13).
-_RULES = 284
-_RULE_GRAMS = 22610
-_RULE_GRAMS_SHA = "a551efcc690b7625"
+# then a wrong or partly right verdict with no emoji, only a right one celebrating
+# (MISS_TAKES_NO_EMOJI; "Not quite 🎉", lesson QA, 2026-12-14).
+_RULES = 285
+_RULE_GRAMS = 22627
+_RULE_GRAMS_SHA = "ba6584dec5423f81"
 
 
 def _rules() -> list[str]:
