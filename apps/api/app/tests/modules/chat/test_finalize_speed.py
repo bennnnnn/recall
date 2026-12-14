@@ -12,6 +12,8 @@ replies in tens of milliseconds, and the super-linear ones took seconds to hours
 
 from __future__ import annotations
 
+import asyncio
+import re
 import time
 from typing import Any
 from uuid import uuid4
@@ -19,8 +21,15 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
+from app.core.loop_budget import LoopBudget
 from app.models.orm import User
-from app.modules.chat.finalize.finalize_passes import FinalizeState, run_finalize_passes
+from app.modules.chat.finalize import finalize_passes
+from app.modules.chat.finalize.finalize_contracts import EFFECT, TEXT
+from app.modules.chat.finalize.finalize_passes import (
+    FinalizePass,
+    FinalizeState,
+    run_finalize_passes,
+)
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.tests.modules.chat.chat_test_support import turn_deps
@@ -87,3 +96,52 @@ async def test_every_finalize_pass_together_stays_fast_on_a_hostile_reply(
     assert await run_finalize_passes(state) is True
     elapsed = time.perf_counter() - start
     assert elapsed < _BUDGET_SECONDS, f"{name}: {elapsed:.2f}s"
+
+
+# A pattern that grows with the square of its text: about 30 s on this run.
+_QUADRATIC = re.compile(r"\s+$")
+_HOSTILE_RUN = " " * 200_000 + "x"
+
+
+def _slow_text_pass(state: FinalizeState) -> str:
+    _QUADRATIC.search(_HOSTILE_RUN)
+    return state.text + " (changed)"
+
+
+async def _slow_effect_pass(state: FinalizeState) -> str:
+    await asyncio.sleep(0)
+    _QUADRATIC.search(_HOSTILE_RUN)
+    return state.text + " (changed)"
+
+
+@pytest.mark.wall_clock
+@pytest.mark.parametrize(
+    ("kind", "run"), [(TEXT, _slow_text_pass), (EFFECT, _slow_effect_pass)], ids=["text", "effect"]
+)
+async def test_a_pass_past_its_budget_is_stopped_and_the_loop_goes_on(
+    kind: Any, run: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pass that would hold the loop for half a minute is stopped at its step's budget:
+    a text pass keeps the text before it, an effect pass falls back, and the loop never waits
+    on it for more than about the step (``core/loop_budget``)."""
+    slow = FinalizePass("slow", run, kind=kind)
+    monkeypatch.setattr(finalize_passes, "FINALIZE_PASSES", (slow,))
+    state = _state("The answer is 42.")
+    state.loop_budget = LoopBudget(step=0.1, total=0.3)
+    gaps: list[float] = []
+
+    async def heartbeat() -> None:
+        last = time.perf_counter()
+        while True:
+            await asyncio.sleep(0.005)
+            now = time.perf_counter()
+            gaps.append(now - last)
+            last = now
+
+    beat = asyncio.create_task(heartbeat())
+    await asyncio.sleep(0.02)
+    went_on = await run_finalize_passes(state)
+    beat.cancel()
+    assert went_on is (kind == TEXT)
+    assert "(changed)" not in state.text
+    assert max(gaps) < 0.6

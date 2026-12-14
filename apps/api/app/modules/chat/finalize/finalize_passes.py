@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.config import Settings
+from app.core.loop_budget import LoopBudget, LoopBudgetExceeded, bounded, run_bounded
 from app.core.timezone import local_today
 from app.modules.chat.chart_turn import attach_chart
 from app.modules.chat.claim_check import cut_unsupported_claims
@@ -162,6 +163,8 @@ class FinalizeState:
     sources_used: list[int] | None = None
     # When the first wait on a task started beside the reply began (``wait_beside``).
     beside_waits_from: float | None = None
+    # What the passes may hold the event loop for, each step and together (``_run_pass``).
+    loop_budget: LoopBudget = field(default_factory=lambda: LoopBudget(step=1.0, total=4.0))
 
     async def wait_beside(self, task: asyncio.Future[Any], seconds: float) -> None:
         """Wait for a task started beside the reply (the figure, the data chart, the formal
@@ -225,6 +228,8 @@ class FinalizePass:
 _SUBJECT_FENCES_STEP = "validate_math_fences"
 
 _AFTER_CLOSER = frozenset({"close_fences"})
+# The most the passes run back to back before the loop gets a turn (``run_finalize_passes``).
+_HOLD_SLICE_SECONDS = 0.01
 
 FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     # First: no other pass reads a leaked end-of-turn token as the reply's text.
@@ -481,9 +486,12 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
 async def _run_pass(finalize_pass: FinalizePass, state: FinalizeState) -> str:
     on_error = finalize_pass.failure
     started = time.perf_counter()
+    budget = state.loop_budget
     try:
-        text = finalize_pass.run(state)
-        done = text if isinstance(text, str) else await text
+        # Each step on the loop is held to the budget: a pattern that grows with the square of
+        # a hostile text is stopped there and fails as the pass's kind does (``loop_budget``).
+        text = run_bounded(finalize_pass.run, state, budget=budget)
+        done = text if isinstance(text, str) else await bounded(text, budget=budget)
         note_pass(finalize_pass.name, state.text, done)
         return done
     except Exception as exc:
@@ -499,7 +507,7 @@ async def _run_pass(finalize_pass: FinalizePass, state: FinalizeState) -> str:
         else:
             logger.exception("%s failed; %s", on_error.log_as, kept)
         if finalize_pass.closed is not None:
-            return finalize_pass.closed(state.text)
+            return run_bounded(finalize_pass.closed, state.text, budget=budget)
         return on_error.rewrite(state) if on_error.rewrite is not None else state.text
     finally:
         elapsed_ms = (time.perf_counter() - started) * 1000
@@ -512,6 +520,7 @@ async def run_finalize_passes(state: FinalizeState) -> bool:
     # How many passes the committed text has been through: its fallback runs the
     # safety passes from there on, and any that failed before.
     passed = 0
+    held_since = time.perf_counter()
     try:
         for index, finalize_pass in enumerate(FINALIZE_PASSES):
             if state.user_stopped and finalize_pass.name not in STOPPED_REPLY_PASSES:
@@ -522,6 +531,11 @@ async def run_finalize_passes(state: FinalizeState) -> bool:
             finally:
                 if state.committed is not committed:
                     passed = index + 1
+            # Text passes run back to back without awaiting: past a slice, the loop gets a
+            # turn between two of them, so it is held for one pass at a time, not all of them.
+            if time.perf_counter() - held_since > _HOLD_SLICE_SECONDS:
+                await asyncio.sleep(0)
+                held_since = time.perf_counter()
     except Exception:
         logger.exception("Post-stream enrichment failed; persisting the last committed text")
         if state.committed is None:
@@ -546,17 +560,31 @@ async def _made_safe(state: FinalizeState, text: str, passes: tuple[FinalizePass
         if finalize_pass.closed is None:
             continue
         state.text = text
+        budget = state.loop_budget
         try:
-            cleaned = finalize_pass.run(state)
-            text = cleaned if isinstance(cleaned, str) else await cleaned
+            cleaned = run_bounded(finalize_pass.run, state, budget=budget)
+            text = cleaned if isinstance(cleaned, str) else await bounded(cleaned, budget=budget)
         except Exception:
             logger.exception("%s failed on the fallback text; stripping closed", finalize_pass.name)
             try:
-                text = finalize_pass.closed(text)
+                text = run_bounded(finalize_pass.closed, text, budget=budget)
             except Exception:
                 logger.exception("%s closed strip failed; saving no text", finalize_pass.name)
                 return ""
     return text
+
+
+async def _todo_pass(state: FinalizeState) -> str:
+    """The to-do pass, its steps on the loop held to the passes' budget; past it the
+    finished reply stands."""
+    try:
+        return await bounded(
+            apply_todo_pass(state.deps, state.settings, state.ctx, state.text),
+            budget=state.loop_budget,
+        )
+    except LoopBudgetExceeded:
+        logger.warning("to-do pass timed out; keeping the finished reply")
+        return state.text
 
 
 async def enrich_final_content(
@@ -589,10 +617,13 @@ async def enrich_final_content(
         should_cancel=should_cancel,
         user_stopped=user_stopped,
         on_status=on_status,
+        loop_budget=LoopBudget(
+            step=settings.finalize_step_seconds, total=settings.finalize_cpu_seconds
+        ),
     )
     await run_finalize_passes(state)
     # Last, on the finished text: a read-back stands in for the whole reply.
-    text = state.text if user_stopped else await apply_todo_pass(deps, settings, ctx, state.text)
+    text = state.text if user_stopped else await _todo_pass(state)
 
     # One write: done.final_content must equal the string we persist. Skip on
     # an unchanged normal turn so done payloads stay small. The client settles
