@@ -1,6 +1,7 @@
 /** The words for a scene: its title, and what a screen reader hears for it. */
 import { type SimulationSpec } from "@/lib/physics/simulation/spec";
 import type { Translate } from "@/lib/i18n/translate";
+import { isSpaceChar, trimTrailing } from "@/lib/textRuns";
 
 /**
  * The scene's title: the translated name when the server sent a key this build
@@ -44,7 +45,7 @@ export function describeSimulation(spec: SimulationSpec, t: Translate): string {
     ...spec.angles.flatMap((angle) => (angle.label ? [angle.label] : [])),
   ];
   if (labels.length > 0) sentences.push(labels.join(", "));
-  return sentences.map((sentence) => sentence.replace(/[.\s]+$/, "")).join(". ") + ".";
+  return sentences.map((sentence) => trimTrailing(sentence, (ch) => ch === "." || isSpaceChar(ch))).join(". ") + ".";
 }
 
 /** The canvas's accessibility label: the server's sentence when it sent one. */
