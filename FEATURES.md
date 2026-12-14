@@ -258,8 +258,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   “is it 35 or 52?”) is answered, ungraded; one answer after several cards that says not
   which (“B”) is asked about first, unless the cards ask one question and it names at most
   one option.
-  An answer or “ok next” after a lesson gets the next lesson's contract (a pick the server
-  grades wrong gets the same lesson again, a fresh card on the same idea, instead); a yes to another
+  An answer or “ok next” after a lesson gets the next lesson's contract (a pick graded wrong
+  gets a tutor's retry instead: “Not quite”, why and the right answer in a sentence or two, then
+  the lesson's title and one fresh card on the same idea, never the lesson taught again,
+  `prompt_constants/lesson_flow.py`; QA chat, 2026-12-13); a yes to another
   offer, a pick among offered choices or a question of its own gets a note to do that
   instead of a new lesson (`chat/decision/decided_turn.py`). Every practice card is held at
   finalize (`chat/quiz_check.py`, `quiz_hold.py`, flag `quiz_check_enabled`): its question is
@@ -900,7 +902,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Maths, physics and chemistry no solver verified go to the maths lane, hard
   ones too. Auto's everyday turns run on HY4 Flash on every plan, Pro included since 2026-12-10
   (the owner's call: on the banter eval Pro passed 55.3% and 61.2% on HY4 Flash, two runs,
-  against 31-37% on Claude Haiku 5.5), with Claude Haiku 5.5 as the lane's first backup (`ROUTING.everyday_backup`). The
+  against 31-37% on Claude Haiku 5.5), with Claude Haiku 5.5 as the lane's first backup (`ROUTING.everyday_backup`).
+  A message plainly written in Amharic goes to Claude Haiku 5.5 instead (`ROUTING.everyday_by_language`,
+  `model_routing.choice.everyday_for_language`, the owner's pick, 2026-12-14): on 21 Amharic messages HY4 Flash
+  was judged 4.9 of 10, with Burmese and Chinese letters in its Ge'ez, and Haiku 7.6 with the cleanest script. The
   stronger-everyday switch (`ROUTING.everyday_strong`, `entitlements.has_strong_everyday_model`,
   one per plan in `core/settings/plans.py`) is off on both plans. No OpenRouter-auto “Max” chip.
 - ✅ **The decider** — Perplexity's Decider (`modules/chat/decision/decider_read.py`, through

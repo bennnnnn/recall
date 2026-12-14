@@ -317,3 +317,21 @@ def test_one_more_in_statistics_is_a_new_one_told_whole() -> None:
 
     assert new_one_hint("one more", [], "statistics") == NEW_ONE_HINT
     assert new_one_hint("why is that", [], "math") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "new_problem"),
+    [
+        ("no i said give me another one", True),
+        ("try a harder one", False),
+        ("do another similar problem", True),
+        ("try", False),
+        ("give me", False),
+    ],
+)
+def test_leading_words_are_taken_off_one_by_one(text: str, new_problem: bool) -> None:
+    """The lead words are no repeated group in the pattern (CodeQL py/polynomial-redos), and
+    the ask still reads as before."""
+    from app.modules.chat.continuation_subject import is_new_problem_request
+
+    assert is_new_problem_request(text) is new_problem

@@ -29,6 +29,12 @@ class RoutingLanes:
     # and wrote a web_search fence as text instead of searching. Claude Haiku 5.5
     # answers everyday turns carefully at a few times Qwen's price per token.
     everyday_strong: str
+    # Auto's everyday lane for a message plainly written in one of these languages (an ISO
+    # 639-1 code, ``speech.text_language``): a language the everyday model writes badly. In
+    # Amharic HY4 Flash was judged 4.9 of 10 on 21 messages, with Burmese and Chinese letters
+    # in its Ge'ez and 20 s replies; Claude Haiku 5.5 7.6, the cleanest script, at about a
+    # sixth of Gemini 3.8 Flash's cost (the owner's pick, 2026-12-14).
+    everyday_by_language: Mapping[str, str]
     # The everyday lane's first backup when its model fails, from another company: Claude
     # Haiku 5.5 behind HY4 Flash (owner, 2026-12-10). Ordered by tier and price alone, HY4's
     # first backup was Qwen3.7 Flash, which an upstream rate limit refuses at busy hours.
@@ -137,6 +143,7 @@ ROUTING = RoutingLanes(
     everyday="hy4-flash",
     everyday_strong="free-chat",
     everyday_backup="free-chat",
+    everyday_by_language=MappingProxyType({"am": "free-chat"}),
     hard="smart-chat",
     math="smart-chat",
     math_free="qwen-4",
@@ -178,6 +185,10 @@ def lane_aliases(lanes: RoutingLanes) -> tuple[tuple[str, str], ...]:
     for field in fields(lanes):
         value = getattr(lanes, field.name)
         if field.name == "decided":
+            continue
+        if field.name == "everyday_by_language":
+            # Its keys are languages, not models.
+            named.extend((f"{field.name}[{code!r}]", alias) for code, alias in value.items())
             continue
         if isinstance(value, str):
             named.append((field.name, value))
