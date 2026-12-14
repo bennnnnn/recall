@@ -41,7 +41,7 @@ _CONTRACTS: dict[LessonLayout, str] = {
     "walkthrough": LESSON_CONTRACT,
     # Its contract names the lesson's number: found by its opening.
     "next": LESSON_NEXT_OPENING,
-    # A wrong answer's retry: the same lesson again with a fresh card, held like "next".
+    # A wrong answer's retry: the fix and one fresh card under the title, held like "next".
     "retry": LESSON_RETRY_OPENING,
 }
 

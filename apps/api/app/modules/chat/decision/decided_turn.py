@@ -69,16 +69,9 @@ from app.modules.chat.json_output import is_json_request
 from app.modules.chat.lesson.lesson_again import lesson_again
 from app.modules.chat.lesson.lesson_answers import answer_contract
 from app.modules.chat.lesson.lesson_layout import no_lesson_for_a_picture
-from app.modules.chat.model_routing.decided import (
-    Effort,
-    decided_lane,
-    decided_level,
-    lane_backups,
-)
-from app.modules.chat.model_routing.thinking import (
-    resumes_a_cut_off_reply,
-    thinks_through_parts,
-)
+from app.modules.chat.model_routing.choice import everyday_for_language
+from app.modules.chat.model_routing.decided import Effort, decided_lane, decided_level, lane_backups
+from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply, thinks_through_parts
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.ordinary_prompt import is_ordinary
 from app.modules.chat.photo_asked import open_with_the_photo
@@ -446,7 +439,14 @@ def _follow_the_lane(
     )
     if lane is None:
         return
-    note_route(f"read.{'parts.' if by_parts else ''}{subject}.{effort}")
+    spoken = everyday_for_language(lane, ctx.user_message_content or "", pool, ctx.cooling_models)
+    moved = ".language" if spoken != lane else ""
+    if moved:
+        # The everyday lane's first reply never thinks (HY4 Flash sends none); moved for its
+        # language it stays so (review 2 of #3044).
+        ctx.thinking = "off"
+    lane = spoken
+    note_route(f"read.{'parts.' if by_parts else ''}{subject}.{effort}{moved}")
     # A lane's own backup first (Haiku), then the rules' model, then the pool's order.
     own = lane_backups(subject, lane, pool, ctx.cooling_models)
     backups = [a for a in dict.fromkeys([*own, ctx.model, *ctx.fallback_models]) if a != lane]
@@ -508,9 +508,9 @@ def _goes_on_with_the_lesson(
     unplaced: bool,
 ) -> None:
     """A message that answers a lesson's card, or that the read says asks to go on ("ok
-    next"), gets the next lesson's contract beside it; one answer the server grades wrong
-    gets the same lesson again with a fresh card (daniel#27). A yes to another offer, a pick among
-    the choices the reply offered, or a question, one naming an option included ("why is 18
+    next"), gets the next lesson's contract beside it; one answer the server grades wrong gets
+    the fix and one fresh card, never the lesson again (daniel#27). A yes to another offer, a
+    pick among the choices the reply offered, or a question, one naming an option ("why is 18
     wrong?"), gets a note to do that instead: "the first one", after "Want to try a harder
     one, or move on to ions?", was graded "Correct!" and Lesson 2 followed (review,
     2026-11-14). An answer whose card is asked about first starts nothing."""

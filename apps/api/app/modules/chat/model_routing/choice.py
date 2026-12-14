@@ -72,6 +72,26 @@ def _is_everyday_tier(alias: str) -> bool:
     return model_catalog.get(alias).tier == everyday.tier and not thinks_on_escalate(alias)
 
 
+def everyday_for_language(
+    alias: str, content: str, pool: list[str], unhealthy: frozenset[str] = frozenset()
+) -> str:
+    """Auto's everyday pick for a message plainly written in a language the everyday model
+    writes badly (``ROUTING.everyday_by_language``: Amharic goes to Claude Haiku 5.5, the
+    owner's pick, 2026-12-14). Only the everyday lane itself moves, and only to a model in
+    the user's pool and healthy; hard and maths turns keep their lanes, Free's maths lane
+    (Qwen4, fast and thinking-free like the everyday model) included (review of #3044). Only
+    the read's lane moves (``decided_turn._follow_the_lane``), which never moves a photo turn
+    off the photo lane nor a regenerate (review 2 of #3044); the caller notes the move."""
+    from app.modules.speech.text_language import text_language
+
+    if alias != ROUTING.everyday:
+        return alias
+    better = ROUTING.everyday_by_language.get(text_language(content) or "")
+    if better is None or better not in pool or better in unhealthy:
+        return alias
+    return better
+
+
 def _everyday_for_plan(
     user: User, settings: Settings, routed: str, pool: list[str], unhealthy: frozenset[str]
 ) -> str:
