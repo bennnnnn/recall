@@ -55,7 +55,8 @@ def resolve_user_model(
             unhealthy=unhealthy,
             math_lane=math_lane_for(user, settings),
         )
-        return _everyday_for_plan(user, settings, routed, pool, unhealthy)
+        everyday = _everyday_for_plan(user, settings, routed, pool, unhealthy)
+        return everyday_for_language(everyday, content, pool, unhealthy)
     note_route("single_model" if len(pool) == 1 else "cheapest")
     if len(pool) == 1:
         return pool[0]
@@ -70,6 +71,24 @@ def _is_everyday_tier(alias: str) -> bool:
         return False
     everyday = model_catalog.get(model_catalog.auto_fast_alias())
     return model_catalog.get(alias).tier == everyday.tier and not thinks_on_escalate(alias)
+
+
+def everyday_for_language(
+    alias: str, content: str, pool: list[str], unhealthy: frozenset[str] = frozenset()
+) -> str:
+    """Auto's everyday pick for a message plainly written in a language the everyday model
+    writes badly (``ROUTING.everyday_by_language``: Amharic goes to Claude Haiku 5.5, the
+    owner's pick, 2026-12-14). Only the everyday lane moves, and only to a model in the
+    user's pool and healthy; hard and maths turns keep their lanes."""
+    from app.modules.speech.text_language import text_language
+
+    if not _is_everyday_tier(alias):
+        return alias
+    better = ROUTING.everyday_by_language.get(text_language(content) or "")
+    if better is None or better not in pool or better in unhealthy:
+        return alias
+    note_route("language")
+    return better
 
 
 def _everyday_for_plan(

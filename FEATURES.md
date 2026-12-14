@@ -900,7 +900,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Maths, physics and chemistry no solver verified go to the maths lane, hard
   ones too. Auto's everyday turns run on HY4 Flash on every plan, Pro included since 2026-12-10
   (the owner's call: on the banter eval Pro passed 55.3% and 61.2% on HY4 Flash, two runs,
-  against 31-37% on Claude Haiku 5.5), with Claude Haiku 5.5 as the lane's first backup (`ROUTING.everyday_backup`). The
+  against 31-37% on Claude Haiku 5.5), with Claude Haiku 5.5 as the lane's first backup (`ROUTING.everyday_backup`).
+  A message plainly written in Amharic goes to Claude Haiku 5.5 instead (`ROUTING.everyday_by_language`,
+  `model_routing.choice.everyday_for_language`, the owner's pick, 2026-12-14): on 21 Amharic messages HY4 Flash
+  was judged 4.9 of 10, with Burmese and Chinese letters in its Ge'ez, and Haiku 7.6 with the cleanest script. The
   stronger-everyday switch (`ROUTING.everyday_strong`, `entitlements.has_strong_everyday_model`,
   one per plan in `core/settings/plans.py`) is off on both plans. No OpenRouter-auto “Max” chip.
 - ✅ **The decider** — Perplexity's Decider (`modules/chat/decision/decider_read.py`, through
