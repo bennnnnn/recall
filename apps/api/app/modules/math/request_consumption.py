@@ -239,8 +239,7 @@ def audit_math_request(text: str, intent: MathIntent) -> ConsumptionAudit:
     statistics_text = (
         _LABELED_Z_SCORE_OPERAND.sub("", text) if intent.school_op == "z_score" else text
     )
-    additional = _ADDITIONAL_OPERATION.search(text)
-    if additional is not None and _prior_math_request(text[: additional.start()]):
+    if _asks_another_operation(text, intent):
         leftovers.append("additional requested operation")
     statistics_represented = _summary_statistics_represented(statistics_text, intent)
     if _MEAN_AND_SPREAD.search(statistics_text) and not statistics_represented:
@@ -332,6 +331,34 @@ def _summary_statistics_represented(text: str, intent: MathIntent) -> bool:
     from app.modules.math.match.discrete import requested_summary_stats
 
     return set(requested_summary_stats(text)) <= set(intent.stats_ops)
+
+
+# What follows "find" when it asks for an unknown by its letter and nothing more: "then find
+# y.", "and solve for y,", "then find the value of y".
+_ASKS_A_LETTER = re.compile(
+    r"\s+(?:for\s+)?(?:the\s+value\s+of\s+)?([A-Za-z])(?![A-Za-z0-9_^(])"
+    r"(?=\s*(?:[.,;:?!]|$|(?:and|then)\b))",
+    re.IGNORECASE,
+)
+
+
+def _asks_another_operation(text: str, intent: MathIntent) -> bool:
+    """A second operation the message asks after a maths request ("solve …, then graph it").
+    One that asks for another of the equations' own unknowns asks the same solve: "2x + y =
+    7 and x - y = 2. Find x, then find y." is one system, solved once, whose solution holds
+    both, where "then find" was read as a request the reading did not carry and the system
+    went unsolved (2026-12-14)."""
+    unknowns = set(intent.system_variables or [])
+    if intent.kind in _SOLVED_EQUATION_KINDS and intent.variable:
+        unknowns.add(intent.variable)
+    for additional in _ADDITIONAL_OPERATION.finditer(text):
+        if not _prior_math_request(text[: additional.start()]):
+            continue
+        letter = _ASKS_A_LETTER.match(text, additional.end())
+        if letter is not None and letter.group(1) in unknowns:
+            continue
+        return True
+    return False
 
 
 def _prior_math_request(prefix: str) -> bool:

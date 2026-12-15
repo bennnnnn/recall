@@ -367,6 +367,11 @@ def _answer_values(lines: list[str], start: int) -> tuple[list[tuple[int, str]],
             return values, end, fence_lang(opened[2]) in ANSWER_FENCE_LANGS
         if _ends_section(lines[index]) or (values and not _is_maths(lines[index])):
             break
+        if values and _restates_values(lines[index], values):
+            # "**x = 3** and **y = 1**" under "$x = 3$" and "$y = 1$" says the values again:
+            # it stays a line under the card, never a third value on it ("$y = 1$, x = 3 and
+            # y = 1", 2026-12-14).
+            break
         first, text = index, _value_line(lines[index])
         raw = _plain_line(lines[index], hard_break=False)
         opener = next((mark for mark in _DISPLAY if raw.startswith(mark)), None)
@@ -382,6 +387,23 @@ def _answer_values(lines: list[str], start: int) -> tuple[list[tuple[int, str]],
         end = index
         index += 1
     return values, end, False
+
+
+# "x = 3", "$y_1 = -1.5$", "**P = 14**": a name and the number it is.
+_NAMED_NUMBER = re.compile(r"([A-Za-z][A-Za-z0-9_{}]*)\s*=\s*(-?\d+(?:\.\d+)?)(?![\d.])")
+
+
+def _named_numbers(text: str) -> set[tuple[str, str]]:
+    plain = re.sub(r"[$*\\]|\s+", " ", text)
+    return {(name, number) for name, number in _NAMED_NUMBER.findall(plain)}
+
+
+def _restates_values(line: str, values: list[tuple[int, str]]) -> bool:
+    """A line that names two or more values, one of them a value above it already: a
+    summary of the answer ("x = 3 and y = 1" under part (b)'s "$y = 1$"), not a value of it."""
+    said = _named_numbers(line)
+    above = set().union(*(_named_numbers(value) for _, value in values))
+    return len(said) >= 2 and bool(said & above)
 
 
 def _card_start(values: list[tuple[int, str]]) -> int:

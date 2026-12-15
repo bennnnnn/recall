@@ -25,7 +25,7 @@ from app.modules.chat.worked.working_check import is_worked_solution
 from app.modules.chat.worked.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import reply_writes_decimal_comma as writes_comma
 from app.modules.turn_reading.turn import current_turn_reading
-from app.services.part.answer_cards import own_line_part_answers
+from app.services.part.answer_cards import one_answer_heading, own_line_part_answers
 from app.services.part.fences import keep_part_fences
 from app.services.part.part_cards import land_part_cards, parts_conflict
 from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
@@ -41,6 +41,7 @@ from app.services.stem.answer_fence import (
     normalize_owned_fences,
     strip_forged_verified_markers,
 )
+from app.services.stem.question_parts import labelled_parts
 from app.services.stem.structure_captions import STRUCTURE_LANGS, without_structure_captions
 from app.services.subjects.registry import (
     FENCE_FALLBACK,
@@ -110,6 +111,8 @@ def prepare_model_reply(state: FinalizeState) -> str:
         (*SERVER_DRAWN_LANGS, *STRUCTURE_LANGS),
     )
     text = normalize_owned_fences(text)
+    if not _asks_in_parts(state.ctx.user_message_content or ""):
+        text = one_answer_heading(text)
     text = strip_verification_claims(text, card_turn=_may_show_a_card(state))
     drawn: tuple[str, ...] = SERVER_DRAWN_LANGS
     if isinstance(state.ctx.verified_subject, VerifiedPhysicsBlock):
@@ -118,6 +121,13 @@ def prepare_model_reply(state: FinalizeState) -> str:
         # A stopped reply never reaches the chemistry pass that checks a structure's name.
         text = without_structure_captions(text)
     return strip_model_drawn_fences(text, drawn)
+
+
+def _asks_in_parts(question: str) -> bool:
+    """The message letters its parts, or the plan reads several requests or questions in it:
+    a lone "**Answer (a)**" there is part (a)'s, the others' left out."""
+    reading = current_turn_reading()
+    return labelled_parts(question) >= 2 or (reading is not None and reading.plan.multi)
 
 
 def _may_show_a_card(state: FinalizeState) -> bool:
