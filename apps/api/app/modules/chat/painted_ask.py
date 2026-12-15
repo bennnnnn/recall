@@ -20,7 +20,7 @@ a picture the app draws itself, a plan without pictures or painting switched off
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field, field_validator
 from redis.exceptions import RedisError
@@ -38,6 +38,7 @@ from app.modules.chat.prompt_constants.visuals import (
     PAINTING_NOT_NOW_NOTE,
     PAINTING_UNDER_WAY_NOTE,
 )
+from app.modules.chat.prompt_photos import holds_a_photo
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.images.generation import AspectRatio
@@ -113,7 +114,7 @@ def asks_for_a_painting(ctx: StreamContext, settings: Settings, read: TurnDecisi
         return False
     if ctx.reply_picture is not None or ctx.picture_declined:
         return False
-    if _holds_a_photo(ctx.prompt_messages):
+    if holds_a_photo(ctx.prompt_messages):
         # "conviérteme en un superhéroe" under a selfie, or after one an earlier turn sent
         # (put back into its own message): a painting from text alone would hand over a
         # stranger as them; the chat turn never paints over a photo the model sees.
@@ -123,16 +124,6 @@ def asks_for_a_painting(ctx: StreamContext, settings: Settings, read: TurnDecisi
         user is not None
         and settings.image_generation_enabled
         and can_use(user, "image_generation", settings)
-    )
-
-
-def _holds_a_photo(messages: list[dict[str, Any]] | None) -> bool:
-    """A user message in the prompt carries a picture the model sees."""
-    return any(
-        isinstance(part, dict) and part.get("type") == "image_url"
-        for message in messages or []
-        if message.get("role") == "user" and isinstance(message.get("content"), list)
-        for part in message["content"]
     )
 
 
