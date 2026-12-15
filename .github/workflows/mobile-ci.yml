@@ -8,7 +8,6 @@ on:
     branches: [main]
     paths:
       - "apps/mobile/**"
-      - "packages/api-types/**"
       # Phone tests read the shared fixtures and the API's behaviour-sweep replies.
       - "docs/fixtures/**"
       - "apps/api/app/tests/behavior/sweep_corpus/**"
@@ -50,7 +49,7 @@ jobs:
         run: |
           run=true
           if [ -n "$PR" ] && files=$(gh pr diff "$PR" --repo "$GITHUB_REPOSITORY" --name-only); then
-            echo "$files" | grep -qE '^(apps/mobile/|packages/api-types/|docs/fixtures/|apps/api/app/tests/behavior/sweep_corpus/|scripts/(check_file_sizes\.py|file_size_baseline\.json|bench_mobile\.mjs)$|\.github/workflows/mobile-ci\.yml$)' || run=false
+            echo "$files" | grep -qE '^(apps/mobile/|docs/fixtures/|apps/api/app/tests/behavior/sweep_corpus/|scripts/(check_file_sizes\.py|file_size_baseline\.json|bench_mobile\.mjs)$|\.github/workflows/mobile-ci\.yml$)' || run=false
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 

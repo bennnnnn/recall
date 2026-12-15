@@ -1,4 +1,4 @@
-/** API response shapes shared by mobile and web. Types only; no client or runtime imports. */
+/** API response types read by mobile. Device-only state extends these in types.ts. */
 
 export type PlanId = "free" | "pro";
 
@@ -97,7 +97,7 @@ export type SearchSource = {
   snippet?: string;
 };
 
-/** A persisted message. Device-only rendering and optimistic state belong to each client. */
+/** A persisted message. The phone adds rendering and optimistic state in types.ts. */
 export type Message = {
   id: string;
   role: "user" | "assistant" | "system";
@@ -112,7 +112,7 @@ export type Message = {
   created_at: string;
 };
 
-/** Clients may extend a message with their own local state. */
+/** Message pages keep the phone's local message fields when it adds them. */
 export type MessagePage<TMessage extends Message = Message> = {
   messages: TMessage[];
   /** Older messages precede the page. */
@@ -135,10 +135,8 @@ export type ChatList = {
   archived_next_cursor?: string | null;
 };
 
-/** Web receives an empty refresh_token; its real token lives in an httpOnly cookie. */
 export type AuthResult = {
   access_token: string;
   refresh_token: string;
   user: User;
-  csrf_token?: string | null;
 };

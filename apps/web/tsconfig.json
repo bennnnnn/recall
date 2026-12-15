@@ -18,7 +18,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
     "paths": {
-      "@recall/api-types": ["../../packages/api-types/index.ts"],
       "@/*": ["./src/*"]
     }
   },

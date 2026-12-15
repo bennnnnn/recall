@@ -1,4 +1,4 @@
-import type { Message as ApiMessage, MessagePage as ApiMessagePage } from "@recall/api-types";
+import type { Message as ApiMessage, MessagePage as ApiMessagePage } from "@/lib/api/contracts";
 
 export type {
   AuthResult,
@@ -8,7 +8,7 @@ export type {
   SearchSource,
   User,
   UserVoice,
-} from "@recall/api-types";
+} from "@/lib/api/contracts";
 
 /** A page of a list: pass `next_cursor` back as `cursor` for the next; null after the last. */
 export type Page<T> = { items: T[]; next_cursor: string | null };

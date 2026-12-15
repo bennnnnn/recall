@@ -108,9 +108,9 @@ and extractors stay inside the owning module. Do not rename `core/` or
 
 **Clients & the API contract:** the backend is a client-agnostic HTTP/WebSocket API with JWT auth. Mobile uses Bearer + `expo-secure-store`. `apps/web` uses an in-memory access token plus an httpOnly refresh cookie. Keep `apps/mobile/lib/api.ts` the **barrel** over `lib/api/*.ts` (single network boundary for mobile). Rich-block rendering should stay swappable; only platform bits differ per client.
 
-Shared client response types live in `packages/api-types/index.ts`, imported only as types
-through each client's `@recall/api-types` TypeScript alias. Mobile extends the shared message
-with its device-only fields in `lib/api/types.ts`; transport implementations stay local.
+Mobile's API response types live in `apps/mobile/lib/api/contracts.ts`. Its public
+`lib/api/types.ts` re-exports them and extends the response message with device-only rendering
+and optimistic state. Plan and source-link helpers use the same response declarations.
 
 ## Domain catalog
 
