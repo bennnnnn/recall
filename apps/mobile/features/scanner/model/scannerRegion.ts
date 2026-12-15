@@ -79,20 +79,35 @@ export function defaultScanRegion(inset: ScanChromeInset = ZERO_INSET): ScanRegi
   return clampScanRegion({ x: (1 - width) / 2, y: (1 - height) / 2, width, height }, inset);
 }
 
+/** The inset in force and the frame's smallest and largest size inside it. */
+function frameLimits(chrome?: ScanChromeInset): {
+  inset: ScanChromeInset;
+  minW: number;
+  minH: number;
+  maxW: number;
+  maxH: number;
+} {
+  "worklet";
+  // Not a default parameter: those do not carry module values to the UI thread.
+  const inset = chrome ?? ZERO_INSET;
+  const availW = Math.max(0, 1 - inset.left - inset.right);
+  const availH = Math.max(0, 1 - inset.top - inset.bottom);
+  return {
+    inset,
+    minW: Math.min(inset.minWidth ?? MIN_REGION_RATIO, availW),
+    minH: Math.min(inset.minHeight ?? MIN_REGION_RATIO, availH),
+    maxW: Math.min(MAX_REGION_RATIO, availW),
+    maxH: Math.min(MAX_REGION_RATIO, availH),
+  };
+}
+
 /** Clamp a region's size, then keep it inside the inset box (or 0..1). */
 export function clampScanRegion(
   region: ScanRegion,
   chrome?: ScanChromeInset,
 ): ScanRegion {
   "worklet";
-  // Not a default parameter: those do not carry module values to the UI thread.
-  const inset = chrome ?? ZERO_INSET;
-  const availW = Math.max(0, 1 - inset.left - inset.right);
-  const availH = Math.max(0, 1 - inset.top - inset.bottom);
-  const minW = Math.min(inset.minWidth ?? MIN_REGION_RATIO, availW);
-  const minH = Math.min(inset.minHeight ?? MIN_REGION_RATIO, availH);
-  const maxW = Math.min(MAX_REGION_RATIO, availW);
-  const maxH = Math.min(MAX_REGION_RATIO, availH);
+  const { inset, minW, minH, maxW, maxH } = frameLimits(chrome);
   const width = Math.min(maxW, Math.max(minW, region.width));
   const height = Math.min(maxH, Math.max(minH, region.height));
   // A frame grown to the smallest size (a one-line fit) grows around its middle, so it
@@ -144,13 +159,7 @@ export function resizeScanRegion(
   chrome?: ScanChromeInset,
 ): ScanRegion {
   "worklet";
-  const inset = chrome ?? ZERO_INSET;
-  const availW = Math.max(0, 1 - inset.left - inset.right);
-  const availH = Math.max(0, 1 - inset.top - inset.bottom);
-  const minW = Math.min(inset.minWidth ?? MIN_REGION_RATIO, availW);
-  const minH = Math.min(inset.minHeight ?? MIN_REGION_RATIO, availH);
-  const maxW = Math.min(MAX_REGION_RATIO, availW);
-  const maxH = Math.min(MAX_REGION_RATIO, availH);
+  const { inset, minW, minH, maxW, maxH } = frameLimits(chrome);
   let left = base.x;
   let top = base.y;
   let right = base.x + base.width;
