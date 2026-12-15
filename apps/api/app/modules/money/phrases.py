@@ -87,7 +87,9 @@ CURRENCY_WORD = re.compile(rf"\s?({CURRENCY_WORDS})\b", re.I)
 def sum_phrase(name: str) -> str:
     """A sum as a phrase in a lower-cased line ("$20k", "3 grand"), read by ``read_sum``."""
     return (
-        rf"(?P<{name}>[$€£¥₹₦]?\s?\d[\d,]*(?:\.\d{{1,2}})?"
+        # From a number's first digit: a search from each later one read the rest of a long run
+        # again (quadratic, the regex scan of 2026-12-14).
+        rf"(?P<{name}>[$€£¥₹₦]?\s?(?<!\d)(?<!\d,)\d[\d,]*(?:\.\d{{1,2}})?"
         rf"(?:\s?(?:k|m|thousand|million|mil|grand))?(?:\s(?:{CURRENCY_WORDS}))?)"
     )
 

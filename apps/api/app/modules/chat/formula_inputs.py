@@ -21,8 +21,9 @@ _PURE_FACTOR = 4
 _BRACKETS = frozenset("()")
 _TEX_TOKEN = re.compile(rf"{NAME.pattern}|\d+(?:\.\d+)?(?:e[-+]?\d+)?|\S")
 # "1.087 \times 10^{-3}" is one number put in, as "1.087e-3".
+# From a number's first digit (``tex_arithmetic._SCIENTIFIC``).
 _SCIENTIFIC = re.compile(
-    r"(\d+(?:\.\d+)?)\s*(?:\\times|\\cdot|×)\s*10\s*\^\s*(?:\{\s*([-+−]?\d+)\s*\}|([-+−]?\d+))"
+    r"(?<!\d)(\d+(?:\.\d+)?)\s*(?:\\times|\\cdot|×)\s*10\s*\^\s*(?:\{\s*([-+−]?\d+)\s*\}|([-+−]?\d+))"
 )
 _NO_MATHS = frozenset({"\\times", "\\cdot", "*", "×", "\\left", "\\right"})
 # TeX spacing: no part of the maths ("2\\pi\\,(250)" is 2π times 250).

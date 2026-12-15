@@ -156,7 +156,9 @@ _POINTS_BACK = re.compile(
 )
 _WORD = re.compile(r"[^\W_][\w'+#-]*")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*%?")
-_MATH = re.compile(r"[\w^.()]+ ?(?:[-+*/^=<>] ?[\w^.()]+)+")
+# It opens where its run of letters, digits and brackets does: a search from each of them read
+# the rest of the run again (quadratic, the regex scan of 2026-12-14).
+_MATH = re.compile(r"(?<![\w^.()])[\w^.()]+ ?(?:[-+*/^=<>] ?[\w^.()]+)+")
 _STOP = frozenset(
     """a about above after again all also am an and any are as at be because been before
     being below between both but by can can't could did didn't do does doesn't doing don't

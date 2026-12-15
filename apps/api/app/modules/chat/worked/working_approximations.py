@@ -57,8 +57,9 @@ def corrected_approximations(reply: str) -> str:
 # What follows an approximated number: a unit ("70.7 cm", "$10.95$ \\text{cm}"), or a mark that
 # makes it another number than its digits ("1.67 \\times 10^{-4}", "8%", "30°", "1,224.74"), or a
 # fraction, ratio or range of which it is only the start ("22/7", "3:1", "2-3", "2 to 3").
+# After the run of blanks and maths dollars it starts with (``_unit_after``).
 _UNIT_AFTER = re.compile(
-    r"[ \t$]*(?:\\[,; ][ \t]*)?"
+    r"(?:\\[,; ][ \t]*)?"
     r"(?:\\(?:text|mathrm)\s*\{\s*([^{}\s]{1,12})\s*\}|([A-Za-zµμΩ]+)|(\\times|\u00d7|\*\s*10\b|e[-+]?\d|"
     r"\\?%|°|\^|\\circ|\\deg|,\d|[ \t]*[/:\u2013-][ \t]*\d|[ \t]+to[ \t]+\d))"
 )
@@ -69,13 +70,32 @@ def _another_unit(match: re.Match[str]) -> bool:
     """The decimal is not the exact value's own, written to places: given in a unit the exact
     value is not written in ("√2/2 m (approximately 70.7 cm)", "1/3 hr (approximately 20
     minutes)"), or in powers of ten, a percent or degrees (review, #2520)."""
-    after = _UNIT_AFTER.match(match.string, match.end())
+    after = _unit_after(match.string, match.end())
     if after is None:
         return False
     if after.group(3) is not None:
         return True
     unit = after.group(1) or after.group(2)
     return unit is not None and unit not in _WORD.findall(match.group("exact") + match.group("gap"))
+
+
+def _unit_after(text: str, at: int) -> re.Match[str] | None:
+    """``_UNIT_AFTER`` after the run of blanks and dollars at ``at``, as a backtracking match
+    of ``[ \\t$]*`` before it would find it: from the run's end, then from each blank that
+    ends a stretch of blanks in it, back to front. A blank inside a stretch reads as the
+    stretch's last one, and a dollar starts nothing: the one pattern backtracked over every
+    blank of a long run, reading the rest of it each time (quadratic, the regex scan of
+    2026-12-14)."""
+    end = at
+    while end < len(text) and text[end] in " \t$":
+        end += 1
+    for start in range(end, at - 1, -1):
+        if start < end and (text[start] == "$" or text[start + 1 : start + 2] in (" ", "\t")):
+            continue
+        found = _UNIT_AFTER.match(text, start)
+        if found is not None:
+            return found
+    return None
 
 
 def _units_only(gap: str) -> bool:

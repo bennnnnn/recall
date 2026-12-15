@@ -39,7 +39,9 @@ _LABEL_WORDS = 3
 # What may stand between a comma and the next value: "$x = 2$, $x = -2$", ", or $x = 5$".
 _JOIN = re.compile(r"\s*(?:(?:and|or|then)\s+)?", re.IGNORECASE)
 # A connective left before a break goes with the remark: "$x = 3$ and so $y = 4$".
-_TRAILING_JOIN = re.compile(r"\s+(?:and|or|then)\s*$", re.IGNORECASE)
+# From where its blanks open (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_TRAILING_JOIN = re.compile(r"(?<!\s)\s+(?:and|or|then)\s*$", re.IGNORECASE)
 _LEAD = re.compile(r"^[\s,;:.\u2014\u2013-]+")
 _WRAPPED = re.compile(r"^\((?P<inner>[^()]*(?:\([^()]*\)[^()]*)*)\)\.?$")
 

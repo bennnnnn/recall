@@ -35,7 +35,10 @@ _PI_REACH = 0.001
 _TIMES = r"(?:[x×*·⋅]|\\times|\\cdot)"
 _FACTOR_VALUE = r"(\d+\.\d+|\d+\s*/\s*\d+|\\frac\s*\{\s*\d+\s*\}\s*\{\s*\d+\s*\})"
 _FACTOR = re.compile(
-    rf"(?<![\w.]){_FACTOR_VALUE}(?!\d|\.\d)\s*\)?\s*{_TIMES}|{_TIMES}\s*\(?\s*{_FACTOR_VALUE}(?!\d|\.\d)"
+    # Blanks around a bracket read once, whole (two runs side by side split a long one every
+    # way: quadratic, the regex scan of 2026-12-14).
+    rf"(?<![\w.]){_FACTOR_VALUE}(?!\d|\.\d)\s*+\)?\s*{_TIMES}|{_TIMES}\s*+\(?\s*{_FACTOR_VALUE}"
+    r"(?!\d|\.\d)"
 )
 _FRACTION = re.compile(r"(\d+)\s*/\s*(\d+)|\\frac\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}")
 # Where a statement of a question ends: a line, a clause, a sentence, or a word that starts

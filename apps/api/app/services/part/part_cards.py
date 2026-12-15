@@ -38,11 +38,16 @@ from app.services.stem.answer_fence import (
 from app.services.stem.question_parts import PART_LETTER
 from app.services.text.md_fence_scan import line_fences
 
-# A line that only restates a value: maths, "t = 2.04 s", "Answer: 2.04 s".
+# A line that only restates a value: maths, "t = 2.04 s", "Answer: 2.04 s", after its blanks
+# (``restated_value``).
 _RESTATED = re.compile(
-    r"^\s*(?:\$[^$]+\$|\\\(.+\\\)|[A-Za-z_\\{}' ]{1,20}\s*[=≈].{0,60}|(?:\*\*)?answer\s*:.*)$",
+    r"(?:\$[^$]+\$|\\\(.+\\\)|[A-Za-z_\\{}' ]{1,20}\s*[=≈].{0,60}|(?:\*\*)?answer\s*:.*)$",
     re.IGNORECASE,
 )
+# The value's name may begin in the blanks: its letters take spaces too (" = 2.04 s").
+_NAMED = re.compile(r"[A-Za-z_\\{}' ]{1,20}\s*[=≈].{0,60}$", re.IGNORECASE)
+# The most characters a name is.
+_NAME_CHARS = 20
 
 
 # Where a part's answer section ends: a rule, a heading, or the next part's Answer.
@@ -50,7 +55,12 @@ _SECTION_BREAK = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,}|#{1,4}\s|\*\*[^*]+\*\*\s
 
 
 # The reply's closing "**Answer**" left with nothing under it once its card moved up.
-_EMPTY_CLOSING_ANSWER = re.compile(rf"\n+\s*{ANSWER_HASHES}{ANSWER_BOLD}{ANSWER_CLOSE}\s*$")
+# Read from where its run of blanks opens, keeping the blanks before its first line break: a
+# search from each line break of a long run read the rest of it again (quadratic, the regex
+# scan of 2026-12-14). ``_without_empty_closing_answer``.
+_EMPTY_CLOSING_ANSWER = re.compile(
+    rf"(?<!\s)([^\S\n]*)\n\s*{ANSWER_HASHES}{ANSWER_BOLD}{ANSWER_CLOSE}\s*$"
+)
 
 
 # How a part's lines relate to a card (``stated_verdict`` for a value), and whether one line
@@ -60,8 +70,18 @@ Restates = Callable[[str], bool]
 
 
 def restated_value(line: str) -> bool:
-    """A line that only restates a value: maths, "t = 2.04 s", "Answer: 2.04 s"."""
-    return _RESTATED.match(line) is not None
+    """A line that only restates a value: maths, "t = 2.04 s", "Answer: 2.04 s".
+
+    The line after its blanks, or a name that starts in them: in the last twenty, or one
+    space before an "=" the blanks lead to. One pattern led by ``^\\s*`` backtracked over
+    every blank of a long run, reading the rest of it each time (quadratic, the regex scan
+    of 2026-12-14)."""
+    body = len(line) - len(line.lstrip())
+    if _RESTATED.match(line, body) is not None:
+        return True
+    space = line.rfind(" ", 0, body)
+    starts = range(max(0, body - _NAME_CHARS + 1), body)
+    return any(_NAMED.match(line, start) is not None for start in (*starts, space) if start >= 0)
 
 
 def _section_end(lines: list[str], start: int, restates: Restates = restated_value) -> int:
@@ -148,7 +168,7 @@ def _last_written(lines: list[str], heading: int) -> int | None:
 
 def without_empty_closing_answer(text: str) -> str:
     """``text`` without a closing Answer heading left with nothing under it."""
-    return _EMPTY_CLOSING_ANSWER.sub("", text)
+    return _EMPTY_CLOSING_ANSWER.sub(r"\1", text)
 
 
 def one_part_index(
@@ -217,7 +237,7 @@ def land_one_part_card(
     joined = "\n".join(landed) + (f"\n\n{rest.lstrip(chr(10))}" if rest.strip() else "")
     # ``keep_sections``: the last request's own Answer stays, for its card
     # (``land_section_cards``).
-    return joined if keep_sections else _EMPTY_CLOSING_ANSWER.sub("", joined)
+    return joined if keep_sections else _EMPTY_CLOSING_ANSWER.sub(r"\1", joined)
 
 
 # A line of working that states one value: "$m_{Fe_2O_3} = 14.3\\ \\text{g}$".
@@ -328,7 +348,7 @@ def land_part_cards(text: str, cards: Sequence[str]) -> str | None:
         if number < len(lines):
             out.append("")
     # Each part has its card: a closing Answer heading left empty says nothing more.
-    return _EMPTY_CLOSING_ANSWER.sub("", "\n".join(out))
+    return _EMPTY_CLOSING_ANSWER.sub(r"\1", "\n".join(out))
 
 
 def place_in_section(text: str, index: int, picture: str) -> str | None:

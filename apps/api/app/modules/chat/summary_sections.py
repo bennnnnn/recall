@@ -33,7 +33,9 @@ import re
 # heading is bold ("- **Open:**"); bold around the whole line stays out of its text
 # ("**Facts: User has a cat.**"), and a heading needs no colon when nothing follows it.
 _SECTION = re.compile(
-    r"^[ \t]*(?:#{1,6}[ \t]*|>[ \t]*|-[ \t]*(?=[*_]))?(?P<marks>[*_]*)[ \t]*"
+    # Each run of blanks is read once, whole: no part of it is anything but blanks, and two
+    # side by side split a long one every way (quadratic, the regex scan of 2026-12-14).
+    r"^[ \t]*+(?:#{1,6}[ \t]*+|>[ \t]*+|-[ \t]*+(?=[*_]))?(?P<marks>[*_]*)[ \t]*+"
     r"(?P<name>Facts|Topics|Open)(?P<closed>[*_]*)[ \t]*(?::(?P<after>[*_]*)[ \t]*(?P<rest>.*))?$",
     re.IGNORECASE,
 )

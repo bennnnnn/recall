@@ -35,7 +35,8 @@ _NUMBER = re.compile(
     r"(?P<frac>\.\d+)?%?(?![\w])"
 )
 # What may stand between the numbers of a histogram's list.
-_LIST_GAP = re.compile(r"^(?:\s*[,;/|]\s*|\s+|\s*,?\s*and\s+)$", re.IGNORECASE)
+# Its runs of blanks read once, whole (quadratic otherwise, the regex scan of 2026-12-14).
+_LIST_GAP = re.compile(r"^(?:\s*+[,;/|]\s*|\s+|\s*+,?\s*+and\s+)$", re.IGNORECASE)
 # What counts as a label's own spelling: case and runs of spaces aside.
 _SPACES = re.compile(r"\s+")
 # The read's value for the category the rest of a total goes to: the server works it out.
@@ -232,7 +233,11 @@ _NUMBERED_MIN = 3
 # A list of words the user wrote: names joined by commas, "and" or "&" ("Monday, Wednesday
 # and Tuesday", "food, rent and fun"); each name a word or two.
 _NAME = r"[^\W\d_][\w'-]*(?: [^\W\d_][\w'-]*)?"
-_WORD_LIST = re.compile(rf"{_NAME}(?:, ?{_NAME})*(?:,? (?:and|&) {_NAME})|{_NAME}(?:, ?{_NAME})+")
+# From a word's first letter: a search from each later one read the rest of a long word again
+# (quadratic, the regex scan of 2026-12-14).
+_WORD_LIST = re.compile(
+    rf"(?<![^\W\d_])(?:{_NAME}(?:, ?{_NAME})*(?:,? (?:and|&) {_NAME})|{_NAME}(?:, ?{_NAME})+)"
+)
 _LIST_JOIN = re.compile(r",? (?:and|&) |, ?")
 
 

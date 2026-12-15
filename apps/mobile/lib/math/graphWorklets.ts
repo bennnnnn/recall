@@ -3,9 +3,9 @@
  * not workletize imported functions, so every function here carries the
  * directive and the module imports nothing. They are plain pure functions too:
  * the JS thread takes the view clamp, zoom, pan and unmap and the tick step and
- * count from here, and mapGraphPoint calls mapPointW. axisTicksW and formatTickW
- * still have JS twins in graphBlock.ts: formatTickW snaps within 1e-9 of a whole
- * number, so the tick pair is not the same function.
+ * count from here, and mapGraphPoint calls mapPointW. formatTickW still has a JS
+ * twin in graphBlock.ts (formatTickW snaps within 1e-9 of a whole number), so
+ * graphAxisTicks walks evenTicksW with its own label.
  */
 
 export type GraphViewW = {
@@ -129,7 +129,7 @@ export function unmapPointW(
   return { x, y };
 }
 
-export function niceStepW(raw: number): number {
+function niceStepW(raw: number): number {
   "worklet";
   if (!(raw > 0) || !Number.isFinite(raw)) return 1;
   const exp = Math.floor(Math.log10(raw));
@@ -158,24 +158,40 @@ export function formatTickW(n: number): string {
 /** Most ticks a π axis labels: "3π/2" is wider than "3". */
 const PI_TICK_MAX = 7;
 
-/** Even ticks inside a view window (e.g. −6, −4, …, 6). */
-export function axisTicksW(min: number, max: number): number[] {
+/**
+ * Even ticks inside a view window (e.g. −6, −4, …, 6), about `maxCount` of them; a tick
+ * whose label (`labelOf`) repeats an earlier one is dropped.
+ */
+export function evenTicksW(
+  min: number,
+  max: number,
+  maxCount: number,
+  labelOf: (n: number) => string,
+): number[] {
   "worklet";
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return [];
-  const step = niceStepW((max - min) / Math.max(1, tickCountW(min, max) - 1));
+  const step = niceStepW((max - min) / Math.max(1, maxCount - 1));
   if (!Number.isFinite(step) || step <= 0) return [];
   const start = Math.ceil((min - 1e-12) / step) * step;
   const ticks: number[] = [];
   const seen = new Set<string>();
+  // Extreme finite viewports can round v + step back to v. Keep drawing
+  // bounded even when floating-point precision cannot resolve another tick.
   for (let v = start, count = 0; count < 64 && v <= max + step * 1e-9; v += step, count += 1) {
     const n = Math.abs(v) < step * 1e-9 ? 0 : Number(v.toPrecision(12));
     if (n < min - 1e-9 || n > max + 1e-9) continue;
-    const key = formatTickW(n);
+    const key = labelOf(n);
     if (seen.has(key)) continue;
     seen.add(key);
     ticks.push(n);
   }
   return ticks;
+}
+
+/** Even ticks inside a view window, labelled as the UI thread labels them. */
+export function axisTicksW(min: number, max: number): number[] {
+  "worklet";
+  return evenTicksW(min, max, tickCountW(min, max), formatTickW);
 }
 
 /**

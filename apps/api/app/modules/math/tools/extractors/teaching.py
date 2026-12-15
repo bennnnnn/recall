@@ -77,7 +77,8 @@ _DILATE = re.compile(
     r"dilate (?:the )?(?:point |points )?(.+) by (?:a )?scale factor (?:of )?(-?\d+(?:/\d+)?) "
     r"about the origin$"
 )
-_POINT = re.compile(r"(-?\d+(?:\.\d+)?(?:/\d+)?)\s*,\s*(-?\d+(?:\.\d+)?(?:/\d+)?)")
+# From a number's first digit (quadratic from each of a long run, the regex scan of 2026-12-14).
+_POINT = re.compile(r"(-?(?<!\d)\d+(?:\.\d+)?(?:/\d+)?)\s*,\s*(-?\d+(?:\.\d+)?(?:/\d+)?)")
 
 
 def closed_teaching_declined(cleaned: str) -> bool:

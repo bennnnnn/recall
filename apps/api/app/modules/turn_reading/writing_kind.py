@@ -190,9 +190,24 @@ _REWRITE_WRITING = re.compile(
     r")",
     re.IGNORECASE,
 )
-# A message or email pasted after a colon, on its own lines, or in quotes is
-# what a reply answers or a rewrite changes.
-PASTED_TEXT = re.compile(r":\s*\S+(?:\s+\S+){2,}|\n\s*\S|[\"\u201c]")
+# Three words or more after a colon: a message pasted after one ("Reply to this: I can't make it").
+_THREE_WORDS = re.compile(r"\s*+\S++(?:\s++\S++){2,}")
+
+
+def holds_pasted_text(text: str) -> bool:
+    """A message or email pasted after a colon, on its own lines, or in quotes: what a reply
+    answers or a rewrite changes.
+
+    Read from the first colon and the first line break: any later one has fewer words, or
+    less text, after it. One pattern searched from each colon and each line break, and read
+    the rest of a long run of them again (quadratic, the regex scan of 2026-12-14)."""
+    if '"' in text or "\u201c" in text:
+        return True
+    line = text.find("\n")
+    if line >= 0 and text[line + 1 :].strip():
+        return True
+    colon = text.find(":")
+    return colon >= 0 and _THREE_WORDS.match(text, colon + 1) is not None
 
 
 def _is_rewrite(cleaned: str, written: str) -> bool:
@@ -207,7 +222,7 @@ def _is_rewrite(cleaned: str, written: str) -> bool:
         return False
     target = (match.group("object") or match.group("short_object") or "").lower()
     if target in {"this", "it", "that", "the", "my"}:
-        return PASTED_TEXT.search(written) is not None
+        return holds_pasted_text(written)
     return True
 
 

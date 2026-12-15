@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from typing import Literal, Protocol, TypeGuard, get_args
 
+from app.core.loop_budget import within_budget
 from app.services.solving import SubjectName
 
 StreamStatusPhase = Literal[
@@ -135,7 +136,8 @@ async def announced_if_slow[T](
     (``useWarmRenderers``' figure phases) and the turn's analytics name its tool."""
     if on_status is None:
         return await work
-    task = asyncio.ensure_future(work)
+    # Its own task: held to the budget of the finalize pass that started it, when one did.
+    task = asyncio.ensure_future(within_budget(work))
     announced = False
     try:
         wait = SLOW_STEP_SECONDS if after_seconds is None else after_seconds

@@ -88,9 +88,15 @@ _VERTICAL_VALUE = re.compile(
     rf"(?:the\s+)?(?:vertical\s+)?(?:lines?\s+)?x\s*=\s*({_BOUND})\s*", re.IGNORECASE
 )
 # The word that joins the region to its interval: "y = 4 for 0 <= x <= 1".
-_TRAILING_CONNECTOR = re.compile(r"\s+(?:for|when|where|with)\s*$", re.IGNORECASE)
+# Blanks from where their run opens (quadratic from each of a long run, the regex scan of
+# 2026-12-14).
+_TRAILING_CONNECTOR = re.compile(r"(?<!\s)\s+(?:for|when|where|with)\s*$", re.IGNORECASE)
 # Where one edge of a region ends and the next starts: a comma, "and", or both.
-_EDGE_BREAK = re.compile(r"\s*,\s*(?:and\s+)?|\s+and\s+", re.IGNORECASE)
+# Blanks read from where their run opens (quadratic from each blank of a long run, the regex
+# scan of 2026-12-14).
+_EDGE_BREAK = re.compile(
+    r"(?:(?<!\s)\s*|(?<=\s)(?!\s)),\s*(?:and\s+)?|(?<!\s)\s+and\s+", re.IGNORECASE
+)
 
 
 def _clean(raw: str) -> str | None:

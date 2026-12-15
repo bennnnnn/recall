@@ -40,10 +40,12 @@ _OFFER = re.compile(
     re.IGNORECASE,
 )
 # A question, with the sentence break before it.
-_QUESTION = re.compile(r"[^.!?\n]*\?")
+# From a sentence's start, and blanks from where their run opens: a search from each later
+# character read the rest again (quadratic, the regex scan of 2026-12-14).
+_QUESTION = re.compile(r"(?<![^.!?\n])[^.!?\n]*\?")
 # "Want a quiz on this, or should I set a reminder?": the quiz is still offered. "…at 7 or
 # 8?" is the reminder's own: the other side is too short to be another offer.
-_OR = re.compile(r",?\s+or\s+", re.IGNORECASE)
+_OR = re.compile(r",?(?<!\s)\s+or\s+", re.IGNORECASE)
 _CHOICE_WORDS = 3
 # A choice that is an offer of its own opens like one: "Want a quiz", "should I draw it".
 # "…tomorrow morning, or on your way home at 6 PM?" is the reminder's own time.
@@ -101,8 +103,11 @@ def asked_about_a_change(prior_reply: str | None) -> bool:
 
 # "I can set a reminder for that instead.": the same offer, said as a statement. "I can't
 # set reminders" is no offer.
+# It opens at a sentence's start: from any later letter of it the search read the rest of the
+# sentence again (quadratic on a long one, the regex scan of 2026-12-14), and the start finds
+# every match a later letter would.
 _CAN_SET = re.compile(
-    r"[^.!?\n]*\b(?:i|we)\s+(?:can|could)\s+(?:also\s+|always\s+|easily\s+)?(?:set(?: up)?|add"
+    r"(?<![^.!?\n])[^.!?\n]*\b(?:i|we)\s+(?:can|could)\s+(?:also\s+|always\s+|easily\s+)?(?:set(?: up)?|add"
     r"|create|schedule)\s+(?:a|an|the|one|that|this|you\s+a)\s+(?:[\w'-]+\s+){0,2}?reminders?\b"
     rf"{_NOT_A_REMINDER}[^.!?\n]*[.!]?",
     re.IGNORECASE,

@@ -129,7 +129,7 @@ def _real_unit(unit: str) -> str:
     bare = unit.strip().strip("()[]").strip()
     if bare.lower() in _NO_UNIT:
         return ""
-    unit = re.sub(r"\s*\\cdot\s*|\s*\*\s*", "·", unit)
+    unit = _PRODUCT_SIGN.sub("·", unit)
     first, _, rest = unit.strip().partition(" ")
     words = rest.split()
     if words and all(
@@ -166,6 +166,10 @@ _FIELDS: dict[str, tuple[str, ...]] = {
 _SYMBOL_AND_VALUE = frozenset({"given", "answer"})
 # Fields that hold maths: a model's $ … $ or \( … \) around them is dropped.
 _TEX_FIELDS = frozenset({"symbol", "value", "tex", "converted"})
+# A product sign in a unit, with its blanks: from where they open, or right at the sign a
+# match's own blanks led to (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_PRODUCT_SIGN = re.compile(r"(?:(?<!\s)\s*|(?<=\s)(?!\s))(?:\\cdot|\*)\s*")
 _RECORD = re.compile(
     r"^\s*(?:[-*]\s+)?(?P<key>[A-Za-z][A-Za-z_ ]{2,13}?)\s*"
     r"(?:\(\s*(?P<part>[A-Ha-h])\s*\)\s*)?:\s*(?P<rest>.*)$"

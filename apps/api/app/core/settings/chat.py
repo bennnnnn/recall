@@ -62,6 +62,14 @@ class ChatContextSettings(BaseModel):
     # every chip stays. Live short checks took at most 2.4 s (2026-11-10).
     claim_check_short_timeout_seconds: float = 2.5
 
+    # Finalize's hold on the event loop (``core/loop_budget.py``): each pass, and each step of
+    # one that awaits, runs at most ``finalize_step_seconds`` of CPU before it is stopped and
+    # fails as its kind does (a text pass keeps its input, a safety pass strips closed, an
+    # effect pass falls back); a reply's passes together about ``finalize_cpu_seconds``, then
+    # each a twentieth of a second. A 32k-character reply finalizes in well under one.
+    finalize_step_seconds: float = 1.0
+    finalize_cpu_seconds: float = 4.0
+
     # Lesson shape — a lesson reply ends with its title and practice card, and a teach-me
     # outline lists its topics and ends on its question; what the model left out is added
     # before it saves (``modules/chat/lesson/lesson_shape.py``). Off: replies as written.
