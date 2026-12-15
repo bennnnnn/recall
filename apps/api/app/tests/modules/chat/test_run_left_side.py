@@ -51,6 +51,16 @@ def test_the_run_takes_the_left_side_of_the_equation_it_continues() -> None:
             "\\left[-\\cos x\\right]_{0}^{\\pi}$$\n\n**3. Evaluate at the bounds**\n\n"
             "$$\\int_{0}^{\\pi} \\sin x\\, dx = (-\\cos \\pi) - (-\\cos 0)$$",
         ),
+        # A numbered move's bold line with its rule after a dash is its heading.
+        (
+            "**2. Apply the limits** — Fundamental theorem of calculus\n"
+            "$$\\int_{0}^{\\pi} \\sin x\\, dx = \\left[-\\cos x\\right]_{0}^{\\pi}$$\n\n"
+            "**3. Evaluate at the bounds** — Substitution\n$$= (-\\cos \\pi) - (-\\cos 0)$$",
+            "**2. Apply the limits** — Fundamental theorem of calculus\n"
+            "$$\\int_{0}^{\\pi} \\sin x\\, dx = \\left[-\\cos x\\right]_{0}^{\\pi}$$\n\n"
+            "**3. Evaluate at the bounds** — Substitution\n"
+            "$$\\int_{0}^{\\pi} \\sin x\\, dx = (-\\cos \\pi) - (-\\cos 0)$$",
+        ),
         # Numbers alone: a value rounded to its own places is that value.
         (
             "**Area formula**\n$A = \\pi \\times 3^2$\n\n**Substitution**\n$= 28.27$",
@@ -87,6 +97,7 @@ def test_each_shape_of_a_continued_run_gets_its_left_side(before: str, after: st
         # Never across an answer, a part, or the question's sections.
         "$x = 2 + 3$\n\n**Answer (a)**\n$= 5$",
         "$x = 2 + 3$\n\n**(b) Speed**\n$= 5$",
+        "$x = 2 + 3$\n\n**Answer** — the speed\n$= 5$",
         # Never across a card, a rule or a sentence.
         "$x = 2 + 3$\n\n```answer\n5\n```\n\n**Substitution**\n$= 5$",
         "$x = 2 + 3$\n\nSo the next part is\n\n**Substitution**\n$= 5$",
@@ -102,3 +113,19 @@ def test_each_shape_of_a_continued_run_gets_its_left_side(before: str, after: st
 )
 def test_runs_it_cannot_hold_to_an_equation_stay_as_written(text: str) -> None:
     assert give_runs_their_left_side(text) == text
+
+
+@pytest.mark.asyncio
+async def test_the_owners_reply_gains_its_left_side_through_finalize(
+    thread_sympy_executor: None,
+) -> None:
+    """The pass is wired into the real finalize step: the owner's stored reply, saved."""
+    from pathlib import Path
+
+    from app.tests.behavior import sweep
+
+    corpus = Path(sweep.__file__).with_name("sweep_corpus") / "integral_area.json"
+    (entry,) = [e for e in sweep.load([corpus]) if e.id == "ia-owner-2026-12-14"]
+    outcome = await sweep.run_entry(entry)
+    assert not outcome.problems
+    assert "$\\int_{1}^{3} (2x + 1)\\,dx = (3^2 + 3) - (1^2 + 1)$" in outcome.final

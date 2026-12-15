@@ -66,7 +66,7 @@ def divide_request_sections(state: FinalizeState) -> str:
     """A message that asks several things: a hairline between the requests' sections."""
     settings = state.settings
     plan = plan_of(state.ctx.user_message_content, settings)
-    return divide_sections(state.text) if plan.multi else state.text
+    return divide_sections(state.text) if plan.several_requests else state.text
 
 
 def divide_sections(text: str) -> str:

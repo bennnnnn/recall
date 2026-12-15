@@ -284,9 +284,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (MISS_TAKES_NO_EMOJI; "Not quite 🎉", lesson QA, 2026-12-14).
 # then a self question answered from the saved facts alone, what this chat holds not called saved
 # (BROAD_SELF_ANSWER_HINT; QA chat, 2026-12-13).
-_RULES = 285
-_RULE_GRAMS = 22665
-_RULE_GRAMS_SHA = "fd8584bfda0d52db"
+# then one problem's unlettered questions answered as one question in parts, no line after the
+# parts that only names what each found (QUESTION_IN_PARTS_NOTE, NO_PARTS_RECAP), and a length,
+# area or volume with no unit given carded in units (WORKED_BLOCK_CONTRACT; owner, 2026-12-14).
+_RULES = 287
+_RULE_GRAMS = 22723
+_RULE_GRAMS_SHA = "d7203b37853f82de"
 
 
 def _rules() -> list[str]:

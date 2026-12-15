@@ -22,11 +22,13 @@ its block, for the question.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Any, get_args
 
 from app.core.config import Settings
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
+from app.modules.chat.prompt_constants.multi_part import question_in_parts_note
 from app.modules.chat.prompt_constants.worked import (
     RESULT_CHECK_CONTRACT,
     WORKED_BLOCK_CONTRACT,
@@ -65,7 +67,9 @@ def worked_layout(
 ) -> WorkedLayout | None:
     """The layout of this turn's ```worked block, or None when the turn gets none.
 
-    ``answered``: a verified solve, an instant reply or a money card answers the turn.
+    ``answered``: a verified solve, an instant reply or a money card answers the turn. The
+    questions of one problem a message asks without lettering them are its parts as lettered
+    ones would be (``TurnPlan.questions``).
     """
     if not settings.worked_layout_enabled or answered or lightweight or several_requests:
         return None
@@ -76,10 +80,19 @@ def worked_layout(
     return WorkedLayout(
         law_heading=subject == "physics",
         asked=(figures, places),
-        question_parts=parts,
+        question_parts=parts or _one_problem_questions(content),
         column_vectors=writes_column_vectors(content),
         subject_notes=_subject_notes(subject),
     )
+
+
+def _one_problem_questions(content: str) -> tuple[str, ...]:
+    """The questions of one problem the turn's plan reads in ``content`` (none for another
+    text, or a message of separate requests)."""
+    reading = current_turn_reading()
+    if reading is None or reading.text != content:
+        return ()
+    return reading.plan.questions()
 
 
 def _subject_notes(subject: str | None) -> tuple[str, ...]:
@@ -151,6 +164,15 @@ def with_worked_contract(
     for note in layout.subject_notes if layout is not None else ():
         messages = inject_before_last_user(messages, note)
     return messages
+
+
+def with_question_in_parts_note(
+    messages: list[dict[str, str]], questions: Sequence[str]
+) -> list[dict[str, str]]:
+    """The prompt with the note that one problem's questions are one question in parts
+    (``TurnPlan.one_problem``), for a verified reply the model writes."""
+    note_prompt_rule("subject.question_in_parts")
+    return inject_before_last_user(messages, question_in_parts_note(questions))
 
 
 def with_result_check_contract(messages: list[dict[str, str]]) -> list[dict[str, str]]:

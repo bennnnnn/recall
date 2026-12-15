@@ -377,7 +377,9 @@ def reply_takes_no_emoji(ctx: object, settings: Settings) -> bool:
     it, and the composing status tells the phone, whose draft holds to it as it streams."""
     asked = getattr(ctx, "user_message_content", None) or ""
     return whole_school_question(
-        asked, multi=lambda: plan_of(asked, settings).multi, school=lambda: school_turn(ctx, asked)
+        asked,
+        multi=lambda: plan_of(asked, settings).several_requests,
+        school=lambda: school_turn(ctx, asked),
     )
 
 

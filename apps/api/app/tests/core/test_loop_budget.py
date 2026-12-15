@@ -8,15 +8,20 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import gc
 import hashlib
 import re
 import signal
+import sys
 import threading
 import time
+import weakref
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import pytest
 
+from app.core import loop_budget
 from app.core.loop_budget import (
     LoopBudget,
     LoopBudgetExceeded,
@@ -211,3 +216,166 @@ def test_past_its_total_each_step_gets_only_the_floor() -> None:
     assert budget.next_step() == 0.5
     budget.spent = 3.0
     assert budget.next_step() == 0.05
+
+
+# Finalizers: the C code that runs one swallows what it raises, so a stop raised there is lost,
+# leaves the finalizer half done (a socket never closed) and is reported as "unraisable".
+
+_FINALIZER_SECONDS = 0.0004
+# Each step ends by itself after this long: a stop lost in a finalizer fails, never hangs.
+_LONG = 2.0
+
+
+def _spin(seconds: float) -> None:
+    end = time.thread_time() + seconds
+    while time.thread_time() < end:
+        pass
+
+
+class _Tally:
+    def __init__(self) -> None:
+        self.started = 0
+        self.finished = 0
+
+    def run(self, *_args: object) -> None:
+        self.started += 1
+        _spin(_FINALIZER_SECONDS)
+        self.finished += 1
+
+
+@pytest.fixture
+def unraisable() -> Iterator[list[object]]:
+    """What reaches ``sys.unraisablehook``, the budget's own hook left out of the way: so the
+    stop must never be raised in a finalizer, not merely be kept from the report."""
+    run_bounded(sum, [1], budget=_budget())  # the budget's hooks are installed before ours
+    reported: list[object] = []
+    hook = sys.unraisablehook
+    sys.unraisablehook = reported.append
+    try:
+        yield reported
+    finally:
+        sys.unraisablehook = hook
+
+
+def _stopped_soon(step: Callable[[], None]) -> None:
+    budget = LoopBudget(step=_STEP, total=10.0, floor=0.0)
+    start = time.thread_time()
+    with pytest.raises(LoopBudgetExceeded):
+        run_bounded(step, budget=budget)
+    assert time.thread_time() - start < _STEP + 0.1
+
+
+def test_a_finalizer_runs_to_its_end_and_the_step_is_still_stopped(
+    unraisable: list[object],
+) -> None:
+    """Most of the step is spent in a ``__del__``, a weakref callback and a
+    ``weakref.finalize``, each run as an object is dropped: none is cut short."""
+    tally = _Tally()
+
+    class Held:
+        def __del__(self) -> None:
+            tally.run()
+
+    def dropping() -> None:
+        end = time.thread_time() + _LONG
+        while time.thread_time() < end:
+            Held()
+            weakref.ref(kept := Held(), tally.run)
+            weakref.finalize(kept, tally.run)
+            del kept
+            _spin(_FINALIZER_SECONDS / 4)
+
+    for _ in range(3):
+        _stopped_soon(dropping)
+    assert tally.started == tally.finished > 0
+    assert unraisable == []
+
+
+def test_a_collection_heavy_step_is_stopped_outside_the_collector(
+    unraisable: list[object],
+) -> None:
+    """Cycles with a ``__del__``, and generators in a cycle whose ``finally`` does the work
+    (a finalizer no frame names: only the collector's own mark finds it), collected again and
+    again under another ``gc.callbacks`` entry that runs after the budget's at "stop": the
+    collector's work is never cut."""
+    tally = _Tally()
+    closed = _Tally()
+
+    def held(box: list[object]) -> Iterator[None]:
+        try:
+            yield
+        finally:
+            closed.run()
+
+    class Cycle:
+        def __init__(self) -> None:
+            self.me = self
+
+        def __del__(self) -> None:
+            tally.run()
+
+    def collecting() -> None:
+        end = time.thread_time() + _LONG
+        while time.thread_time() < end:
+            for _ in range(3):
+                Cycle()
+                box: list[object] = []
+                generator = held(box)
+                next(generator)
+                box.append(generator)
+                del generator, box
+            gc.collect(0)
+
+    gc.callbacks.append(tally.run)
+    try:
+        for _ in range(3):
+            _stopped_soon(collecting)
+    finally:
+        gc.callbacks.remove(tally.run)
+    assert tally.started == tally.finished > 0
+    assert closed.started == closed.finished > 0
+    assert unraisable == []
+
+
+def test_a_stop_a_finalizer_swallowed_is_kept_from_the_hook_and_retried(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A finalizer no frame names (a generator closed as it is dropped) may still swallow the
+    stop: it never reaches the hook before the budget's, and the step is stopped after it."""
+    run_bounded(sum, [1], budget=_budget())
+    reported: list[object] = []
+    monkeypatch.setattr(loop_budget, "_previous_hook", reported.append, raising=False)
+    closed = _Tally()
+
+    def held() -> Iterator[None]:
+        try:
+            yield
+        finally:
+            closed.run()
+
+    def dropping() -> None:
+        end = time.thread_time() + _LONG
+        while time.thread_time() < end:
+            next(held())
+
+    for _ in range(3):
+        _stopped_soon(dropping)
+    assert reported == []
+
+
+def test_any_other_unraisable_still_reaches_the_hook(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the budget's own stop is kept from the hook: a ``__del__`` that fails while a step
+    runs is reported as ever (to Sentry, to pytest)."""
+    run_bounded(sum, [1], budget=_budget())
+    reported: list[Any] = []
+    monkeypatch.setattr(loop_budget, "_previous_hook", reported.append)
+
+    class Broken:
+        def __del__(self) -> None:
+            raise ValueError("a finalizer's own error")
+
+    def dropping() -> None:
+        Broken()
+
+    run_bounded(dropping, budget=_budget())
+    assert [type(item.exc_value) for item in reported] == [ValueError]

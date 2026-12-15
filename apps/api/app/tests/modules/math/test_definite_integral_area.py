@@ -72,9 +72,12 @@ def test_other_calculus_draws_no_area(problem: str) -> None:
 
 
 def test_an_area_across_a_pole_draws_nothing() -> None:
-    intent = extract_math_intent("integrate 1/x^2 from -1 to 1")
-    block = _build_verified_block(intent, get_settings()) if intent is not None else None
-    assert block is None or _plots(block) == []
+    """A convergent integral across a pole has its card and no picture: the plot never shades
+    a region across a pole."""
+    block = _block("integrate 1/sqrt(|x|) from -1 to 1")
+    assert block.canonical_answer == "4"
+    assert _plots(block) == []
+    assert "Verified graph" not in block.text
 
 
 def test_the_graph_lands_under_a_model_reply_once() -> None:

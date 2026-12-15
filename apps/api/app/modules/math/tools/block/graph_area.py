@@ -31,7 +31,8 @@ if TYPE_CHECKING:
     from app.services.solving import VerifiedMathBlock
 
 _X_AXIS = "0"
-# The colour the plot shades a part below the x-axis in (``drawing.plot_regions``).
+# The colour the plot shades a part above the x-axis in; a part below has its own
+# (``drawing.plot_regions``).
 _ABOVE_COLOR = 0
 
 

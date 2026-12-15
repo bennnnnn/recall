@@ -24,8 +24,10 @@ from app.modules.chat.worked.statement_sides import top_relations
 from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
 from app.services.text.md_fence_scan import iter_fences
 
-# A heading alone on its line: bold, or a markdown heading.
-_HEADING = re.compile(r"^(?:\*\*[^*\n]+\*\*:?|#{1,6} \S[^\n]*)$")
+# A heading alone on its line: bold, a numbered move's bold line with the rule after its dash
+# ("**2. Evaluate at the bounds** — Substitution", ``MATH_WORKOUT_PROMPT_RULE``), or a markdown
+# heading.
+_HEADING = re.compile(r"^(?:\*\*[^*\n]+\*\*:?(?: [\u2014\u2013-] [^\n]*)?|#{1,6} \S[^\n]*)$")
 # Headings a run never continues across: the answer, the question's sections, a part.
 _STOPS = re.compile(
     r"^(?:#{1,6} )?\**\s*(?:answer|given|required|find|question|part\b|\(?[a-z]\)|\(?[ivx]+\))",
