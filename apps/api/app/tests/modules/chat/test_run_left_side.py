@@ -42,6 +42,15 @@ def test_the_run_takes_the_left_side_of_the_equation_it_continues() -> None:
             "**Rule**  \n$$A = \\left[x^3\\right]_{0}^{2}$$\n\n**Evaluate**  \n"
             "$$A = 2^3 - 0^3$$ — evaluate  \n$$= 8$$",
         ),
+        # A function before a bare pi (live, 2026-12-14, the run's second sample).
+        (
+            "**2. Apply the theorem**\n\n$$\\int_{0}^{\\pi} \\sin x\\, dx = "
+            "\\left[-\\cos x\\right]_{0}^{\\pi}$$\n\n**3. Evaluate at the bounds**\n\n"
+            "$$= (-\\cos \\pi) - (-\\cos 0)$$",
+            "**2. Apply the theorem**\n\n$$\\int_{0}^{\\pi} \\sin x\\, dx = "
+            "\\left[-\\cos x\\right]_{0}^{\\pi}$$\n\n**3. Evaluate at the bounds**\n\n"
+            "$$\\int_{0}^{\\pi} \\sin x\\, dx = (-\\cos \\pi) - (-\\cos 0)$$",
+        ),
         # Numbers alone: a value rounded to its own places is that value.
         (
             "**Area formula**\n$A = \\pi \\times 3^2$\n\n**Substitution**\n$= 28.27$",

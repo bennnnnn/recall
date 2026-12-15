@@ -49,6 +49,11 @@ _COMMAND = re.compile(r"\\[A-Za-z]+")
 _LETTER = re.compile(r"[A-Za-z]")
 _NUMBER = re.compile(r"-?\d+(?:\.(\d+))?")
 _EXACT = 1e-9
+# A function written before a bare number or pi, "\\cos \\pi": its argument in brackets, as
+# the arithmetic reader takes it ("\\cos(\\pi)").
+_BARE_ARGUMENT = re.compile(
+    r"(\\(?:sin|cos|tan|ln|log|exp))\s*(\\pi(?![A-Za-z])|\d+(?:\.\d+)?)(?![\d.^])"
+)
 
 
 @dataclass(frozen=True)
@@ -177,7 +182,7 @@ def _first_side(tex: str) -> str | None:
 def _same_value(right: str, first: str) -> bool:
     """``first`` is the value ``right`` stands for: equal, or ``first`` that value rounded
     to its own places."""
-    worked, plain = _value(right), plain_arithmetic(first)
+    worked, plain = _value(right), plain_arithmetic(_bracketed(first))
     stated = evaluate(plain) if plain is not None else None
     if worked is None or stated is None:
         return False
@@ -189,7 +194,7 @@ def _same_value(right: str, first: str) -> bool:
 
 def _value(tex: str) -> float | None:
     """``tex`` worked out: numbers, or an evaluation bracket F(b) - F(a)."""
-    plain = plain_arithmetic(tex)
+    plain = plain_arithmetic(_bracketed(tex))
     if plain is not None:
         return evaluate(plain)
     bracket = _evaluation_bracket(tex)
@@ -206,8 +211,12 @@ def _value(tex: str) -> float | None:
     return values[0] - values[1]
 
 
+def _bracketed(tex: str) -> str:
+    return _BARE_ARGUMENT.sub(r"\1(\2)", tex)
+
+
 def _number(tex: str) -> float | None:
-    plain = plain_arithmetic(tex)
+    plain = plain_arithmetic(_bracketed(tex))
     return evaluate(plain) if plain is not None else None
 
 
