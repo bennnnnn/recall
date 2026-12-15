@@ -294,9 +294,18 @@ def test_a_finalizer_runs_to_its_end_and_the_step_is_still_stopped(
 def test_a_collection_heavy_step_is_stopped_outside_the_collector(
     unraisable: list[object],
 ) -> None:
-    """Cycles with a ``__del__``, collected again and again, under another ``gc.callbacks``
-    entry that runs after the budget's at "stop": the collector's work is never cut."""
+    """Cycles with a ``__del__``, and generators in a cycle whose ``finally`` does the work
+    (a finalizer no frame names: only the collector's own mark finds it), collected again and
+    again under another ``gc.callbacks`` entry that runs after the budget's at "stop": the
+    collector's work is never cut."""
     tally = _Tally()
+    closed = _Tally()
+
+    def held(box: list[object]) -> Iterator[None]:
+        try:
+            yield
+        finally:
+            closed.run()
 
     class Cycle:
         def __init__(self) -> None:
@@ -310,6 +319,11 @@ def test_a_collection_heavy_step_is_stopped_outside_the_collector(
         while time.thread_time() < end:
             for _ in range(3):
                 Cycle()
+                box: list[object] = []
+                generator = held(box)
+                next(generator)
+                box.append(generator)
+                del generator, box
             gc.collect(0)
 
     gc.callbacks.append(tally.run)
@@ -319,6 +333,7 @@ def test_a_collection_heavy_step_is_stopped_outside_the_collector(
     finally:
         gc.callbacks.remove(tally.run)
     assert tally.started == tally.finished > 0
+    assert closed.started == closed.finished > 0
     assert unraisable == []
 
 
@@ -346,3 +361,21 @@ def test_a_stop_a_finalizer_swallowed_is_kept_from_the_hook_and_retried(
     for _ in range(3):
         _stopped_soon(dropping)
     assert reported == []
+
+
+def test_any_other_unraisable_still_reaches_the_hook(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the budget's own stop is kept from the hook: a ``__del__`` that fails while a step
+    runs is reported as ever (to Sentry, to pytest)."""
+    run_bounded(sum, [1], budget=_budget())
+    reported: list[Any] = []
+    monkeypatch.setattr(loop_budget, "_previous_hook", reported.append)
+
+    class Broken:
+        def __del__(self) -> None:
+            raise ValueError("a finalizer's own error")
+
+    def dropping() -> None:
+        Broken()
+
+    run_bounded(dropping, budget=_budget())
+    assert [type(item.exc_value) for item in reported] == [ValueError]
