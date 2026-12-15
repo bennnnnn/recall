@@ -21,6 +21,7 @@ from app.modules.math.tools.block.derivatives import (
     _derivative_at_point,
     _higher_derivative_at_point,
 )
+from app.modules.math.tools.block.graph_area import with_area_graph
 from app.modules.math.tools.block.integrals import (
     _definite_integral_reply,
     _improper_integral_block,
@@ -183,7 +184,9 @@ def _integrate(
     if intent.integral_lower is None:
         block = replace(block, antiderivative=True)
     if intent.integral_lower is not None and intent.integral_upper is not None:
-        return replace(block, direct_reply=_definite_integral_reply(intent, expr, answer))
+        # The area it measures, shaded under its curve: a definite integral's picture.
+        block = replace(block, direct_reply=_definite_integral_reply(intent, expr, answer))
+        return with_area_graph(block, intent)
     if not trace:
         return block
     # An antiderivative the trace found (checked by differentiating back) may

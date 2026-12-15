@@ -61,11 +61,21 @@ def _depth_zero(text: str, at: int) -> bool:
     return depth == 0
 
 
+# A relation that opens what follows the words: the words were its left side.
+_OPENS_ON_RELATION = re.compile(r"(?:=|\\approx(?![A-Za-z])|\u2248)")
+
+
 def _words_before(tex: str) -> tuple[str, str]:
     for pattern in (_LABEL, _OPENER, _LEAD_WORDS):
         found = pattern.match(tex)
         if found is not None and "\\" not in found["words"] and _WORD.search(found["words"]):
-            return found["words"].strip(" :,"), found["rest"].strip()
+            words, rest = found["words"].strip(" :,"), found["rest"].strip()
+            if pattern is _LEAD_WORDS and _OPENS_ON_RELATION.match(rest):
+                # "Total Dose = 15 \times 19" names its quantity in words: they are its left
+                # side, never a note beside "= 15 \times 19" (a section opened on a bare "=",
+                # 2026-12-06).
+                return "", f"\\text{{{words}}} {rest}"
+            return words, rest
     return "", tex
 
 

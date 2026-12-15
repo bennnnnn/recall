@@ -226,6 +226,10 @@ def test_a_question_asking_one_thing_is_laid_out_whole(block: str) -> None:
         ),
         ("Standard form: x + y - 9 = 0", "$x + y - 9 = 0$ — standard form"),
         ("Tangent slope m_t = -1/m_r = -1", "$m_t = -1/m_r = -1$ — tangent slope"),
+        # Words that name the quantity an "=" sets are its left side, never a note beside a
+        # bare "= 15 \times 19" (2026-12-06).
+        ("Total Dose = 15 \\times 19", "$\\text{Total Dose} = 15 \\times 19$"),
+        ("sum tau = 0", "$\\text{sum tau} = 0$"),
         # Q16, Q22: a clause after it.
         ("s = \\frac{P}{n} where n=6", "$s = \\frac{P}{n}$ — where n=6"),
         ("L = 2h, where $h = \\sqrt{R^2 - x^2}$", "$L = 2h$ — where $h = \\sqrt{R^2 - x^2}$"),

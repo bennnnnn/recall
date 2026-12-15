@@ -285,8 +285,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a self question answered from the saved facts alone, what this chat holds not called saved
 # (BROAD_SELF_ANSWER_HINT; QA chat, 2026-12-13).
 _RULES = 285
-_RULE_GRAMS = 22626
-_RULE_GRAMS_SHA = "bdf1179301f496c5"
+_RULE_GRAMS = 22665
+_RULE_GRAMS_SHA = "fd8584bfda0d52db"
 
 
 def _rules() -> list[str]:
