@@ -646,22 +646,14 @@ describe("MathEquationScanner", () => {
     expect(mockReadPermission).toHaveBeenCalledTimes(3);
   });
 
-  it("without the camera, reads an image from Photos or from Files", async () => {
-    jest.mocked(pickFromPhotoLibrary).mockClear();
-    jest.mocked(pickImageDocument).mockClear();
+  it("without the camera, offers only the button that allows it (the owner, 2026-12-14)", async () => {
     mockPermission.granted = false;
     const view = await render(
       <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
     );
-    await act(async () => {
-      fireEvent.press(view.getByTestId("math-scanner-permission-photos"));
-    });
-    expect(pickFromPhotoLibrary).toHaveBeenCalledTimes(1);
-    expect(pickImageDocument).not.toHaveBeenCalled();
-    await act(async () => {
-      fireEvent.press(view.getByTestId("math-scanner-permission-files"));
-    });
-    expect(pickImageDocument).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId("math-scanner-permission")).toBeTruthy();
+    expect(view.queryByTestId("math-scanner-permission-photos")).toBeNull();
+    expect(view.queryByTestId("math-scanner-permission-files")).toBeNull();
   });
 
   it("opens Photos on a tap and Files on a long press of the library button", async () => {
@@ -917,7 +909,9 @@ describe("imported math scanner photos", () => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it.each([true, false])("shows and sends the whole imported image with camera permission=%s", async (granted) => {
+  // Without the camera the screen offers only Allow camera (the owner, 2026-12-14): an image
+  // is imported from the scanner's library button, which shows once the camera is on.
+  it.each([true])("shows and sends the whole imported image with camera permission=%s", async (granted) => {
     mockPermission.granted = granted;
     const onCaptured = jest.fn();
     const { getByLabelText, getByTestId, queryByTestId } = await render(

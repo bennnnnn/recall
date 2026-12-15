@@ -11,14 +11,12 @@ import { Type, Weight } from "@/lib/theme/type";
 type Props = {
   permission: CameraPermissionSnapshot | null;
   requestPermission: () => void;
-  /** The system Photos picker: it needs no photo-library permission. */
-  onChoosePhoto: () => void;
-  /** The Files picker, for an image saved outside Photos. */
-  onChooseFile: () => void;
 };
 
-/** Without the camera: allow it (or open Settings), or read an image from Photos or Files. */
-export function ScannerPermission({ permission, requestPermission, onChoosePhoto, onChooseFile }: Props) {
+/** Without the camera: one button, allow it (or open Settings). The scanner's own library
+ * button reads an image once the camera is on; this screen offers nothing else (the owner,
+ * 2026-12-14). */
+export function ScannerPermission({ permission, requestPermission }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
@@ -42,24 +40,6 @@ export function ScannerPermission({ permission, requestPermission, onChoosePhoto
         }}
       >
         <Text style={s.primaryText}>{allow}</Text>
-      </Pressable>
-      <Pressable
-        style={s.secondary}
-        onPress={onChoosePhoto}
-        testID="math-scanner-permission-photos"
-        accessibilityRole="button"
-        accessibilityLabel={t("chat.math_scan_photos_a11y")}
-      >
-        <Text style={s.secondaryText}>{t("chat.math_scan_choose_photo")}</Text>
-      </Pressable>
-      <Pressable
-        style={s.secondary}
-        onPress={onChooseFile}
-        testID="math-scanner-permission-files"
-        accessibilityRole="button"
-        accessibilityLabel={t("chat.math_scan_files_a11y")}
-      >
-        <Text style={s.secondaryText}>{t("chat.math_scan_choose_file")}</Text>
       </Pressable>
     </View>
   );
@@ -88,15 +68,6 @@ function makeStyles(theme: Theme) {
     primaryText: {
       ...Type.label,
       color: theme.onPrimary,
-      ...Weight.bold,
-    },
-    secondary: {
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.sm,
-    },
-    secondaryText: {
-      ...Type.label,
-      color: theme.onMedia,
       ...Weight.bold,
     },
   });
