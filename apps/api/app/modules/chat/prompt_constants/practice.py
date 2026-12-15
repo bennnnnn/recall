@@ -104,6 +104,15 @@ KEY_STANDS = (
 )
 
 
+# A verdict's emoji celebrates a right answer only. Shown ("Correct! 🎉", or "Not quite" and
+# the one fix), a reply to a wrong Spanish verb opened "Not quite 🎉 — trabajo means 'I work'"
+# (lesson QA, 2026-12-14): the example's emoji went with the other verdict too.
+MISS_TAKES_NO_EMOJI = (
+    "A verdict that the answer is wrong, or only partly right, takes no emoji: one celebrates "
+    "a right answer only."
+)
+
+
 # Beside KEY_STANDS when the app did work some card out and found its key wrong: its line is
 # the verdict, never the key it names wrong (review of #2877: "A ($7$) is wrong … The card's
 # key, A ($7$), is wrong" beside "the keyed option is right").
@@ -152,15 +161,16 @@ def quiz_verdict_note(
         return (
             "This message answers the practice card in your last reply:\n"
             f"{listed}\n"
-            f"{stands} {THEIR_SLIPS_ONLY} {NAMED_OPTION} {layout} Then go on as the "
-            "conversation does."
+            f"{stands} {MISS_TAKES_NO_EMOJI} {THEIR_SLIPS_ONLY} {NAMED_OPTION} {layout} Then "
+            "go on as the conversation does."
         )
     return (
         "Grade this message's answer to the practice card in your last reply as the app "
         f"checked it:\n{listed}\n"
-        'Open with that verdict in a sentence or two, the way a tutor does ("Correct! 🎉", or '
-        '"Not quite" and the one fix), and give it once. An answer that is none of the options '
-        "is right only when it means the same as the right one, rounded or reworded. "
+        'Open with that verdict in a sentence or two, the way a tutor does: "Correct! 🎉" '
+        'for a right answer, "Not quite" and the one fix for a wrong one; give it once. '
+        f"{MISS_TAKES_NO_EMOJI} An answer that is none of the options is right only when it "
+        "means the same as the right one, rounded or reworded. "
         f"{THEIR_SLIPS_ONLY} {NAMED_OPTION} {RIGHT_ANSWER_WORDS} {layout} Then go on as the "
         "conversation does."
     )

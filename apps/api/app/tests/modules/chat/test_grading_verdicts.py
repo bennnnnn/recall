@@ -11,6 +11,7 @@ after two cards of one question asked "¿ejercicio 1 o 2?" (sofia#53).
 from __future__ import annotations
 
 import json
+import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -29,6 +30,7 @@ from app.modules.chat.prompt_constants.conversation import CHECK_BEFORE_VERDICT,
 from app.modules.chat.prompt_constants.practice import (
     APP_LINES_STAND,
     KEY_STANDS,
+    MISS_TAKES_NO_EMOJI,
     NAMED_OPTION,
     THEIR_SLIPS_ONLY,
     quiz_verdict_note,
@@ -170,6 +172,24 @@ def test_no_slip_the_learner_did_not_make() -> None:
     # out says it (``their_answer``, 2026-12-06).
     assert THEIR_SLIPS_ONLY in THEIR_ANSWER_NOTE
     assert THEIR_SLIPS_ONLY not in CHECKED_ANSWER_RECORDS
+
+
+@pytest.mark.parametrize("checked", [True, False])
+def test_a_wrong_verdict_takes_no_emoji(checked: bool) -> None:
+    """A wrong Spanish verb was opened "Not quite 🎉" (lesson QA, 2026-12-14): the note's
+    example put 🎉 beside both verdicts. Only a right answer's may celebrate, on either note."""
+    note = quiz_verdict_note(
+        ["Exercise 1: the answer given, A (trabajo), is wrong."], checked=checked
+    )
+    assert MISS_TAKES_NO_EMOJI in note
+    # Every emoji in an example is tied to the right answer in words: the old example,
+    # ("Correct! 🎉", or "Not quite" and the one fix), offered it for either verdict.
+    emoji = re.compile("[\U0001f300-\U0001faff\u2600-\u27bf]")
+    for found in emoji.finditer(note):
+        example = note[: found.start()].rsplit('"', 2)[-1] + note[found.start() :]
+        assert example.startswith("Correct! ") and note[found.end() :].startswith(
+            '" for a right answer'
+        ), note[max(0, found.start() - 40) : found.end() + 40]
 
 
 def test_jordan_135_an_explain_follow_up_checks_their_working_first() -> None:

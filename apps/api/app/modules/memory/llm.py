@@ -14,8 +14,10 @@ from app.gateways import litellm_gateway, mock_llm
 from app.models.routing_lanes import ROUTING
 from app.modules.memory.offline import offline_memory_facts, offline_section_merge
 from app.modules.memory.schemas import (
+    ABOUT_APP,
     ABOUT_USER,
     ABOUT_WORLD,
+    APP_BUT_THEIR_LIFE,
     MemoryFactUpdateResult,
     MemorySectionItem,
 )
@@ -83,7 +85,7 @@ _EXTRACT_OP_SHAPE = (
     + _OP_FIELDS
     + '"quote": "the user\'s words that state this one fact and nothing else, copied exactly '
     'from one User line", '
-    '"stated_as": "own_life|story|question|request|someone_else", "about": "user|world", '
+    '"stated_as": "own_life|story|question|request|someone_else", "about": "user|world|app", '
     + _OP_TAIL
     + "}]}"
 )
@@ -142,8 +144,10 @@ STATED_RULES = (
     f"world: {ABOUT_WORLD} ('Lake Tana gets muddy in winter', 'Paris is expensive', 'ox "
     "bone is full of calcium'), even when it bears on a plan of theirs: 'I want a fishing "
     "company on Lake Tana, the lake gets muddy in winter' is the plan (user) and the lake "
-    "(world). Only "
-    "facts about the user are kept.\n"
+    "(world). "
+    f"app: {ABOUT_APP} ('bini is just the account thing', 'my grandson set this app up', "
+    "'you're better than my teacher'); "
+    f"{APP_BUT_THEIR_LIFE} are about the user. Only facts about the user are kept.\n"
     "- The fact says only what the quote says, in the user's own key words where they are "
     "in English ('keep it brief' is 'User wants brief replies', 'I'm vegan' is 'User is "
     "vegan'): the server checks the fact against the quote. Never guess a gender, age, "

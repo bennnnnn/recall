@@ -23,6 +23,7 @@
  * written. The server lays out its own rows this way (`modules/chemistry/tex.py`).
  */
 import { readGroup } from "@/lib/math/latexGroups";
+import { trimTrailing } from "@/lib/textRuns";
 
 const ELEMENTS = new Set(
   (
@@ -188,7 +189,7 @@ export function uprightNotation(source: string): string {
     if (/[A-Za-z(]/.test(char) && !/[A-Za-z\\]/.test(previous)) {
       const word = /^[a-z]+/.exec(source.slice(i))?.[0];
       if (word && WORDS.has(word) && /\s/.test(previous) && /^\s/.test(source.slice(i + word.length))) {
-        out = out.replace(/ +$/, "");
+        out = trimTrailing(out, (ch) => ch === " ");
         out += String.raw`\text{ ${word} }`;
         i += word.length;
         while (source[i] === " ") i += 1;

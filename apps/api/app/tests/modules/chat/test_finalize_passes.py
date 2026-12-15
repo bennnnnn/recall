@@ -132,6 +132,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "lesson_shape",
         "requested_json",
         "recipient_placeholders",
+        "stray_scripts",
         "prose",
         "chart_and_mermaid",
         "quiz_cards",

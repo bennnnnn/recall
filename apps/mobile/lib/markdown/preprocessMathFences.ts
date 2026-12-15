@@ -23,6 +23,7 @@ import {
   type OpenFence,
 } from "@/lib/fence/scan";
 import { isStructuredFenceLang } from "@/lib/richBlocks";
+import { trailingRunStart } from "@/lib/textRuns";
 
 /**
  * The model glues a fence opener to the end of a sentence
@@ -133,18 +134,19 @@ function backtickInnerIsMath(inner: string): boolean {
 /** Drop a backtick run left at the end of a line only when it closes no code
  * span: `**Line 1:** \`total = 0\`` keeps its closer. */
 function stripUnpairedTrailingTicks(line: string): string {
-  const trailing = /`+\s*$/.exec(line);
-  if (!trailing) return line;
-  for (let i = line.indexOf("`"); i >= 0 && i < trailing.index; i = line.indexOf("`", i)) {
+  const body = line.trimEnd().length;
+  const ticks = trailingRunStart(line, (ch) => ch === "`", body);
+  if (ticks === body) return line;
+  for (let i = line.indexOf("`"); i >= 0 && i < ticks; i = line.indexOf("`", i)) {
     const end = readInlineCodeSpan(line, i);
-    if (end != null && end > trailing.index) return line;
+    if (end != null && end > ticks) return line;
     if (end != null) {
       i = end;
       continue;
     }
     while (line[i] === "`") i += 1;
   }
-  return line.slice(0, trailing.index);
+  return line.slice(0, ticks);
 }
 
 /**
@@ -329,7 +331,7 @@ function appendInlineMath(out: string[], latex: string): void {
   const piece = `$${latex}$`;
   while (out.length > 0 && out[out.length - 1]!.trim() === "") out.pop();
   if (out.length > 0 && out[out.length - 1]!.trim() !== "") {
-    const prev = out[out.length - 1]!.replace(/\s+$/, "");
+    const prev = out[out.length - 1]!.trimEnd();
     // Always a space after a list marker (`- $eq$`). Dropping it when the
     // line already ended in whitespace produced `-$eq$`, which CommonMark
     // does not treat as a list item.

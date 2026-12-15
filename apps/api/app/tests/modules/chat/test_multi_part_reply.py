@@ -253,6 +253,35 @@ async def test_a_picture_with_drawing_off_says_the_caps_line_in_the_replys_langu
 
 
 @pytest.mark.parametrize(
+    ("content", "shape"),
+    [
+        ("draw a cat for my lock screen and also explain what a black hole is", "9:16"),
+        ("draw a cat wearing a hat and also explain what a black hole is", None),
+        # Another part's words name no shape for the picture (review of #3045).
+        ("draw a sunset and also explain how to change my lock screen", None),
+        # The statement before the requests names the screen (review 2 of #3045).
+        ("My lock screen is boring. Draw me a cat and also explain black holes.", "9:16"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_picture_beside_an_answer_takes_the_shape_its_line_asks_for(
+    content: str, shape: str | None
+) -> None:
+    """A picture asked for among other requests came back square (review 2 of #3042)."""
+    with patch.object(ReplyPicture, "start", return_value="picture") as start:
+        start_reply_picture(
+            _deps(can_use=True),
+            Settings(image_generation_enabled=True),
+            user=User(id=uuid4(), plan="pro", locale="en"),
+            chat_id=uuid4(),
+            content=content,
+            read=picture_read("image"),
+        )
+    assert start.call_args is not None
+    assert start.call_args.kwargs["aspect_ratio"] == shape
+
+
+@pytest.mark.parametrize(
     ("message", "locale", "language"),
     [
         ("Draw a cat and also explain what a black hole is", "hi", "en"),

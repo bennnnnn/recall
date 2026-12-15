@@ -12,6 +12,7 @@ import Animated, {
 import { Motion, useReduceMotion } from "@/lib/theme/motion";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
+import { trailingRunStart } from "@/lib/textRuns";
 
 /** Private-use mark so the caret can sit inside the last streaming text run. */
 export const STREAM_CARET = "\uE010";
@@ -24,8 +25,7 @@ export function splitStreamCaret(content: string): { text: string; caret: boolea
 /** Append the caret mark to the last prose line, not after a trailing break. */
 export function withStreamCaret(markdown: string): string {
   if (!markdown.trim() || markdown.includes(STREAM_CARET)) return markdown;
-  const trailing = /\n*$/.exec(markdown);
-  const end = trailing?.index ?? markdown.length;
+  const end = trailingRunStart(markdown, (ch) => ch === "\n");
   const body = markdown.slice(0, end);
   if (!body.trim()) return markdown;
   return body + STREAM_CARET + markdown.slice(end);

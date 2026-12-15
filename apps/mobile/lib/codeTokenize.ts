@@ -117,6 +117,9 @@ const PRISM_THEME: Record<string, string> = {
   "storage-modifier": TOKEN_COLORS.keyword,
 };
 
+// A line's indent in these tests is `[^\S\n\r\u2028\u2029]*`, whitespace short of a line break:
+// with `m`, `^\s*` crossed blank lines, so a run of them was scanned again from each line
+// start (quadratic). Whether some line matches is the same.
 export function looksLikeJava(code: string): boolean {
   const sample = code.slice(0, 1500);
   if (/\bSystem\.(out|in|err)\./.test(sample)) return true;
@@ -124,15 +127,15 @@ export function looksLikeJava(code: string): boolean {
     /public\s+static\s+void\s+main\s*\(\s*String\s*(\[\]|\.\.\.)/.test(sample)
   )
     return true;
-  if (/^\s*package\s+[\w.]+\s*;/m.test(sample)) return true;
+  if (/^[^\S\n\r\u2028\u2029]*package\s+[\w.]+\s*;/m.test(sample)) return true;
   if (
-    /^\s*import\s+(?:static\s+)?(?:java|javax|jakarta|org|com|net)\./m.test(
+    /^[^\S\n\r\u2028\u2029]*import\s+(?:static\s+)?(?:java|javax|jakarta|org|com|net)\./m.test(
       sample,
     )
   )
     return true;
   if (
-    /^\s*(?:public|private|protected)\s+(?:static\s+)?(?:final\s+)?(?:class|interface|enum|record)\s+/m.test(
+    /^[^\S\n\r\u2028\u2029]*(?:public|private|protected)\s+(?:static\s+)?(?:final\s+)?(?:class|interface|enum|record)\s+/m.test(
       sample,
     )
   ) {
@@ -165,10 +168,10 @@ function looksLikeJavaScript(code: string): boolean {
   ) {
     return true;
   }
-  if (/^\s*(export|const|let|var|function)\s/m.test(sample)) return true;
+  if (/^[^\S\n\r\u2028\u2029]*(export|const|let|var|function)\s/m.test(sample)) return true;
   if (
     /^\s*import\s+[\w*{'"@/]/.test(sample) &&
-    !/^\s*import\s+(?:static\s+)?[\w.]+\s*;/m.test(sample)
+    !/^[^\S\n\r\u2028\u2029]*import\s+(?:static\s+)?[\w.]+\s*;/m.test(sample)
   ) {
     return true;
   }
@@ -177,7 +180,7 @@ function looksLikeJavaScript(code: string): boolean {
 
 export function looksLikeC(code: string): boolean {
   const sample = code.slice(0, 1500);
-  if (/^\s*#\s*(?:include|define|ifdef|ifndef|endif|pragma)\b/m.test(sample))
+  if (/^[^\S\n\r\u2028\u2029]*#\s*(?:include|define|ifdef|ifndef|endif|pragma)\b/m.test(sample))
     return true;
   if (
     /\b(?:stdio\.h|stdlib\.h|string\.h|stdint\.h|unistd\.h|stddef\.h)\b/.test(
@@ -193,13 +196,13 @@ export function looksLikeC(code: string): boolean {
     return true;
   }
   if (
-    /^\s*(?:int|void|char|long|short|unsigned|signed|float|double|bool|size_t|uint\d_t|int\d_t)\s+\w+/m.test(
+    /^[^\S\n\r\u2028\u2029]*(?:int|void|char|long|short|unsigned|signed|float|double|bool|size_t|uint\d_t|int\d_t)\s+\w+/m.test(
       sample,
     )
   ) {
     return true;
   }
-  if (/^\s*int\s+main\s*\(/m.test(sample)) return true;
+  if (/^[^\S\n\r\u2028\u2029]*int\s+main\s*\(/m.test(sample)) return true;
   return false;
 }
 
@@ -214,7 +217,7 @@ function looksLikeCpp(code: string): boolean {
     return true;
   }
   if (
-    /^\s*#include\s*<(?:iostream|vector|string|memory|algorithm)/m.test(sample)
+    /^[^\S\n\r\u2028\u2029]*#include\s*<(?:iostream|vector|string|memory|algorithm)/m.test(sample)
   )
     return true;
   return false;
@@ -223,9 +226,9 @@ function looksLikeCpp(code: string): boolean {
 function looksLikePython(code: string): boolean {
   if (looksLikeC(code) || looksLikeJava(code)) return false;
   const sample = code.slice(0, 1500);
-  if (/^\s*(?:def|class)\s+\w+/m.test(sample)) return true;
-  if (/^\s*from\s+\w+\s+import\b/m.test(sample)) return true;
-  if (/^\s*import\s+(?!java|javax|jakarta|org\.|com\.|static\s)/m.test(sample))
+  if (/^[^\S\n\r\u2028\u2029]*(?:def|class)\s+\w+/m.test(sample)) return true;
+  if (/^[^\S\n\r\u2028\u2029]*from\s+\w+\s+import\b/m.test(sample)) return true;
+  if (/^[^\S\n\r\u2028\u2029]*import\s+(?!java|javax|jakarta|org\.|com\.|static\s)/m.test(sample))
     return true;
   if (
     /\b(?:self|elif|pass|lambda|None|True|False|async def|await|nonlocal|global)\b/.test(
@@ -243,47 +246,54 @@ export function resolveHighlightLang(fenceLang: string, code: string): string {
   return guessLang(code);
 }
 
+/** A line opening on `{` with a `"key":` after it anywhere: the first such brace is enough, so
+ * the rest is read once (tried from every brace line, a `[\s\S]*` there was quadratic). */
+function opensObjectWithKey(sample: string): boolean {
+  const brace = /^[^\S\n\r\u2028\u2029]*\{/m.exec(sample);
+  return brace !== null && /"[\w-]+"\s*:/.test(sample.slice(brace.index + brace[0].length));
+}
+
 export function guessLang(code: string): string {
   const sample = code.slice(0, 1500);
-  if (/^\s*<\/?[a-z]/im.test(sample)) return "markup";
-  if (/^\s*\{[\s\S]*"[\w-]+"\s*:/m.test(sample)) return "json";
+  if (/^[^\S\n\r\u2028\u2029]*<\/?[a-z]/im.test(sample)) return "markup";
+  if (opensObjectWithKey(sample)) return "json";
   if (/^\s*(\{|\[)/.test(sample) && /"\w+"\s*:/.test(sample)) return "json";
   if (looksLikeCpp(sample)) return "cpp";
   if (looksLikeC(sample)) return "c";
   if (
-    /^\s*package\s+\w+\s*$/m.test(sample) &&
+    /^[^\S\n\r\u2028\u2029]*package\s+\w+\s*$/m.test(sample) &&
     /\b(fun|val|var|println)\b/.test(sample)
   )
     return "kotlin";
-  if (/^\s*package\s+\w+\s*;/m.test(sample) && looksLikeJava(sample))
+  if (/^[^\S\n\r\u2028\u2029]*package\s+\w+\s*;/m.test(sample) && looksLikeJava(sample))
     return "java";
-  if (/^\s*func\s+\w+/m.test(sample)) return "go";
-  if (/^\s*package\s+\w+\s*$/m.test(sample) && !looksLikeJava(sample))
+  if (/^[^\S\n\r\u2028\u2029]*func\s+\w+/m.test(sample)) return "go";
+  if (/^[^\S\n\r\u2028\u2029]*package\s+\w+\s*$/m.test(sample) && !looksLikeJava(sample))
     return "go";
   if (looksLikePython(sample)) return "python";
   if (looksLikeJava(sample)) return "java";
   if (
-    /^\s*@(?:Composable|Preview)/m.test(sample) &&
+    /^[^\S\n\r\u2028\u2029]*@(?:Composable|Preview)/m.test(sample) &&
     /\bfun\b|\bval\b/.test(sample)
   )
     return "kotlin";
-  if (/^\s*using\s+System/m.test(sample)) return "csharp";
-  if (/^\s*(fn|let|mut|impl|pub)\s/m.test(sample)) return "rust";
-  if (/^\s*SELECT\s+/im.test(sample)) return "sql";
+  if (/^[^\S\n\r\u2028\u2029]*using\s+System/m.test(sample)) return "csharp";
+  if (/^[^\S\n\r\u2028\u2029]*(fn|let|mut|impl|pub)\s/m.test(sample)) return "rust";
+  if (/^[^\S\n\r\u2028\u2029]*SELECT\s+/im.test(sample)) return "sql";
   if (looksLikeJavaScript(sample)) return "javascript";
-  if (/^\s*(class|interface)\s/m.test(sample)) {
+  if (/^[^\S\n\r\u2028\u2029]*(class|interface)\s/m.test(sample)) {
     return /\b(public|private|protected|extends|implements)\b/.test(sample)
       ? "java"
       : "javascript";
   }
-  if (/^\s*---\s*$/m.test(sample) && /^\s*\w+\s*:/m.test(sample)) return "yaml";
-  if (/^\s*\[\w+\]/m.test(sample) && /^\s*\w+\s*=/m.test(sample)) return "ini";
-  if (/^\s*diff --git/m.test(sample)) return "diff";
-  if (/^\s*#!\/.*\b(bash|sh|zsh)\b/m.test(sample)) return "bash";
-  if (/^\s*<\?php/m.test(sample)) return "php";
-  if (/^\s*<\?xml/m.test(sample)) return "markup";
-  if (/^\s*resource\s+"/m.test(sample)) return "hcl";
-  if (/^\s*syntax\s*=\s*"/m.test(sample)) return "protobuf";
+  if (/^[^\S\n\r\u2028\u2029]*---\s*$/m.test(sample) && /^[^\S\n\r\u2028\u2029]*\w+\s*:/m.test(sample)) return "yaml";
+  if (/^[^\S\n\r\u2028\u2029]*\[\w+\]/m.test(sample) && /^[^\S\n\r\u2028\u2029]*\w+\s*=/m.test(sample)) return "ini";
+  if (/^[^\S\n\r\u2028\u2029]*diff --git/m.test(sample)) return "diff";
+  if (/^[^\S\n\r\u2028\u2029]*#!\/.*\b(bash|sh|zsh)\b/m.test(sample)) return "bash";
+  if (/^[^\S\n\r\u2028\u2029]*<\?php/m.test(sample)) return "php";
+  if (/^[^\S\n\r\u2028\u2029]*<\?xml/m.test(sample)) return "markup";
+  if (/^[^\S\n\r\u2028\u2029]*resource\s+"/m.test(sample)) return "hcl";
+  if (/^[^\S\n\r\u2028\u2029]*syntax\s*=\s*"/m.test(sample)) return "protobuf";
   return "clike";
 }
 
@@ -362,10 +372,26 @@ const LANGUAGE_KEYWORDS: Record<string, RegExp> = {
   bash: /\b(?:if|then|else|elif|fi|for|while|do|done|case|esac|function|return|in|export|local|readonly|declare|unset|exit|echo|cd|pwd|source|true|false)\b/g,
 };
 
-function commentRulesFor(
-  grammarKey: string,
-): Array<{ re: RegExp; color: string }> {
-  const rules: Array<{ re: RegExp; color: string }> = [];
+/**
+ * A highlight rule. `indented`: the match opens a line after its indent (`^[^\S\n…]*`), and its
+ * token starts where `^\s*` would have started it, at the first line start in the blank run
+ * before it: `^\s*` crossed lines, so a run of blank lines was scanned again from each.
+ */
+type HighlightRule = { re: RegExp; color: string; indented?: boolean };
+
+const LINE_BREAKS = "\n\r\u2028\u2029";
+
+/** Where `^\s*` starts the match whose line opens at `lineStart`: the first line start, no
+ * earlier than `floor`, of the whitespace run before it. */
+function blankRunLineStart(text: string, lineStart: number, floor: number): number {
+  let k = lineStart;
+  while (k > floor && /\s/.test(text[k - 1]!)) k -= 1;
+  for (; k < lineStart; k += 1) if (k === 0 || LINE_BREAKS.includes(text[k - 1]!)) return k;
+  return lineStart;
+}
+
+function commentRulesFor(grammarKey: string): HighlightRule[] {
+  const rules: HighlightRule[] = [];
   const hashCommentLangs = new Set([
     "python",
     "bash",
@@ -396,8 +422,9 @@ function commentRulesFor(
   }
   if (grammarKey === "c" || grammarKey === "cpp") {
     rules.push({
-      re: /^\s*#\s*(?:include|define|ifdef|ifndef|endif|elif|else|undef|pragma|error|warning)\b[^\n]*/gm,
+      re: /^[^\S\n\r\u2028\u2029]*#\s*(?:include|define|ifdef|ifndef|endif|elif|else|undef|pragma|error|warning)\b[^\n]*/gm,
       color: TOKEN_COLORS.keyword,
+      indented: true,
     });
   }
   return rules;
@@ -419,10 +446,9 @@ export function highlightPlainChunk(
   const kwKey = grammarKeyForEnrich(grammarKey);
   const keywordRe = LANGUAGE_KEYWORDS[kwKey];
 
-  type Rule = { re: RegExp; color: string };
   // Keywords before the call heuristic, so `True` / `return` stay keywords
   // and a capitalized word is not painted as a class by accident.
-  const rules: Rule[] = [
+  const rules: HighlightRule[] = [
     ...commentRulesFor(kwKey),
     {
       re: /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g,
@@ -431,33 +457,43 @@ export function highlightPlainChunk(
   ];
   if (keywordRe) rules.push({ re: keywordRe, color: TOKEN_COLORS.keyword });
   rules.push(
-    { re: /\b0x[\da-fA-F]+\b|\b\d+\.?\d*\b/g, color: TOKEN_COLORS.number },
+    // `\d+(?:\.\d*)?`: one way to split a number's digits (`\d+\.?\d*` tried every split).
+    { re: /\b0x[\da-fA-F]+\b|\b\d+(?:\.\d*)?\b/g, color: TOKEN_COLORS.number },
     { re: /\b[a-zA-Z_]\w*(?=\s*\()/g, color: TOKEN_COLORS.function },
   );
+
+  // Each rule's next match, kept while it lies ahead: searched again from every token, a rule
+  // with no match left rescanned the rest of the text each time (quadratic in its length).
+  type Found = { start: number; end: number } | null;
+  const ahead: (Found | undefined)[] = rules.map(() => undefined);
+  const nextMatch = (r: number, from: number): Found => {
+    const kept = ahead[r];
+    if (kept === null || (kept !== undefined && kept.start >= from)) return kept;
+    const rule = rules[r]!;
+    rule.re.lastIndex = from;
+    const match = rule.re.exec(text);
+    const found = match
+      ? {
+          start: rule.indented ? blankRunLineStart(text, match.index, from) : match.index,
+          end: match.index + match[0].length,
+        }
+      : null;
+    ahead[r] = found;
+    return found;
+  };
 
   const out: HighlightToken[] = [];
   let i = 0;
   while (i < text.length) {
     let best: { start: number; end: number; color: string } | null = null;
-    for (const rule of rules) {
-      rule.re.lastIndex = i;
-      const match = rule.re.exec(text);
-      if (!match || match.index < i) continue;
-      if (match.index === i) {
-        best = {
-          start: match.index,
-          end: match.index + match[0].length,
-          color: rule.color,
-        };
+    for (let r = 0; r < rules.length; r += 1) {
+      const match = nextMatch(r, i);
+      if (!match) continue;
+      if (match.start === i) {
+        best = { ...match, color: rules[r]!.color };
         break;
       }
-      if (!best || match.index < best.start) {
-        best = {
-          start: match.index,
-          end: match.index + match[0].length,
-          color: rule.color,
-        };
-      }
+      if (!best || match.start < best.start) best = { ...match, color: rules[r]!.color };
     }
 
     if (!best || best.start > i) {

@@ -116,7 +116,8 @@ export function normalizeMoleculeFormulaToSmiles(raw: string): string | null {
   s = s
     .replace(/\\equiv/gi, "#")
     .replace(/≡/g, "#")
-    .replace(/\s*([=#\-])\s*/g, "$1")
+    // Spaces before a bond are read from the first of their run: tried from each, quadratic.
+    .replace(/(?:(?<!\s)\s+)?([=#\-])\s*/g, "$1")
     .replace(/\s+/g, "");
 
   if (!STRUCTURE_FORMULA_RE.test(s)) return null;

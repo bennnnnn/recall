@@ -1,4 +1,5 @@
 import { joinsCommandName } from "@/lib/math/commandName";
+import { trailingNumberStart } from "@/lib/textRuns";
 
 export const MATH_KEYBOARD_GROUPS = [
   "basics",
@@ -498,9 +499,12 @@ function numberRangeForUnit(
       }
     }
   }
-  const match = /(\d+(?:\.\d+)?)\s*$/.exec(text.slice(0, start));
-  if (!match || match.index == null) return null;
-  return { from: match.index, to: start, value: match[1]! };
+  // The number the caret follows, spaces between: read back from the caret, once.
+  const before = text.slice(0, start);
+  const end = before.trimEnd().length;
+  const from = trailingNumberStart(before, end);
+  if (from === null) return null;
+  return { from, to: start, value: before.slice(from, end) };
 }
 
 export function spliceMathInsert(

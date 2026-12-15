@@ -42,6 +42,7 @@ import { isNameLine } from "@/lib/markdown/nameLines";
 import { ANSWER_WORDS_SOURCE } from "@/lib/markdown/workedWords";
 import { ENGLISH_OPENING_HEADINGS, isWorkedReply } from "@/lib/markdown/workoutSection";
 import { isMathFenceInterruptLine } from "@/lib/math/fenceRetag";
+import { isSpaceChar, trimTrailing } from "@/lib/textRuns";
 
 type OpenFence = { char: "`" | "~"; len: number; durable: boolean; mathLike: boolean };
 
@@ -192,7 +193,7 @@ export function pairLazily(line: string, open: boolean, opener: string, closer: 
 
 /** A check section's label ("For x = 3:") holds its state over the blank lines after it. */
 function endsWithCheckLabel(line: string): boolean {
-  return /:\s*$/.test(line.replace(/[*$\s]+$/, ""));
+  return trimTrailing(line, (ch) => ch === "*" || ch === "$" || isSpaceChar(ch)).endsWith(":");
 }
 
 /** Whether the guards allow a cut before `line`, given the state of the text above it. */

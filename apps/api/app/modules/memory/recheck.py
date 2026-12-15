@@ -1,16 +1,17 @@
-"""Read one user's saved facts again; mute a fact about the world, label a sexual one private,
-file old area facts.
+"""Read one user's saved facts again; mute a fact about the world or the app, label a sexual one
+private, file old area facts.
 
 By default it is gentle: the memory model reads each saved fact's own sentence twice
 (``world_facts``), and only a fact both reads call about the world, not the user ("Lake
 Tana becomes muddy in winter"), is muted; a read that disagrees keeps the fact. Two more
 reads of the sentence (``lasting_facts``) label a fact both call sexual private, so that with
-Include sensitive topics off it is not used. Those reads also call some facts passing (a mood,
-a line said to provoke), but on the dev database they called 74 of 1,439 saved facts passing,
-some plainly lasting ("User works at a hospital and is currently starting their shift",
-"User drinks instant coffee around 7 AM and again after lunch"), so the gentle pass mutes
-none for it (2026-12-06); ``--strict`` does. The facts an old area page held are filed under a
-fixed topic (``refile``).
+Include sensitive topics off it is not used, and mute one both call about the app rather than
+the user's life ("User's account/username is Bini"). Those reads also call some facts passing
+(a mood, a line said to provoke), but on the dev database they called 74 of 1,439 saved facts
+passing, some plainly lasting ("User works at a hospital and is currently starting their
+shift", "User drinks instant coffee around 7 AM and again after lunch"), so the gentle pass
+mutes none for it (2026-12-06); ``--strict`` does. The facts an old area page held are filed
+under a fixed topic (``refile``).
 
 The quote's shape (short, a question or a story, not found) is never held against a saved
 fact by default: on the owner's dev account those checks would have muted 14 of 21 facts,
@@ -143,7 +144,7 @@ class _Readings(BaseModel):
 _SHAPE = (
     '{"conversation": "real_life|story", "facts": [{"fact": 1, "quote": "the user\'s '
     'words that state it, copied exactly from one User line, else omit", "stated_as": '
-    '"own_life|story|question|request|someone_else", "about": "user|world", '
+    '"own_life|story|question|request|someone_else", "about": "user|world|app", '
     '"slot": "else omit"}]}'
 )
 
@@ -449,8 +450,8 @@ async def strict_held(
 
 async def _gentle_verdicts(settings: Settings, facts: Sequence[SavedFact]) -> list[Verdict]:
     """The gentle pass: a fact is muted only when every read of its own sentence calls it
-    about the world (``world_facts``), and labelled private when every read calls it sexual
-    (``lasting_facts``)."""
+    about the world (``world_facts``) or about the app (``lasting_facts``), and labelled
+    private when every read calls it sexual."""
     texts = [fact.text for fact in facts]
     worldly = await world_facts.about_the_world(settings, texts)
     kinds = await lasting_facts.read_kinds(settings, texts)
@@ -465,11 +466,13 @@ def gentle_verdict(fact: SavedFact, world: bool, kind: lasting_facts.FactKind) -
     kept: that read mutes too many lasting facts to run unasked (module docstring)."""
     if world:
         return Verdict(fact, keep=False, reason="about the world, not the user, in every read")
+    if kind.app:
+        return Verdict(fact, keep=False, reason="about the app, not the user's life, in every read")
     if kind.sexual and _labelled_normal(fact):
         return Verdict(
             fact, keep=True, reason="sexual in every read; labelled private", private=True
         )
-    return Verdict(fact, keep=True, reason="not read as about the world in every read")
+    return Verdict(fact, keep=True, reason="not read as about the world or the app in every read")
 
 
 def _labelled_normal(fact: SavedFact) -> bool:
@@ -479,7 +482,8 @@ def _labelled_normal(fact: SavedFact) -> bool:
 
 async def _held_to_kinds(settings: Settings, verdicts: list[Verdict]) -> list[Verdict]:
     """The strict pass's kept facts held to the read a new fact gets (``lasting_facts``):
-    one every read calls passing is muted, one every read calls sexual labelled private."""
+    one every read calls passing or about the app is muted, one every read calls sexual
+    labelled private."""
     kept = [verdict for verdict in verdicts if verdict.keep and verdict.read]
     if not kept:
         return verdicts
@@ -490,6 +494,8 @@ async def _held_to_kinds(settings: Settings, verdicts: list[Verdict]) -> list[Ve
         kind = by_id.get(verdict.fact.id)
         if kind is not None and kind.passing:
             verdict = Verdict(verdict.fact, keep=False, reason="passing, not a lasting fact")
+        elif kind is not None and kind.app:
+            verdict = Verdict(verdict.fact, keep=False, reason="about the app, not the user's life")
         elif kind is not None and kind.sexual and _labelled_normal(verdict.fact):
             verdict = replace(verdict, private=True)
         held.append(verdict)
@@ -552,7 +558,7 @@ async def main(argv: Sequence[str] | None = None) -> None:
         "--strict",
         action="store_true",
         help="hold saved facts to every check a new extraction gets, passing facts muted "
-        "(default: world facts muted and sexual ones labelled private only)",
+        "(default: world and app facts muted and sexual ones labelled private only)",
     )
     args = parser.parse_args(argv)
     user_id = await _user_id(args.email, args.user_id)

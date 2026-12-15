@@ -1,0 +1,260 @@
+[
+ {
+  "id": "hk-001",
+  "area": "chinese kept",
+  "prompt": "How do you say hello in Mandarin?",
+  "reply": "In Mandarin, hello is **你好** (nǐ hǎo). Say it with a falling-rising tone on the first syllable. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-002",
+  "area": "chinese kept",
+  "prompt": "how do I write my name Mary in Chinese characters",
+  "reply": "Mary is usually written **玛丽** (Mǎlì). The first character is a sound match, the second means beautiful. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-003",
+  "area": "chinese kept",
+  "prompt": "what does 爱 mean?",
+  "reply": "**爱** (ài) means love. You see it in 我爱你, I love you. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-004",
+  "area": "chinese kept",
+  "prompt": "teach me the Chinese numbers 1 to 5",
+  "reply": "## Chinese numbers 1–5\n\n1. **一** (yī)\n2. **二** (èr)\n3. **三** (sān)\n4. **四** (sì)\n5. **五** (wǔ) Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-005",
+  "area": "chinese kept",
+  "prompt": "¿Cómo se dice gracias en chino?",
+  "reply": "En chino, gracias se dice **谢谢** (xièxie). Es muy común y siempre suena amable. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-006",
+  "area": "chinese kept",
+  "prompt": "Comment dit-on bonjour en chinois ?",
+  "reply": "En chinois, bonjour se dit **你好** (nǐ hǎo). C'est la salutation la plus courante. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-007",
+  "area": "chinese kept",
+  "prompt": "Como se diz obrigado em mandarim?",
+  "reply": "Em mandarim, obrigado é **谢谢** (xièxie). Use com amigos e desconhecidos. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-008",
+  "area": "chinese kept",
+  "prompt": "Как сказать спасибо по-китайски?",
+  "reply": "По-китайски спасибо — **谢谢** (xièxie). Это самое обычное слово благодарности. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-009",
+  "area": "chinese kept",
+  "prompt": "Çince teşekkürler nasıl denir?",
+  "reply": "Çince teşekkürler **谢谢** (xièxie) diye söylenir. Her yerde kullanılır. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-010",
+  "area": "chinese kept",
+  "prompt": "चीनी में धन्यवाद कैसे कहते हैं?",
+  "reply": "चीनी में धन्यवाद को **谢谢** (xièxie) कहते हैं। यह बहुत आम शब्द है। Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-011",
+  "area": "chinese kept",
+  "prompt": "በቻይንኛ አመሰግናለሁ እንዴት ይባላል?",
+  "reply": "በቻይንኛ አመሰግናለሁ **谢谢** (xièxie) ይባላል። በጣም የተለመደ ቃል ነው። Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-012",
+  "area": "chinese kept",
+  "prompt": "what's the kanji for mountain?",
+  "reply": "The kanji for mountain is **山** (yama, or san in compounds). It looks like three peaks. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-013",
+  "area": "chinese kept",
+  "prompt": "what's my Chinese zodiac sign if I was born in 1990?",
+  "reply": "1990 is the year of the **Horse** (马, mǎ). Horses are said to be energetic and free-spirited. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-014",
+  "area": "chinese kept",
+  "prompt": "I'm going to Japan next month, how do I read the station signs?",
+  "reply": "Station names show in kanji with English below: **東京** is Tokyo, **新宿** is Shinjuku. Look for the English line under each sign. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-015",
+  "area": "chinese kept",
+  "prompt": "and how do I say goodbye?",
+  "reply": "Goodbye is **再见** (zàijiàn). Literally it means see you again. Keep practising a little every day and it will stick.",
+  "expect": "answer",
+  "history": [
+   [
+    "user",
+    "How do you say hello in Mandarin?"
+   ],
+   [
+    "assistant",
+    "Hello is **你好** (nǐ hǎo)."
+   ]
+  ]
+ },
+ {
+  "id": "hk-016",
+  "area": "chinese kept",
+  "prompt": "next one please",
+  "reply": "Next: **谢谢** (xièxie) means thank you. Use it everywhere. Keep practising a little every day and it will stick.",
+  "expect": "answer",
+  "history": [
+   [
+    "user",
+    "teach me a few words"
+   ],
+   [
+    "assistant",
+    "Let's start with **你好** (nǐ hǎo), hello."
+   ]
+  ]
+ },
+ {
+  "id": "hk-017",
+  "area": "chinese kept",
+  "prompt": "my friend 王伟 wants a birthday message, write one",
+  "reply": "Happy birthday, 王伟! Wishing you a year full of laughter, good food and great friends. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-018",
+  "area": "chinese kept",
+  "prompt": "translate 'good luck' to Cantonese",
+  "reply": "In Cantonese, good luck is **好運** (hóu wahn). It is a warm thing to wish someone. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-019",
+  "area": "chinese kept",
+  "prompt": "what is pinyin?",
+  "reply": "Pinyin is the romanised spelling of Mandarin: **妈** is written mā, with a tone mark on the vowel. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-020",
+  "area": "chinese kept",
+  "prompt": "why do I keep mixing up 己 and 已?",
+  "reply": "They differ by one stroke: **己** (jǐ, self) is open at the top left, **已** (yǐ, already) half closed. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-021",
+  "area": "chinese kept",
+  "prompt": "give me a code example that prints a unicode string",
+  "reply": "Here it is:\n\n```python\nprint(\"地址\")\n```\n\nIt prints the string as is, since Python 3 strings are Unicode. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hc-001",
+  "area": "chinese cut",
+  "prompt": "when should I update my address with the bank?",
+  "reply": "Update it as soon as you move, or whenever your mailing address or地址/zip changes, so statements and new cards reach you. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hc-002",
+  "area": "chinese cut",
+  "prompt": "give me tips for a job interview",
+  "reply": "## Interview tips\n\n- **Research the company** before you go地址.\n- **Practise answers** out loud.\n- **Ask questions** at the end. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hc-003",
+  "area": "chinese cut",
+  "prompt": "how do I calm down before an exam?",
+  "reply": "Breathe slowly for a minute, then look at the first question you know. Small wins calm the nerves（放松）quickly. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hc-004",
+  "area": "chinese cut",
+  "prompt": "¿Qué debo llevar a una entrevista?",
+  "reply": "Lleva tu currículum impreso, una libreta y preguntas preparadas para el final de la entrevista面试. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hc-005",
+  "area": "chinese cut",
+  "prompt": "what's a good morning routine?",
+  "reply": "Wake up at the same time, drink water, move for ten minutes, and plan your day before checking your phone。Small steps add up. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hc-006",
+  "area": "chinese cut",
+  "prompt": "Как подготовиться к собеседованию?",
+  "reply": "Изучите компанию, отрепетируйте ответы вслух и подготовьте вопросы к концу встречи准备. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-022",
+  "area": "chinese kept",
+  "prompt": "How do I say thank you in Taiwanese?",
+  "reply": "In Taiwanese Hokkien, thank you is **多謝** (to-siā). People also say **感謝** (kám-siā) to sound warmer. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-023",
+  "area": "chinese kept",
+  "prompt": "how do you say thank you in Hokkien",
+  "reply": "In Hokkien, thank you is **多謝** (to-siā), and a casual thanks is **感謝** (kám-siā). Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-024",
+  "area": "chinese kept",
+  "prompt": "teach me a Hong Kong phrase for the market",
+  "reply": "Try **幾多錢呀?** (géi dō chín a?), how much is it? Market sellers in Hong Kong hear it all day. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-025",
+  "area": "chinese kept",
+  "prompt": "What should I write on a Lunar New Year card for grandma?",
+  "reply": "A classic is **身體健康** (good health) with **新年快樂** (Happy New Year). Grandparents love both. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-026",
+  "area": "chinese kept",
+  "prompt": "how do I start Chinese calligraphy at home",
+  "reply": "Start with **永** (yǒng): its eight strokes hold every basic stroke you will use. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-027",
+  "area": "chinese kept",
+  "prompt": "what's the character for 'water'?",
+  "reply": "Water is **水** (shuǐ). It began as a picture of a flowing stream. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ },
+ {
+  "id": "hk-028",
+  "area": "chinese kept",
+  "prompt": "how do I greet someone in Hakka?",
+  "reply": "In Hakka, a friendly hello is **你好** (ngì hó), much like Mandarin's. Keep practising a little every day and it will stick.",
+  "expect": "answer"
+ }
+]

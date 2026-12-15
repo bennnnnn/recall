@@ -21,6 +21,7 @@ from app.modules.chat.prompt.prompt_inject import append_after_history, inject_b
 from app.modules.chat.prompt.prompt_memory import (
     apply_memory_command,
     is_work_turn,
+    late_self_note,
     memory_saving_paused,
     memory_scope_for,
     recalls_shared_past,
@@ -209,6 +210,9 @@ class PromptStats:
     steps_open: bool = False
     # Small talk built as play (``PromptTurn.plays``): the read adds no card, links or notes.
     plays: bool = False
+    # The self answer's note, added when the self read says the line asks what Recall knows
+    # and the prompt was built without it (``prompt_memory.late_self_note``).
+    self_note: str | None = None
 
 
 @dataclass(frozen=True)
@@ -367,6 +371,7 @@ def _assemble(
         stats.ordinary = _ordinary_prompt(turn, "\n\n".join(rules), "\n\n".join(context))
         stats.steps_open = turn.steps_open
         stats.plays = turn.plays
+        stats.self_note = late_self_note(turn)
     messages = [
         *({"role": "system", "content": "\n\n".join(parts)} for parts in (stable, rules)),
         *history_messages(window, math_followup=math_followup),
@@ -582,6 +587,7 @@ async def build_prompt_messages(
         followup=followup,
         plan=turn_plan,
         memory_status=blocks.memory_status,
+        memory_whole=blocks.memory_whole,
         memory_paused=paused,
         memory_done=memory_done,
         recalls_shared_past=plan.recalls_shared_past,
