@@ -19,6 +19,7 @@ import {
 import { canSend } from "@/features/chat/model/sendGuards";
 import { useComposerAttachmentSheet } from "@/features/chat/hooks/useComposerAttachmentSheet";
 import { useChatSendRoute, type PaintedSend } from "@/features/chat/hooks/useChatSendRoute";
+import { usePendingChatSend } from "@/features/chat/hooks/usePendingChatSend";
 import { usePaintUserTurn } from "@/features/chat/hooks/usePaintUserTurn";
 import { useEnsureChatId } from "@/features/chat/hooks/useEnsureChatId";
 import { useMathScanSend } from "@/features/chat/hooks/useMathScanSend";
@@ -32,7 +33,6 @@ import { type LocationSwitch, queryNeedsClientGeo } from "@/features/chat/model/
 import { useViewOwner } from "@/features/chat/hooks/useViewOwner";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { hideSendUpload } from "@/features/chat/model/sendUpload";
-import { discardDraftAttachment } from "@/features/attachments/model/attachments";
 import type { Translate } from "@/lib/i18n/translate";
 
 type Router = ReturnType<typeof useRouter>;
@@ -51,13 +51,6 @@ type SendLineOptions = {
    * takes its file (a math scan's photo goes with its reading).
    */
   leaveComposer?: boolean;
-};
-
-/** A send waiting for its new chat's id; dropped if the view moves on first. */
-type PendingChatSend = ReturnType<typeof buildPendingSendAfterCreate> & {
-  chatId: string;
-  session: number;
-  originViewVersion: number;
 };
 
 type Options = {
@@ -156,7 +149,6 @@ export function useChatSend({
   const ensureChatId = useEnsureChatId({ chatId, selectedModel, draft, setChatId, setChatTitle, router });
   const [sendPhase, setSendPhase] = useState<ChatSendPhase>("idle");
   const [pendingOutboundId, setPendingOutboundId] = useState<string | null>(null);
-  const [pendingSend, setPendingSend] = useState<PendingChatSend | null>(null);
 
   const sendInFlightRef = useRef(false);
   const composerThread = composerThreadKey(routeChatId);
@@ -221,72 +213,10 @@ export function useChatSend({
     token, editThread, newMessageCountRef, pendingAttachmentRef, setPendingAttachment,
     stashAttachmentForThread, setPendingOutboundId, sendInFlightRef, setSendPhase, t,
   });
-  useEffect(() => {
-    if (
-      pendingSend &&
-      (session !== pendingSend.session ||
-        (routeChatId != null
-          ? routeChatId !== pendingSend.chatId
-          : viewRef.current.version !== pendingSend.originViewVersion))
-    ) {
-      if (session === pendingSend.session) {
-        stashFailedDraftForThread(pendingSend.chatId, pendingSend.text);
-        stashAttachmentForThread(pendingSend.chatId, getThreadKey(), pendingSend.composerDraft.attachment);
-      } else discardDraftAttachment(null, pendingSend.composerDraft.attachment);
-      setPendingSend(null);
-      setPendingOutboundId(null);
-      sendInFlightRef.current = false;
-      setSendPhase("idle");
-      return;
-    }
-    if (chatId && pendingSend && chatId === pendingSend.chatId) {
-      const {
-        text,
-        skipUserBubble,
-        trackSendingMessageId,
-        attachmentIds,
-        localImageUri,
-        localFileUri,
-        localFileName,
-        localFileContentType,
-        clientGeo,
-        composerDraft,
-        model,
-      } = pendingSend;
-      setPendingSend(null);
-      const sending = sendMessage(text, {
-        skipUserBubble,
-        trackSendingMessageId,
-        attachmentIds,
-        localImageUri,
-        localFileUri,
-        localFileName,
-        localFileContentType,
-        model,
-        clientGeo,
-        composerDraft,
-      });
-      setPendingOutboundId(null);
-      sendInFlightRef.current = false;
-      setSendPhase("idle");
-      // Refused before it showed: the draft comes back to the new chat's composer.
-      const isCurrentSession = () => session === getSessionGeneration();
-      const turn: SendTurn = {
-        text: composerDraft.text.trim(),
-        composerText: composerDraft.text,
-        attachment: composerDraft.attachment,
-        threadKey: chatId,
-        isCurrentSession,
-        isCurrentView: () => isCurrentSession() && getThreadKey() === chatId,
-      };
-      void sending.then((sent) => {
-        if (!sent) restoreFailedSend(turn, trackSendingMessageId, composerDraft.attachment);
-      });
-    }
-  }, [
-    chatId, routeChatId, session, pendingSend, sendMessage, stashFailedDraftForThread, stashAttachmentForThread,
-    getThreadKey, restoreFailedSend,
-  ]);
+  const queueNewChatSend = usePendingChatSend({
+    chatId, routeChatId, session, viewRef, sendMessage, setPendingOutboundId,
+    sendInFlightRef, setSendPhase, stashAttachmentForThread, restoreFailedSend,
+  });
 
   const { clearComposer, paintUserTurn } = usePaintUserTurn({
     setInput, setPendingAttachment, setPendingOutboundId, editThread, newMessageCountRef, sendStart,
@@ -303,13 +233,13 @@ export function useChatSend({
           adopt: adoptComposerThread,
         });
         if (!id) giveBack();
-        else setPendingSend({ chatId: id, session, originViewVersion: send.version, ...pending });
+        else queueNewChatSend({ chatId: id, session, originViewVersion: send.version, ...pending });
       } catch {
         giveBack();
         if (send.isCurrentView()) feedback?.error(t("chat.not_sent"));
       }
     },
-    [ensureChatId, discardEmptyChat, adoptComposerThread, session, feedback, t],
+    [ensureChatId, discardEmptyChat, adoptComposerThread, session, queueNewChatSend, feedback, t],
   );
 
   const routeSend = useChatSendRoute({
