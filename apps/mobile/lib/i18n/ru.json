@@ -229,7 +229,7 @@
   "chat.pinned_toast": "Чат закреплён",
   "chat.placeholder": "Ответить Raylem",
   "chat.placeholder_home": "Спросите Raylem",
-  "chat.quota_exceeded_free": "Вы исчерпали бесплатный лимит на сегодня. Перейдите на платный тариф или попробуйте после {{reset_time}}.",
+  "chat.quota_exceeded_free": "Вы использовали все бесплатные сообщения на сегодня. Перейдите на платный тариф, чтобы получить больше, или возвращайтесь после {{reset_time}}.",
   "chat.quota_exceeded_pro": "Вы достигли дневного лимита использования. Он обновится в {{reset_time}}.",
   "chat.quota_nudge_body": "Использовано {{pct}}% бесплатного лимита на сегодня",
   "chat.quota_nudge_cta": "Сменить тариф",

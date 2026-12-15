@@ -1,7 +1,7 @@
 import type { SharedValue } from "react-native-reanimated";
 import React, { useMemo } from "react";
 import { Text } from "react-native";
-import { act, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { DrawerProvider } from "@/contexts/DrawerContext";
 
@@ -179,6 +179,7 @@ const baseProps: ChatScreenBodyProps = {
     scrollAwayCount: 0,
     onScrollToLatest: noop,
     quotaNudgeVisible: false,
+    quotaOut: false,
     quotaLabel: "",
     onQuotaUpgrade: noop,
     onQuotaDismiss: noop,
@@ -249,6 +250,24 @@ describe("ChatScreenBody", () => {
 
   // The bar while dictating: its Send and Cancel reach the composer (a dropped prop left a
   // Send that looked live and did nothing).
+  // The owner, 2026-12-14: the day's messages used up are said in the chat, where the next
+  // reply would appear, with Upgrade on Free; never a banner over the chat.
+  it("says the day's messages are used up in the chat, with Upgrade", async () => {
+    const onQuotaUpgrade = jest.fn();
+    await render(
+      <ChatScreenBody
+        {...baseProps}
+        chrome={{ ...baseProps.chrome, quotaOut: true, quotaLabel: "chat.quota_exceeded_free", onQuotaUpgrade }}
+      />,
+    );
+    const footer = mockChatMessageList.mock.lastCall?.[0].footer;
+    const view = await render(<>{footer}</>);
+    expect(view.getByTestId("chat-quota-reply")).toBeTruthy();
+    expect(view.getByText("chat.quota_exceeded_free")).toBeTruthy();
+    fireEvent.press(view.getByTestId("chat-quota-reply-upgrade"));
+    expect(onQuotaUpgrade).toHaveBeenCalledTimes(1);
+  });
+
   it("hands the composer the take's Send and Cancel", async () => {
     await render(<ChatScreenBody {...baseProps} />);
     expect(mockChatComposer).toHaveBeenLastCalledWith(

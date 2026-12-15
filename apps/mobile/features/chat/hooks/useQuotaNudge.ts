@@ -125,8 +125,8 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
     setShow(false);
   }, []);
 
-  // Out for today: Send is off, and the banner stays to say why (and, on Free, offer the
-  // plans), closed or not. Free runs out by its count or a refusal, any plan by a refusal. The
+  // Out for today: Send is off, and the chat says why in the thread (`ChatQuotaReply`; on Free
+  // with the plans), closed or not. Free runs out by its count or a refusal, any plan by a refusal. The
   // next UTC day turns it back on.
   const today = utcDayKey(new Date());
   const refused = refusedDay === today;

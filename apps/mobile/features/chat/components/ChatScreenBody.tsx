@@ -32,7 +32,7 @@ import type { IconName } from "@/ui/icons/names";
 import type { Theme } from "@/lib/theme/colors";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { SheetCover } from "@/ui/overlay/Sheet";
-import { ChatKeyboardSpacer } from "@/features/chat/components/ChatKeyboardSpacer";
+import { useChatListFooter } from "@/features/chat/components/ChatQuotaReply";
 import type { ComposerKeyboard } from "@/features/chat/hooks/useKeyboardInset";
 
 export interface ChatScreenLayoutProps {
@@ -121,6 +121,9 @@ export interface ChatScreenChromeProps {
   onScrollToLatest: () => void;
   quotaNudgeVisible: boolean;
   quotaLabel: string;
+  /** The day's messages are used up: said in the chat, where the next reply would appear
+   * (`ChatQuotaReply`), never as the banner. */
+  quotaOut: boolean;
   /** None on a paid plan: nothing to upgrade to. */
   onQuotaUpgrade?: () => void;
   /** None while the day's messages are used up: the banner stays. */
@@ -176,7 +179,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
   useEffect(() => {
     if (drawerOpen && mathScannerOpen) onCloseMathScanner();
   }, [drawerOpen, mathScannerOpen, onCloseMathScanner]);
-  const keyboardSpacer = useMemo(() => <ChatKeyboardSpacer lift={keyboardLift} />, [keyboardLift]);
+  const listFooter = useChatListFooter(keyboardLift, chrome);
   // The maths pad's height is the attach sheet's lift: open, the home has no room for starters.
   const padOpen = (sheets.attachSheetLift ?? 0) > 0;
   const homeFoot = useMemo(
@@ -206,7 +209,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             onScrollEnd={list.onScrollEnd}
             scroll={list.scroll}
             header={list.header}
-            footer={keyboardSpacer}
+            footer={listFooter}
             covered={composer.liveTalkActive}
             homeFoot={homeFoot}
           />

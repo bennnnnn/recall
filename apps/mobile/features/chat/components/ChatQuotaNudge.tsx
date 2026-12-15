@@ -20,7 +20,7 @@ type Props = {
   label: string;
   /** None on a paid plan: it has nothing to upgrade to, and the banner only says why Send is off. */
   onUpgrade?: () => void;
-  /** None while the day's messages are used up: the banner then stays, to say why Send is off. */
+  /** The banner is for running low; used up, the chat says it instead (`ChatQuotaReply`). */
   onDismiss?: () => void;
   /** Its laid-out height: the chat keeps its newest row and the jump button clear of it. */
   onHeightChange?: (height: number) => void;

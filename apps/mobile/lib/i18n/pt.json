@@ -229,7 +229,7 @@
   "chat.pinned_toast": "Conversa fixada",
   "chat.placeholder": "Responder ao Raylem",
   "chat.placeholder_home": "Pergunte ao Raylem",
-  "chat.quota_exceeded_free": "Você usou o limite gratuito de hoje. Faça upgrade ou tente de novo após {{reset_time}}.",
+  "chat.quota_exceeded_free": "Você usou todas as suas mensagens grátis de hoje. Faça upgrade para ter mais ou volte após {{reset_time}}.",
   "chat.quota_exceeded_pro": "Você atingiu o limite de uso de hoje. Ele é reiniciado a partir de {{reset_time}}.",
   "chat.quota_nudge_body": "{{pct}}% do limite gratuito de hoje usado",
   "chat.quota_nudge_cta": "Mudar de plano",

@@ -189,10 +189,14 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
   return useMemo(
     () => ({
       actionBanner, onDismissActionBanner: dismissActionBanner, showScrollToBottom, scrollAwayCount,
-      onScrollToLatest: scrollToLatest, quotaNudgeVisible, quotaLabel,
+      // Used up for the day: said in the chat (`quotaOut`), never the banner.
+      onScrollToLatest: scrollToLatest, quotaNudgeVisible: quotaNudgeVisible && !outOfMessages, quotaLabel,
+      quotaOut: outOfMessages,
       onQuotaUpgrade: isPaid ? undefined : onQuotaUpgrade,
       onQuotaDismiss: outOfMessages ? undefined : quotaDismiss,
-      chatError, isPaid, onUpgrade, onRetryChatError: retryChatError, onChangeModel, onDismissChatError: dismissChatError,
+      // A send refused for the day's messages is said in the chat too, never as the banner.
+      chatError: outOfMessages && chatError?.outOfMessages ? null : chatError,
+      isPaid, onUpgrade, onRetryChatError: retryChatError, onChangeModel, onDismissChatError: dismissChatError,
     }),
     [actionBanner, dismissActionBanner, showScrollToBottom, scrollAwayCount, scrollToLatest, quotaNudgeVisible,
       quotaLabel, onQuotaUpgrade, quotaDismiss, outOfMessages, chatError, isPaid, onUpgrade, retryChatError, onChangeModel,
