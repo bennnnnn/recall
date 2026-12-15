@@ -156,6 +156,25 @@ function isUnitSlash(left: string, right: string): boolean {
 
 /** Simple `a/b` (number or single letter) → `\frac{a}{b}`. */
 function slashToFrac(s: string): string {
+  return rewriteSlashes(s, (out, slash) => {
+    const left = lastAtomStart(out);
+    const right = readAtom(s, slash + 1);
+    if (!left || !right || isUnitSlash(left.atom, right.atom)) return null;
+    return { start: left.start, num: left.atom, den: right.atom, next: right.next };
+  });
+}
+
+/** A fraction read around one slash: the output from `start` on is its numerator. */
+type SlashFraction = { start: number; num: string; den: string; next: number };
+
+/**
+ * Walk `s`, copying verbatim spans as they are, and turn each slash `readFraction` reads
+ * (given the output so far and the slash's index) into `\frac{num}{den}`.
+ */
+function rewriteSlashes(
+  s: string,
+  readFraction: (out: string, slash: number) => SlashFraction | null,
+): string {
   let out = "";
   let i = 0;
   const n = s.length;
@@ -166,14 +185,11 @@ function slashToFrac(s: string): string {
       i = verbatim;
       continue;
     }
-    if (s[i] === "/") {
-      const left = lastAtomStart(out);
-      const right = readAtom(s, i + 1);
-      if (left && right && !isUnitSlash(left.atom, right.atom)) {
-        out = out.slice(0, left.start) + `\\frac{${left.atom}}{${right.atom}}`;
-        i = right.next;
-        continue;
-      }
+    const frac = s[i] === "/" ? readFraction(out, i) : null;
+    if (frac) {
+      out = out.slice(0, frac.start) + `\\frac{${frac.num}}{${frac.den}}`;
+      i = frac.next;
+      continue;
     }
     out += s[i];
     i += 1;
@@ -328,29 +344,12 @@ function readGroupedRight(s: string, start: number): { text: string; next: numbe
  * `formatAssistantMathExpr`.
  */
 function groupedSlashToFrac(s: string): string {
-  let out = "";
-  let i = 0;
-  const n = s.length;
-  while (i < n) {
-    const verbatim = verbatimEnd(s, i);
-    if (verbatim >= 0) {
-      out += s.slice(i, verbatim);
-      i = verbatim;
-      continue;
-    }
-    if (s[i] === "/") {
-      const left = readGroupedLeft(out);
-      const right = readGroupedRight(s, i + 1);
-      if (left && right && left.text && right.text && !isUnitSlash(left.text, right.text)) {
-        out = out.slice(0, left.start) + `\\frac{${left.text}}{${right.text}}`;
-        i = right.next;
-        continue;
-      }
-    }
-    out += s[i];
-    i += 1;
-  }
-  return out;
+  return rewriteSlashes(s, (out, slash) => {
+    const left = readGroupedLeft(out);
+    const right = readGroupedRight(s, slash + 1);
+    if (!left || !right || !left.text || !right.text || isUnitSlash(left.text, right.text)) return null;
+    return { start: left.start, num: left.text, den: right.text, next: right.next };
+  });
 }
 
 /**
