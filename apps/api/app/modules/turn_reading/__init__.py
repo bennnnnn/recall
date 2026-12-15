@@ -37,6 +37,7 @@ _MODULE_EXPORTS = (
     "readable",
     "routing",
     "school_question",
+    "script_names",
     "see_request",
     "solution_asks",
     "stuck",

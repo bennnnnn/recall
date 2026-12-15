@@ -3,6 +3,8 @@
  * (`lib/mermaid/displayLabels.ts`) and a reply read aloud says none (`spokenWithoutEmoji`).
  */
 
+import { trimTrailing } from "@/lib/textRuns";
+
 /**
  * One emoji as shown: a keycap, or a pictograph shown as an emoji (its own presentation, or
  * asked for by U+FE0F), with the joiners, skin tones and tags (a flag such as Scotland's) that
@@ -60,7 +62,7 @@ export function spokenWithoutEmoji(text: string): string {
   let pos = 0;
   for (const match of keyed.matchAll(EMOJI_RUN)) {
     const start = match.index ?? 0;
-    const before = keyed.slice(pos, start).replace(/[ \t]+$/, "");
+    const before = trimTrailing(keyed.slice(pos, start), (ch) => ch === " " || ch === "\t");
     if (before) {
       pieces.push(before);
       last = before.slice(-1);

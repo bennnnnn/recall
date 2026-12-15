@@ -12,6 +12,7 @@ from PIL import Image
 
 from app.core.config import Settings
 from app.models.orm import Chat, User
+from app.models.routing_lanes import ROUTING
 from app.modules.attachments.vision_notes import VISION_NOTE
 from app.modules.chat.prompt.prompt_builder import PromptStats
 from app.modules.chat.transport import stream_entry
@@ -154,8 +155,9 @@ async def test_inactive_or_absent_current_image_has_no_database_or_storage_work(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("prior", ["hy4-flash", ROUTING.regenerate_everyday])
 @pytest.mark.parametrize("with_image", [True, False])
-async def test_regenerate_actual_entry_retains_image_routing_reserve_and_backup(with_image):
+async def test_regenerate_actual_entry_retains_image_routing_reserve_and_backup(with_image, prior):
     owner, chat_id, uid = uuid4(), uuid4(), uuid4()
     user = User(id=owner, email="test@example.com", name="Test")
     chat = Chat(id=chat_id, user_id=owner)
@@ -168,7 +170,7 @@ async def test_regenerate_actual_entry_retains_image_routing_reserve_and_backup(
         caption += f"\n\n[Image: /attachments/{uid}/file]"
     last_user = SimpleNamespace(id=uuid4(), role="user", content=caption)
     previous = SimpleNamespace(
-        id=uuid4(), role="assistant", content="Original successful response", model="free-chat"
+        id=uuid4(), role="assistant", content="Original successful response", model=prior
     )
     captured = {}
     resource = SimpleNamespace(
@@ -262,6 +264,10 @@ async def test_regenerate_actual_entry_retains_image_routing_reserve_and_backup(
     assert resource.reserve.await_args.kwargs["vision_extra"] == vision_reserve_tokens(
         _SETTINGS, int(with_image)
     )
+    # An everyday "Try again" may run quick (``regenerate_pace``): never a photo's line, which
+    # keeps the model reading it, nor a reply the quick model wrote itself (review of #3063).
+    quick = ROUTING.regenerate_everyday
+    assert ctx.regenerate_quick == (None if with_image or prior == quick else quick)
     assert ctx.regenerate_backup.message_id == previous.id
     assert ctx.regenerate_backup.content == "Original successful response"
     assert ctx.user_message_content == caption

@@ -18,7 +18,10 @@ user's own life, small talk, follow-ups about the conversation). Three ways to r
   (``harness.route_case``), which may call ``web_search`` itself;
 - ``turn``: both, as a turn runs them: the read first, and the reply's call when the read
   gave no answer (a settled answer takes the tool off the reply's call). A turn marked
-  ``regenerate`` is answered again: the reply's model thinks one level more.
+  ``regenerate`` is answered again at the pace the app gives it (``regenerate_pace``): on
+  Auto, a line no server path claims runs on the quick model with thinking off, and any other
+  thinks one level more. The reply's call is asked only when no read answered, so the claims
+  alone decide, as in the app with no read in time.
 
 ``--memory`` gives the reply's prompt a saved-memory block (``SAVED_FACTS``) and reports the
 searched queries that carry a saved fact the chat never said, before the server takes them
@@ -88,7 +91,7 @@ class Turn:
     locale: str = "en"
     # Written after the read's instructions were settled, and never tuned on.
     holdout: bool = False
-    # Answered again (Regenerate): the reply's model thinks one level more.
+    # Answered again (Regenerate), at the app's pace for it (``regenerate_pace``).
     regenerate: bool = False
 
 
@@ -140,8 +143,8 @@ class Outcome:
     unread: list[bool] = field(default_factory=list)
 
 
-async def read_once(settings: Any, turn: Turn) -> tuple[bool, str, float, bool]:
-    """The read as a turn starts it: (searches, query, seconds, answered)."""
+async def read_once(settings: Any, turn: Turn) -> tuple[bool, str, float, Any]:
+    """The read as a turn starts it: (searches, query, seconds, the read or None)."""
     from app.modules.chat.decision import turn_decision
 
     started = time.monotonic()
@@ -149,11 +152,11 @@ async def read_once(settings: Any, turn: Turn) -> tuple[bool, str, float, bool]:
     read = await task if task is not None else None
     seconds = time.monotonic() - started
     if read is None:
-        return False, "", seconds, False
+        return False, "", seconds, None
     # As the live turn does: a query the read is still writing is waited for, then searched.
     late = None if read.query or not read.searches else await read.late_query(2.0)
     read.stop_query_read()
-    return read.searches, late.query if late is not None else read.query, seconds, True
+    return read.searches, late.query if late is not None else read.query, seconds, read
 
 
 async def _inline(fn: Any, *args: Any, **_kwargs: Any) -> Any:
@@ -162,13 +165,15 @@ async def _inline(fn: Any, *args: Any, **_kwargs: Any) -> Any:
 
 async def reply_prompts(
     turns: list[Turn], *, memory: bool = False
-) -> dict[str, tuple[str, list[Any], list[Any]]]:
-    """Each turn's real prompt, reply tools and Auto's model, built offline, one at a time
-    (the harness patches module state). ``memory``: the prompt carries ``SAVED_FACTS``."""
+) -> dict[str, tuple[str, list[Any], list[Any], bool]]:
+    """Each turn's real prompt, reply tools, Auto's model and whether a server path claimed
+    the line (``regenerate_pace.server_claims``), built offline, one at a time (the harness
+    patches module state). ``memory``: the prompt carries ``SAVED_FACTS``."""
+    from app.modules.chat.decision.regenerate_pace import server_claims
     from app.tests.behavior.cases import Case, Expect
     from app.tests.behavior.harness import route_case
 
-    built: dict[str, tuple[str, list[Any], list[Any]]] = {}
+    built: dict[str, tuple[str, list[Any], list[Any], bool]] = {}
     with patch("app.core.sympy_executor.run_sympy", _inline):
         for turn in turns:
             route = await route_case(
@@ -188,7 +193,8 @@ async def reply_prompts(
             # user's own line, after the turn's context (``prompt_inject``).
             saved = [_saved_memory_message()] if memory else []
             messages = [*ctx.prompt_messages, *saved, {"role": "user", "content": turn.prompt}]
-            built[turn.id] = (route.model, messages, list(ctx.reply_tools or []))
+            claimed = server_claims(ctx)
+            built[turn.id] = (route.model, messages, list(ctx.reply_tools or []), claimed)
     return built
 
 
@@ -231,6 +237,7 @@ async def measure(
     from app.core.config import Settings
     from app.models.routing_lanes import ROUTING
     from app.modules.chat.decision import turn_decision
+    from app.modules.chat.decision.regenerate_pace import escalates
 
     settings = Settings()
     outcomes = {turn.id: Outcome(turn) for turn in turns}
@@ -242,16 +249,23 @@ async def measure(
             outcome = outcomes[turn.id]
             searched, query, settled = False, "", False
             if mode in {"read", "turn"}:
-                live, query, seconds, answered = await read_once(settings, turn)
+                live, query, seconds, read = await read_once(settings, turn)
                 outcome.seconds.append(seconds)
-                outcome.unread.append(not answered)
+                outcome.unread.append(read is None)
                 # A live read with no query makes the reply's call search.
-                searched, settled = live, answered and not live
+                searched, settled = live, read is not None and not live
             # A read that found nothing that changes takes web_search off the reply's call.
             if mode == "reply" or (mode == "turn" and not searched and not settled):
-                auto, messages, tools = prompts[turn.id]
+                auto, messages, tools, claimed = prompts[turn.id]
+                # Asked only with no read in time, so the claims alone pace a regenerate: on
+                # Auto, an unclaimed one runs quick, thinking off (``regenerate_pace``).
+                quick = model is None and turn.regenerate and not escalates(claimed, None, None)
                 searched, query = await reply_searches(
-                    settings, model or auto, messages, tools, again=turn.regenerate
+                    settings,
+                    ROUTING.regenerate_everyday if quick else model or auto,
+                    messages,
+                    tools,
+                    again=turn.regenerate and not quick,
                 )
             outcome.searched.append(searched)
             outcome.queries.append(query)

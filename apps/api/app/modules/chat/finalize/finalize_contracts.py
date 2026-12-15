@@ -75,6 +75,8 @@ STOPPED_REPLY_PASSES = frozenset(
         "close_fences",
         "clarify_card",
         "recipient_placeholders",
+        # A stopped reply saves no stray Chinese: saved, it would keep every later leak.
+        "stray_scripts",
         "prose",
         "chart_and_mermaid",
         "proper_case",

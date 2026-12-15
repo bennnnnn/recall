@@ -172,6 +172,7 @@ class PromptTurn:
     plan: TurnPlan | None = None
     # How the memory read went ("ok", "partial", "unavailable"); see prompt_memory.
     memory_status: str = "ok"
+    memory_whole: bool = False  # ``memory_block`` holds every saved fact (a store read whole)
     # Saving to memory is paused (spend cap) on a "remember …" turn.
     memory_paused: bool = False
     # What this line's forget or remember did before the reply

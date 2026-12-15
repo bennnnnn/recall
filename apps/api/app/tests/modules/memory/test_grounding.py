@@ -120,6 +120,96 @@ def test_asking_to_remember_keeps_it_however_it_was_labelled():
     assert source is lines[0]
 
 
+def test_the_about_label_reads_the_app() -> None:
+    """``app`` is a label the extraction and the strict recheck offer (review of #3062): it
+    parses as itself, and only ``user`` is kept."""
+    from app.modules.memory.schemas import MemoryFactOp, fact_about
+
+    assert fact_about("App") == "app"
+    assert fact_about("account") is None
+    op = MemoryFactOp.model_validate(
+        {
+            "op": "add",
+            "type": "fact",
+            "text": "User's account name is Bini",
+            "about": "app",
+            "confidence": 0.9,
+        }
+    )
+    assert op.about == "app"
+
+
+def test_the_extraction_offers_every_about_label_and_defines_app() -> None:
+    """The extraction's answer shape offers the labels the code defines, and its rules carry
+    the app rule and what stays the user's (review 2 of #3062)."""
+    import re
+
+    from app.modules.memory import llm, schemas
+
+    offered = re.search(r'"about": "([^"]+)"', llm._EXTRACT_OP_SHAPE)
+    assert offered is not None
+    assert set(offered.group(1).split("|")) == set(schemas._ABOUT)
+    assert schemas.ABOUT_APP in llm.STATED_RULES
+    assert schemas.APP_BUT_THEIR_LIFE in llm.STATED_RULES
+
+
+def test_a_wish_about_how_the_assistant_treats_them_is_never_the_apps() -> None:
+    """ "push back on me more" and "quiz me after every lesson" are asks of the assistant and
+    the user's own preferences: the app rule names no ask, and both reads' rules exempt them
+    (review 2 of #3062)."""
+    from app.modules.memory import lasting_facts, schemas
+
+    assert "ask of" not in schemas.ABOUT_APP
+    assert schemas.APP_BUT_THEIR_LIFE in lasting_facts._RULES
+
+
+def test_a_remember_in_any_language_keeps_an_app_fact() -> None:
+    """ "recuerda que mi usuario aquí es bini_g92": the model calls it the app's, and the
+    server's reads of the line call it an ask to keep, which stands for "remember" as in
+    English (review 2 of #3062)."""
+    from uuid import uuid4
+
+    from app.modules.memory.pass_writes import writes_from_ops
+
+    said = "recuerda que mi usuario aquí es bini_g92"
+    op = MemoryFactOp.model_validate(
+        {
+            "op": "add",
+            "type": "fact",
+            "text": "User's username here is bini_g92",
+            "confidence": 0.9,
+            "quote": said,
+            "stated_as": "own_life",
+            "about": "app",
+        }
+    )
+    kept = []
+    for remember in (True, False):
+        writes, _ = writes_from_ops(
+            [op.model_copy(update={"remember": remember})],
+            chat_id=uuid4(),
+            explicit_remember=False,
+            include_sensitive=False,
+            min_confidence=0.5,
+            transcript=f"User: {said}",
+            sources=[SourceLine(text=said)],
+            english=False,
+        )
+        kept.append(bool(writes))
+    assert kept == [True, False]
+
+
+def test_the_strict_read_offers_every_about_label() -> None:
+    """The strict recheck's answer shape offers the labels its rules define (review of #3062)."""
+    import re
+
+    from app.modules.memory import recheck, schemas
+
+    offered = re.search(r'"about": "([^"]+)"', recheck._SHAPE)
+    assert offered is not None
+    assert set(offered.group(1).split("|")) == set(schemas._ABOUT)
+
+
 # What the fact is about, as the model read it: a place, a thing or the world in the user's
 # own words is not theirs to keep; something of theirs is (2026-11-28, "Lake Tana becomes
 # muddy in winter" beside a plan for a fishing company on it).
@@ -135,6 +225,14 @@ def test_asking_to_remember_keeps_it_however_it_was_labelled():
         ),
         ("Paris is so expensive", None, "User finds Paris expensive", "world", False),
         ("Ox bone is full of calcium", None, "Ox bone is full of calcium", "world", False),
+        # About the app's account, not their life (QA chat, 2026-12-13).
+        (
+            "lol wait no i meant jess is my real name, bini is just the account thing",
+            "bini is just the account thing",
+            "User's account/username is Bini",
+            "app",
+            False,
+        ),
         # A label the model left out or wrote wrong keeps nothing: when unsure, it is not theirs.
         (
             "I want a fishing company on Lake Tana",

@@ -378,6 +378,34 @@ $)
     );
   });
 
+  it("trims the space after a bold opener, and leaves a power written out", () => {
+    // "** nighttime zoomies**" showed its stars: only the closer's space was trimmed.
+    expect(trimBoldDelimiterWhitespace("the ** nighttime zoomies** again")).toBe(
+      "the **nighttime zoomies** again",
+    );
+    expect(trimBoldDelimiterWhitespace("the ** nighttime zoomies ** again")).toBe(
+      "the **nighttime zoomies** again",
+    );
+    expect(trimBoldDelimiterWhitespace("In Python 2 ** 3 ** 2 is 512.")).toBe(
+      "In Python 2 ** 3 ** 2 is 512.",
+    );
+    expect(trimBoldDelimiterWhitespace("So x ** y ** z groups right.")).toBe(
+      "So x ** y ** z groups right.",
+    );
+    for (const power of [
+      "x ** y ** z, so **brackets** help.",
+      "Compute a ** b ** c, then **apply the rule**.",
+      "Write it as base ** exp ** 2 in Python.",
+    ]) {
+      expect(trimBoldDelimiterWhitespace(power)).toBe(power);
+    }
+    const rendered = markdownItInstance.renderInline(
+      preprocessMarkdown('They call it **" nighttime zoomies**" for a reason.'),
+    );
+    expect(rendered).toContain("<strong>nighttime zoomies</strong>");
+    expect(rendered).not.toContain("**");
+  });
+
   it("keeps a bold-only math step label above its formula", () => {
     const source = "**Substitute and simplify**\n$\\frac{a}{b}=c$";
     expect(separateStandaloneBoldLines(source)).toBe(

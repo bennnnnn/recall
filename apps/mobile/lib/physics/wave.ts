@@ -13,6 +13,7 @@
 
 import { finiteNumber } from "@/lib/fence/validate";
 import type { Translate } from "@/lib/i18n/translate";
+import { isSpaceChar, trimTrailing } from "@/lib/textRuns";
 
 type WaveEnd = "none" | "fixed" | "open" | "closed";
 
@@ -150,5 +151,5 @@ export function describeWave(spec: WaveSpec, measureLabels: string[], t: Transla
     sentences.push(t("rich.diagram_a11y_ends", { list: ends.map((end) => t(`rich.diagram_end_${end}`)).join(", ") }));
   }
   if (measureLabels.length > 0) sentences.push(measureLabels.join(", "));
-  return sentences.map((sentence) => sentence.replace(/[.\s]+$/, "")).join(". ") + ".";
+  return sentences.map((sentence) => trimTrailing(sentence, (ch) => ch === "." || isSpaceChar(ch))).join(". ") + ".";
 }

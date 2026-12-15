@@ -1,4 +1,6 @@
+import { trimTrailing } from "@/lib/textRuns";
 import { readInlineCodeSpan } from "@/lib/markdown/inlineCode";
+import { paddedBold } from "@/lib/markdown/inlineBoundaries";
 import {
   isSolutionHeading,
   isWorkedReply,
@@ -21,9 +23,11 @@ const DETAILS_BARE_RE = /<details\b[^>]*>([\s\S]*?)<\/details>/gi;
 
 /**
  * Models occasionally leave padding before a closing bold delimiter:
- * `**Why this works: **`. CommonMark treats that closer as literal text, so
- * the user sees the raw `**`. Trim only delimiter-adjacent horizontal space,
- * and never touch code fences.
+ * `**Why this works: **`, or after an opening one: `** nighttime zoomies**`
+ * (2026-12-13; only the closer's was trimmed, so the stars showed). CommonMark
+ * treats either delimiter as literal text, so the user sees the raw `**`. Trim
+ * only delimiter-adjacent horizontal space, and never touch code fences. A
+ * power written out (`2 ** 3 ** 2`) keeps its spaces (`paddedBold`).
  *
  * Delimiters pair in order on a line, outside inline code: the closer of one
  * span and the opener of the next (`**60** and at **40**`) are not a pair, so
@@ -47,8 +51,8 @@ function trimBoldLine(line: string): string {
     }
     if (openAt >= 0) {
       const inner = line.slice(openAt + 2, index);
-      if (!inner.includes("*") && /\S[ \t]+$/.test(inner)) {
-        out += line.slice(copied, openAt + 2) + inner.trimEnd();
+      if (!inner.includes("*") && inner.trim() !== inner && paddedBold(inner, line.slice(index + 2))) {
+        out += line.slice(copied, openAt + 2) + inner.trim();
         copied = index;
       }
     }
@@ -58,9 +62,13 @@ function trimBoldLine(line: string): string {
   return out + line.slice(copied);
 }
 
+// A line's indent is whitespace short of a line break (`INDENT`): `^(\s*` crossed blank lines,
+// and a run of them was scanned again from each (quadratic); the blank lines are kept either way.
+const INDENT = String.raw`[^\S\n\r\u2028\u2029]*`;
+
 // A bold line alone, then a line of its own (not a blank one). Workout headings stay.
 const STANDALONE_BOLD_LINE = new RegExp(
-  String.raw`^(\s*\*\*(?!\d+[.)]\s)(?!(?:${WORKOUT_HEADINGS.join("|")}|${PART_ANSWER_SOURCE}):?\*\*)[^*\n]+\*\*(?:[ \t]*` +
+  String.raw`^(${INDENT}\*\*(?!\d+[.)]\s)(?!(?:${WORKOUT_HEADINGS.join("|")}|${PART_ANSWER_SOURCE}):?\*\*)[^*\n]+\*\*(?:[ \t]*` +
     "`[^`\\n]+`" +
     String.raw`)?\s*)\n(?!\n)`,
   "gm",
@@ -68,7 +76,7 @@ const STANDALONE_BOLD_LINE = new RegExp(
 
 // A workout heading alone on its line with a line of its own under it (no blank line).
 const WORKOUT_HEADING_LINE = new RegExp(
-  String.raw`^(\s*\*\*(?:${WORKOUT_HEADINGS.join("|")}|${PART_ANSWER_SOURCE}):?\*\*)[ \t]*\n(?=\S)`,
+  String.raw`^(${INDENT}\*\*(?:${WORKOUT_HEADINGS.join("|")}|${PART_ANSWER_SOURCE}):?\*\*)[ \t]*\n(?=\S)`,
   "gm",
 );
 
@@ -151,7 +159,7 @@ export function mergeStrandedColons(content: string): string {
         ) {
           out.push(line);
         } else {
-          out[out.length - 1] = prev.replace(/\s*$/, "") + trimmed;
+          out[out.length - 1] = prev.trimEnd() + trimmed;
         }
       } else {
         out.push(line);
@@ -256,7 +264,7 @@ function boldDetailsTitle(title: string): string {
 
 function detailsToMarkdown(title: string, body: string): string {
   const heading = boldDetailsTitle(title);
-  const text = body.replace(/^\n+/, "").replace(/\n+$/, "");
+  const text = trimTrailing(body.replace(/^\n+/, ""), (ch) => ch === "\n");
   if (heading && text) return `\n${heading}\n\n${text}\n`;
   if (heading) return `\n${heading}\n`;
   if (text) return `\n${text}\n`;

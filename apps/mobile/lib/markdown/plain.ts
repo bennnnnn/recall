@@ -4,6 +4,7 @@ import { splitAnswerNotation } from "@/lib/answerNotation";
 import { spokenWithoutEmoji } from "@/lib/emoji";
 import { spokenAnswerValue } from "@/lib/math/answerLayout";
 import { closesFence, readFenceMarker } from "@/lib/fence/scan";
+import { replaceBracketLinks } from "@/lib/markdown/bracketLinks";
 import { displayDollarPairEnd } from "@/lib/markdown/displayDollars";
 import {
   type FencePlainReader,
@@ -171,21 +172,23 @@ function unwrapWordEdgeMarker(text: string, marker: string): string {
 }
 
 function stripMarkdownChrome(text: string): string {
-  let out = text.replace(/!\[[^\]]*\]\([^)]+\)/g, " ");
-  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1");
+  let out = replaceBracketLinks(text, { urlOpen: "(", urlClose: ")", image: true }, () => " ");
+  out = replaceBracketLinks(out, { urlOpen: "(", urlClose: ")" }, (_whole, label) => label);
   out = out.replace(/^#{1,6}\s+/gm, "");
   out = out.replace(/^>\s?/gm, "");
-  out = out.replace(/^(\s*)[-+]\s+/gm, "$1• ");
+  // An indent is whitespace short of a line break: `^(\s*)` crossed blank lines, scanned
+  // again from each (quadratic), and gave the same text back.
+  out = out.replace(/^([^\S\n\r\u2028\u2029]*)[-+]\s+/gm, "$1• ");
   // Whole-message Copy must preserve sequence/rank and nested indentation.
   // Removing `1.`, `2.`, `3.` turned copied procedures into unordered lines.
-  out = out.replace(/^(\s*)(\d+)\.\s+/gm, "$1$2. ");
+  out = out.replace(/^([^\S\n\r\u2028\u2029]*)(\d+)\.\s+/gm, "$1$2. ");
   out = unwrapDelimited(out, "**");
   out = unwrapDelimited(out, "__");
   out = unwrapDelimited(out, "~~");
   out = unwrapDelimited(out, "`");
   out = unwrapWordEdgeMarker(out, "_");
   out = unwrapWordEdgeMarker(out, "*");
-  out = out.replace(/^(\s*)\*\s+/gm, "$1• ");
+  out = out.replace(/^([^\S\n\r\u2028\u2029]*)\*\s+/gm, "$1• ");
   return out;
 }
 

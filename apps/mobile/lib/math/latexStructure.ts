@@ -59,7 +59,8 @@ function styled(name: string): Rule {
 /** Plain TeX's `\matrix{a & b \cr c & d}` family: rows by `\cr` (already "; "), cells by `&`. */
 function plainMatrix(open: string, close: string, cell: string, row = "; "): Rule["out"] {
   return ([body = ""]) => {
-    const rows = body.split(/\s*;\s*|\\\\/).map((line) => line.split("&").map((part) => part.trim()));
+    // A run of spaces is read from its first one (`(?<!\s)`): tried from each, a long run was quadratic.
+    const rows = body.split(/(?:(?<!\s)\s+)?;\s*|\\\\/).map((line) => line.split("&").map((part) => part.trim()));
     return `${open}${rows.filter((cells) => cells.some(Boolean)).map((cells) => cells.join(cell)).join(row)}${close}`;
   };
 }
@@ -283,8 +284,10 @@ function readOptional(source: string, i: number): Read | null {
   return null;
 }
 
+// A number is `\d+(?:\.\d*)?`, one way to split its digits: `\d+\.?\d*` tried every split of a
+// long run of them before failing (quadratic).
 const DIMENSION =
-  /^[+-]?\s*(?:\d+\.?\d*|\.\d+)\s*(?:em|ex|pt|pc|in|cm|mm|bp|dd|cc|sp|mu|px)(?:\s+(?:plus|minus)\s+[+-]?\s*(?:\d+\.?\d*|\.\d+)\s*(?:em|ex|pt|pc|in|cm|mm|bp|dd|cc|sp|mu|px|fil+))*/;
+  /^[+-]?\s*(?:\d+(?:\.\d*)?|\.\d+)\s*(?:em|ex|pt|pc|in|cm|mm|bp|dd|cc|sp|mu|px)(?:\s+(?:plus|minus)\s+[+-]?\s*(?:\d+(?:\.\d*)?|\.\d+)\s*(?:em|ex|pt|pc|in|cm|mm|bp|dd|cc|sp|mu|px|fil+))*/;
 
 function readDimension(source: string, i: number): Read | null {
   const at = skipSpaces(source, i);

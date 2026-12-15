@@ -8,6 +8,7 @@
 
 import { isLocalWeatherQuery } from "@/lib/places/localWeatherQuery";
 import { venuePlace } from "@/lib/places/venuePlace";
+import { trimTrailing } from "@/lib/textRuns";
 
 const NEARBY_INTENT =
   /\b(near\s+me|nearby|around\s+here|in(?:\s+this)?\s+town|close\s+(?:by|to\s+me)|(?:the\s+)?(?:nearest|closest))\b/i;
@@ -274,7 +275,7 @@ function subjectWithoutProximity(cleaned: string): string {
   for (const pattern of PROXIMITY_PHRASES) {
     subject = subject.replace(pattern, " ");
   }
-  return subject.replace(/\s+/g, " ").trim().replace(/[ ?.!]+$/, "");
+  return trimTrailing(subject.replace(/\s+/g, " ").trim(), (ch) => " ?.!".includes(ch));
 }
 
 export function isLocationQuestion(text: string): boolean {

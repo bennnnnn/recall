@@ -184,9 +184,10 @@ CATALOG: tuple[ChatModel, ...] = (
     # about 1.4x Qwen3.7 Flash's cost a reply. Its first word comes later (1.2 s p50 against
     # 0.6 s). It sends no reasoning at any level, as Qwen3.7 Flash did: with low effort it
     # wrote better replies but waited 11 s at p90, and on the live battery three hard turns
-    # thought past their budget without a word. "Try again" moves to the plan's thinking
-    # model (Claude Haiku 5.5 on Free, DeepSeek on Pro when this model answered there:
-    # ``thinking.escalation_model``).
+    # thought past their budget without a word. "Try again" on a hard or STEM question moves
+    # to the plan's thinking model (Claude Haiku 5.5 on Free, DeepSeek on Pro when this model
+    # answered there: ``thinking.escalation_model``); on an everyday one, to Claude Haiku 5.5
+    # with thinking off (owner, 2026-12-14: ``ROUTING.regenerate_everyday``).
     # Photos are left to vision-chat: unmeasured on real photos.
     _or(
         id="hy4-flash",
