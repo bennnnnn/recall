@@ -101,6 +101,19 @@ describe("a worked reply written with single line breaks", () => {
     );
   });
 
+  // The owner, 2026-12-15: **Solution** sits on a faint label (the accent's light tint, no
+  // border), so it reads as the title of its steps; nothing else of the layout gets one.
+  it.each([false, true])("puts Solution alone on its faint label (streaming: %s)", async (streaming) => {
+    const screen = await render(<MarkdownContent content={PRISM} streaming={streaming} />);
+    const labels = screen.queryAllByTestId("workout-solution-label");
+    expect(labels).toHaveLength(1);
+    expect(seen(labels[0]!.children).trim()).toBe("Solution");
+    const style = Object.assign({}, ...[labels[0]!.props.style].flat());
+    expect(style.backgroundColor).toBeTruthy();
+    expect(style.borderWidth ?? 0).toBe(0);
+    await cleanup();
+  });
+
   // Streaming, every frame keeps them off the row above (below).
   it("heads a section with a lowercase title", async () => {
     expect(await headings(LOWERCASE, false)).toEqual(

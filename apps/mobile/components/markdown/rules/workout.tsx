@@ -390,7 +390,7 @@ export function renderWorkoutSection(
   if (!section.lines.length) {
     return (
       <View key={key} testID="workout-section" style={styles.paragraphRun}>
-        {heading}
+        {solutionLabel(heading, t)}
       </View>
     );
   }
@@ -429,6 +429,28 @@ export function renderWorkoutSection(
           lines
         )}
       </View>
+    </View>
+  );
+}
+
+/**
+ * **Solution** on a faint label: the accent's light tint, a rectangle just wider than the word,
+ * no border (the owner, 2026-12-15), so it reads as the title of the steps under it, not one
+ * more step. Only Solution gets one; the Answer keeps its outlined box.
+ */
+function solutionLabel(heading: React.ReactElement, t: Theme): React.ReactElement {
+  return (
+    <View
+      testID="workout-solution-label"
+      style={{
+        alignSelf: "flex-start",
+        backgroundColor: t.primaryLight,
+        borderRadius: Radius.sm,
+        paddingHorizontal: Space.sm,
+        paddingVertical: Space.xxs,
+      }}
+    >
+      {heading}
     </View>
   );
 }
