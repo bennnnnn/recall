@@ -34,7 +34,11 @@ _FLIPPED = re.compile(rf"(?P<a>{_END})\s*(?P<op>{_OP})\s*(?P<v>{_VAR})")
 _BETWEEN = re.compile(
     rf"(?P<a>{_END})\s*(?P<op1>{_OP})\s*(?P<v>{_VAR})\s*(?P<op2>{_OP})\s*(?P<b>{_END})"
 )
-_OR = re.compile(r"\s*(?:\\text\s*\{\s*or\s*\}|\bor\b|\\lor(?![A-Za-z])|\\vee(?![A-Za-z]))\s*")
+# Its blanks open where their run does, or an "or" a match's own blanks led to (quadratic from
+# each blank of a long run, the regex scan of 2026-12-14).
+_OR = re.compile(
+    r"(?:(?<!\s)\s*|(?<=\s))(?:\\text\s*\{\s*or\s*\}|\bor\b|\\lor(?![A-Za-z])|\\vee(?![A-Za-z]))\s*"
+)
 _INF = r"\infty"
 _TEX_SPACE = re.compile(r"\\(?:q?quad(?![A-Za-z])|[,;:! ])")
 

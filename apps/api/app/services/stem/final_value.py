@@ -15,7 +15,9 @@ from app.services.stem.column_vector import columns_as_values
 # command (``\gcd``, ``\operatorname{lcm}``).
 _VALUE_NAME = re.compile(r"[A-Za-z]+(?:_\{?\w+\}?)?|\\[A-Za-z]+(?:\{[A-Za-z]+\})?")
 # A note in words after a value: "(at x = -3)", "(radius)".
-_VALUE_NOTE = re.compile(r"\s+\((?=[A-Za-z])[^()]*\)\s*$")
+# From where its blanks open (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_VALUE_NOTE = re.compile(r"(?<!\s)\s+\((?=[A-Za-z])[^()]*\)\s*$")
 # A point or an interval (a comma inside) is one value, not a difference: "(1,-2,3)",
 # "(-\infty,-3) \cup (1,\infty)"; "-(-2)" is arithmetic still to do.
 _GROUPED = re.compile(r"[(\[][^()\[\],]*,[^()\[\]]*[)\]]|\\cup")
@@ -28,8 +30,9 @@ _TRIG = re.compile(r"\\(?:sin|cos|tan|sec|csc|cot)\b")
 UNIT_VECTOR = re.compile(r"\\(?:hat|mathbf|boldsymbol)[ \t]*\{[ \t]*\\?[ijk](?:math)?[ \t]*\}")
 # A vector by its components, one value: "(0\hat{i} + 20\hat{j})", "-16\hat{i} + 4\hat{j}".
 _TERM = r"\d+(?:\.\d+)?[ \t]*" + UNIT_VECTOR.pattern
+# From a number's first digit (quadratic from each of a long run, the regex scan of 2026-12-14).
 _COMPONENTS = re.compile(
-    rf"\(?(?:[-\u2212][ \t]*)?{_TERM}(?:[ \t]*[-+\u2212][ \t]*{_TERM})+[ \t]*\)?"
+    rf"\(?(?:[-\u2212][ \t]*)?(?<!\d){_TERM}(?:[ \t]*[-+\u2212][ \t]*{_TERM})+[ \t]*\)?"
 )
 # A sizing command before a bracket: "\\left(0\\hat{i} + 20\\hat{j}\\right)" is "(…)".
 _SIZED = re.compile(r"\\(?:left|right|[bB]igg?[lr]?)[ \t]*(?=[()\[\]])")

@@ -325,6 +325,10 @@ def _battery_settings() -> Settings:
         # The same for the turn's one reading: a slow read is a declined question, and the
         # STEM snapshot holds every answered question by name.
         subject_read_timeout_seconds=30.0,
+        # The sweeps run the SymPy pool's work inline, inside a finalize pass's step on the
+        # loop; in production it runs in the pool, where the loop's budget never sees it.
+        finalize_step_seconds=30.0,
+        finalize_cpu_seconds=120.0,
         chemistry_enabled=True,
         mcp_tool_loop_enabled=True,
         attachments_enabled=False,

@@ -57,8 +57,11 @@ _INTERVAL = re.compile(
     r"(weeks?|days?)\b",
     re.IGNORECASE,
 )
+# A number opens at its first digit, or a group of three before a comma ("1234,567" holds
+# "234,567"): from any other digit it is the run's own and no new match (a search from each
+# read the rest of the run again, the regex scan of 2026-12-14).
 _AMOUNT_ARTICLE_INTERVAL = re.compile(
-    r"(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d{1,2})?)\s*a\s*(weeks?|days?)\b",
+    r"(?:(?<!\d)|(?=\d{1,3},))(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d{1,2})?)\s*a\s*(weeks?|days?)\b",
     re.IGNORECASE,
 )
 _SIMPLE_CADENCE = re.compile(

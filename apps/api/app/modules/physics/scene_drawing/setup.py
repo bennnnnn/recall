@@ -36,7 +36,9 @@ _CONDITION = (
     r"|considering|allowing|taking)"
 )
 _PICTURE_REQUEST = re.compile(
-    r"(?:,?[ \t]+(?:and|also|then)[ \t]+)?\b(?:please[ \t]+)?(?:draw|sketch|plot)\b"
+    # Blanks open where their run does (quadratic from each of a long run, the regex scan of
+    # 2026-12-14).
+    r"(?:,?(?<![ \t])[ \t]+(?:and|also|then)[ \t]+)?\b(?:please[ \t]+)?(?:draw|sketch|plot)\b"
     rf"(?:[ \t]+(?!{_CONDITION}\b)[\w'-]+){{0,4}}"
     r"(?=,?[ \t]+and[ \t]+(?:also[ \t]+)?(?:find|calculate|work[ \t]+out|determine|compute"
     r"|state|give|what|how)\b|[ \t]*(?:[.?!;](?!\d)|\n|$))",

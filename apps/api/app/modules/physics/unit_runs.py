@@ -46,7 +46,9 @@ def unit_run(text: str, at: int, table: tuple[str, str] | None) -> str | None:
 
 # Where one factor of a unit written in words ends and the next divides it: "metres per
 # second", "km/h".
-_DIVIDES = re.compile(r"[ \t]*(?:/|\bper\b)[ \t]*", re.IGNORECASE)
+# Blanks open where their run does, or right before a "/" a match's own blanks led to
+# (quadratic from each blank of a long run, the regex scan of 2026-12-14).
+_DIVIDES = re.compile(r"(?:(?<![ \t])[ \t]*|(?<=[ \t])(?![ \t]))(?:/|\bper\b)[ \t]*", re.IGNORECASE)
 
 
 def _factor_symbol(factor: str) -> str | None:

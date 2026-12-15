@@ -92,7 +92,9 @@ _SENTENCE_WORD = re.compile(r"[A-Za-z]{3,}")
 _OPENING_WORD = re.compile(r"[A-Z][a-z]{3,}\s+(?![=<>≈≤≥])\S")
 # A name and its subscript, joined by a script mark, escaped or not ("final\_price",
 # "tax_rate"): one symbol, never two words of a sentence.
-_SCRIPTED_NAME = re.compile(r"[A-Za-z]+(?:\\?_\{?[A-Za-z0-9]+\}?)+")
+# From a word's first letter: a search from each later one read the rest of a long word again
+# (quadratic, the regex scan of 2026-12-14).
+_SCRIPTED_NAME = re.compile(r"(?<![A-Za-z])[A-Za-z]+(?:\\?_\{?[A-Za-z0-9]+\}?)+")
 
 
 def _in_sentences(tex: str) -> bool:

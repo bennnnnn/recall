@@ -68,14 +68,21 @@ _ELSEWHERE = re.compile(
 # The list's names, as one: "to-do list", "to do list", "todo-list", "to-dos".
 _LIST_NAME = re.compile(r"\bto[- ]do(?=s?\b)")
 _LIST_DASH = re.compile(r"\btodo-(?=lists?\b)")
-_CLAUSE = re.compile(r"(?:[,;:!?]|\.(?=\s))\s*|\s+(?:and|also)\s+|\s[\u2014\u2013-]\s")
+# Blanks from where their run opens, or right after a dash's own blank (quadratic from each
+# blank of a long run, the regex scan of 2026-12-14).
+_CLAUSE = re.compile(
+    r"(?:[,;:!?]|\.(?=\s))\s*|(?:(?<!\s)|(?<=[\u2014\u2013-]\s))\s+(?:and|also)\s+|\s[\u2014\u2013-]\s"
+)
 _DAY = r"(?:to(?:day|night|morrow)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|the weekend)"
 # What may follow the read in its clause: when, and words that ask nothing more.
 _READ_TAIL = re.compile(
     rf"(?:\s+(?:again|now|right now|so far|currently|at the moment|please|pls|then|real quick"
     rf"|{_DAY}|this (?:week|weekend|morning|afternoon|evening)|next week"
     rf"|(?:for|on) {_DAY}|for (?:this|next) week|in the (?:morning|afternoon|evening)"
-    r"|at \d{1,2}(?::\d{2})?\s*(?:am|pm)?))*"
+    # A time's blanks lead to its "am" or "pm", or end the clause: a time's own trailing blanks,
+    # read as part of it, could split with the next word's every way (quadratic on a long run,
+    # the regex scan of 2026-12-14).
+    r"|at \d{1,2}(?::\d{2})?(?:\s*(?:am|pm))?))*(?:(?<=\d)\s+)?"
 )
 # The chatter a read may come with: "ok last thing", "hmm are you sure", "really?".
 _ASIDE = re.compile(

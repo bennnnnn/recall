@@ -34,6 +34,9 @@ from app.services.units import get_unit_registry
 
 # A unit written but not read for certain: its text follows, so two such units still differ.
 UNREAD = "?"
+# A times sign and its blanks, read from where they open (quadratic from each blank of a long
+# run, the regex scan of 2026-12-14).
+_TIMES_SIGN = re.compile(r"(?:(?<!\s)\s*|(?<=\s)(?!\s))\*\s*")
 # A unit group as the working writes one, its power with it ("\\mathrm{h}^{-1}").
 _GROUP = re.compile(
     r"\\(?:mathrm|text|textrm|rm)\s*\{(?P<inner>[^{}]*)\}(?P<power>\s*\^\s*(?:\{[^{}]*\}|-?\d))?"
@@ -87,7 +90,7 @@ def _pint_text(inner: str, power: str) -> str:
         text = text.replace(glyph, written)
     text = text.replace("·", "*").replace("⋅", "*").replace("\\cdot", "*").replace("^", "**")
     text = text.replace("{", "(").replace("}", ")")
-    text = re.sub(r"\s*\*\s*", "*", text)
+    text = _TIMES_SIGN.sub("*", text)
     # "\\text{m/s}^2" is drawn m/s²: the power is its last symbol's.
     exponent = re.sub(r"[\s^{}]", "", power)
     return f"{text}**{exponent}" if exponent else text

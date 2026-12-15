@@ -82,10 +82,12 @@ _LIST_END = re.compile(
     r"[?.!;:]|\s(?:when|if|from|by|after|with|in|at|for|which|how|what|then|is|are|was|were)\b",
     re.IGNORECASE,
 )
-_LIST_SPLIT = re.compile(r"\s*(?:,|\band\b|&|\+)\s*", re.IGNORECASE)
+# Blanks open where their run does, or right before a separator a match's own blanks led to
+# (quadratic from each blank of a long run, the regex scan of 2026-12-14); so in _LIST_WORDS.
+_LIST_SPLIT = re.compile(r"(?:(?<!\s)\s*|(?<=\s)(?!\s))(?:,|\band\b|&|\+)\s*", re.IGNORECASE)
 _LIST_WORDS = re.compile(
     rf"^(?:(?:the|some|a|an)\s+)*(?:{TEXT_NUMBER}\s*(?:g|grams?|mol|moles?)\s+(?:of\s+)?)?"
-    r"(?:the\s+)?|\s+(?:vapou?r|gas|steam)$",
+    r"(?:the\s+)?|(?<!\s)\s+(?:vapou?r|gas|steam)$",
     re.IGNORECASE,
 )
 
