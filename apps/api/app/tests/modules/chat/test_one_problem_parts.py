@@ -105,6 +105,9 @@ def test_a_question_cut_by_and_that_its_subject_reads_only_with_the_next_is_one(
         # A question the setup's subject does not read, and no setup at all.
         "A ball is dropped from 20 m. How long does it take to fall? Why?",
         "I'm a backend dev. What's 12 squared? What's 13 squared?",
+        # A question about the answer, not of its own (review of #3070).
+        "A square has side 5 cm. What is its area? Why?",
+        "A rectangle has sides 3 and 4. What is its area? Can you show me the steps?",
     ],
 )
 def test_questions_with_no_shared_problem_stay_one_request(message: str) -> None:
@@ -126,6 +129,9 @@ def test_questions_with_no_shared_problem_stay_one_request(message: str) -> None
         "its speed?",
         "A ball is dropped from 20 m. How long does it take to reach the ground? Solve x^2 - "
         "5x + 6 = 0.",
+        # "and" before a solve joins only a question that leans on the problem.
+        "A car accelerates from rest at 2 m/s^2. What's the weather like today and how far "
+        "does it travel in 5 s?",
     ],
 )
 def test_separate_requests_keep_their_sections(message: str) -> None:
@@ -257,3 +263,82 @@ async def test_the_reply_is_one_question_in_parts_each_part_carded(
     assert all(card.startswith(VERIFIED_ANSWER_MARKER) for card in cards)
     assert saved.count("**Given**") == 1
     assert "###" not in saved
+
+
+def test_a_card_of_several_values_lands_by_part_only_where_each_part_states_it() -> None:
+    """ "A = 12, P = 14" on "(a) What is the perimeter? (b) What is the area?" carded the area
+    under (a): a value lands under a part only when that part states it (review of #3070)."""
+    from app.modules.math.fence import _values_by_part
+
+    card = "A = 12\\ \\mathrm{units}^{2},\\quad P = 14\\ \\mathrm{units}"
+    in_order = "**(a) Area**\n\n**Answer (a)**\n\n$A = 12$\n\n**(b) Perimeter**\n\n**Answer (b)**\n\n$P = 14$\n"
+    reversed_order = in_order.replace("$A = 12$", "@").replace("$P = 14$", "$A = 12$")
+    reversed_order = reversed_order.replace("@", "$P = 14$")
+
+    landed = _values_by_part(in_order, card) or ""
+    assert _cards(landed) == [
+        "verified: true\nA = 12\\ \\mathrm{units}^{2}",
+        "verified: true\nP = 14\\ \\mathrm{units}",
+    ]
+    assert _values_by_part(reversed_order, card) is None
+
+
+@pytest.mark.asyncio
+async def test_a_reply_in_one_answer_keeps_a_checked_card_of_every_part(
+    fake_redis: Any, stream_offline_io: Any
+) -> None:
+    """The model left the parts note and answered in one sentence: every part's checked value
+    goes in one card, where the turn had saved none (review of #3070)."""
+    route = await route_case(Case("parts", "parts", _RECTANGLE, Expect(), ""))
+    reply = "**Answer**\n\nThe area is 12 units² and the perimeter is 14 units."
+
+    saved = await _saved(route.context, fake_redis, reply)
+
+    cards = _cards(saved)
+    assert len(cards) == 1 and cards[0].startswith(VERIFIED_ANSWER_MARKER), saved
+    assert "12" in cards[0] and "14" in cards[0]
+
+
+@pytest.mark.asyncio
+async def test_a_part_answering_another_value_gets_no_card_claiming_either(
+    fake_redis: Any, stream_offline_io: Any
+) -> None:
+    """The perimeter under the area's heading, its value only in its own card: no checked
+    12 units² is stamped over it (review of #3070)."""
+    route = await route_case(Case("parts", "parts", _RECTANGLE, Expect(), ""))
+    reply = (
+        "**(a) Perimeter**\n\n**Answer (a)**\n\n```answer\nP = 14\n```\n\n"
+        "**(b) Area**\n\n**Answer (b)**\n\n```answer\nA = 12\n```\n"
+    )
+
+    saved = await _saved(route.context, fake_redis, reply)
+
+    assert not any(card.startswith(VERIFIED_ANSWER_MARKER) for card in _cards(saved)), saved
+
+
+def test_one_problem_gets_no_request_hairlines() -> None:
+    """One problem's questions are no separate requests: no rule between their parts."""
+    from types import SimpleNamespace
+
+    from app.modules.chat.finalize.finalize_parts import divide_request_sections
+
+    text = "### Area\n\n12\n\n### Perimeter\n\n14"
+    state = SimpleNamespace(
+        settings=_SETTINGS, ctx=SimpleNamespace(user_message_content=_RECTANGLE), text=text
+    )
+    assert divide_request_sections(state) == text  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_the_read_gives_one_problem_the_worked_layout() -> None:
+    """A calculation the readers missed, asked as one problem's questions, gets the worked
+    layout the read gives a lettered question; separate requests would get none."""
+    from app.modules.chat.decision.decided_turn import decide_from_the_read
+    from app.tests.modules.chat.test_decided_turn import _read, _turn
+
+    message = "A rectangle has sides 3 cm and 4 cm. What is the area? And what is the perimeter?"
+    ctx = _turn(message, _read("maths", False, work=True))
+
+    await decide_from_the_read(ctx, _SETTINGS)
+
+    assert ctx.worked is not None

@@ -399,11 +399,20 @@ def _named_numbers(text: str) -> set[tuple[str, str]]:
 
 
 def _restates_values(line: str, values: list[tuple[int, str]]) -> bool:
-    """A line that names two or more values, one of them a value above it already: a
-    summary of the answer ("x = 3 and y = 1" under part (b)'s "$y = 1$"), not a value of it."""
+    """A line that names two or more values and says them again: each one above it already
+    ("**x = 3** and **y = 1**" under "$x = 3$" and "$y = 1$"), or, written in words, one
+    above it and others no value above names ("x = 3 and y = 1" under part (b)'s "$y = 1$").
+    A line that adds a value of a name above ("$x = 2$ or $x = -2$" under "$x = 2$") or is all
+    maths ("$x = 3, y = 1$") is the answer itself."""
     said = _named_numbers(line)
     above = set().union(*(_named_numbers(value) for _, value in values))
-    return len(said) >= 2 and bool(said & above)
+    if len(said) < 2 or not said & above:
+        return False
+    if said <= above:
+        return True
+    named_above = {name for name, _ in above}
+    added = {name for name, _ in said - above}
+    return not added & named_above and "$" not in line and "\\(" not in line
 
 
 def _card_start(values: list[tuple[int, str]]) -> int:

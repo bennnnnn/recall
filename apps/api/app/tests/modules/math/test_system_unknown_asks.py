@@ -36,6 +36,9 @@ def test_a_system_asked_unknown_by_unknown_is_read(text: str, variables: list[st
         "Solve 2x + 1 = 7 and then find x squared.",
         "Solve 2x+1=7, then graph y = 2x + 1.",
         "2x + y = 7 and x - y = 2. Find x, then find z.",
+        # The unknowns, then something more of them (review of #3070).
+        "2x + y = 7 and x - y = 2. Find x, then find y and x + y.",
+        "Solve 2x + 1 = 7, then find x and the value of 2x - 1.",
     ],
 )
 def test_another_operation_still_declines(text: str) -> None:

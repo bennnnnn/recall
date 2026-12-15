@@ -333,13 +333,14 @@ def _summary_statistics_represented(text: str, intent: MathIntent) -> bool:
     return set(requested_summary_stats(text)) <= set(intent.stats_ops)
 
 
-# What follows "find" when it asks for an unknown by its letter and nothing more: "then find
-# y.", "and solve for y,", "then find the value of y".
-_ASKS_A_LETTER = re.compile(
-    r"\s+(?:for\s+)?(?:the\s+value\s+of\s+)?([A-Za-z])(?![A-Za-z0-9_^(])"
-    r"(?=\s*(?:[.,;:?!]|$|(?:and|then)\b))",
-    re.IGNORECASE,
+# The rest of the clause after "find": up to the sentence's end, or the colon before the equations.
+_CLAUSE_REST = re.compile(r"[^.?!;:]*")
+# The words a clause that only names unknowns may hold beside their letters: "then find y",
+# "then solve for the value of y", "x and then y".
+_UNKNOWN_ASK_WORDS = frozenset(
+    {"and", "then", "find", "solve", "for", "the", "value", "values", "of", "determine"}
 )
+_TOKEN = re.compile(r"[A-Za-z]+|\S")
 
 
 def _asks_another_operation(text: str, intent: MathIntent) -> bool:
@@ -349,16 +350,30 @@ def _asks_another_operation(text: str, intent: MathIntent) -> bool:
     both, where "then find" was read as a request the reading did not carry and the system
     went unsolved (2026-12-14)."""
     unknowns = set(intent.system_variables or [])
-    if intent.kind in _SOLVED_EQUATION_KINDS and intent.variable:
+    if intent.kind == "equation" and intent.variable:
         unknowns.add(intent.variable)
     for additional in _ADDITIONAL_OPERATION.finditer(text):
         if not _prior_math_request(text[: additional.start()]):
             continue
-        letter = _ASKS_A_LETTER.match(text, additional.end())
-        if letter is not None and letter.group(1) in unknowns:
+        rest = _CLAUSE_REST.match(text, additional.end())
+        if rest is not None and _names_only(rest.group(), unknowns):
             continue
         return True
     return False
+
+
+def _names_only(clause: str, unknowns: set[str]) -> bool:
+    """The clause names one or more of the unknowns and asks nothing else: "y", "x, then
+    y", "the value of y". "y and x + y" asks a sum, "x squared" a power."""
+    tokens = _TOKEN.findall(clause)
+    letters = [token for token in tokens if len(token) == 1 and token.isalpha()]
+    return (
+        bool(letters)
+        and all(letter in unknowns for letter in letters)
+        and all(
+            word == "," or word.lower() in _UNKNOWN_ASK_WORDS or word in letters for word in tokens
+        )
+    )
 
 
 def _prior_math_request(prefix: str) -> bool:

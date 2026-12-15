@@ -236,5 +236,30 @@
   "prompt": "A ball is dropped from 20 m. How long does it take to fall? Why?",
   "reply": "$t = \\sqrt{2h/g} \\approx 2.02$ s, because gravity speeds it up from rest.",
   "expect": "answer"
+ },
+ {
+  "id": "qp-031",
+  "area": "multi lookalike",
+  "prompt": "A square has side 5 cm. What is its area? Why?",
+  "reply": "**Answer**\n\n$A = s^2 = 25\\ \\mathrm{cm}^2$\n\nBecause a square's area is its side times itself.",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-032",
+  "area": "multi lookalike",
+  "prompt": "A rectangle has sides 3 and 4. What is its area? Can you show me the steps?",
+  "reply": "**Solution**\n\n$A = 3 \\times 4 = 12$\n\n**Answer**\n\n$A = 12$ square units",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-033",
+  "area": "multi",
+  "prompt": "A car accelerates from rest at 2 m/s^2. What's the weather like today and how far does it travel in 5 s?",
+  "reply": "### Today's weather\n\nSunny, a high of **24°C**.\n\n---\n\n### Distance in 5 s\n\n$s = \\tfrac{1}{2}at^2 = 25$ m",
+  "expect": [
+   "search",
+   "answer"
+  ],
+  "location": "Addis Ababa, Ethiopia"
  }
 ]

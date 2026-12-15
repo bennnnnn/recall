@@ -140,8 +140,8 @@ async def test_a_model_card_that_matches_no_part_goes_and_one_that_matches_stays
     fake_redis: Any, stream_offline_io: Any
 ) -> None:
     """A model-written reply on a turn in parts: its fences are held to the parts the
-    same way, and no card of its own carries the check. Each part then gets its own
-    checked card under its Answer, the forged one's part the server's (2026-12-14)."""
+    same way, and no card of its own carries the check. A part that answers another value
+    than its part's (3.5 s for 2.02 s) gets no card claiming either (2026-12-15)."""
     route = await _turn(_BALL)
     reply = (
         "**Answer (a)**\n\n```answer\n9.81\\,\\mathrm{m/s}\n```\n\n"
@@ -153,10 +153,7 @@ async def test_a_model_card_that_matches_no_part_goes_and_one_that_matches_stays
         saved, _done = await _saved_and_done(ctx, fake_redis)
 
     assert "3.5" not in saved
-    assert _cards(saved) == [
-        f"{VERIFIED_ANSWER_MARKER}\n9.81\\,\\mathrm{{m/s}}",
-        f"{VERIFIED_ANSWER_MARKER}\n2.02\\,\\mathrm{{s}}",
-    ]
+    assert _cards(saved) == ["9.81\\,\\mathrm{m/s}"]
 
 
 def _stream_of(text: str) -> Any:

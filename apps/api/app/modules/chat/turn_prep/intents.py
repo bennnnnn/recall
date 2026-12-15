@@ -50,7 +50,7 @@ from app.modules.turn_reading.plan import (
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
 from app.services.subjects.dispatch import detect_subject
-from app.services.subjects.registry import subject_adapter
+from app.services.subjects.registry import adapter_named, subject_adapter
 
 # After a sentence or comma, two open questions need this many words of their own.
 _MIN_OWN_TOPICS = 2
@@ -267,8 +267,7 @@ def _context(context: str, problem: _Problem, merged: Sequence[tuple[Clause, Par
     return "" if every else context
 
 
-# Two or more questions, each a sentence of its own ending in a question mark, and nothing else.
-_QUESTION_SENTENCES = re.compile(r"(?:[^?]+\?\s*){2,}")
+# One question, a sentence of its own ending in a question mark.
 _QUESTION_SENTENCE = re.compile(r"[^?]+\?")
 
 
@@ -276,19 +275,29 @@ def _asked_in_sentences(split: RequestSplit, *, chemistry_enabled: bool) -> Turn
     """The questions of one problem the clause rules kept as one request: "A square has side
     5 cm. What is its area? What is its perimeter?" asks two questions about the square, each
     its own sentence, as "… What is the area? And what is the perimeter?" does, which the rules
-    cut. Each question is carried by the setup and solved (``_shared_setup``), or the message
-    is one request as before. Only a setup and two or more questions are read further."""
+    cut. Each question is carried by the setup and solved (``_shared_setup``), and each is
+    one its subject reads with the setup alone, a problem of its own: "… What is its area?
+    Why?" and "… Can you show me the steps?" ask about the answer, and stay one request. Only
+    a setup and two or more questions, and nothing else, are read further."""
     if len(split.clauses) != 1 or not split.context:
         return None
     body = split.clauses[0].text.strip()
-    if _QUESTION_SENTENCES.fullmatch(body) is None:
+    questions = _QUESTION_SENTENCE.findall(body)
+    if len(questions) < 2 or "".join(questions).split() != body.split():
         return None
     problem = _Problem.of(split.context, split.clauses, chemistry_enabled=chemistry_enabled)
-    if problem.setup is None:
+    adapter = adapter_named(problem.subject)
+    if problem.setup is None or adapter is None:
+        return None
+    # Each names what it asks for (its own topic words) and is read with the setup alone.
+    if not all(
+        topic_words(question) and adapter.reads(f"{problem.setup} {question.strip()}")
+        for question in questions
+    ):
         return None
     clauses = [
         Clause(question.strip(), Cut.SENTENCE if index else Cut.START, topic_words(question))
-        for index, question in enumerate(_QUESTION_SENTENCE.findall(body))
+        for index, question in enumerate(questions)
     ]
     asked = [(clause, problem.kind(clause)) for clause in clauses]
     parts = tuple(problem.part(clause, kind) for clause, kind in asked)
@@ -410,13 +419,17 @@ class _Problem:
         "A car accelerates from rest at 2 m/s². How fast is it going and how far does it
         travel in 5 s?" asks both at the 5 s the second half states. Cut apart, "How fast is
         it going" was an open question of its own and the reply two sections. It brings no
-        numbers of its own, and the two together are a question about the problem."""
+        numbers of its own, points back to the problem, and the two together are a question
+        about it."""
         if not (
             clause.cut == Cut.AND
             and last_kind == "ask"
             and kind == "solve"
             and not last.setup
             and not any(char.isdigit() for char in last.text)
+            # It leans on the problem itself ("how fast is *it*"): "what's the weather like
+            # today and how far does it travel" asks the weather of its own.
+            and points_back(last.text)
         ):
             return False
         joined = Clause(f"{last.text} {clause.text}", last.cut, last.topics | clause.topics)

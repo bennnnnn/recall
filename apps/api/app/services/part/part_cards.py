@@ -297,10 +297,13 @@ def parts_conflict(text: str, cards: Sequence[str]) -> bool:
     )
 
 
-def land_part_cards(text: str, cards: Sequence[str]) -> str | None:
+def land_part_cards(text: str, cards: Sequence[str], *, stated: bool = False) -> str | None:
     """``text`` with each part's card under its Answer heading; None when its part answers
     are not the parts the server solved, one for one and in order: lettered (a), (b), …, or
-    set out by request with each request's working ending on its card's value."""
+    set out by request with each request's working ending on its card's value. ``stated``:
+    lettered parts too must each state their card's value under their heading, for cards
+    whose order is not the question's own (a card of several values, a part the plan read
+    apart): "(a) What is the perimeter? (b) What is the area?" carded the area under (a)."""
     lines = text.split("\n")
     if len(cards) < 2:
         return None
@@ -308,6 +311,11 @@ def land_part_cards(text: str, cards: Sequence[str]) -> str | None:
     headings, regions = _answer_regions(lines)
     if found:
         if found != list("abcdefgh"[: len(cards)]):
+            return None
+        if stated and any(
+            _states(lines, region, card) not in {"same", "rounded"}
+            for region, card in zip(regions, cards, strict=True)
+        ):
             return None
     elif len(headings) != len(cards) or any(
         _states(lines, region, card) not in {"same", "rounded"}

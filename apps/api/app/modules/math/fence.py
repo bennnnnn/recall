@@ -356,7 +356,8 @@ def _values_by_part(content: str, answer_body: str) -> str | None:
     on a reply that answers them part by part, each value under its own part's Answer, as a
     question in parts is carded (``land_part_cards``). One card of both under the last part
     read as that part's answer (owner's chat, 2026-12-14). None when the reply wrote a card
-    of its own, its parts are not the card's values one for one, or a part states another."""
+    of its own, its parts are not the card's values one for one, or a part does not state its
+    value ("(a) What is the perimeter? (b) What is the area?" against "A = 12, P = 14")."""
     from app.modules.math.tools.block.measures import CARD_PARTS
 
     values = [value.strip() for value in CARD_PARTS.split(answer_body) if value.strip()]
@@ -364,7 +365,8 @@ def _values_by_part(content: str, answer_body: str) -> str | None:
         return None
     if parts_conflict(content, values):
         return None
-    return land_part_cards(content, values)
+    # The card's order is the solver's, not the question's: each part must state its value.
+    return land_part_cards(content, values, stated=True)
 
 
 def _with_extras(content: str, extras: list[str]) -> str:

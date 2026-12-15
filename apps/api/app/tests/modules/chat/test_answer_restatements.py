@@ -38,6 +38,12 @@ def test_a_summary_after_a_part_answer_is_no_value_of_it() -> None:
     assert _cards(landed) == ["x = 3", "y = 1"]
 
 
+def test_a_line_adding_a_root_is_the_answer() -> None:
+    """ "$x = 2$ or $x = -2$" under "$x = 2$" says more: it is the card, both roots on it."""
+    text = "**Answer**\n\n$x = 2$\n\n$x = 2$ or $x = -2$\n"
+    assert _cards(land_answer_card(text, None)) == ["$x = 2$ or $x = -2$"]
+
+
 def test_both_roots_stay_one_card() -> None:
     assert _cards(land_answer_card("**Answer**\n\n$x = 2$\n$x = -2$\n", None)) == [
         "x = 2,\\quad x = -2"

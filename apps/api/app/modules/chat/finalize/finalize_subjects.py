@@ -34,13 +34,16 @@ from app.services.stem.answer_fence import (
     SERVER_DRAWN_LANGS,
     UNCHECKED_ANSWER_MARKER,
     VERIFIED_ANSWER_MARKER,
+    answer_fence_value,
     answer_header_and_value,
     boxes_its_answer,
     demote_answer_fences,
+    land_answer_card,
     mark_server_answer_fences,
     normalize_owned_fences,
     strip_forged_verified_markers,
 )
+from app.services.stem.card_value import final_answer_only
 from app.services.stem.question_parts import labelled_parts
 from app.services.stem.structure_captions import STRUCTURE_LANGS, without_structure_captions
 from app.services.subjects.registry import (
@@ -169,18 +172,31 @@ def _check_part_fences(state: FinalizeState) -> str | None:
     if state.server_text:
         return kept
     answers = [(part.display_answer or part.canonical_answer or "").strip() for part in parts]
-    # The part's own card is the server's: one the model wrote of the same value goes with it.
-    written = own_line_part_answers(_without_answer_cards(kept))
+    # The part's own card is the server's: one the model wrote goes, its value a line of the
+    # part's answer, so a part that answers another value (the perimeter under the area's
+    # heading) is held to it and gets no card claiming either.
+    written = own_line_part_answers(_cards_as_lines(state.text))
     if not all(answers) or parts_conflict(written, answers):
         return kept
-    return land_part_cards(written, answers) or kept
+    landed = land_part_cards(written, answers, stated=True)
+    if landed is not None:
+        return landed
+    # The reply did not answer part by part: every part's checked value in one card, as the
+    # whole problem's solve would have carded it.
+    return land_answer_card(kept, ",\\quad ".join(answers)) if no_answer_card(kept) else kept
 
 
-def _without_answer_cards(text: str) -> str:
+def _cards_as_lines(text: str) -> str:
+    """``text`` with each answer card its value on a line of maths, the card gone."""
     for fence in reversed(list(iter_fences(text))):
-        if fence.lang in ANSWER_FENCE_LANGS:
-            text = text[: fence.start] + text[fence.end :]
+        if fence.lang in ANSWER_FENCE_LANGS and fence.closed:
+            value = final_answer_only(answer_fence_value(text[fence.body_start : fence.body_end]))
+            text = f"{text[: fence.start]}${value.strip()}${text[fence.end :]}"
     return re.sub(r"\n{3,}", "\n\n", text)
+
+
+def no_answer_card(text: str) -> bool:
+    return not any(fence.lang in ANSWER_FENCE_LANGS for fence in iter_fences(text))
 
 
 def subject_fences(subject: SubjectName) -> Callable[[FinalizeState], str]:
