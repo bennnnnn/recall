@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import time
 from datetime import UTC, datetime, tzinfo
 
 import pytest
 
+from app.services.time import place_clocks
 from app.services.time.place_clocks import named_zones, place_clock_lines
 from app.services.time.time_context import format_now_awareness
 
@@ -206,3 +208,35 @@ def test_a_long_crafted_message_is_read_in_linear_time() -> None:
 )
 def test_a_place_word_glued_to_punctuation_still_asks(message: str, cities: list[str]) -> None:
     assert [city for city, _zone in named_zones(message)] == cities
+
+
+@pytest.mark.parametrize(
+    "gap, joins",
+    [
+        ("", True),
+        (" ", True),
+        (", ", True),
+        (" and ", True),
+        (", and ", True),
+        (" OR ", True),
+        (" и ", True),
+        (" veya ", True),
+        (" और ", True),
+        (" andy ", False),
+        (" and", False),
+        (" & ", False),
+        (" in ", False),
+        (" , , ", False),
+    ],
+)
+def test_joins_list_reads_the_gap_between_two_places(gap: str, joins: bool) -> None:
+    assert place_clocks._joins_list(gap) is joins
+
+
+@pytest.mark.wall_clock
+def test_joins_list_reads_a_long_blank_run_at_once() -> None:
+    """CodeQL py/polynomial-redos #300: the pattern it replaced backtracked on blank runs."""
+    started = time.perf_counter()
+    assert place_clocks._joins_list(" " * 200_000 + "x") is False
+    assert place_clocks._joins_list(" " * 200_000 + ", and" + " " * 200_000) is True
+    assert time.perf_counter() - started < 0.5

@@ -50,9 +50,10 @@ _PLACE_WORDS = frozenset({"in", "at", "en", "à", "a", "em", "no", "na", "в", "
 _AFTER = re.compile(r"^(?:'?(?:da|de|ta|te)\b|\s+(?:time|में|के)\b|\s*में)", re.IGNORECASE)
 # "The time difference between London and New York": both places are asked.
 _BETWEEN_WORD = re.compile(r"\bbetween\b", re.IGNORECASE)
-# Cities in one list: "London and New York", "Tokyo, Seoul or Sydney" (and their peers).
-_LIST_JOIN = re.compile(
-    r"\s*(?:,\s*)?(?:(?:and|or|y|o|et|ou|e|и|или|ve|veya|और|या)\s+)?|\s*,\s*", re.IGNORECASE
+# The words that carry a list of places on: "London and New York", "Tokyo, Seoul or Sydney"
+# (and their peers in the app's languages).
+_LIST_WORDS = frozenset(
+    {"and", "or", "y", "o", "et", "ou", "e", "и", "или", "ve", "veya", "और", "या"}
 )
 # Words that make a city part of another place's name, in any case: "new jersey", "jersey city".
 _NAME_PREFIX_WORDS = frozenset(
@@ -177,10 +178,7 @@ def named_zones(message: str | None) -> list[tuple[str, str]]:
             or _last_word_is(before, "between")
             or (_last_word_is(before, "and") and _BETWEEN_WORD.search(before))
             # "in London and New York", "in Tokyo, Seoul or Sydney": the list goes on.
-            or (
-                last_asked_end is not None
-                and _LIST_JOIN.fullmatch(text[last_asked_end : match.start()]) is not None
-            )
+            or (last_asked_end is not None and _joins_list(text[last_asked_end : match.start()]))
         )
         if not asked:
             continue
@@ -189,6 +187,20 @@ def named_zones(message: str | None) -> list[tuple[str, str]]:
         if place not in named:
             named.append(place)
     return named[:_MAX_PLACES]
+
+
+def _joins_list(gap: str) -> bool:
+    """The text between two places carries a list on: nothing, a comma, a joining word, or a
+    comma and one ("London, Paris", "London and Paris", "London, and Paris"). Read with string
+    steps, not a pattern: optional blanks around an optional comma backtrack on a blank run."""
+    rest = gap.lstrip()
+    if rest.startswith(","):
+        rest = rest[1:].lstrip()
+    if not rest:
+        return True
+    word = rest.rstrip()
+    # The joining word is followed by a blank before the next place, as written.
+    return word != rest and word.lower() in _LIST_WORDS
 
 
 def _part_of_longer_name(text: str, match: re.Match[str], pattern: re.Pattern[str]) -> bool:
