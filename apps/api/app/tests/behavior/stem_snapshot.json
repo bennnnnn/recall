@@ -668,6 +668,11 @@
    "geo-2dp1",
    "geo-2dp2",
    "geo-2dp3",
+   "ia-below-axis",
+   "ia-exponential",
+   "ia-latex",
+   "ia-linear",
+   "ia-sine",
    "in1",
    "in2",
    "in3",
@@ -1069,6 +1074,11 @@
    "xv9"
   ],
   "drawn": [
+   "ia-below-axis",
+   "ia-exponential",
+   "ia-latex",
+   "ia-linear",
+   "ia-sine",
    "pic-angle-on-line",
    "pic-b05-ordered",
    "pic-b27-prism",
