@@ -32,6 +32,7 @@ import type { IconName } from "@/ui/icons/names";
 import type { Theme } from "@/lib/theme/colors";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { SheetCover } from "@/ui/overlay/Sheet";
+import { ChatConnectionNotice } from "@/features/chat/components/ChatConnectionNotice";
 import { ChatKeyboardSpacer } from "@/features/chat/components/ChatKeyboardSpacer";
 import type { ComposerKeyboard } from "@/features/chat/hooks/useKeyboardInset";
 
@@ -40,7 +41,10 @@ export interface ChatScreenLayoutProps {
   theme: Theme;
   /** Clearance above the composer with the keyboard down; chrome above it rides `keyboardLift`. */
   restingComposerClearance: number;
+  /** The header's bottom edge, where the connection line sits. */
   headerInset: number;
+  /** Where the list starts: under the header and, while it shows, the connection line. */
+  listTopInset: number;
   /** The list's bottom pad with the keyboard down; a spacer under the list adds `keyboardLift`. */
   restingListBottomPad: number;
   /** How far the keyboard lifts the composer, frame by frame on the UI thread. */
@@ -192,7 +196,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
           <ChatMessageList
             listRef={list.listRef}
             messages={messages}
-            headerInset={layout.headerInset}
+            headerInset={layout.listTopInset}
             listBottomPad={layout.restingListBottomPad}
             hasMoreOlder={list.hasMoreOlder}
             loadingOlder={list.loadingOlder}
@@ -211,6 +215,8 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             homeFoot={homeFoot}
           />
         </StreamingDraftProvider>
+
+        <ChatConnectionNotice top={layout.headerInset} />
 
         <ChatComposer
           visible={!drawerOpen}

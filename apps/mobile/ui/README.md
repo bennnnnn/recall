@@ -32,7 +32,7 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 | A picker's "none" (No time, No date): a switch, a grey chip while off and a lit one while on | `pickers/NoValueChoice` | a third dialog button |
 | Share a link through the OS share menu | `presentLinkShareSheet` (`lib/share/text.ts`): a cancel is not an error | a sheet of our own in front of the OS menu |
 | Copy text with a check mark | `share/useCopyText` (one timing, success haptic, a refused copy reported) | `Clipboard.setStringAsync` plus a timer in the component |
-| Back, close, menu, ⋮ in a header | `controls/HeaderButton` (`plate`, `plain` in a `HeaderButtonGroup`, `media` over photos); `StackBackButton` in stacks | a hand-styled circle |
+| Back, close, menu, ⋮ in a header | `controls/HeaderButton` (`plate`, `raised` for the chat header on its tinted page, `plain` in a `HeaderButtonGroup`, `media` over photos); `StackBackButton` in stacks | a hand-styled circle |
 | A labelled action | `controls/Button` (pill; `sm` 36 / `md` 44 / `lg` 52; optional icon; `media` is the white pill over a photo, like the viewer's Share; `bubble` is the user's message-bubble tint, following their accent, for a card's one action, like a clarify card's button) | a `Pressable` styled as a button |
 | An icon-only action inside content | `controls/IconButton` (`well` fills a round button set in a row of controls, as the composer's Cancel) | a `Pressable` around `Icon` |
 | One choice among several in a scrolling row (Library's filters, the math keyboard's tabs), a chip that opens a choice (a new to-do's category), one that turns a thing on and off (a picker's No time), or one of several picked together (a dislike's reasons) | `controls/Chip` (`radio`, `tab`, `button`, `switch` or `checkbox`, optional `icon`, `compact`: tighter sides in a crowded row, `wrap`: a label that runs onto a second line, in a rounded box rather than a pill) | per-feature chip styles |
@@ -67,7 +67,8 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 
 Pieces draw from the tokens in `lib/theme/`: colors in `colors.ts` (`elevated` for popups, `control`
 for plates and wells, `border` for a field's 1pt edge, `borderStrong` a step darker for an edge that
-frames something on its own (the chat composer, the answer box), `separator`, `pressed`, `wash`,
+frames something on its own (the answer box; the chat composer has none, a white card lifted
+by its shadow), `separator`, `pressed`, `wash`,
 `placeholder` for every field's placeholder), type roles and `Weight` in `type.ts`,
 `space.ts`, `radius.ts`, and springs in `motion.ts`. Lint rejects raw font sizes, font
 weights, spacing, radii and hex colors outside a short list of domain graphics.

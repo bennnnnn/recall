@@ -42,7 +42,7 @@ type Params = {
   routeChatId?: string;
   insetsTop: number;
   router: Pick<ReturnType<typeof useRouter>, "push">;
-  layout: Pick<ReturnType<typeof useChatLayoutMetrics>, "headerMinimumHeight" | "headerInset" |
+  layout: Pick<ReturnType<typeof useChatLayoutMetrics>, "headerMinimumHeight" | "headerInset" | "listTopInset" |
     "onHeaderHeightChange" | "emptyHeight" | "listBottomPad" | "restingComposerClearance" | "restingListBottomPad" |
     "onBannerExtraChange">;
   keyboard: { keyboardLift: SharedValue<number>; composerKeyboard?: ComposerKeyboard };
@@ -72,7 +72,7 @@ type Params = {
   isPaid: boolean;
   isOffline: boolean;
   /** Offline, the mic and Live talk buzz and check the connection instead of starting; the
-   * composer's connection line says why (`lib/network/connectionLine.ts`). */
+   * chat body's connection line says why (`lib/network/connectionLine.ts`). */
   onOfflineBlocked?: () => void;
   /** The day's limit is reached (any plan by a refusal, Free by its count): Send is off. */
   quotaBlocked?: boolean;
@@ -204,7 +204,9 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
 export function useChatScreenBodyProps(p: Params): ChatScreenBodyProps {
   const { styles, theme, upgrade } = p;
   const { keyboardLift } = p.keyboard;
-  const { restingComposerClearance, headerInset, restingListBottomPad, emptyHeight, listBottomPad, onBannerExtraChange } = p.layout;
+  const {
+    restingComposerClearance, headerInset, listTopInset, restingListBottomPad, emptyHeight, listBottomPad, onBannerExtraChange,
+  } = p.layout;
   const { listBottomPadRef } = p.scroll;
   useLayoutEffect(() => {
     listBottomPadRef.current = listBottomPad;
@@ -212,11 +214,11 @@ export function useChatScreenBodyProps(p: Params): ChatScreenBodyProps {
 
   const layout = useMemo(
     (): ChatScreenLayoutProps => ({
-      styles, theme, restingComposerClearance, headerInset, restingListBottomPad, keyboardLift, emptyHeight,
-      onBannerExtraChange,
+      styles, theme, restingComposerClearance, headerInset, listTopInset, restingListBottomPad, keyboardLift,
+      emptyHeight, onBannerExtraChange,
     }),
-    [styles, theme, restingComposerClearance, headerInset, restingListBottomPad, keyboardLift, emptyHeight,
-      onBannerExtraChange],
+    [styles, theme, restingComposerClearance, headerInset, listTopInset, restingListBottomPad, keyboardLift,
+      emptyHeight, onBannerExtraChange],
   );
   const header = useHeader(p);
   const list = useListProps(p, header);

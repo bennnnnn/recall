@@ -1,5 +1,6 @@
 import React from "react";
 import * as Clipboard from "expo-clipboard";
+import { StyleSheet } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { ClarifyActionsProvider } from "@/components/rich/clarifyContext";
@@ -9,6 +10,7 @@ import { readReplyAloud, stopReadingAloud } from "@/features/speech/model/pronun
 import { endReadAloud } from "@/features/speech/model/readAloudSession";
 import type { Message } from "@/lib/api";
 import { selection, tap } from "@/lib/haptics";
+import { withAlpha } from "@/lib/theme/colors";
 
 let mockShowLiveClock = false;
 let mockMarkdownPresented = false;
@@ -150,6 +152,7 @@ afterEach(async () => {
   await act(async () => endReadAloud());
 });
 jest.mock("@/lib/theme/colors", () => ({
+  withAlpha: jest.requireActual("@/lib/theme/colors").withAlpha,
   useTheme: () => ({
     primary: "#36f",
     textSecondary: "#666",
@@ -246,6 +249,18 @@ describe("MessageBubble tool status (S7.9)", () => {
       <MessageBubble message={assistantMessage} streamStatus="checking" />,
     );
     expect(view.queryByTestId("progress-checking")).toBeNull();
+  });
+});
+
+// A message opened from search or a link is marked by a band of the accent behind its row,
+// deeper than the sent bubble's light tint, so that bubble still shows on it.
+describe("MessageBubble highlight", () => {
+  it("lays an accent band behind a highlighted message's row, and none otherwise", async () => {
+    const view = await render(<MessageBubble message={userMessage} highlighted />);
+    const row = () => view.getByTestId("message-author").parent;
+    expect(row()).toHaveStyle({ backgroundColor: withAlpha("#36f", 0.16) });
+    await view.rerender(<MessageBubble message={userMessage} />);
+    expect(StyleSheet.flatten(row()?.props.style).backgroundColor).toBeUndefined();
   });
 });
 

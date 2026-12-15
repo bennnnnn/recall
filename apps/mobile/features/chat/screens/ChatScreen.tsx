@@ -111,7 +111,7 @@ function ChatScreen() {
   const chatActions = useChatActions({ token, chatId, messages, editThread, t, ...metadata });
   const { showActionBanner } = chatActions;
   const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
-  const { isOffline, status: connection } = useNetwork(), upgrade = useUpgradeSheet();
+  const { isOffline } = useNetwork(), upgrade = useUpgradeSheet();
   const reportUploadFailure = useUploadFailureReport({ isPaid, onChatError: errors.handleChatError, openUpgrade: upgrade.open });
   const { notifyOfflineBlocked, notifyOfflineTap } = useOfflineRetry(chatId);
   const ensureChatId = useEnsureChatId({
@@ -194,7 +194,7 @@ function ChatScreen() {
     insetsTop: insets.top, insetsBottom: insets.bottom, windowHeight, fontScale,
     keyboardHeight: keyboard.keyboardHeight, composerHeight: COMPOSER_HEIGHT + composerWiring.composerInputExtra,
     attachmentExtra: composerAttachmentExtra(send.pendingAttachment), mathBarExtra: composerWiring.mathChromeExtra,
-    messagesLength: messages.length, streaming: streamActive, lastMessageId: messages[messages.length - 1]?.id,
+    messagesLength: messages.length, streaming: streamActive, lastMessageId: messages[messages.length - 1]?.id, connectionNotice: isOffline,
   });
 
   const menuOverlayOpen = isComposerMenuOverlayOpen(send.attachSheetOpen);
@@ -204,7 +204,7 @@ function ChatScreen() {
     messages, chatTitle: metadata.chatTitle, routeLoader, messageList, chatActions, menuOverlayOpen, menuAnchorRef,
     handleSend: send.handleSend, wiring: composerWiring, quotaNudge, errors, retryChatError, upgrade, isPaid,
     isOffline, onOfflineBlocked: notifyOfflineTap, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
-    sendStatus: sendStatusLine(sendPhase, upload, connection, t), stopGeneration: stopTurn,
+    sendStatus: sendStatusLine(sendPhase, upload, t), stopGeneration: stopTurn,
     liveTalkActive: liveTalk.visible,
   });
   useWelcomePlans({ user, busy: streamActive || regenerating, outOfCredit: quotaNudge.usedPct >= 100 || chatError?.kind === "quota", open: upgrade.open });

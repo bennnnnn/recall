@@ -7,7 +7,9 @@ export const IconSize = {
   xxs: 14,
   /** 16 — inline with caption / meta text */
   xs: 16,
-  /** 20 — list rows, message actions, compact buttons */
+  /** 18 — the slim action row under a chat message (copy, read aloud, thumbs, regenerate) */
+  xsm: 18,
+  /** 20 — list rows, compact buttons */
   sm: 20,
   /** 24 — menus, headers, primary chrome */
   md: 24,
