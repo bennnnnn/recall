@@ -1,5 +1,8 @@
 /**
- * Put a visible word space outside closed inline Markdown tokens.
+ * Put a visible word space outside closed inline Markdown tokens, and tidy a padded bold:
+ * a closed bold padded inside its markers (`** nighttime zoomies**`, drawn with its stars)
+ * loses those spaces, and a quote caught inside its opener moves out (`**" x**"` is
+ * `"**x**"`); a power written out (`2 ** 3 ** 2`) stays.
  * The API's twin is apps/api/app/modules/chat/inline_boundaries.py;
  * docs/fixtures/presentation_cases.json holds both to the same output.
  * Fenced code, indented code, blockquotes, URLs, and math bodies stay intact.
@@ -152,6 +155,101 @@ function readBold(text: string, index: number): number | null {
   return close + markerLen;
 }
 
+// A quote the model put inside a bold's opener and outside its closer, and the one that
+// closes it: `**" nighttime zoomies**"` is `"**nighttime zoomies**"`.
+const QUOTE_CLOSERS: Record<string, string> = { '"': '"', "\u201c": "\u201d", "\u2018": "\u2019" };
+// What a power's operand starts or ends on: "2 ** 3 ** 2" is no bold padded with spaces.
+const OPERAND_ENDS = new Set("0123456789=+-*/^<>%".split(""));
+const TWO_LETTERS = /\p{L}\p{L}/u;
+
+function wordInside(body: string): boolean {
+  if (!body || OPERAND_ENDS.has(body[0]) || OPERAND_ENDS.has(body[body.length - 1])) return false;
+  return TWO_LETTERS.test(body);
+}
+
+/** A bold's inside, between its markers, that is bold padded with spaces: one side padded
+ * ("**Why this works: **"), or both around words. Spaced on both sides around no word, it is
+ * a power written out ("2 ** 3 ** 2", "x ** y ** z"), left as written. */
+export function paddedBold(inner: string, after = ""): boolean {
+  const body = inner.replace(/^[ \t]+|[ \t]+$/g, "");
+  return body !== "" && body !== inner && !aPower(inner, after);
+}
+
+/** Spaced inside both markers around no word, around a lone operand at an edge, or around
+ * one word an operand follows ("base ** exp ** 2"): the inside of a power written out. */
+function aPower(inner: string, after = ""): boolean {
+  const body = inner.replace(/^[ \t]+|[ \t]+$/g, "");
+  const both = /^[ \t]/.test(inner) && /[ \t]$/.test(inner);
+  if (!both) return false;
+  if (!wordInside(body) || operandEdge(body)) return true;
+  return !/\s/.test(body) && operandNext(after);
+}
+
+const ALNUM_CHAR = /^[\p{L}\p{N}]$/u;
+const DECIMAL = /^\p{Nd}+$/u;
+
+/** `word` without the punctuation at its edges ("z," is "z"), by code point. */
+function core(word: string): string[] {
+  const chars = [...word];
+  let start = 0;
+  let end = chars.length;
+  while (start < end && !ALNUM_CHAR.test(chars[start])) start += 1;
+  while (end > start && !ALNUM_CHAR.test(chars[end - 1])) end -= 1;
+  return chars.slice(start, end);
+}
+
+/** A lone letter or digit, or a number: what a power's operand is. */
+function operand(word: string): boolean {
+  const chars = core(word);
+  return DECIMAL.test(chars.join("")) || chars.length === 1;
+}
+
+/** A body spaced inside both markers that starts or ends on a lone letter or digit is two
+ * powers' insides ("x ** y and z ** w" pairs "** y and z **", "x ** y ** z, so" pairs
+ * "** z, so **"), never one bold. An emoji is no operand ("** 🔥 hot deal **" is bold). */
+function operandEdge(body: string): boolean {
+  const words = body.trim().split(/\s+/);
+  return operand(words[0]) || operand(words[words.length - 1]);
+}
+
+/** The closer is followed by an operand ("** 2", "** x", "** (n + 1)"). */
+function operandNext(after: string): boolean {
+  const word = after.trim().split(/\s+/)[0] ?? "";
+  return word !== "" && (word.startsWith("(") || operand(word));
+}
+
+/**
+ * The closed bold at `index` with the spaces inside its markers gone, and where it ends:
+ * CommonMark draws no bold that opens or closes on a space, so "** nighttime zoomies**"
+ * showed its stars (2026-12-13). A power written out ("2 ** 3 ** 2", "x ** y ** z",
+ * "base ** exp ** 2") is no bold at all: null, and its stars are read as characters, so a
+ * bold after it on the line ("x ** y ** z, so **brackets** help") still pairs. The server's
+ * twin is `_tidy_bold` in apps/api/app/modules/chat/inline_boundaries.py.
+ */
+function tidyBold(text: string, index: number, end: number): [string, number] | null {
+  const marker = text.startsWith("***", index) ? "***" : "**";
+  let inner = text.slice(index + marker.length, end - marker.length);
+  const lead = inner.replace(/^[ \t]+/, "");
+  const closer = QUOTE_CLOSERS[lead.slice(0, 1)] ?? "";
+  const quoted =
+    closer !== "" &&
+    (lead[1] === " " || lead[1] === "\t") &&
+    text[end] === closer &&
+    !lead.slice(1).includes(closer);
+  let stop = end;
+  if (quoted) {
+    inner = lead.slice(1);
+    stop = end + 1;
+  }
+  if (!quoted && aPower(inner, text.slice(end))) return null;
+  const body = inner.replace(/^[ \t]+|[ \t]+$/g, "");
+  if (!(quoted ? wordInside(body) : paddedBold(inner, text.slice(end)))) {
+    return [text.slice(index, stop), stop];
+  }
+  if (quoted) return [`${lead[0]}${marker}${body}${marker}${closer}`, stop];
+  return [`${marker}${body}${marker}`, stop];
+}
+
 function readEmphasis(text: string, index: number): number | null {
   if (text[index] !== "*" || text.startsWith("**", index)) return null;
   if (text[index + 1] === " ") return null;
@@ -222,9 +320,13 @@ function repairLine(line: string): string {
     const readers = [readInlineCodeSpan, readMath, readLink, readBold, readEmphasis];
     let matched = false;
     for (const reader of readers) {
-      const end = reader(line, index);
-      if (end == null) continue;
-      emit(out, line.slice(index, end), line.slice(end, end + 2), mnemonic);
+      const found = reader(line, index);
+      if (found == null) continue;
+      const tidied: [string, number] | null =
+        reader === readBold ? tidyBold(line, index, found) : [line.slice(index, found), found];
+      if (tidied == null) continue;
+      const [span, end] = tidied;
+      emit(out, span, line.slice(end, end + 2), mnemonic);
       index = end;
       matched = true;
       break;

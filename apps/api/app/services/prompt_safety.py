@@ -223,13 +223,14 @@ def saved_memory_facts(messages: list[dict[str, Any]]) -> tuple[str, ...]:
         content = message.get("content")
         if message.get("role") != "system" or not isinstance(content, str) or begin not in content:
             continue
-        block = content.split(begin, 1)[1].split(end, 1)[0]
-        facts.extend(
-            _FACT_NOTES.sub("", line[2:].strip())
-            for line in block.splitlines()
-            if line.startswith("- ")
-        )
+        facts.extend(block_facts(content.split(begin, 1)[1].split(end, 1)[0]))
     return tuple(facts)
+
+
+def block_facts(block: str) -> tuple[str, ...]:
+    """The facts a memory block lists, as they read, without their notes ("said 2026-05")."""
+    lines = block.splitlines()
+    return tuple(_FACT_NOTES.sub("", line[2:].strip()) for line in lines if line.startswith("- "))
 
 
 _EARLIER_CHATS = "earlier chats"

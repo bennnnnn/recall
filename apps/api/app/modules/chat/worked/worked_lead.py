@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.chat.prompt_photos import sends_a_photo
 from app.modules.chat.worked.card_walk import answer_cards, cards_text
 from app.modules.chat.worked.question_values import worked_results
 from app.modules.chat.written_numbers import any_numbers
@@ -278,12 +279,7 @@ def _states_a_shown_value(
 def sent_a_picture(ctx: object) -> bool:
     """The turn's message carries a photo: its caption ("Solve question 4 in this photo") is
     no question to read the data from."""
-    messages = getattr(ctx, "prompt_messages", None) or []
-    users = [message for message in messages if message.get("role") == "user"]
-    content = users[-1].get("content") if users else None
-    return isinstance(content, list) and any(
-        isinstance(part, dict) and part.get("type") == "image_url" for part in content
-    )
+    return sends_a_photo(getattr(ctx, "prompt_messages", None))
 
 
 def drop_guessed_lead(

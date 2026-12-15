@@ -18,7 +18,9 @@ server's, no IO:
   message, a story or an edit are that writing's material. What the user says before the
   ask ("I'm a nurse, write me a cover letter"), or in a line of its own, still counts;
 - and only a fact about the user or something of theirs (the model's ``about``): a place,
-  a thing or the world in their words, with no part of them in it, is not theirs to keep.
+  a thing or the world in their words, with no part of them in it, is not theirs to keep,
+  nor Raylem itself or their account in it ("bini is just the account thing" is the app's
+  account name, 2026-12-13; ``schemas.ABOUT_APP``).
 
 The rule for ``about``: the user is in the fact when it is about them, their body, views,
 plans, work, history or belongings, their family or pets, or the place they live ("my

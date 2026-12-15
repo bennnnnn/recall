@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from app.modules.memory.retrieval import MemoryLoadReport as MemoryLoadReport
     from app.modules.memory.retrieval import MemoryScope as MemoryScope
     from app.modules.memory.retrieval import get_memory_block as get_memory_block
+    from app.modules.memory.selection import left_out_count as left_out_count
     from app.modules.memory.text import (
         exclude_sensitive_for_query as exclude_sensitive_for_query,
     )
@@ -65,6 +66,7 @@ _EXPORTS = {
     "is_explicit_memory_command": "commands",
     "is_food_or_diet_query": "text",
     "is_sensitive_memory_text": "text",
+    "left_out_count": "selection",
     "memory_extract_user_text": "text",
     "memory_extraction_due": "text",
     "memory_command": "fact_quality",

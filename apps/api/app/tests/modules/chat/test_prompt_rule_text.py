@@ -282,9 +282,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # the owner, 2026-12-13).
 # then a wrong or partly right verdict with no emoji, only a right one celebrating
 # (MISS_TAKES_NO_EMOJI; "Not quite 🎉", lesson QA, 2026-12-14).
+# then a self question answered from the saved facts alone, what this chat holds not called saved
+# (BROAD_SELF_ANSWER_HINT; QA chat, 2026-12-13).
 _RULES = 285
-_RULE_GRAMS = 22627
-_RULE_GRAMS_SHA = "ba6584dec5423f81"
+_RULE_GRAMS = 22626
+_RULE_GRAMS_SHA = "bdf1179301f496c5"
 
 
 def _rules() -> list[str]:
