@@ -21,6 +21,31 @@ Cursor rules live in `.cursor/rules/`. Subject pipelines: [docs/math.md](./docs/
 - A screen that already has a feature folder starts in `apps/mobile/features/<name>/`.
 - Chat UI starts in `apps/mobile/features/chat/` (`hooks/useChat*.ts`, `components/`, `model/` for the stream, socket and cache). `app/index.tsx` is a one-line route.
 
+## Pull request reviews
+
+Codex is the routine reviewer through the connected GitHub integration. Recall's repository
+settings are **Automatic review: on**, **Review: All PRs**, **Trigger: On PR open** in
+[Code Review settings](https://chatgpt.com/settings/code-review). These settings live outside
+the repository; no Actions API key or review label is needed. Open a non-draft PR to start a
+review. To review a later revision, comment `@codex review` on the PR.
+
+The `review` label requests Nemotron's optional second opinion (`openrouter-review.yml`).
+Claude is optional on `review-claude` (`claude-review.yml`) and requires available Claude
+credits. Remove and re-add the relevant label to repeat either label-triggered review.
+
+## Code Review Rules
+
+- Read the applicable `CLAUDE.md` files and `docs/ENGINEERING_STANDARDS.md`, then trace changed
+  behavior through real callers and tests. Report a defect only with a concrete input or
+  sequence that reaches it; check missing data, limits, retries and event ordering.
+- Check paths that must agree: streaming and saved replies, client and API contracts, shared
+  fixtures and their consumers. For mobile changes, check account switching, stale async
+  results, cancellation and the first or last input that changes what mounts on screen.
+- Check that tests exercise the changed behavior and would fail without the change. Flag
+  newly dead code or documentation made false by the PR. Keep findings concise and tied to
+  changed lines; leave formatting, lint and type errors to CI. During a PR review, do not
+  edit, approve, merge or push code.
+
 ## Cursor Cloud specific instructions
 
 - The API runs on CPython 3.14 (`requires-python` in `apps/api/pyproject.toml`); the base image's system Python is older. Use `uv run` from `apps/api` (uv installs 3.14). Do not run the suite on the system interpreter.
