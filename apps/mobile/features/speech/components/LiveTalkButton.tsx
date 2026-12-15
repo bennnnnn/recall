@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Rect } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 
 import { useTheme } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
+
+import { ComposerVoiceButton } from "./ComposerVoiceButton";
 
 type Props = {
   /** The composer's control size: the button sits in its row. */
@@ -41,44 +42,24 @@ function LiveTalkWaveformIcon({ size = 18, color }: { size?: number; color: stri
 export function LiveTalkButton({ size, disabled, dimmed, onPress }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const box = { width: size, height: size };
   // Held (offline, or a file still preparing): Send's held colours, so a held main action
-  // never looks live.
+  // never looks live; they say it, with no fade on top.
   const held = Boolean(disabled || dimmed);
-
   return (
-    <Pressable
-      style={[styles.hit, box]}
-      onPress={onPress}
+    <ComposerVoiceButton
+      size={size}
       disabled={disabled}
-      hitSlop={8}
-      accessibilityRole="button"
+      dimmed={dimmed}
+      fadeWhenHeld={false}
+      onPress={onPress}
       accessibilityLabel={t("chat.live_talk_a11y")}
       testID="live-talk-button"
+      surfaceTestID="live-talk-circle"
+      // The accent, filled: with nothing typed it is the composer's main action, as Send is
+      // once there is (the owner, 2026-12-14).
+      surfaceStyle={{ borderRadius: size / 2, backgroundColor: held ? theme.border : theme.primary }}
     >
-      {/* The accent, filled: with nothing typed it is the composer's main action, as Send is
-          once there is (the owner, 2026-12-14). */}
-      <View
-        testID="live-talk-circle"
-        style={[
-          styles.btn,
-          box,
-          { borderRadius: size / 2, backgroundColor: held ? theme.border : theme.primary },
-        ]}
-      >
-        <LiveTalkWaveformIcon size={IconSize.md} color={held ? theme.textTertiary : theme.onPrimary} />
-      </View>
-    </Pressable>
+      <LiveTalkWaveformIcon size={IconSize.md} color={held ? theme.textTertiary : theme.onPrimary} />
+    </ComposerVoiceButton>
   );
 }
-
-const styles = StyleSheet.create({
-  hit: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  btn: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});

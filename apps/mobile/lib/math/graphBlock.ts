@@ -1,5 +1,5 @@
 /** Bounds, ticks, axis formatting and point mapping for ```graph blocks. */
-import { mapPointW, niceStepW } from "@/lib/math/graphWorklets";
+import { evenTicksW, mapPointW } from "@/lib/math/graphWorklets";
 import { toSuperscript } from "@/lib/unicodeSupSub";
 import { type NumberLineInterval } from "@/lib/math/graphSpec";
 
@@ -363,23 +363,7 @@ export function equalScaleGraphBounds(
 
 /** Even ticks inside a view window (e.g. −6, −4, …, 6). */
 export function graphAxisTicks(min: number, max: number, maxCount = 7, fractional = false): number[] {
-  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return [];
-  const step = niceStepW((max - min) / Math.max(1, maxCount - 1));
-  if (!Number.isFinite(step) || step <= 0) return [];
-  const start = Math.ceil((min - 1e-12) / step) * step;
-  const ticks: number[] = [];
-  const seen = new Set<string>();
-  // Extreme finite viewports can round v + step back to v. Keep drawing
-  // bounded even when floating-point precision cannot resolve another tick.
-  for (let v = start, count = 0; count < 64 && v <= max + step * 1e-9; v += step, count += 1) {
-    const n = Math.abs(v) < step * 1e-9 ? 0 : Number(v.toPrecision(12));
-    if (n < min - 1e-9 || n > max + 1e-9) continue;
-    const key = formatAxisNumber(n, fractional);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    ticks.push(n);
-  }
-  return ticks;
+  return evenTicksW(min, max, maxCount, (n) => formatAxisNumber(n, fractional));
 }
 
 /** School plots use whole labels; explicit fractional viewports retain precision. */

@@ -46,6 +46,8 @@ describe("LiveTalkButton", () => {
     const view = await render(<LiveTalkButton size={40} onPress={() => undefined} {...held} />);
     const circle = StyleSheet.flatten(view.getByTestId("live-talk-circle").props.style);
     expect(circle.backgroundColor).toBe(lightTheme.border);
+    // The colours say it is held, as Send's do: no fade on top.
+    expect(StyleSheet.flatten(view.getByTestId("live-talk-button").props.style).opacity).toBeUndefined();
     expect(glyphInk(view)).toHaveLength(4);
     expect(new Set(glyphInk(view))).toEqual(new Set([argb(lightTheme.textTertiary)]));
   });

@@ -403,8 +403,6 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
           <ScannerPermission
             permission={permission}
             requestPermission={() => void requestPermission()}
-            onChoosePhoto={choosePhoto}
-            onChooseFile={() => void openLibrary("files")}
           />
         ) : (
           <View style={StyleSheet.absoluteFill} collapsable={false}>
