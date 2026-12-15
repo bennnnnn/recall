@@ -102,12 +102,14 @@ async def fetch_subject(
     subject_text: str | None = None,
     parts: Sequence[str] = (),
     parts_answer_all: bool = False,
+    parts_one_problem: bool = False,
 ) -> SubjectFetch:
     """The subject solver's block for this turn, WITHOUT mutating the prompt.
 
     ``subject_text``: the solve part of a message that asks for more (its plan).
     ``parts``: the plan's solve parts when it holds several, each solved on its own;
-    ``parts_answer_all`` when they are the whole message (``build_subject_augmentation``).
+    ``parts_answer_all`` when they are the whole message (``build_subject_augmentation``),
+    ``parts_one_problem`` when they ask about one problem.
     """
     math_user_content = math_followup_problem or subject_text or user_content
     subject_user_content = subject_text or user_content
@@ -158,6 +160,7 @@ async def fetch_subject(
         redis=redis,
         parts=() if math_followup_problem or physics_followup_problem else parts,
         parts_answer_all=parts_answer_all,
+        parts_one_problem=parts_one_problem,
     )
     subject_result = await (
         announced_if_slow(

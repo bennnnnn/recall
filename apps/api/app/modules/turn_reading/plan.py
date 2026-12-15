@@ -29,10 +29,32 @@ class TurnPlan:
     parts: tuple[TurnPart, ...]
     # What the user said about themselves before asking ("I'm a backend dev.").
     context: str = ""
+    # The problem every part asks about, when they all ask about one: "A rectangle has sides 3
+    # and 4. What is the area? And what is the perimeter?" is one question in parts, solved
+    # part by part and answered as one, as its lettered form is. "" for separate requests.
+    setup: str = ""
 
     @property
     def multi(self) -> bool:
+        """Two or more parts, each solved or carried out on its own."""
         return len(self.parts) > 1
+
+    @property
+    def one_problem(self) -> bool:
+        """The parts are questions about one problem: one question in parts."""
+        return self.multi and bool(self.setup)
+
+    @property
+    def several_requests(self) -> bool:
+        """Separate requests, each answered in a section of its own (``multi_part``)."""
+        return self.multi and not self.one_problem
+
+    def questions(self) -> tuple[str, ...]:
+        """Each part's own words, without the setup it carries: the parts of one problem; none
+        for separate requests."""
+        if not self.one_problem:
+            return ()
+        return tuple(part.text.removeprefix(self.setup).strip() for part in self.parts)
 
     def texts(self) -> tuple[str, ...]:
         return tuple(part.text for part in self.parts)

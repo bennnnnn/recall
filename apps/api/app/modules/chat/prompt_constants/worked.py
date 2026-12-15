@@ -16,6 +16,7 @@ reasoning on the way is the model's own. The one-line **Check** an unverified an
 
 from __future__ import annotations
 
+from app.modules.chat.prompt_constants.multi_part import NO_PARTS_RECAP
 from app.modules.chat.prompt_constants.practice import THEIR_SLIPS_ONLY
 
 # The reply's working, once (Grade 11 physics round, 2026-11-26): no reasoning on the way,
@@ -109,8 +110,9 @@ WORKED_BLOCK_CONTRACT = (
     "say: a sentence in words, never a formula: what a part asked in words says (what "
     "numbers mean, why something happens), or a remark the working needs; its maths only "
     "between $ and $\n"
-    "answer: symbol | value | unit | a direction (east), only if the answer needs one; "
-    "never what the value is (length, area, exact value): Required says that, and an "
+    "answer: symbol | value | unit (a length, area or volume given in no unit: units, "
+    "units^2, units^3, in your reply's language) | a direction (east), only if the answer "
+    "needs one; never what the value is (length, area, exact value): Required says that, and an "
     "explanation or a comparison goes in one sentence after the block, never in the answer. Each value has its own answer record; a vector answers "
     "with its components (`answer: \\vec{v} | -16\\hat{i} + 20\\hat{j} | m/s`) or with its "
     "size and direction (`answer: v | 25.6 | m/s | 51.3° north of west`). Its value is the working's last one unrounded, never "
@@ -180,7 +182,8 @@ def worked_parts_note(parts: tuple[str, ...]) -> str:
         "each, with its letter, in this order (`part: a | what (a) finds`), after every "
         "given and every `required`. Under each part go its own formula, substitution and "
         "answer records only, nothing another part finds; a part asking for two values "
-        "(both legs, BD and DC) has an answer record for each under that one part."
+        "(both legs, BD and DC) has an answer record for each under that one part. "
+        + NO_PARTS_RECAP
     )
 
 

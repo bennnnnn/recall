@@ -140,7 +140,8 @@ async def test_a_model_card_that_matches_no_part_goes_and_one_that_matches_stays
     fake_redis: Any, stream_offline_io: Any
 ) -> None:
     """A model-written reply on a turn in parts: its fences are held to the parts the
-    same way, and no card of its own carries the check."""
+    same way, and no card of its own carries the check. A part that answers another value
+    than its part's (3.5 s for 2.02 s) gets no card claiming either (2026-12-15)."""
     route = await _turn(_BALL)
     reply = (
         "**Answer (a)**\n\n```answer\n9.81\\,\\mathrm{m/s}\n```\n\n"

@@ -25,20 +25,26 @@ from app.modules.chat.worked.working_check import is_worked_solution
 from app.modules.chat.worked.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import reply_writes_decimal_comma as writes_comma
 from app.modules.turn_reading.turn import current_turn_reading
+from app.services.part.answer_cards import one_answer_heading, own_line_part_answers
 from app.services.part.fences import keep_part_fences
+from app.services.part.part_cards import land_part_cards, parts_conflict
 from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     SERVER_DRAWN_LANGS,
     UNCHECKED_ANSWER_MARKER,
     VERIFIED_ANSWER_MARKER,
+    answer_fence_value,
     answer_header_and_value,
     boxes_its_answer,
     demote_answer_fences,
+    land_answer_card,
     mark_server_answer_fences,
     normalize_owned_fences,
     strip_forged_verified_markers,
 )
+from app.services.stem.card_value import final_answer_only
+from app.services.stem.question_parts import labelled_parts
 from app.services.stem.structure_captions import STRUCTURE_LANGS, without_structure_captions
 from app.services.subjects.registry import (
     FENCE_FALLBACK,
@@ -108,6 +114,8 @@ def prepare_model_reply(state: FinalizeState) -> str:
         (*SERVER_DRAWN_LANGS, *STRUCTURE_LANGS),
     )
     text = normalize_owned_fences(text)
+    if not _asks_in_parts(state.ctx.user_message_content or ""):
+        text = one_answer_heading(text)
     text = strip_verification_claims(text, card_turn=_may_show_a_card(state))
     drawn: tuple[str, ...] = SERVER_DRAWN_LANGS
     if isinstance(state.ctx.verified_subject, VerifiedPhysicsBlock):
@@ -116,6 +124,13 @@ def prepare_model_reply(state: FinalizeState) -> str:
         # A stopped reply never reaches the chemistry pass that checks a structure's name.
         text = without_structure_captions(text)
     return strip_model_drawn_fences(text, drawn)
+
+
+def _asks_in_parts(question: str) -> bool:
+    """The message letters its parts, or the plan reads several requests or questions in it:
+    a lone "**Answer (a)**" there is part (a)'s, the others' left out."""
+    reading = current_turn_reading()
+    return labelled_parts(question) >= 2 or (reading is not None and reading.plan.multi)
 
 
 def _may_show_a_card(state: FinalizeState) -> bool:
@@ -142,13 +157,46 @@ def _may_show_a_card(state: FinalizeState) -> bool:
 def _check_part_fences(state: FinalizeState) -> str | None:
     """A question in parts: each part's card and pictures held to that part's verified
     result, whichever subject verified it; a fence no part verified goes. ``None`` for a
-    turn with one verified result, which its subject checks."""
+    turn with one verified result, which its subject checks.
+
+    A reply the model wrote in parts gets each part's own checked card under that part's
+    Answer heading (``land_part_cards``), as a physics question in parts does: a model card
+    that is no part's went, and the parts were left with none. A part whose own lines state
+    another value keeps what it wrote, with no card claiming either (``parts_conflict``)."""
     verified = state.ctx.verified_subject
     parts = verified.question_parts if verified is not None else ()
     if len(parts) < 2:
         return None
     cards = [card for part in parts for card in subject_adapter(part.subject).fence.cards(part)]
-    return keep_part_fences(state.text, cards)
+    kept = keep_part_fences(state.text, cards)
+    if state.server_text:
+        return kept
+    answers = [(part.display_answer or part.canonical_answer or "").strip() for part in parts]
+    # The part's own card is the server's: one the model wrote goes, its value a line of the
+    # part's answer, so a part that answers another value (the perimeter under the area's
+    # heading) is held to it and gets no card claiming either.
+    written = own_line_part_answers(_cards_as_lines(state.text))
+    if not all(answers) or parts_conflict(written, answers):
+        return kept
+    landed = land_part_cards(written, answers, stated=True)
+    if landed is not None:
+        return landed
+    # The reply did not answer part by part: every part's checked value in one card, as the
+    # whole problem's solve would have carded it.
+    return land_answer_card(kept, ",\\quad ".join(answers)) if no_answer_card(kept) else kept
+
+
+def _cards_as_lines(text: str) -> str:
+    """``text`` with each answer card its value on a line of maths, the card gone."""
+    for fence in reversed(list(iter_fences(text))):
+        if fence.lang in ANSWER_FENCE_LANGS and fence.closed:
+            value = final_answer_only(answer_fence_value(text[fence.body_start : fence.body_end]))
+            text = f"{text[: fence.start]}${value.strip()}${text[fence.end :]}"
+    return re.sub(r"\n{3,}", "\n\n", text)
+
+
+def no_answer_card(text: str) -> bool:
+    return not any(fence.lang in ANSWER_FENCE_LANGS for fence in iter_fences(text))
 
 
 def subject_fences(subject: SubjectName) -> Callable[[FinalizeState], str]:

@@ -1,0 +1,63 @@
+[
+ {
+  "id": "op-01",
+  "area": "geometry",
+  "prompt": "A rectangle has sides 3, and 4. What is the area? And what is the perimeter?",
+  "expect": "answer",
+  "check": [
+   "num",
+   "12"
+  ],
+  "note": "owner's chat 2026-12-14: questions about one rectangle are one question in parts, each part solved and carded on its own"
+ },
+ {
+  "id": "op-02",
+  "area": "geometry",
+  "prompt": "A square has side 5 cm. What is its area? What is its perimeter?",
+  "expect": "answer",
+  "check": [
+   "num",
+   "25"
+  ]
+ },
+ {
+  "id": "op-03",
+  "area": "system",
+  "prompt": "2x + y = 7 and x - y = 2. Find x, then find y.",
+  "expect": "answer",
+  "check": [
+   "nums",
+   [
+    "3",
+    "1"
+   ]
+  ],
+  "note": "\"then find y\" read as another operation left the system unsolved and the model wrote y = -1 (2026-12-14)"
+ },
+ {
+  "id": "op-04",
+  "area": "system",
+  "prompt": "Solve the system 2x + y = 7 and x − y = 2. Find x, then find y.",
+  "expect": "answer",
+  "check": [
+   "nums",
+   [
+    "3",
+    "1"
+   ]
+  ]
+ },
+ {
+  "id": "op-05",
+  "area": "system",
+  "prompt": "Find x, then find y: x + y = 10, x − y = 4.",
+  "expect": "answer",
+  "check": [
+   "nums",
+   [
+    "7",
+    "3"
+   ]
+  ]
+ }
+]

@@ -32,6 +32,7 @@ from app.modules.chat.turn_prep.clauses import (
     points_back,
     request_body,
     request_clauses,
+    topic_words,
     without_connector,
 )
 from app.modules.chat.turn_prep.problems import problem_clauses
@@ -49,7 +50,7 @@ from app.modules.turn_reading.plan import (
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
 from app.services.subjects.dispatch import detect_subject
-from app.services.subjects.registry import subject_adapter
+from app.services.subjects.registry import adapter_named, subject_adapter
 
 # After a sentence or comma, two open questions need this many words of their own.
 _MIN_OWN_TOPICS = 2
@@ -221,13 +222,17 @@ def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
             return planned
     split = request_clauses(text)
     if len(split.clauses) < 2:
-        return single_plan(text)
+        return _asked_in_sentences(split, chemistry_enabled=chemistry_enabled) or single_plan(text)
     problem = _Problem.of(split.context, split.clauses, chemistry_enabled=chemistry_enabled)
     merged = _merged(split.clauses, problem, chemistry_enabled=chemistry_enabled)
     if len(merged) < 2:
         return single_plan(text)
     parts = tuple(problem.part(clause, kind) for clause, kind in merged)
-    return TurnPlan(parts, context=_context(split.context, problem, merged))
+    return TurnPlan(
+        parts,
+        context=_context(split.context, problem, merged),
+        setup=_shared_setup(problem, merged, parts),
+    )
 
 
 def _merged(
@@ -240,7 +245,10 @@ def _merged(
         if (
             not merged
             or problem.separate_questions(merged[-1][0], clause)
-            or _keeps_cut(clause, kind, *merged[-1], chemistry_enabled=chemistry_enabled)
+            or (
+                not problem.asks_on(*merged[-1], clause, kind)
+                and _keeps_cut(clause, kind, *merged[-1], chemistry_enabled=chemistry_enabled)
+            )
         ):
             merged.append((clause, kind))
             continue
@@ -259,6 +267,65 @@ def _context(context: str, problem: _Problem, merged: Sequence[tuple[Clause, Par
     return "" if every else context
 
 
+# One question, a sentence of its own ending in a question mark.
+_QUESTION_SENTENCE = re.compile(r"[^?]+\?")
+
+
+def _asked_in_sentences(split: RequestSplit, *, chemistry_enabled: bool) -> TurnPlan | None:
+    """The questions of one problem the clause rules kept as one request: "A square has side
+    5 cm. What is its area? What is its perimeter?" asks two questions about the square, each
+    its own sentence, as "… What is the area? And what is the perimeter?" does, which the rules
+    cut. Each question is carried by the setup and solved (``_shared_setup``), and each is
+    one its subject reads with the setup alone, a problem of its own: "… What is its area?
+    Why?" and "… Can you show me the steps?" ask about the answer, and stay one request. Only
+    a setup and two or more questions, and nothing else, are read further."""
+    if len(split.clauses) != 1 or not split.context:
+        return None
+    body = split.clauses[0].text.strip()
+    questions = _QUESTION_SENTENCE.findall(body)
+    if len(questions) < 2 or "".join(questions).split() != body.split():
+        return None
+    problem = _Problem.of(split.context, split.clauses, chemistry_enabled=chemistry_enabled)
+    adapter = adapter_named(problem.subject)
+    if problem.setup is None or adapter is None:
+        return None
+    # Each names what it asks for (its own topic words) and is read with the setup alone.
+    if not all(
+        topic_words(question) and adapter.reads(f"{problem.setup} {question.strip()}")
+        for question in questions
+    ):
+        return None
+    clauses = [
+        Clause(question.strip(), Cut.SENTENCE if index else Cut.START, topic_words(question))
+        for index, question in enumerate(questions)
+    ]
+    asked = [(clause, problem.kind(clause)) for clause in clauses]
+    parts = tuple(problem.part(clause, kind) for clause, kind in asked)
+    setup = _shared_setup(problem, asked, parts)
+    return TurnPlan(parts, setup=setup) if setup else None
+
+
+def _shared_setup(
+    problem: _Problem, merged: Sequence[tuple[Clause, PartKind]], parts: Sequence[TurnPart]
+) -> str:
+    """The setup every part asks about, when the parts are questions about one problem: each
+    is solved, carried by the setup (``_Problem.carries``: its subject claims the question
+    with the setup before it) and states no setup of its own after the first. "A rectangle
+    has sides 3 and 4. What is the area? And what is the perimeter?" is one question in parts,
+    as "… A. What is the area? B. What is the perimeter?" is; "Solve 2x = 8 and also write me a
+    poem" and two problems each with its own setup are separate requests. "" otherwise."""
+    setup = problem.setup
+    if (
+        setup is None
+        or len(parts) < 2
+        or any(part.kind != "solve" or not part.text.startswith(setup) for part in parts)
+        or any(clause.setup for clause, _ in merged[1:])
+        or not all(problem.carries(clause) for clause, _ in merged)
+    ):
+        return ""
+    return setup
+
+
 def _plan_problems(split: RequestSplit, *, chemistry_enabled: bool) -> TurnPlan | None:
     """A message of several problems (``problems.problem_clauses``), each planned as a message
     of its own: its setup carried to each question about it. None unless a subject solves
@@ -266,6 +333,7 @@ def _plan_problems(split: RequestSplit, *, chemistry_enabled: bool) -> TurnPlan 
     starts = [index for index, clause in enumerate(split.clauses) if index == 0 or clause.setup]
     parts: list[TurnPart] = []
     context = split.context
+    setup = ""
     for start, end in zip(starts, [*starts[1:], len(split.clauses)], strict=True):
         group = split.clauses[start:end]
         if group[0].setup:
@@ -278,8 +346,11 @@ def _plan_problems(split: RequestSplit, *, chemistry_enabled: bool) -> TurnPlan 
             return None
         if start == 0 and not group[0].setup:
             context = _context(split.context, problem, merged)
+        if len(starts) == 1:
+            # One problem: its questions are one question in parts.
+            setup = _shared_setup(problem, merged, planned)
         parts.extend(planned)
-    return TurnPlan(tuple(parts), context=context)
+    return TurnPlan(tuple(parts), context=context, setup=setup)
 
 
 @dataclass(frozen=True)
@@ -342,6 +413,27 @@ class _Problem:
         if joined is None or joined != self.subject:
             return False
         return subject_adapter(joined).asks_of(self.setup, body)
+
+    def asks_on(self, last: Clause, last_kind: PartKind, clause: Clause, kind: PartKind) -> bool:
+        """A question cut from the next only by "and" that its subject reads only with it:
+        "A car accelerates from rest at 2 m/s². How fast is it going and how far does it
+        travel in 5 s?" asks both at the 5 s the second half states. Cut apart, "How fast is
+        it going" was an open question of its own and the reply two sections. It brings no
+        numbers of its own, points back to the problem, and the two together are a question
+        about it."""
+        if not (
+            clause.cut == Cut.AND
+            and last_kind == "ask"
+            and kind == "solve"
+            and not last.setup
+            and not any(char.isdigit() for char in last.text)
+            # It leans on the problem itself ("how fast is *it*"): "what's the weather like
+            # today and how far does it travel" asks the weather of its own.
+            and points_back(last.text)
+        ):
+            return False
+        joined = Clause(f"{last.text} {clause.text}", last.cut, last.topics | clause.topics)
+        return self.carries(joined)
 
     def separate_questions(self, last: Clause, clause: Clause) -> bool:
         """Two questions about the problem, each its own sentence: each is solved with the

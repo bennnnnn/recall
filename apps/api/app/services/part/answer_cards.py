@@ -65,6 +65,38 @@ def own_line_part_answers(text: str) -> str:
     return "\n".join(out)
 
 
+# "**Answer (a)**", "**Answer (a):** 2.02 s": part (a)'s heading, and what follows on its line.
+_FIRST_PART_HEADING = re.compile(
+    rf"^(?P<lead>\s*{ANSWER_HASHES}){ANSWER_BOLD} \(a\)(?P<close>{ANSWER_CLOSE})(?P<rest>.*)$"
+)
+
+
+def one_answer_heading(text: str) -> str:
+    """A reply with one answer under an "**Answer (a)**" and no part (b) answers one thing:
+    its heading is the reply's **Answer**, and a bare **Answer** right above it goes. "**Answer**"
+    then "**Answer (a)** 2.02 s" on a question asking one time and a why read as no question
+    in parts, and the reply saved both headings and no card (2026-12-14)."""
+    lines = text.split("\n")
+    owners = line_fences(text)
+    parts = [
+        number
+        for number, (line, owner) in enumerate(zip(lines, owners, strict=True))
+        if owner is None and PART_ANSWER_HEADING.match(own_line_part_answers(line).split("\n")[0])
+    ]
+    if len(parts) != 1:
+        return text
+    found = _FIRST_PART_HEADING.match(lines[parts[0]])
+    if found is None:
+        return text
+    # The heading alone on its line, its value under it, as a heading of no part reads.
+    rest = found["rest"].strip()
+    lines[parts[0] : parts[0] + 1] = [f"{found['lead']}**Answer**", *(["", rest] if rest else [])]
+    above = next((n for n in range(parts[0] - 1, -1, -1) if lines[n].strip()), None)
+    if above is not None and owners[above] is None and SECTION_ANSWER_HEADING.match(lines[above]):
+        del lines[above : parts[0]]
+    return "\n".join(lines)
+
+
 def answers_by_letter(text: str) -> str:
     """``text`` with the lettered lines under its last bare Answer heading, (a), (b) and so
     on in order, each under its own ``**Answer (a)**`` heading; else ``text`` as it is."""
