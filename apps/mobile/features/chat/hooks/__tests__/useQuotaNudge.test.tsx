@@ -157,7 +157,7 @@ describe("out of messages for today", () => {
     expect(result.current.outOfMessages).toBe(false);
     await act(async () => { result.current.markExhausted(); });
     expect(result.current.outOfMessages).toBe(true);
-    expect(result.current.label).toBe("chat.quota_exceeded_free");
+    expect(result.current.outLabel).toBe("chat.quota_exceeded_free");
   });
 
   it("turns Send off after a refusal on a plan the phone holds as paid, and reads the plan again", async () => {
@@ -173,14 +173,15 @@ describe("out of messages for today", () => {
 
     await act(async () => { view.rerender({ paid: true, refused: true }); });
     expect(view.result.current.outOfMessages).toBe(true);
-    expect(view.result.current.label).toBe("chat.quota_exceeded_pro");
+    expect(view.result.current.outLabel).toBe("chat.quota_exceeded_pro");
     expect(mockRefreshUser).toHaveBeenCalledTimes(1);
 
-    // The server's plan read back as Free: still off, and in Free's words.
+    // The server's plan read back as Free: still off. Nothing said the count ran out, so the
+    // line says the day's limit, never "your free messages are used up" (review of #3069).
     fetchUsage.mockResolvedValue(null);
     await act(async () => { view.rerender({ paid: false, refused: true }); });
     expect(view.result.current.outOfMessages).toBe(true);
-    expect(view.result.current.label).toBe("chat.quota_exceeded_free");
+    expect(view.result.current.outLabel).toBe("chat.quota_exceeded_pro");
   });
 
   it("turns Send back on when the plan moves up to paid after a refusal, and its banner goes", async () => {
@@ -209,8 +210,9 @@ describe("out of messages for today", () => {
     await act(async () => {});
     await act(async () => { view.rerender({ refused: true }); });
     expect(view.result.current.outOfMessages).toBe(true);
-    expect(view.result.current.label).toBe("chat.quota_exceeded_free");
-    expect(view.result.current.label).not.toContain("quota_nudge_messages");
+    // Messages are left: the line says the day's limit, not that they are used up (review of #3069).
+    expect(view.result.current.outLabel).toBe("chat.quota_exceeded_pro");
+    expect(view.result.current.show).toBe(false);
   });
 
   // A picture's card refused for the account's own ceiling left Send on: each send after it

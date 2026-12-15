@@ -5,7 +5,6 @@ import { type SharedValue } from "react-native-reanimated";
 
 import { ActionBanner, type ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 import { AttachmentSourceSheet } from "@/features/attachments/components/AttachmentSourceSheet";
-import { HomeFoot } from "@/features/chat/components/HomeFoot";
 import { LazyMathEquationScanner } from "@/features/scanner/components/LazyMathEquationScanner";
 import { ChatComposer } from "@/features/chat/components/ChatComposer";
 import { ChatInlineError } from "@/features/chat/components/ChatInlineError";
@@ -32,7 +31,7 @@ import type { IconName } from "@/ui/icons/names";
 import type { Theme } from "@/lib/theme/colors";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { SheetCover } from "@/ui/overlay/Sheet";
-import { useChatListFooter, useQuotaLine } from "@/features/chat/components/ChatQuotaReply";
+import { useThreadFeet } from "@/features/chat/components/ChatQuotaReply";
 import type { ComposerKeyboard } from "@/features/chat/hooks/useKeyboardInset";
 
 export interface ChatScreenLayoutProps {
@@ -180,19 +179,11 @@ export const ChatScreenBody = memo(function ChatScreenBody({
   useEffect(() => {
     if (drawerOpen && mathScannerOpen) onCloseMathScanner();
   }, [drawerOpen, mathScannerOpen, onCloseMathScanner]);
-  // The used-up line sits where the next reply would: under the thread, or on an empty chat's
-  // home, where a footer would fall below the composer.
-  const quotaLine = useQuotaLine(chrome);
-  const listFooter = useChatListFooter(keyboardLift, messages.length > 0 ? quotaLine : null);
   // The maths pad's height is the attach sheet's lift: open, the home has no room for starters.
-  const padOpen = (sheets.attachSheetLift ?? 0) > 0;
-  const homeFoot = useMemo(
-    () => {
-      const foot = <HomeFoot onOpenScanner={composer.onOpenMathScanner} padOpen={padOpen} />;
-      return quotaLine ? <>{quotaLine}{foot}</> : foot;
-    },
-    [quotaLine, composer.onOpenMathScanner, padOpen],
-  );
+  const { listFooter, homeFoot } = useThreadFeet({
+    lift: keyboardLift, chrome, hasMessages: messages.length > 0,
+    onOpenScanner: composer.onOpenMathScanner, padOpen: (sheets.attachSheetLift ?? 0) > 0,
+  });
 
   return (
     <View style={s.container}>

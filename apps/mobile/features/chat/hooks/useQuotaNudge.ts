@@ -125,27 +125,19 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
     setShow(false);
   }, []);
 
-  // Out for today: Send is off, and the chat says why in the thread (`ChatQuotaReply`; on Free
-  // with the plans), closed or not. Free runs out by its count or a refusal, any plan by a refusal. The
-  // next UTC day turns it back on.
+  // Out for today: Send is off until the next UTC day. Free runs out by its count or a refusal,
+  // any plan by a refusal.
   const today = utcDayKey(new Date());
-  const refused = refusedDay === today;
-  const outOfMessages = refused || (!isPaid && planKnown && exhaustedDay === today);
+  const outOfMessages = refusedDay === today || (!isPaid && planKnown && exhaustedDay === today);
   useDismissWhenBack(outOfMessages, refusedForMessages, dismissChatError);
-  // Out with messages still counted left (a spend ceiling): the refusal's words, not "6 left".
-  const counted = dayCount && !(outOfMessages && dayCount.used < dayCount.total) ? dayCount : null;
-  const label = counted
-    ? t("chat.quota_nudge_messages", { count: counted.total - counted.used })
-    : outOfMessages
-      ? t(isPaid ? "chat.quota_exceeded_pro" : "chat.quota_exceeded_free")
-      : t("chat.quota_nudge_body", { pct: usedPct });
-  // The in-chat line while out: Free's count used up says so, with when it comes back; a
-  // refusal with messages left (an account's spend ceiling, Pro's cap) says the day's limit.
+  // The banner is for running low; out, the chat's own line says it (`ChatQuotaReply`): Free's
+  // count used up, with when it comes back, or a refusal with messages left (a spend ceiling).
+  const label = dayCount
+    ? t("chat.quota_nudge_messages", { count: dayCount.total - dayCount.used })
+    : t("chat.quota_nudge_body", { pct: usedPct });
   const outLabel = t(!isPaid && exhaustedDay === today ? "chat.quota_exceeded_free" : "chat.quota_exceeded_pro");
-  return {
-    show: show && !outOfMessages, usedPct, label, outLabel, dismiss, applyTurnUsage, outOfMessages, markExhausted,
-    markRefusedDay,
-  };
+  const visible = show && !outOfMessages;
+  return { show: visible, usedPct, label, outLabel, dismiss, applyTurnUsage, outOfMessages, markExhausted, markRefusedDay };
 }
 
 /** A refusal that spends no message count (`useQuotaNudge`'s `onRefused`). */

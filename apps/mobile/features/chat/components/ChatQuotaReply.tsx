@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement } from "react";
+import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
 import { ChatKeyboardSpacer } from "@/features/chat/components/ChatKeyboardSpacer";
+import { HomeFoot } from "@/features/chat/components/HomeFoot";
 
 /**
  * The day's messages used up, said where the next reply would appear: a line in the chat, as
@@ -43,32 +44,33 @@ const styles = StyleSheet.create({
   upgrade: { marginTop: Space.sm },
 });
 
-/** The used-up line while the day is out, else nothing. */
-export function useQuotaLine(chrome: {
-  quotaOut: boolean;
-  quotaOutLabel: string;
-  onQuotaUpgrade?: () => void;
-}): ReactElement | null {
+type FeetProps = {
+  lift: SharedValue<number>;
+  chrome: { quotaOut: boolean; quotaOutLabel: string; onQuotaUpgrade?: () => void };
+  hasMessages: boolean;
+  onOpenScanner?: () => void;
+  padOpen: boolean;
+};
+
+/**
+ * The thread's two feet: the list's footer (the keyboard's spacer) and an empty chat's home
+ * foot (the starters). The used-up line sits where the next reply would: under the thread, or
+ * on an empty chat's home, where a footer would fall below the composer (review of #3069).
+ */
+export function useThreadFeet({ lift, chrome, hasMessages, onOpenScanner, padOpen }: FeetProps) {
   const { quotaOut, quotaOutLabel, onQuotaUpgrade } = chrome;
-  return useMemo(
+  const line = useMemo(
     () => (quotaOut ? <ChatQuotaReply label={quotaOutLabel} onUpgrade={onQuotaUpgrade} /> : null),
     [quotaOut, quotaOutLabel, onQuotaUpgrade],
   );
-}
-
-/** The thread's footer: the keyboard's spacer, under the used-up line when there is one. */
-export function useChatListFooter(lift: SharedValue<number>, line: ReactElement | null): ReactElement {
   const spacer = useMemo(() => <ChatKeyboardSpacer lift={lift} />, [lift]);
-  return useMemo(
-    () =>
-      line ? (
-        <>
-          {line}
-          {spacer}
-        </>
-      ) : (
-        spacer
-      ),
-    [line, spacer],
+  const listFooter = useMemo(
+    () => (line && hasMessages ? <>{line}{spacer}</> : spacer),
+    [line, hasMessages, spacer],
   );
+  const homeFoot = useMemo(() => {
+    const foot = <HomeFoot onOpenScanner={onOpenScanner} padOpen={padOpen} />;
+    return line ? <>{line}{foot}</> : foot;
+  }, [line, onOpenScanner, padOpen]);
+  return { listFooter, homeFoot };
 }
