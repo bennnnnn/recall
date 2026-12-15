@@ -239,8 +239,7 @@ def audit_math_request(text: str, intent: MathIntent) -> ConsumptionAudit:
     statistics_text = (
         _LABELED_Z_SCORE_OPERAND.sub("", text) if intent.school_op == "z_score" else text
     )
-    additional = _ADDITIONAL_OPERATION.search(text)
-    if additional is not None and _prior_math_request(text[: additional.start()]):
+    if _asks_another_operation(text, intent):
         leftovers.append("additional requested operation")
     statistics_represented = _summary_statistics_represented(statistics_text, intent)
     if _MEAN_AND_SPREAD.search(statistics_text) and not statistics_represented:
@@ -332,6 +331,49 @@ def _summary_statistics_represented(text: str, intent: MathIntent) -> bool:
     from app.modules.math.match.discrete import requested_summary_stats
 
     return set(requested_summary_stats(text)) <= set(intent.stats_ops)
+
+
+# The rest of the clause after "find": up to the sentence's end, or the colon before the equations.
+_CLAUSE_REST = re.compile(r"[^.?!;:]*")
+# The words a clause that only names unknowns may hold beside their letters: "then find y",
+# "then solve for the value of y", "x and then y".
+_UNKNOWN_ASK_WORDS = frozenset(
+    {"and", "then", "find", "solve", "for", "the", "value", "values", "of", "determine"}
+)
+_TOKEN = re.compile(r"[A-Za-z]+|\S")
+
+
+def _asks_another_operation(text: str, intent: MathIntent) -> bool:
+    """A second operation the message asks after a maths request ("solve …, then graph it").
+    One that asks for another of the equations' own unknowns asks the same solve: "2x + y =
+    7 and x - y = 2. Find x, then find y." is one system, solved once, whose solution holds
+    both, where "then find" was read as a request the reading did not carry and the system
+    went unsolved (2026-12-14)."""
+    unknowns = set(intent.system_variables or [])
+    if intent.kind == "equation" and intent.variable:
+        unknowns.add(intent.variable)
+    for additional in _ADDITIONAL_OPERATION.finditer(text):
+        if not _prior_math_request(text[: additional.start()]):
+            continue
+        rest = _CLAUSE_REST.match(text, additional.end())
+        if rest is not None and _names_only(rest.group(), unknowns):
+            continue
+        return True
+    return False
+
+
+def _names_only(clause: str, unknowns: set[str]) -> bool:
+    """The clause names one or more of the unknowns and asks nothing else: "y", "x, then
+    y", "the value of y". "y and x + y" asks a sum, "x squared" a power."""
+    tokens = _TOKEN.findall(clause)
+    letters = [token for token in tokens if len(token) == 1 and token.isalpha()]
+    return (
+        bool(letters)
+        and all(letter in unknowns for letter in letters)
+        and all(
+            word == "," or word.lower() in _UNKNOWN_ASK_WORDS or word in letters for word in tokens
+        )
+    )
 
 
 def _prior_math_request(prefix: str) -> bool:

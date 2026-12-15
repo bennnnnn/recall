@@ -66,6 +66,33 @@ _RULES = (
 )
 
 
+# Said beside a verified problem whose questions the message asks without lettering them
+# (``TurnPlan.one_problem``): "A rectangle has sides 3 and 4. What is the area? And what is
+# the perimeter?" came back as two requests under ### headings, each with its own Given,
+# where its lettered form came back as one question in parts (owner's chat, 2026-12-14).
+QUESTION_IN_PARTS_NOTE = "Answer these questions about one problem as one question in parts"
+# What a reply in parts never closes on: its parts named again, which says nothing.
+NO_PARTS_RECAP = (
+    "After the last part's answer, write no line that only names what each part found "
+    '("Part (a) gives the area, part (b) the perimeter"); a closing line, if any, says '
+    "something the cards do not."
+)
+
+
+def question_in_parts_note(questions: Sequence[str]) -> str:
+    """The note naming one problem's questions as the parts of one question."""
+    listed = "; ".join(
+        f"({chr(ord('a') + index)}) {' '.join(words.split()).rstrip(' .;?')}"
+        for index, words in enumerate(questions)
+    )
+    return (
+        f"{QUESTION_IN_PARTS_NOTE}, lettered in this order: {listed}. One **Given** and one "
+        "**Required** naming every part, then each part under a bold label with its letter and what it finds (`**(a) Area**`), its own "
+        "working and its own **Answer (a)**, **Answer (b)**, …; no `###` headings and no "
+        f"**Given** under a part. {NO_PARTS_RECAP}"
+    )
+
+
 def multi_part_contract(
     plan: TurnPlan, shapes: Sequence[Sequence[str]], *, problem_pictures: bool = False
 ) -> str:

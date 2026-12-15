@@ -149,5 +149,117 @@
   "prompt": "A right triangle has legs 3 and 4. How do I use Pythagoras here?",
   "reply": "Square the legs and add them: $c^2 = 3^2 + 4^2 = 25$, so $c = 5$.",
   "expect": "answer"
+ },
+ {
+  "id": "qp-019",
+  "area": "multi lookalike",
+  "prompt": "A rectangle has sides 3, and 4. What is the area? And what is the perimeter?",
+  "reply": "**Given**  \n$a = 3$  \n$b = 4$\n\n**Required**  \n(a) $A$ (area)  \n(b) $P$ (perimeter)\n\n**Solution**\n\n**(a) Area**\n\n**Rectangle area formula**  \n$A = a \\times b$\n\n**Substitution**  \n$A = 3 \\times 4$  \n$A = 12$\n\n**Answer (a)**\n\n$A = 12\\ \\mathrm{units}^2$\n\n---\n\n**(b) Perimeter**\n\n**Rectangle perimeter formula**  \n$P = 2(a + b)$\n\n**Substitution**  \n$P = 2(3 + 4)$  \n$P = 14$\n\n**Answer (b)**\n\n$P = 14\\ \\mathrm{units}$",
+  "expect": "answer",
+  "note": "owner's chat 2026-12-14: two questions about one rectangle came back as two ### requests, each with its own Given; one question in parts, as its lettered form is"
+ },
+ {
+  "id": "qp-020",
+  "area": "multi lookalike",
+  "prompt": "A rectangle has sides 3, and 4. A. What is the area? B. what is the perimeter?",
+  "reply": "**Given**  \n$a = 3$  \n$b = 4$\n\n**Required**  \n(a) $A$ (area)  \n(b) $P$ (perimeter)\n\n**Solution**\n\n**(a) Area**\n\n**Rectangle area formula**  \n$A = a \\times b$\n\n**Substitution**  \n$A = 3 \\times 4$  \n$A = 12$\n\n**Answer (a)**\n\n$A = 12\\ \\mathrm{units}^2$\n\n---\n\n**(b) Perimeter**\n\n**Rectangle perimeter formula**  \n$P = 2(a + b)$\n\n**Substitution**  \n$P = 2(3 + 4)$  \n$P = 14$\n\n**Answer (b)**\n\n$P = 14\\ \\mathrm{units}$",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-021",
+  "area": "multi lookalike",
+  "prompt": "A car accelerates from rest at 2 m/s^2. How fast is it going and how far does it travel in 5 s?",
+  "reply": "**(a) Speed**\n\n$v = at = 2 \\times 5 = 10$ m/s\n\n**Answer (a)**\n\n$v = 10$ m/s\n\n**(b) Distance**\n\n$s = \\tfrac{1}{2}at^2 = 25$ m\n\n**Answer (b)**\n\n$s = 25$ m",
+  "expect": "answer",
+  "note": "\"How fast is it going\" was cut off as an open question of its own"
+ },
+ {
+  "id": "qp-022",
+  "area": "multi lookalike",
+  "prompt": "A car starts from rest and accelerates at 2 m/s^2 for 5 s. How fast is it going? How far does it travel?",
+  "reply": "**(a) Speed**\n\n$v = at = 10$ m/s\n\n**Answer (a)**\n\n$v = 10$ m/s\n\n**(b) Distance**\n\n$s = \\tfrac{1}{2}at^2 = 25$ m\n\n**Answer (b)**\n\n$s = 25$ m",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-023",
+  "area": "multi lookalike",
+  "prompt": "Find the mean and the median of 3, 5, 9.",
+  "reply": "**(a) Mean**\n\n$\\bar{x} = \\frac{3+5+9}{3} = 5.67$\n\n**(b) Median**\n\nThe middle value is $5$.",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-024",
+  "area": "multi lookalike",
+  "prompt": "Un rectángulo tiene lados 3 y 4. ¿Cuál es el área? ¿Y cuál es el perímetro?",
+  "reply": "**Given**  \n$a = 3$  \n$b = 4$\n\n**Required**  \n(a) $A$ (area)  \n(b) $P$ (perimeter)\n\n**Solution**\n\n**(a) Area**\n\n**Rectangle area formula**  \n$A = a \\times b$\n\n**Substitution**  \n$A = 3 \\times 4$  \n$A = 12$\n\n**Answer (a)**\n\n$A = 12\\ \\mathrm{units}^2$\n\n---\n\n**(b) Perimeter**\n\n**Rectangle perimeter formula**  \n$P = 2(a + b)$\n\n**Substitution**  \n$P = 2(3 + 4)$  \n$P = 14$\n\n**Answer (b)**\n\n$P = 14\\ \\mathrm{units}$",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-025",
+  "area": "multi lookalike",
+  "prompt": "Un rectangle a des côtés de 3 et 4. Quelle est son aire ? Et quel est son périmètre ?",
+  "reply": "**Given**  \n$a = 3$  \n$b = 4$\n\n**Required**  \n(a) $A$ (area)  \n(b) $P$ (perimeter)\n\n**Solution**\n\n**(a) Area**\n\n**Rectangle area formula**  \n$A = a \\times b$\n\n**Substitution**  \n$A = 3 \\times 4$  \n$A = 12$\n\n**Answer (a)**\n\n$A = 12\\ \\mathrm{units}^2$\n\n---\n\n**(b) Perimeter**\n\n**Rectangle perimeter formula**  \n$P = 2(a + b)$\n\n**Substitution**  \n$P = 2(3 + 4)$  \n$P = 14$\n\n**Answer (b)**\n\n$P = 14\\ \\mathrm{units}$",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-026",
+  "area": "multi lookalike",
+  "prompt": "A circle has radius 5 cm. Find its area. Then find its circumference.",
+  "reply": "**(a) Area**\n\n$A = \\pi r^2 = 78.54$ cm²\n\n**(b) Circumference**\n\n$C = 2\\pi r = 31.42$ cm",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-027",
+  "area": "multi",
+  "prompt": "solve 2x=8 and also write me a poem about rain",
+  "reply": "### Solving 2x = 8\n\n$x = 4$\n\n---\n\n### A poem about rain\n\nSoft rain on the window,\nslow drums on the roof.",
+  "expect": "answer",
+  "note": "unrelated requests keep a section each"
+ },
+ {
+  "id": "qp-028",
+  "area": "multi",
+  "prompt": "A rectangle has sides 3 and 4. What is its area? Also, what's the capital of France?",
+  "reply": "### Area of the rectangle\n\n$A = 3 \\times 4 = 12$ square units\n\n---\n\n### Capital of France\n\nParis.",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-029",
+  "area": "multi lookalike",
+  "prompt": "A square has side 5 cm. What is its area? What is its perimeter?",
+  "reply": "**Given**  \n$s = 5\\ \\mathrm{cm}$\n\n**Required**  \n(a) $A$ (area)  \n(b) $P$ (perimeter)\n\n**Solution**\n\n**(a) Area**\n\n$A = s^2 = 25\\ \\mathrm{cm}^2$\n\n**Answer (a)**\n\n$A = 25\\ \\mathrm{cm}^2$\n\n**(b) Perimeter**\n\n$P = 4s = 20\\ \\mathrm{cm}$\n\n**Answer (b)**\n\n$P = 20\\ \\mathrm{cm}$",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-030",
+  "area": "multi lookalike",
+  "prompt": "A ball is dropped from 20 m. How long does it take to fall? Why?",
+  "reply": "$t = \\sqrt{2h/g} \\approx 2.02$ s, because gravity speeds it up from rest.",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-031",
+  "area": "multi lookalike",
+  "prompt": "A square has side 5 cm. What is its area? Why?",
+  "reply": "**Answer**\n\n$A = s^2 = 25\\ \\mathrm{cm}^2$\n\nBecause a square's area is its side times itself.",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-032",
+  "area": "multi lookalike",
+  "prompt": "A rectangle has sides 3 and 4. What is its area? Can you show me the steps?",
+  "reply": "**Solution**\n\n$A = 3 \\times 4 = 12$\n\n**Answer**\n\n$A = 12$ square units",
+  "expect": "answer"
+ },
+ {
+  "id": "qp-033",
+  "area": "multi",
+  "prompt": "A car accelerates from rest at 2 m/s^2. What's the weather like today and how far does it travel in 5 s?",
+  "reply": "### Today's weather\n\nSunny, a high of **24°C**.\n\n---\n\n### Distance in 5 s\n\n$s = \\tfrac{1}{2}at^2 = 25$ m",
+  "expect": [
+   "search",
+   "answer"
+  ],
+  "location": "Addis Ababa, Ethiopia"
  }
 ]
