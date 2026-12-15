@@ -43,23 +43,32 @@ const styles = StyleSheet.create({
   upgrade: { marginTop: Space.sm },
 });
 
-/** The thread's footer: the keyboard's spacer, under the used-up line while the day is out. */
-export function useChatListFooter(
-  lift: SharedValue<number>,
-  chrome: { quotaOut: boolean; quotaLabel: string; onQuotaUpgrade?: () => void },
-): ReactElement {
-  const { quotaOut, quotaLabel, onQuotaUpgrade } = chrome;
+/** The used-up line while the day is out, else nothing. */
+export function useQuotaLine(chrome: {
+  quotaOut: boolean;
+  quotaOutLabel: string;
+  onQuotaUpgrade?: () => void;
+}): ReactElement | null {
+  const { quotaOut, quotaOutLabel, onQuotaUpgrade } = chrome;
+  return useMemo(
+    () => (quotaOut ? <ChatQuotaReply label={quotaOutLabel} onUpgrade={onQuotaUpgrade} /> : null),
+    [quotaOut, quotaOutLabel, onQuotaUpgrade],
+  );
+}
+
+/** The thread's footer: the keyboard's spacer, under the used-up line when there is one. */
+export function useChatListFooter(lift: SharedValue<number>, line: ReactElement | null): ReactElement {
   const spacer = useMemo(() => <ChatKeyboardSpacer lift={lift} />, [lift]);
   return useMemo(
     () =>
-      quotaOut ? (
+      line ? (
         <>
-          <ChatQuotaReply label={quotaLabel} onUpgrade={onQuotaUpgrade} />
+          {line}
           {spacer}
         </>
       ) : (
         spacer
       ),
-    [quotaOut, quotaLabel, onQuotaUpgrade, spacer],
+    [line, spacer],
   );
 }

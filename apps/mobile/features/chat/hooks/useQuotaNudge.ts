@@ -139,7 +139,13 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
     : outOfMessages
       ? t(isPaid ? "chat.quota_exceeded_pro" : "chat.quota_exceeded_free")
       : t("chat.quota_nudge_body", { pct: usedPct });
-  return { show: show || outOfMessages, usedPct, label, dismiss, applyTurnUsage, outOfMessages, markExhausted, markRefusedDay };
+  // The in-chat line while out: Free's count used up says so, with when it comes back; a
+  // refusal with messages left (an account's spend ceiling, Pro's cap) says the day's limit.
+  const outLabel = t(!isPaid && exhaustedDay === today ? "chat.quota_exceeded_free" : "chat.quota_exceeded_pro");
+  return {
+    show: show && !outOfMessages, usedPct, label, outLabel, dismiss, applyTurnUsage, outOfMessages, markExhausted,
+    markRefusedDay,
+  };
 }
 
 /** A refusal that spends no message count (`useQuotaNudge`'s `onRefused`). */

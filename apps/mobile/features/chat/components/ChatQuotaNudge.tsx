@@ -18,10 +18,9 @@ type Props = {
   lift?: SharedValue<number>;
   /** "3 messages left" */
   label: string;
-  /** None on a paid plan: it has nothing to upgrade to, and the banner only says why Send is off. */
-  onUpgrade?: () => void;
-  /** The banner is for running low; used up, the chat says it instead (`ChatQuotaReply`). */
-  onDismiss?: () => void;
+  /** Free's running-low banner: used up, the chat says it instead (`ChatQuotaReply`). */
+  onUpgrade: () => void;
+  onDismiss: () => void;
   /** Its laid-out height: the chat keeps its newest row and the jump button clear of it. */
   onHeightChange?: (height: number) => void;
 };
@@ -52,31 +51,22 @@ export function ChatQuotaNudge({
       onLayout={onHeightChange ? (event) => onHeightChange(event.nativeEvent.layout.height) : undefined}
       testID="chat-quota-nudge"
     >
-      {onUpgrade ? (
-        <Pressable
-          style={s.quotaNudgeBody}
-          onPress={onUpgrade}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          // "3 messages left" says what is left; the hint says what the tap does.
-          accessibilityHint={t("chat.quota_nudge_cta")}
-        >
-          {body}
-        </Pressable>
-      ) : (
-        // A paid plan's banner only says why Send is off: text, never a dimmed control.
-        <View style={s.quotaNudgeBody} accessible accessibilityRole="text">{body}</View>
-      )}
-      {onUpgrade ? (
-        <Pressable style={s.quotaNudgeCta} onPress={onUpgrade} hitSlop={{ top: 10, bottom: 10 }} accessibilityRole="button">
-          <Text style={s.quotaNudgeCtaText}>{t("chat.quota_nudge_cta")}</Text>
-        </Pressable>
-      ) : null}
-      {onDismiss ? (
-        <Pressable onPress={onDismiss} hitSlop={{ top: 10, bottom: 10, left: 8, right: 10 }} style={s.quotaNudgeClose} accessibilityRole="button" accessibilityLabel={t("common.cancel")}>
-          <Icon name="close" size={IconSize.xs} color={theme.textTertiary} />
-        </Pressable>
-      ) : null}
+      <Pressable
+        style={s.quotaNudgeBody}
+        onPress={onUpgrade}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        // "3 messages left" says what is left; the hint says what the tap does.
+        accessibilityHint={t("chat.quota_nudge_cta")}
+      >
+        {body}
+      </Pressable>
+      <Pressable style={s.quotaNudgeCta} onPress={onUpgrade} hitSlop={{ top: 10, bottom: 10 }} accessibilityRole="button">
+        <Text style={s.quotaNudgeCtaText}>{t("chat.quota_nudge_cta")}</Text>
+      </Pressable>
+      <Pressable onPress={onDismiss} hitSlop={{ top: 10, bottom: 10, left: 8, right: 10 }} style={s.quotaNudgeClose} accessibilityRole="button" accessibilityLabel={t("common.cancel")}>
+        <Icon name="close" size={IconSize.xs} color={theme.textTertiary} />
+      </Pressable>
     </Animated.View>
   );
 }

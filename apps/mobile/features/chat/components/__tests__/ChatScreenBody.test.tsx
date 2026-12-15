@@ -180,6 +180,7 @@ const baseProps: ChatScreenBodyProps = {
     onScrollToLatest: noop,
     quotaNudgeVisible: false,
     quotaOut: false,
+    quotaOutLabel: "",
     quotaLabel: "",
     onQuotaUpgrade: noop,
     onQuotaDismiss: noop,
@@ -252,20 +253,25 @@ describe("ChatScreenBody", () => {
   // Send that looked live and did nothing).
   // The owner, 2026-12-14: the day's messages used up are said in the chat, where the next
   // reply would appear, with Upgrade on Free; never a banner over the chat.
-  it("says the day's messages are used up in the chat, with Upgrade", async () => {
+  it("says the day's messages are used up under the thread, with Upgrade", async () => {
     const onQuotaUpgrade = jest.fn();
-    await render(
-      <ChatScreenBody
-        {...baseProps}
-        chrome={{ ...baseProps.chrome, quotaOut: true, quotaLabel: "chat.quota_exceeded_free", onQuotaUpgrade }}
-      />,
-    );
+    const out = { ...baseProps.chrome, quotaOut: true, quotaOutLabel: "chat.quota_exceeded_free", onQuotaUpgrade };
+    await render(<ChatScreenBody {...baseProps} chrome={out} />);
     const footer = mockChatMessageList.mock.lastCall?.[0].footer;
     const view = await render(<>{footer}</>);
     expect(view.getByTestId("chat-quota-reply")).toBeTruthy();
     expect(view.getByText("chat.quota_exceeded_free")).toBeTruthy();
     fireEvent.press(view.getByTestId("chat-quota-reply-upgrade"));
     expect(onQuotaUpgrade).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #3069: an empty chat draws its home, and a footer would fall below the composer.
+  it("says it on an empty chat's home, not in a footer under it", async () => {
+    const out = { ...baseProps.chrome, quotaOut: true, quotaOutLabel: "chat.quota_exceeded_free" };
+    await render(<ChatScreenBody {...baseProps} list={{ ...baseProps.list, messages: [] }} chrome={out} />);
+    const { homeFoot, footer } = mockChatMessageList.mock.lastCall?.[0] ?? {};
+    expect((await render(<>{homeFoot}</>)).getByTestId("chat-quota-reply")).toBeTruthy();
+    expect((await render(<>{footer}</>)).queryByTestId("chat-quota-reply")).toBeNull();
   });
 
   it("hands the composer the take's Send and Cancel", async () => {

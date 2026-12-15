@@ -127,15 +127,14 @@ it("does nothing signed out", async () => {
 describe("out of messages for today", () => {
   const messages = (used: number, total = 10): Usage => ({ ...usage(1_000), messages_used: used, daily_messages: total });
 
-  it("turns Send off and keeps the banner up once a free plan's messages are used", async () => {
+  // The owner, 2026-12-14: used up is said in the chat (`ChatQuotaReply`), never the banner.
+  it("turns Send off once a free plan's messages are used, and says so in the chat, not the banner", async () => {
     fetchUsage.mockResolvedValue(messages(10));
     const { result } = await setup();
     expect(result.current.outOfMessages).toBe(true);
-    // Closed or not, the banner stays: it says why Send is off and offers the plans.
-    await act(async () => { result.current.dismiss(); });
-    expect(result.current.show).toBe(true);
-    // The messages left, as the plural's count: none.
-    expect(result.current.label).toBe("chat.quota_nudge_messages 0");
+    expect(result.current.show).toBe(false);
+    // The in-chat line says the messages are used up and when they come back, never "0 left".
+    expect(result.current.outLabel).toBe("chat.quota_exceeded_free");
   });
 
   it("counts the messages left, not those used", async () => {
@@ -230,8 +229,8 @@ describe("out of messages for today", () => {
     await act(async () => { refused.rerender({ out: true }); });
     expect(marked.result.current.outOfMessages).toBe(true);
     expect(mockRefreshUser).toHaveBeenCalledTimes(2);
-    expect(marked.result.current.label).toBe(refused.result.current.label);
-    expect(marked.result.current.show).toBe(true);
+    expect(marked.result.current.outLabel).toBe(refused.result.current.outLabel);
+    expect(marked.result.current.show).toBe(false);
   });
 
   it("spends the count on Free's own refusal for its messages", async () => {

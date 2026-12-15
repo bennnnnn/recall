@@ -32,7 +32,7 @@ import type { IconName } from "@/ui/icons/names";
 import type { Theme } from "@/lib/theme/colors";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { SheetCover } from "@/ui/overlay/Sheet";
-import { useChatListFooter } from "@/features/chat/components/ChatQuotaReply";
+import { useChatListFooter, useQuotaLine } from "@/features/chat/components/ChatQuotaReply";
 import type { ComposerKeyboard } from "@/features/chat/hooks/useKeyboardInset";
 
 export interface ChatScreenLayoutProps {
@@ -124,10 +124,11 @@ export interface ChatScreenChromeProps {
   /** The day's messages are used up: said in the chat, where the next reply would appear
    * (`ChatQuotaReply`), never as the banner. */
   quotaOut: boolean;
-  /** None on a paid plan: nothing to upgrade to. */
+  /** What that line says: Free's messages used up, or the day's limit reached. */
+  quotaOutLabel: string;
+  /** None on a paid plan: nothing to upgrade to, and the running-low banner is Free's. */
   onQuotaUpgrade?: () => void;
-  /** None while the day's messages are used up: the banner stays. */
-  onQuotaDismiss?: () => void;
+  onQuotaDismiss: () => void;
   chatError: ResolvedChatError | null;
   isPaid: boolean;
   onUpgrade: () => void;
@@ -179,12 +180,18 @@ export const ChatScreenBody = memo(function ChatScreenBody({
   useEffect(() => {
     if (drawerOpen && mathScannerOpen) onCloseMathScanner();
   }, [drawerOpen, mathScannerOpen, onCloseMathScanner]);
-  const listFooter = useChatListFooter(keyboardLift, chrome);
+  // The used-up line sits where the next reply would: under the thread, or on an empty chat's
+  // home, where a footer would fall below the composer.
+  const quotaLine = useQuotaLine(chrome);
+  const listFooter = useChatListFooter(keyboardLift, messages.length > 0 ? quotaLine : null);
   // The maths pad's height is the attach sheet's lift: open, the home has no room for starters.
   const padOpen = (sheets.attachSheetLift ?? 0) > 0;
   const homeFoot = useMemo(
-    () => <HomeFoot onOpenScanner={composer.onOpenMathScanner} padOpen={padOpen} />,
-    [composer.onOpenMathScanner, padOpen],
+    () => {
+      const foot = <HomeFoot onOpenScanner={composer.onOpenMathScanner} padOpen={padOpen} />;
+      return quotaLine ? <>{quotaLine}{foot}</> : foot;
+    },
+    [quotaLine, composer.onOpenMathScanner, padOpen],
   );
 
   return (
@@ -310,7 +317,8 @@ const ChatChrome = memo(function ChatChrome({
 }: ChatChromeProps) {
   const { styles, theme, restingComposerClearance, keyboardLift, onBannerExtraChange } = layout;
   const composerClearance = useComposerClearance(restingComposerClearance);
-  const nudgeShows = chrome.quotaNudgeVisible && !chrome.chatError;
+  const onQuotaUpgrade = chrome.onQuotaUpgrade;
+  const nudgeShows = chrome.quotaNudgeVisible && !chrome.chatError && onQuotaUpgrade !== undefined;
   const banner = useBannerHeight(chrome.chatError ? "error" : nudgeShows ? "nudge" : null);
   // The banner rides above the read-aloud player while it shows: the list clears both.
   const bannerExtra = chatBannerClearance(banner.height, composerClearance - restingComposerClearance);
@@ -344,7 +352,7 @@ const ChatChrome = memo(function ChatChrome({
           bottomOffset={bannerOffset}
           lift={keyboardLift}
           label={chrome.quotaLabel}
-          onUpgrade={chrome.onQuotaUpgrade}
+          onUpgrade={onQuotaUpgrade}
           onDismiss={chrome.onQuotaDismiss}
           onHeightChange={banner.onNudgeHeight}
         />
