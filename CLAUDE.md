@@ -106,6 +106,11 @@ and extractors stay inside the owning module. Do not rename `core/` or
 
 **Streaming:** WebSocket (`modules/chat/transport/ws_api.py`) preferred (stop-generation); SSE fallback (`modules/chat/transport/stream_api.py`). Both share `modules/chat/transport/stream_events.py` for `done` / `error` payloads. A cancel message aborts the active LLM task; over SSE the Stop is `POST /chats/{id}/stream/stop` for the stream the phone named (`modules/chat/transport/sse_stop.py`). A dropped connection on either is no Stop: the reply finishes and saves.
 
+Mobile chat composition: `ChatScreen` wires the thread (`useChat`), navigation/history
+(`useChatRouteLoader`) and titles (`useChatTitle`) independently. First-reply notifications
+carry their chat ID, first user text or attachment marker, and stream-title flag
+(`model/firstReply.ts`); title handling never reads the thread through the route loader.
+
 **Clients & the API contract:** the backend is a client-agnostic HTTP/WebSocket API with JWT auth. Mobile uses Bearer + `expo-secure-store`. `apps/web` uses an in-memory access token plus an httpOnly refresh cookie. Keep `apps/mobile/lib/api.ts` the **barrel** over `lib/api/*.ts` (single network boundary for mobile). Rich-block rendering should stay swappable; only platform bits differ per client.
 
 ## Domain catalog

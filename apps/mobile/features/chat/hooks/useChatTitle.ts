@@ -6,7 +6,7 @@ import { onAppEvent } from "@/lib/appEvents";
 import { useLatestRef } from "@/lib/latestRef";
 import { reportFailure } from "@/lib/sentry";
 import { useViewOwner } from "@/features/chat/hooks/useViewOwner";
-import type { FirstReply } from "@/features/chat/model/chatTurnCore";
+import type { FirstReplyContext } from "@/features/chat/model/firstReply";
 import { getCachedChat, noteChatTitleMissing, peekCreatedChat } from "@/features/chat/model/chatListCache";
 import { firstReplyTitlePlan } from "@/features/chat/model/titleRefresh";
 import {
@@ -22,7 +22,6 @@ type Options = {
   token: string | null;
   chatId: string | null;
   setChatTitle: (title: string | null) => void;
-  getFirstUserText?: () => string | undefined;
 };
 /** One chat's title on its way: `end` stops the wait, with the title or without one. */
 type TitleWait = { end: (title: string | null) => void; task: Promise<void> };
@@ -102,7 +101,7 @@ function waitForTitle(tid: string, cid: string, onStream: boolean, ctx: WaitCont
  * the drawer, `onStream`), and a turn with no stream (a picture, live talk, a chat left first)
  * asks for it once, with a read that waits for it. It used to be polled every two seconds.
  */
-export function useChatTitle({ token, chatId, setChatTitle, getFirstUserText }: Options) {
+export function useChatTitle({ token, chatId, setChatTitle }: Options) {
   const [titleGenerating, setTitleGenerating] = useState(false);
   const session = getSessionGeneration();
   // The header shows one chat's title; a wait from another view leaves it alone.
@@ -134,8 +133,7 @@ export function useChatTitle({ token, chatId, setChatTitle, getFirstUserText }: 
     });
   }, [session, setChatTitle, currentView, headerChatId]);
 
-  const handleFirstReply = useCallback(async (explicitChatId?: string | null, reply?: FirstReply) => {
-    const cid = explicitChatId ?? chatId;
+  const handleFirstReply = useCallback(async ({ chatId: cid, firstUserText, titleOnStream }: FirstReplyContext) => {
     if (!token || !cid || !mounted.current || session !== getSessionGeneration()) return;
     const ownerSession = session;
     const owner = currentView();
@@ -144,7 +142,7 @@ export function useChatTitle({ token, chatId, setChatTitle, getFirstUserText }: 
       revision === getChatMutationRevision(cid);
     const ownsHeader = () => mounted.current && ownerSession === getSessionGeneration() &&
       owner === currentView() && cid === headerChatId.current;
-    const plan = firstReplyTitlePlan(peekCreatedChat(cid), getCachedChat(cid), getFirstUserText?.());
+    const plan = firstReplyTitlePlan(peekCreatedChat(cid), getCachedChat(cid), firstUserText);
     let shouldWait = plan.poll;
     if (plan.insert) {
       insertChatGlobal(plan.insert);
@@ -176,8 +174,8 @@ export function useChatTitle({ token, chatId, setChatTitle, getFirstUserText }: 
         stop();
       }
     }
-    if (shouldWait) await awaitTitle(token, cid, reply?.titleOnStream ?? false);
-  }, [token, session, chatId, awaitTitle, setChatTitle, getFirstUserText, currentView, headerChatId]);
+    if (shouldWait) await awaitTitle(token, cid, titleOnStream);
+  }, [token, session, awaitTitle, setChatTitle, currentView, headerChatId]);
 
   useEffect(() => {
     setTitleGenerating(false);

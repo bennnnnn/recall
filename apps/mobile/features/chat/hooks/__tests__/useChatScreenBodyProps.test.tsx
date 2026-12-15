@@ -107,8 +107,8 @@ function useHarness(streaming: boolean, messages: Message[], replySaving = false
     scrollToLatest,
     messages,
     chatTitle: "Trip",
+    titleGenerating: false,
     routeLoader: {
-      titleGenerating: false,
       startNewChat,
       hasMoreOlder: false,
       loadingOlder: false,

@@ -10,6 +10,7 @@ import { KEYBOARD_CHECK_MS } from "@/features/chat/hooks/useKeyboardCorrection";
 import HomeScreen from "@/features/chat/screens/ChatScreen";
 import { closeDrawer, isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
 import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
+import type { FirstReplyContext } from "@/features/chat/model/firstReply";
 
 /**
  * The chat screen while the keyboard and the drawer move: how often it
@@ -107,7 +108,6 @@ const mockChat = {
   connect: mockNoop,
 };
 const mockRouteLoader = {
-  handleFirstReply: mockAsyncNoop,
   chatLoading: false,
   hasMoreOlder: false,
   loadingOlder: false,
@@ -115,6 +115,7 @@ const mockRouteLoader = {
   highlightedMessageId: null,
   startNewChat: mockNoop,
 };
+const mockTitle = { titleGenerating: false, awaitTitle: mockAsyncNoop, handleFirstReply: jest.fn() };
 const mockChatActions = {
   showActionBanner: mockNoop,
   menuVisible: false,
@@ -231,17 +232,20 @@ jest.mock("@/features/attachments/components/ComposerAttachmentPreview", () => (
 }));
 jest.mock("@/features/speech/components/LiveTalkOverlay", () => ({ LiveTalkOverlay: () => null }));
 jest.mock("@/features/chat/hooks/useChat", () => ({
-  useChat: () => {
+  useChat: (_token: unknown, _chatId: unknown, options: { onFirstReply: (reply: FirstReplyContext) => void }) => {
+    mockChatOptions.push(options);
     mockChatRenders();
     return { ...mockChat, messages: mockMessages };
   },
 }));
+const mockChatOptions: { onFirstReply: (reply: FirstReplyContext) => void }[] = [];
+jest.mock("@/features/chat/hooks/useChatTitle", () => ({ useChatTitle: () => mockTitle }));
 jest.mock("@/features/chat/hooks/useChatActions", () => ({ useChatActions: () => mockChatActions }));
 jest.mock("@/features/chat/hooks/useChatComposerState", () => ({ useChatComposerState: () => mockComposerState }));
 jest.mock("@/features/chat/hooks/useComposerDictation", () => ({ useComposerDictation: () => mockDictation }));
 jest.mock("@/features/chat/hooks/useChatMessageList", () => ({ useChatMessageList: () => mockMessageList }));
 jest.mock("@/features/chat/hooks/useChatRegenerate", () => ({ useChatRegenerate: () => mockRegenerate }));
-const mockRouteLoaderOptions: { showActionBanner?: unknown; imageGenerating?: boolean; stopGeneration?: () => void }[] = [];
+const mockRouteLoaderOptions: { title?: typeof mockTitle; showActionBanner?: unknown; imageGenerating?: boolean; stopGeneration?: () => void }[] = [];
 jest.mock("@/features/chat/hooks/useChatRouteLoader", () => ({
   useChatRouteLoader: (options: (typeof mockRouteLoaderOptions)[number]) => {
     mockRouteLoaderOptions.push(options);
@@ -256,7 +260,13 @@ jest.mock("@/features/chat/hooks/useChatSend", () => ({
     return mockSend;
   },
 }));
-jest.mock("@/features/speech/hooks/useLiveTalk", () => ({ useLiveTalk: () => mockLiveTalk }));
+const mockLiveTalkOptions: { onFirstReply: (id?: string | null) => void }[] = [];
+jest.mock("@/features/speech/hooks/useLiveTalk", () => ({
+  useLiveTalk: (options: (typeof mockLiveTalkOptions)[number]) => {
+    mockLiveTalkOptions.push(options);
+    return mockLiveTalk;
+  },
+}));
 jest.mock("@/features/chat/hooks/useDraftChat", () => ({ useDraftChat: () => mockDraft }));
 jest.mock("@/hooks/useModels", () => ({ useModels: () => mockModels }));
 jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => ({ isOffline: false }) }));
@@ -647,6 +657,16 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
     sheets: { upgradeVisible: boolean; upgradeSource?: string };
   };
   const wiredBody = () => mockBodyProps.mock.calls.at(-1)?.[0] as WiredBody;
+
+  it("gives replies, navigation and live talk the independent title lifecycle", async () => {
+    await render(<HomeScreen />);
+    expect(mockChatOptions.at(-1)?.onFirstReply).toBe(mockTitle.handleFirstReply);
+    expect(mockRouteLoaderOptions.at(-1)?.title).toBe(mockTitle);
+    await act(async () => mockLiveTalkOptions.at(-1)?.onFirstReply("voice-chat"));
+    expect(mockTitle.handleFirstReply).toHaveBeenCalledWith({
+      chatId: "voice-chat", firstUserText: undefined, titleOnStream: false,
+    });
+  });
 
   it("hands the route loader the banner and the picture's state as they are", async () => {
     await render(<HomeScreen />);

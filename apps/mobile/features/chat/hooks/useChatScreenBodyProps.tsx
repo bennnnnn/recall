@@ -54,7 +54,8 @@ type Params = {
   scrollToLatest: () => void;
   messages: Message[];
   chatTitle: string | null;
-  routeLoader: Pick<ReturnType<typeof useChatRouteLoader>, "titleGenerating" | "startNewChat" | "hasMoreOlder" |
+  titleGenerating: boolean;
+  routeLoader: Pick<ReturnType<typeof useChatRouteLoader>, "startNewChat" | "hasMoreOlder" |
     "loadingOlder" | "newerPage" | "chatLoading" | "loadOlderMessages">;
   messageList: Pick<ReturnType<typeof useChatMessageList>, "renderItem"> & { headerTitleLabel: string | null };
   chatActions: Pick<
@@ -86,10 +87,10 @@ type Params = {
 
 /** The collapsible header; hidden while the drawer is open, which it reads itself, so this screen never re-renders for it. */
 function useHeader(p: Params): ReactElement {
-  const { insetsTop, routeChatId, menuOverlayOpen, menuAnchorRef, chatTitle } = p;
+  const { insetsTop, routeChatId, menuOverlayOpen, menuAnchorRef, chatTitle, titleGenerating } = p;
   const { headerMinimumHeight, onHeaderHeightChange } = p.layout;
   const { headerTitleLabel } = p.messageList;
-  const { titleGenerating, startNewChat } = p.routeLoader;
+  const { startNewChat } = p.routeLoader;
   const { setMenuVisible } = p.chatActions;
   const messagesLength = p.messages.length;
   return useMemo(

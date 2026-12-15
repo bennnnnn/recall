@@ -23,8 +23,8 @@ import { useChatPageReconnect } from "@/features/chat/hooks/useChatPageReconnect
 import { useForegroundRefetch, useSilentRefetchChat } from "@/features/chat/hooks/useChatRefetch";
 import { useChatRouteOpen } from "@/features/chat/hooks/useChatRouteOpen";
 import { useOpenedTurnFollow } from "@/features/chat/hooks/useOpenedTurnFollow";
-import { useChatTitle } from "@/features/chat/hooks/useChatTitle";
-import type { FirstReply } from "@/features/chat/model/chatTurnCore";
+import type { useChatTitle } from "@/features/chat/hooks/useChatTitle";
+import { firstUserText } from "@/features/chat/model/firstReply";
 import { useLatestRef } from "@/lib/latestRef";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 
@@ -51,21 +51,10 @@ type Options = {
   listRef: React.RefObject<FlashListRef<Message> | null>;
   /** The open chat's title and flags (useChatMetadata): an open sets them, leaving puts them back. */
   metadata: Pick<ChatMetadata, "setChatTitle" | "applyMetadata" | "resetMetadata">;
+  title: Pick<ReturnType<typeof useChatTitle>, "awaitTitle" | "handleFirstReply">;
   showActionBanner: (message: string, icon?: IconName) => void;
   t: (key: string) => string;
 };
-
-/** The first user turn's words, or what it carried, for the chat's provisional drawer row. */
-function firstUserText(messages: Message[]): string | undefined {
-  const user = messages.find((m) => m.role === "user");
-  if (!user) return undefined;
-  if (user.content?.trim()) return user.content;
-  if (user.local_image_uri) return "[Image: local]";
-  if (user.local_file_name || user.local_file_uri) {
-    return `[File: ${user.local_file_name ?? "file"}]`;
-  }
-  return user.content;
-}
 
 /**
  * Bumped by each new route or account, New chat and unmount: a read from before lands nowhere.
@@ -86,7 +75,7 @@ type LeaveOptions = Pick<Options, "routeChatId" | "chatId" | "stopGeneration"> &
   draft: Pick<DraftChat, "discardEmptyChat" | "clearDraftChat">;
   messagesRef: React.RefObject<Message[]>;
   turnBusy: () => boolean;
-  handleFirstReply: (explicitChatId?: string | null, reply?: FirstReply) => Promise<void>;
+  handleFirstReply: Options["title"]["handleFirstReply"];
 };
 
 /** Leaves the open chat: its row reaches the drawer, an empty one goes, the draft is dropped. */
@@ -99,7 +88,7 @@ function useLeaveOpenChat({ routeChatId, chatId, stopGeneration, draft, messages
       if (opts?.force && turnBusy()) stopGeneration();
       const leavingMessages = messagesRef.current;
       if (!opts?.force && shouldInsertDrawerRowOnLeave(leavingMessages)) {
-        void handleFirstReply();
+        void handleFirstReply({ chatId, firstUserText: firstUserText(leavingMessages), titleOnStream: false });
       }
       if (
         shouldDiscardOnNewChat(routeChatId) &&
@@ -115,14 +104,11 @@ function useLeaveOpenChat({ routeChatId, chatId, stopGeneration, draft, messages
 
 export function useChatRouteLoader({
   token, routeChatId, routeHighlightMessage, router, draft, chatId, setChatId, editThread, messages, streaming,
-  imageGenerating = false, stopGeneration, followOpenedTurn, listRef, metadata, showActionBanner, t,
+  imageGenerating = false, stopGeneration, followOpenedTurn, listRef, metadata, title, showActionBanner, t,
 }: Options) {
   const messagesRef = useLatestRef(messages);
-  const getFirstUserText = useCallback(() => firstUserText(messagesRef.current), [messagesRef]);
-  const { setChatTitle, applyMetadata, resetMetadata } = metadata;
-  const { titleGenerating, awaitTitle, handleFirstReply } = useChatTitle({
-    token, chatId, setChatTitle, getFirstUserText,
-  });
+  const { applyMetadata, resetMetadata } = metadata;
+  const { awaitTitle, handleFirstReply } = title;
   const [chatLoading, setChatLoading] = useState(false);
   const [hasMoreOlder, setHasMoreOlder] = useState(false);
   const { sync: pageSync, notePageRead: notePageSynced, notePageUnmerged, clearPageSync } = useChatPageSync();
@@ -196,7 +182,6 @@ export function useChatRouteLoader({
   });
 
   return {
-    titleGenerating,
     chatLoading,
     // Send waits only while nothing of the routed chat is on screen.
     historyPending: chatLoading && (messages.length === 0 || chatId !== (routeChatId ?? null)),
@@ -206,8 +191,6 @@ export function useChatRouteLoader({
     newerPage: paging.newerPage,
     jumpToLatest: paging.jumpToLatest,
     highlightedMessageId,
-    handleFirstReply,
     startNewChat,
-    awaitTitle,
   };
 }

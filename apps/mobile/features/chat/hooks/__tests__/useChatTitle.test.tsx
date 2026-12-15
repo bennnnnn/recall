@@ -75,19 +75,12 @@ type TitleHook = ReturnType<typeof useChatTitle>;
 let current: TitleHook;
 let screenTitle: string | null = null;
 
-function Probe({
-  chatId,
-  getFirstUserText,
-}: {
-  chatId: string | null;
-  getFirstUserText?: () => string | undefined;
-}) {
+function Probe({ chatId }: { chatId: string | null }) {
   const [title, setTitle] = useState<string | null>(null);
   const result = useChatTitle({
     token: "tok",
     chatId,
     setChatTitle: setTitle,
-    getFirstUserText,
   });
   React.useLayoutEffect(() => {
     screenTitle = title;
@@ -124,7 +117,7 @@ describe("useChatTitle", () => {
     peekCreated.mockReturnValue(created);
     getChat.mockResolvedValue({ ...created, title: null });
     await render(<Probe chatId="chat-a" />);
-    await act(async () => { await current.handleFirstReply(); });
+    await act(async () => { await current.handleFirstReply({ chatId: "chat-a", titleOnStream: false }); });
     await act(async () => { jest.advanceTimersByTime(60_000); });
     expect(getChat).toHaveBeenCalledTimes(1);
     expect(getChat).toHaveBeenCalledWith("tok", "chat-a", WAITED);
@@ -137,7 +130,7 @@ describe("useChatTitle", () => {
     peekCreated.mockReturnValue(created);
     getChat.mockRejectedValue(new TypeError("Network request failed"));
     await render(<Probe chatId="chat-a" />);
-    await act(async () => { await current.handleFirstReply(); });
+    await act(async () => { await current.handleFirstReply({ chatId: "chat-a", titleOnStream: false }); });
     await act(async () => { jest.advanceTimersByTime(60_000); });
     expect(getChat).toHaveBeenCalledTimes(1);
     expect(noteListChanged).toHaveBeenCalledTimes(1);
@@ -148,7 +141,7 @@ describe("useChatTitle", () => {
     peekCreated.mockReturnValue(created);
     await render(<Probe chatId="chat-a" />);
     let pending!: Promise<void>;
-    await act(async () => { pending = current.handleFirstReply(undefined, { titleOnStream: true }); });
+    await act(async () => { pending = current.handleFirstReply({ chatId: "chat-a", titleOnStream: true }); });
     expect(insertChat).toHaveBeenCalledWith(created);
     expect(setGenerating).toHaveBeenLastCalledWith("chat-a");
     // The turn's title frame puts it in the drawer, which tells everyone.
@@ -166,7 +159,7 @@ describe("useChatTitle", () => {
     peekCreated.mockReturnValue(created);
     getChat.mockResolvedValue({ ...created, title: "Late title" });
     await render(<Probe chatId="chat-a" />);
-    await act(async () => { void current.handleFirstReply(undefined, { titleOnStream: true }); });
+    await act(async () => { void current.handleFirstReply({ chatId: "chat-a", titleOnStream: true }); });
     expect(getChat).not.toHaveBeenCalled();
     await act(async () => { jest.advanceTimersByTime(12_000); });
     expect(getChat).toHaveBeenCalledTimes(1);
@@ -180,7 +173,7 @@ describe("useChatTitle", () => {
     peekCreated.mockReturnValue(created);
     getChat.mockResolvedValue({ ...created, title: null });
     await render(<Probe chatId="chat-a" />);
-    await act(async () => { void current.handleFirstReply(undefined, { titleOnStream: true }); });
+    await act(async () => { void current.handleFirstReply({ chatId: "chat-a", titleOnStream: true }); });
     await act(async () => { emitAppEvent("chatTitleArrived", { chatId: "chat-b", title: null }); });
     expect(getChat).not.toHaveBeenCalled();
     await act(async () => { emitAppEvent("chatTitleArrived", { chatId: "chat-a", title: null }); });
@@ -197,7 +190,7 @@ describe("useChatTitle", () => {
     getChat.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
     await render(<Probe chatId="chat-a" />);
     let pending!: Promise<void>;
-    await act(async () => { pending = current.handleFirstReply(undefined, { titleOnStream: true }); });
+    await act(async () => { pending = current.handleFirstReply({ chatId: "chat-a", titleOnStream: true }); });
     await act(async () => {
       publishChatChange("chat-a", { title: "Heater repair" });
       resolve({ ...created, title: null });
@@ -233,15 +226,13 @@ describe("useChatTitle", () => {
     getChat.mockResolvedValue({ title: "Tonight's leftovers" });
 
     await act(async () => {
-      render(
-        <Probe
-          chatId="chat-a"
-          getFirstUserText={() => "What's still open for me to finish tonight?"}
-        />,
-      );
+      render(<Probe chatId="chat-a" />);
     });
     await act(async () => {
-      void current.handleFirstReply();
+      void current.handleFirstReply({
+        chatId: "chat-a", titleOnStream: false,
+        firstUserText: "What's still open for me to finish tonight?",
+      });
     });
 
     expect(insertChat).toHaveBeenCalledWith(created);
@@ -258,17 +249,13 @@ describe("useChatTitle", () => {
     getChat.mockReturnValue(new Promise((resolve) => { resolveGet = resolve; }));
 
     await act(async () => {
-      render(
-        <Probe
-          chatId="chat-a"
-          getFirstUserText={() =>
-            "[Image: /attachments/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/file]"
-          }
-        />,
-      );
+      render(<Probe chatId="chat-a" />);
     });
     await act(async () => {
-      void current.handleFirstReply();
+      void current.handleFirstReply({
+        chatId: "chat-a", titleOnStream: false,
+        firstUserText: "[Image: /attachments/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/file]",
+      });
     });
 
     expect(insertChat).toHaveBeenCalledWith({ ...created, title: "Image" });
@@ -286,7 +273,7 @@ describe("useChatTitle", () => {
       render(<Probe chatId="chat-a" />);
     });
     await act(async () => {
-      await current.handleFirstReply();
+      await current.handleFirstReply({ chatId: "chat-a", titleOnStream: false });
     });
 
     expect(getChat).not.toHaveBeenCalled();
@@ -307,7 +294,7 @@ describe("useChatTitle", () => {
       render(<Probe chatId={null} />);
     });
     await act(async () => {
-      await current.handleFirstReply("chat-new");
+      await current.handleFirstReply({ chatId: "chat-new", titleOnStream: false });
     });
 
     expect(insertChat).toHaveBeenCalledWith(fresh);
@@ -320,7 +307,7 @@ describe("useChatTitle", () => {
     getChat.mockReturnValue(new Promise((done) => { resolve = done; }));
     const view = await render(<Probe chatId="chat-a" />);
     let pending!: Promise<void>;
-    await act(async () => { pending = current.handleFirstReply(); });
+    await act(async () => { pending = current.handleFirstReply({ chatId: "chat-a", titleOnStream: false }); });
     await view.rerender(<Probe chatId="chat-b" />);
     await act(async () => {
       resolve({ id: "chat-a", title: "A only" });
@@ -328,6 +315,20 @@ describe("useChatTitle", () => {
     });
     expect(screenTitle).toBeNull();
     expect(insertChat).toHaveBeenCalledWith({ id: "chat-a", title: "A only" });
+  });
+
+  it("handles a reply for its own chat even after the route has changed", async () => {
+    const view = await render(<Probe chatId="chat-a" />);
+    await view.rerender(<Probe chatId="chat-b" />);
+    peekCreated.mockImplementation((id: string) => id === "chat-a" ? created : undefined);
+    getChat.mockResolvedValue({ ...created, title: "Photo homework" });
+    await act(async () => {
+      await current.handleFirstReply({ chatId: "chat-a", firstUserText: "[Image: local]", titleOnStream: false });
+    });
+    expect(insertChat).toHaveBeenCalledWith({ ...created, title: "Image" });
+    expect(getChat).toHaveBeenCalledWith("tok", "chat-a", WAITED);
+    expect(patchChat).toHaveBeenCalledWith("chat-a", { title: "Photo homework" });
+    expect(screenTitle).toBeNull();
   });
 
   it.each(["rename", "logout", "unmount", "return"])('ignores a pending title after %s', async (change) => {
@@ -395,7 +396,7 @@ describe("useChatTitle", () => {
     setGenerating.mockClear();
     await act(async () => {
       await stale.awaitTitle("tok", "chat-a");
-      await stale.handleFirstReply();
+      await stale.handleFirstReply({ chatId: "chat-a", titleOnStream: false });
     });
     expect(setGenerating).not.toHaveBeenCalled();
     expect(getChat).not.toHaveBeenCalled();
@@ -418,7 +419,7 @@ describe("useChatTitle", () => {
   it("treats a persisted short manual title as finished", async () => {
     listedChat.mockReturnValue({ id: "chat-a", title: "Chat", pinned: false });
     await render(<Probe chatId="chat-a" />);
-    await act(async () => { void current.handleFirstReply(); });
+    await act(async () => { void current.handleFirstReply({ chatId: "chat-a", titleOnStream: false }); });
     expect(screenTitle).toBe("Chat");
     expect(setGenerating).not.toHaveBeenCalledWith("chat-a");
     await act(async () => { jest.advanceTimersByTime(2000); });
