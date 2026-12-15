@@ -30,12 +30,14 @@ import { rewriteLatexStructure } from "@/lib/math/latexStructure";
 import { typedScriptsAsMath } from "@/lib/math/typedScripts";
 import { mermaidDisplaySource } from "@/lib/mermaid/displayLabels";
 
-const LIMIT_MS = 50;
+// The old patterns took 270 ms and up on these runs; a shared CI machine took 57 ms on a linear
+// read (#3067), so the bound sits well between the two.
+const LIMIT_MS = 120;
 
-/** The faster of two reads, so a first read's compile is not counted. */
+/** The fastest of three reads, so a first read's compile and a busy machine's pause are not counted. */
 function expectFast(read: () => unknown): void {
   let fastest = Infinity;
-  for (let run = 0; run < 2; run += 1) {
+  for (let run = 0; run < 3; run += 1) {
     const start = performance.now();
     read();
     fastest = Math.min(fastest, performance.now() - start);
