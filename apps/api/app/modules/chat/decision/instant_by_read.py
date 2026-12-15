@@ -47,6 +47,7 @@ from app.core.config import Settings
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.message_notes import lays_out_its_own, with_reader_note
 from app.modules.chat.posed_answer import poses_a_question
+from app.modules.chat.practice_shown import shows_the_practice
 from app.modules.chat.prompt.prompt_repeats import REPLY_POLICIES
 from app.modules.chat.quiz_cards import practice_cards
 from app.modules.chat.turn_prep.context import StreamContext
@@ -166,7 +167,9 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
         ctx.instant_reply = None
         _without_the_solve(ctx, "read.answer_not_solved")
         return
-    if read.follow not in TALKED_THROUGH:
+    # A practice problem's working asked for keeps the server's own layout, as the chat's
+    # first working had it (``practice_shown``).
+    if read.follow not in TALKED_THROUGH or shows_the_practice(ctx):
         return
     if reply:
         ctx.instant_reply = None

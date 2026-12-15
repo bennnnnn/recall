@@ -299,6 +299,11 @@ physics or chemistry answer ending on its card then gets one line offering a sim
 one", gets one practice card with no working (the read's `practice`, `modules/chat/practice_offer.py`),
 shown as a plain question: a line the model writes, then the question in bold and any options on
 lettered lines, no Check answer (owner, 2026-12-04; `modules/chat/practice_question.py`).
+An ask to see how that practice problem is done ("Show me how", "how?", "explique-moi"), right
+after it or after its grade, right or wrong, is that problem, solved by the server and laid out
+as the chat's first working was, never in plain words (owner, 2026-12-15): while one is open the
+turn's read is asked whether the message asks that (`modules/chat/practice_open.py`,
+`practice_shown.py`).
 `apps/api/app/tests/behavior/format_corpus.json` holds 46 chat questions by kind (advice included) and
 `format_shape.py` judges a reply's layout; `python3 scripts/format_eval.py` sends them to the
 running API (Free and Pro) and reports each kind (`--rescore tmp/format/run.json` re-judges).

@@ -1,0 +1,1208 @@
+[
+ {
+  "id": "psw-001",
+  "area": "practice shown",
+  "prompt": "Show me how",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-002",
+  "area": "practice shown",
+  "prompt": "how?",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-003",
+  "area": "practice shown",
+  "prompt": "How",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-004",
+  "area": "practice shown",
+  "prompt": "how did you get that?",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-005",
+  "area": "practice shown",
+  "prompt": "walk me through it",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "accept",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-006",
+  "area": "practice shown",
+  "prompt": "show the steps",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-007",
+  "area": "practice shown",
+  "prompt": "why is it D",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-008",
+  "area": "practice shown",
+  "prompt": "can you solve it for me",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "solve",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-009",
+  "area": "practice shown",
+  "prompt": "explique-moi",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-010",
+  "area": "practice shown",
+  "prompt": "¿cómo se hace?",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-011",
+  "area": "practice shown",
+  "prompt": "mostra como faz",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-012",
+  "area": "practice shown",
+  "prompt": "покажи, как решать",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Дано**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nгде $d$ = distance, $t$ = time\n\n**Найти**  \n$v$ (speed)\n\n**Решение**\n\n**Speed**  \n$v = \\frac{d}{t}$\n\n**Подстановка**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Ответ**\n\n$45\\,\\mathrm{km/h}$",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-013",
+  "area": "practice shown",
+  "prompt": "nasıl çözülür?",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-014",
+  "area": "practice shown",
+  "prompt": "यह कैसे हल करें?",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**दिया गया**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nजहाँ $d$ = distance, $t$ = time\n\n**ज्ञात करना है**  \n$v$ (speed)\n\n**हल**\n\n**Speed**  \n$v = \\frac{d}{t}$\n\n**मान रखने पर**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**उत्तर**\n\n$45\\,\\mathrm{km/h}$",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-015",
+  "area": "practice shown",
+  "prompt": "እንዴት ነው የሚሰራው?",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**የተሰጠ**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nእዚህ $d$ = distance, $t$ = time\n\n**የሚፈለገው**  \n$v$ (speed)\n\n**መፍትሄ**\n\n**Speed**  \n$v = \\frac{d}{t}$\n\n**እሴቶቹን መተካት**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**መልስ**\n\n$45\\,\\mathrm{km/h}$",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-016",
+  "area": "practice shown",
+  "prompt": "Show me how",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "A"
+   ],
+   [
+    "assistant",
+    "Not quite — the right answer is 45 km/h.\n\n**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n\nWant another one to try?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-017",
+  "area": "practice shown",
+  "prompt": "how?",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "A"
+   ],
+   [
+    "assistant",
+    "Not quite — the right answer is 45 km/h.\n\n**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n\nWant another one to try?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-018",
+  "area": "practice shown",
+  "prompt": "explain",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "A"
+   ],
+   [
+    "assistant",
+    "Not quite — the right answer is 45 km/h.\n\n**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n\nWant another one to try?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-019",
+  "area": "practice shown",
+  "prompt": "Show me how",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-020",
+  "area": "practice shown",
+  "prompt": "how do i do this one",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-021",
+  "area": "practice shown",
+  "prompt": "how?",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain"
+  ],
+  "reply": "**Given**  \n$d = 180\\,\\mathrm{km}$  \n$t = 4\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{180\\,\\mathrm{km}}{4\\,\\mathrm{h}}$  \n$v = 45\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-022",
+  "area": "practice shown",
+  "prompt": "how?",
+  "history": [
+   [
+    "user",
+    "Solve 2x + 3 = 11"
+   ],
+   [
+    "assistant",
+    "**Given**\n\n$2x + 3 = 11$\n\n**Required**\n\n$x$\n\n**Solution**\n\n$2x = 8$\n\n$x = 4$\n\n**Answer**\n\n```answer\nverified: true\nx = 4\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "assistant",
+    "Your turn!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"Solve 3x - 4 = 11\", \"options\": [\"x = 5\", \"x = 3\", \"x = 7\", \"x = 15\"], \"answer\": 0, \"explanation\": \"3x = 15, so x = 5\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "B"
+   ],
+   [
+    "assistant",
+    "Not quite — 3x − 4 = 11 gives x = 5. Want another one to try?"
+   ]
+  ],
+  "read": [
+   "maths",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**\n\n$3x - 4 = 11$\n\n**Required**\n\n$x$\n\n**Solution**\n\n$3x = 15$\n\n$x = 5$\n\n**Answer**\n\n```answer\nverified: true\nx = 5\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-023",
+  "area": "practice shown",
+  "prompt": "explain",
+  "history": [
+   [
+    "user",
+    "How many moles are in 36 g of water?"
+   ],
+   [
+    "assistant",
+    "**Given**\n\n$m = 36\\,\\mathrm{g}$\n\n$M = 18\\,\\mathrm{g/mol}$\n\n**Required**\n\n$n$\n\n**Formula**\n\n$n = \\frac{m}{M}$\n\n**Substitution**\n\n$n = \\frac{36}{18} = 2\\,\\mathrm{mol}$\n\n**Answer**\n\n```answer\nverified: true\n2\\,\\mathrm{mol}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "yes"
+   ],
+   [
+    "assistant",
+    "Try this one!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"How many moles are in 54 g of water?\", \"options\": [\"3 mol\", \"2 mol\", \"0.33 mol\", \"972 mol\"], \"answer\": 0, \"explanation\": \"n = 54 g \\u00f7 18 g/mol = 3 mol\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "C"
+   ],
+   [
+    "assistant",
+    "Not quite — the right answer is 3 mol. Want another one to try?"
+   ]
+  ],
+  "read": [
+   "chemistry",
+   "none",
+   "explain",
+   "yes"
+  ],
+  "reply": "**Given**\n\n$m = 54\\,\\mathrm{g}$\n\n$M = 18\\,\\mathrm{g/mol}$\n\n**Required**\n\n$n$\n\n**Formula**\n\n$n = \\frac{m}{M}$\n\n**Substitution**\n\n$n = \\frac{54}{18} = 3\\,\\mathrm{mol}$\n\n**Answer**\n\n```answer\nverified: true\n3\\,\\mathrm{mol}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-024",
+  "area": "practice shown lookalike",
+  "prompt": "Yes",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "practice",
+   "no"
+  ],
+  "reply": "Here's a trickier one!\n\n```quiz\n{\"label\": \"Exercise 2\", \"question\": \"A car travels 150 km in 2.5 hours. What is its average speed?\", \"options\": [\"60 km/h\", \"375 km/h\", \"50 km/h\", \"65 km/h\"], \"answer\": 0, \"explanation\": \"150 \\u00f7 2.5 = 60 km/h\", \"plain\": true}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-025",
+  "area": "practice shown lookalike",
+  "prompt": "show me another one",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "practice",
+   "no"
+  ],
+  "reply": "Here's a trickier one!\n\n```quiz\n{\"label\": \"Exercise 2\", \"question\": \"A car travels 150 km in 2.5 hours. What is its average speed?\", \"options\": [\"60 km/h\", \"375 km/h\", \"50 km/h\", \"65 km/h\"], \"answer\": 0, \"explanation\": \"150 \\u00f7 2.5 = 60 km/h\", \"plain\": true}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-026",
+  "area": "practice shown lookalike",
+  "prompt": "give me a harder one",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "practice",
+   "no"
+  ],
+  "reply": "Here's a trickier one!\n\n```quiz\n{\"label\": \"Exercise 2\", \"question\": \"A car travels 150 km in 2.5 hours. What is its average speed?\", \"options\": [\"60 km/h\", \"375 km/h\", \"50 km/h\", \"65 km/h\"], \"answer\": 0, \"explanation\": \"150 \\u00f7 2.5 = 60 km/h\", \"plain\": true}\n```\n",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-027",
+  "area": "practice shown lookalike",
+  "prompt": "show me how to cook rice",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "everyday",
+   "none",
+   "none",
+   "no"
+  ],
+  "reply": "Rinse 1 cup of rice, add 2 cups of water, bring it to a boil, then cover and simmer for 18 minutes.",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-028",
+  "area": "practice shown lookalike",
+  "prompt": "how are you",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "everyday",
+   "none",
+   "none",
+   "no"
+  ],
+  "reply": "Doing well, thanks! Want to keep practising?",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-029",
+  "area": "practice shown lookalike",
+  "prompt": "thanks",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "everyday",
+   "none",
+   "react",
+   "no"
+  ],
+  "reply": "Anytime! 😊",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-030",
+  "area": "practice shown lookalike",
+  "prompt": "lol nice",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ],
+  "read": [
+   "everyday",
+   "none",
+   "react",
+   "no"
+  ],
+  "reply": "Ha, nice work!",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-031",
+  "area": "practice shown lookalike",
+  "prompt": "D",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A bus travels 180 kilometers in 4 hours. What is the average speed of the bus?\", \"options\": [\"36 km/h\", \"72 km/h\", \"40 km/h\", \"45 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 180 km ÷ 4 h = 45 km/h\", \"plain\": true}\n```\n"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "answer",
+   "no"
+  ],
+  "reply": "Correct! 180 km ÷ 4 h = 45 km/h.",
+  "expect": "answer"
+ },
+ {
+  "id": "psw-032",
+  "area": "practice shown lookalike",
+  "prompt": "how?",
+  "history": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "read": [
+   "physics",
+   "none",
+   "explain"
+  ],
+  "reply": "Divide the distance by the time: 60 km ÷ 3 h = 20 km/h.",
+  "expect": "answer"
+ }
+]

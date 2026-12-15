@@ -27,6 +27,7 @@ from app.modules.chat.decision.beside_questions import (
     PLAY_QUESTION,
     TODOS_QUESTION,
 )
+from app.modules.chat.practice_open import SHOWS_WORKING
 from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.services.solving import SubjectName
 
@@ -51,9 +52,8 @@ _ASKED_AT = 0.5
 # lesson's pick, a quiz answer) it laid out 35 of 35 calculations and none of the 34 others,
 # where a number and a subject laid out 77% (``tests/behavior/work_need_eval.py``).
 _WORK_AT = 0.5
-# Going on to the next lesson: the yes of a plain yes or no.
+# Going on to the next lesson, or with a reply cut off before its end: a plain yes or no.
 _GOES_ON_AT = 0.5
-# Going on with a reply cut off before its end: the yes of a plain yes or no.
 _RESUMES_AT = 0.5
 # A photo above the answer (``PHOTO_QUESTION``): picked on the photo-need corpus.
 SEEN_AT = 0.65
@@ -384,10 +384,12 @@ NO_ANSWER = "none"
 OTHER_ANSWER = "other"
 # Whether the message gives its answer at all: "can you explain why 18 is wrong" names an
 # option as plainly as "18" does, and was graded as the answer, the next lesson after it
-# (review, 2026-11-14). And, after several cards, whether its one answer says which it is
-# for: a lone "B" was graded against each of three.
+# (review, 2026-11-14). After several cards, whether its one answer says which it is for (a
+# lone "B" was graded against each of three); with a practice problem open, whether it asks
+# to see it worked out (``practice_open``, measured there).
 _ANSWERS_AT = 0.5
 _UNPLACED_AT = 0.5
+_SHOWN_AT = 0.5
 
 
 def lesson_questions(cards: Sequence[PracticeCard], *, lesson: bool) -> dict[str, dict[str, Any]]:
@@ -548,6 +550,7 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "answers": _yes(get("answers", "noul"), _ANSWERS_AT),
         "unplaced": _yes(get("unplaced", "noul"), _UNPLACED_AT),
         "goes_on": _yes(get("goes_on", "noul"), _GOES_ON_AT),
+        "shows_working": _yes(get(SHOWS_WORKING, "noul"), _SHOWN_AT),
         "resumes": _yes(get("resumes", "noul"), _RESUMES_AT),
         # None (unasked or late): the word rules offer the photo.
         "seen": _yes(get("seen", "noul"), SEEN_AT),
@@ -676,13 +679,12 @@ async def _work_answers(work_read: asyncio.Task[Any], grace: float) -> dict[str,
     """A call's answers beside the turn's read (the work question, the cards'), waited for
     ``grace`` past it; none (the rules decide) when it is late or failed."""
     try:
-        reply = await asyncio.wait_for(work_read, grace)
+        return dict((await asyncio.wait_for(work_read, grace)).answers)
     except TimeoutError:  # Late: the rules lay the turn out.
         return {}
     except Exception as exc:  # Failed: the rules lay the turn out.
         logger.info("decider work read failed (%s)", type(exc).__name__)
         return {}
-    return dict(reply.answers)
 
 
 def _metered_work(alias: str) -> Callable[[asyncio.Task[Any]], None]:
@@ -692,9 +694,7 @@ def _metered_work(alias: str) -> Callable[[asyncio.Task[Any]], None]:
     from app.gateways.llm_spend import meter_reported_cost
 
     def settle(task: asyncio.Task[Any]) -> None:
-        if task.cancelled():
-            return
-        if task.exception() is None:
+        if not task.cancelled() and task.exception() is None:
             meter_reported_cost(alias, task.result().usage.cost)
 
     return settle

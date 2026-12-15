@@ -234,7 +234,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   letter only when the message did; an option's whole words beat its letter) and
   never laid out as a calculation, except a wrong pick on a practice problem set after a worked
   answer, which is worked again with that answer's headings, letters and formula; the reply
-  waits for that read. A card with nothing to
+  waits for that read. An ask to see how a practice problem is done ("Show me how", "how?",
+  "explique-moi"), right after it or after its grade, is that problem, solved by the server and
+  laid out as the chat's first working was, never in plain words (owner, 2026-12-15; the turn's
+  read is asked so while a practice problem is open, `chat/practice_shown.py`). A card with nothing to
   work out (a turn the read calls everyday, no code and no maths sign in the card) is graded
   by its key, which its explanation was held to when it was shown. Any other card the app did not
   solve is graded by whether the answer is its keyed option, which stands unless the

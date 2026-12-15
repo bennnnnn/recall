@@ -49,7 +49,7 @@ from app.core.config import Settings
 from app.modules.billing import plan as plan_service
 from app.modules.billing.entitlements import has_strong_everyday_model
 from app.modules.chat.answer_photo_offer import offers_photo_in, without_answer_photo_hints
-from app.modules.chat.answered_window import answered_window
+from app.modules.chat.answered_window import answered_window, last_reply
 from app.modules.chat.card_grading import AnsweredCard, answered_cards, asks_which, grading_note
 from app.modules.chat.decision.decider_read import (
     NO_ANSWER,
@@ -80,6 +80,7 @@ from app.modules.chat.play_turn import take_the_play_prompt
 from app.modules.chat.posed_answer import note_the_posed_key
 from app.modules.chat.practice_offer import follow_note, practises
 from app.modules.chat.practice_problem import practised_problem_note
+from app.modules.chat.practice_shown import work_the_practice
 from app.modules.chat.prompt.prompt_format import without_confirmation_hints
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_sections import with_problem_pictures
@@ -202,7 +203,8 @@ async def _apply_the_read(
     # One answer the read places on several cards ("B" after three): which is it for?
     unplaced = read.unplaced is True and asks_which(answered)
     _goes_on_with_the_lesson(ctx, read, answered, unplaced=unplaced)
-    if _grades_the_card(ctx, answered, unplaced=unplaced):
+    # A practice problem's working asked for: the first working's layout (``practice_shown``).
+    if _grades_the_card(ctx, answered, unplaced=unplaced) or work_the_practice(ctx):
         return
     # An answer to the question the last reply ended on, as text: its server key beside it.
     await note_the_posed_key(ctx, settings, read, answered_window(ctx))
@@ -676,11 +678,8 @@ def _not_in_play(ctx: StreamContext, follow: str | None) -> bool:
 
 def _last_reply_draft(ctx: StreamContext) -> str | None:
     """The fence of the last draft in the reply before the message, when it holds one."""
-    for message in reversed(answered_window(ctx)):
-        if getattr(message, "role", None) == "assistant":
-            fences = draft_langs(getattr(message, "content", None))
-            return fences[-1] if fences else None
-    return None
+    fences = draft_langs(last_reply(answered_window(ctx)))
+    return fences[-1] if fences else None
 
 
 def _answered_question(ctx: StreamContext, messages: list[dict[str, Any]]) -> str | None:
