@@ -119,6 +119,7 @@ from app.modules.chat.reply_links import link_reply_names, place_marks_only
 from app.modules.chat.reply_meta import without_turn_meta
 from app.modules.chat.rounded_end import round_working_ends
 from app.modules.chat.self_attribution import drop_self_attribution
+from app.modules.chat.stray_script import cut_stray_scripts
 from app.modules.chat.transport.stream_status import StreamStatusFn
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_outcome import TurnOutcome
@@ -444,6 +445,9 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     ),
     FinalizePass("requested_json", check_requested_json, kind=TEXT),
     FinalizePass("recipient_placeholders", strip_recipient_placeholders, kind=TEXT),
+    # Chinese (or Burmese) letters the turn has no use for, out of the prose: before the
+    # prose pass, which tidies what is left (owner, 2026-12-14).
+    FinalizePass("stray_scripts", cut_stray_scripts, kind=TEXT),
     # After all fence enrichment, so it never interferes with fence parsing.
     FinalizePass(
         "prose",
