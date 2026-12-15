@@ -4,15 +4,10 @@
  * what to show. Display names live in i18n (`plans.<id>`), never in code.
  */
 
-export type PlanId = "free" | "pro";
-export type PaidPlanId = Exclude<PlanId, "free">;
+import type { PlanFeature, PlanId } from "@recall/api-types";
 
-export type PlanFeature =
-  | "all_models"
-  | "image_generation"
-  | "speech_transcription"
-  | "speech_tts"
-  | "live_talk";
+export type { PlanFeature, PlanId } from "@recall/api-types";
+export type PaidPlanId = Exclude<PlanId, "free">;
 
 type PlanHolder = { plan?: string | null; features?: readonly string[] | null } | null | undefined;
 

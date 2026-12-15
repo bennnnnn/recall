@@ -1919,10 +1919,10 @@ aliases on OpenRouter). Multimodal calls cost more than text — gated by plan +
 
 A **web version that reuses this same API** — one backend, multiple clients. Slice 1 is in `apps/web`; later slices are not.
 
-- 🔜 **Shared API + types** — the web app consumes the same HTTP/WebSocket endpoints and
-  request/response shapes; eventually extract the `lib/api.ts` types/client into a package both
-  apps import. Mobile uses Bearer JWT; the web client uses an in-memory access token plus an
-  httpOnly refresh cookie.
+- ✅ **Shared API response types** — mobile and web import users, plans, chats, messages,
+  pages, source links and auth responses from `packages/api-types/index.ts`. Device-only
+  message state stays on mobile. Network clients stay separate: mobile uses Bearer JWT;
+  web uses an in-memory access token plus an httpOnly refresh cookie and CSRF.
 - 🔜 **Web-specific swaps** — native Google Sign-In → web OAuth (GIS is in slice 1);
   the `react-native-webview` previews → a real `<iframe>` / native HTML.
   Keep rich-block rendering behind components so only the renderer differs per platform.
@@ -1942,8 +1942,7 @@ A **web version that reuses this same API** — one backend, multiple clients. S
   CORS origin documented in `apps/api/.env.example` — cookie sessions need an explicit
   `CORS_ORIGINS` list (empty `*` disables cookies). Follows the mobile chat-ux-bans.
 - 🔜 **Later slices** — rich fences (math/charts/Mermaid/sandboxed HTML preview), Memory/
-  settings/attachments/image gen, `packages/api-types` extracted from
-  `lib/api/types.ts`, Apple Sign-In on web, prod deploy.
+  settings/attachments/image gen, Apple Sign-In on web, prod deploy.
 
 ---
 

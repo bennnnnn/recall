@@ -62,10 +62,15 @@ function holdersByType(program: ts.Program, files: string[]): string[] {
   const declaration = types?.statements.find(
     (node): node is ts.TypeAliasDeclaration => ts.isTypeAliasDeclaration(node) && node.name.text === "Message",
   );
-  if (!declaration || !ts.isTypeLiteralNode(declaration.type)) {
-    throw new Error("lib/api/types.ts no longer declares Message as an object type");
+  if (!declaration) {
+    throw new Error("lib/api/types.ts no longer declares Message");
   }
-  const members = new Set<ts.Node>(declaration.type.members);
+  // Message includes the shared API shape and device-only fields; follow both declarations.
+  const members = new Set<ts.Node>(
+    checker.getPropertiesOfType(checker.getTypeFromTypeNode(declaration.type))
+      .flatMap((property) => property.declarations ?? []),
+  );
+  if (members.size === 0) throw new Error("Message has no resolved properties");
   const vague = ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never;
 
   /** A type with a property `Message` declares: Message, a narrower type, a Pick or Partial of it. */

@@ -5,11 +5,9 @@ import {
   parseFenceLang,
 } from "@/lib/fence/scan";
 
-export type SearchSource = {
-  title: string;
-  url: string;
-  snippet?: string;
-};
+import type { SearchSource } from "@recall/api-types";
+
+export type { SearchSource } from "@recall/api-types";
 
 const SOURCES_LABEL_RE = /(?:\*\*)?sources(?:\*\*)?\s*:?\s*$/i;
 

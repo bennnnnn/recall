@@ -47,7 +47,6 @@ module.exports = {
           useESM: true,
           tsconfig: {
             types: ["jest"],
-            paths: { "@/*": ["./*"] },
           },
         },
       },

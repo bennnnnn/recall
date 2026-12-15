@@ -3,8 +3,9 @@
 A Vite + React + TypeScript web app that talks to the existing Recall FastAPI
 over HTTP + SSE. Slice 1: login + chat list + chat stream (markdown text only).
 
-This is a **separate web app**, not react-native-web of `apps/mobile`. It
-shares the same API contract and event types as the mobile client.
+This is a **separate web app**, not react-native-web of `apps/mobile`. Both clients
+use the [shared API response types](../../packages/api-types/README.md) through the
+`@recall/api-types` TypeScript alias. Network clients and stream decoding stay local.
 
 ## Setup
 
@@ -70,7 +71,6 @@ without Google — useful for local dev without a configured OAuth client.
 - Rich fences (math, charts, Mermaid, sandboxed HTML preview)
 - Memory, settings, attachments, image gen
 - Lists and the language-learning product are not coming back (see chat-ux-bans)
-- `packages/api-types` extracted from `lib/api/types.ts`
 - Apple Sign-In on web (separate Services ID)
 - Prod deploy (Cloudflare Pages or Fly)
 
