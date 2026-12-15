@@ -575,7 +575,7 @@
   "permissions.location_title": "Location access needed",
   "permissions.microphone_body": "Allow microphone access in Settings to talk to Raylem.",
   "permissions.microphone_title": "Microphone access needed",
-  "permissions.notifications_ask_body": "Raylem uses notifications for your to-do reminders, a reminder before a free trial ends and, now and then, to say an answer is ready or to suggest picking up a chat. You can turn each off in Settings. Your phone will ask you next.",
+  "permissions.notifications_ask_body": "Get to-do reminders and updates about your chats.",
   "permissions.notifications_ask_continue": "Continue",
   "permissions.notifications_ask_title": "Turn on notifications?",
   "permissions.notifications_body": "Turn on notifications for Raylem in Settings so reminders can alert you.",

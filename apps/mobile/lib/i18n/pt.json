@@ -585,7 +585,7 @@
   "permissions.location_title": "Acesso à localização necessário",
   "permissions.microphone_body": "Permita o acesso ao microfone nos Ajustes para falar com o Raylem.",
   "permissions.microphone_title": "Acesso ao microfone necessário",
-  "permissions.notifications_ask_body": "O Raylem usa as notificações para os lembretes das suas tarefas, um aviso antes do fim de um teste grátis e, de vez em quando, para avisar que uma resposta está pronta ou sugerir retomar um chat. Você pode desativar cada uma em Ajustes. Em seguida, o seu telefone vai perguntar.",
+  "permissions.notifications_ask_body": "Receba lembretes das suas tarefas e novidades das suas conversas.",
   "permissions.notifications_ask_continue": "Continuar",
   "permissions.notifications_ask_title": "Ativar as notificações?",
   "permissions.notifications_body": "Ative as notificações do Raylem nos Ajustes para que os lembretes possam avisar você.",
