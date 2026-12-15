@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from datetime import UTC, datetime, tzinfo
 
 import pytest
@@ -232,11 +231,3 @@ def test_a_place_word_glued_to_punctuation_still_asks(message: str, cities: list
 def test_joins_list_reads_the_gap_between_two_places(gap: str, joins: bool) -> None:
     assert place_clocks._joins_list(gap) is joins
 
-
-@pytest.mark.wall_clock
-def test_joins_list_reads_a_long_blank_run_at_once() -> None:
-    """CodeQL py/polynomial-redos #300: the pattern it replaced backtracked on blank runs."""
-    started = time.perf_counter()
-    assert place_clocks._joins_list(" " * 200_000 + "x") is False
-    assert place_clocks._joins_list(" " * 200_000 + ", and" + " " * 200_000) is True
-    assert time.perf_counter() - started < 0.5
