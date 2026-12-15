@@ -103,9 +103,9 @@ export function HeaderButtonGroup({ children, testID }: { children: ReactNode; t
   );
 }
 
-/** Light: the page is tinted, the plate white. Dark: a faint lift off the dark page. */
+/** Light: the page is tinted, the plate white. Dark: the kit's opaque grey well, as before. */
 function headerPlate(t: Theme): string {
-  return t.isDark ? withAlpha(t.text, 0.05) : t.elevated;
+  return t.isDark ? t.control : t.elevated;
 }
 
 function makeStyles(t: Theme) {

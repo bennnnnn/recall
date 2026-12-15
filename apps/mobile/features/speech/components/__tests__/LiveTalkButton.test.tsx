@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 
 import { ACCENTS } from "@/lib/theme/accent";
 import { setAccentSnapshot } from "@/lib/theme/accentRuntime";
+import { lightTheme } from "@/lib/theme/colors";
 
 import { LiveTalkButton } from "../LiveTalkButton";
 
@@ -22,6 +23,31 @@ describe("LiveTalkButton", () => {
     });
     await act(async () => setAccentSnapshot("berry"));
     expect(circle().backgroundColor).toBe(ACCENTS.berry.light.primary);
+  });
+
+  /** The glyph's bars' fills, as the native SVG view gets them: opaque ARGB numbers. */
+  const glyphInk = (view: Awaited<ReturnType<typeof render>>) =>
+    (JSON.stringify(view.toJSON()).match(/"RNSVGRect","props":\{"fill":\{"type":0,"payload":(\d+)\}/g) ?? []).map(
+      (bar) => Number(bar.match(/(\d+)\}$/)?.[1]),
+    );
+  const argb = (hex: string) => (0xff000000 | parseInt(hex.slice(1), 16)) >>> 0;
+
+  it("draws its glyph in the accent's ink while live", async () => {
+    const view = await render(<LiveTalkButton size={40} onPress={() => undefined} />);
+    expect(glyphInk(view)).toHaveLength(4);
+    expect(new Set(glyphInk(view))).toEqual(new Set([argb(lightTheme.onPrimary)]));
+  });
+
+  // Held as Send is held: a grey circle and tertiary ink, never a live-looking accent circle.
+  it.each([
+    ["offline (dimmed)", { dimmed: true }],
+    ["a file still preparing (disabled)", { disabled: true }],
+  ])("takes Send's held colours %s", async (_name, held) => {
+    const view = await render(<LiveTalkButton size={40} onPress={() => undefined} {...held} />);
+    const circle = StyleSheet.flatten(view.getByTestId("live-talk-circle").props.style);
+    expect(circle.backgroundColor).toBe(lightTheme.border);
+    expect(glyphInk(view)).toHaveLength(4);
+    expect(new Set(glyphInk(view))).toEqual(new Set([argb(lightTheme.textTertiary)]));
   });
 
   it("starts live talk when tapped", async () => {

@@ -106,7 +106,7 @@ export const ChatHeader = memo(function ChatHeader({
         <View style={s.headerRight}>
           {/* Home (no turns): drawer only. New-chat + ⋮ only once there are messages. */}
           {hasMessages ? (
-            <HeaderButtonGroup>
+            <HeaderButtonGroup testID="chat-header-actions">
               <HeaderButton
                 variant="plain"
                 icon="edit"

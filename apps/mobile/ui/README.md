@@ -67,7 +67,8 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 
 Pieces draw from the tokens in `lib/theme/`: colors in `colors.ts` (`elevated` for popups, `control`
 for plates and wells, `border` for a field's 1pt edge, `borderStrong` a step darker for an edge that
-frames something on its own (the chat composer, the answer box), `separator`, `pressed`, `wash`,
+frames something on its own (the answer box; the chat composer has none, a white card lifted
+by its shadow), `separator`, `pressed`, `wash`,
 `placeholder` for every field's placeholder), type roles and `Weight` in `type.ts`,
 `space.ts`, `radius.ts`, and springs in `motion.ts`. Lint rejects raw font sizes, font
 weights, spacing, radii and hex colors outside a short list of domain graphics.

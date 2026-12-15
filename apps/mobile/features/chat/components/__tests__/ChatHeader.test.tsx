@@ -62,6 +62,14 @@ describe("ChatHeader", () => {
     expect(mockBack).not.toHaveBeenCalled();
   });
 
+  // The owner, 2026-12-14: on the chat's tinted page the drawer button is a white well, as
+  // its new chat + ⋮ pill is, not the grey plate back and close keep.
+  it("raises the drawer button and the new chat + ⋮ pill off the page", async () => {
+    const { getByTestId } = await render(<ChatHeader {...props} />);
+    expect(getByTestId("chat-header-leading")).toHaveStyle({ backgroundColor: mockLightTheme.elevated });
+    expect(getByTestId("chat-header-actions")).toHaveStyle({ backgroundColor: mockLightTheme.elevated });
+  });
+
   it("gives the chat's title the header role", async () => {
     const { getByRole } = await render(<ChatHeader {...props} />);
     expect(getByRole("header", { name: "Trip" })).toBeOnTheScreen();

@@ -195,6 +195,7 @@ function ChatScreen() {
     keyboardHeight: keyboard.keyboardHeight, composerHeight: COMPOSER_HEIGHT + composerWiring.composerInputExtra,
     attachmentExtra: composerAttachmentExtra(send.pendingAttachment), mathBarExtra: composerWiring.mathChromeExtra,
     messagesLength: messages.length, streaming: streamActive, lastMessageId: messages[messages.length - 1]?.id,
+    connectionNotice: isOffline,
   });
 
   const menuOverlayOpen = isComposerMenuOverlayOpen(send.attachSheetOpen);

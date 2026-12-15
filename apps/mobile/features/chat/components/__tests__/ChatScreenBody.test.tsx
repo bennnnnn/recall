@@ -9,9 +9,8 @@ import {
   ChatScreenBody,
   type ChatScreenBodyProps,
 } from "@/features/chat/components/ChatScreenBody";
-import { CONNECTION_NOTICE_SPACE } from "@/features/chat/components/ChatConnectionNotice";
 import { useChatLayoutMetrics } from "@/features/chat/hooks/useChatLayoutMetrics";
-import { CHAT_FLOAT_GAP } from "@/features/chat/model/composerLogic";
+import { CHAT_FLOAT_GAP, connectionNoticeSpace } from "@/features/chat/model/composerLogic";
 import type { Message } from "@/lib/api";
 import { lightTheme } from "@/lib/theme/colors";
 
@@ -27,6 +26,7 @@ const mockInlineError = jest.fn();
 
 // Memoized like the real list, so a test sees when the body hands it new props.
 let mockNetworkStatus = "online";
+jest.mock("expo-router", () => ({ useIsFocused: () => true }));
 jest.mock("@/contexts/NetworkContext", () => ({
   useNetwork: () => ({ status: mockNetworkStatus, isOffline: mockNetworkStatus !== "online" }),
 }));
@@ -140,6 +140,7 @@ const baseProps: ChatScreenBodyProps = {
     theme: lightTheme,
     restingComposerClearance: 96,
     headerInset: 72,
+    listTopInset: 72,
     restingListBottomPad: 104,
     keyboardLift,
     emptyHeight: 500,
@@ -259,12 +260,14 @@ describe("ChatScreenBody", () => {
   it("says a lost connection in the chat's body and makes room for it", async () => {
     mockNetworkStatus = "no_internet";
     try {
+      const space = connectionNoticeSpace();
+      const layout = { ...baseProps.layout, listTopInset: 72 + space };
       const { getByTestId } = await render(
-        <ChatScreenBody {...baseProps} composer={{ ...baseProps.composer, isOffline: true }} />,
+        <ChatScreenBody {...baseProps} layout={layout} composer={{ ...baseProps.composer, isOffline: true }} />,
       );
       expect(getByTestId("chat-connection-notice")).toBeTruthy();
       expect(mockChatMessageList).toHaveBeenLastCalledWith(
-        expect.objectContaining({ headerInset: 72 + CONNECTION_NOTICE_SPACE }),
+        expect.objectContaining({ headerInset: 72 + space }),
       );
     } finally {
       mockNetworkStatus = "online";
@@ -423,14 +426,15 @@ async function layOut(mock: jest.Mock, height: number) {
 }
 
 /** The screen's own layout hook feeding the body, as ChatScreen wires it. */
-function LaidOutChat({ nudge }: { nudge: boolean }) {
+function LaidOutChat({ nudge, offline = false, fontScale = 1 }: { nudge: boolean; offline?: boolean; fontScale?: number }) {
   const metrics = useChatLayoutMetrics({
-    insetsTop: 62, insetsBottom: 34, windowHeight: 956, fontScale: 1, keyboardHeight: 0, composerHeight: 64,
-    attachmentExtra: 0, messagesLength: 1, streaming: false, lastMessageId: "message-1",
+    insetsTop: 62, insetsBottom: 34, windowHeight: 956, fontScale, keyboardHeight: 0, composerHeight: 64,
+    attachmentExtra: 0, messagesLength: 1, streaming: false, lastMessageId: "message-1", connectionNotice: offline,
   });
   const layout = useMemo(() => ({
     ...baseProps.layout,
     headerInset: metrics.headerInset,
+    listTopInset: metrics.listTopInset,
     restingComposerClearance: metrics.restingComposerClearance,
     restingListBottomPad: metrics.restingListBottomPad,
     emptyHeight: metrics.emptyHeight,
@@ -500,5 +504,26 @@ describe("ChatScreenBody: the banner over the composer", () => {
     const resting = mockChatMessageList.mock.calls.at(-1)?.[0];
     expect(resting.listBottomPad).toBe(list.listBottomPad - 44 - CHAT_FLOAT_GAP);
     expect(resting.emptyHeight).toBe(list.emptyHeight + 44 + CHAT_FLOAT_GAP);
+  });
+
+  // Offline, the connection line under the header moved the list down while the home kept its
+  // height: the home ran past the window and its last-chat card slid behind the composer.
+  it.each([1, 3])("keeps the home's foot clear while the connection line shows (text size %s)", async (fontScale) => {
+    mockNetworkStatus = "no_internet";
+    try {
+      const view = await render(<LaidOutChat nudge offline fontScale={fontScale} />);
+      await layOut(mockQuotaNudge, 44);
+      const bannerTop = mockQuotaNudge.mock.calls.at(-1)?.[0].bottomOffset + 44;
+      const list = mockChatMessageList.mock.calls.at(-1)?.[0];
+      expect(list.headerInset + list.emptyHeight).toBeLessThanOrEqual(956 - bannerTop);
+
+      await view.rerender(<LaidOutChat nudge offline={false} fontScale={fontScale} />);
+      const online = mockChatMessageList.mock.calls.at(-1)?.[0];
+      const space = connectionNoticeSpace(fontScale);
+      expect(online.headerInset).toBe(list.headerInset - space);
+      expect(online.emptyHeight).toBe(list.emptyHeight + space);
+    } finally {
+      mockNetworkStatus = "online";
+    }
   });
 });

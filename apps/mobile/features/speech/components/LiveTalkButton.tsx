@@ -42,10 +42,13 @@ export function LiveTalkButton({ size, disabled, dimmed, onPress }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const box = { width: size, height: size };
+  // Held (offline, or a file still preparing): Send's held colours, so a held main action
+  // never looks live.
+  const held = Boolean(disabled || dimmed);
 
   return (
     <Pressable
-      style={[styles.hit, box, (disabled || dimmed) && styles.dim]}
+      style={[styles.hit, box]}
       onPress={onPress}
       disabled={disabled}
       hitSlop={8}
@@ -57,9 +60,13 @@ export function LiveTalkButton({ size, disabled, dimmed, onPress }: Props) {
           once there is (the owner, 2026-12-14). */}
       <View
         testID="live-talk-circle"
-        style={[styles.btn, box, { borderRadius: size / 2, backgroundColor: theme.primary }]}
+        style={[
+          styles.btn,
+          box,
+          { borderRadius: size / 2, backgroundColor: held ? theme.border : theme.primary },
+        ]}
       >
-        <LiveTalkWaveformIcon size={IconSize.md} color={theme.onPrimary} />
+        <LiveTalkWaveformIcon size={IconSize.md} color={held ? theme.textTertiary : theme.onPrimary} />
       </View>
     </Pressable>
   );
@@ -70,7 +77,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  dim: { opacity: 0.55 },
   btn: {
     alignItems: "center",
     justifyContent: "center",

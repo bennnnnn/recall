@@ -73,9 +73,9 @@ import type { IconName } from "@/ui/icons/names";
 function noopComposerInput(_text: string) {}
 function noopOpen() {}
 
-// One 36 pt row (+, the field, mic and live talk) + the card's 1 pt border and 4 pt padding
-// above and below + 6 pt shell air above and below.
-export const COMPOSER_HEIGHT = COMPOSER_CONTROL_SIZE + 22;
+// One 36 pt row (+, the field, mic and live talk) + the card's 4 pt padding above and below
+// (no border: a white card lifted by its shadow) + 6 pt shell air above and below.
+export const COMPOSER_HEIGHT = COMPOSER_CONTROL_SIZE + 20;
 const COMPOSER_STATUS_LINE_HEIGHT = 18;
 
 type Props = {

@@ -42,7 +42,7 @@ export function makeChatComposerStyles(theme: Theme) {
     composer: { paddingVertical: COMPOSER_VERTICAL_PADDING, overflow: "visible" },
     inputStack: { position: "relative", overflow: "visible" },
     inputWrap: {
-      // Attachments and the row (+, field, buttons) share one card, edged like the answer box.
+      // Attachments and the row (+, field, buttons) share one white card, lifted by its shadow.
       backgroundColor: theme.composerBg,
       borderRadius: Radius.composer,
       paddingHorizontal: Space.xs,
