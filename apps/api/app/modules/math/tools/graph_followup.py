@@ -79,7 +79,9 @@ def _holds_data(text: str) -> bool:
 
 
 # ``y = 3x + 2`` or ``f(x) = x^2`` inside a sentence, one per clause.
-_CLAUSE_SPLIT = re.compile(r"\s+(?:and|or|vs\.?|versus)\s+|[,;?]", re.IGNORECASE)
+# Blanks from where their run opens (quadratic from each of a long run, the regex scan of
+# 2026-12-14).
+_CLAUSE_SPLIT = re.compile(r"(?<!\s)\s+(?:and|or|vs\.?|versus)\s+|[,;?]", re.IGNORECASE)
 _NAMED_FUNCTION = re.compile(r"\b(?:y|f\(x\))\s*=\s*(.+)$")
 # ``x + y = 5`` is not ``y = 5``: a term before ``y`` makes it one side of an equation.
 _TERM_END = frozenset("+-*/^=).0123456789")

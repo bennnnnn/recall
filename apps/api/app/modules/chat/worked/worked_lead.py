@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.chat.prompt_photos import sends_a_photo
 from app.modules.chat.worked.card_walk import answer_cards, cards_text
 from app.modules.chat.worked.question_values import worked_results
 from app.modules.chat.written_numbers import any_numbers
@@ -74,7 +75,9 @@ _KEEP = re.compile(
     re.I,
 )
 # "4 : 5", "4/5", "\frac{4}{5}": a ratio is its pair, not two numbers any working holds.
-_RATIO = re.compile(r"(\d+)\s*[:/]\s*(\d+)|\\[dt]?frac\{(\d+)\}\{(\d+)\}")
+# From a number's first digit: a search from each later one read the rest of a long run again
+# (quadratic, the regex scan of 2026-12-14).
+_RATIO = re.compile(r"(?<!\d)(\d+)\s*[:/]\s*(\d+)|\\[dt]?frac\{(\d+)\}\{(\d+)\}")
 # "(15 milliseconds)": the same value in another unit, which the working need not reach.
 _ASIDE = re.compile(r"\([^()]*\)")
 _MOST_WORDS = 60
@@ -105,7 +108,9 @@ def _numbers(text: str, comma: bool = False) -> set[str]:
 _LATEX_WRAPPER = re.compile(r"\\(?:text|mathrm|operatorname)\{([^{}]*)\}")
 _LATEX_SPACING = re.compile(r"\\[,;:! ]")
 _MARKUP = re.compile(r"[$*`{}]")
-_AROUND_EQUALS = re.compile(r"\s*=\s*")
+# Blanks from where their run opens (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_AROUND_EQUALS = re.compile(r"(?:(?<!\s)\s*|(?<=\s)(?!\s))=\s*")
 _NUMBER_UNIT_GAP = re.compile(r"(\d)\s+(?=[^\W\d_])")
 _MINUS_SIGN = "\u2212"
 # A card's protocol line ("part: a"), not what it says.
@@ -274,12 +279,7 @@ def _states_a_shown_value(
 def sent_a_picture(ctx: object) -> bool:
     """The turn's message carries a photo: its caption ("Solve question 4 in this photo") is
     no question to read the data from."""
-    messages = getattr(ctx, "prompt_messages", None) or []
-    users = [message for message in messages if message.get("role") == "user"]
-    content = users[-1].get("content") if users else None
-    return isinstance(content, list) and any(
-        isinstance(part, dict) and part.get("type") == "image_url" for part in content
-    )
+    return sends_a_photo(getattr(ctx, "prompt_messages", None))
 
 
 def drop_guessed_lead(

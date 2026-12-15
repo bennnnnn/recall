@@ -67,7 +67,9 @@ _ROOT = re.compile(r"sqrt\(([^()]*)\)")
 _RAISED = {plain: glyph for glyph, plain in SUPERSCRIPT_GLYPHS.items() if len(glyph) == 1}
 _LOWERED = {plain: glyph for glyph, plain in SUBSCRIPT_GLYPHS.items()}
 _BLANK_BEFORE_SCRIPT = re.compile(
-    "[ \t]+(?=[" + re.escape("".join({*_RAISED.values(), *_LOWERED.values()})) + "])"
+    # From where the run of blanks opens (from each blank of a long run the search read the
+    # rest of it again: quadratic, the regex scan of 2026-12-14).
+    "(?<![ \t])[ \t]+(?=[" + re.escape("".join({*_RAISED.values(), *_LOWERED.values()})) + "])"
 )
 # What only typesetting draws: a command, a group or a script no character writes.
 _MARKUP = re.compile(r"[\\^_{}]")

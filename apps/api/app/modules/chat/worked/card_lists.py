@@ -63,7 +63,9 @@ _BARE = re.compile(r"\(*[-+]?\d+(?:\.\d+)?\)*")
 
 
 # The symbol a card writes its number for: "x = 1.5" is x's, read plain ("\theta" is θ).
-_CARD_SYMBOL = re.compile(r"(?P<symbol>[^\s=,;:()]+)\s*=\s*$")
+# It opens where the symbol's run does: from each later character of a long run the search read
+# the rest of it again (quadratic, the regex scan of 2026-12-14).
+_CARD_SYMBOL = re.compile(r"(?<![^\s=,;:()])(?P<symbol>[^\s=,;:()]+)\s*=\s*$")
 
 
 def known_value(number: str, after: str, above: str, before: str = "") -> float | None:

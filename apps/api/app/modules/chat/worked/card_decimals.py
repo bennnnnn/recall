@@ -25,7 +25,9 @@ from app.services.stem.answer_fence import answer_header_and_value
 from app.services.stem.rounding_rule import RULE, Precision, number_latex, without_form
 
 # Two values of one card: "x = 2 \text{ or } x = -3".
-_OR = re.compile(r"\s*\\text\s*\{\s*or\s*\}\s*")
+# Blanks from where their run opens (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_OR = re.compile(r"(?:(?<!\s)\s*|(?<=\s)(?!\s))\\text\s*\{\s*or\s*\}\s*")
 _APPROX = re.compile(r"\\approx(?![A-Za-z])|≈")
 _PLAIN_NUMBER = re.compile(r"[-\u2212]?\s*\d+(?:\.\d+)?")
 # The decimal after an exact value's ≈, and what follows it (a unit): "2.65\ \mathrm{cm}".

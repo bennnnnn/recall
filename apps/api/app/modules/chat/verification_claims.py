@@ -47,6 +47,11 @@ _AGENT = rf"(?:{_SOLVER}|raylem)"
 _BY = r"(?:with|by|using|via|in|through)"
 _BE = r"(?:was|is|were|are|has[ \t]+been|have[ \t]+been|had[ \t]+been|['\u2019]s[ \t]+been)"
 _RESULT_NOUN = r"(?:results?|answers?|solutions?|values?|roots?)"
+# A span that opens on blanks opens where they do: a search tries no start inside a run of
+# them, each of which read the whole run again (quadratic on a long one, the regex scan of
+# 2026-12-14). The run's first blank finds every match a later one would. Two runs of blanks
+# side by side (around a mark or emphasis) are read once each, whole (``[ \t]*+``).
+_RUN_START = r"(?<![ \t])"
 # What a claim naming the app leaves: maths ("x = 4, confirmed by the app"), never an errand.
 _MATHS_VALUE = re.compile(r"\$|\\[(\[]|[A-Za-z][\w']{0,3}[ \t]*=")
 # A result a clause states: a value ("x = 42", "$x$", "42") or a result's noun.
@@ -55,7 +60,7 @@ _STATES_RESULT = re.compile(
 )
 # What a claim's colon leads to when it is a label ("Double-checked: x = 6").
 _VALUE_START = re.compile(
-    r"[ \t]*(?:\*\*|__)?[ \t]*(?:\$|\\[(\[]|[A-Za-z][\w']{0,3}[ \t]*=|[-\u2212]?\d)"
+    r"[ \t]*+(?:\*\*|__)?[ \t]*+(?:\$|\\[(\[]|[A-Za-z][\w']{0,3}[ \t]*=|[-\u2212]?\d)"
 )
 
 # Claim words inside a clause, each removed where it stands when the clause still states a
@@ -64,17 +69,18 @@ _CLAIM_SPANS = tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
         # ", which SymPy verified," / ", as the solver confirmed,"
-        rf"[ \t]*,[ \t]*(?:which|as)[ \t]+{_SOLVER}[ \t]+"
+        rf"{_RUN_START}[ \t]*,[ \t]*(?:which|as)[ \t]+{_SOLVER}[ \t]+"
         rf"(?:(?:has|have|['\u2019]ve|also|just)[ \t]+){{0,2}}{_CLAIM_VERB}"
         r"(?:[ \t]+(?:it|this|that|them))?(?:[ \t]*,|$)",
         # "was verified by the server (and)" in "The answer x = 42 was verified by … is final."
-        rf"[ \t]+{_BE}[ \t]+(?:also[ \t]+)?{_CLAIM_VERB}[ \t]+{_BY}[ \t]+{_AGENT}\b"
+        rf"{_RUN_START}[ \t]+{_BE}[ \t]+(?:also[ \t]+)?{_CLAIM_VERB}[ \t]+{_BY}[ \t]+{_AGENT}\b"
         r"(?:[ \t]+and(?=[ \t]))?",
         # "(,) verified with SymPy", "as confirmed by the solver", "checked this with SymPy"
-        rf"(?:[ \t]*[,\u2014\u2013][ \t]*|[ \t]+-[ \t]+|[ \t]*)(?:as[ \t]+|and[ \t]+)?{_CLAIM_VERB}"
+        rf"{_RUN_START}(?:[ \t]*[,\u2014\u2013][ \t]*|[ \t]+-[ \t]+|[ \t]*)(?:as[ \t]+|and[ \t]+)?"
+        rf"{_CLAIM_VERB}"
         rf"[ \t]+(?:(?:[\w'\u2019]+[ \t]+){{1,2}}(?={_BY}[ \t]+{_SOLVER}))?{_BY}[ \t]+{_AGENT}\b",
         # "Raylem's solver confirmed (that)", "SymPy-verified", "— SymPy agrees"
-        rf"(?:[ \t]*[\u2014\u2013-][ \t]*)?\b{_SOLVER}[ \t-]+(?:(?:has|have|also|just)[ \t]+){{0,2}}"
+        rf"(?:{_RUN_START}[ \t]*[\u2014\u2013-][ \t]*)?\b{_SOLVER}[ \t-]+(?:(?:has|have|also|just)[ \t]+){{0,2}}"
         r"(?:verified|confirmed|checked|validated|agrees|agreed)(?:[ \t]+that)?\b",
         # "I ran it through SymPy (and got)", before its value or nothing more
         rf"\b(?:i|we)[ \t]+(?:ran|put|plugged|checked)[ \t]+(?:it|this|that|them)[ \t]+"
@@ -87,40 +93,41 @@ _CLAIM_SPANS = tuple(
 _APP_SPANS = tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
-        rf"[ \t]+{_BE}[ \t]+(?:also[ \t]+)?{_CLAIM_VERB}[ \t]+{_BY}[ \t]+the[ \t]+app\b",
-        rf"(?:[ \t]*[,\u2014\u2013][ \t]*|[ \t]+)(?:as[ \t]+)?{_CLAIM_VERB}[ \t]+{_BY}[ \t]+"
+        rf"{_RUN_START}[ \t]+{_BE}[ \t]+(?:also[ \t]+)?{_CLAIM_VERB}[ \t]+{_BY}[ \t]+the[ \t]+app\b",
+        rf"{_RUN_START}(?:[ \t]*[,\u2014\u2013][ \t]*|[ \t]+)(?:as[ \t]+)?{_CLAIM_VERB}[ \t]+{_BY}[ \t]+"
         r"the[ \t]+app\b",
         r"\bthe[ \t]+app[ \t]+(?:has[ \t]+)?(?:verified|confirmed|checked)(?:[ \t]+that)?\b",
     )
 )
 # On a maths reply: ", which I verified" after a value.
 _OWN_RELATIVE = re.compile(
-    rf"[ \t]*,[ \t]*(?:which|as)[ \t]+(?:i|we)[ \t]+(?:(?:have|['\u2019]ve|also|just)[ \t]+){{0,2}}"
+    rf"{_RUN_START}[ \t]*,[ \t]*(?:which|as)[ \t]+(?:i|we)[ \t]+(?:(?:have|['\u2019]ve|also|just)[ \t]+){{0,2}}"
     rf"{_CLAIM_VERB}(?:[ \t]+(?:it|this|that|them))?(?:[ \t]*,|$)",
     re.IGNORECASE,
 )
 # ✅ Verified with SymPy. / ✓ Checked, ending its sentence or line: "✅ Checked in online" stays.
 _MARK_CLAIM = re.compile(
-    rf"[ \t]*[{_CHECK_MARKS}]️?[ \t]*{_EMPHASIS}?[ \t]*{_CLAIM_VERB}\b(?:[ \t]+(?:"
+    rf"{_RUN_START}[ \t]*[{_CHECK_MARKS}]️?[ \t]*+{_EMPHASIS}?[ \t]*+{_CLAIM_VERB}\b(?:[ \t]+(?:"
     rf"{_BY}[ \t]+{_AGENT}|(?:with|using|via)[ \t]+[A-Za-z][\w.-]*))?"
-    rf"[ \t]*{_EMPHASIS}?[ \t]*(?:[.!]{_EMPHASIS}?(?=\s|$)|(?=[ \t]*(?:\n|$)))",
+    rf"[ \t]*+{_EMPHASIS}?[ \t]*+(?:[.!]{_EMPHASIS}?(?=\s|$)|(?=[ \t]*(?:\n|$)))",
     re.IGNORECASE,
 )
 # On any turn, a mark's claim that names the checker: "✅ Verified with SymPy."
 _MARK_CHECKER = re.compile(
-    rf"[ \t]*[{_CHECK_MARKS}]\ufe0f?[ \t]*{_EMPHASIS}?[ \t]*{_CLAIM_VERB}[ \t]+{_BY}[ \t]+"
-    rf"{_AGENT}\b[ \t]*{_EMPHASIS}?[ \t]*(?:[.!]{_EMPHASIS}?(?=\s|$)|(?=[ \t]*(?:\n|$)))",
+    rf"{_RUN_START}[ \t]*[{_CHECK_MARKS}]\ufe0f?[ \t]*+{_EMPHASIS}?[ \t]*+{_CLAIM_VERB}[ \t]+{_BY}[ \t]+"
+    rf"{_AGENT}\b[ \t]*+{_EMPHASIS}?[ \t]*+(?:[.!]{_EMPHASIS}?(?=\s|$)|(?=[ \t]*(?:\n|$)))",
     re.IGNORECASE,
 )
 # (verified) / (verified with SymPy) / [checked]
 _PAREN_CLAIM = re.compile(
-    rf"[ \t]*[(\[][ \t]*[{_CHECK_MARKS}]?️?[ \t]*{_CLAIM_VERB}"
+    rf"{_RUN_START}[ \t]*[(\[][ \t]*+[{_CHECK_MARKS}]?️?[ \t]*+{_CLAIM_VERB}"
     r"(?:[ \t]+(?:with|by|using|via|in)[ \t]+[^)\]\n]{1,40})?[ \t]*[)\]]",
     re.IGNORECASE,
 )
 # On any turn, brackets that name the checker: "(verified by SymPy)".
 _PAREN_CHECKER = re.compile(
-    rf"[ \t]*[(\[][ \t]*[{_CHECK_MARKS}]?\ufe0f?[ \t]*{_CLAIM_VERB}[ \t]+{_BY}[ \t]+{_AGENT}\b"
+    rf"{_RUN_START}[ \t]*[(\[][ \t]*+[{_CHECK_MARKS}]?\ufe0f?[ \t]*+{_CLAIM_VERB}[ \t]+{_BY}[ \t]+"
+    rf"{_AGENT}\b"
     r"[^)\]\n]{0,30}[)\]]",
     re.IGNORECASE,
 )
@@ -155,7 +162,7 @@ _OWN_CHECK = re.compile(
 )
 # On a maths reply: "(I checked it twice)" after a value.
 _OWN_PAREN = re.compile(
-    r"[ \t]*\([ \t]*(?:i|we)(?:['\u2019]ve|[ \t]+have)?(?:[ \t]+(?:also|just|already))?[ \t]+"
+    rf"{_RUN_START}[ \t]*\([ \t]*(?:i|we)(?:['\u2019]ve|[ \t]+have)?(?:[ \t]+(?:also|just|already))?[ \t]+"
     rf"{_CLAIM_VERB}(?:[ \t]+(?:it|this|that|them))?{_ADVERB}[ \t]*\)",
     re.IGNORECASE,
 )
@@ -164,13 +171,14 @@ _OWN_PAREN = re.compile(
 _BARE_CLAIM = re.compile(rf"[{_CHECK_MARKS}]?️?[ \t]*{_CLAIM_VERB}", re.IGNORECASE)
 # On a maths reply: the claim tagged after a value ("x = 6 — confirmed", "x = 6, verified").
 _TAGGED_CLAIM = re.compile(
-    rf"(?:[ \t]*[,\u2014\u2013]|[ \t]+-)[ \t]*(?:(?:and|now|also|fully)[ \t]+)?{_CLAIM_VERB}"
+    rf"{_RUN_START}(?:[ \t]*[,\u2014\u2013]|[ \t]+-)[ \t]*(?:(?:and|now|also|fully)[ \t]+)?"
+    rf"{_CLAIM_VERB}"
     rf"{_ADVERB}(?:[ \t]*[{_CHECK_MARKS}]️?)?$",
     re.IGNORECASE,
 )
 # On a maths reply: a value said to be checked ("x = 6 is verified").
 _VALUE_CLAIM = re.compile(
-    rf"[ \t]+{_BE}[ \t]+(?:(?:now|also|all|both)[ \t]+)?{_CLAIM_VERB}{_ADVERB}{_HOW}$",
+    rf"{_RUN_START}[ \t]+{_BE}[ \t]+(?:(?:now|also|all|both)[ \t]+)?{_CLAIM_VERB}{_ADVERB}{_HOW}$",
     re.IGNORECASE,
 )
 # A clause the claim left with no words of its own: "This", "I", "the result".

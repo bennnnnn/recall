@@ -81,7 +81,9 @@ _SHARE_DOWN_BEFORE = re.compile(
 )
 # "100k down payment 6.25%": a sum is the down payment, so the percent is the rate.
 _SUM_DOWN_BEFORE = re.compile(
-    r"(?:[$€£¥₹₦]\s?)?\d[\d,.]*\s?(?:k|m|thousand|million|mil|grand)?\s"
+    # From a number's first digit (quadratic from each of a long run, the regex scan of
+    # 2026-12-14).
+    r"(?:[$€£¥₹₦]\s?)?(?<!\d)(?<!\d[,.])\d[\d,.]*\s?(?:k|m|thousand|million|mil|grand)?\s"
     r"(?:as\s(?:a\s)?)?down\s?payment(?:\s(?:of|is))?\s?$",
     re.I,
 )

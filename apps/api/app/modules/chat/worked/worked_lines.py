@@ -32,12 +32,16 @@ _OPENER = re.compile(
     re.IGNORECASE,
 )
 # A clause the maths runs into: ", where n = 6", " since x > 0".
+# Blanks open where their run does (a search from each blank of a long run read the rest of
+# it again: quadratic, the regex scan of 2026-12-14).
 _CLAUSE = re.compile(
-    r"(?:,\s*|\s+)(?=(?:where|since|because|which|so|so that|hence|thus|giving|i\.e\.|let)"
+    r"(?:,\s*|(?<!\s)\s+)(?=(?:where|since|because|which|so|so that|hence|thus|giving|i\.e\.|let)"
     r"\s)",
 )
 # Words in brackets at the end of the line: "(always true for positive length)".
-_BRACKETED_WORDS = re.compile(r"\s*\((?P<words>[A-Za-z][^()\\$]*)\)\s*$")
+# Blanks from where their run opens (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_BRACKETED_WORDS = re.compile(r"(?<!\s)\s*\((?P<words>[A-Za-z][^()\\$]*)\)\s*$")
 _WORD = re.compile(r"[A-Za-z]{3,}")
 # Signs a model typed for maths a renderer draws otherwise.
 _TYPED_SIGNS = ((" -> ", r" \Rightarrow "), ("->", r"\Rightarrow "), ("==", "="))

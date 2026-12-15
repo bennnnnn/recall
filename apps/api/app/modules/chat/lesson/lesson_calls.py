@@ -30,7 +30,10 @@ _MESSAGE_CHARS = 600
 
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 # Output on several lines, written as "3\\n2\\n1" or with real breaks: one line on the card.
-_LINE_BREAKS = re.compile(r"\s*(?:\\n|\n)+\s*")
+# From where the run of blanks opens, or a written "\\n" a match's own blanks led to: a search
+# from each blank of a long run read the rest of it again (quadratic, the regex scan of
+# 2026-12-14).
+_LINE_BREAKS = re.compile(r"(?:(?<!\s)\s*|(?<=\s))(?:\\n|\n)+\s*")
 
 
 class QuizCard(BaseModel):

@@ -6,7 +6,7 @@
 
 import re
 
-from app.modules.turn_reading.writing_kind import PASTED_TEXT, writing_request_kind
+from app.modules.turn_reading.writing_kind import holds_pasted_text, writing_request_kind
 from app.modules.turn_reading.writing_locales import is_bare_locale_draft, locale_draft_kind
 from app.services.text.text_normalize import collapse_ws
 
@@ -118,7 +118,7 @@ def is_underspecified_writing_request(text: str) -> bool:
     if kind not in {"email", "message", "social"}:
         return False
     cleaned = f" {collapse_ws(text).lower()} "
-    if '"' in cleaned or "\u201c" in cleaned or PASTED_TEXT.search(text):
+    if '"' in cleaned or "\u201c" in cleaned or holds_pasted_text(text):
         return False
     if kind == "social" and any(marker in cleaned for marker in _SOCIAL_SUBJECT_MARKERS):
         return False

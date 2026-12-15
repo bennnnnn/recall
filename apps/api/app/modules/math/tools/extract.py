@@ -233,11 +233,14 @@ def _letter_i_reading(text: str, intent: MathIntent) -> MathIntent | None:
 
 
 # An equation written as one run: "2x+3=12", "2x + 3 = 12" (single spaces about its signs).
-_EQUATION_RUN = re.compile(r"[\w^.()]+(?: ?[-+*/^=] ?[\w^.()]+)+")
+# From where its run opens (quadratic from each of a long run, the regex scan of 2026-12-14).
+_EQUATION_RUN = re.compile(r"(?<![\w^.()])[\w^.()]+(?: ?[-+*/^=] ?[\w^.()]+)+")
 _SIGN = re.compile(r"[-+*/^]")
 _LETTER = re.compile(r"[A-Za-z]")
 _WORDS_AROUND = 10
-_PLAIN_WORDS = re.compile(r"[^\W\d_\s]*(?:[\s,.!?¿¡'\u2019][^\W\d_]*)*\s*", re.UNICODE)
+# Its words and their separators read once, whole: a separator may be a blank, which the
+# trailing blanks split every way (quadratic, the regex scan of 2026-12-14).
+_PLAIN_WORDS = re.compile(r"[^\W\d_\s]*(?:[\s,.!?¿¡'\u2019][^\W\d_]*)*+\s*", re.UNICODE)
 _FOLLOW_UP_CHARS = 200
 _LONE_LETTER = re.compile(r"(?<![A-Za-z])[A-Za-z](?![A-Za-z])")
 _ASKED_OPERATION = re.compile(
