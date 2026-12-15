@@ -230,4 +230,3 @@ def test_a_place_word_glued_to_punctuation_still_asks(message: str, cities: list
 )
 def test_joins_list_reads_the_gap_between_two_places(gap: str, joins: bool) -> None:
     assert place_clocks._joins_list(gap) is joins
-
