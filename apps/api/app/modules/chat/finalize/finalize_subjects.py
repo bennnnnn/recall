@@ -25,7 +25,9 @@ from app.modules.chat.worked.working_check import is_worked_solution
 from app.modules.chat.worked.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import reply_writes_decimal_comma as writes_comma
 from app.modules.turn_reading.turn import current_turn_reading
+from app.services.part.answer_cards import own_line_part_answers
 from app.services.part.fences import keep_part_fences
+from app.services.part.part_cards import land_part_cards, parts_conflict
 from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
@@ -142,13 +144,33 @@ def _may_show_a_card(state: FinalizeState) -> bool:
 def _check_part_fences(state: FinalizeState) -> str | None:
     """A question in parts: each part's card and pictures held to that part's verified
     result, whichever subject verified it; a fence no part verified goes. ``None`` for a
-    turn with one verified result, which its subject checks."""
+    turn with one verified result, which its subject checks.
+
+    A reply the model wrote in parts gets each part's own checked card under that part's
+    Answer heading (``land_part_cards``), as a physics question in parts does: a model card
+    that is no part's went, and the parts were left with none. A part whose own lines state
+    another value keeps what it wrote, with no card claiming either (``parts_conflict``)."""
     verified = state.ctx.verified_subject
     parts = verified.question_parts if verified is not None else ()
     if len(parts) < 2:
         return None
     cards = [card for part in parts for card in subject_adapter(part.subject).fence.cards(part)]
-    return keep_part_fences(state.text, cards)
+    kept = keep_part_fences(state.text, cards)
+    if state.server_text:
+        return kept
+    answers = [(part.display_answer or part.canonical_answer or "").strip() for part in parts]
+    # The part's own card is the server's: one the model wrote of the same value goes with it.
+    written = own_line_part_answers(_without_answer_cards(kept))
+    if not all(answers) or parts_conflict(written, answers):
+        return kept
+    return land_part_cards(written, answers) or kept
+
+
+def _without_answer_cards(text: str) -> str:
+    for fence in reversed(list(iter_fences(text))):
+        if fence.lang in ANSWER_FENCE_LANGS:
+            text = text[: fence.start] + text[fence.end :]
+    return re.sub(r"\n{3,}", "\n\n", text)
 
 
 def subject_fences(subject: SubjectName) -> Callable[[FinalizeState], str]:

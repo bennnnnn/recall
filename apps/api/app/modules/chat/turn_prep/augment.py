@@ -45,6 +45,7 @@ from app.modules.chat.whole_question import whole_question_fetch
 from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.chat.worked.worked_turn import (
     checks_stated_results,
+    with_question_in_parts_note,
     with_result_check_contract,
     with_worked_contract,
     worked_layout,
@@ -301,6 +302,7 @@ async def _fetch_subject_with_priors(
         subject_text=_mixed_solve(plan),
         parts=_solve_parts(plan),
         parts_answer_all=all(part.kind == "solve" for part in plan.parts),
+        parts_one_problem=plan.one_problem,
     )
 
 
@@ -384,13 +386,14 @@ async def augment_after_prompt(
         instant_reply is not None or augmented.verified_subject or money or augmented.unanswerable
     )
     lightweight = identity.mode.lightweight
+    plan = plan_of(request.content, settings)
     augmented.worked = worked_layout(
         request.content,
         subject,
         settings,
         answered=answered,
         lightweight=lightweight,
-        several_requests=plan_of(request.content, settings).multi,
+        several_requests=plan.several_requests,
     )
     owner = followup.subject
     augmented.followup_problem = (
@@ -399,6 +402,10 @@ async def augment_after_prompt(
     if augmented.worked is not None:
         augmented.prompt_messages = with_worked_contract(
             augmented.prompt_messages, augmented.worked
+        )
+    elif plan.one_problem and instant_reply is None and augmented.verified_subject is not None:
+        augmented.prompt_messages = with_question_in_parts_note(
+            augmented.prompt_messages, plan.questions()
         )
     elif checks_stated_results(
         request.content, subject, answered=answered, lightweight=lightweight

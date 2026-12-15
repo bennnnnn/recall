@@ -1,0 +1,23 @@
+[
+ {
+  "id": "op-01",
+  "area": "geometry",
+  "prompt": "A rectangle has sides 3, and 4. What is the area? And what is the perimeter?",
+  "expect": "answer",
+  "check": [
+   "num",
+   "12"
+  ],
+  "note": "owner's chat 2026-12-14: questions about one rectangle are one question in parts, each part solved and carded on its own"
+ },
+ {
+  "id": "op-02",
+  "area": "geometry",
+  "prompt": "A square has side 5 cm. What is its area? What is its perimeter?",
+  "expect": "answer",
+  "check": [
+   "num",
+   "25"
+  ]
+ }
+]

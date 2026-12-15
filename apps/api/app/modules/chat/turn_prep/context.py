@@ -538,7 +538,7 @@ async def build_stream_prompt_context(
         recent_messages=request.recent_messages,
         current_user_message_id=request.current_user_message_id,
         prior_count=request.prior_count,
-        turn_plan=plan if plan.multi else None,
+        turn_plan=plan if plan.several_requests else None,
         holds_attachment=request.holds_attachment,
     )
     prompt_messages, instant_reply, (fallback_models, half_open), extras = await gather_or_cancel(

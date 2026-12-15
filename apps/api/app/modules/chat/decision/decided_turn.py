@@ -493,7 +493,7 @@ def _worked_layout(ctx: StreamContext, settings: Settings, read: TurnDecision) -
         settings,
         answered=False,
         lightweight=ctx.lightweight_turn,
-        several_requests=plan_of(content, settings).multi,
+        several_requests=plan_of(content, settings).several_requests,
     )
     if layout is not None:
         ctx.worked = layout

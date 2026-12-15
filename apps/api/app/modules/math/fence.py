@@ -45,7 +45,7 @@ from app.modules.math.tools.direct_counting import verified_counting_fence
 from app.modules.math.unverified_note import (
     tidy_and_drop_unverified_math_note as tidy_and_drop_unverified_math_note,
 )
-from app.services.part.part_cards import land_one_part_card
+from app.services.part.part_cards import land_one_part_card, land_part_cards, parts_conflict
 from app.services.stem.answer_check import correction_line, stated_verdict
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
@@ -302,6 +302,8 @@ def _append_missing_canonical_fences(
         # part, or not at all, as physics' does.
         content = land_one_part_card(content, answer_body) or content
         answer_body = None
+    elif answer_body and (by_part := _values_by_part(content, answer_body)) is not None:
+        content, answer_body = by_part, None
     elif answer_body and correct and stated_verdict(content, answer_body) == "conflict":
         correction = correction_line(answer_body)
 
@@ -347,6 +349,22 @@ def _append_missing_canonical_fences(
     if working is not None:
         extras.insert(0, working)
     return _with_extras(content, extras)
+
+
+def _values_by_part(content: str, answer_body: str) -> str | None:
+    """A card of several named values ("A = 12 units², P = 14 units", a mean and a median)
+    on a reply that answers them part by part, each value under its own part's Answer, as a
+    question in parts is carded (``land_part_cards``). One card of both under the last part
+    read as that part's answer (owner's chat, 2026-12-14). None when the reply wrote a card
+    of its own, its parts are not the card's values one for one, or a part states another."""
+    from app.modules.math.tools.block.measures import CARD_PARTS
+
+    values = [value.strip() for value in CARD_PARTS.split(answer_body) if value.strip()]
+    if len(values) < 2 or any(has_closed_fence(content, lang) for lang in _ANSWER_FENCE_LANGS):
+        return None
+    if parts_conflict(content, values):
+        return None
+    return land_part_cards(content, values)
 
 
 def _with_extras(content: str, extras: list[str]) -> str:

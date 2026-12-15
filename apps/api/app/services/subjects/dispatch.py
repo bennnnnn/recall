@@ -20,10 +20,12 @@ from app.core.config import Settings
 from app.core.readings import read_off_loop, reading, reads_aside
 from app.core.sympy_executor import run_sympy
 from app.services.solving import SubjectAugmentation, VerifiedSolveBlock
+from app.services.stem.answer_fence import ANSWER_FENCE_LANGS
 from app.services.stem.problem_followup import message_role_content
 from app.services.subjects.order import read_subject_reason
 from app.services.subjects.registry import SUBJECTS, SubjectRequest, subject_adapter
 from app.services.subjects.registry import SubjectName as SubjectName
+from app.services.text.md_fence_scan import iter_fences
 from app.services.worked_parts import answers_in_parts
 
 logger = logging.getLogger(__name__)
@@ -102,6 +104,7 @@ async def build_subject_augmentation(
     pair: bool = True,
     parts: Sequence[str] = (),
     parts_answer_all: bool = False,
+    parts_one_problem: bool = False,
 ) -> SubjectAugmentation:
     """The turn's subject solve.
 
@@ -110,7 +113,9 @@ async def build_subject_augmentation(
     How long does it take to reach the ground?"). Each is solved on its own: when every part
     of the message is one (``parts_answer_all``) and each answers itself, the reply is the
     question in parts; otherwise the first part that verifies keeps its card, where the
-    whole message read as one problem verified nothing.
+    whole message read as one problem verified nothing. ``parts_one_problem``: the parts are
+    questions about one problem (``TurnPlan.one_problem``), answered as one question in parts
+    however the reply is written (``_in_parts``).
     """
     if len(parts) >= 2 and not has_image_attachment:
         return await _solve_parts(
@@ -118,6 +123,7 @@ async def build_subject_augmentation(
             settings,
             parts,
             answer_all=parts_answer_all,
+            one_problem=parts_one_problem,
             redis=redis,
             whole=lambda: build_subject_augmentation(
                 user_content,
@@ -188,6 +194,7 @@ async def _solve_parts(
     parts: Sequence[str],
     *,
     answer_all: bool,
+    one_problem: bool = False,
     redis: Redis | None,
     whole: Callable[[], Awaitable[SubjectAugmentation]],
 ) -> SubjectAugmentation:
@@ -220,9 +227,41 @@ async def _solve_parts(
             )
     verified = next((piece for piece in pieces if piece.verified is not None), None)
     found = await whole()
+    if one_problem and all(piece.verified is not None for piece in pieces):
+        return _in_parts(found, pieces, parts)
     if found.verified is not None or verified is None:
         return found
     return verified
+
+
+def _in_parts(
+    found: SubjectAugmentation, pieces: Sequence[SubjectAugmentation], parts: Sequence[str]
+) -> SubjectAugmentation:
+    """One problem's questions, each verified on its own, that the reply's model writes: the
+    turn holds every part's block (``question_parts``), so each part's own card is checked
+    under its own Answer, as a lettered question's are. "A rectangle has sides 3 and 4. What
+    is the area? And what is the perimeter?" verified as one problem had one card holding
+    both values, under the last part (owner's chat, 2026-12-14). The whole question's solve
+    stays when it already answers every part in a card of its own (physics' parts), and
+    its block is what the model reads, as it reads the problem whole."""
+    blocks = tuple(piece.verified for piece in pieces if piece.verified is not None)
+    whole = found.verified
+    if whole is not None and len(_answer_cards(whole)) >= len(blocks):
+        return found
+    if whole is not None:
+        prompt = found.prompt_block
+    else:
+        prompt = "\n\n".join(
+            f"Part ({chr(ord('a') + index)}): {part}\n{piece.prompt_block or ''}"
+            for index, (part, piece) in enumerate(zip(parts, pieces, strict=True))
+        )
+    first = pieces[0]
+    return SubjectAugmentation(first.subject, prompt, replace(blocks[0], question_parts=blocks))
+
+
+def _answer_cards(verified: VerifiedSolveBlock) -> list[str]:
+    cards = subject_adapter(verified.subject).fence.cards(verified)
+    return [card for card in cards if any(f.lang in ANSWER_FENCE_LANGS for f in iter_fences(card))]
 
 
 async def read_direct_reply(
