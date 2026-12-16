@@ -35,6 +35,7 @@ import re
 from app.modules.physics.ask import ask_clause
 from app.modules.physics.catalog.lens import DIVERGING_LENS_LAWS
 from app.modules.physics.decay_share import ASKED_GONE_MARKER, asked_share
+from app.modules.physics.force_mentions import air_resistance_acts
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.motion import read_motion
 from app.modules.physics.place_laws import names_another_place
@@ -67,28 +68,6 @@ _REACHED = re.compile(
     r"\b(?:reach(?:es|ed|ing)?|(?:rises?|rose|climbs?|climbed|gets?|goes|went)\s+(?:up\s+)?to)"
     r"\s+(?:(?:a|an|the)\s+)?(?:(?:height|altitude|level|point)\s+(?:of\s+)?)?$"
 )
-# Air resistance and what the words say of it. It acts when the words right after it say so
-# ("is significant", "must be taken into account", "cannot be ignored", "is not negligible")
-# or it is brought in ("with air resistance", "due to air resistance") and nothing after sets
-# it aside. Named in a question about it ("why does air resistance matter?") or set aside
-# ("ignore air resistance", "taken as zero") it is said to do nothing.
-_AIR = re.compile(r"\b(?:air\s+(?:resistance|friction|drag)|drag)\b")
-_BROUGHT_IN = re.compile(
-    r"\b(?:with|including|considering|taking\s+into\s+account|accounting\s+for|due\s+to)"
-    r"\s+(?:the\s+)?$"
-)
-_SET_ASIDE_WORD = re.compile(
-    r"\b(?:neglected|negligible|ignored|disregarded|zero|absent|omitted|excluded)\b"
-)
-_ACTS_WORD = re.compile(
-    r"\b(?:significant|important|present|included|considered|large|considerable|appreciable"
-    r"|taken\s+into\s+account|accounted\s+for)\b"
-)
-_NEGATION = re.compile(r"\b(?:not|never|cannot)\b|n['\u2019]t\b")
-# "non-negligible", "non zero": a "non" on the set-aside word itself turns it (review of #3028);
-# one on another word ("the non-spherical ball is negligible") does not.
-_NON = re.compile(r"\bnon[-\s]?$")
-_WORDS_AFTER = 6
 # Laws of a motion under gravity alone.
 _MOTION_KINDS = frozenset({"kinematics", "projectile", "suvat", "energy"})
 _HOLDS_ITS_SPEED = re.compile(
@@ -221,71 +200,6 @@ def _starts_where_it_gets_to(spec: FormulaSpec, intent: PhysicsIntent, text: str
 
 def _uses_gravity(spec: FormulaSpec) -> bool:
     return any(variable.name == "g" for variable in spec.variables)
-
-
-def air_resistance_acts(lower: str) -> bool:
-    """The question says air resistance acts on the motion, and does not set it aside."""
-    for found in _AIR.finditer(lower):
-        said = _said_after(lower, found.end())
-        if said == "acts" or (
-            said is None and _BROUGHT_IN.search(lower, max(0, found.start() - 40), found.start())
-        ):
-            return True
-    return False
-
-
-# A set-aside said before the mention: "neglecting air resistance", "in the absence of drag".
-# A short list or "the effect of" may stand between: "neglecting friction and air resistance",
-# "neglect the effect of air resistance" (review of #3028).
-_SET_ASIDE_BEFORE = re.compile(
-    # A verb that sets aside may run over a short list or "the effect of" ("neglecting
-    # friction and air resistance"); "no" only names the next thing ("no wind and air
-    # resistance acts" sets the wind aside, review of #3028).
-    r"\b(?:ignor\w*|neglect\w*|disregard\w*)\s+(?:the\s+|any\s+)?(?:effects?\s+of\s+(?:the\s+)?)?"
-    r"(?:[a-z]+\s+(?:and|or)\s+(?:the\s+)?)?$"
-    # "no friction or air resistance", "without friction and air resistance": one word before
-    # the mention, and never "no wind and air resistance acts", read after (review of #3028).
-    r"|\b(?:without|no|(?<!non-)(?<!non )negligible|absence\s+of)\s+(?:the\s+|any\s+)?"
-    r"(?:[a-z]+\s+(?:or|and)\s+(?:the\s+)?)?$"
-)
-
-
-def air_resistance_set_aside(lower: str) -> bool:
-    """The question sets air resistance aside, before its mention ("neglecting air
-    resistance") or after it ("air resistance is assumed negligible"); a negation turns
-    either ("do not neglect air resistance", "don't ignore drag")."""
-    for found in _AIR.finditer(lower):
-        said = _said_after(lower, found.end())
-        if said == "aside":
-            return True
-        # Said after to act ("there is no wind and air resistance is significant"): no word
-        # before it sets it aside (review of #3028).
-        if said == "acts":
-            continue
-        before = lower[max(0, found.start() - 40) : found.start()]
-        aside = _SET_ASIDE_BEFORE.search(before)
-        if aside is None:
-            continue
-        if _NEGATION.search(before, max(0, aside.start() - 12), aside.start()) is None:
-            return True
-    return False
-
-
-def _said_after(lower: str, end: int) -> str | None:
-    """What the words right after a mention say of it: "acts", "aside", or nothing. A
-    negation before the word turns it: "cannot be ignored" acts, "not included" is aside."""
-    clause = re.split(r"[.,;:?!]", lower[end : end + 60], maxsplit=1)[0]
-    words = " ".join(clause.split()[:_WORDS_AFTER])
-    found = [m for m in (_SET_ASIDE_WORD.search(words), _ACTS_WORD.search(words)) if m]
-    if not found:
-        return None
-    first = min(found, key=lambda match: match.start())
-    negated = (
-        _NEGATION.search(words, 0, first.start()) is not None
-        or _NON.search(words, 0, first.start()) is not None
-    )
-    aside = _SET_ASIDE_WORD.fullmatch(first.group()) is not None
-    return "aside" if aside != negated else "acts"
 
 
 def holds_its_speed(lower: str) -> bool:

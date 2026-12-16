@@ -3,6 +3,7 @@
 import re
 
 from app.modules.physics.ask import ask_clause
+from app.modules.physics.force_mentions import force_set_aside
 from app.modules.physics.motion import read_motion
 
 _WORK = re.compile(r"\bwork\b", re.IGNORECASE)
@@ -21,7 +22,7 @@ _STEADY = re.compile(
     re.I,
 )
 _NO_ACCELERATION = re.compile(r"\bwithout\s+(?:changing speed|accelerating)\b", re.I)
-_OTHER_WORK = re.compile(r"\b(?:friction|drag|buoyancy|counterweight|spring)\b", re.I)
+_OTHER_WORK = re.compile(r"\b(?:friction|air\s+resistance|drag|buoyancy|counterweight|spring)\b")
 _UNSTEADY = re.compile(
     r"\b(?:not|never)\s+(?:moving\s+)?(?:at|with)\s+(?:a\s+)?"
     r"(?:constant|steady|uniform)\s+(?:speed|velocity)\b",
@@ -64,8 +65,9 @@ def vertical_work_unread(text: str) -> bool:
     if target == 0:
         return not steady
     # An explicitly named lifting agent needs a supported energy balance.
+    lower = text.lower()
     return (
         changing
-        or _OTHER_WORK.search(text) is not None
+        or any(not force_set_aside(lower, found) for found in _OTHER_WORK.finditer(lower))
         or ("against gravity" not in ask.lower() and _ACTOR.search(ask) is not None and not steady)
     )

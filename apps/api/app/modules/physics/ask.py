@@ -382,7 +382,7 @@ def asks(text: str) -> tuple[Ask, ...]:
             suffix = tail[: separator.start()] if separator else tail
             phrase_words = clause[start : noun.end()] + suffix
             found.append(Ask(clause[start:end], dimension, names_magnitude(phrase_words)))
-            start = noun.end()
+            start = noun.end() + (separator.end() if separator else 0)
     return tuple(found)
 
 

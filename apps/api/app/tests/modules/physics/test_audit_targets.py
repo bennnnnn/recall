@@ -113,6 +113,36 @@ def test_only_the_requested_suvat_quantity_becomes_a_magnitude() -> None:
     assert acceleration.answer_values == (-6,)
 
 
+def test_a_magnitude_suffix_does_not_apply_to_the_next_part() -> None:
+    question = (
+        "A car slows from 24 m/s to 6 m/s in 3 s. "
+        "Find its displacement magnitude and its acceleration."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None
+    displacement, acceleration = block.physics_parts
+    assert displacement.answer_values == (45,)
+    assert acceleration.answer_values == (-6,)
+
+
+@pytest.mark.parametrize(
+    "instruction", ["Ignore friction.", "Neglect air resistance.", "Buoyancy is negligible."]
+)
+def test_vertical_work_allows_an_explicitly_neglected_force(instruction: str) -> None:
+    question = _LIFT + instruction + " Find the work done by the crane."
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None and block.answer_values == (36750,)
+
+
+def test_an_active_extra_force_prevents_checking_crane_work() -> None:
+    question = _LIFT + "Do not neglect friction. Find the work done by the crane."
+    assert extract_physics_intent(question) is None
+
+
 def test_a_later_magnitude_request_preserves_the_earlier_signed_result() -> None:
     question = (
         "A car slows from 24 m/s to 6 m/s in 3 s. "
