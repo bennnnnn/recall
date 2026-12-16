@@ -25,9 +25,6 @@ _UNSUPPORTED_TAIL = re.compile(
     r"| (?:trillion|quadrillion|quintillion)s?)\b"
 )
 _LEXICAL_ONE = re.compile(r"[-\u2010\u2011](?:time|off)\b")
-# After a named operand, "minus" is the operator. In "is minus five" or
-# "multiply by minus five" it remains a sign.
-_LEFT_OPERAND = re.compile(r"(?:\d|[)\]]|\b(?:[xyz]|number|amount|value|price|total|result)) $")
 _SCALE = {"thousand": 1_000, "million": 1_000_000, "billion": 1_000_000_000}
 
 
@@ -68,7 +65,4 @@ def spoken_numbers(text: str) -> Iterator[tuple[tuple[int, int], int | None]]:
             continue
         value = _cardinal_value(match["value"])
         sign = match["negative"]
-        if sign == "minus" and _LEFT_OPERAND.search(text, 0, match.start()):
-            yield match.span("value"), value
-        else:
-            yield match.span(), -value if value is not None and sign else value
+        yield match.span(), -value if value is not None and sign else value
