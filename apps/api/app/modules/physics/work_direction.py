@@ -5,10 +5,26 @@ import re
 
 from app.modules.physics.extractors.angles import _stated_angle
 
+_REFERENCE = (
+    r"(?:the |its |a )?(?:direction of (?:the )?)?(?:motion|displacement|velocity|movement)\b"
+)
+_LINK = rf"\s+(?:to|with)\s+{_REFERENCE}"
+_CONFLICT = r"(?=\s+(?:and|or)\s+(?:opposite|perpendicular|parallel)\b)"
 _DIRECTIONS = (
-    (180.0, re.compile(r"\bopposite\b|\bagainst (?:the )?(?:motion|displacement)\b")),
-    (90.0, re.compile(r"\bperpendicular\b|\bat right angles?\b")),
-    (0.0, re.compile(r"\bparallel\b|\bsame direction\b")),
+    (
+        180.0,
+        re.compile(
+            rf"\bopposite(?: direction)?(?:{_LINK}|{_CONFLICT})|\bagainst\s+{_REFERENCE}"
+            rf"|\bopposite\s+the direction of (?:the )?{_REFERENCE}|(?<=acts )opposite(?= at )"
+        ),
+    ),
+    (90.0, re.compile(rf"\b(?:perpendicular|at right angles?)(?:{_LINK}|{_CONFLICT})")),
+    (
+        0.0,
+        re.compile(
+            rf"\bparallel(?:{_LINK}|{_CONFLICT})|\bsame direction\b|\bin the direction of (?:the )?motion\b"
+        ),
+    ),
 )
 _NEGATED = re.compile(r"\b(?:not|never|non)[ -]+(?:parallel|perpendicular|opposite)\b")
 

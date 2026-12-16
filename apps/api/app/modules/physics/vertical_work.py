@@ -5,7 +5,8 @@ import re
 from app.modules.physics.ask import ask_clause
 
 _WORK = re.compile(r"\bwork\b", re.IGNORECASE)
-_NET = re.compile(r"\b(?:net|total)\s+work\b|\bwork\b[^.?!]{0,35}\bby all forces\b", re.I)
+_NET = re.compile(r"\bnet\s+work\b|\bwork\b[^.?!]{0,35}\bby all forces\b", re.I)
+_TOTAL = re.compile(r"\btotal\s+work\b", re.I)
 _GRAVITY = re.compile(
     r"\b(?:by|of|due to|does)\s+(?:the\s+)?(?:force of\s+)?(?:gravity|weight)\b"
     r"|\bgravitational\s+work\b",
@@ -31,6 +32,8 @@ def vertical_work_target(text: str) -> float | None:
         return 0.0
     if _GRAVITY.search(ask):
         return -1.0
+    if _TOTAL.search(ask) and not _ACTOR.search(ask):
+        return 0.0
     return None
 
 

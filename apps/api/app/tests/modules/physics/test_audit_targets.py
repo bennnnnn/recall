@@ -4,6 +4,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.physics import build_verified_physics_block, extract_physics_intent
+from app.modules.physics.chain_solve import solve_chain
 from app.modules.physics.direct import maybe_direct_physics_reply
 
 _LIFT = "A crane lifts a 250 kg beam through 15 m at constant speed. Take g = 9.8 m/s². "
@@ -23,10 +24,17 @@ _LIFT = "A crane lifts a 250 kg beam through 15 m at constant speed. Take g = 9.
         ("A car slows from 24 m/s to 6 m/s in 3 s. Find its acceleration.", -6),
         ("A car slows from 24 m/s to 6 m/s in 3 s. Find its acceleration magnitude.", 6),
         (_LIFT + "Find the work done by the crane.", 36750),
+        (_LIFT + "Find the total work done by the crane.", 36750),
+        (_LIFT + "Find the total work done by gravity.", -36750),
         (_LIFT + "Find the work done by gravity.", -36750),
         (_LIFT + "Find the net work done on the beam.", 0),
         (_LIFT.replace("lifts", "lowers") + "Find the work done by gravity.", 36750),
         (_LIFT.replace("lifts", "lowers") + "Find the work done by the crane.", -36750),
+        (
+            "A box moves 5 m toward the opposite wall under a 10 N force in the direction "
+            "of motion. Find the work done.",
+            50,
+        ),
     ],
 )
 def test_direct_physics_answers_the_requested_target(question: str, expected: float) -> None:
@@ -50,3 +58,24 @@ def test_height_alone_does_not_determine_crane_work() -> None:
     question = _LIFT.replace("at constant speed", "while speeding up")
     assert extract_physics_intent(question + "Find the work done by the crane.") is None
     assert extract_physics_intent(question + "Find the net work done on the beam.") is None
+
+
+def test_chained_magnitude_only_changes_its_own_requested_answer() -> None:
+    question = (
+        "A car slows from 24 m/s to 6 m/s in 3 s. "
+        "Find the magnitude of its acceleration and the distance travelled."
+    )
+    block = solve_chain(question, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None
+    acceleration, distance = block.physics_parts
+    assert acceleration.answer_values == (6,)
+    assert distance.answer_values == (45,)
+
+
+def test_atwood_magnitude_keeps_the_auxiliary_tension() -> None:
+    question = "An Atwood machine has masses 3 kg and 5 kg. Find the magnitude of acceleration."
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None
+    assert block.answer_values == pytest.approx((2.4525, 36.7875))

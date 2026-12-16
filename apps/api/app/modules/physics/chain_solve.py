@@ -18,6 +18,7 @@ from dataclasses import replace
 
 from app.core.config import Settings
 from app.modules.physics.accounting import competing_given_of
+from app.modules.physics.answer_target import names_magnitude
 from app.modules.physics.ask import Ask, asks, has_ask, result_reading
 from app.modules.physics.asked_end_check import answers_the_other_end, asks_a_part_of
 from app.modules.physics.binding import (
@@ -170,6 +171,8 @@ def _block(
     workings: list[PhysicsPartWorking] = []
     before: list[VerifiedPhysicsBlock] = []
     for step, intent in zip(steps, intents, strict=True):
+        if step.answers is not None and names_magnitude(asked[step.answers].words):
+            intent = intent.model_copy(update={"answer_magnitude": True})
         try:
             built = build_verified_physics_block(intent, settings)
         except Exception:

@@ -140,7 +140,7 @@ def solve_physics(intent: PhysicsIntent) -> PhysicsResult:
         from app.modules.physics.answer_target import magnitude_answer
         from app.modules.physics.working import result_symbol_for
 
-        result = magnitude_answer(result, result_symbol_for(intent) or "x")
+        result = magnitude_answer(result, intent, result_symbol_for(intent) or "x")
     for quantity in result.quantities:
         rule = _rule_its_kind_breaks(quantity.value, quantity.unit)
         if rule is not None:
