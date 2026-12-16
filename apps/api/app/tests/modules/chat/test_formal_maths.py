@@ -277,3 +277,72 @@ async def test_matching_model_equations_cannot_verify_a_wrong_answer(
     )
     text = await _finalized(_ctx(DISCOUNT_QUESTION), wrong)
     assert text.endswith(_card("verified: false\n\\$96.00"))
+
+
+async def test_rounding_does_not_block_rebuilding_a_supported_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.tests.services.test_formal_relations import DISCOUNT_QUESTION, discount_problem
+
+    async def setup(*args, **kwargs):
+        return discount_problem()
+
+    monkeypatch.setattr(formal_read, "read_math_setup", setup)
+    line = f"{DISCOUNT_QUESTION} Give your answer to 2 decimal places."
+    wrong = "Working from $80 and 20%.\n\n" + _card("96")
+    text = await _finalized(_ctx(line), wrong)
+    assert text.endswith(_card("verified: false\n\\$100.00"))
+
+
+async def test_a_numeric_relation_keeps_a_requested_explanation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    from app.modules.physics import formal_read as physics_reader
+    from app.services.formal.answer import answer_of
+    from app.services.formal.solve import solve_formal
+    from app.tests.services.test_formal_relations import MULTIPART_TRIP, multipart_trip_problem
+
+    line = MULTIPART_TRIP.replace(
+        "average speed and (b)",
+        "average speed and explain the difference between speed and velocity, and (b)",
+    )
+    answer = answer_of(json.loads(solve_formal(multipart_trip_problem().model_dump_json(), line)))
+    assert answer is not None and answer.from_relations and answer.working is not None
+
+    async def worked(question, settings):
+        return answer
+
+    monkeypatch.setattr(physics_reader, "formal_answer", worked)
+    reply = (
+        "**Answer (a)**\n\n"
+        + _card("6 m/s")
+        + "\n\nSpeed uses distance. Velocity uses displacement.\n\n**Answer (b)**\n\n"
+        + _card("0 m/s")
+    )
+    text = await _finalized(_ctx(line, "physics"), reply)
+    assert "Speed uses distance. Velocity uses displacement." in text
+
+
+async def test_a_localized_percentage_can_rebuild_the_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.tests.services.test_formal_relations import discount_problem
+
+    problem = discount_problem()
+    problem.givens[0].unit, problem.givens[0].quote = "currency:€", "80 €"
+    problem.givens[1].quote = "20 pour cent"
+    problem.unknowns[0].unit = "currency:€"
+    problem.asked[0].unit = "currency:€"
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": "remise de 20 pour cent"})
+    ]
+
+    async def setup(*args, **kwargs):
+        return problem
+
+    monkeypatch.setattr(formal_read, "read_math_setup", setup)
+    line = "Une veste coûte 80 € après une remise de 20 pour cent. Quel était son prix initial ?"
+    text = await _finalized(_ctx(line), _card("96"))
+    assert text.endswith(_card("verified: false\n€100.00"))

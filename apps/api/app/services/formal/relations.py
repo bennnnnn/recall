@@ -15,8 +15,8 @@ from app.services.formal.problem import (
     PercentageChange,
 )
 from app.services.stem.question_parts import part_labels
+from app.services.stem.school_rounding import without_asked_rounding
 
-_PERCENT = re.compile(r"[%\u066a]|\bper\s*cent\b", re.IGNORECASE)
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*(?:\s*[eE]\s*[+-]?\d+)?")
 
 
@@ -33,7 +33,7 @@ def _quote_pattern(quote: str) -> re.Pattern[str]:
 
 def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
     """Ensure a structured plan accounts for the numeric givens in the question."""
-    source = _folded(question)
+    source = _folded(without_asked_rounding(question))
     quotes = {given.symbol: _folded(given.quote) for given in problem.givens}
     remainder = source
     for quote in sorted(quotes.values(), key=len, reverse=True):
@@ -63,9 +63,7 @@ def _percentage_equation(
     if setup.written_units[rate] != registry.percent:
         raise ValueError("the change rate must be in percent")
     rate_source = givens.get(relation.rate)
-    if rate_source is not None and (
-        not _quote_pattern(rate_source).search(quote) or _PERCENT.search(rate_source) is None
-    ):
+    if rate_source is not None and not _quote_pattern(rate_source).search(quote):
         raise ValueError("quote the stated percentage in its change")
     for amount in (before, after):
         zero = registry.Quantity(0, setup.written_units[amount]).to_base_units().magnitude

@@ -293,3 +293,26 @@ def test_a_departure_from_the_source_part_map_invalidates_the_plan(problem_kind:
     result = _solve(problem, MULTIPART_TRIP)
     assert not result["solved"]
     assert "part" in result["reason"]
+
+
+@pytest.mark.parametrize(
+    ("phrase", "rate_quote"),
+    [
+        ("une remise de 20 pour cent", "20 pour cent"),
+        ("un descuento del 20 por ciento", "20 por ciento"),
+    ],
+)
+def test_a_percent_relation_can_use_the_questions_language(phrase: str, rate_quote: str) -> None:
+    problem = discount_problem()
+    problem.givens[1].quote = rate_quote
+    problem.relations = [problem.relations[0].model_copy(update={"quote": phrase})]
+    question = f"$80 after {phrase}. What was the original price?"
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(100)
+
+
+@pytest.mark.parametrize("digits", ["2", "two"])
+def test_rounding_precision_is_not_a_source_quantity(digits: str) -> None:
+    question = f"{DISCOUNT_QUESTION} Give your answer to {digits} decimal places."
+    answer = answer_of(_solve(discount_problem(), question))
+    assert answer is not None and answer.values[0].value == pytest.approx(100)
