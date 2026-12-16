@@ -231,3 +231,22 @@ def test_impulse_compares_its_signed_component_while_displaying_the_direction() 
 )
 def test_simple_energy_and_velocity_laws_decline_a_different_target(question: str) -> None:
     assert extract_physics_intent(question) is None
+
+
+def test_direct_physics_answer_only_keeps_each_part_in_order() -> None:
+    question = (
+        "A car slows from 24 m/s to 6 m/s in 3 s. "
+        "Find the magnitude of its displacement and its acceleration, just the answers."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None
+    reply = maybe_direct_physics_reply(block, question)
+    assert reply is not None
+    first, second = block.physics_parts
+    assert reply.count("```answer") == 2
+    assert f"**Answer (a)**\n\n```answer\n{first.display_answer}\n```" in reply
+    assert f"**Answer (b)**\n\n```answer\n{second.display_answer}\n```" in reply
+    assert reply.index("**Answer (a)**") < reply.index("**Answer (b)**")
+    assert "**Given**" not in reply and "**Solution**" not in reply

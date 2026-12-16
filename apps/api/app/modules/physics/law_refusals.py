@@ -105,11 +105,14 @@ def _asks_about_subinterval(text: str) -> bool:
         clause,
         flags=re.I,
     )
-    return re.search(
-        r"\b(?:first|last|half|quarter|midway|between|until|before|during|over|after)\b",
-        whole,
-        re.I,
-    ) is not None
+    return (
+        re.search(
+            r"\b(?:first|last|half|quarter|midway|between|until|before|during|over|after)\b",
+            whole,
+            re.I,
+        )
+        is not None
+    )
 
 
 def _unread_force_interval(lower: str) -> bool:

@@ -24,6 +24,13 @@ _POWER_FORM = re.compile(
     re.IGNORECASE,
 )
 _INTERVAL = re.compile(r"\b(?:in|into|as|to|using)\s+interval\s+(?:notation|form)\b", re.IGNORECASE)
+_ANSWER_ONLY = re.compile(
+    r"(?:^|[.!?,;:\n])\s*(?:please\s+)?(?:"
+    r"(?:just|only)\s+(?:give\s+(?:me\s+)?)?the\s+(?:final\s+)?answers?"
+    r"|(?:the\s+)?(?:final\s+)?answers?\s+only|no\s+(?:steps|working))"
+    r"(?:\s+please)?\s*(?:$|[.!?,;:\n])",
+    re.IGNORECASE,
+)
 
 
 def asks_power_form(text: str) -> bool:
@@ -34,3 +41,8 @@ def asks_power_form(text: str) -> bool:
 def asks_interval(text: str) -> bool:
     """The question asks its answer in interval notation."""
     return _INTERVAL.search(text) is not None
+
+
+def asks_answer_only(text: str) -> bool:
+    """The question uses a separate instruction to display only its results."""
+    return _ANSWER_ONLY.search(text) is not None

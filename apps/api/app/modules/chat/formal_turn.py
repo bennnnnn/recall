@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 import time
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
@@ -51,6 +50,7 @@ from app.modules.chat.worked.formal_cards import held_to_server
 from app.modules.chat.worked.formal_workout import formal_workout
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
+from app.services.stem.question_form import asks_answer_only
 from app.services.stem.rounding_rule import asked_precision, data_precision
 from app.services.subjects.registry import subject_adapter
 
@@ -62,7 +62,6 @@ logger = logging.getLogger(__name__)
 
 # Above a card the server's value replaced, in the language of the reply.
 _LINES = SERVER_VALUE_LINES
-_ANSWER_ONLY = re.compile(r"\b(?:just|only) the (?:final )?answer\b|\bno (?:steps|working)\b", re.I)
 # A relation the question's values break ({meaning} is the setup's words, {sides} maths).
 _CONFLICTS = {
     "en": "These values can't all be right: {meaning}, but here {sides}.",
@@ -216,7 +215,7 @@ async def attach_formal(state: FinalizeState) -> str:
             text = formal_workout(
                 answer,
                 asked,
-                answer_only=bool(_ANSWER_ONLY.search(ctx.user_message_content or "")),
+                answer_only=asks_answer_only(ctx.user_message_content or ""),
             )
         else:
             text = held_to_server(state.text, answer.values, line, asked, check=subject == "math")
