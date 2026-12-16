@@ -488,7 +488,7 @@ def test_a_throw_at_an_angle_with_no_drag_keeps_its_picture_in_the_air() -> None
 def test_a_non_on_another_word_sets_nothing_aside() -> None:
     """ "the non-spherical ball is negligible" sets the air resistance aside; only a "non" on
     the set-aside word itself turns it (review of #3028)."""
-    from app.modules.physics.law_refusals import air_resistance_acts, air_resistance_set_aside
+    from app.modules.physics.force_mentions import air_resistance_acts, air_resistance_set_aside
 
     text = "a ball is dropped from 20 m. air resistance on the non-spherical ball is negligible."
     assert air_resistance_set_aside(text) and not air_resistance_acts(text)
@@ -529,7 +529,7 @@ def test_a_noun_like_project_launches_nothing(text: str) -> None:
 def test_common_set_asides_with_acts_stay_set_aside(text: str) -> None:
     """ "acts" is no word that says it acts: the shared reader the solver uses keeps these set
     aside, as on main (review of #3028)."""
-    from app.modules.physics.law_refusals import air_resistance_acts
+    from app.modules.physics.force_mentions import air_resistance_acts
 
     assert not air_resistance_acts(text.lower())
 
@@ -543,7 +543,7 @@ def test_a_passive_throw_takes_the_body_nearest_before_it() -> None:
 
 
 def test_no_or_without_over_a_one_word_list_sets_air_resistance_aside() -> None:
-    from app.modules.physics.law_refusals import air_resistance_set_aside
+    from app.modules.physics.force_mentions import air_resistance_set_aside
 
     assert air_resistance_set_aside(
         "a ball is dropped. assume there is no friction or air resistance."
