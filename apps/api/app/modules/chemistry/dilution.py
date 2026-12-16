@@ -24,7 +24,7 @@ _CONCENTRATION_ASK = re.compile(
     r"(?:concentration|molarity)\b",
     re.I,
 )
-_ASK_CONTEXT = re.compile(r"[?!;\n]|\b(?:when|if|after|given)\b", re.I)
+_ASK_CONTEXT = re.compile(r"\b(?:when|if|after|given)\b", re.I)
 _STOCK_ENDPOINT = re.compile(
     r"\b(?:before|prior\s+to|initially|originally|pre[- ]?dilution|undiluted)\b", re.I
 )
@@ -68,7 +68,8 @@ def _volume_role(text: str, given: Given) -> str | None:
 
 
 def _asks_for_solution(question: Question, solute_role: str | None) -> bool:
-    target = _ASK_CONTEXT.split(question.text[question.asked_from :], maxsplit=1)[0]
+    clause = _SENTENCE_END.split(question.text[question.asked_from :], maxsplit=1)[0]
+    target = _ASK_CONTEXT.split(clause, maxsplit=1)[0]
     asked = _CONCENTRATION_ASK.search(target)
     if (
         _ION_ASK.search(target)
@@ -80,9 +81,9 @@ def _asks_for_solution(question: Question, solute_role: str | None) -> bool:
         return False
     molarity = dimension_of("mole/liter")
     if any(
-        (unit := CHEMISTRY_UNITS.at(target, marker.end())) is not None
+        (unit := CHEMISTRY_UNITS.at(clause, marker.end())) is not None
         and dimension_of(unit[1]) != molarity
-        for marker in _UNIT_REQUEST.finditer(target)
+        for marker in _UNIT_REQUEST.finditer(clause)
     ):
         return False
     if asked is None:

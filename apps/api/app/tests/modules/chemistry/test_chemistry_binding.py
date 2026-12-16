@@ -144,6 +144,12 @@ def test_a_volume_keeps_the_unit_the_dilution_was_written_in() -> None:
             "v_added",
             0.4,
         ),
+        (
+            "Find the concentration after adding 100 mL of water to 25 mL of 2.00 M NaCl, "
+            "expressed in mol/L.",
+            "v_added",
+            0.4,
+        ),
     ],
 )
 def test_dilution_binds_the_volume_role(question: str, volume_role: str, expected: float) -> None:
@@ -202,6 +208,18 @@ def test_dilution_does_not_mistake_an_ion_for_the_solute(target: str) -> None:
 )
 def test_dilution_requires_a_molar_concentration_target(target: str) -> None:
     question = f"Add 100 mL of water to 25 mL of 2.00 M NaCl. What is the final {target}?"
+    assert extract_chemistry_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Find the concentration in g/L after adding 100 mL of water to 25 mL of 2.00 M NaCl.",
+        "Find the concentration after adding 100 mL of water to 25 mL of 2.00 M NaCl, "
+        "expressed in g/L.",
+    ],
+)
+def test_dilution_respects_units_before_and_after_the_setup(question: str) -> None:
     assert extract_chemistry_intent(question) is None
 
 
