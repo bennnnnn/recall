@@ -176,6 +176,14 @@ def test_dilution_does_not_mistake_an_ion_for_the_solute(target: str) -> None:
     assert extract_chemistry_intent(question) is None
 
 
+@pytest.mark.parametrize(
+    "target", ["mass concentration in g/L", "concentration in g/L", "molality"]
+)
+def test_dilution_requires_a_molar_concentration_target(target: str) -> None:
+    question = f"Add 100 mL of water to 25 mL of 2.00 M NaCl. What is the final {target}?"
+    assert extract_chemistry_intent(question) is None
+
+
 def test_a_stated_result_does_not_bind_as_stock_concentration() -> None:
     question = (
         "Add 100 mL of water to 25 mL of HCl to obtain a 0.400 M solution. "

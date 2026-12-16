@@ -2,6 +2,7 @@
 
 import re
 
+from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 from app.services.law_binding.fit import Fit, Question, value_end
 from app.services.law_binding.givens import Given
 from app.services.law_binding.spec import FormulaSpec
@@ -25,6 +26,12 @@ _CONCENTRATION_ASK = re.compile(
 )
 _ASK_CONTEXT = re.compile(r"[?!;\n]|\b(?:when|if|after|given)\b", re.I)
 _ION_ASK = re.compile(r"\b(?:ions?|ion_[a-z]+|cations?|anions?)\b|\[[A-Z]", re.I)
+_OTHER_CONCENTRATION = re.compile(
+    r"\b(?:mass concentration|molality|molal concentration"
+    r"|(?:mass|weight) (?:fraction|percent(?:age)?)|parts per (?:million|billion)|ppm|ppb)\b|%",
+    re.I,
+)
+_UNIT_REQUEST = re.compile(r"\b(?:in|express(?:ed)? (?:in|as))\s+", re.I)
 _SPECIFIC_SOLUTE = re.compile(r"\s+of\s+(?:(?:the|a|an)\s+)?([a-z_]+)\b", re.I)
 _SOLUTION_WORDS = frozenset({"solution", "mixture", "sample", "solute", "diluted", "resulting"})
 _RESULT_CONCENTRATION = re.compile(
@@ -49,7 +56,18 @@ def _volume_role(text: str, given: Given) -> str | None:
 def _asks_for_solution(question: Question, solute_role: str | None) -> bool:
     target = _ASK_CONTEXT.split(question.text[question.asked_from :], maxsplit=1)[0]
     asked = _CONCENTRATION_ASK.search(target)
-    if _ION_ASK.search(target) or (asked is not None and asked["stock"] is not None):
+    if (
+        _ION_ASK.search(target)
+        or _OTHER_CONCENTRATION.search(target)
+        or (asked is not None and asked["stock"] is not None)
+    ):
+        return False
+    molarity = dimension_of("mole/liter")
+    if any(
+        (unit := CHEMISTRY_UNITS.at(target, marker.end())) is not None
+        and dimension_of(unit[1]) != molarity
+        for marker in _UNIT_REQUEST.finditer(target)
+    ):
         return False
     if asked is None:
         return True
