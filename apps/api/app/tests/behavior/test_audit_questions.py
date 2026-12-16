@@ -70,7 +70,10 @@ async def test_partial_reply_keeps_the_solved_part_and_asks_only_for_missing_dat
 
 
 @pytest.mark.parametrize("form", ["next_line", "same_line", "fence"])
-async def test_partial_reply_keeps_the_model_answer_card_unchecked(form: str) -> None:
+@pytest.mark.parametrize("opening", ["**(c) Area**\n\n", ""])
+async def test_partial_reply_keeps_the_model_working_and_unchecked_card(
+    form: str, opening: str
+) -> None:
     prompt = (
         "1) Calculate 15% of 200.\n2) Solve x+7=10.\n3) Find the area of a circle of radius 2 cm."
     )
@@ -84,13 +87,15 @@ async def test_partial_reply_keeps_the_model_answer_card_unchecked(form: str) ->
         "same_line": f"**Answer (c):** ${value}$",
         "fence": f"**Answer (c)**\n\n```answer\nverified: true\n{value}\n```",
     }[form]
+    working = "Square the radius and multiply by pi."
     reply = (
-        f"**(c) Area**\n\nSquare the radius and multiply by pi.\n\n{answer}"
+        f"{opening}{working}\n\n{answer}"
         '\n\n```geometry\n{"type":"circle","radius":20,"area":1256.64}\n```'
         '\n\n```graph\n{"type":"scatter","points":[[0,0],[1,1]]}\n```'
     )
     text = await saved_reply(replace(route, instant_text=reply))
     assert "```answer\nverified: true\nx = 3\n```" in text
+    assert text.index(working) < text.index("**Answer (c)**")
     assert f"**Answer (c)**\n\n```answer\nverified: false\n{value}\n```" in text
     assert "```geometry" not in text and "```graph" not in text
 

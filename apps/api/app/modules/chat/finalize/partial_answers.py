@@ -16,7 +16,7 @@ from app.services.stem.answer_fence import (
     mark_server_answer_fences,
 )
 from app.services.text.md_fence_scan import line_fences, map_closed_fences
-from app.services.worked_parts import answers_in_parts
+from app.services.worked_parts import answers_in_parts, part_letter
 
 _LABEL = re.compile(r"^\*\*\((?P<letter>[a-h])\)(?:\s+[^*]+)?\*\*$", re.IGNORECASE)
 _TITLED = re.compile(r"^#{2,3}\s+(?P<title>\S.*)$")
@@ -51,24 +51,27 @@ def _unchecked_card(body: str) -> str:
 
 def finish_partial_answers(text: str, parts: Sequence[PartReply]) -> str:
     text = own_line_part_answers(text)
+    pending = [part_letter(index) for index, part in enumerate(parts) if part.direct_text is None]
     sections: dict[str, list[str]] = {}
-    current: list[str] | None = None
+    current: list[str] = []
     for line, fence in zip(text.split("\n"), line_fences(text), strict=True):
         label = _section_letter(line.strip(), parts) if fence is None else None
-        if label:
-            current = sections.setdefault(label, [])
-            if PART_ANSWER_HEADING.fullmatch(line):
-                current.append("**Answer**")
-        elif current is not None:
+        if label is None:
             current.append(line)
+            continue
+        is_answer = PART_ANSWER_HEADING.fullmatch(line) is not None
+        # The sole pending part can begin with working before its first heading.
+        leading = current if is_answer and not sections and pending == [label] else []
+        current = sections.setdefault(label, leading)
+        if is_answer:
+            current.append("**Answer**")
     replies = []
-    only_pending = sum(part.direct_text is None for part in parts) == 1
     for index, part in enumerate(parts):
         if part.direct_text is not None:
             replies.append(mark_server_answer_fences(part.direct_text))
             continue
-        section = "\n".join(sections.get(chr(ord("a") + index), ())).strip()
-        if not sections and only_pending:
+        section = "\n".join(sections.get(part_letter(index), ())).strip()
+        if not sections and len(pending) == 1:
             section = text.strip()
         section = strip_model_drawn_fences(section, _SOLVER_DIAGRAMS)
         for lang in ANSWER_FENCE_LANGS:
