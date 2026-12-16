@@ -21,6 +21,70 @@ Cursor rules live in `.cursor/rules/`. Subject pipelines: [docs/math.md](./docs/
 - A screen that already has a feature folder starts in `apps/mobile/features/<name>/`.
 - Chat UI starts in `apps/mobile/features/chat/` (`hooks/useChat*.ts`, `components/`, `model/` for the stream, socket and cache). `app/index.tsx` is a one-line route.
 
+## Pull request reviews
+
+Codex is the routine reviewer through the connected GitHub integration. Recall's repository
+settings are **Automatic review: on**, **Review: All PRs**, **Trigger: On PR open** in
+[Code Review settings](https://chatgpt.com/settings/code-review), with **Exhaustive review: On**
+explicitly selected for this repository. These settings live outside
+the repository; no Actions API key or review label is needed. Open a non-draft PR to start a
+review. To review a later revision, comment `@codex review` on the PR.
+
+The `review` label requests Nemotron's optional second opinion (`openrouter-review.yml`).
+Claude is optional on `review-claude` (`claude-review.yml`) and requires available Claude
+credits. Remove and re-add the relevant label to repeat either label-triggered review.
+
+## Code Review Rules
+
+Use the same substantive checks as the existing Claude review in
+`.github/workflows/claude-review.yml`. Complete the checks below before declaring the
+review complete; finding no high-severity bug alone does not complete this review.
+
+### Read and exercise the affected paths
+
+- Read the applicable `CLAUDE.md` files and `docs/ENGINEERING_STANDARDS.md`. Read changed code
+  files in full, their real callers and input producers, the helpers they call, and the tests
+  that exercise them. Compare with the base revision rather than reviewing only the hunks.
+- Trace concrete normal, boundary and failure inputs through each affected behavior. Include
+  text arriving in pieces, delimiters split across frames, empty/first/last input, counts over
+  a cap, missing data, retries/regeneration, cancellation, and reordered or repeated events
+  where applicable. For mobile, also check account and chat switching, stale async results,
+  and mounting or layout changes when the composer becomes empty or non-empty.
+- Check paths that must agree: streaming and saved replies, client and API contracts, shared
+  fixtures and their consumers, production and its eval or harness. Verify a suspected defect
+  from a real caller with a reachable input. Respect deliberate behavior explained by nearby
+  comments and tests.
+
+### Check tests, dead code, documentation and rules
+
+- For behavior changes, identify the assertion that fails without the changed behavior.
+  For refactors, verify that regression tests exercise the moved code and actual wiring.
+  Report tests whose queries cannot reach their target, whose assertions cannot fail, or
+  whose mocks replace the behavior they claim to check; report missing coverage for a claimed
+  behavior. Do not demand a behavioral difference from a behavior-preserving refactor.
+- Check for code, branches, styles, props, imports, helpers or files the change leaves unused
+  or unreachable. Check the engineering map, product docs, comments and referenced catalogs
+  for statements the change makes false, especially when a file or public surface moves.
+- Report a reachable violation of a repository rule with the exact rule and consequence.
+  Leave formatting, naming preferences, lint and type errors to CI.
+
+### Report actionable feedback at every severity
+
+- Include verified medium/P2 and low/P3 issues as well as high/P1 and critical/P0 issues.
+  High loses/corrupts data, breaks a request, opens a security hole or shows a wrong verified
+  answer; medium is a reachable wrong result, visible glitch or disagreement between paths;
+  low includes minor edge cases, dead code, ineffective tests and documentation made false.
+- Report defects introduced or made reachable by the PR. Also report an existing reachable
+  defect when the PR rewrites its function or builds the changed behavior on top of it,
+  explicitly marked `(was there before)`. Exclude unrelated pre-existing problems.
+- Post each finding once at the relevant changed lines, with its severity, concrete input or
+  sequence (or exact dead code/test/sentence), actual versus expected result, and concise fix.
+  Keep each finding short. Limit low findings to eight, preferring user/data effects, then
+  dead code and tests, then docs. Never invent findings to reach a count.
+- Finish with a short visible conclusion stating the findings count by severity, or that no
+  issues were found. If a required check could not be completed, name the gap instead of
+  presenting the review as complete. During review, do not edit, approve, merge or push code.
+
 ## Cursor Cloud specific instructions
 
 - The API runs on CPython 3.14 (`requires-python` in `apps/api/pyproject.toml`); the base image's system Python is older. Use `uv run` from `apps/api` (uv installs 3.14). Do not run the suite on the system interpreter.
