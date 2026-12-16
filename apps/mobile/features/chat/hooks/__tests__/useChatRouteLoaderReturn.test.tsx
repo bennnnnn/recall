@@ -24,9 +24,7 @@ jest.mock("@/features/chat/model/chatListCache", () => {
 });
 // The kept pages are real; the file behind them is not.
 jest.mock("expo-file-system/legacy", () => ({ cacheDirectory: null }));
-jest.mock("@/features/chat/hooks/useChatTitle", () => ({
-  useChatTitle: () => ({ titleGenerating: false, awaitTitle: jest.fn(), handleFirstReply: jest.fn() }),
-}));
+
 jest.mock("@/features/chat/hooks/useChatHighlightScroll", () => ({
   useChatHighlightScroll: () => ({ highlightedMessageId: null }),
 }));
@@ -40,6 +38,8 @@ const draft = {
 } as never;
 const router = { setParams: jest.fn() } as never;
 
+const title = { awaitTitle: jest.fn(), handleFirstReply: jest.fn() };
+
 function Probe({ route, streaming = false }: { route: string; streaming?: boolean }) {
   const [chatId, setChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -47,7 +47,7 @@ function Probe({ route, streaming = false }: { route: string; streaming?: boolea
   useChatRouteLoader({
     token: "token", routeChatId: route, routeHighlightMessage: undefined, router, draft,
     chatId, setChatId, editThread: setMessages, messages, streaming, stopGeneration: jest.fn(),
-    listRef: { current: null }, metadata, showActionBanner: jest.fn(), t: (key) => key,
+    listRef: { current: null }, metadata, title, showActionBanner: jest.fn(), t: (key) => key,
   });
   return <Text testID="thread">{messages.map((m) => m.content).join("|")}</Text>;
 }

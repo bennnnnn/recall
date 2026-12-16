@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   useWindowDimensions,
   View,
@@ -33,6 +33,7 @@ import { useChatDraftWarmup } from "@/features/chat/hooks/useChatDraftWarmup";
 import { useChatLayoutMetrics } from "@/features/chat/hooks/useChatLayoutMetrics";
 import { useChatMessageList } from "@/features/chat/hooks/useChatMessageList";
 import { useChatMetadata } from "@/features/chat/hooks/useChatMetadata";
+import { useChatTitle } from "@/features/chat/hooks/useChatTitle";
 import { useChatRegenerate } from "@/features/chat/hooks/useChatRegenerate";
 import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { useChatScroll, useScrollHoldForHighlight } from "@/features/chat/hooks/useChatScroll";
@@ -55,7 +56,7 @@ import { useSendUpload } from "@/features/chat/hooks/useSendUpload";
 import { useScreenHeight } from "@/features/chat/hooks/useScreenHeight";
 import { sendStatusLine } from "@/features/chat/model/sendUpload";
 import { useKeyboardInset } from "@/features/chat/hooks/useKeyboardInset";
-import type { FirstReply } from "@/features/chat/model/chatTurnCore";
+import { firstUserText } from "@/features/chat/model/firstReply";
 
 /**
  * The route's chat and the message a Library item opens it at; anything but one server id names
@@ -82,18 +83,17 @@ function ChatScreen() {
   const { routeChatId, routeHighlightMessage } = useChatRouteParams();
 
   const [chatId, setChatId] = useState<string | null>(null);
+  const metadata = useChatMetadata(chatId);
+  const title = useChatTitle({ token, chatId, setChatTitle: metadata.setChatTitle });
   const composerActive = useComposerDraftActivity();
   const draft = useDraftChat({ chatId, intent: composerActive });
   const { isPaid, autoEnabled, modelEnabledSet, AUTO_MODEL_ID } = useModels();
   const errors = useChatErrorHandlers(isPaid, { token, chatId });
   const { chatError, dismissChatError } = errors;
   const quotaNudge = useQuotaNudge({ isPaid, chatError, dismissChatError });
-  // The one hook cycle left: useChat calls it on the first reply, and the title poll that
-  // answers it (the route loader's) reads the thread useChat holds. Bound once the render commits.
-  const onFirstReplyRef = useRef<(id?: string | null, reply?: FirstReply) => Promise<void>>(async () => {});
   const draftReturn = useDraftReturnSlot(); // bound to the composer by useReturnedDraft, below
   const chat = useChat(token, draft.activeChatId, {
-    onFirstReply: (reply) => onFirstReplyRef.current(undefined, reply),
+    onFirstReply: title.handleFirstReply,
     onError: errors.handleChatError,
     onUsage: quotaNudge.applyTurnUsage,
     onDraftReturned: draftReturn.forward,
@@ -107,7 +107,6 @@ function ChatScreen() {
   const scroll = useChatScroll({
     chatId, messagesLength: messages.length, streamActive: llmBusy, windowHeight, keyboardSteps: keyboard.keyboardSteps,
   });
-  const metadata = useChatMetadata(chatId);
   const chatActions = useChatActions({ token, chatId, messages, editThread, t, ...metadata });
   const { showActionBanner } = chatActions;
   const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
@@ -130,12 +129,9 @@ function ChatScreen() {
   const routeLoader = useChatRouteLoader({
     token, routeChatId, routeHighlightMessage, router, draft, chatId, setChatId, editThread, messages,
     streaming: llmBusy, imageGenerating: imageGen.generating, stopGeneration: stopTurn, listRef: scroll.listRef,
-    metadata, showActionBanner, t, followOpenedTurn: chat.followOpenedTurn,
+    metadata, title, showActionBanner, t, followOpenedTurn: chat.followOpenedTurn,
   });
   const { historyPending, newerPage, jumpToLatest, highlightedMessageId, startNewChat } = routeLoader;
-  useLayoutEffect(() => {
-    onFirstReplyRef.current = routeLoader.handleFirstReply;
-  });
   useScrollHoldForHighlight(scroll.holdForHighlight, highlightedMessageId !== null && !llmBusy);
 
   useChatStreamLifecycle({ streamActive, replySaving: finalizing, dismissChatError, dismissBusyNotice: errors.dismissBusyNotice,
@@ -158,7 +154,10 @@ function ChatScreen() {
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
     token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline,
-    openUpgrade: upgrade.open, onFirstReplyRef, t,
+    openUpgrade: upgrade.open, t,
+    onFirstReply: (id) => void title.handleFirstReply({
+      chatId: id ?? chatId, firstUserText: firstUserText(messages), titleOnStream: false,
+    }),
   });
   const { liveTalk } = composerWiring;
 
@@ -201,7 +200,8 @@ function ChatScreen() {
   const menuAnchorRef = useRef<HostInstance>(null);
   const bodyProps = useChatScreenBodyProps({
     styles: s, theme: C, routeChatId, insetsTop: insets.top, router, layout, keyboard, scroll, scrollToLatest,
-    messages, chatTitle: metadata.chatTitle, routeLoader, messageList, chatActions, menuOverlayOpen, menuAnchorRef,
+    messages, chatTitle: metadata.chatTitle, titleGenerating: title.titleGenerating,
+    routeLoader, messageList, chatActions, menuOverlayOpen, menuAnchorRef,
     handleSend: send.handleSend, wiring: composerWiring, quotaNudge, errors, retryChatError, upgrade, isPaid,
     isOffline, onOfflineBlocked: notifyOfflineTap, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
     sendStatus: sendStatusLine(sendPhase, upload, t), stopGeneration: stopTurn,

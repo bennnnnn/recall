@@ -68,7 +68,7 @@
   "features/chat/hooks/useComposerFieldLayout.ts::useComposerFieldLayout": 139,
   "features/chat/hooks/useMathKeyboardInsert.ts::useMathKeyboardInsert": 298,
   "features/chat/model/wsTransport.ts::ChatWsTransport.connect": 128,
-  "features/chat/screens/ChatScreen.tsx::ChatScreen": 159,
+  "features/chat/screens/ChatScreen.tsx::ChatScreen": 158,
   "features/drafts/components/EmailCard.tsx::EmailCard": 177,
   "features/images/components/DotSnakePlay.tsx::DotSnakePlay": 115,
   "features/images/components/ImageGenPlaceholder.tsx::ImageGenPlaceholder": 110,
