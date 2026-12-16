@@ -383,14 +383,14 @@ class _Problem:
 
     @classmethod
     def of(cls, context: str, clauses: Sequence[Clause], *, chemistry_enabled: bool) -> _Problem:
-        """A setup by its own reading: its own subject, and givens (a quantity, or an object
-        a question points back to). A later question never lends it a subject: "I'm a
-        backend dev. … What is 12 squared?" and "We're in Paris. How far is 300 m in feet?"
-        set up nothing."""
-        subject = detect_subject(context, chemistry_enabled=chemistry_enabled) if context else None
+        """Read a setup on its own, or with the first question when it points back to
+        a stated problem. An unrelated opening stays outside the calculation."""
+        from app.modules.chat.turn_prep.reading import subject_of
+
+        subject = subject_of(context, chemistry_enabled=chemistry_enabled) if context else None
         if subject is None and clauses and opens_problem(context) and points_back(clauses[0].text):
             first = request_body(clauses[0].text)
-            subject = detect_subject(f"{context}. {first}", chemistry_enabled=chemistry_enabled)
+            subject = subject_of(f"{context}. {first}", chemistry_enabled=chemistry_enabled)
         givens = any(ch.isdigit() for ch in context) or any(
             points_back(clause.text) for clause in clauses
         )
