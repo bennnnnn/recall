@@ -419,9 +419,39 @@ def test_a_spelled_coefficient_cannot_be_copied_as_a_different_number() -> None:
     assert "factor is not in the question" == solved["reason"]
 
 
-def test_a_model_cannot_reverse_an_explicit_comparative_offset() -> None:
+@pytest.mark.parametrize("offset_quote", ["Seven", "Seven more than"])
+def test_a_model_cannot_reverse_an_explicit_comparative_offset(offset_quote: str) -> None:
     problem = linear_word_problem()
+    problem.givens[1].quote = offset_quote
     problem.relations = [problem.relations[0].model_copy(update={"direction": "subtract"})]
     result = _solve(problem, WORD_EQUATION)
     assert not result["solved"]
     assert "direction conflicts with the quoted adjustment" in result["reason"]
+
+
+def test_a_source_quote_cannot_drop_the_sign_from_a_spelled_number() -> None:
+    problem = linear_word_problem()
+    question = WORD_EQUATION.replace("three", "negative three")
+    problem.relations = [
+        problem.relations[0].model_copy(
+            update={"quote": "Seven more than negative three times a number"}
+        )
+    ]
+    result = _solve(problem, question)
+    assert not result["solved"]
+    assert "complete source number" in result["reason"]
+
+
+def test_a_hyphenated_modifier_is_not_an_extra_given_in_a_spelled_price() -> None:
+    problem = linear_word_problem()
+    problem.givens = [
+        Given(symbol="factor", value="5", unit="currency:dollars", quote="five dollars"),
+        Given(symbol="offset", value="10", unit="currency:dollars", quote="ten dollars"),
+        Given(symbol="total", value="35", unit="currency:dollars", quote="thirty-five dollars"),
+    ]
+    relation = "five dollars per ticket plus a one-time ten dollars fee"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": relation})]
+    question = f"A show charges {relation}. I paid thirty-five dollars. How many tickets?"
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None
+    assert answer.values[0].value == pytest.approx(5)

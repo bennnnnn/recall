@@ -17,9 +17,9 @@ from app.services.formal.problem import (
 )
 from app.services.stem.question_parts import part_labels
 from app.services.stem.school_rounding import without_asked_rounding
-from app.services.text.number_text import count_word_pattern, number_word_value
+from app.services.text.number_text import count_word_pattern, fold_scientific, number_word_value
 
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)*(?:\s*[eE]\s*[+-]?\d+)?")
+_NUMBER = re.compile(r"(?<![\d.])[+\-\u2212]?(?:\d+(?:[.,]\d+)*|\.\d+)(?:\s*[eE]\s*[+-]?\d+)?")
 
 _WORD_NUMBER = re.compile(
     rf"\b(?:(?P<negative>negative|minus)\s+)?"
@@ -30,10 +30,18 @@ _WORD_NUMBER = re.compile(
 )
 
 
+_LEXICAL_ONE = re.compile(r"\bone[-\u2010\u2011](?:time|off)\b", re.IGNORECASE)
+
+
+def _spoken_tokens(text: str) -> list[re.Match[str]]:
+    lexical = {match.start() for match in _LEXICAL_ONE.finditer(text)}
+    return [match for match in _WORD_NUMBER.finditer(text) if match.start() not in lexical]
+
+
 def spelled_numbers(text: str) -> tuple[int, ...]:
     """Read simple cardinal words and compounds such as twenty-one."""
     values = []
-    for match in _WORD_NUMBER.finditer(text):
+    for match in _spoken_tokens(text):
         if match["tens"]:
             value = (number_word_value(match["tens"]) or 0) + (
                 number_word_value(match["ones"]) or 0
@@ -47,7 +55,7 @@ def spelled_numbers(text: str) -> tuple[int, ...]:
 
 
 def _folded(text: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+    return " ".join(unicodedata.normalize("NFKC", fold_scientific(text)).casefold().split())
 
 
 def _quote_pattern(quote: str) -> re.Pattern[str]:
@@ -57,25 +65,38 @@ def _quote_pattern(quote: str) -> re.Pattern[str]:
     return re.compile(f"{start}{re.escape(quote)}{end}")
 
 
+def _number_spans(text: str) -> set[tuple[int, int]]:
+    return {match.span() for match in _NUMBER.finditer(text)} | {
+        match.span() for match in _spoken_tokens(text)
+    }
+
+
+def _quoted_number(
+    source: str, quote: str, spans: set[tuple[int, int]]
+) -> tuple[re.Match[str], tuple[int, int]] | None:
+    numbers = _number_spans(quote)
+    if len(numbers) != 1:
+        return None
+    ((start, end),) = numbers
+    for match in _quote_pattern(quote).finditer(source):
+        span = (match.start() + start, match.start() + end)
+        if span in spans:
+            return match, span
+    return None
+
+
 def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
-    """Ensure a structured plan accounts for the numeric givens in the question."""
+    """Bind each given to one complete source number, with its original sign."""
     source = _folded(without_asked_rounding(question))
+    digits = {match.span() for match in _NUMBER.finditer(source)}
+    unused = _number_spans(source)
     quotes = {given.symbol: _folded(given.quote) for given in problem.givens}
-    remainder = source
     for quote in sorted(quotes.values(), key=len, reverse=True):
-        if not quote or len(_NUMBER.findall(quote)) + len(spelled_numbers(quote)) != 1:
-            raise ValueError("each given must quote one source number")
-        match = _quote_pattern(quote).search(remainder)
-        if match is None:
-            raise ValueError("each given needs its own source occurrence")
-        remainder = (
-            remainder[: match.start()]
-            + " " * (match.end() - match.start())
-            + remainder[match.end() :]
-        )
-    if _NUMBER.search(remainder) or (
-        any(spelled_numbers(quote) for quote in quotes.values()) and spelled_numbers(remainder)
-    ):
+        evidence = _quoted_number(source, quote, unused)
+        if evidence is None:
+            raise ValueError("each given needs its own complete source number")
+        unused.remove(evidence[1])
+    if unused & digits or (unused and any(spelled_numbers(quote) for quote in quotes.values())):
         raise ValueError("the plan omitted a source number")
     return quotes
 
@@ -91,7 +112,7 @@ def _percentage_equation(
     if setup.written_units[rate] != registry.percent:
         raise ValueError("the change rate must be in percent")
     rate_source = givens.get(relation.rate)
-    if rate_source is not None and not _quote_pattern(rate_source).search(quote):
+    if rate_source is not None and _quoted_number(quote, rate_source, _number_spans(quote)) is None:
         raise ValueError("quote the stated percentage in its change")
     for amount in (before, after):
         zero = registry.Quantity(0, setup.written_units[amount]).to_base_units().magnitude
@@ -132,17 +153,23 @@ def _linear_equation(
     names = (relation.base, relation.factor, relation.offset, relation.result)
     if len(set(names)) != len(names) or not all(name in setup.symbols for name in names):
         raise ValueError("declare distinct linear relationship quantities")
+    spans = _number_spans(quote)
     for name in (relation.factor, relation.offset):
         evidence = givens.get(name)
         if evidence is None:
             continue
-        match = _quote_pattern(evidence).search(quote)
-        if match is None:
+        grounded = _quoted_number(quote, evidence, spans)
+        if grounded is None:
             raise ValueError("quote the multiplier and adjustment in the relationship")
-        if name == relation.offset and (comparison := _OFFSET_COMPARISON.match(quote, match.end())):
-            stated_direction = "add" if comparison["direction"] == "more" else "subtract"
-            if stated_direction != relation.direction:
-                raise ValueError("direction conflicts with the quoted adjustment")
+        match, (_, end) = grounded
+        if name == relation.offset:
+            comparison = _OFFSET_COMPARISON.match(quote, end) or _OFFSET_COMPARISON.match(
+                quote, match.end()
+            )
+            if comparison is not None:
+                stated_direction = "add" if comparison["direction"] == "more" else "subtract"
+                if stated_direction != relation.direction:
+                    raise ValueError("direction conflicts with the quoted adjustment")
     base, factor, offset, result = (setup.symbols[name] for name in names)
     return result, base * factor + offset if relation.direction == "add" else base * factor - offset
 
