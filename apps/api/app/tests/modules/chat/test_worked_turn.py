@@ -287,7 +287,7 @@ async def test_a_turn_without_the_block_streams_the_model_text() -> None:
 
 @pytest.mark.parametrize("repaired", [True, False])
 async def test_malformed_working_is_retried_once_and_never_published(repaired: bool) -> None:
-    invalid = "```worked\nunreadable record with 999 J\n```\n"
+    invalid = "```worked\nunreadable record with 999 J\n```"
     yielded, result = await _streamed(
         invalid, WorkedLayout(law_heading=True), retry=DISPLACEMENT if repaired else invalid
     )

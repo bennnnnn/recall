@@ -142,6 +142,7 @@ async def test_a_held_reply_reaches_the_phone_as_the_exact_persisted_text() -> N
             outcome=outcome,
             resources=None,
         )
+    assert saved.await_args is not None
     assert outcome.final_content == saved.await_args.kwargs["assistant_text"] == "Final answer"
     accum.mark_user_stop()
     assert accum.reply_text() == ""

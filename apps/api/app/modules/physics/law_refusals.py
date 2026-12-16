@@ -81,6 +81,7 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
     return (
         _outside_its_domain(spec, intent)
         or (spec.id == "kinetic_energy_after_net_force" and _unread_force_interval(lower))
+        or (spec.id == "closed_path_average_velocity" and _asks_about_subinterval(text))
         or (not chained and _names_another_quantity(spec, intent, text))
         or _starts_where_it_gets_to(spec, intent, text)
         or (spec.kind in _MOTION_KINDS and _uses_gravity(spec) and air_resistance_acts(lower))
@@ -93,6 +94,22 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
         or (force_work_law(spec) and _straight_line_misread(intent, text))
         or (spec.id == "work_against_gravity" and vertical_work_unread(text))
     )
+
+
+def _asks_about_subinterval(text: str) -> bool:
+    clause = ask_clause(text) or ""
+    whole = re.sub(
+        r"\b(?:during|over|for)\s+(?:the\s+)?(?:whole|entire|full|complete)\s+"
+        r"(?:lap|trip|journey|interval)\b",
+        "",
+        clause,
+        flags=re.I,
+    )
+    return re.search(
+        r"\b(?:first|last|half|quarter|midway|between|until|before|during|over|after)\b",
+        whole,
+        re.I,
+    ) is not None
 
 
 def _unread_force_interval(lower: str) -> bool:

@@ -407,6 +407,7 @@ async def run_llm_token_stream(
                         yield visible
             if resolved := reply_round.meta.get("model_alias"):
                 ctx.model = resolved
+            _finish_held_round(scaffold, accum, reply_round)
             # A denial with no tool offered, or the model's notes quoting the prompt: again.
             again = await _asked_again(
                 settings, ctx, reply_round, accum, (written, shown_from), retry_tools,
@@ -470,6 +471,13 @@ def _flush_reply(scaffold: ReplyFilter, accum: StreamAccum) -> str:
         # still settle the calculation during finalization.
         accum.shown[:] = ["I couldn't verify the calculation from the given information."]
     return "" if accum.held_for_check else tail
+
+
+def _finish_held_round(scaffold: ReplyFilter, accum: StreamAccum, reply_round: _ReplyRound) -> None:
+    """Close a held block at EOF before considering a repair, even without a final newline."""
+    if accum.held_for_check and not accum.was_cancelled and not reply_round.calls:
+        if tail := scaffold.flush():
+            accum.shown.append(tail)
 
 
 async def _run_tool_calls(

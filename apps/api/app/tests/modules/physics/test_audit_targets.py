@@ -218,3 +218,16 @@ def test_impulse_compares_its_signed_component_while_displaying_the_direction() 
     assert block is not None
     assert block.answer_values == pytest.approx((3.6,))
     assert verdict(solver_answers(block), [ReadAsk("N*s", ((-3.6, -3.6),))]) == "agree"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A runner completes one full lap of a 120 m track in 20 s. "
+        "Find her average velocity over the first half of the lap.",
+        "A 2 kg solid cylinder starts at rest and rolls without slipping. "
+        "A constant 6 N net force acts for 4 s. Find its total kinetic energy.",
+    ],
+)
+def test_simple_energy_and_velocity_laws_decline_a_different_target(question: str) -> None:
+    assert extract_physics_intent(question) is None

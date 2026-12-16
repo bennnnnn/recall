@@ -53,6 +53,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("joule",),
             inputs=(frozenset({"m", "F", "t"}),),
             cues=("net force", "resultant force", "unbalanced force"),
+            excludes=(ROLLING_BODY_MARKER,),
             requires=("m", "t", "0.08*c_light - abs(F)*t/m"),
             nonnegative=True,
         ),
