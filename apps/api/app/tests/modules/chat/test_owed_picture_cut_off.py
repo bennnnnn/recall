@@ -25,14 +25,16 @@ _LINE = "Draw the v-t graph of a car speeding up from rest to 20 m/s in 5 s."
 _REPLY = "Here is the motion step by step.\n\nThe car starts at rest and its velocity rises"
 
 
-async def _saved(fake_redis: Any, finish_reason: str) -> tuple[str, TurnOutcome]:
+async def _saved(
+    fake_redis: Any, finish_reason: str, reply: str = _REPLY
+) -> tuple[str, TurnOutcome]:
     """The reply a graph turn saves when its model ended with ``finish_reason``."""
 
     async def fake_stream(**kwargs: Any) -> Any:
         meta = kwargs.get("stream_meta")
         if isinstance(meta, dict):
             meta["finish_reason"] = finish_reason
-        yield _REPLY
+        yield reply
 
     create = AsyncMock(return_value=MagicMock(id=uuid4()))
     outcome = TurnOutcome()
@@ -75,3 +77,14 @@ async def test_a_whole_reply_still_says_its_picture_was_not_drawn(
     saved, outcome = await _saved(fake_redis, "stop")
     assert outcome.completion is None
     assert saved.endswith(not_drawn_line("graph", "en") + "\n")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["40", "forty"])
+async def test_cut_off_calculation_saves_no_unchecked_value(
+    fake_redis: Any, stream_offline_io: None, value: str
+) -> None:
+    saved, outcome = await _saved(fake_redis, "length", f"The car's acceleration is {value} m/s/s.")
+    assert outcome.completion == "interrupted"
+    assert saved == outcome.final_content
+    assert value not in saved

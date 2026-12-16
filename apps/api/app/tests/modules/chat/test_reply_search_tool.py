@@ -535,7 +535,10 @@ async def test_a_turn_whose_denial_is_no_live_fact_is_never_checked(
     ctx = _retry_context(tool=web_search_tool)
     turn(ctx)
     llm, seen = _model(([_DENIAL], []), (["never asked"], []))
-    assert await _reply(ctx, llm) == _DENIAL
+    accum = StreamAccum()
+    streamed = await _reply(ctx, llm, accum=accum)
+    assert streamed == ("" if ctx.worked is not None else _DENIAL)
+    assert accum.reply_text() == _DENIAL
     assert len(seen) == 1
     denial_check.assert_not_awaited()
 
