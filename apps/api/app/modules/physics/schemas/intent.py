@@ -74,6 +74,7 @@ class PhysicsIntent(BaseModel):
     asked_unit: str | None = Field(default=None, max_length=32)
     # Explicit scalar magnitude request; signed intermediate values stay in the working.
     answer_magnitude: bool = False
+    requested_magnitudes: tuple[RequestedQuantity, ...] = Field(default=(), max_length=4)
     # A constant's value as the question states it ("h = 6.63e-34"), by the name a law's
     # expression uses ("h_planck"): the law is worked with it (``expression.stated_constants``).
     stated_constants: dict[str, float] = Field(default_factory=dict, max_length=8)

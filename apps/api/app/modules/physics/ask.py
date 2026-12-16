@@ -357,6 +357,7 @@ class Ask:
 
     words: str
     dimension: str
+    magnitude: bool = False
 
 
 def asks(text: str) -> tuple[Ask, ...]:
@@ -376,13 +377,22 @@ def asks(text: str) -> tuple[Ask, ...]:
             dimension = _dimension(phrase, text)
             if dimension is None:
                 return ()
-            found.append(Ask(clause[start:end], dimension))
+            tail = clause[noun.end() : end]
+            separator = _SEPARATOR.search(tail)
+            suffix = tail[: separator.start()] if separator else tail
+            phrase_words = clause[start : noun.end()] + suffix
+            found.append(Ask(clause[start:end], dimension, names_magnitude(phrase_words)))
             start = noun.end()
     return tuple(found)
 
 
 # What lists a second quantity: "and", a comma, "as well as", a part label.
 _SEPARATOR = re.compile(r",|;|\band\b|\bas\s+well\s+as\b|\(?\b[a-h]\)", re.IGNORECASE)
+_MAGNITUDE = re.compile(r"\bmagnitude\b", re.IGNORECASE)
+
+
+def names_magnitude(clause: str) -> bool:
+    return _MAGNITUDE.search(clause) is not None
 
 
 def _one_per_quantity(

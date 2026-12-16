@@ -600,8 +600,6 @@ def complete_physics_intent(
     and whether every stated value was used is checked over the whole chain.
     """
     from app.modules.physics.accounting import competing_given, time_from_another_event
-    from app.modules.physics.answer_target import asks_magnitude
-    from app.modules.physics.ask import asked_dimensions, asked_unit
     from app.modules.physics.asked_end_check import answers_the_other_end, asks_a_part_of
     from app.modules.physics.bodies import (
         SCHOOL_GRAVITY,
@@ -660,6 +658,20 @@ def complete_physics_intent(
     if not accounts_for_counted_items(intent, request.text):
         # "Two 5 kg blocks", "two resistors, each 10 Ω": one value for several items.
         return None
+    return _with_asked_output(intent, request)
+
+
+def _with_asked_output(intent: PhysicsIntent, request: PhysicsRequest) -> PhysicsIntent | None:
+    from app.modules.physics.answer_target import asks_magnitude
+    from app.modules.physics.ask import asked_dimensions, asked_unit, asks
+
+    output_ops = request.projectile_ops or intent.requested_ops
+    quantities = asks(request.text) if output_ops else ()
+    magnitudes = (
+        tuple(op for op, ask in zip(output_ops, quantities, strict=True) if ask.magnitude)
+        if len(quantities) == len(output_ops)
+        else ()
+    )
     asked = asked_dimensions(request.text)
     unit = asked_unit(request.text)
     if request.projectile_ops:
@@ -672,12 +684,14 @@ def complete_physics_intent(
                 "requested_ops": list(request.projectile_ops),
                 "asked": asked,
                 "asked_unit": unit,
+                "requested_magnitudes": magnitudes,
             }
         )
     return intent.model_copy(
         update={
             "asked": asked,
             "asked_unit": unit,
-            "answer_magnitude": asks_magnitude(request.text),
+            "answer_magnitude": not output_ops and asks_magnitude(request.text),
+            "requested_magnitudes": magnitudes,
         }
     )

@@ -84,7 +84,13 @@ def _solve_requested_quantities(intent: PhysicsIntent) -> PhysicsResult:
     labeled: list[QuantityResult] = []
     for op in intent.requested_ops:
         part = PhysicsIntent.model_validate(
-            {**intent.model_dump(), "physics_op": op, "requested_ops": []}
+            {
+                **intent.model_dump(),
+                "physics_op": op,
+                "requested_ops": [],
+                "requested_magnitudes": (),
+                "answer_magnitude": op in intent.requested_magnitudes,
+            }
         )
         result = solve_physics(part)
         if len(result.quantities) != 1:

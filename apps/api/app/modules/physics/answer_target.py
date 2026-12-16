@@ -1,24 +1,17 @@
 """Apply an explicit scalar magnitude request after the signed calculation."""
 
-import re
 from dataclasses import replace
 
-from app.modules.physics.ask import ask_clause, result_reading
+from app.modules.physics.ask import ask_clause, names_magnitude, result_reading
 from app.modules.physics.display import latex_given, latex_unit
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.results import PhysicsResult
 from app.services.solving import SolveServiceError
 
-_MAGNITUDE = re.compile(r"\bmagnitude\b", re.IGNORECASE)
-
 
 def asks_magnitude(text: str) -> bool:
     clause = ask_clause(text)
     return clause is not None and names_magnitude(clause)
-
-
-def names_magnitude(clause: str) -> bool:
-    return _MAGNITUDE.search(clause) is not None
 
 
 def magnitude_answer(result: PhysicsResult, intent: PhysicsIntent, symbol: str) -> PhysicsResult:
@@ -33,6 +26,8 @@ def magnitude_answer(result: PhysicsResult, intent: PhysicsIntent, symbol: str) 
         raise SolveServiceError("magnitude request must identify one scalar target")
     index = matches[0]
     item = result.quantities[index]
+    if item.value >= 0:
+        return result
     value = abs(item.value)
     symbol = item.symbol or symbol
     row = rf"|{symbol}| = |{latex_given(item.value)}| = {latex_given(value)}"

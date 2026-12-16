@@ -22,7 +22,8 @@ _DIRECTIONS = (
     (
         0.0,
         re.compile(
-            rf"\bparallel(?:{_LINK}|{_CONFLICT})|\bsame direction\b|\bin the direction of (?:the )?motion\b"
+            rf"\bparallel(?:{_LINK}|{_CONFLICT})|\bsame direction\b"
+            r"|\bin the direction of (?:the )?motion\b"
         ),
     ),
 )

@@ -3,12 +3,14 @@
 import re
 
 from app.modules.physics.ask import ask_clause
+from app.modules.physics.motion import read_motion
 
 _WORK = re.compile(r"\bwork\b", re.IGNORECASE)
 _NET = re.compile(r"\bnet\s+work\b|\bwork\b[^.?!]{0,35}\bby all forces\b", re.I)
 _TOTAL = re.compile(r"\btotal\s+work\b", re.I)
 _GRAVITY = re.compile(
-    r"\b(?:by|of|due to|does)\s+(?:the\s+)?(?:force of\s+)?(?:gravity|weight)\b"
+    r"\b(?:by|of|due to|does)\s+(?:the\s+)?(?:force of\s+)?"
+    r"(?:gravity|weight|gravitational\s+force)\b"
     r"|\bgravitational\s+work\b",
     re.I,
 )
@@ -19,6 +21,11 @@ _STEADY = re.compile(
     re.I,
 )
 _OTHER_WORK = re.compile(r"\b(?:friction|drag|buoyancy|counterweight|spring)\b", re.I)
+_UNSTEADY = re.compile(
+    r"\b(?:not|never)\s+(?:moving\s+)?(?:at|with)\s+(?:a\s+)?"
+    r"(?:constant|steady|uniform)\s+(?:speed|velocity)\b",
+    re.I,
+)
 _DOWN = re.compile(r"\b(?:lower(?:s|ed|ing)?|descend(?:s|ed|ing)?|downwards?)\b", re.I)
 _UP = re.compile(r"\b(?:lift(?:s|ed|ing)?|rais(?:e|es|ed|ing)|upwards?)\b", re.I)
 
@@ -48,9 +55,13 @@ def vertical_work_unread(text: str) -> bool:
         return True
     if target == -1:
         return False
+    changing = _UNSTEADY.search(text) is not None or read_motion(text).changes_speed
+    steady = not changing and _STEADY.search(text) is not None
     if target == 0:
-        return _STEADY.search(text) is None
+        return not steady
     # An explicitly named lifting agent needs a supported energy balance.
-    return _OTHER_WORK.search(text) is not None or (
-        _ACTOR.search(ask) is not None and _STEADY.search(text) is None
+    return (
+        changing
+        or _OTHER_WORK.search(text) is not None
+        or ("against gravity" not in ask.lower() and _ACTOR.search(ask) is not None and not steady)
     )

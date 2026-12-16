@@ -26,10 +26,15 @@ _LIFT = "A crane lifts a 250 kg beam through 15 m at constant speed. Take g = 9.
         (_LIFT + "Find the work done by the crane.", 36750),
         (_LIFT + "Find the total work done by the crane.", 36750),
         (_LIFT + "Find the total work done by gravity.", -36750),
+        (_LIFT + "Find the work done by the gravitational force.", -36750),
         (_LIFT + "Find the work done by gravity.", -36750),
         (_LIFT + "Find the net work done on the beam.", 0),
         (_LIFT.replace("lifts", "lowers") + "Find the work done by gravity.", 36750),
         (_LIFT.replace("lifts", "lowers") + "Find the work done by the crane.", -36750),
+        (
+            "A 50 kg student climbs 3 m of stairs. How much work does she do against gravity?",
+            1471.5,
+        ),
         (
             "A box moves 5 m toward the opposite wall under a 10 N force in the direction "
             "of motion. Find the work done.",
@@ -54,8 +59,9 @@ def test_conflicting_direction_cannot_default_to_parallel(direction: str) -> Non
     assert extract_physics_intent(question) is None
 
 
-def test_height_alone_does_not_determine_crane_work() -> None:
-    question = _LIFT.replace("at constant speed", "while speeding up")
+@pytest.mark.parametrize("motion", ["while speeding up", "not at constant speed"])
+def test_height_alone_does_not_determine_crane_work(motion: str) -> None:
+    question = _LIFT.replace("at constant speed", motion)
     assert extract_physics_intent(question + "Find the work done by the crane.") is None
     assert extract_physics_intent(question + "Find the net work done on the beam.") is None
 
@@ -79,3 +85,17 @@ def test_atwood_magnitude_keeps_the_auxiliary_tension() -> None:
     block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
     assert block is not None
     assert block.answer_values == pytest.approx((2.4525, 36.7875))
+
+
+def test_only_the_requested_suvat_quantity_becomes_a_magnitude() -> None:
+    question = (
+        "A car slows from 24 m/s to 6 m/s in 3 s. "
+        "Find the magnitude of its displacement and its acceleration."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None
+    displacement, acceleration = block.physics_parts
+    assert displacement.answer_values == (45,)
+    assert acceleration.answer_values == (-6,)
