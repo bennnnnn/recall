@@ -284,11 +284,12 @@ SOLUTIONS: tuple[ChemistryLaw, ...] = (
         (
             var("m1", "c1", _MOLAR),
             var("v1", "V1", "liter"),
-            var("v2", "V2", "liter", words=("diluted to", "dilute it to", "final volume", "total")),
+            var("v2", "V2", "liter"),
+            var("v_added", "V_added", "liter"),
         ),
-        cues=("dilut",),
-        interchangeable=("v1", "v2"),
-        keep_units=("v1", "v2"),
+        cues=("dilut", "add", "adding", "added"),
+        inputs=(frozenset({"m1", "v1", "v2"}), frozenset({"m1", "v1", "v_added"})),
+        keep_units=("v1", "v2", "v_added"),
     ),
     # "What is the molarity of 0.25 mol of KCl in 750 mL of solution?"
     _law(
