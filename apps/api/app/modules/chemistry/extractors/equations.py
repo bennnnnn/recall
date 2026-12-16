@@ -38,7 +38,8 @@ _ANOTHER_ASK = re.compile(
     re.IGNORECASE,
 )
 _COEFFICIENT_TARGET = re.compile(
-    r"(?i:\bcoefficient\s+(?:of|for|before|in\s+front\s+of)\s+)"
+    r"(?i:\b(?:what(?:\s+is)?|which|find|calculate|determine|give|state|report|tell\s+me)\s+"
+    r"(?:the\s+)?coefficient\s+(?:of|for|before|in\s+front\s+of)\s+)"
     rf"({CHEMICAL_FORMULA}){FORMULA_END}"
 )
 

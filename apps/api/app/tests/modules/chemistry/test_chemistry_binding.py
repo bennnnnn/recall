@@ -102,6 +102,11 @@ def test_a_volume_keeps_the_unit_the_dilution_was_written_in() -> None:
     [
         ("25 mL of 2.00 M HCl is diluted to 100 mL. Find the final concentration.", "v2", 0.5),
         (
+            "50 mL of 2 M HCl is diluted to a volume of 200 mL. Find the final concentration.",
+            "v2",
+            0.5,
+        ),
+        (
             "25 mL of 2.00 M HCl is diluted to 100 mL by adding water. Find the final concentration.",
             "v2",
             0.5,
@@ -136,6 +141,13 @@ def test_a_coefficient_in_a_balanced_equation_is_a_numeric_target(equation: str)
     )
     assert intent is not None and intent.target == "O2"
     assert solve_chemistry(intent).answer_value == "3"
+
+
+def test_a_coefficient_in_a_balance_check_is_a_stated_value() -> None:
+    question = "Is H2 + O2 -> H2O balanced with a coefficient of O2 equal to 1?"
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.target == "check"
+    assert solve_chemistry(intent).answer.startswith("No, it is not balanced.")
 
 
 def test_a_stated_result_does_not_bind_as_stock_concentration() -> None:
