@@ -74,6 +74,19 @@ _HOLDS_ITS_SPEED = re.compile(
     r"\b(?:constant|steady|uniform|unchanging|unchanged)\s+(?:speed|velocity)\b"
 )
 
+_EXPLICIT_AXIS_SIGN = re.compile(r"\b(?:positive|negative)\b")
+_VELOCITY = re.compile(r"\bvelocity\b")
+_MAGNITUDE = re.compile(r"\bmagnitudes?\b")
+
+
+def _needs_signed_displacement(text: str) -> bool:
+    clause = (ask_clause(text) or "").lower()
+    return (
+        _VELOCITY.search(clause) is not None
+        and _MAGNITUDE.search(clause) is None
+        and _EXPLICIT_AXIS_SIGN.search(text.lower()) is not None
+    )
+
 
 def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: bool) -> bool:
     """``spec`` filled as ``intent`` does not describe the question ``text``."""
@@ -82,6 +95,7 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
         _outside_its_domain(spec, intent)
         or (spec.id == "kinetic_energy_after_net_force" and _unread_force_interval(lower))
         or (spec.id == "closed_path_average_velocity" and _asks_about_subinterval(text))
+        or (spec.id in {"average_speed", "rate_speed"} and _needs_signed_displacement(text))
         or (not chained and _names_another_quantity(spec, intent, text))
         or _starts_where_it_gets_to(spec, intent, text)
         or (spec.kind in _MOTION_KINDS and _uses_gravity(spec) and air_resistance_acts(lower))

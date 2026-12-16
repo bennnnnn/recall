@@ -756,13 +756,15 @@ async def test_a_working_that_changes_unit_on_the_way_is_no_slip(
     assert "2.16 \\times 10^{7}" in text.split("**Answer**")[1]
 
 
-async def test_a_recognized_motion_problem_reaches_formal_without_a_live_subject(
+@pytest.mark.parametrize("has_live_read", [False, True])
+async def test_recognized_motion_corrects_the_reply_without_a_live_subject(
     monkeypatch: pytest.MonkeyPatch,
+    has_live_read: bool,
 ) -> None:
     from app.modules.chat.formal_turn import start_formal
     from app.modules.physics import formal_read as physics_reader
     from app.tests.behavior.cases import Case, Expect
-    from app.tests.behavior.harness import battery_settings, route_case
+    from app.tests.behavior.harness import battery_settings, route_case, saved_reply
     from app.tests.services.test_formal_relations import TRIP_QUESTION, multipart_trip_problem
 
     setup = multipart_trip_problem()
@@ -779,12 +781,21 @@ async def test_a_recognized_motion_problem_reaches_formal_without_a_live_subject
         Case("average-velocity", "physics", TRIP_QUESTION, Expect(), ""), settings
     )
     assert not route.instant_text
-    route.context.live_read = None
-    task = start_formal(settings, route.context)
-    assert task is not None
-    answer = await task
-    assert answer is not None and answer.from_relations
-    assert answer.values[0].value == 0
+
+    async def everyday() -> TurnDecision | None:
+        return TurnDecision(live=False, subject="everyday")
+
+    route.context.live_read = asyncio.create_task(everyday()) if has_live_read else None
+    route.context.formal = start_formal(settings, route.context)
+    assert route.context.formal is not None
+    wrong = (
+        "**Given**\n60 m east and 60 m west in 20 s."
+        "\n\n**Solution**\n$ v = (60 + 60) / 20 = 6 $"
+        "\n\n**Answer**\n\n" + _card(r"6\, \mathrm{m/s}")
+    )
+    reply = await saved_reply(replace(route, instant_text=wrong), settings)
+    assert _card(r"0\, \mathrm{m/s}") in reply
+    assert "(60 + 60) / 20" not in reply
 
 
 async def test_formal_fallback_does_not_run_for_ordinary_chat() -> None:
@@ -798,3 +809,29 @@ async def test_formal_fallback_does_not_run_for_ordinary_chat() -> None:
     )
     route.context.live_read = None
     assert start_formal(settings, route.context) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "direct"),
+    [
+        (
+            "A runner travels 60 m west in 20 s. Taking east as positive, find average velocity.",
+            False,
+        ),
+        (
+            "A runner travels 60 m south in 20 s. Taking north as positive, find average velocity.",
+            False,
+        ),
+        ("A runner travels 60 m west in 20 s. Taking east as positive, find average speed.", True),
+    ],
+)
+async def test_scalar_speed_does_not_verify_velocity_in_a_signed_frame(
+    question: str, direct: bool
+) -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case
+
+    route = await route_case(Case("signed-velocity", "physics", question, Expect(), ""))
+    assert bool(route.instant_text) is direct
+    if not direct:
+        assert route.context.verified_subject is None
