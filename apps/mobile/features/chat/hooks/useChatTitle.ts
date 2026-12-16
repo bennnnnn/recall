@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api } from "@/lib/api";
+import { api, type Chat } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { onAppEvent } from "@/lib/appEvents";
 import { useLatestRef } from "@/lib/latestRef";
@@ -10,7 +10,6 @@ import type { FirstReplyContext } from "@/features/chat/model/firstReply";
 import { getCachedChat, noteChatTitleMissing, peekCreatedChat } from "@/features/chat/model/chatListCache";
 import { firstReplyTitlePlan } from "@/features/chat/model/titleRefresh";
 import {
-  getChatMutationRevision,
   insertChatGlobal,
   isChatTitleGenerating,
   patchChatGlobal,
@@ -137,9 +136,7 @@ export function useChatTitle({ token, chatId, setChatTitle }: Options) {
     if (!token || !cid || !mounted.current || session !== getSessionGeneration()) return;
     const ownerSession = session;
     const owner = currentView();
-    const revision = getChatMutationRevision(cid);
-    const isCurrent = () => mounted.current && ownerSession === getSessionGeneration() &&
-      revision === getChatMutationRevision(cid);
+    const isCurrent = () => mounted.current && ownerSession === getSessionGeneration();
     const ownsHeader = () => mounted.current && ownerSession === getSessionGeneration() &&
       owner === currentView() && cid === headerChatId.current;
     const plan = firstReplyTitlePlan(peekCreatedChat(cid), getCachedChat(cid), firstUserText);
@@ -148,26 +145,26 @@ export function useChatTitle({ token, chatId, setChatTitle }: Options) {
       insertChatGlobal(plan.insert);
       if (plan.insert.title && ownsHeader()) setChatTitle(plan.insert.title);
     } else if (plan.fetch) {
-      // A title that lands while the row is read (the turn's frame, a rename) is the chat's
-      // title, not the row's empty one; a delete keeps the row out.
-      let landed: string | undefined;
+      // Keep edits made while the row is read: a pin or archive must neither discard the
+      // title lookup nor be overwritten by its older response. A delete keeps the row out.
+      const edits: Partial<Chat> = {};
       let deleted = false;
       const stop = subscribeChatChanges((id, patch) => {
         if (id !== cid) return;
         if (patch === null) deleted = true;
-        else if (patch.title?.trim()) landed = patch.title;
+        else Object.assign(edits, patch);
       });
       try {
         const read = await api.getChat(token, cid);
-        if (deleted || (!landed && !isCurrent()) || !mounted.current || ownerSession !== getSessionGeneration()) return;
-        const chat = landed ? { ...read, title: landed } : read;
+        if (deleted || !isCurrent()) return;
+        const chat = { ...read, ...edits };
         insertChatGlobal(chat);
         if (chat.title?.trim()) {
           if (ownsHeader()) setChatTitle(chat.title);
           shouldWait = false;
         }
       } catch (error) {
-        if (!isCurrent()) return;
+        if (deleted || !isCurrent()) return;
         // The drawer's row is best-effort: the list read brings it.
         reportFailure("chat_title", error);
       } finally {

@@ -84,6 +84,7 @@ jest.mock("react-native-reanimated", () => {
 
 const mockChatRenders = jest.fn();
 const mockBodyProps = jest.fn();
+const mockHeaderProps = jest.fn();
 /** The chat is the screen on top, unless a test pushes another over it. */
 const mockScreen = { onTop: true };
 /** What the stubbed body draws: nothing, unless a test puts real views in it. */
@@ -219,13 +220,15 @@ jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => mockAuth }));
 jest.mock("@/features/billing/hooks/useWelcomePlans", () => ({ useWelcomePlans: () => undefined }));
 jest.mock("@/features/chat/drawer/ConversationList", () => ({ ConversationList: () => null }));
 jest.mock("@/features/chat/components/ChatScreenBody", () => ({
-  ChatScreenBody: (props: unknown) => {
+  ChatScreenBody: (props: { list: { header: ReactNode } }) => {
     mockBodyProps(props);
-    return mockBody.content?.() ?? null;
+    return <>{props.list.header}{mockBody.content?.()}</>;
   },
 }));
 jest.mock("@/features/chat/components/ChatScreenMenuSheets", () => ({ ChatScreenMenuSheets: () => null }));
-jest.mock("@/features/chat/components/ChatHeader", () => ({ ChatHeader: () => null }));
+jest.mock("@/features/chat/components/ChatHeader", () => ({
+  ChatHeader: (props: { titleGenerating: boolean }) => { mockHeaderProps(props); return null; },
+}));
 jest.mock("@/features/chat/components/ChatComposer", () => ({ COMPOSER_HEIGHT: 56 }));
 jest.mock("@/features/attachments/components/ComposerAttachmentPreview", () => ({
   composerAttachmentExtra: () => 0,
@@ -387,6 +390,7 @@ function attachList(offset = 2000) {
 beforeEach(() => {
   jest.useFakeTimers();
   mockMessages = [];
+  mockTitle.titleGenerating = false;
   mockScreen.onTop = true;
   mockBody.content = null;
   // Nothing is mounted yet, so this only puts the shared keyboard back down.
@@ -666,6 +670,17 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
     expect(mockTitle.handleFirstReply).toHaveBeenCalledWith({
       chatId: "voice-chat", firstUserText: undefined, titleOnStream: false,
     });
+  });
+
+  it("shows and clears independent title progress in the header", async () => {
+    const view = await render(<HomeScreen />);
+    expect(mockHeaderProps.mock.calls.at(-1)?.[0].titleGenerating).toBe(false);
+    mockTitle.titleGenerating = true;
+    await view.rerender(<HomeScreen />);
+    expect(mockHeaderProps.mock.calls.at(-1)?.[0].titleGenerating).toBe(true);
+    mockTitle.titleGenerating = false;
+    await view.rerender(<HomeScreen />);
+    expect(mockHeaderProps.mock.calls.at(-1)?.[0].titleGenerating).toBe(false);
   });
 
   it("hands the route loader the banner and the picture's state as they are", async () => {

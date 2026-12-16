@@ -201,6 +201,58 @@ describe("useChatTitle", () => {
     expect(getChat).toHaveBeenCalledTimes(1);
   });
 
+  it.each([{ pinned: true }, { archived: true }])("keeps first-reply title discovery through %j", async (patch) => {
+    let resolve!: (value: object) => void;
+    getChat.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    getChat.mockResolvedValue({ ...created, title: "Discovered topic" });
+    await render(<Probe chatId="chat-a" />);
+    let pending!: Promise<void>;
+    await act(async () => { pending = current.handleFirstReply({ chatId: "chat-a", titleOnStream: false }); });
+    await act(async () => {
+      publishChatChange("chat-a", patch);
+      resolve(created);
+      await pending;
+    });
+    expect(insertChat).toHaveBeenCalledWith({ ...created, ...patch });
+    expect(getChat).toHaveBeenCalledTimes(2);
+    expect(getChat).toHaveBeenLastCalledWith("tok", "chat-a", WAITED);
+    expect(patchChat).toHaveBeenCalledWith("chat-a", { title: "Discovered topic" });
+    expect(screenTitle).toBe("Discovered topic");
+  });
+
+  it("keeps a rename and later metadata edits over a first-reply read", async () => {
+    let resolve!: (value: object) => void;
+    getChat.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    await render(<Probe chatId="chat-a" />);
+    let pending!: Promise<void>;
+    await act(async () => { pending = current.handleFirstReply({ chatId: "chat-a", titleOnStream: false }); });
+    await act(async () => {
+      publishChatChange("chat-a", { title: "Mine", pinned: true });
+      publishChatChange("chat-a", { archived: true, pinned: false });
+      resolve({ ...created, title: "Old topic" });
+      await pending;
+    });
+    expect(insertChat).toHaveBeenCalledWith({ ...created, title: "Mine", archived: true });
+    expect(screenTitle).toBe("Mine");
+    expect(getChat).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["delete", "logout", "unmount"])("discards a first-reply read after %s", async (change) => {
+    let resolve!: (value: object) => void;
+    getChat.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+    const view = await render(<Probe chatId="chat-a" />);
+    let pending!: Promise<void>;
+    await act(async () => { pending = current.handleFirstReply({ chatId: "chat-a", titleOnStream: false }); });
+    if (change === "delete") publishChatChange("chat-a", null);
+    if (change === "logout") mockSession++;
+    if (change === "unmount") await view.unmount();
+    await act(async () => { resolve({ ...created, title: "Old topic" }); await pending; });
+    expect(insertChat).not.toHaveBeenCalled();
+    expect(setGenerating).not.toHaveBeenCalledWith("chat-a");
+    expect(screenTitle).toBeNull();
+    expect(getChat).toHaveBeenCalledTimes(1);
+  });
+
   it("does not apply a title from chat A to chat B's header", async () => {
     let resolveGet: (value: { title: string }) => void = () => {};
     getChat.mockImplementation(() => new Promise<{ title: string }>((resolve) => { resolveGet = resolve; }));
