@@ -285,6 +285,28 @@ async def test_the_server_s_answer_is_used_only_when_the_setup_s_own_agrees(
         assert value.value == pytest.approx(3.4722, rel=1e-4) and value.unit == "m/s^2"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("gravity", "kept"), [("9.81", False), ("10", True)])
+async def test_formal_physics_uses_the_questions_stated_gravity(gravity: str, kept: bool) -> None:
+    from app.core.config import Settings
+    from app.modules.physics import formal_read
+    from app.services.formal.problem import FormalProblem
+
+    givens = [{"symbol": "h", "value": "45", "unit": "m", "quote": "45 m"}, _g(gravity)]
+    setup = FormalProblem.model_validate(_asked(_drop(givens=givens, answer=3.0 if kept else 3.03)))
+    with (
+        patch.object(formal_read, "read_physics_setup", AsyncMock(return_value=setup)),
+        patch("app.core.sympy_executor.run_sympy", _in_process),
+    ):
+        answer = await formal_read.formal_answer(
+            f"{DROP} Use g = 10 m/s^2.",
+            Settings(_env_file=None),  # type: ignore[call-arg]
+        )
+    assert (answer is not None) is kept
+    if answer is not None:
+        assert answer.values[0].value == pytest.approx(3.0)
+
+
 MIXING = "2 kg of water at 80 C is mixed with 3 kg of water at 20 C. What is the final temperature?"
 PULLEY = "A pulley lifts a 900 N load 2 m when an effort of 250 N pulls the rope 8 m. Efficiency?"
 

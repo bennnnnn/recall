@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+from dataclasses import replace
 from typing import Any
 from uuid import uuid4
 
@@ -27,7 +28,13 @@ from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.physics import formal_read
-from app.services.formal.answer import FormalAnswer, FormalValue, StatedConflict, answer_of
+from app.services.formal.answer import (
+    FormalAnswer,
+    FormalValue,
+    FormalWorking,
+    StatedConflict,
+    answer_of,
+)
 from app.services.formal.solve import solve_formal
 from app.services.solving import VerifiedPhysicsBlock
 from app.tests.modules.chat.chat_test_support import turn_deps
@@ -313,7 +320,8 @@ async def test_the_independent_solution_replaces_the_entire_conflicting_workout(
 async def test_an_independent_solution_keeps_the_checked_picture(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _answered(monkeypatch, _RANGE)
+    working = FormalWorking("R", (), (r"R = v^2\sin(2\theta)/g",), ("R = 31.07",))
+    _answered(monkeypatch, replace(_RANGE, working=working))
     ctx = _ctx(live_read=_read(), worked=WorkedLayout(law_heading=True))
     picture = '```graph\n{"type":"scatter","points":[[0,0],[1,1]]}\n```'
     reply = f"{_card('32.4')}\n\n{picture}"

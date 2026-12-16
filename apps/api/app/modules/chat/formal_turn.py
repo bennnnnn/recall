@@ -213,6 +213,7 @@ async def attach_formal(state: FinalizeState) -> str:
             and not layout.column_vectors
             and len(answer.values) == 1
             and not answer.values[0].part
+            and answer.working is not None
         ):
             workout = formal_workout(
                 answer,
