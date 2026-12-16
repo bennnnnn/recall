@@ -22,6 +22,7 @@ _CHEMISTRY = "Balance Fe + O2 -> Fe2O3."
         (f"{_ALGEBRA} {_SPEED}", (r"x\s*=\s*4", r"20\s*\\,")),
         (f"{_SPEED} {_ALGEBRA}", (r"20\s*\\,", r"x\s*=\s*4")),
         ("Solve (a) 2x + 3 = 11 and (b) 3y − 5 = 10.", (r"x\s*=\s*4", r"y\s*=\s*5")),
+        ("Solve (a) .5x = 1 and (b) .2y = 1.", (r"x\s*=\s*2", r"y\s*=\s*5")),
     ],
 )
 async def test_verified_replies_cover_each_task_in_order(

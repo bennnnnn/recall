@@ -194,7 +194,7 @@ def labelled_equations(text: str, *, plain_only: bool = False) -> tuple[str, ...
         return ()
     ends = [label.start for label in labels[1:]] + [len(text)]
     parts = tuple(
-        _JOINING_AND.sub("", text[label.end : end]).strip(" \t\n,;.")
+        _JOINING_AND.sub("", text[label.end : end]).lstrip().rstrip(" \t\n,;.")
         for label, end in zip(labels, ends, strict=True)
     )
     if any("=" not in part for part in parts):
