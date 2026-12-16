@@ -1,6 +1,7 @@
 import { AA, compositeOver, contrastRatio } from "@/lib/__tests__/support/contrast";
 import { ACCENT_OPTIONS } from "@/lib/theme/accent";
 import { darkTheme, lightTheme, themeFor } from "@/lib/theme/colors";
+import { messageActionInk } from "@/features/chat/model/messageActionInk";
 
 describe("semantic text contrast", () => {
   it.each([
@@ -101,6 +102,18 @@ describe("semantic text contrast", () => {
     ["dark", darkTheme],
   ] as const)("%s danger is AA on its own well", (_name, theme) => {
     expect(contrastRatio(theme.danger, theme.dangerLight)).toBeGreaterThanOrEqual(AA);
+  });
+
+  // The slim action row under a message (copy, read aloud, thumbs): a step lighter than
+  // secondary ink, still a graphic object's 3:1 on the page and on the bubble's plane.
+  it.each([
+    ["light", lightTheme],
+    ["dark", darkTheme],
+  ] as const)("%s message action ink is never under 3:1", (_name, theme) => {
+    for (const plane of [theme.bg, theme.surface]) {
+      const ink = compositeOver(messageActionInk(theme), plane);
+      expect(contrastRatio(ink, plane)).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it("textDisabled may sit below AA (disabled labels / decoration only; placeholders use `placeholder`)", () => {

@@ -500,9 +500,9 @@ describe("ChatComposer math keyboard", () => {
       expect(view.queryByTestId("composer-controls-row")).toBeNull();
       await view.unmount();
     }
-    // The thread's bottom inset clears the one row: 36 pt, the card's border and padding
-    // and the shell's air.
-    expect(COMPOSER_HEIGHT).toBe(58);
+    // The thread's bottom inset clears the one row: 36 pt, the card's padding (it has no
+    // border) and the shell's air.
+    expect(COMPOSER_HEIGHT).toBe(56);
   });
 
   it("runs a wrapping draft end to end, over a row of the buttons", async () => {

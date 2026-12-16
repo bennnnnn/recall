@@ -20,7 +20,7 @@ type AccentTones = {
   primaryLight: string;
   /** Pressed state of a primary fill. */
   primaryDark: string;
-  /** The user's chat bubble — a quiet tint of the accent. */
+  /** The user's chat bubble: the accent's light tint, a step stronger than the page (the owner, 2026-12-14). */
   userBubble: string;
   /** Ink on a primary fill. */
   onPrimary: string;
@@ -40,7 +40,7 @@ export const ACCENTS = {
       primary: "#4F56E5",
       primaryLight: "#EAEBFF",
       primaryDark: "#3E45C9",
-      userBubble: "#F0F1FF",
+      userBubble: "#EAEBFF",
       onPrimary: "#FFFFFF",
     },
     dark: {
@@ -56,7 +56,7 @@ export const ACCENTS = {
       primary: "#1661C3",
       primaryLight: "#E3EFFF",
       primaryDark: "#1352A6",
-      userBubble: "#F1F7FF",
+      userBubble: "#E3EFFF",
       onPrimary: "#FFFFFF",
     },
     dark: {
@@ -72,7 +72,7 @@ export const ACCENTS = {
       primary: "#086A94",
       primaryLight: "#E3F7FF",
       primaryDark: "#075A7E",
-      userBubble: "#F1FBFF",
+      userBubble: "#E3F7FF",
       onPrimary: "#FFFFFF",
     },
     dark: {
@@ -88,7 +88,7 @@ export const ACCENTS = {
       primary: "#2A6C02",
       primaryLight: "#E2F3DD",
       primaryDark: "#215A00",
-      userBubble: "#F0F9EE",
+      userBubble: "#E2F3DD",
       onPrimary: "#FFFFFF",
       series2: "#0E7490",
     },
@@ -106,7 +106,7 @@ export const ACCENTS = {
       primary: "#7426D9",
       primaryLight: "#EFE4FE",
       primaryDark: "#6320B8",
-      userBubble: "#F7F1FE",
+      userBubble: "#EFE4FE",
       onPrimary: "#FFFFFF",
       series4: "#0E7490",
     },
@@ -124,7 +124,7 @@ export const ACCENTS = {
       primary: "#A02CB1",
       primaryLight: "#F9E6FC",
       primaryDark: "#882596",
-      userBubble: "#FCF2FE",
+      userBubble: "#F9E6FC",
       onPrimary: "#FFFFFF",
       series4: "#0E7490",
     },
@@ -142,7 +142,7 @@ export const ACCENTS = {
       primary: "#B52681",
       primaryLight: "#FDE5F4",
       primaryDark: "#9A206E",
-      userBubble: "#FEF2F9",
+      userBubble: "#FDE5F4",
       onPrimary: "#FFFFFF",
     },
     dark: {
@@ -158,7 +158,7 @@ export const ACCENTS = {
       primary: "#C4246C",
       primaryLight: "#FCE4EF",
       primaryDark: "#A41E5A",
-      userBubble: "#FDF0F6",
+      userBubble: "#FCE4EF",
       onPrimary: "#FFFFFF",
     },
     dark: {
@@ -174,7 +174,7 @@ export const ACCENTS = {
       primary: "#7E5A42",
       primaryLight: "#FAEAE0",
       primaryDark: "#6B4B36",
-      userBubble: "#FCF4EF",
+      userBubble: "#FAEAE0",
       onPrimary: "#FFFFFF",
       series3: "#0E7490",
     },
@@ -192,7 +192,7 @@ export const ACCENTS = {
       primary: "#586479",
       primaryLight: "#ECF0F6",
       primaryDark: "#4B5567",
-      userBubble: "#F5F7FA",
+      userBubble: "#ECF0F6",
       onPrimary: "#FFFFFF",
     },
     dark: {

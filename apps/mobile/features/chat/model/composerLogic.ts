@@ -1,6 +1,6 @@
 import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
 import { Space } from "@/lib/theme/space";
-import { Type } from "@/lib/theme/type";
+import { DYNAMIC_TYPE_MAX, Type } from "@/lib/theme/type";
 
 const CHAT_HEADER_BAR_HEIGHT = 52;
 const CHAT_HEADER_TITLE_LINE_HEIGHT_RATIO = 1.3;
@@ -17,6 +17,8 @@ export const CHAT_COMPOSER_MIN_BOTTOM_PAD = 10;
 export const COMPOSER_CONTROL_SIZE = 36;
 /** Extra Returns grow by one text line, not another full control. */
 export const COMPOSER_INPUT_LINE_HEIGHT = Space.lg;
+/** The composer's text, typed and placeholder alike: a size under the body (17). */
+export const COMPOSER_FONT_SIZE = 16;
 export const COMPOSER_INPUT_MAX_HEIGHT =
   COMPOSER_CONTROL_SIZE + COMPOSER_INPUT_LINE_HEIGHT * 5;
 /** Cap on the field at large text sizes: fewer than six lines when six would pass it. */
@@ -63,8 +65,11 @@ export function retainedComposerContentHeight(
   return stored.height;
 }
 
-/** Latin glyph at Type.body. Wide enough that the field grows before the last glyph clips. */
-const SOFT_WRAP_GLYPH = 9;
+/**
+ * A Latin glyph at the field's size: 9 at Type.body (17), scaled to `COMPOSER_FONT_SIZE`. Wide
+ * enough that the field grows before the last glyph clips.
+ */
+const SOFT_WRAP_GLYPH = (9 * COMPOSER_FONT_SIZE) / Type.body.fontSize;
 const SOFT_WRAP_WIDE_GLYPH = 16;
 /** Ignore a tiny first layout pass so the field does not jump to the max height. */
 const SOFT_WRAP_MIN_WIDTH = 40;
@@ -251,7 +256,10 @@ export function shouldReserveComposerActionGap(lastMessageId?: string): boolean 
 
 type ChatLayoutMetrics = {
   headerMinimumHeight: number;
+  /** The header's bottom edge: what sits under the header (the connection line) starts here. */
   headerInset: number;
+  /** Where the list starts: under the header and, while it shows, the connection line. */
+  listTopInset: number;
   composerLift: number;
   composerBottomPad: number;
   composerBlockHeight: number;
@@ -293,6 +301,17 @@ export function computeChatHeaderMinimumHeight(insetsTop: number, fontScale = 1)
   return insetsTop + headerBarMinimumHeight;
 }
 
+/**
+ * The room the chat's connection line ("No internet") takes under the header, at the reader's
+ * text size: the gap above it, its one line (it grows with the text size up to
+ * `DYNAMIC_TYPE_MAX`, where it stops), its pill's padding and the gap under it. The list starts
+ * that much lower while the line shows, so nothing at its top sits under it.
+ */
+export function connectionNoticeSpace(fontScale = 1): number {
+  const scale = Math.min(Math.max(fontScale, 1), DYNAMIC_TYPE_MAX);
+  return Space.sm + Math.ceil(Type.meta.lineHeight * scale) + 2 * Space.xxs + Space.xs;
+}
+
 export function computeChatLayoutMetrics(options: {
   insetsTop: number;
   insetsBottom: number;
@@ -308,12 +327,16 @@ export function computeChatLayoutMetrics(options: {
   lastMessageId?: string;
   measuredHeaderHeight?: number;
   fontScale?: number;
+  /** The connection line shows under the header (`connectionNoticeSpace`). */
+  connectionNotice?: boolean;
 }): ChatLayoutMetrics {
   const headerMinimumHeight = computeChatHeaderMinimumHeight(
     options.insetsTop,
     options.fontScale,
   );
   const headerInset = Math.max(headerMinimumHeight, options.measuredHeaderHeight ?? 0);
+  const listTopInset =
+    headerInset + (options.connectionNotice ? connectionNoticeSpace(options.fontScale) : 0);
   const composerLift =
     options.keyboardHeight > 0
       ? options.keyboardHeight + CHAT_KEYBOARD_LIFT_EXTRA
@@ -337,12 +360,13 @@ export function computeChatLayoutMetrics(options: {
   const listBottomPad = composerClearance + actionGap + bannerExtra;
   const emptyHeight = Math.max(
     CHAT_EMPTY_MIN_HEIGHT,
-    options.windowHeight - headerInset - composerClearance - bannerExtra,
+    options.windowHeight - listTopInset - composerClearance - bannerExtra,
   );
 
   return {
     headerMinimumHeight,
     headerInset,
+    listTopInset,
     composerLift,
     composerBottomPad,
     composerBlockHeight,

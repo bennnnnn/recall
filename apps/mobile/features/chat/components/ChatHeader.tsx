@@ -82,7 +82,7 @@ export const ChatHeader = memo(function ChatHeader({
       >
         <HeaderButton
           icon="menu"
-          variant="plate"
+          variant="raised"
           onPress={onOpenDrawer}
           accessibilityLabel={t("chat.open_drawer_a11y")}
           testID="chat-header-leading"
@@ -106,7 +106,7 @@ export const ChatHeader = memo(function ChatHeader({
         <View style={s.headerRight}>
           {/* Home (no turns): drawer only. New-chat + ⋮ only once there are messages. */}
           {hasMessages ? (
-            <HeaderButtonGroup>
+            <HeaderButtonGroup testID="chat-header-actions">
               <HeaderButton
                 variant="plain"
                 icon="edit"

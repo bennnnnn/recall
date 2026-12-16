@@ -6,6 +6,7 @@ import * as clipboard from "@/lib/clipboard";
 import { AssistantActions, UserActions } from "@/features/chat/components/MessageActions";
 import type { RateReply } from "@/features/chat/model/replyFeedback";
 import type { Theme } from "@/lib/theme/colors";
+import { Space } from "@/lib/theme/space";
 
 jest.mock("@/ui/icons/Icon", () => {
   const { Text: MockText } = jest.requireActual("react-native") as typeof import("react-native");
@@ -69,6 +70,19 @@ beforeEach(() => {
   mockDiscard = true;
 });
 afterEach(() => jest.restoreAllMocks());
+
+// The owner, 2026-12-14: a slim row under a reply, each action still a full touch target.
+describe("the action row's look", () => {
+  it("draws each action at 34 pt, its hit slop reaching the touch minimum", async () => {
+    const view = await reply(null, jest.fn(() => true));
+    for (const label of ["common.copy", "chat.thumbs_up_a11y", "chat.thumbs_down_a11y"]) {
+      const button = view.getByLabelText(label);
+      expect(button).toHaveStyle({ width: 34, height: 34 });
+      const slop = button.props.hitSlop as number;
+      expect(34 + 2 * slop).toBeGreaterThanOrEqual(Space.minTouch);
+    }
+  });
+});
 
 describe("copying a message", () => {
   it.each([

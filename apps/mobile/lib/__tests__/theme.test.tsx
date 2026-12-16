@@ -1,20 +1,20 @@
 import { darkTheme, lightTheme, withAlpha } from "@/lib/theme/colors";
 
 describe("surface hierarchy", () => {
-  it("uses a near-white page, a white composer, indigo accent, and tinted user chip", () => {
-    expect(lightTheme.bg).toBe("#FCFCFC");
-    expect(lightTheme.surface).toBe("#F7F7F8");
+  it("uses a faintly tinted page, white controls and cards, indigo accent, and tinted user chip", () => {
+    expect(lightTheme.bg).toBe("#F4F4F6");
+    expect(lightTheme.surface).toBe("#FFFFFF");
     expect(lightTheme.surfaceAlt).toBe("#EBEBED");
     expect(lightTheme.inputBg).toBe("#F7F7F8");
     expect(lightTheme.border).toBe("#D9D9DE");
     expect(lightTheme.bg).not.toBe(lightTheme.surface);
-    expect(lightTheme.userBubble).toBe("#F0F1FF");
+    expect(lightTheme.userBubble).toBe("#EAEBFF");
     expect(lightTheme.assistantBubble).toBe(lightTheme.bg);
     expect(lightTheme.primary).toBe("#4F56E5");
     expect(lightTheme.success).toBe("#137A54");
     expect(lightTheme.accent).toBe(lightTheme.primary);
     expect(lightTheme.text).toBe("#111113");
-    // The composer is pure white, a step above the near-white page.
+    // The composer is pure white, a step above the tinted page.
     expect(lightTheme.composerBg).toBe("#FFFFFF");
     expect(lightTheme.composerBg).not.toBe(lightTheme.bg);
     expect(darkTheme.border).toBe("#3A3A42");

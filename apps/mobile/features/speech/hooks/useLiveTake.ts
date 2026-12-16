@@ -17,7 +17,7 @@ type Say = {
 };
 
 /** A refused or failed dictation: the plans for `not_in_plan`, else its message; one that got no
- * answer with the connection down is left to the composer's connection line. */
+ * answer with the connection down is left to the chat body's connection line. */
 export function sayDictationFailure(error: unknown, { feedback, t, onPlanRequired, current }: Say): void {
   if (dictationNeedsPlan(error) && onPlanRequired) {
     onPlanRequired();

@@ -1,6 +1,9 @@
 name: Claude Review
 
-# Claude reviews a pull request when it gets the `review` label: one pass on Opus that reads
+# Claude is an optional reviewer when a pull request gets the `review-claude` label.
+# Codex reviews new PRs automatically through the connected GitHub integration (AGENTS.md).
+# Claude's credits are exhausted, so the routine `review` label no longer starts this job.
+# One pass on Opus reads
 # the change and the code around it (read-only) and posts each problem as an inline comment
 # from the Claude GitHub App, marked high, medium or low: a bug it can trigger with a
 # concrete input or sequence, two paths that must agree and no longer do, code the change
@@ -16,10 +19,10 @@ name: Claude Review
 # long write-up mostly repeating the diff, paid for in output on the Claude plan. The
 # checking stays; what it posts is the findings, each short, and one closing line.
 #
-# 2026-12-09 (owner): the free Nemotron 3 Ultra runs beside it on the same `review` label
-# (openrouter-review.yml), one advisory comment per run. Claude stays the main reviewer.
+# 2026-12-09 (owner): the free Nemotron 3 Ultra joined the `review` label
+# (openrouter-review.yml), one advisory comment per run. It still uses that label.
 #
-# 2026-11-23: the main and only routine reviewer. Gemini on OpenRouter (openrouter-review.yml)
+# 2026-11-23: became the main routine reviewer. Gemini on OpenRouter (openrouter-review.yml)
 # cost too much per round, and on #2535 to #2555 it posted about ten times as many findings
 # as this review did, roughly two in three real. The Sonnet prompt here ruled out dead code,
 # weak tests, low-severity issues and anything the change did not create, so it passed what
@@ -52,7 +55,7 @@ jobs:
     # Each label's run is its own check: another label added later makes a skipped
     # "claude review (bug)" check, never one that hides the review's own result.
     name: claude review (${{ github.event.label.name }})
-    if: ${{ github.event.label.name == 'review' }}
+    if: ${{ github.event.label.name == 'review-claude' }}
     runs-on: ubuntu-latest
     # Opus took 2 to 13 minutes a review when measured (the larger, the longer).
     timeout-minutes: 60
@@ -84,8 +87,7 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
             Review pull request ${{ github.repository }}#${{ github.event.pull_request.number }} once.
-            You are its only reviewer: no other model reads it after you, so a real problem you
-            leave out ships.
+            Review independently and verify every finding against the code before posting it.
 
             Work through these steps in order; do not decide before step 6.
 
@@ -213,6 +215,6 @@ jobs:
           if [ "$HAS_CLAUDE_AUTH" != "true" ]; then
             echo "::error::Claude review did not run: no Claude credential here (a fork or Dependabot pull request gets no secrets, or CLAUDE_CODE_OAUTH_TOKEN is unset)."
           else
-            echo "::error::Claude review did not run (conclusion: '${CONCLUSION:-skipped}'). If this branch is older than the last change to .github/workflows/claude-review.yml, merge main into it, then remove and re-add the review label."
+            echo "::error::Claude review did not run (conclusion: '${CONCLUSION:-skipped}'). If this branch is older than the last change to .github/workflows/claude-review.yml, merge main into it, then remove and re-add the review-claude label."
           fi
           exit 1
