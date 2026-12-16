@@ -16,12 +16,13 @@ from app.services.formal.problem import (
 )
 from app.services.stem.question_parts import part_labels
 from app.services.stem.school_rounding import without_asked_rounding
+from app.services.text.number_text import fold_scientific
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*(?:\s*[eE]\s*[+-]?\d+)?")
 
 
 def _folded(text: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+    return " ".join(unicodedata.normalize("NFKC", fold_scientific(text)).casefold().split())
 
 
 def _quote_pattern(quote: str) -> re.Pattern[str]:

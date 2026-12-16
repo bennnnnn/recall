@@ -316,3 +316,72 @@ def test_rounding_precision_is_not_a_source_quantity(digits: str) -> None:
     question = f"{DISCOUNT_QUESTION} Give your answer to {digits} decimal places."
     answer = answer_of(_solve(discount_problem(), question))
     assert answer is not None and answer.values[0].value == pytest.approx(100)
+
+
+@pytest.mark.parametrize(("sale", "solvable"), [("80", True), ("81", False)])
+def test_a_fully_stated_stage_is_checked_before_solving_later_stages(
+    sale: str, solvable: bool
+) -> None:
+    question = f"A jacket costs $100. It is discounted 20% to ${sale}, then 10% tax is added."
+    problem = FormalProblem(
+        givens=[
+            Given(symbol="price", value="100", unit="currency:$", quote="$100"),
+            Given(symbol="discount", value="20", unit="%", quote="20%"),
+            Given(symbol="sale", value=sale, unit="currency:$", quote=f"${sale}"),
+            Given(symbol="tax", value="10", unit="%", quote="10%"),
+        ],
+        unknowns=[Unknown(symbol="total", unit="currency:$")],
+        asked=[Asked(symbol="total", unit="currency:$")],
+        relations=[
+            PercentageChange(
+                kind="percentage_change",
+                before="price",
+                after="sale",
+                rate="discount",
+                direction="decrease",
+                quote="discounted 20%",
+            ),
+            PercentageChange(
+                kind="percentage_change",
+                before="sale",
+                after="total",
+                rate="tax",
+                direction="increase",
+                quote="10% tax",
+            ),
+        ],
+    )
+    result = _solve(problem, question)
+    assert result["solved"] is solvable
+    if solvable:
+        assert result["answers"][0]["value"] == pytest.approx(88)
+    else:
+        assert result["reason"] == "a stated relation does not hold"
+
+
+def test_a_scientific_literal_counts_as_a_single_given() -> None:
+    from app.services.formal.problem import AverageMotion, TravelLeg
+
+    distance = "3 " + chr(215) + " 10^3"
+    question = f"A runner travels {distance} m east in 200 s. Find the average speed."
+    problem = FormalProblem(
+        givens=[
+            Given(symbol="d", value=distance, unit="m", quote=f"{distance} m east"),
+            Given(symbol="t", value="200", unit="s", quote="200 s"),
+        ],
+        unknowns=[Unknown(symbol="v", unit="m/s")],
+        asked=[Asked(symbol="v", unit="m/s")],
+        relations=[
+            AverageMotion(
+                kind="average_motion",
+                quantity="speed",
+                legs=[TravelLeg(distance="d", sign=1)],
+                durations=["t"],
+                result="v",
+                quote="average speed",
+            )
+        ],
+    )
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None
+    assert answer.values[0].value == pytest.approx(15)

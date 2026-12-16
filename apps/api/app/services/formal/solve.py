@@ -402,7 +402,14 @@ def _read_setup(problem: FormalProblem, question: str) -> Setup:
 def _solutions(setup: Setup, values: dict[Any, float]) -> tuple[list[Any], list[dict[Any, Any]]]:
     import sympy
 
-    system = [sympy.Eq(left.subs(values), right.subs(values)) for left, right in setup.equations]
+    system = []
+    for left, right in setup.equations:
+        equation = sympy.Eq(left.subs(values), right.subs(values), evaluate=False)
+        if equation.free_symbols:
+            system.append(equation)
+        elif not _equation_holds(equation, {}):
+            raise _Refused("a stated relation does not hold")
+
     try:
         solutions = sympy.solve(system, setup.unknowns, dict=True)
     except Exception as exc:  # SymPy found no closed form
@@ -556,13 +563,14 @@ def _matching_solutions(
                 float(solution[target].evalf()), value, rel_tol=1e-9, abs_tol=1e-15
             ):
                 continue
-            for equation in system:
-                residual = complex((equation.lhs - equation.rhs).subs(solution).evalf())
-                size = max(1.0, abs(complex(equation.lhs.subs(solution).evalf())))
-                if abs(residual) > _RESIDUAL * size:
-                    break
-            else:
+            if all(_equation_holds(equation, solution) for equation in system):
                 matching.append(solution)
         except (TypeError, ValueError, KeyError):
             continue
     return matching
+
+
+def _equation_holds(equation: Any, solution: dict[Any, Any]) -> bool:
+    left = complex(equation.lhs.subs(solution).evalf())
+    right = complex(equation.rhs.subs(solution).evalf())
+    return abs(left - right) <= _RESIDUAL * max(1.0, abs(left))

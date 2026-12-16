@@ -1,15 +1,16 @@
 """Render one independent solution without retaining competing model calculations."""
 
 from app.services.formal.answer import FormalAnswer, FormalValue, unit_latex
-from app.services.formal.money import currency_mark
+from app.services.formal.money import currency_mark, money_latex
 from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER
 from app.services.stem.rounding_rule import Precision, number_latex
 from app.services.stem.workout import Workout, math_line, render_workout
 
 
 def _card(value: FormalValue, precision: Precision) -> str:
-    if currency_mark(value.unit) is not None:
-        shown = value.card_value
+    mark = currency_mark(value.unit)
+    if mark is not None:
+        shown = money_latex(value.value, mark, precision=precision)
     else:
         number = number_latex(value.value, precision)
         shown_unit = unit_latex(value.unit)
