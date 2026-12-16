@@ -146,6 +146,13 @@ def test_a_stated_result_does_not_bind_as_stock_concentration() -> None:
     assert extract_chemistry_intent(question) is None
 
 
+def test_coefficient_wording_keeps_the_medium_aware_half_reaction() -> None:
+    question = "What is the coefficient of Cr3+ when balancing Cr2O7^2- -> Cr3+ in acidic solution?"
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op == "half_reaction"
+    assert "2 Cr" in solve_chemistry(intent).answer_value
+
+
 @pytest.mark.parametrize(
     "question",
     [

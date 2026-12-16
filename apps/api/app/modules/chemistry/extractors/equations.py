@@ -60,7 +60,7 @@ def extract_equations(text: str) -> ChemistryIntent | None:
     ask = f"{text[: match.start(1)]} {text[match.end(1) :]}"
     targets = {found[1] for found in _COEFFICIENT_TARGET.finditer(ask)}
     if len(targets) == 1 and not _ANOTHER_ASK.search(ask):
-        return ChemistryIntent(
+        return _half_reaction(text, equation) or ChemistryIntent(
             kind="equations", chemistry_op="balance", equation=equation, target=targets.pop()
         )
     if re.search(r"\b(?:is|are|check|verify)\b[^?]{0,80}\bbalanced\b", text, re.IGNORECASE):
