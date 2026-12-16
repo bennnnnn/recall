@@ -8,6 +8,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.modules.math import solve as math_solve
+from app.modules.math.root_aggregate_request import root_aggregate_request
 from app.modules.math.schemas import (
     EquationInput,
     MathIntent,
@@ -214,16 +215,26 @@ def _verified_block_equation(
     if not (intent.lhs and intent.rhs):
         return None
     request = intent._request_text or ""
+    aggregates = root_aggregate_request(request)
     eq = EquationInput(
         lhs=intent.lhs,
         rhs=intent.rhs,
         variables=[intent.variable],
         complex_roots=wants_complex_roots(request),
         real_only=wants_real_roots(request),
+        root_aggregates=aggregates.operations if aggregates else (),
+        both_roots=bool(aggregates and aggregates.both),
     )
     result = math_solve.solve_equation(eq)
     lines.extend(result.steps)
     answer = _equation_answer(result, intent.variable)
+    if aggregates is not None:
+        if not result.root_aggregates_latex:
+            return None
+        row_break = r" \\" + "\n"
+        rows = row_break.join([answer, *result.root_aggregates_latex])
+        answer = f"\\begin{{gathered}}\n{rows}\n\\end{{gathered}}"
+        lines.extend(result.root_aggregates_latex)
     _, lhs, rhs = parse_eq(eq)
     key_steps = equation_key_steps(
         lhs,
