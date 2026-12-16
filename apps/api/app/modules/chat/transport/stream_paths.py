@@ -246,6 +246,7 @@ class _ReplyRound:
     # This call, or one before it, asked again a reply that quoted the prompt: no call of
     # this reply is asked again for a quotation once more.
     again: bool = False
+    repairing_worked: bool = False
     # A provider's filter cut this call partway: the model it cut, then every other that
     # failed this turn (``_after_a_filter``).
     filtered: tuple[str, ...] | None = None
@@ -301,14 +302,14 @@ async def _asked_again(
     if reply_round.again or reply_round.calls or accum.was_cancelled:
         return None
     if malformed_worked:
-        accum.retract(written, shown_from)
+        accum.retract(written, shown_from, restorable=False)
         ctx.prompt_messages = inject_before_last_user(
             ctx.prompt_messages,
             "Your calculation did not contain readable worked records. Rebuild it from the "
             "question's givens and requested quantity. Use the worked record format above. "
             "If the question lacks a necessary value, ask for that value.",
         )
-        return _ReplyRound(tools=[], again=True), []
+        return _ReplyRound(tools=[], again=True, repairing_worked=True), []
     if not reply_quotes_the_prompt("".join(accum.parts[written:]), ctx):
         return None
     logger.warning("reply quoted the prompt; asking again", extra={"model": ctx.model})
@@ -440,7 +441,7 @@ async def run_llm_token_stream(
             scaffold = ReplyFilter(accum, ctx.worked, spare_name=spare)
             # A reply asked again already is asked again no more (review, #2882).
             reply_round = _ReplyRound(tools=[], lead=reply_round.lead, again=reply_round.again)
-        if tail := _flush_reply(scaffold, accum):
+        if tail := _flush_reply(scaffold, accum, repairing_worked=reply_round.repairing_worked):
             yield tail
         finish = reply_round.meta.get("finish_reason")
         if finish in _INCOMPLETE_FINISH_REASONS and not accum.was_cancelled:
@@ -460,16 +461,17 @@ async def run_llm_token_stream(
         outcome.fallback_used = True
 
 
-def _flush_reply(scaffold: ReplyFilter, accum: StreamAccum) -> str:
+def _flush_reply(scaffold: ReplyFilter, accum: StreamAccum, *, repairing_worked: bool) -> str:
     if accum.was_cancelled:
         return ""
     tail = scaffold.flush()
     if tail:
         accum.shown.append(tail)
-    if scaffold.malformed_worked_block:
+    if scaffold.malformed_worked_block or (repairing_worked and not "".join(accum.shown).strip()):
         # A failed retry has no publishable working. An independent solution may
         # still settle the calculation during finalization.
         accum.shown[:] = ["I couldn't verify the calculation from the given information."]
+        accum.drawings.clear()
     return "" if accum.held_for_check else tail
 
 

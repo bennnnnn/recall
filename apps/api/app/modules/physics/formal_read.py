@@ -102,7 +102,8 @@ def _keeps_stated_gravity(setup: FormalProblem, question: str) -> bool:
     acceleration = result_reading("m/s^2")
     for given in setup.givens:
         kind = result_reading(given.unit)
-        names_gravity = given.symbol.strip().lower() in {"g", "gravity"}
+        symbol = given.symbol.strip()
+        names_gravity = symbol == "g" or symbol.casefold() == "gravity"
         standard_acceleration = (
             given.constant and kind and acceleration and kind[0] == acceleration[0]
         )

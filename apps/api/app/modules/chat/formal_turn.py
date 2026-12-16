@@ -13,8 +13,11 @@ answers are its cards, and then:
   moments differ, a mechanical advantage above the velocity ratio): the reply opens with
   one plain line per broken relation, its two sides in numbers, and no card changes, as no
   value answers a question that contradicts itself (live, 2026-11-18);
-- otherwise each card is held to the server's value for its part, card to card, in any
-  unit of its kind (``formal_cards``). A card within its rounding of the server's value,
+- a single-part scalar physics reply with an accepted setup and worked rows uses the
+  server's givens, equations, substitutions and answer together (``formal_workout``).
+  Closed app pictures already attached to the reply are preserved.
+- for other replies, each card is held to the server's value for its part, card to card,
+  in any unit of its kind (``formal_cards``). A card within its rounding of the server's value,
   for any standard value of a constant it uses (g as 9.8, 9.81 or 10), stands: the book's
   g is an assumption, not an error (245 Pa stamped over a working of 250 Pa at g = 10,
   G8 round, 2026-11-18). A card worked from numbers the reply never wrote read the question
@@ -25,10 +28,10 @@ answers are its cards, and then:
   value, with a line in the reply's language saying where it comes from. A card is never
   added: a second "Answer" card under an identical first one (50 Ω twice, G8 round) is gone.
 
-A replaced card is marked ``verified: false``: the server did the arithmetic, the reading
-is the model's. On a maths word problem a card that agrees with the server's value is marked
-checked, as written (a sum of money in its currency to the cent): the reply's own answer,
-never swapped for the server's.
+A card supplied by the formal physics solve is marked ``verified: false``: the server did
+the arithmetic, the reading is the model's. On a maths word problem a card that agrees with
+the server's value is marked checked, as written (a sum of money in its currency to the cent):
+the reply's own answer, never swapped for the server's.
 """
 
 from __future__ import annotations

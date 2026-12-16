@@ -307,6 +307,46 @@ async def test_formal_physics_uses_the_questions_stated_gravity(gravity: str, ke
         assert answer.values[0].value == pytest.approx(3.0)
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "constants",
+    [
+        "g = 9.81 m/s^2 and G = 6.674e-11 N*m^2/kg^2",
+        "G = 6.674e-11 N*m^2/kg^2 and g = 9.81 m/s^2",
+    ],
+)
+async def test_formal_physics_distinguishes_gravity_from_the_gravitational_constant(
+    constants: str,
+) -> None:
+    from app.core.config import Settings
+    from app.modules.physics import formal_read
+    from app.services.formal.problem import FormalProblem
+
+    expected = 9.81 * (6.37e6) ** 2 / 6.674e-11
+    setup = FormalProblem.model_validate(
+        {
+            "givens": [
+                {"symbol": "R", "value": "6.37e6", "unit": "m", "quote": "6.37e6 m"},
+                _g(),
+                {"symbol": "G", "value": "6.674e-11", "unit": "N*m^2/kg^2", "constant": True},
+            ],
+            "unknowns": [{"symbol": "M", "unit": "kg"}],
+            "equations": ["g = G*M/R**2"],
+            "asked": [{"symbol": "M", "unit": "kg", "answer": expected}],
+        }
+    )
+    with (
+        patch.object(formal_read, "read_physics_setup", AsyncMock(return_value=setup)),
+        patch("app.core.sympy_executor.run_sympy", _in_process),
+    ):
+        answer = await formal_read.formal_answer(
+            f"Find Earth's mass given its radius of 6.37e6 m. Use {constants}.",
+            Settings(_env_file=None),  # type: ignore[call-arg]
+        )
+    assert answer is not None
+    assert answer.values[0].value == pytest.approx(expected)
+
+
 MIXING = "2 kg of water at 80 C is mixed with 3 kg of water at 20 C. What is the final temperature?"
 PULLEY = "A pulley lifts a 900 N load 2 m when an effort of 250 N pulls the rope 8 m. Efficiency?"
 

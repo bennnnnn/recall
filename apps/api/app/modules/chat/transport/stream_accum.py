@@ -63,9 +63,10 @@ class StreamAccum:
         """The text taken back, as the client was sent it."""
         return "".join(shown for _parts, shown in self.taken_back)
 
-    def retract(self, parts_from: int, shown_from: int) -> None:
-        taken = ("".join(self.parts[parts_from:]), "".join(self.shown[shown_from:]))
-        self.taken_back.append(taken)
+    def retract(self, parts_from: int, shown_from: int, *, restorable: bool = True) -> None:
+        if restorable:
+            taken = ("".join(self.parts[parts_from:]), "".join(self.shown[shown_from:]))
+            self.taken_back.append(taken)
         del self.parts[parts_from:], self.shown[shown_from:]
         self.drawings = [(at, body) for at, body in self.drawings if at < shown_from]
 

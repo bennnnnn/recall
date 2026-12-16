@@ -285,15 +285,21 @@ async def test_a_turn_without_the_block_streams_the_model_text() -> None:
     assert "".join(yielded) == DISPLACEMENT
 
 
-@pytest.mark.parametrize("repaired", [True, False])
-async def test_malformed_working_is_retried_once_and_never_published(repaired: bool) -> None:
-    invalid = "```worked\nunreadable record with 999 J\n```"
-    yielded, result = await _streamed(
-        invalid, WorkedLayout(law_heading=True), retry=DISPLACEMENT if repaired else invalid
-    )
+@pytest.mark.parametrize("repair", ["worked", "malformed", "drawing_only"])
+async def test_malformed_working_is_retried_once_and_never_published(repair: str) -> None:
+    invalid = "```worked\nunreadable record\n```\n\n**Answer**\n\n999 J"
+    replacement = {
+        "worked": DISPLACEMENT,
+        "malformed": invalid,
+        "drawing_only": '```draw\n{"kind": "vectors"}\n```',
+    }[repair]
+    yielded, result = await _streamed(invalid, WorkedLayout(law_heading=True), retry=replacement)
     assert yielded == []
     assert "999" not in result
-    assert ("**Given**" in result) is repaired
+    if repair == "worked":
+        assert "**Given**" in result
+    else:
+        assert result == "I couldn't verify the calculation from the given information."
 
 
 @pytest.mark.asyncio
