@@ -2,7 +2,7 @@
 
 import re
 
-from app.services.law_binding.fit import Fit, Question
+from app.services.law_binding.fit import Fit, Question, value_end
 from app.services.law_binding.givens import Given
 from app.services.law_binding.spec import FormulaSpec
 from app.services.law_binding.units import dimension_of
@@ -13,6 +13,8 @@ _FINAL = re.compile(
     r"made\s+up\s+to|to\s+(?:a\s+)?(?:final|total)\s+volume\s+of)\s*[:=]?\s*$",
     re.I,
 )
+_FROM_VOLUME = re.compile(r"\bdilut\w*\s+from(?:\s+(?:a\s+)?volume\s+of)?\s*$")
+_TO_VOLUME = re.compile(r"\s+to(?:\s+(?:a\s+)?volume\s+of)?\s*")
 _ADDED = re.compile(r"\b(?:add(?:s|ed|ing)?|with)\s*$", re.I)
 _WATER = re.compile(r"\s*(?:of\s+)?(?:pure\s+|distilled\s+|deionized\s+)?water\b", re.I)
 _PASSIVE_ADD = re.compile(r"\s+(?:(?:is|was)\s+)?(?:added|mixed in)\b", re.I)
@@ -58,6 +60,12 @@ def fit_dilution(spec: FormulaSpec, question: Question, strength: int) -> Fit | 
     if _RESULT_CONCENTRATION.search(before):
         return None
     roles = [_volume_role(question.text, given) for given in volumes]
+    if roles == [None, None]:
+        stock, final = volumes
+        start = question.lower[max(0, stock.start - 65) : stock.start]
+        between = question.lower[value_end(question.lower, stock) : final.start]
+        if _FROM_VOLUME.search(start) and _TO_VOLUME.fullmatch(between):
+            roles[1] = "v2"
     if roles.count(None) != 1:
         return None
     bound = {"m1": concentration} | {
