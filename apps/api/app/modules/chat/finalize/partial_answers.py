@@ -3,6 +3,7 @@
 import re
 from collections.abc import Sequence
 
+from app.modules.chat.simulation_fences import strip_model_drawn_fences
 from app.services.part.answer_cards import PART_ANSWER_HEADING
 from app.services.solving import PartReply
 from app.services.stem.answer_fence import (
@@ -10,6 +11,7 @@ from app.services.stem.answer_fence import (
     UNCHECKED_ANSWER_MARKER,
     VERIFIED_ANSWER_MARKER,
     answer_header_and_value,
+    land_answer_card,
     mark_server_answer_fences,
 )
 from app.services.text.md_fence_scan import line_fences, map_closed_fences
@@ -17,6 +19,7 @@ from app.services.worked_parts import answers_in_parts
 
 _LABEL = re.compile(r"^\*\*\((?P<letter>[a-h])\)(?:\s+[^*]+)?\*\*$", re.IGNORECASE)
 _TITLED = re.compile(r"^#{2,3}\s+(?P<title>\S.*)$")
+_SOLVER_DIAGRAMS = ("arithmetic", "geometry", "graph")
 
 
 def _section_letter(line: str, parts: Sequence[PartReply]) -> str | None:
@@ -65,7 +68,9 @@ def finish_partial_answers(text: str, parts: Sequence[PartReply]) -> str:
         section = "\n".join(sections.get(chr(ord("a") + index), ())).strip()
         if not sections and only_pending:
             section = text.strip()
+        section = strip_model_drawn_fences(section, _SOLVER_DIAGRAMS)
         for lang in ANSWER_FENCE_LANGS:
             section = map_closed_fences(section, lang, _unchecked_card)
+        section = land_answer_card(section, None, school=True)
         replies.append(section.strip() or "This part is still unresolved.")
     return answers_in_parts([part.question for part in parts], replies)
