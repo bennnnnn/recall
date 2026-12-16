@@ -167,7 +167,8 @@ percent change between two numbers, a ratio to simplify, rounding, sequences, se
 - A maths answer based on a model's interpretation stays unverified even when the
   calculation agrees with the draft. Matching money answers still use the source currency.
 - The reader can bind source quantities to server-owned percentage changes or
-  one-dimensional average motion. The server builds the equations and requires a
+  one-dimensional average motion. Linear problems can also bind a multiplier and a
+  fixed adjustment, including source numbers written as words. The server builds the equations and requires a
   complete, unique solution within the relationship's domain. Successive changes
   reuse the same intermediate quantity. Average speed sums leg lengths, and
   average velocity sums signed displacements.

@@ -316,3 +316,112 @@ def test_rounding_precision_is_not_a_source_quantity(digits: str) -> None:
     question = f"{DISCOUNT_QUESTION} Give your answer to {digits} decimal places."
     answer = answer_of(_solve(discount_problem(), question))
     assert answer is not None and answer.values[0].value == pytest.approx(100)
+
+
+WORD_EQUATION = "Seven more than three times a number is 31. What is the number?"
+
+
+def linear_word_problem() -> FormalProblem:
+    from app.services.formal.problem import LinearRelationship
+
+    return FormalProblem(
+        givens=[
+            Given(symbol="factor", value="3", quote="three"),
+            Given(symbol="offset", value="7", quote="Seven"),
+            Given(symbol="total", value="31", quote="31"),
+        ],
+        unknowns=[Unknown(symbol="x")],
+        asked=[Asked(symbol="x", answer=38 / 3)],
+        relations=[
+            LinearRelationship(
+                kind="linear_relationship",
+                base="x",
+                factor="factor",
+                offset="offset",
+                direction="add",
+                result="total",
+                quote="Seven more than three times a number",
+            ),
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("question", "factor", "offset", "quote", "direction", "answer"),
+    [
+        (WORD_EQUATION, "3", "7", "Seven more than three times a number", "add", 8),
+        (
+            "Seven less than three times a number is 31. What is the number?",
+            "3",
+            "7",
+            "Seven less than three times a number",
+            "subtract",
+            38 / 3,
+        ),
+        (
+            "Twenty-one more than twice a number is 31. What is the number?",
+            "2",
+            "21",
+            "Twenty-one more than twice a number",
+            "add",
+            5,
+        ),
+        (
+            "Seven more than negative three times a number is 31. What is the number?",
+            "-3",
+            "7",
+            "Seven more than negative three times a number",
+            "add",
+            -8,
+        ),
+    ],
+)
+def test_one_linear_relationship_solves_scaled_and_shifted_quantities(
+    question: str,
+    factor: str,
+    offset: str,
+    quote: str,
+    direction: Literal["add", "subtract"],
+    answer: float,
+) -> None:
+    problem = linear_word_problem()
+    problem.givens[0].value = factor
+    problem.givens[0].quote = {"3": "three", "2": "twice", "-3": "negative three"}[factor]
+    problem.givens[1].value = offset
+    problem.givens[1].quote = "Twenty-one" if offset == "21" else "Seven"
+    relation = problem.relations[0].model_copy(update={"quote": quote, "direction": direction})
+    problem.relations = [relation]
+    solved = answer_of(_solve(problem, question))
+    assert solved is not None and solved.from_relations and solved.working is not None
+    assert solved.values[0].value == pytest.approx(answer)
+
+
+def test_a_fixed_fee_plus_a_per_item_charge_uses_the_same_linear_relation() -> None:
+    problem = linear_word_problem()
+    problem.givens = [
+        Given(symbol="factor", value="5", unit="currency:$", quote="$5"),
+        Given(symbol="offset", value="10", unit="currency:$", quote="$10"),
+        Given(symbol="total", value="35", unit="currency:$", quote="$35"),
+    ]
+    quote = "$5 per ticket plus a one-time $10 fee"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    question = f"A show charges {quote}. I paid $35. How many tickets?"
+    solved = answer_of(_solve(problem, question))
+    assert solved is not None
+    assert solved.values[0].value == pytest.approx(5)
+
+
+def test_a_spelled_coefficient_cannot_be_copied_as_a_different_number() -> None:
+    problem = linear_word_problem()
+    problem.givens[0].value = "4"
+    solved = _solve(problem, WORD_EQUATION)
+    assert not solved["solved"]
+    assert "factor is not in the question" == solved["reason"]
+
+
+def test_a_model_cannot_reverse_an_explicit_comparative_offset() -> None:
+    problem = linear_word_problem()
+    problem.relations = [problem.relations[0].model_copy(update={"direction": "subtract"})]
+    result = _solve(problem, WORD_EQUATION)
+    assert not result["solved"]
+    assert "direction conflicts with the quoted adjustment" in result["reason"]

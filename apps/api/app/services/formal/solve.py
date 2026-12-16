@@ -47,8 +47,14 @@ from app.services.formal.maths import (
     sympy_tree,
     unit_registry,
 )
-from app.services.formal.problem import Asked, AverageMotion, FormalProblem, FormalRelation
-from app.services.formal.relations import relation_equations, solutions_in_domain
+from app.services.formal.problem import (
+    Asked,
+    AverageMotion,
+    FormalProblem,
+    FormalRelation,
+    PercentageChange,
+)
+from app.services.formal.relations import relation_equations, solutions_in_domain, spelled_numbers
 from app.services.formal.working import solved_working
 
 logger = logging.getLogger(__name__)
@@ -163,6 +169,9 @@ def grounded(value: float, quote: str, question: str, *, count: bool = False) ->
         return True
     if numbers:
         return False
+    spelled = spelled_numbers(quote)
+    if spelled:
+        return (count or value == 0) and value in spelled
     return value == 0 or (count and float(value).is_integer() and 1 <= value <= 12)
 
 
@@ -261,13 +270,12 @@ def _clean_relation(relation: FormalRelation) -> FormalRelation:
                 "result": _clean(relation.result),
             }
         )
-    return relation.model_copy(
-        update={
-            "before": _clean(relation.before),
-            "after": _clean(relation.after),
-            "rate": _clean(relation.rate),
-        }
+    roles = (
+        ("before", "after", "rate")
+        if isinstance(relation, PercentageChange)
+        else ("base", "factor", "offset", "result")
     )
+    return relation.model_copy(update={role: _clean(getattr(relation, role)) for role in roles})
 
 
 def _cleaned(problem: FormalProblem) -> FormalProblem:
@@ -346,7 +354,9 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
             if not is_standard(base.magnitude, base.units, registry):
                 raise _Refused(f"constant {given.symbol} is no standard value")
             setup.constants.add(symbol)
-        elif not grounded(number, given.quote, question, count=bool(base.dimensionless)):
+        elif not grounded(
+            number, given.quote, question, count=bool(base.dimensionless) or bool(problem.relations)
+        ):
             raise _Refused(f"{given.symbol} is not in the question")
         elif base.check("[time]") and _a_time_of_day(given.quote, question):
             # A time only: "71 pm" may be picometres and "1:50" a scale (review of #3032).
