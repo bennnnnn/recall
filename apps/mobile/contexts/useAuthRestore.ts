@@ -100,6 +100,7 @@ export function useAuthRestore({
           markRead();
         }
       } catch {
+        console.warn("[auth] could not validate the stored sign-in");
         // Offline launches retain a cached account. Without one, keep a
         // recoverable startup screen: read/network failures are not logout.
         if (current() && !hasCachedAccount) setStartupFailed(true);
