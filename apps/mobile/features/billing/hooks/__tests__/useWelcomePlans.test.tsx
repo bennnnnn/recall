@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useWelcomePlans } from "@/features/billing/hooks/useWelcomePlans";
-import { takeOutOfCreditOffer, takePlansOffer } from "@/features/billing/model/welcomePlans";
+import { takePlansOffer } from "@/features/billing/model/welcomePlans";
 import type { User } from "@/lib/api/types";
 
 // The launch cache paints every plan "free" (lib/auth/cachedUser.ts): a Plus or Pro account got
@@ -24,7 +24,6 @@ jest.mock("@/features/billing/model/purchases", () => ({
 
 jest.mock("@/features/billing/model/welcomePlans", () => ({
   takePlansOffer: jest.fn(async () => "nudge"),
-  takeOutOfCreditOffer: jest.fn(async () => true),
 }));
 
 const cachedPro = { id: "u1", plan: "free" } as User;
@@ -58,7 +57,6 @@ it("offers nothing on the launch cache's plan, before the server has said it", a
   mockStore.ready = true;
   const { open } = await mountHook(cachedPro, true);
   expect(takePlansOffer).not.toHaveBeenCalled();
-  expect(takeOutOfCreditOffer).not.toHaveBeenCalled();
   expect(open).not.toHaveBeenCalled();
 });
 
@@ -82,12 +80,21 @@ it("offers a free account the plans only once the store can sell them", async ()
   expect(open).toHaveBeenCalledWith("nudge");
 });
 
-it("offers the plans when a free account's allowance runs out, once both are known", async () => {
+it("keeps automatic offers away when the daily limit is reached", async () => {
   mockProfileValidated = true;
   mockStore.ready = true;
-  jest.mocked(takePlansOffer).mockResolvedValue(null);
+  const { open } = await mountHook(freeUser, true);
+  expect(takePlansOffer).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+});
+
+it("discards an automatic offer that resolves after the limit is reached", async () => {
+  mockProfileValidated = true;
+  mockStore.ready = true;
+  let resolve!: (offer: "nudge") => void;
+  jest.mocked(takePlansOffer).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
   const { open, hook } = await mountHook(freeUser);
   await hook.rerender({ user: freeUser, outOfCredit: true });
-  await act(async () => {});
-  expect(open).toHaveBeenCalledWith("quota");
+  await act(async () => { resolve("nudge"); });
+  expect(open).not.toHaveBeenCalled();
 });

@@ -1178,7 +1178,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   web searches and photo lookups have no daily count (`FOLLOW_MESSAGES`): an upload is
   allowed while a message is left and uses none (with none left: the chat's own line,
   "You've used up your free messages for today", said in the thread with Upgrade and the
-  time they come back, never a banner; owner, 2026-12-14), a turn's search or lookup is covered by its message (one
+  time they come back, never a banner or an automatic plans sheet; owner, 2026-12-14).
+  The explanation stays visible with a draft in an empty chat. An ambiguous token-or-message
+  refusal keeps the last reported message count and says the daily limit was reached.
+  A turn's search or lookup is covered by its message (one
   search a turn, Tavily first, DuckDuckGo only when Tavily fails). AI images stay 3 a day.
 - ✅ **Pro's limits** (owner, 2026-11-24) — unlimited messages behind the 15M-token guard;
   web searches **40** a day, then none (no DuckDuckGo; the reply says they reset

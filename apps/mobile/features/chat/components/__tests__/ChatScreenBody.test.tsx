@@ -23,6 +23,13 @@ const mockScrollFab = jest.fn();
 const mockActionBanner = jest.fn();
 const mockQuotaNudge = jest.fn();
 const mockInlineError = jest.fn();
+const mockReadAloudPlayer = jest.fn();
+let mockReadAloudShowing = false;
+jest.mock("@/features/speech/components/ReadAloudPlayer", () => ({
+  READ_ALOUD_PLAYER_HEIGHT: 40,
+  useReadAloudShowing: () => mockReadAloudShowing,
+  ReadAloudPlayer: (props: unknown) => { mockReadAloudPlayer(props); return null; },
+}));
 
 // Memoized like the real list, so a test sees when the body hands it new props.
 let mockNetworkStatus = "online";
@@ -273,8 +280,9 @@ describe("ChatScreenBody", () => {
   it("says it on an empty chat's home, not in a footer under it", async () => {
     const out = { ...baseProps.chrome, quotaOut: true, quotaOutLabel: "chat.quota_exceeded_free" };
     await render(<ChatScreenBody {...baseProps} list={{ ...baseProps.list, messages: [] }} chrome={out} />);
-    const { homeFoot, footer } = mockChatMessageList.mock.lastCall?.[0] ?? {};
-    expect((await render(<>{homeFoot}</>)).getByTestId("chat-quota-reply")).toBeTruthy();
+    const { emptyReply, homeFoot, footer } = mockChatMessageList.mock.lastCall?.[0] ?? {};
+    expect((await render(<>{emptyReply}</>)).getByTestId("chat-quota-reply")).toBeTruthy();
+    expect((await render(<>{homeFoot}</>)).queryByTestId("chat-quota-reply")).toBeNull();
     expect((await render(<>{footer}</>)).queryByTestId("chat-quota-reply")).toBeNull();
   });
 
@@ -451,7 +459,7 @@ async function layOut(mock: jest.Mock, height: number) {
 }
 
 /** The screen's own layout hook feeding the body, as ChatScreen wires it. */
-function LaidOutChat({ nudge, offline = false, fontScale = 1 }: { nudge: boolean; offline?: boolean; fontScale?: number }) {
+function LaidOutChat({ nudge, offline = false, fontScale = 1, out = false, isPaid = false }: { nudge: boolean; offline?: boolean; fontScale?: number; out?: boolean; isPaid?: boolean }) {
   const metrics = useChatLayoutMetrics({
     insetsTop: 62, insetsBottom: 34, windowHeight: 956, fontScale, keyboardHeight: 0, composerHeight: 64,
     attachmentExtra: 0, messagesLength: 1, streaming: false, lastMessageId: "message-1", connectionNotice: offline,
@@ -465,7 +473,7 @@ function LaidOutChat({ nudge, offline = false, fontScale = 1 }: { nudge: boolean
     emptyHeight: metrics.emptyHeight,
     onBannerExtraChange: metrics.onBannerExtraChange,
   }), [metrics]);
-  return <ChatScreenBody {...baseProps} layout={layout} chrome={{ ...baseProps.chrome, quotaNudgeVisible: nudge }} />;
+  return <ChatScreenBody {...baseProps} layout={layout} chrome={{ ...baseProps.chrome, quotaNudgeVisible: nudge, quotaOut: out, isPaid, onQuotaUpgrade: isPaid ? undefined : baseProps.chrome.onQuotaUpgrade }} />;
 }
 
 // The quota nudge over the composer covered the newest reply's Copy, Listen, rating and
@@ -473,6 +481,22 @@ function LaidOutChat({ nudge, offline = false, fontScale = 1 }: { nudge: boolean
 describe("ChatScreenBody: the banner over the composer", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockReadAloudShowing = false;
+  });
+
+  it.each([false, true])("keeps the exhausted-day footer above read-aloud without a banner (paid %s)", async (isPaid) => {
+    const view = await render(<LaidOutChat nudge={false} out isPaid={isPaid} />);
+    const restingPad = mockChatMessageList.mock.calls.at(-1)?.[0].listBottomPad;
+    mockReadAloudShowing = true;
+    await view.rerender(<LaidOutChat nudge={false} out isPaid={isPaid} />);
+    const list = mockChatMessageList.mock.calls.at(-1)?.[0];
+    const playerBottom = mockReadAloudPlayer.mock.calls.at(-1)?.[0].bottomOffset;
+    expect(list.listBottomPad).toBe(restingPad + 40 + CHAT_FLOAT_GAP);
+    expect(list.listBottomPad).toBeGreaterThanOrEqual(playerBottom + 40);
+    expect((await render(<>{list.footer}</>)).getByTestId("chat-quota-reply")).toBeOnTheScreen();
+    mockReadAloudShowing = false;
+    await view.rerender(<LaidOutChat nudge={false} out isPaid={isPaid} />);
+    expect(mockChatMessageList.mock.calls.at(-1)?.[0].listBottomPad).toBe(restingPad);
   });
 
   it("reports the showing banner's height to the layout, and 0 once it hides", async () => {

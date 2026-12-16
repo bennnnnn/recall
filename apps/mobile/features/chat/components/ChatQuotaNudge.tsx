@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text } from "react-native";
 import Animated, { type SharedValue } from "react-native-reanimated";
 import { Icon } from "@/ui/icons/Icon";
 import { useTranslation } from "react-i18next";

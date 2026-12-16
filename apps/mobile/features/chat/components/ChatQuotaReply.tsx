@@ -54,8 +54,8 @@ type FeetProps = {
 
 /**
  * The thread's two feet: the list's footer (the keyboard's spacer) and an empty chat's home
- * foot (the starters). The used-up line sits where the next reply would: under the thread, or
- * on an empty chat's home, where a footer would fall below the composer (review of #3069).
+ * foot (the starters). An empty chat's quota reply is separate from its greeting and starters,
+ * which disappear while the composer has a draft.
  */
 export function useThreadFeet({ lift, chrome, hasMessages, onOpenScanner, padOpen }: FeetProps) {
   const { quotaOut, quotaOutLabel, onQuotaUpgrade } = chrome;
@@ -68,9 +68,6 @@ export function useThreadFeet({ lift, chrome, hasMessages, onOpenScanner, padOpe
     () => (line && hasMessages ? <>{line}{spacer}</> : spacer),
     [line, hasMessages, spacer],
   );
-  const homeFoot = useMemo(() => {
-    const foot = <HomeFoot onOpenScanner={onOpenScanner} padOpen={padOpen} />;
-    return line ? <>{line}{foot}</> : foot;
-  }, [line, onOpenScanner, padOpen]);
-  return { listFooter, homeFoot };
+  const homeFoot = useMemo(() => <HomeFoot onOpenScanner={onOpenScanner} padOpen={padOpen} />, [onOpenScanner, padOpen]);
+  return { listFooter, homeFoot, emptyReply: line };
 }

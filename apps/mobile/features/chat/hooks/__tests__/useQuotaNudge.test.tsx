@@ -155,9 +155,9 @@ describe("out of messages for today", () => {
     fetchUsage.mockResolvedValue(null);
     const { result } = await setup();
     expect(result.current.outOfMessages).toBe(false);
-    await act(async () => { result.current.markExhausted(); });
+    await act(async () => { result.current.markRefusedDay(); });
     expect(result.current.outOfMessages).toBe(true);
-    expect(result.current.outLabel).toBe("chat.quota_exceeded_free");
+    expect(result.current.outLabel).toBe("chat.quota_exceeded_pro");
   });
 
   it("turns Send off after a refusal on a plan the phone holds as paid, and reads the plan again", async () => {
@@ -235,7 +235,7 @@ describe("out of messages for today", () => {
     expect(marked.result.current.show).toBe(false);
   });
 
-  it("spends the count on Free's own refusal for its messages", async () => {
+  it("keeps messages left on an ambiguous token-or-message quota refusal", async () => {
     fetchUsage.mockResolvedValue(messages(4));
     const view = await renderHook(
       ({ refused }: { refused: boolean }) =>
@@ -244,7 +244,11 @@ describe("out of messages for today", () => {
     );
     await act(async () => {});
     await act(async () => { view.rerender({ refused: true }); });
-    expect(view.result.current.label).toContain("chat.quota_nudge_messages");
+    expect(view.result.current.label).toBe("chat.quota_nudge_messages 6");
+    expect(view.result.current.outLabel).toBe("chat.quota_exceeded_pro");
+    expect(view.result.current.outOfMessages).toBe(true);
+    await act(async () => { view.result.current.applyTurnUsage({ used_tokens: 1_000, daily_limit: 100_000, messages_used: 10, daily_messages: 10 }); });
+    expect(view.result.current.outLabel).toBe("chat.quota_exceeded_free");
   });
 
   // Review 2026-12-04: the refusal's error still up the next morning, and a token refresh

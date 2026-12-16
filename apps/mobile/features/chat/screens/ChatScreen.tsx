@@ -207,7 +207,7 @@ function ChatScreen() {
     sendStatus: sendStatusLine(sendPhase, upload, t), stopGeneration: stopTurn,
     liveTalkActive: liveTalk.visible,
   });
-  useWelcomePlans({ user, busy: streamActive || regenerating, outOfCredit: quotaNudge.usedPct >= 100 || chatError?.kind === "quota", open: upgrade.open });
+  useWelcomePlans({ user, busy: streamActive || regenerating, outOfCredit: quotaNudge.outOfMessages || chatError?.outOfMessages === true, open: upgrade.open });
 
   if (!token) return null;
 

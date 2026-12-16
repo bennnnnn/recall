@@ -173,8 +173,8 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
   const { actionBanner, dismissActionBanner } = p.chatActions;
   const { showScrollToBottom, scrollAwayCount } = p.scroll;
   const { show: quotaNudgeVisible, label: quotaLabel, outLabel: quotaOutLabel, dismiss: quotaDismiss } = p.quotaNudge;
-  const outOfMessages = p.quotaNudge.outOfMessages ?? false;
   const { chatError, dismissChatError } = p.errors;
+  const outOfMessages = p.quotaNudge.outOfMessages || chatError?.outOfMessages === true;
   const { open: openUpgrade } = p.upgrade;
   // Each is a button's onPress: the press event never reaches the sheet as its source.
   const onQuotaUpgrade = useCallback(() => {
@@ -190,7 +190,7 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
     () => ({
       actionBanner, onDismissActionBanner: dismissActionBanner, showScrollToBottom, scrollAwayCount,
       // Used up for the day: said in the chat (`quotaOut`), never the banner (`useQuotaNudge`).
-      onScrollToLatest: scrollToLatest, quotaNudgeVisible, quotaLabel, quotaOut: outOfMessages, quotaOutLabel,
+      onScrollToLatest: scrollToLatest, quotaNudgeVisible: quotaNudgeVisible && !outOfMessages, quotaLabel, quotaOut: outOfMessages, quotaOutLabel,
       onQuotaUpgrade: isPaid ? undefined : onQuotaUpgrade,
       onQuotaDismiss: quotaDismiss,
       // A send refused for the day's messages is said in the chat too, never as the banner.

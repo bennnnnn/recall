@@ -78,7 +78,7 @@ const router = {
 } as never;
 
 function useHarness(
-  streaming: boolean, messages: Message[], replySaving = false, isOffline = false, isPaid = false, outOfMessages = false,
+  streaming: boolean, messages: Message[], replySaving = false, isOffline = false, isPaid = false, outOfMessages = false, refused = outOfMessages,
 ) {
   const bodyProps = useChatScreenBodyProps({
     styles,
@@ -161,7 +161,7 @@ function useHarness(
       outOfMessages,
     },
     errors: {
-      chatError: outOfMessages ? { kind: "quota", message: "chat.quota_exceeded_free", outOfMessages: true } : null,
+      chatError: refused ? { kind: "quota", message: "chat.quota_exceeded_free", outOfMessages: true } : null,
       dismissChatError,
     },
     retryChatError,
@@ -282,6 +282,11 @@ describe("useChatScreenBodyProps", () => {
     expect(chrome.quotaNudgeVisible).toBe(false);
     expect(chrome.chatError).toBeNull();
     expect(chrome.quotaOutLabel).toBe("chat.quota_exceeded_free");
+  });
+
+  it("shows a refusal in the chat on its first render, before the day effect runs", async () => {
+    const { result } = await renderHook(() => useHarness(false, [], false, false, false, false, true));
+    expect(result.current.bodyProps.chrome).toMatchObject({ quotaOut: true, quotaNudgeVisible: false, chatError: null });
   });
 
   it("opens the plans as 'quota' from the nudge and 'other' from an error, whatever the press hands it", async () => {

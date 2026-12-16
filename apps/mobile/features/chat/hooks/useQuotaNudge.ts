@@ -20,7 +20,7 @@ type Counted = { used: number; total: number };
 
 type Options = {
   isPaid: boolean;
-  /** The chat's error: one for the day's messages turns Send off until tomorrow. */
+  /** The chat's error: one for the day's limit turns Send off until tomorrow. */
   chatError?: { kind?: string; outOfMessages?: boolean } | null;
   /** Takes that error down once Send is back (the next day, an upgrade): it no longer holds. */
   dismissChatError?: () => void;
@@ -64,12 +64,6 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
     }
   }, []);
 
-  /** A send the server refused for the day's messages: the next one waits for tomorrow. */
-  const markExhausted = useCallback(() => {
-    setExhaustedDay(utcDayKey(new Date()));
-    setDayCount((counted) => (counted ? { used: counted.total, total: counted.total } : counted));
-  }, []);
-
   useEffect(() => {
     const token = getToken();
     if (!account || !token || isPaid || !planKnown) {
@@ -90,12 +84,11 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
     };
   }, [account, getToken, isPaid, planKnown, applyPercent, dayTurn]);
 
-  // A send the server refused for the day's limit, on any plan (`useRefusedDay`). Only Free's
-  // refusal for its messages spends the count: an account's spend ceiling, or Pro's own cap,
-  // leaves "6 of 10 left" as it was (review of #2835).
-  const refusedForMessages = chatError?.outOfMessages === true;
-  const onRefused = !isPaid && chatError?.kind === "quota" ? markExhausted : noRefusalCount;
-  const { refusedDay, clearRefusal, refuseDay: markRefusedDay } = useRefusedDay({ isPaid, refused: refusedForMessages, onRefused });
+  // A send the server refused for the day's limit, on any plan (`useRefusedDay`). Free's
+  // refusal may be for tokens or messages: the transport uses the same code. Keep the last
+  // measured count, and say the generic daily limit until usage confirms messages ran out.
+  const refusedForDay = chatError?.outOfMessages === true;
+  const { refusedDay, clearRefusal, refuseDay: markRefusedDay } = useRefusedDay({ isPaid, refused: refusedForDay });
 
   // Out for the day: at the next UTC midnight Send comes back and the new day's count is read,
   // with the chat left open and nothing else re-rendering it.
@@ -129,7 +122,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
   // any plan by a refusal.
   const today = utcDayKey(new Date());
   const outOfMessages = refusedDay === today || (!isPaid && planKnown && exhaustedDay === today);
-  useDismissWhenBack(outOfMessages, refusedForMessages, dismissChatError);
+  useDismissWhenBack(outOfMessages, refusedForDay, dismissChatError);
   // The banner is for running low; out, the chat's own line says it (`ChatQuotaReply`): Free's
   // count used up, with when it comes back, or a refusal with messages left (a spend ceiling).
   const label = dayCount
@@ -137,11 +130,8 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
     : t("chat.quota_nudge_body", { pct: usedPct });
   const outLabel = t(!isPaid && exhaustedDay === today ? "chat.quota_exceeded_free" : "chat.quota_exceeded_pro");
   const visible = show && !outOfMessages;
-  return { show: visible, usedPct, label, outLabel, dismiss, applyTurnUsage, outOfMessages, markExhausted, markRefusedDay };
+  return { show: visible, usedPct, label, outLabel, dismiss, applyTurnUsage, outOfMessages, markRefusedDay };
 }
-
-/** A refusal that spends no message count (`useQuotaNudge`'s `onRefused`). */
-function noRefusalCount(): void {}
 
 /** Milliseconds from `now` to the next UTC midnight: when the server's day, and its count, turn. */
 function msToNextUtcDay(now: Date): number {

@@ -1,4 +1,4 @@
-import { memo, ReactElement, RefObject, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, ReactElement, RefObject, useCallback, useEffect, useState } from "react";
 import { StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { FlashListRef, ListRenderItemInfo } from "@shopify/flash-list";
 import { type SharedValue } from "react-native-reanimated";
@@ -50,8 +50,8 @@ export interface ChatScreenLayoutProps {
   keyboardLift: SharedValue<number>;
   emptyHeight: number;
   /**
-   * How much of the list the banner over the composer (the quota nudge or an error) covers,
-   * once it is laid out; 0 when none shows. The layout reserves it under the newest row.
+   * Space the read-aloud player and measured banner cover above the composer. The layout
+   * reserves it under the newest row, even when the player shows without a banner.
    */
   onBannerExtraChange?: (extra: number) => void;
 }
@@ -184,7 +184,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
     if (drawerOpen && mathScannerOpen) onCloseMathScanner();
   }, [drawerOpen, mathScannerOpen, onCloseMathScanner]);
   // The maths pad's height is the attach sheet's lift: open, the home has no room for starters.
-  const { listFooter, homeFoot } = useThreadFeet({
+  const { listFooter, homeFoot, emptyReply } = useThreadFeet({
     lift: keyboardLift, chrome, hasMessages: messages.length > 0,
     onOpenScanner: composer.onOpenMathScanner, padOpen: (sheets.attachSheetLift ?? 0) > 0,
   });
@@ -214,6 +214,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             footer={listFooter}
             covered={composer.liveTalkActive}
             homeFoot={homeFoot}
+            emptyReply={emptyReply}
           />
         </StreamingDraftProvider>
 
@@ -317,7 +318,7 @@ const ChatChrome = memo(function ChatChrome({
   const onQuotaUpgrade = chrome.onQuotaUpgrade;
   const nudgeShows = chrome.quotaNudgeVisible && !chrome.chatError && onQuotaUpgrade !== undefined;
   const banner = useBannerHeight(chrome.chatError ? "error" : nudgeShows ? "nudge" : null);
-  // The banner rides above the read-aloud player while it shows: the list clears both.
+  // The list clears the read-aloud player whether or not a banner rides above it.
   const bannerExtra = chatBannerClearance(banner.height, composerClearance - restingComposerClearance);
   useEffect(() => {
     onBannerExtraChange?.(bannerExtra);
