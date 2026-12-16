@@ -50,7 +50,9 @@ _IDENTICAL_PAIR_RE = re.compile(
 )
 
 
-_SURFACE_ORBIT = re.compile(r"\b(?:at|on)\s+(?:the\s+)?(?:[a-z]+['\u2019]s\s+)?surface\b")
+_ORBIT_RADIUS_SYMBOL = re.compile(
+    r"\b(?:radius|radii)\s+(?:of\s+)?(?:[0-9]+(?:\.[0-9]+)?\s*(?:[\u00d7*]\s*)?)?r\b"
+)
 
 
 def _extract_gravitation_intent(cleaned: str) -> PhysicsIntent | None:
@@ -86,9 +88,8 @@ def _extract_gravitation_intent(cleaned: str) -> PhysicsIntent | None:
         # Vis-viva needs the semi-major axis. Circular orbital speed would drop it.
         if re.search(r"semi-?major|vis-?viva", lower):
             return None
-        # The central body's radius fixes the orbit only at its surface. A symbolic or
-        # missing radius must never be replaced with that radius by this altitude solver.
-        if altitude is None and _SURFACE_ORBIT.search(lower) is None:
+        # A stated symbolic orbit radius is independent of the central body's radius.
+        if _ORBIT_RADIUS_SYMBOL.search(lower) is not None:
             return None
         planet_mass, planet_radius = _resolve_body(body, cleaned, radius)
         if planet_mass is None or planet_radius is None:
