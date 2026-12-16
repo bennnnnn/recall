@@ -1,4 +1,5 @@
 import { ApiRequestError } from "@/lib/api/client";
+import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import type { Message } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
 import React, { useLayoutEffect } from "react";
@@ -11,6 +12,7 @@ import {
   pickDocument,
   pickFromPhotoLibrary,
   uploadChatAttachment,
+  messageTextForSend,
 } from "@/features/attachments/model/attachments";
 import { AttachmentError, UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
 import { sendStatusLine, sendUploadStore } from "@/features/chat/model/sendUpload";
@@ -32,6 +34,10 @@ jest.mock("@/lib/sentry", () => ({
 beforeEach(() => {
   (getSessionGeneration as jest.Mock).mockReturnValue(0);
   dotsUp = true;
+});
+// Painting a send queues one frame; finish it before Jest tears down this renderer.
+afterEach(async () => {
+  await act(async () => { await new Promise<void>((resolve) => requestAnimationFrame(() => resolve())); });
 });
 
 const resolveGeo = resolveClientGeoForQuery as jest.Mock;
@@ -168,7 +174,9 @@ function Probe({
   beforeSend?: () => Promise<void>;
   reportUploadFailure?: (error: unknown) => void;
 }) {
+  const chatView = useChatViewVersion(routeChatId);
   const result = useChatSend({
+    view: chatView,
     token,
     chatId,
     chatLoading,
@@ -1102,6 +1110,66 @@ describe("useChatSend", () => {
     expect(mockStashFailedDraftForThread).not.toHaveBeenCalled();
     expect(mockDiscardDraftAttachment).toHaveBeenCalledWith(null, { ...attached, existingAttachmentId: "old-account-file", uploadedForDraft: true });
     expect(current.pendingAttachment).toBeNull();
+  });
+
+  it.each(["  original question\n", ""])("recovers the original queued draft %j rather than its transport text", async (text) => {
+    const attached = { localUri: "file://notes.pdf", contentType: "application/pdf", fileName: "notes.pdf", kind: "file" as const };
+    const transportText = jest.mocked(messageTextForSend);
+    transportText.mockImplementation((line) => line.trim() || "Summarize this file.");
+    try {
+      inputRef.current = text;
+      uploadAttachment.mockResolvedValueOnce("uploaded-notes");
+      const prepareDraftChat = jest.fn().mockResolvedValue("created-1");
+      const sendMessage = sent();
+      const view = await render(<Probe prepareDraftChat={prepareDraftChat} sendMessage={sendMessage} />);
+      await act(async () => current.setPendingAttachment(attached));
+      await act(async () => { await current.handleSend(); });
+      mockThreadKey = "chat-2";
+      await view.rerender(<Probe chatId="chat-2" routeChatId="chat-2" sendMessage={sendMessage} />);
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(mockStashFailedDraftForThread).toHaveBeenCalledWith("created-1", text);
+    } finally { transportText.mockImplementation((line) => line); }
+  });
+
+  it("keeps a newer upload busy when an older first send returns after Stop", async () => {
+    let finishFirst!: (sent: boolean) => void;
+    let finishUpload!: (id: string) => void;
+    const sendMessage = sent().mockImplementationOnce(() => new Promise<boolean>((resolve) => { finishFirst = resolve; }));
+    const prepareDraftChat = jest.fn().mockResolvedValue("created-1");
+    const view = await render(<Probe prepareDraftChat={prepareDraftChat} sendMessage={sendMessage} />);
+    await act(async () => { await current.handleSend(); });
+    mockThreadKey = "created-1";
+    await view.rerender(<Probe chatId="created-1" routeChatId="created-1" sendMessage={sendMessage} />);
+    inputRef.current = "newer send";
+    const attached = { localUri: "file://new.pdf", contentType: "application/pdf", fileName: "new.pdf", kind: "file" as const };
+    uploadAttachment.mockImplementationOnce(() => new Promise<string>((resolve) => { finishUpload = resolve; }));
+    await act(async () => current.setPendingAttachment(attached));
+    let sending!: Promise<boolean>;
+    await act(async () => { sending = current.handleSend(); });
+    const newerId = current.pendingOutboundId;
+    expect(current.sendPhase).toBe("uploading");
+    try {
+      await act(async () => finishFirst(false));
+      expect(current.sendPhase).toBe("uploading");
+      expect(current.pendingOutboundId).toBe(newerId);
+      expect(sendUploadStore.get()).not.toBeNull();
+    } finally {
+      await act(async () => { finishUpload("new-upload"); await sending; });
+    }
+  });
+
+  it("preserves a separate composer draft when a new chat refuses a tapped line", async () => {
+    inputRef.current = "my separate draft";
+    const sendMessage = jest.fn(async () => false);
+    const prepareDraftChat = jest.fn().mockResolvedValue("created-1");
+    const view = await render(<Probe prepareDraftChat={prepareDraftChat} sendMessage={sendMessage} />);
+    await act(async () => { await current.sendTappedLine("a tapped line"); });
+    mockSetInput.mockClear();
+    mockThreadKey = "created-1";
+    await view.rerender(<Probe chatId="created-1" routeChatId="created-1" sendMessage={sendMessage} />);
+    expect(sendMessage).toHaveBeenCalledWith("a tapped line", expect.objectContaining({ leavesComposer: true }));
+    expect(mockSetInput).not.toHaveBeenCalled();
+    expect(mockFeedbackError).not.toHaveBeenCalled();
   });
 
   it("gives a new chat's draft back when the chat refuses its send", async () => {

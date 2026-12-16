@@ -12,6 +12,7 @@ type PendingChatSend = ReturnType<typeof buildPendingSendAfterCreate> & {
   chatId: string;
   session: number;
   originViewVersion: number;
+  isCurrentSend: () => boolean;
 };
 
 type Options = {
@@ -41,19 +42,23 @@ export function usePendingChatSend({
   useEffect(() => {
     if (
       pendingSend &&
-      (session !== pendingSend.session ||
+      (!pendingSend.isCurrentSend() || session !== pendingSend.session ||
         (routeChatId != null
           ? routeChatId !== pendingSend.chatId
           : viewRef.current.version !== pendingSend.originViewVersion))
     ) {
       if (session === pendingSend.session) {
-        stashFailedDraftForThread(pendingSend.chatId, pendingSend.text);
-        stashAttachmentForThread(pendingSend.chatId, getThreadKey(), pendingSend.composerDraft.attachment);
+        if (!pendingSend.leavesComposer) {
+          stashFailedDraftForThread(pendingSend.chatId, pendingSend.composerDraft.text);
+          stashAttachmentForThread(pendingSend.chatId, getThreadKey(), pendingSend.composerDraft.attachment);
+        }
       } else discardDraftAttachment(null, pendingSend.composerDraft.attachment);
       setPendingSend(null);
-      setPendingOutboundId(null);
-      sendInFlightRef.current = false;
-      setSendPhase("idle");
+      if (pendingSend.isCurrentSend()) {
+        setPendingOutboundId(null);
+        sendInFlightRef.current = false;
+        setSendPhase("idle");
+      }
       return;
     }
     if (chatId && pendingSend && chatId === pendingSend.chatId) {
@@ -69,6 +74,7 @@ export function usePendingChatSend({
         clientGeo,
         composerDraft,
         model,
+        leavesComposer,
       } = pendingSend;
       setPendingSend(null);
       const sending = sendMessage(text, {
@@ -82,6 +88,7 @@ export function usePendingChatSend({
         model,
         clientGeo,
         composerDraft,
+        ...(leavesComposer ? { leavesComposer: true } : {}),
       });
       setPendingOutboundId(null);
       sendInFlightRef.current = false;
@@ -95,6 +102,8 @@ export function usePendingChatSend({
         threadKey: chatId,
         isCurrentSession,
         isCurrentView: () => isCurrentSession() && getThreadKey() === chatId,
+        isCurrentSend: pendingSend.isCurrentSend,
+        leavesComposer,
       };
       void sending.then((sent) => {
         if (!sent) restoreFailedSend(turn, trackSendingMessageId, composerDraft.attachment);
