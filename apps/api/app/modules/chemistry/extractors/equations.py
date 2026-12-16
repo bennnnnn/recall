@@ -12,7 +12,7 @@ from app.modules.chemistry.extractors.parsing import (
     asked_quantity,
     stated_amounts,
 )
-from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE
+from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.half_reaction import is_single_redox_change
 from app.modules.chemistry.species import counts_in_mass_action, parse_reaction
@@ -37,6 +37,10 @@ _ANOTHER_ASK = re.compile(
     r"reaction\s+quotient|how\s+(?:many|much))\b",
     re.IGNORECASE,
 )
+_COEFFICIENT_TARGET = re.compile(
+    r"(?i:\bcoefficient\s+(?:of|for|before|in\s+front\s+of)\s+)"
+    rf"({CHEMICAL_FORMULA}){FORMULA_END}"
+)
 
 
 def asks_the_balance(text: str) -> bool:
@@ -53,6 +57,12 @@ def extract_equations(text: str) -> ChemistryIntent | None:
     if match is None or re.search(r"\bnuclear\b", text, re.IGNORECASE):
         return None
     equation = match.group(1).strip()
+    ask = f"{text[:match.start(1)]} {text[match.end(1):]}"
+    targets = {found[1] for found in _COEFFICIENT_TARGET.finditer(ask)}
+    if len(targets) == 1 and not _ANOTHER_ASK.search(ask):
+        return ChemistryIntent(
+            kind="equations", chemistry_op="balance", equation=equation, target=targets.pop()
+        )
     if re.search(r"\b(?:is|are|check|verify)\b[^?]{0,80}\bbalanced\b", text, re.IGNORECASE):
         return ChemistryIntent(
             kind="equations", chemistry_op="balance", equation=equation, target="check"

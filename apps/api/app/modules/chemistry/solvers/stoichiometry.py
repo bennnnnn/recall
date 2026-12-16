@@ -95,6 +95,8 @@ def solve_equation(intent: ChemistryIntent) -> ChemistryResult:
             answer=verdict,
             value=verdict,
         )
+    if intent.target is not None:
+        return _solve_coefficient(equation, intent.target, balanced)
     return verified(
         title="Verified balanced equation",
         given=(f"Unbalanced equation: {equation}",),
@@ -104,6 +106,30 @@ def solve_equation(intent: ChemistryIntent) -> ChemistryResult:
         substitution=_tally_lines(equation) or (f"Balance element counts: {equation}",),
         answer=balanced,
         value=balanced,
+    )
+
+
+def _solve_coefficient(equation: str, target: str, balanced_text: str) -> ChemistryResult:
+    balanced = balance_equation(equation)
+    species = parse_species(target, coefficient_already_removed=True)
+    if species is None:
+        raise SolveServiceError("the coefficient needs one species in the equation")
+    coefficients = {
+        side[species.label]
+        for side in (balanced.reactants, balanced.products)
+        if species.label in side
+    }
+    if len(coefficients) != 1:
+        raise SolveServiceError("the coefficient needs an unambiguous species in the equation")
+    value = str(coefficients.pop())
+    return verified(
+        "Verified coefficient",
+        (f"Equation: {equation}",),
+        f"Coefficient of {species.label}",
+        *stated("balance"),
+        (*_tally_lines(equation), f"Balanced equation: {balanced_text}"),
+        f"{value} is the coefficient of {species.label}.",
+        value,
     )
 
 

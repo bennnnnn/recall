@@ -98,6 +98,39 @@ def test_a_volume_keeps_the_unit_the_dilution_was_written_in() -> None:
 
 
 @pytest.mark.parametrize(
+    ("question", "volume_role", "expected"),
+    [
+        ("25 mL of 2.00 M HCl is diluted to 100 mL. Find the final concentration.", "v2", 0.5),
+        (
+            "To dilute 25 mL of 2.00 M HCl, add 100 mL of water. Find the final concentration.",
+            "v_added", 0.4,
+        ),
+        (
+            "Add 0.1 L of water to 25 mL of 2.00 M HCl. What is the new concentration?",
+            "v_added", 0.4,
+        ),
+    ],
+)
+def test_dilution_binds_the_volume_role(question: str, volume_role: str, expected: float) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op == "dilution"
+    assert volume_role in intent.params
+    result = solve_chemistry(intent)
+    assert float(result.answer_value.split()[0]) == pytest.approx(expected)
+    if volume_role == "v_added":
+        assert any("V2 = V1 + V_added" in line for line in result.substitution)
+        assert any("volumes add" in line for line in result.substitution)
+
+
+def test_a_coefficient_in_a_balanced_equation_is_a_numeric_target() -> None:
+    intent = extract_chemistry_intent(
+        "What is the coefficient of O2 in the balanced equation Fe + O2 -> Fe2O3?"
+    )
+    assert intent is not None and intent.target == "O2"
+    assert solve_chemistry(intent).answer_value == "3"
+
+
+@pytest.mark.parametrize(
     "question",
     [
         # Two strong acids: whose pH?

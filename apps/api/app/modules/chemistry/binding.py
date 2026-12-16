@@ -26,6 +26,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache, partial
 
+from app.modules.chemistry.dilution import fit_dilution
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.formula import LEADING_GROUP
 from app.modules.chemistry.formula_laws import FORMULA_LAWS
@@ -379,7 +380,15 @@ def _bind(text: str) -> ChemistryIntent | None:
     subject = Subject(
         units=CHEMISTRY_UNITS, fallback=partial(_fallback, prepared), unit_of=_declared
     )
-    strongest = only_strongest_fit(named, question, subject)
+    dilution = next((item for item in named if item[0][0].op == "dilution"), None)
+    strongest = only_strongest_fit(
+        [item for item in named if item[0][0].op != "dilution"], question, subject
+    )
+    if dilution is not None and len(set(prepared.species) - {"H2O"}) <= 1:
+        identity, spec, strength = dilution
+        fit = fit_dilution(spec, question, strength)
+        if fit is not None and (strongest is None or strength >= strongest[1].strength):
+            strongest = identity, fit
     if strongest is None:
         return None
     (law, formula), filled = strongest
