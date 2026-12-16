@@ -175,10 +175,16 @@ def labelled_parts_by_label(text: str) -> dict[str, str]:
 
 _SOLVE_INTRO = re.compile(r"(?:solve(?:\s+the\s+following(?:\s+equations)?)?[: ]*)?", re.I)
 _JOINING_AND = re.compile(r"\band\s*$", re.I)
+_EQUATION_WITHOUT_PROSE = re.compile(r"[0-9A-Za-z\s.^*/+\-\u2212²³()=]+")
+_WORD = re.compile(r"[A-Za-z]{2,}")
 
 
-def labelled_equations(text: str) -> tuple[str, ...]:
-    """An ordered list of equations under a shared solve instruction."""
+def labelled_equations(text: str, *, plain_only: bool = False) -> tuple[str, ...]:
+    """An ordered list of equations under a shared solve instruction.
+
+    Splitting a turn requires an expression alone in each part. A trailing qualifier
+    can govern every part, so leave it on the original request.
+    """
     labels = part_labels(text)
     if (
         len(labels) < 2
@@ -188,10 +194,16 @@ def labelled_equations(text: str) -> tuple[str, ...]:
         return ()
     ends = [label.start for label in labels[1:]] + [len(text)]
     parts = tuple(
-        _JOINING_AND.sub("", text[label.end : end]).strip(" \t\n,;")
+        _JOINING_AND.sub("", text[label.end : end]).strip(" \t\n,;.")
         for label, end in zip(labels, ends, strict=True)
     )
-    return parts if all("=" in part for part in parts) else ()
+    if any("=" not in part for part in parts):
+        return ()
+    if plain_only and any(
+        _EQUATION_WITHOUT_PROSE.fullmatch(part) is None or _WORD.search(part) for part in parts
+    ):
+        return ()
+    return parts
 
 
 def part_named(text: str, label: str) -> str | None:

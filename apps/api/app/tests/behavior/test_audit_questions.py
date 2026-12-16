@@ -37,13 +37,22 @@ async def test_verified_replies_cover_each_task_in_order(
     )
 
 
-async def test_partial_reply_keeps_the_solved_part_and_asks_only_for_missing_data() -> None:
+@pytest.mark.parametrize("heading", ["**(b)**", "**(b) Average speed**", "### Average speed", ""])
+async def test_partial_reply_keeps_the_solved_part_and_asks_only_for_missing_data(
+    heading: str,
+) -> None:
     question = f"{_ALGEBRA} A car travels 100 m. Find its average speed."
     route = await route_case(
         Case("audit-missing-time", "multi-intent", question, Expect(), "Ask time.")
     )
     assert not route.instant_text
-    reply = "**(b)**\n\nHow long did the car take to travel 100 m?"
+    reply = f"{heading}\n\nHow long did the car take to travel 100 m?"
     text = await saved_reply(replace(route, instant_text=reply))
     assert re.search(r"x\s*=\s*4", text)
     assert text.index("verified: true") < text.index("How long did the car take")
+
+
+def test_shared_algebra_instructions_stay_with_every_part() -> None:
+    question = "Solve (a) x^2 + 1 = 0 and (b) y^2 + 4 = 0 over the reals for both."
+    plan = plan_turn(question)
+    assert plan.texts() == (question,)

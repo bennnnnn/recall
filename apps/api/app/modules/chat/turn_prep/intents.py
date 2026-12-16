@@ -24,6 +24,7 @@ from functools import lru_cache
 from app.core.readings import reading
 from app.modules.account.settings_intent import extract_settings_changes
 from app.modules.chat.turn_prep.clauses import (
+    MAX_CLAUSES,
     Clause,
     Cut,
     RequestSplit,
@@ -216,8 +217,8 @@ def _keeps_cut(
 @lru_cache(maxsize=_PLAN_CACHE)
 def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     """The separate requests in ``text``, in order; one part when it asks one thing."""
-    equations = labelled_equations(text)
-    if equations and len(equations) <= 5:
+    equations = labelled_equations(text, plain_only=True)
+    if equations and len(equations) <= MAX_CLAUSES:
         return TurnPlan(tuple(TurnPart(f"Solve {part}", "solve") for part in equations))
     problems = problem_clauses(text)
     if problems is not None:

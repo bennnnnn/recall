@@ -230,17 +230,17 @@ async def _solve_parts(
     if one_problem and all(piece.verified is not None for piece in pieces):
         return _in_parts(found, pieces, parts)
     if answer_all and verified is not None and any(replies) and not all(replies):
-        return _partially_solved(pieces, parts, replies)
+        return _partially_solved(verified, parts, replies)
     if found.verified is not None or verified is None:
         return found
     return verified
 
 
 def _partially_solved(
-    pieces: Sequence[SubjectAugmentation], parts: Sequence[str], replies: Sequence[str | None]
+    first: SubjectAugmentation, parts: Sequence[str], replies: Sequence[str | None]
 ) -> SubjectAugmentation:
-    first = next(piece for piece in pieces if piece.verified is not None)
-    assert first.verified is not None
+    if first.verified is None:
+        return first
     recorded = tuple(PartReply(part, reply) for part, reply in zip(parts, replies, strict=True))
     pending = [
         f"**({chr(ord('a') + index)})**\n{part.question}"
@@ -249,7 +249,8 @@ def _partially_solved(
     ]
     prompt = (
         "The server will insert each already solved part under its own label. "
-        "Answer only the following parts, using the exact bold label on its own line. "
+        "Answer only the following parts. Start each section with its bold letter, "
+        "with an optional short title on the same line. "
         "If a part is missing information, say exactly what is needed.\n\n" + "\n\n".join(pending)
     )
     return SubjectAugmentation(
