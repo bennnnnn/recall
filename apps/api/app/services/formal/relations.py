@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from app.services.formal.evidence import fold_evidence as _folded
-from app.services.formal.evidence import number_tokens, quoted_number
+from app.services.formal.evidence import number_tokens, quote_pattern, quoted_number
 from app.services.formal.maths import Setup, unit_registry
 from app.services.formal.motion_axis import motion_axis
 from app.services.formal.problem import (
@@ -37,6 +37,25 @@ def _quoted_number(
     return quoted_number(source, quote, spans, next(iter(numbers)), binary_minus=binary_minus)
 
 
+def _minus_belongs_to_relation(
+    problem: FormalProblem, name: str, source: str, span: tuple[int, int]
+) -> bool:
+    """The consuming clause must include the original operator and its left operand."""
+    start, end = span
+    for relation in problem.relations:
+        if not isinstance(relation, LinearRelationship) or (
+            relation.offset != name or relation.direction != "subtract"
+        ):
+            continue
+        clause = _folded(relation.quote)
+        if clause and any(
+            match.start() < start and end <= match.end()
+            for match in quote_pattern(clause).finditer(source)
+        ):
+            return True
+    return False
+
+
 def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
     """Bind each given separately and account for all numeric givens."""
     source = _folded(without_asked_rounding(question))
@@ -47,7 +66,10 @@ def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
         evidence = _quoted_number(source, quote, unused, binary_minus=name in offsets)
         if evidence is None:
             raise ValueError("each given needs its own complete source number")
-        unused.remove(evidence[1])
+        match, span = evidence
+        if span[0] < match.start() and not _minus_belongs_to_relation(problem, name, source, span):
+            raise ValueError("the source minus is outside its subtraction clause")
+        unused.remove(span)
     if unused:
         raise ValueError("the plan omitted a source number")
     return quotes

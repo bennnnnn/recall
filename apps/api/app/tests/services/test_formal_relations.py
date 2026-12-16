@@ -700,3 +700,15 @@ def test_a_numeric_coefficient_keeps_the_word_sign(negative: str) -> None:
     problem.givens[0].quote, problem.givens[0].value = f"{negative} 3", "-3"
     answer = answer_of(_solve(problem, question))
     assert answer is not None and answer.values[0].value == pytest.approx(-8)
+
+
+@pytest.mark.parametrize("direction", ["add", "subtract"])
+@pytest.mark.parametrize("offset", ["seven", "7"])
+def test_a_relation_cannot_quote_away_the_offsets_source_sign(direction: str, offset: str) -> None:
+    problem = linear_word_problem()
+    quote = f"{offset} plus three times a number"
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": quote, "direction": direction})
+    ]
+    problem.givens[1].quote = offset
+    assert not _solve(problem, f"Minus {quote} is 31. What is the number?")["solved"]
