@@ -96,6 +96,18 @@ it("reads again for another account", async () => {
   expect(fetchUsage).toHaveBeenLastCalledWith("user-b:0", "token");
 });
 
+it("does not reuse initial-usage readiness for another account", async () => {
+  const { result, rerender } = await setup();
+  expect(result.current.usageReady).toBe(true);
+  let resolve!: (usage: Usage) => void;
+  fetchUsage.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  mockSession = mockSessions.b;
+  await rerender({ paid: false });
+  expect(result.current.usageReady).toBe(false);
+  await act(async () => { resolve(usage(1_000)); });
+  expect(result.current.usageReady).toBe(true);
+});
+
 it("waits for the server's plan before reading today's usage", async () => {
   // A paid plan painted from the launch cache must not read usage, nor show from a turn.
   mockProfileValidated = false;

@@ -176,6 +176,7 @@ const mockQuotaNudge = {
   show: false,
   usedPct: 0,
   outOfMessages: false,
+  usageReady: true,
   dismiss: mockNoop,
   applyTurnUsage: mockNoop,
   markRefusedDay: mockMarkRefusedDay,
@@ -387,6 +388,7 @@ beforeEach(() => {
   mockChat.streaming = false;
   mockAuth.user = null;
   mockQuotaNudge.outOfMessages = false;
+  mockQuotaNudge.usageReady = true;
   mockTakePlansOffer.mockClear();
   mockScreen.onTop = true;
   mockBody.content = null;
@@ -672,6 +674,20 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
     expect(wiredBody().sheets.upgradeVisible).toBe(false);
     await act(async () => wiredBody().chrome.onQuotaUpgrade());
     expect(wiredBody().sheets).toMatchObject({ upgradeVisible: true, upgradeSource: "quota" });
+  });
+
+  it("waits for initial usage before offering plans on an exhausted day's app open", async () => {
+    mockAuth.user = { id: "free-user", plan: "free" } as User;
+    mockQuotaNudge.usageReady = false;
+    const view = await render(<HomeScreen />);
+    expect(mockTakePlansOffer).not.toHaveBeenCalled();
+    expect(wiredBody().sheets.upgradeVisible).toBe(false);
+    mockQuotaNudge.usageReady = true;
+    mockQuotaNudge.outOfMessages = true;
+    await view.rerender(<HomeScreen />);
+    expect(mockTakePlansOffer).not.toHaveBeenCalled();
+    expect(wiredBody().chrome.quotaOut).toBe(true);
+    expect(wiredBody().sheets.upgradeVisible).toBe(false);
   });
 
   it("hands the route loader the banner and the picture's state as they are", async () => {

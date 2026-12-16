@@ -48,6 +48,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
   const { t } = useTranslation();
   const [show, setShow] = useState(false);
   const [usedPct, setUsedPct] = useState(0);
+  const [usageAccount, setUsageAccount] = useState<string | null>(null);
   // The day's messages when the server counts them: the banner says how many are left.
   const [dayCount, setDayCount] = useState<Counted | null>(null);
   // The UTC day Free's message count ran out: Send is off until the next one.
@@ -70,6 +71,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
       setShow(false);
       setExhaustedDay(null);
       setDayCount(null); // A paid plan's banner never counts Free's messages.
+      setUsageAccount(null);
       return;
     }
     let cancelled = false;
@@ -78,6 +80,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
       const usage = dayTurn > 0 ? await fetchTodayUsage(account, token, { force: true }) : await fetchTodayUsage(account, token);
       if (cancelled || !usage) return;
       applyPercent(dayUsedPercent(usage), usageMessages(usage));
+      setUsageAccount(account);
     })();
     return () => {
       cancelled = true;
@@ -99,6 +102,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
       setExhaustedDay(null);
       clearRefusal();
       setDayCount(null);
+      setUsageAccount(null);
       setShow(false);
       setDayTurn((turn) => turn + 1);
     }, msToNextUtcDay(new Date()) + 1_000);
@@ -130,7 +134,8 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
     : t("chat.quota_nudge_body", { pct: usedPct });
   const outLabel = t(!isPaid && exhaustedDay === today ? "chat.quota_exceeded_free" : "chat.quota_exceeded_pro");
   const visible = show && !outOfMessages;
-  return { show: visible, usedPct, label, outLabel, dismiss, applyTurnUsage, outOfMessages, markRefusedDay };
+  const usageReady = account !== null && usageAccount === account;
+  return { show: visible, usedPct, label, outLabel, dismiss, applyTurnUsage, outOfMessages, markRefusedDay, usageReady };
 }
 
 /** Milliseconds from `now` to the next UTC midnight: when the server's day, and its count, turn. */

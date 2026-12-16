@@ -7,6 +7,7 @@ import { useTheme } from "@/lib/theme/colors";
 import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
+import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 import { ChatKeyboardSpacer } from "@/features/chat/components/ChatKeyboardSpacer";
 import { HomeFoot } from "@/features/chat/components/HomeFoot";
 
@@ -17,6 +18,7 @@ import { HomeFoot } from "@/features/chat/components/HomeFoot";
  * not upgrade knows they can return then.
  */
 export function ChatQuotaReply({ label, onUpgrade }: { label: string; onUpgrade?: () => void }) {
+  useLiveAnnouncement(label);
   const { t } = useTranslation();
   const theme = useTheme();
   return (

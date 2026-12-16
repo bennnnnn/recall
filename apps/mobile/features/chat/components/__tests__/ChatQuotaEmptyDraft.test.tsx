@@ -1,9 +1,9 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { Text, TextInput } from "react-native";
+import { AccessibilityInfo, Platform, Text, TextInput } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 
 import { ChatMessageList } from "@/features/chat/components/ChatMessageList";
-import { useThreadFeet } from "@/features/chat/components/ChatQuotaReply";
+import { ChatQuotaReply, useThreadFeet } from "@/features/chat/components/ChatQuotaReply";
 import { ComposerDraftProvider, useComposerDraftApi, useComposerDraftValueOptional } from "@/features/chat/context/ComposerDraftContext";
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -64,4 +64,18 @@ it.each(["type", "restore"])("keeps the quota explanation and Upgrade on an empt
   expect(view.getAllByTestId("chat-quota-reply")).toHaveLength(1);
   fireEvent.press(view.getByTestId("chat-quota-reply-upgrade"));
   expect(upgrade).toHaveBeenCalledTimes(1);
+});
+
+it("announces the quota explanation to iOS VoiceOver when it appears or changes", async () => {
+  jest.replaceProperty(Platform, "OS", "ios");
+  const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+  announce.mockClear();
+  try {
+    const view = await render(<ChatQuotaReply label="Daily limit reached" />);
+    await view.rerender(<ChatQuotaReply label="Daily limit reached" />);
+    await view.rerender(<ChatQuotaReply label="Free messages used up" />);
+    expect(announce.mock.calls).toEqual([["Daily limit reached"], ["Free messages used up"]]);
+  } finally {
+    jest.restoreAllMocks();
+  }
 });

@@ -17,6 +17,8 @@ type Options = {
   busy: boolean;
   /** Today's limit is reached: the chat explains it, so no automatic offer covers it. */
   outOfCredit: boolean;
+  /** Initial usage has returned for this account: an exhausted day never gets an offer first. */
+  usageReady: boolean;
   open: (source: UpgradeSource) => void;
 };
 
@@ -29,14 +31,14 @@ type Options = {
  * so nothing is offered until the server has said the plan, nor before the store can sell: RevenueCat answers no read
  * before it is set up for the account, and the sheet said "store unavailable".
  */
-export function useWelcomePlans({ user, busy, outOfCredit, open }: Options) {
+export function useWelcomePlans({ user, busy, outOfCredit, usageReady, open }: Options) {
   const openRef = useRef(open);
   const busyRef = useRef(busy);
   const outOfCreditRef = useRef(outOfCredit);
   const wasBusy = useRef(busy);
   const planKnown = useAuthOptional()?.profileValidated ?? false;
   const storeReady = useSyncExternalStore(subscribeStoreReady, isStoreReady);
-  const free = planKnown && storeReady && user !== null && planOf(user) === "free";
+  const free = planKnown && storeReady && usageReady && user !== null && planOf(user) === "free";
   useLayoutEffect(() => {
     openRef.current = open;
     busyRef.current = busy;
@@ -53,7 +55,7 @@ export function useWelcomePlans({ user, busy, outOfCredit, open }: Options) {
     offerAt.current = (moment) => {
       if (busyRef.current || outOfCreditRef.current) return;
       void takePlansOffer(moment).then((offer) => {
-        if (live && offer && !outOfCreditRef.current) openRef.current(offer);
+        if (live && offer && !busyRef.current && !outOfCreditRef.current) openRef.current(offer);
       });
     };
     offerAt.current("open");
