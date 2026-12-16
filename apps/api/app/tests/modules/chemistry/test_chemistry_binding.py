@@ -102,6 +102,10 @@ def test_a_volume_keeps_the_unit_the_dilution_was_written_in() -> None:
     [
         ("25 mL of 2.00 M HCl is diluted to 100 mL. Find the final concentration.", "v2", 0.5),
         (
+            "25 mL of 2.00 M HCl is diluted to 100 mL by adding water. Find the final concentration.",
+            "v2", 0.5,
+        ),
+        (
             "To dilute 25 mL of 2.00 M HCl, add 100 mL of water. Find the final concentration.",
             "v_added", 0.4,
         ),
@@ -122,12 +126,21 @@ def test_dilution_binds_the_volume_role(question: str, volume_role: str, expecte
         assert any("volumes add" in line for line in result.substitution)
 
 
-def test_a_coefficient_in_a_balanced_equation_is_a_numeric_target() -> None:
+@pytest.mark.parametrize("equation", ["Fe + O2 -> Fe2O3", "Fe(s) + O2(g) -> Fe2O3(s)"])
+def test_a_coefficient_in_a_balanced_equation_is_a_numeric_target(equation: str) -> None:
     intent = extract_chemistry_intent(
-        "What is the coefficient of O2 in the balanced equation Fe + O2 -> Fe2O3?"
+        f"What is the coefficient of O2 in the balanced equation {equation}?"
     )
     assert intent is not None and intent.target == "O2"
     assert solve_chemistry(intent).answer_value == "3"
+
+
+def test_a_stated_result_does_not_bind_as_stock_concentration() -> None:
+    question = (
+        "Add 100 mL of water to 25 mL of HCl to obtain a 0.400 M solution. "
+        "What was the initial concentration?"
+    )
+    assert extract_chemistry_intent(question) is None
 
 
 @pytest.mark.parametrize(

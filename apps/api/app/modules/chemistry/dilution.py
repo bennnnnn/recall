@@ -15,7 +15,16 @@ _FINAL = re.compile(
 _ADDED = re.compile(r"\b(?:add(?:s|ed|ing)?|with)\s*$", re.I)
 _WATER = re.compile(r"\s*(?:of\s+)?(?:pure\s+|distilled\s+|deionized\s+)?water\b", re.I)
 _PASSIVE_ADD = re.compile(r"\s+(?:(?:is|was)\s+)?(?:added|mixed in)\b", re.I)
-_ADDITION = re.compile(r"\badd(?:s|ed|ing)?\b", re.I)
+_STOCK_ASK = re.compile(
+    r"\b(?:original|initial|starting|stock)\s+(?:solution\s+)?(?:concentration|molarity)\b",
+    re.I,
+)
+_RESULT_CONCENTRATION = re.compile(
+    r"\b(?:obtains?|makes?|produces?|gives?|yields?|prepare[sd]?|"
+    r"dilut\w*\s+to|final\s+(?:concentration|molarity))"
+    r"\s*(?:(?:a|an|of|is|was)\s+)?[:=]?\s*$",
+    re.I,
+)
 
 
 def _volume_role(text: str, given: Given) -> str | None:
@@ -34,15 +43,21 @@ def fit_dilution(spec: FormulaSpec, question: Question, strength: int) -> Fit | 
     molarity, volume = dimension_of("mole/liter"), dimension_of("liter")
     concentrations = [given for given in question.givens if given.dimension == molarity]
     volumes = [given for given in question.givens if given.dimension == volume]
-    if len(question.givens) != 3 or len(concentrations) != 1 or len(volumes) != 2:
+    if (
+        len(question.givens) != 3
+        or len(concentrations) != 1
+        or len(volumes) != 2
+        or _STOCK_ASK.search(question.text[question.asked_from :])
+    ):
+        return None
+    concentration = concentrations[0]
+    before = question.text[max(0, concentration.start - 65) : concentration.start]
+    if _RESULT_CONCENTRATION.search(before):
         return None
     roles = [_volume_role(question.text, given) for given in volumes]
     if roles.count(None) != 1:
         return None
-    if "v2" in roles and _ADDITION.search(question.text):
-        # The addition may be another stated operation, not the stated final volume.
-        return None
-    bound = {"m1": concentrations[0]} | {
+    bound = {"m1": concentration} | {
         role or "v1": given for role, given in zip(roles, volumes, strict=True)
     }
     return Fit(
