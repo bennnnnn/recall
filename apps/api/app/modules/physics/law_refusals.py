@@ -40,6 +40,8 @@ from app.modules.physics.motion import read_motion
 from app.modules.physics.place_laws import names_another_place
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.si import params_in_si
+from app.modules.physics.vertical_work import vertical_work_unread
+from app.modules.physics.work_direction import conflicting_work_direction
 from app.modules.physics.work_geometry import (
     angle_from_another_line,
     force_work_law,
@@ -109,6 +111,7 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
         or (_a_wave_speed(spec) and _asks_of_the_medium(text))
         or (spec.id in DIVERGING_LENS_LAWS and spec.id not in diverging_lens_asks_of(text))
         or (force_work_law(spec) and _straight_line_misread(intent, text))
+        or (spec.id == "work_against_gravity" and vertical_work_unread(text))
     )
 
 
@@ -116,7 +119,11 @@ def _straight_line_misread(intent: PhysicsIntent, text: str) -> bool:
     """A force's straight-line work for a turn, or its cos θ for an angle from another line
     than the motion (``work_geometry``)."""
     angled = "angle" in (intent.physics_params or {})
-    return states_a_turn(text) or (angled and angle_from_another_line(text))
+    return (
+        conflicting_work_direction(text)
+        or states_a_turn(text)
+        or (angled and angle_from_another_line(text))
+    )
 
 
 # The ask names a part of the medium, whose speed is no wave's: "the maximum speed of a

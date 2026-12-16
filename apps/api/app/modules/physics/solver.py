@@ -136,6 +136,11 @@ def solve_physics(intent: PhysicsIntent) -> PhysicsResult:
     # "h = 6.63e-34": the question's own constants, as the student works with them.
     with taking_stated(intent.stated_constants):
         result = attach_recorded_working(solver(intent), intent)
+    if intent.answer_magnitude:
+        from app.modules.physics.answer_target import magnitude_answer
+        from app.modules.physics.working import result_symbol_for
+
+        result = magnitude_answer(result, result_symbol_for(intent) or "x")
     for quantity in result.quantities:
         rule = _rule_its_kind_breaks(quantity.value, quantity.unit)
         if rule is not None:

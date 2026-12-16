@@ -14,7 +14,8 @@ a second reader is asked (``cross_check``).
 Each value the reading asks for comes with the server's value for it (across the band the
 standard constants allow, g as 9.8 or 10) and the setup's own answer; the solver's values
 are paired with them by kind (pint's dimensionality), in any unit of the kind ("72 km/h" is
-20 m/s), by size (a sign is a direction's), within ``AGREEMENT``. Within each kind the
+20 m/s), with signs retained except for velocities with no stated frame, within
+``AGREEMENT``. Within each kind the
 smaller side must be covered by the larger: a card may show more than was asked (both balls'
 speeds after a collision), and a partial solve answers less than the reading asks.
 
@@ -63,6 +64,7 @@ class ReadAsk:
 
     unit: str
     values: tuple[tuple[float, float], ...]
+    signed: bool = True
 
 
 def solver_answers(block: VerifiedPhysicsBlock) -> list[tuple[float, str]]:
@@ -78,7 +80,9 @@ def solver_answers(block: VerifiedPhysicsBlock) -> list[tuple[float, str]]:
     return [(value, unit) for value, unit in pairs if math.isfinite(value)]
 
 
-def reading_asks(setup: Any, result: dict[str, Any], *, guesses: bool = False) -> list[ReadAsk]:
+def reading_asks(
+    setup: Any, result: dict[str, Any], *, guesses: bool = False, question: str = ""
+) -> list[ReadAsk]:
     """Each value the setup asks for that the server solved, with the server's value for it
     and the setup's own answer.
 
@@ -95,6 +99,7 @@ def reading_asks(setup: Any, result: dict[str, Any], *, guesses: bool = False) -
     server = {(answer.get("part"), answer.get("symbol")): answer for answer in solved}
     asks: list[ReadAsk] = []
     for asked in setup.asked:
+        signed = _signed_target(asked.unit, question)
         values: list[tuple[float, float]] = []
         answer = server.get((asked.part, asked.symbol))
         if answer is not None:
@@ -102,17 +107,40 @@ def reading_asks(setup: Any, result: dict[str, Any], *, guesses: bool = False) -
             values.append((min(ends), max(ends)))
         elif not guesses:
             continue
-        if asked.answer is not None and math.isfinite(asked.answer):
+        if (
+            asked.answer is not None
+            and math.isfinite(asked.answer)
+            and (not signed or not values or _same_sign(asked.answer, values[0]))
+        ):
             values.append((asked.answer, asked.answer))
         if values:
-            asks.append(ReadAsk(asked.unit, tuple(values)))
+            asks.append(ReadAsk(asked.unit, tuple(values), signed=signed))
     return asks
+
+
+def _same_sign(value: float, band: tuple[float, float]) -> bool:
+    low, high = band
+    return (low <= 0 <= high and value == 0) or (value < 0 and low < 0) or (value > 0 and high > 0)
 
 
 # An angle is its own kind, though pint reads it as a plain number: 30° is no ratio.
 _ANGLE = re.compile(r"deg(?!ree_?[cf]|[cf])|°(?!\s*[cf])|\brad", re.IGNORECASE)
 # A temperature unit, which may be a change ("10 K" warmer is "10 °C" warmer) or a reading.
 _TEMPERATURE = {"degC": "delta_degC", "°C": "delta_degC", "degF": "delta_degF", "°F": "delta_degF"}
+_STATED_FRAME = re.compile(r"\bpositive\b|\bsigned\b|[+-]\s*[xyz]\b", re.IGNORECASE)
+
+
+def _signed_target(unit: str, question: str) -> bool:
+    """Only a velocity without a chosen axis may use either direction convention.
+
+    Work, charge, acceleration and temperature keep their sign. A requested magnitude
+    must itself be positive, even when a signed intermediate is negative.
+    """
+    from app.modules.physics.answer_target import asks_magnitude
+
+    if _STATED_FRAME.search(question) or asks_magnitude(question):
+        return True
+    return _kind(unit) != _kind("m/s")
 
 
 def _kind(unit: str) -> Any | None:
@@ -144,18 +172,18 @@ def _in_unit(value: float, unit: str, target: str) -> float | None:
 
 
 def _equals(answer: tuple[float, str], ask: ReadAsk) -> bool:
-    """The solver's value is one the reading gives for the ask, by size."""
+    """The solver's value lies in a reading's band under the target's sign policy."""
     value, unit = answer
-    size = abs(value)
+    size = value if ask.signed else abs(value)
     for source, goal in _readings_of(ask.unit, unit):
         for low_read, high_read in ask.values:
             low, high = _in_unit(low_read, source, goal), _in_unit(high_read, source, goal)
             if low is None or high is None:
                 continue
-            bottom, top = sorted((abs(low), abs(high)))
-            if min(low, high) < 0 < max(low, high):  # a band across zero holds smaller sizes
+            bottom, top = sorted((low, high) if ask.signed else (abs(low), abs(high)))
+            if not ask.signed and min(low, high) < 0 < max(low, high):
                 bottom = 0.0
-            slack = AGREEMENT * max(size, top) + 1e-12
+            slack = AGREEMENT * max(abs(size), abs(bottom), abs(top)) + 1e-12
             if bottom - slack <= size <= top + slack:
                 return True
     return False
@@ -249,11 +277,11 @@ async def _reading_in_time(
     return settled_result(task)  # None for a reading still out, failed or stopped
 
 
-def _solved_verdict(answers: list[tuple[float, str]], reading: Any) -> Verdict:
+def _solved_verdict(answers: list[tuple[float, str]], reading: Any, question: str) -> Verdict:
     """The verdict on what the server solved of ``reading`` alone."""
     return verdict(
         answers,
-        reading_asks(reading.setup, reading.result),
+        reading_asks(reading.setup, reading.result, question=question),
         unsolved=unsolved_units(reading.setup, reading.result),
     )
 
@@ -285,13 +313,15 @@ async def cross_check(
     how = "no reading in time"
     reading = await _reading_in_time(question, settings, ROUTING.physics_setup, under_way)
     if reading is not None:
-        found = _solved_verdict(answers, reading)
+        found = _solved_verdict(answers, reading, question)
         how = "first reading"
-        doubt = verdict(answers, reading_asks(reading.setup, reading.result, guesses=True))
+        doubt = verdict(
+            answers, reading_asks(reading.setup, reading.result, guesses=True, question=question)
+        )
         if found == "unread" and doubt == "disagree":
             second = await _reading_in_time(question, settings, ROUTING.physics_setup_second)
             if second is not None:
-                found = _solved_verdict(answers, second)
+                found = _solved_verdict(answers, second, question)
             how = "second reading, the first unsolved"
     logger.info("physics cross-check: %s after %.2f s (%s)", found, time.monotonic() - started, how)
     return found

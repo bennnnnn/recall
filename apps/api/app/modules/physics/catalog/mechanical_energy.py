@@ -8,6 +8,7 @@ time the work.
 from __future__ import annotations
 
 from app.modules.physics.motion import ROLLING_BODY_MARKER
+from app.modules.physics.work_direction import direction_angle
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
 
 SPECS: tuple[FormulaSpec, ...] = (
@@ -79,7 +80,7 @@ SPECS: tuple[FormulaSpec, ...] = (
         ),
         variables=(
             var("F", "F", "newton"),
-            var("angle", r"\theta", dimensionless=True),
+            var("angle", r"\theta", dimensionless=True, implied_by=direction_angle),
             var("d", "s", "meter"),
         ),
         binding=Binding(
@@ -115,7 +116,7 @@ SPECS: tuple[FormulaSpec, ...] = (
         variables=(
             var("F", "F", "newton"),
             var("W", "W", "joule"),
-            var("angle", r"\theta", dimensionless=True),
+            var("angle", r"\theta", dimensionless=True, implied_by=direction_angle),
             var("t", "t", "second"),
             var("v", "v", "meter / second"),
         ),
