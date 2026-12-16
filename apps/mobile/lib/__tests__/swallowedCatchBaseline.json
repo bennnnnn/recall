@@ -45,7 +45,7 @@
   "features/scanner/components/LiveMathScannerCamera.tsx": 1,
   "features/scanner/components/MathEquationScanner.tsx": 2,
   "features/scanner/model/switchCue.ts": 1,
-  "features/speech/hooks/useLiveTalk.ts": 2,
+  "features/speech/hooks/useLiveTalk.ts": 1,
   "features/speech/hooks/useVoiceInput.ts": 2,
   "features/speech/model/pronunciation.ts": 4,
   "features/speech/model/realtimePeer.ts": 1,
