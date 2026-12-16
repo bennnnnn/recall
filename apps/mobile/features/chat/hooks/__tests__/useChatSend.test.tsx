@@ -680,6 +680,33 @@ describe("useChatSend", () => {
     expect(mockSetInput).not.toHaveBeenCalled();
   });
 
+  it("keeps the composer's draft and file while a tapped line waits for the newest page", async () => {
+    inputRef.current = "half typed";
+    const file = { localUri: "file://notes.pdf", contentType: "application/pdf", fileName: "notes.pdf", kind: "file" as const };
+    let back!: () => void;
+    const beforeSend = () => new Promise<void>((resolve) => { back = resolve; });
+    const sendMessage = sent();
+    const setMessages = jest.fn();
+    await render(<Probe chatId="chat-1" sendMessage={sendMessage} setMessages={setMessages} beforeSend={beforeSend} />);
+    await act(async () => { current.setPendingAttachment(file); });
+    mockSetInput.mockClear();
+    let sending!: Promise<boolean>;
+    await act(async () => { sending = current.sendTappedLine("Tell me more"); });
+    expect(current.sendPhase).toBe("preparing");
+    expect(mockSetInput).not.toHaveBeenCalled();
+    expect(current.pendingAttachment).toBe(file);
+    expect(setMessages).not.toHaveBeenCalled();
+    inputRef.current = "the next draft";
+    await act(async () => { back(); await sending; });
+    await expect(sending).resolves.toBe(true);
+    expect(setMessages).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledWith("Tell me more", expect.objectContaining({ attachmentIds: undefined, localFileUri: null }));
+    expect(uploadAttachment).not.toHaveBeenCalled();
+    expect(mockSetInput).not.toHaveBeenCalled();
+    expect(inputRef.current).toBe("the next draft");
+    expect(current.pendingAttachment).toBe(file);
+  });
+
   // A send in chat 1 waiting for its newest page cleared the in-flight flag of chat 2's send.
   it("leaves another chat's send in flight when its own wait for the newest page ends", async () => {
     mockThreadKey = "chat-1";
