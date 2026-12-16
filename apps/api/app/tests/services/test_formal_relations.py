@@ -410,6 +410,9 @@ def test_a_fixed_fee_plus_a_per_item_charge_uses_the_same_linear_relation() -> N
     assert solved is not None
     assert solved.values[0].value == pytest.approx(5)
 
+    problem.relations = [problem.relations[0].model_copy(update={"direction": "subtract"})]
+    assert not _solve(problem, question)["solved"]
+
 
 def test_a_spelled_coefficient_cannot_be_copied_as_a_different_number() -> None:
     problem = linear_word_problem()
@@ -700,3 +703,30 @@ def test_a_numeric_coefficient_keeps_the_word_sign(negative: str) -> None:
     problem.givens[0].quote, problem.givens[0].value = f"{negative} 3", "-3"
     answer = answer_of(_solve(problem, question))
     assert answer is not None and answer.values[0].value == pytest.approx(-8)
+
+
+@pytest.mark.parametrize("direction", ["add", "subtract"])
+@pytest.mark.parametrize("offset", ["seven", "7"])
+def test_a_relation_cannot_quote_away_the_offsets_source_sign(direction: str, offset: str) -> None:
+    problem = linear_word_problem()
+    quote = f"{offset} plus three times a number"
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": quote, "direction": direction})
+    ]
+    problem.givens[1].quote = offset
+    assert not _solve(problem, f"Minus {quote} is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize(
+    ("unit", "delta", "written"), [("degC", "delta_degC", "°C"), ("degF", "delta_degF", "°F")]
+)
+def test_linear_relations_decline_affine_scales(unit: str, delta: str, written: str) -> None:
+    problem = linear_word_problem()
+    quote = f"3 times the actual temperature plus 7 {written}"
+    line = f"A sensor reports {quote}. It reports 31 {written}. What is the actual temperature?"
+    problem.givens[0].quote = "3"
+    problem.givens[1].quote, problem.givens[1].unit = f"7 {written}", delta
+    problem.givens[2].quote, problem.givens[2].unit = f"31 {written}", unit
+    problem.unknowns[0].unit = problem.asked[0].unit = unit
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    assert "units with an absolute zero" in _solve(problem, line)["reason"]

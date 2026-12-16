@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 from app.services.formal.evidence import fold_evidence as _folded
-from app.services.formal.evidence import number_tokens, quoted_number
+from app.services.formal.evidence import number_tokens, quote_pattern, quoted_number
 from app.services.formal.maths import Setup, unit_registry
 from app.services.formal.motion_axis import motion_axis
 from app.services.formal.problem import (
@@ -37,6 +37,25 @@ def _quoted_number(
     return quoted_number(source, quote, spans, next(iter(numbers)), binary_minus=binary_minus)
 
 
+def _minus_belongs_to_relation(
+    problem: FormalProblem, name: str, source: str, span: tuple[int, int]
+) -> bool:
+    """The consuming clause must include the original operator and its left operand."""
+    start, end = span
+    for relation in problem.relations:
+        if not isinstance(relation, LinearRelationship) or (
+            relation.offset != name or relation.direction != "subtract"
+        ):
+            continue
+        clause = _folded(relation.quote)
+        if clause and any(
+            match.start() < start and end <= match.end()
+            for match in quote_pattern(clause).finditer(source)
+        ):
+            return True
+    return False
+
+
 def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
     """Bind each given separately and account for all numeric givens."""
     source = _folded(without_asked_rounding(question))
@@ -47,10 +66,21 @@ def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
         evidence = _quoted_number(source, quote, unused, binary_minus=name in offsets)
         if evidence is None:
             raise ValueError("each given needs its own complete source number")
-        unused.remove(evidence[1])
+        match, span = evidence
+        if span[0] < match.start() and not _minus_belongs_to_relation(problem, name, source, span):
+            raise ValueError("the source minus is outside its subtraction clause")
+        unused.remove(span)
     if unused:
         raise ValueError("the plan omitted a source number")
     return quotes
+
+
+def _require_linear_units(setup: Setup, names: tuple[str, ...]) -> None:
+    registry = unit_registry()
+    for name in names:
+        unit = setup.written_units[setup.symbols[name]]
+        if registry.Quantity(0, unit).to_base_units().magnitude != 0:
+            raise ValueError("the relationship requires units with an absolute zero")
 
 
 def _percentage_equation(
@@ -66,10 +96,7 @@ def _percentage_equation(
     rate_source = givens.get(relation.rate)
     if rate_source is not None and _quoted_number(quote, rate_source, _number_spans(quote)) is None:
         raise ValueError("quote the stated percentage in its change")
-    for amount in (before, after):
-        zero = registry.Quantity(0, setup.written_units[amount]).to_base_units().magnitude
-        if zero != 0:
-            raise ValueError("percentage changes need a unit with an absolute zero")
+    _require_linear_units(setup, (relation.before, relation.after))
     multiplier = 1 + rate if relation.direction == "increase" else 1 - rate
     return after, before * multiplier
 
@@ -98,6 +125,7 @@ def _average_motion_equation(relation: AverageMotion, setup: Setup) -> tuple[Any
 
 _OFFSET_OPERATOR = re.compile(r"(\b(?:plus|minus)\s+|[-+\u2212]\s*)$")
 _UNARY_CONTEXT = re.compile(r"(?:[=,.;:?!+\-]|\b(?:is|equals|by|and|with|of|plus|minus))\s*$")
+_OFFSET_WORD = re.compile(r"\b(?:plus|minus)\b")
 _OFFSET_COMPARISON = re.compile(r"\s+(?P<direction>more|less)\s+than\b")
 
 
@@ -127,6 +155,13 @@ def _validate_linear_offset(
         ):
             raise ValueError("a signed offset cannot be treated as binary subtraction")
         word = "minus"
+    elif factor is not None and factor[1][1] < start:
+        # The operator may be separated from the bare amount by currency and qualifiers.
+        operators = set(_OFFSET_WORD.findall(quote, factor[1][1], start))
+        if len(operators) > 1:
+            raise ValueError("the adjustment has competing operators")
+        if operators:
+            word = operators.pop()
     if word and (word in {"more", "plus", "+"}) != (relation.direction == "add"):
         raise ValueError("direction conflicts with the quoted adjustment")
 
@@ -148,6 +183,7 @@ def _linear_equation(
     names = (relation.base, relation.factor, relation.offset, relation.result)
     if len(set(names)) != len(names) or not all(name in setup.symbols for name in names):
         raise ValueError("declare distinct linear relationship quantities")
+    _require_linear_units(setup, names)
     _validate_linear_offset(relation, quote, givens)
     base, factor, offset, result = (setup.symbols[name] for name in names)
     return result, base * factor + offset if relation.direction == "add" else base * factor - offset
