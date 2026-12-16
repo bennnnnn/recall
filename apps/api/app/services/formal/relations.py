@@ -8,7 +8,7 @@ from typing import Any
 from app.services.formal.evidence import fold_evidence as _folded
 from app.services.formal.evidence import number_tokens, quoted_number
 from app.services.formal.maths import Setup, unit_registry
-from app.services.formal.motion_axis import positive_axis
+from app.services.formal.motion_axis import motion_axis
 from app.services.formal.problem import (
     AverageMotion,
     FormalProblem,
@@ -134,7 +134,7 @@ def relation_equations(
             equations.append(_percentage_equation(relation, setup, quote, givens))
         else:
             if relation.quantity == "velocity":
-                setup.motion_axes[relation.result] = positive_axis(relation, givens, source)
+                setup.motion_axes[relation.result] = motion_axis(relation, givens, source)
             equations.append(_average_motion_equation(relation, setup))
     used = set().union(*(left.free_symbols | right.free_symbols for left, right in equations))
     if used != set(setup.symbols.values()):

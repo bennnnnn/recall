@@ -7,7 +7,11 @@ from app.services.formal.maths import as_quantity
 from app.services.text.number_text import fold_scientific
 from app.services.text.script_runs import fold_superscript_runs
 
-_NUMBER = re.compile(r"(?<![\d.])[+\-\u2212]?(?:\d+(?:[.,]\d+)*|\.\d+)(?:[eE][+-]?\d+)?")
+_NUMBER = re.compile(
+    r"(?<![\d.])(?:\b(?P<negative>negative|minus) )?[+\-\u2212]?"
+    r"(?:\d{1,3}(?: \d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)*|\.\d+)"
+    r"(?:[eE][+-]?\d+)?"
+)
 _UNIT_POWER = re.compile(
     r"(?<!\w)(?P<unit>[^\W\d_]+)\s*(?:\^|\*\*)\s*(?:\{(?P<braced>[+\-]?\d+)\}"
     r"|\((?P<grouped>[+\-]?\d+)\)|(?P<plain>[+\-]?\d+))(?!\w)"

@@ -422,10 +422,64 @@ def test_signed_results_have_their_grounded_axis(positive: str, expected: float)
     answer = answer_of(_solve(problem, line))
     assert answer is not None and answer.working is not None
     assert answer.values[1].value == pytest.approx(expected)
-    assert f"{positive} positive" in answer.values[1].card_value
-    assert f"{positive} positive" in answer.working.substitutions[-1]
+    assert rf"+:\ \text{{{positive}}}" in answer.values[1].card_value
+    assert rf"+:\ \text{{{positive}}}" in answer.working.substitutions[-1]
     opposite = "east" if positive == "west" else "west"
     assert not _solve(problem, f"{line} Take {opposite} as positive.")["solved"]
 
     problem.givens[1].quote = "90 m"
     assert not _solve(problem, line)["solved"]
+
+
+@pytest.mark.parametrize("space", [" ", "\u00a0", "\u202f"])
+def test_grouping_spaces_are_bound_as_part_of_one_given(space: str) -> None:
+    problem = discount_problem()
+    given = problem.givens[0]
+    given.quote, given.value = f"$1{space}200", "1200"
+    question = DISCOUNT_QUESTION.replace("$80", given.quote)
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(1500)
+    given.quote, given.value = "200", "200"
+    assert not _solve(problem, question)["solved"]
+
+
+@pytest.mark.parametrize(
+    ("out", "back", "target"),
+    [
+        ("vers l’est", "vers l’ouest", "la vitesse moyenne vectorielle"),
+        ("hacia el este", "hacia el oeste", "la velocidad media"),
+    ],
+)
+def test_motion_preserves_source_language_direction(out: str, back: str, target: str) -> None:
+    from app.services.formal.problem import AverageMotion, TravelLeg
+
+    question = f"60 m {out}, 90 m {back}, 20 s. {target}?"
+    problem = FormalProblem(
+        givens=[
+            Given(symbol="d1", value="60", unit="m", quote=f"60 m {out}"),
+            Given(symbol="d2", value="90", unit="m", quote=f"90 m {back}"),
+            Given(symbol="t", value="20", unit="s", quote="20 s"),
+        ],
+        unknowns=[Unknown(symbol="v", unit="m/s")],
+        asked=[Asked(symbol="v", unit="m/s")],
+        relations=[
+            AverageMotion(
+                kind="average_motion",
+                quantity="velocity",
+                legs=[
+                    TravelLeg(distance="d1", sign=1, direction_quote=out),
+                    TravelLeg(distance="d2", sign=-1, direction_quote=back),
+                ],
+                durations=["t"],
+                result="v",
+                quote=target,
+            )
+        ],
+    )
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(-1.5)
+    assert out in answer.values[0].card_value
+    motion = problem.relations[0]
+    assert isinstance(motion, AverageMotion)
+    motion.legs[0].direction_quote = back
+    assert not _solve(problem, question)["solved"]
