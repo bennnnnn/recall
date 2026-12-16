@@ -11,6 +11,8 @@ question whose values cannot all hold opens with a line saying so (G8 round, 202
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 from typing import Any
 from uuid import uuid4
 
@@ -23,8 +25,10 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
+from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.physics import formal_read
-from app.services.formal.answer import FormalAnswer, FormalValue, StatedConflict
+from app.services.formal.answer import FormalAnswer, FormalValue, StatedConflict, answer_of
+from app.services.formal.solve import solve_formal
 from app.services.solving import VerifiedPhysicsBlock
 from app.tests.modules.chat.chat_test_support import turn_deps
 
@@ -260,6 +264,50 @@ def _answered(monkeypatch: pytest.MonkeyPatch, answer: FormalAnswer) -> None:
         return answer
 
     monkeypatch.setattr(formal_read, "formal_answer", worked)
+
+
+@pytest.mark.parametrize(
+    "incorrect",
+    [
+        "$K = 148$\n\n" + _card("148\\,\\mathrm{J}"),
+        "$K = 144$\n\n" + _card("148\\,\\mathrm{J}"),
+        _card("144\\,\\mathrm{W}"),
+        "$K = mv^2 = 288$\n\n" + _card("288\\,\\mathrm{J}"),
+        "$a = 6/2 = 4$\n\n$K=256$\n\n" + _card("256\\,\\mathrm{J}"),
+        "The block's kinetic energy is 288 J.",
+        _card("144\\,\\mathrm{J}") + "\n\nThe result can also be 288 J.",
+        "$F=8\\,\\mathrm{N}$\n\n$K=256$\n\n" + _card("256\\,\\mathrm{J}"),
+    ],
+)
+async def test_the_independent_solution_replaces_the_entire_conflicting_workout(
+    monkeypatch: pytest.MonkeyPatch, incorrect: str
+) -> None:
+    question = "A 2 kg block starts at rest. A 6 N net force acts for 4 s. Find its kinetic energy."
+    setup = {
+        "givens": [
+            {"symbol": "m", "value": "2", "unit": "kg", "quote": "2 kg"},
+            {"symbol": "F", "value": "6", "unit": "N", "quote": "6 N"},
+            {"symbol": "t", "value": "4", "unit": "s", "quote": "4 s"},
+        ],
+        "unknowns": [
+            {"symbol": "a", "unit": "m/s^2"},
+            {"symbol": "v", "unit": "m/s"},
+            {"symbol": "K", "unit": "J"},
+        ],
+        "equations": ["a=F/m", "v=a*t", "K=m*v**2/2"],
+        "asked": [{"symbol": "K", "unit": "J", "answer": 144}],
+    }
+    answer = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
+    assert answer is not None and answer.working is not None
+    _answered(monkeypatch, answer)
+    ctx = _ctx(question, live_read=_read(), worked=WorkedLayout(law_heading=True))
+    text = await _finalized(ctx, incorrect)
+    assert text.count("```answer") == 1
+    assert text.count("**Answer**") == 1
+    assert re.search(r"a = 3[.0]*\\,", text)
+    assert re.search(r"v = 12[.0]*\\,", text)
+    assert "144" in text and "\\mathrm{J}" in text
+    assert not re.search(r"148|256|288|\\mathrm\{W\}|F\s*=\s*8", text)
 
 
 async def test_a_turn_a_solver_answered_never_asks(answer: list[str]) -> None:

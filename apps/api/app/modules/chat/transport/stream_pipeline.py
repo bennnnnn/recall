@@ -419,7 +419,7 @@ async def _settle_reply(
         )
         # The phone drew a first answer this one replaced, text the reply no longer starts
         # with, or one taken down and then kept: done must carry the text.
-        replaced = accum.retracted or accum.restored or accum.rewritten
+        replaced = accum.retracted or accum.restored or accum.rewritten or accum.held_for_check
         if replaced and outcome is not None and outcome.final_content is None:
             outcome.final_content = final_text
         drop_photo = should_cancel is not None and should_cancel()

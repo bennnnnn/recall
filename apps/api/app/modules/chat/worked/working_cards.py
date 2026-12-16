@@ -159,7 +159,9 @@ def card_slips(text: str, question: str = "") -> list[CardSlip]:
         parts = statement_parts(statements[-1], 0)[0]
         expression_tex = parts[-1].strip()
         expression = plain_arithmetic(expression_tex)
-        if expression is None or OPERATOR.search(expression.lstrip("-+")) is None:
+        if expression is None or (
+            len(parts) == 1 and OPERATOR.search(expression.lstrip("-+")) is None
+        ):
             continue
         name = _name(parts[0]) if len(parts) > 1 else ""
         symbol, shown_tex, approximate = card

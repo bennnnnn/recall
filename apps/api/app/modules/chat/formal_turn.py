@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
@@ -47,6 +48,7 @@ from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.worked.formal_cards import held_to_server
+from app.modules.chat.worked.formal_workout import formal_workout
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
 from app.services.stem.rounding_rule import asked_precision, data_precision
@@ -60,6 +62,7 @@ logger = logging.getLogger(__name__)
 
 # Above a card the server's value replaced, in the language of the reply.
 _LINES = SERVER_VALUE_LINES
+_ANSWER_ONLY = re.compile(r"\b(?:just|only) the (?:final )?answer\b|\bno (?:steps|working)\b", re.I)
 # A relation the question's values break ({meaning} is the setup's words, {sides} maths).
 _CONFLICTS = {
     "en": "These values can't all be right: {meaning}, but here {sides}.",
@@ -201,7 +204,22 @@ async def attach_formal(state: FinalizeState) -> str:
         # No solver read the question's values: the data's figures are unknown here.
         asked = data_precision(asked_precision(ctx.user_message_content or ""), 0)
         # A maths card the server's value agrees with is checked (2026-11-30).
-        text = held_to_server(state.text, answer.values, line, asked, check=subject == "math")
+        layout = ctx.worked
+        if (
+            subject == "physics"
+            and layout is not None
+            and not layout.question_parts
+            and not layout.column_vectors
+            and len(answer.values) == 1
+            and not answer.values[0].part
+        ):
+            text = formal_workout(
+                answer,
+                asked,
+                answer_only=bool(_ANSWER_ONLY.search(ctx.user_message_content or "")),
+            )
+        else:
+            text = held_to_server(state.text, answer.values, line, asked, check=subject == "math")
     if text != state.text:
         # Committed, so a later pass that falls back keeps the server's value.
         state.committed = fallback_text(text, server_text=state.server_text)

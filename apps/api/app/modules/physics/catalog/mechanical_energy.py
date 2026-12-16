@@ -36,6 +36,28 @@ SPECS: tuple[FormulaSpec, ...] = (
         ),
     ),
     formula(
+        "kinetic_energy_after_net_force",
+        "energy",
+        "Kinetic energy after a net force",
+        "E_k",
+        base_latex=r"E_k = \frac{1}{2}m\left(\frac{Ft}{m}\right)^2",
+        expression="1/2*m*(F*t/m)**2",
+        assumptions=("the stated net force is constant over the interval",),
+        variables=(
+            var("m", "m", "kilogram"),
+            var("F", "F", "newton"),
+            var("t", "t", "second"),
+        ),
+        binding=Binding(
+            asks=("kinetic energy",),
+            result=("joule",),
+            inputs=(frozenset({"m", "F", "t"}),),
+            cues=("net force", "resultant force", "unbalanced force"),
+            requires=("m", "t", "0.08*c_light - abs(F)*t/m"),
+            nonnegative=True,
+        ),
+    ),
+    formula(
         "potential_energy",
         "energy",
         "Gravitational potential-energy formula",

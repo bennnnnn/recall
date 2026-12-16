@@ -52,6 +52,12 @@ _LIFT = "A crane lifts a 250 kg beam through 15 m at constant speed. Take g = 9.
             "of motion. Find the work done.",
             50,
         ),
+        (
+            "A 2 kg block starts at rest. A 6 N net force acts for 4 s. "
+            "Find the kinetic energy of the block.",
+            144,
+        ),
+        ("A runner runs one full lap of a 120 m track in 20 s. Find her average velocity.", 0),
     ],
 )
 def test_direct_physics_answers_the_requested_target(question: str, expected: float) -> None:

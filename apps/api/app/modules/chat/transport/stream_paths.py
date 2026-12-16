@@ -279,6 +279,7 @@ async def _asked_again(
     *,
     should_cancel: Callable[[], bool] | None,
     on_status: StreamStatusFn | None,
+    malformed_worked: bool = False,
 ) -> tuple[_ReplyRound, list[dict[str, Any]]] | None:
     """The call to make in place of the one just written, its text taken back: "I can't
     check live scores" with no tool offered (``_denial_retry``), or a reply that quotes the
@@ -299,6 +300,15 @@ async def _asked_again(
         return denial, []
     if reply_round.again or reply_round.calls or accum.was_cancelled:
         return None
+    if malformed_worked:
+        accum.retract(written, shown_from)
+        ctx.prompt_messages = inject_before_last_user(
+            ctx.prompt_messages,
+            "Your calculation did not contain readable worked records. Rebuild it from the "
+            "question's givens and requested quantity. Use the worked record format above. "
+            "If the question lacks a necessary value, ask for that value.",
+        )
+        return _ReplyRound(tools=[], again=True), []
     if not reply_quotes_the_prompt("".join(accum.parts[written:]), ctx):
         return None
     logger.warning("reply quoted the prompt; asking again", extra={"model": ctx.model})
@@ -368,6 +378,7 @@ async def run_llm_token_stream(
     may_try = probe_gate(redis, settings, ctx.probe_models)
     spare = name_to_spare(ctx.user, ctx.user_message_content or "", ctx.recent_messages or [])
     scaffold = ReplyFilter(accum, ctx.worked, spare_name=spare)
+    accum.held_for_check = ctx.worked is not None
     await _announce_composing(on_status, ctx, settings)
     if ctx.timing is not None:
         # Reserve top-up and the tool loop have finished. The interval from
@@ -392,13 +403,15 @@ async def run_llm_token_stream(
                 )
             ) as tokens:
                 async for visible in tokens:
-                    yield visible
+                    if not accum.held_for_check:
+                        yield visible
             if resolved := reply_round.meta.get("model_alias"):
                 ctx.model = resolved
             # A denial with no tool offered, or the model's notes quoting the prompt: again.
             again = await _asked_again(
                 settings, ctx, reply_round, accum, (written, shown_from), retry_tools,
                 should_cancel=should_cancel, on_status=on_status,
+                malformed_worked=scaffold.malformed_worked_block,
             )  # fmt: skip
             if again is not None:
                 # A held "!" or "[" was the old round's, never drawn: the new round starts clean.
@@ -426,8 +439,7 @@ async def run_llm_token_stream(
             scaffold = ReplyFilter(accum, ctx.worked, spare_name=spare)
             # A reply asked again already is asked again no more (review, #2882).
             reply_round = _ReplyRound(tools=[], lead=reply_round.lead, again=reply_round.again)
-        if not accum.was_cancelled and (tail := scaffold.flush()):
-            accum.shown.append(tail)
+        if tail := _flush_reply(scaffold, accum):
             yield tail
         finish = reply_round.meta.get("finish_reason")
         if finish in _INCOMPLETE_FINISH_REASONS and not accum.was_cancelled:
@@ -445,6 +457,19 @@ async def run_llm_token_stream(
         await health.record(redis, model, stopped=accum.was_cancelled)
     if outcome is not None and ctx.model != requested_model:
         outcome.fallback_used = True
+
+
+def _flush_reply(scaffold: ReplyFilter, accum: StreamAccum) -> str:
+    if accum.was_cancelled:
+        return ""
+    tail = scaffold.flush()
+    if tail:
+        accum.shown.append(tail)
+    if scaffold.malformed_worked_block:
+        # A failed retry has no publishable working. An independent solution may
+        # still settle the calculation during finalization.
+        accum.shown[:] = ["I couldn't verify the calculation from the given information."]
+    return "" if accum.held_for_check else tail
 
 
 async def _run_tool_calls(

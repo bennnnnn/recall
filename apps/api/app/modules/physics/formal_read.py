@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
+from app.modules.physics.ask import asked_dimensions, result_reading
 from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.problem import FormalProblem
 from app.services.formal.reader import FormalReading, read_setup, solved_reading
@@ -21,6 +22,10 @@ _MAX_TOKENS = 1400
 PROMPT = (
     "Write this physics question down as maths, as JSON. The question may be in any "
     "language and any wording; read what it means.\n"
+    "Distinguish average velocity (signed displacement divided by elapsed time) from "
+    "average speed (path length divided by elapsed time). A return to the start has zero "
+    "displacement. Keep the sign of work and the named force doing it. Apply absolute "
+    "value to a requested magnitude after computing the signed quantity.\n"
     "\n"
     "givens: each value the question states, one entry each: symbol, value (the number "
     "exactly as the question writes it, digits only), unit (in standard symbols even when "
@@ -102,4 +107,12 @@ async def formal_answer(question: str, settings: Settings) -> FormalAnswer | Non
     checks its values break; None with no read or a setup the server refuses. A part whose
     setup answer is not the server's is left out: that reading is not to be trusted."""
     reading = await formal_reading(question, settings)
-    return None if reading is None else answer_of(reading.result)
+    answer = None if reading is None else answer_of(reading.result)
+    if answer is None or not answer.values:
+        return answer
+    dimensions = set(asked_dimensions(question))
+    if dimensions and len(answer.values) == 1:
+        units = result_reading(answer.values[0].unit)
+        if units is not None and units[0] not in dimensions:
+            return None
+    return answer

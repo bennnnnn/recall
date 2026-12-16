@@ -36,7 +36,7 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from app.services.formal.answer import FormalValue, StatedConflict
+from app.services.formal.answer import FormalValue, FormalWorking, StatedConflict
 from app.services.formal.checks import broken_checks
 from app.services.formal.constants import TOLERANCE, is_standard, standard_value
 from app.services.formal.maths import (
@@ -48,6 +48,7 @@ from app.services.formal.maths import (
     unit_registry,
 )
 from app.services.formal.problem import Asked, FormalProblem
+from app.services.formal.working import solved_working
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +123,7 @@ class FormalResult:
     answers: list[FormalValue] = field(default_factory=list)
     # The checks the question's own values break.
     conflicts: list[StatedConflict] = field(default_factory=list)
+    working: FormalWorking | None = None
 
 
 def _refused(reason: str) -> str:
@@ -465,9 +467,13 @@ def solve_formal(problem_json: str, question: str) -> str:
     conflicts = broken_checks(problem.checks, setup, solutions, answers)
     if not answers and not conflicts:
         return _refused(reasons[0] if reasons else "no real solution")
-    return json.dumps(
-        asdict(FormalResult(solved=True, answers=answers, conflicts=conflicts)), default=str
+    working = (
+        solved_working(setup, problem, solutions, answers[0])
+        if len(problem.asked) == len(answers) == 1 and answers[0].agrees is True and not conflicts
+        else None
     )
+    result = FormalResult(solved=True, answers=answers, conflicts=conflicts, working=working)
+    return json.dumps(asdict(result), default=str)
 
 
 def _close(a: float, b: float) -> bool:

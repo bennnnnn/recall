@@ -47,6 +47,8 @@ class StreamAccum:
     # The reply stopped extending what the client was sent (a ```worked block laid out
     # again when a record came out of order, ``worked_stream``): ``done`` carries it.
     rewritten: bool = False
+    # Model calculations stay private until the finalizer settles their working and answer.
+    held_for_check: bool = False
     # The app language the reply's ```worked block named for its words (``worked_stream``).
     worked_language: str | None = None
     # Each ```worked block as the server laid it out, in order (``worked_again``).
@@ -111,6 +113,8 @@ class StreamAccum:
         down comes back on a Stop, ``chatTurnState``), so the reply is the last piece
         the client drew anything of: the answer, else what was taken back."""
         shown = "".join(self.shown)
+        if self.held_for_check and self.completion != "complete":
+            return ""
         # After a rewrite the client's count is of other text: the reply is kept whole,
         # and ``done`` carries it (``rewritten``).
         stopped = self.completion == "user_stop" and not self.rewritten

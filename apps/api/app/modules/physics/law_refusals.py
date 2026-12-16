@@ -80,6 +80,7 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
     lower = text.lower()
     return (
         _outside_its_domain(spec, intent)
+        or (spec.id == "kinetic_energy_after_net_force" and _unread_force_interval(lower))
         or (not chained and _names_another_quantity(spec, intent, text))
         or _starts_where_it_gets_to(spec, intent, text)
         or (spec.kind in _MOTION_KINDS and _uses_gravity(spec) and air_resistance_acts(lower))
@@ -91,6 +92,19 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
         or (spec.id in DIVERGING_LENS_LAWS and spec.id not in diverging_lens_asks_of(text))
         or (force_work_law(spec) and _straight_line_misread(intent, text))
         or (spec.id == "work_against_gravity" and vertical_work_unread(text))
+    )
+
+
+def _unread_force_interval(lower: str) -> bool:
+    from app.modules.physics.net_force import states_net_force
+
+    motion = read_motion(lower)
+    return (
+        not states_net_force(lower)
+        or not motion.starts_at_rest
+        or motion.ends_at_rest
+        or re.search(r"\b(?:varies|varying|variable|nonconstant|then|another|rotat\w*)\b", lower)
+        is not None
     )
 
 

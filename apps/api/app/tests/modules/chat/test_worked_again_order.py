@@ -107,3 +107,41 @@ async def test_the_streamed_layout_reaches_the_finalize_pass() -> None:
     assert ctx.worked_layouts
     assert saved.await_args is not None
     assert "step-by-step" not in saved.await_args.kwargs["assistant_text"]
+
+
+async def test_a_held_reply_reaches_the_phone_as_the_exact_persisted_text() -> None:
+    ctx = StreamContext(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="free-chat",
+        prompt_messages=[{"role": "user", "content": QUESTION}],
+        run_title=False,
+        user_message_content=QUESTION,
+        reserved_tokens=0,
+        max_output_tokens=50,
+        assistant_message_id=uuid4(),
+    )
+    accum = StreamAccum(shown=["Unchecked scratch calculation"], held_for_check=True)
+    saved = AsyncMock()
+    outcome = TurnOutcome()
+    with (
+        patch.object(
+            stream_pipeline, "enrich_final_content", AsyncMock(return_value="Final answer")
+        ),
+        patch.object(stream_pipeline, "await_user_message_persist", AsyncMock()),
+        patch.object(stream_pipeline, "register_and_enqueue_finalize", saved),
+    ):
+        await stream_pipeline._settle_reply(
+            MagicMock(),
+            MagicMock(),
+            Settings(),
+            ctx,
+            usage={},
+            accum=accum,
+            should_cancel=None,
+            outcome=outcome,
+            resources=None,
+        )
+    assert outcome.final_content == saved.await_args.kwargs["assistant_text"] == "Final answer"
+    accum.mark_user_stop()
+    assert accum.reply_text() == ""
