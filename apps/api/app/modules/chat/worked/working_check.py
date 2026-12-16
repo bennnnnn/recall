@@ -375,13 +375,17 @@ def slip(
     *,
     memory: _Memory | None = None,
     first: list[tuple[float, float | None]] | None = None,
+    compare_values: bool = False,
 ) -> WrongStep | None:
     """``left = right`` when it does not hold: a worked side (an operation or a function) and
     what it is said to equal, a written result or another exact form (√11375 = 25√73).
     ``first``: the values the same name had on the first line of its working; a result that
     keeps one of them is no slip, though the line before it rounded too coarsely."""
     # A number in powers of ten is one number: "7.36 * 10^-20 J = 0.459 eV" converts a unit.
-    if OPERATOR.search(_SCIENTIFIC_PLAIN.sub("1", left).lstrip("-+")) is None:
+    if (
+        not compare_values
+        and OPERATOR.search(_SCIENTIFIC_PLAIN.sub("1", left).lstrip("-+")) is None
+    ):
         return None
     readings = log_readings(left)
     if not readings:
