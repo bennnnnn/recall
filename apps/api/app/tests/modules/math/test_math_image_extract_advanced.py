@@ -309,11 +309,13 @@ class TestAugmentPromptMessagesFromImageExtract:
 async def test_photo_root_aggregate_stays_in_the_verified_card(reading: str) -> None:
     from app.modules.math.tools.prompt import build_math_augmentation
 
+    question = "Solve x^2 = 16. Give both roots and their sum."
     extract = MathImageExtract(
         kind="equation",
         lhs="x^2",
         rhs="16",
-        **{reading: "Solve x^2 = 16. Give both roots and their sum."},
+        source_text=question if reading == "source_text" else None,
+        alternate_source_text=question if reading == "alternate_source_text" else None,
     )
     _, solved = await build_math_augmentation(
         "Solve this",
