@@ -103,15 +103,18 @@ def test_a_volume_keeps_the_unit_the_dilution_was_written_in() -> None:
         ("25 mL of 2.00 M HCl is diluted to 100 mL. Find the final concentration.", "v2", 0.5),
         (
             "25 mL of 2.00 M HCl is diluted to 100 mL by adding water. Find the final concentration.",
-            "v2", 0.5,
+            "v2",
+            0.5,
         ),
         (
             "To dilute 25 mL of 2.00 M HCl, add 100 mL of water. Find the final concentration.",
-            "v_added", 0.4,
+            "v_added",
+            0.4,
         ),
         (
             "Add 0.1 L of water to 25 mL of 2.00 M HCl. What is the new concentration?",
-            "v_added", 0.4,
+            "v_added",
+            0.4,
         ),
     ],
 )

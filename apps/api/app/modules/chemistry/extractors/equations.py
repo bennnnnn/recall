@@ -57,7 +57,7 @@ def extract_equations(text: str) -> ChemistryIntent | None:
     if match is None or re.search(r"\bnuclear\b", text, re.IGNORECASE):
         return None
     equation = match.group(1).strip()
-    ask = f"{text[:match.start(1)]} {text[match.end(1):]}"
+    ask = f"{text[: match.start(1)]} {text[match.end(1) :]}"
     targets = {found[1] for found in _COEFFICIENT_TARGET.finditer(ask)}
     if len(targets) == 1 and not _ANOTHER_ASK.search(ask):
         return ChemistryIntent(
