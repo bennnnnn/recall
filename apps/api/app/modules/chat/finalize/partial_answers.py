@@ -4,10 +4,11 @@ import re
 from collections.abc import Sequence
 
 from app.modules.chat.simulation_fences import strip_model_drawn_fences
-from app.services.part.answer_cards import PART_ANSWER_HEADING
+from app.services.part.answer_cards import PART_ANSWER_HEADING, own_line_part_answers
 from app.services.solving import PartReply
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
+    SERVER_DRAWN_LANGS,
     UNCHECKED_ANSWER_MARKER,
     VERIFIED_ANSWER_MARKER,
     answer_header_and_value,
@@ -19,7 +20,7 @@ from app.services.worked_parts import answers_in_parts
 
 _LABEL = re.compile(r"^\*\*\((?P<letter>[a-h])\)(?:\s+[^*]+)?\*\*$", re.IGNORECASE)
 _TITLED = re.compile(r"^#{2,3}\s+(?P<title>\S.*)$")
-_SOLVER_DIAGRAMS = ("arithmetic", "geometry", "graph")
+_SOLVER_DIAGRAMS = (*SERVER_DRAWN_LANGS, "arithmetic", "geometry", "graph")
 
 
 def _section_letter(line: str, parts: Sequence[PartReply]) -> str | None:
@@ -49,6 +50,7 @@ def _unchecked_card(body: str) -> str:
 
 
 def finish_partial_answers(text: str, parts: Sequence[PartReply]) -> str:
+    text = own_line_part_answers(text)
     sections: dict[str, list[str]] = {}
     current: list[str] | None = None
     for line, fence in zip(text.split("\n"), line_fences(text), strict=True):

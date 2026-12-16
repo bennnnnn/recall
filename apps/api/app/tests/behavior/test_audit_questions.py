@@ -69,8 +69,8 @@ async def test_partial_reply_keeps_the_solved_part_and_asks_only_for_missing_dat
     assert text.index("verified: true") < text.index("How long did the car take")
 
 
-@pytest.mark.parametrize("fenced", [False, True])
-async def test_partial_reply_keeps_the_model_answer_card_unchecked(fenced: bool) -> None:
+@pytest.mark.parametrize("form", ["next_line", "same_line", "fence"])
+async def test_partial_reply_keeps_the_model_answer_card_unchecked(form: str) -> None:
     prompt = (
         "1) Calculate 15% of 200.\n2) Solve x+7=10.\n3) Find the area of a circle of radius 2 cm."
     )
@@ -79,9 +79,13 @@ async def test_partial_reply_keeps_the_model_answer_card_unchecked(fenced: bool)
     )
     assert route.context.verified_subject.partial_replies
     value = r"A = 4\pi\,\mathrm{cm}^{2}"
-    answer = f"```answer\nverified: true\n{value}\n```" if fenced else f"${value}$"
+    answer = {
+        "next_line": f"**Answer (c)**\n\n${value}$",
+        "same_line": f"**Answer (c):** ${value}$",
+        "fence": f"**Answer (c)**\n\n```answer\nverified: true\n{value}\n```",
+    }[form]
     reply = (
-        f"**(c) Area**\n\nSquare the radius and multiply by pi.\n\n**Answer (c)**\n\n{answer}"
+        f"**(c) Area**\n\nSquare the radius and multiply by pi.\n\n{answer}"
         '\n\n```geometry\n{"type":"circle","radius":20,"area":1256.64}\n```'
         '\n\n```graph\n{"type":"scatter","points":[[0,0],[1,1]]}\n```'
     )
