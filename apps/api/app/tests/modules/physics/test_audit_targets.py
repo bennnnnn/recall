@@ -166,6 +166,28 @@ def test_braking_force_compares_its_signed_component() -> None:
     assert verdict(solver_answers(block), [ReadAsk("N", ((-6000, -6000),))]) == "agree"
 
 
+@pytest.mark.parametrize(
+    ("question", "distance"),
+    [
+        (
+            "An object is 20 cm from a diverging lens of focal length -10 cm. Find the image distance.",
+            20 / 3,
+        ),
+        (
+            "An object is 6 cm from a converging lens of focal length 8 cm. Find the image distance.",
+            24,
+        ),
+    ],
+)
+def test_virtual_image_distance_keeps_its_signed_comparison(question: str, distance: float) -> None:
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None
+    assert block.answer_values == pytest.approx((distance,))
+    assert verdict(solver_answers(block), [ReadAsk("cm", ((-distance, -distance),))]) == "agree"
+
+
 def test_lowering_does_not_draw_a_beam_below_ground() -> None:
     question = _LIFT.replace("lifts", "lowers") + "Find the work done by the crane."
     intent = extract_physics_intent(question)
