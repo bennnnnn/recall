@@ -25,11 +25,18 @@ class FormalValue:
     uses: tuple[float, ...]
     # The setup's own answer agrees; None when it gave none.
     agrees: bool | None = None
+    positive_axis: str = ""
 
     @property
     def card_value(self) -> str:
         """The value as card maths: "31.07\\ \\mathrm{m}"."""
-        return card_maths_of(self.value, self.unit)
+        return card_maths_of(self.value, self.unit) + self.axis_latex
+
+    @property
+    def axis_latex(self) -> str:
+        if not self.positive_axis or self.value == 0:
+            return ""
+        return rf"\quad (\text{{{self.positive_axis} positive}})"
 
 
 @dataclass(frozen=True)

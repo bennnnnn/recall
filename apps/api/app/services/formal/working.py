@@ -85,7 +85,10 @@ def solved_working(
             *dict.fromkeys(substituted),
             *intermediate,
             *(
-                _equates(latex(setup.symbols[answer.symbol]), _value(answer.value, answer.unit))
+                _equates(
+                    latex(setup.symbols[answer.symbol]),
+                    _value(answer.value, answer.unit) + answer.axis_latex,
+                )
                 for answer in answers
             ),
         ),
