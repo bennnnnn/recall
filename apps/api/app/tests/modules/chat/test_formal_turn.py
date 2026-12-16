@@ -754,3 +754,47 @@ async def test_a_working_that_changes_unit_on_the_way_is_no_slip(
     )
     text = await _finalized(_ctx(question, live_read=_read()), reply)
     assert "2.16 \\times 10^{7}" in text.split("**Answer**")[1]
+
+
+async def test_a_recognized_motion_problem_reaches_formal_without_a_live_subject(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.chat.formal_turn import start_formal
+    from app.modules.physics import formal_read as physics_reader
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import battery_settings, route_case
+    from app.tests.services.test_formal_relations import TRIP_QUESTION, multipart_trip_problem
+
+    setup = multipart_trip_problem()
+    setup.unknowns = [setup.unknowns[1]]
+    setup.asked = [setup.asked[1].model_copy(update={"part": "", "answer": None})]
+    setup.relations = [setup.relations[1]]
+
+    async def read(*args, **kwargs):
+        return setup
+
+    monkeypatch.setattr(physics_reader, "read_physics_setup", read)
+    settings = battery_settings()
+    route = await route_case(
+        Case("average-velocity", "physics", TRIP_QUESTION, Expect(), ""), settings
+    )
+    assert not route.instant_text
+    route.context.live_read = None
+    task = start_formal(settings, route.context)
+    assert task is not None
+    answer = await task
+    assert answer is not None and answer.from_relations
+    assert answer.values[0].value == 0
+
+
+async def test_formal_fallback_does_not_run_for_ordinary_chat() -> None:
+    from app.modules.chat.formal_turn import start_formal
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import battery_settings, route_case
+
+    settings = battery_settings()
+    route = await route_case(
+        Case("cat-name", "chat", "What is a good name for my cat?", Expect(), ""), settings
+    )
+    route.context.live_read = None
+    assert start_formal(settings, route.context) is None
