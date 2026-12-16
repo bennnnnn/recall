@@ -37,10 +37,16 @@ _ANOTHER_ASK = re.compile(
     r"reaction\s+quotient|how\s+(?:many|much))\b",
     re.IGNORECASE,
 )
+_COEFFICIENT_WORD = re.compile(rf"\b{_COEFFICIENTS}\b", re.I)
 _COEFFICIENT_TARGET = re.compile(
     r"(?i:\b(?:what(?:\s+is)?|which|find|calculate|determine|give|state|report|tell\s+me)\s+"
     r"(?:the\s+)?coefficient\s+(?:of|for|before|in\s+front\s+of)\s+)"
     rf"({CHEMICAL_FORMULA}){FORMULA_END}"
+)
+
+_COORDINATED_SPECIES = re.compile(
+    r"(?i:\s*(?:,|and|or)\s+(?:(?:of|for)\s+)?)"
+    rf"{CHEMICAL_FORMULA}{FORMULA_END}"
 )
 
 
@@ -48,9 +54,7 @@ def asks_the_balance(text: str) -> bool:
     """ "Balance it", or the coefficients asked for and nothing else worked out with them."""
     if _BALANCE.search(text):
         return True
-    return re.search(rf"\b{_COEFFICIENTS}\b", text, re.I) is not None and not _ANOTHER_ASK.search(
-        text
-    )
+    return _COEFFICIENT_WORD.search(text) is not None and not _ANOTHER_ASK.search(text)
 
 
 def extract_equations(text: str) -> ChemistryIntent | None:
@@ -59,10 +63,15 @@ def extract_equations(text: str) -> ChemistryIntent | None:
         return None
     equation = match.group(1).strip()
     ask = f"{text[: match.start(1)]} {text[match.end(1) :]}"
-    targets = {found[1] for found in _COEFFICIENT_TARGET.finditer(ask)}
-    if len(targets) == 1 and not _ANOTHER_ASK.search(ask):
+    target = _COEFFICIENT_TARGET.search(ask)
+    if (
+        target is not None
+        and len(_COEFFICIENT_WORD.findall(ask)) == 1
+        and _COORDINATED_SPECIES.match(ask, target.end()) is None
+        and not _ANOTHER_ASK.search(ask)
+    ):
         return _half_reaction(text, equation) or ChemistryIntent(
-            kind="equations", chemistry_op="balance", equation=equation, target=targets.pop()
+            kind="equations", chemistry_op="balance", equation=equation, target=target[1]
         )
     if re.search(r"\b(?:is|are|check|verify)\b[^?]{0,80}\bbalanced\b", text, re.IGNORECASE):
         return ChemistryIntent(

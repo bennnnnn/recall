@@ -31,6 +31,10 @@ _OTHER_CONCENTRATION = re.compile(
     r"|(?:mass|weight) (?:fraction|percent(?:age)?)|parts per (?:million|billion)|ppm|ppb)\b|%",
     re.I,
 )
+_CONCENTRATION_CHANGE = re.compile(
+    r"\b(?:chang(?:e|es|ed)|increas\w*|decreas\w*|difference|reduction|drop|ratio|factor)\b",
+    re.I,
+)
 _UNIT_REQUEST = re.compile(r"\b(?:in|express(?:ed)? (?:in|as))\s+", re.I)
 _SPECIFIC_SOLUTE = re.compile(r"\s+of\s+(?:(?:the|a|an)\s+)?([a-z_]+)\b", re.I)
 _SOLUTION_WORDS = frozenset({"solution", "mixture", "sample", "solute", "diluted", "resulting"})
@@ -59,6 +63,7 @@ def _asks_for_solution(question: Question, solute_role: str | None) -> bool:
     if (
         _ION_ASK.search(target)
         or _OTHER_CONCENTRATION.search(target)
+        or _CONCENTRATION_CHANGE.search(target)
         or (asked is not None and asked["stock"] is not None)
     ):
         return False
