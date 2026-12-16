@@ -346,3 +346,23 @@ async def test_a_localized_percentage_can_rebuild_the_reply(
     line = "Une veste coûte 80 € après une remise de 20 pour cent. Quel était son prix initial ?"
     text = await _finalized(_ctx(line), _card("96"))
     assert text.endswith(_card("verified: false\n€100.00"))
+
+
+async def test_explicit_rounding_overrides_the_default_money_precision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.tests.services.test_formal_relations import DISCOUNT_QUESTION, discount_problem
+
+    problem = discount_problem()
+    problem.givens[0].value = "81"
+    problem.givens[0].quote = "$81"
+
+    async def setup(*args, **kwargs):
+        return problem
+
+    monkeypatch.setattr(formal_read, "read_math_setup", setup)
+    line = (
+        DISCOUNT_QUESTION.replace("$80", "$81") + " Give your answer to the nearest whole number."
+    )
+    text = await _finalized(_ctx(line), _card("101"))
+    assert text.endswith(_card("verified: false\n\\$101"))
