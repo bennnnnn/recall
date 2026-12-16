@@ -52,7 +52,9 @@ def conflicting_work_direction(text: str) -> bool:
     if stated is None or not angles:
         return False
     degrees = math.degrees(stated[0]) if stated[1] == "rad" else stated[0]
-    return not math.isclose(degrees % 360, next(iter(angles)), abs_tol=1e-10)
+    direction = next(iter(angles))
+    period = 180 if direction == 90 else 360
+    return not math.isclose(degrees % period, direction, abs_tol=1e-10)
 
 
 def work_angle(text: str) -> tuple[float, str] | None:

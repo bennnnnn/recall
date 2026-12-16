@@ -20,6 +20,11 @@ _LIFT = "A crane lifts a 250 kg beam through 15 m at constant speed. Take g = 9.
         ("A 10 N force acts parallel to a displacement of 5 m. Find the work done.", 50),
         ("A 10 N force acts at 90 degrees to a displacement of 5 m. Find the work done.", 0),
         (
+            "A 10 N force acts at 270 degrees to a displacement of 5 m, perpendicular "
+            "to the displacement. Find the work done.",
+            0,
+        ),
+        (
             "A car slows from 24 m/s to 6 m/s in 3 s. Find the magnitude of its acceleration.",
             6,
         ),
@@ -106,6 +111,38 @@ def test_only_the_requested_suvat_quantity_becomes_a_magnitude() -> None:
     displacement, acceleration = block.physics_parts
     assert displacement.answer_values == (45,)
     assert acceleration.answer_values == (-6,)
+
+
+def test_a_later_magnitude_request_preserves_the_earlier_signed_result() -> None:
+    question = (
+        "A car slows from 24 m/s to 6 m/s in 3 s. "
+        "Find its acceleration and the magnitude of its displacement."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None
+    acceleration, displacement = block.physics_parts
+    assert acceleration.answer_values == (-6,)
+    assert displacement.answer_values == (45,)
+
+
+def test_braking_force_compares_its_signed_component() -> None:
+    question = "A 1200 kg car slows from 20 m/s to rest in 4 s. What is the average braking force?"
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None and block.answer_values == (6000,)
+    assert verdict(solver_answers(block), [ReadAsk("N", ((-6000, -6000),))]) == "agree"
+
+
+def test_lowering_does_not_draw_a_beam_below_ground() -> None:
+    question = _LIFT.replace("lifts", "lowers") + "Find the work done by the crane."
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None and block.answer_values == (-36750,)
+    assert not block.canonical_fences
 
 
 def test_magnitude_does_not_hide_an_impossible_negative_mass() -> None:

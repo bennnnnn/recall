@@ -666,7 +666,7 @@ def _with_asked_output(intent: PhysicsIntent, request: PhysicsRequest) -> Physic
     from app.modules.physics.ask import asked_dimensions, asked_unit, asks
 
     output_ops = request.projectile_ops or intent.requested_ops
-    quantities = asks(request.text) if output_ops else ()
+    quantities = asks(request.text)
     magnitudes = (
         tuple(op for op, ask in zip(output_ops, quantities, strict=True) if ask.magnitude)
         if len(quantities) == len(output_ops)
@@ -691,7 +691,9 @@ def _with_asked_output(intent: PhysicsIntent, request: PhysicsRequest) -> Physic
         update={
             "asked": asked,
             "asked_unit": unit,
-            "answer_magnitude": not output_ops and asks_magnitude(request.text),
+            "answer_magnitude": (
+                not output_ops and len(quantities) <= 1 and asks_magnitude(request.text)
+            ),
             "requested_magnitudes": magnitudes,
         }
     )

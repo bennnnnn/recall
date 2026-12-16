@@ -55,9 +55,9 @@ _PART_LABEL = rf"(?:\(?(?:{PART_NAMES})\)\s*)?"
 # What may sit between two asked quantities in one list: "the time of flight,
 # the maximum height and the range".
 _CONNECTOR = re.compile(
-    r"\s*,?\s*(?:and\s+|as\s+well\s+as\s+)?"
+    r"\s*(?:magnitude\b\s*)?,?\s*(?:and\s+|as\s+well\s+as\s+)?"
     + _PART_LABEL
-    + r"(?:also\s+)?(?:the\s+|its\s+|their\s+)?"
+    + r"(?:also\s+)?(?:(?:the|its|their)\s+)?(?:magnitude\s+of\s+(?:(?:the|its|their)\s+)?)?"
     rf"(?:(?:{_ADJECTIVES})\s+)*",
     re.IGNORECASE,
 )
