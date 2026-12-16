@@ -5,6 +5,7 @@ import pytest
 from app.core.config import Settings
 from app.modules.physics import build_verified_physics_block, extract_physics_intent
 from app.modules.physics.chain_solve import solve_chain
+from app.modules.physics.cross_check import ReadAsk, solver_answers, verdict
 from app.modules.physics.direct import maybe_direct_physics_reply
 
 _LIFT = "A crane lifts a 250 kg beam through 15 m at constant speed. Take g = 9.8 m/s². "
@@ -14,6 +15,7 @@ _LIFT = "A crane lifts a 250 kg beam through 15 m at constant speed. Take g = 9.
     ("question", "expected"),
     [
         ("A 10 N force acts opposite to a displacement of 5 m. Find the work done.", -50),
+        ("A 10 N force acts opposite the displacement of 5 m. Find the work done.", -50),
         ("A 10 N force acts perpendicular to a displacement of 5 m. Find the work done.", 0),
         ("A 10 N force acts parallel to a displacement of 5 m. Find the work done.", 50),
         ("A 10 N force acts at 90 degrees to a displacement of 5 m. Find the work done.", 0),
@@ -25,6 +27,11 @@ _LIFT = "A crane lifts a 250 kg beam through 15 m at constant speed. Take g = 9.
         ("A car slows from 24 m/s to 6 m/s in 3 s. Find its acceleration magnitude.", 6),
         (_LIFT + "Find the work done by the crane.", 36750),
         (_LIFT + "Find the total work done by the crane.", 36750),
+        (
+            _LIFT.replace("at constant speed", "without accelerating")
+            + "Find the work by the crane.",
+            36750,
+        ),
         (_LIFT + "Find the total work done by gravity.", -36750),
         (_LIFT + "Find the work done by the gravitational force.", -36750),
         (_LIFT + "Find the work done by gravity.", -36750),
@@ -99,3 +106,20 @@ def test_only_the_requested_suvat_quantity_becomes_a_magnitude() -> None:
     displacement, acceleration = block.physics_parts
     assert displacement.answer_values == (45,)
     assert acceleration.answer_values == (-6,)
+
+
+def test_magnitude_does_not_hide_an_impossible_negative_mass() -> None:
+    question = "A force of -10 N gives an acceleration of 2 m/s². Find the magnitude of the mass."
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    assert build_verified_physics_block(intent, Settings(_env_file=None)) is None  # type: ignore[call-arg]
+
+
+def test_impulse_compares_its_signed_component_while_displaying_the_direction() -> None:
+    question = "A 0.2 kg ball hits a wall at 10 m/s and rebounds at 8 m/s. Find the impulse."
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None
+    assert block.answer_values == pytest.approx((3.6,))
+    assert verdict(solver_answers(block), [ReadAsk("N*s", ((-3.6, -3.6),))]) == "agree"

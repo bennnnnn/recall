@@ -15,6 +15,7 @@ _DIRECTIONS = (
         180.0,
         re.compile(
             rf"\bopposite(?: direction)?(?:{_LINK}|{_CONFLICT})|\bagainst\s+{_REFERENCE}"
+            rf"|\bopposite\s+{_REFERENCE}"
             rf"|\bopposite\s+the direction of (?:the )?{_REFERENCE}|(?<=acts )opposite(?= at )"
         ),
     ),

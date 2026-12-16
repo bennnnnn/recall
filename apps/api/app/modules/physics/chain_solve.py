@@ -224,4 +224,5 @@ def _with_steps_before(
         display_answer=working.display_answer,
         answer_values=working.answer_values,
         answer_units=working.answer_units,
+        comparison_values=working.comparison_values,
     )

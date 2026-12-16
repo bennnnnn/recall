@@ -27,7 +27,17 @@ def magnitude_answer(result: PhysicsResult, intent: PhysicsIntent, symbol: str) 
     index = matches[0]
     item = result.quantities[index]
     if item.value >= 0:
-        return result
+        return (
+            replace(
+                result,
+                quantities=tuple(
+                    replace(quantity, signed_value=None) if at == index else quantity
+                    for at, quantity in enumerate(result.quantities)
+                ),
+            )
+            if item.signed_value is not None
+            else result
+        )
     value = abs(item.value)
     symbol = item.symbol or symbol
     row = rf"|{symbol}| = |{latex_given(item.value)}| = {latex_given(value)}"
@@ -37,7 +47,7 @@ def magnitude_answer(result: PhysicsResult, intent: PhysicsIntent, symbol: str) 
         result,
         answer=row if len(result.quantities) == 1 else f"{result.answer}; {row}",
         quantities=tuple(
-            replace(quantity, value=value) if at == index else quantity
+            replace(quantity, value=value, signed_value=None) if at == index else quantity
             for at, quantity in enumerate(result.quantities)
         ),
         substitutions=(*result.substitutions, row),

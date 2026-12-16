@@ -213,6 +213,7 @@ class PhysicsPartWorking:
     answer_values: tuple[float, ...] = ()
     # Each value's unit, as the solve wrote it ("m/s"): what a second reading is held to.
     answer_units: tuple[str, ...] = ()
+    comparison_values: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -229,6 +230,9 @@ class VerifiedPhysicsBlock(VerifiedSolveBlock):
     # The card's values as the solve reached them, unrounded, in its units (``PhysicsPartWorking``).
     answer_values: tuple[float, ...] = ()
     answer_units: tuple[str, ...] = ()
+    # The independent check compares the signed components, including values a card
+    # presents as magnitudes with directions.
+    comparison_values: tuple[float, ...] = ()
     symbolic_request: SymbolicPhysicsRequest | None = None
     # The question asks for more than this result answers: the model answers the rest.
     partial: bool = False

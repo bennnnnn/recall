@@ -73,10 +73,14 @@ def solver_answers(block: VerifiedPhysicsBlock) -> list[tuple[float, str]]:
         pairs = [
             (value, unit)
             for part in block.physics_parts
-            for value, unit in zip(part.answer_values, part.answer_units, strict=False)
+            for value, unit in zip(
+                part.comparison_values or part.answer_values, part.answer_units, strict=False
+            )
         ]
     else:
-        pairs = list(zip(block.answer_values, block.answer_units, strict=False))
+        pairs = list(
+            zip(block.comparison_values or block.answer_values, block.answer_units, strict=False)
+        )
     return [(value, unit) for value, unit in pairs if math.isfinite(value)]
 
 

@@ -272,6 +272,9 @@ def _build_physics_block(
     # fence through `validate_math_fences`, so every spec goes there and the
     # primary stays first for the callers that read `canonical_fence` alone.
     specs = [spec.model_dump() for spec in (*result.graph_specs, *result.simulation_specs)]
+    comparison_values = tuple(
+        item.value if item.signed_value is None else item.signed_value for item in result.quantities
+    )
     if not specs:
         return VerifiedPhysicsBlock(
             text="\n".join(lines),
@@ -287,6 +290,7 @@ def _build_physics_block(
             physics_parts=parts,
             answer_values=values,
             answer_units=units,
+            comparison_values=comparison_values,
         )
 
     # A graph *is* the answer in visual form, so it leads and the turn may take the direct
@@ -309,6 +313,7 @@ def _build_physics_block(
         physics_parts=parts,
         answer_values=values,
         answer_units=units,
+        comparison_values=comparison_values,
     )
 
     # Extras only. Every reader of `canonical_fences` already prepends

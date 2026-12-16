@@ -20,6 +20,7 @@ _STEADY = re.compile(
     r"|\bwithout\s+(?:changing speed|accelerating)\b",
     re.I,
 )
+_NO_ACCELERATION = re.compile(r"\bwithout\s+(?:changing speed|accelerating)\b", re.I)
 _OTHER_WORK = re.compile(r"\b(?:friction|drag|buoyancy|counterweight|spring)\b", re.I)
 _UNSTEADY = re.compile(
     r"\b(?:not|never)\s+(?:moving\s+)?(?:at|with)\s+(?:a\s+)?"
@@ -55,7 +56,10 @@ def vertical_work_unread(text: str) -> bool:
         return True
     if target == -1:
         return False
-    changing = _UNSTEADY.search(text) is not None or read_motion(text).changes_speed
+    changing = (
+        _UNSTEADY.search(text) is not None
+        or read_motion(_NO_ACCELERATION.sub("", text)).changes_speed
+    )
     steady = not changing and _STEADY.search(text) is not None
     if target == 0:
         return not steady
