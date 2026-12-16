@@ -13,8 +13,8 @@ _FINAL = re.compile(
     r"made\s+up\s+to|to\s+(?:a\s+)?(?:final|total)\s+volume\s+of)\s*[:=]?\s*$",
     re.I,
 )
-_FROM_VOLUME = re.compile(r"\bdilut\w*\s+from(?:\s+(?:a\s+)?volume\s+of)?\s*$")
-_TO_VOLUME = re.compile(r"\s+to(?:\s+(?:a\s+)?volume\s+of)?\s*")
+_DILUTE_STOCK = re.compile(r"\bdilut\w*\s+(?:from\s+)?(?:(?:a\s+)?volume\s+of\s+)?$")
+_TO_VOLUME = re.compile(r"(?:[^.?!]|\.(?=\d))*\s+to(?:\s+(?:a\s+)?volume\s+of)?\s*")
 _ADDED = re.compile(r"\b(?:add(?:s|ed|ing)?|with)\s*$", re.I)
 _WATER = re.compile(r"\s*(?:of\s+)?(?:pure\s+|distilled\s+|deionized\s+)?water\b", re.I)
 _PASSIVE_ADD = re.compile(r"\s+(?:(?:is|was)\s+)?(?:added|mixed in)\b", re.I)
@@ -23,6 +23,10 @@ _CONCENTRATION_ASK = re.compile(
     r"(?:concentration|molarity)\b",
     re.I,
 )
+_ASK_CONTEXT = re.compile(r"[?!;\n]|\b(?:when|if|after|given)\b", re.I)
+_ION_ASK = re.compile(r"\b(?:ions?|ion_[a-z]+|cations?|anions?)\b|\[[A-Z]", re.I)
+_SPECIFIC_SOLUTE = re.compile(r"\s+of\s+(?:(?:the|a|an)\s+)?([a-z_]+)\b", re.I)
+_SOLUTION_WORDS = frozenset({"solution", "mixture", "sample", "solute", "diluted", "resulting"})
 _RESULT_CONCENTRATION = re.compile(
     r"\b(?:obtains?|makes?|produces?|gives?|yields?|prepare[sd]?|"
     r"dilut\w*\s+to|final\s+(?:concentration|molarity))"
@@ -42,17 +46,29 @@ def _volume_role(text: str, given: Given) -> str | None:
     return None
 
 
-def fit_dilution(spec: FormulaSpec, question: Question, strength: int) -> Fit | None:
+def _asks_for_solution(question: Question, solute_role: str | None) -> bool:
+    target = _ASK_CONTEXT.split(question.text[question.asked_from :], maxsplit=1)[0]
+    asked = _CONCENTRATION_ASK.search(target)
+    if _ION_ASK.search(target) or (asked is not None and asked["stock"] is not None):
+        return False
+    if asked is None:
+        return True
+    named = _SPECIFIC_SOLUTE.match(target, asked.end())
+    return named is None or named[1].lower() in _SOLUTION_WORDS or named[1] == solute_role
+
+
+def fit_dilution(
+    spec: FormulaSpec, question: Question, strength: int, solute_role: str | None
+) -> Fit | None:
     """Keep stock, final volume and added water distinct, regardless of their order."""
     molarity, volume = dimension_of("mole/liter"), dimension_of("liter")
     concentrations = [given for given in question.givens if given.dimension == molarity]
     volumes = [given for given in question.givens if given.dimension == volume]
-    asked = _CONCENTRATION_ASK.search(question.text[question.asked_from :])
     if (
         len(question.givens) != 3
         or len(concentrations) != 1
         or len(volumes) != 2
-        or (asked is not None and asked["stock"] is not None)
+        or not _asks_for_solution(question, solute_role)
     ):
         return None
     concentration = concentrations[0]
@@ -64,7 +80,7 @@ def fit_dilution(spec: FormulaSpec, question: Question, strength: int) -> Fit | 
         stock, final = volumes
         start = question.lower[max(0, stock.start - 65) : stock.start]
         between = question.lower[value_end(question.lower, stock) : final.start]
-        if _FROM_VOLUME.search(start) and _TO_VOLUME.fullmatch(between):
+        if len(between) <= 65 and _DILUTE_STOCK.search(start) and _TO_VOLUME.fullmatch(between):
             roles[1] = "v2"
     if roles.count(None) != 1:
         return None

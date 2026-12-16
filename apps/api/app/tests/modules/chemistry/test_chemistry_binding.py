@@ -101,6 +101,12 @@ def test_a_volume_keeps_the_unit_the_dilution_was_written_in() -> None:
     ("question", "volume_role", "expected"),
     [
         ("25 mL of 2.00 M HCl is diluted to 100 mL. Find the final concentration.", "v2", 0.5),
+        ("Dilute 25 mL of 2.00 M HCl to 100 mL. Find the final concentration.", "v2", 0.5),
+        (
+            "Add 100 mL of water to 25 mL of 2.00 M CaCl2. Find the final concentration of CaCl2.",
+            "v_added",
+            0.4,
+        ),
         (
             "A 2.00 M HCl solution is diluted from 25.0 mL to 100.0 mL. "
             "What is the final concentration?",
@@ -160,6 +166,14 @@ def test_a_coefficient_in_a_balance_check_is_a_stated_value() -> None:
     intent = extract_chemistry_intent(question)
     assert intent is not None and intent.target == "check"
     assert solve_chemistry(intent).answer.startswith("No, it is not balanced.")
+
+
+@pytest.mark.parametrize(
+    "target", ["the final concentration of chloride ions", "the final concentration of chloride"]
+)
+def test_dilution_does_not_mistake_an_ion_for_the_solute(target: str) -> None:
+    question = f"Add 100 mL of water to 25 mL of 2.00 M CaCl2. What is {target}?"
+    assert extract_chemistry_intent(question) is None
 
 
 def test_a_stated_result_does_not_bind_as_stock_concentration() -> None:
