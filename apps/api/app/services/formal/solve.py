@@ -47,7 +47,8 @@ from app.services.formal.maths import (
     sympy_tree,
     unit_registry,
 )
-from app.services.formal.problem import Asked, FormalProblem
+from app.services.formal.problem import Asked, AverageMotion, FormalProblem, FormalRelation
+from app.services.formal.relations import relation_equations, solutions_in_domain
 from app.services.formal.working import solved_working
 
 logger = logging.getLogger(__name__)
@@ -124,6 +125,7 @@ class FormalResult:
     # The checks the question's own values break.
     conflicts: list[StatedConflict] = field(default_factory=list)
     working: FormalWorking | None = None
+    from_relations: bool = False
 
 
 def _refused(reason: str) -> str:
@@ -247,6 +249,27 @@ def _clean(text: str) -> str:
     return _KEYWORD.sub(lambda match: f"{match.group()}_", text)
 
 
+def _clean_relation(relation: FormalRelation) -> FormalRelation:
+    if isinstance(relation, AverageMotion):
+        return relation.model_copy(
+            update={
+                "legs": [
+                    leg.model_copy(update={"distance": _clean(leg.distance)})
+                    for leg in relation.legs
+                ],
+                "durations": [_clean(name) for name in relation.durations],
+                "result": _clean(relation.result),
+            }
+        )
+    return relation.model_copy(
+        update={
+            "before": _clean(relation.before),
+            "after": _clean(relation.after),
+            "rate": _clean(relation.rate),
+        }
+    )
+
+
 def _cleaned(problem: FormalProblem) -> FormalProblem:
     return problem.model_copy(
         update={
@@ -255,6 +278,7 @@ def _cleaned(problem: FormalProblem) -> FormalProblem:
                 u.model_copy(update={"symbol": _clean(u.symbol)}) for u in problem.unknowns
             ],
             "equations": [_clean(e) for e in problem.equations],
+            "relations": [_clean_relation(relation) for relation in problem.relations],
             "asked": [a.model_copy(update={"symbol": _clean(a.symbol)}) for a in problem.asked],
             "checks": [
                 c.model_copy(update={"relation": _clean(c.relation)}) for c in problem.checks
@@ -357,7 +381,11 @@ def _read_setup(problem: FormalProblem, question: str) -> Setup:
         raise _Refused(f"unit ({type(exc).__name__})") from exc
     declared = set(symbols.values())
     try:
-        setup.equations = [_equation(text, symbols) for text in problem.equations]
+        setup.equations = (
+            relation_equations(problem, question, setup)
+            if problem.relations
+            else [_equation(text, symbols) for text in problem.equations]
+        )
     except Exception as exc:  # the tree refused it: not plain arithmetic
         logger.info("formal setup: equation refused (%s)", type(exc).__name__)
         raise _Refused(f"equation: {str(exc)[:60]}") from exc
@@ -455,12 +483,16 @@ def _answer(
 def solve_formal(problem_json: str, question: str) -> str:
     """The checked solution of the setup, as ``FormalResult`` JSON. Runs in the SymPy pool."""
     problem = FormalProblem.model_validate_json(problem_json)
-    if not problem.solvable or not problem.equations or not problem.asked:
+    if not problem.solvable or not (problem.equations or problem.relations) or not problem.asked:
         return _refused("no setup")
     problem = _cleaned(problem)
     try:
         setup = _read_setup(problem, question)
         system, solutions = _solutions(setup, setup.values)
+        if problem.relations:
+            solutions = solutions_in_domain(problem.relations, setup, solutions)
+            if len(solutions) != 1:
+                return _refused("the named relations need one complete solution")
     except _Refused as refused:
         return _refused(str(refused))
     answers, reasons = [], []
@@ -472,15 +504,27 @@ def solve_formal(problem_json: str, question: str) -> str:
         else:
             answer, matching = resolved
             answers.append(answer)
+    if problem.relations and len(answers) != len(problem.asked):
+        return _refused("the named relations did not answer every requested quantity")
     conflicts = broken_checks(problem.checks, setup, solutions, answers)
     if not answers and not conflicts:
         return _refused(reasons[0] if reasons else "no real solution")
     working = (
-        solved_working(setup, problem, matching, answers[0])
-        if len(problem.asked) == len(answers) == 1 and answers[0].agrees is True and not conflicts
+        solved_working(setup, problem, matching, answers)
+        if not conflicts
+        and (
+            problem.relations
+            or (len(problem.asked) == len(answers) == 1 and answers[0].agrees is True)
+        )
         else None
     )
-    result = FormalResult(solved=True, answers=answers, conflicts=conflicts, working=working)
+    result = FormalResult(
+        solved=True,
+        answers=answers,
+        conflicts=conflicts,
+        working=working,
+        from_relations=bool(problem.relations),
+    )
     return json.dumps(asdict(result), default=str)
 
 

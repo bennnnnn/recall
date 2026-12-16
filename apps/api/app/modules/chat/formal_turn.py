@@ -28,10 +28,9 @@ answers are its cards, and then:
   value, with a line in the reply's language saying where it comes from. A card is never
   added: a second "Answer" card under an identical first one (50 Ω twice, G8 round) is gone.
 
-A card supplied by the formal physics solve is marked ``verified: false``: the server did
-the arithmetic, the reading is the model's. On a maths word problem a card that agrees with
-the server's value is marked checked, as written (a sum of money in its currency to the cent):
-the reply's own answer, never swapped for the server's.
+Formal cards are unverified because the model interprets the source. On a maths word
+problem, agreement still lets the server format the amount in the source currency. A complete
+calculation using named server relations can rebuild the working and answer.
 """
 
 from __future__ import annotations
@@ -50,11 +49,13 @@ from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
 from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.reply_language import line_language
+from app.modules.chat.turn_prep.clauses import request_clauses
 from app.modules.chat.worked.formal_cards import held_to_server
 from app.modules.chat.worked.formal_workout import formal_workout
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
 from app.services.stem.question_form import asks_answer_only
+from app.services.stem.question_parts import part_labels
 from app.services.stem.rounding_rule import asked_precision, data_precision
 from app.services.subjects.registry import subject_adapter
 from app.services.text.md_fence_scan import iter_fences
@@ -62,6 +63,7 @@ from app.services.text.md_fence_scan import iter_fences
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.modules.chat.turn_prep.context import StreamContext
+    from app.modules.chat.worked.worked_answers import WorkedLayout
 
 logger = logging.getLogger(__name__)
 
@@ -185,6 +187,36 @@ def stated_conflicts(text: str, conflicts: Sequence[StatedConflict], language: s
     return "\n\n".join([*lines, text]) if lines else text
 
 
+def _can_rebuild(
+    subject: SubjectName,
+    answer: FormalAnswer,
+    layout: WorkedLayout | None,
+    question: str,
+    reply: str,
+) -> bool:
+    if answer.working is None or (layout is not None and layout.column_vectors):
+        return False
+    if answer.from_relations:
+        parts = [part.name for part in part_labels(question, inline=True)]
+        if len(answer.values) > 1:
+            return parts == [value.part for value in answer.values] and sum(
+                fence.lang == "answer" for fence in iter_fences(reply)
+            ) <= len(parts)
+        return (
+            not parts
+            and (layout is None or not layout.question_parts)
+            and sum(fence.lang == "answer" for fence in iter_fences(reply)) <= 1
+            and len(request_clauses(question).clauses) == 1
+        )
+    return (
+        subject == "physics"
+        and layout is not None
+        and not layout.question_parts
+        and len(answer.values) == 1
+        and not answer.values[0].part
+    )
+
+
 async def attach_formal(state: FinalizeState) -> str:
     """The reply held to the server's answer, as the module docstring says."""
     ctx = state.ctx
@@ -207,17 +239,9 @@ async def attach_formal(state: FinalizeState) -> str:
         line = _LINES.get(language, _LINES["en"])
         # No solver read the question's values: the data's figures are unknown here.
         asked = data_precision(asked_precision(ctx.user_message_content or ""), 0)
-        # A maths card the server's value agrees with is checked (2026-11-30).
+        # Model interpretations can agree on the same wrong equation.
         layout = ctx.worked
-        if (
-            subject == "physics"
-            and layout is not None
-            and not layout.question_parts
-            and not layout.column_vectors
-            and len(answer.values) == 1
-            and not answer.values[0].part
-            and answer.working is not None
-        ):
+        if _can_rebuild(subject, answer, layout, ctx.user_message_content or "", state.text):
             workout = formal_workout(
                 answer,
                 asked,
