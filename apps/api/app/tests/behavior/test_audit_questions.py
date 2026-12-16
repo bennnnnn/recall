@@ -39,6 +39,21 @@ async def test_verified_replies_cover_each_task_in_order(
     )
 
 
+@pytest.mark.parametrize("perimeter_first", [True, False])
+async def test_rectangle_measures_follow_the_part_order(perimeter_first: bool) -> None:
+    measures = ("perimeter", "area") if perimeter_first else ("area", "perimeter")
+    question = (
+        f"A rectangle is 8 cm long and 3 cm wide. Find (a) {measures[0]} and (b) {measures[1]}."
+    )
+    route = await route_case(Case("audit-rectangle", "math", question, Expect(), "Both measures."))
+    reply = await saved_reply(route)
+    working, _, card = reply.partition("```answer\n")
+    first, second = ("P =", "A =") if perimeter_first else ("A =", "P =")
+    assert working.index(first) < working.index(second)
+    assert card.index(first) < card.index(second)
+    assert "P = 22" in card and "A = 24" in card
+
+
 @pytest.mark.parametrize("heading", ["**(b)**", "**(b) Average speed**", "### Average speed", ""])
 async def test_partial_reply_keeps_the_solved_part_and_asks_only_for_missing_data(
     heading: str,

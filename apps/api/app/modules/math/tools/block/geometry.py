@@ -32,7 +32,7 @@ from app.modules.math.schemas import (
 from app.modules.math.solve.geometry import angle_list, answer_is_rounded
 from app.modules.math.solve.geometry import format_geometry_decimal as _shown
 from app.modules.math.tools.answer_text import format_quantity
-from app.modules.math.tools.block.measures import measures_card
+from app.modules.math.tools.block.measures import rectangle_measures_card
 from app.modules.math.tools.canonical import _diagram_block, finish_with_answer
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout
@@ -117,8 +117,12 @@ def _verified_block_rectangle(
         answer = rf"{rect_geo.angle_deg:g}^\circ"
     elif intent.wants_area and intent.wants_perimeter:
         # Each part by the card rule, ≈ where it rounds (A ≈ 1.88 for 1.875).
-        answer = measures_card(
-            [("area", rect_geo.area, intent.unit), ("perimeter", rect_geo.perimeter, intent.unit)]
+        request = intent.geometry_request
+        answer = rectangle_measures_card(
+            rect_geo.area,
+            rect_geo.perimeter,
+            intent.unit,
+            perimeter_first=request is not None and request.perimeter_first,
         )
     elif intent.wants_perimeter:
         answer = _shown(rect_geo.perimeter)
