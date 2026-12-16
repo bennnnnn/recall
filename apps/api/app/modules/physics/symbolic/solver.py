@@ -218,6 +218,8 @@ def build_symbolic_physics_block(
     text: str,
 ) -> VerifiedPhysicsBlock:
     """Run only in the existing bounded symbolic worker at the chat boundary."""
+    if request.operation == "orbit_speed_ratio":
+        return _orbit_speed_ratio(request, text)
     parser = ModelParser(request.dependent, request.variables[0] if request.variables else None)
     if request.operation == "solve":
         answers = _solve(request, parser)
@@ -250,6 +252,43 @@ def build_symbolic_physics_block(
         given=tuple(text_line(f"`{expression}`") for expression in request.expressions),
         steps=tuple(steps),
     )
+    return _symbolic_block(request, text, workout, plain, latex, conditions[0])
+
+
+def _orbit_speed_ratio(request: SymbolicPhysicsRequest, text: str) -> VerifiedPhysicsBlock:
+    radius, speed = request.variables
+    (written_factor,) = request.expressions
+    factor = sp.Rational(written_factor)
+    if factor <= 0:
+        raise SolveServiceError("orbital radius must be positive")
+    result = sp.Symbol(speed) / sp.sqrt(factor)
+    second_radius = rf"{written_factor}{radius}"
+    workout = Workout(
+        given=(
+            math_line(rf"r_1 = {radius}", "first orbit radius"),
+            math_line(rf"v_1 = {speed}", "first orbital speed"),
+            math_line(rf"r_2 = {second_radius}", "second orbit radius"),
+        ),
+        find=(math_line("v_2", "second orbital speed"),),
+        formula=(math_line(r"v = \sqrt{\frac{GM}{r}}"),),
+        formula_heading="Circular-orbit speed formula",
+        steps=(
+            text_line("Both circular orbits are around the same central body."),
+            math_line(r"\frac{v_2}{v_1} = \sqrt{\frac{r_1}{r_2}}"),
+            math_line(rf"v_2 = {speed}\sqrt{{\frac{{{radius}}}{{{second_radius}}}}}"),
+        ),
+    )
+    return _symbolic_block(request, text, workout, f"v_2 = {result}", f"v_2 = {sp.latex(result)}")
+
+
+def _symbolic_block(
+    request: SymbolicPhysicsRequest,
+    text: str,
+    workout: Workout,
+    plain: str,
+    latex: str,
+    condition: str = "",
+) -> VerifiedPhysicsBlock:
     working = render_workout(workout).removesuffix("\n\n**Answer**")
     direct = render_workout(workout, latex)
     return VerifiedPhysicsBlock(
@@ -257,7 +296,7 @@ def build_symbolic_physics_block(
         canonical_answer=plain,
         display_answer=latex,
         canonical_fence={"type": "answer", "content": latex},
-        domain_conditions=(conditions[0],) if conditions[0] else (),
+        domain_conditions=(condition,) if condition else (),
         direct_reply=direct,
         direct_request_text=text,
         direct_answer_binding=latex,

@@ -435,12 +435,8 @@ async def test_school_physics_battery(question: str, answer: str) -> None:
     assert await _answer(question) == answer
 
 
-def test_a_refused_extractor_claim_falls_back_to_the_catalog() -> None:
-    """The gravitation extractor claims this as planet radius plus altitude.
-
-    That claim leaves the stated radius and mass unused and is refused; the
-    first claim used to be final, so the catalog's v = sqrt(GM/r) never ran.
-    """
+def test_an_orbit_with_a_stated_radius_reaches_the_catalog() -> None:
+    """The altitude solver declines, and the catalog reads the stated orbit radius."""
     from app.modules.physics.extract import extract_physics_intent
     from app.modules.physics.extractors.gravitation import _extract_gravitation_intent
 
@@ -449,6 +445,6 @@ def test_a_refused_extractor_claim_falls_back_to_the_catalog() -> None:
         "(mass of Earth = 6 x 10^24 kg)"
     )
     claim = _extract_gravitation_intent(question.replace("7 x 10^6", "7000000"))
-    assert claim is not None and claim.physics_op == "orbital_velocity"
+    assert claim is None
     intent = extract_physics_intent(question)
     assert intent is not None and intent.physics_op == "orbital_speed_radius"
