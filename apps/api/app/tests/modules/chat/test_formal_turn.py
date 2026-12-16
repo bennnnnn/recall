@@ -310,6 +310,18 @@ async def test_the_independent_solution_replaces_the_entire_conflicting_workout(
     assert not re.search(r"148|256|288|\\mathrm\{W\}|F\s*=\s*8", text)
 
 
+async def test_an_independent_solution_keeps_the_checked_picture(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _answered(monkeypatch, _RANGE)
+    ctx = _ctx(live_read=_read(), worked=WorkedLayout(law_heading=True))
+    picture = '```graph\n{"type":"scatter","points":[[0,0],[1,1]]}\n```'
+    reply = f"{_card('32.4')}\n\n{picture}"
+    text = await _finalized(ctx, reply)
+    assert "31.07" in text and "32.4" not in text
+    assert text.endswith(picture)
+
+
 async def test_a_turn_a_solver_answered_never_asks(answer: list[str]) -> None:
     verified = VerifiedPhysicsBlock(text="")
     ctx = _ctx(live_read=_read(), verified_subject=verified)

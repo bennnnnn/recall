@@ -45,6 +45,7 @@ from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
+from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.worked.formal_cards import held_to_server
 from app.modules.chat.worked.formal_workout import formal_workout
@@ -53,6 +54,7 @@ from app.services.solving import SubjectName
 from app.services.stem.question_form import asks_answer_only
 from app.services.stem.rounding_rule import asked_precision, data_precision
 from app.services.subjects.registry import subject_adapter
+from app.services.text.md_fence_scan import iter_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -212,11 +214,18 @@ async def attach_formal(state: FinalizeState) -> str:
             and len(answer.values) == 1
             and not answer.values[0].part
         ):
-            text = formal_workout(
+            workout = formal_workout(
                 answer,
                 asked,
                 answer_only=asks_answer_only(ctx.user_message_content or ""),
             )
+            # The drawing passes have already attached their pictures.
+            pictures = [
+                state.text[fence.start : fence.end].strip()
+                for fence in iter_fences(state.text)
+                if fence.closed and fence.lang in APP_PICTURES
+            ]
+            text = "\n\n".join([workout, *pictures])
         else:
             text = held_to_server(state.text, answer.values, line, asked, check=subject == "math")
     if text != state.text:

@@ -123,7 +123,12 @@ def _unread_force_interval(lower: str) -> bool:
         not states_net_force(lower)
         or not motion.starts_at_rest
         or motion.ends_at_rest
-        or re.search(r"\b(?:varies|varying|variable|nonconstant|then|another|rotat\w*)\b", lower)
+        or re.search(
+            r"\b(?:varies|varying|variable|non[ -]?constant|then|another|rotat\w*|"
+            r"increas\w*|decreas\w*|chang(?:es|ed|ing)|doubles?|halves?|ramps?|"
+            r"linearly|time[ -]dependent|oscillat\w*)\b",
+            lower,
+        )
         is not None
     )
 

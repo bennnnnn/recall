@@ -304,11 +304,14 @@ def _mixing(c: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def test_a_standard_constant_named_with_no_value_takes_the_table_s() -> None:
+@pytest.mark.parametrize(("unit", "shown"), [("J/(kg*K)", 4186), ("kJ/(kg*K)", 4.186)])
+def test_a_standard_constant_named_with_no_value_takes_the_table_s(unit: str, shown: float) -> None:
     """Water's specific heat, the only constant of its kind, named but not valued."""
-    c = {"symbol": "c", "value": "", "unit": "J/(kg*K)", "constant": True}
+    c = {"symbol": "c", "value": "", "unit": unit, "constant": True}
     result = _solve(_mixing(c), MIXING)
     assert result["solved"] and result["agrees"] and result["value"] == pytest.approx(44)
+    row = next(row for row in result["working"]["givens"] if row.startswith("c = "))
+    assert float(row.removeprefix("c = ").partition(r"\,")[0]) == pytest.approx(shown)
 
 
 @pytest.mark.parametrize(

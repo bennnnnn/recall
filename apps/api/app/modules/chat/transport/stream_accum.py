@@ -9,12 +9,8 @@ into it.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Literal
-from unicodedata import category
-
-from app.services.text.number_text import count_word_pattern
 
 # How a reply ended: whole, cut short (provider, length or a server stop), or stopped
 # by its user. ``done`` sends the last two as ``completion``.
@@ -22,16 +18,6 @@ Completion = Literal["complete", "interrupted", "user_stop"]
 
 # A client's report of how much it drew is a UTF-16 length (a JS string's).
 _UTF16 = "utf-16-le"
-_NUMBER_WORD = re.compile(rf"\b(?:{count_word_pattern(low=0, high=90)})\b", re.I)
-
-
-def _plain_excerpt(text: str) -> bool:
-    """An interrupted worked turn may have written only introductory prose."""
-    return (
-        bool(text)
-        and _NUMBER_WORD.search(text) is None
-        and not any(char.isnumeric() or char in "$`\\" or category(char) == "Sm" for char in text)
-    )
 
 
 def utf16_prefix(text: str, units: int) -> str:
@@ -131,8 +117,6 @@ class StreamAccum:
             if self.completion == "user_stop":
                 return ""
             if self.completion == "interrupted":
-                if not self.worked_layouts and _plain_excerpt(shown.strip()):
-                    return shown.strip()
                 return "I couldn't finish checking the calculation." if self.parts else ""
         # After a rewrite the client's count is of other text: the reply is kept whole,
         # and ``done`` carries it (``rewritten``).

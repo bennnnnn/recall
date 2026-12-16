@@ -26,7 +26,7 @@ _REPLY = "Here is the motion step by step.\n\nThe car starts at rest and its vel
 
 
 async def _saved(
-    fake_redis: Any, finish_reason: str, reply: str = _REPLY
+    fake_redis: Any, finish_reason: str, reply: str = _REPLY, *, worked: bool = False
 ) -> tuple[str, TurnOutcome]:
     """The reply a graph turn saves when its model ended with ``finish_reason``."""
 
@@ -38,7 +38,8 @@ async def _saved(
 
     create = AsyncMock(return_value=MagicMock(id=uuid4()))
     outcome = TurnOutcome()
-    ctx = _ctx(_LINE, _decision("physics", "graph"), skip_memory_jobs=True)
+    read = _decision("physics", "graph").model_copy(update={"work": worked})
+    ctx = _ctx(_LINE, read, skip_memory_jobs=True)
     with ExitStack() as stack:
         stack.enter_context(
             patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream)
@@ -80,11 +81,18 @@ async def test_a_whole_reply_still_says_its_picture_was_not_drawn(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("value", ["40", "forty"])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "The car's acceleration is 40 m/s/s.",
+        "The car's acceleration is half a metre per second squared.",
+        "La aceleración es cuarenta metros por segundo al cuadrado.",
+    ],
+)
 async def test_cut_off_calculation_saves_no_unchecked_value(
-    fake_redis: Any, stream_offline_io: None, value: str
+    fake_redis: Any, stream_offline_io: None, reply: str
 ) -> None:
-    saved, outcome = await _saved(fake_redis, "length", f"The car's acceleration is {value} m/s/s.")
+    saved, outcome = await _saved(fake_redis, "length", reply, worked=True)
     assert outcome.completion == "interrupted"
     assert saved == outcome.final_content
-    assert value not in saved
+    assert reply not in saved

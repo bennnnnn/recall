@@ -283,9 +283,13 @@ def _given_base(given: Any, registry: Any) -> tuple[float | None, Any]:
     with no value takes the table's, when only one is of its kind (water's specific heat)."""
     number = parse_number(given.value)
     if number is None and given.constant:
-        kind = as_quantity(1.0, given.unit).to_base_units().units
+        written = as_quantity(1.0, given.unit)
+        kind = written.to_base_units().units
         number = standard_value(kind, registry)
-        return number, None if number is None else registry.Quantity(number, kind)
+        if number is None:
+            return None, None
+        base = registry.Quantity(number, kind)
+        return float(base.to(written.units).magnitude), base
     return number, None if number is None else as_quantity(number, given.unit).to_base_units()
 
 
