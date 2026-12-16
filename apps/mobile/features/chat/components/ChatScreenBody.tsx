@@ -1,11 +1,10 @@
-import { memo, ReactElement, RefObject, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, ReactElement, RefObject, useCallback, useEffect, useState } from "react";
 import { StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { FlashListRef, ListRenderItemInfo } from "@shopify/flash-list";
 import { type SharedValue } from "react-native-reanimated";
 
 import { ActionBanner, type ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 import { AttachmentSourceSheet } from "@/features/attachments/components/AttachmentSourceSheet";
-import { HomeFoot } from "@/features/chat/components/HomeFoot";
 import { LazyMathEquationScanner } from "@/features/scanner/components/LazyMathEquationScanner";
 import { ChatComposer } from "@/features/chat/components/ChatComposer";
 import { ChatInlineError } from "@/features/chat/components/ChatInlineError";
@@ -32,8 +31,8 @@ import type { IconName } from "@/ui/icons/names";
 import type { Theme } from "@/lib/theme/colors";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { SheetCover } from "@/ui/overlay/Sheet";
+import { useThreadFeet } from "@/features/chat/components/ChatQuotaReply";
 import { ChatConnectionNotice } from "@/features/chat/components/ChatConnectionNotice";
-import { ChatKeyboardSpacer } from "@/features/chat/components/ChatKeyboardSpacer";
 import type { ComposerKeyboard } from "@/features/chat/hooks/useKeyboardInset";
 
 export interface ChatScreenLayoutProps {
@@ -51,8 +50,8 @@ export interface ChatScreenLayoutProps {
   keyboardLift: SharedValue<number>;
   emptyHeight: number;
   /**
-   * How much of the list the banner over the composer (the quota nudge or an error) covers,
-   * once it is laid out; 0 when none shows. The layout reserves it under the newest row.
+   * Space the read-aloud player and measured banner cover above the composer. The layout
+   * reserves it under the newest row, even when the player shows without a banner.
    */
   onBannerExtraChange?: (extra: number) => void;
 }
@@ -125,10 +124,14 @@ export interface ChatScreenChromeProps {
   onScrollToLatest: () => void;
   quotaNudgeVisible: boolean;
   quotaLabel: string;
-  /** None on a paid plan: nothing to upgrade to. */
+  /** The day's messages are used up: said in the chat, where the next reply would appear
+   * (`ChatQuotaReply`), never as the banner. */
+  quotaOut: boolean;
+  /** What that line says: Free's messages used up, or the day's limit reached. */
+  quotaOutLabel: string;
+  /** None on a paid plan: nothing to upgrade to, and the running-low banner is Free's. */
   onQuotaUpgrade?: () => void;
-  /** None while the day's messages are used up: the banner stays. */
-  onQuotaDismiss?: () => void;
+  onQuotaDismiss: () => void;
   chatError: ResolvedChatError | null;
   isPaid: boolean;
   onUpgrade: () => void;
@@ -180,13 +183,11 @@ export const ChatScreenBody = memo(function ChatScreenBody({
   useEffect(() => {
     if (drawerOpen && mathScannerOpen) onCloseMathScanner();
   }, [drawerOpen, mathScannerOpen, onCloseMathScanner]);
-  const keyboardSpacer = useMemo(() => <ChatKeyboardSpacer lift={keyboardLift} />, [keyboardLift]);
   // The maths pad's height is the attach sheet's lift: open, the home has no room for starters.
-  const padOpen = (sheets.attachSheetLift ?? 0) > 0;
-  const homeFoot = useMemo(
-    () => <HomeFoot onOpenScanner={composer.onOpenMathScanner} padOpen={padOpen} />,
-    [composer.onOpenMathScanner, padOpen],
-  );
+  const { listFooter, homeFoot, emptyReply } = useThreadFeet({
+    lift: keyboardLift, chrome, hasMessages: messages.length > 0,
+    onOpenScanner: composer.onOpenMathScanner, padOpen: (sheets.attachSheetLift ?? 0) > 0,
+  });
 
   return (
     <View style={s.container}>
@@ -210,9 +211,10 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             onScrollEnd={list.onScrollEnd}
             scroll={list.scroll}
             header={list.header}
-            footer={keyboardSpacer}
+            footer={listFooter}
             covered={composer.liveTalkActive}
             homeFoot={homeFoot}
+            emptyReply={emptyReply}
           />
         </StreamingDraftProvider>
 
@@ -313,9 +315,10 @@ const ChatChrome = memo(function ChatChrome({
 }: ChatChromeProps) {
   const { styles, theme, restingComposerClearance, keyboardLift, onBannerExtraChange } = layout;
   const composerClearance = useComposerClearance(restingComposerClearance);
-  const nudgeShows = chrome.quotaNudgeVisible && !chrome.chatError;
+  const onQuotaUpgrade = chrome.onQuotaUpgrade;
+  const nudgeShows = chrome.quotaNudgeVisible && !chrome.chatError && onQuotaUpgrade !== undefined;
   const banner = useBannerHeight(chrome.chatError ? "error" : nudgeShows ? "nudge" : null);
-  // The banner rides above the read-aloud player while it shows: the list clears both.
+  // The list clears the read-aloud player whether or not a banner rides above it.
   const bannerExtra = chatBannerClearance(banner.height, composerClearance - restingComposerClearance);
   useEffect(() => {
     onBannerExtraChange?.(bannerExtra);
@@ -347,7 +350,7 @@ const ChatChrome = memo(function ChatChrome({
           bottomOffset={bannerOffset}
           lift={keyboardLift}
           label={chrome.quotaLabel}
-          onUpgrade={chrome.onQuotaUpgrade}
+          onUpgrade={onQuotaUpgrade}
           onDismiss={chrome.onQuotaDismiss}
           onHeightChange={banner.onNudgeHeight}
         />
