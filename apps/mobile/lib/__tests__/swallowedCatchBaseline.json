@@ -39,7 +39,6 @@
   "features/drafts/model/openGmailCompose.ts": 1,
   "features/images/components/dotField.ts": 1,
   "features/images/hooks/useImageGeneration.ts": 1,
-  "features/images/model/imageGenTurn.ts": 1,
   "features/notifications/model/devicePushToken.ts": 1,
   "features/notifications/model/pushNotifications.ts": 1,
   "features/scanner/components/LiveMathScannerCamera.tsx": 1,
