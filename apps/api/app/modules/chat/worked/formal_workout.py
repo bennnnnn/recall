@@ -15,7 +15,7 @@ def _card(value: FormalValue, precision: Precision) -> str:
         number = number_latex(value.value, precision)
         shown_unit = unit_latex(value.unit)
         shown = f"{number}\\, {shown_unit}" if shown_unit else number
-    return f"```answer\n{UNCHECKED_ANSWER_MARKER}\n{shown}\n```"
+    return f"```answer\n{UNCHECKED_ANSWER_MARKER}\n{shown}{value.axis_latex}\n```"
 
 
 def formal_workout(answer: FormalAnswer, precision: Precision, *, answer_only: bool = False) -> str:

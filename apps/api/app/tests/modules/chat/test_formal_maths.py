@@ -366,3 +366,18 @@ async def test_explicit_rounding_overrides_the_default_money_precision(
     )
     text = await _finalized(_ctx(line), _card("101"))
     assert text.endswith(_card("verified: false\n\\$101"))
+
+
+@pytest.mark.parametrize("hint", ["Hint only.", "Give me a nudge without giving the solution."])
+async def test_formal_read_never_reveals_the_solution_to_a_hint_request(
+    monkeypatch: pytest.MonkeyPatch, hint: str
+) -> None:
+    from app.tests.services.test_formal_relations import DISCOUNT_QUESTION, discount_problem
+
+    async def setup(*args, **kwargs):
+        return discount_problem()
+
+    monkeypatch.setattr(formal_read, "read_math_setup", setup)
+    reply = "Start by finding the percentage of the original price that remains."
+    text = await _finalized(_ctx(f"{DISCOUNT_QUESTION} {hint}"), reply)
+    assert text == reply

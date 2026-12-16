@@ -416,7 +416,7 @@ def test_a_spelled_coefficient_cannot_be_copied_as_a_different_number() -> None:
     problem.givens[0].value = "4"
     solved = _solve(problem, WORD_EQUATION)
     assert not solved["solved"]
-    assert "factor is not in the question" == solved["reason"]
+    assert solved["reason"] == "factor does not match its source value"
 
 
 @pytest.mark.parametrize("offset_quote", ["Seven", "Seven more than"])
@@ -524,3 +524,108 @@ def test_a_scientific_literal_counts_as_a_single_given() -> None:
     answer = answer_of(_solve(problem, question))
     assert answer is not None
     assert answer.values[0].value == pytest.approx(15)
+
+
+@pytest.mark.parametrize("measure", ["100 m²", "100 m^2", "100 m**2", "100 m³"])
+@pytest.mark.parametrize("quote_unit", [True, False])
+def test_powered_units_do_not_add_a_source_given(measure: str, quote_unit: bool) -> None:
+    problem = discount_problem()
+    unit = measure.split()[1]
+    problem.givens[0] = Given(
+        symbol="sale", value="100", unit=unit, quote=measure if quote_unit else "100"
+    )
+    problem.unknowns[0].unit = unit
+    problem.asked[0].unit = unit
+    line = f"A measurement is {measure} after a 20% discount. Find the initial size."
+    answer = answer_of(_solve(problem, line))
+    assert answer is not None and answer.values[0].value == pytest.approx(125)
+
+    problem.givens[0].value = "3" if unit.endswith("³") else "2"
+    assert not _solve(problem, line)["solved"]
+
+
+@pytest.mark.parametrize(("positive", "expected"), [("east", -1.5), ("west", 1.5)])
+def test_signed_results_have_their_grounded_axis(positive: str, expected: float) -> None:
+    from app.services.formal.problem import AverageMotion
+
+    problem = multipart_trip_problem()
+    velocity = problem.relations[1]
+    assert isinstance(velocity, AverageMotion)
+    problem.givens[1].value = "90"
+    problem.givens[1].quote = "90 m west"
+    if positive == "west":
+        for leg in velocity.legs:
+            leg.sign = -leg.sign
+
+    line = MULTIPART_TRIP.replace("60 m west", "90 m west")
+    answer = answer_of(_solve(problem, line))
+    assert answer is not None and answer.working is not None
+    assert answer.values[1].value == pytest.approx(expected)
+    assert f"{positive} positive" in answer.values[1].card_value
+    assert f"{positive} positive" in answer.working.substitutions[-1]
+    opposite = "east" if positive == "west" else "west"
+    assert not _solve(problem, f"{line} Take {opposite} as positive.")["solved"]
+
+    problem.givens[1].quote = "90 m"
+    assert not _solve(problem, line)["solved"]
+
+
+@pytest.mark.parametrize(
+    ("phrase", "value", "total"),
+    [("three hundred", 300, 607), ("three thousand and five", 3005, 6017)],
+)
+def test_a_spelled_multiplier_binds_the_whole_quantity(phrase: str, value: int, total: int) -> None:
+    problem = linear_word_problem()
+    quote = f"Seven more than {phrase} times a number"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    question = f"{quote} is {total}. What is the number?"
+    problem.givens[2].quote = problem.givens[2].value = str(total)
+
+    assert not _solve(problem, question)["solved"]
+    problem.givens[0].quote = phrase
+    assert not _solve(problem, question)["solved"]
+    problem.givens[0].value = str(value)
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(2)
+
+
+@pytest.mark.parametrize("factor", ["three and a half", "three quarters", "three point five"])
+def test_an_unsupported_compound_cannot_bind_its_cardinal_prefix(factor: str) -> None:
+    problem = linear_word_problem()
+    quote = f"Seven more than {factor} times a number"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    assert not _solve(problem, f"{quote} is 31. What is the number?")["solved"]
+    problem.givens[0].quote = factor
+    assert not _solve(problem, f"{quote} is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize("offset", ["seven", "7"])
+def test_a_binary_minus_sets_the_operation_not_the_offset_sign(offset: str) -> None:
+    problem = linear_word_problem()
+    quote = f"three times a number minus {offset}"
+    question = f"{quote} is 31. What is the number?"
+    problem.givens[1].quote = offset
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": quote, "direction": "subtract"})
+    ]
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(38 / 3)
+
+    problem.relations = [problem.relations[0].model_copy(update={"direction": "add"})]
+    assert not _solve(problem, question)["solved"]
+
+
+@pytest.mark.parametrize("discount", ["10%", "ten percent", "twenty-five percent"])
+def test_omitted_quantities_are_rejected_regardless_of_how_other_values_are_written(
+    discount: str,
+) -> None:
+    problem = linear_word_problem()
+    problem.givens = [
+        Given(symbol="factor", value="5", unit="currency:$", quote="$5"),
+        Given(symbol="offset", value="10", unit="currency:$", quote="$10"),
+        Given(symbol="total", value="27", unit="currency:$", quote="$27"),
+    ]
+    quote = "$5 per ticket plus a one-time $10 fee"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    question = f"A show charges {quote}, then takes {discount} off the total. I paid $27. How many tickets?"
+    assert _solve(problem, question)["reason"] == "equation: the plan omitted a source number"

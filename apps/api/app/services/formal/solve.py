@@ -39,6 +39,7 @@ from typing import Any
 from app.services.formal.answer import FormalValue, FormalWorking, StatedConflict
 from app.services.formal.checks import broken_checks
 from app.services.formal.constants import TOLERANCE, is_standard, standard_value
+from app.services.formal.evidence import fold_evidence, number_tokens
 from app.services.formal.maths import (
     Setup,
     as_quantity,
@@ -54,7 +55,8 @@ from app.services.formal.problem import (
     FormalRelation,
     PercentageChange,
 )
-from app.services.formal.relations import relation_equations, solutions_in_domain, spelled_numbers
+from app.services.formal.relations import relation_equations, solutions_in_domain
+from app.services.formal.spoken_values import spoken_numbers
 from app.services.formal.working import solved_working
 
 logger = logging.getLogger(__name__)
@@ -169,10 +171,20 @@ def grounded(value: float, quote: str, question: str, *, count: bool = False) ->
         return True
     if numbers:
         return False
-    spelled = spelled_numbers(quote)
+    spelled = [number for _, number in spoken_numbers(fold_evidence(quote))]
     if spelled:
         return (count or value == 0) and value in spelled
     return value == 0 or (count and float(value).is_integer() and 1 <= value <= 12)
+
+
+def _structured_grounded(value: float, quote: str) -> bool:
+    normalized = fold_evidence(quote)
+    amounts = [
+        *(parse_number(token.group()) for token in number_tokens(normalized)),
+        *(number for _, number in spoken_numbers(normalized)),
+    ]
+    (amount,) = amounts if len(amounts) == 1 else (None,)
+    return amount is not None and math.isclose(amount, value, rel_tol=1e-9)
 
 
 def _plain(node: ast.AST) -> bool:
@@ -354,8 +366,10 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
             if not is_standard(base.magnitude, base.units, registry):
                 raise _Refused(f"constant {given.symbol} is no standard value")
             setup.constants.add(symbol)
-        elif not grounded(
-            number, given.quote, question, count=bool(base.dimensionless) or bool(problem.relations)
+        elif problem.relations and not _structured_grounded(number, given.quote):
+            raise _Refused(f"{given.symbol} does not match its source value")
+        elif not problem.relations and not grounded(
+            number, given.quote, question, count=bool(base.dimensionless)
         ):
             raise _Refused(f"{given.symbol} is not in the question")
         elif base.check("[time]") and _a_time_of_day(given.quote, question):
@@ -484,6 +498,9 @@ def _answer(
     agrees = None
     if asked.answer is not None:
         agrees = _close(asked.answer, chosen) or low <= asked.answer <= high
+    axis = setup.motion_axes.get(asked.symbol)
+    if axis == "" and chosen != 0:
+        return "the velocity needs a grounded direction"
     answer = FormalValue(
         part=asked.part,
         symbol=asked.symbol,
@@ -493,6 +510,7 @@ def _answer(
         high=high,
         uses=tuple(sorted(setup.written[s] for s in uses - setup.constants)),
         agrees=agrees,
+        positive_axis=axis or "",
     )
     return answer, matching
 

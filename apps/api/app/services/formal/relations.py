@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import math
 import re
-import unicodedata
 from typing import Any
 
+from app.services.formal.evidence import fold_evidence as _folded
+from app.services.formal.evidence import number_tokens, quoted_number
 from app.services.formal.maths import Setup, unit_registry
+from app.services.formal.motion_axis import positive_axis
 from app.services.formal.problem import (
     AverageMotion,
     FormalProblem,
@@ -15,59 +17,14 @@ from app.services.formal.problem import (
     LinearRelationship,
     PercentageChange,
 )
+from app.services.formal.spoken_values import spoken_numbers
 from app.services.stem.question_parts import part_labels
 from app.services.stem.school_rounding import without_asked_rounding
-from app.services.text.number_text import count_word_pattern, fold_scientific, number_word_value
-
-_NUMBER = re.compile(r"(?<![\d.])[+\-\u2212]?(?:\d+(?:[.,]\d+)*|\.\d+)(?:\s*[eE]\s*[+-]?\d+)?")
-
-_WORD_NUMBER = re.compile(
-    rf"\b(?:(?P<negative>negative|minus)\s+)?"
-    rf"(?:(?P<tens>{count_word_pattern(low=20, high=90)})[ -]"
-    rf"(?P<ones>{count_word_pattern(low=1, high=9)})"
-    rf"|(?P<word>{count_word_pattern(low=0, high=90)})|(?P<multiple>twice|thrice))\b",
-    re.IGNORECASE,
-)
-
-
-_LEXICAL_ONE = re.compile(r"\bone[-\u2010\u2011](?:time|off)\b", re.IGNORECASE)
-
-
-def _spoken_tokens(text: str) -> list[re.Match[str]]:
-    lexical = {match.start() for match in _LEXICAL_ONE.finditer(text)}
-    return [match for match in _WORD_NUMBER.finditer(text) if match.start() not in lexical]
-
-
-def spelled_numbers(text: str) -> tuple[int, ...]:
-    """Read simple cardinal words and compounds such as twenty-one."""
-    values = []
-    for match in _spoken_tokens(text):
-        if match["tens"]:
-            value = (number_word_value(match["tens"]) or 0) + (
-                number_word_value(match["ones"]) or 0
-            )
-        elif match["multiple"]:
-            value = 2 if match["multiple"].casefold() == "twice" else 3
-        else:
-            value = number_word_value(match["word"]) or 0
-        values.append(-value if match["negative"] else value)
-    return tuple(values)
-
-
-def _folded(text: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", fold_scientific(text)).casefold().split())
-
-
-def _quote_pattern(quote: str) -> re.Pattern[str]:
-    """Match the quote without taking a suffix or prefix of a longer number."""
-    start = r"(?<!\d)(?<!\d[.,])" if quote[:1].isdigit() else ""
-    end = r"(?!\d|[.,]\d)" if quote[-1:].isdigit() else ""
-    return re.compile(f"{start}{re.escape(quote)}{end}")
 
 
 def _number_spans(text: str) -> set[tuple[int, int]]:
-    return {match.span() for match in _NUMBER.finditer(text)} | {
-        match.span() for match in _spoken_tokens(text)
+    return {match.span() for match in number_tokens(text)} | {
+        span for span, _ in spoken_numbers(text)
     }
 
 
@@ -77,18 +34,12 @@ def _quoted_number(
     numbers = _number_spans(quote)
     if len(numbers) != 1:
         return None
-    ((start, end),) = numbers
-    for match in _quote_pattern(quote).finditer(source):
-        span = (match.start() + start, match.start() + end)
-        if span in spans:
-            return match, span
-    return None
+    return quoted_number(source, quote, spans, next(iter(numbers)))
 
 
 def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
-    """Bind each given to one complete source number, with its original sign."""
+    """Bind each given separately and account for all numeric givens."""
     source = _folded(without_asked_rounding(question))
-    digits = {match.span() for match in _NUMBER.finditer(source)}
     unused = _number_spans(source)
     quotes = {given.symbol: _folded(given.quote) for given in problem.givens}
     for quote in sorted(quotes.values(), key=len, reverse=True):
@@ -96,7 +47,7 @@ def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
         if evidence is None:
             raise ValueError("each given needs its own complete source number")
         unused.remove(evidence[1])
-    if unused & digits or (unused and any(spelled_numbers(quote) for quote in quotes.values())):
+    if unused:
         raise ValueError("the plan omitted a source number")
     return quotes
 
@@ -144,6 +95,7 @@ def _average_motion_equation(relation: AverageMotion, setup: Setup) -> tuple[Any
     return result, Mul(distance, Pow(elapsed, -1, evaluate=False), evaluate=False)
 
 
+_OFFSET_OPERATOR = re.compile(r"\b(?P<operator>plus|minus)\s+$")
 _OFFSET_COMPARISON = re.compile(r"\s+(?P<direction>more|less)\s+than\b")
 
 
@@ -161,15 +113,17 @@ def _linear_equation(
         grounded = _quoted_number(quote, evidence, spans)
         if grounded is None:
             raise ValueError("quote the multiplier and adjustment in the relationship")
-        match, (_, end) = grounded
+        match, (start, end) = grounded
         if name == relation.offset:
             comparison = _OFFSET_COMPARISON.match(quote, end) or _OFFSET_COMPARISON.match(
                 quote, match.end()
             )
-            if comparison is not None:
-                stated_direction = "add" if comparison["direction"] == "more" else "subtract"
-                if stated_direction != relation.direction:
-                    raise ValueError("direction conflicts with the quoted adjustment")
+            operator = _OFFSET_OPERATOR.search(quote, 0, start)
+            word = comparison["direction"] if comparison else ""
+            if operator:
+                word = operator["operator"]
+            if word and (word in {"more", "plus"}) != (relation.direction == "add"):
+                raise ValueError("direction conflicts with the quoted adjustment")
     base, factor, offset, result = (setup.symbols[name] for name in names)
     return result, base * factor + offset if relation.direction == "add" else base * factor - offset
 
@@ -219,6 +173,8 @@ def relation_equations(
         if isinstance(relation, PercentageChange):
             equations.append(_percentage_equation(relation, setup, quote, givens))
         elif isinstance(relation, AverageMotion):
+            if relation.quantity == "velocity":
+                setup.motion_axes[relation.result] = positive_axis(relation, givens, source)
             equations.append(_average_motion_equation(relation, setup))
         else:
             equations.append(_linear_equation(relation, setup, quote, givens))
