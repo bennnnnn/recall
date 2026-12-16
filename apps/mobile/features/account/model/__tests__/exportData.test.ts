@@ -8,6 +8,8 @@ import {
 
 import { SharingUnavailableError } from "@/lib/share/unavailable";
 
+import { formatExportJsonForShare, shareAccountExport } from "@/features/account/model/exportData";
+
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "/cache/",
   deleteAsync: jest.fn(async () => undefined),
@@ -20,8 +22,6 @@ jest.mock("react-native", () => ({
 }));
 
 jest.mock("@/lib/share/file", () => ({ shareLocalFile: jest.fn() }));
-
-import { formatExportJsonForShare, shareAccountExport } from "@/features/account/model/exportData";
 
 const { shareLocalFile } = jest.requireMock<typeof import("@/lib/share/file")>("@/lib/share/file");
 

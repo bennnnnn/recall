@@ -1,3 +1,9 @@
+import {
+  buildOptimisticUserMessage,
+  buildPendingSendAfterCreate,
+  shouldBlockSend,
+} from "@/features/chat/model/sendLogic";
+
 jest.mock("@/features/attachments/model/attachments", () => ({
   messageTextForSend: (text: string, attached?: { kind: string; fileName?: string } | null) => {
     const trimmed = text.trim();
@@ -6,12 +12,6 @@ jest.mock("@/features/attachments/model/attachments", () => ({
     return "";
   },
 }));
-
-import {
-  buildOptimisticUserMessage,
-  buildPendingSendAfterCreate,
-  shouldBlockSend,
-} from "@/features/chat/model/sendLogic";
 
 describe("chatSendLogic", () => {
   it("shouldBlockSend rejects empty sends and busy states", () => {

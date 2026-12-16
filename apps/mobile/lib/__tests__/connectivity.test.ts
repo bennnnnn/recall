@@ -1,3 +1,5 @@
+import { chatWebSocketUrl, checkHealth } from "@/lib/api/connectivity";
+
 jest.mock("@/lib/config", () => ({
   getApiUrl: () => "http://test.local",
 }));
@@ -6,8 +8,6 @@ jest.mock("@/lib/auth/session", () => ({
   getRefreshToken: jest.fn(),
   setTokenPair: jest.fn(),
 }));
-
-import { chatWebSocketUrl, checkHealth } from "@/lib/api/connectivity";
 
 const mockFetch = jest.fn();
 globalThis.fetch = mockFetch as unknown as typeof fetch;

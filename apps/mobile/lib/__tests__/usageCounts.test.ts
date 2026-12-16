@@ -2,13 +2,13 @@
  * Usage counts read as numbers do in each language (Settings → Usage showed "957 of 1000").
  * Rendered through the real i18next with the app's own strings, not a stand-in `t`.
  */
-import i18next from "i18next";
+import { createInstance } from "i18next";
 
 import en from "@/lib/i18n/en.json";
 import hi from "@/lib/i18n/hi.json";
 
 async function renderer(lng: "en" | "hi") {
-  const i18n = i18next.createInstance();
+  const i18n = createInstance();
   await i18n.init({
     lng,
     resources: { en: { translation: en }, hi: { translation: hi } },

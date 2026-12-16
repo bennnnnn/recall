@@ -1,31 +1,3 @@
-const mockVibrate = jest.fn();
-const mockImpactAsync = jest.fn().mockResolvedValue(undefined);
-const mockSelectionAsync = jest.fn().mockResolvedValue(undefined);
-const mockNotificationAsync = jest.fn().mockResolvedValue(undefined);
-const mockPerformAndroidHapticsAsync = jest.fn().mockResolvedValue(undefined);
-
-jest.mock("react-native", () => ({
-  Platform: { OS: "ios", Version: 34 },
-  Vibration: { vibrate: mockVibrate },
-}));
-
-jest.mock("expo-haptics", () => ({
-  ImpactFeedbackStyle: { Light: "light", Medium: "medium" },
-  NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
-  AndroidHaptics: {
-    Confirm: "confirm",
-    Reject: "reject",
-    Clock_Tick: "clock-tick",
-    Long_Press: "long-press",
-    Virtual_Key: "virtual-key",
-    Segment_Tick: "segment-tick",
-  },
-  impactAsync: mockImpactAsync,
-  selectionAsync: mockSelectionAsync,
-  notificationAsync: mockNotificationAsync,
-  performAndroidHapticsAsync: mockPerformAndroidHapticsAsync,
-}));
-
 import { Platform } from "react-native";
 
 import {
@@ -40,6 +12,35 @@ import {
   subscribeHaptics,
   tap,
 } from "@/lib/haptics";
+
+const mockVibrate = jest.fn();
+const mockImpactAsync = jest.fn().mockResolvedValue(undefined);
+const mockSelectionAsync = jest.fn().mockResolvedValue(undefined);
+const mockNotificationAsync = jest.fn().mockResolvedValue(undefined);
+const mockPerformAndroidHapticsAsync = jest.fn().mockResolvedValue(undefined);
+
+// Native calls run after the test spies initialize, regardless of import evaluation order.
+jest.mock("react-native", () => ({
+  Platform: { OS: "ios", Version: 34 },
+  Vibration: { vibrate: (...args: unknown[]) => mockVibrate(...args) },
+}));
+
+jest.mock("expo-haptics", () => ({
+  ImpactFeedbackStyle: { Light: "light", Medium: "medium" },
+  NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
+  AndroidHaptics: {
+    Confirm: "confirm",
+    Reject: "reject",
+    Clock_Tick: "clock-tick",
+    Long_Press: "long-press",
+    Virtual_Key: "virtual-key",
+    Segment_Tick: "segment-tick",
+  },
+  impactAsync: (...args: unknown[]) => mockImpactAsync(...args),
+  selectionAsync: (...args: unknown[]) => mockSelectionAsync(...args),
+  notificationAsync: (...args: unknown[]) => mockNotificationAsync(...args),
+  performAndroidHapticsAsync: (...args: unknown[]) => mockPerformAndroidHapticsAsync(...args),
+}));
 
 const flush = async () => {
   await Promise.resolve();
