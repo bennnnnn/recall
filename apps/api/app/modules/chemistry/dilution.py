@@ -25,6 +25,9 @@ _CONCENTRATION_ASK = re.compile(
     re.I,
 )
 _ASK_CONTEXT = re.compile(r"[?!;\n]|\b(?:when|if|after|given)\b", re.I)
+_STOCK_ENDPOINT = re.compile(
+    r"\b(?:before|prior\s+to|initially|originally|pre[- ]?dilution|undiluted)\b", re.I
+)
 _ION_ASK = re.compile(r"\b(?:ions?|ion_[a-z]+|cations?|anions?)\b|\[[A-Z]", re.I)
 _OTHER_CONCENTRATION = re.compile(
     r"\b(?:mass concentration|molality|molal concentration"
@@ -40,8 +43,15 @@ _SPECIFIC_SOLUTE = re.compile(r"\s+of\s+(?:(?:the|a|an)\s+)?([a-z_]+)\b", re.I)
 _SOLUTION_WORDS = frozenset({"solution", "mixture", "sample", "solute", "diluted", "resulting"})
 _RESULT_CONCENTRATION = re.compile(
     r"\b(?:obtains?|makes?|produces?|gives?|yields?|prepare[sd]?|"
-    r"dilut\w*\s+to|final\s+(?:concentration|molarity))"
-    r"\s*(?:(?:a|an|of|is|was)\s+)?[:=]?\s*$",
+    r"dilut\w*\s+to|(?:final|resulting|new|diluted)\s+(?:concentration|molarity))"
+    r"\s*(?:(?:a|an|of|is|was|equals?)\s+)?[:=]?\s*$",
+    re.I,
+)
+_SENTENCE_END = re.compile(r"[!?;\n]|\.(?=\s)")
+_AFTER_DILUTION = re.compile(r"\bafter\s+(?:the\s+)?(?:add(?:ing|ition)|dilut\w*|mixing)\b", re.I)
+_STATED_CONCENTRATION = re.compile(
+    r"\b(?:(?P<stock>original|initial|starting|stock)\s+)?(?:concentration|molarity)"
+    r"\s*(?:is\b|was\b|equals?\b|[:=])\s*$",
     re.I,
 )
 
@@ -64,6 +74,7 @@ def _asks_for_solution(question: Question, solute_role: str | None) -> bool:
         _ION_ASK.search(target)
         or _OTHER_CONCENTRATION.search(target)
         or _CONCENTRATION_CHANGE.search(target)
+        or _STOCK_ENDPOINT.search(target)
         or (asked is not None and asked["stock"] is not None)
     ):
         return False
@@ -78,6 +89,16 @@ def _asks_for_solution(question: Question, solute_role: str | None) -> bool:
         return True
     named = _SPECIFIC_SOLUTE.match(target, asked.end())
     return named is None or named[1].lower() in _SOLUTION_WORDS or named[1] == solute_role
+
+
+def _states_diluted_concentration(text: str, given: Given) -> bool:
+    before = text[: given.start]
+    if _RESULT_CONCENTRATION.search(before[-65:]):
+        return True
+    # "After adding water ..., the concentration is 0.400 M" describes the result.
+    sentence = _SENTENCE_END.split(before)[-1]
+    stated = _STATED_CONCENTRATION.search(sentence)
+    return stated is not None and stated["stock"] is None and bool(_AFTER_DILUTION.search(sentence))
 
 
 def fit_dilution(
@@ -95,8 +116,7 @@ def fit_dilution(
     ):
         return None
     concentration = concentrations[0]
-    before = question.text[max(0, concentration.start - 65) : concentration.start]
-    if _RESULT_CONCENTRATION.search(before):
+    if _states_diluted_concentration(question.text, concentration):
         return None
     roles = [_volume_role(question.text, given) for given in volumes]
     if roles == [None, None]:
