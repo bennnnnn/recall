@@ -9,7 +9,7 @@ from typing import Any
 from app.services.formal.evidence import fold_evidence as _folded
 from app.services.formal.evidence import number_tokens, quoted_number
 from app.services.formal.maths import Setup, unit_registry
-from app.services.formal.motion_axis import positive_axis
+from app.services.formal.motion_axis import motion_axis
 from app.services.formal.problem import (
     AverageMotion,
     FormalProblem,
@@ -29,12 +29,12 @@ def _number_spans(text: str) -> set[tuple[int, int]]:
 
 
 def _quoted_number(
-    source: str, quote: str, spans: set[tuple[int, int]]
+    source: str, quote: str, spans: set[tuple[int, int]], *, binary_minus: bool = False
 ) -> tuple[re.Match[str], tuple[int, int]] | None:
     numbers = _number_spans(quote)
     if len(numbers) != 1:
         return None
-    return quoted_number(source, quote, spans, next(iter(numbers)))
+    return quoted_number(source, quote, spans, next(iter(numbers)), binary_minus=binary_minus)
 
 
 def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
@@ -42,8 +42,9 @@ def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
     source = _folded(without_asked_rounding(question))
     unused = _number_spans(source)
     quotes = {given.symbol: _folded(given.quote) for given in problem.givens}
-    for quote in sorted(quotes.values(), key=len, reverse=True):
-        evidence = _quoted_number(source, quote, unused)
+    offsets = {r.offset for r in problem.relations if isinstance(r, LinearRelationship)}
+    for name, quote in sorted(quotes.items(), key=lambda item: len(item[1]), reverse=True):
+        evidence = _quoted_number(source, quote, unused, binary_minus=name in offsets)
         if evidence is None:
             raise ValueError("each given needs its own complete source number")
         unused.remove(evidence[1])
@@ -95,8 +96,50 @@ def _average_motion_equation(relation: AverageMotion, setup: Setup) -> tuple[Any
     return result, Mul(distance, Pow(elapsed, -1, evaluate=False), evaluate=False)
 
 
-_OFFSET_OPERATOR = re.compile(r"\b(?P<operator>plus|minus)\s+$")
+_OFFSET_OPERATOR = re.compile(r"(\b(?:plus|minus)\s+|[-+\u2212]\s*)$")
+_UNARY_CONTEXT = re.compile(r"(?:[=,.;:?!+\-]|\b(?:is|equals|by|and|with|of|plus|minus))\s*$")
 _OFFSET_COMPARISON = re.compile(r"\s+(?P<direction>more|less)\s+than\b")
+
+
+def _validate_linear_offset(
+    relation: LinearRelationship, quote: str, givens: dict[str, str]
+) -> None:
+    spans = _number_spans(quote)
+    factor = _relation_given(quote, spans, givens.get(relation.factor))
+    offset = _relation_given(quote, spans, givens.get(relation.offset), binary_minus=True)
+    if offset is None:
+        return
+
+    match, (start, end) = offset
+    comparison = _OFFSET_COMPARISON.match(quote, end) or _OFFSET_COMPARISON.match(
+        quote, match.end()
+    )
+    operator = _OFFSET_OPERATOR.search(quote, 0, start)
+    word = comparison["direction"] if comparison else ""
+    if operator is not None:
+        word = operator[1].strip()
+    elif start < match.start() or quote.startswith(("minus ", "-", "\u2212"), start):
+        # The offset quote drops a minus only if the source uses that minus after the operand.
+        if (
+            start == 0
+            or _UNARY_CONTEXT.search(quote, 0, start)
+            or (factor and factor[1][1] > start)
+        ):
+            raise ValueError("a signed offset cannot be treated as binary subtraction")
+        word = "minus"
+    if word and (word in {"more", "plus", "+"}) != (relation.direction == "add"):
+        raise ValueError("direction conflicts with the quoted adjustment")
+
+
+def _relation_given(
+    quote: str, spans: set[tuple[int, int]], evidence: str | None, *, binary_minus: bool = False
+) -> tuple[re.Match[str], tuple[int, int]] | None:
+    if evidence is None:
+        return None
+    bound = _quoted_number(quote, evidence, spans, binary_minus=binary_minus)
+    if bound is None:
+        raise ValueError("quote the multiplier and adjustment in the relationship")
+    return bound
 
 
 def _linear_equation(
@@ -105,25 +148,7 @@ def _linear_equation(
     names = (relation.base, relation.factor, relation.offset, relation.result)
     if len(set(names)) != len(names) or not all(name in setup.symbols for name in names):
         raise ValueError("declare distinct linear relationship quantities")
-    spans = _number_spans(quote)
-    for name in (relation.factor, relation.offset):
-        evidence = givens.get(name)
-        if evidence is None:
-            continue
-        grounded = _quoted_number(quote, evidence, spans)
-        if grounded is None:
-            raise ValueError("quote the multiplier and adjustment in the relationship")
-        match, (start, end) = grounded
-        if name == relation.offset:
-            comparison = _OFFSET_COMPARISON.match(quote, end) or _OFFSET_COMPARISON.match(
-                quote, match.end()
-            )
-            operator = _OFFSET_OPERATOR.search(quote, 0, start)
-            word = comparison["direction"] if comparison else ""
-            if operator:
-                word = operator["operator"]
-            if word and (word in {"more", "plus"}) != (relation.direction == "add"):
-                raise ValueError("direction conflicts with the quoted adjustment")
+    _validate_linear_offset(relation, quote, givens)
     base, factor, offset, result = (setup.symbols[name] for name in names)
     return result, base * factor + offset if relation.direction == "add" else base * factor - offset
 
@@ -174,7 +199,7 @@ def relation_equations(
             equations.append(_percentage_equation(relation, setup, quote, givens))
         elif isinstance(relation, AverageMotion):
             if relation.quantity == "velocity":
-                setup.motion_axes[relation.result] = positive_axis(relation, givens, source)
+                setup.motion_axes[relation.result] = motion_axis(relation, givens, source)
             equations.append(_average_motion_equation(relation, setup))
         else:
             equations.append(_linear_equation(relation, setup, quote, givens))

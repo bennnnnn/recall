@@ -142,6 +142,7 @@ def _refused(reason: str) -> str:
 
 def parse_number(text: str) -> float | None:
     """A number as a person writes it: "1,200", "2,5" (a decimal comma), "3e8", "3 x 10^8"."""
+    text = re.sub(r"^(?:negative|minus)\s+", "-", text.strip(), flags=re.IGNORECASE)
     raw = unicodedata.normalize("NFKC", text).strip().replace("\u2212", "-").replace(" ", "")
     power = re.fullmatch("(-?[\\d.,]+)(?:[\u00d7x*]10\\^?\\*{0,2}|[eE])([-+]?\\d+)", raw)
     mantissa, exponent = (power.group(1), int(power.group(2))) if power else (raw, 0)
@@ -498,8 +499,8 @@ def _answer(
     agrees = None
     if asked.answer is not None:
         agrees = _close(asked.answer, chosen) or low <= asked.answer <= high
-    axis = setup.motion_axes.get(asked.symbol)
-    if axis == "" and chosen != 0:
+    axis, axis_sign = setup.motion_axes.get(asked.symbol, ("", 1))
+    if asked.symbol in setup.motion_axes and not axis and chosen != 0:
         return "the velocity needs a grounded direction"
     answer = FormalValue(
         part=asked.part,
@@ -510,7 +511,8 @@ def _answer(
         high=high,
         uses=tuple(sorted(setup.written[s] for s in uses - setup.constants)),
         agrees=agrees,
-        positive_axis=axis or "",
+        axis_label=axis,
+        axis_sign=axis_sign,
     )
     return answer, matching
 

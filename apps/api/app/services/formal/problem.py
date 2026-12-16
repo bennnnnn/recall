@@ -93,6 +93,7 @@ class PercentageChange(BaseModel):
 class TravelLeg(BaseModel):
     distance: str = Field(max_length=24)
     sign: Literal[-1, 1]
+    direction_quote: str = Field(default="", max_length=32)
 
 
 class AverageMotion(BaseModel):

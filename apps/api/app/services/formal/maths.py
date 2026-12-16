@@ -128,7 +128,7 @@ class Setup:
     unknowns: list[Any]
     # Each symbol's unit as the setup writes it (N, cm), for showing a value in it.
     written_units: dict[Any, Any] = field(default_factory=dict)
-    motion_axes: dict[str, str] = field(default_factory=dict)
+    motion_axes: dict[str, tuple[str, int]] = field(default_factory=dict)
 
 
 def in_unit(values: list[float], unit: str) -> list[float]:

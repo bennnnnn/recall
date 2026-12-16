@@ -7,7 +7,11 @@ from app.services.formal.maths import as_quantity
 from app.services.text.number_text import fold_scientific
 from app.services.text.script_runs import fold_superscript_runs
 
-_NUMBER = re.compile(r"(?<![\d.])[+\-\u2212]?(?:\d+(?:[.,]\d+)*|\.\d+)(?:[eE][+-]?\d+)?")
+_NUMBER = re.compile(
+    r"(?<![\d.])(?:\b(?P<negative>negative|minus) )?[+\-\u2212]?"
+    r"(?:\d{1,3}(?: \d{3})+(?:[.,]\d+)?(?!\d)|\d+(?:[.,]\d+)*|\.\d+)"
+    r"(?:[eE][+-]?\d+)?"
+)
 _UNIT_POWER = re.compile(
     r"(?<!\w)(?P<unit>[^\W\d_]+)\s*(?:\^|\*\*)\s*(?:\{(?P<braced>[+\-]?\d+)\}"
     r"|\((?P<grouped>[+\-]?\d+)\)|(?P<plain>[+\-]?\d+))(?!\w)"
@@ -41,11 +45,21 @@ def quote_pattern(quote: str) -> re.Pattern[str]:
 
 
 def quoted_number(
-    source: str, quote: str, spans: set[tuple[int, int]], number: tuple[int, int]
+    source: str,
+    quote: str,
+    spans: set[tuple[int, int]],
+    number: tuple[int, int],
+    *,
+    binary_minus: bool = False,
 ) -> tuple[re.Match[str], tuple[int, int]] | None:
     start, end = number
     for match in quote_pattern(quote).finditer(source):
         span = (match.start() + start, match.start() + end)
         if span in spans:
             return match, span
+        if binary_minus:
+            for prefix in ("minus ", "-", "\u2212"):
+                left = span[0] - len(prefix)
+                if (left, span[1]) in spans and source.startswith(prefix, left):
+                    return match, (left, span[1])
     return None
