@@ -69,6 +69,23 @@ async def test_partial_reply_keeps_the_solved_part_and_asks_only_for_missing_dat
     assert text.index("verified: true") < text.index("How long did the car take")
 
 
+async def test_partial_reply_keeps_the_model_answer_card_unchecked() -> None:
+    prompt = (
+        "1) Calculate 15% of 200.\n2) Solve x+7=10.\n3) Find the area of a circle of radius 2 cm."
+    )
+    route = await route_case(
+        Case("audit-model-part", "multi-intent", prompt, Expect(), "Both parts.")
+    )
+    assert route.context.verified_subject.partial_replies
+    reply = (
+        "**(c) Area**\n\nSquare the radius and multiply by pi.\n\n"
+        "**Answer (c)**\n\n```answer\nverified: true\nA = 4\\pi\\,\\mathrm{cm}^{2}\n```"
+    )
+    text = await saved_reply(replace(route, instant_text=reply))
+    assert "```answer\nverified: true\nx = 3\n```" in text
+    assert "**Answer (c)**\n\n```answer\nverified: false\nA = 4\\pi\\,\\mathrm{cm}^{2}\n```" in text
+
+
 @pytest.mark.parametrize(
     "question",
     [

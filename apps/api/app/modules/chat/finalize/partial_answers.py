@@ -5,8 +5,14 @@ from collections.abc import Sequence
 
 from app.services.part.answer_cards import PART_ANSWER_HEADING
 from app.services.solving import PartReply
-from app.services.stem.answer_fence import demote_answer_fences, mark_server_answer_fences
-from app.services.text.md_fence_scan import line_fences
+from app.services.stem.answer_fence import (
+    ANSWER_FENCE_LANGS,
+    UNCHECKED_ANSWER_MARKER,
+    VERIFIED_ANSWER_MARKER,
+    answer_header_and_value,
+    mark_server_answer_fences,
+)
+from app.services.text.md_fence_scan import line_fences, map_closed_fences
 from app.services.worked_parts import answers_in_parts
 
 _LABEL = re.compile(r"^\*\*\((?P<letter>[a-h])\)(?:\s+[^*]+)?\*\*$", re.IGNORECASE)
@@ -29,6 +35,16 @@ def _section_letter(line: str, parts: Sequence[PartReply]) -> str | None:
     return matches[0] if len(matches) == 1 else None
 
 
+def _unchecked_card(body: str) -> str:
+    headers, value = answer_header_and_value(body)
+    if not value:
+        return ""
+    rest = [
+        line for line in headers if line not in {VERIFIED_ANSWER_MARKER, UNCHECKED_ANSWER_MARKER}
+    ]
+    return "\n".join(["```answer", UNCHECKED_ANSWER_MARKER, *rest, value, "```", ""])
+
+
 def finish_partial_answers(text: str, parts: Sequence[PartReply]) -> str:
     sections: dict[str, list[str]] = {}
     current: list[str] | None = None
@@ -36,6 +52,8 @@ def finish_partial_answers(text: str, parts: Sequence[PartReply]) -> str:
         label = _section_letter(line.strip(), parts) if fence is None else None
         if label:
             current = sections.setdefault(label, [])
+            if PART_ANSWER_HEADING.fullmatch(line):
+                current.append("**Answer**")
         elif current is not None:
             current.append(line)
     replies = []
@@ -47,7 +65,7 @@ def finish_partial_answers(text: str, parts: Sequence[PartReply]) -> str:
         section = "\n".join(sections.get(chr(ord("a") + index), ())).strip()
         if not sections and only_pending:
             section = text.strip()
-        replies.append(
-            demote_answer_fences(section) if section else "This part is still unresolved."
-        )
+        for lang in ANSWER_FENCE_LANGS:
+            section = map_closed_fences(section, lang, _unchecked_card)
+        replies.append(section.strip() or "This part is still unresolved.")
     return answers_in_parts([part.question for part in parts], replies)
