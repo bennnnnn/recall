@@ -16,8 +16,9 @@ _FINAL = re.compile(
 _ADDED = re.compile(r"\b(?:add(?:s|ed|ing)?|with)\s*$", re.I)
 _WATER = re.compile(r"\s*(?:of\s+)?(?:pure\s+|distilled\s+|deionized\s+)?water\b", re.I)
 _PASSIVE_ADD = re.compile(r"\s+(?:(?:is|was)\s+)?(?:added|mixed in)\b", re.I)
-_STOCK_ASK = re.compile(
-    r"\b(?:original|initial|starting|stock)\s+(?:solution\s+)?(?:concentration|molarity)\b",
+_CONCENTRATION_ASK = re.compile(
+    r"\b(?:(?P<stock>original|initial|starting|stock)\s+(?:solution\s+)?)?"
+    r"(?:concentration|molarity)\b",
     re.I,
 )
 _RESULT_CONCENTRATION = re.compile(
@@ -44,11 +45,12 @@ def fit_dilution(spec: FormulaSpec, question: Question, strength: int) -> Fit | 
     molarity, volume = dimension_of("mole/liter"), dimension_of("liter")
     concentrations = [given for given in question.givens if given.dimension == molarity]
     volumes = [given for given in question.givens if given.dimension == volume]
+    asked = _CONCENTRATION_ASK.search(question.text[question.asked_from :])
     if (
         len(question.givens) != 3
         or len(concentrations) != 1
         or len(volumes) != 2
-        or _STOCK_ASK.search(question.text[question.asked_from :])
+        or (asked is not None and asked["stock"] is not None)
     ):
         return None
     concentration = concentrations[0]
