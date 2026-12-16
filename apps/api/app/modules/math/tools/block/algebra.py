@@ -215,7 +215,7 @@ def _verified_block_equation(
     if not (intent.lhs and intent.rhs):
         return None
     request = intent._request_text or ""
-    aggregates = root_aggregate_request(request)
+    aggregates = intent._root_aggregate_request or root_aggregate_request(request)
     eq = EquationInput(
         lhs=intent.lhs,
         rhs=intent.rhs,

@@ -303,3 +303,25 @@ class TestAugmentPromptMessagesFromImageExtract:
         )
         assert verified is not None
         assert verified.canonical_fence == {"type": "answer", "content": "4"}
+
+
+@pytest.mark.parametrize("reading", ["source_text", "alternate_source_text"])
+async def test_photo_root_aggregate_stays_in_the_verified_card(reading: str) -> None:
+    from app.modules.math.tools.prompt import build_math_augmentation
+
+    extract = MathImageExtract(
+        kind="equation",
+        lhs="x^2",
+        rhs="16",
+        **{reading: "Solve x^2 = 16. Give both roots and their sum."},
+    )
+    _, solved = await build_math_augmentation(
+        "Solve this",
+        Settings(),
+        has_image_attachment=True,
+        image_math_extract=extract,
+        needs_math=True,
+    )
+    assert solved is not None and solved.canonical_answer is not None
+    assert r"x = \pm 4" in solved.canonical_answer
+    assert r"\text{Sum of roots} = 0" in solved.canonical_answer
