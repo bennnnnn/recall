@@ -87,6 +87,8 @@ def test_acceleration_written_with_a_superscript_has_the_same_solution() -> None
 def test_a_negative_root_the_physics_rules_out_is_set_aside() -> None:
     result = _solve(_drop(), DROP)
     assert result["value"] == pytest.approx(3.0289, rel=1e-4)
+    row = result["working"]["substitutions"][-1]
+    assert float(row.removeprefix("t = ").partition(r"\,")[0]) == pytest.approx(result["value"])
 
 
 def test_a_count_in_words_and_a_current_named_i_in_spanish() -> None:

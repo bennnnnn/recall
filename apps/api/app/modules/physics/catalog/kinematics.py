@@ -113,16 +113,12 @@ SPECS: tuple[FormulaSpec, ...] = (
             nonnegative=True,
         ),
     ),
-    # Two legs at two speeds: the average is the whole distance over the whole
-    # time, never the mean of the speeds. 100 km at 50 km/h then 100 km at
-    # 100 km/h is 66.7 km/h over the trip, not 75. The legs pair in the order
-    # they are written: the first distance goes with the first speed.
     formula(
         "closed_path_average_velocity",
         "kinematics",
         "Average velocity",
         r"\bar{v}",
-        base_latex=r"\bar{v} = \frac{\Delta x}{t}",
+        base_latex=r"\bar{v} = \frac{\Delta{x}}{t}",
         expression="0/t",
         assumptions=("the interval ends at its starting point, so displacement is zero",),
         variables=(
@@ -137,6 +133,10 @@ SPECS: tuple[FormulaSpec, ...] = (
             requires=("t",),
         ),
     ),
+    # Two legs at two speeds: the average is the whole distance over the whole
+    # time, never the mean of the speeds. 100 km at 50 km/h then 100 km at
+    # 100 km/h is 66.7 km/h over the trip, not 75. The legs pair in the order
+    # they are written: the first distance goes with the first speed.
     formula(
         "average_speed_two_legs",
         "kinematics",

@@ -420,8 +420,8 @@ def _band(setup: Setup, target: Any, unit: str, value: float, uses: set[Any]) ->
 
 def _answer(
     setup: Setup, asked: Asked, system: list[Any], solutions: list[dict[Any, Any]]
-) -> FormalValue | str:
-    """The server's value for one asked part, or why there is none."""
+) -> tuple[FormalValue, list[dict[Any, Any]]] | str:
+    """The server's value, the solutions that support it, or why none was accepted."""
     target = setup.symbols[asked.symbol]
     candidates = _target_values(solutions, target, setup.unknowns)
     if not candidates:
@@ -430,7 +430,8 @@ def _answer(
     chosen = _choose(shown, asked.answer)
     if chosen is None:
         return "several solutions"
-    if not _satisfies(system, solutions, target, candidates[shown.index(chosen)]):
+    matching = _matching_solutions(system, solutions, target, candidates[shown.index(chosen)])
+    if not matching:
         return "solution does not satisfy the equations"
     uses = _uses(setup, target)
     band = _band(setup, target, asked.unit, chosen, uses)
@@ -438,7 +439,7 @@ def _answer(
     agrees = None
     if asked.answer is not None:
         agrees = _close(asked.answer, chosen) or low <= asked.answer <= high
-    return FormalValue(
+    answer = FormalValue(
         part=asked.part,
         symbol=asked.symbol,
         value=chosen,
@@ -448,6 +449,7 @@ def _answer(
         uses=tuple(sorted(setup.written[s] for s in uses - setup.constants)),
         agrees=agrees,
     )
+    return answer, matching
 
 
 def solve_formal(problem_json: str, question: str) -> str:
@@ -462,17 +464,19 @@ def solve_formal(problem_json: str, question: str) -> str:
     except _Refused as refused:
         return _refused(str(refused))
     answers, reasons = [], []
+    matching: list[dict[Any, Any]] = []
     for asked in problem.asked:
-        answer = _answer(setup, asked, system, solutions)
-        if isinstance(answer, str):
-            reasons.append(answer)
+        resolved = _answer(setup, asked, system, solutions)
+        if isinstance(resolved, str):
+            reasons.append(resolved)
         else:
+            answer, matching = resolved
             answers.append(answer)
     conflicts = broken_checks(problem.checks, setup, solutions, answers)
     if not answers and not conflicts:
         return _refused(reasons[0] if reasons else "no real solution")
     working = (
-        solved_working(setup, problem, solutions, answers[0])
+        solved_working(setup, problem, matching, answers[0])
         if len(problem.asked) == len(answers) == 1 and answers[0].agrees is True and not conflicts
         else None
     )
@@ -498,9 +502,10 @@ def _choose(candidates: list[float], answer: float | None) -> float | None:
     return None
 
 
-def _satisfies(
+def _matching_solutions(
     system: list[Any], solutions: list[dict[Any, Any]], target: Any, value: float
-) -> bool:
+) -> list[dict[Any, Any]]:
+    matching = []
     for solution in solutions:
         try:
             if not math.isclose(
@@ -513,7 +518,7 @@ def _satisfies(
                 if abs(residual) > _RESIDUAL * size:
                     break
             else:
-                return True
+                matching.append(solution)
         except (TypeError, ValueError, KeyError):
             continue
-    return False
+    return matching
