@@ -51,7 +51,10 @@ from app.modules.chemistry.species_facts import (
     longest_first,
 )
 from app.modules.chemistry.stoichiometry import molar_mass
-from app.modules.chemistry.temperature import stated_temperature
+from app.modules.chemistry.temperature import (
+    stated_temperature,
+    without_standard_acid_base_temperature,
+)
 from app.services.law_binding.ask import ask_clause
 from app.services.law_binding.fit import (
     Fit,
@@ -65,6 +68,7 @@ from app.services.units import CELSIUS_OFFSET_K, get_unit_registry
 
 logger = logging.getLogger(__name__)
 
+_ACID_BASE_LAWS = tuple(law for law in LAWS if law.kind == "acid_base")
 _VERBS = re.compile(
     r"\b(?:find|calculate|compute|determine|work\s+out|estimate|evaluate|whats?|convert|"
     r"how\s+(?:long|far|fast|high|deep|much|many))\b",
@@ -358,6 +362,14 @@ def bind_chemistry_intent(text: str) -> ChemistryIntent | None:
 def _bind(text: str) -> ChemistryIntent | None:
     if _SECOND_REQUEST.search(text):
         return None
+    intent = _bind_laws(text, LAWS)
+    if intent is not None:
+        return intent
+    standard = without_standard_acid_base_temperature(text)
+    return None if standard is None else _bind_laws(standard, _ACID_BASE_LAWS)
+
+
+def _bind_laws(text: str, laws: tuple[ChemistryLaw, ...]) -> ChemistryIntent | None:
     prepared = prepare(text)
     clause = ask_clause(prepared.text, _VERBS) or _verbless_ask(prepared.text)
     if clause is None:
@@ -366,7 +378,7 @@ def _bind(text: str) -> ChemistryIntent | None:
     equation = EQUATION_RE.search(text) is not None
     named = [
         ((law, formula), law.spec, strength)
-        for law in LAWS
+        for law in laws
         if (binding := law.spec.binding) is not None
         and not (law.no_equation and equation)
         and (formula := _formula_for(law, prepared.species)) is not False
