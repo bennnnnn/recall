@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FlashListRef } from "@shopify/flash-list";
 import type { useRouter } from "expo-router";
 
 import type { IconName } from "@/ui/icons/names";
 
 import type { Message } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth/session";
 import {
   chatHasThreadContent,
   markChatHasAssistant,
@@ -27,6 +26,7 @@ import type { useChatTitle } from "@/features/chat/hooks/useChatTitle";
 import { firstUserText } from "@/features/chat/model/firstReply";
 import { useLatestRef } from "@/lib/latestRef";
 import type { EditThread } from "@/features/chat/model/threadEdit";
+import type { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 
 type Router = ReturnType<typeof useRouter>;
 type DraftChat = ReturnType<typeof useDraftChat>;
@@ -35,6 +35,7 @@ type Options = {
   token: string | null;
   routeChatId: string | undefined;
   routeHighlightMessage: string | undefined;
+  view: ReturnType<typeof useChatViewVersion>;
   router: Router;
   draft: DraftChat;
   chatId: string | null;
@@ -55,21 +56,6 @@ type Options = {
   showActionBanner: (message: string, icon?: IconName) => void;
   t: (key: string) => string;
 };
-
-/**
- * Bumped by each new route or account, New chat and unmount: a read from before lands nowhere.
- * This hook's one view guard: New chat moves it at once, which a view keyed on the route cannot.
- */
-function useViewVersion(session: number, routeChatId: string | undefined): MutableRefObject<{ version: number }> {
-  const viewRef = useRef({ version: 0 });
-  useLayoutEffect(() => {
-    viewRef.current.version += 1;
-  }, [session, routeChatId]);
-  useEffect(() => () => {
-    viewRef.current.version += 1;
-  }, []);
-  return viewRef;
-}
 
 type LeaveOptions = Pick<Options, "routeChatId" | "chatId" | "stopGeneration"> & {
   draft: Pick<DraftChat, "discardEmptyChat" | "clearDraftChat">;
@@ -103,16 +89,16 @@ function useLeaveOpenChat({ routeChatId, chatId, stopGeneration, draft, messages
 }
 
 export function useChatRouteLoader({
-  token, routeChatId, routeHighlightMessage, router, draft, chatId, setChatId, editThread, messages, streaming,
+  token, routeChatId, routeHighlightMessage, view, router, draft, chatId, setChatId, editThread, messages, streaming,
   imageGenerating = false, stopGeneration, followOpenedTurn, listRef, metadata, title, showActionBanner, t,
 }: Options) {
   const messagesRef = useLatestRef(messages);
+  const { ref: viewRef, advance } = view;
   const { applyMetadata, resetMetadata } = metadata;
   const { awaitTitle, handleFirstReply } = title;
   const [chatLoading, setChatLoading] = useState(false);
   const [hasMoreOlder, setHasMoreOlder] = useState(false);
   const { sync: pageSync, notePageRead: notePageSynced, notePageUnmerged, clearPageSync } = useChatPageSync();
-  const viewRef = useViewVersion(getSessionGeneration(), routeChatId);
   const activeChatRef = useLatestRef(chatId);
   const paging = useChatPaging({ token, chatId, chatLoading, messages, editThread, hasMoreOlder, setHasMoreOlder,
     viewRef, activeChatRef, showActionBanner, t });
@@ -152,14 +138,14 @@ export function useChatRouteLoader({
   const leaveOpenChat = useLeaveOpenChat({ routeChatId, chatId, stopGeneration, draft, messagesRef, turnBusy, handleFirstReply });
   const startNewChat = useCallback(
     (opts?: { force?: boolean }) => {
-      viewRef.current.version++;
+      advance();
       resetPaging();
       leaveOpenChat(opts);
       clearView();
       setChatLoading(false);
       if (routeChatId != null) router.setParams({ chatId: undefined });
     },
-    [viewRef, leaveOpenChat, resetPaging, clearView, routeChatId, router],
+    [advance, leaveOpenChat, resetPaging, clearView, routeChatId, router],
   );
 
   const silentRefetchChat = useSilentRefetchChat({ token, viewRef, activeChatRef, messagesRef, setChatId, editThread,
