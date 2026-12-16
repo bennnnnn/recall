@@ -108,7 +108,7 @@ _CUT_KIND = {
 # is a list of tasks ("solve x² = 4 and graph it, draw the structure of aspirin").
 _TASK_OPEN = re.compile(rf"^(?:{_TASK})\b", re.IGNORECASE)
 _LINE_ITEM = re.compile(r"^(?:\d{1,2}[.)]|[-*\u2022]) ?")
-_LEAD = re.compile(rf"^(?:{_LEAD_WORDS}|and|so|ok(?:ay)?)\b[,:]? ?", re.IGNORECASE)
+_LEAD = re.compile(rf"^(?:{_LEAD_WORDS}|and|then|so|ok(?:ay)?)\b[,:]? ?", re.IGNORECASE)
 _STRONG_START = re.compile(rf"^(?:{_LEAD_WORDS})\b", re.IGNORECASE)
 # Politeness, and a length or manner said first: "in one sentence, what is DNS?".
 _POLITE = re.compile(

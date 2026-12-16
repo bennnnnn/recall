@@ -19,6 +19,7 @@ _CHEMISTRY = "Balance Fe + O2 -> Fe2O3."
     ("question", "expected"),
     [
         (f"{_ALGEBRA} {_CHEMISTRY}", (r"x\s*=\s*4", r"Fe")),
+        ("Solve 2x+3=11. Then balance H2 + O2 -> H2O.", (r"x\s*=\s*4", r"2 H₂.*2 H₂O")),
         (f"{_ALGEBRA} {_SPEED}", (r"x\s*=\s*4", r"20\s*\\,")),
         (f"{_SPEED} {_ALGEBRA}", (r"20\s*\\,", r"x\s*=\s*4")),
         ("Solve (a) 2x + 3 = 11 and (b) 3y − 5 = 10.", (r"x\s*=\s*4", r"y\s*=\s*5")),
@@ -53,7 +54,13 @@ async def test_partial_reply_keeps_the_solved_part_and_asks_only_for_missing_dat
     assert text.index("verified: true") < text.index("How long did the car take")
 
 
-def test_shared_algebra_instructions_stay_with_every_part() -> None:
-    question = "Solve (a) x^2 + 1 = 0 and (b) y^2 + 4 = 0 over the reals for both."
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Solve (a) x^2 + 1 = 0 and (b) y^2 + 4 = 0 over the reals for both.",
+        "Solve 2x+1=7. Then find x squared.",
+    ],
+)
+def test_shared_algebra_instructions_stay_together(question: str) -> None:
     plan = plan_turn(question)
     assert plan.texts() == (question,)
