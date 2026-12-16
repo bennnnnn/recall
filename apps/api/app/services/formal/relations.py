@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import math
-import re
-import unicodedata
 from typing import Any
 
+from app.services.formal.evidence import fold_evidence as _folded
+from app.services.formal.evidence import number_tokens, quoted_number
 from app.services.formal.maths import Setup, unit_registry
+from app.services.formal.motion_axis import positive_axis
 from app.services.formal.problem import (
     AverageMotion,
     FormalProblem,
@@ -16,39 +17,27 @@ from app.services.formal.problem import (
 )
 from app.services.stem.question_parts import part_labels
 from app.services.stem.school_rounding import without_asked_rounding
-from app.services.text.number_text import fold_scientific
-
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)*(?:\s*[eE]\s*[+-]?\d+)?")
 
 
-def _folded(text: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", fold_scientific(text)).casefold().split())
-
-
-def _quote_pattern(quote: str) -> re.Pattern[str]:
-    """Match the quote without taking a suffix or prefix of a longer number."""
-    start = r"(?<!\d)(?<!\d[.,])" if quote[:1].isdigit() else ""
-    end = r"(?!\d|[.,]\d)" if quote[-1:].isdigit() else ""
-    return re.compile(f"{start}{re.escape(quote)}{end}")
+def _bound_number(source: str, quote: str, spans: set[tuple[int, int]]) -> tuple[int, int] | None:
+    numbers = number_tokens(quote)
+    if len(numbers) != 1:
+        return None
+    evidence = quoted_number(source, quote, spans, numbers[0].span())
+    return evidence[1] if evidence is not None else None
 
 
 def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
-    """Ensure a structured plan accounts for the numeric givens in the question."""
+    """Bind each given separately and account for all numeric givens."""
     source = _folded(without_asked_rounding(question))
+    unused = {match.span() for match in number_tokens(source)}
     quotes = {given.symbol: _folded(given.quote) for given in problem.givens}
-    remainder = source
     for quote in sorted(quotes.values(), key=len, reverse=True):
-        if not quote or len(_NUMBER.findall(quote)) != 1:
-            raise ValueError("each given must quote one source number")
-        match = _quote_pattern(quote).search(remainder)
-        if match is None:
-            raise ValueError("each given needs its own source occurrence")
-        remainder = (
-            remainder[: match.start()]
-            + " " * (match.end() - match.start())
-            + remainder[match.end() :]
-        )
-    if _NUMBER.search(remainder):
+        span = _bound_number(source, quote, unused)
+        if span is None:
+            raise ValueError("each given needs its own complete source number")
+        unused.remove(span)
+    if unused:
         raise ValueError("the plan omitted a source number")
     return quotes
 
@@ -64,7 +53,10 @@ def _percentage_equation(
     if setup.written_units[rate] != registry.percent:
         raise ValueError("the change rate must be in percent")
     rate_source = givens.get(relation.rate)
-    if rate_source is not None and not _quote_pattern(rate_source).search(quote):
+    if (
+        rate_source is not None
+        and _bound_number(quote, rate_source, {m.span() for m in number_tokens(quote)}) is None
+    ):
         raise ValueError("quote the stated percentage in its change")
     for amount in (before, after):
         zero = registry.Quantity(0, setup.written_units[amount]).to_base_units().magnitude
@@ -141,6 +133,8 @@ def relation_equations(
         if isinstance(relation, PercentageChange):
             equations.append(_percentage_equation(relation, setup, quote, givens))
         else:
+            if relation.quantity == "velocity":
+                setup.motion_axes[relation.result] = positive_axis(relation, givens, source)
             equations.append(_average_motion_equation(relation, setup))
     used = set().union(*(left.free_symbols | right.free_symbols for left, right in equations))
     if used != set(setup.symbols.values()):

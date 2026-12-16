@@ -385,3 +385,47 @@ def test_a_scientific_literal_counts_as_a_single_given() -> None:
     answer = answer_of(_solve(problem, question))
     assert answer is not None
     assert answer.values[0].value == pytest.approx(15)
+
+
+@pytest.mark.parametrize("measure", ["100 m²", "100 m^2", "100 m**2", "100 m³"])
+@pytest.mark.parametrize("quote_unit", [True, False])
+def test_powered_units_do_not_add_a_source_given(measure: str, quote_unit: bool) -> None:
+    problem = discount_problem()
+    unit = measure.split()[1]
+    problem.givens[0] = Given(
+        symbol="sale", value="100", unit=unit, quote=measure if quote_unit else "100"
+    )
+    problem.unknowns[0].unit = unit
+    problem.asked[0].unit = unit
+    line = f"A measurement is {measure} after a 20% discount. Find the initial size."
+    answer = answer_of(_solve(problem, line))
+    assert answer is not None and answer.values[0].value == pytest.approx(125)
+
+    problem.givens[0].value = "3" if unit.endswith("³") else "2"
+    assert not _solve(problem, line)["solved"]
+
+
+@pytest.mark.parametrize(("positive", "expected"), [("east", -1.5), ("west", 1.5)])
+def test_signed_results_have_their_grounded_axis(positive: str, expected: float) -> None:
+    from app.services.formal.problem import AverageMotion
+
+    problem = multipart_trip_problem()
+    velocity = problem.relations[1]
+    assert isinstance(velocity, AverageMotion)
+    problem.givens[1].value = "90"
+    problem.givens[1].quote = "90 m west"
+    if positive == "west":
+        for leg in velocity.legs:
+            leg.sign = -leg.sign
+
+    line = MULTIPART_TRIP.replace("60 m west", "90 m west")
+    answer = answer_of(_solve(problem, line))
+    assert answer is not None and answer.working is not None
+    assert answer.values[1].value == pytest.approx(expected)
+    assert f"{positive} positive" in answer.values[1].card_value
+    assert f"{positive} positive" in answer.working.substitutions[-1]
+    opposite = "east" if positive == "west" else "west"
+    assert not _solve(problem, f"{line} Take {opposite} as positive.")["solved"]
+
+    problem.givens[1].quote = "90 m"
+    assert not _solve(problem, line)["solved"]

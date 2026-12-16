@@ -61,7 +61,7 @@ from app.modules.chat.worked.formal_cards import held_to_server
 from app.modules.chat.worked.formal_workout import formal_workout
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
-from app.services.stem.question_form import asks_answer_only
+from app.services.stem.question_form import asks_answer_only, asks_for_hint
 from app.services.stem.question_parts import part_labels
 from app.services.stem.rounding_rule import asked_precision, data_precision
 from app.services.stem.school_rounding import asked_rounding
@@ -112,6 +112,7 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
         or ctx.verified_subject is not None
         or ctx.instant_reply is not None
         or not line.strip()
+        or asks_for_hint(line)
     ):
         return None
     return asyncio.create_task(_work_out(settings, ctx.live_read, line, maths=maths))
