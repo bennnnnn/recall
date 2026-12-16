@@ -63,15 +63,15 @@ def extract_equations(text: str) -> ChemistryIntent | None:
         return None
     equation = match.group(1).strip()
     ask = f"{text[: match.start(1)]} {text[match.end(1) :]}"
-    target = _COEFFICIENT_TARGET.search(ask)
+    coefficient = _COEFFICIENT_TARGET.search(ask)
     if (
-        target is not None
+        coefficient is not None
         and len(_COEFFICIENT_WORD.findall(ask)) == 1
-        and _COORDINATED_SPECIES.match(ask, target.end()) is None
+        and _COORDINATED_SPECIES.match(ask, coefficient.end()) is None
         and not _ANOTHER_ASK.search(ask)
     ):
         return _half_reaction(text, equation) or ChemistryIntent(
-            kind="equations", chemistry_op="balance", equation=equation, target=target[1]
+            kind="equations", chemistry_op="balance", equation=equation, target=coefficient[1]
         )
     if re.search(r"\b(?:is|are|check|verify)\b[^?]{0,80}\bbalanced\b", text, re.IGNORECASE):
         return ChemistryIntent(
