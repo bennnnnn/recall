@@ -19,7 +19,7 @@ from redis.asyncio import Redis
 from app.core.config import Settings
 from app.core.readings import read_off_loop, reading, reads_aside
 from app.core.sympy_executor import run_sympy
-from app.services.solving import SubjectAugmentation, VerifiedSolveBlock
+from app.services.solving import PartReply, SubjectAugmentation, VerifiedSolveBlock
 from app.services.stem.answer_fence import ANSWER_FENCE_LANGS
 from app.services.stem.problem_followup import message_role_content
 from app.services.subjects.order import read_subject_reason
@@ -229,9 +229,32 @@ async def _solve_parts(
     found = await whole()
     if one_problem and all(piece.verified is not None for piece in pieces):
         return _in_parts(found, pieces, parts)
+    if answer_all and verified is not None and any(replies) and not all(replies):
+        return _partially_solved(pieces, parts, replies)
     if found.verified is not None or verified is None:
         return found
     return verified
+
+
+def _partially_solved(
+    pieces: Sequence[SubjectAugmentation], parts: Sequence[str], replies: Sequence[str | None]
+) -> SubjectAugmentation:
+    first = next(piece for piece in pieces if piece.verified is not None)
+    assert first.verified is not None
+    recorded = tuple(PartReply(part, reply) for part, reply in zip(parts, replies, strict=True))
+    pending = [
+        f"**({chr(ord('a') + index)})**\n{part.question}"
+        for index, part in enumerate(recorded)
+        if part.direct_text is None
+    ]
+    prompt = (
+        "The server will insert each already solved part under its own label. "
+        "Answer only the following parts, using the exact bold label on its own line. "
+        "If a part is missing information, say exactly what is needed.\n\n" + "\n\n".join(pending)
+    )
+    return SubjectAugmentation(
+        first.subject, prompt, replace(first.verified, partial_replies=recorded)
+    )
 
 
 def _in_parts(

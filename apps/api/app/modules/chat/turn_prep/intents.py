@@ -35,7 +35,7 @@ from app.modules.chat.turn_prep.clauses import (
     topic_words,
     without_connector,
 )
-from app.modules.chat.turn_prep.problems import problem_clauses
+from app.modules.chat.turn_prep.problems import opens_problem, problem_clauses
 from app.modules.images.gen_intent import extract_image_gen_prompt, stem_subject_claims
 from app.modules.images.lookup_intent import extract_image_lookup_query
 from app.modules.todos import asks_in_english
@@ -49,6 +49,7 @@ from app.modules.turn_reading.plan import (
 )
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
+from app.services.stem.question_parts import labelled_equations
 from app.services.subjects.dispatch import detect_subject
 from app.services.subjects.registry import adapter_named, subject_adapter
 
@@ -189,12 +190,12 @@ def _keeps_cut(
         return False
     if clause.cut == Cut.STRONG:
         return True
+    if _other_subjects(clause, kind, last, last_kind, chemistry_enabled=chemistry_enabled):
+        return True
     if clause.topics & last.topics or _continues_solve(
         clause, kind, last, last_kind, chemistry_enabled=chemistry_enabled
     ):
         return False
-    if _other_subjects(clause, kind, last, last_kind, chemistry_enabled=chemistry_enabled):
-        return True
     if clause.cut == Cut.LIST:
         # A comma between tasks most often refines the one before ("Draw me a cat, add a
         # hat") or lists what a reminder is for ("Remind me at 8 am to take out the trash,
@@ -215,6 +216,9 @@ def _keeps_cut(
 @lru_cache(maxsize=_PLAN_CACHE)
 def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     """The separate requests in ``text``, in order; one part when it asks one thing."""
+    equations = labelled_equations(text)
+    if equations and len(equations) <= 5:
+        return TurnPlan(tuple(TurnPart(f"Solve {part}", "solve") for part in equations))
     problems = problem_clauses(text)
     if problems is not None:
         planned = _plan_problems(problems, chemistry_enabled=chemistry_enabled)
@@ -383,6 +387,9 @@ class _Problem:
         backend dev. … What is 12 squared?" and "We're in Paris. How far is 300 m in feet?"
         set up nothing."""
         subject = detect_subject(context, chemistry_enabled=chemistry_enabled) if context else None
+        if subject is None and clauses and opens_problem(context) and points_back(clauses[0].text):
+            first = request_body(clauses[0].text)
+            subject = detect_subject(f"{context}. {first}", chemistry_enabled=chemistry_enabled)
         givens = any(ch.isdigit() for ch in context) or any(
             points_back(clause.text) for clause in clauses
         )

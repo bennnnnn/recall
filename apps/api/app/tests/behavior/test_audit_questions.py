@@ -1,0 +1,49 @@
+"""STEM audit questions at the production turn boundary."""
+
+import re
+from dataclasses import replace
+
+import pytest
+
+from app.modules.chat.turn_prep.clauses import request_clauses
+from app.modules.chat.turn_prep.intents import plan_turn
+from app.tests.behavior.cases import Case, Expect
+from app.tests.behavior.harness import route_case, saved_reply
+
+_ALGEBRA = "Solve 2x + 3 = 11."
+_SPEED = "A car travels 100 m in 5 s. Find its speed."
+_CHEMISTRY = "Balance Fe + O2 -> Fe2O3."
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        (f"{_ALGEBRA} {_CHEMISTRY}", (r"x\s*=\s*4", r"Fe")),
+        (f"{_ALGEBRA} {_SPEED}", (r"x\s*=\s*4", r"20\s*\\,")),
+        (f"{_SPEED} {_ALGEBRA}", (r"20\s*\\,", r"x\s*=\s*4")),
+        ("Solve (a) 2x + 3 = 11 and (b) 3y − 5 = 10.", (r"x\s*=\s*4", r"y\s*=\s*5")),
+    ],
+)
+async def test_verified_replies_cover_each_task_in_order(
+    question: str, expected: tuple[str, str]
+) -> None:
+    route = await route_case(Case("audit-parts", "multi-intent", question, Expect(), "Both parts."))
+    cards = re.findall(r"```answer[^\n]*\n(.*?)```", route.instant_text, re.S)
+    assert len(cards) == 2, (
+        f"{request_clauses(question)!r}\n{plan_turn(question)!r}\n{route.summary()}"
+    )
+    assert all(re.search(pattern, card) for pattern, card in zip(expected, cards, strict=True)), (
+        cards
+    )
+
+
+async def test_partial_reply_keeps_the_solved_part_and_asks_only_for_missing_data() -> None:
+    question = f"{_ALGEBRA} A car travels 100 m. Find its average speed."
+    route = await route_case(
+        Case("audit-missing-time", "multi-intent", question, Expect(), "Ask time.")
+    )
+    assert not route.instant_text
+    reply = "**(b)**\n\nHow long did the car take to travel 100 m?"
+    text = await saved_reply(replace(route, instant_text=reply))
+    assert re.search(r"x\s*=\s*4", text)
+    assert text.index("verified: true") < text.index("How long did the car take")

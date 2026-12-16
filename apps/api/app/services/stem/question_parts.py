@@ -173,6 +173,27 @@ def labelled_parts_by_label(text: str) -> dict[str, str]:
     return dict(zip(labels, parts, strict=True))
 
 
+_SOLVE_INTRO = re.compile(r"(?:solve(?:\s+the\s+following(?:\s+equations)?)?[: ]*)?", re.I)
+_JOINING_AND = re.compile(r"\band\s*$", re.I)
+
+
+def labelled_equations(text: str) -> tuple[str, ...]:
+    """An ordered list of equations under a shared solve instruction."""
+    labels = part_labels(text)
+    if (
+        len(labels) < 2
+        or [label.name for label in labels] != list("abcdefgh"[: len(labels)])
+        or _SOLVE_INTRO.fullmatch(text[: labels[0].start].strip()) is None
+    ):
+        return ()
+    ends = [label.start for label in labels[1:]] + [len(text)]
+    parts = tuple(
+        _JOINING_AND.sub("", text[label.end : end]).strip(" \t\n,;")
+        for label, end in zip(labels, ends, strict=True)
+    )
+    return parts if all("=" in part for part in parts) else ()
+
+
 def part_named(text: str, label: str) -> str | None:
     """The words of ``text``'s part labelled ``label`` ("b", "(ii)"), or None when it has no
     such part (or no labelled parts)."""

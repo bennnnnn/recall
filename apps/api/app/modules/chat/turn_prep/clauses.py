@@ -76,7 +76,7 @@ _AUX = r"is|are|was|were|can|could|should|would|will|do|does|did|has|have|any"
 _TASK_VERBS = (
     "tell explain describe define write draft compose give show find search look google "
     "recommend suggest list compare translate summarize summarise teach draw create generate "
-    "design plan solve calculate compute convert graph plot remind switch change set turn "
+    "design plan solve balance calculate compute convert graph plot remind switch change set turn "
     "build implement debug review proofread rewrite brainstorm quiz check add make help"
 ).split()
 _TASK = "|".join(_TASK_VERBS)

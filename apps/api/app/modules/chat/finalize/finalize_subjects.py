@@ -18,6 +18,7 @@ from concurrent.futures.process import BrokenProcessPool
 from typing import TYPE_CHECKING
 
 from app.core import sympy_executor
+from app.modules.chat.finalize.partial_answers import finish_partial_answers
 from app.modules.chat.maths_marks import dollar_closed_maths_fences, unglued_fence_closers
 from app.modules.chat.simulation_fences import drop_open_fences, strip_model_drawn_fences
 from app.modules.chat.verification_claims import strip_verification_claims
@@ -164,6 +165,8 @@ def _check_part_fences(state: FinalizeState) -> str | None:
     that is no part's went, and the parts were left with none. A part whose own lines state
     another value keeps what it wrote, with no card claiming either (``parts_conflict``)."""
     verified = state.ctx.verified_subject
+    if verified is not None and verified.partial_replies and not state.was_cancelled:
+        return finish_partial_answers(state.text, verified.partial_replies)
     parts = verified.question_parts if verified is not None else ()
     if len(parts) < 2:
         return None
