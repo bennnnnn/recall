@@ -285,8 +285,8 @@ written again under another name fails it (`test_shared_law_formulas.py`).
 
 Every converted answer shows the conversion as its last substitution row. Routing also runs
 the other way: a closed chemistry calculation (a mass percent, a molality, a cell potential)
-is chemistry's before physics can claim its numbers. A gas law with no unit, or a Celsius
-written as a bare `C` (a coulomb to physics), declines rather than guess.
+is chemistry's before physics can claim its numbers. A gas law with no unit declines rather
+than guess; a bare `C` in a temperature's place reads as °C (above, `bare_celsius.py`).
 
 Element lookup (including atomic number and configuration), molecular descriptors, and PubChem compound lookup are also verified context sources. A result is labelled verified only after extraction and solver success.
 

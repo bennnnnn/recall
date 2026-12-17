@@ -36,6 +36,12 @@ def test_a_bare_c_in_a_temperature_s_place_is_celsius(question: str, marked: str
         "Carbon consists of 12C (98.89%) and 13C (1.11%). Average atomic mass?",
         "A gas sample of 14C decays with a half-life of 5730 years.",
         "Ccal = 200 J/C",
+        "A capacitor is charged to 0.5 C at 12 V. Find its capacitance.",
+        "A conductor is charged to 4 C at a potential of 100 V.",
+        "A capacitor reaches 0.02 C at 10 V.",
+        "E°cell = 1.10 V. Find the work done when 2 C moves through the cell.",
+        "Heat 2 kg of water from 20 °C to 30 °C? A. 20 B. 84 C. 100 D. 200",
+        "Which is right?\nB) 84\nC) 100",
     ],
 )
 def test_a_bare_c_of_charge_or_carbon_stays(question: str) -> None:

@@ -24,33 +24,40 @@ import re
 
 from app.services.text.number_text import TEXT_NUMBER
 
-# A number, then a capital C standing alone: "25 C", "25C", "-10 C", "25.0 C". Not "C-12",
-# "Cl", "Ca", "C/m", "C·m", "C^2", nor a C read as part of a word or formula.
+# A number, then a capital C standing alone on its line: "25 C", "25C", "-10 C", "25.0 C". Not
+# "C-12", "Cl", "Ca", "C/m", "C·m", "C^2", a C read as part of a word or formula, nor an
+# option's label ("B. 84 C. 100", "84 C) 100").
 _BARE = re.compile(
-    rf"(?<![\w.°º])(?P<number>-?{TEXT_NUMBER})(?P<space>\s?)(?-i:C)(?![\w/·*^⁻°º(-])"
+    rf"(?<![\w.°º])(?P<number>-?{TEXT_NUMBER})(?P<space>[ \t]?)(?-i:C)"
+    r"(?![\w/·*^⁻°º(-])(?![.)][ \t]*[-\d.(])"
 )
 # What a temperature's own words put just before it: "at 80 C", "from 20 C to 80 C", "T = 25 C",
-# "T2 = 50 C". In a
-# question about charge only these hold one; elsewhere "is 25 C", "of 40 C" do too.
+# "T2 = 50 C". Elsewhere "is 25 C", "of 40 C" hold one too. In a question about charge only
+# "at", a T label and a range from one C to another hold one: "charged to 0.5 C" and
+# "reaches 0.02 C" are charges.
 _HELD_BEFORE = re.compile(
     r"(?:\b(?i:at|from|to|between|reach(?:es|ed)?)|(?<![\w.])T(?:_?\d)?\s*=)\s*$"
 )
+_HELD_IN_CHARGE = re.compile(r"(?:\b(?i:at)|(?<![\w.])T(?:_?\d)?\s*=)\s*$")
+_RANGE_START = re.compile(r"\b(?i:from)\s*$")
+_RANGE_END = re.compile(rf"\b(?i:from)\s+-?{TEXT_NUMBER}[ \t]?(?:°[ \t]?)?(?-i:C)\s+(?i:to)\s*$")
+_TO_A_C = re.compile(rf"^\s+(?i:to)\s+-?{TEXT_NUMBER}[ \t]?(?-i:C)\b")
 _SAID_BEFORE = re.compile(r"\b(?:and|of|is|was|stays|remains)\s*$", re.I)
 # A charge said of it: "a charge of 5 C", "Q = 965 C", "carries 5 C".
 _CHARGE_BEFORE = re.compile(
-    r"(?:\b(?:charges?|coulombs?|carr(?:y|ies|ied)|transfer(?:s|red)?|deliver(?:s|ed)?|"
+    r"(?:\b(?:charg(?:e|es|ed|ing)|coulombs?|carr(?:y|ies|ied)|transfer(?:s|red)?|deliver(?:s|ed)?|"
     r"stor(?:e|es|ed))\b[^.?!\n]{0,20}|\b[Qq]\s*=\s*)$",
     re.I,
 )
 _CHARGE_AFTER = re.compile(r"^\s*(?:of\s+charge|flows?|pass(?:es)?|through)\b", re.I)
 _CHARGE_TOPIC = re.compile(
-    r"\b(?:charges?|coulombs?|current|amperes?|amps?|electroly\w*|faraday|capacitors?|"
+    r"\b(?:charg(?:e|es|ed|ing)|coulombs?|current|amperes?|amps?|electroly\w*|faraday|capacitors?|"
     r"electrons?|electric\w*)\b",
     re.I,
 )
 _TEMPERATURE_TOPIC = re.compile(
     r"\b(?:temp(?:erature)?s?|heat\w*|cool\w*|warm\w*|boil\w*|melt\w*|freez\w*|frozen|"
-    r"thermo\w*|celsius|kelvin|degrees?|hot|cold|gas(?:es)?|ideal)\b|°|\d\s*K\b",
+    r"thermo\w*|celsius|kelvin|degrees?|hot|cold|gas(?:es)?|ideal)\b|[°º]\s*[CFK]\b|\d\s*K\b",
     re.I,
 )
 _WINDOW = 40
@@ -60,7 +67,11 @@ def _is_temperature(text: str, match: re.Match[str], charge_topic: bool, warm: b
     before = text[max(0, match.start() - _WINDOW) : match.start()]
     if _CHARGE_BEFORE.search(before) or _CHARGE_AFTER.match(text[match.end() :]):
         return False
-    if _HELD_BEFORE.search(before):
+    if charge_topic:
+        held = _HELD_IN_CHARGE.search(before) or _RANGE_END.search(before)
+        if held or (_RANGE_START.search(before) and _TO_A_C.match(text[match.end() :])):
+            return True
+    elif _HELD_BEFORE.search(before):
         return True
     # "12C" written together is also an isotope ("consists of 12C and 13C"): held only as above.
     if not match.group("space"):
