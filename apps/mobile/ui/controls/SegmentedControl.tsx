@@ -9,7 +9,7 @@ import { Space } from "@/lib/theme/space";
 import { type Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 
-type Segment<K extends string> = { key: K; label: string };
+type Segment<K extends string> = { key: K; label: string; suffix?: { text: string; color: string } };
 
 type Props<K extends string> = {
   segments: readonly Segment<K>[];
@@ -88,12 +88,13 @@ export function SegmentedControl<K extends string>({
             }}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
-            accessibilityLabel={segment.label}
+            accessibilityLabel={segment.suffix ? `${segment.label} · ${segment.suffix.text}` : segment.label}
             testID={`${testID}-${segment.key}`}
           >
             {/* A label wraps, never cuts: "Yearly · Save 37%" at the largest text size. */}
             <Text style={[s.label, selected && s.labelOn]} maxFontSizeMultiplier={maxFontSizeMultiplier}>
               {segment.label}
+              {segment.suffix ? <>{" · "}<Text style={{ color: segment.suffix.color }}>{segment.suffix.text}</Text></> : null}
             </Text>
           </Pressable>
         );

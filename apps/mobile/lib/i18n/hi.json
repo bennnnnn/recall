@@ -1155,7 +1155,7 @@
   "upgrade.billing_period": "बिलिंग अवधि",
   "upgrade.period_monthly": "मासिक",
   "upgrade.period_yearly": "सालाना",
-  "upgrade.period_yearly_save": "सालाना · {{percent}}% बचत",
+  "upgrade.period_yearly_save": "{{percent}}% बचत",
   "upgrade.per_year_suffix": " / साल",
   "upgrade.renews_monthly": "हर महीने रिन्यू होता है। कभी भी रद्द करें।",
   "upgrade.renews_yearly": "हर साल रिन्यू होता है। कभी भी रद्द करें।",

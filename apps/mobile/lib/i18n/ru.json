@@ -1195,7 +1195,7 @@
   "upgrade.billing_period": "Период оплаты",
   "upgrade.period_monthly": "Ежемесячно",
   "upgrade.period_yearly": "Ежегодно",
-  "upgrade.period_yearly_save": "Ежегодно · −{{percent}}%",
+  "upgrade.period_yearly_save": "−{{percent}}%",
   "upgrade.per_year_suffix": " / год",
   "upgrade.renews_monthly": "Продлевается каждый месяц. Отменить можно в любой момент.",
   "upgrade.renews_yearly": "Продлевается каждый год. Отменить можно в любой момент.",

@@ -1175,7 +1175,7 @@
   "upgrade.billing_period": "Période de facturation",
   "upgrade.period_monthly": "Mensuel",
   "upgrade.period_yearly": "Annuel",
-  "upgrade.period_yearly_save": "Annuel · −{{percent}} %",
+  "upgrade.period_yearly_save": "−{{percent}} %",
   "upgrade.per_year_suffix": " / an",
   "upgrade.renews_monthly": "Renouvelé chaque mois. Résiliable à tout moment.",
   "upgrade.renews_yearly": "Renouvelé chaque année. Résiliable à tout moment.",

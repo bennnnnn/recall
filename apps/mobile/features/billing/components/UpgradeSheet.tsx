@@ -208,9 +208,14 @@ function PeriodSwitch({
   onPick: ((period: BillingPeriod) => void) | undefined;
   t: Translate;
 }) {
+  const theme = useTheme();
   return (
     <SegmentedControl
-      segments={periods.map((key) => ({ key, label: periodLabel(key, saving, t) }))}
+      segments={periods.map((key) => ({
+        key,
+        label: t(key === "yearly" ? "upgrade.period_yearly" : "upgrade.period_monthly"),
+        suffix: key === "yearly" && saving ? { text: t("upgrade.period_yearly_save", { percent: saving }), color: theme.success } : undefined,
+      }))}
       value={period}
       onChange={(next) => onPick?.(next)}
       accessibilityLabel={t("upgrade.billing_period")}
@@ -310,12 +315,6 @@ function PlansError({ text, style, testID }: { text: string; style: object; test
       {text}
     </Text>
   );
-}
-
-/** "Yearly · Save 37%" when the year costs less than twelve months; else the period's name. */
-function periodLabel(period: BillingPeriod, saving: number | null, t: Translate): string {
-  if (period === "monthly") return t("upgrade.period_monthly");
-  return saving ? t("upgrade.period_yearly_save", { percent: saving }) : t("upgrade.period_yearly");
 }
 
 /** Buys the plan for the picked period. A build with no store keys cannot sell: in

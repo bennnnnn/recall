@@ -1155,7 +1155,7 @@
   "upgrade.billing_period": "Ödeme dönemi",
   "upgrade.period_monthly": "Aylık",
   "upgrade.period_yearly": "Yıllık",
-  "upgrade.period_yearly_save": "Yıllık · %{{percent}} tasarruf",
+  "upgrade.period_yearly_save": "%{{percent}} tasarruf",
   "upgrade.per_year_suffix": " / yıl",
   "upgrade.renews_monthly": "Her ay yenilenir. İstediğin zaman iptal et.",
   "upgrade.renews_yearly": "Her yıl yenilenir. İstediğin zaman iptal et.",

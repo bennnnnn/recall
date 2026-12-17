@@ -1155,7 +1155,7 @@
   "upgrade.billing_period": "Billing period",
   "upgrade.period_monthly": "Monthly",
   "upgrade.period_yearly": "Yearly",
-  "upgrade.period_yearly_save": "Yearly · Save {{percent}}%",
+  "upgrade.period_yearly_save": "Save {{percent}}%",
   "upgrade.per_year_suffix": " / year",
   "upgrade.renews_monthly": "Renews monthly. Cancel anytime.",
   "upgrade.renews_yearly": "Renews yearly. Cancel anytime.",
