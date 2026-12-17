@@ -348,21 +348,22 @@ it("sells what Pro adds, never a count or a model's name: three benefits, with t
   const screen = await openSheet();
   expect(screen.getByText('upgrade.plan_title {"plan":"plans.pro"}')).toBeOnTheScreen();
   expect(screen.getByText("upgrade.benefit_chat")).toBeOnTheScreen();
-  expect(screen.getByText("upgrade.benefit_searches")).toBeOnTheScreen();
+  expect(screen.getByText("settings.web_search")).toBeOnTheScreen();
   expect(screen.queryByText("upgrade.benefit_storage")).toBeNull();
   await act(async () => {
     fireEvent.press(screen.getByText('upgrade.see_all_benefits {"plan":"plans.pro"}'));
   });
   const all = within(screen.getByTestId("upgrade-benefits"));
-  const adds = ["chat", "searches", "more_images", "lookups", "documents", "transcription", "read_aloud", "storage"];
+  const adds = ["chat", "more_images", "documents", "transcription", "read_aloud", "storage"];
   for (const name of adds) {
     expect(all.getByText(`upgrade.benefit_${name}`)).toBeOnTheScreen();
   }
+  expect(all.getByText("settings.image_search")).toBeOnTheScreen();
   expect(all.getByText("upgrade.benefit_live")).toBeOnTheScreen();
   expect(all.getByText("upgrade.tool_calculator")).toBeOnTheScreen();
   expect(all.getByText("upgrade.tool_scanner")).toBeOnTheScreen();
   // Shared tools have their own heading, separate from the upgrades.
-  for (const free of ["upgrade.benefit_maths", "upgrade.benefit_scanner", "upgrade.benefit_pdf", "settings.web_search"]) {
+  for (const free of ["upgrade.benefit_maths", "upgrade.benefit_scanner", "upgrade.benefit_pdf"]) {
     expect(screen.queryByText(free)).toBeNull();
   }
   expect(screen.queryByText(/model/i)).toBeNull();
