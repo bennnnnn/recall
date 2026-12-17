@@ -1,9 +1,15 @@
-import type { speechApi } from "@/features/speech/api";
-
 const SDP_EXCHANGE_TIMEOUT_MS = 15_000;
 
-/** A route that trades a minted session's offer for OpenAI's answer. */
-export type SdpExchange = typeof speechApi.connectDictationSession;
+/**
+ * A route that trades a minted session's offer for OpenAI's answer: live dictation's
+ * `speechApi.connectDictationSession`, or live talk's socket (`listen_offer`).
+ */
+export type SdpExchange = (
+  token: string,
+  body: { callId: string; sdp: string },
+  timeoutMs: number,
+  signal?: AbortSignal,
+) => Promise<{ sdp: string }>;
 
 /**
  * Trades the phone's WebRTC offer for OpenAI's answer through Recall's API (live dictation's

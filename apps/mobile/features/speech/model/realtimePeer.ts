@@ -298,7 +298,7 @@ function watchConnection(
     rejectConnected = reject;
   });
   // The call can fail or be hung up before `connect` awaits this; its rejection then had no
-  // reader and surfaced as "Uncaught (in promise) Realtime voice connection failed". The
+  // reader and surfaced as "Uncaught (in promise) WebRTC transcription connection failed". The
   // failure still reaches `handlers.onPeerFailed` and any later await. This reader logs it.
   connectedPromise.catch((error: Error) => debugRealtime("connection-failed", error.message));
   const failConnection = (message: string) => {
@@ -313,12 +313,12 @@ function watchConnection(
   pc.onconnectionstatechange = () => {
     debugRealtime("peer-state", pc.connectionState);
     if (pc.connectionState === "failed" || pc.connectionState === "closed") {
-      failPeer("Realtime voice connection failed");
+      failPeer("WebRTC transcription connection failed");
     }
   };
   pc.oniceconnectionstatechange = () => {
     debugRealtime("ice-state", pc.iceConnectionState);
-    if (pc.iceConnectionState === "failed") failPeer("Realtime voice ICE connection failed");
+    if (pc.iceConnectionState === "failed") failPeer("WebRTC transcription ICE connection failed");
   };
   dataChannel.onopen = () => {
     if (connectionSettled) return;
@@ -331,8 +331,8 @@ function watchConnection(
     handlers.onOpen();
   };
   dataChannel.onerror = () => {
-    failConnection("Realtime voice data channel failed");
-    handlers.onChannelFailed("Realtime voice data channel failed");
+    failConnection("WebRTC transcription data channel failed");
+    handlers.onChannelFailed("WebRTC transcription data channel failed");
   };
   return connectedPromise;
 }
@@ -344,7 +344,7 @@ async function waitForConnection(connected: Promise<void>): Promise<void> {
       connected,
       new Promise<never>((_, reject) => {
         connectDeadline = setTimeout(
-          () => reject(new Error("Realtime voice connection timed out")),
+          () => reject(new Error("WebRTC transcription connection timed out")),
           CONNECTION_TIMEOUT_MS,
         );
       }),

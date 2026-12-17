@@ -1,8 +1,9 @@
 /**
- * Live talk's one socket to Recall's API (`/ws/live-talk/{chat_id}`): the user's finished
- * utterances go up as recorded clips, and the server answers each with its transcript, the
- * reply's voice a sentence at a time, and the turn's saved rows. The server transcribes, runs
- * the chat's own turn and speaks it: no provider key or secret reaches the phone.
+ * Live talk's one socket to Raylem's API (`/ws/live-talk/{chat_id}`): the user's finished
+ * utterances go up, as the words the call's transcriber wrote (`listen`: the server opens that
+ * OpenAI session with the phone's offer and keeps its secret) or as recorded clips the server
+ * transcribes, and the server answers each with its transcript, the reply's voice a sentence at
+ * a time, and the turn's saved rows. No provider key or secret reaches the phone.
  *
  * The frames, both ways, are the server's `modules/speech/live_socket.py`. No reconnect: a socket that
  * drops ends the call, which the user starts again with one tap.
@@ -34,10 +35,13 @@ export type LiveTalkFrame =
     }
   | { type: "status"; remaining_seconds: number; limit_seconds: number }
   | { type: "error"; turn_id?: string | null; code: string; message?: string; ends_call: boolean }
-  | { type: "pong" };
+  | { type: "pong" }
+  | { type: "listen_answer"; sdp: string }
+  | { type: "listen_failed" };
 
 const FRAME_TYPES = new Set<string>([
   "ready", "transcript", "no_speech", "audio", "turn_end", "status", "error", "pong",
+  "listen_answer", "listen_failed",
 ]);
 
 /** A server frame, or null for one this phone does not know. */
@@ -55,14 +59,17 @@ function parseLiveTalkFrame(raw: unknown): LiveTalkFrame | null {
 
 type LiveTalkTurnUpload = {
   turnId: string;
-  audioBase64: string;
-  filename: string;
   speechMs: number;
   endedMsAgo: number;
-};
+} & ({ audioBase64: string; filename: string } | { text: string });
 
 export type LiveTalkConnection = {
   sendTurn: (turn: LiveTalkTurnUpload) => boolean;
+  /**
+   * Open the call's transcriber: the phone's WebRTC offer for OpenAI's answer, which the server
+   * trades with the session it mints. Rejects when the server could not open one.
+   */
+  listen: (offerSdp: string) => Promise<string>;
   interrupt: () => void;
   heard: (turnId: string, firstAudioMs: number) => void;
   /** Hang up: the server stops any turn and closes. */
@@ -121,6 +128,13 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
   const socket = (options.createSocket ?? ((target: string) => new WebSocket(target)))(url);
   let endedByUser = false;
   let settled = false;
+  /** Waits for the server's answer to the transcriber's offer (null: it could not open one). */
+  let listenAnswer: ((sdp: string | null) => void) | null = null;
+  const answerListen = (sdp: string | null) => {
+    const answer = listenAnswer;
+    listenAnswer = () => undefined;
+    answer?.(sdp);
+  };
   return new Promise((resolve, reject) => {
     const fail = (error: LiveTalkConnectError) => {
       if (settled) return;
@@ -138,10 +152,16 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
       sendTurn: (turn) => sendJson(socket, {
         type: "turn",
         turn_id: turn.turnId,
-        audio_base64: turn.audioBase64,
-        filename: turn.filename,
+        ...("text" in turn ? { text: turn.text } : { audio_base64: turn.audioBase64, filename: turn.filename }),
         speech_ms: Math.round(turn.speechMs),
         ended_ms_ago: Math.max(0, Math.round(turn.endedMsAgo)),
+      }),
+      listen: (offerSdp) => new Promise<string>((resolveListen, rejectListen) => {
+        if (listenAnswer || !sendJson(socket, { type: "listen_offer", sdp: offerSdp })) {
+          rejectListen(new Error("listen_failed"));
+          return;
+        }
+        listenAnswer = (sdp) => (sdp ? resolveListen(sdp) : rejectListen(new Error("listen_failed")));
       }),
       interrupt: () => void sendJson(socket, { type: "interrupt" }),
       heard: (turnId, firstAudioMs) =>
@@ -176,6 +196,10 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
         }
         return;
       }
+      if (frame.type === "listen_answer" || frame.type === "listen_failed") {
+        answerListen(frame.type === "listen_answer" ? frame.sdp : null);
+        return;
+      }
       options.onFrame(frame);
     };
     socket.onerror = () => fail(new LiveTalkConnectError("connect_failed"));
@@ -184,6 +208,7 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
         fail(new LiveTalkConnectError("connect_failed"));
         return;
       }
+      answerListen(null);
       if (!endedByUser) options.onDropped();
     };
   });

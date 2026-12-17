@@ -1,6 +1,7 @@
 /**
- * Live talk's ear: one recording at a time on the phone's recorder (`startVoiceRecording`), its
- * level read by the VAD (`liveVad.ts`). It says when the user finished an utterance (with the
+ * Live talk's recorded-clip ear: one recording at a time on the phone's recorder
+ * (`startVoiceRecording`), its level read by the VAD (`liveVad.ts`). The call uses it where the
+ * call's transcriber (`liveListenEar.ts`) is not open: Expo Go, or a session that failed. It says when the user finished an utterance (with the
  * clip's file), when it heard nothing worth sending, and, while Raylem speaks on a phone that can
  * hear the user over it (`bargeInHeard`), when the user spoke over the reply.
  */
@@ -32,9 +33,12 @@ export function bargeInHeard(os: string = Platform.OS): boolean {
 
 type EarMode = "listening" | "over_playback";
 
-type EarHandlers = {
-  /** The utterance ended: its clip (the caller sends and deletes it), when the user stopped, how long they spoke. */
-  onUtterance: (file: string, endedAt: number, speechMs: number) => void;
+/** What the user said: the recorded clip (the caller sends and deletes it), or the words the call's transcriber wrote (`liveListenEar.ts`). */
+export type Utterance = { file: string } | { text: string };
+
+export type EarHandlers = {
+  /** The utterance ended: what was said, when the user stopped, how long they spoke. */
+  onUtterance: (utterance: Utterance, endedAt: number, speechMs: number) => void;
   onNoSpeech: () => void;
   /** Speech over Raylem's voice: the recording goes on as the user's turn. */
   onBargeIn: () => void;
@@ -42,6 +46,8 @@ type EarHandlers = {
 };
 
 export type LiveEar = {
+  /** It hears the user over Raylem's own voice, so it listens while the reply plays. */
+  hearsOverPlayback: boolean;
   /** A fresh recording in `mode`; the one running, if any, is dropped. */
   listen: (mode: EarMode) => Promise<void>;
   /** The recording over playback becomes the user's turn (its speech already began). */
@@ -50,6 +56,8 @@ export type LiveEar = {
   endNow: () => void;
   /** Stop and drop the recording, if any. */
   stop: () => Promise<void>;
+  /** The call is over: let the mic go. */
+  close: () => Promise<void>;
 };
 
 /** The recording's file, or null when it could not be stopped (reported). */
@@ -91,7 +99,7 @@ export function createLiveEar(handlers: EarHandlers, now: () => number = Date.no
       handlers.onNoSpeech();
       return;
     }
-    handlers.onUtterance(file, outcome.endedAt, outcome.speechMs);
+    handlers.onUtterance({ file }, outcome.endedAt, outcome.speechMs);
   };
 
   const onLevel = (current: Take, level: number) => {
@@ -110,7 +118,14 @@ export function createLiveEar(handlers: EarHandlers, now: () => number = Date.no
     void finish(current, step.outcome);
   };
 
+  const stop = async () => {
+    generation += 1;
+    const current = take;
+    take = null;
+    await drop(current);
+  };
   return {
+    hearsOverPlayback: bargeInHeard(),
     listen: async (mode) => {
       generation += 1;
       const mine = generation;
@@ -145,11 +160,7 @@ export function createLiveEar(handlers: EarHandlers, now: () => number = Date.no
       if (!current) return;
       void finish(current, vadTap(current.vad, now()));
     },
-    stop: async () => {
-      generation += 1;
-      const current = take;
-      take = null;
-      await drop(current);
-    },
+    stop,
+    close: stop,
   };
 }

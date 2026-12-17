@@ -1,10 +1,15 @@
 /**
- * One live talk call: the socket (`liveTalkSocket.ts`), the ear (`liveEar.ts`), the reply's
- * voice (`livePlayback.ts`) and the reducer that decides between them (`liveTalkTurnState.ts`).
+ * One live talk call: the socket (`liveTalkSocket.ts`), the ear, the reply's voice
+ * (`livePlayback.ts`) and the reducer that decides between them (`liveTalkTurnState.ts`). The
+ * ear is the call's transcriber (`liveListenEar.ts`: the words written as the user speaks) where
+ * it opens, else the recorded-clip ear (`liveEar.ts`), which also takes over from a transcriber
+ * that fails mid-call.
  * Each event goes through the reducer, and this runs the commands it returns. The hook
  * (`useLiveTalk`) starts a call, shows its face and hangs it up.
  */
-import { createLiveEar, bargeInHeard, type LiveEar } from "@/features/speech/model/liveEar";
+import { isLiveDictationAvailable } from "@/features/speech/model/liveDictation";
+import { createLiveEar, type EarHandlers, type LiveEar, type Utterance } from "@/features/speech/model/liveEar";
+import { openListenEar } from "@/features/speech/model/liveListenEar";
 import type { LiveTalkSpeakEvent } from "@/features/speech/model/liveTalkEvents";
 import type { LiveTalkGate, LiveTalkPhase } from "@/features/speech/model/liveTalkLogic";
 import { createLivePlayback, type LivePlayback } from "@/features/speech/model/livePlayback";
@@ -55,34 +60,47 @@ function logTiming(stage: string, detail: Record<string, string | number>): void
 
 type Parts = { ear: LiveEar; playback: LivePlayback; connection: LiveTalkConnection | null };
 
-/** Runs a command; the ear's are queued one after another (a stop before the next listen). */
-/** The utterance waiting to be sent: the ear's clip, until its turn's upload takes it. */
-type Pending = { file: string | null };
+/** The utterance waiting to be sent: the ear's clip or words, until its turn's upload takes it. */
+type Pending = { utterance: Utterance | null };
 
+/** The transcriber's session opens within this, or the call starts with the clip ear. */
+const LISTEN_OPEN_TIMEOUT_MS = 6_000;
+
+/** Runs a command; the ear's are queued one after another (a stop before the next listen). */
 function runner(parts: Parts, options: CallOptions, pending: Pending, dispatch: (event: LiveCallEvent) => void) {
   let earWork: Promise<void> = Promise.resolve();
   const onEar = (work: () => Promise<void> | void) => {
     earWork = earWork.then(work).catch((error: unknown) => reportFailure("live_talk", error));
   };
   const upload = async (command: Extract<LiveCallCommand, { type: "upload" }>) => {
-    const file = pending.file;
-    pending.file = null;
-    const audioBase64 = file ? await readRecordingBase64(file) : null;
-    await deleteVoiceRecording(file);
-    const sent = audioBase64 != null && Boolean(parts.connection?.sendTurn({
-      turnId: command.turnId,
-      audioBase64,
-      filename: file?.split("/").pop() ?? "turn.m4a",
-      speechMs: command.speechMs,
-      endedMsAgo: Date.now() - command.endedAt,
-    }));
-    logTiming("sent", { turn: command.turnId, speech_ms: command.speechMs, ended_ms_ago: Date.now() - command.endedAt });
+    const utterance = pending.utterance;
+    pending.utterance = null;
+    const turn = { turnId: command.turnId, speechMs: command.speechMs };
+    let sent = false;
+    if (utterance && "text" in utterance) {
+      sent = Boolean(parts.connection?.sendTurn({ ...turn, text: utterance.text, endedMsAgo: Date.now() - command.endedAt }));
+    } else if (utterance) {
+      const audioBase64 = await readRecordingBase64(utterance.file);
+      await deleteVoiceRecording(utterance.file);
+      sent = audioBase64 != null && Boolean(parts.connection?.sendTurn({
+        ...turn,
+        audioBase64,
+        filename: utterance.file.split("/").pop() ?? "turn.m4a",
+        endedMsAgo: Date.now() - command.endedAt,
+      }));
+    }
+    logTiming("sent", {
+      turn: command.turnId,
+      stt: utterance && "text" in utterance ? "live" : "clip",
+      speech_ms: command.speechMs,
+      ended_ms_ago: Date.now() - command.endedAt,
+    });
     if (!sent) dispatch({ type: "frame", frame: { type: "no_speech", turn_id: command.turnId } });
   };
   return (command: LiveCallCommand) => {
     switch (command.type) {
       case "listen":
-        if (command.mode === "over_playback" && !bargeInHeard()) return;
+        if (command.mode === "over_playback" && !parts.ear.hearsOverPlayback) return;
         onEar(() => parts.ear.listen(command.mode));
         return;
       case "keep_listening":
@@ -120,6 +138,7 @@ function runner(parts: Parts, options: CallOptions, pending: Pending, dispatch: 
         options.onSay(command.key);
         return;
       case "close":
+        onEar(() => parts.ear.close());
         parts.connection?.end();
         options.onClosed(command.gate);
         return;
@@ -127,11 +146,50 @@ function runner(parts: Parts, options: CallOptions, pending: Pending, dispatch: 
   };
 }
 
+/**
+ * The call's transcriber, or null where it cannot open (no WebRTC, the iOS Simulator, the server
+ * refused, too slow): the call then records each turn.
+ */
+async function openTranscriber(
+  connection: LiveTalkConnection,
+  handlers: EarHandlers,
+  onFailed: () => void,
+): Promise<LiveEar | null> {
+  if (!isLiveDictationAvailable()) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const opening = openListenEar({
+    exchange: (offerSdp) => connection.listen(offerSdp),
+    handlers: { ...handlers, onFailed: (error) => {
+      reportFailure("live_talk", error);
+      onFailed();
+    } },
+  });
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), LISTEN_OPEN_TIMEOUT_MS);
+  });
+  try {
+    const ear = await Promise.race([opening, late]);
+    // Opened after the wait: let its mic go.
+    if (!ear) {
+      void opening.then(
+        (opened) => opened.close(),
+        (error: unknown) => logTiming("listen_failed", { reason: error instanceof Error ? error.message : "unknown" }),
+      );
+    }
+    return ear;
+  } catch (error) {
+    logTiming("listen_failed", { reason: error instanceof Error ? error.message : "unknown" });
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Connect and start listening; rejects (`LiveTalkConnectError`) when the call cannot start. */
 export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkCall> {
   let state: LiveCallState = liveCallStart(String(Date.now()));
   let voicePlaying = false;
-  const pending: Pending = { file: null };
+  const pending: Pending = { utterance: null };
   const view = () => options.onView({ phase: liveCallFacePhase(state), voicePlaying, muted: state.muted });
   // Bound below: the parts call back into the dispatch that runs their commands.
   let run: (command: LiveCallCommand) => void = () => undefined;
@@ -142,21 +200,22 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
     if (changed) view();
     step.commands.forEach((command) => run(command));
   };
+  const earHandlers: EarHandlers = {
+    onUtterance: (utterance, endedAt, speechMs) => {
+      pending.utterance = utterance;
+      dispatch({ type: "speech_ended", endedAt, speechMs });
+      // Not taken (the call moved on meanwhile): the clip goes.
+      if (pending.utterance === utterance) {
+        pending.utterance = null;
+        if ("file" in utterance) void deleteVoiceRecording(utterance.file);
+      }
+    },
+    onNoSpeech: () => dispatch({ type: "no_speech" }),
+    onBargeIn: () => dispatch({ type: "barge_in" }),
+    onError: () => dispatch({ type: "frame", frame: { type: "error", code: "mic_unavailable", ends_call: true } }),
+  };
   const parts: Parts = {
-    ear: createLiveEar({
-      onUtterance: (file, endedAt, speechMs) => {
-        pending.file = file;
-        dispatch({ type: "speech_ended", endedAt, speechMs });
-        // Not taken (the call moved on meanwhile): the clip goes.
-        if (pending.file === file) {
-          pending.file = null;
-          void deleteVoiceRecording(file);
-        }
-      },
-      onNoSpeech: () => dispatch({ type: "no_speech" }),
-      onBargeIn: () => dispatch({ type: "barge_in" }),
-      onError: () => dispatch({ type: "frame", frame: { type: "error", code: "mic_unavailable", ends_call: true } }),
-    }),
+    ear: createLiveEar(earHandlers),
     playback: createLivePlayback({
       onClipStarted: (turnId, first) => dispatch({ type: "clip_started", turnId, first, at: Date.now() }),
       onPlayingChange: (playing) => {
@@ -183,6 +242,12 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
     connection.end();
     throw Object.assign(new Error("live_talk_minutes_used"), { status: 429, code: "live_talk_minutes_used" });
   }
+  const listenEar = await openTranscriber(connection, earHandlers, () => {
+    // The transcriber failed mid-call: the clip ear takes over, listening if the call was.
+    parts.ear = createLiveEar(earHandlers);
+    dispatch({ type: "no_speech" });
+  });
+  if (listenEar) parts.ear = listenEar;
   dispatch({ type: "ready" });
   return {
     ready,

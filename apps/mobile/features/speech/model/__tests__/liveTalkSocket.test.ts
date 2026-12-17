@@ -137,4 +137,43 @@ describe("liveTalkSocket", () => {
     socket.receive({ type: "pong" });
     expect(frames).toEqual([{ type: "pong" }]);
   });
+
+  it("sends a turn the transcriber wrote as its words, not a clip", async () => {
+    const { pending, socket } = connect();
+    socket.open();
+    socket.receive({ type: "ready", remaining_seconds: 600, limit_seconds: 3600 });
+    const { connection } = await pending;
+    connection.sendTurn({ turnId: "c-1", text: "hello there", speechMs: 900, endedMsAgo: 10 });
+    expect(socket.sent[1]).toEqual({ type: "turn", turn_id: "c-1", text: "hello there", speech_ms: 900, ended_ms_ago: 10 });
+  });
+
+  it("trades the transcriber's offer for the server's answer, off the frames the call reads", async () => {
+    const { pending, socket, frames } = connect();
+    socket.open();
+    socket.receive({ type: "ready", remaining_seconds: 600, limit_seconds: 3600 });
+    const { connection } = await pending;
+    const answer = connection.listen("v=0 offer");
+    expect(socket.sent[1]).toEqual({ type: "listen_offer", sdp: "v=0 offer" });
+    socket.receive({ type: "listen_answer", sdp: "v=0 answer" });
+    await expect(answer).resolves.toBe("v=0 answer");
+    expect(frames).toEqual([]);
+    // One transcriber a call.
+    await expect(connection.listen("v=0 again")).rejects.toThrow("listen_failed");
+  });
+
+  it("rejects the offer the server could not open, and one the socket dropped", async () => {
+    const first = connect();
+    first.socket.open();
+    first.socket.receive({ type: "ready", remaining_seconds: 600, limit_seconds: 3600 });
+    const refused = (await first.pending).connection.listen("v=0 offer");
+    first.socket.receive({ type: "listen_failed" });
+    await expect(refused).rejects.toThrow("listen_failed");
+
+    const second = connect();
+    second.socket.open();
+    second.socket.receive({ type: "ready", remaining_seconds: 600, limit_seconds: 3600 });
+    const dropped = (await second.pending).connection.listen("v=0 offer");
+    second.socket.onclose?.();
+    await expect(dropped).rejects.toThrow("listen_failed");
+  });
 });
