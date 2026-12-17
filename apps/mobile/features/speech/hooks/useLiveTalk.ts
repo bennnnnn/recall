@@ -268,16 +268,11 @@ export function useLiveTalk({
   }, [visible]);
 
   useEffect(() => {
-    // Fast Refresh preserves `visible` and drops the call. A leftover face with no call
-    // looks like live talk is on and hears nothing.
-    if (committedVisible.current && !callRef.current && !connectingRef.current) {
-      visibleRef.current = false;
-      setVisible(false);
-      setPhase("idle");
-    }
+    // Fast Refresh keeps `visible` and drops the call: a face with no call hears nothing.
+    if (committedVisible.current && !callRef.current && !connectingRef.current) close();
     // Leaving the screen hangs up: no mic is left open.
     return () => closeRef.current();
-  }, [committedVisible]);
+  }, [committedVisible, close]);
 
   return {
     visible,

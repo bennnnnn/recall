@@ -26,9 +26,7 @@ _ITALIC = re.compile(r"(?<![\w*])[*_](?=\S)(.+?)(?<=\S)[*_](?![\w*])")
 _CODE = re.compile(r"`([^`]*)`")
 # Maths a reply writes as LaTeX. A single-dollar span is maths only when it holds a LaTeX
 # mark (a command, a power, a brace, an equals sign): "$5 and $10" is money.
-_MATHS_SPAN = re.compile(
-    r"\$\$(.+?)\$\$|\$([^$]*[\\^_{}=][^$]*)\$|\\\((.+?)\\\)|\\\[(.+?)\\\]"
-)
+_MATHS_SPAN = re.compile(r"\$\$(.+?)\$\$|\$([^$]*[\\^_{}=][^$]*)\$|\\\((.+?)\\\)|\\\[(.+?)\\\]")
 
 # LaTeX to plain signs, for every language.
 _FRAC = re.compile(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}")
