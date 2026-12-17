@@ -25,10 +25,14 @@ _COMPARISON = re.compile(
     r"|\b(?:how\s+many|what)[- ]?fold\b",
     re.IGNORECASE,
 )
-# The asked noun is a ratio: "what is the ratio of [H+] in A to B", "find the rate ratio".
-# "Using the mole ratio, how many moles…" uses one and asks moles: the ratio stands before
-# the ask, outside its clause.
-_ASKED_RATIO = re.compile(r"^\s*(?:is\s+|are\s+)?(?:the\s+)?(?:[\w-]+\s+){0,3}?ratios?\b", re.I)
+# The asked noun is a ratio of two things: "what is the ratio of [H+] in A to B", "find the
+# rate ratio between He and Ne". A ratio named as a quantity ("the Rf ratio if the spot
+# travels 3.0 cm", "the mass-to-charge ratio") is one value (review of #3109). "Using the
+# mole ratio, how many moles…" uses one and asks moles: the ratio stands before the ask,
+# outside its clause.
+_ASKED_RATIO = re.compile(
+    r"^\s*(?:is\s+|are\s+)?(?:the\s+)?(?:[\w-]+\s+){0,3}?ratios?\s+(?:of|between)\b", re.I
+)
 
 
 def asks_a_comparison(text: str) -> bool:

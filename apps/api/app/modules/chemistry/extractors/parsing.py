@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from app.modules.chemistry.equations import balance_equation
 from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
 from app.modules.chemistry.quantity import to_atm, to_kelvin
-from app.modules.chemistry.species import counts_in_mass_action
+from app.modules.chemistry.species import as_written, counts_in_mass_action
 from app.modules.chemistry.species_facts import names_substance
 from app.modules.chemistry.species_words import substance_mentions, with_formulas
 from app.services.text.number_text import TEXT_NUMBER
@@ -317,10 +317,12 @@ def _target(text: str, equation: str) -> str | None:
     mentions = substance_mentions(text)
     asked = asked_quantity(text if mentions is None else with_formulas(text, mentions))
     if asked is not None and asked.species is not None:
-        if asked.species in balanced.products:
-            return asked.species
-        if asked.species in balanced.reactants and not LEFT_OVER.search(text):
-            return asked.species
+        product = as_written(asked.species, balanced.products)
+        if product is not None:
+            return product
+        reactant = as_written(asked.species, balanced.reactants)
+        if reactant is not None and not LEFT_OVER.search(text):
+            return reactant
         return None
     outside = EQUATION_RE.sub(" ", text)
     mentioned = [

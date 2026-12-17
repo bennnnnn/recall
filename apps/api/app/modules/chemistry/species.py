@@ -12,6 +12,7 @@ keep those digits as a subscript and take charge ±1 (``O2-``, ``H2+``).
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.modules.chemistry.elements import BY_SYMBOL, DIATOMIC_ELEMENTS
@@ -224,3 +225,13 @@ def counts_in_mass_action(label: str) -> bool:
     if species is None or species.phase is None:
         return True
     return species.phase not in {"s", "l"}
+
+
+def as_written(label: str, written: Iterable[str]) -> str | None:
+    """The equation's spelling of ``label``: "H2O" (water named in words, or an amount of H2
+    stated with no state) is the H2O(l) or H2(g) the equation writes (review of #3109)."""
+    for formula in written:
+        body, phase = _strip_phase(formula)
+        if formula == label or (phase is not None and body == label):
+            return formula
+    return None

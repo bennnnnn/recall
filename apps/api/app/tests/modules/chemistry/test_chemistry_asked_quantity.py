@@ -128,3 +128,75 @@ def test_a_balanced_equation_used_answers_the_amount_asked(question: str, answer
 def test_a_balance_asked_still_balances(question: str) -> None:
     intent = extract_chemistry_intent(question)
     assert intent is not None and intent.chemistry_op == "balance"
+
+
+# Review of #3109.
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # The solution changed after its pH: the asked [H+] is the new solution's.
+        "A solution has pH 3. It is diluted 100-fold. What is the new [H+]?",
+        "A solution of pH 3 is diluted 100-fold. What is the new [H+]?",
+        "A solution has pH 2. Water is added until its volume doubles. What is [H+] now?",
+        "A solution has [H+] = 1e-3 M. It is diluted tenfold. What is the pH after dilution?",
+        "A solution has pH 4. After mixing it with an equal volume of water, what is [H+]?",
+    ],
+)
+def test_a_solution_changed_after_its_ph_is_no_conversion(question: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is None or intent.chemistry_op not in {
+        "h_from_ph",
+        "ph_from_h",
+        "poh_from_oh",
+        "ph_from_poh",
+    }
+
+
+@pytest.mark.parametrize(
+    ("question", "operation", "answer"),
+    [
+        # A pH stated as a fact of the scale is no second value of this solution.
+        (
+            "What is [H+] at pH 3? Remember pH 7 is neutral.",
+            "h_from_ph",
+            "[H+] = 0.0010 mol/L",
+        ),
+        ("A neutral solution has pH 7. What is [H+]?", "h_from_ph", "[H+] = 1.0 × 10^-7 mol/L"),
+        # Its pH stated after the change is the one asked about.
+        (
+            "After dilution the pH is 4. What is [H+]?",
+            "h_from_ph",
+            "[H+] = 1.0 × 10^-4 mol/L",
+        ),
+        # The balanced equation asked for: a balance, its amounts a given.
+        (
+            "Give the balanced equation for burning 2 moles of methane: CH4 + O2 -> CO2 + H2O",
+            "balance",
+            None,
+        ),
+        (
+            "Write the balanced equation for 3.0 g of Mg burning: Mg + O2 -> MgO",
+            "balance",
+            None,
+        ),
+        # An operation's own ratio, asked by its name.
+        (
+            "What is the Rf ratio if the spot travels 3.0 cm and the solvent front 6.0 cm?",
+            "chromatography_rf",
+            None,
+        ),
+        # The asked substance named in words, the equation writing its state.
+        (
+            "How many grams of water form from 2.0 mol H2? 2H2(g) + O2(g) -> 2H2O(l)",
+            "mass_stoichiometry",
+            "m(H2O(l)) = 36 g",
+        ),
+    ],
+)
+def test_review_look_alikes_are_answered(question: str, operation: str, answer: str | None) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op == operation
+    if answer is not None:
+        assert solve_chemistry(intent).answer == answer

@@ -50,9 +50,16 @@ _COORDINATED_SPECIES = re.compile(
 )
 
 
-# "Balance it", "balances", "balancing": the verb, an ask on its own. "The balanced equation"
-# describes the equation given: an ask only when nothing else is (below).
-_BALANCE_VERB = re.compile(r"\bbal+[ae]nc(?:e|es|ing)\b", re.IGNORECASE)
+# "Balance it", "balances", "balancing": the verb, an ask on its own. So is the balanced
+# equation asked for ("give the balanced equation for burning 2 moles of methane", review of
+# #3109). Anywhere else "the balanced equation" describes the equation given: an ask only when
+# nothing else is (below).
+_BALANCE_VERB = re.compile(
+    r"\bbal+[ae]nc(?:e|es|ing)\b"
+    r"|\b(?:give|write|what\s+is|what's|whats|find|state|show|provide|tell\s+me)\s+"
+    r"(?:me\s+|us\s+)?(?:the\s+|a\s+)?(?:fully\s+)?bal+[ae]nced\b",
+    re.IGNORECASE,
+)
 
 
 def asks_the_balance(text: str) -> bool:
