@@ -161,17 +161,13 @@ export function HomeContent({ composerActive, footer }: Props) {
   // Once typing begins, leave the empty-chat canvas clear and focused.
   if (composerActive) return null;
 
-  const { hello, question } = homeGreeting(user?.name);
   // Pinned near the top, left-aligned: centred in the free space, the greeting moved when
   // the keyboard opened and read like a splash screen.
   return (
     <View style={s.wrap}>
-      <View style={s.greeting} accessible accessibilityRole="header" accessibilityLabel={`${hello}. ${question}`}>
-        <Text style={s.hello}>{hello}</Text>
-        <Text style={s.question} textBreakStrategy="balanced" lineBreakStrategyIOS="standard">
-          {question}
-        </Text>
-      </View>
+      <Text style={s.greeting} accessibilityRole="header">
+        {homeGreeting(user?.name)}
+      </Text>
 
       {overdueTodo ? (
         <OverdueReminderRow
@@ -196,9 +192,7 @@ function makeStyles(t: Theme) {
   return StyleSheet.create({
     // The whole empty chat, so the last chat can sit at its foot, above the composer.
     wrap: { flex: 1, width: "100%", paddingHorizontal: Space.gutter, gap: Space.sm },
-    greeting: { paddingTop: Space.xl, marginBottom: Space.xs },
-    hello: { ...Type.greeting, color: t.primary },
-    question: { ...Type.greeting, color: t.textTertiary },
+    greeting: { paddingTop: Space.xl, marginBottom: Space.xs, ...Type.greeting, color: t.primary },
     urgentCard: {
       flexDirection: "row",
       alignItems: "center",
