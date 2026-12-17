@@ -6,8 +6,10 @@
  * it streams, and a bold label in a sentence stays on its line.
  */
 import { cleanup, render, within } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 
 import { MarkdownContent } from "@/components/markdown/MarkdownContent";
+import { WORK_INDENT } from "@/components/markdown/markdownContentStyles";
 import {
   preprocessMarkdownForStream,
   type StreamingPreprocessCache,
@@ -55,6 +57,7 @@ const PRISM = [
   "**Answer**  ",
   "$\\boxed{408\\ \\text{cm}^2}$",
 ].join("\n");
+const UNNAMED = "**Given**  \n$m = 2$\n\n**Required**  \n$x$\n\n**Solution**  \n$m g h = \\frac{1}{2} k x^2$";
 // A heading that starts lowercase is a heading too (review, 2026-11-13: "pH = 3 pOH from pH").
 const LOWERCASE = [
   "**Given**  ",
@@ -99,6 +102,40 @@ describe("a worked reply written with single line breaks", () => {
     expect(await headings(PRISM, streaming)).toEqual(
       expect.arrayContaining(["Given", "Required", "Solution", "Total surface area formula", "Substitution", "Answer"]),
     );
+  });
+
+  // The owner, 2026-12-15: **Solution** sits on a faint label (the accent's light tint, no
+  // border), so it reads as the title of its steps; nothing else of the layout gets one.
+  it.each([
+    ["named formula", PRISM, false], ["named formula", PRISM, true],
+    ["unnamed formula", UNNAMED, false], ["unnamed formula", UNNAMED, true],
+  ] as const)("puts Solution on its faint label above a %s (case %#)", async (_name, content, streaming) => {
+    const screen = await render(<MarkdownContent content={content} streaming={streaming} />);
+    const labels = screen.queryAllByTestId("workout-solution-label");
+    expect(labels).toHaveLength(1);
+    expect(seen(labels[0]!.children).trim()).toBe("Solution");
+    const style = Object.assign({}, ...[labels[0]!.props.style].flat());
+    expect(style.backgroundColor).toBeTruthy();
+    expect(style.borderWidth ?? 0).toBe(0);
+    await cleanup();
+  });
+
+  it("keeps Solution's label as its unnamed formula starts streaming", async () => {
+    const prefix = UNNAMED.slice(0, UNNAMED.indexOf("$m g h"));
+    const screen = await render(<MarkdownContent content={prefix} streaming />);
+    const labelStyle = StyleSheet.flatten(screen.getByTestId("workout-solution-label").props.style);
+    expect(within(screen.getByTestId("workout-solution-label")).getByTestId("stream-caret", { includeHiddenElements: true })).toBeOnTheScreen();
+    for (const tail of ["$m", "$m g h =", "$m g h = \\frac{1}{2} k x^2$"]) {
+      await screen.rerender(<MarkdownContent content={prefix + tail} streaming />);
+      expect(screen.getAllByTestId("workout-solution-label")).toHaveLength(1);
+      expect(StyleSheet.flatten(screen.getByTestId("workout-solution-label").props.style)).toEqual(labelStyle);
+    }
+    await screen.rerender(<MarkdownContent content={UNNAMED} />);
+    const section = screen.getAllByTestId("workout-section").find((node) => seen(node).startsWith("Solution"))!;
+    const body = StyleSheet.flatten(within(section).getByTestId("workout-body").props.style);
+    expect(body.paddingLeft).toBe(WORK_INDENT);
+    expect(body.borderLeftWidth ?? 0).toBe(0);
+    expect(StyleSheet.flatten(screen.getByTestId("workout-solution-label").props.style)).toEqual(labelStyle);
   });
 
   // Streaming, every frame keeps them off the row above (below).
