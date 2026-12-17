@@ -138,6 +138,7 @@ from app.modules.chat.worked.money_sentence_card import money_sentence_cards
 from app.modules.chat.worked.worked_again import drop_working_again_pass
 from app.modules.chat.worked.worked_language import localize_working_pass
 from app.modules.chat.worked.worked_lead import drop_guessed_lead, sent_a_picture
+from app.modules.chat.worked.working_comparisons import check_result_comparison
 from app.services.subjects.registry import FENCE_FALLBACK, SUBJECTS
 
 logger = logging.getLogger(__name__)
@@ -440,6 +441,9 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     # gets the row that reaches the card's value ("v_a = \\sqrt{784}", then "v_a = 28 m/s").
     FinalizePass("evaluated_end", end_on_values, kind=TEXT, after=frozenset({"card_numbers"})),
     FinalizePass("rounded_end", round_working_ends, kind=TEXT, after=frozenset({"evaluated_end"})),
+    FinalizePass(
+        "result_comparison", check_result_comparison, kind=TEXT, after=frozenset({"rounded_end"})
+    ),
     # Once every picture pass is done and every fence closed (a molecule's enrichment too):
     # what was asked and not drawn is said in one line, never stood in for (``owed_picture``).
     FinalizePass(

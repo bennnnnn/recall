@@ -48,6 +48,23 @@ def _keys(cards: Sequence[str]) -> set[tuple[str, str]]:
     }
 
 
+def add_part_pictures(text: str, pictures: Sequence[tuple[str, str]]) -> str:
+    """Put a missing solver picture under its part once, even if the model omitted it."""
+    from app.services.part.place import place_after_part
+
+    seen = _keys([text])
+    missing: dict[str, list[str]] = {}
+    for letter, picture in pictures:
+        keys = _keys([picture])
+        if keys and keys.isdisjoint(seen):
+            missing.setdefault(letter, []).append(picture)
+            seen.update(keys)
+    for letter, group in missing.items():
+        together = "\n\n".join(group)
+        text = place_after_part(text, letter, together) or f"{text.rstrip()}\n\n{together}"
+    return text
+
+
 def keep_part_fences(text: str, cards: Sequence[str]) -> str:
     """``text`` with only the result fences that are one of ``cards`` (every part's own)."""
     own = _keys(cards)

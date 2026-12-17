@@ -31,7 +31,7 @@ from app.modules.physics.solvers.force_scenes import free_body_scene
 from app.modules.physics.solvers.friction import _floor_scene, incline_scene
 from app.modules.physics.solvers.momentum import _collision_scene
 from app.modules.physics.solvers.motion_scenes import vertical_scene
-from app.modules.physics.solvers.optics_scenes import interface_scene, lens_scene
+from app.modules.physics.solvers.optics_scenes import focal_rays, interface_scene, lens_scene
 from app.modules.physics.solvers.oscillations import (
     _displacement_samples,
     _pendulum_scene,
@@ -394,7 +394,9 @@ def _magnification(intent: PhysicsIntent, value: float) -> Scenes:
     return lens_scene(u, u * v / (u + v), v, unit)
 
 
-def catalog_scene(intent: PhysicsIntent, p: dict[str, float], value: float) -> Scenes:
+def catalog_scene(
+    intent: PhysicsIntent, p: dict[str, float], value: float, unit: str = ""
+) -> Scenes:
     """The picture for this solved catalog law, or nothing when it has none.
 
     A builder that cannot draw these values (a zero length, a mass missing)
@@ -402,6 +404,10 @@ def catalog_scene(intent: PhysicsIntent, p: dict[str, float], value: float) -> S
     """
     op = intent.physics_op or ""
     try:
+        if op == "mirror_focal_length" and intent.scene_setup == "concave_mirror":
+            from app.modules.physics.solvers.si import to_si
+
+            return focal_rays(to_si(value, unit))
         if op == "magnification_distances":
             return _magnification(intent, value)
         builder = _SCENES.get(op)

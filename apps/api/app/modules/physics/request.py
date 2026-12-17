@@ -478,7 +478,9 @@ def _projectile_parts(text: str) -> tuple[ProjectileQuantity, ...] | None:
 
 def prepare_physics_request(text: str) -> PhysicsRequest:
     """Preflight at the dispatch boundary so refusals cannot fall into algebra."""
-    unit_normalized = normalize_physics_units(text)
+    from app.modules.physics.extractors.stated_change import induction_givens
+
+    unit_normalized = normalize_physics_units(induction_givens(text))
     if logged(unread_in_request(unit_normalized), None):
         # "dropped from ten metres onto a 1 m table", ""4 x 100 m"": a part no reader
         # reads (``unread``).
@@ -610,10 +612,11 @@ def complete_physics_intent(
     from app.modules.physics.counted import accounts_for_counted_items, unclear_part_or_count
     from app.modules.physics.extractors.surface_gravity import gravity_unit_unread
     from app.modules.physics.law_refusals import refuses
+    from app.modules.physics.scene_drawing.context import with_scene_setup
     from app.modules.physics.set_aside import uses_set_aside_part
     from app.modules.physics.unread import unread_in_reading
 
-    intent = _with_suvat_context(intent, request.text)
+    intent = with_scene_setup(_with_suvat_context(intent, request.text), request.text)
     params = intent.physics_params or {}
     spec = formula_spec(intent.physics_op or "")
     if spec is not None and refuses(spec, intent, request.text, chained=step_of is not None):

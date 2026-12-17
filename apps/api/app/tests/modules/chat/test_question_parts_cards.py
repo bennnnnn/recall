@@ -161,3 +161,17 @@ def _stream_of(text: str) -> Any:
         yield text
 
     return stream
+
+
+@pytest.mark.asyncio
+async def test_solved_parts_supply_pictures_the_model_omitted(
+    fake_redis: Any, stream_offline_io: Any
+) -> None:
+    route = await _turn(_BALL)
+    ctx = replace(route.context, instant_reply=None)
+    reply = "**Answer (a)**\n9.81 m/s\n\n**Answer (b)**\n2.02 s"
+    with patch("app.gateways.litellm_gateway.stream_chat_completion", _stream_of(reply)):
+        saved, done = await _saved_and_done(ctx, fake_redis)
+    assert _langs(saved).count("simulation") == 2
+    assert _langs(saved).count("graph") == 1
+    assert done["final_content"] == saved

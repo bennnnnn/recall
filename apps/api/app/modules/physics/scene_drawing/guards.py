@@ -86,9 +86,10 @@ def _projectile(stated: Stated, held: Mapping[str, Given]) -> bool:
 
 def _free_fall(stated: Stated, held: Mapping[str, Given]) -> bool:
     lower = stated.text.lower()
-    return not (starts_from_rest(lower) and gravity_moves_it(lower)) or unexcluded_air_resistance(
-        lower
+    released = (
+        starts_from_rest(lower) or re.search(r"\b(?:is|was) dropped from\b", lower) is not None
     )
+    return not (released and gravity_moves_it(lower)) or unexcluded_air_resistance(lower)
 
 
 def _incline(stated: Stated, held: Mapping[str, Given]) -> bool:
@@ -151,7 +152,11 @@ def _lens(stated: Stated, held: Mapping[str, Given]) -> bool:
 def _concave_mirror(stated: Stated, held: Mapping[str, Given]) -> bool:
     """One concave mirror: a lens, a convex or a plane mirror is another picture."""
     text = stated.text
-    return _CONCAVE_MIRROR.search(text) is None or _OTHER_OPTICS.search(text) is not None
+    return not names_concave_mirror(text)
+
+
+def names_concave_mirror(text: str) -> bool:
+    return _CONCAVE_MIRROR.search(text) is not None and _OTHER_OPTICS.search(text) is None
 
 
 def _pendulum(stated: Stated, held: Mapping[str, Given]) -> bool:

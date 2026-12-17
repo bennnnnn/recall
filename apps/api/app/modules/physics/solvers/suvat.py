@@ -17,6 +17,7 @@ from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.graph_labels import SYMBOLS, TIME, axis_label, graph_title
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.arithmetic import latex_num, quadratic_roots
+from app.modules.physics.solvers.motion_scenes import vertical_scene
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
 from app.modules.physics.solvers.si import params_in_si
 from app.services.solving import SolveServiceError
@@ -396,11 +397,16 @@ def solve_suvat(intent: PhysicsIntent) -> PhysicsResult:
                     implied = (initial**2 + final**2) * duration / (2 * abs(final - initial))
             if duration < 0 or not math.isclose(implied, p["d"], rel_tol=1e-8, abs_tol=1e-8):
                 raise SolveServiceError("the motion does not cover the stated distance")
-    graphs = _suvat_graph(op, p, {solved: value} if solved else {})
+    scene = (
+        vertical_scene(0, 0, abs(p["a"]), p["t"], ground=False)
+        if intent.scene_setup == "vertical_drop" and p.get("a") and p.get("t", 0) > 0
+        else None
+    )
     return PhysicsResult(
         answer=rf"{workings} \approx {value:.2f} \text{{ {unit} }}",
         formulas=(formula,),
         substitutions=(substitution,),
         quantities=(QuantityResult("", value, unit),),
-        graph_specs=graphs,
+        simulation_specs=[scene] if scene else [],
+        graph_specs=[] if scene else _suvat_graph(op, p, {solved: value} if solved else {}),
     )
