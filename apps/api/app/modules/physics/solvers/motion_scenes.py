@@ -147,6 +147,26 @@ _VERTICAL_TITLES: dict[int, tuple[str, TitleKey]] = {
 }
 
 
+def _vertical_alt(
+    h0: float, v0: float, t_end: float, top: float, last: float, shown_h: str, together: int
+) -> str:
+    """What a vertical scene shows, in words: a throw up or down, a landing drop, a fall from
+    rest, or ``together`` balls leaving one height at once."""
+    if together:
+        return (
+            f"{together} balls leave {shown_h} m together and land together after "
+            f"{plain_number(t_end)} s: each falls the same, whatever its mass or sideways speed."
+        )
+    if v0 > 0:
+        return f"A ball thrown straight up at {_given(v0)} m/s rises {plain_number(top - h0)} m."
+    if v0 < 0:
+        return f"A ball thrown straight down at {_given(-v0)} m/s for {plain_number(t_end)} s."
+    if h0 > 0 and last <= 1e-9 * h0:
+        # Solved to land, it lands: 125 - 4.905 * 5.048² leaves 1e-14, not 0.
+        return f"A ball dropped from {shown_h} m reaches the ground after {plain_number(t_end)} s."
+    return f"A ball falling from rest for {_given(t_end)} s, speeding up as it goes."
+
+
 def vertical_scene(
     h0: float,
     v0: float,
@@ -225,20 +245,7 @@ def vertical_scene(
             )
         )
     title, title_key = _VERTICAL_TITLES[(v0 > 0) - (v0 < 0)]
-    if v0 > 0:
-        alt = f"A ball thrown straight up at {_given(v0)} m/s rises {plain_number(top - h0)} m."
-    elif v0 < 0:
-        alt = f"A ball thrown straight down at {_given(-v0)} m/s for {plain_number(t_end)} s."
-    elif h0 > 0 and heights[-1] <= 1e-9 * h0:
-        # Solved to land, it lands: 125 - 4.905 * 5.048² leaves 1e-14, not 0.
-        alt = f"A ball dropped from {shown_h} m reaches the ground after {plain_number(t_end)} s."
-    else:
-        alt = f"A ball falling from rest for {_given(t_end)} s, speeding up as it goes."
-    if beside:
-        alt = (
-            f"{len(beside)} balls leave {shown_h} m together and land together after "
-            f"{plain_number(t_end)} s: each falls the same, whatever its mass or sideways speed."
-        )
+    alt = _vertical_alt(h0, v0, t_end, top, heights[-1], shown_h, len(beside))
     return SimulationBlockSpec(
         type="projectile_motion",
         title=title,
