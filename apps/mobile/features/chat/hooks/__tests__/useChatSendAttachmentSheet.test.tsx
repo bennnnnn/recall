@@ -1,4 +1,5 @@
 import React, { useLayoutEffect } from "react";
+import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import { Alert, Linking, Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
@@ -64,7 +65,9 @@ const photo = { localUri: "file://pic.jpg", contentType: "image/jpeg", fileName:
 let current: ReturnType<typeof useChatSend>;
 
 function Probe({ streaming = false, token = "token" }: { streaming?: boolean; token?: string | null }) {
+  const chatView = useChatViewVersion("chat-1");
   const result = useChatSend({
+    view: chatView,
     token,
     chatId: "chat-1",
     routeChatId: "chat-1",

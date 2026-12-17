@@ -96,6 +96,18 @@ it("reads again for another account", async () => {
   expect(fetchUsage).toHaveBeenLastCalledWith("user-b:0", "token");
 });
 
+it("does not reuse initial-usage readiness for another account", async () => {
+  const { result, rerender } = await setup();
+  expect(result.current.usageReady).toBe(true);
+  let resolve!: (usage: Usage) => void;
+  fetchUsage.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  mockSession = mockSessions.b;
+  await rerender({ paid: false });
+  expect(result.current.usageReady).toBe(false);
+  await act(async () => { resolve(usage(1_000)); });
+  expect(result.current.usageReady).toBe(true);
+});
+
 it("waits for the server's plan before reading today's usage", async () => {
   // A paid plan painted from the launch cache must not read usage, nor show from a turn.
   mockProfileValidated = false;
@@ -127,15 +139,14 @@ it("does nothing signed out", async () => {
 describe("out of messages for today", () => {
   const messages = (used: number, total = 10): Usage => ({ ...usage(1_000), messages_used: used, daily_messages: total });
 
-  it("turns Send off and keeps the banner up once a free plan's messages are used", async () => {
+  // The owner, 2026-12-14: used up is said in the chat (`ChatQuotaReply`), never the banner.
+  it("turns Send off once a free plan's messages are used, and says so in the chat, not the banner", async () => {
     fetchUsage.mockResolvedValue(messages(10));
     const { result } = await setup();
     expect(result.current.outOfMessages).toBe(true);
-    // Closed or not, the banner stays: it says why Send is off and offers the plans.
-    await act(async () => { result.current.dismiss(); });
-    expect(result.current.show).toBe(true);
-    // The messages left, as the plural's count: none.
-    expect(result.current.label).toBe("chat.quota_nudge_messages 0");
+    expect(result.current.show).toBe(false);
+    // The in-chat line says the messages are used up and when they come back, never "0 left".
+    expect(result.current.outLabel).toBe("chat.quota_exceeded_free");
   });
 
   it("counts the messages left, not those used", async () => {
@@ -156,9 +167,9 @@ describe("out of messages for today", () => {
     fetchUsage.mockResolvedValue(null);
     const { result } = await setup();
     expect(result.current.outOfMessages).toBe(false);
-    await act(async () => { result.current.markExhausted(); });
+    await act(async () => { result.current.markRefusedDay(); });
     expect(result.current.outOfMessages).toBe(true);
-    expect(result.current.label).toBe("chat.quota_exceeded_free");
+    expect(result.current.outLabel).toBe("chat.quota_exceeded_pro");
   });
 
   it("turns Send off after a refusal on a plan the phone holds as paid, and reads the plan again", async () => {
@@ -174,14 +185,15 @@ describe("out of messages for today", () => {
 
     await act(async () => { view.rerender({ paid: true, refused: true }); });
     expect(view.result.current.outOfMessages).toBe(true);
-    expect(view.result.current.label).toBe("chat.quota_exceeded_pro");
+    expect(view.result.current.outLabel).toBe("chat.quota_exceeded_pro");
     expect(mockRefreshUser).toHaveBeenCalledTimes(1);
 
-    // The server's plan read back as Free: still off, and in Free's words.
+    // The server's plan read back as Free: still off. Nothing said the count ran out, so the
+    // line says the day's limit, never "your free messages are used up" (review of #3069).
     fetchUsage.mockResolvedValue(null);
     await act(async () => { view.rerender({ paid: false, refused: true }); });
     expect(view.result.current.outOfMessages).toBe(true);
-    expect(view.result.current.label).toBe("chat.quota_exceeded_free");
+    expect(view.result.current.outLabel).toBe("chat.quota_exceeded_pro");
   });
 
   it("turns Send back on when the plan moves up to paid after a refusal, and its banner goes", async () => {
@@ -210,8 +222,9 @@ describe("out of messages for today", () => {
     await act(async () => {});
     await act(async () => { view.rerender({ refused: true }); });
     expect(view.result.current.outOfMessages).toBe(true);
-    expect(view.result.current.label).toBe("chat.quota_exceeded_free");
-    expect(view.result.current.label).not.toContain("quota_nudge_messages");
+    // Messages are left: the line says the day's limit, not that they are used up (review of #3069).
+    expect(view.result.current.outLabel).toBe("chat.quota_exceeded_pro");
+    expect(view.result.current.show).toBe(false);
   });
 
   // A picture's card refused for the account's own ceiling left Send on: each send after it
@@ -230,11 +243,11 @@ describe("out of messages for today", () => {
     await act(async () => { refused.rerender({ out: true }); });
     expect(marked.result.current.outOfMessages).toBe(true);
     expect(mockRefreshUser).toHaveBeenCalledTimes(2);
-    expect(marked.result.current.label).toBe(refused.result.current.label);
-    expect(marked.result.current.show).toBe(true);
+    expect(marked.result.current.outLabel).toBe(refused.result.current.outLabel);
+    expect(marked.result.current.show).toBe(false);
   });
 
-  it("spends the count on Free's own refusal for its messages", async () => {
+  it("keeps messages left on an ambiguous token-or-message quota refusal", async () => {
     fetchUsage.mockResolvedValue(messages(4));
     const view = await renderHook(
       ({ refused }: { refused: boolean }) =>
@@ -243,7 +256,11 @@ describe("out of messages for today", () => {
     );
     await act(async () => {});
     await act(async () => { view.rerender({ refused: true }); });
-    expect(view.result.current.label).toContain("chat.quota_nudge_messages");
+    expect(view.result.current.label).toBe("chat.quota_nudge_messages 6");
+    expect(view.result.current.outLabel).toBe("chat.quota_exceeded_pro");
+    expect(view.result.current.outOfMessages).toBe(true);
+    await act(async () => { view.result.current.applyTurnUsage({ used_tokens: 1_000, daily_limit: 100_000, messages_used: 10, daily_messages: 10 }); });
+    expect(view.result.current.outLabel).toBe("chat.quota_exceeded_free");
   });
 
   // Review 2026-12-04: the refusal's error still up the next morning, and a token refresh

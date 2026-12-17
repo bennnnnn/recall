@@ -1,4 +1,5 @@
 import React, { memo, useLayoutEffect, useState } from "react";
+import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import { AppState, Text } from "react-native";
 import { act, render, waitFor } from "@testing-library/react-native";
 
@@ -87,7 +88,9 @@ const title = { awaitTitle: jest.fn(), handleFirstReply: mockHandleFirstReply };
 
 function Probe() {
   const metadata = useChatMetadata(null);
+  const chatView = useChatViewVersion("chat-1");
   const result = useChatRouteLoader({
+    view: chatView,
     token: "token",
     routeChatId: "chat-1",
     routeHighlightMessage: undefined,
@@ -195,7 +198,9 @@ describe("useChatRouteLoader", () => {
     let startNewChat: ((opts?: { force?: boolean }) => void) | undefined;
     function StreamingProbe() {
       const metadata = useChatMetadata("open-1");
+      const chatView = useChatViewVersion("open-1");
       const result = useChatRouteLoader({
+        view: chatView,
         token: "token",
         routeChatId: "open-1",
         routeHighlightMessage: undefined,
@@ -259,7 +264,9 @@ describe("useChatRouteLoader", () => {
     let startNewChat: ((opts?: { force?: boolean }) => void) | undefined;
     function DeletedProbe() {
       const metadata = useChatMetadata("open-1");
+      const chatView = useChatViewVersion("open-1");
       const result = useChatRouteLoader({
+        view: chatView,
         token: "token",
         routeChatId: "open-1",
         routeHighlightMessage: undefined,
@@ -336,7 +343,9 @@ function useRouteProbe(routeId: string, token: string, streaming: boolean) {
   const [chatId, updateChatId] = useState<string | null>(null);
   const [messages, updateMessages] = useState<Message[]>([]);
   const metadata = useChatMetadata(chatId);
+  const chatView = useChatViewVersion(routeId);
   const result = useChatRouteLoader({
+    view: chatView,
     token, routeChatId: routeId, routeHighlightMessage: undefined,
     router: { setParams: jest.fn() } as never,
     draft: routeDraft as never,
@@ -366,7 +375,9 @@ describe("a chat opened while its reply is still coming", () => {
     const metadata = useChatMetadata(null);
     const [chatId, setLiveChatId] = useState<string | null>(null);
     const [messages, setLiveMessages] = useState<Message[]>([]);
+    const chatView = useChatViewVersion("chat-1");
     const result = useChatRouteLoader({
+      view: chatView,
       token: "token", routeChatId: "chat-1", routeHighlightMessage: undefined,
       router: { setParams: jest.fn() } as never,
       draft: {

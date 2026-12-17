@@ -2,6 +2,9 @@
 
 Mobile learning app that helps with everything (learn any subject; questions, writing, plans, to-dos).
 
+**Current delivery focus:** mobile only until the app ships. Defer web work until after
+shipping; backend structure work is also deferred.
+
 **Docs:** [CLAUDE.md](./CLAUDE.md) — engineering map. Product: [FEATURES.md](./FEATURES.md). Security: [SECURITY.md](./SECURITY.md).
 
 **Layout:**
