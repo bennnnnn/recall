@@ -372,7 +372,7 @@ function PlansFooter({
           ) : null}
         </>
       ) : (
-        // A subscriber still has Privacy, Terms and Restore (a new phone finds the purchase there).
+        // A subscriber still has Privacy and Terms here; Restore is the top left link (`PlansTopBar`).
         legal
       )}
       {error ? <PlansError text={error} style={s.error} testID="upgrade-error" /> : null}
