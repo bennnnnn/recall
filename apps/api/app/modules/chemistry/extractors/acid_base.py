@@ -13,24 +13,45 @@ from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, FORMULA_END
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.services.law_binding.ask import ask_clause
 
+# A second value right after a stated one: "from pH 6 to 4", "pH 2 and 4". A unit after it
+# ("pH 4 and 25 °C", "to 3 mL") makes it another quantity.
+_NEXT_VALUE = re.compile(
+    rf"\s*(?:to|and|or|then|vs\.?|versus|→|->)\s*({_N})(?!\.?\d)(?!\s*(?:[a-zµ°%]|M\b|mM|K\b|L\b))"
+)
+
+
+def _stated(pattern: str, text: str, flags: int = re.IGNORECASE) -> tuple[float, ...]:
+    """Every distinct value ``pattern`` labels, in order, with a second one run on after it."""
+    values: list[float] = []
+    for match in re.finditer(pattern, text, flags):
+        found = [float(match.group(1))]
+        after = _NEXT_VALUE.match(text, match.end())
+        if after is not None:
+            found.append(float(after.group(1)))
+        values.extend(value for value in found if value not in values)
+    return tuple(values)
+
 
 def _extract_ph(text: str) -> ChemistryIntent | None:
     # pH has to be what was asked. A stated pH beside [H+] is a given, so a
-    # conjugate-fraction question is not answered as pH = 4.
+    # conjugate-fraction question is not answered as pH = 4. Each conversion reads one value:
+    # a question that states two ("from pH 5 to pH 3", "[H+] = 1e-3 and 1e-5") compares them,
+    # and one of them converted answers none of it, so it declines (QA, 2026-12-17).
     asked = ask_clause(text) or ""
-    h = _search(rf"\[H\+?\]\s*=\s*({_N})", text, flags=0)
-    if h is not None and re.search(r"\bpH\b", asked):
-        return ChemistryIntent(kind="acid_base", chemistry_op="ph_from_h", params={"h": h})
-    oh = _search(rf"\[OH-?\]\s*=\s*({_N})", text, flags=0)
-    if oh is not None and re.search(r"\bpOH\b", asked):
-        return ChemistryIntent(kind="acid_base", chemistry_op="poh_from_oh", params={"oh": oh})
-    poh = _search(rf"\bpOH\s*=\s*({_N})", text)
-    if poh is not None and re.search(r"\bpH\b", text):
-        return ChemistryIntent(kind="acid_base", chemistry_op="ph_from_poh", params={"poh": poh})
+    h = _stated(rf"\[H\+?\]\s*=\s*({_N})", text, flags=0)
+    if h and re.search(r"\bpH\b", asked):
+        return _one("ph_from_h", "h", h)
+    oh = _stated(rf"\[OH-?\]\s*=\s*({_N})", text, flags=0)
+    if oh and re.search(r"\bpOH\b", asked):
+        return _one("poh_from_oh", "oh", oh)
+    poh = _stated(rf"\bpOH\s*=\s*({_N})", text)
+    if poh and re.search(r"\bpH\b", text):
+        return _one("ph_from_poh", "poh", poh)
     # "pH = 4.75", "a pH of 4.75", "pH 4.75"; never "the pH of 0.01 M HCl".
-    ph = _search(rf"\bpH\s*(?:=|of|is|:)?\s*({_N})(?!\s*(?:M|mM|mol)\b)(?![\d.])", text)
-    if ph is not None and re.search(r"\[H\+?\]|hydrogen ion", text, re.IGNORECASE):
-        return ChemistryIntent(kind="acid_base", chemistry_op="h_from_ph", params={"ph": ph})
+    ph = _stated(rf"\bpH\s*(?:=|of|is|:)?\s*({_N})(?!\s*(?:M|mM|mol)\b)(?!\.?\d)", text)
+    # [H+] stated beside the pH is a given, not what is asked ("Find the conjugate fraction").
+    if ph and not h and re.search(r"\[H\+?\]|hydrogen ion", text, re.IGNORECASE):
+        return _one("h_from_ph", "ph", ph)
     if re.search(r"\b(?:buffer|Henderson)\b", text, re.IGNORECASE):
         pka = _search(rf"\bpK(?:a|ₐ)\s*=\s*({_N})", text)
         base = _search(rf"\[(?:A-|A⁻|base)\]\s*=\s*({_N})", text)
@@ -42,6 +63,13 @@ def _extract_ph(text: str) -> ChemistryIntent | None:
                 params={"pka": pka, "base": base, "acid": acid},
             )
     return None
+
+
+def _one(operation: str, name: str, values: tuple[float, ...]) -> ChemistryIntent | None:
+    """The conversion of the one value stated, or None when two are."""
+    if len(values) != 1:
+        return None
+    return ChemistryIntent(kind="acid_base", chemistry_op=operation, params={name: values[0]})
 
 
 _AMPHIPROTIC = re.compile(r"\bamphiprotic\b|\bintermediate form\b", re.IGNORECASE)
