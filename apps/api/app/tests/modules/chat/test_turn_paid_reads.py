@@ -20,7 +20,7 @@ from app.core.config import Settings
 from app.exceptions import QuotaExceededError
 from app.modules.chat import turn_load
 from app.modules.chat.decision import turn_decision
-from app.modules.chat.transport import stream_entry
+from app.modules.chat.transport import stream_entry, turn_stops
 from app.modules.conversation import chats_repository, messages_repository
 from app.services import quota as quota_service
 from app.tests.fakes import make_user
@@ -70,6 +70,7 @@ def _watched_reads():
         patch.object(turn_decision, "start_turn_decision", reads.start),
         patch.object(stream_entry, "start_posed_read", reads.posed_started),
         patch.object(stream_entry, "stop_posed_read", reads.posed_stopped),
+        patch.object(turn_stops, "stop_posed_read", reads.posed_stopped),
     ):
         yield reads
 
@@ -196,7 +197,7 @@ async def test_a_refused_top_up_stops_the_reads_and_the_figure(fake_redis: Any) 
         patch.object(stream_entry, "start_chart", MagicMock(return_value=None)),
         patch.object(stream_entry, "start_formal", MagicMock(return_value=None)),
         patch.object(stream_entry, "start_reply_picture", MagicMock(return_value=None)),
-        patch.object(stream_entry, "stop_figure", stopped),
+        patch.object(turn_stops, "stop_figure", stopped),
         patch.object(
             stream_entry,
             "top_up_reserve_for_prompt",
@@ -251,7 +252,7 @@ async def test_a_refused_regenerate_stops_its_reads(fake_redis: Any, refused_at:
         patch.object(stream_entry, "start_figure", MagicMock(return_value=None)),
         patch.object(stream_entry, "start_chart", MagicMock(return_value=None)),
         patch.object(stream_entry, "start_formal", MagicMock(return_value=None)),
-        patch.object(stream_entry, "stop_figure", stopped),
+        patch.object(turn_stops, "stop_figure", stopped),
         patch.object(stream_entry, "top_up_reserve_for_prompt", AsyncMock(side_effect=refusal)),
         pytest.raises(QuotaExceededError),
     ):

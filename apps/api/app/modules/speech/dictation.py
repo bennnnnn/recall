@@ -2,11 +2,11 @@
 
 The recorded dictation waited for the whole clip: the phone recorded, uploaded it when
 the user stopped, and the words came back only then. Now the phone streams the mic to an
-OpenAI Realtime transcription session over WebRTC, as live talk does, and the whole take
+OpenAI Realtime transcription session over WebRTC, and the whole take
 lands in the draft at the stop, about half a second after it.
 No model answers in that session; it only transcribes.
 
-As with live talk, the client secret never leaves the server. A mint (``open_session``)
+The client secret never leaves the server. A mint (``open_session``)
 takes one of the day's ``speech_transcription`` slots and keeps the secret; the phone's
 offer comes here (``connect``), which opens the call, keeps its id and schedules its
 hang-up for ``speech_dictation_max_seconds`` (45 s) + 15 s later, so a mic left open

@@ -290,9 +290,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a practice problem's working, asked for, laid out as the chat first worked a problem
 # (SHOW_PRACTICE_WORKING, its layout shared with WORK_AS_BEFORE; owner, 2026-12-15).
 # Moving physics scenes and short answer instructions update the visible prompt rules.
-_RULES = 289
-_RULE_GRAMS = 22_792
-_RULE_GRAMS_SHA = "9a76365a56d2cd54"
+# Then live talk's voice note beside a spoken turn's line (VOICE_TURN_NOTE; owner, 2026-12-15).
+_RULES = 290
+_RULE_GRAMS = 22_925
+_RULE_GRAMS_SHA = "6345a0978a5b4b94"
 
 
 def _rules() -> list[str]:

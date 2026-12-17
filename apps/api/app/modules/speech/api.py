@@ -60,7 +60,7 @@ def _transcription_off() -> SpeechRefusedError:
 def _provider_failed(message: str) -> SpeechRefusedError:
     """The speech provider gave nothing back. A codeless 502 is named ``unavailable``
     (``core/domain_errors``), which the phone says as Recall being down; this one is
-    ``upstream_failed``, as live talk's and dictation's provider failures are."""
+    ``upstream_failed``, as dictation's provider failures are."""
     return SpeechRefusedError(message, status_code=status.HTTP_502_BAD_GATEWAY)
 
 

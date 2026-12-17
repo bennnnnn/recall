@@ -22,7 +22,7 @@ const MIME_BY_EXT: Record<string, string> = {
 };
 
 /** Sync require keeps expo-audio in the main bundle (async import() breaks Metro module IDs).
- * Dictation works in Expo Go too; Live Talk's WebRTC is gated separately. */
+ * Dictation and live talk both record with it, in Expo Go too; live dictation's WebRTC is gated separately. */
 export function loadExpoAudio(): ExpoAudioModule | null {
   if (audioModule === null) return null;
   if (audioModule) return audioModule;

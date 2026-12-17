@@ -72,7 +72,7 @@ const SEAM_POLL_MS = 50;
  */
 const HANDOFF_OVERLAP_MS = 100;
 
-// The WebRTC call loads on the first mic tap, never with the chat screen (as live talk's).
+// The WebRTC call loads on the first mic tap, never with the chat screen.
 function loadLiveDictation() {
   return import("@/features/speech/model/liveDictation");
 }
