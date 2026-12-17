@@ -66,7 +66,7 @@ export function mapChildren(node: LiveNode, map: (child: LiveNode) => LiveNode):
 /** The calculation, and the text it was read from (`math`, where a ± node's `at` points). */
 export type LiveReading = { node: LiveNode; math: string };
 
-export const MAX_CALCULATION_LENGTH = 400;
+const MAX_CALCULATION_LENGTH = 400;
 const MAX_DEPTH = 48;
 
 /** `\cot^{-1}` is acot; the hyperbolic keys with no inverse here are refused. */
