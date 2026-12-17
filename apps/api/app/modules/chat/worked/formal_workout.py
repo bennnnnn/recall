@@ -3,12 +3,13 @@
 from app.services.formal.answer import FormalAnswer, FormalValue, unit_latex
 from app.services.formal.money import currency_mark, money_latex
 from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER
-from app.services.stem.rounding_rule import Precision, number_latex
+from app.services.stem.rounding_rule import Precision, for_card, number_latex
 from app.services.stem.workout import Workout, math_line, render_workout
 
 
 def _card(value: FormalValue, precision: Precision) -> str:
     mark = currency_mark(value.unit)
+    precision = for_card(precision, unit_latex(value.unit) or value.unit)  # nearest degree
     if mark is not None:
         shown = money_latex(value.value, mark, precision=precision)
     else:

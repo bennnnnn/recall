@@ -35,6 +35,7 @@ from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.worked.card_numbers import format_card_numbers
 from app.modules.chat.worked.card_zeros import working_zeros
+from app.modules.chat.worked.worked_language import localize_working_pass
 from app.modules.math import formal_read
 from app.services.formal.problem import Asked, FormalProblem, Given, PercentageChange, Unknown
 from app.services.formal.solve import solve_formal
@@ -119,10 +120,28 @@ def test_a_precision_asked_is_no_value_of_the_question() -> None:
     assert "tres" not in without_asked_rounding("Hay 9,00 g. Da tres cifras significativas.")
 
 
-def _read_as(subject: str) -> asyncio.Future[object]:
+def _read_as(subject: str, follow: str = "solve") -> asyncio.Future[object]:
     read: asyncio.Future[object] = asyncio.new_event_loop().create_future()
-    read.set_result(SimpleNamespace(subject=subject))
+    read.set_result(SimpleNamespace(subject=subject, follow=follow))
     return read
+
+
+def _shown_cards(
+    question: str, reply: str, earlier: tuple[str, ...] = (), follow: str = "solve"
+) -> list[str]:
+    """The last line of each card of ``reply`` to ``question`` after ``earlier`` lines."""
+    recent = [{"role": "user", "content": line} for line in (*earlier, question)]
+    ctx = SimpleNamespace(
+        user_message_content=question,
+        verified_subject=None,
+        photo_uncertain=None,
+        live_read=_read_as("maths", follow),
+        recent_messages=recent,
+    )
+    shown = format_card_numbers(SimpleNamespace(text=reply, ctx=ctx))  # type: ignore[arg-type]
+    return [
+        body.strip().split("\n")[-1] for body in re.findall(r"```answer\n(.*?)```", shown, re.S)
+    ]
 
 
 def _cards(turn: str, subject: str | None = None) -> list[str]:
@@ -179,6 +198,58 @@ def test_a_card_gains_no_zero_past_the_question_s_places() -> None:
     reply = "$pH = 3.000$\n\n**Answer**\n\n```answer\nverified: false\npH = 3.00\n```"
     question = "Find the pH of 1.0e-3 M HCl."
     assert working_zeros(reply, question, lambda body: None) == reply
+
+
+@pytest.mark.parametrize(
+    ("question", "reply", "cards"),
+    [
+        # A nearest degree rounds the angle's card, never the height beside it.
+        (
+            "A 5 m ladder leans on a wall with its foot 2 m out. Find the angle with the "
+            "ground to the nearest degree, and how high up the wall it reaches.",
+            "**Answer (a)**\n\n```answer\nverified: false\n\\theta = 66.42^\\circ\n```\n\n"
+            "**Answer (b)**\n\n```answer\nverified: false\nh = 4.583\\,\\mathrm{m}\n```",
+            [r"\theta = 66^\circ", r"h = 4.58\,\mathrm{m}"],
+        ),
+        # A nearest percent leaves a probability written as a decimal by the rule.
+        (
+            "Two fair coins are tossed. What is the probability of at least one head, to the "
+            "nearest percent?",
+            "**Answer**\n\n```answer\nverified: false\nP = 0.75\n```",
+            ["P = 0.75"],
+        ),
+    ],
+)
+def test_a_nearest_unit_rounds_only_the_cards_in_that_unit(
+    question: str, reply: str, cards: list[str]
+) -> None:
+    """Review of #3109: h = 4.583 m was carded 5 m and P = 0.75 was carded 1."""
+    assert _shown_cards(question, reply) == cards
+
+
+def test_an_asked_precision_beats_the_working_s_zeros() -> None:
+    """Review of #3109: "to one decimal place" keeps pH = 10.8 under a working of 10.80."""
+    question = "Using pKw = 14.00 and a pOH of 3.20, find the pH to one decimal place."
+    reply = (
+        "$pH = 14.00 - 3.20$  \n$pH = 10.80$\n\n**Answer**\n\n"
+        "```answer\nverified: false\npH = 10.8\n```"
+    )
+    assert _shown_cards(question, reply) == ["pH = 10.8"]
+
+
+@pytest.mark.parametrize(
+    ("question", "follow"),
+    [
+        ("What is the square root of 2?", "solve"),  # a number of its own
+        ("And what is the square root of two?", "none"),  # the read: a new question
+    ],
+)
+def test_a_new_question_keeps_its_own_precision(question: str, follow: str) -> None:
+    """Review of #3109: after "Round 22/7 to the nearest whole number", the square root of
+    2 was carded 1."""
+    reply = "**Answer**\n\n```answer\nverified: false\nx = 1.41421356\n```"
+    earlier = ("Round 22/7 to the nearest whole number.",)
+    assert _shown_cards(question, reply, earlier, follow) == ["x = 1.41"]
 
 
 _SALE = (
@@ -245,8 +316,8 @@ def test_a_chain_ending_on_the_asked_value_is_unchanged() -> None:
     assert [(found["symbol"], found["value"]) for found in result["answers"]] == [("v", 12.0)]
 
 
-def _amharic_ctx(line: str) -> StreamContext:
-    user = User(id=uuid4(), name="Bini", plan="pro", emoji_use="some", locale="en")
+def _formal_ctx(line: str, locale: str = "en") -> StreamContext:
+    user = User(id=uuid4(), name="Bini", plan="pro", emoji_use="some", locale=locale)
     ctx = StreamContext(
         user_id=user.id,
         chat_id=uuid4(),
@@ -265,20 +336,20 @@ def _amharic_ctx(line: str) -> StreamContext:
     return ctx
 
 
-async def test_a_rebuilt_layout_is_in_the_question_s_language(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Turn 126: an Amharic percent question asking Amharic headings got English ones."""
-    question = _TURNS["126"]["question"]
+async def _rebuilt(
+    monkeypatch: pytest.MonkeyPatch, ctx: StreamContext, currency: str, reply: str
+) -> str:
+    """The reply to an 80-off-25% sale question, rebuilt by the server and then put in the
+    reply's language by the last pass, as finalize runs them."""
 
     async def setup(*args: Any, **kwargs: Any) -> FormalProblem:
         return FormalProblem(
             givens=[
-                Given(symbol="p0", value="80", unit="currency:ዩሮ", quote="80 ዩሮ"),
+                Given(symbol="p0", value="80", unit=f"currency:{currency}", quote=f"80 {currency}"),
                 Given(symbol="r", value="25", unit="%", quote="25%"),
             ],
-            unknowns=[Unknown(symbol="p1", unit="currency:ዩሮ")],
-            asked=[Asked(symbol="p1", unit="currency:ዩሮ", answer=60)],
+            unknowns=[Unknown(symbol="p1", unit=f"currency:{currency}")],
+            asked=[Asked(symbol="p1", unit=f"currency:{currency}", answer=60)],
             relations=[
                 PercentageChange(
                     kind="percentage_change",
@@ -286,16 +357,14 @@ async def test_a_rebuilt_layout_is_in_the_question_s_language(
                     after="p1",
                     rate="r",
                     direction="decrease",
-                    quote="25% ቅናሽ",
+                    quote="25%",
                 )
             ],
         )
 
     monkeypatch.setattr(formal_read, "read_math_setup", setup)
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
-    ctx = _amharic_ctx(question)
     ctx.formal = formal_turn.start_formal(settings, ctx)
-    reply = "**ስሌት**\n\n$p_1 = 80 \\times 0.75 = 60$\n\n**መልስ**\n\n```answer\n60 ዩሮ\n```"
     state = FinalizeState(
         deps=turn_deps(),
         settings=settings,
@@ -307,9 +376,38 @@ async def test_a_rebuilt_layout_is_in_the_question_s_language(
         was_cancelled=False,
         should_cancel=None,
     )
-    text = await formal_turn.attach_formal(state)
+    state.text = await formal_turn.attach_formal(state)
+    return localize_working_pass(state)
+
+
+async def test_a_rebuilt_layout_is_in_the_question_s_language(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Turn 126: an Amharic percent question asking Amharic headings got English ones, after
+    Spanish lines that named Spanish."""
+    question = _TURNS["126"]["question"]
+    ctx = _formal_ctx(question)
+    ctx.recent_messages = [
+        {"role": "user", "content": "Muestra el cálculo con encabezados en español."},
+        {"role": "user", "content": question},
+    ]
+    reply = "**ስሌት**\n\n$p_1 = 80 \\times 0.75 = 60$\n\n**መልስ**\n\n```answer\n60 ዩሮ\n```"
+    text = await _rebuilt(monkeypatch, ctx, "ዩሮ", reply)
     assert "**የተሰጠ**" in text and "**መልስ**" in text
     assert not re.search(r"\*\*(?:Given|Required|Solution|Substitution|Answer)\*\*", text)
+
+
+async def test_a_rebuilt_layout_follows_the_message_not_the_app_s_language(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An English question from a French app is laid out in English (review of #3109)."""
+    question = "What does an 80 euro jacket cost after a 25% discount?"
+    ctx = _formal_ctx(question, locale="fr")
+    reply = "**Working**\n\n$p_1 = 80 \\times 0.75 = 60$\n\n**Answer**\n\n```answer\n60 euro\n```"
+    text = await _rebuilt(monkeypatch, ctx, "euro", reply)
+    assert "**Given**" in text and "**Answer**" in text
+    assert "**Required**" in text
+    assert not re.search(r"\*\*(?:Données|Inconnue|Réponse)\*\*", text)
 
 
 # The student chat round of the same day: follow-ups in one long chat.

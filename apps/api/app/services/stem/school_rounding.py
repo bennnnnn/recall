@@ -186,6 +186,20 @@ def _english_roundings(text: str) -> list[tuple[int, int, tuple[int, int]]]:
     return found
 
 
+# The unit a nearest names: "to the nearest degree", "au degré près", "nearest kelvin".
+_NEAREST_UNITS = {
+    "degree": re.compile(r"\bdegrees?\b|grado|degré|grau", re.IGNORECASE),
+    "kelvin": re.compile(r"kelvin", re.IGNORECASE),
+    "percent": re.compile(r"percent|per[ \t]+cent|percentage", re.IGNORECASE),
+}
+
+
+def nearest_unit(said: str) -> str:
+    """The unit an asked nearest (``said``, the words that ask it) names: "degree",
+    "kelvin", "percent", or "" for a place of any value (a tenth, a whole number)."""
+    return next((unit for unit, names in _NEAREST_UNITS.items() if names.search(said)), "")
+
+
 def without_asked_rounding(text: str) -> str:
     """Remove recognized rounding instructions before reading numerical inputs."""
     return OTHER_ROUNDING.sub(" ", _ROUNDING.sub(" ", text))
