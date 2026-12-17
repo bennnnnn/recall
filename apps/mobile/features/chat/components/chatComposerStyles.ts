@@ -2,10 +2,12 @@ import { StyleSheet } from "react-native";
 
 import {
   COMPOSER_CONTROL_SIZE,
+  COMPOSER_FONT_SIZE,
   COMPOSER_INPUT_LINE_HEIGHT,
   COMPOSER_INPUT_MAX_HEIGHT,
 } from "@/features/chat/model/composerLogic";
 import { Layer } from "@/lib/theme/layer";
+import { shadowRaised } from "@/lib/theme/shadow";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Theme } from "@/lib/theme/colors";
@@ -40,16 +42,15 @@ export function makeChatComposerStyles(theme: Theme) {
     composer: { paddingVertical: COMPOSER_VERTICAL_PADDING, overflow: "visible" },
     inputStack: { position: "relative", overflow: "visible" },
     inputWrap: {
-      // Attachments and the row (+, field, buttons) share one card, edged like the answer box.
+      // Attachments and the row (+, field, buttons) share one white card, lifted by its shadow.
       backgroundColor: theme.composerBg,
       borderRadius: Radius.composer,
       paddingHorizontal: Space.xs,
       paddingTop: Space.xxs,
       paddingBottom: Space.xxs,
-      borderWidth: 1,
-      borderColor: theme.borderStrong,
+      ...shadowRaised(theme), // No border: white on the tinted page, lifted (owner, 2026-12-14).
     },
-    inputWrapMath: { borderWidth: 0, borderRadius: 0, backgroundColor: theme.bg },
+    inputWrapMath: { borderWidth: 0, borderRadius: 0, backgroundColor: theme.bg, shadowOpacity: 0, elevation: 0 },
     sendStatus: {
       marginTop: Space.xxs, marginLeft: Space.xl + Space.xs,
       ...Type.meta,
@@ -105,6 +106,7 @@ export function makeChatComposerStyles(theme: Theme) {
     input: {
       // No flex: it stretched the box past its line, and typed text sat above the +.
       ...Type.body,
+      fontSize: COMPOSER_FONT_SIZE,
       color: theme.text,
       // Fixed line box. A padded field makes iOS draw the caret a line too high, and
       // Android's own inset would move the text off the placeholder (ComposerPlaceholder).

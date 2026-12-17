@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, PrivateAttr
 
+from app.modules.math.root_aggregate_request import RootAggregateRequest
 from app.modules.math.schemas.geometry_request import GeometryRequest
 from app.modules.math.schemas.graph import GraphArea
 from app.modules.math.schemas.operations import (
@@ -27,6 +28,7 @@ class MathIntent(BaseModel):
     # Direct replies compare it with the current turn so a worked answer built
     # for one request cannot be reused for a different or compound request.
     _request_text: str | None = PrivateAttr(default=None)
+    _root_aggregate_request: RootAggregateRequest | None = PrivateAttr(default=None)
     # A reader recognised what is asked and could not read it ("how many solutions ...
     # for x^4 - 5x^2 + 4 <= 0"): no other path may answer the turn (``declined_reading``).
     _declined: bool = PrivateAttr(default=False)

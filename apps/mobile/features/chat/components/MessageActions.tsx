@@ -25,12 +25,19 @@ import { hasPlanFeature } from "@/lib/plan";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { Space } from "@/lib/theme/space";
 import type { Theme } from "@/lib/theme/colors";
+import { messageActionInk } from "@/features/chat/model/messageActionInk";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 import { useCopyText } from "@/ui/share/useCopyText";
 
-/** Each action's touch target (the platform minimum). */
-const ACTION_SIZE = Space.minTouch;
+/**
+ * Each action's drawn size: a slim row under a reply, smaller, lighter icons set closer
+ * together (the owner, 2026-12-14). Under the 44 pt touch minimum; the hit slop makes it up.
+ */
+const ACTION_SIZE = 34;
+/** The slop that brings each action's touch target past the platform minimum (`Space.minTouch`). */
+const ACTION_HIT_SLOP = (Space.minTouch - ACTION_SIZE) / 2 + 1;
+const ACTION_ICON_SIZE = IconSize.xsm;
 
 /** Copy `text`, show the check and say "Copied" where the system does not; a refused copy
  * says so. */
@@ -117,7 +124,7 @@ function ActionButton({
     <Pressable
       style={a.btn}
       onPress={onPress}
-      hitSlop={8}
+      hitSlop={ACTION_HIT_SLOP}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -141,8 +148,8 @@ function CopyButton({ copied, onPress, disabled, theme }: {
     <ActionButton label={t("common.copy")} onPress={onPress} disabled={disabled}>
       <Icon
         name={copied ? "check" : "copy"}
-        size={IconSize.sm}
-        color={copied ? theme.primary : theme.textSecondary}
+        size={ACTION_ICON_SIZE}
+        color={copied ? theme.primary : messageActionInk(theme)}
       />
     </ActionButton>
   );
@@ -280,8 +287,8 @@ export function AssistantActions({
             <Icon
               name="volume"
               filled={speaking}
-              size={IconSize.sm}
-              color={speaking ? theme.primary : theme.textSecondary}
+              size={ACTION_ICON_SIZE}
+              color={speaking ? theme.primary : messageActionInk(theme)}
             />
           </ActionButton>
         </>
@@ -290,17 +297,17 @@ export function AssistantActions({
         <Icon
           name="thumbs-up"
           filled={feedback === "up"}
-          size={IconSize.sm}
+          size={ACTION_ICON_SIZE}
           // Green for a good reply, red for a bad one: the accent read as red beside 👎.
-          color={feedback === "up" ? theme.success : theme.textSecondary}
+          color={feedback === "up" ? theme.success : messageActionInk(theme)}
         />
       </ActionButton>
       <ActionButton label={t("chat.thumbs_down_a11y")} onPress={() => rate("down")} selected={feedback === "down"}>
         <Icon
           name="thumbs-down"
           filled={feedback === "down"}
-          size={IconSize.sm}
-          color={feedback === "down" ? theme.danger : theme.textSecondary}
+          size={ACTION_ICON_SIZE}
+          color={feedback === "down" ? theme.danger : messageActionInk(theme)}
         />
       </ActionButton>
       {!thumbsOnly && onRegenerate ? (
@@ -316,7 +323,7 @@ export function AssistantActions({
           {regenerating ? (
             <ActivityIndicator size="small" color={theme.primary} />
           ) : (
-            <Icon name="refresh" size={IconSize.sm} color={theme.textSecondary} />
+            <Icon name="refresh" size={ACTION_ICON_SIZE} color={messageActionInk(theme)} />
           )}
         </ActionButton>
       ) : null}

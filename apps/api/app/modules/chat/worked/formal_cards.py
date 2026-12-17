@@ -36,7 +36,6 @@ from app.services.part.answer_cards import PART_ANSWER_HEADING
 from app.services.stem.answer_check import read_verified_value
 from app.services.stem.answer_fence import (
     UNCHECKED_ANSWER_MARKER,
-    VERIFIED_ANSWER_MARKER,
     answer_fence_value,
 )
 from app.services.stem.rounding_rule import RULE, Precision
@@ -562,8 +561,7 @@ def held_to_server(
     the module docstring says; ``line`` goes directly above each replaced card. A card the
     question asked rounded (``asked``) is held to that rounding: "to 1 d.p." makes 0.3 A
     the server's 0.2727 A, not a slip. ``check``: a card that agrees with the server's
-    value is marked checked, a sum of money written to the cent in its currency (maths'
-    word problems, 2026-11-30)."""
+    value stays unverified, with monetary values formatted in the source currency."""
     from app.services.formal.money import currency_mark
 
     numbers = written_numbers(text)
@@ -590,8 +588,8 @@ def held_to_server(
         verdict = agrees(card, value, asked, signed=check)
         if verdict is None and check and _in_words(card):
             verdict = _same_number(card, value, asked, exact=False)
-        # Checked only within the card's own rounding or the rounding asked, with its sign:
-        # 209 is no 210, though physics' drift lets it stand (review of #2641).
+        # Format a matching maths value within its stated rounding and sign.
+        # Physics tolerances can still let a small difference stand.
         exact = check and _exactly(card, value, asked)
         logger.info("formal answer: a card agrees=%s exactly=%s", verdict is True, exact)
         if exact:
@@ -603,7 +601,7 @@ def held_to_server(
     for card, value, agreed in sorted(changes, key=lambda change: -change[0].body_start):
         written = text[card.body_start : card.body_end]
         if agreed:
-            body = f"{VERIFIED_ANSWER_MARKER}\n{_checked_value(written, value)}\n"
+            body = f"{UNCHECKED_ANSWER_MARKER}\n{_checked_value(written, value)}\n"
             text = f"{text[: card.body_start]}{body}{text[card.body_end :]}"
             continue
         opener = text.rfind("\n", 0, card.body_start - 1) + 1

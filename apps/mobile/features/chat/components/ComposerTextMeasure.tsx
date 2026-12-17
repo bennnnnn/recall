@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { COMPOSER_INPUT_LINE_HEIGHT } from "@/features/chat/model/composerLogic";
+import { COMPOSER_FONT_SIZE, COMPOSER_INPUT_LINE_HEIGHT } from "@/features/chat/model/composerLogic";
 import { DYNAMIC_TYPE_MAX, Type } from "@/lib/theme/type";
 
 export type ComposerTextSize = { height: number };
@@ -49,5 +49,6 @@ export function ComposerTextMeasure({ text, width, onMeasure }: Props) {
 const styles = StyleSheet.create({
   // Absolute and see-through, so it takes no room.
   box: { position: "absolute", left: 0, top: 0, opacity: 0 },
-  text: { ...Type.body, lineHeight: COMPOSER_INPUT_LINE_HEIGHT },
+  // The field's own size, or a draft that fits at 16 is measured at 17 and grows a line early.
+  text: { ...Type.body, fontSize: COMPOSER_FONT_SIZE, lineHeight: COMPOSER_INPUT_LINE_HEIGHT },
 });

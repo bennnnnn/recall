@@ -10,6 +10,7 @@ import { KEYBOARD_CHECK_MS } from "@/features/chat/hooks/useKeyboardCorrection";
 import HomeScreen from "@/features/chat/screens/ChatScreen";
 import { closeDrawer, isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
 import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
+import type { User } from "@/lib/api";
 
 /**
  * The chat screen while the keyboard and the drawer move: how often it
@@ -174,6 +175,8 @@ const mockMarkRefusedDay = jest.fn();
 const mockQuotaNudge = {
   show: false,
   usedPct: 0,
+  outOfMessages: false,
+  usageReady: true,
   dismiss: mockNoop,
   applyTurnUsage: mockNoop,
   markRefusedDay: mockMarkRefusedDay,
@@ -194,7 +197,7 @@ const mockModels = { isPaid: false, autoEnabled: true, modelEnabledSet: new Set<
 const mockComposerState = { selectedModel: "auto" };
 const mockMessageList = { headerTitleLabel: null, renderItem: () => null };
 const mockRegenerate = { regenerate: mockAsyncNoop, regenerating: false };
-const mockAuth = { token: "token", user: null, updateUser: mockAsyncNoop };
+const mockAuth = { token: "token", user: null as User | null, updateUser: mockAsyncNoop, profileValidated: true };
 const mockRouter = { push: mockNoop, replace: mockNoop, setParams: mockNoop };
 
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
@@ -214,8 +217,13 @@ jest.mock("expo-router", () => ({
   useNavigation: () => ({ isFocused: () => mockScreen.onTop }),
   useRouter: () => mockRouter,
 }));
-jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => mockAuth }));
-jest.mock("@/features/billing/hooks/useWelcomePlans", () => ({ useWelcomePlans: () => undefined }));
+jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => mockAuth, useAuthOptional: () => mockAuth }));
+const mockTakePlansOffer = jest.fn(async (..._args: unknown[]) => "nudge");
+jest.mock("@/features/billing/model/welcomePlans", () => ({ takePlansOffer: (...args: unknown[]) => mockTakePlansOffer(...args) }));
+jest.mock("@/features/billing/model/purchases", () => ({
+  isStoreReady: () => true,
+  subscribeStoreReady: () => () => {},
+}));
 jest.mock("@/features/chat/drawer/ConversationList", () => ({ ConversationList: () => null }));
 jest.mock("@/features/chat/components/ChatScreenBody", () => ({
   ChatScreenBody: (props: unknown) => {
@@ -225,7 +233,7 @@ jest.mock("@/features/chat/components/ChatScreenBody", () => ({
 }));
 jest.mock("@/features/chat/components/ChatScreenMenuSheets", () => ({ ChatScreenMenuSheets: () => null }));
 jest.mock("@/features/chat/components/ChatHeader", () => ({ ChatHeader: () => null }));
-jest.mock("@/features/chat/components/ChatComposer", () => ({ COMPOSER_HEIGHT: 58 }));
+jest.mock("@/features/chat/components/ChatComposer", () => ({ COMPOSER_HEIGHT: 56 }));
 jest.mock("@/features/attachments/components/ComposerAttachmentPreview", () => ({
   composerAttachmentExtra: () => 0,
 }));
@@ -377,6 +385,11 @@ function attachList(offset = 2000) {
 beforeEach(() => {
   jest.useFakeTimers();
   mockMessages = [];
+  mockChat.streaming = false;
+  mockAuth.user = null;
+  mockQuotaNudge.outOfMessages = false;
+  mockQuotaNudge.usageReady = true;
+  mockTakePlansOffer.mockClear();
   mockScreen.onTop = true;
   mockBody.content = null;
   // Nothing is mounted yet, so this only puts the shared keyboard back down.
@@ -644,9 +657,38 @@ describe("ChatScreen under a screen pushed over it", () => {
 describe("ChatScreen wiring, with nothing bound after the render", () => {
   type WiredBody = {
     composer: { onStop: () => void };
+    chrome: { onQuotaUpgrade: () => void; quotaOut: boolean };
     sheets: { upgradeVisible: boolean; upgradeSource?: string };
   };
   const wiredBody = () => mockBodyProps.mock.calls.at(-1)?.[0] as WiredBody;
+
+  it("explains the tenth-message limit without an automatic sheet, and upgrades only when tapped", async () => {
+    mockAuth.user = { id: "free-user", plan: "free" } as User;
+    mockChat.streaming = true;
+    const view = await render(<HomeScreen />);
+    mockQuotaNudge.outOfMessages = true;
+    mockChat.streaming = false;
+    await view.rerender(<HomeScreen />);
+    expect(mockTakePlansOffer).not.toHaveBeenCalled();
+    expect(wiredBody().chrome.quotaOut).toBe(true);
+    expect(wiredBody().sheets.upgradeVisible).toBe(false);
+    await act(async () => wiredBody().chrome.onQuotaUpgrade());
+    expect(wiredBody().sheets).toMatchObject({ upgradeVisible: true, upgradeSource: "quota" });
+  });
+
+  it("waits for initial usage before offering plans on an exhausted day's app open", async () => {
+    mockAuth.user = { id: "free-user", plan: "free" } as User;
+    mockQuotaNudge.usageReady = false;
+    const view = await render(<HomeScreen />);
+    expect(mockTakePlansOffer).not.toHaveBeenCalled();
+    expect(wiredBody().sheets.upgradeVisible).toBe(false);
+    mockQuotaNudge.usageReady = true;
+    mockQuotaNudge.outOfMessages = true;
+    await view.rerender(<HomeScreen />);
+    expect(mockTakePlansOffer).not.toHaveBeenCalled();
+    expect(wiredBody().chrome.quotaOut).toBe(true);
+    expect(wiredBody().sheets.upgradeVisible).toBe(false);
+  });
 
   it("hands the route loader the banner and the picture's state as they are", async () => {
     await render(<HomeScreen />);

@@ -3,7 +3,7 @@ import { UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
 import type { ConnectivityStatus } from "@/lib/network/probe";
 
 /**
- * The quiet line a screen shows while the connection is down (the chat's composer, the login
+ * The quiet line a screen shows while the connection is down (the chat's body, the login
  * screen), and none online. It goes by itself when the connection comes back: a lost
  * connection is never a popup (owner, 2026-12-07).
  */

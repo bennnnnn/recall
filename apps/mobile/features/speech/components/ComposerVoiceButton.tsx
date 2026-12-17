@@ -7,6 +7,8 @@ type Props = {
   disabled?: boolean;
   /** Looks off but still takes the tap (offline: the tap says why). */
   dimmed?: boolean;
+  /** Fade while disabled or dimmed (default). Off for a button that draws its own held colours. */
+  fadeWhenHeld?: boolean;
   onPress: () => void;
   accessibilityLabel: string;
   accessibilityHint?: string;
@@ -23,6 +25,7 @@ export function ComposerVoiceButton({
   size,
   disabled,
   dimmed,
+  fadeWhenHeld = true,
   onPress,
   accessibilityLabel,
   accessibilityHint,
@@ -35,7 +38,7 @@ export function ComposerVoiceButton({
   const box = { width: size, height: size };
   return (
     <Pressable
-      style={[styles.hit, box, (disabled || dimmed) && styles.dim]}
+      style={[styles.hit, box, fadeWhenHeld && (disabled || dimmed) && styles.dim]}
       onPress={onPress}
       disabled={disabled}
       hitSlop={8}

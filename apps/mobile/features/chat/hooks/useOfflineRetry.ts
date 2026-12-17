@@ -14,7 +14,7 @@ const RETRY_WINDOW_MS = 10_000;
 
 /**
  * An action the connection stopped (a send, a tapped line, a picture; the mic and Live talk):
- * nothing pops up, the composer's connection line already says why (`lib/network/connectionLine.ts`),
+ * nothing pops up, the chat body's connection line already says why (`ChatConnectionNotice`),
  * and the words stay in the composer. The tap is announced to VoiceOver and TalkBack, which do
  * not hear a line that did not change, and checks the connection at once; back online, a send,
  * tapped line or picture runs again, after the screen has seen the connection back (the action

@@ -315,6 +315,17 @@ async def test_sympy_adapter_expr_op_definite_integrate_attaches_answer():
     assert result.data["canonical_fence"]["type"] == "answer"
     # ∫₀¹ x² dx = 1/3
     assert "frac{1}{3}" in result.data["canonical_fence"]["content"]
+    from app.modules.chat.tool_loop.results import ToolResults
+    from app.modules.math.fence import validate_math_fences_worker
+
+    collected = ToolResults()
+    collected.merge(result, fence=None, answer=None)
+    assert collected.verified_math() is None  # An unmatched call lends no plot.
+    collected.merge(
+        result, fence=result.data["canonical_fence"], answer=result.data["canonical_answer"]
+    )
+    checked = validate_math_fences_worker("The value is one third.", collected.verified_math())
+    assert checked.count("```graph") == 1 and '"regions":[{' in checked
 
 
 @pytest.mark.asyncio

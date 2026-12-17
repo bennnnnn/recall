@@ -42,7 +42,7 @@ type Params = {
   routeChatId?: string;
   insetsTop: number;
   router: Pick<ReturnType<typeof useRouter>, "push">;
-  layout: Pick<ReturnType<typeof useChatLayoutMetrics>, "headerMinimumHeight" | "headerInset" |
+  layout: Pick<ReturnType<typeof useChatLayoutMetrics>, "headerMinimumHeight" | "headerInset" | "listTopInset" |
     "onHeaderHeightChange" | "emptyHeight" | "listBottomPad" | "restingComposerClearance" | "restingListBottomPad" |
     "onBannerExtraChange">;
   keyboard: { keyboardLift: SharedValue<number>; composerKeyboard?: ComposerKeyboard };
@@ -65,14 +65,14 @@ type Params = {
   menuAnchorRef: RefObject<HostInstance | null>;
   handleSend: (prompt?: string) => unknown;
   wiring: { attachments: Wiring["attachments"]; voice: Wiring["voice"] };
-  quotaNudge: Pick<ReturnType<typeof useQuotaNudge>, "show" | "label" | "dismiss"> & { outOfMessages?: boolean };
+  quotaNudge: Pick<ReturnType<typeof useQuotaNudge>, "show" | "label" | "outLabel" | "dismiss"> & { outOfMessages?: boolean };
   errors: Pick<ReturnType<typeof useChatErrorHandlers>, "chatError" | "dismissChatError">;
   retryChatError: () => void;
   upgrade: ReturnType<typeof useUpgradeSheet>;
   isPaid: boolean;
   isOffline: boolean;
   /** Offline, the mic and Live talk buzz and check the connection instead of starting; the
-   * composer's connection line says why (`lib/network/connectionLine.ts`). */
+   * chat body's connection line says why (`lib/network/connectionLine.ts`). */
   onOfflineBlocked?: () => void;
   /** The day's limit is reached (any plan by a refusal, Free by its count): Send is off. */
   quotaBlocked?: boolean;
@@ -172,9 +172,9 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
   const { scrollToLatest, isPaid, retryChatError, router } = p;
   const { actionBanner, dismissActionBanner } = p.chatActions;
   const { showScrollToBottom, scrollAwayCount } = p.scroll;
-  const { show: quotaNudgeVisible, label: quotaLabel, dismiss: quotaDismiss } = p.quotaNudge;
-  const outOfMessages = p.quotaNudge.outOfMessages ?? false;
+  const { show: quotaNudgeVisible, label: quotaLabel, outLabel: quotaOutLabel, dismiss: quotaDismiss } = p.quotaNudge;
   const { chatError, dismissChatError } = p.errors;
+  const outOfMessages = p.quotaNudge.outOfMessages || chatError?.outOfMessages === true;
   const { open: openUpgrade } = p.upgrade;
   // Each is a button's onPress: the press event never reaches the sheet as its source.
   const onQuotaUpgrade = useCallback(() => {
@@ -189,13 +189,16 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
   return useMemo(
     () => ({
       actionBanner, onDismissActionBanner: dismissActionBanner, showScrollToBottom, scrollAwayCount,
-      onScrollToLatest: scrollToLatest, quotaNudgeVisible, quotaLabel,
+      // Used up for the day: said in the chat (`quotaOut`), never the banner (`useQuotaNudge`).
+      onScrollToLatest: scrollToLatest, quotaNudgeVisible: quotaNudgeVisible && !outOfMessages, quotaLabel, quotaOut: outOfMessages, quotaOutLabel,
       onQuotaUpgrade: isPaid ? undefined : onQuotaUpgrade,
-      onQuotaDismiss: outOfMessages ? undefined : quotaDismiss,
-      chatError, isPaid, onUpgrade, onRetryChatError: retryChatError, onChangeModel, onDismissChatError: dismissChatError,
+      onQuotaDismiss: quotaDismiss,
+      // A send refused for the day's messages is said in the chat too, never as the banner.
+      chatError: outOfMessages && chatError?.outOfMessages ? null : chatError,
+      isPaid, onUpgrade, onRetryChatError: retryChatError, onChangeModel, onDismissChatError: dismissChatError,
     }),
     [actionBanner, dismissActionBanner, showScrollToBottom, scrollAwayCount, scrollToLatest, quotaNudgeVisible,
-      quotaLabel, onQuotaUpgrade, quotaDismiss, outOfMessages, chatError, isPaid, onUpgrade, retryChatError, onChangeModel,
+      quotaLabel, quotaOutLabel, onQuotaUpgrade, quotaDismiss, outOfMessages, chatError, isPaid, onUpgrade, retryChatError, onChangeModel,
       dismissChatError],
   );
 }
@@ -204,7 +207,9 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
 export function useChatScreenBodyProps(p: Params): ChatScreenBodyProps {
   const { styles, theme, upgrade } = p;
   const { keyboardLift } = p.keyboard;
-  const { restingComposerClearance, headerInset, restingListBottomPad, emptyHeight, listBottomPad, onBannerExtraChange } = p.layout;
+  const {
+    restingComposerClearance, headerInset, listTopInset, restingListBottomPad, emptyHeight, listBottomPad, onBannerExtraChange,
+  } = p.layout;
   const { listBottomPadRef } = p.scroll;
   useLayoutEffect(() => {
     listBottomPadRef.current = listBottomPad;
@@ -212,11 +217,11 @@ export function useChatScreenBodyProps(p: Params): ChatScreenBodyProps {
 
   const layout = useMemo(
     (): ChatScreenLayoutProps => ({
-      styles, theme, restingComposerClearance, headerInset, restingListBottomPad, keyboardLift, emptyHeight,
-      onBannerExtraChange,
+      styles, theme, restingComposerClearance, headerInset, listTopInset, restingListBottomPad, keyboardLift,
+      emptyHeight, onBannerExtraChange,
     }),
-    [styles, theme, restingComposerClearance, headerInset, restingListBottomPad, keyboardLift, emptyHeight,
-      onBannerExtraChange],
+    [styles, theme, restingComposerClearance, headerInset, listTopInset, restingListBottomPad, keyboardLift,
+      emptyHeight, onBannerExtraChange],
   );
   const header = useHeader(p);
   const list = useListProps(p, header);

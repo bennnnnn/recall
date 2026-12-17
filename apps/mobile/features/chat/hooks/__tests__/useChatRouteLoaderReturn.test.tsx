@@ -1,5 +1,6 @@
 /** A → B → A within the refresh window reads A once (code-health audit NET-16). */
 import React, { useState } from "react";
+import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import { Text } from "react-native";
 import { act, render, screen, waitFor } from "@testing-library/react-native";
 
@@ -44,7 +45,9 @@ function Probe({ route, streaming = false }: { route: string; streaming?: boolea
   const [chatId, setChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const metadata = useChatMetadata(chatId);
+  const chatView = useChatViewVersion(route);
   useChatRouteLoader({
+    view: chatView,
     token: "token", routeChatId: route, routeHighlightMessage: undefined, router, draft,
     chatId, setChatId, editThread: setMessages, messages, streaming, stopGeneration: jest.fn(),
     listRef: { current: null }, metadata, showActionBanner: jest.fn(), t: (key) => key,

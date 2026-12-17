@@ -34,7 +34,9 @@ export type Theme = {
   // Surfaces — `bg` is the page; `surface` / `inputBg` are raised planes.
   // Ladder: bg → surface (cards, fields) → surfaceAlt (pressed / selected
   // wells) → elevated (anything floating: menus, dialogs, sheets).
-  // `inputBg`, `contentSurface` and `codeBg` are role names for `surface`.
+  // `inputBg`, `contentSurface` and `codeBg` are quiet panels of their own: in light a grey
+  // just off white, set on the white `surface` and the tinted page alike; in dark the
+  // `surface` grey (`contentSurface`) or a step under it (`inputBg`, `codeBg`).
   bg: string;
   surface: string;
   /** Segmented cards on the Settings overview. */
@@ -46,8 +48,9 @@ export type Theme = {
   control: string;
   border: string;
   /**
-   * A step darker than `border`, for an edge that frames something on its own: the chat
-   * composer's pill (and the controls beside it) and the answer box. Drawn 1pt wide.
+   * A step darker than `border`, for an edge that frames something on its own: the answer box,
+   * a workout's set boxes, live talk's controls. Drawn 1pt wide. (The chat composer has no
+   * edge: a white card lifted by its shadow.)
    */
   borderStrong: string;
   /**
@@ -90,8 +93,9 @@ export type Theme = {
   /** The chat composer's pill: pure white on the light page, the control grey in dark. */
   composerBg: string;
   /**
-   * A round well on the composer's pill (the dictation bar's Cancel): the kit's `control` grey
-   * on the light pill; in dark, where the pill is that grey, a step lighter so the well shows.
+   * A round well on the composer's pill (the dictation bar's Cancel): a light grey on the
+   * white light pill (paler than the kit's `control`); in dark, where the pill is that grey,
+   * a step lighter so the well shows.
    */
   composerWell: string;
   /** The drawer's initials circle when there is no photo: a quiet grey, not the accent. */
@@ -167,27 +171,29 @@ export const lightTheme: Theme = {
   accentLight: "#EAEBFF",
   accentDark: "#3E45C9",
 
-  bg: "#FCFCFC",
-  surface: "#F7F7F8",
-  settingsSurface: "#F3F3F3",
+  // A faint tint: the white controls on it (header buttons, composer, cards, settings
+  // groups) read without borders (the owner, 2026-12-14).
+  bg: "#F4F4F6",
+  surface: "#FFFFFF",
+  settingsSurface: "#FFFFFF",
   surfaceAlt: "#EBEBED",
   elevated: "#FFFFFF",
-  control: "#F1F1F3",
+  control: "#E9E9EC",
   border: "#D9D9DE",
   borderStrong: "#C2C2C9",
-  separator: "#DCDCE0",
+  separator: "#DADADE",
   switchOff: "#808089",
   pressed: "rgba(17,17,19,0.06)",
 
   text: "#111113",
   textSecondary: "#5C5C64",
   textTertiary: "#67676F",
-  textDisabled: "#8E8E96",
+  textDisabled: "#8A8A92",
   placeholder: "#67676F",
 
-  userBubble: "#F0F1FF",
+  userBubble: "#EAEBFF",
   userText: "#111113",
-  assistantBubble: "#FCFCFC",
+  assistantBubble: "#F4F4F6",
   assistantText: "#111113",
 
   composerBg: "#FFFFFF",

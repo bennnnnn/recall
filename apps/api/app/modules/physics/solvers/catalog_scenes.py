@@ -272,6 +272,9 @@ def _push_off_first(p: dict[str, float], value: float) -> Scenes:
 
 def _work_against_gravity(p: dict[str, float], value: float) -> Scenes:
     """A mass at its height: the work to lift it there, or the energy it has there."""
+    if p["h"] < 0:
+        # A downward displacement does not locate the mass relative to the ground.
+        return []
     return height_scene(p["m"], p["g"], p["h"])
 
 

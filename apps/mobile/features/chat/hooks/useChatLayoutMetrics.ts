@@ -17,6 +17,8 @@ type Options = {
   messagesLength: number;
   streaming: boolean;
   lastMessageId?: string;
+  /** The connection line shows under the header: the list starts below it. */
+  connectionNotice?: boolean;
 };
 
 export function useChatLayoutMetrics(options: Options) {
@@ -35,7 +37,7 @@ export function useChatLayoutMetrics(options: Options) {
     },
     [minimumHeaderHeight],
   );
-  // The banner over the composer, reported by the chat's chrome once it is laid out (0 when none shows).
+  // The player and measured banner above the composer, reported by the chat's chrome.
   const [bannerExtra, setBannerExtra] = useState(0);
   const onBannerExtraChange = useCallback((extra: number) => {
     setBannerExtra(Math.max(0, Math.ceil(extra)));
@@ -54,6 +56,7 @@ export function useChatLayoutMetrics(options: Options) {
       options.messagesLength,
       options.streaming,
       options.lastMessageId,
+      options.connectionNotice,
       measuredHeaderHeight,
       bannerExtra,
     ],

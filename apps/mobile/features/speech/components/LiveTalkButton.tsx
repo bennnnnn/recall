@@ -42,19 +42,24 @@ function LiveTalkWaveformIcon({ size = 18, color }: { size?: number; color: stri
 export function LiveTalkButton({ size, disabled, dimmed, onPress }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  // Held (offline, or a file still preparing): Send's held colours, so a held main action
+  // never looks live; they say it, with no fade on top.
+  const held = Boolean(disabled || dimmed);
   return (
     <ComposerVoiceButton
       size={size}
       disabled={disabled}
       dimmed={dimmed}
+      fadeWhenHeld={false}
       onPress={onPress}
       accessibilityLabel={t("chat.live_talk_a11y")}
       testID="live-talk-button"
       surfaceTestID="live-talk-circle"
-      // The user's bubble tint as a filled circle, so it follows their accent.
-      surfaceStyle={{ borderRadius: size / 2, backgroundColor: theme.userBubble }}
+      // The accent, filled: with nothing typed it is the composer's main action, as Send is
+      // once there is (the owner, 2026-12-14).
+      surfaceStyle={{ borderRadius: size / 2, backgroundColor: held ? theme.border : theme.primary }}
     >
-      <LiveTalkWaveformIcon size={IconSize.md} color={theme.text} />
+      <LiveTalkWaveformIcon size={IconSize.md} color={held ? theme.textTertiary : theme.onPrimary} />
     </ComposerVoiceButton>
   );
 }

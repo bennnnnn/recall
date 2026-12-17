@@ -758,14 +758,20 @@ async def _physics_picture(
 
 
 def _server_pictures(verified: Any) -> str:
+    """The pictures finalize appends under a model-written reply: a physics block's scenes,
+    and a maths block's graphs and shapes (a definite integral's shaded area)."""
     if verified is None:
         return ""
     specs = [verified.canonical_fence, *verified.canonical_fences]
-    return "\n\n".join(
+    scenes = [
         f"```simulation\n{json.dumps(spec)}\n```"
         for spec in specs
         if isinstance(spec, dict) and spec.get("type") in SIMULATION_SPEC_TYPES
-    )
+    ]
+    if isinstance(verified, VerifiedMathBlock):
+        cards = subject_adapter("math").fence.cards(verified)
+        scenes += [card for card in cards if card.startswith(("```graph", "```geometry"))]
+    return "\n\n".join(scenes)
 
 
 _PICTURE_FENCES = frozenset({"geometry", "graph", "simulation"})

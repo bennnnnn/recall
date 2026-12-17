@@ -37,6 +37,7 @@ import { useChatRegenerate } from "@/features/chat/hooks/useChatRegenerate";
 import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { useChatScroll, useScrollHoldForHighlight } from "@/features/chat/hooks/useChatScroll";
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
+import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import { useDraftReturnSlot, useReturnedDraft } from "@/features/chat/hooks/useReturnedDraft";
 import { useDraftChat } from "@/features/chat/hooks/useDraftChat";
 import { useOfflineRetry } from "@/features/chat/hooks/useOfflineRetry";
@@ -61,10 +62,12 @@ import type { FirstReply } from "@/features/chat/model/chatTurnCore";
  * The route's chat and the message a Library item opens it at; anything but one server id names
  * none, so a crafted link (`raylem://?chatId=..%2Fchats`) opens a fresh chat (`routeServerId`).
  */
-function useChatRouteParams() {
+function useChatRouteState() {
   const params = useLocalSearchParams<{ chatId?: string; highlightMessage?: string }>();
+  const routeChatId = routeServerId(params.chatId);
+  const view = useChatViewVersion(routeChatId);
   return {
-    routeChatId: routeServerId(params.chatId),
+    routeChatId, view,
     routeHighlightMessage: routeServerId(params.highlightMessage),
   };
 }
@@ -79,7 +82,7 @@ function ChatScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions(), windowHeight = useScreenHeight();
-  const { routeChatId, routeHighlightMessage } = useChatRouteParams();
+  const { routeChatId, routeHighlightMessage, view } = useChatRouteState();
 
   const [chatId, setChatId] = useState<string | null>(null);
   const composerActive = useComposerDraftActivity();
@@ -111,7 +114,7 @@ function ChatScreen() {
   const chatActions = useChatActions({ token, chatId, messages, editThread, t, ...metadata });
   const { showActionBanner } = chatActions;
   const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
-  const { isOffline, status: connection } = useNetwork(), upgrade = useUpgradeSheet();
+  const { isOffline } = useNetwork(), upgrade = useUpgradeSheet();
   const reportUploadFailure = useUploadFailureReport({ isPaid, onChatError: errors.handleChatError, openUpgrade: upgrade.open });
   const { notifyOfflineBlocked, notifyOfflineTap } = useOfflineRetry(chatId);
   const ensureChatId = useEnsureChatId({
@@ -128,7 +131,7 @@ function ChatScreen() {
   const stopTurn = useCallback(() => stopTurnRef.current(), [stopTurnRef]);
 
   const routeLoader = useChatRouteLoader({
-    token, routeChatId, routeHighlightMessage, router, draft, chatId, setChatId, editThread, messages,
+    token, routeChatId, routeHighlightMessage, view, router, draft, chatId, setChatId, editThread, messages,
     streaming: llmBusy, imageGenerating: imageGen.generating, stopGeneration: stopTurn, listRef: scroll.listRef,
     metadata, showActionBanner, t, followOpenedTurn: chat.followOpenedTurn,
   });
@@ -142,7 +145,7 @@ function ChatScreen() {
     rejected: chat.rejectedSend, onRejectedSendChange: errors.handleRejectedSendChange });
 
   const send = useChatSend({
-    token, chatId, chatLoading: historyPending, routeChatId, setChatId, setChatTitle: metadata.setChatTitle, router,
+    token, chatId, chatLoading: historyPending, routeChatId, view, setChatId, setChatTitle: metadata.setChatTitle, router,
     draft, scroll,
     // A reply that is only saving (after `stream_end`) does not hold the next send.
     streaming: (streaming && !finalizing) || imageGen.generating,
@@ -194,7 +197,7 @@ function ChatScreen() {
     insetsTop: insets.top, insetsBottom: insets.bottom, windowHeight, fontScale,
     keyboardHeight: keyboard.keyboardHeight, composerHeight: COMPOSER_HEIGHT + composerWiring.composerInputExtra,
     attachmentExtra: composerAttachmentExtra(send.pendingAttachment), mathBarExtra: composerWiring.mathChromeExtra,
-    messagesLength: messages.length, streaming: streamActive, lastMessageId: messages[messages.length - 1]?.id,
+    messagesLength: messages.length, streaming: streamActive, lastMessageId: messages[messages.length - 1]?.id, connectionNotice: isOffline,
   });
 
   const menuOverlayOpen = isComposerMenuOverlayOpen(send.attachSheetOpen);
@@ -204,10 +207,10 @@ function ChatScreen() {
     messages, chatTitle: metadata.chatTitle, routeLoader, messageList, chatActions, menuOverlayOpen, menuAnchorRef,
     handleSend: send.handleSend, wiring: composerWiring, quotaNudge, errors, retryChatError, upgrade, isPaid,
     isOffline, onOfflineBlocked: notifyOfflineTap, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
-    sendStatus: sendStatusLine(sendPhase, upload, connection, t), stopGeneration: stopTurn,
+    sendStatus: sendStatusLine(sendPhase, upload, t), stopGeneration: stopTurn,
     liveTalkActive: liveTalk.visible,
   });
-  useWelcomePlans({ user, busy: streamActive || regenerating, outOfCredit: quotaNudge.usedPct >= 100 || chatError?.kind === "quota", open: upgrade.open });
+  useWelcomePlans({ user, busy: streamActive || regenerating, usageReady: quotaNudge.usageReady, outOfCredit: quotaNudge.outOfMessages || chatError?.outOfMessages === true, open: upgrade.open });
 
   if (!token) return null;
 

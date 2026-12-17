@@ -27,7 +27,7 @@ type Options = {
  * - A full Library on Free: the server's own words offer more room with an upgrade, so the toast
  *   carries the plans' button beside deleting files, as the day's limits do.
  * - No answer with the connection down (offline, a gateway's 502–504 at the presign, a transfer
- *   that stalled): nothing pops up; the composer's connection line says so.
+ *   that stalled): nothing pops up; the chat body's connection line says so.
  * - Anything else: the upload's toast.
  */
 export function useUploadFailureReport({ isPaid, onChatError, openUpgrade }: Options) {

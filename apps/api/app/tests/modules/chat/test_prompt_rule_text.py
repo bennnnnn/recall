@@ -290,8 +290,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a practice problem's working, asked for, laid out as the chat first worked a problem
 # (SHOW_PRACTICE_WORKING, its layout shared with WORK_AS_BEFORE; owner, 2026-12-15).
 _RULES = 289
-_RULE_GRAMS = 22_727
-_RULE_GRAMS_SHA = "b626902140f919da"
+_RULE_GRAMS = 22_766
+_RULE_GRAMS_SHA = "c533a368ba891d29"
 
 
 def _rules() -> list[str]:

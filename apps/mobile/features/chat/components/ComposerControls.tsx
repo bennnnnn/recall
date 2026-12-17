@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { useTranslation } from "react-i18next";
 
 import type { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
-import { COMPOSER_CONTROL_SIZE, COMPOSER_INPUT_LINE_HEIGHT } from "@/features/chat/model/composerLogic";
+import { COMPOSER_CONTROL_SIZE, COMPOSER_FONT_SIZE, COMPOSER_INPUT_LINE_HEIGHT } from "@/features/chat/model/composerLogic";
 import { MESSAGE_MAX_CHARS, messageChars } from "@/features/chat/model/messageLimit";
 import { useHomeOnScreen } from "@/features/home/model/homeOnScreen";
 import { selection as hapticSelection } from "@/lib/haptics";
@@ -121,7 +121,7 @@ export function ComposerPlaceholder({ bottom }: { bottom: number }) {
 
 const placeholderStyles = StyleSheet.create({
   box: { position: "absolute", left: 0, right: 0 },
-  text: { ...Type.body, lineHeight: COMPOSER_INPUT_LINE_HEIGHT },
+  text: { ...Type.body, fontSize: COMPOSER_FONT_SIZE, lineHeight: COMPOSER_INPUT_LINE_HEIGHT },
 });
 
 /** After an image-only paste: offer the math scanner instead. */
