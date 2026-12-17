@@ -91,7 +91,9 @@ _HOLDS_ITS_SPEED = re.compile(
 # acceleration was constant", "the acceleration is not necessarily uniform", "a varying
 # acceleration", "not uniformly accelerated". "Assuming the acceleration is constant" keeps it.
 # "\b" first: a contraction is read from its word's start, never from each of its letters.
-_DOUBT = r"(?:\b[\w']*n't|\bnot|\bnever|\bno\s+longer|\bwhether|\bunsure|\bunknown|\buncertain)"
+# Only a denial doubts constancy ("not constant", "never uniform", "no longer steady"): a value
+# not known ("its acceleration is unknown but constant") is still constant.
+_DOUBT = r"(?:\b[\w']*n't|\bnot|\bnever|\bno\s+longer)"
 # A word between a doubt and the acceleration it doubts: never a clause break or another
 # quantity's word ("its velocity is not constant but its acceleration is constant").
 _DOUBTED_GAP = (
@@ -102,7 +104,7 @@ _STEADY_WORD = r"(?:constant|uniform|steady)\b"
 _ACCELERATION_IN_DOUBT = re.compile(
     r"\b(?:non[-\s]?(?:uniform|constant|steady)|varying|variable|changing|uneven|irregular)"
     r"\s+acceleration\b"
-    rf"|\bacceleration\s+(?:[\w']+\s+){{0,3}}?{_DOUBT}\s+(?:[\w']+\s+){{0,2}}?{_STEADY_WORD}"
+    rf"|\bacceleration\s+(?:[\w']+\s+){{0,3}}?{_DOUBT}\s+{_DOUBTED_GAP}{{0,2}}?{_STEADY_WORD}"
     rf"|{_DOUBT}\s+{_DOUBTED_GAP}{{0,4}}?acceleration\s+(?:[\w']+\s+){{0,2}}?{_STEADY_WORD}"
     r"|\b(?:not|never)\s+(?:[\w']+\s+)?(?:uniformly|steadily|constantly)\s+accelerat"
     r"|\baccelerat\w*\s+non[-\s]?uniformly\b"

@@ -114,10 +114,25 @@ _LEAVES_A_HEIGHT = re.compile(
 )
 
 
+# A rise is upward travel, the height it states a change of height: "pulled aside until it
+# rises 0.2 m", "the bob rose 5 cm", "it gains 3 m of height". Read for vertical travel only,
+# never as a direction of the work (``_UP``): "the temperature rises" moves nothing.
+_RISES = re.compile(
+    r"\b(?:rise|rises|rose|risen|rising|climb|climbs|climbed|climbing)\b"
+    r"|\b(?:gain|gains|gained|gaining)\s+(?:[\w.]+\s+){0,3}?(?:height|altitude|elevation)\b",
+    re.I,
+)
+
+
 def travels_vertically(text: str) -> bool:
     """The words move the body up or down: "lowers", "falls", "climbs", "up the stairs", or it
     leaves a height ("thrown horizontally from a cliff") or lands."""
-    return _moves(_DOWN, text) or _moves(_UP, text) or _LEAVES_A_HEIGHT.search(text) is not None
+    return (
+        _moves(_DOWN, text)
+        or _moves(_UP, text)
+        or _LEAVES_A_HEIGHT.search(text) is not None
+        or _RISES.search(text) is not None
+    )
 
 
 def downward_displacement(text: str, _start: int, _end: int) -> bool:

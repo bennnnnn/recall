@@ -203,8 +203,7 @@ def vertical_scene(
     radius = size * 0.04
     gap = size * 0.08
     times = _times(t_end)
-    # Side by side, three radii apart, so two balls leaving together never start as one.
-    starts = [(index * 3 * radius, speed) for index, (speed, _) in enumerate(beside)]
+    starts = _starts(beside, radius)
     paths = [
         [
             [round(x0 + speed * t, 6), height - base + radius]
@@ -269,6 +268,15 @@ def vertical_scene(
     )
 
 
+def _starts(beside: Sequence[tuple[float, str | None]], radius: float) -> list[tuple[float, float]]:
+    """Where each body leaving together starts, with its level speed. One launched level
+    leaves from the ledge, where a lone throw does, so its landing stands at the distance it
+    travels; each dropped one falls three radii further out, so two never start as one."""
+    launched = any(speed for speed, _ in beside)
+    drops = iter(range(1 if launched else 0, len(beside) + 1))
+    return [(0.0 if speed else next(drops) * 3 * radius, speed) for speed, _ in beside]
+
+
 def side_by_side_scene(
     bodies: Sequence[SideBody], p: dict[str, float]
 ) -> SimulationBlockSpec | None:
@@ -277,7 +285,11 @@ def side_by_side_scene(
     if h0 <= 0 or g <= 0:
         return None
     beside = [(p.get("v0", 0.0) if body.launched else 0.0, body.label) for body in bodies]
-    return vertical_scene(h0, 0.0, g, math.sqrt(2 * h0 / g), ground=True, beside=beside)
+    landing = math.sqrt(2 * h0 / g)
+    # To the instant asked about ("after 2 s"), as a lone fall is drawn; else to landing.
+    asked = p.get("t", 0.0)
+    end = min(asked, landing) if asked > 0 else landing
+    return vertical_scene(h0, 0.0, g, end, ground=True, beside=beside)
 
 
 def fall_scenes(
