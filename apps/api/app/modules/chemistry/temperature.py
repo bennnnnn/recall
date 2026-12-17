@@ -49,7 +49,7 @@ _AT_25_C_KINDS = frozenset({"acid_base"})
 # "at 25 C": a bare C is never read as °C (the owner, 2026-12-03); C is also the coulomb. A
 # question about water's temperature that writes one is not checked at all, so no solver
 # answers it at 25 °C when the student meant 40.
-_BARE_C = re.compile(rf"\bat\s+{TEXT_NUMBER}\s+(?-i:C)(?![\w/·*^⁻])", re.I)
+_BARE_C = re.compile(rf"\bat\s+{TEXT_NUMBER}\s*(?-i:C)(?![\w/·*^⁻])", re.I)
 
 
 def _kelvin(match: re.Match[str]) -> float:

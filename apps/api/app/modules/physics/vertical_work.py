@@ -28,13 +28,12 @@ _UNSTEADY = re.compile(
     r"(?:constant|steady|uniform)\s+(?:speed|velocity)\b",
     re.I,
 )
-# Which way the body moves, read from the words that move it. "Lower" counts only as a verb with
-# an object ("lowers the beam", "lower it"): "the lower deck" or "a lower shelf" is a place, not
-# a motion. A bare "up" or "down" counts unless a phrasal verb owns it ("speeds up", "slows
-# down", "upside down"), which says nothing about height.
+# Which way the body moves, read only from words that move it; a word that may say something else
+# (a place, an instruction, a force on a rope) never sets a sign, and up and down together are
+# unread (`vertical_work_unread`), so an unclear question gets no checked answer, never a wrong
+# sign.
 _DOWN = re.compile(
     r"\blower(?:s|ed|ing)\b"
-    r"|\blower\s+(?=(?:the|a|an|it|its|this|that|them|him|her|his|their|one|\d)\b)"
     r"|\bdescen(?:d|ds|ded|ding|t)\b|\bdownwards?\b|\bdownstairs\b|\bdownhill\b"
     r"|\b(?:fall|falls|fell|fallen|falling)\b|\b(?:drop|drops|dropped|dropping)\b"
     r"|\bdown\b",
@@ -43,17 +42,36 @@ _DOWN = re.compile(
 _UP = re.compile(
     r"\blift(?:s|ed|ing)?\b|\brais(?:e|es|ed|ing)\b|\bupwards?\b|\bupstairs\b|\buphill\b"
     r"|\bclimb(?:s|ed|ing)?\b(?!\s+down)|\bascen(?:d|ds|ded|ding|t)\b"
-    r"|\b(?:rise|rises|rose|risen|rising)\b"
+    r"|\b(?:rise|rises|rose|risen|rising)\b|\bhoist(?:s|ed|ing)?\b"
+    r"|\b(?:pull|pulls|pulled|pulling|haul|hauls|hauled|hauling)\s+(?:\w+\s+){0,3}?out\b"
+    r"|\bto\s+the\s+(?:surface|top)\b"
     r"|\bup\b",
     re.I,
 )
-# Phrasal verbs whose "up" or "down" is no direction of travel.
+# "Lower" in adjective position ("the lower deck", "from lower camp") or a comparison ("lower
+# than") is a place; anywhere else it is the verb ("to lower 15 kg", "Lower the box").
+_LOWER = re.compile(r"\blower\b(?!\s+than\b)", re.I)
+_PLACE_BEFORE_LOWER = frozenset(
+    "the a an its his her their our my your this that these those from on at in into onto of "
+    "off above below near by".split()
+)
+_WORD_BEFORE = re.compile(r"([a-z]+)\W*$", re.I)
+# Up or down that is no travel of the body: a phrasal verb ("speeds up", "round down", "look
+# up g"), a force on a rope ("pulls down on"), a position ("from 10 m down").
 _NOT_TRAVEL = re.compile(
     r"\b(?:speed|speeds|sped|speeding|slow|slows|slowed|slowing|calm|calms|calmed|break|breaks|"
     r"broke|broken|shut|shuts|count|counts|counted|cool|cools|cooled|settle|settles|settled|"
     r"warm|warms|warmed|end|ends|ended|set|sets|add|adds|added|sum|sums|summed|use|uses|used|"
     r"made|make|makes|show|shows|showed|catch|catches|caught|fill|fills|filled|"
-    r"upside|line|lines|lined|wind|winds|wound|let|lets)\s+(?:up|down)\b",
+    r"round|rounds|rounded|rounding|look|looks|looked|looking|write|writes|wrote|written|"
+    r"note|notes|noted|turn|turns|turned|back|backs|backed|give|gives|gave|given|keep|keeps|"
+    r"kept|narrow|narrows|narrowed|sign|signs|signed|"
+    r"upside|line|lines|lined|wind|winds|wound|let|lets)\s+(?:up|down)\b"
+    r"|\bpick(?:s|ed|ing)?\s+up\s+speed\b"
+    r"|\b(?:pull|pulls|pulled|pulling|push|pushes|pushed|pushing|press|presses|pressed|"
+    r"pressing)\s+(?:up|down)\s+on\b"
+    r"|\b\d+(?:\.\d+)?\s*(?:m|cm|km|ft|metres?|meters?|feet)\s+(?:down|up)\b"
+    r"(?!\s+(?:the|a|an|to|into|onto)\b)",
     re.I,
 )
 
@@ -72,8 +90,17 @@ def vertical_work_target(text: str) -> float | None:
     return None
 
 
+def _lowers(text: str) -> bool:
+    for found in _LOWER.finditer(text):
+        before = _WORD_BEFORE.search(text[: found.start()])
+        if before is None or before.group(1).lower() not in _PLACE_BEFORE_LOWER:
+            return True
+    return False
+
+
 def _moves(pattern: re.Pattern[str], text: str) -> bool:
-    return pattern.search(_NOT_TRAVEL.sub(" ", text)) is not None
+    travel = _NOT_TRAVEL.sub(" ", text)
+    return pattern.search(travel) is not None or (pattern is _DOWN and _lowers(travel))
 
 
 def downward_displacement(text: str, _start: int, _end: int) -> bool:

@@ -308,6 +308,25 @@ def test_current_and_unit_only_survive_finalization_without_a_circuit(instructio
             -78480,
         ),
         ("A 70 kg climber ascends 300 m. How much work does she do against gravity?", 206010),
+        # "Lower" is the verb wherever no place word comes before it.
+        (
+            "Workers lower 15 kg through 2 m at constant speed. Find the work done by gravity.",
+            294.3,
+        ),
+        (
+            "A crane is used to lower 500 kg of steel 10 m. How much work does gravity do on the steel?",
+            49050,
+        ),
+        ("You lower your 5 kg backpack 2 m. How much work does gravity do on it?", 98.1),
+        # Down on a rope, a depth and an instruction are no travel of the body.
+        (
+            "A worker pulls down on a rope to hoist a 20 kg bucket 5 m. How much work is done against gravity?",
+            981,
+        ),
+        (
+            "A 10 kg box is lifted 2 m. How much work is done against gravity? Round down to the nearest joule.",
+            196.2,
+        ),
     ],
 )
 def test_vertical_work_reads_the_direction_of_travel(question: str, expected: float) -> None:
@@ -318,10 +337,31 @@ def test_vertical_work_reads_the_direction_of_travel(question: str, expected: fl
     assert block.answer_values[0] == pytest.approx(expected, rel=1e-3)
 
 
-def test_vertical_work_with_both_directions_is_not_checked() -> None:
-    question = (
-        "A 2 kg ball is thrown up 5 m and falls back down. How much work does gravity do on it?"
-    )
+# Up and down together, or a pull out after a fall, leave the sign unread: no checked answer.
+# The same question without the clause that moves it the other way is answered.
+@pytest.mark.parametrize(
+    ("question", "one_way", "expected"),
+    [
+        (
+            "A 10 kg sack is raised 4 m by a pulley while the rope is pulled down. How much work is done against gravity?",
+            "A 10 kg sack is raised 4 m by a pulley. How much work is done against gravity?",
+            392.4,
+        ),
+        (
+            "A 70 kg climber falls 8 m into a crevasse and is pulled out by a rope. How much work does gravity do on him?",
+            "A 70 kg climber falls 8 m into a crevasse. How much work does gravity do on him?",
+            5493.6,
+        ),
+    ],
+)
+def test_vertical_work_with_both_directions_is_not_checked(
+    question: str, one_way: str, expected: float
+) -> None:
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    answered = extract_physics_intent(one_way)
+    assert answered is not None
+    block = build_verified_physics_block(answered, settings)
+    assert block is not None
+    assert block.answer_values[0] == pytest.approx(expected, rel=1e-3)
     intent = extract_physics_intent(question)
-    block = build_verified_physics_block(intent, Settings(_env_file=None)) if intent else None  # type: ignore[call-arg]
-    assert block is None
+    assert intent is None or build_verified_physics_block(intent, settings) is None

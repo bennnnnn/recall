@@ -102,7 +102,7 @@ def test_a_strong_base_calculation_declines_a_nonstandard_temperature(temperatur
 
 # A bare C is never °C (the owner, 2026-12-03): "at 25 C" or "at 40 C" is checked at no
 # temperature, rather than read as Celsius or answered at the standard 25 °C.
-@pytest.mark.parametrize("temperature", ["25 C", "40 C"])
+@pytest.mark.parametrize("temperature", ["25 C", "40 C", "40C"])
 @pytest.mark.parametrize("formula", ["HCl", "NaOH"])
 def test_a_bare_c_is_never_read_as_celsius(formula: str, temperature: str) -> None:
     assert _answer(f"Calculate the pH of 0.001 M {formula} at {temperature}.") is None

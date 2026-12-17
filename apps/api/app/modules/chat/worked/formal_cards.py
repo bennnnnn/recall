@@ -127,10 +127,12 @@ _ONE_NUMBER = re.compile(r"\(*[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?\)*")
 _DECIMAL = re.compile(r"(?<![\d.])\d+\.\d+(?![\d.])")
 
 
-def working_reaches_a_card(text: str) -> bool:
-    """A card of the reply's that its own working works out (``ReplyCard.worked``): a worked
-    answer, which the owner's rule keeps over any server value."""
-    return any(card.worked for card in reply_cards(text))
+def working_reaches_its_answer(text: str) -> bool:
+    """The reply's answer, its last card, is one its own working works out
+    (``ReplyCard.worked``): a worked answer, which the owner's rule keeps over any server value.
+    A worked step carded earlier says nothing of a slip after it."""
+    cards = reply_cards(text)
+    return bool(cards) and cards[-1].worked
 
 
 def _arithmetic(line: str) -> list[tuple[str, float]]:

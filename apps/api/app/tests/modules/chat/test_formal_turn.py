@@ -879,3 +879,49 @@ async def test_a_worked_reply_is_never_rebuilt_from_a_model_written_equation(
     text = await _finalized(ctx, reply)
     assert "50\\,\\mathrm{m}" in text.split("**Answer**")[1]
     assert "100" not in text
+
+
+async def test_a_worked_step_card_does_not_keep_a_slipped_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only the answer card's own working keeps it: a reply that cards a worked step (a = 4)
+    and then slips (s = 4 * 5^2 / 2 = 100 m) is rebuilt on the server's 50 m (review,
+    2026-12-17)."""
+    import json
+
+    from app.modules.chat.worked.worked_render import WorkedLayout
+    from app.modules.physics import formal_read as physics_reader
+    from app.services.formal.answer import answer_of
+    from app.services.formal.solve import solve_formal
+
+    question = (
+        "A car starts from rest and accelerates uniformly to 20 m/s in 5 s. "
+        "How far does it travel in this time?"
+    )
+    setup = {
+        "givens": [
+            {"symbol": "v", "value": "20", "unit": "m/s", "quote": "20 m/s"},
+            {"symbol": "t", "value": "5", "unit": "s", "quote": "5 s"},
+        ],
+        "unknowns": [{"symbol": "d", "unit": "m"}],
+        "equations": ["d=v*t/2"],
+        "asked": [{"symbol": "d", "unit": "m", "answer": 50}],
+    }
+    read_right = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
+    assert read_right is not None
+
+    async def read(*_args: object, **_kwargs: object) -> object:
+        return read_right
+
+    monkeypatch.setattr(physics_reader, "formal_answer", read)
+    reply = (
+        "**Given**\n\n$u = 0$, $v = 20\\,\\mathrm{m/s}$, $t = 5\\,\\mathrm{s}$\n\n"
+        "$a = \\frac{v-u}{t} = \\frac{20-0}{5} = 4\\,\\mathrm{m/s^2}$\n\n"
+        + _card("a = 4\\,\\mathrm{m/s^2}")
+        + "\n\n$s = \\frac{1}{2} a t^2 = \\frac{1}{2} \\times 4 \\times 5^2 = 100\\,\\mathrm{m}$"
+        "\n\n**Answer**\n\n" + _card("100\\,\\mathrm{m}")
+    )
+    ctx = _ctx(question, live_read=_read(), worked=WorkedLayout(law_heading=True))
+    text = await _finalized(ctx, reply)
+    assert "50" in text.split("```answer")[-1]
+    assert "= 100" not in text

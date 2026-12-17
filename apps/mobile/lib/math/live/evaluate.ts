@@ -15,7 +15,8 @@
  * none of them. `0^0` is 1, as
  * SymPy and the server read it. Anything else the server would not call one real number gives
  * no value: a root or a log of a negative (complex numbers are the server's), an infinity
- * (`atanh 1`), or a number too big. The keypad reads `50 + 10%` as a percentage increase.
+ * (`atanh 1`), or a number too big. A percent added to or taken from a sum (`50 + 10%`) has no
+ * value: a phone calculator reads 55, SymPy 50.1, and the chat answers with SymPy.
  *
  * Angles follow the server's reading: `30^{\circ}` is degrees, an angle with π (or `rad`) is
  * radians, and a bare number is degrees (`\sin(30)` is ½, the school shorthand the server

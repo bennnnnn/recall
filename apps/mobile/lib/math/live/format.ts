@@ -109,9 +109,9 @@ const MAX_REUSE_LENGTH = 24;
 export function reusableValue(result: LiveResult): string | null {
   if (result.kind !== "exact") return null;
   const value = terminatingDecimal(result.r, DIGITS) ?? `\\frac{${result.r.n}}{${result.r.d}}`;
-  if (value.length > MAX_REUSE_LENGTH) return null;
   // Group a leading minus so the next power or factorial applies to the entire value.
-  return value?.startsWith("-") ? `(${value})` : value;
+  const reuse = value.startsWith("-") ? `(${value})` : value;
+  return reuse.length > MAX_REUSE_LENGTH ? null : reuse;
 }
 
 function wholeAnswer(n: bigint): Shown {

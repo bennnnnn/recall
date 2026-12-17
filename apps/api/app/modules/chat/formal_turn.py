@@ -14,7 +14,9 @@ answers are its cards, and then:
   one plain line per broken relation, its two sides in numbers, and no card changes, as no
   value answers a question that contradicts itself (live, 2026-11-18);
 - a single-part scalar physics reply with an accepted setup and worked rows uses the
-  server's givens, equations, substitutions and answer together (``formal_workout``).
+  server's givens, equations, substitutions and answer together (``formal_workout``), unless
+  the reply's own working reaches its answer card and the setup is no relation the server
+  checked against the question (``from_relations``): a worked answer stands.
   Closed app pictures already attached to the reply are preserved.
 - for other replies, each card is held to the server's value for its part, card to card,
   in any unit of its kind (``formal_cards``). A card within its rounding of the server's value,
@@ -57,7 +59,7 @@ from app.modules.chat.turn_prep.clauses import (
     is_request,
     request_body,
 )
-from app.modules.chat.worked.formal_cards import held_to_server, working_reaches_a_card
+from app.modules.chat.worked.formal_cards import held_to_server, working_reaches_its_answer
 from app.modules.chat.worked.formal_workout import formal_workout
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.formal.answer import FormalAnswer, StatedConflict
@@ -316,7 +318,7 @@ async def attach_formal(state: FinalizeState) -> str:
         # 2026-12-17). Relations the server checked clause by clause against the question
         # (``from_relations``) still correct a worked slip of formula (80(1 + 0.2) for a
         # price before a 20% discount).
-        worked_kept = working_reaches_a_card(state.text) and not answer.from_relations
+        worked_kept = working_reaches_its_answer(state.text) and not answer.from_relations
         if not worked_kept and _can_rebuild(
             subject, answer, layout, ctx.user_message_content or "", state.text
         ):
