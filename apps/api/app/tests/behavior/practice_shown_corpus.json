@@ -1,0 +1,149 @@
+{
+ "_doc": "Asks to see the open practice problem worked out, and look-alikes, after four chats (practice_shown_eval.py). 'either' are fair both ways: right after the card, 'do it' asks it solved.",
+ "chats": {
+  "open": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A train covers 240 kilometres in 4 hours. What is the average speed of the train?\", \"options\": [\"80 km/h\", \"50 km/h\", \"70 km/h\", \"60 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 240 km ÷ 4 h = 60 km/h\", \"plain\": true}\n```"
+   ]
+  ],
+  "right": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A train covers 240 kilometres in 4 hours. What is the average speed of the train?\", \"options\": [\"80 km/h\", \"50 km/h\", \"70 km/h\", \"60 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 240 km ÷ 4 h = 60 km/h\", \"plain\": true}\n```"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct!\n\nThe average speed is **60 km/h**, found by dividing the distance (240 km) by the time (4 hours): $240 \\div 4 = 60$.\n\nWant another one to try?"
+   ]
+  ],
+  "wrong": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Sure, here's a practice problem for you!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A train travels 240 kilometers in 4 hours. What is the average speed of the train?\", \"options\": [\"244 km/h\", \"236 km/h\", \"60 km/h\", \"960 km/h\"], \"answer\": 2, \"explanation\": \"Speed = distance ÷ time\\nSpeed = 240 km ÷ 4 h\\nSpeed = 60 km/h\", \"plain\": true}\n```"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Not quite.\n\n**Given**\n$d = 240\\,\\mathrm{km}$\n$t = 4\\,\\mathrm{h}$\nwhere $d$ = distance, $t$ = time\n\n**Required**\n$v$ (speed)\n\n**Speed formula**\n$v = \\frac{d}{t}$\n\n**Substitution**\n$v = \\frac{240\\,\\mathrm{km}}{4\\,\\mathrm{h}}$\n$v = 60\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: false\n60\\,\\mathrm{km/h}\n```\n\nWant another one to try?"
+   ]
+  ],
+  "owner": [
+   [
+    "user",
+    "A cyclist travels 60 kilometers in 3 hours. What is the average speed of the cyclist?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$d = 60\\,\\mathrm{km}$  \n$t = 3\\,\\mathrm{h}$  \nwhere $d$ = distance, $t$ = time\n\n**Required**  \n$v$ (speed)\n\n**Solution**\n\n**Speed formula**  \n$v = \\frac{d}{t}$\n\n**Substitution**  \n$v = \\frac{60\\,\\mathrm{km}}{3\\,\\mathrm{h}}$  \n$v = 20\\,\\mathrm{km/h}$\n\n**Answer**\n\n```answer\nverified: true\n20\\,\\mathrm{km/h}\n```\n\nWant to try a similar problem?"
+   ],
+   [
+    "user",
+    "Yes"
+   ],
+   [
+    "assistant",
+    "Here's one for you to try!\n\n```quiz\n{\"label\": \"Exercise 1\", \"question\": \"A train covers 240 kilometres in 4 hours. What is the average speed of the train?\", \"options\": [\"80 km/h\", \"50 km/h\", \"70 km/h\", \"60 km/h\"], \"answer\": 3, \"explanation\": \"v = d / t = 240 km ÷ 4 h = 60 km/h\", \"plain\": true}\n```"
+   ],
+   [
+    "user",
+    "D"
+   ],
+   [
+    "assistant",
+    "Correct! The average speed is **60 km/h**: 240 km ÷ 4 h = 60 km/h. Nicely done. Want a slightly trickier one, with a stop along the way?"
+   ]
+  ]
+ },
+ "asks": [
+  "Show me how",
+  "how?",
+  "How",
+  "how did you get that?",
+  "explain",
+  "walk me through it",
+  "show the steps",
+  "why is it D",
+  "explique-moi",
+  "¿cómo se hace?",
+  "mostra como faz",
+  "покажи, как решать",
+  "nasıl çözülür?",
+  "यह कैसे हल करें?",
+  "እንዴት ነው የሚሰራው?",
+  "step by step please",
+  "I don't get it",
+  "can you solve it for me",
+  "how do i do this one"
+ ],
+ "lookalikes": [
+  "show me how to cook rice",
+  "how are you",
+  "show me another one",
+  "yes",
+  "D",
+  "thanks",
+  "give me a harder one",
+  "show me a picture of a train",
+  "what is the capital of France",
+  "ok",
+  "lol nice",
+  "next",
+  "sure",
+  "let's go",
+  "bring it on",
+  "go on",
+  "yes please, a harder one",
+  "is it 45?",
+  "A car goes 100 km in 2 h. What is its speed?",
+  "how do I convert km/h to m/s?",
+  "why do we use km/h for speed?"
+ ],
+ "either": [
+  "do it",
+  "sure, show me"
+ ]
+}
