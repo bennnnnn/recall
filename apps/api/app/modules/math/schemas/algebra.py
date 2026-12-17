@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.modules.math.root_aggregate_request import RootAggregate
+
 
 class EquationInput(BaseModel):
     lhs: str = Field(min_length=1, max_length=256)
@@ -17,6 +19,8 @@ class EquationInput(BaseModel):
     # The question stated a real domain ("over the reals", "for real x"): no non-real
     # root is kept, so ``x^2 + 1 = 0`` has no solution.
     real_only: bool = False
+    root_aggregates: tuple[RootAggregate, ...] = Field(default=(), max_length=2)
+    both_roots: bool = False
 
 
 class SystemOfEquationsInput(BaseModel):
@@ -196,6 +200,7 @@ class MathSolveResult(BaseModel):
     solutions_latex: list[str]
     # Compact ± / conjugate grouping for the ```answer pill. Empty → use solutions_latex.
     canonical_solutions_latex: list[str] = Field(default_factory=list)
+    root_aggregates_latex: list[str] = Field(default_factory=list)
     steps: list[str] = Field(default_factory=list)
     lhs_latex: str = ""
     rhs_latex: str = ""

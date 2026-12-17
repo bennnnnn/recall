@@ -107,7 +107,8 @@ answer disagreed with the server's: that is why finalize requires them to agree.
   server did not write itself (`ctx.verified_subject` and `ctx.instant_reply` both None).
   A turn a solver answered is read too, before its answer is checked: below.
 - **Beside the reply:** the setup read (`physics_setup` lane, smart-chat) and the solve
-  start with the reply (`chat/formal_turn.py`); the reply streams as before.
+  start with the reply (`chat/formal_turn.py`). Model calculations are held until finalize
+  so the phone and saved chat receive the settled answer together.
 - **What the setup writes** besides its givens and equations: `asked`, one entry per part
   ("a" to "h", "" for the whole question) with the model's own answer, and `checks`, the
   relations the question's values must keep (a stated balance, an equilibrium, MA ≤ VR),
@@ -120,7 +121,10 @@ answer disagreed with the server's: that is why finalize requires them to agree.
     and 3 m): the reply opens with one line per broken relation in the reply's language
     ("These values can't all be right: a balanced lever has equal moments on each side,
     but here 2400 N·m ≠ 240 N·m."), and no card changes;
-  - otherwise each card is held to the server's value for its part, card to card, in any
+  - a single-part scalar physics reply with an accepted setup and worked rows uses the
+    server's givens, equations, substitutions and answer. Closed app pictures already
+    attached to the reply stay. For an answer-only request, the working is omitted.
+  - for other replies, each card is held to the server's value for its part, card to card, in any
     unit of its kind (100 cm² is 0.01 m², 50 Ω a resistance), paired by the part's letter or,
     when the reply letters its parts its own way, in order within each kind. A card stands
     within its own rounding (and 0.5% of drift from a working that rounded on the way), for
@@ -134,8 +138,7 @@ answer disagreed with the server's: that is why finalize requires them to agree.
     textbook round 2026-11-26). Any other card, one no working reaches, gets the server's
     value, with "Worked out again from the values in the question:" above it, marked
     `verified: false`.
-  - A card is never added. The old check added the server's card under a reply whose value
-    it could not read, so "50 Ω" was carded twice.
+    The card check updates existing cards in place and removes duplicate answer cards.
 - **Wait and cost** (130 turns, smart-chat): median 0.99 s, p90 1.5 s, max 3.6 s for the
   setup read; $0.18 per 1,000 turns. It runs beside a streamed reply that usually takes
   longer, so finalize rarely waits; the wait it does take is logged (`formal answer: reply
@@ -161,13 +164,18 @@ percent change between two numbers, a ratio to simplify, rounding, sequences, se
   percentage is a fraction by its unit, never divided by 100 in an equation.
 - **When:** a turn the read calls maths that no solver answered; a typed word problem asks no
   model before the reply (the pre-reply translation and extraction are skipped).
-- **At finalize:** as physics, with one difference: a card that agrees with the server's value
-  is marked checked as the reply wrote it, a sum of money written in its currency to the cent
-  (`\$4.00`, `€36.00`, `126.00\ \text{ETB}`); one value asked and one card pair whatever
-  words the card names its unit in ("24 years", "7.50 cups", "4 dollars"). A card no right
-  working reaches gets the server's value, unchecked, with the line saying so; one the reply's
-  own working reaches stands. A working line whose sides differ ("4 / 0.40 = 10 × 2 = 20") is
-  a slip, not a working, for physics too.
+- A maths answer based on a model's interpretation stays unverified even when the
+  calculation agrees with the draft. Matching money answers still use the source currency.
+- The reader can bind source quantities to server-owned percentage changes or
+  one-dimensional average motion. Linear problems can also bind a multiplier and a
+  fixed adjustment, including source numbers written as words. The server builds the equations and requires a
+  complete, unique solution within the relationship's domain. Successive changes
+  reuse the same intermediate quantity. Average speed sums leg lengths, and
+  average velocity sums signed displacements.
+- A complete supported calculation can replace the working and all its answer cards
+  together. A multipart plan must ground each target in its matching question part. The app leaves it unverified because the interpretation
+  came from a model. An open-ended equation can still correct an arithmetic slip,
+  while a draft with coherent but different working keeps its own calculation.
 
 Measured live (2026-11-30, port 8003, `formal_corpus/math_word_problems.json`: 20 problems in
 English, Spanish and Amharic with $, €, ₹, ETB, ብር and shillings, each on Free and Pro):
@@ -229,7 +237,11 @@ reader's reading of the same question (`modules/physics/cross_check.py`):
 - **The comparison:** for each value the reading asks, the server's value for it (across
   its constants' band) and the setup's own answer; the solver's values are paired with them
   by kind (pint; an angle is its own kind), in any unit of the kind (a temperature also as a
-  change: a 10 K rise is a 10 °C rise), by size (a sign is a direction), within 2%. The
+  change: a 10 K rise is a 10 °C rise), within 2%. Work, acceleration, temperatures and
+  other signed quantities retain their signs. Only velocities without a stated positive
+  axis may use either direction convention; an explicit magnitude request keeps the
+  positive sign of its result. Unicode unit powers are preserved before compatibility
+  normalization, so `m/s²` and `m/s^2` compare as acceleration. The
   smaller side must be covered by the larger: a card may show more than was asked (both
   balls' speeds after a collision), a partial solve less than the reading asks.
 - **Agree:** the check stands, the reply as before. **Disagree** (a value that matches none

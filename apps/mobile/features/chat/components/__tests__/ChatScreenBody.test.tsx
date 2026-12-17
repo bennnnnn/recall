@@ -262,23 +262,25 @@ describe("ChatScreenBody", () => {
     );
   });
 
+  const quotaOutLabel = "You've used up your free messages for today. Upgrade for more, or come back after midnight.";
+
   // The owner, 2026-12-14: the day's messages used up are said in the chat, where the next
   // reply would appear, with Upgrade on Free; never a banner over the chat.
   it("says the day's messages are used up under the thread, with Upgrade", async () => {
     const onQuotaUpgrade = jest.fn();
-    const out = { ...baseProps.chrome, quotaOut: true, quotaOutLabel: "chat.quota_exceeded_free", onQuotaUpgrade };
+    const out = { ...baseProps.chrome, quotaOut: true, quotaOutLabel, onQuotaUpgrade };
     await render(<ChatScreenBody {...baseProps} chrome={out} />);
     const footer = mockChatMessageList.mock.lastCall?.[0].footer;
     const view = await render(<>{footer}</>);
     expect(view.getByTestId("chat-quota-reply")).toBeTruthy();
-    expect(view.getByText("chat.quota_exceeded_free")).toBeTruthy();
+    expect(view.getByText(quotaOutLabel)).toBeTruthy();
     fireEvent.press(view.getByTestId("chat-quota-reply-upgrade"));
     expect(onQuotaUpgrade).toHaveBeenCalledTimes(1);
   });
 
   // Review of #3069: an empty chat draws its home, and a footer would fall below the composer.
   it("says it on an empty chat's home, not in a footer under it", async () => {
-    const out = { ...baseProps.chrome, quotaOut: true, quotaOutLabel: "chat.quota_exceeded_free" };
+    const out = { ...baseProps.chrome, quotaOut: true, quotaOutLabel };
     await render(<ChatScreenBody {...baseProps} list={{ ...baseProps.list, messages: [] }} chrome={out} />);
     const { emptyReply, homeFoot, footer } = mockChatMessageList.mock.lastCall?.[0] ?? {};
     expect((await render(<>{emptyReply}</>)).getByTestId("chat-quota-reply")).toBeTruthy();

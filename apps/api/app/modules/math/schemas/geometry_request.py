@@ -53,5 +53,7 @@ class GeometryRequest(BaseModel):
     given_area: float | None = None
     # "length 4, width 3" keeps its names; in "8 by 5" the longer side is the length.
     named_sides: bool = False
+    # The order of a rectangle's two measurements when both are requested.
+    perimeter_first: bool = False
     # A solid has no diagram, so the measures its solver used travel here.
     solid: SolidGeometryInput | None = None

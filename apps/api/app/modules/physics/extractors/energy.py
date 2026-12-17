@@ -6,7 +6,6 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from app.modules.physics.extractors.angles import _stated_angle
 from app.modules.physics.extractors.assignments import strip_param_assignments
 from app.modules.physics.extractors.cues import (
     _has_cue_either_case,
@@ -24,6 +23,7 @@ from app.modules.physics.extractors.unit_patterns import (
 from app.modules.physics.givens import unit_dimension, unit_expression
 from app.modules.physics.motion import rolling_body
 from app.modules.physics.schemas import PhysicsIntent
+from app.modules.physics.work_direction import conflicting_work_direction, work_angle
 from app.services.text.text_match import has_equation
 
 _ENERGY_CUES = (
@@ -83,7 +83,7 @@ _ENERGY_CUE_RES: tuple[re.Pattern[str], ...] = (
 def _unstated_work_angle(text: str) -> bool:
     """An angle is mentioned, but no number was given to put in cos θ."""
     has_words = re.search(r"\bat an angle\b", text, re.IGNORECASE) is not None
-    return has_words and _stated_angle(text) is None
+    return conflicting_work_direction(text) or (has_words and work_angle(text) is None)
 
 
 _EnergyOp = Literal["kinetic_energy", "potential_energy", "work", "power"]
@@ -264,7 +264,7 @@ def _choose_energy_op(cleaned: str, lower: str, givens: _EnergyGivens) -> _Energ
         if (force is None or velocity is None) and (givens.work is None or givens.elapsed is None):
             return None
         # An angle belongs to F v cos θ, not to work divided by time.
-        if _stated_angle(cleaned) is not None and (force is None or velocity is None):
+        if work_angle(cleaned) is not None and (force is None or velocity is None):
             return None
         return "power"
     if "work" in lower:
@@ -316,7 +316,7 @@ def _energy_params(
         params["d"] = distance[0]
         units["d"] = distance[1] or "m"
     if op in ("work", "power"):
-        angle = _stated_angle(cleaned)
+        angle = work_angle(cleaned)
         if angle is not None and "F" in params:
             params["angle"] = angle[0]
             units["angle"] = angle[1]

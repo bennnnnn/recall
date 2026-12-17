@@ -13,6 +13,8 @@ import re
 from dataclasses import dataclass
 from enum import StrEnum
 
+from app.services.stem.question_form import asks_for_hint
+
 _MAX_REQUEST = 1000
 _WORD = re.compile(r"[a-z0-9']+")
 
@@ -74,7 +76,6 @@ _EXPLANATION_NOUNS = frozenset(
 _ANSWER_NOUNS = frozenset(
     {"answer", "answers", "solution", "solutions", "root", "roots", "number", "value"}
 )
-_HINT_WORDS = frozenset({"hint", "nudge", "clue"})
 _CHECK_WORDS = frozenset({"check", "correct", "right", "mistake", "wrong", "grade", "mark"})
 # "Do it properly" asks for the full working, as "in detail" does.
 _DETAIL_WORDS = frozenset(
@@ -193,25 +194,6 @@ def _requested_method(tokens: list[str]) -> MathMethod | None:
     return None
 
 
-def _withhold_answer(tokens: list[str]) -> bool:
-    joined = " ".join(tokens)
-    if any(word in tokens for word in _HINT_WORDS):
-        return True
-    if "give it away" in joined or "giving it away" in joined:
-        return True
-    # "do not tell me either root", "without giving the solution", etc.
-    for index, token in enumerate(tokens):
-        if token not in _NEGATIONS:
-            continue
-        tail = tokens[index + 1 : index + 7]
-        if any(noun in tail for noun in _ANSWER_NOUNS) and any(
-            verb in tail
-            for verb in ("give", "giving", "tell", "telling", "reveal", "show", "solve")
-        ):
-            return True
-    return False
-
-
 def _answer_only(tokens: list[str]) -> bool:
     joined = " ".join(tokens)
     if _near(tokens, frozenset({"only", "just"}), _ANSWER_NOUNS):
@@ -260,7 +242,7 @@ def classify_math_response_intent(text: str) -> MathResponseIntent:
         token.isdigit() for token in tokens
     )
     method = _requested_method(tokens)
-    reveal = not _withhold_answer(tokens)
+    reveal = not asks_for_hint(text)
     has_check = any(word in tokens for word in _CHECK_WORDS) and (
         "my" in tokens or "i" in tokens or "am" in tokens
     )

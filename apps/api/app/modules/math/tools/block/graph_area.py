@@ -1,24 +1,38 @@
-"""A graph of an earlier problem with the area it asked shaded (``MathIntent.graph_area``).
+"""A graph with the area a definite integral measures shaded under its curve.
 
-The curve, the region and the window are the checked plot's (``math.drawing.plot``): the
-items are the server's own reading of the problem, never a reply's description, stated to
-the plot's checks as the reading says them. A region the plot cannot shade (an area across
-a pole) leaves the graph as it was.
+Drawn for an earlier problem ("graph it" after its integral, ``MathIntent.graph_area``), and
+under every definite integral the server solves (``with_area_graph``): the curve y = f(x) with
+the region between it and the x-axis shaded from one limit to the other, a part below the
+axis in its own colour (owner, 2026-12-14: "the graph showing the shaded area was supposed
+to be shown!"). The curve, the region and the window are the checked plot's
+(``math.drawing.plot``): the items are the server's own reading of the problem, never a
+reply's description, stated to the plot's checks as the reading says them. A region the
+plot cannot shade (an area across a pole) leaves the graph as it was, and the integral with
+no picture.
 """
 
 from __future__ import annotations
+
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 from sympy import latex
 
 from app.modules.math.drawing.plot import plot_spec
 from app.modules.math.drawing.plot_items import Curve, Shade
-from app.modules.math.schemas import GraphArea
+from app.modules.math.schemas import GraphArea, MathIntent
 from app.modules.math.schemas.plot import PlotGraphSpec
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.parse import parse_expression
 
+if TYPE_CHECKING:
+    from app.services.solving import VerifiedMathBlock
+
 _X_AXIS = "0"
+# The colour the plot shades a part above the x-axis in; a part below has its own
+# (``drawing.plot_regions``).
+_ABOVE_COLOR = 0
 
 
 def shaded_area(area: GraphArea | None) -> tuple[PlotGraphSpec, str] | None:
@@ -63,3 +77,39 @@ def _caption(area: GraphArea) -> str | None:
         f"The shaded region is the area between $y = {curve}$ and {edge} "
         f"from $x = {start}$ to $x = {end}$."
     )
+
+
+def with_area_graph(block: VerifiedMathBlock, intent: MathIntent) -> VerifiedMathBlock:
+    """A definite integral's block with its area shaded under its curve beside the card,
+    finalize puts it under the reply (``math.fence``); the block as it was for any other
+    reading (``graph_followup.area_of``: an indefinite or improper integral, a double one, a
+    variable other than x) or an area the plot cannot shade."""
+    shaded = integral_plot(intent)
+    if shaded is None:
+        return block
+    spec, line = shaded
+    return replace(
+        block, text=f"{block.text}\n{line}", canonical_fences=[*block.canonical_fences, spec]
+    )
+
+
+def integral_plot(intent: MathIntent) -> tuple[dict[str, Any], str] | None:
+    """The checked plot and explanatory note shared by subject and tool solves."""
+    from app.modules.math.tools.graph_followup import area_of
+
+    shaded = shaded_area(area_of(intent))
+    if shaded is None:
+        return None
+    spec, caption = shaded
+    below = any(region.color != _ABOVE_COLOR for region in spec.regions)
+    signed = (
+        " The part below the x-axis is shaded in another colour. "
+        "Reversing the limits reverses the sign of the integral."
+        if below
+        else ""
+    )
+    line = (
+        f"Verified graph (SymPy): {caption}{signed} The app draws this graph under the "
+        "reply; do not draw it."
+    )
+    return spec.model_dump(), line

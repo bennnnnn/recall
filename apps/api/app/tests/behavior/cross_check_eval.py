@@ -257,9 +257,12 @@ async def _read(row: Row, settings: Any, cache: dict[str, Any], alias: str) -> N
         return
     row.seconds[alias] = float(kept["seconds"])
     setup = FormalProblem.model_validate(kept["setup"])
-    asks = reading_asks(setup, kept["result"])
+    question = row.item["prompt"]
+    asks = reading_asks(setup, kept["result"], question=question)
     found = verdict(row.answers, asks, unsolved=unsolved_units(setup, kept["result"]))
-    doubt = verdict(row.answers, reading_asks(setup, kept["result"], guesses=True))
+    doubt = verdict(
+        row.answers, reading_asks(setup, kept["result"], guesses=True, question=question)
+    )
     if row.seconds[alias] > settings.formal_wait_seconds:
         found = doubt = "unread"  # the turn stopped waiting: the check stands
     row.verdicts[alias] = found

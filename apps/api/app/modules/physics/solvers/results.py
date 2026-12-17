@@ -25,6 +25,8 @@ class QuantityResult:
     detail: str | None = None
     # "paren" -> "12 Pa (gauge)"; "suffix" -> "4 A leaving"; "at" -> "5 N at 30°".
     detail_style: str = "paren"
+    # The signed component when the presentation uses a size and direction instead.
+    signed_value: float | None = None
 
 
 @dataclass(frozen=True)
