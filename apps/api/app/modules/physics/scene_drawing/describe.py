@@ -58,13 +58,13 @@ def normalized(block: dict[str, Any]) -> dict[str, Any]:
         if "values" in block:
             block = {**block, "kind": "scene", "scene": kind}
         else:
-            values = {key: value for key, value in block.items() if key != "kind"}
-            block = {"kind": "scene", "scene": kind, "values": values}
+            flat = {key: value for key, value in block.items() if key != "kind"}
+            block = {"kind": "scene", "scene": kind, "values": flat}
     values = block.get("values")
     if block.get("kind") != "scene" or not isinstance(values, dict):
         return block
     parts = dict(values)
-    flags = {}
+    flags: dict[str, bool] = {}
     for key in ("sticks", "elastic", "horizontal", "components"):
         if key not in parts:
             continue
