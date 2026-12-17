@@ -77,6 +77,39 @@ def test_asked_rounding_reads_the_precision_asked(said: str, figures: int, place
     assert asked_rounding(said)[:2] == (figures, places)
 
 
+@pytest.mark.parametrize(
+    ("said", "figures", "places"),
+    [
+        # A precision said of the working, a constant or an instrument is not the answer's
+        # (review of #3109): the one said of the answer wins, wherever it stands.
+        (
+            "Keep 4 significant figures during the calculation and give the final answer to"
+            " 2 significant figures.",
+            2,
+            -1,
+        ),
+        (
+            "Use g = 9.81 m/s² (3 s.f.). Find the speed, giving your answer to 1 decimal place.",
+            0,
+            1,
+        ),
+        ("Using 4 decimal places for intermediate steps, find x to 2 decimal places.", 0, 2),
+        ("A ruler measures with 2 decimal places.", 0, -1),
+        ("Usa 4 decimales durante los cálculos y da la respuesta con 2 decimales.", 0, 2),
+        (
+            "Garde 4 chiffres significatifs pendant les calculs et donne la réponse à 2 chiffres"
+            " significatifs.",
+            2,
+            -1,
+        ),
+    ],
+)
+def test_the_answer_s_precision_wins_over_the_working_s(
+    said: str, figures: int, places: int
+) -> None:
+    assert asked_rounding(said)[:2] == (figures, places)
+
+
 def test_a_precision_asked_is_no_value_of_the_question() -> None:
     assert "3" not in without_asked_rounding("A gas fills 4.00 L. Use 3 sig figs.")
     assert "tres" not in without_asked_rounding("Hay 9,00 g. Da tres cifras significativas.")

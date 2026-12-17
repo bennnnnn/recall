@@ -12,7 +12,7 @@ import re
 from decimal import ROUND_HALF_UP, Context, Decimal
 from fractions import Fraction
 
-from app.services.stem.rounding_asks import OTHER_ROUNDING, other_rounding
+from app.services.stem.rounding_asks import OTHER_ROUNDING, answer_precision, other_roundings
 from app.services.text.number_text import count_word_pattern, number_word_value
 
 # Decimal's default precision. A wider value gets the digits it needs, since 1e20 to twelve
@@ -166,19 +166,24 @@ _NEAREST = {"tenth": 1, "hundredth": 2, "thousandth": 3}
 def asked_rounding(text: str) -> tuple[int, int, tuple[int, int] | None]:
     """The precision ``text`` asks an answer to: (significant figures, decimal places, the
     span that asks), 0 and -1 for neither ("to 4 s.f." is (4, -1), "to the nearest tenth"
-    is (0, 1)), in English or another app language (``rounding_asks``), the first said."""
-    found = _ROUNDING.search(text)
-    other = other_rounding(text)
-    if other is not None and (found is None or other[2][0] < found.start()):
-        return other
-    if found is None:
-        return 0, -1, None
-    span = (found.start(), found.end())
-    if found.group("nearest"):
-        return 0, _NEAREST.get(found.group("nearest").lower(), 0), span
-    said = found.group("count").lower()
-    count = int(said) if said.isdigit() else number_word_value(said) or 0
-    return (count, -1, span) if found.group("figures") else (0, count, span)
+    is (0, 1)), in English or another app language (``rounding_asks``). Of several, the
+    answer's, never the working's (``rounding_asks.answer_precision``)."""
+    found = [*_english_roundings(text), *other_roundings(text)]
+    chosen = answer_precision(text, found)
+    return chosen if chosen is not None else (0, -1, None)
+
+
+def _english_roundings(text: str) -> list[tuple[int, int, tuple[int, int]]]:
+    found: list[tuple[int, int, tuple[int, int]]] = []
+    for match in _ROUNDING.finditer(text):
+        span = match.span()
+        if match.group("nearest"):
+            found.append((0, _NEAREST.get(match.group("nearest").lower(), 0), span))
+            continue
+        said = match.group("count").lower()
+        count = int(said) if said.isdigit() else number_word_value(said) or 0
+        found.append((count, -1, span) if match.group("figures") else (0, count, span))
+    return found
 
 
 def without_asked_rounding(text: str) -> str:

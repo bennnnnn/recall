@@ -81,17 +81,70 @@ OTHER_ROUNDING = re.compile(
 )
 
 
-def other_rounding(text: str) -> tuple[int, int, tuple[int, int]] | None:
-    """(significant figures, decimal places, the span that asks) for the first precision
-    ``text`` asks in another language, as ``school_rounding.asked_rounding`` reads English;
-    None for none."""
-    found = OTHER_ROUNDING.search(text)
-    if found is None:
-        return None
-    span = found.span()
-    for places in _NEAREST_WORDS:
-        if found.group(f"n{places}"):
-            return 0, places, span
-    said = found.group("count").lower()
-    count = int(said) if said.isdigit() else _COUNTS[said]
-    return (count, -1, span) if found.group("figures") else (0, count, span)
+# A precision with where it is said: (significant figures, decimal places, (start, end)).
+Asked = tuple[int, int, tuple[int, int]]
+
+
+def other_roundings(text: str) -> list[Asked]:
+    """Every precision ``text`` asks in another language, as ``school_rounding`` reads
+    English."""
+    found: list[Asked] = []
+    for match in OTHER_ROUNDING.finditer(text):
+        span = match.span()
+        nearest = next((p for p in _NEAREST_WORDS if match.group(f"n{p}")), None)
+        if nearest is not None:
+            found.append((0, nearest, span))
+            continue
+        said = match.group("count").lower()
+        count = int(said) if said.isdigit() else _COUNTS[said]
+        found.append((count, -1, span) if match.group("figures") else (0, count, span))
+    return found
+
+
+# Which of several precisions is the answer's. "Keep 4 significant figures during the
+# calculation and give the final answer to 2 significant figures", "Use g = 9.81 m/s² (3
+# s.f.) … giving your answer to 1 decimal place", "A ruler measures with 2 decimal places":
+# a precision said of the working, a constant or an instrument is not the answer's (review
+# of #3109). Each is read in its clause (between stops, commas and "and").
+_CLAUSE_END = re.compile(r"[;?!\n,]|\.(?=\s|$)|\b(?:and|y|et|e)\b", re.IGNORECASE)
+_WORKING = re.compile(
+    r"\b(?:during|intermediate|interim|steps?|working|throughout|calculations?|carry|carrying"
+    r"|durante|intermedi\w*|pasos|cálculos?|pendant|étapes?|calculs?|etapas?)\b",
+    re.IGNORECASE,
+)
+_ANSWER = re.compile(
+    r"\b(?:answers?|final|result|give|giving|report|express|round(?:ed)?|state|find"
+    r"|respuesta|resultado|réponse|résultat|resposta|da|dé|dê|donne[rz]?)\b|መልስ",
+    re.IGNORECASE,
+)
+# What an instrument reads to, just before the precision: "measures with", "reads to".
+_INSTRUMENT = re.compile(
+    r"\b(?:measures?|reads?|accurate|precise|graduated|marked)\s*$", re.IGNORECASE
+)
+
+
+def _clause(text: str, start: int, end: int) -> tuple[str, str]:
+    """The clause a precision is said in, before it and whole."""
+    ends = [found.end() for found in _CLAUSE_END.finditer(text, 0, start)]
+    after = _CLAUSE_END.search(text, end)
+    before = text[ends[-1] if ends else 0 : start]
+    return before, before + text[start : after.start() if after else len(text)]
+
+
+def answer_precision(text: str, found: list[Asked]) -> Asked | None:
+    """Of the precisions ``text`` states (``found``), the answer's: the first said of the
+    answer ("give the final answer to", "your answer"), else the first said of nothing
+    else; never one said of the working, a constant ("g = 9.81 (3 s.f.)") or an
+    instrument."""
+    plain: list[Asked] = []
+    for asked in sorted(found, key=lambda item: item[2][0]):
+        start, end = asked[2]
+        before, whole = _clause(text, start, end)
+        if _WORKING.search(whole) or _INSTRUMENT.search(text[:start]):
+            continue
+        if text[start] in ",(" and "=" in before:
+            continue  # said of the value before it, a constant the question gives
+        if _ANSWER.search(whole):
+            return asked
+        plain.append(asked)
+    return plain[0] if plain else None
