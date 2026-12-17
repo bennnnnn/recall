@@ -59,6 +59,7 @@ from app.modules.chat.turn_prep.clauses import (
 )
 from app.modules.chat.worked.formal_cards import held_to_server
 from app.modules.chat.worked.formal_workout import formal_workout
+from app.modules.turn_reading.turn import current_turn_reading
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
 from app.services.stem.question_form import asks_answer_only, asks_for_hint
@@ -105,17 +106,17 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
     """The server's answer's task, on a turn whose reply is the model's alone: never when a
     solver answered (``verified_subject``) or the server wrote the reply itself."""
     line = ctx.user_message_content or ""
-    maths = _maths_left(ctx)
+    fallback = _formal_fallback(ctx, settings)
     if (
         not settings.formal_reader_enabled
-        or (ctx.live_read is None and not maths)
+        or (ctx.live_read is None and fallback is None)
         or ctx.verified_subject is not None
         or ctx.instant_reply is not None
         or not line.strip()
         or asks_for_hint(line)
     ):
         return None
-    return asyncio.create_task(_work_out(settings, ctx.live_read, line, maths=maths))
+    return asyncio.create_task(_work_out(settings, ctx.live_read, line, fallback=fallback))
 
 
 # The subjects a model's setup is read for: physics, and a maths word problem
@@ -123,24 +124,35 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
 _FORMAL_SUBJECTS: frozenset[SubjectName] = frozenset({"physics", "math"})
 
 
-def _maths_left(ctx: StreamContext) -> bool:
-    """Maths left the turn to the model (no reader of notation read it): a word problem
-    asks no model before the reply (``math.tools.prompt``), so it is read here whatever the
-    turn's read says, or when it says nothing (review of #2641)."""
-    return getattr(ctx, "unverified_subject", None) == "math"
+def _formal_fallback(ctx: StreamContext, settings: Settings) -> SubjectName | None:
+    """Reuse the turn's subject reading when Auto has no STEM prediction."""
+    hint = getattr(ctx, "unverified_subject", None)
+    if hint == "math":
+        return "math"
+    if hint == "physics":
+        return "physics"
+    kept = current_turn_reading()
+    line = ctx.user_message_content or ""
+    if kept is None or not kept.reads(line, chemistry_enabled=settings.chemistry_enabled):
+        return None
+    if kept.solve_subject == "physics" or (kept.subject == "physics" and ctx.worked is not None):
+        return "physics"
+    return None
 
 
 def _subject(
-    read: asyncio.Task[TurnDecision | None] | None, settings: Settings, *, maths: bool = False
+    read: asyncio.Task[TurnDecision | None] | None,
+    settings: Settings,
+    *,
+    fallback: SubjectName | None = None,
 ) -> SubjectName | None:
-    """The subject the turn's read names, when its reading is on; maths when maths left the
-    turn to the model and the read names no subject of a reading (``_maths_left``)."""
+    """Use the model's STEM classification when present, else the turn's existing reading."""
     decision = settled_result(read) if read is not None else None
     read_subject = decision.subject if decision is not None else None
     named = READ_SUBJECTS.get(read_subject) if read_subject is not None else None
     subject: SubjectName | None = named if named in _FORMAL_SUBJECTS else None
-    if subject is None and maths:
-        subject = "math"
+    if subject is None:
+        subject = fallback
     if subject == "physics" and settings.physics_enabled:
         return subject
     if subject == "math" and settings.math_tools_enabled and settings.math_formal_reader_enabled:
@@ -149,12 +161,16 @@ def _subject(
 
 
 async def _work_out(
-    settings: Settings, read: asyncio.Task[TurnDecision | None] | None, line: str, *, maths: bool
+    settings: Settings,
+    read: asyncio.Task[TurnDecision | None] | None,
+    line: str,
+    *,
+    fallback: SubjectName | None,
 ) -> Any:
     if read is not None:
         # Waited on, never awaited: the reply may cancel the read when it stops waiting.
         await asyncio.wait([read])
-    subject = _subject(read, settings, maths=maths)
+    subject = _subject(read, settings, fallback=fallback)
     formal = subject_adapter(subject).formal if subject is not None else None
     if formal is None:
         return None
@@ -272,7 +288,9 @@ async def attach_formal(state: FinalizeState) -> str:
     ctx = state.ctx
     if ctx.formal is None:
         return state.text
-    subject = _subject(ctx.live_read, state.settings, maths=_maths_left(ctx))
+    subject = _subject(
+        ctx.live_read, state.settings, fallback=_formal_fallback(ctx, state.settings)
+    )
     if state.was_cancelled or subject is None:
         stop_formal(ctx)
         return state.text
