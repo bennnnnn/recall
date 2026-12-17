@@ -68,6 +68,11 @@ def test_unread_in_reading_a_stated_positive_direction_declines(text: str) -> No
             "to reach the ground?",
             "2.02 s",
         ),
+        # A size asked under a stated axis: no axis signs a speed.
+        (
+            "A runner travels 60 m west in 20 s. Taking east as positive, find average speed.",
+            "3 m/s",
+        ),
         # No axis stated: the size, as before.
         ("A 3 kg box moves at 4 m/s to the west. What is its momentum?", "12 kg·m/s"),
     ],
@@ -147,3 +152,54 @@ def test_refuses_constant_acceleration_the_question_doubts(text: str) -> None:
 )
 def test_refuses_keeps_a_constant_acceleration_said_or_assumed(text: str) -> None:
     assert _answer(text) == "13.50 m"
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # Gravity's work in the possessive was the lift's: +60 J for -60 J (QA, 2026-12-17).
+        (
+            "An elevator lifts a 2 kg parcel 3 m at constant speed. With g = 10 m/s², find "
+            "gravity's work.",
+            "-60 J",
+        ),
+        (
+            "A 2 kg box is lowered 3 m at constant speed. With g = 10 m/s², find the work "
+            "gravity does.",
+            "60 J",
+        ),
+        (
+            "An elevator lifts a 2 kg parcel 3 m at constant speed. With g = 10 m/s², how "
+            "much work does gravity do?",
+            "-60 J",
+        ),
+        # The lift's own work stays the lift's.
+        (
+            "An elevator lifts a 2 kg parcel 3 m at constant speed. With g = 10 m/s², what "
+            "work does the elevator do?",
+            "60 J",
+        ),
+    ],
+)
+def test_vertical_work_target_reads_gravitys_own_work(text: str, answer: str) -> None:
+    assert _answer(text) == answer
+
+
+def test_spring_scene_walks_one_oscillation() -> None:
+    intent = extract_physics_intent(
+        "A spring of stiffness 100 N/m carries a 1 kg mass on a frictionless horizontal table. "
+        "Pull it 0.10 m from equilibrium and release it. What is its period?"
+    )
+    assert intent is not None
+    block = build_verified_physics_block(intent, _SETTINGS)
+    assert block is not None
+    springs = [
+        spec
+        for spec in (block.canonical_fence, *block.canonical_fences)
+        if spec and spec.get("type") == "spring"
+    ]
+    assert springs
+    xs = [point[0] for point in springs[0]["bodies"][0]["path"]]
+    # One oscillation from +A: it turns back at -A once, never twice (the phone loops it).
+    turns = sum(1 for a, b, c in zip(xs, xs[1:], xs[2:], strict=False) if b < a and b <= c)
+    assert turns == 1

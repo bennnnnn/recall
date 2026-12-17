@@ -45,8 +45,14 @@ def _spring_scene(
 
     An unstated amplitude is drawn at a display size, as the incline's slope
     is: the motion's shape is real, and no number is written on the swing.
+
+    The mass walks one oscillation, as the pendulum swings one, and the phone loops it: the
+    graph's two periods walked made "Animate one oscillation" go back and forth twice before
+    it began again (QA, 2026-12-17).
     """
-    xs = [point[1] for point in samples]
+    xs = [point[1] for point in samples if point[0] <= period * (1 + 1e-9)] or [
+        point[1] for point in samples
+    ]
     radius = max(amplitude * 0.16, 0.02)
     wall = min(xs) - amplitude
     pad = amplitude * 0.45

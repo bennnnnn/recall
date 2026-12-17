@@ -9,10 +9,15 @@ from app.modules.physics.motion import read_motion
 _WORK = re.compile(r"\bwork\b", re.IGNORECASE)
 _NET = re.compile(r"\bnet\s+work\b|\bwork\b[^.?!]{0,35}\bby all forces\b", re.I)
 _TOTAL = re.compile(r"\btotal\s+work\b", re.I)
+# Gravity's own work, however the ask names its doer: "by gravity", "does gravity do", the
+# possessive "gravity's work" and "the work gravity does". Unread, "find gravity's work" for a
+# lift was the lift's +60 J, verified, for -60 J (QA, 2026-12-17).
 _GRAVITY = re.compile(
     r"\b(?:by|of|due to|does)\s+(?:the\s+)?(?:force of\s+)?"
     r"(?:gravity|weight|gravitational\s+force)\b"
-    r"|\bgravitational\s+work\b",
+    r"|\bgravitational\s+work\b"
+    r"|\b(?:gravity|weight)(?:'s|\u2019s)\s+(?:own\s+)?work\b"
+    r"|\b(?:gravity|weight)\s+(?:does|did|do|has\s+done)\b",
     re.I,
 )
 _ACTOR = re.compile(r"\b(?:by|does|did)\s+(?!it\b|this\b)[a-z]", re.I)
