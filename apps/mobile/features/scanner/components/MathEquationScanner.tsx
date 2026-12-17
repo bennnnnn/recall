@@ -18,27 +18,22 @@ import { ScannerCameraUnavailable } from "@/features/scanner/components/ScannerC
 import { ScannerFocusArea, ScannerFocusRing } from "@/features/scanner/components/ScannerFocusRing";
 import { ScannerPermission } from "@/features/scanner/components/ScannerPermission";
 import { ScannerPreviewImage } from "@/features/scanner/components/ScannerPreviewImage";
+import { useAutoCapture } from "@/features/scanner/hooks/useAutoCapture";
 import { useLiveScanStatus } from "@/features/scanner/hooks/useLiveScanStatus";
 import { useMathScannerCrop } from "@/features/scanner/hooks/useMathScannerCrop";
 import { useScanContentFit } from "@/features/scanner/hooks/useScanContentFit";
 import { useScannerCameraPermission } from "@/features/scanner/hooks/useScannerCameraPermission";
 import { useScannerCamera } from "@/features/scanner/hooks/useScannerCamera";
+import { useScannerImageInput, type ShotFile } from "@/features/scanner/hooks/useScannerImageInput";
 import { useScannerFocus } from "@/features/scanner/hooks/useScannerFocus";
 import { useLiveFrame } from "@/features/scanner/hooks/useLiveFrame";
-import { boxIn, type ImageBox, shotCrop, shotCutMaxEdge } from "@/features/scanner/model/contentFit";
+import type { ImageBox } from "@/features/scanner/model/contentFit";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
-import {
-  NativePickerBusyError,
-  NativePickerTimeoutError,
-  pickFromPhotoLibrary,
-  pickImageDocument,
-} from "@/features/attachments/model/attachments";
-import { impactMedium, selection } from "@/lib/haptics";
+import { selection } from "@/lib/haptics";
 import { useReduceMotion } from "@/lib/theme/motion";
 import {
   containedPhotoRegion,
   defaultScanRegion,
-  regionToImageCrop,
   regionsClose,
   scanChromeInset,
   type ScanRegion,
@@ -46,7 +41,6 @@ import {
 import {
   cropScanImage,
   measureScanImage,
-  SCAN_MAX_EDGE,
   ScanFiles,
   solveCut,
   type ShotSource,
@@ -56,7 +50,6 @@ import {
   useScannerSwitchCue,
 } from "@/features/scanner/model/switchCue";
 import { isSolveSubject, SCANNER_SUBJECTS, type ScannerSubject } from "@/lib/scanner/subjects";
-import { scheduleIdlePromise } from "@/lib/scheduleIdle";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
@@ -71,36 +64,7 @@ type Props = {
   onCaptured: (pending: PendingAttachment, subject: ScannerSubject) => void;
 };
 
-/**
- * A still on the crop screen, with the subject its tab had when it was taken or picked, and
- * for a camera shot where the live frame was in it (the crop frame opens there).
- */
-/** A shot's file, and for a camera shot's cut the photo it was cut from. */
-type ShotFile = PendingAttachment & { source?: ShotSource | null };
-
-/** A camera shot's cut, carrying the photo Solve cuts the crop from (`cropInSource`). */
-function shotFile(pending: PendingAttachment, cutUri: string, photoUri: string, cut?: ShotSource["cut"]): ShotFile {
-  return { ...pending, localUri: cutUri, source: cut ? { uri: photoUri, cut } : null };
-}
-
-type ShotCut = ShotSource["cut"];
-/** Where a camera shot's live frame lies: in the whole photo, in its cut (`aim`), and the cut. */
-type ShotFraming = { inPhoto?: ImageBox; inCut?: ImageBox; cut?: ShotCut };
-
-/**
- * A camera shot's cut, recorded in `framed`: the live `frame` with room around it (`shotCrop`).
- * Other, its frame untouched, gives no frame: any page (a textbook page, notes, a map) keeps the
- * whole photo, with no aim, so the crop screen opens on all of it. A frame moved on Other decides.
- */
-function cutShot(framed: ShotFraming, size: { width: number; height: number }, frame: ShotCut | null): ShotCut {
-  if (!frame) return (framed.cut = { originX: 0, originY: 0, width: size.width, height: size.height });
-  const shot = shotCrop(frame, size);
-  framed.inPhoto = boxIn(frame, size);
-  framed.inCut = shot.aim;
-  framed.cut = shot.crop;
-  return shot.crop;
-}
-
+/** A still's measured size, captured subject and live-frame position on the crop screen. */
 type ScanShot = PendingAttachment & {
   width: number;
   height: number;
@@ -112,6 +76,36 @@ type ScanShot = PendingAttachment & {
 
 const ANDROID_DISMISS_MS = 400;
 
+type ShotSetters = {
+  setBusy: (busy: boolean) => void;
+  setCapturing: (capturing: boolean) => void;
+  setError: (error: string | null) => void;
+};
+
+/**
+ * One shot's work at a time (a capture or a preview Solve, never two), told whether the
+ * scanner is still the session it started in; when it ends the shutter is free again.
+ */
+function useShotRunner(sessionRef: { current: number }, setters: ShotSetters, t: (key: string) => string) {
+  const pendingRef = useRef(false);
+  const { setBusy, setCapturing, setError } = setters;
+  return useCallback(async (work: (isCurrent: () => boolean) => Promise<void>) => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    const session = sessionRef.current;
+    const isCurrent = () => session === sessionRef.current;
+    try {
+      await work(isCurrent);
+    } catch {
+      if (isCurrent()) setError(t("chat.math_scan_failed"));
+    } finally {
+      pendingRef.current = false;
+      setBusy(false);
+      setCapturing(false);
+    }
+  }, [sessionRef, setBusy, setCapturing, setError, t]);
+}
+
 /**
  * Keep the crop frame live over the camera so the student aims before capture; a tap
  * focuses there. A camera shot is cut to that live region with room around it and shown
@@ -120,6 +114,9 @@ const ANDROID_DISMISS_MS = 400;
  * (`useScanContentFit`). Nothing is sent until Solve. Solve sends the crop to the chat
  * with the subject, and the turn reads and solves it; on the Other tab the button is Ask,
  * and the crop goes into the composer for the student to write what to ask.
+ *
+ * On a solving tab a problem the live reader holds steady is taken by itself, the shutter's
+ * ring turning first (`useAutoCapture`); the same problem is not taken again after Retake.
  *
  * Capture is never a silent tap: while the camera starts the shutter says so, and
  * a camera that cannot run says why in the viewfinder and offers a photo instead.
@@ -160,11 +157,9 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
   const sessionRef = useRef(0);
   const [zoom, setZoom] = useState(0);
   const [liveRegion, setLiveRegion] = useState<ScanRegion | null>(null);
-  const { liveStatus, readEpoch, resetLive, handleLiveDetection } = useLiveScanStatus();
-  // One shot at a time: a capture or a preview Solve, never two.
-  const shotPendingRef = useRef(false);
+  const { liveStatus, steadyText, readEpoch, resetLive, handleLiveDetection } = useLiveScanStatus();
   const inset = useMemo(
-    () => scanChromeInset(view.width, view.height, insets),
+    () => scanChromeInset(view.width, view.height, { top: insets.top, bottom: insets.bottom }),
     [view.width, view.height, insets.top, insets.bottom],
   );
   const handleRegionChange = useCallback((region: ScanRegion) => {
@@ -213,7 +208,10 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open-only reset: the crop helpers are stable enough per open
   }, [visible]);
 
-  useEffect(() => () => files.discardAll(), [files]);
+  useEffect(() => () => {
+    sessionRef.current += 1;
+    files.discardAll();
+  }, [files]);
   useScannerSwitchCue(visible);
 
   /** Show a shot for a manual crop, sized in the space the crop is cut in; `aim` is the live frame in it. */
@@ -231,22 +229,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     [files, t],
   );
 
-  /** One shot's work, told whether the scanner is still the session it started in. */
-  const runShot = useCallback(async (work: (isCurrent: () => boolean) => Promise<void>) => {
-    if (shotPendingRef.current) return;
-    shotPendingRef.current = true;
-    const session = sessionRef.current;
-    const isCurrent = () => session === sessionRef.current;
-    try {
-      await work(isCurrent);
-    } catch {
-      if (isCurrent()) setError(t("chat.math_scan_failed"));
-    } finally {
-      shotPendingRef.current = false;
-      setBusy(false);
-      setCapturing(false);
-    }
-  }, [t]);
+  const runShot = useShotRunner(sessionRef, { setBusy, setCapturing, setError }, t);
 
   /** Send a fresh crop, unless the scanner closed while it was cut. It becomes the chat's file. */
   const deliverCrop = useCallback(
@@ -264,55 +247,20 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     [files, onCaptured, resetLive],
   );
 
-  const capture = useCallback(() => {
-    // The shutter is disabled until the camera is ready, and says why (MathScannerChrome).
-    if (busy || preview || cameraStatus.kind !== "ready" || !cameraRef.current) return;
-    const shotSubject = subject;
-    const region = crop.readRegion();
-    const aimed = isSolveSubject(shotSubject) || liveFrame.moved();
-    const { width: viewWidth, height: viewHeight } = view;
-    void runShot(async (isCurrent) => {
-      const camera = cameraRef.current;
-      if (!camera) return;
-      impactMedium();
-      setBusy(true);
-      setCapturing(true);
-      setError(null);
-      const photo = await camera.takePictureAsync();
-      if (!photo?.uri) {
-        if (isCurrent()) setError(t("chat.math_scan_failed"));
-        return;
-      }
-      files.track(photo.uri);
-      if (!isCurrent()) {
-        files.discard(photo.uri);
-        return;
-      }
-      const pending: PendingAttachment = {
-        localUri: photo.uri,
-        contentType: "image/jpeg",
-        fileName: `${shotSubject}-scan-${Date.now()}.jpg`,
-        kind: "image",
-      };
-      const framed: ShotFraming = {};
-      let cropped: { uri: string };
-      try {
-        cropped = await cropScanImage(photo.uri, (size) => cutShot(
-          framed, size, aimed ? regionToImageCrop(region, size.width, size.height, viewWidth, viewHeight) : null,
-        ), shotCutMaxEdge(SCAN_MAX_EDGE));
-      } catch (error) {
-        // The photo could not be cut: the whole photo comes up with the frame where it was aimed.
-        console.warn("[scanner] could not cut the shot; showing the whole photo", error instanceof Error ? error.message : typeof error);
-        await showShot(pending, shotSubject, isCurrent, framed.inPhoto ?? null);
-        return;
-      }
-      // The full-resolution capture stays until Solve, which cuts the crop from it once.
-      files.track(cropped.uri);
-      if (isCurrent()) resetLive();
-      // The framed shot waits on the crop screen: nothing is sent before Solve.
-      await showShot(shotFile(pending, cropped.uri, photo.uri, framed.cut), shotSubject, isCurrent, framed.inCut ?? null);
-    });
-  }, [busy, cameraRef, cameraStatus.kind, crop, files, liveFrame, preview, resetLive, runShot, showShot, subject, t, view]);
+  const { capture, openLibrary } = useScannerImageInput({
+    busy, preview: Boolean(preview), camera, crop, liveFrame, view, subject, files, sessionRef,
+    runShot, showShot, resetLive, setBusy, setCapturing, setError, t,
+  });
+
+  // A problem held steady in the frame on a solving tab is taken by itself; Other waits for the
+  // shutter, since any page there may be the one. Nothing is sent before Solve either way.
+  const autoCapture = useAutoCapture({
+    enabled: granted && visible && !preview && !busy && cameraStatus.kind === "ready" && isSolveSubject(subject),
+    steadyText,
+    held: crop.gestureActive,
+    capture,
+    resetKey: `${visible ? "open" : "closed"}:${subject}`,
+  });
 
   const confirmPreview = useCallback(() => {
     if (!preview || busy || !previewFrame) return;
@@ -351,33 +299,6 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     setSubject(next);
   }, [resetLive, subject]);
 
-  /** Photos by default (no permission needed, and where a homework photo is); Files second. */
-  const openLibrary = useCallback(async (source: "photos" | "files") => {
-    if (busy) return;
-    const shotSubject = subject;
-    const session = sessionRef.current;
-    const isCurrent = () => session === sessionRef.current;
-    setBusy(true);
-    setError(null);
-    try {
-      await scheduleIdlePromise();
-      const picked = await (source === "files" ? pickImageDocument() : pickFromPhotoLibrary());
-      if (!picked) return;
-      // The picker copied the image into the cache for the scanner.
-      files.track(picked.localUri);
-      if (isCurrent()) resetLive();
-      await showShot(picked, shotSubject, isCurrent);
-    } catch (caught) {
-      if (!isCurrent()) return;
-      if (caught instanceof NativePickerBusyError || caught instanceof NativePickerTimeoutError) {
-        setError(t("chat.picker_busy"));
-      } else {
-        setError(t("chat.math_scan_failed"));
-      }
-    } finally {
-      setBusy(false);
-    }
-  }, [busy, files, resetLive, showShot, subject, t]);
 
   const cameraOff = cameraStatus.kind === "unavailable";
   const choosePhoto = () => void openLibrary("photos");
@@ -452,7 +373,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
           granted={granted}
           preview={Boolean(preview)}
           busy={busy}
-          capturing={capturing}
+          capturing={capturing || autoCapture.counting}
           camera={cameraStatus.kind}
           torchOn={torchOn}
           subject={preview?.subject ?? subject}
@@ -465,7 +386,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
           }}
           onOpenPhotos={() => void openLibrary("photos")}
           onOpenFiles={() => void openLibrary("files")}
-          onCapture={capture}
+          onCapture={autoCapture.shoot}
           onRetake={retake}
           onSolve={confirmPreview}
         />

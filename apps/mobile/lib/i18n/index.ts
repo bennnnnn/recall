@@ -1,4 +1,4 @@
-import i18n from "i18next";
+import i18n, { changeLanguage, use as registerI18nPlugin } from "i18next";
 import { initReactI18next } from "react-i18next";
 
 import { DATE_FORMAT_CHANGED } from "@/lib/datetime/format";
@@ -43,7 +43,7 @@ export async function ensureLocale(lng: string): Promise<void> {
   // Already in it (the launch language, say): a change event would re-render
   // every translated component for the same words.
   if (code === i18n.language) return;
-  await i18n.changeLanguage(code);
+  await changeLanguage(code);
 }
 
 /**
@@ -53,7 +53,7 @@ export async function ensureLocale(lng: string): Promise<void> {
  */
 export function startLocale(lng: string): void {
   const code = addLocale(lng);
-  if (code !== i18n.language) void i18n.changeLanguage(code);
+  if (code !== i18n.language) void changeLanguage(code);
 }
 
 // Before init: i18next reads the plural rules when it first counts.
@@ -80,7 +80,7 @@ if (launchBundle) {
   loadedLocales.add(LAUNCH_LANGUAGE);
 }
 
-i18n.use(initReactI18next).init({
+registerI18nPlugin(initReactI18next).init({
   resources: launchResources,
   lng: LAUNCH_LANGUAGE,
   fallbackLng: {

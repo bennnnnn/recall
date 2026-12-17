@@ -36,6 +36,7 @@ from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.follow_kinds import stands_alone
 from app.modules.chat.decision.posed_read import PosedPick, picked, posed_started, stated_problem
 from app.modules.chat.follow_up_thread import Followed
+from app.modules.chat.practice_shown import shows_the_practice
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt_constants.follow_up import follow_up_note
 from app.modules.chat.turn_trace import note_prompt_rule
@@ -151,9 +152,12 @@ async def note_the_follow_up(ctx: StreamContext, settings: Settings, deadline: f
 
 def _reads_its_own_way(ctx: StreamContext) -> bool:
     """A lesson's step, an outline awaiting a pick and the turn after a clarify card read the
-    reply their own way (``message_notes``), as the turn read's notes leave them."""
+    reply their own way (``message_notes``), as the turn read's notes leave them; a practice
+    problem's working asked for is that problem, its note naming it (``practice_shown``)."""
     recent = ctx.recent_messages
-    return bool(ctx.after_card or active_lesson_step(recent) or outline_awaits_pick(recent))
+    if ctx.after_card or active_lesson_step(recent) or outline_awaits_pick(recent):
+        return True
+    return shows_the_practice(ctx)
 
 
 # The read's subjects whose lines follow a problem: maths, physics, chemistry, and money (a

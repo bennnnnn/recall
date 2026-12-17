@@ -3,6 +3,7 @@ import Constants, { ExecutionEnvironment } from "expo-constants";
 function isDevClientBuild(): boolean {
   try {
     // Optional — present after `expo install expo-dev-client` + native rebuild.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- optional native module: importing eagerly would bypass this unavailable-build fallback
     const devClient = require("expo-dev-client") as {
       isDevelopmentBuild?: () => boolean;
     };

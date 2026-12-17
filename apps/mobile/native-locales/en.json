@@ -4,7 +4,6 @@
     "NSMicrophoneUsageDescription": "Raylem uses the microphone so you can dictate messages and talk with Raylem in Live talk.",
     "NSPhotoLibraryUsageDescription": "Raylem needs access to your photos so you can attach images in chat.",
     "NSPhotoLibraryAddUsageDescription": "Raylem saves generated and chat images to your photo library when you tap Download.",
-    "NSLocationWhenInUseUsageDescription": "Raylem uses your location for local time and to answer where you are.",
-    "NSUserNotificationsUsageDescription": "Raylem sends reminders for your to-dos and, now and then, tells you when an answer is ready."
+    "NSLocationWhenInUseUsageDescription": "Raylem uses your location for local time and to answer where you are."
   }
 }

@@ -10,6 +10,7 @@ production's: the battery certifies what users get.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Iterator
 from contextlib import (
@@ -419,7 +420,7 @@ def read_of(case: Case) -> TurnDecision | None:
     """The turn's read a case stands for: its own, a maths picture for a figure case, or
     none (no read, as with no model)."""
     if case.read is not None:
-        subject, picture = case.read
+        subject, picture, *rest = case.read
         return TurnDecision.model_validate(
             {
                 "live": False,
@@ -427,6 +428,8 @@ def read_of(case: Case) -> TurnDecision | None:
                 "subject": subject,
                 "picture": picture,
                 "steps": case.steps,
+                "follow": rest[0] if rest else None,
+                "shows_working": rest[1] == "yes" if len(rest) > 1 else None,
             }
         )
     if case.figure is not None:
@@ -488,6 +491,11 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
     # The words find what the message could ask of images; the turn's read decides which,
     # if either (``drawn_picture.read_asks``). A case asking for one names its read.
     decision = read_of(case)
+    if decision is not None and case.read is not None and len(case.read) > 2:
+        # A read that says how the line follows the chat is the turn's, kept for its prep.
+        kept: asyncio.Future[TurnDecision | None] = asyncio.get_running_loop().create_future()
+        kept.set_result(decision)
+        readings.keep_for_turn(readings.LIVE_READ, kept)
     can_paint = (
         settings.image_generation_enabled
         and can_use(user, "image_generation", settings)
@@ -750,14 +758,20 @@ async def _physics_picture(
 
 
 def _server_pictures(verified: Any) -> str:
+    """The pictures finalize appends under a model-written reply: a physics block's scenes,
+    and a maths block's graphs and shapes (a definite integral's shaded area)."""
     if verified is None:
         return ""
     specs = [verified.canonical_fence, *verified.canonical_fences]
-    return "\n\n".join(
+    scenes = [
         f"```simulation\n{json.dumps(spec)}\n```"
         for spec in specs
         if isinstance(spec, dict) and spec.get("type") in SIMULATION_SPEC_TYPES
-    )
+    ]
+    if isinstance(verified, VerifiedMathBlock):
+        cards = subject_adapter("math").fence.cards(verified)
+        scenes += [card for card in cards if card.startswith(("```graph", "```geometry"))]
+    return "\n\n".join(scenes)
 
 
 _PICTURE_FENCES = frozenset({"geometry", "graph", "simulation"})

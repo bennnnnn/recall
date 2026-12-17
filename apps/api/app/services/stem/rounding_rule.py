@@ -41,6 +41,7 @@ from app.services.stem.school_rounding import (
     MOST_DIGITS,
     asked_rounding,
     format_places,
+    nearest_unit,
     round_figures,
     trim_zeros,
 )
@@ -72,9 +73,29 @@ class Precision:
     data: bool = False
     # "In scientific notation": a power of ten at any size (``question_form``).
     power: bool = False
+    # "To the nearest degree", "kelvin", "percent": a precision of the cards in that unit
+    # only (``for_card``); "" for every card.
+    unit: str = ""
 
 
 RULE = Precision()
+
+
+# A card's value in each unit a nearest names: "24.85\,^\circ\mathrm{C}", "298\,\mathrm{K}".
+_CARD_UNITS = {
+    "degree": re.compile(r"°|\\circ|\bdeg", re.IGNORECASE),
+    "kelvin": re.compile(r"\\mathrm\{\s*K\s*\}|(?<![A-Za-z\\])K\b|(?i:kelvin)"),
+    "percent": re.compile(r"%|percent", re.IGNORECASE),
+}
+
+
+def for_card(precision: Precision, value: str) -> Precision:
+    """The precision a card writing ``value`` takes: one asked of a unit ("to the nearest
+    degree") is the rule's for a card in another (a height of 4.583 m beside the angle asked
+    was carded 5 m; review of #3109)."""
+    if not precision.unit or _CARD_UNITS[precision.unit].search(value):
+        return precision
+    return replace(RULE, power=precision.power)
 
 
 def without_form(precision: Precision) -> Precision:
@@ -187,12 +208,13 @@ def asked_precision(text: str) -> Precision:
 def _asked_rounding(text: str) -> Precision:
     if _UNROUNDED.search(text):
         return Precision(unrounded=True)
-    figures, places, _span = asked_rounding(text)
+    figures, places, span = asked_rounding(text)
     if figures == 0 and places < 0 and _DATA_FIGURES.search(text):
         return Precision(data=True)
     if figures == 0 and places < 0:
         return precision_only(text) or RULE
-    return Precision(figures=min(figures, MOST_DIGITS), places=min(places, MOST_DIGITS))
+    unit = nearest_unit(text[span[0] : span[1]]) if span else ""
+    return Precision(figures=min(figures, MOST_DIGITS), places=min(places, MOST_DIGITS), unit=unit)
 
 
 def precision_only(text: str) -> Precision | None:

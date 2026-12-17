@@ -287,10 +287,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then one problem's unlettered questions answered as one question in parts, no line after the
 # parts that only names what each found (QUESTION_IN_PARTS_NOTE, NO_PARTS_RECAP), and a length,
 # area or volume with no unit given carded in units (WORKED_BLOCK_CONTRACT; owner, 2026-12-14).
+# then a practice problem's working, asked for, laid out as the chat first worked a problem
+# (SHOW_PRACTICE_WORKING, its layout shared with WORK_AS_BEFORE; owner, 2026-12-15).
 # Moving physics scenes and short answer instructions update the visible prompt rules.
-_RULES = 287
-_RULE_GRAMS = 22710
-_RULE_GRAMS_SHA = "80d872d9875e2cf2"
+_RULES = 289
+_RULE_GRAMS = 22_792
+_RULE_GRAMS_SHA = "9a76365a56d2cd54"
 
 
 def _rules() -> list[str]:

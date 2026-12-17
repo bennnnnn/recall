@@ -31,7 +31,7 @@ jest.mock("@/features/todos/context/TodosContext", () => ({
   }),
 }));
 jest.mock("@/features/home/model/homeWelcome", () => ({
-  homeGreeting: () => ({ hello: "Hi, Bini", question: "What's next?" }),
+  homeGreeting: () => "Hi, Bini",
 }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
 jest.mock("@/features/todos/hooks/useTodosActions", () => ({ useTodosActions: () => ({ handleMarkDone: jest.fn() }) }));

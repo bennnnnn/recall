@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from app.modules.math.function_calls import functions_dropped
 from app.modules.math.match.asked_operations import unasked_reading
+from app.modules.math.root_aggregate_request import root_aggregate_request
 from app.modules.math.schemas import MathIntent, is_declined
 from app.modules.turn_reading.readable import RESTRICTING_WORDS
 from app.services.text.number_text import SIGNED_DECIMAL
@@ -235,6 +236,13 @@ def audit_math_request(text: str, intent: MathIntent) -> ConsumptionAudit:
     if is_declined(intent):
         # A reader recognised the question and declined it: the whole request is its.
         return ConsumptionAudit(complete=True, leftovers=())
+    aggregates = root_aggregate_request(text)
+    if aggregates is not None:
+        if intent.kind != "equation":
+            return ConsumptionAudit(
+                complete=False, leftovers=("root aggregate needs the same equation",)
+            )
+        text = aggregates.equation_request
     leftovers: list[str] = []
     statistics_text = (
         _LABELED_Z_SCORE_OPERAND.sub("", text) if intent.school_op == "z_score" else text

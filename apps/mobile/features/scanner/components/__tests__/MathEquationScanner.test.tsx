@@ -7,6 +7,7 @@ import { act, fireEvent, render, waitFor, within } from "@testing-library/react-
 
 import { MathEquationScanner } from "@/features/scanner/components/MathEquationScanner";
 import { CAMERA_ERROR_GRACE_MS, CAMERA_START_TIMEOUT_MS } from "@/features/scanner/model/cameraStatus";
+import { AUTO_CAPTURE_HOLD_MS } from "@/features/scanner/model/autoCapture";
 import * as contentFit from "@/features/scanner/model/contentFit";
 import { shotCutMaxEdge } from "@/features/scanner/model/contentFit";
 import { readTextLines } from "@/features/scanner/model/readTextLines";
@@ -42,6 +43,7 @@ jest.mock("@/features/scanner/components/LiveMathScannerCamera", () => {
   const LiveMathScannerCamera = ReactNative.forwardRef(
     (
       props: {
+        active?: boolean;
         torchOn?: boolean;
         onReady?: () => void;
         onError?: (error: Error) => void;
@@ -55,7 +57,9 @@ jest.mock("@/features/scanner/components/LiveMathScannerCamera", () => {
       ref: React.Ref<unknown>,
     ) => {
       ReactNative.useImperativeHandle(ref, () => ({ takePictureAsync: mockTakePictureAsync, focusAt: jest.fn() }));
+      // As VisionCamera's onStarted: every time the camera starts running, Retake's restart too.
       ReactNative.useEffect(() => {
+        if (props.active === false) return undefined;
         let cancelled = false;
         queueMicrotask(() => {
           if (!cancelled && mockCamera.startsReady) props.onReady?.();
@@ -63,7 +67,7 @@ jest.mock("@/features/scanner/components/LiveMathScannerCamera", () => {
         return () => {
           cancelled = true;
         };
-      }, [props.onReady]);
+      }, [props.active, props.onReady]);
       // The camera's callbacks ride on the host view, where the tests call them.
       const callbacks = {
         torchOn: props.torchOn,
@@ -230,6 +234,60 @@ describe("MathEquationScanner", () => {
     });
     expect(view.getByTestId("math-scanner-frame-ready")).toBeTruthy();
     expect(selection).toHaveBeenCalled();
+  });
+
+  it("takes a problem held steady by itself, the shutter's ring turning first", async () => {
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
+    );
+    await waitFor(() => expect(view.getByTestId("math-scanner-shutter-ready")).toBeTruthy());
+    jest.useFakeTimers({ doNotFake: ["queueMicrotask"] });
+    try {
+      await act(async () => {
+        view.getByTestId("mock-live-scanner-camera").props.onDetectionChange?.({
+          hasText: true,
+          stable: true,
+          text: "2x + 3 = 7",
+        });
+      });
+      expect(view.getByTestId("math-scanner-shutter-progress")).toBeTruthy();
+      expect(mockTakePictureAsync).not.toHaveBeenCalled();
+      await act(async () => {
+        jest.advanceTimersByTime(AUTO_CAPTURE_HOLD_MS);
+      });
+      expect(mockTakePictureAsync).toHaveBeenCalledTimes(1);
+      // The shot waits on the crop screen like a shutter's: nothing is sent before Solve.
+      await waitFor(() => expect(view.getByTestId("math-scanner-preview-retake")).toBeTruthy());
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("leaves the Other tab to the shutter", async () => {
+    const view = await render(
+      <MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />,
+    );
+    await act(async () => {
+      fireEvent.press(view.getByTestId("scanner-subject-other"));
+    });
+    await waitFor(() => expect(view.getByTestId("math-scanner-shutter-ready")).toBeTruthy());
+    jest.useFakeTimers({ doNotFake: ["queueMicrotask"] });
+    try {
+      await act(async () => {
+        view.getByTestId("mock-live-scanner-camera").props.onDetectionChange?.({
+          hasText: true,
+          stable: true,
+          text: "Explain how enzymes work in the stomach",
+        });
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(AUTO_CAPTURE_HOLD_MS * 3);
+      });
+      expect(view.queryByTestId("math-scanner-shutter-progress")).toBeNull();
+      expect(mockTakePictureAsync).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   function shutterState(view: Awaited<ReturnType<typeof render>>) {
@@ -790,6 +848,8 @@ describe("MathEquationScanner", () => {
     await act(async () => {
       fireEvent.press(view.getByLabelText("chat.math_scan_capture_a11y"));
     });
+    // The restarted camera has not said it runs yet.
+    mockCamera.startsReady = false;
     await act(async () => {
       fireEvent.press(view.getByTestId("math-scanner-preview-retake"));
     });
@@ -801,6 +861,34 @@ describe("MathEquationScanner", () => {
       camera().props.onReady();
     });
     expect(camera().props.torchOn).toBe(true);
+  });
+
+  it("waits for the restarted camera after Retake before the shutter takes a photo", async () => {
+    const view = await render(<MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />);
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_capture_a11y"));
+    });
+    expect(mockTakePictureAsync).toHaveBeenCalledTimes(1);
+    mockCamera.startsReady = false;
+    await act(async () => {
+      fireEvent.press(view.getByTestId("math-scanner-preview-retake"));
+    });
+    // Ready before the shot, the camera stopped under the crop screen: the shutter waits for
+    // its next start, or a quick tap captured from a stopped session ("couldn't scan").
+    expect(view.getByTestId("math-scanner-shutter-starting")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_capture_a11y"));
+    });
+    expect(mockTakePictureAsync).toHaveBeenCalledTimes(1);
+    expect(view.queryByTestId("math-scanner-error")).toBeNull();
+    await act(async () => {
+      view.getByTestId("mock-live-scanner-camera").props.onReady();
+    });
+    expect(view.getByTestId("math-scanner-shutter-ready")).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_capture_a11y"));
+    });
+    expect(mockTakePictureAsync).toHaveBeenCalledTimes(2);
   });
 
   it("steps back on Android Back: from the crop screen to the camera, then out", async () => {
@@ -1064,6 +1152,28 @@ describe("scanner sessions and scan files", () => {
     expect(all.onCaptured).not.toHaveBeenCalled();
     expect(view.queryByTestId("math-scanner-preview")).toBeNull();
     expect(deletedFiles()).toEqual(expect.arrayContaining(["file:///shot.jpg", "file:///cropped.jpg"]));
+  });
+
+  it.each(["camera", "crop", "library"] as const)("discards a late %s file after the scanner unmounts", async (stage) => {
+    let finish!: () => void;
+    const lateUri = stage === "camera" ? "file:///shot.jpg" : stage === "crop" ? "file:///cropped.jpg" : "file:///landscape.png";
+    if (stage === "camera") finish = deferredPhoto();
+    else if (stage === "crop") jest.mocked(cropScanImage).mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve({ uri: lateUri, width: 10, height: 10 });
+    }));
+    else jest.mocked(pickFromPhotoLibrary).mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve({ localUri: lateUri, contentType: "image/png", fileName: "landscape.png", kind: "image" });
+    }));
+    const { all, element } = scanner();
+    const view = await render(element());
+    await act(async () => {
+      fireEvent.press(stage === "library" ? view.getByTestId("math-scanner-photos") : view.getByLabelText("chat.math_scan_capture_a11y"));
+    });
+    await view.unmount();
+    await act(async () => { finish(); });
+    expect(all.onCaptured).not.toHaveBeenCalled();
+    expect(deletedFiles()).toContain(lateUri);
+    if (stage === "camera") expect(cropScanImage).not.toHaveBeenCalled();
   });
 
   it("sends with the subject the shot was taken with", async () => {

@@ -711,7 +711,9 @@ adds it once the reply is done, under the empty heading the reply gave its kind 
 over "---", `chat/picture_section.py`) or else under the reply, waiting at most `figure_wait_seconds`, so a
 picture never delays the first word. A solve that drew its own picture keeps it, and a reply
 gets no second picture of a kind it already holds (a solve's scene still gets the motion
-graphs asked for). A message about the last reply's practice card (an answer to it, a pick of
+graphs asked for). A picture whose labels contradict the values this reply states (judged at
+the reply's rounding, `chat/figure_values.py`) is left out, and a follow-up that changes the
+problem is drawn only from the server's rewrite of it. A message about the last reply's practice card (an answer to it, a pick of
 its options, a question about it), in every subject, gets no picture: the card's problem is the
 reply's, which the read never sees, and the student's own earlier problem was drawn beside it
 (STEM round, 2026-12-03). A new problem posed after the card keeps its picture only when the read calls it a new question, or the server solved it. With teaching

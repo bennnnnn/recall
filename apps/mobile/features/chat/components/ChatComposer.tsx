@@ -1,8 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Pressable,
   StyleSheet,
-  TextInput,
   useWindowDimensions,
   View,
   type ViewStyle,
@@ -22,22 +20,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { type MeterLevel, VoiceComposerWaveform } from "@/features/speech/components/VoiceComposerWaveform";
 import {
-  MathDraftPreview,
   MATH_DRAFT_PREVIEW_HEIGHT,
 } from "@/features/chat/components/MathDraftPreview";
 import {
   ComposerAttachButton,
   ComposerClearControl,
   ComposerExpandControl,
-  ComposerPlaceholder,
   useComposerPrompt,
   ComposerScanHint,
   COMPOSER_SCAN_HINT_HEIGHT,
   ComposerStatusLines,
 } from "@/features/chat/components/ComposerControls";
 import { ComposerSendControls } from "@/features/chat/components/ComposerSendControls";
-import { ComposerTextMeasure } from "@/features/chat/components/ComposerTextMeasure";
-import { MathComposerCaret } from "@/features/chat/components/MathComposerCaret";
+import { ComposerDraftField } from "@/features/chat/components/ComposerDraftField";
 import { useReadingColumnStyle } from "@/features/chat/hooks/useReadingColumn";
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
 import { liveAnswerShows, MATH_LIVE_ANSWER_HEIGHT, MathLiveAnswer, mathCardStyles } from "@/features/chat/components/MathLiveAnswer";
@@ -58,15 +53,12 @@ import {
   CHAT_COMPOSER_MIN_BOTTOM_PAD,
   COMPOSER_CONTROL_SIZE,
   COMPOSER_GAP_FADE_OVERLAP,
-  composerNativeInputTraits,
   composerShowsMic,
   composerShowsSend,
 } from "@/features/chat/model/composerLogic";
 import { pasteClipboardText } from "@/lib/clipboard";
-import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/keyboard/draftSlots";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
-import { DYNAMIC_TYPE_MAX } from "@/lib/theme/type";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 import type { IconName } from "@/ui/icons/names";
 
@@ -219,18 +211,7 @@ export const ChatComposer = memo(function ChatComposer({
   const rowFit = useComposerRowFit(voiceActive ? "" : input, fontScale);
   // From the draft's first key, the math keyboard's answer takes the row of buttons under it.
   const answerShows = mathBarOpen && liveAnswerShows(input);
-  const {
-    composerExpanded,
-    toggleExpanded,
-    inputContentWidth,
-    onTextMeasure,
-    field,
-    textBoxHeight,
-    fieldOverflows,
-    showExpandControl,
-    onInputLayout,
-    onInputContentSizeChange,
-  } = useComposerFieldLayout({
+  const fieldLayout = useComposerFieldLayout({
     input,
     draftRevision: draft?.revision,
     fontScale,
@@ -238,6 +219,7 @@ export const ChatComposer = memo(function ChatComposer({
     onInputFrameExtraChange,
     mathPadOpen: mathBarOpen,
   });
+  const { composerExpanded, toggleExpanded, showExpandControl } = fieldLayout;
   const stacked = rowFit.wraps || composerExpanded || answerShows;
 
   const bottomPad = Math.max(insets.bottom, CHAT_COMPOSER_MIN_BOTTOM_PAD);
@@ -281,8 +263,6 @@ export const ChatComposer = memo(function ChatComposer({
 
   const hasSendableContent = Boolean(input.trim() || pendingAttachment);
   const attachmentDisabled = attachPicking || sendBusy || streaming;
-  const parkInput = showMathPreview;
-  const showEmptyCaret = math.mathBarOpen && !showMathPreview && !input.trim();
   const showMic = composerShowsMic({
     voiceAvailable: Boolean(voiceAvailable && onVoicePress && token),
     voiceRecording,
@@ -319,6 +299,7 @@ export const ChatComposer = memo(function ChatComposer({
         onStop={onStop}
         onSend={() => sendAndCloseMath()}
         showSend={showSend}
+        askMath={mathBarOpen && math.mathGroup !== "converter"}
         sendBusy={sendBusy}
         isOffline={isOffline} quotaBlocked={quotaBlocked}
         tooLong={tooLong}
@@ -402,102 +383,17 @@ export const ChatComposer = memo(function ChatComposer({
                   meterLevel={voiceMeterLevel}
                 />
               ) : (
-                <Pressable
-                  style={[
-                    s.inputField,
-                    // Keeps one line on the field's midline. Extra lines grow above the caret.
-                    { paddingBottom: field.slack / 2 },
-                    stacked && s.inputFieldStacked,
-                    composerExpanded && s.inputFieldExpanded, mathBarOpen && mathCardStyles.field,
-                  ]}
-                  testID="chat-composer-field"
-                  accessible={false} // a tap area; screen readers reach the text field inside
-                  onPress={() => {
-                    if (math.mathBarOpen) return;
-                    if (showMathPreview || math.resumeMathOnFocus) math.openMathBar(); // drawn maths edit on the pad
-                  }}
-                >
-                  {showMathPreview ? (
-                    <MathDraftPreview
-                      input={input}
-                      caret={math.selection.start}
-                      onMoveCaret={(pos) => {
-                        if (math.mathBarOpen) {
-                          math.moveCaret(pos);
-                          return;
-                        }
-                        const before = caretBeforeExpression(input);
-                        const after = caretAfterExpression(input);
-                        if (pos <= before) math.moveCaret(0);
-                        else if (pos >= after) math.moveCaret(input.length);
-                        else math.moveCaret(pos);
-                        math.openMathBar();
-                      }}
-                    />
-                  ) : null}
-                  <ComposerTextMeasure
-                    text={input}
-                    width={inputContentWidth}
-                    onMeasure={onTextMeasure}
-                  />
-                  <TextInput
-                    ref={inputRef}
-                    testID="chat-composer-input"
-                    style={[
-                      s.input,
-                      composerExpanded
-                        ? s.inputExpanded
-                        : {
-                            height: textBoxHeight,
-                            minHeight: textBoxHeight,
-                            maxHeight: field.max,
-                            paddingTop: 0,
-                            paddingBottom: 0,
-                            textAlignVertical: "top" as const,
-                          },
-                      parkInput ? s.inputParked : null,
-                    ]}
-                    accessibilityLabel={prompt}
-                    maxFontSizeMultiplier={DYNAMIC_TYPE_MAX}
-                    value={input}
-                    // Messaging traits while the system keyboard is up. The math
-                    // pad dismisses that keyboard before it takes the field, so
-                    // correction does not flip mid-word inside one native session.
-                    {...composerNativeInputTraits(math.mathBarOpen || showMathPreview)}
-                    onChangeText={paste.onFieldChange}
-                    onLayout={onInputLayout}
-                    onContentSizeChange={onInputContentSizeChange}
-                    scrollEnabled={fieldOverflows && !composerExpanded}
-                    onSelectionChange={math.onSelectionChange}
-                    selection={
-                      showMathPreview
-                        ? (math.forcedSelection ?? math.selection)
-                        : undefined
-                    }
-                    caretHidden={showMathPreview || math.mathBarOpen}
-                    pointerEvents={parkInput || math.mathBarOpen ? "none" : "auto"}
-                    showSoftInputOnFocus={!math.resumeMathOnFocus}
-                    onFocus={() => {
-                      onCloseAttachSheet();
-                      math.onComposerFocus();
-                    }}
-                    multiline
-                    returnKeyType="default"
-                  />
-                  {input || showMathPreview || mathBarOpen ? null : <ComposerPlaceholder bottom={field.slack / 2} />}
-                  {showEmptyCaret ? (
-                    <View style={[s.emptyCaret, composerExpanded && mathCardStyles.emptyCaret]} pointerEvents="none">
-                      <MathComposerCaret testID="math-composer-caret" />
-                    </View>
-                  ) : null}
-                </Pressable>
+                <ComposerDraftField
+                  input={input} inputRef={inputRef} prompt={prompt} s={s} stacked={stacked}
+                  math={math} layout={fieldLayout} onFieldChange={paste.onFieldChange}
+                  onCloseAttachSheet={onCloseAttachSheet}
+                />
               )}
               {stacked ? null : trailingControls}
             </View>
             {stacked ? (
-              <View style={s.controlsRow} testID="composer-controls-row">
-                {mathBarOpen ? <View style={mathCardStyles.answerBalance} /> : attachButton}
-                {answerShows ? <MathLiveAnswer input={input} /> : null}
+              <View style={[s.controlsRow, mathBarOpen && mathCardStyles.controlsRow]} testID="composer-controls-row">
+                {mathBarOpen ? answerShows && <MathLiveAnswer input={input} onUseResult={math.useResult} /> : attachButton}
                 {trailingControls}
               </View>
             ) : null}

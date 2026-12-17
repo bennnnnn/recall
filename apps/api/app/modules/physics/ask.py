@@ -86,6 +86,47 @@ def _bare_question(text: str) -> str | None:
     return ask
 
 
+# Asking by telling: "and tell me its final speed", "give us the time", "predict their final
+# velocities", "and show how far she goes". An ask only when a quantity follows the verb: "give
+# me the formula too", "tell me the steps" and "tell me why" ask none.
+_TOLD = re.compile(
+    r"\b(?:(?:tell|give|show)(?:\s+(?:me|us))?|predict|let\s+(?:me|us)\s+know)\b",
+    re.IGNORECASE,
+)
+_GENERIC = frozenset({"answer", "value"})
+_TOLD_END = re.compile(r"[?!]|\.(?:\s|$)")
+
+
+def _told_from(text: str, start: int) -> str | None:
+    """The clause a telling verb ending at ``start`` asks, when it names a quantity."""
+    end = _TOLD_END.search(text, start)
+    clause = text[start : end.start() if end else len(text)]
+    words = re.sub(r"^\s*(?:me|us)\b", "", clause, flags=re.IGNORECASE)
+    words = re.sub(
+        rf"^\s*(?:(?:the|its|their|what)\s+)?(?:(?:{_ADJECTIVES})\s+)*", "", words, flags=re.I
+    )
+    named = QUANTITY.match(words)
+    # "Give the answer to 3 s.f.", "give its value in km/h": the question already asked, never
+    # a quantity of its own.
+    if named is None or named.group(0).lower() in _GENERIC or _STATES.search(clause):
+        return None
+    return clause
+
+
+def told_ask(text: str, start: int) -> bool:
+    """The telling verb ending at ``start`` asks a quantity: what follows it opens with one."""
+    return _told_from(text, start) is not None
+
+
+def _told_clause(text: str) -> tuple[int, str] | None:
+    """The last telling verb that asks a quantity, and where it starts."""
+    for told in reversed(list(_TOLD.finditer(text))):
+        clause = _told_from(text, told.end())
+        if clause is not None:
+            return told.start(), clause
+    return None
+
+
 def ask_clause(text: str) -> str | None:
     """The last question's asked part; a bare quantity with a "?" asks too, and so does
     a closing phrase that is its quantity.
@@ -96,6 +137,9 @@ def ask_clause(text: str) -> str | None:
     names no verb and no "?" either, and was answered with the fall's time.
     """
     clause = _verb_ask_clause(text)
+    told = _told_clause(text)
+    if told is not None and (clause is None or told[0] > text.rfind(clause)):
+        clause = told[1]
     state = last_state_ask(text)
     if state is not None and (clause is None or state.end() > text.rfind(clause)):
         # "To which level does it fall?" names no verb the shared reader knows, and "What
@@ -161,7 +205,9 @@ _PHYSICS_SELF_NAMING = (
 # for ...", "Faraday's law for 100 turns ...", "resolve a 10 N force".
 _IMPERATIVE = re.compile(
     r"(?:^\s*|[.?!;:]\s+|\n[^\S\n]*)(?:please\s+|now\s+)?"
-    r"(?:solve|resolve|use|apply|convert|give|state|express|show|list|tell|derive|obtain|"
+    # "Tell me why it speeds up" asks a reason, never a quantity to pick for the student.
+    r"(?:solve|resolve|use|apply|convert|state|express|list|derive|obtain|"
+    r"(?:give|show|tell)(?!\s+(?:me|us)\s+(?:why|whether|if|about)\b)|"
     r"predict|plot|graph|draw|get|balance|i\s+need|i\s+want)\b",
     re.IGNORECASE,
 )

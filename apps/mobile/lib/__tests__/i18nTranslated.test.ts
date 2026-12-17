@@ -59,6 +59,7 @@ const SAME_WORD: Record<Locale, readonly string[]> = {
   ],
   fr: [
     "chat.attach_photo",
+    "chat.attach_solve_math_camera", // Scanner
     "onboarding.demo_news_sources", // 3 sources
     "chat.title_image",
     "gallery.filter.images",
@@ -96,6 +97,7 @@ const SAME_WORD: Record<Locale, readonly string[]> = {
   ],
   hi: [],
   pt: [
+    "chat.attach_solve_math_camera", // Scanner
     "chat.math_converter_cat_volume",
     "rich.callout_info",
     "rich.chemistry_ideal_angle",

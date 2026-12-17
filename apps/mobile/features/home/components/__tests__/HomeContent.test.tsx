@@ -37,7 +37,7 @@ jest.mock("@/features/todos/context/TodosContext", () => ({
   }),
 }));
 jest.mock("@/features/home/model/homeWelcome", () => ({
-  homeGreeting: () => ({ hello: "Hi, Bini", question: "What are you working on?" }),
+  homeGreeting: () => "Hi, Bini",
 }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
 jest.mock("@/features/home/model/overdueLabel", () => ({ overdueLabel: () => "Was due Tuesday" }));
@@ -64,11 +64,11 @@ it("shows the greeting without starter chips", async () => {
   expect(view.queryByText("What can you do?")).toBeNull();
 });
 
-it("greets in two lines at the top: hi in the accent, the question in grey; no icon or subtitle", async () => {
+it("shows only the personalized greeting as the home header", async () => {
   const view = await render(<HomeContent composerActive={false} />);
   const greeting = await view.findByRole("header");
-  expect(greeting.props.accessibilityLabel).toBe("Hi, Bini. What are you working on?");
-  expect(view.getByText("What are you working on?")).toBeTruthy();
+  expect(greeting).toHaveAccessibleName("Hi, Bini");
+  expect(greeting).toHaveTextContent(/^Hi, Bini$/);
   expect(view.queryByText("chat.home.subtitle")).toBeNull();
   expect(view.queryByText("app.name")).toBeNull();
   const root = screen.root;
@@ -86,21 +86,15 @@ it("greets in two lines at the top: hi in the accent, the question in grey; no i
 /** WCAG 1.4.3: the greeting is large text (32pt semibold), 3:1 on the page. */
 const LARGE_TEXT = 3;
 
-it.each(SCHEME_ACCENTS)("%s %s: both lines read 3:1 on the page", async (scheme, accent) => {
+it.each(SCHEME_ACCENTS)("%s %s: the greeting reads 3:1 on the page", async (scheme, accent) => {
   mockScheme = scheme;
   await act(async () => setAccentSnapshot(accent));
-  const failures: string[] = [];
   const C = themeFor(scheme, accent);
   const ui = await render(<HomeContent composerActive={false} />);
-  const ink = (words: string) => String(StyleSheet.flatten(ui.getByText(words).props.style).color);
-  expect({ hello: ink("Hi, Bini"), question: ink("What are you working on?") })
-    .toEqual({ hello: C.primary, question: C.textTertiary });
-  for (const [what, fg] of [["hello", C.primary], ["question", C.textTertiary]] as const) {
-    const ratio = contrastRatio(fg, C.bg);
-    if (ratio < LARGE_TEXT) failures.push(`${what} ${ratio.toFixed(2)}`);
-  }
+  const ink = StyleSheet.flatten(ui.getByText("Hi, Bini").props.style).color;
+  expect(ink).toBe(C.primary);
+  expect(contrastRatio(ink, C.bg)).toBeGreaterThanOrEqual(LARGE_TEXT);
   await ui.unmount();
-  expect(failures).toEqual([]);
 });
 
 it("hides the greeting while the composer is in use", async () => {

@@ -148,6 +148,18 @@ it("does not restore an account or its cache when startup validation finishes af
   expect(writeCachedUser).not.toHaveBeenCalled();
 });
 
+it("keeps one startup read while a local profile merge rerenders the provider", async () => {
+  const me = deferred<User>();
+  (api.me as jest.Mock).mockReturnValue(me.promise);
+  await mount();
+  expect(current.user?.name).toBe("Alice");
+  await act(async () => { current.mergeUser({ name: "Alice edited" }); });
+  expect(api.me).toHaveBeenCalledTimes(1);
+  await act(async () => { me.resolve(userA); });
+  expect(current.user?.name).toBe("Alice edited");
+  expect(api.me).toHaveBeenCalledTimes(1);
+});
+
 it("keeps the refreshed access token when uncached startup validation succeeds", async () => {
   (readCachedUser as jest.Mock).mockResolvedValue(null);
   (api.me as jest.Mock).mockImplementation(async () => {

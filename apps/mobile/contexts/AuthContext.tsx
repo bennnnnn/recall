@@ -22,36 +22,30 @@ import {
   type User,
   type AuthResult,
 } from "@/lib/api";
-import { accessTokenNeedsRefresh, freshAccessToken, refreshedAccount } from "@/lib/api/client";
 import { signInWithAppleCredentials } from "@/lib/auth/apple";
 import { signInWithGoogleIdToken } from "@/lib/auth/google";
 import { ensureLocale } from "@/lib/i18n";
-import { deviceLanguage } from "@/lib/i18n/deviceLanguage";
 import { clearImageCaches } from "@/lib/images/imageCaches";
 import {
   clearOnboarded,
   clearToken,
-  CorruptSessionError,
-  getOnboarded,
   getRefreshToken,
   getSessionGeneration,
   invalidateSession,
-  getToken,
   setOnboarded,
   setTokenPair,
 } from "@/lib/auth/session";
-import { cachedUserMatchesToken, clearCachedUser, mergeCachedUser, readCachedUser } from "@/lib/auth/cachedUser";
+import { clearCachedUser } from "@/lib/auth/cachedUser";
 import { useCachedUserWriter } from "@/contexts/useCachedUserWriter";
 import { AccountSessionContext } from "@/contexts/accountSession";
 import { endServerSession, watchPendingLogouts } from "@/lib/auth/pendingLogout";
-import { reportCorruptSessionCleared } from "@/lib/sentry";
 import { clearSignedOutAccount } from "@/lib/auth/signOutCleanup";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
-import { tokenSubject } from "@/lib/auth/tokenSubject";
 import { useBootstrapSync } from "@/contexts/useBootstrapSync";
 import { useUpdateUser } from "@/contexts/useUpdateUser";
 import { ProfileRereadContext } from "@/contexts/profileReread";
 import { useProfileReread } from "@/contexts/useProfileReread";
+import { useAuthRestore, NO_LAUNCH_SESSION, type LaunchSession } from "@/contexts/useAuthRestore";
 import { AuthLoadingShell } from "@/components/AuthLoadingShell";
 
 type AuthContextValue = {
@@ -94,20 +88,6 @@ type AuthProviderProps = {
   /** The launch restore has settled: the app, the sign-in or the retry screen can show. */
   onRestored?: () => void;
 };
-
-/** The stored access token; `corrupt` when a record is there but is no session. */
-async function readStoredSession(): Promise<{ token: string | null; corrupt: boolean }> {
-  try {
-    return { token: await getToken(), corrupt: false };
-  } catch (error) {
-    if (error instanceof CorruptSessionError) return { token: null, corrupt: true };
-    throw error;
-  }
-}
-
-/** The account a failed launch read, for its Sign out: who to clear, which session to end. */
-type LaunchSession = { userId: string | undefined; accessToken: string | null };
-const NO_LAUNCH_SESSION: LaunchSession = { userId: undefined, accessToken: null };
 
 /** This device's Expo push token, loaded on demand so startup does not load expo-notifications. */
 const readDevicePushToken = (): Promise<string | null> =>
@@ -212,72 +192,11 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     return endSession(userId, accessToken);
   }, [endSession]);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    const generation = getSessionGeneration();
-    let cancelled = false;
-    const current = () => !cancelled && isCurrent(generation);
-    let hasCachedAccount = false;
-    launchSessionRef.current = NO_LAUNCH_SESSION;
-    void (async () => {
-      try {
-        const [read, onb, cachedUser] = await Promise.all([
-          readStoredSession(), getOnboarded(), readCachedUser(),
-        ]);
-        if (!current()) return;
-        setOnboardedState(onb);
-        const stored = read.token;
-        const cacheIsThisAccount = Boolean(
-          stored && cachedUser && cachedUserMatchesToken(cachedUser, stored),
-        );
-        if (cachedUser && !cacheIsThisAccount) {
-          // Left by another account, or a sign-out whose delete failed. Its
-          // language was applied before the first render (lib/launchPrefs.ts).
-          void clearCachedUser();
-          void ensureLocale(deviceLanguage());
-        }
-        if (read.corrupt) {
-          // No retry can read it (it once left "error, Retry" for good, and the
-          // iOS keychain keeps it through a reinstall): clear it with this
-          // phone's account data, and open on sign-in. Counted, never described.
-          endSession(cachedUser?.id, null, true).catch(() => {
-            console.warn("[auth] could not clear an unreadable sign-in");
-          });
-          reportCorruptSessionCleared();
-          return;
-        }
-        if (!stored) return;
-        // Read only to clear this account's local data if its Sign out is pressed.
-        launchSessionRef.current = { userId: tokenSubject(stored) ?? undefined, accessToken: stored };
-        if (cachedUser && cacheIsThisAccount) {
-          hasCachedAccount = true;
-          setCurrentToken(stored);
-          setCurrentUser(mergeCachedUser(cachedUser));
-          setLoading(false);
-        }
-        const revision = updateUserGenRef.current;
-        // An expired token is refreshed first, and the refresh answers with the account.
-        const refreshed = accessTokenNeedsRefresh(stored) ? await freshAccessToken(stored) : null;
-        if (!current()) return;
-        const me = refreshedAccount(refreshed) ?? await api.me(stored);
-        // /me may have rotated credentials. Never put the startup token back.
-        const currentToken = await getToken();
-        if (!current() || !currentToken) return;
-        setCurrentToken(currentToken);
-        if (revision === updateUserGenRef.current) {
-          setCurrentUser(me);
-          markRead();
-        }
-      } catch {
-        // Offline launches retain a cached account. Without one, keep a
-        // recoverable startup screen: read/network failures are not logout.
-        if (current() && !hasCachedAccount) setStartupFailed(true);
-      } finally {
-        if (current()) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; mountedRef.current = false; };
-  }, [hydrationAttempt, isCurrent, setCurrentToken, setCurrentUser, endSession, markRead]);
+  useAuthRestore({
+    hydrationAttempt, isCurrent, mountedRef, launchSessionRef, revisionRef: updateUserGenRef,
+    setOnboarded: setOnboardedState, setCurrentToken, setCurrentUser, setLoading, setStartupFailed,
+    endSession, markRead,
+  });
 
   const restored = !loading || startupFailed;
   useEffect(() => {

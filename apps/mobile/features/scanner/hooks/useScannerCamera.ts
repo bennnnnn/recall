@@ -25,11 +25,23 @@ type Args = {
  * failure on its own (the camera reports its zoom and torch through the same callback): one
  * while starting fails the camera only if it has not started `CAMERA_ERROR_GRACE_MS` later,
  * and one once it runs is logged.
+ *
+ * A camera asked to stop (a still on the crop screen) is no longer ready: it starts again
+ * when asked to run (Retake), and the shutter waits for its next ready signal. Left `ready`,
+ * a shutter tap while it restarted captured from a stopped session and said "couldn't scan".
  */
 export function useScannerCamera({ live }: Args) {
   const cameraRef = useRef<LiveScannerCameraHandle>(null);
   const [status, setStatus] = useState<ScannerCameraStatus>(CAMERA_STARTING);
   const [startError, setStartError] = useState(false);
+  const [wasLive, setWasLive] = useState(live);
+  if (wasLive !== live) {
+    setWasLive(live);
+    if (!live && status.kind === "ready") {
+      setStatus(CAMERA_STARTING);
+      setStartError(false);
+    }
+  }
   const starting = status.kind === "starting";
   const { cameraStarted, onCameraStarted } = useLiveTorch(live);
 

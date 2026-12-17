@@ -1,11 +1,13 @@
+import { Platform } from "react-native";
 import { reportFailure } from "@/lib/sentry";
+
+
 
 jest.mock("@/lib/expoRuntime", () => ({
   isExpoGo: () => false,
 }));
 
-const mockPlatform = { OS: "ios" };
-jest.mock("react-native", () => ({ Platform: mockPlatform }));
+jest.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 // The phone's files, in memory: a held purchase on Android is kept in one.
 const mockDisk = new Map<string, string>();
@@ -21,7 +23,7 @@ const mockMemoryFile = (name: string) => ({
 jest.mock("@/lib/storage/durableFile", () => ({ durableFile: (name: string) => mockMemoryFile(name) }));
 
 jest.mock("react-native-purchases", () => {
-  const listeners: Array<(info: { entitlements: { active: Record<string, unknown> } }) => void> = [];
+  const listeners: ((info: { entitlements: { active: Record<string, unknown> } }) => void)[] = [];
   const api = {
     LOG_LEVEL: { DEBUG: 0, WARN: 1 },
     PURCHASES_ERROR_CODE: { PAYMENT_PENDING_ERROR: "20" },
@@ -64,7 +66,11 @@ jest.mock("react-native-purchases-ui", () => {
   return { ...ui, default: ui };
 });
 
-import {
+// Force the purchases module to be "configured" (API key present + not Expo Go).
+process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY = "test-ios-key";
+
+// Load the real subjects after their environment and in-memory durable file are ready.
+const {
   configurePurchases,
   currentStoreTrial,
   freeTrialOf,
@@ -82,11 +88,8 @@ import {
   storeTrialOf,
   subscribeStoreReady,
   subscriptionManagementUrl,
-} from "@/features/billing/model/purchases";
-import { heldPurchase as purchasePending } from "@/features/billing/model/heldPurchase";
-
-// Force the purchases module to be "configured" (API key present + not Expo Go).
-process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY = "test-ios-key";
+} = jest.requireActual<typeof import("@/features/billing/model/purchases")>("@/features/billing/model/purchases");
+const { heldPurchase: purchasePending } = jest.requireActual<typeof import("@/features/billing/model/heldPurchase")>("@/features/billing/model/heldPurchase");
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- the mocked module, read after the env above is set
 const purchasesMod = require("react-native-purchases");
@@ -220,7 +223,7 @@ describe("getPlanPackages", () => {
   });
 
   it("takes Google's trial as offered: Play lists it only to an account it is open to", async () => {
-    mockPlatform.OS = "android";
+    Object.assign(Platform, { OS: "android" });
     purchasesMod.default.checkTrialOrIntroductoryPriceEligibility.mockClear();
     try {
       const monthly = pkg("$rc_monthly", 7.99, FREE_3_DAYS);
@@ -229,7 +232,7 @@ describe("getPlanPackages", () => {
       expect(packages.monthly?.trial).toEqual({ count: 3, unit: "day", priceString: "$0.00" });
       expect(purchasesMod.default.checkTrialOrIntroductoryPriceEligibility).not.toHaveBeenCalled();
     } finally {
-      mockPlatform.OS = "ios";
+      Object.assign(Platform, { OS: "ios" });
     }
   });
 
@@ -393,7 +396,7 @@ describe("a purchase the store holds for approval", () => {
   });
 
   it("on Android has an earlier launch's hold in place before the store can sell, past 30 minutes", async () => {
-    mockPlatform.OS = "android";
+    Object.assign(Platform, { OS: "android" });
     process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY = "test-android-key";
     try {
       // A Plus slow payment held at the last launch.
@@ -411,7 +414,7 @@ describe("a purchase the store holds for approval", () => {
       await recheckPendingPurchase(Date.now() + 31 * 60_000);
       expect(purchasePending()).toBe("pro");
     } finally {
-      mockPlatform.OS = "ios";
+      Object.assign(Platform, { OS: "ios" });
       delete process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
     }
   });

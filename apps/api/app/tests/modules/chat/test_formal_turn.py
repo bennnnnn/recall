@@ -754,3 +754,178 @@ async def test_a_working_that_changes_unit_on_the_way_is_no_slip(
     )
     text = await _finalized(_ctx(question, live_read=_read()), reply)
     assert "2.16 \\times 10^{7}" in text.split("**Answer**")[1]
+
+
+@pytest.mark.parametrize("has_live_read", [False, True])
+async def test_recognized_motion_corrects_the_reply_without_a_live_subject(
+    monkeypatch: pytest.MonkeyPatch,
+    has_live_read: bool,
+) -> None:
+    from app.modules.chat.formal_turn import start_formal
+    from app.modules.physics import formal_read as physics_reader
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import battery_settings, route_case, saved_reply
+    from app.tests.services.test_formal_relations import TRIP_QUESTION, multipart_trip_problem
+
+    setup = multipart_trip_problem()
+    setup.unknowns = [setup.unknowns[1]]
+    setup.asked = [setup.asked[1].model_copy(update={"part": "", "answer": None})]
+    setup.relations = [setup.relations[1]]
+
+    async def read(*args, **kwargs):
+        return setup
+
+    monkeypatch.setattr(physics_reader, "read_physics_setup", read)
+    settings = battery_settings()
+    route = await route_case(
+        Case("average-velocity", "physics", TRIP_QUESTION, Expect(), ""), settings
+    )
+    assert not route.instant_text
+
+    async def everyday() -> TurnDecision | None:
+        return TurnDecision(live=False, subject="everyday")
+
+    route.context.live_read = asyncio.create_task(everyday()) if has_live_read else None
+    route.context.formal = start_formal(settings, route.context)
+    assert route.context.formal is not None
+    wrong = (
+        "**Given**\n60 m east and 60 m west in 20 s."
+        "\n\n**Solution**\n$ v = (60 + 60) / 20 = 6 $"
+        "\n\n**Answer**\n\n" + _card(r"6\, \mathrm{m/s}")
+    )
+    reply = await saved_reply(replace(route, instant_text=wrong), settings)
+    assert _card(r"0\, \mathrm{m/s}") in reply
+    assert "(60 + 60) / 20" not in reply
+
+
+async def test_formal_fallback_does_not_run_for_ordinary_chat() -> None:
+    from app.modules.chat.formal_turn import start_formal
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import battery_settings, route_case
+
+    settings = battery_settings()
+    route = await route_case(
+        Case("cat-name", "chat", "What is a good name for my cat?", Expect(), ""), settings
+    )
+    route.context.live_read = None
+    assert start_formal(settings, route.context) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "direct"),
+    [
+        (
+            "A runner travels 60 m west in 20 s. Taking east as positive, find average velocity.",
+            False,
+        ),
+        (
+            "A runner travels 60 m south in 20 s. Taking north as positive, find average velocity.",
+            False,
+        ),
+        ("A runner travels 60 m west in 20 s. Taking east as positive, find average speed.", True),
+    ],
+)
+async def test_scalar_speed_does_not_verify_velocity_in_a_signed_frame(
+    question: str, direct: bool
+) -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case
+
+    route = await route_case(Case("signed-velocity", "physics", question, Expect(), ""))
+    assert bool(route.instant_text) is direct
+    if not direct:
+        assert route.context.verified_subject is None
+
+
+async def test_a_worked_reply_is_never_rebuilt_from_a_model_written_equation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The owner's rule: a reply whose own arithmetic reaches its card keeps it over a solve of
+    the equations a model wrote. A reader that took "from rest to 20 m/s in 5 s" as d = vt made
+    the server rebuild a right 50 m working as 100 m (review, 2026-12-17)."""
+    import json
+
+    from app.modules.chat.worked.worked_render import WorkedLayout
+    from app.modules.physics import formal_read as physics_reader
+    from app.services.formal.answer import answer_of
+    from app.services.formal.solve import solve_formal
+
+    question = (
+        "A car starts from rest and accelerates uniformly to 20 m/s in 5 s. "
+        "How far does it travel in this time?"
+    )
+    setup = {
+        "givens": [
+            {"symbol": "v", "value": "20", "unit": "m/s", "quote": "20 m/s"},
+            {"symbol": "t", "value": "5", "unit": "s", "quote": "5 s"},
+        ],
+        "unknowns": [{"symbol": "d", "unit": "m"}],
+        "equations": ["d=v*t"],
+        "asked": [{"symbol": "d", "unit": "m", "answer": 100}],
+    }
+    misread = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
+    assert misread is not None and not misread.from_relations
+
+    async def read(*_args: object, **_kwargs: object) -> object:
+        return misread
+
+    monkeypatch.setattr(physics_reader, "formal_answer", read)
+    reply = (
+        "**Given**\n\n$u = 0$, $v = 20\\,\\mathrm{m/s}$, $t = 5\\,\\mathrm{s}$\n\n"
+        "$s = \\frac{u+v}{2} t = \\frac{0+20}{2} \\times 5 = 50\\,\\mathrm{m}$\n\n**Answer**\n\n"
+        + _card("50\\,\\mathrm{m}")
+    )
+    ctx = _ctx(question, live_read=_read(), worked=WorkedLayout(law_heading=True))
+    text = await _finalized(ctx, reply)
+    assert "50\\,\\mathrm{m}" in text.split("**Answer**")[1]
+    assert "100" not in text
+
+
+@pytest.mark.parametrize(
+    "last_card",
+    ["100\\,\\mathrm{m}", "100\\,\\mathrm{m} = 0.1\\,\\mathrm{km}"],
+)
+async def test_a_worked_step_card_does_not_keep_a_slipped_answer(
+    monkeypatch: pytest.MonkeyPatch, last_card: str
+) -> None:
+    """Only the answer card's own working keeps it: a reply that cards a worked step (a = 4)
+    and then slips (s = 4 * 5^2 / 2 = 100 m) is rebuilt on the server's 50 m, its last card one
+    value or two (review, 2026-12-17)."""
+    import json
+
+    from app.modules.chat.worked.worked_render import WorkedLayout
+    from app.modules.physics import formal_read as physics_reader
+    from app.services.formal.answer import answer_of
+    from app.services.formal.solve import solve_formal
+
+    question = (
+        "A car starts from rest and accelerates uniformly to 20 m/s in 5 s. "
+        "How far does it travel in this time?"
+    )
+    setup = {
+        "givens": [
+            {"symbol": "v", "value": "20", "unit": "m/s", "quote": "20 m/s"},
+            {"symbol": "t", "value": "5", "unit": "s", "quote": "5 s"},
+        ],
+        "unknowns": [{"symbol": "d", "unit": "m"}],
+        "equations": ["d=v*t/2"],
+        "asked": [{"symbol": "d", "unit": "m", "answer": 50}],
+    }
+    read_right = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
+    assert read_right is not None
+
+    async def read(*_args: object, **_kwargs: object) -> object:
+        return read_right
+
+    monkeypatch.setattr(physics_reader, "formal_answer", read)
+    reply = (
+        "**Given**\n\n$u = 0$, $v = 20\\,\\mathrm{m/s}$, $t = 5\\,\\mathrm{s}$\n\n"
+        "$a = \\frac{v-u}{t} = \\frac{20-0}{5} = 4\\,\\mathrm{m/s^2}$\n\n"
+        + _card("a = 4\\,\\mathrm{m/s^2}")
+        + "\n\n$s = \\frac{1}{2} a t^2 = \\frac{1}{2} \\times 4 \\times 5^2 = 100\\,\\mathrm{m}$"
+        "\n\n**Answer**\n\n" + _card(last_card)
+    )
+    ctx = _ctx(question, live_read=_read(), worked=WorkedLayout(law_heading=True))
+    text = await _finalized(ctx, reply)
+    assert "50" in text.split("```answer")[-1]
+    assert "= 100" not in text

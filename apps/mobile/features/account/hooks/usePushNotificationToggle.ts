@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { useOnForeground } from "@/lib/foregroundRefresh";
 import {
-  askNotificationPermission,
+  requestNotificationPermission,
   getNotificationPermissionGranted,
   registerRemotePushToken,
   unregisterRemotePushToken,
@@ -83,13 +83,13 @@ export function usePushNotificationToggle({
 
   // The switch shows off, and the account's switch stays as it was: allowing notifications
   // later in the phone's Settings brings reminders back on the next return to the app.
-  const setDenied = useCallback(() => {
+  const setDenied = useCallback((offerSettings: boolean) => {
     if (!isCurrent()) return;
-    wantedOn.current = true;
+    wantedOn.current = offerSettings;
     setPermissionGranted(false);
     setOptimisticValue(false);
-    onPermissionDenied();
-  }, [isCurrent, onPermissionDenied]);
+    if (offerSettings) onPermissionDenied();
+  }, [isCurrent, onPermissionDenied, setPermissionGranted]);
 
   const toggle = useCallback(async (enabled: boolean) => {
     if (!token || !isCurrent()) return;
@@ -105,11 +105,10 @@ export function usePushNotificationToggle({
         return;
       }
 
-      // Recall says why, then the phone asks. Not now to Recall only puts the switch back.
-      const answer = await askNotificationPermission();
-      if (!sameAccount() || answer === "not_now") return;
-      if (answer === "denied") {
-        setDenied();
+      const answer = await requestNotificationPermission();
+      if (!sameAccount()) return;
+      if (answer !== "granted") {
+        setDenied(answer === "blocked");
         return;
       }
 
@@ -117,7 +116,7 @@ export function usePushNotificationToggle({
       const registration = await registerRemotePushToken(token, true);
       if (!sameAccount()) return;
       if (registration === "no_permission") {
-        setDenied();
+        setDenied(true);
         return;
       }
       await updatePreference(true);
@@ -133,6 +132,7 @@ export function usePushNotificationToggle({
     onError,
     sameAccount,
     setDenied,
+    setPermissionGranted,
     token,
     updatePreference,
   ]);

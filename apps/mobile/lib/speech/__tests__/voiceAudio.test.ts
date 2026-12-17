@@ -1,3 +1,13 @@
+import {
+  isVoiceInputAvailable,
+  loadExpoAudio,
+  meteredRecordingOptions,
+  meteringLevel,
+  nativeRecorderOptions,
+  normalizeRecordingUri,
+  speechUploadFromUri,
+} from "@/lib/speech/voiceAudio";
+
 jest.mock("expo-file-system/legacy", () => ({
   getInfoAsync: jest.fn(async () => ({ exists: true, size: 1200 })),
   readAsStringAsync: jest.fn(async () => "ZmFrZQ=="),
@@ -10,16 +20,6 @@ jest.mock("expo-modules-core", () => ({
 jest.mock("expo-audio", () => {
   throw new Error("Cannot find native module 'ExpoAudio'");
 });
-
-import {
-  isVoiceInputAvailable,
-  loadExpoAudio,
-  meteredRecordingOptions,
-  meteringLevel,
-  nativeRecorderOptions,
-  normalizeRecordingUri,
-  speechUploadFromUri,
-} from "@/lib/speech/voiceAudio";
 
 describe("voiceAudio", () => {
   it("loadExpoAudio returns null when native module is missing", () => {

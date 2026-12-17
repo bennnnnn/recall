@@ -27,6 +27,8 @@ export type LiveAnswer = {
   spoken: string;
   /** False when the value shown is rounded. */
   exact: boolean;
+  /** Calculator input for continuing from a single finite answer. */
+  reuse?: string;
 };
 
 const DIGITS = 10;
@@ -93,6 +95,23 @@ function approxAnswer(x: number): Shown {
     spoken: exact ? shown.spoken : `≈ ${shown.spoken}`,
     exact,
   };
+}
+
+/** The longest value "Use result" writes into the draft: a value it would write longer (`100!`,
+ * a fraction of 18-digit terms) is not offered. */
+const MAX_REUSE_LENGTH = 24;
+
+/**
+ * An exact value, written short enough to keep editing: "Use result" carries it on exactly. A
+ * rounded value is never carried on: `√2` reused as its ten shown digits, then squared, showed
+ * 1.999999999.
+ */
+export function reusableValue(result: LiveResult): string | null {
+  if (result.kind !== "exact") return null;
+  const value = terminatingDecimal(result.r, DIGITS) ?? `\\frac{${result.r.n}}{${result.r.d}}`;
+  // Group a leading minus so the next power or factorial applies to the entire value.
+  const reuse = value.startsWith("-") ? `(${value})` : value;
+  return reuse.length > MAX_REUSE_LENGTH ? null : reuse;
 }
 
 function wholeAnswer(n: bigint): Shown {

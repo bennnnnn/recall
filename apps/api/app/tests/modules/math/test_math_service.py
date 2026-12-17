@@ -899,6 +899,12 @@ def test_try_extract_equations_from_text_single_equation_unaffected() -> None:
     assert math_solve.try_extract_equations_from_text("x + 4 = 10") == [("x + 4", "10")]
 
 
+def test_parenthesized_part_labels_are_not_algebra_variables() -> None:
+    pairs = math_solve.try_extract_equations_from_text("Solve (a) 2x + 3 = 11 and (b) 3y − 5 = 10.")
+    assert pairs == [("2x + 3", "11"), ("3y - 5", "10")]
+    assert math_solve.try_extract_equations_from_text("Solve (a)x = 12.") == [("(a)x", "12")]
+
+
 def test_try_extract_equations_rejects_chained_equals() -> None:
     """A chained equality must not silently drop its middle expression."""
     assert math_solve.try_extract_equations_from_text("Solve 2x + 3 = 3 = 7") == []

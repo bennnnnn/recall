@@ -23,7 +23,7 @@ jest.mock("@/features/todos/context/TodosContext", () => ({
   useTodos: () => ({ todos: [], loading: false, remindersReady: true, homeNudgeDismissed: new Set<string>() }),
 }));
 jest.mock("@/features/home/model/homeWelcome", () => ({
-  homeGreeting: () => ({ hello: "Hi, Bini", question: "What are you working on?" }),
+  homeGreeting: () => "Hi, Bini",
 }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
 // The last-chat card has its own tests.

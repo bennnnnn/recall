@@ -125,10 +125,19 @@ APP_LINES_STAND = (
 # A wrong answer to a practice problem set after a worked answer: the owner (2026-12-13), after
 # "Not quite — the right answer is $10. Profit is 5 x $6 - 5 x $4 = …": the working follows the
 # method the chat already showed, in its layout, never a new way of its own.
-WORK_AS_BEFORE = (
-    "Then work the problem answered wrong the way the worked answer before the practice did it: the "
-    "same headings (Given, Required, the formula, Substitution, Answer), the same letters and "
-    "formula, with this card's numbers, its answer in a card; no other method."
+_AS_BEFORE = (
+    "the way the worked answer before the practice did it: the same headings (Given, Required, "
+    "the formula, Substitution, Answer), the same letters and formula, with this card's "
+    "numbers, its answer in a card; no other method."
+)
+WORK_AS_BEFORE = f"Then work the problem answered wrong {_AS_BEFORE}"
+# A message asking how the practice problem is done ("Show me how", "how?", "explique-moi"),
+# right after the card, a right answer or a wrong one: the owner (2026-12-15), after "Here's the
+# same answer, said the plain way … Want to see it worked out on a card?" (``practice_shown``).
+SHOW_PRACTICE_WORKING = (
+    'Show how the practice problem "{problem}" is solved: work it out now '
+    f"{_AS_BEFORE} Open on the working: never the answer said again in plain words, and no "
+    "offer to show it worked out or on a card. Honor the learner's requested units, language and format."
 )
 _NO_LAYOUT = "No Given, Required or worked layout and no answer card."
 

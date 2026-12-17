@@ -1,0 +1,133 @@
+import { useCallback, useLayoutEffect, useRef, type MutableRefObject } from "react";
+
+import type { PendingAttachment } from "@/features/attachments/model/attachments";
+import type { useChatSendRoute } from "@/features/chat/hooks/useChatSendRoute";
+import type { usePaintUserTurn } from "@/features/chat/hooks/usePaintUserTurn";
+import type { SendTurn, useRestoreFailedSend } from "@/features/chat/hooks/useRestoreFailedSend";
+import { canSend } from "@/features/chat/model/sendGuards";
+import { queryNeedsClientGeo } from "@/features/chat/model/resolveClientGeoForQuery";
+import { getSessionGeneration } from "@/lib/auth/session";
+import { notifyWarning, tap } from "@/lib/haptics";
+import { notifyOfflineSendBlocked } from "@/lib/offlineSendFeedback";
+import { reportFailure } from "@/lib/sentry";
+
+type SendLineOptions = {
+  /** A tapped line sends itself; the composer's half-written text and file stay put. */
+  leaveComposer?: boolean;
+};
+
+type Options = {
+  session: number;
+  viewRef: MutableRefObject<{ version: number }>;
+  mounted: () => boolean;
+  inputRef: MutableRefObject<string>;
+  getThreadKey: () => string;
+  pendingAttachmentRef: MutableRefObject<PendingAttachment | null>;
+  sendInFlightRef: MutableRefObject<boolean>;
+  creatingRef: MutableRefObject<boolean>;
+  attachPickInFlightRef: MutableRefObject<boolean>;
+  token: string | null;
+  chatId: string | null;
+  routeChatId?: string;
+  chatLoading: boolean;
+  isOffline: boolean;
+  quotaBlocked: boolean;
+  streaming: boolean;
+  onStreamBusy?: () => void;
+  onOfflineBlocked?: (retry?: () => void) => void;
+  beforeSend?: () => Promise<void>;
+  clearComposer: ReturnType<typeof usePaintUserTurn>["clearComposer"];
+  paintUserTurn: ReturnType<typeof usePaintUserTurn>["paintUserTurn"];
+  routeSend: ReturnType<typeof useChatSendRoute>;
+  restoreFailedSend: ReturnType<typeof useRestoreFailedSend>;
+  setSendPhase: (phase: "preparing" | "locating" | "uploading") => void;
+};
+
+type Preparation = Pick<Options,
+  "beforeSend" | "clearComposer" | "sendInFlightRef" | "setSendPhase" |
+  "restoreFailedSend" | "paintUserTurn" | "routeSend"
+>;
+
+/** A frozen send waits for its page, then paints once before turn routing starts. */
+async function prepareAdmittedSend(turn: SendTurn, tappedAt: number, version: number, p: Preparation): Promise<boolean> {
+  // Clear at the tap, so anything typed while the page loads is the next draft.
+  const clearedAtTap = Boolean(p.beforeSend) && !turn.leavesComposer;
+  if (p.beforeSend) {
+    if (clearedAtTap) p.clearComposer();
+    p.sendInFlightRef.current = true;
+    p.setSendPhase("preparing");
+    try {
+      await p.beforeSend();
+    } catch (error) {
+      // A failed newest-page read says so itself; the send still goes on.
+      reportFailure("chat_page", error);
+    } finally {
+      if (turn.isCurrentView() && turn.isCurrentSend()) p.sendInFlightRef.current = false;
+    }
+    if (!turn.isCurrentView() || !turn.isCurrentSend()) {
+      p.restoreFailedSend(turn, `local-${tappedAt}`, turn.attachment);
+      return false;
+    }
+  }
+  p.sendInFlightRef.current = true;
+  p.setSendPhase(queryNeedsClientGeo(turn.text) ? "locating" : turn.attachment ? "uploading" : "preparing");
+  const painted = p.paintUserTurn(
+    turn.text, turn.attachment, tappedAt, turn.leavesComposer ? "leave" : clearedAtTap ? "cleared" : "clear",
+  );
+  await p.routeSend({ ...turn, ...painted, version });
+  return true;
+}
+
+/** Owns tap admission, the frozen draft, send-attempt ownership and offline retry. */
+export function useChatSendAdmission({
+  session, viewRef, mounted, inputRef, getThreadKey, pendingAttachmentRef, sendInFlightRef,
+  creatingRef, attachPickInFlightRef, token, chatId, routeChatId, chatLoading, isOffline,
+  quotaBlocked, streaming, onStreamBusy, onOfflineBlocked, beforeSend, clearComposer,
+  paintUserTurn, routeSend, restoreFailedSend, setSendPhase,
+}: Options) {
+  const sendAttemptRef = useRef(0);
+  const retrySend = useRef<(text?: string, options?: SendLineOptions) => Promise<boolean>>(async () => false);
+  // False means refused before painting; a painted send is accepted even if its transport later refuses it.
+  const handleSend = useCallback(async (overrideText?: string, options?: SendLineOptions): Promise<boolean> => {
+    const tappedAt = Date.now();
+    const version = viewRef.current.version;
+    const composerText = overrideText ?? inputRef.current;
+    const text = composerText.trim();
+    const leavesComposer = overrideText !== undefined && options?.leaveComposer === true;
+    const attachment = leavesComposer ? null : pendingAttachmentRef.current;
+    const verdict = canSend({
+      sendInFlight: sendInFlightRef.current, chatLoading, chatId, routeChatId, isOffline, quotaBlocked,
+      streaming, text, hasAttachment: Boolean(attachment), token, creating: creatingRef.current,
+      attachPicking: attachPickInFlightRef.current,
+    });
+    // Retry uses the latest handler, and only sends the same untouched draft or the tapped line.
+    if (verdict === "offline") notifyOfflineSendBlocked({
+      warn: notifyWarning,
+      onBlocked: () => onOfflineBlocked?.(() => {
+        if (leavesComposer || inputRef.current === composerText) {
+          void retrySend.current(options?.leaveComposer ? overrideText : undefined, options);
+        }
+      }),
+    });
+    if (verdict === "streaming") onStreamBusy?.();
+    if (verdict !== "send") return false;
+    const attempt = ++sendAttemptRef.current;
+    tap();
+    const isCurrentSession = () => session === getSessionGeneration();
+    const turn: SendTurn = {
+      text, composerText, attachment, threadKey: getThreadKey(), leavesComposer, isCurrentSession,
+      isCurrentView: () => isCurrentSession() && viewRef.current.version === version,
+      isCurrentSend: () => mounted() && sendAttemptRef.current === attempt,
+    };
+    return prepareAdmittedSend(turn, tappedAt, version, {
+      beforeSend, clearComposer, sendInFlightRef, setSendPhase, restoreFailedSend, paintUserTurn, routeSend,
+    });
+  }, [
+    session, inputRef, chatLoading, chatId, routeChatId, isOffline, quotaBlocked, streaming, pendingAttachmentRef,
+    token, creatingRef, attachPickInFlightRef, onOfflineBlocked, onStreamBusy, getThreadKey, paintUserTurn, routeSend,
+    beforeSend, clearComposer, restoreFailedSend, viewRef, mounted, sendInFlightRef, setSendPhase,
+  ]);
+  useLayoutEffect(() => { retrySend.current = handleSend; });
+  const sendTappedLine = useCallback((line: string) => handleSend(line, { leaveComposer: true }), [handleSend]);
+  return { handleSend, sendTappedLine };
+}

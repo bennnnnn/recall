@@ -769,3 +769,37 @@ def test_roots_worked_then_valued_lay_out_with_no_number_as_a_unit() -> None:
     )
     laid_out = render_worked(_solution(block), OTHER)
     assert r"\mathrm{5}" not in laid_out and r"\mathrm{-1}" not in laid_out
+
+
+@pytest.mark.parametrize(
+    ("unit", "kept"),
+    [
+        # A unit named in two words is the unit whole (QA, 2026-12-17: "15 percentage").
+        ("percentage points", "percentage points"),
+        ("square feet", "square feet"),
+        ("light years", "light years"),
+        ("nautical miles", "nautical miles"),
+        # A symbol's words after it, or a word's three, say what the value is.
+        ("cm^2 lateral surface area", "cm^2"),
+        ("m/s east", "m/s"),
+        ("kg mass", "kg"),
+        ("metres total distance travelled", "metres"),
+        ("km per hour", "km per hour"),
+    ],
+)
+def test_an_answer_unit_in_words_keeps_its_unit(unit: str, kept: str) -> None:
+    record = read_record(f"answer: x | 15 | {unit}")
+    assert isinstance(record, Answer) and record.unit == kept
+
+
+def test_percentage_points_card_names_its_unit() -> None:
+    block = "\n".join(
+        [
+            "```worked",
+            r"required: \Delta p | change in percentage points",
+            r"substitution: \Delta p = 75 - 60",
+            r"answer: \Delta p | 15 | percentage points",
+            "```",
+        ]
+    )
+    assert r"15\,\text{percentage points}" in render_worked(_solution(block), OTHER)

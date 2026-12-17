@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Iterator
 
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.constants import STANDARD_TEMPERATURE_K
@@ -45,6 +46,10 @@ _NAMED = re.compile(r"(?<!room\s)(?<!standard\s)(?<!ambient\s)\btemp(?:erature)?
 _SAME_TEMPERATURE_K = 0.5
 # The kinds whose solvers hold water at 25 °C (Kw = 1.0e-14, pKw = 14).
 _AT_25_C_KINDS = frozenset({"acid_base"})
+# "at 25 C": a bare C is never read as °C (the owner, 2026-12-03); C is also the coulomb. A
+# question about water's temperature that writes one is not checked at all, so no solver
+# answers it at 25 °C when the student meant 40.
+_BARE_C = re.compile(rf"\bat\s+{TEXT_NUMBER}\s*(?-i:C)(?![\w/·*^⁻])", re.I)
 
 
 def _kelvin(match: re.Match[str]) -> float:
@@ -56,13 +61,11 @@ def _kelvin(match: re.Match[str]) -> float:
     return (value - 32) * 5 / 9 + CELSIUS_OFFSET_K
 
 
-def _written(text: str) -> list[float]:
-    found = []
+def _temperature_literals(text: str) -> Iterator[re.Match[str]]:
     for match in _LITERAL.finditer(text):
         before = text[max(0, match.start() - _DIFFERENCE_WINDOW) : match.start()]
         if not _DIFFERENCE.search(before):
-            found.append(_kelvin(match))
-    return found
+            yield match
 
 
 def stated_temperature(text: str) -> float | bool | None:
@@ -75,12 +78,29 @@ def stated_temperature(text: str) -> float | bool | None:
     """
     if any(_LITERAL.match(text, label.end()) is None for label in _LABELLED.finditer(text)):
         return False
-    written = _written(text)
+    written = [_kelvin(match) for match in _temperature_literals(text)]
     if any(abs(value - written[0]) > _SAME_TEMPERATURE_K for value in written):
         return False
     if written:
         return written[0]
     return False if _NAMED.search(text) else None
+
+
+def without_standard_acid_base_temperature(text: str) -> str | None:
+    """Omit a confirmed standard temperature when fitting a law that already assumes it."""
+    if _BARE_C.search(text):
+        return None
+    normalized = text
+    stated = stated_temperature(normalized)
+    if (
+        stated is None
+        or stated is False
+        or not math.isclose(stated, STANDARD_TEMPERATURE_K, abs_tol=_SAME_TEMPERATURE_K)
+    ):
+        return None
+    for match in reversed(tuple(_temperature_literals(normalized))):
+        normalized = f"{normalized[: match.start()]} {normalized[match.end() :]}"
+    return normalized
 
 
 def holds_stated_temperature(text: str, intent: ChemistryIntent) -> bool:
@@ -89,6 +109,8 @@ def holds_stated_temperature(text: str, intent: ChemistryIntent) -> bool:
     A law's temperature is the one stated, or 25 °C when none is; a solver that holds water at
     25 °C answers no question about another temperature.
     """
+    if intent.kind in _AT_25_C_KINDS and _BARE_C.search(text):
+        return False
     stated = stated_temperature(text)
     if stated is None:
         return True

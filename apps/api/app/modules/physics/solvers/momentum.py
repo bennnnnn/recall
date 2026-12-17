@@ -311,14 +311,16 @@ def _collision_scene(
     path2: list[list[float]] = []
     # Two bodies at rest have nothing to show before they push apart: a short
     # pause, then the whole clock on the separation.
+    # Each body starts on the side it comes from: the first on the left when it closes on
+    # the second moving right relative to it, on the right when it closes moving left;
+    # bodies at rest that push apart, on the side it leaves toward.
+    side = -1.0 if (v1 - v2 > 0 if v1 != v2 else u1 <= u2) else 1.0
     for i in range(-6 if recoil else -n_half, n_half + 1):
         t = i * dt
-        if t <= 0:
-            # Contact at t = 0 puts the two surfaces together: centres a
-            # radius either side of the origin.
-            x1, x2 = -r1 + v1 * t, r2 + v2 * t
-        else:
-            x1, x2 = -r1 + u1 * t, r2 + u2 * t
+        # Contact at t = 0 puts the two surfaces together: centres a radius either side
+        # of the origin.
+        first, second = (v1, v2) if t <= 0 else (u1, u2)
+        x1, x2 = side * r1 + first * t, -side * r2 + second * t
         path1.append([round(x1, 4), 0.0])
         path2.append([round(x2, 4), 0.0])
 

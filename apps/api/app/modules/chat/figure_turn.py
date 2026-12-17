@@ -32,11 +32,13 @@ from app.modules.chat.answered_window import answered_window
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.turn_decision import TurnDecision
+from app.modules.chat.figure_values import contradicts_the_reply
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.picture_section import into_its_section
 from app.modules.chat.posed_answer import poses_a_question
 from app.modules.chat.practice_asked_for import poses_its_own_problem
 from app.modules.chat.quiz_cards import QUIZ_LANG
+from app.modules.turn_reading.continued_problem import adds_to_problem
 from app.services.solving import SubjectName, VerifiedPhysicsBlock, VerifiedSolveBlock
 from app.services.stem.question_form import asks_answer_only
 from app.services.subjects.registry import SubjectFigure, subject_adapter
@@ -69,6 +71,8 @@ _TOPIC = 6
 # its setup, a bar's moments), asked for or not, when no solve drew one (owner, 2026-11-25:
 # "Diagrams must be drawn"; 66 of 77 textbook questions that needed one drew nothing).
 
+# The read's follow for a line that changes the chat's problem ("what if it were 6 m/s?").
+_CHANGES = "change"
 # The follows the read gives a new problem posed after a card, taking it for the next
 # practice problem or for the card's own, changed. Every other follow after a card is about
 # the card (an answer, a pick, a why: review of #2791).
@@ -192,6 +196,7 @@ def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | N
         after_card=_after_a_practice_card(ctx),
         reworked=_reworked(ctx),
         asked_back=_asked_back(ctx),
+        rewritten=getattr(ctx, "followup_problem", None),
     )
     return asyncio.create_task(task)
 
@@ -302,6 +307,7 @@ async def _draw(
     after_card: bool = False,
     reworked: bool = False,
     asked_back: bool = False,
+    rewritten: str | None = None,
 ) -> str | None:
     # Waited on, never awaited: the reply may cancel the read when it stops waiting for it.
     await asyncio.wait([read])
@@ -324,6 +330,20 @@ async def _draw(
         return None
     if after_card and _about_the_card(read.result(), own=own):
         return None
+    decision = read.result()
+    if (
+        decision is not None
+        and decision.follow == _CHANGES
+        and not own
+        and not adds_to_problem(line)
+    ):
+        # The line changes the problem ("double the speed"), poses none of its own and asks
+        # no more of its measures ("find the diagonal"): the earlier lines hold the old values, so only the
+        # server's rewrite of the changed problem is drawn, or nothing (QA, 2026-12-17: a
+        # range doubled to 6 m drew the old 3 m landing).
+        if not rewritten:
+            return None
+        line, recent = rewritten, []
     topic = await _topic(settings, read, line, recent)
     fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")
     # A picture no one asked for teaches only what it names: "What is the formula for the
@@ -440,7 +460,6 @@ async def _topic(
         continuation_for_turn,
         referent_for_turn,
     )
-    from app.modules.turn_reading.continued_problem import adds_to_problem
 
     decision = read.result() if read.done() and not read.cancelled() else None
     if decision is not None and decision.follow == "none":
@@ -635,6 +654,9 @@ async def attach_figure(state: FinalizeState) -> str:
         reply, drawn = held
         if not figure.adds_to(_without(reply, drawn), fence):
             logger.info("figure left out: the reply already shows it")
+            continue
+        if contradicts_the_reply(fence, reply, ctx.user_message_content or ""):
+            logger.info("figure left out: its values are not the reply's")
             continue
         kept.append(fence)
     if not kept:

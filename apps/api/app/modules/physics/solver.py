@@ -150,6 +150,12 @@ def solve_physics(intent: PhysicsIntent) -> PhysicsResult:
         from app.modules.physics.working import result_symbol_for
 
         result = magnitude_answer(result, intent, result_symbol_for(intent) or "x")
+    if intent.beside:
+        from app.modules.physics.solvers.motion_scenes import side_by_side_scene
+
+        together = side_by_side_scene(intent.beside, params_in_si(intent))
+        if together is not None:
+            result = replace(result, simulation_specs=[together])
     # A law solved as arithmetic has no solver of its own to draw it.
     if result.quantities and not result.simulation_specs and not result.graph_specs:
         quantity = result.quantities[0]

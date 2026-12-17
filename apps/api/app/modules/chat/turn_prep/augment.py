@@ -23,6 +23,7 @@ from app.modules.chat.decision.referent_read import (
 )
 from app.modules.chat.figure_turn import earlier_user_lines, read_shows_it, will_draw
 from app.modules.chat.message_notes import without_reader_note
+from app.modules.chat.practice_shown import practice_to_show
 from app.modules.chat.prompt.prompt_builder import SubjectFetch, fetch_subject, inject_subject_block
 from app.modules.chat.quiz_cards import last_reply_cards
 from app.modules.chat.school_problem import chat_holds_a_school_problem
@@ -343,10 +344,13 @@ async def augment_after_prompt(
     if followup.asked is not None:
         # "Do it" after a posed problem: the turn is the problem, as if typed, and read so,
         # in the pool.
-        request = replace(request, content=followup.asked)
+        problem = followup.asked
+        if followup.requirements:
+            problem += f"\n{followup.requirements}"
+        request = replace(request, content=problem)
         await read_off_loop(
             ask_turn_readings,
-            followup.asked,
+            problem,
             prior_user=None,
             prior_model=None,
             lesson_active=False,
@@ -426,6 +430,27 @@ async def _turn_followup(
     # What "it" is: the turn's read, kept since the photo intercept asked it. And the
     # problem "3" or "the area" continues, which a model reads too.
     recent = reads_window(request)
+    # "Show me how" while a practice problem is open: that problem, as if typed, before any
+    # earlier problem a "how" could point back to (``practice_shown``). A "thanks" waits for
+    # no read on its account.
+    skip_read = small_talk or answered or request.has_image_attachment
+    own_subject = (
+        None
+        if skip_read or not recent
+        else subject_of(
+            request.content,
+            has_image_attachment=False,
+            chemistry_enabled=settings.chemistry_enabled,
+        )
+    )
+    shown = (
+        None if skip_read or own_subject is not None else await practice_to_show(settings, recent)
+    )
+    if shown is not None:
+        note_prompt_rule("practice.shown")
+        return SubjectFollowup(
+            asked=shown.problem, requirements=None if shown.plain else request.content
+        ), None
     # Whether the line asks to see what the chat is about, by the turn's read, when its
     # words do not say so: only after a reply, which "it" could be in.
     asked = await _asks_to_see_by_read(request, settings, recent, small_talk=small_talk or answered)

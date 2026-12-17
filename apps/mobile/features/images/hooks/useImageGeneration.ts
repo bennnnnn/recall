@@ -16,15 +16,13 @@ import { NOT_IN_PLAN_CODE } from "@/lib/api/errorBody";
 import { notifyWarning } from "@/lib/haptics";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import {
-  IMAGE_GEN_FAILED_ASSISTANT_ID,
   IMAGE_GEN_PENDING_ASSISTANT_ID,
 } from "@/features/images/model/imageGenMessages";
 import {
   applyImageGenFailure,
   applyImageGenSuccess,
-  hasImageGenFailedAssistant,
+  applyImageGenPending,
   imageGenUserBubble,
-  restoreImageGenPending,
 } from "@/features/images/model/imageGenTurn";
 import { notifyOfflineSendBlocked } from "@/lib/offlineSendFeedback";
 import { emitAppEvent } from "@/lib/appEvents";
@@ -163,41 +161,9 @@ export function useImageGeneration({
       const priorUserId = optimisticUserIdRef.current;
       const optimisticUserId = adoptedId ?? priorUserId ?? `local-img-${Date.now()}`;
       optimisticUserIdRef.current = optimisticUserId;
-      editThread((prev) => {
-        const retrySameTurn =
-          !adoptedId &&
-          hasImageGenFailedAssistant(prev) &&
-          Boolean(priorUserId) &&
-          prev.some((row) => row.id === priorUserId && row.content === userContent);
-        if (retrySameTurn) {
-          return restoreImageGenPending(prev);
-        }
-        const adopted = adoptedId ? prev.find((row) => row.id === adoptedId) : undefined;
-        const without = prev.filter(
-          (row) =>
-            row.id !== IMAGE_GEN_FAILED_ASSISTANT_ID &&
-            row.id !== IMAGE_GEN_PENDING_ASSISTANT_ID &&
-            row.id !== priorUserId &&
-            row.id !== adoptedId,
-        );
-        return [
-          ...without,
-          adopted ? { ...adopted, content: userContent } : {
-            id: optimisticUserId,
-            role: "user",
-            content: userContent,
-            model: null,
-            created_at: createdAt,
-          },
-          {
-            id: IMAGE_GEN_PENDING_ASSISTANT_ID,
-            role: "assistant",
-            content: "",
-            model: "image-gen-model",
-            created_at: createdAt,
-          },
-        ];
-      }, "image_turn");
+      editThread((prev) => applyImageGenPending(prev, {
+        adoptedId, priorUserId, optimisticUserId, userContent, createdAt,
+      }), "image_turn");
       // The composer counted its own bubble when it painted it.
       const addedRows = adoptedId ? 1 : priorUserId ? 0 : 2;
       newMessageCountRef.current += addedRows;

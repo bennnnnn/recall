@@ -112,7 +112,10 @@ class Case:
     figure: str | None = None
     # The turn's read: the subject and the picture it says the message asks to see
     # (``chat.decision.turn_decision``). None: no read, as with no model.
-    read: tuple[str, str] | None = None
+    # A third item is its follow ("explain"), a fourth whether it says the message asks to see
+    # the open practice problem worked out ("yes" or "no"); either keeps the read for the
+    # turn's prep, as production does (``practice_shown``).
+    read: tuple[str, ...] | None = None
     # The read's steps answer: whether the reply is one procedure done in order, drawn as a
     # ```steps card (``chat.steps_turn``). None: no read, and the scan layout stands.
     steps: bool | None = None

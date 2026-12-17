@@ -12,7 +12,7 @@ from app.modules.chemistry.extractors.parsing import (
     asked_quantity,
     stated_amounts,
 )
-from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE
+from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.half_reaction import is_single_redox_change
 from app.modules.chemistry.species import counts_in_mass_action, parse_reaction
@@ -37,15 +37,43 @@ _ANOTHER_ASK = re.compile(
     r"reaction\s+quotient|how\s+(?:many|much))\b",
     re.IGNORECASE,
 )
+_COEFFICIENT_WORD = re.compile(rf"\b{_COEFFICIENTS}\b", re.I)
+_COEFFICIENT_TARGET = re.compile(
+    r"(?i:\b(?:what(?:\s+is)?|which|find|calculate|determine|give|state|report|tell\s+me)\s+"
+    r"(?:the\s+)?coefficient\s+(?:of|for|before|in\s+front\s+of)\s+)"
+    rf"({CHEMICAL_FORMULA}){FORMULA_END}"
+)
+
+_COORDINATED_SPECIES = re.compile(
+    r"(?i:\s*(?:,|and|or)\s+(?:(?:of|for)\s+)?)"
+    rf"{CHEMICAL_FORMULA}{FORMULA_END}"
+)
+
+
+# "Balance it", "balances", "balancing": the verb, an ask on its own. So is the balanced
+# equation asked for ("give the balanced equation for burning 2 moles of methane", review of
+# #3109). Anywhere else "the balanced equation" describes the equation given: an ask only when
+# nothing else is (below).
+_BALANCE_VERB = re.compile(
+    r"\bbal+[ae]nc(?:e|es|ing)\b"
+    r"|\b(?:give|write|what\s+is|what's|whats|find|state|show|provide|tell\s+me)\s+"
+    r"(?:me\s+|us\s+)?(?:the\s+|a\s+)?(?:fully\s+)?bal+[ae]nced\b",
+    re.IGNORECASE,
+)
 
 
 def asks_the_balance(text: str) -> bool:
-    """ "Balance it", or the coefficients asked for and nothing else worked out with them."""
-    if _BALANCE.search(text):
+    """ "Balance it", or the balanced equation or its coefficients asked for and nothing else
+    worked out with them.
+
+    "For the balanced equation 2 H2 + O2 -> 2 H2O, how many moles of O2 are required for
+    0.600 mol H2?" asks the moles: "balanced" says the equation is, and balancing it again
+    answered nothing asked (QA, 2026-12-17).
+    """
+    if _BALANCE_VERB.search(text):
         return True
-    return re.search(rf"\b{_COEFFICIENTS}\b", text, re.I) is not None and not _ANOTHER_ASK.search(
-        text
-    )
+    named = _BALANCE.search(text) or _COEFFICIENT_WORD.search(text)
+    return named is not None and not _ANOTHER_ASK.search(text)
 
 
 def extract_equations(text: str) -> ChemistryIntent | None:
@@ -53,6 +81,17 @@ def extract_equations(text: str) -> ChemistryIntent | None:
     if match is None or re.search(r"\bnuclear\b", text, re.IGNORECASE):
         return None
     equation = match.group(1).strip()
+    ask = f"{text[: match.start(1)]} {text[match.end(1) :]}"
+    coefficient = _COEFFICIENT_TARGET.search(ask)
+    if (
+        coefficient is not None
+        and len(_COEFFICIENT_WORD.findall(ask)) == 1
+        and _COORDINATED_SPECIES.match(ask, coefficient.end()) is None
+        and not _ANOTHER_ASK.search(ask)
+    ):
+        return _half_reaction(text, equation) or ChemistryIntent(
+            kind="equations", chemistry_op="balance", equation=equation, target=coefficient[1]
+        )
     if re.search(r"\b(?:is|are|check|verify)\b[^?]{0,80}\bbalanced\b", text, re.IGNORECASE):
         return ChemistryIntent(
             kind="equations", chemistry_op="balance", equation=equation, target="check"

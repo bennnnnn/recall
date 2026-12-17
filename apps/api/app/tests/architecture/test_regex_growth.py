@@ -40,6 +40,7 @@ _PACKAGES = ("app.modules.chat.finalize", "app.modules.chat.worked")
 _MODULES = (
     "app.modules.chat.chart_turn",
     "app.modules.chat.evaluated_end",
+    "app.modules.chat.figure_values",
     "app.modules.chat.formula_inputs",
     "app.modules.chat.lesson.lesson_calls",
     "app.modules.chat.quiz_values",
@@ -400,7 +401,7 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
         "*" + "\n" * _TWICE + "\x00",
     ),
     ("a factor", "chat.worked.question_values:_FACTOR", "sub", "**" + _LONG_RUN),
-    ("a product sign", "chat.worked.worked_solution:_PRODUCT_SIGN", "sub", "✅" + _LONG_RUN),
+    ("a product sign", "chat.worked.worked_units:_PRODUCT_SIGN", "sub", "✅" + _LONG_RUN),
     ("a trailing note", "services.stem.answer_check:_TRAILING_NOTE", "sub", "✅" + "\t" * _TWICE),
     ("a line's values", "services.stem.answer_check:_VALUE_PARTS", "split", "✅" + _LONG_RUN),
     (

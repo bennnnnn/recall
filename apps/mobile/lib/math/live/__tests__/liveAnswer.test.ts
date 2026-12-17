@@ -37,6 +37,65 @@ describe("liveAnswer", () => {
     expect(shown(draft)).toBe(latex);
   });
 
+  it.each([
+    ["80*25%", "= 20"],
+    ["5%", "= 0.05"],
+  ])("calculates percentages in %s", (draft, expected) => {
+    expect(shown(draft)).toBe(expected);
+  });
+
+  // A phone calculator adds a percent of the sum so far (`50 + 10%` = 55); SymPy reads 10% as
+  // 0.1 (50.1). The chat answers with SymPy, so the draft shows nothing rather than a value the
+  // answer under it contradicts.
+  it.each(["$50+10\\%$", "200-15%", "100+10%+10%", "50-(-10%)"])("shows nothing for %s", (draft) => {
+    expect(answer(draft)).toBeNull();
+  });
+
+  it.each([
+    ["$\\operatorname{mean}(2,4,9)$", "= 5"],
+    ["median(10,2,6,4)", "= 5"],
+    ["median(-2,0,100)", "= 0"],
+    ["sum(0.1,0.2,0.3)", "= 0.6"],
+    ["min(-2,-5,4)", "= -5"],
+    ["max(-2,3*4,4)", "= 12"],
+    ["count(-2,3/4,4)", "= 3"],
+    ["variance(2,4,4,4,5,5,7,9)", "= 4"],
+    ["stdev(2,4,4,4,5,5,7,9)", "= 2"],
+    ["variance(0.01,0.01,0.01)", "= 0"],
+    ["mean(min(2,4),max(6,8))", "= 5"],
+    ["2mean(2,4)", "= 6"],
+    ["mean(2,4)+1", "= 4"],
+    ["mean(1,1/0)", "= \\text{undefined}"],
+  ])("evaluates the statistics expression %s locally", (draft, expected) => {
+    expect(shown(draft)).toBe(expected);
+  });
+
+  it.each(["sum", "mean"])("withholds a rounded-away difference in %s", (fn) => {
+    expect(answer(`$${fn}(10000000000000000,\\pi,-10000000000000000)$`)).toBeNull();
+  });
+
+  it.each(["mean()", "mean(,2)", "mean(2,)", "mean(2,3", "mean(x,3)", "unknown(2,3)",
+    `mean(${Array(33).fill(1).join(",")})`,
+  ])("waits for a supported numeric list in %s", (draft) => {
+    expect(shown(draft)).toBeNull();
+  });
+
+  it("reuses exact results, short enough to keep editing, and never a rounded one", () => {
+    expect(answer("$1\\div 3$")?.reuse).toBe("\\frac{1}{3}");
+    expect(shown("$\\frac{1}{3}\\times 3$")).toBe("= 1");
+    expect(answer("$2-5$")?.reuse).toBe("(-3)");
+    expect(shown("$(-3)^{2}$")).toBe("= 9");
+    // A rounded value carried on drifts: √2's shown digits, squared, are 1.999999999.
+    expect(answer("$\\sqrt{2}$")?.reuse).toBeUndefined();
+    expect(answer("$\\pi\\times 10^{-10}$")?.reuse).toBeUndefined();
+    // Exact, but too long to write into a draft.
+    expect(answer("$100!$")?.reuse).toBeUndefined();
+    expect(answer("$1.414213562^{2}$")?.reuse).toBeUndefined();
+    expect(answer("$\\frac{1}{3}$")?.reuse).toBeUndefined();
+    expect(answer("$2\\pm 1$")?.reuse).toBeUndefined();
+    expect(answer("$1\\div 0$")?.reuse).toBeUndefined();
+  });
+
   it("works a draft out when = is pressed at its end, as a calculator does", () => {
     expect(shown("$3+4=$")).toBe("= 7");
     expect(shown("$3\\times (2+1) = $")).toBe("= 9");

@@ -79,6 +79,14 @@ class NoSuchCaseError(ImpossibleProblemError):
 
 
 @dataclass(frozen=True)
+class PartReply:
+    """One request and its completed server reply, if a solver could produce one."""
+
+    question: str
+    direct_text: str | None
+
+
+@dataclass(frozen=True)
 class VerifiedSolveBlock:
     """Subject-neutral transport for one deterministic, verified solve.
 
@@ -114,6 +122,9 @@ class VerifiedSolveBlock:
     # This block (the first part's) stands for the turn; the fence check keeps each
     # part's card and pictures (``chat.finalize.finalize_subjects``).
     question_parts: tuple[VerifiedSolveBlock, ...] = ()
+    # Parts of a partial solve in the order asked. A sentinel for each unresolved part
+    # keeps the solved part's card from taking its place.
+    partial_replies: tuple[PartReply, ...] = ()
     # The fewest significant figures among the measured values the solver read, 0 when it
     # says none: "to the correct number of significant figures" is this many
     # (``rounding_rule.data_precision``).

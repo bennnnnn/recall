@@ -52,6 +52,7 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawing_turn import ask_for_a_drawing
 from app.modules.chat.finalize.finalize_passes import enrich_final_content
 from app.modules.chat.owed_picture import Kind, not_drawn_line, shows_a_picture
+from app.modules.chat.practice_open import open_practice_card
 from app.modules.chat.turn_deps import default_deps
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
@@ -218,6 +219,28 @@ WORKED_LAST_AREAS = {"worked answer last"}
 LEAD_KEPT_AREAS = {"worked lead kept"}
 
 
+# "Show me how" while a practice problem is open, in any words or language, right after the
+# card or after its grade: that problem is the turn's, solved by the server or laid out as a
+# calculation, as the chat's first working was (owner, 2026-12-15, ``practice_shown``). A
+# look-alike ("yes", "D", "show me how to cook rice") never takes it.
+PRACTICE_SHOWN_AREAS = {"practice shown"}
+PRACTICE_LOOKALIKE_AREAS = {"practice shown lookalike"}
+
+
+def _practice_shown_problems(entry: Entry, route: Any, *, worked: bool) -> list[str]:
+    """How a turn after a practice problem missed (or took) that problem's working."""
+    if entry.area not in PRACTICE_SHOWN_AREAS | PRACTICE_LOOKALIKE_AREAS:
+        return []
+    rows = [SimpleNamespace(role=role, content=text) for role, text in entry.history]
+    card = open_practice_card(rows)
+    shown = card is not None and route.context.followup_problem == card.question
+    if entry.area in PRACTICE_SHOWN_AREAS and not (shown and worked):
+        return [f"the practice problem's working not laid out (shown={shown}, worked={worked})"]
+    if entry.area in PRACTICE_LOOKALIKE_AREAS and shown:
+        return ["a look-alike took the practice problem's working"]
+    return []
+
+
 def _lesson_parts(text: str) -> tuple[bool, int]:
     """A reply's lesson title and practice cards."""
     return has_lesson_title(text), text.count("```quiz")
@@ -242,7 +265,7 @@ class Entry:
     also: tuple[str, ...] = ()
     # The turn's read, as [subject, picture] (``"read": ["physics", "diagram"]``): what the
     # model's read says the message is about and asks to see. None: no read.
-    read: tuple[str, str] | None = None
+    read: tuple[str, ...] | None = None
 
     @property
     def expects(self) -> tuple[str, ...]:
@@ -284,7 +307,7 @@ def load(paths: list[Path] | None = None) -> list[Entry]:
                     location=raw.get("location"),
                     gap=raw.get("gap"),
                     also=tuple(str(item) for item in also),
-                    read=(str(raw["read"][0]), str(raw["read"][1])) if raw.get("read") else None,
+                    read=tuple(str(item) for item in raw["read"]) if raw.get("read") else None,
                 )
             )
     return entries
@@ -658,6 +681,7 @@ def _judge_expect(outcome: Outcome, expect: str) -> list[str]:
             problems.append("a quiz answer solved or laid out as a calculation")
         if entry.area in AFTER_QUIZ_QUESTION_AREAS and not worked:
             problems.append("a new question after a quiz card left unsolved")
+        problems.extend(_practice_shown_problems(entry, route, worked=worked))
         if entry.area in MONEY_AREAS and "money" not in route.hints:
             problems.append("numbers not worked by the server (no money block)")
         if entry.area in PROGRAMMING_AREAS and "programming_code" not in route.hints:

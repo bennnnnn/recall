@@ -1,8 +1,8 @@
+import { canSend } from "@/features/chat/model/sendGuards";
+
 jest.mock("@/features/attachments/model/attachments", () => ({
   messageTextForSend: (text: string) => text.trim(),
 }));
-
-import { canSend } from "@/features/chat/model/sendGuards";
 
 const ready = {
   sendInFlight: false,

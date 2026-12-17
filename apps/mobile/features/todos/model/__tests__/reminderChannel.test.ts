@@ -1,8 +1,4 @@
 // The token this install last registered (a device file): none here.
-jest.mock("@/features/notifications/model/registeredPushToken", () => ({
-  readRegisteredPushToken: async () => null,
-  rememberRegisteredPushToken: async () => undefined,
-}));
 /**
  * Push and local reminders post to one Android channel. Creating it is a native call,
  * made once per run whichever of them asks first.
@@ -12,6 +8,10 @@ import * as Notifications from "expo-notifications";
 import { syncTodoReminders } from "@/features/todos/model/todoReminders";
 import type { Todo } from "@/lib/api/types";
 import { configurePushNotificationHandler } from "@/features/notifications/model/pushNotifications";
+jest.mock("@/features/notifications/model/registeredPushToken", () => ({
+  readRegisteredPushToken: async () => null,
+  rememberRegisteredPushToken: async () => undefined,
+}));
 
 jest.mock("react-native", () => ({ Platform: { OS: "android" }, AppState: { addEventListener: jest.fn() } }));
 jest.mock("@/lib/api", () => ({ api: {} }));

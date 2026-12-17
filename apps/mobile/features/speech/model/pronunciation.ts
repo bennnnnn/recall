@@ -74,6 +74,7 @@ function loadSpeech(): SpeechModule | null {
   if (speechModule === null) return null;
   if (speechModule) return speechModule;
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- sync lazy load preserves Metro module IDs and lets unavailable speech use its existing fallback
     speechModule = require("expo-speech") as SpeechModule;
     return speechModule;
   } catch {

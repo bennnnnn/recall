@@ -503,3 +503,40 @@ def test_a_card_set_right_takes_no_steps_note_naming_its_old_value() -> None:
     text = checked_working(reply, "", school=True, laid_out=False, decimal_comma=False)
     assert "verified: false\n92.42\\,\\mathrm{min}" in text
     assert "92.40" not in text
+
+
+def _gravity_on_the_level(step: str, card: str) -> str:
+    return (
+        "**Substitution**  \n"
+        "$W_g = (5)(10)(6)\\cos90^\\circ$  \n"
+        f"$W_g = {step}$  \n"
+        f"$W_g = {card}\\,\\mathrm{{J}}$" + _card(f"W_g = {card}\\,\\mathrm{{J}}")
+    )
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "300(0)",  # 300 cos 90° is 1.84e-14 in floats: residue, never a slip (QA, 2026-12-17)
+        "300 \\times 0",
+        "0",
+    ],
+)
+def test_held_to_chains_float_residue_is_no_slip(step: str) -> None:
+    text, notes = held_to_chains(
+        _gravity_on_the_level(step, "0"),
+        "A 5 kg suitcase slides 6 m horizontally. What work does gravity do on it?",
+    )
+    assert notes.slip is None and notes.corrected is None
+    assert "10^{-14}" not in text
+
+
+def test_held_to_chains_a_real_slip_beside_a_cosine_is_still_named() -> None:
+    reply = (
+        "**Substitution**  \n"
+        "$W = (5)(10)(6)\\cos60^\\circ$  \n"
+        "$W = 300(0.6)$  \n"
+        "$W = 180\\,\\mathrm{J}$" + _card("W = 180\\,\\mathrm{J}")
+    )
+    _, notes = held_to_chains(reply, "A 50 N pull at 60° moves a box 6 m. What work does it do?")
+    assert notes.slip is not None and "300(0.6)" in notes.slip

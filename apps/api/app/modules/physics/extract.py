@@ -250,6 +250,28 @@ def read_physics_request(text: str) -> PhysicsRequest | None:
 @reading(declined=None)
 @lru_cache(maxsize=_CACHE_SIZE)
 def _extract_physics_intent(text: str) -> PhysicsIntent | None:
+    """The question's intent, marked ``shown`` when it asks to see the motion, with the
+    bodies it sends off together (``side_by_side``)."""
+    from app.modules.physics.side_by_side import side_by_side
+    from app.modules.physics.solvers.line_scenes import SEES_MOTION
+    from app.modules.physics.vertical_work import travels_vertically
+
+    intent = _read_physics_intent(text)
+    if intent is None:
+        return None
+    # Shown on a level line only: a drop or a lift moves up or down (``vertical_scene``).
+    level = SEES_MOTION.search(text) is not None and not travels_vertically(text)
+    seen = {"shown": level, "beside": side_by_side(intent, text, lambda: _folded(text))}
+    return intent.model_copy(update=seen) if any(seen.values()) else intent
+
+
+def _folded(text: str) -> str:
+    """``text`` as the physics readers fold it, or as written when they refuse it."""
+    request = read_physics_request(text)
+    return request.text if request is not None else text
+
+
+def _read_physics_intent(text: str) -> PhysicsIntent | None:
     from app.modules.physics.ask import asked_phrases, has_ask
     from app.modules.physics.request import complete_physics_intent
 

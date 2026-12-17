@@ -36,11 +36,10 @@ from app.services.part.answer_cards import PART_ANSWER_HEADING
 from app.services.stem.answer_check import read_verified_value
 from app.services.stem.answer_fence import (
     UNCHECKED_ANSWER_MARKER,
-    VERIFIED_ANSWER_MARKER,
     answer_fence_value,
 )
 from app.services.stem.latex_markup import without_markup
-from app.services.stem.rounding_rule import RULE, Precision
+from app.services.stem.rounding_rule import RULE, Precision, for_card
 from app.services.text.md_fence_scan import iter_fences
 
 logger = logging.getLogger(__name__)
@@ -133,6 +132,23 @@ _SIDES = re.compile(r"=|\\approx(?![A-Za-z])|≈")
 _ONE_NUMBER = re.compile(r"\(*[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?\)*")
 # A decimal the arithmetic puts in, which may be an earlier value rounded too soon.
 _DECIMAL = re.compile(r"(?<![\d.])\d+\.\d+(?![\d.])")
+
+
+def working_reaches_its_answer(text: str, values: Sequence[FormalValue]) -> bool:
+    """The reply's answer, its last card, is one its own working works out
+    (``ReplyCard.worked``): a worked answer, which the owner's rule keeps over any server value.
+    A worked step carded earlier says nothing of a slip after it, and a last card that holds no
+    one value (``100 m = 0.1 km``, a sentence) is no worked answer either. ``values``: the
+    server's, whose currencies a card's sum of money is read in, as ``held_to_server`` reads it."""
+    every = list(answer_cards(text))
+    if not every:
+        return False
+    last = every[-1]
+    from app.services.formal.money import currency_mark
+
+    marks = [mark for value in values if (mark := currency_mark(value.unit)) is not None]
+    cards = reply_cards(text, marks)
+    return bool(cards) and cards[-1].body_start == last.fence.body_start and cards[-1].worked
 
 
 def _arithmetic(line: str) -> list[tuple[str, float]]:
@@ -383,7 +399,8 @@ def _card_label(body: str) -> str:
 
 
 def _asked_slack(card: ReplyCard, asked: Precision) -> float:
-    """The rounding the question asked of the card's value."""
+    """The rounding the question asked of the card's value (one of a unit, its cards')."""
+    asked = for_card(asked, card.unit)
     if asked.places >= 0:
         return half_last_place(asked.places)
     if asked.figures > 0 and card.value:
@@ -569,8 +586,7 @@ def held_to_server(
     the module docstring says; ``line`` goes directly above each replaced card. A card the
     question asked rounded (``asked``) is held to that rounding: "to 1 d.p." makes 0.3 A
     the server's 0.2727 A, not a slip. ``check``: a card that agrees with the server's
-    value is marked checked, a sum of money written to the cent in its currency (maths'
-    word problems, 2026-11-30)."""
+    value stays unverified, with monetary values formatted in the source currency."""
     from app.services.formal.money import currency_mark
 
     numbers = written_numbers(text)
@@ -597,8 +613,8 @@ def held_to_server(
         verdict = agrees(card, value, asked, signed=check)
         if verdict is None and check and _in_words(card):
             verdict = _same_number(card, value, asked, exact=False)
-        # Checked only within the card's own rounding or the rounding asked, with its sign:
-        # 209 is no 210, though physics' drift lets it stand (review of #2641).
+        # Format a matching maths value within its stated rounding and sign.
+        # Physics tolerances can still let a small difference stand.
         exact = check and _exactly(card, value, asked)
         logger.info("formal answer: a card agrees=%s exactly=%s", verdict is True, exact)
         if exact:
@@ -610,7 +626,7 @@ def held_to_server(
     for card, value, agreed in sorted(changes, key=lambda change: -change[0].body_start):
         written = text[card.body_start : card.body_end]
         if agreed:
-            body = f"{VERIFIED_ANSWER_MARKER}\n{_checked_value(written, value)}\n"
+            body = f"{UNCHECKED_ANSWER_MARKER}\n{_checked_value(written, value)}\n"
             text = f"{text[: card.body_start]}{body}{text[card.body_end :]}"
             continue
         opener = text.rfind("\n", 0, card.body_start - 1) + 1

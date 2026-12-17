@@ -390,10 +390,10 @@ def test_the_word_rules_skip_thinking_only_for_a_resume_after_a_cut() -> None:
 
 def test_the_read_asks_whether_the_message_goes_on_only_after_a_cut() -> None:
     from app.modules.chat.decision.decider_read import decision_fields
-    from app.modules.chat.decision.turn_decision import _lesson_questions
+    from app.modules.chat.decision.lesson_questions import lesson_questions
 
-    assert "resumes" in (_lesson_questions(_cut_off_rows()) or {})
-    assert _lesson_questions(_cut_off_rows()[:1]) is None
+    assert "resumes" in (lesson_questions(_cut_off_rows()) or {})
+    assert lesson_questions(_cut_off_rows()[:1]) is None
     base = {
         "subject": {"choice": "everyday"},
         **{name: {"noul": 0.0} for name in ("think", "hard", "live", "asked")},
