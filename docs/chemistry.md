@@ -80,7 +80,11 @@ chemistry. The mobile app renders the result; it does not solve chemistry on-dev
        “at 350 K”, “at 25 °C”, “98.6 °F”; “25 °C (298 K)” is one, within half a kelvin); one
        named but not read (“at body temperature”, two different values, “T = 310”) declines,
        never 25 °C. The acid–base solvers hold
-       water at 25 °C (Kw = 1.0 × 10^-14), so a pH at another stated temperature declines;
+       water at 25 °C (Kw = 1.0 × 10^-14), so a pH at another stated temperature declines.
+       A bare C in a temperature's place (“at 25 C”, “from 20 C to 80 C”, “T = 25 C”, any C
+       in a question about heat or gases) is °C, and one said of a charge (“a charge of 5 C”,
+       “Q = 965 C”) stays the coulomb (`services/text/bare_celsius.py`, owner 2026-12-17; the
+       physics readers read through it too);
    - each input is converted to the unit its solver reads, so the solver is the same one
      a template reaches.
 
@@ -281,8 +285,8 @@ written again under another name fails it (`test_shared_law_formulas.py`).
 
 Every converted answer shows the conversion as its last substitution row. Routing also runs
 the other way: a closed chemistry calculation (a mass percent, a molality, a cell potential)
-is chemistry's before physics can claim its numbers. A gas law with no unit, or a Celsius
-written as a bare `C` (a coulomb to physics), declines rather than guess.
+is chemistry's before physics can claim its numbers. A gas law with no unit declines rather
+than guess; a bare `C` in a temperature's place reads as °C (above, `bare_celsius.py`).
 
 Element lookup (including atomic number and configuration), molecular descriptors, and PubChem compound lookup are also verified context sources. A result is labelled verified only after extraction and solver success.
 
