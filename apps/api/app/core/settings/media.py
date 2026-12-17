@@ -46,6 +46,11 @@ class MediaSettings(BaseModel):
     live_talk_min_session_seconds: int = 60
     # Sentences spoken at once: the clips of one reply made side by side, played in order.
     live_talk_tts_parallel: int = 3
+    # Live talk transcribes as the user speaks: one OpenAI transcription session for the
+    # whole call, on the dictation model, opened by the server (``speech.live_listen``;
+    # owner, 2026-12-17). Off, or where the phone has no WebRTC, each turn is recorded and
+    # transcribed whole.
+    live_talk_live_transcription_enabled: bool = True
 
     image_generation_enabled: bool = True
     # Operator override (raw OpenRouter slug); empty → catalog alias

@@ -47,6 +47,12 @@ from app.modules.billing import can_use
 from app.modules.chat import spoken_turn_error
 from app.modules.conversation import history as chat_history
 from app.modules.speech.gates import SpeechRefusedError, require_speech_rate, require_voice_spend_ok
+from app.modules.speech.live_listen import (
+    Listener,
+    close_listener,
+    listen_available,
+    open_listener,
+)
 from app.modules.speech.live_turn import (
     LiveCall,
     SpokenReply,
@@ -81,6 +87,11 @@ _ENDS_CALL = frozenset(
 )
 # A turn still saving when the socket closes gets this long to finish.
 _CLOSE_WAIT_SECONDS = 20.0
+# A barge-in's turn waits this long at most for the stopped turn before it to save.
+_BARGE_IN_WAIT_SECONDS = 10.0
+# A text turn's words (the call's transcriber's), and the phone's WebRTC offer, at most.
+_MAX_TURN_TEXT = 4_000
+_MAX_SDP_CHARS = 20_000
 
 
 def _error(code: str, message: str, *, turn_id: str | None = None) -> dict[str, Any]:
@@ -145,12 +156,28 @@ def _refusal(exc: BaseException, turn_id: str | None = None) -> dict[str, Any]:
 
 
 def _turn_ask(frame: dict[str, Any]) -> TurnAsk | None:
-    """A ``turn`` frame read, or None when it is not one."""
+    """A ``turn`` frame read, or None when it is not one: a recorded clip
+    (``audio_base64``), or the words the call's transcriber wrote (``text``)."""
     turn_id = frame.get("turn_id")
-    raw = frame.get("audio_base64")
-    if not isinstance(turn_id, str) or not 0 < len(turn_id) <= 64 or not isinstance(raw, str):
+    if not isinstance(turn_id, str) or not 0 < len(turn_id) <= 64:
         return None
-    if len(raw) > SPEECH_MAX_B64_CHARS:
+    raw_ms, raw_ago = frame.get("speech_ms"), frame.get("ended_ms_ago")
+    speech_ms = raw_ms if isinstance(raw_ms, int) else 0
+    ended_ms_ago = raw_ago if isinstance(raw_ago, int) and 0 <= raw_ago < 60_000 else 0
+    text = frame.get("text")
+    if isinstance(text, str):
+        if len(text) > _MAX_TURN_TEXT:
+            return None
+        return TurnAsk(
+            turn_id=turn_id,
+            audio=b"",
+            filename="",
+            speech_ms=speech_ms,
+            ended_ms_ago=ended_ms_ago,
+            text=text,
+        )
+    raw = frame.get("audio_base64")
+    if not isinstance(raw, str) or len(raw) > SPEECH_MAX_B64_CHARS:
         return None
     try:
         audio = base64.b64decode(raw, validate=True)
@@ -159,18 +186,18 @@ def _turn_ask(frame: dict[str, Any]) -> TurnAsk | None:
     if not audio or len(audio) > SPEECH_MAX_AUDIO_BYTES:
         return None
     filename = frame.get("filename")
-    speech_ms, ended = frame.get("speech_ms"), frame.get("ended_ms_ago")
     return TurnAsk(
         turn_id=turn_id,
         audio=audio,
         filename=filename if isinstance(filename, str) and filename else "turn.m4a",
-        speech_ms=speech_ms if isinstance(speech_ms, int) else 0,
-        ended_ms_ago=ended if isinstance(ended, int) and 0 <= ended < 60_000 else 0,
+        speech_ms=speech_ms,
+        ended_ms_ago=ended_ms_ago,
     )
 
 
 class _Call:
-    """One open call: its socket, its turn now answered, and how that turn is stopped."""
+    """One open call: its socket, its turn now answered, how that turn is stopped, and the
+    call's transcriber (``live_listen``) when the phone opened one."""
 
     def __init__(self, websocket: WebSocket, call: LiveCall, token: str) -> None:
         self.websocket = websocket
@@ -180,6 +207,10 @@ class _Call:
         self.stop = asyncio.Event()
         self.reply: SpokenReply | None = None
         self.ended = False
+        self.listener: Listener | None = None
+        self.listening: asyncio.Task[None] | None = None
+        # When the last turn came (or the call opened): a text turn spoke no longer than this.
+        self.last_turn_at = time.monotonic()
 
     async def interrupt(self) -> None:
         """Stop the turn now answered: its voice at once, its reply as a typed Stop."""
@@ -188,23 +219,38 @@ class _Call:
             await self.reply.queue.cancel()
 
     async def take_turn(self, ask: TurnAsk) -> None:
+        if ask.text is not None and self.listener is None:
+            # Only the call's own transcriber writes a turn's words.
+            await self.call.send(_error("invalid_frame", "Bad turn.", turn_id=ask.turn_id))
+            return
+        ask.max_speech_seconds = ask.received_at - self.last_turn_at + 1
+        self.last_turn_at = ask.received_at
         await self.interrupt()
         self.stop = asyncio.Event()
-        self.turn = asyncio.create_task(self._run(ask, self.stop))
+        # A barge-in: the new turn starts once the old one has stopped and saved, so its
+        # line lands after the old reply and the two never share the chat's turn.
+        self.turn = asyncio.create_task(self._run(ask, self.stop, after=self.turn))
 
-    async def _run(self, ask: TurnAsk, stop: asyncio.Event) -> None:
+    async def _run(
+        self, ask: TurnAsk, stop: asyncio.Event, after: asyncio.Task[None] | None = None
+    ) -> None:
         call = self.call
+        if after is not None and not after.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(after), _BARGE_IN_WAIT_SECONDS)
+            except TimeoutError:
+                logger.warning("Live talk barge-in: the turn before was still saving")
         with bound_log_ids(chat_id=call.chat_id, turn=ask.turn_id, transport="live_talk"):
             try:
                 await access_tokens.check_access(call.redis, self.token, call.settings)
-                user, _left = await _gate(call.redis, call.settings, await _load_user(call.user_id))
+                user, left = await _gate(call.redis, call.settings, await _load_user(call.user_id))
                 await require_speech_rate(
                     call.redis,
                     call.settings,
                     f"speech_live_rl:{call.user_id}",
                     quota_service.LIVE_TALK_RATE_LIMIT_MESSAGE,
                 )
-                await self._answer(user, ask, stop)
+                await self._answer(user, ask, stop, left)
             except Exception as exc:
                 logger.info("Live talk turn refused: %s", type(exc).__name__)
                 refusal = _refusal(exc, ask.turn_id)
@@ -214,7 +260,7 @@ class _Call:
                     with contextlib.suppress(WebSocketDisconnect, RuntimeError):
                         await self.websocket.close()
 
-    async def _answer(self, user: User, ask: TurnAsk, stop: asyncio.Event) -> None:
+    async def _answer(self, user: User, ask: TurnAsk, stop: asyncio.Event, left: int) -> None:
         call = self.call
         words, stt_usd = await transcribe(call, ask)
         transcribed_at = time.monotonic()
@@ -226,36 +272,98 @@ class _Call:
         if not words.strip():
             await call.send({"type": "no_speech", "turn_id": ask.turn_id})
             return
+        speech = ask.speech_seconds()
+        if speech >= left:
+            # Saying it used the month's minutes up: nothing is answered past them.
+            await _charge(call, user, left)
+            raise SpeechRefusedError(
+                quota_service.LIVE_TALK_MINUTES_USED_MESSAGE,
+                status_code=429,
+                code="live_talk_minutes_used",
+            )
         await call.send({"type": "transcript", "turn_id": ask.turn_id, "text": words})
-        reply = SpokenReply(call, user, ask)
+        # The reply stops where the minutes do, as a typed Stop (``SpokenReply.over``).
+        reply = SpokenReply(call, user, ask, budget_seconds=left - speech, on_over=stop.set)
         self.reply = reply
-        message_id, first_token_at = await answer(call, ask, words, reply, stop)
-        cycle = quota_service.live_talk_cycle(user, call.settings)
-        left = await quota_service.charge_live_talk_seconds(
-            call.redis, user.id, cycle, ask.speech_seconds() + reply.seconds
-        )
+        try:
+            turn = await answer(call, ask, words, reply, stop)
+        finally:
+            # What was said and spoken is charged, the turn finished or failed.
+            remaining = await _charge(call, user, min(left, speech + reply.seconds))
         log_timing(
             ask,
             transcribed_at=transcribed_at,
-            first_token_at=first_token_at,
+            first_token_at=turn.first_token_at,
             reply=reply,
             stt_usd=stt_usd,
             interrupted=stop.is_set(),
         )
-        rows = await saved_rows(call.chat_id, message_id)
+        rows = await saved_rows(
+            call.chat_id, turn.message_id, words=words, user_saved=turn.user_saved
+        )
         await call.send(
             {
                 "type": "turn_end",
                 "turn_id": ask.turn_id,
                 "interrupted": stop.is_set(),
-                "remaining_seconds": left,
+                "remaining_seconds": 0 if reply.over else remaining,
                 **rows,
             }
         )
 
+    def open_listen(self, frame: dict[str, Any]) -> None:
+        """The phone's offer for the call's transcriber: opened beside the call's turns."""
+        sdp = frame.get("sdp")
+        if (
+            not isinstance(sdp, str)
+            or not 0 < len(sdp) <= _MAX_SDP_CHARS
+            or self.listening is not None
+            or not listen_available(self.call.settings)
+        ):
+            self.listening = self.listening or asyncio.create_task(self._refuse_listen())
+            return
+        self.listening = asyncio.create_task(self._open_listen(sdp))
+
+    async def _refuse_listen(self) -> None:
+        await self.call.send({"type": "listen_failed"})
+
+    async def _open_listen(self, sdp: str) -> None:
+        call = self.call
+        try:
+            user = await _load_user(call.user_id)
+            _user, left = await _gate(call.redis, call.settings, user)
+            opened = await open_listener(
+                call.redis,
+                call.settings,
+                call.user_id,
+                offer_sdp=sdp,
+                language=call.language,
+                seconds_left=left,
+            )
+        except Exception as exc:
+            logger.info("Live talk transcriber refused: %s", type(exc).__name__)
+            opened = None
+        if opened is None:
+            await call.send({"type": "listen_failed"})
+            return
+        self.listener, answer_sdp = opened
+        if self.ended or not await call.send({"type": "listen_answer", "sdp": answer_sdp}):
+            await self._close_listen()
+
+    async def _close_listen(self) -> None:
+        listener, self.listener = self.listener, None
+        if listener is not None:
+            await close_listener(self.call.redis, self.call.settings, self.call.user_id, listener)
+
     async def close(self) -> None:
-        """The call ends: the voice stops at once, the turn's reply still saves."""
+        """The call ends: the voice stops at once, the turn's reply still saves, and the
+        call's transcriber is hung up."""
         await self.interrupt()
+        if self.listening is not None and not self.listening.done():
+            # A transcriber still opening is let finish, so it is hung up rather than left.
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.wait({self.listening}, timeout=_CLOSE_WAIT_SECONDS)
+        await self._close_listen()
         if self.turn is not None and not self.turn.done():
             try:
                 await asyncio.wait_for(asyncio.shield(self.turn), _CLOSE_WAIT_SECONDS)
@@ -263,6 +371,12 @@ class _Call:
                 logger.warning("Live talk turn still saving at hang-up; left to finish")
             except asyncio.CancelledError:
                 logger.info("Live talk hang-up cancelled while its turn saved")
+
+
+async def _charge(call: LiveCall, user: User, seconds: float) -> int:
+    """Charge the turn's audio to the month's minutes; the seconds left."""
+    cycle = quota_service.live_talk_cycle(user, call.settings)
+    return await quota_service.charge_live_talk_seconds(call.redis, user.id, cycle, seconds)
 
 
 async def _authenticate(
@@ -333,6 +447,8 @@ async def _serve(conn: _Call) -> None:
             await conn.take_turn(ask)
         elif kind == "interrupt":
             await conn.interrupt()
+        elif kind == "listen_offer":
+            conn.open_listen(frame)
         elif kind == "heard":
             heard = frame.get("first_audio_ms")
             if isinstance(heard, int):

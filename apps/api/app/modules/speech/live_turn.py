@@ -1,9 +1,10 @@
 """One live talk turn: what the user said, answered aloud while the reply is written.
 
-1. **Listen.** The phone ends the turn at a short silence and sends the clip; the server
-   transcribes it with the recorded clip's transcribers and their language routing
-   (``service.transcribe_audio``: Whisper, gpt-4o-mini-transcribe for Hindi, gpt-4o-transcribe
-   for Amharic).
+1. **Listen.** The phone ends the turn at a short silence. Where the call's transcriber is open
+   (``live_listen``: the words written as they are spoken) it sends the turn's text; else it
+   sends the clip, which the server transcribes with the recorded clip's transcribers and their
+   language routing (``service.transcribe_audio``: Whisper, gpt-4o-mini-transcribe for Hindi,
+   gpt-4o-transcribe for Amharic).
 2. **Think.** The words run as the chat's own turn (``chat.run_spoken_turn``): the same model,
    memory, checked answers and save as a typed message, with a voice note beside the line.
 3. **Speak.** The reply is cut into sentences as it streams (``sentences``), each said as words
@@ -13,10 +14,12 @@
    and the reply as a typed Stop does; what was written is saved.
 
 The turn's minutes are its audio: the user's speech and the reply spoken
-(``quota.charge_live_talk_seconds``). Its timing is one log line, ``live_talk_turn``: end of
-speech to transcript, transcript to first token, first sentence to first audio sent, and end
-of speech to first audio sent; the phone's own end of speech to first audio heard follows as
-``live_talk_heard``.
+(``quota.charge_live_talk_seconds``), charged whether the turn ends or fails, and never past the
+month's allowance: a reply that would run past it stops there, as a typed Stop does. Its
+timing is one log line, ``live_talk_turn``: how its words came (``stt``: ``live`` or
+``clip``), end of speech to transcript, transcript to first token, first sentence to first
+audio sent, and end of speech to first audio sent; the phone's own end of speech to first
+audio heard follows as ``live_talk_heard``.
 """
 
 from __future__ import annotations
@@ -37,7 +40,7 @@ from app.core.db import SessionLocal
 from app.gateways.mp3_stream import mp3_seconds
 from app.models.orm import Message, User
 from app.models.schemas import MessageOut
-from app.modules.chat import run_spoken_turn
+from app.modules.chat import SpokenTurn, run_spoken_turn
 from app.modules.conversation import history as chat_history
 from app.modules.speech import service as speech_service
 from app.modules.speech.schemas import ListenReading
@@ -57,6 +60,11 @@ _MIN_BYTES_PER_SECOND = 2_000
 _MAX_BYTES_PER_SECOND = 32_000
 _WAV_HEADER = 44
 _PCM_BYTES_PER_SECOND = 48_000
+# A turn sent as text (the call's transcriber wrote it): its speech is the phone's length,
+# held to at least what the words take to say (no one says more than 25 characters a second)
+# and at most the time since the turn before it, and never over a turn's longest.
+_MAX_CHARS_PER_SECOND = 25
+_MAX_TURN_SECONDS = 120.0
 
 
 @dataclass
@@ -69,15 +77,28 @@ class TurnAsk:
     speech_ms: int
     ended_ms_ago: int
     received_at: float = field(default_factory=time.monotonic)
+    # The words, when the call's transcriber wrote them (no clip then).
+    text: str | None = None
+    # A text turn's longest speech: the seconds since the call's turn before it.
+    max_speech_seconds: float = _MAX_TURN_SECONDS
 
     @property
     def speech_ended_at(self) -> float:
         return self.received_at - max(0, self.ended_ms_ago) / 1000
 
+    @property
+    def path(self) -> str:
+        """How the words came: ``live`` (the call's transcriber) or ``clip`` (transcribed here)."""
+        return "clip" if self.text is None else "live"
+
     def speech_seconds(self) -> float:
-        """The user's speech to charge: the phone's length, held to what the clip can hold."""
-        size = len(self.audio)
+        """The user's speech to charge: the phone's length, held to what the clip can hold,
+        or, for a text turn, to what its words take to say and the time it had."""
         reported = max(0, self.speech_ms) / 1000
+        if self.text is not None:
+            longest = min(max(0.0, self.max_speech_seconds), _MAX_TURN_SECONDS)
+            return min(max(reported, len(self.text) / _MAX_CHARS_PER_SECOND), longest)
+        size = len(self.audio)
         return min(max(reported, size / _MAX_BYTES_PER_SECOND), size / _MIN_BYTES_PER_SECOND)
 
 
@@ -105,10 +126,23 @@ def clip_seconds(audio: bytes, content_type: str) -> float:
 class SpokenReply:
     """The reply's voice: pieces in, clips out in order, each in one voice and language."""
 
-    def __init__(self, call: LiveCall, user: User, ask: TurnAsk) -> None:
+    def __init__(
+        self,
+        call: LiveCall,
+        user: User,
+        ask: TurnAsk,
+        *,
+        budget_seconds: float = float("inf"),
+        on_over: Callable[[], None] = lambda: None,
+    ) -> None:
         self._call = call
         self._user = user
         self._ask = ask
+        # The reply audio the month's minutes still hold: a clip past it is not sent, and
+        # ``on_over`` stops the reply (the minutes ran out mid-reply).
+        self._budget = budget_seconds
+        self._on_over = on_over
+        self.over = False
         self._splitter = SentenceSplitter()
         self._language: str | None = None
         self._reading: ListenReading | None = None
@@ -158,7 +192,13 @@ class SpokenReply:
         return audio
 
     async def _send_clip(self, clip: Clip) -> None:
-        self.seconds += clip_seconds(clip.audio, clip.content_type)
+        length = clip_seconds(clip.audio, clip.content_type)
+        if self.over or self.seconds + length > self._budget:
+            if not self.over:
+                self.over = True
+                self._on_over()
+            return
+        self.seconds += length
         await self._call.send(
             {
                 "type": "audio",
@@ -172,7 +212,10 @@ class SpokenReply:
 
 
 async def transcribe(call: LiveCall, ask: TurnAsk) -> tuple[str | None, float]:
-    """The user's words (None when every transcriber failed) and their estimated cost."""
+    """The user's words (None when every transcriber failed) and their estimated cost here:
+    a text turn's words are already written (the call's transcriber is billed per call)."""
+    if ask.text is not None:
+        return ask.text, 0.0
     spent: list[float] = []
     text = await speech_service.transcribe_audio(
         call.settings,
@@ -186,17 +229,23 @@ async def transcribe(call: LiveCall, ask: TurnAsk) -> tuple[str | None, float]:
     return text, sum(spent)
 
 
-async def saved_rows(chat_id: UUID, message_id: str | None) -> dict[str, Any]:
-    """The turn's saved user and assistant rows, as the thread shows them."""
+async def saved_rows(
+    chat_id: UUID, message_id: str | None, *, words: str, user_saved: bool
+) -> dict[str, Any]:
+    """The turn's saved user and assistant rows, as the thread shows them. With no reply
+    saved, the user's row only when this turn saved it and the chat's last user line is these
+    words: never another turn's line (a barge-in's, a typed one)."""
     async with SessionLocal() as session:
         assistant: Message | None = None
+        user: Message | None = None
         if message_id:
             assistant = await chat_history.message_in_chat(session, UUID(message_id), chat_id)
         if assistant is not None:
             before = await chat_history.messages_before(session, chat_id, assistant, limit=1)
             user = before[-1] if before and before[-1].role == "user" else None
-        else:
-            user = await chat_history.last_user_message(session, chat_id)
+        elif user_saved:
+            last = await chat_history.last_user_message(session, chat_id)
+            user = last if last is not None and last.content.strip() == words.strip() else None
     return {
         "user_message": MessageOut.model_validate(user).model_dump(mode="json") if user else None,
         "assistant_message": (
@@ -207,9 +256,10 @@ async def saved_rows(chat_id: UUID, message_id: str | None) -> dict[str, Any]:
 
 async def answer(
     call: LiveCall, ask: TurnAsk, words: str, reply: SpokenReply, stop: asyncio.Event
-) -> tuple[str | None, float | None]:
-    """Run the chat turn on ``words`` and speak it; the saved reply's id and when its first
-    token came. Raises what the turn raised before its reply streamed."""
+) -> SpokenTurn:
+    """Run the chat turn on ``words`` and speak it: the saved reply's id, whether the user's
+    line saved, and when the first token came. Raises what the turn raised before its reply
+    streamed."""
     turn = await run_spoken_turn(
         call.redis,
         call.settings,
@@ -226,7 +276,7 @@ async def answer(
     else:
         reply.flush()
         await reply.queue.finish()
-    return turn.message_id, turn.first_token_at
+    return turn
 
 
 def log_timing(
@@ -244,11 +294,12 @@ def log_timing(
     queue = reply.queue
     reply_audio_s, tts_usd = reply.seconds, reply.usd
     logger.info(
-        "live_talk_turn turn=%s speech_to_transcript_ms=%s transcript_to_first_token_ms=%s "
+        "live_talk_turn turn=%s stt=%s speech_to_transcript_ms=%s transcript_to_first_token_ms=%s "
         "first_token_to_first_sentence_ms=%s first_sentence_to_first_audio_ms=%s "
         "speech_to_first_audio_sent_ms=%s clips=%s "
         "speech_s=%.1f reply_audio_s=%.1f stt_usd=%.5f tts_usd=%.5f interrupted=%s",
         ask.turn_id,
+        ask.path,
         ms(ask.speech_ended_at, transcribed_at),
         ms(transcribed_at, first_token_at),
         ms(first_token_at, queue.first_added_at),

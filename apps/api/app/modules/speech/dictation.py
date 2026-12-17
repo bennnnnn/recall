@@ -236,6 +236,27 @@ async def end(
         await _give_slot_back(redis, user_id, session_id, capped=refund_capped and bool(opened))
 
 
+async def hold_call(
+    redis: Redis,
+    settings: Settings,
+    user_id: UUID,
+    session_id: str,
+    call_id: str,
+    *,
+    hang_up_after: float,
+) -> None:
+    """Keep a call another feature opened (live talk's transcriber, ``speech.live_listen``)
+    as a take's call: ``end`` and the ``dictation_hangup`` job hang it up, the job
+    ``hang_up_after`` seconds from now whatever the phone does. No slot is held for it.
+    Raises when the job cannot be scheduled: the caller hangs the call up itself."""
+    hold = int(hang_up_after + jobs.retry_span_s() + _TAIL_SECONDS) + 1
+    await redis.set(_call_key(user_id, session_id), call_id, ex=max(hold, _hold_seconds(settings)))
+    await redis.set(_opened_key(user_id, session_id), "1", ex=max(hold, _hold_seconds(settings)))
+    await jobs.schedule_job(
+        redis, HANGUP_JOB, _hangup_payload(user_id, session_id), delay_s=hang_up_after
+    )
+
+
 @dataclass(frozen=True)
 class ClaimedSlot:
     """A take's slot its clip took: the day it was charged to, and whether the take's call

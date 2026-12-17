@@ -20,6 +20,8 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import create_app
 from app.modules.chat.transport.spoken_turn import SpokenTurn
+from app.modules.speech.live_listen import Listener
+from app.modules.speech.live_turn import TurnAsk
 from app.tests.api_support import api_user
 
 _SOCKET = "app.modules.speech.live_socket"
@@ -236,3 +238,191 @@ def test_live_talk_bad_turn_frame_is_refused_without_a_turn() -> None:
             ws.__exit__(None, None, None)
     assert refusal["code"] == "invalid_frame"
     seen["turn"].assert_not_awaited()
+
+
+def _listening(**overrides: Any) -> ExitStack:
+    """The call's transcriber opens (``live_listen``) and closes, faked."""
+    stack = ExitStack()
+    listener = Listener(session_id="live-x")
+    stack.enter_context(patch(f"{_SOCKET}.listen_available", return_value=True))
+    stack.enter_context(
+        patch(
+            f"{_SOCKET}.open_listener",
+            overrides.get("open", AsyncMock(return_value=(listener, "v=0 answer"))),
+        )
+    )
+    stack.enter_context(patch(f"{_SOCKET}.close_listener", overrides.get("close", AsyncMock())))
+    return stack
+
+
+def _text_frame(
+    turn_id: str = "t1", text: str = "What is the capital of Australia?"
+) -> dict[str, Any]:
+    return {"type": "turn", "turn_id": turn_id, "text": text, "speech_ms": 2000, "ended_ms_ago": 80}
+
+
+async def _one_clip_reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+    await kw["on_token"]("The capital is Canberra. ")
+    return SpokenTurn(message_id="a", stopped=False, first_token_at=0.0, user_saved=True)
+
+
+def test_live_talk_text_turn_needs_the_calls_own_transcriber() -> None:
+    with _call(user=_pro_user(), reply=AsyncMock()) as seen:
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json(_text_frame())
+            refusal = socket.receive_json()
+        finally:
+            ws.__exit__(None, None, None)
+    assert refusal["code"] == "invalid_frame"
+    seen["turn"].assert_not_awaited()
+
+
+def test_live_talk_transcriber_opens_and_its_text_turn_skips_transcription() -> None:
+    closed = AsyncMock()
+    transcribe = AsyncMock(return_value="unused")
+    with (
+        _call(user=_pro_user(), reply=AsyncMock(side_effect=_one_clip_reply)) as seen,
+        _listening(close=closed),
+        patch(f"{_TURN}.speech_service.transcribe_audio", transcribe),
+    ):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json({"type": "listen_offer", "sdp": "v=0 offer"})
+            assert socket.receive_json() == {"type": "listen_answer", "sdp": "v=0 answer"}
+            socket.send_json(_text_frame())
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert frames[0] == {
+        "type": "transcript",
+        "turn_id": "t1",
+        "text": "What is the capital of Australia?",
+    }
+    transcribe.assert_not_awaited()
+    assert seen["turn"].await_args.kwargs["content"] == "What is the capital of Australia?"
+    # Its speech is held to the time since the call opened (about a second), not the 2 s sent.
+    assert 3600 - 1 - 2 <= frames[-1]["remaining_seconds"] < 3600 - 1
+    closed.assert_awaited_once()
+
+
+def test_live_talk_transcriber_that_cannot_open_says_so() -> None:
+    with (
+        _call(user=_pro_user(), reply=AsyncMock()),
+        _listening(open=AsyncMock(return_value=None)),
+    ):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json({"type": "listen_offer", "sdp": "v=0 offer"})
+            answer = socket.receive_json()
+        finally:
+            ws.__exit__(None, None, None)
+    assert answer == {"type": "listen_failed"}
+
+
+def test_live_talk_reply_stops_where_the_minutes_do() -> None:
+    """3 s left: 2 s of speech leaves room for one 1 s clip; the second is not sent, the
+    reply stops as a typed Stop, and the call is told no minutes are left."""
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        for token in ["One sentence here. ", "Another sentence. ", "A third one."]:
+            await kw["on_token"](token)
+        return SpokenTurn(message_id="a", stopped=True, first_token_at=0.0, user_saved=True)
+
+    charge = AsyncMock(return_value=0)
+    with (
+        _call(user=_pro_user(), reply=AsyncMock(side_effect=reply)),
+        patch(f"{_SOCKET}.quota_service.live_talk_seconds_left", AsyncMock(return_value=3)),
+        patch(f"{_SOCKET}._charge", charge),
+    ):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json(_turn_frame())
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    audio = [frame for frame in frames if frame["type"] == "audio"]
+    assert len(audio) == 1
+    assert frames[-1]["interrupted"] is True and frames[-1]["remaining_seconds"] == 0
+    assert charge.await_args.args[2] == 3
+
+
+def test_live_talk_failed_turn_still_charges_what_was_said() -> None:
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        raise RuntimeError("model down")
+
+    charge = AsyncMock(return_value=100)
+    with (
+        _call(user=_pro_user(), reply=AsyncMock(side_effect=reply)),
+        patch(f"{_SOCKET}._charge", charge),
+    ):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json(_turn_frame())
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert frames[-1]["type"] == "error"
+    # 2 s of speech, no reply spoken.
+    assert charge.await_args.args[2] == 2.0
+
+
+def test_live_talk_barge_in_waits_for_the_stopped_turn() -> None:
+    order: list[str] = []
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        if kw["content"] == "first":
+            await asyncio.wait_for(kw["stop"].wait(), 5)
+            await asyncio.sleep(0.2)
+            order.append("first saved")
+            return SpokenTurn(message_id="a", stopped=True, first_token_at=None, user_saved=True)
+        order.append("second started")
+        return SpokenTurn(message_id="b", stopped=False, first_token_at=None, user_saved=True)
+
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=reply)), _listening():
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json({"type": "listen_offer", "sdp": "v=0 offer"})
+            socket.receive_json()
+            socket.send_json(_text_frame("t1", "first"))
+            assert socket.receive_json()["type"] == "transcript"
+            socket.send_json(_text_frame("t2", "second"))
+            _until(socket, "turn_end")
+            _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert order == ["first saved", "second started"]
+
+
+@pytest.mark.parametrize(
+    ("text", "speech_ms", "since", "charged"),
+    [
+        # The phone's length, when the words and the time allow it.
+        ("Hello there", 2000, 30.0, 2.0),
+        # Never under what the words take to say: 100 characters is 4 s.
+        ("x" * 100, 0, 30.0, 4.0),
+        # Never over the time since the turn before.
+        ("Hello", 50_000, 3.0, 3.0),
+    ],
+)
+def test_text_turn_speech_is_held_to_its_words_and_its_time(
+    text: str, speech_ms: int, since: float, charged: float
+) -> None:
+    ask = TurnAsk(
+        turn_id="t", audio=b"", filename="", speech_ms=speech_ms, ended_ms_ago=0, text=text
+    )
+    ask.max_speech_seconds = since
+    assert ask.speech_seconds() == charged
+    assert ask.path == "live"
