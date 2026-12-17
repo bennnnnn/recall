@@ -22,7 +22,7 @@ export {
   loginWithGoogle,
 } from "@/features/auth/api";
 export { transcribeSpeech } from "@/features/speech/api";
-export { chatWebSocketUrl } from "@/lib/api/connectivity";
+export { chatWebSocketUrl, liveTalkWebSocketUrl } from "@/lib/api/connectivity";
 export {
   logoutSession,
   setTokenRefreshHandler,

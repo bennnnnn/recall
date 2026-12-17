@@ -113,7 +113,7 @@ def test_privacy_policy_says_what_the_server_does_with_telemetry_and_routing() -
     # core/settings/worker.py: analytics_event_retention_days, usage_daily_retention_days.
     assert "Product events** are kept for 90 days" in page  # safety phrase: retention
     assert "Daily usage counts** are kept for 400 days" in page  # safety phrase: retention
-    # modules/speech/live_call.py, dictation.py: the server mints the secret and keeps it.
+    # modules/speech/dictation.py: the server mints the secret and keeps it.
     assert (
         "short-lived key that it keeps, so no key reaches your phone" in page
     )  # safety phrase: key

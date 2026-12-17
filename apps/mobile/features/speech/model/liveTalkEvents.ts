@@ -2,16 +2,10 @@ import type { Message } from "@/lib/api/types";
 
 export type LiveTalkSpeakEvent =
   | { type: "user"; text: string }
-  | { type: "assistant"; text: string; sources?: Message["search_sources"] }
-  /** The reply was cut off: its unspoken transcript leaves the thread, as it is never saved. */
-  | { type: "assistant_cut" }
-  | {
-      type: "done";
-      remaining: number;
-      limit: number;
-      user_message: Message | null;
-      assistant_message: Message | null;
-    };
+  /** The reply's words so far, as its voice is sent a sentence at a time. */
+  | { type: "assistant"; text: string }
+  /** The turn's saved rows: they take the place of the lines shown while it ran. */
+  | { type: "done"; user_message: Message | null; assistant_message: Message | null };
 
 function liveTalkLocalIds(turnId: string): { user: string; assistant: string } {
   return {
@@ -53,15 +47,8 @@ export function applyLiveTalkChatEvent(
     return upsertLiveTalkMessage(messages, ids.user, "user", event.text, null, ids.assistant);
   }
   if (event.type === "assistant" && event.text.trim()) {
-    return upsertLiveTalkMessage(
-      messages,
-      ids.assistant,
-      "assistant",
-      event.text,
-      "live-talk-model",
-    ).map((row) => row.id === ids.assistant && event.sources ? { ...row, search_sources: event.sources } : row);
+    return upsertLiveTalkMessage(messages, ids.assistant, "assistant", event.text, null);
   }
-  if (event.type === "assistant_cut") return messages.filter((row) => row.id !== ids.assistant);
   if (event.type !== "done") return messages;
   // A late persistence response must replace its placeholders where they
   // already are, not move an old turn below the next live utterance.

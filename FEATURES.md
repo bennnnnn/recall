@@ -414,62 +414,68 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Amharic wrote spoken English in Amharic. Live dictation keeps the app's language as its hint
   (`gpt-live-transcribe` wrote other languages as spoken). Pro, **100/day**; on Free the mic opens
   the plans (the server refuses Free with 403).
-- ✅ **Live talk (Pro)** — waveform on the composer opens a **WebRTC**
-  speech-to-speech session (OpenAI Realtime `gpt-realtime-2.1`). Server VAD
-  ends your turn; the orb never shows “Transcribing…”. Physical devices enable
-  echo cancellation and barge-in; iOS Simulator retains half-duplex. Free opens
-  the plans. Pro: **60 minutes per billing month** (from the day the paid period started;
-  a free trial gets 10 minutes in all). A call runs up to 15 minutes on a 150 s lease the
-  phone renews every minute (`POST /speech/live/renew`; refused under 1 minute left at the
-  start), so an end never reported costs one lease at most. The phone's offer goes through
-  `POST /speech/live/connect`, so the server knows the OpenAI call and hangs it up itself:
-  on `POST /speech/live/end`, which then settles the reservation to the time the server
-  measured, and when a lease runs out unrenewed. Unused minutes come back only once OpenAI
-  confirms the hang-up (a session that never reports keeps the whole reservation). Settings → Account shows the
-  minutes left. Tap the mic (next to close) to mute so Raylem
-  cannot hear you; it turns red. Playback is not paused. No Listening/Speaking
-  labels on screen; screen readers hear each phase (listening, thinking, speaking) as
-  it changes. A denied microphone asks for access with Open Settings. During a call (connecting
-  to hang-up) the composer is not drawn: mute and end (✕) sit centred where its row was, only ✕
-  ends the call, and the composer comes back with any unsent draft. The orb is a still face (no
-  ring or halo): it swells gently (1.00 to 1.05) only while Raylem's voice is playing (the WebRTC
-  output-buffer start and stop events), and its eyes look ahead and blink every 3 to 6 s. With
-  reduce motion on, nothing moves and the eyes do not blink. Spoken turns are saved as normal chat
-  messages (what you said + the reply) so they are in the thread when you
-  close. Spoken sessions get the same stored-memory snapshot as text chat
-  plus bounded read-only memory lookup and web search.
-  Search sources use the existing reply chips. The chat header (drawer / ⋮) stays
-  available. Needs `OPENAI_API_KEY` — OpenRouter has no Realtime API.
-- ✅ **Listen (TTS; "read aloud" in code)** — the reply's own language picks the model, not
-  the app's (`modules/speech/text_language.py`): **Kokoro 82M** on OpenRouter
-  (`hexgrad/kokoro-82m`, `POST /api/v1/audio/speech`, $0.99 per 1M characters at DeepInfra,
-  asked first; $4 at Together, its fallback) for English, Spanish, French, Hindi and
-  Portuguese, and OpenAI **tts-1** ($15 per 1M characters) for Russian, Turkish, Amharic and
-  any text that is mixed: a letter of another script (symbols such as θ, Ω or º aside), or
-  words of another listed language contesting it. A lead too plain to name its language by
-  its words ("Divide both sides by 3.") plays in the app's language (the phone's `language`)
-  when nothing contests it. No voice is given an emoji (Kokoro read 🎉 as "party popper"):
-  the phone's read-aloud text drops them (`lib/emoji.ts`) and the server again before any
-  provider (`modules/speech/spoken_text.py`), sentence stops kept; a digit keycap reads as its
-  digit. Both answer MP3. The phone sends a reply in clips (`POST
-  /speech/tts` lead then rest, rest bound to the lead hash so it cannot steal another
-  utterance's unbilled quota): the lead is the first sentence (60-140 characters), so playback
-  starts sooner, and each later clip ~120-160 characters, fetched while the one before plays.
-  **One reading, one voice:** the lead decides the model, language and voice once; every
-  response names them (`reading`, `ListenReading`) and the phone sends that back with each
-  rest clip, which plays in it whatever its own words read as. A model that fails gets a
-  second try (Kokoro waits at most 6 s a try); failed twice, tts-1 plays the clip and, named
-  in the response, the rest of that reading. On the phone a later clip that fails is asked
-  once more; failed again, the reading stops there with a "Couldn't read the rest" toast whose
-  Retry goes on from that clip, never from the start, and never in the phone's own voice
-  (which reads only when no cloud clip could play, or by the user's "Your phone's built-in voice"). On the
-  corpus replies (sweep, STEM, replays; 2026-11-24) 98.1% of English clips play on Kokoro, and
-  every Spanish, French, Portuguese and Hindi one. Each
-  clip records its spend by its characters at its model's catalog rate (Kokoro priced at
-  Together's $4, the dearer host). Measured 2026-11-24: Kokoro about 0.5 s a clip, tts-1
-  1.3-3.6 s. The routing is the catalog's: `ROUTING.read_aloud` and each voice model's
-  `speaks_languages`. The legacy fast alias maps to tts-1; an explicit phone-voice choice
-  is preserved. The natural (cloud) voice is Pro, with no daily count (each clip is charged
+- ✅ **Live talk (Pro)** — a **voice chain** on Raylem's own server (owner, 2026-12-15:
+  much cheaper than OpenAI's realtime model, which it replaced). The waveform on the composer
+  opens a socket (`/ws/live-talk/{chat_id}`, `modules/speech/live_socket.py`; protocol in
+  `docs/LIVE_TALK.md`). **Listen:** the phone records with `expo-audio` and ends a turn after
+  about 700 ms of quiet (its VAD on the recorder's level), or at a tap; the clip goes up the
+  socket and the server transcribes it with the recorded clip's transcribers and their
+  language routing (Whisper turbo; gpt-4o-mini-transcribe for Hindi; gpt-4o-transcribe for
+  Amharic). **Think:** the words run as the chat's **own turn** (`chat.run_spoken_turn`): the
+  same model choice, memory, history, checked answers, quota, spend limits and save as a typed
+  message, with one voice note beside the line (`prompt_constants/voice.py`: short spoken
+  sentences, no markdown, maths and units in words, the user's language) and without the
+  worked layout, drawn figures, charts and a lesson's card, which a voice cannot say. The turn
+  is saved to the chat like a typed one, post-turn jobs included. **Speak:** the reply is cut
+  into sentences as it streams (`modules/speech/sentences.py`: abbreviations, decimals, units
+  and maths never end one; the first may end at a clause), each said as words
+  (`spoken_reply.py`) and sent to text-to-speech at once, three side by side, the clips going
+  back in order (`speech_queue.py`), so the first audio follows the first sentence. The voice
+  is the reply voice, through Listen's engines; a checked answer's card is said.
+  **Interrupt:** a tap on the face while Raylem speaks stops the voice (clips still being made
+  are cancelled) and the reply (saved as far as it got, as a typed Stop) and listens again.
+  Android also stops when you speak over it (it records with `voice_communication`, the phone's
+  echo cancellation); `expo-audio` has no echo-cancelled recording on iOS, so there it is tap
+  only. Free opens the plans. Pro: **60 minutes per billing month** (from the day the paid
+  period started; a free trial gets 10 minutes in all), counted from the call's **audio**:
+  your speech and the reply spoken (`quota.charge_live_talk_seconds`); a call needs a minute
+  left to start, and a turn past the minutes ends the call. Each turn is checked as it arrives
+  (session, plan, consent, spend limits, minutes). Every turn logs `live_talk_turn` (end of
+  speech to transcript, transcript to first token, first token to first sentence, first
+  sentence to first audio, end of speech to first audio sent) and the phone's own end of speech
+  to first audio heard (`live_talk_heard`). Settings → Account shows the minutes left. Tap the
+  mic (next to close) to mute. No Listening/Speaking labels on screen; screen readers hear each
+  phase as it changes. A denied microphone asks for access with Open Settings. During a call
+  the composer is not drawn: mute and end (✕) sit centred where its row was, only ✕ ends the
+  call. The orb is a still face: it swells gently only while Raylem's voice plays, and its eyes
+  look ahead and blink every 3 to 6 s; with reduce motion on, nothing moves. No WebRTC and no
+  OpenAI key: it works in Expo Go too.
+- ✅ **Listen (TTS; "read aloud" in code)** — the reply's own language picks the engine, not
+  the app's (`modules/speech/text_language.py`), and which engine reads each language is one
+  setting (`speech_tts_engine_by_language`, `core/settings/media.py`): **Kokoro 82M** on
+  OpenRouter (`hexgrad/kokoro-82m`, $0.99 per 1M characters at DeepInfra, asked first; $4 at
+  Together, its fallback; first audio 0.43-0.55 s) for English, Spanish, French, Hindi and
+  Portuguese, and **Gemini 3.8 Flash-Lite TTS** (`gemini-3.8-flash-lite-tts`, GA, through
+  `gateways/gemini_speech_gateway.py` with `GEMINI_API_KEY`: streamed 24 kHz PCM made into a
+  WAV; first audio 0.35-0.40 s; about $0.009 a minute, doubling on 2027-01-01) for Russian,
+  Turkish, Amharic and any text that is mixed or unclear (measured 2026-12-15). tts-1 is gone:
+  its first byte took 1.2-3.1 s and its Amharic was unintelligible, so **Listen in Amharic
+  works now**. Gemini's clips are turned down 12 dB to Kokoro's loudness, so a change of
+  engine or language keeps one volume. When an engine fails a clip twice its backup reads it
+  (`ROUTING.read_aloud_backups`: Kokoro → Gemini Flash-Lite → Gemini 3.8 Flash TTS), and the
+  rest of that reading stays on the backup. A lead too plain to name its language by its words
+  ("Divide both sides by 3.") plays in the app's language when nothing contests it. No voice
+  is given an emoji: the phone's read-aloud text drops them (`lib/emoji.ts`) and the server
+  again before any provider (`modules/speech/spoken_text.py`). The phone sends a reply in clips
+  (`POST /speech/tts` lead then rest, rest bound to the lead hash): the lead is the first
+  sentence (60-140 characters), each later clip ~120-160 characters, fetched while the one
+  before plays. **One reading, one voice:** the lead decides the engine, language and voice
+  once (`reading`, `ListenReading`), and the phone sends that back with each rest clip. On the
+  phone a later clip that fails is asked once more; failed again, the reading stops with a
+  "Couldn't read the rest" toast whose Retry goes on from that clip. Each clip records its
+  spend by its characters at its engine's catalog rate. Live talk speaks through the same seam
+  (`speech.service.speak_with`).
+  The natural (cloud) voice is Pro, with no daily count (each clip is charged
   to the day's tokens by its text's length); Free plays replies with the
   phone's own voice and never calls the server (which refuses Free with 403).
   Settings disclose AI-generated audio. Mic permission is not required.
@@ -1266,25 +1272,21 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (`chat/decision/regenerate_pace.py`, `choice.resolve_regenerate_quick`). A
   model the user picked with Auto off keeps the regenerate. The old `users.response_style` column is
   dropped (migration `0134`).
-- ✅ **Voice** — two voices, what you pick is what you hear; short rows, no subtitles under
-  the voice rows. **TTS** (`users.reply_voice`) lists only the voices of the model that plays replies in the app's
-  language (Kokoro's for en/es/fr/hi/pt, tts-1's for ru/tr/am: `models/voice_catalog.py`, the
-  phone's `features/speech/model/voices.ts`, both held to `docs/fixtures/reply_voices.json`);
-  never picked, it is the list's first voice (Heart in English); there is no "Same as live
-  talk" (removed 2026-11-27: Listen's models lack the live voices, so it played another voice); `/auth/me` sends the pick (`reply_voice`) and the voice that plays
-  (`reply_voice_heard`). Two swaps remain, each to the voice of the same gender: a reply in
-  another language than the app's plays in that language's voice, and a clip Kokoro fails to
-  play twice is played by tts-1 (the rest of that reading stays on tts-1). **Live talk**
-  (`users.tts_voice`, the realtime model's voices, `voice_catalog.LIVE_VOICES`, held to the
-  same fixture): never picked, the list's first voice (Marin), ticked by name; there is no
-  "Default" entry (owner, 2026-12-06). There is no speed setting: read-aloud plays at normal
-  speed (removed 2026-12-06). **Your phone's built-in voice** ("Plays replies offline with your
-  phone's built-in voice."). A voice picked in either menu says "Hi, I'm {Name}." in the app's
-  language, through the engine that will speak it (`POST /speech/voice-preview`,
-  `modules/speech/voice_preview.py`): a TTS voice by Kokoro or tts-1 (never a fallback in
-  another voice), a live talk voice by gpt-4o-mini-tts, which has every voice gpt-realtime
-  speaks. Each clip is made once per voice and language and kept in Redis for 30 days; the
-  phone keeps it for the run. A preview takes no Listen tokens, only the speech rate limit.
+- ✅ **Voice** — one voice, for Listen and live talk alike; what you pick is what you hear.
+  It lists only the voices of the engine that reads replies in the app's language (Kokoro's for
+  en/es/fr/hi/pt, Gemini's eight for ru/tr/am: `models/voice_catalog.py`, the phone's
+  `features/speech/model/voices.ts`, both held to `docs/fixtures/reply_voices.json`); never
+  picked, it is the list's first voice (Heart in English, Kore in Russian). The live talk voice
+  (`users.tts_voice`, gpt-realtime's voices) went with the realtime model (migration `0150`,
+  which also clears a saved tts-1 voice). Two swaps remain, each to the voice of the same
+  gender: a reply in another language than the app's plays in that language's voice, and a
+  clip Kokoro fails twice is played by Gemini (the rest of that reading stays on Gemini). There
+  is no speed setting. **Your phone's built-in voice** ("Plays replies offline with your
+  phone's built-in voice."). A voice picked says "Hi, I'm {Name}." in the app's language,
+  through the engine that will speak it (`POST /speech/voice-preview`,
+  `modules/speech/voice_preview.py`), never a fallback in another voice. Each clip is made once
+  per voice and language and kept in Redis for 30 days. A preview takes no Listen tokens, only
+  the speech rate limit.
 - ✅ **Memory** — on/off, Manage saved memories, clear all (`DELETE /memories`).
 - ✅ **Notifications** — push (On only if pref and OS permission) with its own switch per
   kind under it: to-do reminders, and Reply updates and occasional nudges (the engagement pushes below)
@@ -1397,7 +1399,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Every signed-in screen waits on it (the root layout's
   `features/auth/components/AiConsentRedirect.tsx` sends it to `app/consent.tsx`); the web
   client keeps its own consent screen after sign-in. The server holds the same line (`core/consent.py`): a
-  chat turn (WebSocket and SSE), speech (transcribe, read aloud, a live talk key or tool) and a
+  chat turn (WebSocket and SSE), speech (transcribe, read aloud, a live talk call or turn) and a
   scan read-back are refused with `consent_required` (an error frame with
   `user_message_saved: false`, or HTTP 403) until the account agrees, and the phone answers it
   with the consent screen (any feature hands it on with `notifyConsentRequired()`,
@@ -1575,10 +1577,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   decides it: not the reply before, a saved title or a question asking when. A question
   offering to set a reminder (“Want me to set a reminder?”) is dropped from every reply; an
   offer of written text (“a to-do list for your move”) stays (`todos/reply_offers.py`). An
-  old reply's card shows the line, under any text above it, and the button. A live-talk
-  reply is saved without its false-claim sentences, the line and button after them. Live talk reads a compact snapshot of
-  the list and is told to answer a spoken “remind me…” by sending the user to the To-do
-  screen, in their language; it saves nothing.
+  old reply's card shows the line, under any text above it, and the button. A live talk
+  turn is a chat turn spoken, so it gets the same line and button, said aloud; it saves nothing.
 - ✅ **To-dos in the prompt** — Schedule + overdue summary in the system prompt when a turn
   is about to-dos or one is overdue. “What time is my flight / meeting / …” loads Schedule
   on the first turn. A turn the read calls play carries no list, overdue or not
@@ -1910,7 +1910,7 @@ magic-byte validation, daily caps). Blobs never live in Postgres.
 | PDF inline preview (pdf.js WebView, dev build) | ✅ Shipped |
 | Open with Raylem (a PDF shared or opened from Files, Mail, WhatsApp… lands attached in New chat; iOS `CFBundleDocumentTypes`, Android VIEW/SEND filters + `modules/opened-document`; held through sign-in, fenced per account) | ✅ iOS verified on the Simulator (share sheet, cold, warm); Android built and unit-tested, device check pending. Needs a native build |
 | Audio in (Whisper STT → composer) | ✅ Shipped (dev build) |
-| Live talk (speech-to-speech, Pro, 60 min/month) | ✅ WebRTC + OpenAI Realtime; physical-device barge-in implemented, live validation pending; Simulator half-duplex |
+| Live talk (voice chain, Pro, 60 min/month) | ✅ Server chain: recorded turn (phone VAD) → STT → the chat's own turn → TTS sentence by sentence; tap to interrupt (Android also barge-in); device validation pending |
 | Audio out (Listen) | ✅ Cloud TTS + device `expo-speech` fallback (no mic required; 502 ≠ API down) |
 | Music generation (composer send + compact inline player) | 🔜 Later (Pro + daily cap; not TTS) |
 | pgvector RAG over **this chat’s** attachments | ✅ Shipped (`attachment_rag`; flag on by default; not a user-wide corpus) |
@@ -2011,7 +2011,7 @@ drawer FTS search (removed 2026-12-05: users scan titles).
 | Shipped | Not done |
 |---------|----------|
 | Live dictation: recorded from the tap, then WebRTC → OpenAI Realtime transcription (`gpt-live-transcribe`) once the call is up, the recording's words first; server-minted secret, one daily slot a take, server hang-up at 45 s + 15 s. Fallback: record → Whisper Large V3 Turbo on OpenRouter for en/es/fr/pt/ru/tr, `gpt-4o-transcribe` for Amharic, `gpt-4o-mini-transcribe` for Hindi, no language and failures (app-language hint, no-speech gate) | Real-phone check of the live path (dev build); Amharic quality on real speech |
-| Live Talk WebRTC + OpenAI `gpt-realtime-2.1` (Pro, 60 min/month; server VAD, physical-device barge-in, bounded read-only tools; Schedule snapshot + clocked reminder persist off audio path). Needs `OPENAI_API_KEY`. | Physical-device echo/interruption checks; heard-word transcript alignment |
+| Live talk voice chain (Pro, 60 min/month of audio): phone VAD → server STT → the chat's own turn → sentence-by-sentence TTS (Kokoro / Gemini Flash-Lite), ordered clips, interrupt cancels in-flight TTS. Needs `GEMINI_API_KEY` for ru/tr/am and the backups. | First audio ~3.9 s median (en, 2026-12-15) against a 2 s target: the chat turn's first token dominates; device checks of VAD and Android barge-in |
 | Device TTS + cloud TTS (`POST /speech/tts` lead/rest JSON; each clip counted by its characters against the day's read-aloud allowance, `daily_speech_tts`) | — |
 
 ### Cost guards (recent)

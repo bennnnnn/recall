@@ -39,7 +39,6 @@ from app.core.config import Settings
 from app.core.redis import get_redis_client, redis_text
 from app.gateways import openai_speech_gateway
 from app.models.model_catalog import openrouter_slug
-from app.modules.speech import live_call
 from app.modules.speech.gates import SpeechRefusedError
 from app.services import quota as quota_service
 from app.services.quota import counters
@@ -275,12 +274,18 @@ async def give_back_unopened(redis: Redis, user_id: UUID, session_id: str) -> No
 
 
 async def _hang_up(redis: Redis, settings: Settings, user_id: UUID, session_id: str) -> bool:
-    return await live_call.hang_up_kept_call(
-        redis,
-        settings,
-        secret_key=_secret_key(user_id, session_id),
-        call_key=_call_key(user_id, session_id),
-    )
+    """Hang up the take's call, whose secret and id the server keeps. True when nothing of
+    it can still run: no call was opened (none can be now), or OpenAI confirmed it is over."""
+    # A connect still to come finds no secret and opens nothing.
+    await redis.delete(_secret_key(user_id, session_id))
+    raw = await redis.get(_call_key(user_id, session_id))
+    if raw is None:
+        return True
+    outcome = await openai_speech_gateway.hangup_realtime_call(settings, redis_text(raw))
+    if outcome == "failed":
+        return False
+    await redis.delete(_call_key(user_id, session_id))
+    return True
 
 
 async def _give_slot_back(

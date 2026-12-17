@@ -13,11 +13,7 @@ import { ApiRequestError } from "@/lib/api/client";
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
 import { refusalCode, resolveChatError, resolvePictureRefusal } from "@/features/chat/model/errorMessage";
 import { memoryFailure, memoryFailureKey } from "@/features/memory/model/memoryFailure";
-import {
-  liveTalkErrorGate,
-  liveTalkGateMessageKey,
-  liveTalkSaveEndsCall,
-} from "@/features/speech/model/liveTalkLogic";
+import { liveTalkErrorGate, liveTalkGateMessageKey } from "@/features/speech/model/liveTalkLogic";
 import { dictationFailureKey, dictationNeedsPlan, voiceRefusalKey } from "@/features/speech/model/voiceRefusal";
 
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "http://test.local" }));
@@ -161,55 +157,18 @@ it.each([
   expect(dictationFailureKey(refused(name))).toBe(words);
 });
 
-// Every 503 said "Live talk isn't set up on this server yet", a Redis outage included.
+// Live talk's start reads the same refusals as every request: an outage, the request limiter,
+// a refused consent. Its own refusals come over its socket by code (liveTalkCodeGate).
 it.each([
   ["service_unavailable", "outage", "common.service_unavailable"],
-  ["live_talk_not_configured", "unconfigured", "chat.live_talk_not_configured"],
+  ["rate_limited", "rate_limited", "chat.live_talk_rate_limited"],
 ])("gates live talk on a refusal: %s", (name, gate, words) => {
   expect(liveTalkErrorGate(refused(name))).toBe(gate);
   expect(liveTalkGateMessageKey(liveTalkErrorGate(refused(name)))).toBe(words);
 });
 
-// Both said "Live talk isn't available in this version of the app. Update the app".
-it.each([
-  ["live_talk_upstream_failed", "connect_failed", "chat.live_talk_connect_failed"],
-  ["live_talk_not_available", "off", "chat.live_talk_off"],
-])("words a live talk start the app's age has nothing to do with: %s", (name, gate, words) => {
-  expect(liveTalkErrorGate(refused(name))).toBe(gate);
-  expect(liveTalkGateMessageKey(liveTalkErrorGate(refused(name)))).toBe(words);
-});
-
-// Every 403 opened the paywall, consent_required too, on top of the consent step.
-it.each([
-  ["live_talk_not_in_plan", "upgrade"],
-  ["live_talk_consent_required", "consent"],
-])("sends a refused live talk 403 by its code: %s", (name, gate) => {
-  expect(liveTalkErrorGate(refused(name))).toBe(gate);
-});
-
-// Every 429 said "You've used this month's live talk minutes": a rate limit, the spend
-// cap and a call's last save too.
-it.each([
-  ["live_talk_minutes_used", "limit", "chat.live_talk_limit_body"],
-  ["live_talk_rate_limited", "rate_limited", "chat.live_talk_rate_limited"],
-  ["live_talk_spend_cap", "paused", "chat.live_talk_paused"],
-  ["live_talk_save_rate_limited", "rate_limited", "chat.live_talk_rate_limited"],
-  ["live_talk_saves_used", "saves_used", "chat.live_talk_saves_used"],
-  // The request limiter's 429: too many requests, as when it named no code.
-  ["rate_limited", "rate_limited", "chat.live_talk_rate_limited"],
-])("words a refused live talk 429 by its code: %s", (name, gate, words) => {
-  expect(liveTalkErrorGate(refused(name))).toBe(gate);
-  expect(liveTalkGateMessageKey(liveTalkErrorGate(refused(name)))).toBe(words);
-});
-
-// A save the plan or the session no longer allowed showed the server's English and kept
-// the call open.
-it.each([
-  ["live_talk_save_not_in_plan", "upgrade"],
-  ["live_talk_session_ended", "session_ended"],
-])("ends the call on a save refused by its code: %s", (name, gate) => {
-  expect(liveTalkErrorGate(refused(name))).toBe(gate);
-  expect(liveTalkSaveEndsCall(liveTalkErrorGate(refused(name)))).toBe(true);
+it("sends a refused consent to the consent step, not the plans", () => {
+  expect(liveTalkErrorGate(refused("consent_required"))).toBe("consent");
 });
 
 it.each([

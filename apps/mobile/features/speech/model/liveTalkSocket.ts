@@ -1,0 +1,190 @@
+/**
+ * Live talk's one socket to Recall's API (`/ws/live-talk/{chat_id}`): the user's finished
+ * utterances go up as recorded clips, and the server answers each with its transcript, the
+ * reply's voice a sentence at a time, and the turn's saved rows. The server transcribes, runs
+ * the chat's own turn and speaks it: no provider key or secret reaches the phone.
+ *
+ * The frames, both ways, are the server's `modules/speech/live_socket.py`. No reconnect: a socket that
+ * drops ends the call, which the user starts again with one tap.
+ */
+import { withAppVersion } from "@/lib/api/appVersionHeader";
+import { liveTalkWebSocketUrl } from "@/lib/api/connectivity";
+import { newRequestId, withRequestId } from "@/lib/api/requestId";
+import type { Message } from "@/lib/api/types";
+import { reportFailure } from "@/lib/sentry";
+
+const WS_OPEN = 1;
+/** The socket and its `ready` both come within this, or the call does not start. */
+const LIVE_TALK_CONNECT_TIMEOUT_MS = 10_000;
+
+export type LiveTalkReady = { type: "ready"; remaining_seconds: number; limit_seconds: number };
+
+export type LiveTalkFrame =
+  | LiveTalkReady
+  | { type: "transcript"; turn_id: string; text: string }
+  | { type: "no_speech"; turn_id: string }
+  | { type: "audio"; turn_id: string; seq: number; audio_base64: string; content_type: string; text: string }
+  | {
+      type: "turn_end";
+      turn_id: string;
+      interrupted: boolean;
+      user_message: Message | null;
+      assistant_message: Message | null;
+      remaining_seconds: number;
+    }
+  | { type: "status"; remaining_seconds: number; limit_seconds: number }
+  | { type: "error"; turn_id?: string | null; code: string; message?: string; ends_call: boolean }
+  | { type: "pong" };
+
+const FRAME_TYPES = new Set<string>([
+  "ready", "transcript", "no_speech", "audio", "turn_end", "status", "error", "pong",
+]);
+
+/** A server frame, or null for one this phone does not know. */
+function parseLiveTalkFrame(raw: unknown): LiveTalkFrame | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const data = JSON.parse(raw) as { type?: unknown };
+    if (!data || typeof data !== "object" || typeof data.type !== "string") return null;
+    return FRAME_TYPES.has(data.type) ? (data as LiveTalkFrame) : null;
+  } catch (error) {
+    reportFailure("live_talk", error);
+    return null;
+  }
+}
+
+type LiveTalkTurnUpload = {
+  turnId: string;
+  audioBase64: string;
+  filename: string;
+  speechMs: number;
+  endedMsAgo: number;
+};
+
+export type LiveTalkConnection = {
+  sendTurn: (turn: LiveTalkTurnUpload) => boolean;
+  interrupt: () => void;
+  heard: (turnId: string, firstAudioMs: number) => void;
+  /** Hang up: the server stops any turn and closes. */
+  end: () => void;
+};
+
+type ConnectOptions = {
+  chatId: string;
+  token: string;
+  clientTimezone: string | null;
+  language: string | null;
+  model: string | null;
+  /** Every frame after `ready`. */
+  onFrame: (frame: LiveTalkFrame) => void;
+  /** The socket closed without the user hanging up. */
+  onDropped: () => void;
+  signal?: AbortSignal;
+  createSocket?: (url: string) => WebSocket;
+};
+
+/** Why a connect failed before `ready`: the server's error frame, or no answer. */
+class LiveTalkConnectError extends Error {
+  constructor(readonly code: string, readonly status?: number) {
+    super(code);
+  }
+}
+
+function sendJson(socket: WebSocket, frame: Record<string, unknown>): boolean {
+  if (socket.readyState !== WS_OPEN) return false;
+  try {
+    socket.send(JSON.stringify(frame));
+    return true;
+  } catch (error) {
+    reportFailure("live_talk", error);
+    return false;
+  }
+}
+
+/** An error frame's code as the status the API would have answered, for `liveTalkErrorGate`. */
+const CODE_STATUS: Readonly<Record<string, number>> = {
+  live_talk_minutes_used: 429,
+  rate_limited: 429,
+  voice_spend_cap: 429,
+  user_spend_cap: 429,
+  quota_exceeded: 429,
+  unavailable: 503,
+};
+
+function liveTalkCodeStatus(code: string): number | undefined {
+  return CODE_STATUS[code];
+}
+
+/** Open the call's socket, authenticate and wait for `ready`. */
+export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: LiveTalkConnection; ready: LiveTalkReady }> {
+  const url = withAppVersion(withRequestId(liveTalkWebSocketUrl(options.chatId), newRequestId()));
+  const socket = (options.createSocket ?? ((target: string) => new WebSocket(target)))(url);
+  let endedByUser = false;
+  let settled = false;
+  return new Promise((resolve, reject) => {
+    const fail = (error: LiveTalkConnectError) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onAbort);
+      // A closed socket's close does nothing.
+      socket.close();
+      reject(error);
+    };
+    const onAbort = () => fail(new LiveTalkConnectError("aborted"));
+    const timer = setTimeout(() => fail(new LiveTalkConnectError("connect_timeout")), LIVE_TALK_CONNECT_TIMEOUT_MS);
+    options.signal?.addEventListener("abort", onAbort);
+    const connection: LiveTalkConnection = {
+      sendTurn: (turn) => sendJson(socket, {
+        type: "turn",
+        turn_id: turn.turnId,
+        audio_base64: turn.audioBase64,
+        filename: turn.filename,
+        speech_ms: Math.round(turn.speechMs),
+        ended_ms_ago: Math.max(0, Math.round(turn.endedMsAgo)),
+      }),
+      interrupt: () => void sendJson(socket, { type: "interrupt" }),
+      heard: (turnId, firstAudioMs) =>
+        void sendJson(socket, { type: "heard", turn_id: turnId, first_audio_ms: Math.max(0, Math.round(firstAudioMs)) }),
+      end: () => {
+        endedByUser = true;
+        sendJson(socket, { type: "end" });
+        // The server closes after its last frame; a socket that hangs on is closed here.
+        setTimeout(() => socket.close(), 1_000);
+      },
+    };
+    socket.onopen = () => {
+      sendJson(socket, {
+        type: "auth",
+        token: options.token,
+        client_timezone: options.clientTimezone,
+        language: options.language,
+        model: options.model,
+      });
+    };
+    socket.onmessage = (event: { data?: unknown }) => {
+      const frame = parseLiveTalkFrame(event.data);
+      if (!frame) return;
+      if (!settled) {
+        if (frame.type === "ready") {
+          settled = true;
+          clearTimeout(timer);
+          options.signal?.removeEventListener("abort", onAbort);
+          resolve({ connection, ready: frame });
+        } else if (frame.type === "error") {
+          fail(new LiveTalkConnectError(frame.code, liveTalkCodeStatus(frame.code)));
+        }
+        return;
+      }
+      options.onFrame(frame);
+    };
+    socket.onerror = () => fail(new LiveTalkConnectError("connect_failed"));
+    socket.onclose = () => {
+      if (!settled) {
+        fail(new LiveTalkConnectError("connect_failed"));
+        return;
+      }
+      if (!endedByUser) options.onDropped();
+    };
+  });
+}

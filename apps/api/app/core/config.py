@@ -86,13 +86,22 @@ def _warn_proxy_trust_misconfig(settings: Settings) -> None:
 
 
 def _openai_voice_switches(settings: Settings) -> list[str]:
-    """The voice switches that are on and call OpenAI directly (live talk, dictation,
-    read-aloud's tts-1, the recorded clip's fallback transcription)."""
+    """The voice switches that are on and call OpenAI directly (dictation, and the recorded
+    clip's transcription in Hindi and Amharic, live talk's turns included)."""
     switches = {
         "SPEECH_LIVE_TALK_ENABLED": settings.speech_live_talk_enabled,
         "SPEECH_LIVE_DICTATION_ENABLED": settings.speech_live_dictation_enabled,
-        "SPEECH_TTS_ENABLED": settings.speech_tts_enabled,
         "SPEECH_TRANSCRIPTION_ENABLED": settings.speech_transcription_enabled,
+    }
+    return [name for name, on in switches.items() if on]
+
+
+def _gemini_voice_switches(settings: Settings) -> list[str]:
+    """The voice switches that are on and speak through Gemini TTS (Listen and live talk in
+    Russian, Turkish and Amharic, and every engine's backup)."""
+    switches = {
+        "SPEECH_TTS_ENABLED": settings.speech_tts_enabled,
+        "SPEECH_LIVE_TALK_ENABLED": settings.speech_live_talk_enabled,
     }
     return [name for name, on in switches.items() if on]
 
@@ -114,6 +123,12 @@ def _required_service_errors(settings: Settings) -> list[str]:
         errors.append(
             "OPENAI_API_KEY is required in production while voice is on "
             f"({', '.join(voice)}); set it, or turn those switches off"
+        )
+    spoken = _gemini_voice_switches(settings)
+    if spoken and not settings.gemini_api_key.strip():
+        errors.append(
+            "GEMINI_API_KEY is required in production while spoken replies are on "
+            f"({', '.join(spoken)}); set it, or turn those switches off"
         )
     # The privacy policy, terms and account-deletion pages name it as the contact.
     if not settings.support_email.strip():

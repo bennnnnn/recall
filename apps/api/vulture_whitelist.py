@@ -142,3 +142,5 @@ get_nowait  # the slot pool keeps asyncio.Queue's interface (app/core/sympy_slot
 inherit_cache  # SQLAlchemy reads it on a custom element (app/modules/todos/schedule_repository.py)
 _compile_postgres  # @compiles hook SQLAlchemy calls (todos/schedule_repository.py)
 _compile_sqlite  # @compiles hook SQLAlchemy calls (todos/schedule_repository.py)
+limit_seconds  # unused variable (app/modules/speech/schemas.py): a response field the phone reads
+min_session_seconds  # unused variable (app/modules/speech/schemas.py): a response field the phone reads

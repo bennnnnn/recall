@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways import (
+    gemini_speech_gateway,
     mock_llm,
     openrouter_speech_gateway,
     speech_gateway,
@@ -34,9 +35,6 @@ _MOCK_MP3_BYTES = b"\xff\xfb\x90\x00" + b"\x00" * 64
 _STT_ALIAS = "speech-stt-model"
 _STT_OPENAI_ALIAS = "speech-stt-openai-model"
 _STT_OPENAI_LARGE_ALIAS = "speech-stt-openai-large-model"
-TTS_QUALITY_ALIAS = "speech-tts-model"
-TTS_FAST_ALIAS = "speech-tts-fast-model"
-LIVE_TALK_ALIAS = "live-talk-model"
 
 
 @dataclass(frozen=True)
@@ -61,27 +59,6 @@ _TRIES_PER_MODEL = 2
 # at 60 s (``TTS_JSON_TIMEOUT_MS``) and asks again, so work past it is paid for and unheard.
 # A provider that hangs (tts-1's own timeout is 60 s) gets no second try past it either.
 LISTEN_CLIP_DEADLINE_SECONDS = 50.0
-
-
-def normalize_tts_alias(raw: str | None) -> str:
-    alias = (raw or "").strip()
-    if alias in {"tts-model", TTS_QUALITY_ALIAS, ""}:
-        return TTS_QUALITY_ALIAS
-    if alias == TTS_FAST_ALIAS:
-        return TTS_FAST_ALIAS
-    return TTS_QUALITY_ALIAS
-
-
-def resolve_tts_model(settings: Settings, *, alias: str | None = None) -> str:
-    """The OpenAI model Listen asks: tts-1, or an operator's OpenAI override; a stale
-    non-OpenAI override is ignored."""
-    chosen = normalize_tts_alias(alias)
-    if chosen == TTS_FAST_ALIAS:
-        return openrouter_slug(TTS_FAST_ALIAS)
-    raw = (settings.speech_tts_model or openrouter_slug(TTS_QUALITY_ALIAS)).strip()
-    if speech_gateway.can_speak_with(raw):
-        return raw
-    return openrouter_slug(TTS_QUALITY_ALIAS)
 
 
 @dataclass(frozen=True)
@@ -252,7 +229,6 @@ async def synthesize_speech(
     text: str,
     *,
     language: str | None = None,
-    model_alias: str | None = None,
     reply_voice: str | None = None,
     reading: ListenReading | None = None,
     on_call: Callable[[], None] | None = None,
@@ -260,12 +236,14 @@ async def synthesize_speech(
 ) -> tuple[bytes, str] | None:
     """Return (audio_bytes, content_type) of ``text`` played aloud.
 
-    A lead clip's own language picks the model (``text_language``): Kokoro for the languages
-    it reads, tts-1 for the rest and for a text whose language is unclear. ``reading`` is the
-    voice the reading's earlier clips played in, and a rest clip keeps it (``listen_plan``).
-    Each model gets two tries, all within ``LISTEN_CLIP_DEADLINE_SECONDS``; when both fail, its
-    backup (tts-1) reads the clip, and the ``ListenClip`` says so, so the rest of the
-    reading stays on the backup. ``language`` is
+    A lead clip's own language picks the engine (``text_language``, then the engine settings
+    name for it, ``model_catalog.read_aloud_aliases``): Kokoro for en/es/fr/hi/pt, Gemini TTS
+    for the rest and for a text whose language is unclear. ``reading`` is the voice the
+    reading's earlier clips played in, and a rest clip keeps it (``listen_plan``). Each engine
+    gets two tries, all within ``LISTEN_CLIP_DEADLINE_SECONDS``; when both fail, its backup
+    reads the clip (Kokoro's is Gemini Flash-Lite, whose is Gemini Flash), and the
+    ``ListenClip`` says so, so the rest of the reading stays on the backup. Live talk speaks
+    its sentences through here too (``speech.live_turn``). ``language`` is
     the app's locale and ``reply_voice`` the reply voice the user picked (``voice_catalog``).
     ``on_call`` runs just before the first provider is asked (the mock counts as one), and
     ``on_played`` with what played the clip (``ListenClip``)."""
@@ -299,8 +277,7 @@ async def synthesize_speech(
                 return None
             try:
                 audio = await asyncio.wait_for(
-                    _synthesize_with(settings, alias, plain, speaker, language, model_alias),
-                    timeout=left,
+                    speak_with(settings, alias, plain, speaker), timeout=left
                 )
             except TimeoutError:
                 audio = None
@@ -319,23 +296,16 @@ async def synthesize_speech(
     return None
 
 
-async def _synthesize_with(
-    settings: Settings,
-    alias: str,
-    text: str,
-    voice: str,
-    language: str | None,
-    model_alias: str | None,
+async def speak_with(
+    settings: Settings, alias: str, text: str, voice: str
 ) -> tuple[bytes, str] | None:
-    """One Listen model's audio of ``text``, by its catalog provider; None when it fails."""
-    if model_catalog.get(alias).provider == "openrouter":
-        return await openrouter_speech_gateway.synthesize_via_openrouter(
+    """One voice engine's audio of ``text`` in ``voice``, by its catalog provider: the one
+    seam every spoken clip goes through (Listen, live talk, the voice preview). None when it
+    fails."""
+    if model_catalog.get(alias).provider == "gemini":
+        return await gemini_speech_gateway.synthesize_via_gemini(
             settings, text, model=openrouter_slug(alias), voice=voice
         )
-    return await speech_gateway.synthesize_via_openai(
-        settings,
-        text,
-        model=resolve_tts_model(settings, alias=model_alias),
-        voice=voice,
-        language=language,
+    return await openrouter_speech_gateway.synthesize_via_openrouter(
+        settings, text, model=openrouter_slug(alias), voice=voice
     )

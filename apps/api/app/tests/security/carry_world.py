@@ -120,6 +120,11 @@ async def signed_in(
     return user_id, str(body["access_token"])
 
 
+def month_now() -> str:
+    """This UTC month, as live talk's minutes read it (``linked_world`` holds it still)."""
+    return live_talk.utc_month()
+
+
 async def use(redis: Any, user_id: UUID, used: dict[str, int], live_talk: int = 0) -> None:
     """Spend *used* of each daily counter (by prefix) and *live_talk* seconds."""
     allowances: dict[str, Any] = {
@@ -133,14 +138,11 @@ async def use(redis: Any, user_id: UUID, used: dict[str, int], live_talk: int = 
         for _ in range(used.get(spec.prefix, 0)):
             assert await counters.reserve(name, redis, user, caps)
     if live_talk:
-        granted = await quota.reserve_live_talk_seconds(
-            redis,
-            user_id,
-            allowance_seconds=3600,
-            max_session_seconds=live_talk,
-            min_session_seconds=1,
+        # The call's audio, charged to this month (the month the world holds still).
+        cycle = quota.LiveTalkCycle(month_now(), 3600, None)
+        assert await quota.charge_live_talk_seconds(redis, user_id, cycle, live_talk) == (
+            3600 - live_talk
         )
-        assert granted == live_talk
 
 
 async def counts(redis: Any, user_id: UUID) -> dict[str, int]:

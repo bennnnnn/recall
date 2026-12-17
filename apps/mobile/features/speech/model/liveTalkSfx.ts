@@ -6,7 +6,7 @@ import { loadExpoAudio } from "@/lib/speech/voiceAudio";
 
 type LiveTalkCue = "start" | "end";
 
-/** Rising open / falling close. Open must finish and release before WebRTC. */
+/** Rising open / falling close. Open finishes and releases before the call's mic starts. */
 export const LIVE_TALK_CUE_TONES: Record<LiveTalkCue, readonly { hz: number; ms: number }[]> = {
   start: [
     { hz: 659, ms: 90 },
@@ -102,8 +102,8 @@ function releaseCuePlayer(): void {
 
 /**
  * ChatGPT-style open/close chime + haptic.
- * Never leave an expo-audio player alive into WebRTC: a leftover player
- * keeps the session in playback and the assistant has no speaker.
+ * Never leave an expo-audio player alive into the call: a leftover player
+ * holds the audio session the call's recorder and voice then share.
  * Do not call setAudioModeAsync.
  */
 export async function playLiveTalkCue(kind: LiveTalkCue): Promise<void> {

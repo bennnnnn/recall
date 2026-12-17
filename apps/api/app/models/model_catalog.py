@@ -5,8 +5,8 @@ off, a request naming it is Auto, and startup refuses lanes that still name it.
 
 Chat, image and recorded-clip transcription models route through **OpenRouter** using
 ``OPENROUTER_API_KEY``, and so does Listen in the languages Kokoro reads
-(``speech-tts-kokoro-model``). Live voice and the rest of Listen use OpenAI directly with
-``OPENAI_API_KEY``.
+(``speech-tts-kokoro-model``). Listen in other languages, and its backup, is Gemini TTS
+with ``GEMINI_API_KEY``. Live dictation and the OpenAI transcribers use ``OPENAI_API_KEY``.
 
 Prices are USD per 1M tokens (approximate OpenRouter rates — update as needed).
 A model is "available" when its configured key is set (or mock mode is on).
@@ -366,11 +366,12 @@ CATALOG: tuple[ChatModel, ...] = (
         api_key_field="openai_api_key",
         selectable=False,
     ),
-    # Listen (a reply played aloud) in the languages Kokoro reads: $0.99 per 1M characters
-    # at DeepInfra, $4 at Together, OpenRouter's two hosts (GET /api/v1/models/hexgrad/
-    # kokoro-82m/endpoints, 2026-11-24), against tts-1's $15. Kokoro also reads Italian,
-    # Japanese and Chinese, which are not app languages; Russian, Turkish and Amharic go to
-    # tts-1. Priced at Together's rate, the dearer host a request can fall back to.
+    # Listen (a reply played aloud) and live talk's spoken replies in the languages Kokoro
+    # reads: $0.99 per 1M characters at DeepInfra, $4 at Together, OpenRouter's two hosts
+    # (GET /api/v1/models/hexgrad/kokoro-82m/endpoints, 2026-11-24). Kokoro also reads
+    # Italian, Japanese and Chinese, which are not app languages. Priced at Together's rate,
+    # the dearer host a request can fall back to. Which engine reads which app language is
+    # a setting (``speech_tts_engine_by_language``).
     ChatModel(
         id="speech-tts-kokoro-model",
         label="Kokoro TTS",
@@ -378,55 +379,38 @@ CATALOG: tuple[ChatModel, ...] = (
         provider="openrouter",
         api_key_field=OPENROUTER_KEY,
         selectable=False,
-        description="Listen in English, Spanish, French, Hindi and Portuguese.",
+        description="Listen and live talk in English, Spanish, French, Hindi and Portuguese.",
         speaks_languages=frozenset({"en", "es", "fr", "hi", "pt"}),
         usd_per_m_chars=4.0,
     ),
-    # Listen in every other language, and whenever a text's language is unclear: tts-1
-    # reads any. $15 per 1M characters (OpenAI's pricing page). gpt-4o-mini-tts took 7-30 s
-    # per clip, tts-1 1-2 s (measured 2026-11-03).
+    # Gemini 3.8 Flash-Lite TTS (GA) reads every app language, Amharic included: Russian,
+    # Turkish and Amharic, a text in no clear language, and any clip Kokoro fails. First
+    # audio 0.35-0.40 s, made about 7x faster than real time (measured 2026-12-15). Billed
+    # $6 per 1M audio tokens at 25 tokens a second of audio, about $0.009 a minute of
+    # speech, or some 840 characters: $11 per 1M characters. Google's price doubles on
+    # 2027-01-01 ($12 per 1M audio tokens): raise this to 22 then.
     ChatModel(
-        id="speech-tts-model",
-        label="OpenAI TTS",
-        model="openai/tts-1",
-        provider="openai",
-        api_key_field="openai_api_key",
+        id="speech-tts-gemini-lite-model",
+        label="Gemini TTS",
+        model="gemini-3.8-flash-lite-tts",
+        provider="gemini",
+        api_key_field="gemini_api_key",
         selectable=False,
-        description="OpenAI Listen, any language.",
-        usd_per_m_chars=15.0,
+        description="Listen and live talk in any language.",
+        usd_per_m_chars=11.0,
     ),
+    # The backup when Flash-Lite TTS fails: the full Flash TTS, about twice as slow (first
+    # audio 0.68-0.74 s) at $9 per 1M audio tokens (about $0.0136 a minute, $16.5 per 1M
+    # characters; it doubles on 2027-01-01 too).
     ChatModel(
-        id="speech-tts-fast-model",
-        label="OpenAI TTS",
-        model="openai/tts-1",
-        provider="openai",
-        api_key_field="openai_api_key",
+        id="speech-tts-gemini-model",
+        label="Gemini TTS (Flash)",
+        model="gemini-3.8-flash-tts",
+        provider="gemini",
+        api_key_field="gemini_api_key",
         selectable=False,
-        # The phone still offers it as the fast Listen choice (``ttsPreference.ts``).
-        description="OpenAI Listen; the same model as speech-tts-model.",
-    ),
-    # Settings → Voice says "Hi, I'm Marin." in the live talk voice picked: gpt-4o-mini-tts
-    # has every voice gpt-realtime speaks, tts-1 lacks marin, cedar, ballad and verse
-    # (measured 2026-11-24: all ten voices, 0.6-1.7 s a line). About $0.015 a minute of audio,
-    # some 15 characters a second: priced at $20 per 1M characters.
-    ChatModel(
-        id="speech-voice-preview-model",
-        label="Voice preview",
-        model="openai/gpt-4o-mini-tts",
-        provider="openai",
-        api_key_field="openai_api_key",
-        selectable=False,
-        description="Live talk voices saying their name in Settings.",
-        usd_per_m_chars=20.0,
-    ),
-    ChatModel(
-        id="live-talk-model",
-        label="Live talk",
-        model="openai/gpt-realtime-2.1",
-        provider="openai",
-        api_key_field="openai_api_key",
-        selectable=False,
-        description="Speech-to-speech for live talk.",
+        description="The backup voice when Gemini Flash-Lite TTS fails.",
+        usd_per_m_chars=16.5,
     ),
 )
 
@@ -503,9 +487,23 @@ def speaks(model_id: str, language: str | None) -> bool:
 
 
 def read_aloud_aliases(language: str | None) -> tuple[str, ...]:
-    """Listen's models for a text in ``language``, first choice first: the lane's entries
-    that speak it. The lane ends in a model that reads any language, so this is never empty."""
-    return tuple(alias for alias in ROUTING.read_aloud if speaks(alias, language))
+    """The voice models for a text in ``language`` (None: unclear), first choice first: the
+    engine the settings name for it (``speech_tts_engine_by_language``, else the default
+    engine), then each backup in turn (``ROUTING.read_aloud_backups``); only models that
+    speak it. The default engine reads any language, so this is never empty."""
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    first = settings.speech_tts_engine_by_language.get(language or "")
+    if first is None or not speaks(first, language):
+        first = settings.speech_tts_engine_default
+    chain: list[str] = []
+    alias: str | None = first
+    while alias is not None and alias not in chain:
+        if speaks(alias, language):
+            chain.append(alias)
+        alias = ROUTING.read_aloud_backups.get(alias)
+    return tuple(chain)
 
 
 def reads_images(model_id: str) -> bool:

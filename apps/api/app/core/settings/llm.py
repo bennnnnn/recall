@@ -5,8 +5,11 @@ from pydantic import BaseModel
 
 class LlmSettings(BaseModel):
     openrouter_api_key: str = ""
-    # Direct OpenAI key for voice: dictation, Live Talk WebRTC and Listen (tts-1).
+    # Direct OpenAI key for voice: live dictation and the OpenAI transcribers.
     openai_api_key: str = ""
+    # Google's Gemini API key: Gemini TTS (Listen and live talk in ru/tr/am, and the
+    # backup when Kokoro fails). Server only, never the phone.
+    gemini_api_key: str = ""
     # Model-initiated LiteLLM tools= loop. Ordinary chat streams immediately;
     # the loop runs only when the turn still looks like search / unsolved math /
     # Pro image gen after heuristic inject.

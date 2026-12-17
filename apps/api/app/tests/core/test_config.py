@@ -37,6 +37,7 @@ def test_validate_production_settings_ok():
         ({"apple_key_id": "  "}, "APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY"),
         ({"apple_private_key": ""}, "APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY"),
         ({"openai_api_key": ""}, "OPENAI_API_KEY"),
+        ({"gemini_api_key": ""}, "GEMINI_API_KEY"),
         ({"support_email": " "}, "SUPPORT_EMAIL"),
     ],
 )
@@ -77,15 +78,34 @@ def test_production_needs_no_openai_key_with_every_openai_voice_switch_off():
     voice_off = dict(
         speech_live_talk_enabled=False,
         speech_live_dictation_enabled=False,
-        speech_tts_enabled=False,
         speech_transcription_enabled=False,
     )
-    validate_production_settings(production_settings(openai_api_key="", **voice_off))
-    # One switch left on names itself.
-    with pytest.raises(RuntimeError, match=r"OPENAI_API_KEY .*\(SPEECH_TTS_ENABLED\)"):
+    # Read-aloud speaks through Kokoro and Gemini: no OpenAI key needed for it.
+    validate_production_settings(
+        production_settings(openai_api_key="", **{**voice_off, "speech_tts_enabled": True})
+    )
+    # One OpenAI switch left on names itself.
+    with pytest.raises(RuntimeError, match=r"OPENAI_API_KEY .*\(SPEECH_TRANSCRIPTION_ENABLED\)"):
         validate_production_settings(
-            production_settings(openai_api_key="", **{**voice_off, "speech_tts_enabled": True})
+            production_settings(
+                openai_api_key="", **{**voice_off, "speech_transcription_enabled": True}
+            )
         )
+
+
+def test_production_needs_a_gemini_key_while_replies_are_spoken():
+    """Gemini TTS reads Russian, Turkish and Amharic, and backs Kokoro up: read-aloud and
+    live talk each need its key."""
+    spoken_off = dict(speech_tts_enabled=False, speech_live_talk_enabled=False)
+    validate_production_settings(production_settings(gemini_api_key="", **spoken_off))
+    for switch, name in (
+        ("speech_tts_enabled", "SPEECH_TTS_ENABLED"),
+        ("speech_live_talk_enabled", "SPEECH_LIVE_TALK_ENABLED"),
+    ):
+        with pytest.raises(RuntimeError, match=rf"GEMINI_API_KEY .*\({name}\)"):
+            validate_production_settings(
+                production_settings(gemini_api_key="", **{**spoken_off, switch: True})
+            )
 
 
 def test_validate_production_settings_rejects_process_role_all():

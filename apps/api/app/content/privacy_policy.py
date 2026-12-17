@@ -48,9 +48,10 @@ We do not sell your personal data and do not use it for advertising.
 ## AI Processing and Other Services That Receive Your Data
 
 - **AI model providers, through OpenRouter**: Your messages, recent chat history, relevant saved memory and reminders, profile details that help the answer (your name and, when relevant, email address, age, country, job, custom instructions, time zone and location), photos and files you attach with the text read from them, photos you scan in the scanner (math, physics and chemistry), and web search results. OpenRouter forwards each request to a company that runs the chosen model: the model's maker (currently Anthropic, OpenAI, DeepSeek, Alibaba's Qwen, Z.ai, Tencent, Perplexity, Black Forest Labs for AI images, and hexgrad's Kokoro for replies played aloud) or another hosting provider OpenRouter works with. Background work uses the same route: chat titles, memory, follow-up questions, reading photos and scanned PDFs, and the search indexes described above. Every request Raylem sends through OpenRouter, voice and images included, asks it to use only providers that do not train on your data or keep it beyond handling the request (OpenRouter's "no data collection" routing); a provider may still keep it for a short time to prevent abuse, under its own terms.
-- **Listen, through OpenRouter**: When you tap Listen on a reply in English, Spanish, French, Hindi or Portuguese, its text goes through OpenRouter to a company that hosts hexgrad's Kokoro voice model (currently DeepInfra or Together), which turns it into speech. A reply in another language, one whose language is unclear, or one that service can't answer, goes to OpenAI.
+- **Listen and live talk replies, through OpenRouter**: When you tap Listen on a reply in English, Spanish, French, Hindi or Portuguese, or live talk answers you in one of them, the reply's text goes through OpenRouter to a company that hosts hexgrad's Kokoro voice model (currently DeepInfra or Together), which turns it into speech. A reply in another language, one whose language is unclear, or one that service can't answer, goes to Google (below).
+- **Google, for spoken replies**: The text of a reply played aloud (Listen or live talk) in Russian, Turkish, Amharic or an unclear language, or one Kokoro can't play, goes to Google's Gemini speech model, which turns it into speech.
 - **Perplexity, to decide how a message is handled**: Each message you send, with up to four earlier messages of that chat, goes through OpenRouter to Perplexity's Decider model, which reads it to decide whether the answer needs a web search, which model answers it and how long that model thinks. It writes no reply.
-- **OpenAI, for voice**: When you use voice input or live talk, your recorded audio goes to OpenAI, and so does the text of a reply you Listen to that Kokoro does not play (see above). When voice input cannot stream live, the recorded clip goes to OpenAI too, except in English, Spanish, French, Portuguese, Russian and Turkish: those clips go through OpenRouter to a company that hosts OpenAI's Whisper speech model, which writes them down, and to OpenAI only if that fails. During live talk and live voice input your phone streams the audio to OpenAI directly; Raylem's server opens each call with a short-lived key that it keeps, so no key reaches your phone. For live talk, OpenAI also receives that conversation's instructions, which include recent messages, relevant memory, your custom instructions and upcoming reminders.
+- **OpenAI, for voice**: When you use live voice input, your phone streams the audio to OpenAI directly; Raylem's server opens each call with a short-lived key that it keeps, so no key reaches your phone. A recorded voice clip (voice input that cannot stream live, and each turn you speak in live talk, which your phone sends to Raylem's server) goes to OpenAI too, except in English, Spanish, French, Portuguese, Russian and Turkish: those clips go through OpenRouter to a company that hosts OpenAI's Whisper speech model, which writes them down, and to OpenAI only if that fails. What you say in live talk is then answered like a typed message (see AI model providers above).
 - **Mathpix, for math photos**: Photos of math problems you scan, or send asking for a solution, go to Mathpix to read the math. Raylem asks Mathpix not to keep them to improve its service.
 - **Tavily, for web search and photo lookups**: Search words Raylem writes from your message, which can include your city or, for nearby questions, your coordinates. If Tavily has no answer or does not respond, our server sends the same search words to DuckDuckGo instead. When your plan's daily web searches are used up, nothing is searched until the next day. You can turn web search and photo lookups off in Settings → Data controls.
 - **PubChem, for chemistry**: The names or structures of chemicals in a chemistry question, to look up their properties. No account details are sent.
@@ -61,11 +62,11 @@ Each of these services handles the data under its own terms and privacy policy. 
 ## Service Providers
 
 - **OpenRouter** routes AI requests to the model providers above, and recorded voice clips in some languages to a speech-to-text host.
-- **OpenAI** provides voice input, live talk, and Listen for every reply Kokoro does not play.
+- **OpenAI** provides voice input and writes down what you say in live talk.
 - **Mathpix** reads math in photos.
 - **Tavily** provides web search and reference photos; DuckDuckGo is the backup.
 - **PubChem** (U.S. National Center for Biotechnology Information) answers chemistry lookups.
-- **Google** provides Google Sign-In, the small site icons shown beside web sources, and place names for your location on Android.
+- **Google** provides the voice for replies played aloud that Kokoro does not play, Google Sign-In, the small site icons shown beside web sources, and place names for your location on Android.
 - **Apple** provides Sign in with Apple and place names for your location on iPhone.
 - **RevenueCat**, with the App Store and Google Play, handles subscriptions and purchase status.
 - **Sentry** receives crash and error reports.
@@ -76,7 +77,7 @@ Each of these services handles the data under its own terms and privacy policy. 
 - **Resend** delivers email.
 - **Expo** delivers push notifications (through Apple's and Google's push services) and app updates.
 
-Your phone talks to some of these directly: Google or Apple when you sign in, RevenueCat and the store when you buy, Expo for notifications and updates, OpenAI during live talk and live voice input, Sentry for crash reports, Google for site icons, and public code hosts when you run an HTML preview that loads their scripts.
+Your phone talks to some of these directly: Google or Apple when you sign in, RevenueCat and the store when you buy, Expo for notifications and updates, OpenAI during live voice input, Sentry for crash reports, Google for site icons, and public code hosts when you run an HTML preview that loads their scripts.
 
 ## Data Storage
 

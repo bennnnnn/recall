@@ -1,30 +1,29 @@
-"""The voices Listen's models have, and which one plays a reply: what the user picks is
-what they hear.
+"""The voices the read-aloud engines have, and which one plays a reply: what the user picks is
+what they hear, in Listen and in live talk alike.
 
-Settings → Voice has two pickers. "Live talk" (``users.tts_voice``) is a voice of the
-realtime model (``LIVE_VOICES``); never picked (null), its first voice, which the picker shows
-ticked by name (there is no "Default" entry, owner 2026-12-06). "Listen"
-(``users.reply_voice``) lists the voices of the model that plays replies in the app's
-language (``picker_voices``): Kokoro's for English, Spanish, French, Hindi and Portuguese, and
-tts-1's for Russian, Turkish and Amharic. A reply in that language
-plays in exactly the voice picked; never picked (null), the list's first voice.
+Settings → Voice has one picker (``users.reply_voice``): the voices of the engine that reads
+replies in the app's language (``picker_voices``): Kokoro's for English, Spanish, French,
+Hindi and Portuguese, and Gemini's for Russian, Turkish and Amharic (which engine reads which
+language is a setting, ``speech_tts_engine_by_language``). A reply in that language plays in
+exactly the voice picked; never picked (null), the list's first voice. Live talk's spoken
+replies go through the same engines and the same voice.
 
 Two swaps remain, documented here and in FEATURES.md (Settings → Voice), both of them to the
-voice of the same gender as the one picked (the first of that gender in the model's list,
-the best rated), or to the picked voice itself when that model has it too:
+voice of the same gender as the one picked (the first of that gender in the engine's list,
+the best rated), or to the picked voice itself when that engine has it too:
 
 * a reply in another language than the app's (a Spanish answer in an English app), or in no
-  clear language, plays in a voice of that language's model, since a voice reads only its
+  clear language, plays in a voice of that language's engine, since a voice reads only its
   own language;
-* a clip Kokoro fails to play twice is played by tts-1 (bm_george is heard as ash), and the
-  rest of that reading stays on tts-1 (``ListenReading``, which the phone sends back).
-
+* a clip Kokoro fails to play twice is played by Gemini (bm_george is heard as Puck), and the
+  rest of that reading stays on Gemini (``ListenReading``, which the phone sends back).
 
 Kokoro's voices are OpenRouter's list for hexgrad/kokoro-82m (``supported_voices`` of GET
 /api/v1/models, 2026-11-24), the better rated of each language in hexgrad's own grades
 (the VOICES file of hexgrad/Kokoro-82M on Hugging Face): no Santa voices, none graded D or
-below in English. French has one voice. The phone holds the same lists, live talk's
-included (``features/speech/model/voices.ts``); both are held to
+below in English. French has one voice. Gemini's are eight of its 30 prebuilt voices, four
+of each gender (Google's speech-generation guide); its voices read every language. The phone
+holds the same lists (``features/speech/model/voices.ts``); both are held to
 ``docs/fixtures/reply_voices.json``.
 """
 
@@ -43,24 +42,17 @@ class Voice:
 
 _F, _M = True, False
 
-# Live talk's voices (the realtime model's), in the order the phone lists them. The first is
-# the one a user who never picked hears.
-LIVE_VOICES: tuple[str, ...] = (
-    "marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"
-)  # fmt: skip
-DEFAULT_LIVE_VOICE = LIVE_VOICES[0]
-
-# tts-1's voices. It has none of marin, cedar, ballad or verse, which live talk has.
-_OPENAI = (
-    Voice("coral", _F),
-    Voice("alloy", _F),
-    Voice("nova", _F),
-    Voice("sage", _F),
-    Voice("shimmer", _F),
-    Voice("ash", _M),
-    Voice("echo", _M),
-    Voice("fable", _M),
-    Voice("onyx", _M),
+# Gemini's prebuilt voices (ids lowercase; the gateway names them "Kore"), in the order the
+# picker lists them.
+_GEMINI = (
+    Voice("kore", _F),
+    Voice("zephyr", _F),
+    Voice("leda", _F),
+    Voice("aoede", _F),
+    Voice("puck", _M),
+    Voice("charon", _M),
+    Voice("fenrir", _M),
+    Voice("orus", _M),
 )
 _KOKORO = {
     "en": (
@@ -84,12 +76,12 @@ _KOKORO = {
 # model that reads any language has one list, under "".
 _BY_PROVIDER: dict[str, dict[str, tuple[Voice, ...]]] = {
     "openrouter": _KOKORO,
-    "openai": {"": _OPENAI},
+    "gemini": {"": _GEMINI},
 }
 REPLY_VOICE_IDS: frozenset[str] = frozenset(
     voice.id for voices in _BY_PROVIDER.values() for lists in voices.values() for voice in lists
 )
-_GENDER = {voice.id: voice.female for voices in (*_KOKORO.values(), _OPENAI)
+_GENDER = {voice.id: voice.female for voices in (*_KOKORO.values(), _GEMINI)
            for voice in voices}  # fmt: skip
 
 
@@ -118,9 +110,7 @@ def reply_voice_for_app(language: str, reply_voice: str | None) -> str:
 
 def _pick(voices: tuple[Voice, ...], reply_voice: str | None) -> str:
     """The picked voice when ``voices`` has it; never picked, the first (best rated) voice;
-    a pick this model lacks, its first voice of the same gender. The live talk voice plays no
-    part: "Same as live talk" is gone (owner, 2026-11-27), because Listen's models lack the
-    live voices and it played a different voice than its name said."""
+    a pick this model lacks, its first voice of the same gender."""
     ids = [voice.id for voice in voices]
     if reply_voice in ids:
         return str(reply_voice)

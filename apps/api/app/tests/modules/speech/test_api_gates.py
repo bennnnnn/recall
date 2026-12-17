@@ -1,8 +1,8 @@
 """Every paid speech route runs the same gates in its own order: plan, spend, rate, day.
 
-Pins each refusal's status, message and rate key on read-aloud, its stream,
-transcription and the live talk mint, and that a refusal never reaches the
-provider.
+Pins each refusal's status, message and rate key on read-aloud, its stream and
+transcription, and that a refusal never reaches the provider. Live talk's gates run per
+turn on its socket (``speech.live_socket``).
 """
 
 from collections.abc import Iterator
@@ -15,9 +15,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.core.deps import get_current_user, get_settings_dep
-from app.gateways.openai_speech_gateway import RealtimeClientSecretResult
 from app.main import create_app
-from app.modules.speech.live_talk import LiveTalkSessionContext
 from app.services import quota as quota_service
 from app.tests.api_support import api_user
 
@@ -213,66 +211,3 @@ def test_tts_provider_failure_is_502_and_gives_the_characters_back():
         "detail": {"code": "upstream_failed", "message": "Could not synthesize speech"}
     }
     assert used == "0"
-
-
-@contextmanager
-def _mint(spend_capped: bool = False) -> Iterator[tuple[object, AsyncMock]]:
-    fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
-    mint = AsyncMock(return_value=RealtimeClientSecretResult(value="ek_test", expires_at=123))
-    with (
-        patch("app.modules.speech.realtime.get_redis_client", return_value=fake_redis),
-        patch(
-            "app.modules.speech.realtime.live_talk_service.load_live_talk_session_context",
-            AsyncMock(return_value=LiveTalkSessionContext(None, "", "")),
-        ),
-        patch(
-            "app.modules.speech.realtime.openai_speech_gateway.create_realtime_client_secret",
-            mint,
-        ),
-        patch(
-            "app.services.quota.global_spend_exceeded",
-            AsyncMock(return_value=spend_capped),
-        ),
-    ):
-        yield fake_redis, mint
-
-
-_MINT_SETTINGS: dict[str, object] = {
-    "openai_api_key": "sk-test",
-    "speech_live_talk_enabled": True,
-    "speech_realtime_voice_enabled": True,
-    "monthly_live_talk_minutes_pro": 60,
-    "live_talk_max_session_seconds": 900,
-    "live_talk_min_session_seconds": 60,
-}
-
-
-def test_live_talk_mint_rate_limits_per_user_and_minute():
-    import asyncio
-
-    user = api_user(plan="pro")
-    client = _client(user, speech_rate_limit_per_minute=1, **_MINT_SETTINGS)
-    with _mint() as (fake_redis, mint):
-        first = client.post("/speech/live/session", headers=_AUTH, json={})
-        second = client.post("/speech/live/session", headers=_AUTH, json={})
-        rate_key = asyncio.run(fake_redis.get(f"speech_realtime_rl:{user.id}"))
-    assert first.status_code == 200
-    assert second.status_code == 429
-    assert second.json()["detail"] == {
-        "code": "speech_rate_limited",
-        "message": quota_service.LIVE_TALK_RATE_LIMIT_MESSAGE,
-    }
-    assert rate_key == "2"
-    assert mint.await_count == 1
-
-
-def test_live_talk_mint_refuses_while_the_spend_breaker_is_open():
-    client = _client(api_user(plan="pro"), speech_rate_limit_per_minute=0, **_MINT_SETTINGS)
-    with _mint(spend_capped=True) as (_fake_redis, mint):
-        response = client.post("/speech/live/session", headers=_AUTH, json={})
-    assert response.status_code == 429
-    assert response.json()["detail"] == {
-        "code": "voice_spend_cap",
-        "message": quota_service.VOICE_SPEND_CAP_MESSAGE,
-    }
-    mint.assert_not_awaited()

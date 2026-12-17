@@ -216,7 +216,22 @@ export async function deleteVoiceRecording(uri: string | null | undefined): Prom
   await deleteAsync(uri, { idempotent: true }).catch(() => undefined);
 }
 
-export async function startVoiceRecording(): Promise<VoiceRecorder | null> {
+type RecordingStart = {
+  /**
+   * Android's microphone source. `voice_communication` turns on the phone's echo
+   * cancellation where it has one: live talk listens through it while its own voice plays.
+   */
+  androidSource?: "voice_communication";
+};
+
+/** The preset a recording starts with: metered, and on Android from `androidSource` when given. */
+function recordingPreset(highQuality: RecordingPreset, start: RecordingStart = {}): RecordingPreset {
+  const preset = meteredRecordingOptions(highQuality);
+  if (!start.androidSource) return preset;
+  return { ...preset, android: { ...preset.android, audioSource: start.androidSource } };
+}
+
+export async function startVoiceRecording(start: RecordingStart = {}): Promise<VoiceRecorder | null> {
   const mod = loadExpoAudio();
   if (!mod) return null;
 
@@ -225,7 +240,7 @@ export async function startVoiceRecording(): Promise<VoiceRecorder | null> {
     playsInSilentMode: true,
   });
 
-  const preset = meteredRecordingOptions(mod.RecordingPresets.HIGH_QUALITY);
+  const preset = recordingPreset(mod.RecordingPresets.HIGH_QUALITY, start);
   const recorder = new mod.AudioModule.AudioRecorder(
     nativeRecorderOptions(preset, Platform.OS) as ConstructorParameters<typeof mod.AudioModule.AudioRecorder>[0],
   );

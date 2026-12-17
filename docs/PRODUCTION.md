@@ -508,34 +508,25 @@ month of a yearly plan too), 60 a month (`MONTHLY_LIVE_TALK_MINUTES_PRO`). A fre
 trial; its first paid month starts fresh. An account the store named no period for falls
 back to the UTC calendar month (`services/quota/live_talk.live_talk_cycle`).
 
-The phone talks to OpenAI over WebRTC after the server mints a session, so the
-server meters at its own edges, in **leases**: a mint reserves one lease of
-`LIVE_TALK_LEASE_SECONDS` (150) of the month's minutes (refused when fewer than
-`LIVE_TALK_MIN_SESSION_SECONDS` are left), answers the call's cap (`min(minutes left,
-LIVE_TALK_MAX_SESSION_SECONDS)`), and keeps the session's OpenAI client secret; while the
-call runs the phone renews the lease every 60 s (`POST /speech/live/renew`), each renewal
-topping it back up to 150 s from now within the cap and the month's minutes, and moving
-the hang-up job to the new end. A refused renewal (the plan ended) ends the
-call when its lease runs out. A phone that never reports its end (killed, out of signal)
-therefore costs at most one lease, not the whole 15-minute session it reserved before; the phone sends its WebRTC offer
-to `POST /speech/live/connect`, and the server opens the call and keeps its id
-(`modules/speech/live_call.py`). The session may save turns and use voice tools
-only for that reservation. The server hangs the call up on `POST /speech/live/end`
-and, by a delayed `live_talk_hangup` job, when the reservation runs out; once
-OpenAI confirms the hang-up, the end settles to the time the server measured
-(never refunding more than was reserved). Until it confirms, the session keeps
-its whole reservation and the job retries. A phone that never reports keeps the
-whole reservation charged. The spend counters (everyone's and the user's)
-follow the same reservation: a mint and each renewal add the reserved seconds at
-`LIVE_TALK_SPEND_USD_PER_MINUTE` ($0.20, `services/quota/spend.py`) and the
-end report gives back the unused part, so saved turns add no spend. The estimate stays:
-OpenAI reports a realtime call's token usage only on the call's own event channel
-(`response.done` on the data channel), which the phone holds and the server does not, and
-a usage figure the phone reported would be the client's word. A session
-may save one turn per 5 reserved seconds (at least 12) and a user 20 turns a
-minute; past either, `POST /speech/live/persist` answers 429. The expiry hang-up
-needs the worker: while it is down, a call may run past its reservation until
-OpenAI's own session limit (nothing is saved, no tools).
+Live talk runs on the server (`modules/speech/live_socket.py`; `docs/LIVE_TALK.md`): the phone
+sends each spoken turn up a socket, the server transcribes it, answers with the chat's own
+turn and speaks the reply. So the server knows each turn's audio and charges it as the turn
+ends (`quota.charge_live_talk_seconds`): the user's speech (the phone's length, held between
+what the clip's size allows at 16 and 256 kbit/s) plus the reply's audio sent. Silence and
+the wait for a reply are not charged. A call needs `LIVE_TALK_MIN_SESSION_SECONDS` (60) left
+to start; a turn with nothing left is refused and ends the call. There is no lease, no renew,
+no end report and no hang-up job: nothing runs once the socket closes, except the turn still
+saving its reply.
+
+Live talk's cost is its parts, each counted as those calls are elsewhere, toward everyone's
+spend and the user's ceiling: the transcription (`STT_ROUTES` estimates per clip), the chat
+turn (its own token accounting), and each spoken clip by its characters at its engine's rate.
+Measured 2026-12-15 on the branch API (12 English and 4 Amharic turns): about $0.004-0.007 a
+minute of conversation in English and $0.016 in Amharic, against gpt-realtime-2.1's audio
+rates ($32 per 1M input audio tokens, $64 per 1M output, at 10 and 20 tokens a second: about
+$0.07 a minute for the same conversation before its context re-reads). `GEMINI_API_KEY` must be
+on a paid tier: the free tier allows 10 TTS requests a minute per model, which one live talk
+reply in Russian, Turkish or Amharic can use up.
 
 Live dictation (the composer mic in a dev build) uses the same pattern for an OpenAI
 transcription-only session (`gpt-live-transcribe`, about $0.017 a minute against the
@@ -1220,16 +1211,13 @@ touched. What adds to them:
 - every web search that reached Tavily, $0.008 (`TAVILY_SEARCH_SPEND_USD`, one basic
   credit; `web_search.search_cache`); DuckDuckGo costs nothing;
 - Listen (read aloud) per clip by its characters, at its model's catalog price
-  (`ChatModel.usd_per_m_chars`: Kokoro $4 per 1M, tts-1 $15 per 1M;
+  (`ChatModel.usd_per_m_chars`: Kokoro $4 per 1M, Gemini Flash-Lite TTS $11 per 1M, Gemini Flash TTS $16.5 per 1M;
   `modules/speech/service.synthesize_speech`);
 
-Live talk adds to neither (owner, 2026-12-01): its only limit is its minutes, 60 a paid
-billing month and 10 for a trial ([§4b](#live-talk-minutes)). Its estimate, by time (each
-lease as it is reserved, settled at `POST /speech/live/end`), goes to a counter of its own,
-`spend_live_musd:<date>`, for the numbers: no limit reads it, so a call never ends for the
-user's ceiling and never stops their chat, pictures or voice. Only a new call is refused
-while everyone's spend is at the plan's cap; a running call's saves and renewals are not, and it
-finishes its lease (owner, 2026-12-05).
+Live talk adds what its calls cost, as any other turn does (2026-12-15: it is the chat's own
+turn spoken, so the owner's live-talk exemption of 2026-12-01 went with the realtime model):
+the transcription, the chat turn and each spoken clip. A call that reaches a spend limit ends
+at its next turn, with the limit's code.
 
 **Alerts.** When everyone's spend reaches 50, 80 and 100 % of Free's cap and of Pro's
 hard cap, the API logs a warning and sends a Sentry event ("Spend alert: free cap at

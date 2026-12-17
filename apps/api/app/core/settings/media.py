@@ -19,25 +19,33 @@ class MediaSettings(BaseModel):
     # The phone stops a take at 45 s; the server hangs a dictation up this long + 15 s after
     # its connect whatever the phone does, so a mic left open cannot run up cost.
     speech_dictation_max_seconds: int = 45
-    # Cloud TTS (Listen). The model by the text's language is the catalog's
-    # (``ROUTING.read_aloud``); this overrides only its OpenAI model (empty → tts-1).
+    # Cloud TTS: Listen (a reply read aloud) and live talk's spoken replies, through one
+    # seam (``speech.tts_routing``). Which engine reads each app language is one line here;
+    # a language not listed, or a text in no clear language, goes to the default engine.
+    # Kokoro reads en/es/fr/hi/pt (first audio 0.43-0.55 s); Gemini 3.8 Flash-Lite TTS the
+    # rest (0.35-0.40 s; tts-1 took 1.2-3.1 s and its Amharic was unintelligible), measured
+    # 2026-12-15. When an engine fails, its backup in ``ROUTING.read_aloud_backups`` reads.
     speech_tts_enabled: bool = True
-    speech_tts_model: str = ""
-    # Turn-taking live voice: WebRTC + OpenAI gpt-realtime (not OpenRouter).
-    # Its minutes per plan: monthly_live_talk_minutes, live_talk_trial_minutes (plans.py).
+    speech_tts_engine_by_language: dict[str, str] = {
+        "en": "speech-tts-kokoro-model",
+        "es": "speech-tts-kokoro-model",
+        "fr": "speech-tts-kokoro-model",
+        "hi": "speech-tts-kokoro-model",
+        "pt": "speech-tts-kokoro-model",
+        "ru": "speech-tts-gemini-lite-model",
+        "tr": "speech-tts-gemini-lite-model",
+        "am": "speech-tts-gemini-lite-model",
+    }
+    speech_tts_engine_default: str = "speech-tts-gemini-lite-model"
+    # Live talk: the user's turn is transcribed, answered by the chat's own turn and spoken
+    # sentence by sentence as the reply streams (``speech.live_socket``). Its minutes per
+    # plan: monthly_live_talk_minutes, live_talk_trial_minutes (plans.py), counted from the
+    # call's audio (the user's speech and the reply spoken).
     speech_live_talk_enabled: bool = True
-    # Operator override (OpenAI model); empty → catalog alias `live-talk-model`.
-    openai_realtime_model: str = ""
-    speech_realtime_voice_enabled: bool = True
-    # One call runs at most this many seconds (the phone hangs up there), and a mint is
-    # refused when fewer than the minimum remain of the billing month's minutes.
-    live_talk_max_session_seconds: int = 900
+    # A call is refused when fewer than this many seconds of the month's minutes remain.
     live_talk_min_session_seconds: int = 60
-    # A call holds one lease of this many seconds, which the phone renews while it runs
-    # (``/speech/live/renew``, every ``LIVE_TALK_RENEW_EVERY_SECONDS`` on the phone); the
-    # server hangs up when one runs out unrenewed, so an end never reported costs at most
-    # one lease (it reserved the whole session).
-    live_talk_lease_seconds: int = 150
+    # Sentences spoken at once: the clips of one reply made side by side, played in order.
+    live_talk_tts_parallel: int = 3
 
     image_generation_enabled: bool = True
     # Operator override (raw OpenRouter slug); empty → catalog alias

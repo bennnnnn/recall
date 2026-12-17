@@ -103,10 +103,10 @@ async def test_transcribe_audio_says_it_asks_the_provider_only_when_it_does(
 @pytest.mark.parametrize(
     "settings, text, asked",
     [
-        ({"openai_api_key": "k"}, "hello", True),
-        ({"openai_api_key": "", "mock_llm_enabled": True}, "hello", True),
-        ({"openai_api_key": "", "mock_llm_enabled": False}, "hello", False),
-        ({"openai_api_key": "k"}, "   ", False),
+        ({"gemini_api_key": "k"}, "hello", True),
+        ({"gemini_api_key": "", "mock_llm_enabled": True}, "hello", True),
+        ({"gemini_api_key": "", "mock_llm_enabled": False}, "hello", False),
+        ({"gemini_api_key": "k"}, "   ", False),
     ],
 )
 async def test_synthesize_speech_says_it_asks_the_provider_only_when_it_does(
@@ -116,11 +116,11 @@ async def test_synthesize_speech_says_it_asks_the_provider_only_when_it_does(
 
     async def gateway(*_args: Any, **_kwargs: Any) -> tuple[bytes, str]:
         order.append("provider")
-        return b"mp3", "audio/mpeg"
+        return b"wav", "audio/wav"
 
-    with patch.object(speech_service.speech_gateway, "synthesize_via_openai", gateway):
+    with patch.object(speech_service.gemini_speech_gateway, "synthesize_via_gemini", gateway):
         await speech_service.synthesize_speech(
             Settings(**settings), text, on_call=lambda: order.append("on_call")
         )
-    gateway_called = asked and bool(settings.get("openai_api_key"))
+    gateway_called = asked and bool(settings.get("gemini_api_key"))
     assert order == (["on_call"] if asked else []) + (["provider"] if gateway_called else [])

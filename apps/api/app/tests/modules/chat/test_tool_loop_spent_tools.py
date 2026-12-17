@@ -294,7 +294,7 @@ async def test_the_turn_tells_its_tool_loop_the_photo_was_not_found() -> None:
             AsyncMock(return_value=prepared),
         ),
         patch("app.modules.chat.transport.stream_entry.start_reply_picture", return_value=None),
-        patch("app.modules.chat.transport.stream_entry.await_user_message_persist", AsyncMock()),
+        patch("app.modules.chat.transport.turn_stops.await_user_message_persist", AsyncMock()),
         patch("app.modules.chat.transport.stream_entry.stream_and_finalize", fake_stream),
         # The turn's read asks for a photo: the only thing that looks one up.
         patch(

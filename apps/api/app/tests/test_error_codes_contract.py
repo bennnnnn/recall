@@ -31,12 +31,10 @@ from app.core.config import Settings
 from app.core.db import get_db
 from app.core.deps import get_current_user, get_settings_dep
 from app.core.spend_counter import MICRO_USD_PER_USD, bind_spender, spend_key, user_spend_key
-from app.gateways.openai_speech_gateway import RealtimeClientSecretResult
 from app.main import create_app
 from app.models.orm import User
 from app.modules.account.email_authority import AccountExistsError
 from app.modules.attachments.pasted_text import PASTED_TEXT_MAX_BYTES
-from app.modules.speech.live_talk import LiveTalkSessionContext
 from app.services.quota import IMAGE_GENERATION_SPEND_CAP_MESSAGE, counters
 
 FIXTURE = Path(__file__).resolve().parents[4] / "docs" / "fixtures" / "error_codes.json"
@@ -186,89 +184,53 @@ def _memory_instruct(*, spend_capped: bool = False, allowed: bool = True) -> Any
         )
 
 
-def _live_talk_unconfigured() -> Any:
-    """POST /speech/live/session for a Pro user on a server with no Realtime key."""
-    user = _user()
-    user.plan = "pro"
-    user.tts_voice = None
-    settings = Settings(
-        speech_live_talk_enabled=True, speech_realtime_voice_enabled=True, openai_api_key=""
-    )
-    with (
-        patch(
-            "app.modules.speech.realtime.live_talk_service.load_live_talk_session_context",
-            AsyncMock(return_value=MagicMock()),
-        ),
-        patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
-    ):
-        return _client(user, settings).post("/speech/live/session", headers=_AUTH, json={})
-
-
-_LIVE_TALK_ON = Settings(
-    openai_api_key="sk-test", speech_live_talk_enabled=True, speech_realtime_voice_enabled=True
-)
-
-
 def _live_talk(
-    path: str,
     *,
     settings: Settings | None = None,
     plan: str = "pro",
     consented: bool = True,
     **refused: bool,
-) -> Any:
-    """POST a live talk route for a user on ``plan``, refused where ``refused`` says.
+) -> dict[str, Any]:
+    """A live talk turn's gates (``speech.live_socket``), refused where ``refused`` says.
 
-    ``rate_limited``: the route's own per-minute limit is used up; ``spend_capped``: the
-    voice spend breaker is open; ``minutes_used``: the month has no session left;
-    ``mint_failed``: the realtime provider minted no key; ``saves_used``: the call saved
-    every turn it may; ``session_ended``: the save names no live session. A save names
-    this chat's session.
+    Live talk answers on its socket, where each refusal is an ``error`` frame with this code
+    and message; the fixture keeps them in the HTTP shape the phone's tests read.
+    ``rate_limited``: the turn's per-minute limit is used up; ``spend_capped``: the voice
+    spend breaker is open; ``minutes_used``: the month has no seconds left.
     """
+    from app.modules.speech import live_socket
+    from app.modules.speech.gates import SpeechRefusedError, require_speech_rate
+    from app.services import quota as quota_service
+
     user = _user(consented=consented)
     user.plan = plan
-    user.tts_voice = None
-    user.custom_instructions = None
-    chat_id = uuid4()
-    allowed = AsyncMock(return_value=not refused.get("rate_limited"))
-    minted = RealtimeClientSecretResult(value="ek_test", expires_at=123)
+    redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    on = settings or Settings(speech_live_talk_enabled=True, monthly_live_talk_minutes_pro=60)
+
+    async def turn() -> None:
+        if refused.get("minutes_used"):
+            cycle = quota_service.live_talk_cycle(user, on)
+            await quota_service.charge_live_talk_seconds(redis, user.id, cycle, 3600)
+        await live_socket._gate(redis, on, user)
+        await require_speech_rate(
+            redis, on, f"speech_live_rl:{user.id}", quota_service.LIVE_TALK_RATE_LIMIT_MESSAGE
+        )
+
     with (
         patch(
-            "app.modules.speech.realtime.get_redis_client",
-            return_value=fakeredis.aioredis.FakeRedis(decode_responses=True),
+            "app.modules.speech.gates.allow_request_unless_down",
+            AsyncMock(return_value=not refused.get("rate_limited")),
         ),
-        patch(
-            "app.modules.speech.realtime.live_talk_service.load_live_talk_session_context",
-            AsyncMock(return_value=LiveTalkSessionContext(None, "", "")),
-        ),
-        patch(
-            "app.modules.speech.realtime.live_talk_service.realtime_session_bound_chat_id",
-            AsyncMock(return_value=None if refused.get("session_ended") else chat_id),
-        ),
-        patch("app.modules.speech.gates.allow_request_unless_down", allowed),
-        patch("app.modules.speech.realtime.allow_request_unless_down", allowed),
         patch(
             "app.services.quota.global_spend_exceeded",
             AsyncMock(return_value=refused.get("spend_capped", False)),
         ),
-        patch(
-            "app.services.quota.reserve_live_talk_seconds",
-            AsyncMock(return_value=0 if refused.get("minutes_used") else 900),
-        ),
-        patch(
-            "app.services.quota.take_live_talk_save",
-            AsyncMock(return_value=not refused.get("saves_used")),
-        ),
-        patch(
-            "app.modules.speech.realtime.openai_speech_gateway.create_realtime_client_secret",
-            AsyncMock(return_value=None if refused.get("mint_failed") else minted),
-        ),
-        patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
     ):
-        body = {"chat_id": str(chat_id), "call_id": "issued-session", "user_text": "hi"}
-        return _client(user, settings or _LIVE_TALK_ON).post(
-            path, headers=_AUTH, json=body if path.endswith("/persist") else {}
-        )
+        try:
+            asyncio.run(turn())
+        except SpeechRefusedError as exc:
+            return {"status": exc.status_code, "detail": exc.body()}
+    raise AssertionError("the live talk turn was not refused")
 
 
 def _generate(code: str) -> Any:
@@ -663,7 +625,7 @@ def _bodies() -> dict[str, dict[str, Any]]:
         ),
         "dictation_daily_limit": _refusal(_transcribe(at_daily_cap=True)),
         "dictation_rate_limited": _refusal(_transcribe(allowed=False)),
-        # Every voice request at the day's spend cap: dictation, live talk's session and saves.
+        # Every voice request at the day's spend cap: dictation and each live talk turn.
         "voice_spend_cap": _refusal(_transcribe(spend_capped=True)),
         # The user's own day's ceiling (Pro $5): theirs alone, said as their limit.
         "user_spend_cap": _refusal(_transcribe(user_capped=True)),
@@ -673,26 +635,14 @@ def _bodies() -> dict[str, dict[str, Any]]:
         ),
         # The provider gave no transcript: the recording failed, not Recall.
         "dictation_upstream_failed": _refusal(_transcribe(transcript=None)),
-        "live_talk_not_configured": _refusal(_live_talk_unconfigured()),
-        "live_talk_minutes_used": _refusal(_live_talk("/speech/live/session", minutes_used=True)),
-        "live_talk_rate_limited": _refusal(_live_talk("/speech/live/session", rate_limited=True)),
-        "live_talk_spend_cap": _refusal(_live_talk("/speech/live/session", spend_capped=True)),
-        "live_talk_upstream_failed": _refusal(_live_talk("/speech/live/session", mint_failed=True)),
-        "live_talk_not_available": _refusal(
-            _live_talk(
-                "/speech/live/session", settings=Settings(speech_realtime_voice_enabled=False)
-            )
-        ),
+        # Live talk's refusals, each its socket's error frame for a turn (``live_socket``).
+        "live_talk_minutes_used": _live_talk(minutes_used=True),
+        "live_talk_rate_limited": _live_talk(rate_limited=True),
+        "live_talk_spend_cap": _live_talk(spend_capped=True),
+        "live_talk_not_available": _live_talk(settings=Settings(speech_live_talk_enabled=False)),
         # The paywall opens for this code only; consent opens the consent step instead.
-        "live_talk_not_in_plan": _refusal(_live_talk("/speech/live/session", plan="free")),
-        "live_talk_consent_required": _refusal(_live_talk("/speech/live/session", consented=False)),
-        "live_talk_save_rate_limited": _refusal(
-            _live_talk("/speech/live/persist", rate_limited=True)
-        ),
-        "live_talk_saves_used": _refusal(_live_talk("/speech/live/persist", saves_used=True)),
-        # A save the plan or the session no longer allows ends the call.
-        "live_talk_save_not_in_plan": _refusal(_live_talk("/speech/live/persist", plan="free")),
-        "live_talk_session_ended": _refusal(_live_talk("/speech/live/persist", session_ended=True)),
+        "live_talk_not_in_plan": _live_talk(plan="free"),
+        "live_talk_consent_required": _live_talk(consented=False),
         "memory_spend_cap": _refusal(_memory_instruct(spend_capped=True)),
         "memory_busy": _refusal(_memory_instruct()),
         "memory_rate_limited": _refusal(_memory_instruct(allowed=False)),

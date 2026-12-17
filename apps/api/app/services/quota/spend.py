@@ -12,9 +12,8 @@ against a runaway bill; Pro's a higher hard cap, so a runaway day pauses Free wh
 keeps working), and the user's own spend reaching their ceiling (Pro $5, Free $0.50),
 which stops that user's paid work and nobody else's.
 
-Live talk is outside both (owner, 2026-12-01): its only limit is the plan's minutes
-(``live_talk``), so its estimate goes to a counter of its own that no limit reads
-(``record_live_talk_spend``), kept for the spend numbers.
+Live talk is a chat turn spoken: its transcription, reply and voice are each counted as
+those calls are anywhere else, toward both limits, beside its plan minutes (``live_talk``).
 """
 
 import logging
@@ -28,10 +27,8 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.core.config import Settings
-from app.core.redis_counters import incr_with_ttl
 from app.core.spend_counter import (
     MICRO_USD_PER_USD,
-    SPEND_KEY_TTL_SECONDS,
     current_spender,
     get_global_spend_micro_usd,
     record_global_spend,
@@ -51,7 +48,6 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "IMAGE_GEN_SPEND_USD",
     "IMAGE_SEARCH_SPEND_USD",
-    "LIVE_TALK_SPEND_USD_PER_MINUTE",
     "MATHPIX_READ_SPEND_USD",
     "STT_OPENAI_LARGE_SPEND_USD",
     "STT_OPENAI_SPEND_USD",
@@ -60,14 +56,10 @@ __all__ = [
     "SpendStop",
     "get_global_spend_micro_usd",
     "global_spend_exceeded",
-    "live_talk_spend_key",
-    "live_talk_spend_usd",
     "record_global_spend",
-    "record_live_talk_spend",
     "record_tavily_spend",
     "record_voice_spend",
     "release_global_spend",
-    "release_live_talk_spend",
     "spend_pause_reason",
     "spend_stop",
     "user_spend_reached",
@@ -97,12 +89,6 @@ STT_OPENAI_SPEND_USD = 0.03
 # 11 s Amharic clip read 112 audio tokens and wrote 129 Ethiopic ones, about $0.002
 # (2026-11-24), so 310 s of speech is about $0.055.
 STT_OPENAI_LARGE_SPEND_USD = 0.06
-# Listen (TTS) is priced per clip by its characters, at its model's catalog rate
-# (``ChatModel.usd_per_m_chars``): ``modules/speech/service.synthesize_speech``.
-# An upper estimate of one minute of gpt-realtime conversation: audio both
-# ways plus the context each reply re-reads. Live talk is priced by time, not
-# by saved turn: the phone posts the turns, so a count of them is the client's.
-LIVE_TALK_SPEND_USD_PER_MINUTE = 0.20
 
 
 # Why paid work stops: everyone's spend at the plan's cap, or the user's at their ceiling.
@@ -179,30 +165,6 @@ async def release_global_spend(
         await refund_daily(redis, spend_key(day), amount=amount)
         if user_id is not None:
             await refund_daily(redis, user_spend_key(user_id, day), amount=amount)
-
-
-def live_talk_spend_usd(seconds: int) -> float:
-    return max(0, seconds) * LIVE_TALK_SPEND_USD_PER_MINUTE / 60
-
-
-def live_talk_spend_key(day: date) -> str:
-    """The day's live talk spend, everyone's: for the numbers, read by no limit."""
-    return f"spend_live_musd:{day.isoformat()}"
-
-
-async def record_live_talk_spend(redis: Redis, usd: float, *, day: date) -> None:
-    """Add live talk's estimate to its own counter: never everyone's nor the user's, so a
-    call adds to no cap or ceiling and nothing it costs stops chat, pictures or voice."""
-    amount = usd_to_micro_usd(usd)
-    if amount > 0:
-        await incr_with_ttl(redis, live_talk_spend_key(day), amount, SPEND_KEY_TTL_SECONDS)
-
-
-async def release_live_talk_spend(redis: Redis, usd: float, *, day: date) -> None:
-    """Give back live talk spend recorded on *day* that never happened, never below 0."""
-    amount = math.floor(round(usd * MICRO_USD_PER_USD, 6))
-    if amount > 0:
-        await refund_daily(redis, live_talk_spend_key(day), amount=amount)
 
 
 async def record_tavily_spend(redis: Redis) -> None:

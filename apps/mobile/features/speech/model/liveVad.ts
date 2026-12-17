@@ -1,0 +1,95 @@
+/**
+ * Live talk's ear: when the user started and stopped speaking, read from the recorder's level
+ * (`lib/speech/voiceAudio.ts`, a reading every 60 ms on the waveform's 0 to 1 scale). Pure, so
+ * each rule is tested on readings alone.
+ *
+ * Speech starts once the level stays over the threshold for `SPEECH_START_READINGS` readings in
+ * a row (a cough or a tap on the table is one). The turn ends after `END_SILENCE_MS` of quiet
+ * after speech, when the user taps, or when it runs `MAX_TURN_MS`. A listen that hears no speech
+ * for `QUIET_RESTART_MS` starts its recording over, so a long silence never grows a file.
+ */
+
+/** How often the recorder reports a level (`startVoiceRecording`'s meter tick). */
+const READING_MS = 60;
+/** A reading at or over this is speech while listening. */
+const SPEECH_LEVEL = 0.35;
+/**
+ * Over Raylem's own voice (Android's echo-cancelled mic, `bargeInHeard`): louder and longer,
+ * so what is left of the reply in the mic is never taken for the user.
+ */
+const BARGE_IN_LEVEL = 0.6;
+/** Readings in a row over the level before it counts as speech (about 120 ms). */
+const SPEECH_START_READINGS = 2;
+/** Readings in a row over the barge-in level (about 180 ms). */
+const BARGE_IN_READINGS = 3;
+/** Quiet after speech that ends the turn: the one tunable that trades speed for patience. */
+const END_SILENCE_MS = 700;
+/** The longest turn: the recorder's own cap (`VOICE_MAX_RECORDING_MS`), under the upload's size limit. */
+const MAX_TURN_MS = 45_000;
+/** A listen with no speech this long starts its recording over. */
+const QUIET_RESTART_MS = 20_000;
+
+export type VadState = {
+  /** When this recording started. */
+  startedAt: number;
+  /** Readings in a row over the level. */
+  loudRun: number;
+  /** When the speech began (the first loud reading of the run that started it); null before. */
+  speechAt: number | null;
+  /** The last loud reading once speech began: where the user stopped. */
+  lastVoiceAt: number | null;
+};
+
+export type VadSettings = { level: number; readings: number };
+
+export const LISTENING: VadSettings = { level: SPEECH_LEVEL, readings: SPEECH_START_READINGS };
+export const OVER_PLAYBACK: VadSettings = { level: BARGE_IN_LEVEL, readings: BARGE_IN_READINGS };
+
+/** What a reading or a tap means for the turn. */
+export type VadOutcome =
+  | { type: "none" }
+  | { type: "speech_started" }
+  /** The user finished: `endedAt` is when they stopped, `speechMs` how long they spoke. */
+  | { type: "turn_ended"; endedAt: number; speechMs: number }
+  /** Nothing worth sending was heard: drop the recording and listen again. */
+  | { type: "no_speech" };
+
+export function startVad(at: number): VadState {
+  return { startedAt: at, loudRun: 0, speechAt: null, lastVoiceAt: null };
+}
+
+function ended(state: VadState, endedAt: number): VadOutcome {
+  if (state.speechAt == null) return { type: "no_speech" };
+  return { type: "turn_ended", endedAt, speechMs: Math.max(1, endedAt - state.speechAt) };
+}
+
+/** One level reading at `at`. */
+export function vadLevel(
+  state: VadState,
+  level: number,
+  at: number,
+  settings: VadSettings = LISTENING,
+): { state: VadState; outcome: VadOutcome } {
+  const loud = level >= settings.level;
+  const loudRun = loud ? state.loudRun + 1 : 0;
+  let next: VadState = { ...state, loudRun };
+  if (state.speechAt == null) {
+    if (loudRun >= settings.readings) {
+      // The run's first reading is where the speech began.
+      next = { ...next, speechAt: at - (loudRun - 1) * READING_MS, lastVoiceAt: at };
+      return { state: next, outcome: { type: "speech_started" } };
+    }
+    if (at - state.startedAt >= QUIET_RESTART_MS) return { state: next, outcome: { type: "no_speech" } };
+    return { state: next, outcome: { type: "none" } };
+  }
+  if (loud) next = { ...next, lastVoiceAt: at };
+  const lastVoiceAt = next.lastVoiceAt ?? at;
+  if (at - state.startedAt >= MAX_TURN_MS) return { state: next, outcome: ended(next, lastVoiceAt) };
+  if (at - lastVoiceAt >= END_SILENCE_MS) return { state: next, outcome: ended(next, lastVoiceAt) };
+  return { state: next, outcome: { type: "none" } };
+}
+
+/** The user tapped to say they are done: the turn ends now, or holds nothing worth sending. */
+export function vadTap(state: VadState, at: number): VadOutcome {
+  return ended(state, at);
+}

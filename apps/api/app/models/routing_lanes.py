@@ -141,10 +141,10 @@ class RoutingLanes:
     # Flash, the everyday model on every plan since 2026-12-10, sends no reasoning. STEM nothing
     # verified goes to the maths lane, hard or not (the owner's call, 2026-11-11).
     decided: Mapping[str, tuple[str, str, str]]
-    # Listen, in order: a text goes to the first model that speaks its language
-    # (``ChatModel.speaks_languages``) and, when that one fails, to the next that does. The
-    # last reads any language, so a text whose language is unclear always has one.
-    read_aloud: tuple[str, ...]
+    # The voice model that reads a clip when another fails it (Listen and live talk): the
+    # first choice by language is a setting (``speech_tts_engine_by_language``); a clip its
+    # engine fails goes down this chain, to models that speak its language.
+    read_aloud_backups: Mapping[str, str]
 
 
 ROUTING = RoutingLanes(
@@ -183,7 +183,12 @@ ROUTING = RoutingLanes(
             "chemistry": ("math", "math", "math"),
         }
     ),
-    read_aloud=("speech-tts-kokoro-model", "speech-tts-model"),
+    read_aloud_backups=MappingProxyType(
+        {
+            "speech-tts-kokoro-model": "speech-tts-gemini-lite-model",
+            "speech-tts-gemini-lite-model": "speech-tts-gemini-model",
+        }
+    ),
 )
 
 

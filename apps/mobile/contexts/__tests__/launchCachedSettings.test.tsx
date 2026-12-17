@@ -66,7 +66,7 @@ function tokenFor(sub: string): string {
 const proUser = {
   id: "account-a", email: "a@example.com", name: "Alice", avatar_url: null, locale: "en",
   plan: "pro", default_model: "smart-chat", enabled_models: ["smart-chat"],
-  memory_enabled: true, emoji_use: "off", response_tone: "warm", tts_voice: "verse",
+  memory_enabled: true, emoji_use: "off", response_tone: "warm", reply_voice: "bm_george",
   push_notifications_enabled: true, reminder_lead_minutes: 10, timezone: "UTC",
   location: "Lyon", location_enabled: true, custom_instructions: "Be brief", age: 30,
   country: "FR", job: "Nurse", created_at: "2026-01-01T00:00:00Z",
@@ -100,7 +100,7 @@ it("a send before /auth/me names the account's chosen model, and the plan and me
   expect(shown.user?.plan).toBe("pro");
   expect(hasPlanFeature(shown.user, "speech_tts")).toBe(true);
   expect(shown.user?.memory_enabled).toBe(true);
-  expect(shown.user?.tts_voice).toBe("verse");
+  expect(shown.user?.reply_voice).toBe("bm_george");
   expect(shown.user?.emoji_use).toBe("off");
 });
 

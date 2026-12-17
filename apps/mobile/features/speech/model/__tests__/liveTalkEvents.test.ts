@@ -9,14 +9,14 @@ describe("liveTalkEvents", () => {
       rows = applyLiveTalkChatEvent(rows, id, { type: "assistant", text: `${id} reply` });
     }
     const next = applyLiveTalkChatEvent(rows, "old", {
-      type: "done", remaining: 0, limit: 0,
+      type: "done",
       user_message: { ...rows[0], id: "saved-user" },
       assistant_message: { ...rows[1], id: "saved-assistant" },
     });
     expect(next.map((row) => row.id)).toEqual([
       "saved-user", "saved-assistant", "local-live-user-new", "local-live-assistant-new",
     ]);
-    expect(applyLiveTalkChatEvent([], "old", { type: "done", remaining: 0, limit: 0,
+    expect(applyLiveTalkChatEvent([], "old", { type: "done",
       user_message: next[0], assistant_message: next[1] })).toEqual([]);
   });
   // The user's line is transcribed beside the reply and often lands after it began.
@@ -41,7 +41,7 @@ describe("liveTalkEvents", () => {
       id: "a1",
       role: "assistant",
       content: "Hello",
-      model: "live-talk-model",
+      model: "hy4-flash",
       created_at: "2026-01-01T00:00:01Z",
     };
     let messages: Message[] = [];
@@ -52,19 +52,15 @@ describe("liveTalkEvents", () => {
     expect(messages[1]?.content).toBe("Hello");
     messages = applyLiveTalkChatEvent(messages, "t1", {
       type: "done",
-      remaining: 29,
-      limit: 30,
       user_message: user,
       assistant_message: assistant,
     });
     expect(messages.map((row) => row.id)).toEqual(["u1", "a1"]);
   });
-  it("takes a cut-off reply off the thread and leaves the user's line", () => {
+  it("keeps a turn's local lines when the server saved no rows for it", () => {
     let rows: Message[] = [];
-    rows = applyLiveTalkChatEvent(rows, "t1", { type: "user", text: "Tell me about Paris" });
-    rows = applyLiveTalkChatEvent(rows, "t1", { type: "assistant", text: "Paris is" });
-    rows = applyLiveTalkChatEvent(rows, "t2", { type: "user", text: "Next" });
-    rows = applyLiveTalkChatEvent(rows, "t1", { type: "assistant_cut" });
-    expect(rows.map((row) => row.id)).toEqual(["local-live-user-t1", "local-live-user-t2"]);
+    rows = applyLiveTalkChatEvent(rows, "t1", { type: "user", text: "Hi" });
+    rows = applyLiveTalkChatEvent(rows, "t1", { type: "done", user_message: null, assistant_message: null });
+    expect(rows.map((row) => row.content)).toEqual(["Hi"]);
   });
 });

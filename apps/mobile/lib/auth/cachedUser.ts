@@ -35,7 +35,6 @@ const SETTING_FIELDS = [
   "follow_up_suggestions_enabled",
   "web_search_enabled",
   "image_search_enabled",
-  "tts_voice",
   "reply_voice",
   "reply_voice_heard",
 ] as const satisfies readonly (keyof User)[];
@@ -107,7 +106,6 @@ function readSettings(parsed: Record<string, unknown>): CachedSettings {
     follow_up_suggestions_enabled: optional(parsed.follow_up_suggestions_enabled, isBool),
     web_search_enabled: optional(parsed.web_search_enabled, isBool),
     image_search_enabled: optional(parsed.image_search_enabled, isBool),
-    tts_voice: nullable(parsed.tts_voice, isString) as CachedSettings["tts_voice"],
     reply_voice: nullable(parsed.reply_voice, isString),
     reply_voice_heard: nullable(parsed.reply_voice_heard, isString),
   };
