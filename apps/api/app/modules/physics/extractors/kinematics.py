@@ -71,7 +71,7 @@ _FALLS_RE = re.compile(
 )
 
 
-def _gravity_moves_it(lower: str) -> bool:
+def gravity_moves_it(lower: str) -> bool:
     """The question says gravity moves the body (dropped, falling, thrown up or down), so
     g is its acceleration; otherwise g is a default nobody stated. With no height and no
     speed it is the only motion stated: "a car starts from rest and accelerates. What is
@@ -224,7 +224,7 @@ def _extract_kinematics_intent(cleaned: str) -> PhysicsIntent | None:
     # until it hits the ground" was a throw upward, 3.06 s).
     sideways = HORIZONTAL_LAUNCH_RE.search(cleaned) is not None
     asked = asked_phrases(cleaned)
-    if asked in {("acceleration",), ("deceleration",)} and not _gravity_moves_it(lower):
+    if asked in {("acceleration",), ("deceleration",)} and not gravity_moves_it(lower):
         # A given velocity cannot turn a request for an unknown acceleration
         # into a free-fall velocity calculation. SUVAT owns that request.
         return None
@@ -267,7 +267,7 @@ def _extract_kinematics_intent(cleaned: str) -> PhysicsIntent | None:
     # No height and no nonzero velocity: no solvable kinematics problem, the next extractor
     # tries. A fall's speed or velocity at a known time is the exception: v = v0 - g*t needs
     # no height ("how fast is a dropped ball going after 1 s"); a missing time returns None.
-    falls_for_a_time = (asks.speed or asks.velocity) and _gravity_moves_it(lower)
+    falls_for_a_time = (asks.speed or asks.velocity) and gravity_moves_it(lower)
     if h0 is None and v0 == 0.0 and not falls_for_a_time:
         return None
 
@@ -358,9 +358,16 @@ def _vertical_op(
             return None
         op = "vertical_max_height"
     elif _ASKS_ACCELERATION_RE.search(lower) is not None and _ASKS_TIME_RE.search(lower) is None:
-        if not _gravity_moves_it(lower) or _timed_drop(h0, cleaned):
+        if not gravity_moves_it(lower) or _timed_drop(h0, cleaned):
             return None
         op = "acceleration"
+    elif re.search(r"\b(?:animate|animation|in motion)\b", lower) and not (
+        _ASKS_TIME_RE.search(lower)
+        or "time" in asked_phrases(cleaned)
+        or ("when" in lower.split() and _IMPACT_RE.search(lower))
+    ):
+        # A request to see the motion does not ask when the body lands.
+        return None
     return op
 
 

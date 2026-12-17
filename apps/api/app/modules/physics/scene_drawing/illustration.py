@@ -27,6 +27,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.modules.physics.display import GIVEN_FIGURES, plain_number
+from app.modules.physics.scene_drawing.describe import normalized
 from app.modules.physics.scene_drawing.kinds import SCENES, Quantities
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import (
@@ -126,6 +127,7 @@ def _asked(body: str) -> _Asked | None:
         return None
     if not isinstance(data, dict):
         return None
+    data = normalized(data)
     kind = data.get("kind")
     if kind == "scene" and not data.get("values"):
         data = {**data, "of": data.get("scene")}

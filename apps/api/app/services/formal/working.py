@@ -16,7 +16,7 @@ def _value(value: float, unit: str) -> str:
     mark = currency_mark(unit)
     if mark is not None:
         return money_latex(value, mark)
-    number = number_latex(value, _WORKING_PRECISION)
+    number = number_latex(value, _WORKING_PRECISION, pad=False)
     shown_unit = unit_latex(unit)
     return f"{number}\\, {shown_unit}" if shown_unit else number
 

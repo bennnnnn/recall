@@ -126,10 +126,11 @@ jest.mock("@/contexts/accountSession", () => ({
   useAccountSession: () => mockAccountSession,
 }));
 function Probe({ chatId, token = "token" }: { chatId: string; token?: string }) {
-  const chat = useChat(token, chatId, { onError, onDraftReturned });
+  const chat = useChat(token, chatId, { onError, onDraftReturned, onFirstReply });
   React.useLayoutEffect(() => { current = chat; });
   return null;
 }
+const onFirstReply = jest.fn();
 
 async function openSocket() {
   let socket!: FakeSocket;
@@ -167,6 +168,27 @@ describe("useChat transport lifecycle", () => {
     jest.clearAllTimers();
     jest.useRealTimers();
     globalThis.WebSocket = originalSocket;
+  });
+
+  it.each([
+    { content: "first question", firstUserText: "first question" },
+    { content: "", local_image_uri: "file://photo.jpg", firstUserText: "[Image: local]" },
+    { content: "", local_file_name: "notes.pdf", firstUserText: "[File: notes.pdf]" },
+  ])("reports the first reply's chat and original user turn: $firstUserText", async ({ firstUserText, ...user }) => {
+    const view = await render(<Probe chatId="a" />);
+    await act(async () => current.editThread([
+      { id: "original", role: "user", model: null, created_at: "t", ...user },
+    ], "cached_paint"));
+    const socket = await openSocket();
+    await sendAndStream(socket);
+    await act(async () => socket.emit({ type: "done", message_id: "saved", final_content: "answer", title_pending: true }));
+    expect(onFirstReply).toHaveBeenCalledTimes(1);
+    expect(onFirstReply).toHaveBeenCalledWith({ chatId: "a", firstUserText, titleOnStream: true });
+    const reported = onFirstReply.mock.calls[0][0];
+    await view.rerender(<Probe chatId="b" />);
+    await act(async () => socket.emit({ type: "done", message_id: "late", final_content: "old answer" }));
+    expect(onFirstReply).toHaveBeenCalledTimes(1);
+    expect(reported).toEqual({ chatId: "a", firstUserText, titleOnStream: true });
   });
 
   // Review of #2835: nothing tested that a refused send's text reaches the screen's composer.

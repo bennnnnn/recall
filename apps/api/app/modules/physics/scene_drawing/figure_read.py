@@ -167,29 +167,6 @@ def _blocks(draw: dict[str, Any] | list[dict[str, Any]] | None) -> list[dict[str
     return drawn[:_MOST_BLOCKS]
 
 
-# A scene's flags, which the read now and then writes among its values.
-_FLAGS = ("sticks", "elastic", "horizontal", "components")
-
-
-def normalized(block: dict[str, Any]) -> dict[str, Any]:
-    """The read's block in the form a reply writes it: a scene named as its kind
-    ({"kind": "banked_curve", "angle": "10°"}) is that scene with those values, and a flag
-    written among the values ("horizontal": true) is the scene's own. Only the form changes:
-    every value is still held to the question."""
-    from app.modules.physics.scene_drawing.kinds import SCENES
-
-    kind = block.get("kind")
-    if isinstance(kind, str) and kind in SCENES:
-        rest = {key: value for key, value in block.items() if key != "kind"}
-        block = {"kind": "scene", "scene": kind, "values": rest}
-    values = block.get("values")
-    if block.get("kind") != "scene" or not isinstance(values, dict):
-        return block
-    flags = {key: values[key] for key in _FLAGS if isinstance(values.get(key), bool)}
-    kept = {key: value for key, value in values.items() if key not in flags}
-    return {**block, **flags, "values": kept}
-
-
 def problem_text(question: str, earlier: Sequence[str]) -> str:
     """The text the picture's values are held to: the message alone, or on a follow-up the
     problem it follows and every message since, the message last ("A 2 kg box rests on a 30°
@@ -236,7 +213,7 @@ async def draw_physics_figure(
     try:
         fences = await sympy_executor.run_sympy(
             problem_fences,
-            [json.dumps(normalized(block)) for block in blocks],
+            [json.dumps(block) for block in blocks],
             question,
             list(earlier),
             asked,
