@@ -14,7 +14,7 @@ function mathSpansAfterPreprocess(raw: string): string[] {
   const prepared = preprocessMarkdown(raw);
   const tokens = markdownItInstance.parse(prepared, {});
   const texts: string[] = [];
-  const walk = (ts: Array<{ type: string; content?: string; children?: unknown[] | null }>) => {
+  const walk = (ts: { type: string; content?: string; children?: unknown[] | null }[]) => {
     for (const t of ts) {
       if (t.type === "text" && t.content) texts.push(t.content);
       if (t.children) walk(t.children as typeof ts);
@@ -93,7 +93,7 @@ $- 1\cdot x = 2 - 3^{\frac{2}{3}}$`;
     const prose = (() => {
       const tokens = markdownItInstance.parse(prepared, {});
       const texts: string[] = [];
-      const walk = (ts: Array<{ type: string; content?: string; children?: unknown[] | null }>) => {
+      const walk = (ts: { type: string; content?: string; children?: unknown[] | null }[]) => {
         for (const t of ts) {
           if (t.type === "text" && t.content) texts.push(t.content);
           if (t.children) walk(t.children as typeof ts);
@@ -152,7 +152,7 @@ describe("real-world inline math corpus (full pipeline, never raw \\cmd)", () =>
   // must contain NO leftover `\command` (the "raw LaTeX on screen" bug) and,
   // where noted, must contain the expected glyph. These are the constructs
   // that previously leaked and the common homework forms most likely to.
-  const corpus: Array<{ name: string; input: string; expect?: string }> = [
+  const corpus: { name: string; input: string; expect?: string }[] = [
     { name: "sized delimiters", input: "Group $\\bigl(x+1\\bigr)$ first." , expect: "(x+1)" },
     { name: "sized brackets", input: "Use $\\Bigl[x+1\\Bigr]$ now." , expect: "[x+1]" },
     { name: "big cup", input: "The union $\\bigcup_{i=1}^{n} A_i$ is finite.", expect: "∪" },

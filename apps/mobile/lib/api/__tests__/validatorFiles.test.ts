@@ -1,3 +1,12 @@
+import {
+  clearHeldValidators,
+  deletesSoFar,
+  readHeldValidator,
+  sweepHeldValidators,
+  writeHeldValidator,
+} from "@/lib/api/validatorFiles";
+import { emitAppEvent } from "@/lib/appEvents";
+
 const mockFiles = new Map<string, { text: string; modified: number }>();
 let mockNow = 1_000_000;
 let mockDeleteFails = false;
@@ -25,15 +34,6 @@ jest.mock("expo-file-system/legacy", () => ({
   readDirectoryAsync: async (dir: string) =>
     [...mockFiles.keys()].filter((name) => name.startsWith(dir)).map((name) => name.slice(dir.length)),
 }));
-
-import {
-  clearHeldValidators,
-  deletesSoFar,
-  readHeldValidator,
-  sweepHeldValidators,
-  writeHeldValidator,
-} from "@/lib/api/validatorFiles";
-import { emitAppEvent } from "@/lib/appEvents";
 
 const chatPage = (n: number) => `/chats/00000000-0000-4000-8100-${String(n).padStart(12, "0")}/messages?limit=40`;
 

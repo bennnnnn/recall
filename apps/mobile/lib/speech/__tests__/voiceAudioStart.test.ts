@@ -1,3 +1,5 @@
+import { startVoiceRecording } from "@/lib/speech/voiceAudio";
+
 const mockSetAudioModeAsync = jest.fn(async (_mode: unknown) => undefined);
 const mockRelease = jest.fn();
 const mockPrepare = jest.fn(async (_preset: unknown) => undefined);
@@ -41,8 +43,6 @@ jest.mock("expo-audio", () => ({
     },
   },
 }));
-
-import { startVoiceRecording } from "@/lib/speech/voiceAudio";
 
 describe("startVoiceRecording when the mic cannot start", () => {
   beforeEach(() => {

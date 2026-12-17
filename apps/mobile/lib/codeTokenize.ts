@@ -16,7 +16,7 @@ if (!g.Prism) {
   g.Prism = Prism;
 }
 
-// Static requires — Metro must see literal paths.
+/* eslint-disable @typescript-eslint/no-require-imports -- Prism grammars register after global Prism, in dependency order with literal paths for Metro. */
 require("prismjs/components/prism-clike");
 require("prismjs/components/prism-markup");
 require("prismjs/components/prism-javascript");
@@ -63,6 +63,7 @@ require("prismjs/components/prism-vim");
 require("prismjs/components/prism-perl");
 require("prismjs/components/prism-matlab");
 require("prismjs/components/prism-properties");
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 /** Colorful light-theme palette — green strings, blue numbers, purple functions, etc. */
 const PRISM_THEME: Record<string, string> = {
@@ -329,7 +330,7 @@ function colorForTokenType(type: string | string[]): string {
 }
 
 function flattenPrismTokens(
-  tokens: string | Prism.Token | Array<string | Prism.Token>,
+  tokens: string | Prism.Token | (string | Prism.Token)[],
 ): HighlightToken[] {
   if (typeof tokens === "string") {
     return tokens.length > 0

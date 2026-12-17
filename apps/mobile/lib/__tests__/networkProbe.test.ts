@@ -1,3 +1,9 @@
+import {
+  checkPublicReachability,
+  classifyConnectivity,
+  resolveConnectivity,
+} from "@/lib/network/probe";
+
 const mockRefresh = jest.fn();
 const mockCheckHealth = jest.fn();
 
@@ -11,12 +17,6 @@ jest.mock("@react-native-community/netinfo", () => ({
 jest.mock("@/lib/api/connectivity", () => ({
   checkHealth: (...args: unknown[]) => mockCheckHealth(...args),
 }));
-
-import {
-  checkPublicReachability,
-  classifyConnectivity,
-  resolveConnectivity,
-} from "@/lib/network/probe";
 
 const mockFetch = jest.fn();
 globalThis.fetch = mockFetch as unknown as typeof fetch;

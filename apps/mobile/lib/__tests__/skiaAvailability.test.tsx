@@ -6,7 +6,7 @@ jest.mock("@/lib/expoRuntime", () => ({ isExpoGo: () => mockExpoGo }));
 function loadFresh(skiaImpl: () => unknown) {
   jest.resetModules();
   jest.doMock("@shopify/react-native-skia", skiaImpl);
-  return require("@/lib/skiaAvailability") as typeof import("@/lib/skiaAvailability");
+  return jest.requireActual<typeof import("@/lib/skiaAvailability")>("@/lib/skiaAvailability");
 }
 
 describe("isSkiaAvailable", () => {

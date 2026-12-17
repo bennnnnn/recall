@@ -117,8 +117,8 @@ export function parseEmailDraft(text: string): EmailDraft | null {
 
 export function parseKeyValue(
   text: string,
-): Array<{ key: string; value: string }> {
-  const rows: Array<{ key: string; value: string }> = [];
+): { key: string; value: string }[] {
+  const rows: { key: string; value: string }[] = [];
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (!line) continue;

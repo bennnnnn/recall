@@ -1,5 +1,19 @@
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
 
+import { Platform } from "react-native";
+import * as Notifications from "expo-notifications";
+
+import { api } from "@/lib/api";
+import {
+  askNotificationPermission,
+  attachPushForegroundSync,
+  clearPushSyncRecord,
+  ensureNotificationPermission,
+  getNotificationPermissionGranted,
+  registerRemotePushToken,
+  unregisterRemotePushToken,
+} from "@/features/notifications/model/pushNotifications";
+
 jest.mock("@/lib/api", () => ({
   api: {
     registerPushToken: jest.fn().mockResolvedValue(undefined),
@@ -85,20 +99,6 @@ const mockConfirm = jest.fn(async (_options: unknown) => true);
 jest.mock("@/ui/overlay/dialogs", () => ({
   confirmDialog: (options: unknown) => mockConfirm(options),
 }));
-
-import { Platform } from "react-native";
-import * as Notifications from "expo-notifications";
-
-import { api } from "@/lib/api";
-import {
-  askNotificationPermission,
-  attachPushForegroundSync,
-  clearPushSyncRecord,
-  ensureNotificationPermission,
-  getNotificationPermissionGranted,
-  registerRemotePushToken,
-  unregisterRemotePushToken,
-} from "@/features/notifications/model/pushNotifications";
 
 const registerMock = api.registerPushToken as jest.MockedFunction<typeof api.registerPushToken>;
 const unregisterMock = api.unregisterPushToken as jest.MockedFunction<

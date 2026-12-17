@@ -26,6 +26,7 @@ import {
 } from "@/features/attachments/model/pendingComposerAttachment";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import type { PendingSend } from "@/features/chat/model/sendLogic";
+import { ApiRequestError } from "@/lib/api/client";
 
 
 let mockSession = 0;
@@ -41,7 +42,6 @@ jest.mock("@/features/chat/drawer/drawer", () => ({
 jest.mock("@/lib/api/client", () => ({
   ApiRequestError: jest.requireActual("@/lib/api/errorBody").ApiRequestError,
 }));
-import { ApiRequestError } from "@/lib/api/client";
 
 jest.mock("expo-router", () => ({
   useFocusEffect: () => undefined,

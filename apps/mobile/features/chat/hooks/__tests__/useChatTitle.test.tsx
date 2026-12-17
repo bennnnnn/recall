@@ -5,6 +5,16 @@ import { act, render, waitFor } from "@testing-library/react-native";
 import { useChatTitle } from "@/features/chat/hooks/useChatTitle";
 import { emitAppEvent } from "@/lib/appEvents";
 
+import { api } from "@/lib/api";
+import { getCachedChat, noteChatTitleMissing, peekCreatedChat } from "@/features/chat/model/chatListCache";
+import {
+  insertChatGlobal,
+  patchChatGlobal,
+  setChatTitleGenerating,
+  subscribeChatChanges,
+} from "@/features/chat/drawer/drawer";
+import type { Chat } from "@/lib/api";
+
 let mockSession = 0;
 let mockRevision = 0;
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
@@ -34,16 +44,6 @@ jest.mock("@/features/chat/drawer/drawer", () => {
     subscribeChatChanges: jest.fn(),
   };
 });
-
-import { api } from "@/lib/api";
-import { getCachedChat, noteChatTitleMissing, peekCreatedChat } from "@/features/chat/model/chatListCache";
-import {
-  insertChatGlobal,
-  patchChatGlobal,
-  setChatTitleGenerating,
-  subscribeChatChanges,
-} from "@/features/chat/drawer/drawer";
-import type { Chat } from "@/lib/api";
 
 type ChatChange = (chatId: string, patch: Partial<Chat> | null) => void;
 const changeListeners = new Set<ChatChange>();

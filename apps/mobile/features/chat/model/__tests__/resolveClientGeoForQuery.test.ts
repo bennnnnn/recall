@@ -1,3 +1,10 @@
+import { Alert, Linking } from "react-native";
+
+import { locationSwitchOf, resolveClientGeoForQuery } from "@/features/chat/model/resolveClientGeoForQuery";
+import { hasLocationPermission, requestDeviceGeo } from "@/lib/deviceLocation";
+import { isGeoQuery } from "@/lib/places/localPlacesQuery";
+import { recentSyncAt, recordSync } from "@/lib/storage/syncRecords";
+
 jest.mock("react-native", () => ({
   Alert: { alert: jest.fn() },
   Linking: { openSettings: jest.fn() },
@@ -20,13 +27,6 @@ jest.mock("@/lib/storage/syncRecords", () => ({
   recentSyncAt: jest.fn(async () => null),
   recordSync: jest.fn(async () => undefined),
 }));
-
-import { Alert, Linking } from "react-native";
-
-import { locationSwitchOf, resolveClientGeoForQuery } from "@/features/chat/model/resolveClientGeoForQuery";
-import { hasLocationPermission, requestDeviceGeo } from "@/lib/deviceLocation";
-import { isGeoQuery } from "@/lib/places/localPlacesQuery";
-import { recentSyncAt, recordSync } from "@/lib/storage/syncRecords";
 
 const t = (key: string) => key;
 const persistLocation = jest.fn().mockResolvedValue(undefined);
