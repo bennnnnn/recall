@@ -214,7 +214,10 @@ it("leaves the server pref on when enabling push is blocked by the OS", async ()
   await render(<NotificationsSettingsScreen />);
   await act(async () => { await Promise.resolve(); });
   await act(async () => { await mockSwitches["settings.push_notifications"].onValueChange(true); });
-  expect(Alert.alert).toHaveBeenCalledTimes(1);
+  expect(Alert.alert).toHaveBeenCalledWith(
+    "permissions.notifications_title", "permissions.notifications_body",
+    expect.arrayContaining([expect.objectContaining({ text: "common.open_settings" })]),
+  );
   expect(registerRemotePushToken).not.toHaveBeenCalled();
   expect(mockUpdate).not.toHaveBeenCalled();
   expect(mockSwitches["settings.push_notifications"].value).toBe(false);
