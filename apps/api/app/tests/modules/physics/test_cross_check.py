@@ -78,6 +78,9 @@ def _asks(setup: FormalProblem, *server: dict[str, Any]) -> list[cc.ReadAsk]:
         ([(30.0, "m/s")], _asks(_setup(_ask(14.0, "m/s")), _server(14.01, "m/s")), "disagree"),
         # The same value in another unit of its kind, and a sign that is only a direction.
         ([(20.0, "m/s")], _asks(_setup(_ask(72, "km/h"))), "agree"),
+        ([(6.0, "m/s²")], _asks(_setup(_ask(6, "m/s^2"))), "agree"),
+        ([(6.0, "m/s^2")], _asks(_setup(_ask(6, "m/s²"))), "agree"),
+        ([(1.0, "cm²")], _asks(_setup(_ask(1, "cm³"))), "disagree"),
         ([(-19.62, "m/s")], _asks(_setup(_ask(19.62, "m/s"))), "agree"),
         # Within the band the standard constants allow (g as 9.8 or 10), or 2%.
         ([(2.02, "s")], _asks(_setup(_ask(None, "s")), _server(2.0, "s", band=0.02)), "agree"),
