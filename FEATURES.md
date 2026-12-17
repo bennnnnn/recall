@@ -1442,8 +1442,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   done-marker after success. `POST /auth/me/sync-subscription`; an hourly reconcile re-checks
   every paid row. The phone's plans page shows the plan's benefits in words; the server keeps no plan-catalog route (`GET /billing/plans` was removed: nothing read it).
 - ✅ **Plans page** — a full screen: Free sees Pro, monthly or yearly (Monthly to start;
-  Yearly shows the saving from the store's two prices), two benefits with "See all Pro
-  benefits" under the button, what is paid today and on which day, a 3-day free trial
+  Yearly shows the saving from the store's two prices), three benefits with the rest expandable in place, the selected price and renewal terms,
+  and billing details with the payment dates and weekly equivalent. A free trial appears
   where the store gives one (with a reminder two days before it ends). A purchase whose server
   refresh fails says the plan will update (never "purchase failed"). Settings → Account shows
   the email, the plan and its own Manage subscription row (paid); Usage, on Free only, shows

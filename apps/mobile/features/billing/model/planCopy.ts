@@ -40,7 +40,7 @@ function perPeriodKey(period: BillingPeriod): string {
   return period === "yearly" ? "upgrade.per_year_suffix" : "upgrade.per_month_suffix";
 }
 
-/** "$9.99 / month": a package's price with its period, as the button and the reminder say it. */
+/** "$9.99 / month": the localized recurring price for the offer and the reminder. */
 export function priceWithPeriod(pkg: { priceString: string; period: BillingPeriod }, t: Translate): string {
   return `${pkg.priceString}${t(perPeriodKey(pkg.period))}`;
 }
@@ -92,8 +92,7 @@ export function perWeekLine(
 /**
  * "3 days free, then $9.99 / month": what a trial then costs, the page's main price line.
  * The store charges that price on its own when the trial ends, so it is said larger than
- * "Due today $0.00" (App Review 3.1.2: the amount billed is the most prominent price). None
- * without a trial: the timeline's own first row is then the price.
+ * "Due today $0.00" (App Review 3.1.2: the amount billed is the most prominent price). Without a trial, the page shows the regular store price.
  */
 export function trialPriceLine(
   pkg: { priceString: string; period: BillingPeriod; trial?: FreeTrial } | undefined,
@@ -108,8 +107,8 @@ function trialText(trial: FreeTrial, t: Translate): string {
   return t(`upgrade.trial_${trial.unit}`, { count: trial.count });
 }
 
-/** One row of the page's dates: what is paid, and when ("Due today", "$0.00", "3 days free"). */
-export type TimelineRow = { label: string; amount: string; chip?: string };
+/** One row of the page's dates: what is paid, and when ("Due today", "$0.00"). */
+export type TimelineRow = { label: string; amount: string };
 
 /** What is paid today and on the next payment's day; none until the store says a price. */
 export function timelineRows(
@@ -123,7 +122,7 @@ export function timelineRows(
   const date = formatDate(nextChargeDate(trial, period, now), "monthDayYear");
   if (trial) {
     return [
-      { label: t("upgrade.due_today"), amount: trial.priceString, chip: trialText(trial, t) },
+      { label: t("upgrade.due_today"), amount: trial.priceString },
       { label: t("upgrade.due_on", { date }), amount: price },
     ];
   }
