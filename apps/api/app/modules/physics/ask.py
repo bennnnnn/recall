@@ -161,7 +161,9 @@ _PHYSICS_SELF_NAMING = (
 # for ...", "Faraday's law for 100 turns ...", "resolve a 10 N force".
 _IMPERATIVE = re.compile(
     r"(?:^\s*|[.?!;:]\s+|\n[^\S\n]*)(?:please\s+|now\s+)?"
-    r"(?:solve|resolve|use|apply|convert|give|state|express|show|list|tell|derive|obtain|"
+    # "Tell me why it speeds up" asks a reason, never a quantity to pick for the student.
+    r"(?:solve|resolve|use|apply|convert|state|express|list|derive|obtain|"
+    r"(?:give|show|tell)(?!\s+(?:me|us)\s+(?:why|whether|if|about)\b)|"
     r"predict|plot|graph|draw|get|balance|i\s+need|i\s+want)\b",
     re.IGNORECASE,
 )

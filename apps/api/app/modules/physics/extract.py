@@ -250,6 +250,19 @@ def read_physics_request(text: str) -> PhysicsRequest | None:
 @reading(declined=None)
 @lru_cache(maxsize=_CACHE_SIZE)
 def _extract_physics_intent(text: str) -> PhysicsIntent | None:
+    """The question's intent, marked ``shown`` when it asks to see the motion, with the
+    bodies it sends off together (``side_by_side``)."""
+    from app.modules.physics.side_by_side import side_by_side
+    from app.modules.physics.solvers.line_scenes import SEES_MOTION
+
+    intent = _read_physics_intent(text)
+    if intent is None:
+        return None
+    seen = {"shown": SEES_MOTION.search(text) is not None, "beside": side_by_side(intent, text)}
+    return intent.model_copy(update=seen) if any(seen.values()) else intent
+
+
+def _read_physics_intent(text: str) -> PhysicsIntent | None:
     from app.modules.physics.ask import asked_phrases, has_ask
     from app.modules.physics.request import complete_physics_intent
 

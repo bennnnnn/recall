@@ -173,6 +173,12 @@ def test_refuses_keeps_a_constant_acceleration_said_or_assumed(text: str) -> Non
             "much work does gravity do?",
             "-60 J",
         ),
+        # QA turn 63 asked whole: the parcel moving down, gravity's work is positive.
+        (
+            "An elevator lowers a 2 kg parcel 3 m at constant speed. With g = 10 m/s², find "
+            "gravity's work.",
+            "60 J",
+        ),
         # The lift's own work stays the lift's.
         (
             "An elevator lifts a 2 kg parcel 3 m at constant speed. With g = 10 m/s², what "
@@ -203,3 +209,24 @@ def test_spring_scene_walks_one_oscillation() -> None:
     # One oscillation from +A: it turns back at -A once, never twice (the phone loops it).
     turns = sum(1 for a, b, c in zip(xs, xs[1:], xs[2:], strict=False) if b < a and b <= c)
     assert turns == 1
+
+
+_PUSHED = "A 3 kg cart starts from rest. A constant force of 6 N acts for 4 s. "
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # QA turn 265: a told ask was no ask, and the first law that fit (a = F/m) answered.
+        (_PUSHED + "Animate the cart speeding up and tell me its final speed.", "8 m/s"),
+        (_PUSHED + "Predict its final speed.", "8 m/s"),
+        (_PUSHED + "Give me its final speed.", "8 m/s"),
+        (_PUSHED + "Tell me its acceleration.", "2 m/s²"),
+        # A reason told beside a quantity asked leaves the quantity the ask.
+        (_PUSHED + "Find its acceleration and tell me why it is constant.", "2 m/s²"),
+        # A reason alone asks no quantity: none is picked for the student.
+        ("A 2 kg ball is dropped from 20 m. Tell me why it speeds up.", None),
+    ],
+)
+def test_a_told_ask_is_the_quantity_asked(text: str, answer: str | None) -> None:
+    assert _answer(text) == answer

@@ -11,6 +11,7 @@ speed also gets its v-t line, a different view of it (`fall_speed_pictures`).
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.display import given_number as _given
@@ -23,6 +24,7 @@ from app.modules.physics.schemas import (
     SimulationSolid,
     SimulationVector,
 )
+from app.modules.physics.schemas.intent import SideBody
 from app.modules.physics.schemas.scene_titles import TitleKey
 from app.modules.physics.schemas.simulation import ArrowKind
 
@@ -146,14 +148,23 @@ _VERTICAL_TITLES: dict[int, tuple[str, TitleKey]] = {
 
 
 def vertical_scene(
-    h0: float, v0: float, g: float, t_end: float, *, ground: bool, height_given: bool = True
+    h0: float,
+    v0: float,
+    g: float,
+    t_end: float,
+    *,
+    ground: bool,
+    height_given: bool = True,
+    beside: Sequence[tuple[float, str | None]] = (),
 ) -> SimulationBlockSpec | None:
     """A drop or an upward throw on one vertical line, to the instant asked about.
 
     ``ground`` is known when the question gives the height or the motion ends
     on it; a fall from an unstated height ("its speed after 4 s") has none.
     ``height_given`` is False when the height is the answer, so it is written
-    to the answer's figures rather than as stated.
+    to the answer's figures rather than as stated. ``beside``: two bodies leaving
+    together, each its horizontal speed and label (a 1 kg and a 3 kg ball dropped
+    together; one ball dropped as another is launched level): each falls the same.
     """
     shown_h = _given(h0) if height_given else plain_number(h0)
     if t_end <= 0 or g <= 0:
@@ -171,7 +182,19 @@ def vertical_scene(
     size = top - base
     radius = size * 0.04
     gap = size * 0.08
-    path = [[0.0, height - base + radius] for height in heights]
+    times = _times(t_end)
+    starts = [
+        (index * 3 * radius if speed == 0 else 0.0, speed)
+        for index, (speed, _) in enumerate(beside)
+    ]
+    paths = [
+        [
+            [round(x0 + speed * t, 6), height - base + radius]
+            for t, height in zip(times, heights, strict=True)
+        ]
+        for x0, speed in (starts or [(0.0, 0.0)])
+    ]
+    labels = [label for _, label in beside] or [None]
     solids: list[SimulationSolid] = []
     vectors: list[SimulationVector] = []
     x_min = -size * 0.3
@@ -211,15 +234,23 @@ def vertical_scene(
         alt = f"A ball dropped from {shown_h} m reaches the ground after {plain_number(t_end)} s."
     else:
         alt = f"A ball falling from rest for {_given(t_end)} s, speeding up as it goes."
+    if beside:
+        alt = (
+            f"{len(beside)} balls leave {shown_h} m together and land together after "
+            f"{plain_number(t_end)} s: each falls the same, whatever its mass or sideways speed."
+        )
     return SimulationBlockSpec(
         type="projectile_motion",
         title=title,
         title_key=title_key,
-        bodies=[SimulationBody(path=path, radius=radius)],
+        bodies=[
+            SimulationBody(path=path, radius=radius, label=label)
+            for path, label in zip(paths, labels, strict=True)
+        ],
         solids=solids,
         vectors=vectors,
         x_min=x_min,
-        x_max=size * 0.45,
+        x_max=max(size * 0.45, max(point[0] for path in paths for point in path) + 3 * radius),
         y_min=-gap if ground else 0.0,
         y_max=size * 1.1 + 2 * radius,
         arrows=["velocity", "gravity"],
@@ -228,6 +259,17 @@ def vertical_scene(
         ground=ground,
         alt=alt,
     )
+
+
+def side_by_side_scene(
+    bodies: Sequence[SideBody], p: dict[str, float]
+) -> SimulationBlockSpec | None:
+    """Bodies leaving one height together: each dropped, or launched level at ``v0``."""
+    h0, g = p.get("h0", 0.0), p.get("g", 9.81)
+    if h0 <= 0 or g <= 0:
+        return None
+    beside = [(p.get("v0", 0.0) if body.launched else 0.0, body.label) for body in bodies]
+    return vertical_scene(h0, 0.0, g, math.sqrt(2 * h0 / g), ground=True, beside=beside)
 
 
 def fall_scenes(

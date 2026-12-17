@@ -92,7 +92,12 @@ _MAX_GIVENS = 16
 # question the verified answer finishes.
 _SECOND_REQUEST = re.compile(
     r"\b(?:and|also|then)\s+(?:also\s+)?"
-    r"(?:tell|explain|show|write|give|convert|calculate|compute|solve|draw|plot|describe)\b",
+    # "and tell me its final speed", "and show how far she goes" are the ask itself
+    # (``ASK_VERBS``); "and tell me why" is not.
+    r"(?:(?:tell|show|give)(?!(?:\s+(?:me|us))?\s+(?:what\b|how\s+(?:long|far|fast|high|much)\b))"
+    r"(?!(?<=tell|give)\s+(?:me|us)\s+(?!(?:why|how|whether|if|when|where|about|more|again"
+    r"|an?\s+|the\s+(?:animation|picture|diagram|graph)|animation|picture|diagram|graph)\b))"
+    r"|explain|write|convert|calculate|compute|solve|draw|plot|describe)\b",
     re.IGNORECASE,
 )
 # "Calculate his average speed and write the correct unit of speed" (a Class 8 book,
