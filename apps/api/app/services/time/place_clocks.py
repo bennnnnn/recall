@@ -132,7 +132,7 @@ def _capitalised_word_before(before: str) -> int | None:
     head = before.rstrip()
     word = head.rsplit(None, 1)[-1] if head else ""
     word = word.lstrip(_EDGE_PUNCTUATION)
-    if not word or not ("A" <= word[0] <= "Z"):
+    if not word or not ("A" <= word[0] <= "Z") or word.lower() in _LIST_WORDS:
         return None
     if not all(char.isalnum() or char in "_'-" for char in word):
         return None
@@ -191,8 +191,7 @@ def named_zones(message: str | None) -> list[tuple[str, str]]:
 
 def _joins_list(gap: str) -> bool:
     """The text between two places carries a list on: nothing, a comma, a joining word, or a
-    comma and one ("London, Paris", "London and Paris", "London, and Paris"). Read with string
-    steps, not a pattern: optional blanks around an optional comma backtrack on a blank run."""
+    comma and one ("London, Paris", "London and Paris", "London, and Paris")."""
     rest = gap.lstrip()
     if rest.startswith(","):
         rest = rest[1:].lstrip()
@@ -221,7 +220,7 @@ def _part_of_longer_name(text: str, match: re.Match[str], pattern: re.Pattern[st
     if joined_after is None or not ("A" <= joined_after[1][0] <= "Z"):
         return False
     word_at = match.end() + joined_after[0]
-    return pattern.match(text, word_at) is None
+    return joined_after[1].lower() not in _LIST_WORDS and pattern.match(text, word_at) is None
 
 
 def clock_note(message: str | None) -> str:

@@ -203,6 +203,8 @@ def test_a_long_crafted_message_is_read_in_linear_time() -> None:
         ("what's the time...in Tokyo", ["Tokyo"]),
         ("time in London/in Paris", ["London", "Paris"]),
         ("what time is it Tokyo;in London", ["London"]),
+        ("time in London OR Tokyo", ["London", "Tokyo"]),
+        ("time in London And Paris", ["London", "Paris"]),
     ],
 )
 def test_a_place_word_glued_to_punctuation_still_asks(message: str, cities: list[str]) -> None:
