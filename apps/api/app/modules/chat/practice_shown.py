@@ -81,7 +81,7 @@ async def practice_to_show(settings: Settings, recent: Sequence[Any]) -> str | N
 def shows_the_practice(ctx: StreamContext) -> bool:
     """The turn is the open practice problem, as if typed: its line asked to see it worked."""
     problem = getattr(ctx, "followup_problem", None)
-    if not problem:
+    if not problem or not asks_the_working(settled_result(getattr(ctx, "live_read", None))):
         return False
     card = open_practice_card(answered_window(ctx))
     return card is not None and card.question == problem

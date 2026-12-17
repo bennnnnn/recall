@@ -4,17 +4,8 @@ worked out (``practice_shown``).
 A practice problem is open from the reply that sets it (one plain card, ``practice_question``)
 until the reply after its answer: "Show me how" may come right after the card, before any
 answer, or after the reply that graded it ("Correct! The bus covers 45 km/h …"), right or
-wrong (the owner's chat, 2026-12-15). A grade names an option of the card (its value or its
-words); a reply that sets no card and names none answered something else, and no problem is
-open after it.
-
-The question is asked only then, in the cards' call of the turn's read (``turn_decision``).
-Measured on 4 chats of that kind (the card alone, graded right, graded wrong and reworked,
-graded right and offering "a slightly trickier one") x 19 asks in eight languages and 21
-look-alikes, 2 runs each: every ask read yes (lowest 0.69), every look-alike no (highest
-0.18: "go on"); "do it" and "sure, show me" right after the card (0.83, 0.59) ask it solved,
-and count either way. The read's follow alone took "Show me how" and "walk me through it" after the
-offer of a trickier one for a yes to it (``tests/behavior/practice_shown_eval.py``).
+wrong (the owner's chat, 2026-12-15). The intervening user message must select an option.
+The production question bundle is exercised by tests/behavior/practice_shown_eval.py.
 """
 
 from __future__ import annotations
@@ -28,18 +19,8 @@ from app.modules.chat.quiz_cards import PracticeCard, practice_cards
 
 # The Decider's question (``decider_read.decision_fields`` reads its answer).
 SHOWS_WORKING = "shows_working"
+PLAIN_WORKING = "plain_working"
 _QUESTION_CHARS = 300
-# A number as a grade or an option writes it: "45", the 60 of "60\,\mathrm{km/h}".
-_NUMBER = re.compile(r"(?<![\d.])\d+(?:\.\d+)?(?!\d)")
-
-
-def _replies(recent: Sequence[Any] | None) -> list[str]:
-    return [
-        content
-        for row in recent or []
-        if getattr(row, "role", None) == "assistant"
-        and isinstance(content := getattr(row, "content", None), str)
-    ]
 
 
 def _one_card(reply: str) -> PracticeCard | None:
@@ -50,31 +31,55 @@ def _one_card(reply: str) -> PracticeCard | None:
     return cards[0] if len(cards) == 1 else None
 
 
-def _names_an_option(reply: str, card: PracticeCard) -> bool:
-    """``reply`` names one of the card's options: every number it writes, or its words."""
-    said = set(_NUMBER.findall(reply))
-    folded = reply.casefold()
-    for option in card.options:
-        numbers = set(_NUMBER.findall(option))
-        if numbers and numbers <= said:
-            return True
-        if not numbers and option.strip() and option.strip().casefold() in folded:
-            return True
-    return False
+def _option_text(text: str) -> str:
+    """Compare option text with the learner's decimal and space-grouped quantities."""
+    text = re.sub(r"(?<=\d)[ \u00a0\u202f](?=\d{3}\b)", "", text.casefold())
+    return re.sub(
+        r"(\d+)[.,](\d+)", lambda m: (m[1] + "." + m[2]).rstrip("0").rstrip("."), text
+    ).strip()
+
+
+def _picked(card: PracticeCard, text: str) -> bool:
+    if card.option_said(text) is not None:
+        return True
+    pick = text.strip().strip("().!?").strip().upper()
+    if len(pick) == 1 and "A" <= pick < chr(ord("A") + len(card.options)):
+        return True
+    said = _option_text(text)
+    normalized = [_option_text(option) for option in card.options]
+    if said and said in normalized:
+        return True
+    # A learner can type just the measured value when it identifies one option.
+    return (
+        bool(re.fullmatch(r"[+-]?\d+(?:\.\d+)?", said))
+        and sum(option.split(maxsplit=1)[:1] == [said] for option in normalized) == 1
+    )
 
 
 def open_practice_card(recent: Sequence[Any] | None) -> PracticeCard | None:
-    """The practice problem the chat is on (the module docstring), or None. ``recent``: the
-    chat before the message, oldest first."""
-    replies = _replies(recent)
-    if not replies:
+    """The last card, or the card just answered by the user before its grading reply."""
+    rows = [
+        (row.role, row.content)
+        for row in recent or []
+        if getattr(row, "role", None) in {"assistant", "user"}
+        and isinstance(getattr(row, "content", None), str)
+    ]
+    # The window can already include the current user line.
+    if rows and rows[-1][0] == "user":
+        rows.pop()
+    if not rows or rows[-1][0] != "assistant":
         return None
-    if (card := _one_card(replies[-1])) is not None:
+    if card := _one_card(rows[-1][1]):
         return card
-    if len(replies) < 2 or practice_cards(replies[-1]):
+    if (
+        len(rows) < 3
+        or rows[-3][0] != "assistant"
+        or rows[-2][0] != "user"
+        or practice_cards(rows[-1][1])
+    ):
         return None
-    card = _one_card(replies[-2])
-    return card if card is not None and _names_an_option(replies[-1], card) else None
+    card = _one_card(rows[-3][1])
+    return card if card and _picked(card, rows[-2][1]) else None
 
 
 def shows_working_question(recent: Sequence[Any] | None) -> dict[str, dict[str, Any]]:
@@ -83,6 +88,11 @@ def shows_working_question(recent: Sequence[Any] | None) -> dict[str, dict[str, 
     if card is None:
         return {}
     return {
+        PLAIN_WORKING: {
+            "type": "noul",
+            "instructions": "Does the user ask only to see the original working, without specifying "
+            "any extra requirement for units, language, explanation style, format or another result?",
+        },
         SHOWS_WORKING: {
             "type": "noul",
             "instructions": (
@@ -95,5 +105,5 @@ def shows_working_question(recent: Sequence[Any] | None) -> dict[str, dict[str, 
                 "for another problem, a thanks or a reaction, a new problem, or a question "
                 "about something else."
             ),
-        }
+        },
     }

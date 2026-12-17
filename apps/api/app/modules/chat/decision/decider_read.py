@@ -27,7 +27,7 @@ from app.modules.chat.decision.beside_questions import (
     PLAY_QUESTION,
     TODOS_QUESTION,
 )
-from app.modules.chat.practice_open import SHOWS_WORKING
+from app.modules.chat.practice_open import PLAIN_WORKING, SHOWS_WORKING
 from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.services.solving import SubjectName
 
@@ -550,6 +550,7 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "answers": _yes(get("answers", "noul"), _ANSWERS_AT),
         "unplaced": _yes(get("unplaced", "noul"), _UNPLACED_AT),
         "goes_on": _yes(get("goes_on", "noul"), _GOES_ON_AT),
+        "plain_working": _yes(get(PLAIN_WORKING, "noul"), _SHOWN_AT),
         "shows_working": _yes(get(SHOWS_WORKING, "noul"), _SHOWN_AT),
         "resumes": _yes(get("resumes", "noul"), _RESUMES_AT),
         # None (unasked or late): the word rules offer the photo.

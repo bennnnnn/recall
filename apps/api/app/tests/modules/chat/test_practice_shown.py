@@ -57,12 +57,12 @@ _WORKED = (
 _GRADED = "Correct! The bus covers **45 km/h**: 180 km ÷ 4 h = 45 km/h. Want a trickier one?"
 
 
-def _rows(*replies: str) -> list[Any]:
+def _rows(*replies: str, pick: str = "D") -> list[Any]:
     rows: list[Any] = [SimpleNamespace(role="user", content="A cyclist travels 60 km in 3 h?")]
     for reply in replies:
         rows += [
             SimpleNamespace(role="assistant", content=reply),
-            SimpleNamespace(role="user", content="…"),
+            SimpleNamespace(role="user", content=pick if "```quiz" in reply else "…"),
         ]
     return rows[:-1]
 
@@ -74,7 +74,7 @@ def _rows(*replies: str) -> list[Any]:
         ((_WORKED, _card(), _GRADED), True),  # after its grade
         ((_WORKED, _card(), "Not quite: 180 ÷ 4 is 45 km/h, not 72."), True),  # a wrong one
         ((_WORKED,), False),  # no practice set
-        ((_WORKED, _card(), "Paris is the capital of France."), False),  # answered else
+        ((_WORKED, _card(), "Correct! 🎉 Want a harder one?"), True),
         ((_WORKED, _card(plain=False)), False),  # a lesson's card
         ((_WORKED, _card() + _card("A car travels 100 km in 2 h. Its speed?")), False),
         ((_card(), _GRADED, "Sure, here is a poem."), False),  # two replies on
@@ -186,7 +186,7 @@ async def test_the_servers_own_layout_stays_for_a_practice_working() -> None:
     where an explain read lets any other instant reply go to the model."""
     shown = _turn(
         _QUESTION,
-        read=_read(follow="explain"),
+        read=_read(follow="explain", plain_working=True),
         replies=(_WORKED, _card(), _GRADED),
         instant_reply="**Given** …",
         verified_subject=SimpleNamespace(subject="physics"),
@@ -204,19 +204,108 @@ async def test_the_servers_own_layout_stays_for_a_practice_working() -> None:
     assert other.instant_reply is None
 
 
-@pytest.mark.asyncio
-async def test_no_offer_follows_the_practice_working() -> None:
-    """The chat is practising: the shown working ends on its card, no offer of another."""
-    from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
+@pytest.mark.parametrize("question", ["What is 12 × 3?", "Show me how"])
+def test_a_different_question_or_worked_reply_closes_the_card(question: str) -> None:
+    assert open_practice_card(_rows(_card(), "12 × 3 = 36 km/h", pick=question)) is None
 
+
+@pytest.mark.parametrize(
+    ("option", "pick"),
+    [("4.5 m/s", "4,5 m/s"), ("1200 m", "1 200 m"), ("4.5 m/s", "4.50 m/s"), ("4.5 m/s", "4,50")],
+)
+def test_localized_option_selection_survives_a_short_grade(option: str, pick: str) -> None:
+    assert open_practice_card(_rows(_card().replace("45 km/h", option), "Correct !", pick=pick))
+
+
+@pytest.mark.asyncio
+async def test_extra_requirements_get_the_model_and_keep_the_verified_result() -> None:
     ctx = _turn(
         _QUESTION,
-        read=_read(follow="explain"),
-        replies=(_WORKED, _card(), _GRADED),
-        instant_reply="x",
+        read=_read(shows_working=True, plain_working=False),
+        replies=(_card(),),
+        instant_reply="45 km/h",
         verified_subject=SimpleNamespace(subject="physics"),
     )
-    reply = "**Given**\n\n**Answer**\n\n```answer\nverified: true\n45\\,\\mathrm{km/h}\n```\n"
-    offer = next(item for item in FINALIZE_PASSES if item.name == "practice_offer")
-    state = SimpleNamespace(text=reply, ctx=ctx, cut_off=False, user_stopped=False)
-    assert offer.run(cast("Any", state)) == reply
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert ctx.instant_reply is None
+    assert ctx.verified_subject is not None
+
+
+@pytest.mark.asyncio
+async def test_missing_practice_read_keeps_the_posed_followup_note() -> None:
+    from app.modules.chat.follow_up_read import _reads_its_own_way
+
+    ctx = _turn(_QUESTION, read=_read(), replies=(_card(),), live_read=None)
+    assert not _reads_its_own_way(ctx)
+
+
+@pytest.mark.asyncio
+async def test_requested_units_survive_turn_preparation_and_stream_decisions(fake_redis) -> None:
+    from unittest.mock import AsyncMock, patch
+
+    from app.modules.chat.turn_prep.context import (
+        build_stream_prompt_context,
+        stream_context_from_bundle,
+    )
+    from app.modules.chat.turn_prep.request import TurnRequest
+    from app.tests.modules.chat.test_turn_prep_parallel import (
+        _make_chat,
+        _make_user,
+        _slim_turn_mode,
+    )
+
+    user, chat = _make_user(), _make_chat()
+    line = "Show me how, with the answer in m/s"
+    rows = _rows(_card(), "Correct! D is right.")
+    messages = [{"role": row.role, "content": row.content} for row in rows]
+    messages.append({"role": "user", "content": line})
+    request = TurnRequest(
+        user_id=user.id,
+        chat_id=chat.id,
+        content=line,
+        model="free-chat",
+        client_timezone=None,
+        client_location=None,
+        client_latitude=None,
+        client_longitude=None,
+        recent_messages=rows,
+        prior_count=len(rows),
+        user=user,
+        chat=chat,
+        turn_mode=_slim_turn_mode(),
+    )
+    settings = _SETTINGS.model_copy(update={"mock_llm_enabled": True})
+    readings.begin_turn()
+    future = asyncio.get_running_loop().create_future()
+    future.set_result(_read(follow="explain", shows_working=True, plain_working=False))
+    readings.keep_for_turn(readings.LIVE_READ, future)
+    with (
+        patch(
+            "app.modules.chat.turn_prep.context.build_prompt_messages",
+            AsyncMock(return_value=messages),
+        ),
+        patch("app.services.model_health.enrich_models_health", AsyncMock(return_value={})),
+        patch(
+            "app.modules.chat.turn_prep.context.plan_service.chat_fallback_models", return_value=[]
+        ),
+    ):
+        bundle = await build_stream_prompt_context(request, settings, fake_redis)
+    ctx = stream_context_from_bundle(
+        bundle,
+        user_id=user.id,
+        chat_id=chat.id,
+        model=request.model,
+        user_message_content=line,
+        reserved_tokens=100,
+        user=user,
+        prior_count=len(rows),
+    )
+    ctx.live_read = cast("Any", future)
+    assert ctx.followup_problem == _QUESTION
+    await instant_reply_by_read(ctx, settings)
+    assert ctx.instant_reply is None
+    await decide_from_the_read(ctx, settings)
+    assert {"role": "user", "content": line} in ctx.prompt_messages
+    assert any(
+        SHOW_PRACTICE_WORKING.format(problem=_QUESTION) in m["content"] for m in ctx.prompt_messages
+    )

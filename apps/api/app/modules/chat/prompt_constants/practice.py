@@ -137,7 +137,7 @@ WORK_AS_BEFORE = f"Then work the problem answered wrong {_AS_BEFORE}"
 SHOW_PRACTICE_WORKING = (
     'Show how the practice problem "{problem}" is solved: work it out now '
     f"{_AS_BEFORE} Open on the working: never the answer said again in plain words, and no "
-    "offer to show it worked out or on a card."
+    "offer to show it worked out or on a card. Honor the learner's requested units, language and format."
 )
 _NO_LAYOUT = "No Given, Required or worked layout and no answer card."
 

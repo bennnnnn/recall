@@ -169,7 +169,13 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
         return
     # A practice problem's working asked for keeps the server's own layout, as the chat's
     # first working had it (``practice_shown``).
-    if read.follow not in TALKED_THROUGH or shows_the_practice(ctx):
+    if shows_the_practice(ctx):
+        if read.plain_working is not True:
+            ctx.instant_reply = (
+                None  # The model presents the verified result as the user requested.
+            )
+        return
+    if read.follow not in TALKED_THROUGH:
         return
     if reply:
         ctx.instant_reply = None

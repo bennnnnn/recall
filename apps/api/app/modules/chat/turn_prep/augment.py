@@ -430,7 +430,19 @@ async def _turn_followup(
     # "Show me how" while a practice problem is open: that problem, as if typed, before any
     # earlier problem a "how" could point back to (``practice_shown``). A "thanks" waits for
     # no read on its account.
-    shown = None if small_talk or answered else await practice_to_show(settings, recent)
+    skip_read = small_talk or answered or request.has_image_attachment
+    own_subject = (
+        None
+        if skip_read or not recent
+        else subject_of(
+            request.content,
+            has_image_attachment=False,
+            chemistry_enabled=settings.chemistry_enabled,
+        )
+    )
+    shown = (
+        None if skip_read or own_subject is not None else await practice_to_show(settings, recent)
+    )
     if shown is not None:
         note_prompt_rule("practice.shown")
         return SubjectFollowup(asked=shown), None

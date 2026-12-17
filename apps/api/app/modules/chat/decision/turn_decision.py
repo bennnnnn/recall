@@ -45,7 +45,7 @@ from app.modules.chat.decision.turn_decision_prompt import READ_INSTRUCTIONS
 from app.modules.chat.decision.unseen import as_sent
 from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
 from app.modules.chat.practice_offer import taken_offer
-from app.modules.chat.practice_open import SHOWS_WORKING, shows_working_question
+from app.modules.chat.practice_open import PLAIN_WORKING, SHOWS_WORKING, shows_working_question
 from app.modules.chat.quiz_cards import (
     block_end_of_cards,
     last_reply_cards,
@@ -154,6 +154,7 @@ class TurnDecision(BaseModel):
     unplaced: bool | None = None
     goes_on: bool | None = None
     shows_working: bool | None = None
+    plain_working: bool | None = None
     # After a reply cut off before its end, whether the message asks it to go on
     # (``decider_read.RESUME_QUESTION``). The Decider's alone, asked only then.
     resumes: bool | None = None
@@ -661,7 +662,11 @@ def _no_lesson_asked(lesson: dict[str, dict[str, Any]] | None) -> bool:
     """No question about a lesson or its cards: none, or only whether the message goes on with a
     cut-off reply or asks to see a practice problem worked. "how do I change a flat tire" after
     a reply that ran out of room is still asked the steps question (review of #2610)."""
-    return lesson is None or set(lesson) <= {*decider_read.RESUME_QUESTION, SHOWS_WORKING}
+    return lesson is None or set(lesson) <= {
+        *decider_read.RESUME_QUESTION,
+        SHOWS_WORKING,
+        PLAIN_WORKING,
+    }
 
 
 def drop_read(task: asyncio.Task[TurnDecision | None] | None) -> None:
