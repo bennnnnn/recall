@@ -86,9 +86,9 @@ def test_school_units_convert_to_the_solvers_units() -> None:
     assert to_atm(750, "mmHg") == pytest.approx(750 / 760)
 
 
-def test_a_bare_c_is_never_celsius() -> None:
-    """In chemistry a bare "C" is carbon or the coulomb (owner, 2026-12-03): a Celsius
-    reading needs its degree sign, in every table chemistry reads a unit from."""
+def test_a_bare_c_is_celsius_only_where_the_question_reads_it_so() -> None:
+    """No unit table takes a bare "C" (carbon, the coulomb); the question's bare C that reads as
+    a temperature is written °C before any reader sees it (``bare_celsius``, owner 2026-12-17)."""
     from app.modules.chemistry.extractors.parsing import temperature_kelvin
     from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 
@@ -99,9 +99,11 @@ def test_a_bare_c_is_never_celsius() -> None:
     assert temperature_kelvin("T = 25 °C") == pytest.approx(298.15)
     gas = "How many grams of H2O from 22.4 L of H2 at 1 atm and 0 C in 2H2 + O2 -> 2H2O"
     intent = extract_chemistry_intent(gas)
-    assert intent is None or intent.chemistry_op != "gas_stoichiometry"
+    marked = extract_chemistry_intent(gas.replace("0 C", "0 °C"))
+    assert intent == marked
     wet = extract_chemistry_intent("Gas collected over water at 25 C with total pressure=760 mmHg")
-    assert wet is None or "temperature_c" not in wet.params
+    assert wet is not None
+    assert wet.params["temperature_c"] == 25
     calorimeter = extract_chemistry_intent(
         "Find calorimetry heat when calorimeter constant Ccal=200 J/C and ΔT=2 °C"
     )

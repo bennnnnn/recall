@@ -22,6 +22,7 @@ from app.services.stem.symbolic_text import (
     _MAX_SUBJECT_TEXT,
     normalize_symbolic_request,
 )
+from app.services.text.bare_celsius import with_celsius_marked
 from app.services.text.number_text import fold_scientific
 from app.services.text.text_normalize import cap_text_head_tail
 
@@ -231,7 +232,8 @@ def read_physics_request(text: str) -> PhysicsRequest | None:
     from app.modules.physics.claims import question_without_claims
     from app.modules.physics.request import prepare_physics_request
 
-    text = without_markup(text)
+    # A bare C that reads as a temperature is °C (``bare_celsius``, the owner's rule).
+    text = with_celsius_marked(without_markup(text))
     named = _named_symbol_request(text)
     if named is not None:
         text = named
