@@ -447,7 +447,9 @@ async def test_the_figure_read_s_block_is_drawn_only_when_it_holds(
 
 
 def test_the_read_s_scene_is_put_in_the_reply_s_form_and_still_checked() -> None:
-    assert figure_read.normalized({"kind": "banked_curve", "angle": "10°"}) == {
+    from app.modules.physics.scene_drawing.describe import normalized
+
+    assert normalized({"kind": "banked_curve", "angle": "10°"}) == {
         "kind": "scene",
         "scene": "banked_curve",
         "values": {"angle": "10°"},
@@ -457,8 +459,8 @@ def test_the_read_s_scene_is_put_in_the_reply_s_form_and_still_checked() -> None
         "scene": "projectile",
         "values": {"speed": "9 m/s", "horizontal": True},
     }
-    assert figure_read.normalized(flagged)["horizontal"] is True
-    assert figure_read.normalized({"kind": "beam", "marks": []}) == {"kind": "beam", "marks": []}
+    assert normalized(flagged)["horizontal"] is True
+    assert normalized({"kind": "beam", "marks": []}) == {"kind": "beam", "marks": []}
 
 
 @pytest.mark.usefixtures("thread_sympy_executor")

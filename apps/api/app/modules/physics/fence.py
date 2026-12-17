@@ -34,6 +34,7 @@ from app.services.stem.answer_check import asks_without_answering, correction_li
 from app.services.stem.answer_fence import ANSWER_FENCE_LANGS, land_answer_card
 from app.services.stem.asked_value import asked_verdict
 from app.services.stem.closing_summary import closing_summary, with_closing_summary
+from app.services.stem.question_form import asks_answer_only
 from app.services.stem.workout import as_formula_heading
 from app.services.subject_scan import scanner_camera_subject
 from app.services.text.md_fence_scan import (
@@ -182,6 +183,8 @@ def validate_physics_fences(
             land_answer_card(cleaned, answer, above=correction_line(answer) if conflict else None),
             summary if agrees else None,
         )
+    if asks_answer_only(user_text):
+        return cleaned
     extras = _scene_fences(verified)
     own = [scene_fence(spec) for part in verified.physics_parts for spec in part.pictures]
     if not extras and not own:
