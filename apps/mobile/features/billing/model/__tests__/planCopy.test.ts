@@ -69,7 +69,7 @@ describe("the plans page's benefits", () => {
     expect(plans.get("daily_token_limit")?.pro).toEqual(expect.any(Number));
     const en = jest.requireActual<Record<string, string>>("@/lib/i18n/en.json");
     expect(en["upgrade.benefit_chat"]).toMatch(/fair use/);
-    expect(SHARED_TOOLS.map((tool) => tool.icon)).toEqual(["calculator", "scan"]);
+    expect(SHARED_TOOLS.map((tool) => tool.icon)).toEqual(["scan", "calculator"]);
     expect(PRO_BENEFITS.map((benefit) => benefit.label)).not.toContain("upgrade.tool_calculator");
   });
 });

@@ -22,6 +22,6 @@ export const PRO_BENEFITS = [
 ] as const satisfies readonly (PlanBenefit & { settings: readonly string[] })[];
 
 export const SHARED_TOOLS = [
-  { label: "upgrade.tool_calculator", symbol: "sf:plus.forwardslash.minus", icon: "calculator", accent: ACCENTS.sapphire },
   { label: "upgrade.tool_scanner", symbol: "sf:viewfinder", icon: "scan", accent: ACCENTS.green },
+  { label: "upgrade.tool_calculator", symbol: "sf:plus.forwardslash.minus", icon: "calculator", accent: ACCENTS.sapphire },
 ] as const satisfies readonly PlanBenefit[];
