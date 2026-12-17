@@ -52,6 +52,8 @@ async def test_the_saved_answer_card_includes_roots_and_requested_aggregates(
         "Solve (x-3)^2 = 0. Give both roots and their sum.",
         "Solve x^3 - 6x^2 + 11x - 6 = 0. Give both roots and their sum.",
         "Solve x^2 - 5x + 6 = 0. Give both roots and their sum. Then graph it.",
+        "Solve 2x+y=7 and x-y=2 and find the sum of the solutions.",
+        "Solve x^4 = 16 over the reals. Give all roots and their product.",
     ],
 )
 async def test_ambiguous_multiplicity_or_extra_requests_do_not_get_a_partial_verified_answer(
@@ -59,3 +61,14 @@ async def test_ambiguous_multiplicity_or_extra_requests_do_not_get_a_partial_ver
 ) -> None:
     route = await route_case(Case("root-aggregate", "math", question, Expect(), ""))
     assert not route.verified_answer
+
+
+async def test_explicit_real_domain_controls_the_roots_in_ordinary_replies() -> None:
+    route = await route_case(
+        Case(
+            "all-real-roots", "math", "Solve x^4 = 16 over the reals. Give all roots.", Expect(), ""
+        )
+    )
+    assert route.verified_answer
+    assert r"\pm 2" in route.verified_answer
+    assert "2i" not in route.verified_answer

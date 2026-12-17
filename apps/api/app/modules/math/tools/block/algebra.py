@@ -86,15 +86,19 @@ def _rational_interval_is_clearer(intent: MathIntent) -> bool:
     return variable in denominator.free_symbols and variable in numerator.free_symbols
 
 
-_COMPLEX_ROOT_CUE = re.compile(
-    r"\b(?:complex|imaginary|all\s+(?:the\s+)?(?:roots|solutions|zeros))\b|\\mathbb\{C\}|\u2102",
+_EXPLICIT_COMPLEX_ROOT_CUE = re.compile(
+    r"\b(?:complex|imaginary)\b|\\mathbb\{C\}|\u2102",
     re.IGNORECASE,
 )
+_ALL_ROOTS_CUE = re.compile(r"\ball\s+(?:the\s+)?(?:roots|solutions|zeros|zeroes)\b", re.I)
 
 
 def wants_complex_roots(text: str) -> bool:
-    """``complex roots of x^3 = 8`` asks for every root; ``solve x^3 = 8`` does not."""
-    return _COMPLEX_ROOT_CUE.search(text) is not None
+    """An explicit domain takes priority over a request for all roots."""
+    return bool(
+        _EXPLICIT_COMPLEX_ROOT_CUE.search(text)
+        or (_ALL_ROOTS_CUE.search(text) and not _REAL_DOMAIN_CUE.search(text))
+    )
 
 
 # A real domain stated: "over the reals", "in \\mathbb{R}" (or its symbol), "for real x",
@@ -117,7 +121,7 @@ def wants_real_roots(text: str) -> bool:
 
     A question that also asks for complex roots keeps them.
     """
-    return _REAL_DOMAIN_CUE.search(text) is not None and not wants_complex_roots(text)
+    return _REAL_DOMAIN_CUE.search(text) is not None and not _EXPLICIT_COMPLEX_ROOT_CUE.search(text)
 
 
 def _written_given(
