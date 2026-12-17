@@ -1,4 +1,5 @@
 import { joinsCommandName } from "@/lib/math/commandName";
+import { LIST_FUNCTIONS, type ListFunction } from "@/lib/math/live/read";
 import { trailingNumberStart } from "@/lib/textRuns";
 
 export const MATH_KEYBOARD_GROUPS = [
@@ -6,6 +7,7 @@ export const MATH_KEYBOARD_GROUPS = [
   "symbols",
   "trig",
   "calc",
+  "stats",
   "greek",
   "converter",
 ] as const;
@@ -40,6 +42,11 @@ function key(
 ): MathKeyboardSymbol {
   return { ...spec, cursorOffset: spec.cursorOffset ?? cursorInTemplate(spec.insert) };
 }
+
+const STAT_LABELS: Record<ListFunction, string> = {
+  mean: "mean", median: "med", sum: "sum", min: "min", max: "max", count: "count",
+  stdev: "σ", variance: "σ²",
+};
 
 export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   key({ id: "frac", label: "□/□", insert: "\\frac{}{}", group: "basics" }),
@@ -162,6 +169,13 @@ export const MATH_KEYBOARD_SYMBOLS: readonly MathKeyboardSymbol[] = [
   // Upright i is the imaginary unit to the server; a typed i stays a variable.
   key({ id: "imag", label: "i", insert: "\\mathrm{i}", group: "calc" }),
   key({ id: "fact", label: "n!", insert: "n!", group: "calc" }),
+
+  ...LIST_FUNCTIONS.map((fn) => key({
+    id: `stat-${fn}`,
+    label: STAT_LABELS[fn],
+    insert: `\\operatorname{${fn}}()`,
+    group: "stats",
+  })),
 
   key({ id: "alpha", label: "α", insert: "\\alpha ", group: "greek" }),
   key({ id: "beta", label: "β", insert: "\\beta ", group: "greek" }),

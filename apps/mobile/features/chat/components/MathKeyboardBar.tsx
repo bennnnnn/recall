@@ -40,6 +40,56 @@ type Props = {
   onGroupChange: (group: MathKeyboardGroup) => void;
 };
 
+function PadKey({ cell, keyHeight, onInsert, onBackspace, onCaret }: {
+  cell: PadCell;
+  keyHeight: number;
+} & Pick<Props, "onInsert" | "onBackspace" | "onCaret">) {
+  const { t } = useTranslation();
+  if (cell.kind === "insert") {
+    return (
+      <MathKey
+        label={cell.spec.label}
+        testID={`math-key-${cell.spec.id}`}
+        accessibilityLabel={cell.spec.group === "stats"
+          ? t(`chat.math_keyboard_${cell.spec.id}`)
+          : symbolA11yLabel(cell.spec)}
+        onPress={() => {
+          hapticSelection();
+          onInsert(cell.spec);
+        }}
+        height={keyHeight}
+      />
+    );
+  }
+  if (cell.kind === "backspace") {
+    return (
+      <MathKey
+        icon="backspace"
+        testID="math-key-backspace"
+        accessibilityLabel={t("chat.math_keyboard_backspace")}
+        onPress={() => {
+          hapticSelection();
+          onBackspace();
+        }}
+        height={keyHeight}
+      />
+    );
+  }
+  const direction = cell.kind;
+  return (
+    <MathKey
+      icon={direction === "left" ? "caret-left" : "caret-right"}
+      testID={`math-key-${direction}`}
+      accessibilityLabel={t(`chat.math_keyboard_${direction}`)}
+      onPress={() => {
+        hapticSelection();
+        onCaret(direction);
+      }}
+      height={keyHeight}
+    />
+  );
+}
+
 /** How far past the composer's bottom strip the pad's ground runs: off screen, never seen. */
 const GROUND_OVERRUN = Space.lg;
 
@@ -79,52 +129,6 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
 
   if (!open) return null;
 
-  const cellKey = (cell: PadCell, at: string) => {
-    if (cell.kind === "insert") {
-      return (
-        <MathKey
-          key={at}
-          label={cell.spec.label}
-          testID={`math-key-${cell.spec.id}`}
-          accessibilityLabel={symbolA11yLabel(cell.spec)}
-          onPress={() => {
-            hapticSelection();
-            onInsert(cell.spec);
-          }}
-          height={keyHeight}
-        />
-      );
-    }
-    if (cell.kind === "backspace") {
-      return (
-        <MathKey
-          key={at}
-          icon="backspace"
-          testID="math-key-backspace"
-          accessibilityLabel={t("chat.math_keyboard_backspace")}
-          onPress={() => {
-            hapticSelection();
-            onBackspace();
-          }}
-          height={keyHeight}
-        />
-      );
-    }
-    const direction = cell.kind;
-    return (
-      <MathKey
-        key={at}
-        icon={direction === "left" ? "caret-left" : "caret-right"}
-        testID={`math-key-${direction}`}
-        accessibilityLabel={t(`chat.math_keyboard_${direction}`)}
-        onPress={() => {
-          hapticSelection();
-          onCaret(direction);
-        }}
-        height={keyHeight}
-      />
-    );
-  };
 
   return (
     <View
@@ -165,7 +169,7 @@ export const MathKeyboardBar = memo(function MathKeyboardBar({
         ) : (
           rows.map((row, r) => (
             <View key={r} style={s.row}>
-              {row.map((cell, c) => cellKey(cell, `${r}-${c}`))}
+              {row.map((cell, c) => <PadKey key={`${r}-${c}`} cell={cell} keyHeight={keyHeight} onInsert={onInsert} onBackspace={onBackspace} onCaret={onCaret} />)}
             </View>
           ))
         )}

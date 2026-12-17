@@ -15,14 +15,14 @@
  * none of them. `0^0` is 1, as
  * SymPy and the server read it. Anything else the server would not call one real number gives
  * no value: a root or a log of a negative (complex numbers are the server's), an infinity
- * (`atanh 1`), `50 + 10%` (55 or 50.1), a number too big.
+ * (`atanh 1`), or a number too big. The keypad reads `50 + 10%` as a percentage increase.
  *
  * Angles follow the server's reading: `30^{\circ}` is degrees, an angle with π (or `rad`) is
  * radians, and a bare number is degrees (`\sin(30)` is ½, the school shorthand the server
  * keeps). An angle that is none of these (`\sin(1+1)`) gives no value.
  */
 import { guardReason, refuse } from "@/lib/fence/validate";
-import { childrenOf, mapChildren, type LiveFunction, type LiveNode } from "@/lib/math/live/read";
+import { childrenOf, mapChildren, type ListFunction, type LiveFunction, type LiveNode } from "@/lib/math/live/read";
 import {
   add,
   bitLength,
@@ -237,7 +237,7 @@ type Angle = { degrees: Rational } | { degrees: null; radians: number; atZero: b
 /** Inside an angle, what keeps it from being read with π as a number: a function (worked out
  * three times a level), or a floor or ceiling (`\lfloor 10^{10}\pi\rfloor` reads as a whole
  * number of degrees, though it is no multiple of π). */
-const NOT_PI_MULTIPLE = new Set<LiveNode["kind"]>(["call", "floor", "ceil"]);
+const NOT_PI_MULTIPLE = new Set<LiveNode["kind"]>(["call", "list", "floor", "ceil"]);
 
 /** The angle with π read as `degrees` (180 or 360): a multiple of π becomes exact degrees. */
 function withPi(node: LiveNode, degrees: string): LiveNode {
@@ -424,6 +424,46 @@ function defined(node: LiveNode, inAngle = false): LiveValue {
   return "value" in read ? read.value : fail();
 }
 
+/** Two exact values compared as rationals, even when their floats round alike. */
+export function compareValues(a: LiveValue, b: LiveValue): number {
+  if (a.kind !== "exact" || b.kind !== "exact") return numberOf(a) - numberOf(b);
+  const difference = a.r.n * b.r.d - b.r.n * a.r.d;
+  return difference < 0n ? -1 : difference > 0n ? 1 : 0;
+}
+
+const sum = (values: LiveValue[]): LiveValue =>
+  values.reduce((total, value) => combine(total, value, add, (x, y) => x + y), ZERO);
+
+function mean(values: LiveValue[]): LiveValue {
+  const count = exact(rational(BigInt(values.length)));
+  return divide(sum(values), count);
+}
+
+function listValue(fn: ListFunction, values: LiveValue[]): LiveValue {
+  switch (fn) {
+    case "count": return exact(rational(BigInt(values.length)));
+    case "sum": return sum(values);
+    case "mean": return mean(values);
+    case "min": return values.reduce((a, b) => compareValues(a, b) <= 0 ? a : b);
+    case "max": return values.reduce((a, b) => compareValues(a, b) >= 0 ? a : b);
+    case "median": {
+      const sorted = [...values].sort(compareValues);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[middle]! : mean(sorted.slice(middle - 1, middle + 1));
+    }
+    case "variance":
+    case "stdev": {
+      const average = mean(values);
+      const squares = values.map((value) => {
+        const delta = combine(value, average, sub, (x, y) => x - y);
+        return combine(delta, delta, mul, (x, y) => held(x * y, x));
+      });
+      const variance = mean(squares);
+      return fn === "variance" ? variance : root(variance, 2n);
+    }
+  }
+}
+
 function evaluate(node: LiveNode, inAngle = false): LiveValue {
   switch (node.kind) {
     case "number": return exact(parseDecimal(node.text));
@@ -434,10 +474,12 @@ function evaluate(node: LiveNode, inAngle = false): LiveValue {
       return v.kind === "exact" ? exact(rational(-v.r.n, v.r.d)) : approx(-v.x);
     }
     case "add": {
-      // `50 + 10%` (or `50 - -10%`) is 55 on a phone calculator and 50.1 to SymPy: no answer.
-      if (isPercent(node.left) || isPercent(node.right)) fail();
+      const percent = isPercent(node.right);
+      if (isPercent(node.left) || (percent && !node.relativePercent)) fail();
       const a = evaluate(node.left, inAngle);
-      const b = evaluate(node.right, inAngle);
+      const right = evaluate(node.right, inAngle);
+      // On the calculator, `50 + 10%` adds ten percent of 50.
+      const b = percent ? combine(a, right, mul, (x, y) => x * y) : right;
       // A float sum that cancels to its operands' rounding is a doubtful 0: no value
       // (`√2·√2 − 2`, where SymPy, exact, says 0 and its reciprocal undefined).
       const alike = node.op === "-" && JSON.stringify(node.left) === JSON.stringify(node.right);
@@ -482,6 +524,7 @@ function evaluate(node: LiveNode, inAngle = false): LiveValue {
       return exact(rational(node.kind === "floor" || isInteger(v.r) ? down : down + 1n));
     }
     case "call": return call(node.fn, node.arg, node.base);
+    case "list": return listValue(node.fn, node.args.map((arg) => evaluate(arg, inAngle)));
     // `signs.ts` picks each ± before a calculation is worked out.
     case "pm": return fail();
     case "binom":

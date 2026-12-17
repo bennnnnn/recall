@@ -11,7 +11,7 @@
  * decimals. A branch that is its value's own fraction (`-\frac{1}{3}`) gets its decimal.
  */
 import type { LiveResult, LiveValue } from "@/lib/math/live/evaluate";
-import { terminatingDecimal, toNumber, type Rational } from "@/lib/math/live/rational";
+import { parseDecimal, terminatingDecimal, toNumber, type Rational } from "@/lib/math/live/rational";
 import type { LiveBranch } from "@/lib/math/live/signs";
 import { spacedDraftMath } from "@/lib/math/keyboard/draftText";
 import { spokenFormula } from "@/lib/math/spokenFormula";
@@ -27,6 +27,8 @@ export type LiveAnswer = {
   spoken: string;
   /** False when the value shown is rounded. */
   exact: boolean;
+  /** Calculator input for continuing from a single finite answer. */
+  reuse?: string;
 };
 
 const DIGITS = 10;
@@ -93,6 +95,30 @@ function approxAnswer(x: number): Shown {
     spoken: exact ? shown.spoken : `≈ ${shown.spoken}`,
     exact,
   };
+}
+
+/** Expand the displayed approximation into an ordinary decimal the calculator can edit. */
+function decimalInput(x: number): string | null {
+  const [mantissa, exponent] = decimal(Math.abs(x)).plain.split("e");
+  if (!mantissa) return null;
+  const [whole, fraction = ""] = mantissa.split(".") as [string, string?];
+  const places = whole.length + Number(exponent ?? 0);
+  const digits = whole + fraction;
+  const input = places <= 0
+    ? `0.${"0".repeat(-places)}${digits}`
+    : places >= digits.length
+      ? digits.padEnd(places, "0")
+      : `${digits.slice(0, places)}.${digits.slice(places)}`;
+  return parseDecimal(input) ? (x < 0 ? `-${input}` : input) : null;
+}
+
+/** Keep exact values exact, and reuse the shown digits of approximate values. */
+export function reusableValue(result: LiveResult): string | null {
+  if (result.kind === "undefined") return null;
+  const value = result.kind === "approx" ? decimalInput(result.x) :
+    terminatingDecimal(result.r, DIGITS) ?? `\\frac{${result.r.n}}{${result.r.d}}`;
+  // Group a leading minus so the next power or factorial applies to the entire value.
+  return value?.startsWith("-") ? `(${value})` : value;
 }
 
 function wholeAnswer(n: bigint): Shown {

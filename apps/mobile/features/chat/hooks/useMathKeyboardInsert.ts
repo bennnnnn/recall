@@ -51,6 +51,14 @@ function rememberSystemKeyboard(height: number | undefined) {
   if (height && height > 0) lastSystemKeyboardHeight = height;
 }
 
+function useRememberSystemKeyboardHeight() {
+  useEffect(() => {
+    const event = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const sub = Keyboard.addListener(event, (e) => rememberSystemKeyboard(e.endCoordinates.height));
+    return () => sub.remove();
+  }, []);
+}
+
 /**
  * A draft brought back (another chat's, or one saved as the app closed), its caret at the end:
  * maths the math keyboard wrote show drawn, the caret pinned there. Text typed on the phone's
@@ -91,11 +99,7 @@ export function useMathKeyboardInsert(options: {
   const [resumeMathOnFocus, setResumeMathOnFocus] = useState(false);
   const textRef = useLatestRef(input);
 
-  useEffect(() => {
-    const event = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const sub = Keyboard.addListener(event, (e) => rememberSystemKeyboard(e.endCoordinates.height));
-    return () => sub.remove();
-  }, []);
+  useRememberSystemKeyboardHeight();
 
   const setPreview = useCallback((on: boolean) => {
     previewEnabledRef.current = on;
@@ -139,15 +143,19 @@ export function useMathKeyboardInsert(options: {
     commitSelection(sel, sel);
   }, [commitSelection]);
 
+  const commitMathEdit = useCallback((text: string, caret: TextSelection) => {
+    textRef.current = text;
+    setInput(text);
+    pinSelection(caret);
+  }, [pinSelection, setInput, textRef]);
+
   useLayoutEffect(() => {
     if (!previewEnabledRef.current || !hasEditableMath(input)) return;
     const pin = pinRef.current ?? selection;
     const healed = healDroppedCommandSlash(input, pin.start, pin.end);
     if (healed.text === input) return;
-    textRef.current = healed.text;
-    setInput(healed.text);
-    pinSelection({ start: healed.start, end: healed.end });
-  }, [input, pinSelection, selection, setInput, textRef]);
+    commitMathEdit(healed.text, { start: healed.start, end: healed.end });
+  }, [commitMathEdit, input, selection]);
 
   const onSelectionChange = useCallback(
     (event: TextInputSelectionChangeEvent) => {
@@ -185,14 +193,10 @@ export function useMathKeyboardInsert(options: {
             removed.selection.start,
             removed.selection.end,
           );
-          textRef.current = healed.text;
-          setInput(healed.text);
-          pinSelection({ start: healed.start, end: healed.end });
+          commitMathEdit(healed.text, { start: healed.start, end: healed.end });
           return;
         }
-        textRef.current = previous;
-        setInput(previous);
-        pinSelection(pin);
+        commitMathEdit(previous, pin);
         return;
       }
       // onChangeText does not identify a paste. Rewriting its delta can
@@ -221,7 +225,7 @@ export function useMathKeyboardInsert(options: {
         });
       }
     },
-    [commitSelection, onImageOnlyPaste, pinSelection, selection, setInput, setPreview, textRef],
+    [commitMathEdit, commitSelection, onImageOnlyPaste, pinSelection, selection, setInput, setPreview, textRef],
   );
 
   const openMathBar = useCallback(() => {
@@ -275,23 +279,25 @@ export function useMathKeyboardInsert(options: {
         result.selection.start,
         spec,
       );
-      textRef.current = result.text;
-      setInput(result.text);
-      pinSelection(
-        advanced != null ? { start: advanced, end: advanced } : result.selection,
-      );
+      commitMathEdit(result.text, advanced != null ? { start: advanced, end: advanced } : result.selection);
     },
-    [pinSelection, selection, setInput, setPreview, textRef],
+    [commitMathEdit, pinSelection, selection, setPreview, textRef],
   );
+
+  const useResult = useCallback((expression: string) => {
+    if (!mathBarOpenRef.current) return;
+    const text = `$${expression}$`;
+    setPreview(true);
+    const end = text.length - 1;
+    commitMathEdit(text, { start: end, end });
+  }, [commitMathEdit, setPreview]);
 
   const backspace = useCallback(() => {
     const sel = pinRef.current ?? selection;
     const result = spliceMathBackspace(textRef.current, sel);
     const healed = healDroppedCommandSlash(result.text, result.selection.start, result.selection.end);
-    textRef.current = healed.text;
-    setInput(healed.text);
-    pinSelection({ start: healed.start, end: healed.end });
-  }, [pinSelection, selection, setInput, textRef]);
+    commitMathEdit(healed.text, { start: healed.start, end: healed.end });
+  }, [commitMathEdit, selection, textRef]);
 
   const pasteText = useCallback(
     async (text: string) => {
@@ -303,11 +309,9 @@ export function useMathKeyboardInsert(options: {
       const convertedChunk = normalizePastedMath(text);
       const spliced = before + convertedChunk + after;
       const caret = before.length + convertedChunk.length;
-      textRef.current = spliced;
-      setInput(spliced);
-      pinSelection({ start: caret, end: caret });
+      commitMathEdit(spliced, { start: caret, end: caret });
     },
-    [pinSelection, selection, setInput, setPreview, textRef],
+    [commitMathEdit, selection, setPreview, textRef],
   );
 
   const stepCaret = useCallback(
@@ -353,6 +357,7 @@ export function useMathKeyboardInsert(options: {
     onSelectionChange,
     onChangeText,
     insertSymbol,
+    useResult,
     backspace,
     pasteText,
     moveCaret,

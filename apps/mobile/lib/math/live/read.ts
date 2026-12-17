@@ -25,11 +25,17 @@ export type LiveFunction =
   | "asinh" | "acosh" | "atanh"
   | "log" | "ln" | "exp";
 
+export const LIST_FUNCTIONS = ["mean", "median", "sum", "min", "max", "count", "stdev", "variance"] as const;
+export type LiveMode = "calculator" | "shared";
+export type ListFunction = (typeof LIST_FUNCTIONS)[number];
+const LIST_FUNCTION = /^(?:\\operatorname\{([a-z]+)\}|([a-z]+))(?=\s*\()/;
+const MAX_LIST_VALUES = 32;
+
 export type LiveNode =
   | { kind: "number"; text: string }
   | { kind: "pi" }
   | { kind: "e" }
-  | { kind: "add"; op: "+" | "-"; left: LiveNode; right: LiveNode }
+  | { kind: "add"; relativePercent?: boolean; op: "+" | "-"; left: LiveNode; right: LiveNode }
   | { kind: "mul"; op: "*" | "/" | "mod"; left: LiveNode; right: LiveNode }
   | { kind: "neg"; operand: LiveNode }
   | { kind: "pow"; base: LiveNode; exponent: LiveNode }
@@ -37,16 +43,19 @@ export type LiveNode =
   | { kind: "root"; index: LiveNode | null; radicand: LiveNode }
   | { kind: "factorial" | "percent" | "degrees" | "radians" | "abs" | "floor" | "ceil"; operand: LiveNode }
   | { kind: "call"; fn: LiveFunction; arg: LiveNode; base: LiveNode | null }
+  | { kind: "list"; fn: ListFunction; args: LiveNode[] }
   | { kind: "binom" | "perm"; n: LiveNode; k: LiveNode }
   /** `2 \pm 3` (`left` null for `\pm 3`); `at` and `width` place the sign in the read text. */
   | { kind: "pm"; op: "pm" | "mp"; left: LiveNode | null; right: LiveNode; at: number; width: number };
 
 /** A node's children (`left`, `operand`, `arg`, …), in their order. */
 export const childrenOf = (node: LiveNode): LiveNode[] =>
-  Object.values(node).filter((value): value is LiveNode => typeof value === "object" && value !== null);
+  node.kind === "list" ? node.args :
+    Object.values(node).filter((value): value is LiveNode => typeof value === "object" && value !== null);
 
 /** A copy of `node` with each child replaced by `map(child)`. */
 export function mapChildren(node: LiveNode, map: (child: LiveNode) => LiveNode): LiveNode {
+  if (node.kind === "list") return { ...node, args: node.args.map(map) };
   const copy: Record<string, unknown> = { ...node };
   for (const [key, value] of Object.entries(node)) {
     if (typeof value === "object" && value !== null) copy[key] = map(value as LiveNode);
@@ -57,7 +66,7 @@ export function mapChildren(node: LiveNode, map: (child: LiveNode) => LiveNode):
 /** The calculation, and the text it was read from (`math`, where a ± node's `at` points). */
 export type LiveReading = { node: LiveNode; math: string };
 
-const MAX_LENGTH = 400;
+export const MAX_CALCULATION_LENGTH = 400;
 const MAX_DEPTH = 48;
 
 /** `\cot^{-1}` is acot; the hyperbolic keys with no inverse here are refused. */
@@ -97,7 +106,7 @@ class Reader {
   private depth = 0;
   private readonly typedFractions: boolean;
 
-  constructor(private readonly src: string) {
+  constructor(private readonly src: string, private readonly calculator: boolean) {
     this.typedFractions = DIVISION_SIGN.test(src);
   }
 
@@ -151,7 +160,7 @@ class Reader {
       const c = this.peek();
       if (c === "+" || c === "-" || c === "−") {
         this.pos += 1;
-        left = { kind: "add", op: c === "+" ? "+" : "-", left, right: this.term() };
+        left = { kind: "add", op: c === "+" ? "+" : "-", left, right: this.term(), relativePercent: this.calculator };
         continue;
       }
       const sign = this.plusMinus();
@@ -209,6 +218,7 @@ class Reader {
     if (c === "(" || c === "[" || c === "π") return true;
     if (c === "e") return !/[A-Za-z]/.test(this.src[this.pos + 1] ?? "");
     if (c === "P") return this.src[this.pos + 1] === "(";
+    if (this.listName()) return true;
     const command = this.command();
     if (!command) return false;
     return (
@@ -266,7 +276,8 @@ class Reader {
       } else if (c === "°") {
         this.pos += 1;
         node = { kind: "degrees", operand: node };
-      } else if (this.take("%")) {
+      } else if (this.take("%") || (this.calculator && c === "%")) {
+        if (c === "%") this.pos += 1;
         node = { kind: "percent", operand: node };
       } else if (this.src.startsWith("\\mathrm{rad}", this.pos)) {
         this.pos += "\\mathrm{rad}".length;
@@ -323,8 +334,31 @@ class Reader {
       return { kind: c === "π" ? "pi" : "e" };
     }
     if (c === "P" && this.src[this.pos + 1] === "(") return this.perm();
+    const list = this.listName();
+    if (list) return this.listCall(list);
     if (c === "\\") return this.commandPrimary();
     return this.fail();
+  }
+
+  private listName(): { fn: ListFunction; width: number } | null {
+    if (!this.calculator) return null;
+    const match = LIST_FUNCTION.exec(this.src.slice(this.pos));
+    if (!match) return null;
+    const fn = LIST_FUNCTIONS.find((name) => name === (match[1] ?? match[2]));
+    return fn ? { fn, width: match[0].length } : null;
+  }
+
+  private listCall({ fn, width }: { fn: ListFunction; width: number }): LiveNode {
+    this.pos += width;
+    this.expect("(");
+    const args = [this.expression()];
+    while (this.peek() === ",") {
+      if (args.length >= MAX_LIST_VALUES) this.fail();
+      this.pos += 1;
+      args.push(this.expression());
+    }
+    this.expect(")");
+    return { kind: "list", fn, args };
   }
 
   private perm(): LiveNode {
@@ -390,9 +424,9 @@ class Reader {
  * plain text with a digit, as `3+1*2` typed on the phone's own keyboard); words around
  * it make it a question for the server.
  */
-export function readCalculation(draft: string): LiveReading | null {
+export function readCalculation(draft: string, mode: LiveMode): LiveReading | null {
   const text = draft.trim();
-  if (!text || text.length > MAX_LENGTH) return null;
+  if (!text || text.length > MAX_CALCULATION_LENGTH) return null;
   let math = text;
   if (text.includes("$")) {
     const span = /^\$([^$]+)\$$/.exec(text);
@@ -402,5 +436,5 @@ export function readCalculation(draft: string): LiveReading | null {
     return null;
   }
   const src = normalizeUnicodeScripts(math);
-  return guard(() => ({ node: new Reader(src).read(), math: src }));
+  return guard(() => ({ node: new Reader(src, mode === "calculator").read(), math: src }));
 }

@@ -14,7 +14,7 @@
  * A branch that is not one real number (`\sqrt{1 \pm 2}`) leaves the draft with no answer, as
  * any such draft has.
  */
-import { evaluateCalculation, numberOf, type LiveResult, type LiveValue } from "@/lib/math/live/evaluate";
+import { compareValues, evaluateCalculation, numberOf, type LiveResult, type LiveValue } from "@/lib/math/live/evaluate";
 import { childrenOf, LATEX_SPACE, mapChildren, type LiveNode, type LiveReading } from "@/lib/math/live/read";
 
 type PlusMinus = Extract<LiveNode, { kind: "pm" }>;
@@ -123,16 +123,9 @@ export function isTypedFraction(node: LiveNode, value: LiveResult): boolean {
 }
 
 /** Smallest first, each compared with the last one kept, so close values never merge in a chain. */
-/** Smaller first: two exact values compared exactly, as floats may round them alike. */
-function order(a: LiveValue, b: LiveValue): number {
-  if (a.kind !== "exact" || b.kind !== "exact") return numberOf(a) - numberOf(b);
-  const difference = a.r.n * b.r.d - b.r.n * a.r.d;
-  return difference < 0n ? -1 : difference > 0n ? 1 : 0;
-}
-
 function distinct(values: LiveValue[]): LiveValue[] {
   const kept: LiveValue[] = [];
-  for (const value of [...values].sort(order)) {
+  for (const value of [...values].sort(compareValues)) {
     const last = kept.at(-1);
     if (!last || !same(last, value)) kept.push(value);
   }

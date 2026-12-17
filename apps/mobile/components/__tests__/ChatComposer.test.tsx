@@ -773,10 +773,34 @@ describe("ChatComposer math keyboard", () => {
     await press("backspace");
     expect(answer()).toBe("= 7");
     expect(getByTestId("math-live-answer").props.accessibilityLabel).toBe("chat.math_live_answer_a11y");
-    // Send still asks the server; the answer was only a preview.
-    await fireEvent.press(getByLabelText("chat.send_a11y"));
+    expect(onSend).not.toHaveBeenCalled();
+    await fireEvent.press(getByLabelText("chat.math_converter_ask"));
     expect(onSend).toHaveBeenCalledTimes(1);
     expect(queryByTestId("math-live-answer")).toBeNull();
+  });
+
+  it("continues from a statistics result in the keypad while offline", async () => {
+    const onSend = jest.fn();
+    const { getByTestId, queryByTestId } = await render(
+      <DraftHarness>
+        <ChatComposer {...baseProps} isOffline onSend={onSend} />
+      </DraftHarness>,
+    );
+    await openMathKeyboard();
+    await fireEvent.press(getByTestId("math-keyboard-tab-stats"));
+    const press = async (...keys: string[]) => {
+      for (const key of keys) await fireEvent.press(getByTestId(`math-key-${key}`));
+    };
+    await press("stat-mean", "digit-2", "comma", "digit-4", "comma", "digit-9");
+    expect(getByTestId("chat-composer-input").props.value).toBe("$\\operatorname{mean}(2,4,9)$");
+    await fireEvent.press(getByTestId("math-use-result"));
+    expect(getByTestId("chat-composer-input").props.value).toBe("$5$");
+    expect(queryByTestId("math-use-result")).toBeNull();
+    await press("times", "digit-3");
+    await fireEvent.press(getByTestId("math-use-result"));
+    expect(getByTestId("chat-composer-input").props.value).toBe("$15$");
+    expect(getByTestId("math-keyboard-pad")).toBeTruthy();
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it("says a value is undefined, and shows each branch of ±", async () => {
