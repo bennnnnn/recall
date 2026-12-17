@@ -118,21 +118,14 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
             />
           ) : null}
           {plan && (pkg || periods.length > 1) ? (
-            <View style={s.billing}>
-              {periods.length > 1 ? (
+            <PlanBilling
+              periodSwitch={periods.length > 1 ? (
                 <PeriodSwitch periods={periods} period={period} saving={saving} onPick={busy == null ? setPicked : undefined} t={t} />
               ) : null}
-              {pkg ? (
-                <>
-                  {perWeek ? <Text style={s.price}>{perWeek}</Text> : null}
-                  {rows ? (
-                    <View style={s.details}>
-                      <PlanTimeline rows={rows} />
-                    </View>
-                  ) : null}
-                </>
-              ) : null}
-            </View>
+              perWeek={pkg ? perWeek : null}
+              rows={pkg ? rows : null}
+              styles={s}
+            />
           ) : null}
           <PlansFooter
             plan={plan}
@@ -166,6 +159,26 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
         </ScrollView>
       </View>
     </FullScreenModal>
+  );
+}
+
+/** The period switch, then the chosen period's price a week and what its days bring. */
+function PlanBilling({ periodSwitch, perWeek, rows, styles: s }: {
+  periodSwitch: ReactNode;
+  perWeek: string | null | undefined;
+  rows: ReturnType<typeof timelineRows> | null;
+  styles: ReturnType<typeof makeStyles>;
+}) {
+  return (
+    <View style={s.billing}>
+      {periodSwitch}
+      {perWeek ? <Text style={s.price}>{perWeek}</Text> : null}
+      {rows ? (
+        <View style={s.details}>
+          <PlanTimeline rows={rows} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 

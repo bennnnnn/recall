@@ -6,7 +6,7 @@ import { selection } from "@/lib/haptics";
 import { Motion, useReduceMotion } from "@/lib/theme/motion";
 import { shadowRaised } from "@/lib/theme/shadow";
 import { Space } from "@/lib/theme/space";
-import { type Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { type Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 
 type Segment<K extends string> = { key: K; label: string; suffix?: { text: string; color: string } };
@@ -17,8 +17,6 @@ type Props<K extends string> = {
   onChange: (key: K) => void;
   /** Spoken name of the choice, e.g. "Text size". */
   accessibilityLabel?: string;
-  /** On a tinted background: a see-through track that takes the tint, not a grey one. */
-  tinted?: boolean;
   /** How far the labels grow with the phone's text size, on a page that caps its own. */
   maxFontSizeMultiplier?: number;
   testID?: string;
@@ -33,7 +31,6 @@ export function SegmentedControl<K extends string>({
   value,
   onChange,
   accessibilityLabel,
-  tinted = false,
   maxFontSizeMultiplier,
   testID = "segmented",
 }: Props<K>) {
@@ -60,7 +57,7 @@ export function SegmentedControl<K extends string>({
 
   return (
     <View
-      style={[s.track, tinted && s.trackTinted]}
+      style={s.track}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
@@ -117,7 +114,6 @@ function makeStyles(t: Theme) {
       borderRadius: SEGMENT_RADIUS + Space.xxs,
       backgroundColor: t.isDark ? t.surface : t.control,
     },
-    trackTinted: { backgroundColor: withAlpha(t.isDark ? t.surface : t.elevated, 0.55) },
     thumb: {
       position: "absolute",
       top: Space.xxs,
