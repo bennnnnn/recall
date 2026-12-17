@@ -303,7 +303,7 @@ describe("MathText", () => {
     const frac = findLayouts(layout, "frac")[0];
     expect(problems).toEqual([]);
     expectFormulaBox(getByTestId("math-text-tall"), { width: layout.width, height: layout.height });
-    expect(getByTestId("math-frac")).toHaveStyle({ width: frac.width, height: frac.height });
+    expect(getByTestId("math-frac")).toHaveStyle({ minWidth: frac.width, height: frac.height });
     expect(frac.width).toBeGreaterThanOrEqual(frac.contentWidth ?? 0);
     expect(frac.pad ?? 0).toBeLessThanOrEqual(16 * 0.5);
     expect(getByText("1")).toHaveStyle({ fontSize: 14, lineHeight: 18 });
@@ -320,8 +320,8 @@ describe("MathText", () => {
   it("gives a wide serif numerator a longer bar than the same run of digits", async () => {
     const wide = await render(<MathText latex={String.raw`\frac{mmmmmmmmmmmm}{1}`} />);
     const narrow = await render(<MathText latex={String.raw`\frac{111111111111}{1}`} />);
-    const wideWidth = StyleSheet.flatten(wide.getByTestId("math-frac").props.style).width as number;
-    const narrowWidth = StyleSheet.flatten(narrow.getByTestId("math-frac").props.style).width as number;
+    const wideWidth = StyleSheet.flatten(wide.getByTestId("math-frac").props.style).minWidth as number;
+    const narrowWidth = StyleSheet.flatten(narrow.getByTestId("math-frac").props.style).minWidth as number;
     const narrowLayout = findLayouts(laidOut(String.raw`\frac{111111111111}{1}`).layout, "frac")[0];
     expect(narrowWidth).toBe(narrowLayout.width);
     expect(wideWidth).toBeGreaterThan(narrowWidth + 40);
@@ -356,7 +356,7 @@ describe("MathText", () => {
     expect(queryByText(/[()]/)).toBeNull();
     const { layout } = laidOut(String.raw`\frac{\pi}{2}`);
     const frac = findLayouts(layout, "frac")[0];
-    expect(getByTestId("math-frac")).toHaveStyle({ width: frac.width, height: frac.height });
+    expect(getByTestId("math-frac")).toHaveStyle({ minWidth: frac.width, height: frac.height });
     expectFormulaBox(getByTestId("math-text-tall"), { width: layout.width, height: layout.height });
   });
 
@@ -390,7 +390,7 @@ describe("MathText", () => {
     expect(getAllByText("b")).toHaveLength(2);
     expect(getByText(/4ac/)).toBeOnTheScreen();
     const frac = getByTestId("math-frac");
-    const width = StyleSheet.flatten(frac.props.style).width as number;
+    const width = StyleSheet.flatten(frac.props.style).minWidth as number;
     expect(width).toBeGreaterThan(40);
     expect(width).toBeLessThan(200);
   });
@@ -453,12 +453,12 @@ describe("MathText", () => {
     const radical = findLayouts(layout, "sqrt")[0];
     expect(problems).toEqual([]);
     expect(getByTestId("math-sqrt")).toHaveStyle({ alignItems: "flex-start" });
-    expect(getByTestId("math-sqrt")).toHaveStyle({ width: radical.width, height: radical.height });
+    expect(getByTestId("math-sqrt")).toHaveStyle({ minWidth: radical.width, height: radical.height });
     expectFormulaBox(getByTestId("math-text-tall"), { width: layout.width, height: layout.height });
     expect(getByTestId("math-sqrt-radicand")).toHaveStyle({
       marginLeft: radical.lead,
       marginTop: radical.bodyTop,
-      width: radical.children[0]?.width,
+      minWidth: radical.children[0]?.width,
       height: radical.bodyHeight,
     });
     const bar = (radical.barEnd ?? 0) - (radical.barStart ?? 0);
@@ -474,15 +474,15 @@ describe("MathText", () => {
     const radical = findLayouts(layout, "sqrt")[0];
     const frac = findLayouts(layout, "frac")[0];
     expect(problems).toEqual([]);
-    expect(getByTestId("math-sqrt")).toHaveStyle({ width: radical.width, height: radical.height });
+    expect(getByTestId("math-sqrt")).toHaveStyle({ minWidth: radical.width, height: radical.height });
     expectFormulaBox(getByTestId("math-text-tall"), { width: layout.width, height: layout.height });
     expect(getByTestId("math-sqrt-radicand")).toHaveStyle({
       marginLeft: radical.lead,
       marginTop: radical.bodyTop,
-      width: radical.children[0]?.width,
+      minWidth: radical.children[0]?.width,
       height: radical.bodyHeight,
     });
-    expect(getByTestId("math-frac")).toHaveStyle({ width: frac.width, height: frac.height });
+    expect(getByTestId("math-frac")).toHaveStyle({ minWidth: frac.width, height: frac.height });
     expect(getByTestId("math-radical-glyph")).toHaveProp("width", radical.width);
     expect(getByTestId("math-radical-glyph")).toHaveProp("height", radical.height);
     expect(getByText("x")).toBeOnTheScreen();
@@ -585,7 +585,7 @@ describe("MathText", () => {
     expect(getByText("1")).toHaveStyle({ fontSize: 21, lineHeight: 27 });
     const { layout } = laidOut(String.raw`\frac{1}{2}`, 24);
     const frac = findLayouts(layout, "frac")[0];
-    expect(getByTestId("math-frac")).toHaveStyle({ width: frac.width, height: frac.height });
+    expect(getByTestId("math-frac")).toHaveStyle({ minWidth: frac.width, height: frac.height });
     expect(frac.width / findLayouts(laidOut(String.raw`\frac{1}{2}`).layout, "frac")[0].width).toBeCloseTo(1.5, 5);
   });
 
@@ -596,7 +596,7 @@ describe("MathText", () => {
     const { getByTestId, getByText } = await render(<MathText latex={String.raw`\frac{1}{2}`} />);
     const { layout } = laidOut(String.raw`\frac{1}{2}`);
     const frac = findLayouts(layout, "frac")[0];
-    expect(getByTestId("math-frac")).toHaveStyle({ width: frac.width * 1.5, height: frac.height * 1.5 });
+    expect(getByTestId("math-frac")).toHaveStyle({ minWidth: frac.width * 1.5, height: frac.height * 1.5 });
     expectFormulaBox(getByTestId("math-text-tall"), {
       width: layout.width * 1.5,
       height: layout.height * 1.5,
@@ -632,7 +632,7 @@ describe("MathText", () => {
     const { layout, problems } = laidOut(String.raw`\overline{AB}`);
     const accent = findLayouts(layout, "accent")[0];
     expect(problems).toEqual([]);
-    expect(getByTestId("math-accent")).toHaveStyle({ width: accent.width, height: accent.height });
+    expect(getByTestId("math-accent")).toHaveStyle({ minWidth: accent.width, height: accent.height });
     expect(getByTestId("math-accent-rule")).toHaveStyle({ width: accent.ruleWidth });
     expect(Math.abs((accent.ruleWidth ?? 0) - accent.inkWidth)).toBeLessThanOrEqual(16 * 0.2);
     expect(queryByText(/̅/)).toBeNull();
