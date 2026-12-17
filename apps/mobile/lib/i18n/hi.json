@@ -412,7 +412,6 @@
   "gallery.delete_failed": "यह आइटम डिलीट नहीं हो सका।",
   "gallery.empty": "लाइब्रेरी में अभी कुछ नहीं है",
   "gallery.empty_files": "अभी कोई फ़ाइल नहीं",
-  "gallery.empty_hint": "चैट में शेयर की गई फ़ोटो और फ़ाइलें, और Raylem की बनाई तस्वीरें यहाँ दिखेंगी।",
   "gallery.empty_images": "अभी कोई इमेज नहीं",
   "gallery.empty_search": "कुछ नहीं मिला",
   "gallery.file_preview_failed": "यह फ़ाइल नहीं खुल सकी।",

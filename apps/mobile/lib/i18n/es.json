@@ -420,7 +420,6 @@
   "gallery.delete_failed": "No se pudo eliminar este elemento.",
   "gallery.empty": "Aún no hay nada en la biblioteca",
   "gallery.empty_files": "Aún no hay archivos",
-  "gallery.empty_hint": "Las fotos y los archivos que compartes en el chat, y las imágenes que crea Raylem, aparecen aquí.",
   "gallery.empty_images": "Aún no hay imágenes",
   "gallery.empty_search": "Sin coincidencias",
   "gallery.file_preview_failed": "No se pudo abrir este archivo.",

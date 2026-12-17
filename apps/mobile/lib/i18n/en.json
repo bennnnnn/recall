@@ -412,7 +412,6 @@
   "gallery.delete_failed": "Could not delete this item.",
   "gallery.empty": "Nothing in Library yet",
   "gallery.empty_files": "No files yet",
-  "gallery.empty_hint": "Photos and files you share in chat, and images Raylem makes, show up here.",
   "gallery.empty_images": "No images yet",
   "gallery.empty_search": "No matches",
   "gallery.file_preview_failed": "Could not open this file.",

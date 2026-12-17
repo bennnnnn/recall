@@ -420,7 +420,6 @@
   "gallery.delete_failed": "Impossible de supprimer cet élément.",
   "gallery.empty": "Rien dans la bibliothèque",
   "gallery.empty_files": "Aucun fichier",
-  "gallery.empty_hint": "Les photos et fichiers que vous partagez dans les discussions, et les images que Raylem crée, apparaissent ici.",
   "gallery.empty_images": "Aucune image",
   "gallery.empty_search": "Aucun résultat",
   "gallery.file_preview_failed": "Impossible d’ouvrir ce fichier.",
