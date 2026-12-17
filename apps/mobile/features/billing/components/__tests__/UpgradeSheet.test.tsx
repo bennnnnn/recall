@@ -196,6 +196,15 @@ it("shows a subscriber their plan, with nothing to buy", async () => {
   expect(screen.getByText("upgrade.restore")).toBeOnTheScreen();
 });
 
+it("puts Restore at the top left and Close at the top right, above the page (the owner, 2026-12-17)", async () => {
+  const screen = await openSheet();
+  const order = JSON.stringify(screen.toJSON());
+  expect(order.indexOf("upgrade-restore")).toBeLessThan(order.indexOf("upgrade-close"));
+  expect(order.indexOf("upgrade-close")).toBeLessThan(order.indexOf("upgrade.plan_title"));
+  // Not again among the links under the button.
+  expect(screen.getAllByText("upgrade.restore")).toHaveLength(1);
+});
+
 it("buys the picked period, then asks the server to re-read the store", async () => {
   mockPurchase.mockResolvedValue("pro");
   mockSyncSubscription.mockResolvedValue("pro");
@@ -527,16 +536,15 @@ it("offers a free trial only when the store gives this account one", async () =>
   expect(screen.getByTestId("upgrade-trial-price")).toHaveTextContent(
     'upgrade.trial_then_price {"price":"$59.99upgrade.per_year_suffix","trial":"upgrade.trial_day {\\"count\\":3}"}',
   );
-  expect(screen.getByText('upgrade.trial_day {"count":3}')).toBeOnTheScreen();
+  // The trial is named once in the plan card: no tag beside "Due today" repeats it.
+  expect(screen.queryByText('upgrade.trial_day {"count":3}')).toBeNull();
   expect(screen.getByText("$0.00")).toBeOnTheScreen();
   expect(screen.getByText(/^upgrade\.due_on /)).toBeOnTheScreen();
   expect(screen.getByText("upgrade.trial_reminder")).toBeOnTheScreen();
   expect(screen.getByText("$59.99upgrade.per_year_suffix")).toBeOnTheScreen();
   const order = JSON.stringify(screen.toJSON());
   expect(order.indexOf("upgrade.trial_then_price")).toBeLessThan(order.indexOf("upgrade.due_today"));
-  const chip = order.indexOf("upgrade.trial_day", order.indexOf("upgrade.due_today"));
-  expect(chip).toBeGreaterThan(-1);
-  expect(chip).toBeLessThan(order.indexOf("$0.00"));
+  expect(order.indexOf("upgrade.due_today")).toBeLessThan(order.indexOf("$0.00"));
   expect(order.indexOf("upgrade.start_trial_day")).toBeLessThan(order.indexOf("upgrade.trial_reminder"));
   expect(order.indexOf("upgrade.trial_reminder")).toBeLessThan(order.indexOf("upgrade.renews_yearly"));
   expect(order.indexOf("upgrade.renews_yearly")).toBeLessThan(order.indexOf("privacy.title"));

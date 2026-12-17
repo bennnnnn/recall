@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { useWindowInsets } from "@/ui/hooks/useWindowInsets";
 import { useTranslation } from "react-i18next";
 
@@ -35,7 +36,7 @@ import { type PaidPlanId, planNameKey, planOf, upgradeTargets } from "@/lib/plan
 import { Radius } from "@/lib/theme/radius";
 import { READING_COLUMN, Space } from "@/lib/theme/space";
 import { trackProductEvent } from "@/lib/productAnalytics";
-import { Theme, useTheme } from "@/lib/theme/colors";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import type { Translate } from "@/lib/i18n/translate";
 
@@ -103,9 +104,13 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   return (
     <FullScreenModal visible={visible} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={onClose} testID="upgrade-page">
       <View style={[s.page, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View style={s.topBar}>
-          <IconButton name="close" onPress={onClose} accessibilityLabel={t("common.close")} testID="upgrade-close" />
-        </View>
+        <PlansWash theme={theme} style={s.wash} />
+        <PlansTopBar
+          restore={purchasesReady ? { onPress: () => void restore(), disabled: busy != null } : null}
+          onClose={onClose}
+          t={t}
+          styles={s}
+        />
         <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {shown ? (
             <Text accessibilityRole="header" style={s.headline}>
@@ -139,12 +144,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
             pending={pending != null}
             error={error}
             reminder={trial && canRemind && trialAllowsReminder(trial) ? t("upgrade.trial_reminder") : null}
-            legal={
-              <PlansSmallPrint
-                links={{ terms: t("terms.title"), privacy: t("privacy.title") }}
-                restore={purchasesReady ? { label: t("upgrade.restore"), onPress: () => void restore(), disabled: busy != null } : undefined}
-              />
-            }
+            legal={<PlansSmallPrint links={{ terms: t("terms.title"), privacy: t("privacy.title") }} />}
             onBuy={() => {
               if (pkg) void subscribe(pkg);
             }}
@@ -165,6 +165,65 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   );
 }
 
+/** Restore at the top left (when the build can sell) and Close at the top right, on a faint
+ * round well. A subscriber keeps Restore: a new phone finds the purchase there. */
+function PlansTopBar({ restore, onClose, t, styles: s }: {
+  restore: { onPress: () => void; disabled: boolean } | null;
+  onClose: () => void;
+  t: Translate;
+  styles: ReturnType<typeof makeStyles>;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={s.topBar}>
+      {restore ? (
+        <Pressable
+          onPress={restore.onPress}
+          disabled={restore.disabled}
+          accessibilityRole="button"
+          hitSlop={TOP_LINK_SLOP}
+          style={({ pressed }) => (pressed ? s.pressed : null)}
+          testID="upgrade-restore"
+        >
+          <Text style={s.restore} maxFontSizeMultiplier={PLANS_FONT_SCALE}>
+            {t("upgrade.restore")}
+          </Text>
+        </Pressable>
+      ) : (
+        <View />
+      )}
+      <IconButton
+        name="close"
+        onPress={onClose}
+        accessibilityLabel={t("common.close")}
+        well={CLOSE_WELL}
+        wellColor={withAlpha(theme.text, theme.isDark ? 0.14 : 0.06)}
+        testID="upgrade-close"
+      />
+    </View>
+  );
+}
+
+/** An indigo wash from the top of the page that fades into it. Every stop is the same indigo,
+ * only less of it: a stop in the page's own colour would blend the two into a darker band. */
+function PlansWash({ theme, style }: { theme: Theme; style: object }) {
+  const ink = (alpha: number) => withAlpha(theme.primary, alpha);
+  const strength = theme.isDark ? 1.6 : 1;
+  return (
+    <LinearGradient
+      colors={[ink(0.2 * strength), ink(0.08 * strength), ink(0)]}
+      locations={[0, 0.55, 1]}
+      style={style}
+      pointerEvents="none"
+    />
+  );
+}
+
+/** The close button's round well. */
+const CLOSE_WELL = 34;
+/** Restore is about 17pt tall: this makes it a 45pt target. */
+const TOP_LINK_SLOP = { top: 14, bottom: 14, left: Space.xs, right: Space.xs };
+
 /** The period switch, then what a trial then costs, the price a week and what its days bring. */
 function PlanBilling({ periodSwitch, trialPrice, perWeek, rows, styles: s }: {
   periodSwitch: ReactNode;
@@ -181,7 +240,9 @@ function PlanBilling({ periodSwitch, trialPrice, perWeek, rows, styles: s }: {
           {trialPrice}
         </Text>
       ) : null}
-      {perWeek ? <Text style={s.price}>{perWeek}</Text> : null}
+      {/* Under a trial line the week's price is its quiet aside: the billed price stays the
+          largest (App Review 3.1.2, the owner's 2026-12-07 rule). */}
+      {perWeek ? <Text style={trialPrice ? s.priceAside : s.price}>{perWeek}</Text> : null}
       {rows ? (
         <View style={s.details}>
           <PlanTimeline rows={rows} />
@@ -383,7 +444,10 @@ const BUY_STYLE = { minHeight: 58 };
 const makeStyles = (theme: Theme) =>
   StyleSheet.create({
     page: { flex: 1, backgroundColor: theme.bg },
-    topBar: { paddingHorizontal: Space.sm, alignItems: "flex-start" },
+    wash: { position: "absolute", top: 0, left: 0, right: 0, height: "55%" },
+    topBar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Space.gutter, minHeight: Space.minTouch },
+    restore: { ...Type.secondary, ...Weight.semibold, color: theme.textSecondary },
+    pressed: { opacity: 0.6 },
     content: { width: "100%", maxWidth: READING_COLUMN, alignSelf: "center", paddingHorizontal: Space.gutter, paddingBottom: Space.md, gap: Space.md },
     headline: { ...Type.display, ...Weight.bold, color: theme.text },
     billing: { borderRadius: Radius.xl, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, padding: Space.md, gap: Space.xxs },
@@ -392,6 +456,7 @@ const makeStyles = (theme: Theme) =>
     footerNote: { ...Type.secondary, color: theme.textSecondary, textAlign: "center" },
     trialPrice: { ...Type.title, ...Weight.bold, color: theme.text, paddingTop: Space.sm },
     price: { ...Type.body, ...Weight.bold, color: theme.text, paddingTop: Space.sm },
+    priceAside: { ...Type.secondary, color: theme.textSecondary, paddingBottom: Space.xs },
     error: { ...Type.secondary, color: theme.danger, textAlign: "center" },
     note: { ...Type.secondary, color: theme.textSecondary },
   });

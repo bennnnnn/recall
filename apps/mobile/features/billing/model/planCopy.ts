@@ -78,7 +78,7 @@ export function perWeekLine(
 }
 
 /** One row of the page's dates: what is paid, and when ("Due today", "$0.00"). */
-export type TimelineRow = { label: string; amount: string; chip?: string };
+export type TimelineRow = { label: string; amount: string };
 
 /** What is paid today and on the next payment's day; none until the store says a price. */
 export function timelineRows(
@@ -93,7 +93,8 @@ export function timelineRows(
   const recurring = priceWithPeriod({ priceString: price, period }, t);
   if (trial) {
     return [
-      { label: t("upgrade.due_today"), amount: trial.priceString, chip: t(`upgrade.trial_${trial.unit}`, { count: trial.count }) },
+      // The trial is named once, in the price line above (`trialPriceLine`): no tag here.
+      { label: t("upgrade.due_today"), amount: trial.priceString },
       { label: t("upgrade.due_on", { date }), amount: recurring },
     ];
   }

@@ -11,11 +11,10 @@ import { PLAN_BENEFITS, type PlanBenefit } from "@/features/billing/model/planBe
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 import type { TimelineRow } from "@/features/billing/model/planCopy";
-import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "@/lib/legalUrls";
 import { openAllowedUrl } from "@/lib/links/schemePolicy";
-import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 
 /** The page's text grows with the phone's text size up to this, so it still fits one screen. */
@@ -69,11 +68,6 @@ export function PlanTimeline({ rows }: { rows: readonly TimelineRow[] }) {
       {rows.map((row) => (
         <View key={row.label} style={s.timelineRow}>
           <Text style={s.timelineLabel}>{row.label}</Text>
-          {row.chip ? (
-            <View style={s.trialChip}>
-              <Text style={s.trialChipText}>{row.chip}</Text>
-            </View>
-          ) : null}
           <Text style={s.amount}>{row.amount}</Text>
         </View>
       ))}
@@ -84,21 +78,14 @@ export function PlanTimeline({ rows }: { rows: readonly TimelineRow[] }) {
 /** A small link is about 17pt tall: this makes it a 45pt target. */
 const SMALL_LINK_SLOP = { top: 14, bottom: 14, left: Space.xs, right: Space.xs };
 
-/** Privacy, Terms and (when the build can sell) Restore: what a store asks of a subscription
- * page. The renewal terms precede these links. */
-export function PlansSmallPrint({
-  links,
-  restore,
-}: {
-  links: { terms: string; privacy: string };
-  restore?: { label: string; onPress: () => void; disabled: boolean };
-}) {
+/** Privacy and Terms: what a store asks of a subscription page, under its renewal terms.
+ * Restore is the page's top left link (`PlansTopBar`). */
+export function PlansSmallPrint({ links }: { links: { terms: string; privacy: string } }) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const items = [
     { label: links.privacy, onPress: () => void openAllowedUrl(getLegalPrivacyUrl()), disabled: false, role: "link" as const },
     { label: links.terms, onPress: () => void openAllowedUrl(getLegalTermsUrl()), disabled: false, role: "link" as const },
-    ...(restore ? [{ ...restore, role: "button" as const }] : []),
   ];
   return (
     <View style={s.small}>
@@ -137,14 +124,6 @@ function makeStyles(theme: Theme) {
     timelineRows: { gap: Space.xs },
     timelineRow: { flexDirection: "row", alignItems: "center", gap: Space.xs },
     timelineLabel: { flex: 1, ...Type.secondary, color: theme.textSecondary },
-    trialChip: {
-      borderRadius: Radius.full,
-      backgroundColor: withAlpha(theme.primary, theme.isDark ? 0.24 : 0.12),
-      paddingHorizontal: Space.xxs,
-      paddingVertical: 1,
-      flexShrink: 1,
-    },
-    trialChipText: { ...Type.micro, ...Weight.semibold, color: theme.primary },
     amount: { ...Type.body, ...Weight.semibold, color: theme.text, fontVariant: ["tabular-nums"] },
     small: { gap: Space.sm, alignItems: "center" },
     smallLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center" },
