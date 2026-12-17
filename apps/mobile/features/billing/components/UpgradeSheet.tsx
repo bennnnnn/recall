@@ -125,7 +125,6 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
               {pkg ? (
                 <>
                   {perWeek ? <Text style={s.price}>{perWeek}</Text> : null}
-                  <Text style={s.note}>{t(period === "yearly" ? "upgrade.renews_yearly" : "upgrade.renews_monthly")}</Text>
                   {rows ? (
                     <View style={s.details}>
                       <PlanTimeline rows={rows} />
@@ -281,7 +280,12 @@ function PlansFooter({
       {plan ? (
         <>
           <BuyButton plan={plan} {...buy} />
-          {reminder ? <Text style={s.reminder}>{reminder}</Text> : null}
+          {reminder ? <Text style={s.footerNote}>{reminder}</Text> : null}
+          {buy.pkg ? (
+            <Text style={s.footerNote}>
+              {t(buy.pkg.period === "yearly" ? "upgrade.renews_yearly" : "upgrade.renews_monthly")}
+            </Text>
+          ) : null}
           {legal}
           {pending ? (
             <Text style={s.note} testID="upgrade-pending">
@@ -364,7 +368,7 @@ const makeStyles = (theme: Theme) =>
     billing: { borderRadius: Radius.xl, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, padding: Space.md, gap: Space.xxs },
     details: { gap: Space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border, paddingTop: Space.sm },
     footer: { gap: Space.sm },
-    reminder: { ...Type.secondary, color: theme.textSecondary, textAlign: "center" },
+    footerNote: { ...Type.secondary, color: theme.textSecondary, textAlign: "center" },
     price: { ...Type.body, ...Weight.bold, color: theme.text, paddingTop: Space.sm },
     error: { ...Type.secondary, color: theme.danger, textAlign: "center" },
     note: { ...Type.secondary, color: theme.textSecondary },

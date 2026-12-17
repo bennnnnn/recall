@@ -530,7 +530,8 @@ it("offers a free trial only when the store gives this account one", async () =>
   expect(order.indexOf("upgrade.due_today")).toBeLessThan(order.indexOf("upgrade.trial_day"));
   expect(order.indexOf("upgrade.trial_day")).toBeLessThan(order.indexOf("$0.00"));
   expect(order.indexOf("upgrade.try_for_free")).toBeLessThan(order.indexOf("upgrade.trial_reminder"));
-  expect(order.indexOf("upgrade.trial_reminder")).toBeLessThan(order.indexOf("privacy.title"));
+  expect(order.indexOf("upgrade.trial_reminder")).toBeLessThan(order.indexOf("upgrade.renews_yearly"));
+  expect(order.indexOf("upgrade.renews_yearly")).toBeLessThan(order.indexOf("privacy.title"));
   // The year's price per week, in the store's currency.
   expect(screen.getByText('upgrade.price_per_week {"price":"$1.15"}')).toBeOnTheScreen();
 });

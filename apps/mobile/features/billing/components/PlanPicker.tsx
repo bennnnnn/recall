@@ -85,7 +85,7 @@ export function PlanTimeline({ rows }: { rows: readonly TimelineRow[] }) {
 const SMALL_LINK_SLOP = { top: 14, bottom: 14, left: Space.xs, right: Space.xs };
 
 /** Privacy, Terms and (when the build can sell) Restore: what a store asks of a subscription
- * page. The renewal is said above the button. */
+ * page. The renewal terms precede these links. */
 export function PlansSmallPrint({
   links,
   restore,
