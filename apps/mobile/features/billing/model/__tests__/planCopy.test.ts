@@ -1,5 +1,5 @@
 import { PLAN_BENEFITS } from "@/features/billing/model/planBenefits";
-import { perWeekLine, yearlySaving } from "@/features/billing/model/planCopy";
+import { perWeekLine, startTrialText, trialPriceLine, yearlySaving } from "@/features/billing/model/planCopy";
 
 declare const __dirname: string;
 const { readFileSync } = jest.requireActual<{
@@ -113,5 +113,24 @@ describe("perWeekLine", () => {
 
   it.each([undefined, null, "", "dollars"])("says nothing without a currency code (%s)", (currencyCode) => {
     expect(perWeekLine({ period: "monthly", price: 8.99, currencyCode }, "en", t)).toBeNull();
+  });
+});
+
+// The owner, 2026-11-24: the button names the trial ("Start 3-day free trial"), and the plan's
+// price line says what it then costs ("3 days free, then $79.99 / year").
+describe("the trial's words", () => {
+  const t = (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key);
+  const trial = { count: 3, unit: "day" as const, priceString: "$0.00" };
+
+  it("names the trial's length on the button", () => {
+    expect(startTrialText(trial, t)).toBe('upgrade.start_trial_day {"count":3}');
+  });
+
+  it("says what the trial then costs, and nothing without a trial", () => {
+    expect(trialPriceLine({ priceString: "$79.99", period: "yearly", trial }, t)).toBe(
+      'upgrade.trial_then_price {"price":"$79.99upgrade.per_year_suffix","trial":"upgrade.trial_day {\\"count\\":3}"}',
+    );
+    expect(trialPriceLine({ priceString: "$8.99", period: "monthly" }, t)).toBeNull();
+    expect(trialPriceLine(undefined, t)).toBeNull();
   });
 });

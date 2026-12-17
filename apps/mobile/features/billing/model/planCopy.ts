@@ -30,6 +30,26 @@ export function yearlySaving(packages: Partial<Record<BillingPeriod, { price: nu
   return percent >= 1 ? percent : null;
 }
 
+/** "Start 3-day free trial": the button names the trial's length (the owner, 2026-11-24). */
+export function startTrialText(trial: FreeTrial, t: Translate): string {
+  return t(`upgrade.start_trial_${trial.unit}`, { count: trial.count });
+}
+
+/**
+ * "3 days free, then $79.99 / year": what a trial then costs, the plan's main price line. The
+ * store charges that price on its own when the trial ends, so it is said larger than "Due today
+ * $0.00" (App Review 3.1.2: the amount billed is the most prominent price). None without a
+ * trial: the timeline's own first row is then the price.
+ */
+export function trialPriceLine(
+  pkg: { priceString: string; period: BillingPeriod; trial?: FreeTrial } | undefined,
+  t: Translate,
+): string | null {
+  if (!pkg?.trial) return null;
+  const trial = t(`upgrade.trial_${pkg.trial.unit}`, { count: pkg.trial.count });
+  return t("upgrade.trial_then_price", { price: priceWithPeriod(pkg, t), trial });
+}
+
 /** Weeks a period is shown in: a month as four (the owner's rule, 2026-12-07), a year as 52. */
 const WEEKS: Record<BillingPeriod, number> = { monthly: 4, yearly: 52 };
 const ISO_CURRENCY = /^[A-Z]{3}$/;

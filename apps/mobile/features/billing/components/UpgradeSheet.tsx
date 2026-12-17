@@ -11,7 +11,9 @@ import {
 } from "@/features/billing/components/PlanPicker";
 import {
   perWeekLine,
+  startTrialText,
   timelineRows,
+  trialPriceLine,
   yearlySaving,
 } from "@/features/billing/model/planCopy";
 import { PLANS_PROFILE_STALE_MS, useRereadProfile } from "@/contexts/profileReread";
@@ -122,6 +124,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
               periodSwitch={periods.length > 1 ? (
                 <PeriodSwitch periods={periods} period={period} saving={saving} onPick={busy == null ? setPicked : undefined} t={t} />
               ) : null}
+              trialPrice={trialPriceLine(pkg, t)}
               perWeek={pkg ? perWeek : null}
               rows={pkg ? rows : null}
               styles={s}
@@ -162,9 +165,10 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   );
 }
 
-/** The period switch, then the chosen period's price a week and what its days bring. */
-function PlanBilling({ periodSwitch, perWeek, rows, styles: s }: {
+/** The period switch, then what a trial then costs, the price a week and what its days bring. */
+function PlanBilling({ periodSwitch, trialPrice, perWeek, rows, styles: s }: {
   periodSwitch: ReactNode;
+  trialPrice: string | null;
   perWeek: string | null | undefined;
   rows: ReturnType<typeof timelineRows> | null;
   styles: ReturnType<typeof makeStyles>;
@@ -172,6 +176,11 @@ function PlanBilling({ periodSwitch, perWeek, rows, styles: s }: {
   return (
     <View style={s.billing}>
       {periodSwitch}
+      {trialPrice ? (
+        <Text style={s.trialPrice} maxFontSizeMultiplier={PLANS_FONT_SCALE} testID="upgrade-trial-price">
+          {trialPrice}
+        </Text>
+      ) : null}
       {perWeek ? <Text style={s.price}>{perWeek}</Text> : null}
       {rows ? (
         <View style={s.details}>
@@ -357,7 +366,7 @@ function BuyButton({
   if (!purchasesReady && !__DEV__) return null;
   return (
     <Button
-      title={pkg?.trial ? t("upgrade.try_for_free") : t("upgrade.subscribe_plan", { plan: name })}
+      title={pkg?.trial ? startTrialText(pkg.trial, t) : t("upgrade.subscribe_plan", { plan: name })}
       onPress={purchasesReady ? onBuy : onDevEnable}
       loading={loading}
       disabled={disabled}
@@ -381,6 +390,7 @@ const makeStyles = (theme: Theme) =>
     details: { gap: Space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border, paddingTop: Space.sm },
     footer: { gap: Space.sm },
     footerNote: { ...Type.secondary, color: theme.textSecondary, textAlign: "center" },
+    trialPrice: { ...Type.title, ...Weight.bold, color: theme.text, paddingTop: Space.sm },
     price: { ...Type.body, ...Weight.bold, color: theme.text, paddingTop: Space.sm },
     error: { ...Type.secondary, color: theme.danger, textAlign: "center" },
     note: { ...Type.secondary, color: theme.textSecondary },
