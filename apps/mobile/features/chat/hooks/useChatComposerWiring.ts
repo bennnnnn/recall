@@ -1,11 +1,10 @@
-import { useCallback, useState, type MutableRefObject } from "react";
+import { useCallback, useState } from "react";
 
 import type { UpgradeSource } from "@/features/billing/components/UpgradeSheet";
 import type { User } from "@/lib/api";
 import type { useChatScroll } from "@/features/chat/hooks/useChatScroll";
 import type { useChatSend } from "@/features/chat/hooks/useChatSend";
 import { useComposerDictation } from "@/features/chat/hooks/useComposerDictation";
-import type { FirstReply } from "@/features/chat/model/chatTurnCore";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { useLiveTalk } from "@/features/speech/hooks/useLiveTalk";
 
@@ -22,8 +21,7 @@ type Options = {
   isOffline: boolean;
   /** Opens the plans: a plan without dictation or live talk. */
   openUpgrade: (source: UpgradeSource) => void;
-  /** Bound once the render commits (ChatScreen): useChat calls it before the title hook exists. */
-  onFirstReplyRef: MutableRefObject<(id?: string | null, reply?: FirstReply) => Promise<void>>;
+  onFirstReply: (id?: string | null) => void;
   t: (key: string) => string;
 };
 
@@ -34,7 +32,7 @@ type Options = {
  */
 export function useChatComposerWiring({
   token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline, openUpgrade,
-  onFirstReplyRef, t,
+  onFirstReply, t,
 }: Options) {
   const [mathChromeExtra, setMathChromeExtra] = useState(0);
   // The attachment menu rises over the maths pad alone, not the preview or hints above the field.
@@ -70,9 +68,7 @@ export function useChatComposerWiring({
     onUpgrade: () => openUpgrade("live_talk"),
     onScrollToLatest: scroll.scrollToLatest,
     newMessageCountRef: scroll.newMessageCountRef,
-    onFirstReply: (id?: string | null) => {
-      void onFirstReplyRef.current(id);
-    },
+    onFirstReply,
     t,
   });
 
