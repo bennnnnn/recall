@@ -48,8 +48,15 @@ from app.services.formal.maths import (
     sympy_tree,
     unit_registry,
 )
-from app.services.formal.problem import Asked, AverageMotion, FormalProblem, FormalRelation
+from app.services.formal.problem import (
+    Asked,
+    AverageMotion,
+    FormalProblem,
+    FormalRelation,
+    PercentageChange,
+)
 from app.services.formal.relations import relation_equations, solutions_in_domain
+from app.services.formal.spoken_values import spoken_numbers
 from app.services.formal.working import solved_working
 
 logger = logging.getLogger(__name__)
@@ -165,12 +172,19 @@ def grounded(value: float, quote: str, question: str, *, count: bool = False) ->
         return True
     if numbers:
         return False
+    spelled = [number for _, number in spoken_numbers(fold_evidence(quote))]
+    if spelled:
+        return (count or value == 0) and value in spelled
     return value == 0 or (count and float(value).is_integer() and 1 <= value <= 12)
 
 
 def _structured_grounded(value: float, quote: str) -> bool:
-    tokens = number_tokens(fold_evidence(quote))
-    amount = parse_number(tokens[0].group()) if len(tokens) == 1 else None
+    normalized = fold_evidence(quote)
+    amounts = [
+        *(parse_number(token.group()) for token in number_tokens(normalized)),
+        *(number for _, number in spoken_numbers(normalized)),
+    ]
+    (amount,) = amounts if len(amounts) == 1 else (None,)
     return amount is not None and math.isclose(amount, value, rel_tol=1e-9)
 
 
@@ -269,13 +283,12 @@ def _clean_relation(relation: FormalRelation) -> FormalRelation:
                 "result": _clean(relation.result),
             }
         )
-    return relation.model_copy(
-        update={
-            "before": _clean(relation.before),
-            "after": _clean(relation.after),
-            "rate": _clean(relation.rate),
-        }
+    roles = (
+        ("before", "after", "rate")
+        if isinstance(relation, PercentageChange)
+        else ("base", "factor", "offset", "result")
     )
+    return relation.model_copy(update={role: _clean(getattr(relation, role)) for role in roles})
 
 
 def _cleaned(problem: FormalProblem) -> FormalProblem:

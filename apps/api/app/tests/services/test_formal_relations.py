@@ -318,6 +318,148 @@ def test_rounding_precision_is_not_a_source_quantity(digits: str) -> None:
     assert answer is not None and answer.values[0].value == pytest.approx(100)
 
 
+WORD_EQUATION = "Seven more than three times a number is 31. What is the number?"
+
+
+def linear_word_problem() -> FormalProblem:
+    from app.services.formal.problem import LinearRelationship
+
+    return FormalProblem(
+        givens=[
+            Given(symbol="factor", value="3", quote="three"),
+            Given(symbol="offset", value="7", quote="Seven"),
+            Given(symbol="total", value="31", quote="31"),
+        ],
+        unknowns=[Unknown(symbol="x")],
+        asked=[Asked(symbol="x", answer=38 / 3)],
+        relations=[
+            LinearRelationship(
+                kind="linear_relationship",
+                base="x",
+                factor="factor",
+                offset="offset",
+                direction="add",
+                result="total",
+                quote="Seven more than three times a number",
+            ),
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("question", "factor", "offset", "quote", "direction", "answer"),
+    [
+        (WORD_EQUATION, "3", "7", "Seven more than three times a number", "add", 8),
+        (
+            "Seven less than three times a number is 31. What is the number?",
+            "3",
+            "7",
+            "Seven less than three times a number",
+            "subtract",
+            38 / 3,
+        ),
+        (
+            "Twenty-one more than twice a number is 31. What is the number?",
+            "2",
+            "21",
+            "Twenty-one more than twice a number",
+            "add",
+            5,
+        ),
+        (
+            "Seven more than negative three times a number is 31. What is the number?",
+            "-3",
+            "7",
+            "Seven more than negative three times a number",
+            "add",
+            -8,
+        ),
+    ],
+)
+def test_one_linear_relationship_solves_scaled_and_shifted_quantities(
+    question: str,
+    factor: str,
+    offset: str,
+    quote: str,
+    direction: Literal["add", "subtract"],
+    answer: float,
+) -> None:
+    problem = linear_word_problem()
+    problem.givens[0].value = factor
+    problem.givens[0].quote = {"3": "three", "2": "twice", "-3": "negative three"}[factor]
+    problem.givens[1].value = offset
+    problem.givens[1].quote = "Twenty-one" if offset == "21" else "Seven"
+    relation = problem.relations[0].model_copy(update={"quote": quote, "direction": direction})
+    problem.relations = [relation]
+    solved = answer_of(_solve(problem, question))
+    assert solved is not None and solved.from_relations and solved.working is not None
+    assert solved.values[0].value == pytest.approx(answer)
+
+
+def test_a_fixed_fee_plus_a_per_item_charge_uses_the_same_linear_relation() -> None:
+    problem = linear_word_problem()
+    problem.givens = [
+        Given(symbol="factor", value="5", unit="currency:$", quote="$5"),
+        Given(symbol="offset", value="10", unit="currency:$", quote="$10"),
+        Given(symbol="total", value="35", unit="currency:$", quote="$35"),
+    ]
+    quote = "$5 per ticket plus a one-time $10 fee"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    question = f"A show charges {quote}. I paid $35. How many tickets?"
+    solved = answer_of(_solve(problem, question))
+    assert solved is not None
+    assert solved.values[0].value == pytest.approx(5)
+
+    problem.relations = [problem.relations[0].model_copy(update={"direction": "subtract"})]
+    assert not _solve(problem, question)["solved"]
+
+
+def test_a_spelled_coefficient_cannot_be_copied_as_a_different_number() -> None:
+    problem = linear_word_problem()
+    problem.givens[0].value = "4"
+    solved = _solve(problem, WORD_EQUATION)
+    assert not solved["solved"]
+    assert solved["reason"] == "factor does not match its source value"
+
+
+@pytest.mark.parametrize("offset_quote", ["Seven", "Seven more than"])
+def test_a_model_cannot_reverse_an_explicit_comparative_offset(offset_quote: str) -> None:
+    problem = linear_word_problem()
+    problem.givens[1].quote = offset_quote
+    problem.relations = [problem.relations[0].model_copy(update={"direction": "subtract"})]
+    result = _solve(problem, WORD_EQUATION)
+    assert not result["solved"]
+    assert "direction conflicts with the quoted adjustment" in result["reason"]
+
+
+def test_a_source_quote_cannot_drop_the_sign_from_a_spelled_number() -> None:
+    problem = linear_word_problem()
+    question = WORD_EQUATION.replace("three", "negative three")
+    problem.relations = [
+        problem.relations[0].model_copy(
+            update={"quote": "Seven more than negative three times a number"}
+        )
+    ]
+    result = _solve(problem, question)
+    assert not result["solved"]
+    assert "complete source number" in result["reason"]
+
+
+def test_a_hyphenated_modifier_is_not_an_extra_given_in_a_spelled_price() -> None:
+    problem = linear_word_problem()
+    problem.givens = [
+        Given(symbol="factor", value="5", unit="currency:dollars", quote="five dollars"),
+        Given(symbol="offset", value="10", unit="currency:dollars", quote="ten dollars"),
+        Given(symbol="total", value="35", unit="currency:dollars", quote="thirty-five dollars"),
+    ]
+    relation = "five dollars per ticket plus a one-time ten dollars fee"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": relation})]
+    question = f"A show charges {relation}. I paid thirty-five dollars. How many tickets?"
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None
+    assert answer.values[0].value == pytest.approx(5)
+
+
 @pytest.mark.parametrize(("sale", "solvable"), [("80", True), ("81", False)])
 def test_a_fully_stated_stage_is_checked_before_solving_later_stages(
     sale: str, solvable: bool
@@ -431,6 +573,70 @@ def test_signed_results_have_their_grounded_axis(positive: str, expected: float)
     assert not _solve(problem, line)["solved"]
 
 
+@pytest.mark.parametrize(
+    ("phrase", "value", "total"),
+    [("three hundred", 300, 607), ("three thousand and five", 3005, 6017)],
+)
+def test_a_spelled_multiplier_binds_the_whole_quantity(phrase: str, value: int, total: int) -> None:
+    problem = linear_word_problem()
+    quote = f"Seven more than {phrase} times a number"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    question = f"{quote} is {total}. What is the number?"
+    problem.givens[2].quote = problem.givens[2].value = str(total)
+
+    assert not _solve(problem, question)["solved"]
+    problem.givens[0].quote = phrase
+    assert not _solve(problem, question)["solved"]
+    problem.givens[0].value = str(value)
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(2)
+
+
+@pytest.mark.parametrize("factor", ["three and a half", "three quarters", "three point five"])
+def test_an_unsupported_compound_cannot_bind_its_cardinal_prefix(factor: str) -> None:
+    problem = linear_word_problem()
+    quote = f"Seven more than {factor} times a number"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    assert not _solve(problem, f"{quote} is 31. What is the number?")["solved"]
+    problem.givens[0].quote = factor
+    assert not _solve(problem, f"{quote} is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize("offset", ["seven", "7"])
+@pytest.mark.parametrize(
+    "operand", ["a number", "the unknown", "a quantity", "the number of tickets"]
+)
+def test_a_binary_minus_sets_the_operation_not_the_offset_sign(offset: str, operand: str) -> None:
+    problem = linear_word_problem()
+    quote = f"three times {operand} minus {offset}"
+    question = f"{quote} is 31. What is the number?"
+    problem.givens[1].quote = offset
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": quote, "direction": "subtract"})
+    ]
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(38 / 3)
+
+    problem.relations = [problem.relations[0].model_copy(update={"direction": "add"})]
+    assert not _solve(problem, question)["solved"]
+
+
+@pytest.mark.parametrize("discount", ["10%", "ten percent", "twenty-five percent"])
+def test_omitted_quantities_are_rejected_regardless_of_how_other_values_are_written(
+    discount: str,
+) -> None:
+    problem = linear_word_problem()
+    problem.givens = [
+        Given(symbol="factor", value="5", unit="currency:$", quote="$5"),
+        Given(symbol="offset", value="10", unit="currency:$", quote="$10"),
+        Given(symbol="total", value="27", unit="currency:$", quote="$27"),
+    ]
+    quote = "$5 per ticket plus a one-time $10 fee"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    question = f"A show charges {quote}, then takes {discount} off the total. I paid $27. How many tickets?"
+    assert _solve(problem, question)["reason"] == "equation: the plan omitted a source number"
+
+
 @pytest.mark.parametrize("space", [" ", "\u00a0", "\u202f"])
 def test_grouping_spaces_are_bound_as_part_of_one_given(space: str) -> None:
     problem = discount_problem()
@@ -483,3 +689,257 @@ def test_motion_preserves_source_language_direction(out: str, back: str, target:
     assert isinstance(motion, AverageMotion)
     motion.legs[0].direction_quote = back
     assert not _solve(problem, question)["solved"]
+
+
+@pytest.mark.parametrize("negative", ["negative", "minus"])
+def test_a_numeric_coefficient_keeps_the_word_sign(negative: str) -> None:
+    problem = linear_word_problem()
+    quote = f"Seven more than {negative} 3 times a number"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    question = f"{quote} is 31. What is the number?"
+    problem.givens[0].quote = "3"
+    assert not _solve(problem, question)["solved"]
+
+    problem.givens[0].quote, problem.givens[0].value = f"{negative} 3", "-3"
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(-8)
+
+
+@pytest.mark.parametrize("direction", ["add", "subtract"])
+@pytest.mark.parametrize("offset", ["seven", "7"])
+def test_a_relation_cannot_quote_away_the_offsets_source_sign(direction: str, offset: str) -> None:
+    problem = linear_word_problem()
+    quote = f"{offset} plus three times a number"
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": quote, "direction": direction})
+    ]
+    problem.givens[1].quote = offset
+    assert not _solve(problem, f"Minus {quote} is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize(
+    ("unit", "delta", "written"), [("degC", "delta_degC", "°C"), ("degF", "delta_degF", "°F")]
+)
+def test_linear_relations_decline_affine_scales(unit: str, delta: str, written: str) -> None:
+    problem = linear_word_problem()
+    quote = f"3 times the actual temperature plus 7 {written}"
+    line = f"A sensor reports {quote}. It reports 31 {written}. What is the actual temperature?"
+    problem.givens[0].quote = "3"
+    problem.givens[1].quote, problem.givens[1].unit = f"7 {written}", delta
+    problem.givens[2].quote, problem.givens[2].unit = f"31 {written}", unit
+    problem.unknowns[0].unit = problem.asked[0].unit = unit
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    assert "units with an absolute zero" in _solve(problem, line)["reason"]
+
+
+@pytest.mark.parametrize(
+    ("quantity", "comparison", "direction", "expected"),
+    [
+        ("Seven cm", "more than", "add", 8),
+        ("Seven centimetres", "less than", "subtract", 38 / 3),
+        ("7 cm", "more than", "add", 8),
+    ],
+)
+def test_linear_comparisons_ground_the_operator_separately_from_the_quantity(
+    quantity: str,
+    comparison: str,
+    direction: str,
+    expected: float,
+) -> None:
+    problem = linear_word_problem()
+    quote = f"{quantity} {comparison} three times a length"
+    question = f"{quote} is 31 cm. What is the length?"
+    problem.givens[1].quote, problem.givens[1].unit = quantity.split()[0], "cm"
+    problem.givens[2].unit = problem.unknowns[0].unit = problem.asked[0].unit = "cm"
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": quote, "direction": direction})
+    ]
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(expected)
+
+    reverse = "subtract" if direction == "add" else "add"
+    problem.relations = [problem.relations[0].model_copy(update={"direction": reverse})]
+    assert not _solve(problem, question)["solved"]
+
+
+def test_a_formula_needs_source_evidence_for_the_adjustment() -> None:
+    problem = linear_word_problem()
+    quote = "Seven and three times a number are related"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    assert not _solve(problem, f"{quote}. The result is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize(
+    ("clause", "solvable"),
+    [
+        ("Seven subtracted from three times a number", True),
+        ("Three times a number subtracted from seven", False),
+        ("Seven minus three times a number", False),
+        ("Three times a number minus seven", True),
+        ("Three times a number decreased by seven", True),
+        ("Three times a number less than seven", False),
+    ],
+)
+def test_asymmetric_operators_apply_the_adjustment_to_the_scaled_quantity(
+    clause: str,
+    solvable: bool,
+) -> None:
+    problem = linear_word_problem()
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": clause, "direction": "subtract"})
+    ]
+    result = _solve(problem, f"{clause} is 31. What is the number?")
+    assert result["solved"] is solvable
+    if solvable:
+        assert result["answers"][0]["value"] == pytest.approx(38 / 3)
+
+
+@pytest.mark.parametrize("seven", ["seven", "7"])
+@pytest.mark.parametrize(
+    ("clause", "direction", "expected"),
+    [
+        ("{n} more than {n} times a number", "add", 4),
+        ("{n} times a number plus {n}", "add", 4),
+        ("{n} times a number minus {n}", "subtract", 6),
+        ("{n} subtracted from {n} times a number", "subtract", 6),
+    ],
+)
+def test_equal_multiplier_and_offset_bind_distinct_source_occurrences(
+    seven: str,
+    clause: str,
+    direction: str,
+    expected: int,
+) -> None:
+    problem = linear_word_problem()
+    problem.givens[0].value = "7"
+    problem.givens[0].quote = problem.givens[1].quote = seven
+    problem.givens[2].quote = problem.givens[2].value = "35"
+    quote = clause.format(n=seven)
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": quote, "direction": direction})
+    ]
+    answer = answer_of(_solve(problem, f"{quote} is 35. What is the number?"))
+    assert answer is not None and answer.values[0].value == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "three times the sum of a number plus seven",
+        "three times (a number plus seven)",
+        "three times (a number + seven)",
+        "three times the total of a number plus seven",
+    ],
+)
+def test_a_grouped_input_is_not_an_adjustment_to_the_scaled_amount(clause: str) -> None:
+    problem = linear_word_problem()
+    problem.relations = [problem.relations[0].model_copy(update={"quote": clause})]
+    assert not _solve(problem, f"{clause} is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize("offset_quote", ["7", "+7"])
+def test_an_attached_plus_can_be_the_binary_adjustment(offset_quote: str) -> None:
+    problem = linear_word_problem()
+    quote = "three times a number +7"
+    problem.givens[1].quote = offset_quote
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    answer = answer_of(_solve(problem, f"{quote} is 31. What is the number?"))
+    assert answer is not None and answer.values[0].value == pytest.approx(8)
+
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": quote, "direction": "subtract"})
+    ]
+    assert not _solve(problem, f"{quote} is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "seven more than a number divided by three",
+        "seven more than a number / three",
+        "seven more than three times a number squared",
+        "seven more than three times a number divided by itself",
+    ],
+)
+def test_a_scaled_amount_requires_a_single_source_multiplication(clause: str) -> None:
+    problem = linear_word_problem()
+    problem.relations = [problem.relations[0].model_copy(update={"quote": clause})]
+    assert not _solve(problem, f"{clause} is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "three plus seven times a number",
+        "seven times a number plus three",
+        "three plus a number multiplied by seven",
+        "a number times seven +3",
+    ],
+)
+def test_the_multiplier_must_belong_to_the_scaled_operand(clause: str) -> None:
+    problem = linear_word_problem()
+    problem.relations = [problem.relations[0].model_copy(update={"quote": clause})]
+    question = f"{clause} is 31. What is the number?"
+    assert not _solve(problem, question)["solved"]
+
+    problem.givens[0].value, problem.givens[0].quote = "7", "seven"
+    problem.givens[1].value = "3"
+    problem.givens[1].quote = "3" if "+3" in clause else "three"
+    solved = answer_of(_solve(problem, question))
+    assert solved is not None and solved.values[0].value == pytest.approx(4)
+
+
+@pytest.mark.parametrize("base", ["31", "thirty-one"])
+@pytest.mark.parametrize("quote_result", [False, True])
+def test_the_scaled_input_and_the_stated_result_have_distinct_roles(
+    base: str, quote_result: bool
+) -> None:
+    problem = linear_word_problem()
+    clause = f"Seven more than three times {base}"
+    stated = f"{clause} is a number"
+    question = f"{stated}. What is the number?"
+    quote = stated if quote_result else clause
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    problem.givens[2].quote = base
+    assert not _solve(problem, question)["solved"]
+
+    problem.givens[2].symbol = "base"
+    problem.relations = [problem.relations[0].model_copy(update={"base": "base", "result": "x"})]
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(100)
+
+
+@pytest.mark.parametrize(
+    "written,unit", [("m²", "m^2"), ("m**2", "m^2"), ("m/s", "m/s"), ("metres per second", "m/s")]
+)
+def test_measurement_notation_is_not_an_operation_on_the_scaled_amount(
+    written: str, unit: str
+) -> None:
+    problem = linear_word_problem()
+    quote = f"three times a measurement plus seven {written}"
+    question = f"{quote} is 31 {written}. What is the measurement?"
+    problem.givens[1].quote, problem.givens[1].unit = f"seven {written}", unit
+    problem.givens[2].quote, problem.givens[2].unit = f"31 {written}", unit
+    problem.unknowns[0].unit = problem.asked[0].unit = unit
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(8)
+
+
+@pytest.mark.parametrize("full_quote", [True, False])
+@pytest.mark.parametrize(
+    ("calculation", "result"),
+    [
+        ("Three times a number plus seven", "the square root of 31"),
+        ("Three times a number plus seven", "31 squared"),
+        ("Three times a number plus that number plus seven", "31"),
+    ],
+)
+def test_linear_plan_needs_the_complete_equation(
+    calculation: str, result: str, full_quote: bool
+) -> None:
+    problem = linear_word_problem()
+    equation = f"{calculation} is {result}"
+    quote = equation if full_quote else calculation
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    assert not _solve(problem, f"{equation}. What is the number?")["solved"]

@@ -107,7 +107,21 @@ class AverageMotion(BaseModel):
     quote: str = Field(min_length=1, max_length=160)
 
 
-FormalRelation = Annotated[PercentageChange | AverageMotion, Field(discriminator="kind")]
+class LinearRelationship(BaseModel):
+    """A scaled input with a fixed amount added to it or subtracted from it."""
+
+    kind: Literal["linear_relationship"]
+    base: str = Field(max_length=24)
+    factor: str = Field(max_length=24)
+    offset: str = Field(max_length=24)
+    direction: Literal["add", "subtract"]
+    result: str = Field(max_length=24)
+    quote: str = Field(min_length=1, max_length=160)
+
+
+FormalRelation = Annotated[
+    PercentageChange | AverageMotion | LinearRelationship, Field(discriminator="kind")
+]
 
 
 class FormalProblem(BaseModel):
