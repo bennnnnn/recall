@@ -14,7 +14,7 @@ The turn loads with the escalation, as before, and with the quick model when one
 (``choice.resolve_regenerate_quick``: none on a model the user picked, with Auto off, with
 Claude Haiku 5.5 switched off or its breaker cooling, or for a line with a photo, whose model
 is the one that reads it). The read then picks, by the subject and effort the rest of the turn
-routes by (``decided_turn._routed_by``):
+routes by (``turn_lane.routed_by``):
 
 - hard (effort "high") or a maths, physics or chemistry subject: the escalation stands;
 - a line a server path claimed, whatever the read calls it: numbers a server path worked (a

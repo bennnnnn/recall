@@ -417,11 +417,16 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Live talk (Pro)** — a **voice chain** on Raylem's own server (owner, 2026-12-15:
   much cheaper than OpenAI's realtime model, which it replaced). The waveform on the composer
   opens a socket (`/ws/live-talk/{chat_id}`, `modules/speech/live_socket.py`; protocol in
-  `docs/LIVE_TALK.md`). **Listen:** the phone records with `expo-audio` and ends a turn after
-  about 700 ms of quiet (its VAD on the recorder's level), or at a tap; the clip goes up the
-  socket and the server transcribes it with the recorded clip's transcribers and their
-  language routing (Whisper turbo; gpt-4o-mini-transcribe for Hindi; gpt-4o-transcribe for
-  Amharic). **Think:** the words run as the chat's **own turn** (`chat.run_spoken_turn`): the
+  `docs/LIVE_TALK.md`). **Listen:** the phone ends a turn after about 700 ms of quiet (its
+  VAD), or at a tap. In a dev build the words are written **as you speak** (owner,
+  2026-12-17): one OpenAI transcription session for the whole call (`gpt-live-transcribe`,
+  about $0.017 a minute; `modules/speech/live_listen.py`), opened by the server with the
+  phone's WebRTC offer, its secret kept on the server, hung up when the call ends; at the
+  turn's end the phone commits it and sends the final words, so the turn starts with no clip
+  to transcribe. It takes none of the day's voice inputs. In Expo Go, on the iOS Simulator,
+  or when that session cannot open or fails, the phone records with `expo-audio` and the clip
+  goes up the socket for the server's recorded-clip transcribers (Whisper turbo;
+  gpt-4o-mini-transcribe for Hindi; gpt-4o-transcribe for Amharic). **Think:** the words run as the chat's **own turn** (`chat.run_spoken_turn`): the
   same model choice, memory, history, checked answers, quota, spend limits and save as a typed
   message, with one voice note beside the line (`prompt_constants/voice.py`: short spoken
   sentences, no markdown, maths and units in words, the user's language) and without the
@@ -434,22 +439,25 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   is the reply voice, through Listen's engines; a checked answer's card is said.
   **Interrupt:** a tap on the face while Raylem speaks stops the voice (clips still being made
   are cancelled) and the reply (saved as far as it got, as a typed Stop) and listens again.
-  Android also stops when you speak over it (it records with `voice_communication`, the phone's
-  echo cancellation); `expo-audio` has no echo-cancelled recording on iOS, so there it is tap
-  only. Free opens the plans. Pro: **60 minutes per billing month** (from the day the paid
+  Speaking over it does the same on every phone with the call's transcriber (its WebRTC mic
+  cancels the phone's own voice), and on Android with the recorded clip too (`voice_communication`);
+  in Expo Go on iOS it is tap only. A turn said over a reply starts once that reply has stopped
+  and saved. Free opens the plans. Pro: **60 minutes per billing month** (from the day the paid
   period started; a free trial gets 10 minutes in all), counted from the call's **audio**:
-  your speech and the reply spoken (`quota.charge_live_talk_seconds`); a call needs a minute
-  left to start, and a turn past the minutes ends the call. Each turn is checked as it arrives
+  your speech and the reply spoken (`quota.charge_live_talk_seconds`), finished or failed; a
+  call needs a minute left to start, a reply stops where the minutes do and the call ends
+  after it. Each turn is checked as it arrives
   (session, plan, consent, spend limits, minutes). Every turn logs `live_talk_turn` (end of
   speech to transcript, transcript to first token, first token to first sentence, first
-  sentence to first audio, end of speech to first audio sent) and the phone's own end of speech
+  sentence to first audio, end of speech to first audio sent, and `stt=live|clip`) and the
+  call's transcriber its seconds and cost (`live_talk_listen`), and the phone's own end of speech
   to first audio heard (`live_talk_heard`). Settings → Account shows the minutes left. Tap the
   mic (next to close) to mute. No Listening/Speaking labels on screen; screen readers hear each
   phase as it changes. A denied microphone asks for access with Open Settings. During a call
   the composer is not drawn: mute and end (✕) sit centred where its row was, only ✕ ends the
   call. The orb is a still face: it swells gently only while Raylem's voice plays, and its eyes
-  look ahead and blink every 3 to 6 s; with reduce motion on, nothing moves. No WebRTC and no
-  OpenAI key: it works in Expo Go too.
+  look ahead and blink every 3 to 6 s; with reduce motion on, nothing moves. No OpenAI key or
+  secret on the phone; it works in Expo Go too, on recorded clips.
 - ✅ **Listen (TTS; "read aloud" in code)** — the reply's own language picks the engine, not
   the app's (`modules/speech/text_language.py`), and which engine reads each language is one
   setting (`speech_tts_engine_by_language`, `core/settings/media.py`): **Kokoro 82M** on

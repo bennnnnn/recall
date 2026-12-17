@@ -20,7 +20,8 @@ or alert on every usage-billed account.
 | Fly.io | API and worker machines | Pay as you go (card on file) | `iad` | The app is `recall-learn-api` (`https://recall-learn-api.fly.dev`; `recall-api` belongs to someone else). `fly.toml`'s `app =` line is the one place the name is set; the phone's `EXPO_PUBLIC_API_URL` (EAS environment variable) points at it (§4). Every deploy script and the Deploy workflow refuse to run while it is a `change-me-` placeholder. |
 | Cloudflare R2 | Attachments | Pay as you go | Location hint: Eastern North America | Not created. |
 | OpenRouter | Chat models; Listen (Kokoro) in English, Spanish, French, Hindi, Portuguese | Prepaid credits with auto top-up | — | Dev key in `apps/api/.env`. |
-| OpenAI | Speech to text, live talk, Listen (tts-1) in Russian, Turkish, Amharic and when Kokoro fails | Pay as you go with a monthly limit | — | |
+| OpenAI | Speech to text: live dictation, live talk's transcriber, and the recorded clip in Hindi, Amharic and when Whisper fails | Pay as you go with a monthly limit | — | |
+| Google (Gemini API) | Listen and live talk's spoken replies in Russian, Turkish, Amharic and when Kokoro fails (Gemini 3.8 Flash-Lite TTS) | Paid tier | — | |
 | Tavily | Web search, reference photos | A plan sized to search volume | — | |
 | Resend | Transactional email | Free tier until volume needs more; verify the sending domain | — | |
 | RevenueCat | Pro subscription (monthly and yearly) | Free until its revenue threshold | — | |
@@ -280,7 +281,7 @@ exact production web origin and only the headers used by presigned uploads.
 | `GOOGLE_CLIENT_ID` | yes | Google Sign-In (ID-token audience) |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | yes (App Review 5.1.1(v)) | A Sign in with Apple key (Apple Developer → Keys); `APPLE_PRIVATE_KEY` is the `.p8` contents. Account delete revokes the user's Apple grant with it. Production boot refuses to start without all three |
 | `OPENROUTER_API_KEY` | yes | Chat + the recorded voice clip's STT in en/es/fr/pt/ru/tr (`openai/whisper-large-v3-turbo`) |
-| `OPENAI_API_KEY` | yes, while voice is on | Live dictation (WebRTC Realtime transcription; OpenRouter has none), and the recorded clip (voice input that cannot stream, and each live talk turn) in other languages or when Whisper fails (`gpt-4o-transcribe` for Amharic, `gpt-4o-mini-transcribe` otherwise). Production boot refuses to start without it while any of `SPEECH_LIVE_TALK_ENABLED`, `SPEECH_LIVE_DICTATION_ENABLED`, `SPEECH_TTS_ENABLED`, `SPEECH_TRANSCRIPTION_ENABLED` is on (all are by default) |
+| `OPENAI_API_KEY` | yes, while voice is on | Live dictation and live talk's transcriber (WebRTC transcription sessions, `gpt-live-transcribe`; OpenRouter has none), and the recorded clip (voice input that cannot stream, and each live talk turn) in other languages or when Whisper fails (`gpt-4o-transcribe` for Amharic, `gpt-4o-mini-transcribe` otherwise). Production boot refuses to start without it while any of `SPEECH_LIVE_TALK_ENABLED`, `SPEECH_LIVE_DICTATION_ENABLED`, `SPEECH_TTS_ENABLED`, `SPEECH_TRANSCRIPTION_ENABLED` is on (all are by default) |
 | `GEMINI_API_KEY` | yes, while spoken replies are on | Gemini TTS: Listen and live talk replies in Russian, Turkish, Amharic or an unclear language, and every voice engine's backup (`gateways/gemini_speech_gateway.py`). A paid tier (the free tier's 10 TTS requests a minute is one live talk reply). Production boot refuses to start without it while `SPEECH_TTS_ENABLED` or `SPEECH_LIVE_TALK_ENABLED` is on |
 | `SENTRY_DSN` | yes | Server errors (§8). Production boot refuses to start without it |
 | `SUPPORT_EMAIL` | yes | The contact on the legal pages (§7). Production boot refuses to start without it |
@@ -510,17 +511,22 @@ trial; its first paid month starts fresh. An account the store named no period f
 back to the UTC calendar month (`services/quota/live_talk.live_talk_cycle`).
 
 Live talk runs on the server (`modules/speech/live_socket.py`; `docs/LIVE_TALK.md`): the phone
-sends each spoken turn up a socket, the server transcribes it, answers with the chat's own
-turn and speaks the reply. So the server knows each turn's audio and charges it as the turn
-ends (`quota.charge_live_talk_seconds`): the user's speech (the phone's length, held between
-what the clip's size allows at 16 and 256 kbit/s) plus the reply's audio sent. Silence and
-the wait for a reply are not charged. A call needs `LIVE_TALK_MIN_SESSION_SECONDS` (60) left
-to start; a turn with nothing left is refused and ends the call. There is no lease, no renew,
-no end report and no hang-up job: nothing runs once the socket closes, except the turn still
-saving its reply.
+sends each spoken turn up a socket, as the words the call's transcriber wrote or as a recorded
+clip the server transcribes, and the server answers with the chat's own turn and speaks the
+reply. The server charges each turn as it ends, finished or failed
+(`quota.charge_live_talk_seconds`): the user's speech (a clip's: the phone's length, held
+between what the clip's size allows at 16 and 256 kbit/s; a text turn's: the phone's length,
+held to at least what its words take to say and at most the time since the turn before) plus
+the reply's audio sent. A reply stops at the month's minutes, as a typed Stop, and the call ends
+after it. Silence and the wait for a reply are not charged. A call needs
+`LIVE_TALK_MIN_SESSION_SECONDS` (60) left to start; a turn with nothing left is refused and ends
+the call. The call's transcriber (`modules/speech/live_listen.py`) is hung up when the socket
+closes and by the `dictation_hangup` job at the call's limit; nothing else runs once the
+socket closes, except the turn still saving its reply.
 
 Live talk's cost is its parts, each counted as those calls are elsewhere, toward everyone's
-spend and the user's ceiling: the transcription (`STT_ROUTES` estimates per clip), the chat
+spend and the user's ceiling: the transcription (the call's transcriber about $0.017 a minute of
+call, logged per call as `live_talk_listen`; a recorded clip by `STT_ROUTES`' estimates), the chat
 turn (its own token accounting), and each spoken clip by its characters at its engine's rate.
 Measured 2026-12-15 on the branch API (12 English and 4 Amharic turns): about $0.004-0.007 a
 minute of conversation in English and $0.016 in Amharic, against gpt-realtime-2.1's audio
@@ -807,7 +813,7 @@ every row, and the manifest says `NSPrivacyTracking: false`.
 | Location → Precise Location | Yes | No | App Functionality | A nearby or "where am I" message carries the phone's coordinates; when the phone finds no place name, the label sent is the coordinates to four decimals, which reaches the model and the web search |
 | Location → Coarse Location | Yes | No | App Functionality | The city, region and country saved while Use my location is on |
 | User Content → Photos or Videos | Yes | No | App Functionality | Attached photos, maths scans, the profile photo |
-| User Content → Audio Data | Yes | No | App Functionality | Voice input and Live Talk (sent to OpenAI; Raylem keeps the text, not the audio) |
+| User Content → Audio Data | Yes | No | App Functionality | Voice input and Live Talk: the mic streamed to OpenAI for transcription, or a recorded clip sent through Raylem's server to OpenAI or the Whisper host on OpenRouter; Raylem keeps the text, not the audio. Live Talk's replies are spoken from their text by Kokoro (OpenRouter) or Google's Gemini |
 | User Content → Other User Content | Yes | No | App Functionality, Product Personalization | Messages, chats, memory, to-dos, attached files, custom instructions, thumbs-up/down feedback |
 | Identifiers → User ID | Yes | No | App Functionality, Analytics | The account id, also RevenueCat's app user id; product events are stored under it |
 | Identifiers → Device ID | Yes | No | App Functionality, Analytics | This install's id (`lib/installationId.ts`), sent with the push token and product events; the push token |
@@ -862,7 +868,7 @@ whenever either changes.
 | Financial info → Purchase history | Yes | Optional | App functionality, Analytics | Plan and subscription status (RevenueCat); purchase outcome events. Payment itself is Google's |
 | Messages → Other in-app messages | Yes | Required | App functionality, Personalization | Chat messages and replies, sent to the model providers to answer them |
 | Photos and videos → Photos | Yes | Optional | App functionality | Attached photos, scans, profile photo, AI images |
-| Audio → Voice or sound recordings | Yes | Optional | App functionality | Voice input and live talk audio, sent to OpenAI (or the Whisper host); the text is kept, not the audio |
+| Audio → Voice or sound recordings | Yes | Optional | App functionality | Voice input and live talk audio: streamed to OpenAI for transcription, or a recorded clip sent through Raylem's server to OpenAI or the Whisper host on OpenRouter; the text is kept, not the audio. Replies are spoken from their text by Kokoro (OpenRouter) or Google's Gemini |
 | Files and docs | Yes | Optional | App functionality | Attached documents and the text read from them |
 | App activity → App interactions | Yes | Required | Analytics | Metadata-only product events (paywall views, purchase outcomes, notification permission, how a turn ended); 90 days, then unlinked daily totals |
 | App activity → Other user-generated content | Yes | Optional | App functionality, Personalization | Memory facts, to-dos and reminders, thumbs-up/down feedback |

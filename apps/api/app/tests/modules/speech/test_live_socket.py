@@ -352,7 +352,7 @@ def test_live_talk_reply_stops_where_the_minutes_do() -> None:
     audio = [frame for frame in frames if frame["type"] == "audio"]
     assert len(audio) == 1
     assert frames[-1]["interrupted"] is True and frames[-1]["remaining_seconds"] == 0
-    assert charge.await_args.args[2] == 3
+    assert charge.call_args.args[2] == 3
 
 
 def test_live_talk_failed_turn_still_charges_what_was_said() -> None:
@@ -374,7 +374,7 @@ def test_live_talk_failed_turn_still_charges_what_was_said() -> None:
             ws.__exit__(None, None, None)
     assert frames[-1]["type"] == "error"
     # 2 s of speech, no reply spoken.
-    assert charge.await_args.args[2] == 2.0
+    assert charge.call_args.args[2] == 2.0
 
 
 def test_live_talk_barge_in_waits_for_the_stopped_turn() -> None:

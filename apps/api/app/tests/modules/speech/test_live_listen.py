@@ -59,7 +59,7 @@ async def test_live_listen_opens_a_call_the_hangup_job_holds(fake_redis: Any) ->
         "rtc_1",
     }
     # Hung up by the job at the call's limit, whatever the phone does.
-    assert schedule.await_args.kwargs["delay_s"] == 600 + 30
+    assert schedule.call_args.kwargs["delay_s"] == 600 + 30
     # No voice input of the day was taken.
     assert not await fake_redis.keys("dictation_slot:*")
 
@@ -100,8 +100,8 @@ async def test_live_listen_close_hangs_up_and_counts_its_cost(
         caplog.at_level("INFO"),
     ):
         await live_listen.close_listener(fake_redis, _settings(), uuid4(), listener)
-    assert end.await_args.kwargs == {"heard": True}
-    assert spend.await_args.args[1] == pytest.approx(2 * live_listen.USD_PER_MINUTE)
+    assert end.call_args.kwargs == {"heard": True}
+    assert spend.call_args.args[1] == pytest.approx(2 * live_listen.USD_PER_MINUTE)
     assert "live_talk_listen seconds=120.0" in caplog.text
 
 

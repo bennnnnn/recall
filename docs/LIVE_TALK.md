@@ -3,13 +3,17 @@
 Live talk replaced OpenAI's `gpt-realtime-2.1` on 2026-12-15 (owner: "much much cheaper than
 the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
 
-1. **Listen** (phone). `expo-audio` records; the phone's VAD, on the recorder's level, ends a
-   turn after about 700 ms of quiet (`END_SILENCE_MS`), or at a tap. The clip (AAC) goes up
-   the socket whole: the transcribers read a whole clip, so streaming it as it is recorded
-   would save only its upload (a few KB), not their time.
-2. **Transcribe** (server). The recorded clip's transcribers and their language routing
-   (`speech.service.transcribe_audio`): Whisper large-v3 turbo for en/es/fr/pt/ru/tr,
-   gpt-4o-mini-transcribe for Hindi and the fallback, gpt-4o-transcribe for Amharic.
+1. **Listen** (phone). The phone's VAD ends a turn after about 700 ms of quiet
+   (`END_SILENCE_MS`), or at a tap. In a dev build the call opens one transcription session
+   for the whole call (owner, 2026-12-17; below), and the words are written as the user
+   speaks: at the turn's end the phone commits it, waits for its final text (about half a
+   second) and sends the text up the socket. Where that session cannot open (Expo Go, the iOS
+   Simulator, the server refused) or fails mid-call, `expo-audio` records each turn and the
+   clip (AAC) goes up whole.
+2. **Transcribe.** A text turn is already written. A clip is transcribed on the server by the
+   recorded clip's transcribers and their language routing (`speech.service.transcribe_audio`):
+   Whisper large-v3 turbo for en/es/fr/pt/ru/tr, gpt-4o-mini-transcribe for Hindi and the
+   fallback, gpt-4o-transcribe for Amharic.
 3. **Think** (server). The words run as the chat's own turn (`chat.run_spoken_turn` over
    `stream_entry.stream_chat_response`): the same model choice, memory, history, checked
    answers, quota, spend limits and save as a typed message, with `VOICE_TURN_NOTE` beside the
@@ -23,12 +27,38 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
    (`speech/speech_queue.py`). Text-to-speech is Listen's one seam (`speech.service`), the
    engine per language a setting (`SPEECH_TTS_ENGINE_BY_LANGUAGE`): Kokoro for en/es/fr/hi/pt,
    Gemini 3.8 Flash-Lite TTS for ru/tr/am, backups Kokoro → Gemini Flash-Lite → Gemini Flash.
-5. **Interrupt.** `interrupt` (a tap, or on Android speech over the reply) cancels every clip
-   still being made, sends nothing more, and stops the reply as a typed Stop does (what was
-   written is saved).
+5. **Interrupt.** `interrupt` (a tap, or speech over the reply: on every phone with the
+   call's transcriber, whose WebRTC mic cancels the phone's own voice, and on Android with the
+   clip ear's `voice_communication` mic) cancels every clip still being made, sends nothing
+   more, and stops the reply as a typed Stop does (what was written is saved). A turn sent
+   over a reply waits for that reply to stop and save before it starts.
 
 Minutes are the call's audio: each turn charges the user's speech and the reply spoken
-(`services/quota/live_talk.charge_live_talk_seconds`).
+(`services/quota/live_talk.charge_live_talk_seconds`), whether the turn finishes or fails. A
+reply never runs past the month's minutes: the clip that would pass them is not sent and the
+reply stops there, as a typed Stop, and the call ends once its voice has played. A turn whose
+speech alone uses the rest is refused (`live_talk_minutes_used`). A clip's speech is the
+phone's length held to what its size allows; a text turn's, the phone's length held to at
+least what its words take to say (25 characters a second) and at most the time since the turn
+before it (and two minutes).
+
+## The call's transcriber
+
+One OpenAI transcription session (`gpt-live-transcribe`, the dictation model) for the whole
+call, opened like live dictation's (`modules/speech/live_listen.py`): the phone makes a WebRTC
+offer and sends it up the socket (`listen_offer`); the server mints the session's short-lived
+secret, which it keeps, opens the call with the offer and sends OpenAI's answer back
+(`listen_answer`). No OpenAI key or secret reaches the phone. The mic's audio then flows from
+the phone to OpenAI over WebRTC, through the phone's echo canceller, and the words come back on
+the call's data channel. gpt-live-transcribe takes no server VAD (`turn_detection` must be
+null): the phone's VAD ends each turn and commits it (`input_audio_buffer.commit`), and a fresh
+turn clears what the session holds (`input_audio_buffer.clear`), Raylem's own voice included.
+
+The server hangs the session up when the call's socket closes, and the `dictation_hangup` job
+hangs it up at the call's limit whatever the phone does (the minutes left when it opened, at
+most an hour, plus 30 s). It takes none of the day's voice inputs. Its cost, about $0.017 a
+minute of call, is logged per call (`live_talk_listen seconds= usd=`) and counted toward the
+voice spend; switch: `LIVE_TALK_LIVE_TRANSCRIPTION_ENABLED` (on).
 
 ## Socket protocol
 
@@ -40,7 +70,8 @@ frame is JSON text.
 | Frame | Fields | Meaning |
 |---|---|---|
 | `auth` (first, within `WS_AUTH_TIMEOUT_SECONDS`) | `token`, `client_timezone`, `language` (app locale), `model` (the alias a typed send would use; null = Auto) | Opens the call; answered `ready` or `error` |
-| `turn` | `turn_id` (1-64 chars), `audio_base64`, `filename`, `speech_ms`, `ended_ms_ago` (VAD end of speech to send) | One utterance. A `turn` while a reply plays is a barge-in: the old turn is interrupted first |
+| `listen_offer` | `sdp` | The phone's WebRTC offer for the call's transcriber; answered `listen_answer` or `listen_failed`. One a call |
+| `turn` | `turn_id` (1-64 chars), `text` (the transcriber's words; only once it is open) or `audio_base64` + `filename` (a recorded clip), `speech_ms`, `ended_ms_ago` (VAD end of speech to send) | One utterance. A `turn` while a reply plays is a barge-in: the old turn is interrupted first, and the new one waits for it to save |
 | `interrupt` | | Stop the reply's voice now and the reply itself |
 | `heard` | `turn_id`, `first_audio_ms` | The phone's end of speech to first audio played, logged as `live_talk_heard` |
 | `ping` | | Answered `pong` |
@@ -51,16 +82,20 @@ frame is JSON text.
 | Frame | Fields | Meaning |
 |---|---|---|
 | `ready` | `remaining_seconds`, `limit_seconds` | The call may start |
+| `listen_answer` | `sdp` | OpenAI's answer: the call's transcriber is open |
+| `listen_failed` | | No transcriber: the phone records each turn |
 | `transcript` | `turn_id`, `text` | What the user said |
 | `no_speech` | `turn_id` | The clip held no words; nothing else follows for it |
 | `audio` | `turn_id`, `seq`, `audio_base64`, `content_type` (`audio/mpeg` or `audio/wav`), `text` | One spoken sentence, in `seq` order |
-| `turn_end` | `turn_id`, `interrupted`, `user_message`, `assistant_message` (saved rows), `remaining_seconds` | After the turn's last clip |
+| `turn_end` | `turn_id`, `interrupted`, `user_message`, `assistant_message` (saved rows; with no reply saved, the user's row only when this turn saved it), `remaining_seconds` (0 when the reply stopped at the month's minutes) | After the turn's last clip |
 | `status` | `remaining_seconds`, `limit_seconds` | After `end` |
 | `error` | `turn_id`, `code`, `message`, `ends_call` | A refusal; `ends_call` closes the call (`not_in_plan`, `consent_required`, `live_talk_minutes_used`, the spend caps, `quota_exceeded`, `not_found`, `unavailable`); others (`transcription_failed`, `failed`, `invalid_frame`, `speech_rate_limited`) end only the turn |
 
 ## Timing
 
-Each turn logs `live_talk_turn`: `speech_to_transcript_ms` (the phone's VAD wait included),
+Each turn logs `live_talk_turn`: `stt` (`live`, the call's transcriber, or `clip`),
+`speech_to_transcript_ms` (the phone's VAD wait included; for a text turn, the phone's commit
+and wait for the final words plus the send),
 `transcript_to_first_token_ms`, `first_token_to_first_sentence_ms`,
 `first_sentence_to_first_audio_ms`, `speech_to_first_audio_sent_ms`, and the speech, reply audio,
 STT and TTS cost; the phone's `heard` follows as `live_talk_heard`.
