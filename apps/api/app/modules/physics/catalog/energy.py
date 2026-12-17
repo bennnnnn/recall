@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from app.modules.physics.catalog.spring import OTHER_PENDULUMS
 from app.modules.physics.motion import ROLLING_BODY_MARKER
-from app.services.law_binding.spec import Binding, FormulaSpec, formula, var
+from app.modules.physics.vertical_work import downward_displacement, vertical_work_target
+from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
 
 SPECS: tuple[FormulaSpec, ...] = (
     formula(
@@ -400,18 +401,54 @@ SPECS: tuple[FormulaSpec, ...] = (
         "Work against gravity",
         "W",
         base_latex=r"W = m g h",
+        assumptions=("the lift's work changes only gravitational potential energy",),
         expression="m*g*h",
+        variants=(
+            FormulaVariant(
+                equals=(("work_target", -1.0),),
+                latex=r"W_g = -m g h",
+                expression="-m*g*h",
+                result_symbol="W_g",
+            ),
+            FormulaVariant(
+                equals=(("work_target", 0.0),),
+                latex=r"W_{net} = \Delta K = 0",
+                expression="0",
+                assumptions=("the speed is constant, so the kinetic energy does not change",),
+                result_symbol="W_{net}",
+            ),
+        ),
         variables=(
             var("m", "m", "kilogram"),
             var("g", "g", "meter / second ** 2", fallback="gravity"),
-            var("h", "h", "meter"),
+            var("h", "h", "meter", negated=downward_displacement),
+            var(
+                "work_target",
+                "work_target",
+                dimensionless=True,
+                visible=False,
+                implied_by=vertical_work_target,
+            ),
         ),
         binding=Binding(
             asks=("work", "work done", "how much work"),
             result=("joule",),
-            inputs=(frozenset({"m", "g", "h"}),),
-            cues=("against gravity", "climb", "climbing", "lift", "lifting", "raise", "stairs"),
-            nonnegative=True,
+            inputs=(frozenset({"m", "g", "h"}), frozenset({"m", "g", "h", "work_target"})),
+            cues=(
+                "against gravity",
+                "climb",
+                "climbing",
+                "lift",
+                "lifting",
+                "raise",
+                "raised",
+                "stairs",
+                "lower",
+                "lowered",
+                "descend",
+                "rises",
+            ),
+            requires=("63710 - abs(h)", "g", "m"),
         ),
     ),
     formula(

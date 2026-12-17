@@ -229,7 +229,11 @@ reader's reading of the same question (`modules/physics/cross_check.py`):
 - **The comparison:** for each value the reading asks, the server's value for it (across
   its constants' band) and the setup's own answer; the solver's values are paired with them
   by kind (pint; an angle is its own kind), in any unit of the kind (a temperature also as a
-  change: a 10 K rise is a 10 °C rise), by size (a sign is a direction), within 2%. The
+  change: a 10 K rise is a 10 °C rise), within 2%. Work, acceleration, temperatures and
+  other signed quantities retain their signs. Only velocities without a stated positive
+  axis may use either direction convention; an explicit magnitude request keeps the
+  positive sign of its result. Unicode unit powers are preserved before compatibility
+  normalization, so `m/s²` and `m/s^2` compare as acceleration. The
   smaller side must be covered by the larger: a card may show more than was asked (both
   balls' speeds after a collision), a partial solve less than the reading asks.
 - **Agree:** the check stands, the reply as before. **Disagree** (a value that matches none

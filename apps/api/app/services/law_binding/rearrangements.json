@@ -80,7 +80,13 @@
     ["-2*kinetic_energy", "virial_potential_energy", "kinetic_energy", null],
     ["-d_img/d_obj", "magnification_distances", "d_img", null],
     ["-d_img/d_obj", "magnification_distances", "d_obj", null],
+    ["-m*g*h", "work_against_gravity", "g", null],
+    ["-m*g*h", "work_against_gravity", "h", null],
+    ["-m*g*h", "work_against_gravity", "m", null],
     ["-potential_energy/2", "virial_kinetic_energy", "potential_energy", null],
+    ["0", "work_against_gravity", "g", null],
+    ["0", "work_against_gravity", "h", null],
+    ["0", "work_against_gravity", "m", null],
     ["0.5*drag_coefficient*rho*area*v**2", "quadratic_drag_force", "area", "2*quadratic_drag_force/(drag_coefficient*rho*v**2)"],
     ["0.5*drag_coefficient*rho*area*v**2", "quadratic_drag_force", "drag_coefficient", "2*quadratic_drag_force/(area*rho*v**2)"],
     ["0.5*drag_coefficient*rho*area*v**2", "quadratic_drag_force", "rho", "2*quadratic_drag_force/(area*drag_coefficient*v**2)"],
@@ -1048,6 +1054,9 @@
     ["work/(F*cos(angle))", "work", true],
     ["work/(d*cos(angle))", "work", true],
     ["work/F", "work", true],
-    ["work/d", "work", true]
+    ["work/d", "work", true],
+    ["work_against_gravity/(g*h)", "work_against_gravity", true],
+    ["work_against_gravity/(g*m)", "work_against_gravity", true],
+    ["work_against_gravity/(h*m)", "work_against_gravity", true]
   ]
 }

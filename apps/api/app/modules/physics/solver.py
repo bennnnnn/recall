@@ -145,6 +145,11 @@ def solve_physics(intent: PhysicsIntent) -> PhysicsResult:
             raise ImpossibleProblemError(
                 f"Read with the signs as written, the stated values give {shown}, and {rule}."
             )
+    if intent.answer_magnitude:
+        from app.modules.physics.answer_target import magnitude_answer
+        from app.modules.physics.working import result_symbol_for
+
+        result = magnitude_answer(result, intent, result_symbol_for(intent) or "x")
     # A law solved as arithmetic has no solver of its own to draw it.
     if result.quantities and not result.simulation_specs and not result.graph_specs:
         quantity = result.quantities[0]

@@ -560,6 +560,30 @@ def _taking_stated_constants(
     return completed
 
 
+def _with_suvat_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
+    """Whether constant-acceleration motion asks path length, and stops at rest."""
+    from app.modules.physics.ask import asked_phrases
+
+    if intent.kind != "suvat":
+        return intent
+    phrases = asked_phrases(text)
+    displacement = (
+        bool(phrases and phrases[0] == "displacement")
+        if intent.physics_op == "suvat_distance"
+        else "displacement" in text.lower()
+    )
+    flags = {"distance_path": not displacement, "halts": read_motion(text).halts}
+    return intent.model_copy(
+        update={
+            "physics_params": {
+                **(intent.physics_params or {}),
+                **{name: float(on) for name, on in flags.items()},
+            },
+            "physics_units": {**(intent.physics_units or {}), **dict.fromkeys(flags, "")},
+        }
+    )
+
+
 @_taking_stated_constants
 def complete_physics_intent(
     intent: PhysicsIntent,
@@ -576,7 +600,6 @@ def complete_physics_intent(
     and whether every stated value was used is checked over the whole chain.
     """
     from app.modules.physics.accounting import competing_given, time_from_another_event
-    from app.modules.physics.ask import asked_dimensions, asked_phrases, asked_unit
     from app.modules.physics.asked_end_check import answers_the_other_end, asks_a_part_of
     from app.modules.physics.bodies import (
         SCHOOL_GRAVITY,
@@ -590,19 +613,8 @@ def complete_physics_intent(
     from app.modules.physics.set_aside import uses_set_aside_part
     from app.modules.physics.unread import unread_in_reading
 
+    intent = _with_suvat_context(intent, request.text)
     params = intent.physics_params or {}
-    if intent.kind == "suvat":
-        phrases = asked_phrases(request.text)
-        displacement = (
-            bool(phrases and phrases[0] == "displacement")
-            if intent.physics_op == "suvat_distance"
-            else "displacement" in request.text.lower()
-        )
-        # Brought to rest by its brakes, a body stays there; one thrown up comes back.
-        flags = {"distance_path": not displacement, "halts": read_motion(request.text).halts}
-        params = {**params, **{name: float(on) for name, on in flags.items()}}
-        units = {**(intent.physics_units or {}), **dict.fromkeys(flags, "")}
-        intent = intent.model_copy(update={"physics_params": params, "physics_units": units})
     spec = formula_spec(intent.physics_op or "")
     if spec is not None and refuses(spec, intent, request.text, chained=step_of is not None):
         return None  # "a -5 Ω resistor", "an amplitude of 0.1 m" as a length, air resistance
@@ -646,6 +658,20 @@ def complete_physics_intent(
     if not accounts_for_counted_items(intent, request.text):
         # "Two 5 kg blocks", "two resistors, each 10 Ω": one value for several items.
         return None
+    return _with_asked_output(intent, request)
+
+
+def _with_asked_output(intent: PhysicsIntent, request: PhysicsRequest) -> PhysicsIntent | None:
+    from app.modules.physics.answer_target import asks_magnitude
+    from app.modules.physics.ask import asked_dimensions, asked_unit, asks
+
+    output_ops = request.projectile_ops or intent.requested_ops
+    quantities = asks(request.text)
+    magnitudes = (
+        tuple(op for op, ask in zip(output_ops, quantities, strict=True) if ask.magnitude)
+        if len(quantities) == len(output_ops)
+        else ()
+    )
     asked = asked_dimensions(request.text)
     unit = asked_unit(request.text)
     if request.projectile_ops:
@@ -658,6 +684,16 @@ def complete_physics_intent(
                 "requested_ops": list(request.projectile_ops),
                 "asked": asked,
                 "asked_unit": unit,
+                "requested_magnitudes": magnitudes,
             }
         )
-    return intent.model_copy(update={"asked": asked, "asked_unit": unit})
+    return intent.model_copy(
+        update={
+            "asked": asked,
+            "asked_unit": unit,
+            "answer_magnitude": (
+                not output_ops and len(quantities) <= 1 and asks_magnitude(request.text)
+            ),
+            "requested_magnitudes": magnitudes,
+        }
+    )
