@@ -9,7 +9,7 @@ from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.display import carried, inp, num, qty, verified
 from app.modules.chemistry.solvers.params import require
 from app.modules.chemistry.solvers.types import ChemistryResult
-from app.modules.chemistry.species import parse_species
+from app.modules.chemistry.species import ChemicalSpecies, parse_species
 from app.modules.chemistry.stoichiometry import (
     limiting_reagent,
     stoichiometry,
@@ -95,6 +95,8 @@ def solve_equation(intent: ChemistryIntent) -> ChemistryResult:
             answer=verdict,
             value=verdict,
         )
+    if intent.target is not None:
+        return _solve_coefficient(equation, intent.target, balanced)
     return verified(
         title="Verified balanced equation",
         given=(f"Unbalanced equation: {equation}",),
@@ -104,6 +106,42 @@ def solve_equation(intent: ChemistryIntent) -> ChemistryResult:
         substitution=_tally_lines(equation) or (f"Balance element counts: {equation}",),
         answer=balanced,
         value=balanced,
+    )
+
+
+def _solve_coefficient(equation: str, target: str, balanced_text: str) -> ChemistryResult:
+    balanced = balance_equation(equation)
+    species = parse_species(target, coefficient_already_removed=True)
+    if species is None:
+        raise SolveServiceError("the coefficient needs one species in the equation")
+    coefficients = [
+        value
+        for side in (balanced.reactants, balanced.products)
+        for label, value in side.items()
+        if _matches_coefficient_species(species, label)
+    ]
+    if len(coefficients) != 1:
+        raise SolveServiceError("the coefficient needs an unambiguous species in the equation")
+    value = str(coefficients[0])
+    return verified(
+        "Verified coefficient",
+        (f"Equation: {equation}",),
+        f"Coefficient of {species.label}",
+        *stated("balance"),
+        (*_tally_lines(equation), f"Balanced equation: {balanced_text}"),
+        f"{value} is the coefficient of {species.label}.",
+        value,
+    )
+
+
+def _matches_coefficient_species(target: ChemicalSpecies, label: str) -> bool:
+    if target.phase is not None:
+        return target.label == label
+    species = parse_species(label, coefficient_already_removed=True)
+    return (
+        species is not None
+        and species.formula == target.formula
+        and species.charge == target.charge
     )
 
 

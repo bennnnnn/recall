@@ -228,7 +228,7 @@
   "chat.pinned_toast": "Chat pinned",
   "chat.placeholder": "Reply to Raylem",
   "chat.placeholder_home": "Ask Raylem",
-  "chat.quota_exceeded_free": "You've used up today's free limit. Upgrade, or try again after {{reset_time}}.",
+  "chat.quota_exceeded_free": "You've used up your free messages for today. Upgrade for more, or come back after {{reset_time}}.",
   "chat.quota_exceeded_pro": "You've reached today's usage limit. It resets at {{reset_time}}.",
   "chat.quota_nudge_body": "{{pct}}% of today's free limit used",
   "chat.quota_nudge_cta": "Upgrade",

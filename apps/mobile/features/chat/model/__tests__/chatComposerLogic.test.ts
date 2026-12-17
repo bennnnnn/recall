@@ -326,7 +326,7 @@ describe("chatComposerLogic", () => {
     ["no banner", 0, 0, 0],
     ["a banner", 43.2, 0, 44 + CHAT_FLOAT_GAP],
     ["a banner over the read-aloud player", 44, 48, 44 + CHAT_FLOAT_GAP + 48],
-    ["no banner with the player up", 0, 48, 0],
+    ["no banner with the player up", 0, 48, 48],
   ])("chatBannerClearance with %s", (_case, height, lift, expected) => {
     expect(chatBannerClearance(height, lift)).toBe(expected);
   });

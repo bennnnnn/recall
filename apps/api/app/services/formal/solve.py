@@ -36,9 +36,10 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from app.services.formal.answer import FormalValue, StatedConflict
+from app.services.formal.answer import FormalValue, FormalWorking, StatedConflict
 from app.services.formal.checks import broken_checks
 from app.services.formal.constants import TOLERANCE, is_standard, standard_value
+from app.services.formal.evidence import fold_evidence, number_tokens
 from app.services.formal.maths import (
     Setup,
     as_quantity,
@@ -47,7 +48,16 @@ from app.services.formal.maths import (
     sympy_tree,
     unit_registry,
 )
-from app.services.formal.problem import Asked, FormalProblem
+from app.services.formal.problem import (
+    Asked,
+    AverageMotion,
+    FormalProblem,
+    FormalRelation,
+    PercentageChange,
+)
+from app.services.formal.relations import relation_equations, solutions_in_domain
+from app.services.formal.spoken_values import spoken_numbers
+from app.services.formal.working import solved_working
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +132,8 @@ class FormalResult:
     answers: list[FormalValue] = field(default_factory=list)
     # The checks the question's own values break.
     conflicts: list[StatedConflict] = field(default_factory=list)
+    working: FormalWorking | None = None
+    from_relations: bool = False
 
 
 def _refused(reason: str) -> str:
@@ -130,6 +142,7 @@ def _refused(reason: str) -> str:
 
 def parse_number(text: str) -> float | None:
     """A number as a person writes it: "1,200", "2,5" (a decimal comma), "3e8", "3 x 10^8"."""
+    text = re.sub(r"^(?:negative|minus)\s+", "-", text.strip(), flags=re.IGNORECASE)
     raw = unicodedata.normalize("NFKC", text).strip().replace("\u2212", "-").replace(" ", "")
     power = re.fullmatch("(-?[\\d.,]+)(?:[\u00d7x*]10\\^?\\*{0,2}|[eE])([-+]?\\d+)", raw)
     mantissa, exponent = (power.group(1), int(power.group(2))) if power else (raw, 0)
@@ -159,7 +172,20 @@ def grounded(value: float, quote: str, question: str, *, count: bool = False) ->
         return True
     if numbers:
         return False
+    spelled = [number for _, number in spoken_numbers(fold_evidence(quote))]
+    if spelled:
+        return (count or value == 0) and value in spelled
     return value == 0 or (count and float(value).is_integer() and 1 <= value <= 12)
+
+
+def _structured_grounded(value: float, quote: str) -> bool:
+    normalized = fold_evidence(quote)
+    amounts = [
+        *(parse_number(token.group()) for token in number_tokens(normalized)),
+        *(number for _, number in spoken_numbers(normalized)),
+    ]
+    (amount,) = amounts if len(amounts) == 1 else (None,)
+    return amount is not None and math.isclose(amount, value, rel_tol=1e-9)
 
 
 def _plain(node: ast.AST) -> bool:
@@ -245,6 +271,26 @@ def _clean(text: str) -> str:
     return _KEYWORD.sub(lambda match: f"{match.group()}_", text)
 
 
+def _clean_relation(relation: FormalRelation) -> FormalRelation:
+    if isinstance(relation, AverageMotion):
+        return relation.model_copy(
+            update={
+                "legs": [
+                    leg.model_copy(update={"distance": _clean(leg.distance)})
+                    for leg in relation.legs
+                ],
+                "durations": [_clean(name) for name in relation.durations],
+                "result": _clean(relation.result),
+            }
+        )
+    roles = (
+        ("before", "after", "rate")
+        if isinstance(relation, PercentageChange)
+        else ("base", "factor", "offset", "result")
+    )
+    return relation.model_copy(update={role: _clean(getattr(relation, role)) for role in roles})
+
+
 def _cleaned(problem: FormalProblem) -> FormalProblem:
     return problem.model_copy(
         update={
@@ -253,6 +299,7 @@ def _cleaned(problem: FormalProblem) -> FormalProblem:
                 u.model_copy(update={"symbol": _clean(u.symbol)}) for u in problem.unknowns
             ],
             "equations": [_clean(e) for e in problem.equations],
+            "relations": [_clean_relation(relation) for relation in problem.relations],
             "asked": [a.model_copy(update={"symbol": _clean(a.symbol)}) for a in problem.asked],
             "checks": [
                 c.model_copy(update={"relation": _clean(c.relation)}) for c in problem.checks
@@ -281,9 +328,13 @@ def _given_base(given: Any, registry: Any) -> tuple[float | None, Any]:
     with no value takes the table's, when only one is of its kind (water's specific heat)."""
     number = parse_number(given.value)
     if number is None and given.constant:
-        kind = as_quantity(1.0, given.unit).to_base_units().units
+        written = as_quantity(1.0, given.unit)
+        kind = written.to_base_units().units
         number = standard_value(kind, registry)
-        return number, None if number is None else registry.Quantity(number, kind)
+        if number is None:
+            return None, None
+        base = registry.Quantity(number, kind)
+        return float(base.to(written.units).magnitude), base
     return number, None if number is None else as_quantity(number, given.unit).to_base_units()
 
 
@@ -316,7 +367,11 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
             if not is_standard(base.magnitude, base.units, registry):
                 raise _Refused(f"constant {given.symbol} is no standard value")
             setup.constants.add(symbol)
-        elif not grounded(number, given.quote, question, count=bool(base.dimensionless)):
+        elif problem.relations and not _structured_grounded(number, given.quote):
+            raise _Refused(f"{given.symbol} does not match its source value")
+        elif not problem.relations and not grounded(
+            number, given.quote, question, count=bool(base.dimensionless)
+        ):
             raise _Refused(f"{given.symbol} is not in the question")
         elif base.check("[time]") and _a_time_of_day(given.quote, question):
             # A time only: "71 pm" may be picometres and "1:50" a scale (review of #3032).
@@ -351,7 +406,11 @@ def _read_setup(problem: FormalProblem, question: str) -> Setup:
         raise _Refused(f"unit ({type(exc).__name__})") from exc
     declared = set(symbols.values())
     try:
-        setup.equations = [_equation(text, symbols) for text in problem.equations]
+        setup.equations = (
+            relation_equations(problem, question, setup)
+            if problem.relations
+            else [_equation(text, symbols) for text in problem.equations]
+        )
     except Exception as exc:  # the tree refused it: not plain arithmetic
         logger.info("formal setup: equation refused (%s)", type(exc).__name__)
         raise _Refused(f"equation: {str(exc)[:60]}") from exc
@@ -368,7 +427,14 @@ def _read_setup(problem: FormalProblem, question: str) -> Setup:
 def _solutions(setup: Setup, values: dict[Any, float]) -> tuple[list[Any], list[dict[Any, Any]]]:
     import sympy
 
-    system = [sympy.Eq(left.subs(values), right.subs(values)) for left, right in setup.equations]
+    system = []
+    for left, right in setup.equations:
+        equation = sympy.Eq(left.subs(values), right.subs(values), evaluate=False)
+        if equation.free_symbols:
+            system.append(equation)
+        elif not _equation_holds(equation, {}):
+            raise _Refused("a stated relation does not hold")
+
     try:
         solutions = sympy.solve(system, setup.unknowns, dict=True)
     except Exception as exc:  # SymPy found no closed form
@@ -414,8 +480,8 @@ def _band(setup: Setup, target: Any, unit: str, value: float, uses: set[Any]) ->
 
 def _answer(
     setup: Setup, asked: Asked, system: list[Any], solutions: list[dict[Any, Any]]
-) -> FormalValue | str:
-    """The server's value for one asked part, or why there is none."""
+) -> tuple[FormalValue, list[dict[Any, Any]]] | str:
+    """The server's value, the solutions that support it, or why none was accepted."""
     target = setup.symbols[asked.symbol]
     candidates = _target_values(solutions, target, setup.unknowns)
     if not candidates:
@@ -424,7 +490,8 @@ def _answer(
     chosen = _choose(shown, asked.answer)
     if chosen is None:
         return "several solutions"
-    if not _satisfies(system, solutions, target, candidates[shown.index(chosen)]):
+    matching = _matching_solutions(system, solutions, target, candidates[shown.index(chosen)])
+    if not matching:
         return "solution does not satisfy the equations"
     uses = _uses(setup, target)
     band = _band(setup, target, asked.unit, chosen, uses)
@@ -432,7 +499,10 @@ def _answer(
     agrees = None
     if asked.answer is not None:
         agrees = _close(asked.answer, chosen) or low <= asked.answer <= high
-    return FormalValue(
+    axis, axis_sign = setup.motion_axes.get(asked.symbol, ("", 1))
+    if asked.symbol in setup.motion_axes and not axis and chosen != 0:
+        return "the velocity needs a grounded direction"
+    answer = FormalValue(
         part=asked.part,
         symbol=asked.symbol,
         value=chosen,
@@ -441,33 +511,58 @@ def _answer(
         high=high,
         uses=tuple(sorted(setup.written[s] for s in uses - setup.constants)),
         agrees=agrees,
+        axis_label=axis,
+        axis_sign=axis_sign,
     )
+    return answer, matching
 
 
 def solve_formal(problem_json: str, question: str) -> str:
     """The checked solution of the setup, as ``FormalResult`` JSON. Runs in the SymPy pool."""
     problem = FormalProblem.model_validate_json(problem_json)
-    if not problem.solvable or not problem.equations or not problem.asked:
+    if not problem.solvable or not (problem.equations or problem.relations) or not problem.asked:
         return _refused("no setup")
     problem = _cleaned(problem)
     try:
         setup = _read_setup(problem, question)
         system, solutions = _solutions(setup, setup.values)
+        if problem.relations:
+            solutions = solutions_in_domain(problem.relations, setup, solutions)
+            if len(solutions) != 1:
+                return _refused("the named relations need one complete solution")
     except _Refused as refused:
         return _refused(str(refused))
     answers, reasons = [], []
+    matching: list[dict[Any, Any]] = []
     for asked in problem.asked:
-        answer = _answer(setup, asked, system, solutions)
-        if isinstance(answer, str):
-            reasons.append(answer)
+        resolved = _answer(setup, asked, system, solutions)
+        if isinstance(resolved, str):
+            reasons.append(resolved)
         else:
+            answer, matching = resolved
             answers.append(answer)
+    if problem.relations and len(answers) != len(problem.asked):
+        return _refused("the named relations did not answer every requested quantity")
     conflicts = broken_checks(problem.checks, setup, solutions, answers)
     if not answers and not conflicts:
         return _refused(reasons[0] if reasons else "no real solution")
-    return json.dumps(
-        asdict(FormalResult(solved=True, answers=answers, conflicts=conflicts)), default=str
+    working = (
+        solved_working(setup, problem, matching, answers)
+        if not conflicts
+        and (
+            problem.relations
+            or (len(problem.asked) == len(answers) == 1 and answers[0].agrees is True)
+        )
+        else None
     )
+    result = FormalResult(
+        solved=True,
+        answers=answers,
+        conflicts=conflicts,
+        working=working,
+        from_relations=bool(problem.relations),
+    )
+    return json.dumps(asdict(result), default=str)
 
 
 def _close(a: float, b: float) -> bool:
@@ -488,22 +583,24 @@ def _choose(candidates: list[float], answer: float | None) -> float | None:
     return None
 
 
-def _satisfies(
+def _matching_solutions(
     system: list[Any], solutions: list[dict[Any, Any]], target: Any, value: float
-) -> bool:
+) -> list[dict[Any, Any]]:
+    matching = []
     for solution in solutions:
         try:
             if not math.isclose(
                 float(solution[target].evalf()), value, rel_tol=1e-9, abs_tol=1e-15
             ):
                 continue
-            for equation in system:
-                residual = complex((equation.lhs - equation.rhs).subs(solution).evalf())
-                size = max(1.0, abs(complex(equation.lhs.subs(solution).evalf())))
-                if abs(residual) > _RESIDUAL * size:
-                    break
-            else:
-                return True
+            if all(_equation_holds(equation, solution) for equation in system):
+                matching.append(solution)
         except (TypeError, ValueError, KeyError):
             continue
-    return False
+    return matching
+
+
+def _equation_holds(equation: Any, solution: dict[Any, Any]) -> bool:
+    left = complex(equation.lhs.subs(solution).evalf())
+    right = complex(equation.rhs.subs(solution).evalf())
+    return abs(left - right) <= _RESIDUAL * max(1.0, abs(left))
