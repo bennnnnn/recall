@@ -28,7 +28,8 @@ _MOMENTUM_CUES = (
 )
 
 # Two bodies meeting told by a contact verb: "sticks to", "joins", "couples with", "latches
-# onto". A collision only beside a speed: "a magnet sticks to a door" moves nothing.
+# onto". A collision only beside a speed: "a magnet sticks to a door" moves nothing. Read by
+# the collision reader alone (``collision_words``), never as a cue for the other readers.
 CONTACT_WORDS = (
     r"\b(?:sticks?|stuck|sticking)\s+(?:to|onto)\b|\bjoin(?:s|ed)?\b"
     r"|\bcoupl(?:es?|ed|ing)\s+(?:with|to|onto)\b|\blatch(?:es|ed)?\s+onto\b"
@@ -45,8 +46,7 @@ _MOMENTUM_CUE_RES: tuple[re.Pattern[str], ...] = (
     # A bullet that embeds, a car that rear-ends another: a collision only
     # beside a speed. "Someone rear-ended my 1500 kg car" is an insurance claim.
     re.compile(
-        r"\A(?=.*(?:\b(?:embed(?:s|ded)?|lodge[sd]?|rear[- ]ends?|lock(?:s|ed)?\s+bumpers)\b"
-        rf"|{CONTACT_WORDS}))"
+        r"\A(?=.*\b(?:embed(?:s|ded)?|lodge[sd]?|rear[- ]ends?|lock(?:s|ed)?\s+bumpers)\b)"
         rf"(?=.*\d\s*(?:{VELOCITY_UNIT_PATTERN})(?![A-Za-z0-9/]))",
         re.IGNORECASE | re.DOTALL,
     ),

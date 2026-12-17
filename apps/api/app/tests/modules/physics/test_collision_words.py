@@ -87,10 +87,27 @@ def test_collision_against_the_stated_axis_declines(text: str) -> None:
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        # Review of #3109: told by a contact verb, unread by the collision reader, the generic
+        # reader took it and dropped the directions: 3.20 m/s for 0.80 m/s.
+        "A 0.2 kg ball moving at 5 m/s sticks to a 0.3 kg ball moving at 2 m/s toward it. "
+        "Find their common velocity.",
+        # 3 m/s with no sign, the scene moving right, for a cart moving left.
+        "A 3 kg cart moving left at 4 m/s sticks to a 1 kg cart at rest. Find the final velocity.",
+    ],
+)
+def test_contact_collision_the_reader_cannot_bind_declines(text: str) -> None:
+    assert _answer(text) == (None, 0)
+
+
+@pytest.mark.parametrize(
     "text,answer",
     [
         # A contact verb with nothing moving is no collision.
         ("A 0.1 kg magnet sticks to a 2 kg steel door. What is the weight of the magnet?", None),
+        # A contact verb and one mass: no collision, and still p = mv.
+        ("A 2 kg magnet moving at 1 m/s sticks to a fridge. Find its momentum.", "2 kg·m/s"),
         # An identical body in a question the collision reader cannot bind stays p = mv.
         (
             "A 2 kg ball at 3 m/s hits an identical ball. Find the momentum of the first ball.",

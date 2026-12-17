@@ -254,11 +254,14 @@ def _extract_physics_intent(text: str) -> PhysicsIntent | None:
     bodies it sends off together (``side_by_side``)."""
     from app.modules.physics.side_by_side import side_by_side
     from app.modules.physics.solvers.line_scenes import SEES_MOTION
+    from app.modules.physics.vertical_work import travels_vertically
 
     intent = _read_physics_intent(text)
     if intent is None:
         return None
-    seen = {"shown": SEES_MOTION.search(text) is not None, "beside": side_by_side(intent, text)}
+    # Shown on a level line only: a drop or a lift moves up or down (``vertical_scene``).
+    level = SEES_MOTION.search(text) is not None and not travels_vertically(text)
+    seen = {"shown": level, "beside": side_by_side(intent, text)}
     return intent.model_copy(update=seen) if any(seen.values()) else intent
 
 

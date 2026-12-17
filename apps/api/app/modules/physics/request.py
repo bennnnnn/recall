@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from functools import wraps
 from typing import TYPE_CHECKING, Any
 
-from app.modules.physics.collision_words import read_collision
+from app.modules.physics.collision_words import read_collision, told_by_contact
 from app.modules.physics.extractors.launch_direction import TWO_WAYS, moving_sense
 from app.modules.physics.extractors.momentum import _TWO_DIMENSIONAL_RE
 from app.modules.physics.extractors.surface_gravity import (
@@ -484,7 +484,7 @@ def prepare_physics_request(text: str) -> PhysicsRequest:
         # "dropped from ten metres onto a 1 m table", ""4 x 100 m"": a part no reader
         # reads (``unread``).
         return PhysicsRequest(text, rejected=True)
-    if not has_supported_physics_cue(unit_normalized):
+    if not has_supported_physics_cue(unit_normalized) and not told_by_contact(unit_normalized):
         return PhysicsRequest(unit_normalized)
     normalized = normalize_physics_numbers(unit_normalized)
     if normalized is None:

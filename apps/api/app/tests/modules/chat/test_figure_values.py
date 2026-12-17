@@ -4,6 +4,7 @@ changed the problem was drawn with the old values)."""
 from __future__ import annotations
 
 import json
+import time
 
 import pytest
 
@@ -18,79 +19,95 @@ def _fence(*labels: str) -> str:
 
 
 @pytest.mark.parametrize(
-    ("labels", "reply", "last_reply", "line"),
+    ("labels", "reply", "line"),
     [
         # The legs doubled; the triangle kept 3 cm and 4 cm.
         (
             ("3 cm", "4 cm"),
             "$c_2^2 = 6^2 + 8^2$, so $c_2 = 10\\,\\mathrm{cm}$ for 6 cm and 8 cm.",
-            "",
             "Check with Pythagoras?",
         ),
         # The range doubled to 6 m; the scene still lands at R = 3 m.
         (
             ("R = 3 m", "h = 5 m"),
             "Now $R = 6 \\times 1 = 6\\,\\mathrm{m}$, twice the previous 3 m.",
-            "",
             "Double the speed?",
-        ),
-        # An explanation with no numbers after that change: the reply before it named R = 6 m.
-        (
-            ("R = 3 m", "h = 5 m"),
-            "Gravity only pulls down.",
-            "Now $R = 6\\,\\mathrm{m}$.",
-            "Why the curve?",
-        ),
-        # g = 9.81 in the picture, g = 10 in the replies: 10.10 m for 10 m.
-        (
-            ("R = 10.10 m", "h = 20 m"),
-            "Both drop the same 20 m together.",
-            "$d = 10\\ \\text{m}$",
-            "Which lands first?",
         ),
         # The object moved inside the focal length; the rays are the old 30 cm case.
         (
             ("dₒ = 30 cm", "dᵢ = 15 cm"),
             "With $d_o = 5$ cm and $f = 10$ cm, $d_i = -10\\,\\mathrm{cm}$.",
-            "",
             "Inside the focal length?",
         ),
+        # A name the reply gives zero: zero is a value, not "none given".
+        (
+            ("v = 3 m/s",),
+            "It left at $u = 3$ m/s; at the top $v = 0\\,\\mathrm{m/s}$.",
+            "At the top?",
+        ),
+        # g = 9.81 in the picture, g = 10 in the reply: 10.4 m for its 10.0 m.
+        (("R = 10.4 m",), "It lands $R = 10.0$ m out.", "How far?"),
     ],
 )
 def test_contradicts_the_reply_a_stale_figure(
-    labels: tuple[str, ...], reply: str, last_reply: str, line: str
+    labels: tuple[str, ...], reply: str, line: str
 ) -> None:
-    assert contradicts_the_reply(_fence(*labels), reply, last_reply, line)
+    assert contradicts_the_reply(_fence(*labels), reply, line)
 
 
 @pytest.mark.parametrize(
-    ("labels", "reply", "last_reply"),
+    ("labels", "reply", "line"),
     [
         # A value the reply never wrote beside ones it did: a resultant's 4 m.
         (("6 m", "2 m", "R = 4 m"), "$d_1 = 6\\,\\mathrm{m}$, $d_2 = 2\\,\\mathrm{m}$", ""),
-        # An explanation of the same problem, the values in the reply before it.
-        (
-            ("dₒ = 30 cm", "dᵢ = 15 cm"),
-            "The rays cross below the axis.",
-            "$d_o = 30$ cm, $d_i = 15\\,\\mathrm{cm}$",
-        ),
+        # An explanation with no values keeps its picture, whatever the replies before said.
+        (("dₒ = 30 cm", "dᵢ = 15 cm"), "The rays cross below the axis.", "Why below?"),
+        (("R = 3 m", "h = 5 m"), "Gravity only pulls down.", "Why the curve?"),
         # A size of a signed value, left positive.
         (("4 m/s", "2 m/s"), "$v_1 = -4\\,\\mathrm{m/s}$, $v_2 = 2\\,\\mathrm{m/s}$", ""),
-        # A reply with no values at all, and nothing named before it.
-        (
-            ("3 cm", "4 cm"),
-            "The hypotenuse is opposite the right angle.",
-            "The legs are 3 cm and 4 cm.",
-        ),
         # Rounded otherwise: 10.1 for 10.10, and lengths spelled out.
         (("R = 10.10 m", "h = 20 m"), "It lands 10.1 m out after falling 20 metres.", ""),
+        # The reply rounds coarser than the label: 2.02 s is its 2.0 s.
+        (("t = 2.02 s", "h = 20 m"), "It lands after $t \\approx 2.0$ s from 20 m.", ""),
+        # A new problem told in words (an earlier one had F = 12 N): its own figure stays.
+        (
+            ("F = 20 N", "4 kg"),
+            "A 20 N push on the 4 kg box gives $a = 20/4 = 5\\,\\mathrm{m/s^2}$.",
+            "A 20 N force pushes a 4 kg box. Its acceleration?",
+        ),
+        (("c = 12.81 cm",), "The hypotenuse is about 12.8 cm.", ""),
+        # A zero this reply states is the figure's zero (an earlier reply's 10 m/s holds nothing).
+        (("v = 0 m/s",), "At the top $v = 0\\,\\text{m/s}$.", "And at the top?"),
+        # A decimal comma is a decimal point (fr, es, pt, ru, tr).
+        (
+            ("3.5 cm", "4.5 cm"),
+            "Les côtés mesurent 3,5 cm et 4,5 cm, donc l'aire vaut 7,875 cm².",
+            "",
+        ),
+        (("1000 m",), "The track is 1,000 m long.", ""),
     ],
 )
 def test_contradicts_the_reply_keeps_a_figure_of_the_replys_values(
-    labels: tuple[str, ...], reply: str, last_reply: str
+    labels: tuple[str, ...], reply: str, line: str
 ) -> None:
-    assert not contradicts_the_reply(_fence(*labels), reply, last_reply, "")
+    assert not contradicts_the_reply(_fence(*labels), reply, line)
 
 
 def test_contradicts_the_reply_a_figure_without_values_holds_nothing() -> None:
-    assert not contradicts_the_reply(_fence("A", "θ"), "It is 6 cm long.", None, "")
+    assert not contradicts_the_reply(_fence("A", "θ"), "It is 6 cm long.", "")
+
+
+def test_contradicts_the_reply_reads_a_long_chain_once() -> None:
+    """Each "=" of a chain read once: a lazy repeat of "… =" read 2^n ways (review, #3109)."""
+    chain = "x = " + " = ".join(["2 + 3"] * 200) + " = and on"
+    started = time.perf_counter()
+    assert not contradicts_the_reply(_fence("x = 5 m"), chain, "")
+    assert time.perf_counter() - started < 0.01
+
+
+def test_contradicts_the_reply_reads_a_spaced_chain_with_no_unit_once() -> None:
+    """TeX spaces around each "=" and no unit at the end (review of #3109): read once."""
+    chain = "$x \\;=\\; " + " \\;=\\; ".join(["a"] * 200) + " \\;=\\; 5$"
+    started = time.perf_counter()
+    assert not contradicts_the_reply(_fence("x = 5 m"), chain, "")
+    assert time.perf_counter() - started < 0.01
