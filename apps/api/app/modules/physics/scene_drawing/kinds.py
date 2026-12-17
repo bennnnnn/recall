@@ -124,6 +124,13 @@ _LAUNCHED = frozenset(
 )
 
 SCENES: dict[str, SceneKind] = {
+    "free_fall": SceneKind(
+        {"height": Part("h0", _LENGTH), "g": _G},
+        _solved("kinematics", "time_to_ground"),
+        reads=frozenset({"time_to_ground", "position", "velocity", "speed"}),
+        ask="How long until it hits the ground?",
+        setup=("h0", "v0", "g"),
+    ),
     "projectile": SceneKind(
         {
             "speed": Part("v0", _SPEED),

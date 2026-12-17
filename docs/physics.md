@@ -856,6 +856,12 @@ nothing rather than a picture of another setting (review of #2782). An illustrat
 typical values is drawn only when the whole problem states no value, so a bare "draw it" never
 gets one over a problem that states its values.
 
+A request to animate a drop from rest can use the same vertical trajectory as the verified
+fall calculation. The scene reader checks the release height, gravity and rest condition.
+For colliding carts the moving collision scene shows the approach and impact. Vector diagrams
+still illustrate questions about the velocity or momentum arrows themselves. A request for
+just a numerical answer and its unit omits the optional scene and worked steps.
+
 Asked to see, a standing wave's harmonics are the read's own block, on a string, an open pipe
 or a closed one (`{"kind":"standing_wave","holder":"string","length":"1.2 m","harmonics":[3]}`,
 `scene_drawing/standing.py`). The holder is the one the words name, drawn only when the solver

@@ -375,7 +375,7 @@ def test_a_standard_constant_named_with_no_value_takes_the_table_s(unit: str, sh
     result = _solve(_mixing(c), MIXING)
     assert result["solved"] and result["agrees"] and result["value"] == pytest.approx(44)
     row = next(row for row in result["working"]["givens"] if row.startswith("c = "))
-    assert float(row.removeprefix("c = ").partition(r"\,")[0]) == pytest.approx(shown)
+    assert row.removeprefix("c = ").partition(r"\,")[0] == f"{shown:g}"
 
 
 @pytest.mark.parametrize(

@@ -273,9 +273,11 @@ def _unrounded(number: float, power: bool) -> tuple[str, int | None]:
     return trim_zeros(format(exact.scaleb(-exponent), "f")), exponent
 
 
-def number_latex(value: float | Fraction, precision: Precision = RULE) -> str:
+def number_latex(value: float | Fraction, precision: Precision = RULE, *, pad: bool = True) -> str:
     """``2.45``, ``6.02 \\times 10^{23}``."""
     mantissa, exponent = number_parts(value, precision)
+    if not pad:
+        mantissa = trim_zeros(mantissa)
     return mantissa if exponent is None else rf"{mantissa} \times 10^{{{exponent}}}"
 
 

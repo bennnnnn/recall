@@ -380,19 +380,16 @@ def maybe_direct_physics_reply(
         return None
     card = f"```answer\n{answer}\n```"
     if asks_answer_only(user_text):
-        parts = [
-            render_parts(
+        if len(verified.physics_parts) > 1:
+            return render_parts(
                 [WorkedPart(part.title, "", part.display_answer) for part in verified.physics_parts]
             )
-            if len(verified.physics_parts) > 1
-            else card
-        ]
-    else:
-        working = format_direct_physics_working(verified)
-        if working is None:
-            return None
-        # A question in parts carries a card per part already.
-        parts = [working] if len(verified.physics_parts) > 1 else [working, card]
+        return card
+    working = format_direct_physics_working(verified)
+    if working is None:
+        return None
+    # A question in parts carries a card per part already.
+    parts = [working] if len(verified.physics_parts) > 1 else [working, card]
     # Written as every physics picture is (``scene_fence``), so finalize reads it back the same.
     parts.extend(scene_fence(fence) for fence in fences if fence.get("type") != "answer")
     reply = "\n\n".join(parts) + "\n"

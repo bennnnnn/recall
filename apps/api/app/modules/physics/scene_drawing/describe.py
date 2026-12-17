@@ -18,6 +18,7 @@ import json
 import logging
 import math
 from collections.abc import Sequence
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -48,6 +49,37 @@ class _Scene(BaseModel):
     components: bool | None = None
 
 
+def normalized(block: dict[str, Any]) -> dict[str, Any]:
+    """Accept the two scene envelopes readers emit. Claims still have to match the setup."""
+    kind = block.get("kind")
+    if isinstance(kind, str) and kind in SCENES:
+        if "scene" in block and block["scene"] != kind:
+            return block
+        if "values" in block:
+            block = {**block, "kind": "scene", "scene": kind}
+        else:
+            values = {key: value for key, value in block.items() if key != "kind"}
+            block = {"kind": "scene", "scene": kind, "values": values}
+    values = block.get("values")
+    if block.get("kind") != "scene" or not isinstance(values, dict):
+        return block
+    parts = dict(values)
+    flags = {}
+    for key in ("sticks", "elastic", "horizontal", "components"):
+        if key not in parts:
+            continue
+        # Move only unambiguous booleans. A conflicting or malformed claim stays
+        # among the measurements, where validation rejects it.
+        value = parts[key]
+        if isinstance(value, str) and value in ("true", "false"):
+            value = value == "true"
+        if not isinstance(value, bool) or (key in block and block[key] is not value):
+            return block
+        flags[key] = value
+        del parts[key]
+    return {**block, **flags, "values": parts}
+
+
 def described_scene(
     body: str, texts: Sequence[str], asked: bool = False
 ) -> list[SimulationBlockSpec]:
@@ -60,7 +92,10 @@ def described_scene(
     except ValueError:
         logger.info("described scene not read: no JSON")
         return []
-    if not isinstance(data, dict) or data.get("kind") != "scene":
+    if not isinstance(data, dict):
+        return []
+    data = normalized(data)
+    if data.get("kind") != "scene":
         return []  # a field picture's block, or another kind
     try:
         described = _Scene.model_validate(data)
@@ -205,6 +240,8 @@ def _claims_agree(
         return params.get("elastic") == (1.0 if described.elastic else 0.0)
     if described.sticks or described.elastic:
         return False
+    if scene == "free_fall":
+        return not described.horizontal and params.get("v0") == 0 and params.get("h0", 0) > 0
     if scene == "projectile":
         if described.horizontal:
             return "angle" not in held and params.get("angle") == 0.0

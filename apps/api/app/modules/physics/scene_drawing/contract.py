@@ -16,6 +16,7 @@ SCENE_VOCABULARY = (
     "question states for its parts, or it is another situation and gets no block. Scenes "
     "and their parts (* the scene "
     "needs it):\n"
+    "- free_fall (one body dropped from rest above level ground, without drag): height*, g;\n"
     "- projectile: speed*, angle* (above the horizontal; left out, with "
     '"horizontal": true, when it is launched horizontally), height (of the launch above '
     "the landing ground), g;\n"
@@ -23,7 +24,9 @@ SCENE_VOCABULARY = (
     'coefficient), mass, g; with "components": true when the question asks for the '
     "weight's components along and perpendicular to the slope;\n"
     "- atwood (two masses hanging over one pulley): mass1*, mass2*;\n"
-    "- collision (two bodies on a line, moving the same way): mass1*, speed1* (of the "
+    "- collision (two bodies on a line, one initially at rest or both moving the same way): "
+    "for an animation before and after impact use this moving scene, not vector arrows. "
+    "mass1*, speed1* (of the "
     "moving or faster body), mass2*, speed2 (left out when it is at rest), and "
     '"sticks": true when they stick together or "elastic": true when the collision is '
     "elastic;\n"

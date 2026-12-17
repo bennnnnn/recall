@@ -39,6 +39,9 @@ PROMPT = (
     "question does not state (g, c, G, the speed of sound, water's density or specific "
     "heat) is a given with its standard value, constant true and no quote. Never invent "
     "any other value; when a value the answer needs is missing, solvable is false.\n"
+    "Respect the interval over which a law applies. Braking ends at rest unless the body "
+    "is driven in reverse. Use the stopped state for the remaining time. Equipment ratings "
+    "are limits, not operating values (a fuse rating is not the current in the circuit).\n"
     "unknowns: the quantity asked, and every other symbol the equations use that is not a "
     "given, each with its unit.\n"
     'equations: the physics that joins them, one relation per entry, "lhs = rhs" in the '

@@ -11,7 +11,7 @@ _WORKING_PRECISION = Precision(figures=8)
 
 
 def _value(value: float, unit: str) -> str:
-    number = number_latex(value, _WORKING_PRECISION)
+    number = number_latex(value, _WORKING_PRECISION, pad=False)
     shown_unit = unit_latex(unit)
     return f"{number}\\, {shown_unit}" if shown_unit else number
 
