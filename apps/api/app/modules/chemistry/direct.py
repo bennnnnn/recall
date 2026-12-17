@@ -14,6 +14,7 @@ from app.modules.chemistry.notation import typeset
 from app.modules.chemistry.questions import asks_more_questions
 from app.modules.chemistry.solvers.types import ChemistryResult
 from app.modules.chemistry.tex import chemistry_tex, law_symbols, symbol_tex
+from app.services.stem.question_form import asks_answer_only
 from app.services.stem.question_parts import asks_more_parts
 from app.services.stem.student_claim import has_stated_result
 from app.services.stem.workout import (
@@ -201,4 +202,6 @@ def maybe_direct_chemistry_reply(
 
         if confirmed_chemistry_reading(user_text) is None:
             return None
+    if answers.strip() and asks_answer_only(user_text):
+        return assemble_chemistry_reply("", verified)
     return format_direct_chemistry_reply(verified)

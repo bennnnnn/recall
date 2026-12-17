@@ -535,7 +535,10 @@ async def test_a_turn_whose_denial_is_no_live_fact_is_never_checked(
     ctx = _retry_context(tool=web_search_tool)
     turn(ctx)
     llm, seen = _model(([_DENIAL], []), (["never asked"], []))
-    assert await _reply(ctx, llm) == _DENIAL
+    accum = StreamAccum()
+    streamed = await _reply(ctx, llm, accum=accum)
+    assert streamed == ("" if ctx.worked is not None else _DENIAL)
+    assert accum.reply_text() == _DENIAL
     assert len(seen) == 1
     denial_check.assert_not_awaited()
 
@@ -681,15 +684,11 @@ async def test_a_failure_during_the_retry_keeps_the_denial_and_done_carries_it(
         first["done"] = True
         yield _DENIAL
 
-    async def enriched(*_args: Any, **kwargs: Any) -> str:
-        return str(kwargs["assistant_text"])
-
     saved = AsyncMock()
     outcome = TurnOutcome()
     llm = SimpleNamespace(stream_chat_completion=stream_chat_completion)
     with (
         patch.object(stream_pipeline, "run_tool_loop_path", AsyncMock()),
-        patch.object(stream_pipeline, "enrich_final_content", enriched),
         patch.object(stream_pipeline, "register_and_enqueue_finalize", saved),
     ):
         streamed = [

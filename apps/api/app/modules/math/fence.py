@@ -211,16 +211,15 @@ def _graph_replacement(
     def replaced(body: str) -> str:
         return _replace_fence(body, "graph", canonical_fence, canonical_fences)
 
-    if canonical_fence is None or canonical_fence.get("type") != "plot":
+    if not any(f and f.get("type") == "plot" for f in [canonical_fence, *(canonical_fences or [])]):
         return replaced
-    placed: list[str] = []
+    placed: set[str] = set()
 
     def once(body: str) -> str:
-        if placed:
-            return _DIAGRAM_DROPPED
         corrected = replaced(body)
-        if corrected != _DIAGRAM_DROPPED:
-            placed.append(corrected)
+        if corrected in placed:
+            return _DIAGRAM_DROPPED
+        placed.add(corrected)
         return corrected
 
     return once
@@ -275,6 +274,12 @@ def collect_canonical_specs(verified: VerifiedMathBlock) -> list[dict[str, objec
 
 
 def _verified_includes_graph(verified: VerifiedMathBlock) -> bool:
+    # A plot that accompanies an integral leaves its explanation (tables, charts, etc.) intact.
+    if verified.canonical_fence and verified.canonical_fence.get("type") == "answer":
+        return any(
+            spec_fence_kind(spec) == "graph" and spec.get("type") != "plot"
+            for spec in collect_canonical_specs(verified)
+        )
     return any(spec_fence_kind(spec) == "graph" for spec in collect_canonical_specs(verified))
 
 

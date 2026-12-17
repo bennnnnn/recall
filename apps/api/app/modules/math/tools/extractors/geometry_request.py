@@ -119,6 +119,7 @@ def _plane_request(
         target=named.target,
         given_area=named.given_area,
         named_sides=True,
+        perimeter_first=named.perimeter_first,
     )
 
 
