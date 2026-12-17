@@ -253,7 +253,7 @@ def _verified_block_equation(
     given_latex, key_steps = _written_given(intent, lhs, rhs, key_steps, result)
     alt = None
     if used_factor_trace(key_steps):
-        alt = "Another method is the quadratic formula; it gives the same two solutions."
+        alt = "You can also use the quadratic formula and check the roots in the original equation."
     block = finish_with_answer(
         lines,
         answer,

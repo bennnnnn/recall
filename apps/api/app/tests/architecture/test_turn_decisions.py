@@ -97,7 +97,10 @@ _SUBJECT_CALLERS: dict[str, tuple[int, str]] = {
     "modules/chat/turn_prep/intents.py::_continues_solve": (1, "the earlier request"),
     "modules/chat/turn_prep/intents.py::_other_subjects": (1, "two requests' own texts"),
     # A problem's setup and each question about it, read in the pool with the plan.
-    "modules/chat/turn_prep/intents.py::_Problem.of": (1, "the setup by its own words"),
+    "modules/chat/turn_prep/intents.py::_Problem.of": (
+        2,
+        "a setup alone, then with its first question when that question refers back to it",
+    ),
     "modules/chat/turn_prep/intents.py::_Problem.opened": (1, "a problem's setup and question"),
     "modules/chat/turn_prep/intents.py::_Problem.carries": (2, "a question, then with its setup"),
     "modules/chat/continuation_subject.py::classify_presentation_subject": (1, "any line"),

@@ -24,6 +24,7 @@ from functools import lru_cache
 from app.core.readings import reading
 from app.modules.account.settings_intent import extract_settings_changes
 from app.modules.chat.turn_prep.clauses import (
+    MAX_CLAUSES,
     Clause,
     Cut,
     RequestSplit,
@@ -35,7 +36,7 @@ from app.modules.chat.turn_prep.clauses import (
     topic_words,
     without_connector,
 )
-from app.modules.chat.turn_prep.problems import problem_clauses
+from app.modules.chat.turn_prep.problems import opens_problem, problem_clauses
 from app.modules.images.gen_intent import extract_image_gen_prompt, stem_subject_claims
 from app.modules.images.lookup_intent import extract_image_lookup_query
 from app.modules.todos import asks_in_english
@@ -49,6 +50,7 @@ from app.modules.turn_reading.plan import (
 )
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
+from app.services.stem.question_parts import labelled_equations
 from app.services.subjects.dispatch import detect_subject
 from app.services.subjects.registry import adapter_named, subject_adapter
 
@@ -100,20 +102,25 @@ def part_kind(text: str, *, chemistry_enabled: bool = True) -> PartKind:
 def _continues_solve(
     clause: Clause, kind: PartKind, last: Clause, last_kind: PartKind, *, chemistry_enabled: bool
 ) -> bool:
-    """ "Two 3 Ω resistors in parallel across 9 V, and find the total current": a
-    calculation with no numbers of its own needs the physics givens before it. Solved
-    apart, the first half's parallel resistance answered a question about the current.
-    A physics solve reads its asked quantity from the whole question; a maths command
-    ("graph y = x^2") is its own request."""
+    """A question relying on the procedure before it is part of the same solve.
+    Physics reads a request for the quantity from its givens. A chemistry procedure
+    ("Add water to the stock") may look like a request but only becomes a calculation
+    when followed by its target ("Find the final concentration")."""
     body = request_body(clause.text)
-    return (
-        last_kind == "solve"
-        and kind == "ask"
-        and _WORKS_ON_PROBLEM.match(body) is not None
-        and not any(ch.isdigit() for ch in body)
-        and detect_subject(request_body(last.text), chemistry_enabled=chemistry_enabled)
-        == "physics"
-    )
+    if last_kind != "solve" or kind != "ask" or any(ch.isdigit() for ch in body):
+        return False
+    setup = request_body(last.text)
+    subject = detect_subject(setup, chemistry_enabled=chemistry_enabled)
+    if subject == "physics":
+        return _WORKS_ON_PROBLEM.match(body) is not None
+    if subject == "chemistry":
+        chemistry = subject_adapter(subject)
+        return (
+            chemistry.asks_of(setup, body)
+            and not chemistry.reads(setup)
+            and chemistry.reads(f"{setup}. {body}")
+        )
+    return False
 
 
 # A letter standing alone: an unknown ("2x", "x squared"), not a word's.
@@ -189,12 +196,12 @@ def _keeps_cut(
         return False
     if clause.cut == Cut.STRONG:
         return True
+    if _other_subjects(clause, kind, last, last_kind, chemistry_enabled=chemistry_enabled):
+        return True
     if clause.topics & last.topics or _continues_solve(
         clause, kind, last, last_kind, chemistry_enabled=chemistry_enabled
     ):
         return False
-    if _other_subjects(clause, kind, last, last_kind, chemistry_enabled=chemistry_enabled):
-        return True
     if clause.cut == Cut.LIST:
         # A comma between tasks most often refines the one before ("Draw me a cat, add a
         # hat") or lists what a reminder is for ("Remind me at 8 am to take out the trash,
@@ -215,6 +222,9 @@ def _keeps_cut(
 @lru_cache(maxsize=_PLAN_CACHE)
 def plan_turn(text: str, *, chemistry_enabled: bool = True) -> TurnPlan:
     """The separate requests in ``text``, in order; one part when it asks one thing."""
+    equations = labelled_equations(text, plain_only=True)
+    if equations and len(equations) <= MAX_CLAUSES:
+        return TurnPlan(tuple(TurnPart(f"Solve {part}", "solve") for part in equations))
     problems = problem_clauses(text)
     if problems is not None:
         planned = _plan_problems(problems, chemistry_enabled=chemistry_enabled)
@@ -378,11 +388,12 @@ class _Problem:
 
     @classmethod
     def of(cls, context: str, clauses: Sequence[Clause], *, chemistry_enabled: bool) -> _Problem:
-        """A setup by its own reading: its own subject, and givens (a quantity, or an object
-        a question points back to). A later question never lends it a subject: "I'm a
-        backend dev. … What is 12 squared?" and "We're in Paris. How far is 300 m in feet?"
-        set up nothing."""
+        """Read a setup on its own, or with the first question when it points back to
+        a stated problem. An unrelated opening stays outside the calculation."""
         subject = detect_subject(context, chemistry_enabled=chemistry_enabled) if context else None
+        if subject is None and clauses and opens_problem(context) and points_back(clauses[0].text):
+            first = request_body(clauses[0].text)
+            subject = detect_subject(f"{context}. {first}", chemistry_enabled=chemistry_enabled)
         givens = any(ch.isdigit() for ch in context) or any(
             points_back(clause.text) for clause in clauses
         )
