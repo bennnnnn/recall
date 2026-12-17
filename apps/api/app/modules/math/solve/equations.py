@@ -187,6 +187,9 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
     return MathSolveResult(
         solutions_latex=solutions_latex,
         canonical_solutions_latex=canonical_solutions_latex,
+        root_aggregates_latex=_root_aggregates(
+            data, lhs, rhs, values_by_var.get(data.variables[0], [])
+        ),
         steps=steps,
         lhs_latex=latex(lhs),
         rhs_latex=latex(rhs),
@@ -195,6 +198,33 @@ def solve_equation(data: EquationInput) -> MathSolveResult:
         alternate_cases_latex=alternate_cases,
         rejected_roots=[RejectedRootLatex(root=item.root, why=item.why) for item in rejected],
     )
+
+
+def _root_aggregates(data: EquationInput, lhs: Any, rhs: Any, values: list[Any]) -> list[str]:
+    """Aggregate exactly the same finite, distinct roots displayed in this solution."""
+    from sympy import prod
+
+    if not data.root_aggregates or len(data.variables) != 1 or len(values) < 2:
+        return []
+    if data.both_roots and len(values) != 2:
+        return []
+    if any(value.free_symbols or value.is_finite is not True for value in values):
+        return []
+    # A list of solutions has no multiplicities. Only certify the aggregate when
+    # these distinct values account for every polynomial root.
+    variable = next(
+        (s for s in lhs.free_symbols | rhs.free_symbols if str(s) == data.variables[0]), None
+    )
+    if variable is None:
+        return []
+    polynomial = (lhs - rhs).as_poly(variable)
+    if polynomial is None or polynomial.degree() != len(values):
+        return []
+    lines = []
+    for operation in data.root_aggregates:
+        value = simplify(sum(values) if operation == "sum" else prod(values))
+        lines.append(rf"\text{{{operation.title()} of roots}} = {_solution_value_latex(value)}")
+    return lines
 
 
 def _concluded(

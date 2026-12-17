@@ -59,10 +59,14 @@ def solve_image_place_and_size(intent: PhysicsIntent, p: dict[str, float]) -> Ph
         rf"d_i = {i_}",
         rf"m = -\frac{{d_i}}{{d_o}} = -\frac{{{i_}}}{{{o_}}} = {_num(m)}",
     ]
-    quantities = [QuantityResult("d_i", abs(image), unit, detail=_side(real=real, mirror=mirror))]
+    quantities = [
+        QuantityResult(
+            "d_i", abs(image), unit, detail=_side(real=real, mirror=mirror), signed_value=image
+        )
+    ]
     formulas = [r"\frac{1}{f} = \frac{1}{d_o} + \frac{1}{d_i}", r"m = -\frac{d_i}{d_o}"]
     if given.get("magnification") == 1.0:
-        quantities.append(QuantityResult("m", abs(m), "", detail=_size(m)))
+        quantities.append(QuantityResult("m", abs(m), "", detail=_size(m), signed_value=m))
     if height and given.get("height") == 1.0:
         h_img = m * height
         rows.append(
@@ -70,7 +74,9 @@ def solve_image_place_and_size(intent: PhysicsIntent, p: dict[str, float]) -> Ph
             rf"{_num(h_img)}\,\mathrm{{{unit}}}"
         )
         formulas.append(r"h_i = m h_o")
-        quantities.append(QuantityResult("h_i", abs(h_img), unit, detail=_size(m)))
+        quantities.append(
+            QuantityResult("h_i", abs(h_img), unit, detail=_size(m), signed_value=h_img)
+        )
     return PhysicsResult(
         answer=rows[1],
         formulas=tuple(formulas),

@@ -98,6 +98,176 @@ def test_a_volume_keeps_the_unit_the_dilution_was_written_in() -> None:
 
 
 @pytest.mark.parametrize(
+    ("question", "volume_role", "expected"),
+    [
+        ("25 mL of 2.00 M HCl is diluted to 100 mL. Find the final concentration.", "v2", 0.5),
+        (
+            "Add 100 milliliters of water to 25 mL of 2.00 M HCl. Find the final concentration.",
+            "v_added",
+            0.4,
+        ),
+        *(
+            (
+                f"{setup} 100 mL. Find the final concentration.",
+                "v2",
+                0.5,
+            )
+            for setup in (
+                "25 mL of 2.00 M HCl is diluted until the final volume is",
+                "25 mL of 2.00 M HCl is diluted until the final volume equals",
+                "Water is added to 25 mL of 2.00 M HCl until the final volume is",
+                "25 mL of 2.00 M HCl is diluted to a final volume of",
+            )
+        ),
+        ("Dilute 25 mL of 2.00 M HCl to 100 mL. Find the final concentration.", "v2", 0.5),
+        (
+            "Add 100 mL of water to 25 mL of 2.00 M CaCl2. Find the final concentration of CaCl2.",
+            "v_added",
+            0.4,
+        ),
+        (
+            "A 2.00 M HCl solution is diluted from 25.0 mL to 100.0 mL. "
+            "What is the final concentration?",
+            "v2",
+            0.5,
+        ),
+        (
+            "What is the final concentration when 25 mL of HCl with an initial concentration "
+            "of 2.00 M is diluted to 100 mL?",
+            "v2",
+            0.5,
+        ),
+        (
+            "50 mL of 2 M HCl is diluted to a volume of 200 mL. Find the final concentration.",
+            "v2",
+            0.5,
+        ),
+        (
+            "25 mL of 2.00 M HCl is diluted to 100 mL by adding water. Find the final concentration.",
+            "v2",
+            0.5,
+        ),
+        (
+            "To dilute 25 mL of 2.00 M HCl, add 100 mL of water. Find the final concentration.",
+            "v_added",
+            0.4,
+        ),
+        (
+            "Add 0.1 L of water to 25 mL of 2.00 M HCl. What is the new concentration?",
+            "v_added",
+            0.4,
+        ),
+        (
+            "Find the concentration after adding 100 mL of water to 25 mL of 2.00 M NaCl, "
+            "expressed in mol/L.",
+            "v_added",
+            0.4,
+        ),
+    ],
+)
+def test_dilution_binds_the_volume_role(question: str, volume_role: str, expected: float) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op == "dilution"
+    assert volume_role in intent.params
+    result = solve_chemistry(intent)
+    assert float(result.answer_value.split()[0]) == pytest.approx(expected)
+    if volume_role == "v_added":
+        assert any("V2 = V1 + V_added" in line for line in result.substitution)
+        assert any("volumes add" in line for line in result.substitution)
+
+
+@pytest.mark.parametrize("equation", ["Fe + O2 -> Fe2O3", "Fe(s) + O2(g) -> Fe2O3(s)"])
+def test_a_coefficient_in_a_balanced_equation_is_a_numeric_target(equation: str) -> None:
+    intent = extract_chemistry_intent(
+        f"What is the coefficient of O2 in the balanced equation {equation}?"
+    )
+    assert intent is not None and intent.target == "O2"
+    assert solve_chemistry(intent).answer_value == "3"
+
+
+@pytest.mark.parametrize(
+    "target", ["the coefficient of Fe and the coefficient of O2", "the coefficient of Fe and O2"]
+)
+def test_coordinated_coefficient_requests_keep_both_species(target: str) -> None:
+    intent = extract_chemistry_intent(f"Find {target} in Fe + O2 -> Fe2O3.")
+    assert intent is not None and intent.target is None
+    assert solve_chemistry(intent).answer_value == "4 Fe + 3 O2 -> 2 Fe2O3"
+
+
+def test_a_dilution_change_is_not_a_final_concentration_request() -> None:
+    question = (
+        "Add 75 mL of water to 25 mL of 2.00 M HCl. By how much does the concentration decrease?"
+    )
+    assert extract_chemistry_intent(question) is None
+
+
+def test_a_coefficient_in_a_balance_check_is_a_stated_value() -> None:
+    question = "Is H2 + O2 -> H2O balanced with a coefficient of O2 equal to 1?"
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.target == "check"
+    assert solve_chemistry(intent).answer.startswith("No, it is not balanced.")
+
+
+@pytest.mark.parametrize(
+    "target", ["the final concentration of chloride ions", "the final concentration of chloride"]
+)
+def test_dilution_does_not_mistake_an_ion_for_the_solute(target: str) -> None:
+    question = f"Add 100 mL of water to 25 mL of 2.00 M CaCl2. What is {target}?"
+    assert extract_chemistry_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    "target", ["mass concentration in g/L", "concentration in g/L", "molality"]
+)
+def test_dilution_requires_a_molar_concentration_target(target: str) -> None:
+    question = f"Add 100 mL of water to 25 mL of 2.00 M NaCl. What is the final {target}?"
+    assert extract_chemistry_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Find the concentration in g/L after adding 100 mL of water to 25 mL of 2.00 M NaCl.",
+        "Find the concentration after adding 100 mL of water to 25 mL of 2.00 M NaCl, "
+        "expressed in g/L.",
+    ],
+)
+def test_dilution_respects_units_before_and_after_the_setup(question: str) -> None:
+    assert extract_chemistry_intent(question) is None
+
+
+def test_a_stated_result_does_not_bind_as_stock_concentration() -> None:
+    question = (
+        "Add 100 mL of water to 25 mL of HCl to obtain a 0.400 M solution. "
+        "What was the initial concentration?"
+    )
+    assert extract_chemistry_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "After adding 100 mL of water to 25 mL of HCl, the concentration is 0.400 M. "
+        "Find the concentration before adding water.",
+        "After adding 100 mL of water to 25 mL of HCl, the concentration is 0.400 M. "
+        "Find the final concentration.",
+        "Add 100 mL of water to 25 mL of 2.00 M HCl. Find the concentration before adding water.",
+    ],
+)
+def test_dilution_does_not_treat_the_result_or_inverse_target_as_stock_input(
+    question: str,
+) -> None:
+    assert extract_chemistry_intent(question) is None
+
+
+def test_coefficient_wording_keeps_the_medium_aware_half_reaction() -> None:
+    question = "What is the coefficient of Cr3+ when balancing Cr2O7^2- -> Cr3+ in acidic solution?"
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op == "half_reaction"
+    assert "2 Cr" in solve_chemistry(intent).answer_value
+
+
+@pytest.mark.parametrize(
     "question",
     [
         # Two strong acids: whose pH?

@@ -21,13 +21,15 @@ def unit_registry() -> Any:
 
 def _unit_text(unit: str) -> str:
     from app.services.formal.money import as_pint
+    from app.services.text.script_runs import fold_superscript_runs
 
-    text = as_pint(unicodedata.normalize("NFKC", unit).strip())
+    # Compatibility normalization flattens raised digits, losing a unit's dimension.
+    text = as_pint(unicodedata.normalize("NFKC", fold_superscript_runs(unit)).strip())
     if not text:
         return "dimensionless"
     for old, new in (("°C", "degC"), ("ºC", "degC"), ("°F", "degF"), ("°", "degree")):
         text = text.replace(old, new)
-    text = text.replace("²", "**2").replace("³", "**3").replace("^", "**")
+    text = text.replace("^", "**")
     text = text.replace("·", "*").replace("Ω", "ohm").replace("µ", "u").replace("μ", "u")
     text = text.replace("%", "percent")
     # "J/kg*K" is J/(kg*K) as a science book writes it, not (J/kg)*K as pint reads it.
@@ -126,6 +128,7 @@ class Setup:
     unknowns: list[Any]
     # Each symbol's unit as the setup writes it (N, cm), for showing a value in it.
     written_units: dict[Any, Any] = field(default_factory=dict)
+    motion_axes: dict[str, tuple[str, int]] = field(default_factory=dict)
 
 
 def in_unit(values: list[float], unit: str) -> list[float]:

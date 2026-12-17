@@ -19,6 +19,7 @@ from app.modules.math.solve.equation_sides import (
     side_start,
 )
 from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
+from app.services.stem.question_parts import labelled_equations
 from app.services.text.glyphs import SUBSCRIPT_GLYPHS, fold_operator_glyphs
 
 _GREEK_LETTER = re.compile(rf"[{GREEK_LETTERS}]")
@@ -155,7 +156,9 @@ def _walked_text(text: str) -> str:
     """The text the side walker reads: filler dropped, LaTeX expanded so
     ``\\frac{1}{2}x = 3`` survives the ASCII-only walker (which rejects ``\\`` / ``{}``),
     and each run of spaces one space, so a padded message costs what its words do."""
-    return normalize_latex_to_sympy(_SPACE_RUN.sub(" ", _strip_leading_filler(text)))
+    parts = labelled_equations(text)
+    written = "; ".join(parts) if parts else text
+    return normalize_latex_to_sympy(_SPACE_RUN.sub(" ", _strip_leading_filler(written)))
 
 
 def _equation_spans(text: str) -> list[tuple[int, int, str, str]]:

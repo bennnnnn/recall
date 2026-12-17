@@ -38,6 +38,11 @@ def _in_the_asked_unit(intent: PhysicsIntent, result: PhysicsResult) -> PhysicsR
         shown = replace(
             item,
             value=(si - target[2]) / target[1],
+            signed_value=(
+                (item.signed_value * reading[1] + reading[2] - target[2]) / target[1]
+                if item.signed_value is not None
+                else None
+            ),
             unit=intent.asked_unit,
             detail=None if restated else item.detail,
         )

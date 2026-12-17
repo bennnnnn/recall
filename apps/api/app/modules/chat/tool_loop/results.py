@@ -104,6 +104,7 @@ class ToolResults:
     canonical_answer: str | None = None
     # The answer is an indefinite integral's antiderivative (``math.card_form``).
     antiderivative: bool = False
+    integral_plot: dict[str, Any] | None = None
     terminal_image: TerminalImageResult | None = None
     search_hits: list[WebSearchHit] = field(default_factory=list)
 
@@ -120,6 +121,8 @@ class ToolResults:
             self.canonical_answer = answer
             data = result.data if result is not None and isinstance(result.data, dict) else {}
             self.antiderivative = data.get("antiderivative") is True
+            plot = data.get("integral_plot")
+            self.integral_plot = plot if isinstance(plot, dict) else None
         image = _terminal_image_from_tool_result(result) if result else None
         if image is not None:
             self.terminal_image = image
@@ -129,6 +132,8 @@ class ToolResults:
     def verified_math(self) -> VerifiedMathBlock | None:
         """The verified block for the turn, when a call's fence or answer was the user's problem."""
         all_fences = list(self.canonical_by_type.values())
+        if self.integral_plot:
+            all_fences.append(self.integral_plot)
         if not all_fences and not self.canonical_answer:
             return None
         return VerifiedMathBlock(

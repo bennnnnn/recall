@@ -15,7 +15,7 @@ import math
 import unicodedata
 from decimal import Decimal
 
-from app.services.stem.rounding_rule import SMALL_BELOW
+from app.services.stem.rounding_rule import RULE, SMALL_BELOW, Precision, number_latex
 from app.services.stem.school_rounding import minor_places, money_amount, sign_currency
 
 PREFIX = "currency:"
@@ -57,13 +57,14 @@ def _places(value: float) -> int:
     return -exponent if isinstance(exponent, int) else _MOST_PLACES + 1
 
 
-def money_latex(value: float, mark: str) -> str:
+def money_latex(value: float, mark: str, *, precision: Precision = RULE) -> str:
     """``value`` in its currency as a card shows it: to the cent, thousands grouped
     (``\\$4.00``, ``€36.00``, ``\\$10{,}440.13``, ``650.00\\ \\text{ETB}``), with ≈ when that
     rounds it; below ten cents, a price of a fraction of a cent as it is ("A sheet of a $2
     pack of 500" is ``\\$0.004``, never ``\\$0.00``). A sign goes before the amount; a code
     or a word after it."""
-    from app.services.stem.rounding_rule import number_latex
+    if precision != RULE:
+        return _with_mark(number_latex(value, precision), mark)
 
     value = float(f"{value:.12g}")  # 2/500 is 0.004, not 0.004000000000000001
     currency = sign_currency(mark, value == round(value))
@@ -77,6 +78,10 @@ def money_latex(value: float, mark: str) -> str:
         amount, approx = f"{Decimal(repr(value)).normalize():f}", ""  # $0.004 as it is
     else:
         amount, approx = number_latex(value), "\\approx "
+    return _with_mark(amount, mark, approx)
+
+
+def _with_mark(amount: str, mark: str, approx: str = "") -> str:
     if mark == "$":
         return rf"{approx}\${amount}"
     if len(mark) == 1 and unicodedata.category(mark) == "Sc":

@@ -185,6 +185,38 @@ def _dilution(intent: ChemistryIntent) -> ChemistryResult:
     )
 
 
+def _dilution_with_added_water(intent: ChemistryIntent) -> ChemistryResult:
+    """Compute V2 from the two stated volumes before applying solute conservation."""
+    from dataclasses import replace
+
+    v1 = require(intent, "v1", positive=True)
+    added = require(intent, "v_added", positive=True)
+    stock_unit = intent.units.get("v1", "L")
+    water_unit = intent.units.get("v_added", stock_unit)
+    if stock_unit == water_unit:
+        stock, water, unit = v1, added, stock_unit
+    else:
+        stock, water, unit = _volume_in_l(v1, stock_unit), _volume_in_l(added, water_unit), "L"
+    result = _dilution(
+        intent.model_copy(
+            update={
+                "params": {**intent.params, "v2": stock + water},
+                "units": {**intent.units, "v2": unit},
+            }
+        )
+    )
+    return replace(
+        result,
+        given=(*result.given[:2], f"V_added = {inp(added)} {water_unit}"),
+        substitution=(
+            "Assume the solution and water volumes add.",
+            f"V2 = V1 + V_added = {qty(stock, unit)} + {qty(water, unit)}"
+            f" = {qty(stock + water, unit)}",
+            *result.substitution,
+        ),
+    )
+
+
 def _molality_result(intent: ChemistryIntent) -> ChemistryResult:
     """``b = n / m(solvent)``."""
     moles = require(intent, "moles", non_negative=True)
@@ -236,6 +268,8 @@ def solve_solution(intent: ChemistryIntent) -> ChemistryResult:
     if op == "dilution" and "v1" not in intent.params:
         return _stock_volume(intent)
     if op == "dilution":
+        if "v_added" in intent.params:
+            return _dilution_with_added_water(intent)
         return _dilution(intent)
     if op == "molality":
         return _molality_result(intent)

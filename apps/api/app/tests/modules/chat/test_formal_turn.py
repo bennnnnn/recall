@@ -11,6 +11,9 @@ question whose values cannot all hold opens with a line saying so (G8 round, 202
 from __future__ import annotations
 
 import asyncio
+import json
+import re
+from dataclasses import replace
 from typing import Any
 from uuid import uuid4
 
@@ -23,8 +26,16 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
+from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.physics import formal_read
-from app.services.formal.answer import FormalAnswer, FormalValue, StatedConflict
+from app.services.formal.answer import (
+    FormalAnswer,
+    FormalValue,
+    FormalWorking,
+    StatedConflict,
+    answer_of,
+)
+from app.services.formal.solve import solve_formal
 from app.services.solving import VerifiedPhysicsBlock
 from app.tests.modules.chat.chat_test_support import turn_deps
 
@@ -260,6 +271,63 @@ def _answered(monkeypatch: pytest.MonkeyPatch, answer: FormalAnswer) -> None:
         return answer
 
     monkeypatch.setattr(formal_read, "formal_answer", worked)
+
+
+@pytest.mark.parametrize(
+    "incorrect",
+    [
+        "$K = 148$\n\n" + _card("148\\,\\mathrm{J}"),
+        "$K = 144$\n\n" + _card("148\\,\\mathrm{J}"),
+        _card("144\\,\\mathrm{W}"),
+        "$K = mv^2 = 288$\n\n" + _card("288\\,\\mathrm{J}"),
+        "$a = 6/2 = 4$\n\n$K=256$\n\n" + _card("256\\,\\mathrm{J}"),
+        "The block's kinetic energy is 288 J.",
+        _card("144\\,\\mathrm{J}") + "\n\nThe result can also be 288 J.",
+        "$F=8\\,\\mathrm{N}$\n\n$K=256$\n\n" + _card("256\\,\\mathrm{J}"),
+    ],
+)
+async def test_the_independent_solution_replaces_the_entire_conflicting_workout(
+    monkeypatch: pytest.MonkeyPatch, incorrect: str
+) -> None:
+    question = "A 2 kg block starts at rest. A 6 N net force acts for 4 s. Find its kinetic energy."
+    setup = {
+        "givens": [
+            {"symbol": "m", "value": "2", "unit": "kg", "quote": "2 kg"},
+            {"symbol": "F", "value": "6", "unit": "N", "quote": "6 N"},
+            {"symbol": "t", "value": "4", "unit": "s", "quote": "4 s"},
+        ],
+        "unknowns": [
+            {"symbol": "a", "unit": "m/s^2"},
+            {"symbol": "v", "unit": "m/s"},
+            {"symbol": "K", "unit": "J"},
+        ],
+        "equations": ["a=F/m", "v=a*t", "K=m*v**2/2"],
+        "asked": [{"symbol": "K", "unit": "J", "answer": 144}],
+    }
+    answer = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
+    assert answer is not None and answer.working is not None
+    _answered(monkeypatch, answer)
+    ctx = _ctx(question, live_read=_read(), worked=WorkedLayout(law_heading=True))
+    text = await _finalized(ctx, incorrect)
+    assert text.count("```answer") == 1
+    assert text.count("**Answer**") == 1
+    assert re.search(r"a = 3[.0]*\\,", text)
+    assert re.search(r"v = 12[.0]*\\,", text)
+    assert "144" in text and "\\mathrm{J}" in text
+    assert not re.search(r"148|256|288|\\mathrm\{W\}|F\s*=\s*8", text)
+
+
+async def test_an_independent_solution_keeps_the_checked_picture(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    working = FormalWorking("R", (), (r"R = v^2\sin(2\theta)/g",), ("R = 31.07",))
+    _answered(monkeypatch, replace(_RANGE, working=working))
+    ctx = _ctx(live_read=_read(), worked=WorkedLayout(law_heading=True))
+    picture = '```graph\n{"type":"scatter","points":[[0,0],[1,1]]}\n```'
+    reply = f"{_card('32.4')}\n\n{picture}"
+    text = await _finalized(ctx, reply)
+    assert "31.07" in text and "32.4" not in text
+    assert text.endswith(picture)
 
 
 async def test_a_turn_a_solver_answered_never_asks(answer: list[str]) -> None:
@@ -686,3 +754,84 @@ async def test_a_working_that_changes_unit_on_the_way_is_no_slip(
     )
     text = await _finalized(_ctx(question, live_read=_read()), reply)
     assert "2.16 \\times 10^{7}" in text.split("**Answer**")[1]
+
+
+@pytest.mark.parametrize("has_live_read", [False, True])
+async def test_recognized_motion_corrects_the_reply_without_a_live_subject(
+    monkeypatch: pytest.MonkeyPatch,
+    has_live_read: bool,
+) -> None:
+    from app.modules.chat.formal_turn import start_formal
+    from app.modules.physics import formal_read as physics_reader
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import battery_settings, route_case, saved_reply
+    from app.tests.services.test_formal_relations import TRIP_QUESTION, multipart_trip_problem
+
+    setup = multipart_trip_problem()
+    setup.unknowns = [setup.unknowns[1]]
+    setup.asked = [setup.asked[1].model_copy(update={"part": "", "answer": None})]
+    setup.relations = [setup.relations[1]]
+
+    async def read(*args, **kwargs):
+        return setup
+
+    monkeypatch.setattr(physics_reader, "read_physics_setup", read)
+    settings = battery_settings()
+    route = await route_case(
+        Case("average-velocity", "physics", TRIP_QUESTION, Expect(), ""), settings
+    )
+    assert not route.instant_text
+
+    async def everyday() -> TurnDecision | None:
+        return TurnDecision(live=False, subject="everyday")
+
+    route.context.live_read = asyncio.create_task(everyday()) if has_live_read else None
+    route.context.formal = start_formal(settings, route.context)
+    assert route.context.formal is not None
+    wrong = (
+        "**Given**\n60 m east and 60 m west in 20 s."
+        "\n\n**Solution**\n$ v = (60 + 60) / 20 = 6 $"
+        "\n\n**Answer**\n\n" + _card(r"6\, \mathrm{m/s}")
+    )
+    reply = await saved_reply(replace(route, instant_text=wrong), settings)
+    assert _card(r"0\, \mathrm{m/s}") in reply
+    assert "(60 + 60) / 20" not in reply
+
+
+async def test_formal_fallback_does_not_run_for_ordinary_chat() -> None:
+    from app.modules.chat.formal_turn import start_formal
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import battery_settings, route_case
+
+    settings = battery_settings()
+    route = await route_case(
+        Case("cat-name", "chat", "What is a good name for my cat?", Expect(), ""), settings
+    )
+    route.context.live_read = None
+    assert start_formal(settings, route.context) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "direct"),
+    [
+        (
+            "A runner travels 60 m west in 20 s. Taking east as positive, find average velocity.",
+            False,
+        ),
+        (
+            "A runner travels 60 m south in 20 s. Taking north as positive, find average velocity.",
+            False,
+        ),
+        ("A runner travels 60 m west in 20 s. Taking east as positive, find average speed.", True),
+    ],
+)
+async def test_scalar_speed_does_not_verify_velocity_in_a_signed_frame(
+    question: str, direct: bool
+) -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case
+
+    route = await route_case(Case("signed-velocity", "physics", question, Expect(), ""))
+    assert bool(route.instant_text) is direct
+    if not direct:
+        assert route.context.verified_subject is None

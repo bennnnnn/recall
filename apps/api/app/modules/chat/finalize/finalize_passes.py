@@ -135,6 +135,7 @@ from app.modules.chat.turn_trace import note_pass, note_pass_failed
 from app.modules.chat.untrusted_media import drop_media_lines, neutralize_untrusted_media
 from app.modules.chat.worked.card_numbers import format_card_numbers
 from app.modules.chat.worked.money_sentence_card import money_sentence_cards
+from app.modules.chat.worked.run_left_side import give_runs_their_left_side
 from app.modules.chat.worked.worked_again import drop_working_again_pass
 from app.modules.chat.worked.worked_language import localize_working_pass
 from app.modules.chat.worked.worked_lead import drop_guessed_lead, sent_a_picture
@@ -364,6 +365,10 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     ),
     FinalizePass("server_answer_cards", mark_server_cards, kind=TEXT),
     FinalizePass("unverified_notes", tidy_and_drop_unverified_notes, kind=TEXT),
+    # A section of working that opens on a bare "=" gets the left side it continues, before
+    # the check reads its chains: "= (3^2 + 3) - (1^2 + 1)" under **Substitution** (owner,
+    # 2026-12-14).
+    FinalizePass("working_left_side", lambda s: give_runs_their_left_side(s.text), kind=TEXT),
     FinalizePass("working_check", check_working, kind=TEXT),
     # Once the working's own Answer has become its card: a lead above the working that
     # guesses or repeats that card goes (a model's "**x = 3**" over its steps). The
@@ -623,6 +628,7 @@ async def enrich_final_content(
     was_cancelled: bool,
     should_cancel: Callable[[], bool] | None,
     user_stopped: bool = False,
+    replace_streamed_text: bool = False,
     on_status: StreamStatusFn | None = None,
 ) -> str:
     """The reply as it persists: the finalize passes, then the to-do pass.
@@ -648,14 +654,10 @@ async def enrich_final_content(
     # Last, on the finished text: a read-back stands in for the whole reply.
     text = state.text if user_stopped else await _todo_pass(state)
 
-    # One write: done.final_content must equal the string we persist. Skip on
-    # an unchanged normal turn so done payloads stay small. The client settles
-    # what it streamed unless done carries the text, so any text that differs
-    # (a stripped forged marker, a marked instant card, a reply its safety passes
-    # emptied) is always sent back, an empty one included.
-    if outcome is not None:
-        if was_cancelled and text:
-            outcome.final_content = text
-        elif text != assistant_text:
-            outcome.final_content = text
+    # Withheld or replaced drafts need a full snapshot even when the passes left them alone.
+    # A changed reply can be empty: the client must clear what it already drew.
+    if outcome is not None and (
+        replace_streamed_text or text != assistant_text or (was_cancelled and text)
+    ):
+        outcome.final_content = text
     return text
