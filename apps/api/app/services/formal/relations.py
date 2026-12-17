@@ -160,30 +160,31 @@ def _require_top_level_adjustment(quote: str, position: int) -> None:
 
 def _adjustment_operator(
     cue: re.Match[str],
+    scale: re.Match[str],
     quote: str,
     spans: set[tuple[int, int]],
     factor: str | None,
     offset: str | None,
 ) -> str:
-    """Bind each operand on its own side of the source operator."""
+    """Bind the multiplier on the side with the scaling operation."""
     _require_top_level_adjustment(quote, cue.start())
     if factor is None and offset is None:
         raise ValueError("anchor the operands of the adjustment in the source")
-    if cue["add"]:
-        if _operands_around(cue, quote, spans, factor, offset) or _operands_around(
-            cue, quote, spans, offset, factor
-        ):
-            return "add"
-    elif cue["reverse"]:
-        if _operands_around(cue, quote, spans, offset, factor):
-            return "add" if cue["reverse"].startswith("more") else "subtract"
-    elif _operands_around(cue, quote, spans, factor, offset):
-        return "subtract"
-    raise ValueError("the source does not apply the offset to the scaled amount")
+    scale_first = scale.end() <= cue.start()
+    if (cue["reverse"] and scale_first) or (cue["forward"] and not scale_first):
+        raise ValueError("the source does not apply the offset to the scaled amount")
+    left, right = (factor, offset) if scale_first else (offset, factor)
+    if not _operands_around(cue, quote, spans, left, right):
+        raise ValueError(
+            "bind the multiplier to the scaled amount and the offset to its adjustment"
+        )
+    if cue["add"] or (cue["reverse"] or "").startswith("more"):
+        return "add"
+    return "subtract"
 
 
 def _validate_linear_offset(
-    relation: LinearRelationship, quote: str, givens: dict[str, str]
+    relation: LinearRelationship, scale: re.Match[str], quote: str, givens: dict[str, str]
 ) -> None:
     if _GROUPED_OPERAND.search(quote):
         raise ValueError("a named linear adjustment requires a single ungrouped operand")
@@ -192,7 +193,7 @@ def _validate_linear_offset(
     factor = _relation_given(quote, spans, factor_source)
     offset = _relation_given(quote, spans, offset_source, binary_adjustment=True)
     operators = {
-        _adjustment_operator(match, quote, spans, factor_source, offset_source)
+        _adjustment_operator(match, scale, quote, spans, factor_source, offset_source)
         for match in _OFFSET_CUE.finditer(quote)
         if not any(start <= match.start() < end for start, end in spans)
     }
@@ -204,6 +205,8 @@ def _validate_linear_offset(
         offset = _quoted_number(quote, offset_source, signed, binary_adjustment=True) or offset
     if offset is not None and not operators:
         match, (start, _) = offset
+        if scale.end() > start:
+            raise ValueError("the adjustment must follow the scaled amount in this clause")
         if start < match.start() or quote.startswith("+", start):
             _require_top_level_adjustment(quote, start)
             # An attached sign is an operator only after the preceding operand.
@@ -248,10 +251,11 @@ def _linear_equation(
     names = (relation.base, relation.factor, relation.offset, relation.result)
     if len(set(names)) != len(names) or not all(name in setup.symbols for name in names):
         raise ValueError("declare distinct linear relationship quantities")
-    if len(_SCALE_CUE.findall(quote)) != 1 or _UNSUPPORTED_SCALE.search(quote):
+    scales = list(_SCALE_CUE.finditer(quote))
+    if len(scales) != 1 or _UNSUPPORTED_SCALE.search(quote):
         raise ValueError("the source must specify one multiplication of the base")
     _require_linear_units(setup, names)
-    _validate_linear_offset(relation, quote, givens)
+    _validate_linear_offset(relation, scales[0], quote, givens)
     base, factor, offset, result = (setup.symbols[name] for name in names)
     return result, base * factor + offset if relation.direction == "add" else base * factor - offset
 

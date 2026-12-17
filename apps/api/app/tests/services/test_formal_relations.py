@@ -865,3 +865,25 @@ def test_a_scaled_amount_requires_a_single_source_multiplication(clause: str) ->
     problem = linear_word_problem()
     problem.relations = [problem.relations[0].model_copy(update={"quote": clause})]
     assert not _solve(problem, f"{clause} is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "three plus seven times a number",
+        "seven times a number plus three",
+        "three plus a number multiplied by seven",
+        "a number times seven +3",
+    ],
+)
+def test_the_multiplier_must_belong_to_the_scaled_operand(clause: str) -> None:
+    problem = linear_word_problem()
+    problem.relations = [problem.relations[0].model_copy(update={"quote": clause})]
+    question = f"{clause} is 31. What is the number?"
+    assert not _solve(problem, question)["solved"]
+
+    problem.givens[0].value, problem.givens[0].quote = "7", "seven"
+    problem.givens[1].value = "3"
+    problem.givens[1].quote = "3" if "+3" in clause else "three"
+    solved = answer_of(_solve(problem, question))
+    assert solved is not None and solved.values[0].value == pytest.approx(4)
