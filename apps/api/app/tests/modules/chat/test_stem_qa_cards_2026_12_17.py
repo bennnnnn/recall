@@ -95,6 +95,10 @@ def test_asked_rounding_reads_the_precision_asked(said: str, figures: int, place
         ),
         ("Using 4 decimal places for intermediate steps, find x to 2 decimal places.", 0, 2),
         ("A ruler measures with 2 decimal places.", 0, -1),
+        ("Use g = 9.81 m/s² (3 s.f.).", 0, -1),
+        # Said alone, a precision is the answer's whatever words surround it.
+        ("Do the calculation to 3 s.f.", 3, -1),
+        ("Show your working to 2 d.p.", 0, 2),
         ("Usa 4 decimales durante los cálculos y da la respuesta con 2 decimales.", 0, 2),
         (
             "Garde 4 chiffres significatifs pendant les calculs et donne la réponse à 2 chiffres"

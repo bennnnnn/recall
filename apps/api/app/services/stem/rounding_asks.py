@@ -134,17 +134,24 @@ def _clause(text: str, start: int, end: int) -> tuple[str, str]:
 def answer_precision(text: str, found: list[Asked]) -> Asked | None:
     """Of the precisions ``text`` states (``found``), the answer's: the first said of the
     answer ("give the final answer to", "your answer"), else the first said of nothing
-    else; never one said of the working, a constant ("g = 9.81 (3 s.f.)") or an
-    instrument."""
+    else, else the first said of the working (only another precision outranks it); never
+    one said of a constant ("g = 9.81 (3 s.f.)") or an instrument."""
     plain: list[Asked] = []
+    working: list[Asked] = []
     for asked in sorted(found, key=lambda item: item[2][0]):
         start, end = asked[2]
         before, whole = _clause(text, start, end)
-        if _WORKING.search(whole) or _INSTRUMENT.search(text[:start]):
+        if _INSTRUMENT.search(text[:start]):
             continue
         if text[start] in ",(" and "=" in before:
             continue  # said of the value before it, a constant the question gives
-        if _ANSWER.search(whole):
+        if _WORKING.search(whole):
+            working.append(asked)
+        elif _ANSWER.search(whole):
             return asked
-        plain.append(asked)
-    return plain[0] if plain else None
+        else:
+            plain.append(asked)
+    # The working's words only choose between precisions: one said alone is the answer's
+    # ("Do the calculation to 3 s.f.").
+    left = plain or working
+    return left[0] if left else None
