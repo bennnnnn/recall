@@ -16,6 +16,7 @@ import { attachScripts, type MathSegment } from "@/lib/math/text";
 import { renderAccentMark } from "@/components/rich/mathText/accentMark";
 import {
   faceAt,
+  glyphRoom,
   runStyle,
   scaled,
   scriptShift,
@@ -135,7 +136,7 @@ function renderScriptColumn(
       style={{
         // At least the laid-out width, and as wide as its scripts are drawn: an estimate
         // a hair short wrapped `v_{2x}^2`'s "2x" onto two lines, its x under the ².
-        minWidth: scaled(node?.width ?? 0, ctx.fontScale),
+        ...glyphRoom(node?.width ?? 0, ctx.fontScale),
         height: scaled(node?.height ?? 0, ctx.fontScale),
         paddingTop: scaled(node?.padTop ?? 0, ctx.fontScale),
         paddingBottom: scaled(node?.padBottom ?? 0, ctx.fontScale),
@@ -207,7 +208,7 @@ function renderScriptBody(
       testID="math-script"
       style={{
         ...ctx.styles.fracSideRow,
-        width: scaled(node?.width ?? 0, ctx.fontScale),
+        ...glyphRoom(node?.width ?? 0, ctx.fontScale),
         height: scaled(node?.height ?? 0, ctx.fontScale),
         paddingTop: scaled(inner?.padTop ?? 0, ctx.fontScale),
         paddingBottom: scaled(inner?.padBottom ?? 0, ctx.fontScale),
@@ -248,7 +249,7 @@ function renderFrac(
     <View
       key={key}
       style={[styles.fracStack, {
-        width: scaled(node?.width ?? 0, ctx.fontScale),
+        ...glyphRoom(node?.width ?? 0, ctx.fontScale),
         height: scaled(node?.height ?? 0, ctx.fontScale),
         marginHorizontal: scaled((node?.outer ?? 0) / 2, ctx.fontScale),
         paddingTop: scaled(node?.padTop ?? 0, ctx.fontScale),
@@ -284,7 +285,7 @@ function renderSqrtIndex(
           position: "absolute",
           left: scaled(index.left, ctx.fontScale),
           top: scaled(index.top, ctx.fontScale),
-          width: scaled(index.width, ctx.fontScale),
+          ...glyphRoom(index.width, ctx.fontScale),
           height: scaled(index.lineHeight, ctx.fontScale),
         }}
       >
@@ -329,7 +330,7 @@ function renderSqrt(
     <View
       key={key}
       style={[styles.sqrtRow, {
-        width,
+        minWidth: width,
         height,
         marginLeft: scaled(padLeft, ctx.fontScale),
         marginRight: scaled(padRight, ctx.fontScale),
@@ -360,7 +361,7 @@ function renderSqrt(
         style={[styles.sqrtRadicand, {
           marginLeft: scaled(node.lead ?? 0, ctx.fontScale),
           marginTop: scaled(node.bodyTop ?? 0, ctx.fontScale),
-          width: scaled(node.children[0]?.width ?? node.bodyWidth ?? 0, ctx.fontScale),
+          ...glyphRoom(node.children[0]?.width ?? node.bodyWidth ?? 0, ctx.fontScale),
           height: scaled(node.bodyHeight ?? 0, ctx.fontScale),
         }]}
         testID="math-sqrt-radicand"
@@ -388,7 +389,7 @@ function renderAccent(
       testID="math-accent"
       collapsable={false}
       style={{
-        width: scaled(node.width, ctx.fontScale),
+        ...glyphRoom(node.width, ctx.fontScale),
         height: scaled(node.height, ctx.fontScale),
         alignItems: "center",
         justifyContent: "flex-start",

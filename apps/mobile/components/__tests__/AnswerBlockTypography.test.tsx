@@ -53,7 +53,7 @@ describe("standalone answer typography", () => {
     expect(answer.queryByText("²")).toBeNull();
     expect(script.fontSize).toBeLessThan(17.5);
     expect(answer.getByText("6")).toHaveStyle({ fontSize: 17.5 });
-    expect(answer.getByTestId("math-frac")).toHaveStyle({ width: frac.width, height: frac.height });
+    expect(answer.getByTestId("math-frac")).toHaveStyle({ minWidth: frac.width, height: frac.height });
     expectFormulaBox(answer.getByTestId("math-text-tall"), { width: layout.width, height: layout.height });
     expect(answer.getByLabelText("Answer: π squared over 6")).toBeOnTheScreen();
     expect(mockFormula).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe("standalone answer typography", () => {
     const inlineLayout = laidOut(latex, 16).layout;
     expect(inline.getByText("π")).toHaveStyle({ fontSize: 14, lineHeight: 18 });
     expect(inline.getByTestId("math-frac")).toHaveStyle({
-      width: findLayouts(inlineLayout, "frac")[0].width,
+      minWidth: findLayouts(inlineLayout, "frac")[0].width,
       height: findLayouts(inlineLayout, "frac")[0].height,
     });
     expect(inlineLayout.width).toBeLessThan(layout.width);
@@ -110,7 +110,7 @@ describe("standalone answer typography", () => {
     const { layout } = laidOut(String.raw`\frac{\pi^{2}}{6}`);
     const frac = findLayouts(layout, "frac")[0];
     const { getByTestId, getByText } = await render(<AnswerBlock content={String.raw`\frac{\pi^{2}}{6}`} />);
-    expect(getByTestId("math-frac")).toHaveStyle({ width: frac.width * 1.6, height: frac.height * 1.6 });
+    expect(getByTestId("math-frac")).toHaveStyle({ minWidth: frac.width * 1.6, height: frac.height * 1.6 });
     expectFormulaBox(getByTestId("math-text-tall"), { width: layout.width * 1.6, height: layout.height * 1.6 });
     // Native Text applies fontScale itself; the style must not multiply it twice.
     expect(getByText("6")).toHaveStyle({ fontSize: 17.5 });
