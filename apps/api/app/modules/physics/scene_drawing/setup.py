@@ -48,6 +48,29 @@ _PICTURE_REQUEST = re.compile(
 _LEFT_AND = re.compile(r"(^|[.?!;\n][ \t]*),?[ \t]*and[ \t]+(?:also[ \t]+)?(\w)", re.IGNORECASE)
 
 
+# A playback window at the end of an instruction. Matching the entire suffix keeps
+# events such as "at 1 s a second ball hits it" in the setup checked by the reader.
+_SECONDS = r"(?:\d+(?:\.\d+)?|\.\d+)[ \t]*(?:seconds?|secs?|s)\b"
+_FALL_WINDOW = re.compile(
+    r"\b(?:show|animate)\s+(?:its|the\s+ball's)\s+motion\s+(?:during|for)\s+the\s+first\s+"
+    rf"(?P<first>second|{_SECONDS})[.!?]?\s*$"
+    r"|\bshow\s+(?:where\s+(?:it|the\s+ball)\s+is|its\s+position)\s+at\s+"
+    rf"(?P<times>{_SECONDS}(?:\s*(?:,\s*(?:and\s+)?|and\s+)(?:at\s+)?{_SECONDS})*)[.!?]?\s*$",
+    re.IGNORECASE,
+)
+
+
+def fall_window_question(text: str) -> str:
+    """Translate viewing times into the position reader's own question for drawing only."""
+    match = _FALL_WINDOW.search(text)
+    if match is None:
+        return text
+    times = re.findall(r"\d+(?:\.\d+)?|\.\d+", match.group())
+    # "the first second" ends at 1 s. For snapshots play through the last instant.
+    last = max(times, key=float) if times else "1"
+    return f"{text[: match.start()]} Find its position after {last} s."
+
+
 def without_picture_requests(text: str) -> str:
     """``text`` without its requests to draw, sketch or plot."""
     out = _PICTURE_REQUEST.sub("", text)

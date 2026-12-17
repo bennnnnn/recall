@@ -12,7 +12,7 @@ import pytest
 
 from app.modules.physics.force_pictures import force_picture_block
 from app.modules.physics.scene_drawing.contract import RELATION_VOCABULARY
-from app.modules.physics.scene_drawing.figure_read import _prompt, normalized, problem_fences
+from app.modules.physics.scene_drawing.figure_read import _prompt, problem_fences
 from app.modules.physics.scene_drawing.setup import without_picture_requests
 
 _CAR = (
@@ -65,9 +65,7 @@ _SERIES_BLOCK = {
 
 
 def _drawn(question: str, earlier: list[str], *blocks: dict[str, Any]) -> list[dict[str, Any]]:
-    fences = problem_fences(
-        [json.dumps(normalized(block)) for block in blocks], question, earlier, True
-    )
+    fences = problem_fences([json.dumps(block) for block in blocks], question, earlier, True)
     return [json.loads(fence.split("\n", 1)[1].rsplit("```", 1)[0]) for fence in fences]
 
 

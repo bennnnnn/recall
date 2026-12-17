@@ -38,6 +38,7 @@ from app.modules.chat.posed_answer import poses_a_question
 from app.modules.chat.practice_asked_for import poses_its_own_problem
 from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.services.solving import SubjectName, VerifiedPhysicsBlock, VerifiedSolveBlock
+from app.services.stem.question_form import asks_answer_only
 from app.services.subjects.registry import SubjectFigure, subject_adapter
 from app.services.text.md_fence_scan import iter_fences
 from app.services.text.text_normalize import collapse_ws
@@ -304,7 +305,7 @@ async def _draw(
 ) -> str | None:
     # Waited on, never awaited: the reply may cancel the read when it stops waiting for it.
     await asyncio.wait([read])
-    teaching = settings.teaching_figures_enabled
+    teaching = settings.teaching_figures_enabled and not asks_answer_only(line)
     wanted = _figure_wanted(
         read,
         teaching=teaching,

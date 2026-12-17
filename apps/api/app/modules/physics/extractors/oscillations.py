@@ -58,7 +58,7 @@ _PENDULUM_CUE_RES: tuple[re.Pattern[str], ...] = (
 )
 
 _PENDULUM_PERIOD_RE = re.compile(
-    r"\bperiod\b|\bhow long\b|\bswing\w*\b|\boscillat\w*\b|\btime\s+for\s+(?:one|a)\b",
+    r"\bperiod\b|\bhow long\b|\btime\s+for\s+(?:one|a)\b",
     re.IGNORECASE,
 )
 
