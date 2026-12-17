@@ -1216,7 +1216,6 @@
   "shared_chat.gone_body": "Возможно, её удалил тот, кто ею поделился.",
   "upgrade.benefit_live": "Голосовой чат",
   "upgrade.tool_calculator": "Математический калькулятор",
-  "upgrade.tool_scanner": "Сканер",
-  "upgrade.benefit_speed": "Самые быстрые ответы",
-  "upgrade.benefit_scan_question": "Сканируйте любой вопрос"
+  "upgrade.tool_scanner": "Сканируйте свои вопросы",
+  "upgrade.benefit_speed": "Самые быстрые ответы"
 }

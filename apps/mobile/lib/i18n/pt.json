@@ -1200,7 +1200,6 @@
   "shared_chat.gone_body": "Quem o compartilhou pode tê-lo excluído.",
   "upgrade.benefit_live": "Chat de voz",
   "upgrade.tool_calculator": "Calculadora matemática",
-  "upgrade.tool_scanner": "Scanner",
-  "upgrade.benefit_speed": "Respostas mais rápidas",
-  "upgrade.benefit_scan_question": "Escaneie qualquer pergunta"
+  "upgrade.tool_scanner": "Escaneie suas perguntas",
+  "upgrade.benefit_speed": "Respostas mais rápidas"
 }

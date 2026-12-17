@@ -1184,7 +1184,6 @@
   "shared_chat.gone_body": "हो सकता है शेयर करने वाले ने इसे मिटा दिया हो।",
   "upgrade.benefit_live": "वॉइस चैट",
   "upgrade.tool_calculator": "गणित कैलकुलेटर",
-  "upgrade.tool_scanner": "स्कैनर",
-  "upgrade.benefit_speed": "सबसे तेज़ जवाब",
-  "upgrade.benefit_scan_question": "कोई भी सवाल स्कैन करें"
+  "upgrade.tool_scanner": "अपने सवाल स्कैन करें",
+  "upgrade.benefit_speed": "सबसे तेज़ जवाब"
 }

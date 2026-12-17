@@ -1200,7 +1200,6 @@
   "shared_chat.gone_body": "La personne qui l’a partagé l’a peut-être supprimé.",
   "upgrade.benefit_live": "Chat vocal",
   "upgrade.tool_calculator": "Calculatrice mathématique",
-  "upgrade.tool_scanner": "Scanner",
-  "upgrade.benefit_speed": "Réponses les plus rapides",
-  "upgrade.benefit_scan_question": "Scannez toute question"
+  "upgrade.tool_scanner": "Scannez vos questions",
+  "upgrade.benefit_speed": "Réponses les plus rapides"
 }

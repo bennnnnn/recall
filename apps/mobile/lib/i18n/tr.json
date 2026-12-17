@@ -1184,7 +1184,6 @@
   "shared_chat.gone_body": "Paylaşan kişi bağlantıyı silmiş olabilir.",
   "upgrade.benefit_live": "Sesli sohbet",
   "upgrade.tool_calculator": "Matematik hesap makinesi",
-  "upgrade.tool_scanner": "Tarayıcı",
-  "upgrade.benefit_speed": "En hızlı yanıtlar",
-  "upgrade.benefit_scan_question": "Her soruyu tara"
+  "upgrade.tool_scanner": "Sorularını tara",
+  "upgrade.benefit_speed": "En hızlı yanıtlar"
 }

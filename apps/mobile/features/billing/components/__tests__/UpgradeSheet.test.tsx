@@ -344,7 +344,7 @@ it("reads the account again each time it opens, and offers Pro to a lapsed Pro",
   expect(mockReadPlan).toHaveBeenCalledTimes(2);
 });
 
-it("sells what Pro adds, never a count or a model's name: three benefits, with the rest available in place", async () => {
+it("sells what Pro adds, never a count or a model's name: five benefits, with the rest available in place", async () => {
   const screen = await openSheet();
   expect(screen.getByText('upgrade.plan_title {"plan":"plans.pro"}')).toBeOnTheScreen();
   expect(screen.getByText("upgrade.benefit_chat")).toBeOnTheScreen();

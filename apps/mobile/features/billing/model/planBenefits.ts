@@ -15,7 +15,6 @@ export const PLAN_BENEFITS = [
   { label: "upgrade.tool_calculator", symbol: "sf:plus.forwardslash.minus", icon: "calculator", accent: ACCENTS.sapphire },
   { label: "upgrade.benefit_speed", symbol: "sf:bolt.fill", icon: "zap", accent: ACCENTS.mocha },
   { label: "upgrade.benefit_documents", symbol: "sf:doc.text.fill", icon: "file-text", accent: ACCENTS.sapphire, settings: ["daily_document_limit"] },
-  { label: "upgrade.benefit_scan_question", symbol: "sf:camera.fill", icon: "camera", accent: ACCENTS.orchid },
   { label: "settings.web_search", symbol: "sf:globe", icon: "search", accent: ACCENTS.ocean, settings: ["daily_tavily_searches"] },
   { label: "upgrade.benefit_live", symbol: "sf:waveform", icon: "message-dots", accent: ACCENTS.berry, settings: ["monthly_live_talk_minutes"] },
   { label: "upgrade.benefit_more_images", symbol: "sf:photo.on.rectangle.angled", icon: "images", accent: ACCENTS.violet, settings: ["daily_image_generations"] },

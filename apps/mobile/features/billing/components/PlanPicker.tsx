@@ -43,7 +43,7 @@ export function PlanBenefits({ more, less }: { more: string; less: string }) {
 
   return (
     <View style={s.cardList} testID="upgrade-benefits">
-      {(expanded ? PLAN_BENEFITS : PLAN_BENEFITS.slice(0, 3)).map(row)}
+      {(expanded ? PLAN_BENEFITS : PLAN_BENEFITS.slice(0, 5)).map(row)}
       <Disclosure open={expanded} label={expanded ? less : more} onPress={() => setExpanded(!expanded)} />
     </View>
   );

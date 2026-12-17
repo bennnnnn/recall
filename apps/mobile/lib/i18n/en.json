@@ -1184,7 +1184,6 @@
   "shared_chat.gone_body": "The person who shared it may have deleted it.",
   "upgrade.benefit_live": "Voice chat",
   "upgrade.tool_calculator": "Math Calculator",
-  "upgrade.tool_scanner": "Scanner",
-  "upgrade.benefit_speed": "Fastest answers",
-  "upgrade.benefit_scan_question": "Scan any question"
+  "upgrade.tool_scanner": "Scan your questions",
+  "upgrade.benefit_speed": "Fastest answers"
 }
