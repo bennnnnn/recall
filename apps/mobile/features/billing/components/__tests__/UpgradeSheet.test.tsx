@@ -358,9 +358,10 @@ it("sells what Pro adds, never a count or a model's name: three benefits, with t
   for (const name of adds) {
     expect(all.getByText(`upgrade.benefit_${name}`)).toBeOnTheScreen();
   }
-  // Live talk is the feature's own name, one key in every language.
-  expect(all.getByText("chat.live_talk_a11y")).toBeOnTheScreen();
-  // Nothing Free has too: maths help, the scanner, PDFs and web search are every plan's.
+  expect(all.getByText("upgrade.benefit_live")).toBeOnTheScreen();
+  expect(all.getByText("upgrade.tool_calculator")).toBeOnTheScreen();
+  expect(all.getByText("upgrade.tool_scanner")).toBeOnTheScreen();
+  // Shared tools have their own heading, separate from the upgrades.
   for (const free of ["upgrade.benefit_maths", "upgrade.benefit_scanner", "upgrade.benefit_pdf", "settings.web_search"]) {
     expect(screen.queryByText(free)).toBeNull();
   }

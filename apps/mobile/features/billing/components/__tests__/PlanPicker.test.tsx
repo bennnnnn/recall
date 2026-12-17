@@ -3,13 +3,12 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { PlanBenefits } from "@/features/billing/components/PlanPicker";
 
 it("expands the list in place and keeps every benefit readable", async () => {
-  const features = ["Unlimited chat", "More searches", "More images", "More document uploads"];
-  const screen = await render(<PlanBenefits features={features} more="See all" less="Show less" />);
-  expect(screen.queryByText(features[3]!)).toBeNull();
+  const screen = await render(<PlanBenefits more="See all" less="Show less" />);
+  expect(screen.queryByText("upgrade.tool_scanner")).toBeNull();
   await act(() => fireEvent.press(screen.getByText("See all")));
-  for (const feature of features) {
-    expect(screen.getByText(feature).props.numberOfLines).toBeUndefined();
-  }
+  expect(screen.getByText("upgrade.in_both_plans")).toBeOnTheScreen();
+  expect(screen.getByText("upgrade.tool_calculator").props.numberOfLines).toBeUndefined();
+  expect(screen.getByText("upgrade.tool_scanner")).toBeOnTheScreen();
   await act(() => fireEvent.press(screen.getByText("Show less")));
-  expect(screen.queryByText(features[3]!)).toBeNull();
+  expect(screen.queryByText("upgrade.tool_scanner")).toBeNull();
 });

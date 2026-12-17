@@ -12,7 +12,6 @@ import {
 import { heroHeight, PlansHero } from "@/features/billing/components/PlansHero";
 import {
   perWeekLine,
-  planBenefits,
   timelineRows,
   yearlySaving,
 } from "@/features/billing/model/planCopy";
@@ -117,7 +116,6 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
           <PlansHero height={heroHeight(height)} />
           {shown ? (
             <PlanBenefits
-              features={planBenefits(t)}
               more={t("upgrade.see_all_benefits", { plan: t(planNameKey(shown)) })}
               less={t("common.show_less")}
             />

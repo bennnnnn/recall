@@ -3,8 +3,11 @@
  * what is paid today and next, and the links a store asks of a subscription page.
  */
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image } from "expo-image";
+import { useTranslation } from "react-i18next";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { PRO_BENEFITS, SHARED_TOOLS, type PlanBenefit } from "@/features/billing/model/planBenefits";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 import type { TimelineRow } from "@/features/billing/model/planCopy";
@@ -18,21 +21,36 @@ import { Type, Weight } from "@/lib/theme/type";
 export const PLANS_FONT_SCALE = 1.3;
 
 /** A compact list that expands in place, keeping the pricing section in reading order. */
-export function PlanBenefits({ features, more, less }: { features: readonly string[]; more: string; less: string }) {
+export function PlanBenefits({ more, less }: { more: string; less: string }) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const [expanded, setExpanded] = useState(false);
+
+  function row(feature: PlanBenefit) {
+    const ink = feature.accent[theme.scheme].primary;
+    return (
+      <View key={feature.label} style={s.cardItem}>
+        {Platform.OS === "ios" ? (
+          <Image source={feature.symbol} style={s.symbol} tintColor={ink} contentFit="contain" accessible={false} />
+        ) : (
+          <Icon name={feature.icon} size={IconSize.sm} color={ink} />
+        )}
+        <Text style={s.cardBody}>{t(feature.label)}</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={s.cardList} testID="upgrade-benefits">
-      {(expanded ? features : features.slice(0, 3)).map((feature) => (
-        <View key={feature} style={s.cardItem}>
-          <Icon name="check" size={IconSize.xs} color={theme.primary} />
-          <Text style={s.cardBody}>{feature}</Text>
-        </View>
-      ))}
-      {features.length > 3 ? (
-        <Disclosure open={expanded} label={expanded ? less : more} onPress={() => setExpanded(!expanded)} />
+      {(expanded ? PRO_BENEFITS : PRO_BENEFITS.slice(0, 3)).map(row)}
+      {expanded ? (
+        <>
+          <Text accessibilityRole="header" style={s.sharedTitle}>{t("upgrade.in_both_plans")}</Text>
+          {SHARED_TOOLS.map(row)}
+        </>
       ) : null}
+      <Disclosure open={expanded} label={expanded ? less : more} onPress={() => setExpanded(!expanded)} />
     </View>
   );
 }
@@ -111,6 +129,8 @@ export function PlansSmallPrint({
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     cardList: { gap: Space.xs },
+    symbol: { width: IconSize.sm, height: IconSize.sm, fontSize: IconSize.sm },
+    sharedTitle: { ...Type.secondary, ...Weight.semibold, color: theme.textSecondary, marginTop: Space.xs },
     cardItem: { flexDirection: "row", alignItems: "center", gap: Space.sm },
     cardBody: { flex: 1, ...Type.body, color: theme.text },
     more: { flexDirection: "row", alignItems: "center", gap: Space.xxs, alignSelf: "flex-start", minHeight: Space.minTouch },

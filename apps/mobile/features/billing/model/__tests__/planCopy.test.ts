@@ -1,4 +1,5 @@
-import { perWeekLine, planBenefits, PRO_ADDS, yearlySaving } from "@/features/billing/model/planCopy";
+import { PRO_BENEFITS, SHARED_TOOLS } from "@/features/billing/model/planBenefits";
+import { perWeekLine, yearlySaving } from "@/features/billing/model/planCopy";
 
 declare const __dirname: string;
 const { readFileSync } = jest.requireActual<{
@@ -51,7 +52,7 @@ describe("the plans page's benefits", () => {
     // and what it gets is up to its day's messages (plans.py `follow_messages`).
     const followed = freeFollowsMessages();
     const freeCap = (name: string) => (followed.has(name) ? plans.get("daily_message_limit")!.free : plans.get(name)!.free);
-    for (const [line, settings] of Object.entries(PRO_ADDS)) {
+    for (const { label: line, settings } of PRO_BENEFITS) {
       const more = settings.some((name) => {
         const plan = plans.get(name);
         if (!plan) throw new Error(`${line}: ${name} is not a plan setting`);
@@ -68,11 +69,8 @@ describe("the plans page's benefits", () => {
     expect(plans.get("daily_token_limit")?.pro).toEqual(expect.any(Number));
     const en = jest.requireActual<Record<string, string>>("@/lib/i18n/en.json");
     expect(en["upgrade.benefit_chat"]).toMatch(/fair use/);
-    // What Free has too is no Pro benefit.
-    const lines = planBenefits((key: string) => key);
-    for (const free of ["upgrade.benefit_maths", "upgrade.benefit_scanner", "upgrade.benefit_pdf", "settings.web_search"]) {
-      expect(lines).not.toContain(free);
-    }
+    expect(SHARED_TOOLS.map((tool) => tool.icon)).toEqual(["calculator", "scan"]);
+    expect(PRO_BENEFITS.map((benefit) => benefit.label)).not.toContain("upgrade.tool_calculator");
   });
 });
 
