@@ -521,6 +521,7 @@ it("offers a free trial only when the store gives this account one", async () =>
   jest.mocked(getPlanPackages).mockResolvedValueOnce(TRIAL_YEAR);
   const screen = await openSheet();
   expect(screen.getByText("upgrade.try_for_free")).toBeOnTheScreen();
+  expect(screen.getByText('upgrade.trial_day {"count":3}')).toBeOnTheScreen();
   expect(screen.getByText("$0.00")).toBeOnTheScreen();
   expect(screen.getByText(/^upgrade\.due_on /)).toBeOnTheScreen();
   expect(screen.getByText("upgrade.trial_reminder")).toBeOnTheScreen();
@@ -566,6 +567,7 @@ it("sets no reminder when the store holds no trial for the purchase", async () =
 
 it("offers a paid subscription when the offer has no trial", async () => {
   const screen = await openSheet();
+  expect(screen.queryByText(/^upgrade\.trial_(day|week|month|year) /)).toBeNull();
   expect(screen.getByTestId("upgrade-subscribe")).toHaveTextContent('upgrade.subscribe_plan {"plan":"plans.pro"}');
 });
 

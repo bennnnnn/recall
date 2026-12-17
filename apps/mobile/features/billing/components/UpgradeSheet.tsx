@@ -125,6 +125,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
               {pkg ? (
                 <>
                   {perWeek ? <Text style={s.price}>{perWeek}</Text> : null}
+                  {trial ? <Text style={s.trial}>{t(`upgrade.trial_${trial.unit}`, { count: trial.count })}</Text> : null}
                   <Text style={s.note}>{t(period === "yearly" ? "upgrade.renews_yearly" : "upgrade.renews_monthly")}</Text>
                   {rows ? (
                     <View style={s.details}>
@@ -367,5 +368,6 @@ const makeStyles = (theme: Theme) =>
     reminder: { ...Type.secondary, color: theme.textSecondary, textAlign: "center" },
     price: { ...Type.body, ...Weight.bold, color: theme.text, paddingTop: Space.sm },
     error: { ...Type.secondary, color: theme.danger, textAlign: "center" },
+    trial: { ...Type.body, ...Weight.semibold, color: theme.text },
     note: { ...Type.secondary, color: theme.textSecondary },
   });
