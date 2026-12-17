@@ -123,10 +123,12 @@ def _average_motion_equation(relation: AverageMotion, setup: Setup) -> tuple[Any
     return result, Mul(distance, Pow(elapsed, -1, evaluate=False), evaluate=False)
 
 
-_OFFSET_OPERATOR = re.compile(r"(\b(?:plus|minus)\s+|[-+\u2212]\s*)$")
+_OFFSET_CUE = re.compile(
+    r"\b(?:(?P<add>plus|more\s+than|added\s+to|increased\s+by)"
+    r"|(?P<subtract>minus|less\s+than|subtracted\s+from|decreased\s+by))\b"
+)
+_SYMBOLIC_OFFSET = re.compile(r"(?P<symbol>[+\-\u2212])\s*$")
 _UNARY_CONTEXT = re.compile(r"(?:[=,.;:?!+\-]|\b(?:is|equals|by|and|with|of|plus|minus))\s*$")
-_OFFSET_WORD = re.compile(r"\b(?:plus|minus)\b")
-_OFFSET_COMPARISON = re.compile(r"\s+(?P<direction>more|less)\s+than\b")
 
 
 def _validate_linear_offset(
@@ -135,34 +137,25 @@ def _validate_linear_offset(
     spans = _number_spans(quote)
     factor = _relation_given(quote, spans, givens.get(relation.factor))
     offset = _relation_given(quote, spans, givens.get(relation.offset), binary_minus=True)
-    if offset is None:
-        return
-
-    match, (start, end) = offset
-    comparison = _OFFSET_COMPARISON.match(quote, end) or _OFFSET_COMPARISON.match(
-        quote, match.end()
-    )
-    operator = _OFFSET_OPERATOR.search(quote, 0, start)
-    word = comparison["direction"] if comparison else ""
-    if operator is not None:
-        word = operator[1].strip()
-    elif start < match.start() or quote.startswith(("minus ", "-", "\u2212"), start):
-        # The offset quote drops a minus only if the source uses that minus after the operand.
-        if (
-            start == 0
-            or _UNARY_CONTEXT.search(quote, 0, start)
-            or (factor and factor[1][1] > start)
-        ):
-            raise ValueError("a signed offset cannot be treated as binary subtraction")
-        word = "minus"
-    elif factor is not None and factor[1][1] < start:
-        # The operator may be separated from the bare amount by currency and qualifiers.
-        operators = set(_OFFSET_WORD.findall(quote, factor[1][1], start))
-        if len(operators) > 1:
-            raise ValueError("the adjustment has competing operators")
-        if operators:
-            word = operators.pop()
-    if word and (word in {"more", "plus", "+"}) != (relation.direction == "add"):
+    operators = {
+        "add" if match["add"] else "subtract"
+        for match in _OFFSET_CUE.finditer(quote)
+        if not any(start <= match.start() < end for start, end in spans)
+    }
+    if offset is not None:
+        match, (start, _) = offset
+        if start < match.start():
+            # The offset can drop an attached minus only after the operand in this clause.
+            if (
+                start == 0
+                or _UNARY_CONTEXT.search(quote, 0, start)
+                or (factor and factor[1][1] > start)
+            ):
+                raise ValueError("a signed offset cannot be treated as binary subtraction")
+            operators.add("subtract")
+        if symbol := _SYMBOLIC_OFFSET.search(quote, 0, start):
+            operators.add("add" if symbol["symbol"] == "+" else "subtract")
+    if operators != {relation.direction}:
         raise ValueError("direction conflicts with the quoted adjustment")
 
 

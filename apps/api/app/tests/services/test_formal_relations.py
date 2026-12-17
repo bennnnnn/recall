@@ -730,3 +730,40 @@ def test_linear_relations_decline_affine_scales(unit: str, delta: str, written: 
     problem.unknowns[0].unit = problem.asked[0].unit = unit
     problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
     assert "units with an absolute zero" in _solve(problem, line)["reason"]
+
+
+@pytest.mark.parametrize(
+    ("quantity", "comparison", "direction", "expected"),
+    [
+        ("Seven cm", "more than", "add", 8),
+        ("Seven centimetres", "less than", "subtract", 38 / 3),
+        ("7 cm", "more than", "add", 8),
+    ],
+)
+def test_linear_comparisons_ground_the_operator_separately_from_the_quantity(
+    quantity: str,
+    comparison: str,
+    direction: str,
+    expected: float,
+) -> None:
+    problem = linear_word_problem()
+    quote = f"{quantity} {comparison} three times a length"
+    question = f"{quote} is 31 cm. What is the length?"
+    problem.givens[1].quote, problem.givens[1].unit = quantity.split()[0], "cm"
+    problem.givens[2].unit = problem.unknowns[0].unit = problem.asked[0].unit = "cm"
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": quote, "direction": direction})
+    ]
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(expected)
+
+    reverse = "subtract" if direction == "add" else "add"
+    problem.relations = [problem.relations[0].model_copy(update={"direction": reverse})]
+    assert not _solve(problem, question)["solved"]
+
+
+def test_a_formula_needs_source_evidence_for_the_adjustment() -> None:
+    problem = linear_word_problem()
+    quote = "Seven and three times a number are related"
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    assert not _solve(problem, f"{quote}. The result is 31. What is the number?")["solved"]
