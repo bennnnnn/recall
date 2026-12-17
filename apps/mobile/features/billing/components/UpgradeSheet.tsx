@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useWindowInsets } from "@/ui/hooks/useWindowInsets";
 import { useTranslation } from "react-i18next";
 
@@ -9,7 +9,6 @@ import {
   PlansSmallPrint,
   PlanTimeline,
 } from "@/features/billing/components/PlanPicker";
-import { heroHeight, PlansHero } from "@/features/billing/components/PlansHero";
 import {
   perWeekLine,
   timelineRows,
@@ -71,7 +70,6 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const { height } = useWindowDimensions();
   const insets = useWindowInsets();
   const { token, user, syncSubscription, devUpgrade, setUpStore } = useSubscriptionActions();
   const current = planOf(user);
@@ -113,7 +111,6 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
             </Text>
           ) : null}
           {current !== "free" ? note(t("upgrade.current_plan", { plan: t(planNameKey(current)) })) : null}
-          <PlansHero height={heroHeight(height)} />
           {shown ? (
             <PlanBenefits
               more={t("upgrade.see_all_benefits", { plan: t(planNameKey(shown)) })}
