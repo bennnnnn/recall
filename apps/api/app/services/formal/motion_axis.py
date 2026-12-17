@@ -33,6 +33,13 @@ _AXIS = re.compile(
 _DIRECTION_ALIAS = {"back": "backward", "backwards": "backward", "forwards": "forward"}
 
 
+def without_axis(source: str) -> str:
+    """The source with each stated sign convention cut out, for a reader that signs the
+    directions it reads by its own (east, right, up positive) and leaves the stated one to
+    the check that holds a reading to it (``unread._against_the_stated_axis``)."""
+    return _AXIS.sub(" ", source)
+
+
 _LOCAL_DIRECTION = re.compile(r"[^\W\d_]+(?:[ \u2019'\-][^\W\d_]+)*")
 
 
