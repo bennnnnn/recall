@@ -57,11 +57,6 @@ export function yearlySaving(packages: Partial<Record<BillingPeriod, { price: nu
   return percent >= 1 ? percent : null;
 }
 
-/** "Start 3-day free trial": the button names the trial's length. */
-export function startTrialText(trial: FreeTrial, t: Translate): string {
-  return t(`upgrade.start_trial_${trial.unit}`, { count: trial.count });
-}
-
 /** Weeks a period is shown in: a month as four (the owner's rule, 2026-12-07), a year as 52. */
 const WEEKS: Record<BillingPeriod, number> = { monthly: 4, yearly: 52 };
 const ISO_CURRENCY = /^[A-Z]{3}$/;
@@ -89,24 +84,6 @@ export function perWeekLine(
   return t("upgrade.price_per_week", { price });
 }
 
-/**
- * "3 days free, then $9.99 / month": what a trial then costs, the page's main price line.
- * The store charges that price on its own when the trial ends, so it is said larger than
- * "Due today $0.00" (App Review 3.1.2: the amount billed is the most prominent price). Without a trial, the page shows the regular store price.
- */
-export function trialPriceLine(
-  pkg: { priceString: string; period: BillingPeriod; trial?: FreeTrial } | undefined,
-  t: Translate,
-): string | null {
-  if (!pkg?.trial) return null;
-  return t("upgrade.trial_then_price", { price: priceWithPeriod(pkg, t), trial: trialText(pkg.trial, t) });
-}
-
-/** "7 days free", "1 month free". */
-function trialText(trial: FreeTrial, t: Translate): string {
-  return t(`upgrade.trial_${trial.unit}`, { count: trial.count });
-}
-
 /** One row of the page's dates: what is paid, and when ("Due today", "$0.00"). */
 export type TimelineRow = { label: string; amount: string };
 
@@ -120,14 +97,15 @@ export function timelineRows(
 ): [TimelineRow, TimelineRow] | null {
   if (!price) return null;
   const date = formatDate(nextChargeDate(trial, period, now), "monthDayYear");
+  const recurring = priceWithPeriod({ priceString: price, period }, t);
   if (trial) {
     return [
       { label: t("upgrade.due_today"), amount: trial.priceString },
-      { label: t("upgrade.due_on", { date }), amount: price },
+      { label: t("upgrade.due_on", { date }), amount: recurring },
     ];
   }
   return [
     { label: t("upgrade.due_today"), amount: price },
-    { label: t("upgrade.renews_on", { date }), amount: price },
+    { label: t("upgrade.renews_on", { date }), amount: recurring },
   ];
 }

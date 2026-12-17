@@ -1443,12 +1443,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   every paid row. The phone's plans page shows the plan's benefits in words; the server keeps no plan-catalog route (`GET /billing/plans` was removed: nothing read it).
 - ✅ **Plans page** — a full screen: Free sees Pro, monthly or yearly (Monthly to start;
   Yearly shows the saving from the store's two prices), three benefits with the rest expandable in place, the selected price and renewal terms,
-  and billing details with the payment dates and weekly equivalent. A free trial appears
+  and the weekly equivalent above the dated charges. A free trial appears
   where the store gives one (with a reminder two days before it ends). A purchase whose server
   refresh fails says the plan will update (never "purchase failed"). Settings → Account shows
   the email, the plan and its own Manage subscription row (paid); Usage, on Free only, shows
   the messages left today (2026-11-24; hidden on Pro, 2026-12-06).
-- ✅ **Dev plan toggle** — the plans page shows **Enable Pro (dev only)** and example prices
+- ✅ **Dev plan toggle** — the plans page shows the trial button and example prices
   (development builds only; `POST /auth/me/pro-dev?plan=pro`).
 - 🔜 App Store / Play billing polish, promotional offers, family plans.
 

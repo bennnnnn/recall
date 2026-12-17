@@ -99,10 +99,6 @@ async function pick(screen: Screen, period: "monthly" | "yearly") {
   });
 }
 
-async function openBillingDetails(screen: Screen) {
-  await act(() => fireEvent.press(screen.getByText("upgrade.billing_details")));
-}
-
 /** Presses the page's one buy button, for the period picked (yearly to start). */
 async function buy(screen: Screen) {
   await act(async () => {
@@ -140,9 +136,7 @@ it("offers free users the one plan, monthly to start, with the store's prices an
   expect(screen.getByTestId("upgrade-period-monthly").props.accessibilityState.checked).toBe(true);
   expect(screen.getByText("$7.99upgrade.per_month_suffix")).toBeOnTheScreen();
   expect(screen.getByText("upgrade.renews_monthly")).toBeOnTheScreen();
-  expect(screen.queryByText("upgrade.due_today")).toBeNull();
-  expect(screen.queryByText(/upgrade.price_per_week/)).toBeNull();
-  await openBillingDetails(screen);
+  expect(screen.getByText("upgrade.due_today")).toBeOnTheScreen();
   // A month over four weeks: 7.99 / 4 = 1.9975, said as $2.00; no saving on the month.
   expect(screen.getByText('upgrade.price_per_week {"price":"$2.00"}')).toBeOnTheScreen();
   // 59.99 against 12 × 7.99 = 95.88: 37.4% less, said as 37 (never rounded up).
@@ -152,9 +146,8 @@ it("offers free users the one plan, monthly to start, with the store's prices an
   expect(screen.getByText("upgrade.renews_yearly")).toBeOnTheScreen();
   // A year over 52 weeks: 59.99 / 52 = 1.1537, said as $1.15, beside the year's saving.
   expect(screen.getByText('upgrade.price_per_week {"price":"$1.15"}')).toBeOnTheScreen();
-  // Without a trial the dates' rows are the prices billed: the week's price comes after them.
   const order = JSON.stringify(screen.toJSON());
-  expect(order.indexOf("upgrade.due_today")).toBeLessThan(order.indexOf("upgrade.price_per_week"));
+  expect(order.indexOf("upgrade.price_per_week")).toBeLessThan(order.indexOf("upgrade.due_today"));
   expect(mockTrack).toHaveBeenCalledWith("paywall_viewed", { source: "live_talk" });
 });
 
@@ -400,7 +393,7 @@ it("shows a development build example prices, so the page can be seen whole", as
   const screen = await openSheet();
   // $79.99 a year against 12 × $8.99: 25.9% less.
   expect(screen.getByText('upgrade.period_yearly_save {"percent":25}')).toBeOnTheScreen();
-  expect(screen.getByText(/^upgrade\.trial_then_price /)).toBeOnTheScreen();
+  expect(screen.getByText("upgrade.try_for_free")).toBeOnTheScreen();
   // It still cannot sell: the button is the development switch, never a store purchase.
   expect(screen.queryByTestId("upgrade-subscribe")).toBeNull();
   expect(getPlanPackages).not.toHaveBeenCalled();
@@ -500,10 +493,9 @@ it("shows a pending purchase when the page opens again", async () => {
 
 it("shows today's payment and the renewal's day under the plan", async () => {
   const screen = await openSheet();
-  await openBillingDetails(screen);
   expect(screen.getByText("upgrade.due_today")).toBeOnTheScreen();
   expect(screen.getByText(/^upgrade\.renews_on /)).toBeOnTheScreen();
-  expect(screen.queryByText(/upgrade\.start_trial/)).toBeNull();
+  expect(screen.queryByText("upgrade.try_for_free")).toBeNull();
   expect(screen.queryByText("upgrade.trial_reminder")).toBeNull();
 });
 
@@ -523,18 +515,17 @@ const TRIAL_YEAR = {
   unavailable: false,
 };
 
-it("offers a free trial only when the store gives this account one, named by its length", async () => {
+it("offers a free trial only when the store gives this account one", async () => {
   jest.mocked(getPlanPackages).mockResolvedValueOnce(TRIAL_YEAR);
   const screen = await openSheet();
-  expect(screen.getByText('upgrade.start_trial_day {"count":3}')).toBeOnTheScreen();
-  await openBillingDetails(screen);
+  expect(screen.getByText("upgrade.try_for_free")).toBeOnTheScreen();
   expect(screen.getByText("$0.00")).toBeOnTheScreen();
   expect(screen.getByText(/^upgrade\.due_on /)).toBeOnTheScreen();
   expect(screen.getByText("upgrade.trial_reminder")).toBeOnTheScreen();
-  // What the trial then costs is the main price line; "Due today $0.00" is not.
-  expect(screen.getByText(/^upgrade\.trial_then_price /)).toHaveTextContent(
-    'upgrade.trial_then_price {"price":"$59.99upgrade.per_year_suffix","trial":"upgrade.trial_day {\\"count\\":3}"}',
-  );
+  expect(screen.getByText("$59.99upgrade.per_year_suffix")).toBeOnTheScreen();
+  const order = JSON.stringify(screen.toJSON());
+  expect(order.indexOf("upgrade.try_for_free")).toBeLessThan(order.indexOf("upgrade.trial_reminder"));
+  expect(order.indexOf("upgrade.trial_reminder")).toBeLessThan(order.indexOf("privacy.title"));
   // The year's price per week, in the store's currency.
   expect(screen.getByText('upgrade.price_per_week {"price":"$1.15"}')).toBeOnTheScreen();
 });
@@ -543,8 +534,7 @@ it("promises no reminder where notifications are turned off", async () => {
   jest.mocked(getPlanPackages).mockResolvedValueOnce(TRIAL_YEAR);
   mockCanRemind.mockResolvedValue(false);
   const screen = await openSheet();
-  expect(screen.getByText('upgrade.start_trial_day {"count":3}')).toBeOnTheScreen();
-  await openBillingDetails(screen);
+  expect(screen.getByText("upgrade.try_for_free")).toBeOnTheScreen();
   expect(screen.queryByText("upgrade.trial_reminder")).toBeNull();
 });
 
@@ -572,9 +562,9 @@ it("sets no reminder when the store holds no trial for the purchase", async () =
   expect(mockRemind).not.toHaveBeenCalled();
 });
 
-it("shows no trial price line without a trial", async () => {
+it("offers a paid subscription when the offer has no trial", async () => {
   const screen = await openSheet();
-  expect(screen.queryByText(/^upgrade\.trial_then_price /)).toBeNull();
+  expect(screen.getByTestId("upgrade-subscribe")).toHaveTextContent('upgrade.subscribe_plan {"plan":"plans.pro"}');
 });
 
 it("sets no reminder it did not promise, where notifications cannot arrive", async () => {

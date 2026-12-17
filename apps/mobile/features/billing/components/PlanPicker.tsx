@@ -37,7 +37,7 @@ export function PlanBenefits({ features, more, less }: { features: readonly stri
   );
 }
 
-export function Disclosure({ open, label, onPress }: { open: boolean; label: string; onPress: () => void }) {
+function Disclosure({ open, label, onPress }: { open: boolean; label: string; onPress: () => void }) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   return (
@@ -118,7 +118,7 @@ function makeStyles(theme: Theme) {
     timelineRows: { gap: Space.xs },
     timelineRow: { flexDirection: "row", alignItems: "center", gap: Space.sm },
     timelineLabel: { flex: 1, ...Type.secondary, color: theme.textSecondary },
-    amount: { ...Type.secondary, color: theme.text, fontVariant: ["tabular-nums"] },
+    amount: { ...Type.body, ...Weight.semibold, color: theme.text, fontVariant: ["tabular-nums"] },
     small: { gap: Space.sm, alignItems: "center" },
     smallLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center" },
     smallLinkRow: { flexDirection: "row", alignItems: "center", gap: Space.md, marginHorizontal: Space.sm },

@@ -4,7 +4,6 @@ import { useWindowInsets } from "@/ui/hooks/useWindowInsets";
 import { useTranslation } from "react-i18next";
 
 import {
-  Disclosure,
   PlanBenefits,
   PLANS_FONT_SCALE,
   PlansSmallPrint,
@@ -14,10 +13,7 @@ import { heroHeight, PlansHero } from "@/features/billing/components/PlansHero";
 import {
   perWeekLine,
   planBenefits,
-  priceWithPeriod,
-  startTrialText,
   timelineRows,
-  trialPriceLine,
   yearlySaving,
 } from "@/features/billing/model/planCopy";
 import { PLANS_PROFILE_STALE_MS, useRereadProfile } from "@/contexts/profileReread";
@@ -91,7 +87,6 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   const canRemind = useCanRemindTrialEnd(visible);
   const { busy, error, setError, subscribe, restore } = usePlanPurchase({ token, user, pending, canRemind, syncSubscription, onClose, t });
   const { periods, period, setPicked } = usePeriodChoice(packages);
-  const [billingOpen, setBillingOpen] = useState(false);
   usePaywallViewed(visible, source, setError);
 
   const pkg = packages[period];
@@ -100,7 +95,6 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   const rows = timelineRows(pkg?.priceString, period, trial, new Date(), t);
   const saving = yearlySaving(packages);
   const perWeek = perWeekLine(pkg, deviceLocaleTag() ?? i18n?.language ?? "en", t);
-  const trialPrice = trialPriceLine(pkg, t);
   const note = (text: string) => (
     <Text style={s.note} maxFontSizeMultiplier={PLANS_FONT_SCALE}>
       {text}
@@ -135,14 +129,11 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
               ) : null}
               {pkg ? (
                 <>
-                  <Text style={s.price}>{trialPrice ?? priceWithPeriod(pkg, t)}</Text>
+                  {perWeek ? <Text style={s.price}>{perWeek}</Text> : null}
                   <Text style={s.note}>{t(period === "yearly" ? "upgrade.renews_yearly" : "upgrade.renews_monthly")}</Text>
-                  <Disclosure open={billingOpen} label={t("upgrade.billing_details")} onPress={() => setBillingOpen(!billingOpen)} />
-                  {billingOpen && rows ? (
+                  {rows ? (
                     <View style={s.details}>
                       <PlanTimeline rows={rows} />
-                      {perWeek ? note(perWeek) : null}
-                      {trial && canRemind && trialAllowsReminder(trial) ? note(t("upgrade.trial_reminder")) : null}
                     </View>
                   ) : null}
                 </>
@@ -157,6 +148,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
             disabled={pending != null || (purchasesReady && !pkg) || busy === "restore"}
             pending={pending != null}
             error={error}
+            reminder={trial && canRemind && trialAllowsReminder(trial) ? t("upgrade.trial_reminder") : null}
             legal={
               <PlansSmallPrint
                 links={{ terms: t("terms.title"), privacy: t("privacy.title") }}
@@ -270,6 +262,7 @@ function PlansFooter({
   pending,
   error,
   legal,
+  reminder,
   styles: s,
   ...buy
 }: {
@@ -280,7 +273,7 @@ function PlansFooter({
   disabled: boolean;
   pending: boolean;
   error: string | null;
-  /** Privacy, Terms and Restore, right under the button. */
+  reminder: string | null;
   legal: ReactNode;
   onBuy: () => void;
   onDevEnable: () => void;
@@ -293,6 +286,7 @@ function PlansFooter({
       {plan ? (
         <>
           <BuyButton plan={plan} {...buy} />
+          {reminder ? <Text style={s.reminder}>{reminder}</Text> : null}
           {legal}
           {pending ? (
             <Text style={s.note} testID="upgrade-pending">
@@ -349,24 +343,16 @@ function BuyButton({
   t: Translate;
 }) {
   const name = t(planNameKey(plan));
-  if (!purchasesReady) {
-    return __DEV__ ? (
-      <Button title={t("upgrade.dev_enable_plan", { plan: name })} onPress={onDevEnable} size="lg" style={BUY_STYLE} />
-    ) : null;
-  }
+  if (!purchasesReady && !__DEV__) return null;
   return (
     <Button
-      title={
-        pkg?.trial
-          ? startTrialText(pkg.trial, t)
-          : t("upgrade.subscribe_plan", { plan: name })
-      }
-      onPress={onBuy}
+      title={pkg?.trial ? t("upgrade.try_for_free") : t("upgrade.subscribe_plan", { plan: name })}
+      onPress={purchasesReady ? onBuy : onDevEnable}
       loading={loading}
       disabled={disabled}
       size="lg"
       style={BUY_STYLE}
-      testID="upgrade-subscribe"
+      testID={purchasesReady ? "upgrade-subscribe" : "upgrade-dev-enable"}
     />
   );
 }
@@ -383,7 +369,8 @@ const makeStyles = (theme: Theme) =>
     billing: { borderRadius: Radius.xl, backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth, padding: Space.md, gap: Space.xxs },
     details: { gap: Space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border, paddingTop: Space.sm },
     footer: { gap: Space.sm },
-    price: { ...Type.title, ...Weight.bold, color: theme.text, paddingTop: Space.sm },
+    reminder: { ...Type.secondary, color: theme.textSecondary, textAlign: "center" },
+    price: { ...Type.body, ...Weight.bold, color: theme.text, paddingTop: Space.sm },
     error: { ...Type.secondary, color: theme.danger, textAlign: "center" },
     note: { ...Type.secondary, color: theme.textSecondary },
   });
