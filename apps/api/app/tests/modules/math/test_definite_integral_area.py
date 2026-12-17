@@ -108,3 +108,27 @@ def test_just_the_answer_shows_no_graph() -> None:
     )
     assert only.response_intent is not None and only.response_intent.mode == "answer_only"
     assert "```graph" not in validate_math_fences_worker("```answer\n10\n```", only)
+
+
+def test_an_integral_keeps_its_table_and_one_shaded_graph() -> None:
+    block = _block("integrate 2x + 1 from 1 to 3")
+    table = "| x | y |\n|---|---|\n| 1 | 3 |"
+    curves = [
+        f'```graph\n{{"type":"function","expr":"{expr}","points":[[1,3],[3,7]]}}\n```'
+        for expr in ("2*x+1", "x+2")
+    ]
+    checked = validate_math_fences_worker("\n\n".join([table, *curves]), block)
+    assert checked.count("```graph") == 1
+    assert table in checked
+
+
+def test_reversed_limits_do_not_claim_negative_area_below_the_axis() -> None:
+    block = _block("integrate x^2 - 1 from 1 to -1")
+    assert block.canonical_answer == r"\frac{4}{3}"
+    assert "counts it as negative" not in block.text
+
+
+def test_a_double_integral_does_not_render_only_the_inside_integral() -> None:
+    block = _block("double integral of x*y from x=0 to 1 and y=0 to 1")
+    assert block.canonical_answer == r"\frac{1}{4}"
+    assert block.direct_reply is None

@@ -183,6 +183,8 @@ def _integrate(
     block = _finish_operation(out, lines, answer, trace, given)
     if intent.integral_lower is None:
         block = replace(block, antiderivative=True)
+    if intent.variable2 is not None:
+        return block  # The single-integral lesson cannot express the outer limits.
     if intent.integral_lower is not None and intent.integral_upper is not None:
         # The area it measures, shaded under its curve: a definite integral's picture.
         block = replace(block, direct_reply=_definite_integral_reply(intent, expr, answer))

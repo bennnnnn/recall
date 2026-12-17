@@ -80,6 +80,9 @@ def _words_before(tex: str) -> tuple[str, str]:
 
 
 def _words_after(tex: str) -> tuple[str, str]:
+    maths, dash, note = tex.partition(" — ")
+    if dash and note[:1].isalpha() and _depth_zero(tex, len(maths)):
+        return maths.rstrip(), note.strip()
     for found in _CLAUSE.finditer(tex):
         if found.start() > 0 and _depth_zero(tex, found.start()):
             return tex[: found.start()].strip(), tex[found.end() :].strip()

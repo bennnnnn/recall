@@ -14,20 +14,19 @@ no picture.
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 from sympy import latex
 
 from app.modules.math.drawing.plot import plot_spec
 from app.modules.math.drawing.plot_items import Curve, Shade
-from app.modules.math.schemas import GraphArea
+from app.modules.math.schemas import GraphArea, MathIntent
 from app.modules.math.schemas.plot import PlotGraphSpec
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.parse import parse_expression
 
 if TYPE_CHECKING:
-    from app.modules.math.schemas import MathIntent
     from app.services.solving import VerifiedMathBlock
 
 _X_AXIS = "0"
@@ -85,16 +84,27 @@ def with_area_graph(block: VerifiedMathBlock, intent: MathIntent) -> VerifiedMat
     finalize puts it under the reply (``math.fence``); the block as it was for any other
     reading (``graph_followup.area_of``: an indefinite or improper integral, a double one, a
     variable other than x) or an area the plot cannot shade."""
+    shaded = integral_plot(intent)
+    if shaded is None:
+        return block
+    spec, line = shaded
+    return replace(
+        block, text=f"{block.text}\n{line}", canonical_fences=[*block.canonical_fences, spec]
+    )
+
+
+def integral_plot(intent: MathIntent) -> tuple[dict[str, Any], str] | None:
+    """The checked plot and explanatory note shared by subject and tool solves."""
     from app.modules.math.tools.graph_followup import area_of
 
     shaded = shaded_area(area_of(intent))
     if shaded is None:
-        return block
+        return None
     spec, caption = shaded
     below = any(region.color != _ABOVE_COLOR for region in spec.regions)
     signed = (
-        " The part below the x-axis is shaded in another colour: the integral counts it as "
-        "negative."
+        " The part below the x-axis is shaded in another colour. "
+        "Reversing the limits reverses the sign of the integral."
         if below
         else ""
     )
@@ -102,8 +112,4 @@ def with_area_graph(block: VerifiedMathBlock, intent: MathIntent) -> VerifiedMat
         f"Verified graph (SymPy): {caption}{signed} The app draws this graph under the "
         "reply; do not draw it."
     )
-    return replace(
-        block,
-        text=f"{block.text}\n{line}",
-        canonical_fences=[*block.canonical_fences, spec.model_dump()],
-    )
+    return spec.model_dump(), line
