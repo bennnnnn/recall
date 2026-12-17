@@ -37,6 +37,28 @@ def number_tokens(text: str) -> tuple[re.Match[str], ...]:
     return tuple(match for match in _NUMBER.finditer(text) if match.span() not in unit_powers)
 
 
+_UNIT_TERM = r"[^\W\d_]+(?:\s*(?:\^|\*\*)\s*[+-]?\d+)?"
+_UNIT_TAIL = re.compile(rf"\s*({_UNIT_TERM}(?:\s*(?:[/\u00b7]|\bper\b)\s*{_UNIT_TERM})*)")
+
+
+def mask_measurement_units(text: str, spans: set[tuple[int, int]]) -> str:
+    """Hide recognized written units from the arithmetic parser without moving its spans."""
+    characters = list(text)
+    for _, end in spans:
+        match = _UNIT_TAIL.match(text, end)
+        if match is None:
+            continue
+        expression = re.sub(r"\bper\b", "/", match[1])
+        try:
+            quantity = as_quantity(1.0, expression)
+        except (AttributeError, ValueError):
+            continue
+        if not quantity.dimensionless:
+            start, stop = match.span(1)
+            characters[start:stop] = " " * (stop - start)
+    return "".join(characters)
+
+
 def quote_pattern(quote: str) -> re.Pattern[str]:
     """Match the quote without taking a suffix or prefix of a longer token."""
     start = r"(?<!\w)" if quote[0].isalnum() else ""
