@@ -243,6 +243,7 @@ async def test_missing_practice_read_keeps_the_posed_followup_note() -> None:
 async def test_requested_units_survive_turn_preparation_and_stream_decisions(fake_redis) -> None:
     from unittest.mock import AsyncMock, patch
 
+    from app.modules.chat.turn_prep import context as turn_context
     from app.modules.chat.turn_prep.context import (
         build_stream_prompt_context,
         stream_context_from_bundle,
@@ -280,14 +281,12 @@ async def test_requested_units_survive_turn_preparation_and_stream_decisions(fak
     future.set_result(_read(follow="explain", shows_working=True, plain_working=False))
     readings.keep_for_turn(readings.LIVE_READ, future)
     with (
-        patch(
-            "app.modules.chat.turn_prep.context.build_prompt_messages",
+        patch.object(
+            turn_context,
+            "build_prompt_messages",
             AsyncMock(return_value=messages),
         ),
         patch("app.services.model_health.enrich_models_health", AsyncMock(return_value={})),
-        patch(
-            "app.modules.chat.turn_prep.context.plan_service.chat_fallback_models", return_value=[]
-        ),
     ):
         bundle = await build_stream_prompt_context(request, settings, fake_redis)
     ctx = stream_context_from_bundle(
