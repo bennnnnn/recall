@@ -15,6 +15,8 @@ from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.worked.worked_again import drop_working_again_pass
+from app.tests.fakes import isolated_settings, redis_mock
+from app.tests.modules.chat.chat_test_support import offline_deps
 from app.tests.modules.chat.test_worked_again import BLOCK, PHYSICS, QUESTION, RECAP, _streamed
 
 
@@ -121,20 +123,19 @@ async def test_a_held_reply_reaches_the_phone_as_the_exact_persisted_text() -> N
         max_output_tokens=50,
         assistant_message_id=uuid4(),
     )
-    accum = StreamAccum(shown=["Unchecked scratch calculation"], held_for_check=True)
+    ctx.worked = PHYSICS
+    draft = "The answer is 15."
+    accum = StreamAccum(parts=[draft], shown=[draft], held_for_check=True)
     saved = AsyncMock()
     outcome = TurnOutcome()
     with (
-        patch.object(
-            stream_pipeline, "enrich_final_content", AsyncMock(return_value="Final answer")
-        ),
         patch.object(stream_pipeline, "await_user_message_persist", AsyncMock()),
         patch.object(stream_pipeline, "register_and_enqueue_finalize", saved),
     ):
         await stream_pipeline._settle_reply(
-            MagicMock(),
-            MagicMock(),
-            Settings(),
+            offline_deps(),
+            redis_mock(),
+            isolated_settings(),
             ctx,
             usage={},
             accum=accum,
@@ -143,6 +144,6 @@ async def test_a_held_reply_reaches_the_phone_as_the_exact_persisted_text() -> N
             resources=None,
         )
     assert saved.await_args is not None
-    assert outcome.final_content == saved.await_args.kwargs["assistant_text"] == "Final answer"
+    assert outcome.final_content == saved.await_args.kwargs["assistant_text"] == draft
     accum.mark_user_stop()
     assert accum.reply_text() == ""

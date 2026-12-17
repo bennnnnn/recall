@@ -63,6 +63,11 @@ class StreamAccum:
         """The text taken back, as the client was sent it."""
         return "".join(shown for _parts, shown in self.taken_back)
 
+    @property
+    def needs_final_content(self) -> bool:
+        """The client needs the settled text even if finalization leaves the draft alone."""
+        return self.held_for_check or self.rewritten or self.restored or bool(self.retracted)
+
     def retract(self, parts_from: int, shown_from: int, *, restorable: bool = True) -> None:
         if restorable:
             taken = ("".join(self.parts[parts_from:]), "".join(self.shown[shown_from:]))
