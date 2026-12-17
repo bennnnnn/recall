@@ -4,6 +4,7 @@ import re
 from collections.abc import Sequence
 
 from app.modules.chat.simulation_fences import strip_model_drawn_fences
+from app.modules.chat.turn_prep.clauses import topic_words
 from app.services.part.answer_cards import PART_ANSWER_HEADING, own_line_part_answers
 from app.services.solving import PartReply
 from app.services.stem.answer_fence import (
@@ -34,12 +35,14 @@ def _section_heading(line: str, parts: Sequence[PartReply]) -> tuple[str, str] |
     if title is None:
         return None
     words = title["title"].strip(" *.?:").casefold()
-    matches = [
-        chr(ord("a") + index)
-        for index, part in enumerate(parts)
-        if words and words in part.question.casefold()
-    ]
-    return (matches[0], "") if len(matches) == 1 else None
+    matches = [i for i, part in enumerate(parts) if words and words in part.question.casefold()]
+    if not matches:
+        # "Average speed of the car" and "Area of the circle" reorder the question's
+        # words. Keep a heading only when its subject identifies exactly one part.
+        topics = topic_words(words)
+        if len(topics) >= 2:
+            matches = [i for i, part in enumerate(parts) if topics <= topic_words(part.question)]
+    return (part_letter(matches[0]), "") if len(matches) == 1 else None
 
 
 def _unchecked_card(body: str) -> str:
