@@ -7,7 +7,12 @@ import re
 from typing import Any
 
 from app.services.formal.evidence import fold_evidence as _folded
-from app.services.formal.evidence import number_tokens, quote_pattern, quoted_number
+from app.services.formal.evidence import (
+    mask_measurement_units,
+    number_tokens,
+    quote_pattern,
+    quoted_number,
+)
 from app.services.formal.maths import Setup, unit_registry
 from app.services.formal.motion_axis import motion_axis
 from app.services.formal.problem import (
@@ -142,14 +147,18 @@ _GROUPED_OPERAND = re.compile(
 )
 
 
-def _operands_around(
-    cue: re.Match[str], quote: str, spans: set[tuple[int, int]], left: str | None, right: str | None
+def _operands_bound(
+    quote: str, spans: set[tuple[int, int]], operands: tuple[str | None, ...]
 ) -> bool:
-    before = {span for span in spans if span[1] <= cue.start()}
-    after = {span for span in spans if span[0] >= cue.end()}
-    return (left is None or _quoted_number(quote, left, before) is not None) and (
-        right is None or _quoted_number(quote, right, after) is not None
-    )
+    pending = set(spans)
+    for operand in sorted(
+        (operand for operand in operands if operand is not None), key=len, reverse=True
+    ):
+        evidence = _quoted_number(quote, operand, pending)
+        if evidence is None:
+            return False
+        pending.remove(evidence[1])
+    return True
 
 
 def _require_top_level_adjustment(quote: str, position: int) -> None:
@@ -163,21 +172,23 @@ def _adjustment_operator(
     scale: re.Match[str],
     quote: str,
     spans: set[tuple[int, int]],
-    factor: str | None,
+    scaled_operands: tuple[str | None, ...],
     offset: str | None,
 ) -> str:
     """Bind the multiplier on the side with the scaling operation."""
     _require_top_level_adjustment(quote, cue.start())
-    if factor is None and offset is None:
+    if offset is None and not any(scaled_operands):
         raise ValueError("anchor the operands of the adjustment in the source")
     scale_first = scale.end() <= cue.start()
     if (cue["reverse"] and scale_first) or (cue["forward"] and not scale_first):
         raise ValueError("the source does not apply the offset to the scaled amount")
-    left, right = (factor, offset) if scale_first else (offset, factor)
-    if not _operands_around(cue, quote, spans, left, right):
-        raise ValueError(
-            "bind the multiplier to the scaled amount and the offset to its adjustment"
-        )
+    before = {span for span in spans if span[1] <= cue.start()}
+    after = {span for span in spans if span[0] >= cue.end()}
+    scaled_spans, offset_spans = (before, after) if scale_first else (after, before)
+    if not _operands_bound(quote, scaled_spans, scaled_operands) or not _operands_bound(
+        quote, offset_spans, (offset,)
+    ):
+        raise ValueError("bind the operands to the scaled amount and to its adjustment")
     if cue["add"] or (cue["reverse"] or "").startswith("more"):
         return "add"
     return "subtract"
@@ -190,10 +201,10 @@ def _validate_linear_offset(
         raise ValueError("a named linear adjustment requires a single ungrouped operand")
     spans = _number_spans(quote)
     factor_source, offset_source = givens.get(relation.factor), givens.get(relation.offset)
-    factor = _relation_given(quote, spans, factor_source)
+    scaled_operands = (factor_source, givens.get(relation.base))
     offset = _relation_given(quote, spans, offset_source, binary_adjustment=True)
     operators = {
-        _adjustment_operator(match, scale, quote, spans, factor_source, offset_source)
+        _adjustment_operator(match, scale, quote, spans, scaled_operands, offset_source)
         for match in _OFFSET_CUE.finditer(quote)
         if not any(start <= match.start() < end for start, end in spans)
     }
@@ -205,16 +216,13 @@ def _validate_linear_offset(
         offset = _quoted_number(quote, offset_source, signed, binary_adjustment=True) or offset
     if offset is not None and not operators:
         match, (start, _) = offset
-        if scale.end() > start:
+        before = {span for span in spans if span[1] <= start}
+        if scale.end() > start or not _operands_bound(quote, before, scaled_operands):
             raise ValueError("the adjustment must follow the scaled amount in this clause")
         if start < match.start() or quote.startswith("+", start):
             _require_top_level_adjustment(quote, start)
             # An attached sign is an operator only after the preceding operand.
-            if (
-                start == 0
-                or _UNARY_CONTEXT.search(quote, 0, start)
-                or (factor and factor[1][1] > start)
-            ):
+            if start == 0 or _UNARY_CONTEXT.search(quote, 0, start):
                 raise ValueError("a signed offset cannot be treated as a binary operator")
             operators.add("add" if quote.startswith("+", start) else "subtract")
         if symbol := _SYMBOLIC_OFFSET.search(quote, 0, start):
@@ -245,17 +253,48 @@ _UNSUPPORTED_SCALE = re.compile(
 )
 
 
+_STATED_RESULT = re.compile(r"\b(?:is|equals?)\b|(?<![<>=])=(?!=)")
+
+
+def _linear_expression(quote: str) -> tuple[str, re.Match[str]]:
+    """Identify the adjusted calculation separately from a stated result."""
+    phrases = [phrase.strip() for phrase in _STATED_RESULT.split(quote)]
+    candidates = []
+    for phrase in phrases:
+        arithmetic = mask_measurement_units(phrase, _number_spans(phrase))
+        scales = list(_SCALE_CUE.finditer(arithmetic))
+        if len(scales) == 1 and not _UNSUPPORTED_SCALE.search(arithmetic):
+            candidates.append((phrase, scales[0]))
+    if len(candidates) != 1:
+        raise ValueError("the source must specify one multiplication of the base")
+    return candidates[0]
+
+
+def _result_outside_calculation(source: str, calculation: str, result: str) -> bool:
+    spans = _number_spans(source)
+    for expression in quote_pattern(calculation).finditer(source):
+        outside = {
+            span for span in spans if span[1] <= expression.start() or span[0] >= expression.end()
+        }
+        if _quoted_number(source, result, outside) is not None:
+            return True
+    return False
+
+
 def _linear_equation(
-    relation: LinearRelationship, setup: Setup, quote: str, givens: dict[str, str]
+    relation: LinearRelationship, setup: Setup, quote: str, givens: dict[str, str], source: str
 ) -> tuple[Any, Any]:
     names = (relation.base, relation.factor, relation.offset, relation.result)
     if len(set(names)) != len(names) or not all(name in setup.symbols for name in names):
         raise ValueError("declare distinct linear relationship quantities")
-    scales = list(_SCALE_CUE.finditer(quote))
-    if len(scales) != 1 or _UNSUPPORTED_SCALE.search(quote):
-        raise ValueError("the source must specify one multiplication of the base")
+    calculation, scale = _linear_expression(quote)
+    result_source = givens.get(relation.result)
+    if result_source is not None and not _result_outside_calculation(
+        source, calculation, result_source
+    ):
+        raise ValueError("bind the stated result outside the calculation")
     _require_linear_units(setup, names)
-    _validate_linear_offset(relation, scales[0], quote, givens)
+    _validate_linear_offset(relation, scale, calculation, givens)
     base, factor, offset, result = (setup.symbols[name] for name in names)
     return result, base * factor + offset if relation.direction == "add" else base * factor - offset
 
@@ -309,7 +348,7 @@ def relation_equations(
                 setup.motion_axes[relation.result] = motion_axis(relation, givens, source)
             equations.append(_average_motion_equation(relation, setup))
         else:
-            equations.append(_linear_equation(relation, setup, quote, givens))
+            equations.append(_linear_equation(relation, setup, quote, givens, source))
     used = set().union(*(left.free_symbols | right.free_symbols for left, right in equations))
     if used != set(setup.symbols.values()):
         raise ValueError("every declared quantity must be used in the calculation")
