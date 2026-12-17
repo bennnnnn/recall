@@ -18,6 +18,7 @@ import { ScannerCameraUnavailable } from "@/features/scanner/components/ScannerC
 import { ScannerFocusArea, ScannerFocusRing } from "@/features/scanner/components/ScannerFocusRing";
 import { ScannerPermission } from "@/features/scanner/components/ScannerPermission";
 import { ScannerPreviewImage } from "@/features/scanner/components/ScannerPreviewImage";
+import { useAutoCapture } from "@/features/scanner/hooks/useAutoCapture";
 import { useLiveScanStatus } from "@/features/scanner/hooks/useLiveScanStatus";
 import { useMathScannerCrop } from "@/features/scanner/hooks/useMathScannerCrop";
 import { useScanContentFit } from "@/features/scanner/hooks/useScanContentFit";
@@ -48,7 +49,7 @@ import {
   playScannerSwitchCue,
   useScannerSwitchCue,
 } from "@/features/scanner/model/switchCue";
-import { SCANNER_SUBJECTS, type ScannerSubject } from "@/lib/scanner/subjects";
+import { isSolveSubject, SCANNER_SUBJECTS, type ScannerSubject } from "@/lib/scanner/subjects";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
@@ -75,6 +76,36 @@ type ScanShot = PendingAttachment & {
 
 const ANDROID_DISMISS_MS = 400;
 
+type ShotSetters = {
+  setBusy: (busy: boolean) => void;
+  setCapturing: (capturing: boolean) => void;
+  setError: (error: string | null) => void;
+};
+
+/**
+ * One shot's work at a time (a capture or a preview Solve, never two), told whether the
+ * scanner is still the session it started in; when it ends the shutter is free again.
+ */
+function useShotRunner(sessionRef: { current: number }, setters: ShotSetters, t: (key: string) => string) {
+  const pendingRef = useRef(false);
+  const { setBusy, setCapturing, setError } = setters;
+  return useCallback(async (work: (isCurrent: () => boolean) => Promise<void>) => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    const session = sessionRef.current;
+    const isCurrent = () => session === sessionRef.current;
+    try {
+      await work(isCurrent);
+    } catch {
+      if (isCurrent()) setError(t("chat.math_scan_failed"));
+    } finally {
+      pendingRef.current = false;
+      setBusy(false);
+      setCapturing(false);
+    }
+  }, [sessionRef, setBusy, setCapturing, setError, t]);
+}
+
 /**
  * Keep the crop frame live over the camera so the student aims before capture; a tap
  * focuses there. A camera shot is cut to that live region with room around it and shown
@@ -83,6 +114,9 @@ const ANDROID_DISMISS_MS = 400;
  * (`useScanContentFit`). Nothing is sent until Solve. Solve sends the crop to the chat
  * with the subject, and the turn reads and solves it; on the Other tab the button is Ask,
  * and the crop goes into the composer for the student to write what to ask.
+ *
+ * On a solving tab a problem the live reader holds steady is taken by itself, the shutter's
+ * ring turning first (`useAutoCapture`); the same problem is not taken again after Retake.
  *
  * Capture is never a silent tap: while the camera starts the shutter says so, and
  * a camera that cannot run says why in the viewfinder and offers a photo instead.
@@ -123,9 +157,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
   const sessionRef = useRef(0);
   const [zoom, setZoom] = useState(0);
   const [liveRegion, setLiveRegion] = useState<ScanRegion | null>(null);
-  const { liveStatus, readEpoch, resetLive, handleLiveDetection } = useLiveScanStatus();
-  // One shot at a time: a capture or a preview Solve, never two.
-  const shotPendingRef = useRef(false);
+  const { liveStatus, steadyText, readEpoch, resetLive, handleLiveDetection } = useLiveScanStatus();
   const inset = useMemo(
     () => scanChromeInset(view.width, view.height, { top: insets.top, bottom: insets.bottom }),
     [view.width, view.height, insets.top, insets.bottom],
@@ -197,22 +229,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     [files, t],
   );
 
-  /** One shot's work, told whether the scanner is still the session it started in. */
-  const runShot = useCallback(async (work: (isCurrent: () => boolean) => Promise<void>) => {
-    if (shotPendingRef.current) return;
-    shotPendingRef.current = true;
-    const session = sessionRef.current;
-    const isCurrent = () => session === sessionRef.current;
-    try {
-      await work(isCurrent);
-    } catch {
-      if (isCurrent()) setError(t("chat.math_scan_failed"));
-    } finally {
-      shotPendingRef.current = false;
-      setBusy(false);
-      setCapturing(false);
-    }
-  }, [t]);
+  const runShot = useShotRunner(sessionRef, { setBusy, setCapturing, setError }, t);
 
   /** Send a fresh crop, unless the scanner closed while it was cut. It becomes the chat's file. */
   const deliverCrop = useCallback(
@@ -233,6 +250,16 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
   const { capture, openLibrary } = useScannerImageInput({
     busy, preview: Boolean(preview), camera, crop, liveFrame, view, subject, files, sessionRef,
     runShot, showShot, resetLive, setBusy, setCapturing, setError, t,
+  });
+
+  // A problem held steady in the frame on a solving tab is taken by itself; Other waits for the
+  // shutter, since any page there may be the one. Nothing is sent before Solve either way.
+  const autoCapture = useAutoCapture({
+    enabled: granted && visible && !preview && !busy && cameraStatus.kind === "ready" && isSolveSubject(subject),
+    steadyText,
+    held: crop.gestureActive,
+    capture,
+    resetKey: `${visible ? "open" : "closed"}:${subject}`,
   });
 
   const confirmPreview = useCallback(() => {
@@ -346,7 +373,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
           granted={granted}
           preview={Boolean(preview)}
           busy={busy}
-          capturing={capturing}
+          capturing={capturing || autoCapture.counting}
           camera={cameraStatus.kind}
           torchOn={torchOn}
           subject={preview?.subject ?? subject}
@@ -359,7 +386,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
           }}
           onOpenPhotos={() => void openLibrary("photos")}
           onOpenFiles={() => void openLibrary("files")}
-          onCapture={capture}
+          onCapture={autoCapture.shoot}
           onRetake={retake}
           onSolve={confirmPreview}
         />
