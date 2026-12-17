@@ -102,20 +102,25 @@ def part_kind(text: str, *, chemistry_enabled: bool = True) -> PartKind:
 def _continues_solve(
     clause: Clause, kind: PartKind, last: Clause, last_kind: PartKind, *, chemistry_enabled: bool
 ) -> bool:
-    """ "Two 3 Ω resistors in parallel across 9 V, and find the total current": a
-    calculation with no numbers of its own needs the physics givens before it. Solved
-    apart, the first half's parallel resistance answered a question about the current.
-    A physics solve reads its asked quantity from the whole question; a maths command
-    ("graph y = x^2") is its own request."""
+    """A question relying on the procedure before it is part of the same solve.
+    Physics reads a request for the quantity from its givens. A chemistry procedure
+    ("Add water to the stock") may look like a request but only becomes a calculation
+    when followed by its target ("Find the final concentration")."""
     body = request_body(clause.text)
-    return (
-        last_kind == "solve"
-        and kind == "ask"
-        and _WORKS_ON_PROBLEM.match(body) is not None
-        and not any(ch.isdigit() for ch in body)
-        and detect_subject(request_body(last.text), chemistry_enabled=chemistry_enabled)
-        == "physics"
-    )
+    if last_kind != "solve" or kind != "ask" or any(ch.isdigit() for ch in body):
+        return False
+    setup = request_body(last.text)
+    subject = detect_subject(setup, chemistry_enabled=chemistry_enabled)
+    if subject == "physics":
+        return _WORKS_ON_PROBLEM.match(body) is not None
+    if subject == "chemistry":
+        chemistry = subject_adapter(subject)
+        return (
+            chemistry.asks_of(setup, body)
+            and not chemistry.reads(setup)
+            and chemistry.reads(f"{setup}. {body}")
+        )
+    return False
 
 
 # A letter standing alone: an unknown ("2x", "x squared"), not a word's.
