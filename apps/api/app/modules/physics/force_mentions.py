@@ -60,6 +60,11 @@ def air_resistance_set_aside(lower: str) -> bool:
     return any(force_set_aside(lower, found) for found in _AIR.finditer(lower))
 
 
+def unexcluded_air_resistance(lower: str) -> bool:
+    """A mention of drag that the question has not explicitly set aside."""
+    return any(not force_set_aside(lower, mention) for mention in _AIR.finditer(lower))
+
+
 def force_set_aside(lower: str, mention: re.Match[str]) -> bool:
     """A specific force is explicitly excluded or described as negligible."""
     said = _said_after(lower, mention.end())

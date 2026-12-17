@@ -16,7 +16,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.physics import build_verified_physics_block, extract_physics_intent
-from app.modules.physics.scene_drawing.figure_read import normalized, problem_fences
+from app.modules.physics.scene_drawing.figure_read import problem_fences
 from app.tests.modules.physics.support import answer_number
 
 _SETTINGS = Settings(math_tools_enabled=True)
@@ -27,7 +27,7 @@ _BANKED = {"kind": "banked_curve", "angle": "15°"}
 
 def _drawn(question: str, block: dict[str, Any], earlier: list[str] | None = None) -> list[str]:
     """The type and alt text of each picture the block draws of the question, asked to see."""
-    fences = problem_fences([json.dumps(normalized(block))], question, earlier or [], True)
+    fences = problem_fences([json.dumps(block)], question, earlier or [], True)
     specs = [json.loads(fence.split("\n", 1)[1].rsplit("```", 1)[0]) for fence in fences]
     return [f"{spec['type']}: {spec.get('alt') or ''}" for spec in specs]
 

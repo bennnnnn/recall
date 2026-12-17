@@ -252,3 +252,20 @@ def test_direct_physics_answer_only_keeps_each_part_in_order() -> None:
     assert f"**Answer (b)**\n\n```answer\n{second.display_answer}\n```" in reply
     assert reply.index("**Answer (a)**") < reply.index("**Answer (b)**")
     assert "**Given**" not in reply and "**Solution**" not in reply
+
+
+@pytest.mark.parametrize(
+    "instruction", ["Just the answer and unit.", "Give only the answer with its unit."]
+)
+def test_current_and_unit_only_survive_finalization_without_a_circuit(instruction: str) -> None:
+    from app.modules.physics.fence import validate_physics_fences
+
+    question = f"A 6 ohm resistor has 12 V across it. What is the current? {instruction}"
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None and block.canonical_fences
+    reply = maybe_direct_physics_reply(block, question)
+    assert reply == f"```answer\n{block.display_answer}\n```"
+    final = validate_physics_fences(reply, verified=block, user_text=question)
+    assert final.strip() == f"**Answer**\n\n```answer\nverified: true\n{block.display_answer}\n```"

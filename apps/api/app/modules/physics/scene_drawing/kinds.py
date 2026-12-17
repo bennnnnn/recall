@@ -85,6 +85,11 @@ def _solved(kind: str, op: str) -> Drawn:
     return draw
 
 
+def _fall(values: Quantities) -> Scenes:
+    op = "position" if "t" in values else "time_to_ground"
+    return _solved("kinematics", op)(values)
+
+
 def _banked(values: Quantities) -> Scenes:
     """A car on a banked curve, seen from behind, at the bank angle the reader read: the
     rig ``force_pictures`` draws for a request to see its forces."""
@@ -124,6 +129,13 @@ _LAUNCHED = frozenset(
 )
 
 SCENES: dict[str, SceneKind] = {
+    "free_fall": SceneKind(
+        {"height": Part("h0", _LENGTH), "g": _G},
+        _fall,
+        reads=frozenset({"time_to_ground", "position", "velocity", "speed"}),
+        ask="How long until it hits the ground?",
+        setup=("h0", "v0", "g", "t"),
+    ),
     "projectile": SceneKind(
         {
             "speed": Part("v0", _SPEED),

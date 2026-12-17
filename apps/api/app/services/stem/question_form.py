@@ -26,7 +26,8 @@ _POWER_FORM = re.compile(
 _INTERVAL = re.compile(r"\b(?:in|into|as|to|using)\s+interval\s+(?:notation|form)\b", re.IGNORECASE)
 _ANSWER_ONLY = re.compile(
     r"(?:^|[.!?,;:\n])\s*(?:please\s+)?(?:"
-    r"(?:just|only)\s+(?:give\s+(?:me\s+)?)?the\s+(?:final\s+)?answers?"
+    r"(?:(?:give\s+(?:me\s+)?)?(?:just|only)|(?:just|only)\s+give(?:\s+me)?)"
+    r"\s+the\s+(?:final\s+)?answers?(?:\s+(?:and|with)\s+(?:(?:its|the)\s+)?units?)?"
     r"|(?:the\s+)?(?:final\s+)?answers?\s+only|no\s+(?:steps|working))"
     r"(?:\s+please)?\s*(?:$|[.!?,;:\n])",
     re.IGNORECASE,

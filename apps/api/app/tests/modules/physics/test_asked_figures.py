@@ -36,11 +36,7 @@ _STRING = (
 
 
 def _drawn(question: str, earlier: list[str], *blocks: dict[str, Any]) -> list[dict[str, Any]]:
-    from app.modules.physics.scene_drawing.figure_read import normalized
-
-    fences = problem_fences(
-        [json.dumps(normalized(block)) for block in blocks], question, earlier, True
-    )
+    fences = problem_fences([json.dumps(block) for block in blocks], question, earlier, True)
     return [json.loads(fence.split("\n", 1)[1].rsplit("```", 1)[0]) for fence in fences]
 
 
@@ -241,11 +237,9 @@ def test_harmonics_over_stated_values_are_no_illustration(
 
 
 def test_harmonics_are_drawn_only_when_asked_to_be_seen() -> None:
-    from app.modules.physics.scene_drawing.figure_read import normalized
-
     block = {"kind": "standing_wave", "holder": "string", "length": "1.2 m", "harmonics": [3]}
     question = "can you draw the third harmonic on the string?"
-    assert problem_fences([json.dumps(normalized(block))], question, [_STRING], False) == []
+    assert problem_fences([json.dumps(block)], question, [_STRING], False) == []
 
 
 @pytest.mark.parametrize(
@@ -362,3 +356,72 @@ def test_an_overtone_draws_nothing() -> None:
     block = {"kind": "standing_wave", "holder": "string", "length": "1.2 m", "harmonics": [3]}
     question = "Draw the third overtone of a guitar string 1.2 m long fixed at both ends."
     assert _drawn(question, [], block) == []
+
+
+def test_animation_uses_the_stated_fall_and_does_not_answer_a_different_question() -> None:
+    from app.modules.physics.extract import extract_physics_intent
+
+    question = (
+        "Animate a ball dropped from rest from 20 m above level ground. "
+        "Ignore drag and use g = 10 m/s². Show its motion during the first second."
+    )
+    block = {"kind": "scene", "scene": "free_fall", "values": {"height": "20 m", "g": "10 m/s²"}}
+    assert extract_physics_intent(question) is None
+    (scene,) = _drawn(question, [], block)
+    assert scene["type"] == "projectile_motion"
+    path = scene["bodies"][0]["path"]
+    assert path[0][1] - path[-1][1] == pytest.approx(5)
+    for checkpoints in ("at 1 s and at 2 s", "at 2 s and at 1 s"):
+        through_impact = question.replace(
+            "Show its motion during the first second", f"Show its position {checkpoints}"
+        )
+        (full,) = _drawn(through_impact, [], block)
+        full_path = full["bodies"][0]["path"]
+        assert full_path[0][1] - full_path[-1][1] == pytest.approx(20)
+    assert not _drawn(question.replace("first second", "first 5 seconds"), [], block)
+    assert not _drawn(
+        question.replace("Ignore drag", "Include significant air resistance"), [], block
+    )
+    assert not _drawn(question.replace("20 m", "30 m"), [], block)
+
+
+def test_motion_question_keeps_the_pendulum_without_answering_with_its_period() -> None:
+    from app.modules.physics.extract import extract_physics_intent
+
+    question = (
+        "Show a pendulum swinging in motion. Its length is 50 cm. "
+        "It is released from a small angle. Where is its speed greatest?"
+    )
+    assert extract_physics_intent(question) is None
+    (scene,) = _drawn(question, [], {"kind": "pendulum", "length": "50 cm"})
+    assert scene["type"] == "pendulum"
+
+
+def test_colliding_carts_accept_a_nested_sticking_flag_only_when_the_words_agree() -> None:
+    question = (
+        "Animate two carts on a level air track, showing before and after impact. "
+        "A 2 kg cart moving right at 3 m/s sticks to a 1 kg cart initially at rest."
+    )
+    values = {"mass1": "2 kg", "mass2": "1 kg", "speed1": "3 m/s", "sticks": "true"}
+    block = {"kind": "collision", "values": values}
+    (scene,) = _drawn(question, [], block)
+    assert scene["type"] == "collision"
+    assert not _drawn(question, [], {**block, "sticks": False})
+    assert not _drawn(question, [], {**block, "values": {**values, "mass1": "9 kg"}})
+
+
+@pytest.mark.parametrize(
+    ("question", "block"),
+    [
+        ("Animate a simple pendulum.", {"kind": "pendulum"}),
+        (
+            "Animate two carts sticking together.",
+            {"kind": "scene", "scene": "collision", "values": {"sticks": True}},
+        ),
+    ],
+)
+def test_flat_and_nested_descriptions_reach_illustrations(
+    question: str, block: dict[str, Any]
+) -> None:
+    (scene,) = _drawn(question, [], block)
+    assert scene["title_key"] == "illustration"

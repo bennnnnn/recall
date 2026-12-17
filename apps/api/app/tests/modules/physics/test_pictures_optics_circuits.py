@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from app.modules.physics.scene_drawing.build import physics_fences
-from app.modules.physics.scene_drawing.figure_read import normalized, problem_text
+from app.modules.physics.scene_drawing.figure_read import problem_text
 
 _LENS = (
     "A converging lens has a focal length of 10 cm. A 4 cm tall object is placed 30 cm from "
@@ -30,7 +30,7 @@ _SERIES = {"kind": "circuit", "arrangement": "series", "supply": "6 V", "resisto
 def _drawn(question: str, earlier: list[str], *blocks: dict[str, Any]) -> list[dict[str, Any]]:
     """The pictures the figure read's blocks draw, as ``draw_physics_figure`` builds them."""
     fences = physics_fences(
-        [json.dumps(normalized(block)) for block in blocks],
+        [json.dumps(block) for block in blocks],
         [problem_text(question, earlier), question],
         None,
         True,
