@@ -11,6 +11,7 @@ beside a body that is dropped.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from app.modules.physics.display import GIVEN_FIGURES, plain_number
 from app.modules.physics.givens import scan_givens
@@ -35,15 +36,18 @@ _ONE_DROPPED = re.compile(
 )
 
 
-def side_by_side(intent: PhysicsIntent, text: str) -> tuple[SideBody, ...]:
-    """The two bodies ``text`` sends off together, or none."""
+def side_by_side(
+    intent: PhysicsIntent, text: str, folded: Callable[[], str]
+) -> tuple[SideBody, ...]:
+    """The two bodies ``text`` sends off together, or none. ``folded`` gives the question as the
+    physics readers fold it (the caller's, so this module stays below the extractor)."""
     if _TOGETHER.search(text) is None:
         return ()
     p = intent.physics_params or {}
     if p.get("h0", 0.0) <= 0:
         return ()
     if intent.kind == "kinematics" and p.get("v0", 0.0) == 0:
-        masses = _masses(text)
+        masses = _masses(folded())
         if len(masses) != 2:
             return ()
         return tuple(
@@ -54,13 +58,9 @@ def side_by_side(intent: PhysicsIntent, text: str) -> tuple[SideBody, ...]:
     return ()
 
 
-def _masses(text: str) -> list[str]:
-    """The masses stated before the drop, as the givens reader folds them ("1.5 x 10^3 kg" is
-    1500 kg), each written at its stated figures."""
-    from app.modules.physics.extract import read_physics_request
-
-    request = read_physics_request(text)
-    folded = request.text if request is not None else text
+def _masses(folded: str) -> list[str]:
+    """The masses stated before the drop in ``folded``, the question as the readers fold it
+    ("1.5 x 10^3 kg" is 1500 kg), each written at its stated figures."""
     dropped = _DROPPED.search(folded)
     if dropped is None:
         return []

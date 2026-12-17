@@ -261,6 +261,7 @@ def test_refusals_keep_what_the_question_settles(text: str, answer: str) -> None
     assert _answer(text) == answer
 
 
+@pytest.mark.wall_clock
 def test_acceleration_doubt_reads_a_digit_run_once() -> None:
     from app.modules.physics.law_refusals import _ACCELERATION_IN_DOUBT
 

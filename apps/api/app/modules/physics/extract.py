@@ -261,8 +261,14 @@ def _extract_physics_intent(text: str) -> PhysicsIntent | None:
         return None
     # Shown on a level line only: a drop or a lift moves up or down (``vertical_scene``).
     level = SEES_MOTION.search(text) is not None and not travels_vertically(text)
-    seen = {"shown": level, "beside": side_by_side(intent, text)}
+    seen = {"shown": level, "beside": side_by_side(intent, text, lambda: _folded(text))}
     return intent.model_copy(update=seen) if any(seen.values()) else intent
+
+
+def _folded(text: str) -> str:
+    """``text`` as the physics readers fold it, or as written when they refuse it."""
+    request = read_physics_request(text)
+    return request.text if request is not None else text
 
 
 def _read_physics_intent(text: str) -> PhysicsIntent | None:

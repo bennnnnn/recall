@@ -97,6 +97,7 @@ def test_contradicts_the_reply_a_figure_without_values_holds_nothing() -> None:
     assert not contradicts_the_reply(_fence("A", "θ"), "It is 6 cm long.", "")
 
 
+@pytest.mark.wall_clock
 def test_contradicts_the_reply_reads_a_long_chain_once() -> None:
     """Each "=" of a chain read once: a lazy repeat of "… =" read 2^n ways (review, #3109)."""
     chain = "x = " + " = ".join(["2 + 3"] * 200) + " = and on"
@@ -105,6 +106,7 @@ def test_contradicts_the_reply_reads_a_long_chain_once() -> None:
     assert time.perf_counter() - started < 0.01
 
 
+@pytest.mark.wall_clock
 def test_contradicts_the_reply_reads_a_spaced_chain_with_no_unit_once() -> None:
     """TeX spaces around each "=" and no unit at the end (review of #3109): read once."""
     chain = "$x \\;=\\; " + " \\;=\\; ".join(["a"] * 200) + " \\;=\\; 5$"
