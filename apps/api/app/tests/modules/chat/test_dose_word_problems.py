@@ -163,13 +163,14 @@ _REPLY_ES = (
 )
 
 
-async def test_the_replys_card_that_agrees_with_the_server_is_checked(
+async def test_an_agreeing_pump_rate_preserves_the_model_read_provenance(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     value = FormalValue("", "R", 30.0, "mL/h", 30.0, 30.0, (5.0, 80.0, 200.0, 250.0), True)
     asked = _server(monkeypatch, value)
     text = await _finalized(_ctx(_SOFIA), _REPLY_ES + _card("R = 30\\,\\mathrm{mL/h}"))
-    assert text.endswith(_card("verified: true\nR = 30\\,\\mathrm{mL/h}"))
+    # The arithmetic agrees, but the model supplied the interpretation of the question.
+    assert text.endswith(_card("verified: false\nR = 30\\,\\mathrm{mL/h}"))
     assert asked == [_SOFIA]
 
 

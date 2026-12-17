@@ -415,13 +415,9 @@ async def _settle_reply(
             was_cancelled=accum.was_cancelled,
             should_cancel=should_cancel,
             user_stopped=user_stopped,
+            replace_streamed_text=accum.needs_final_content,
             on_status=on_status,
         )
-        # The phone drew a first answer this one replaced, text the reply no longer starts
-        # with, or one taken down and then kept: done must carry the text.
-        replaced = accum.retracted or accum.restored or accum.rewritten
-        if replaced and outcome is not None and outcome.final_content is None:
-            outcome.final_content = final_text
         drop_photo = should_cancel is not None and should_cancel()
         try:
             await await_user_message_persist(ctx)

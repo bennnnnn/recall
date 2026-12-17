@@ -67,6 +67,17 @@ CLOSED_PATH = (
     "where she started",
     "where he started",
 )
+_RETURNS_TO_START = (
+    "returns to the starting point",
+    "returns to its starting point",
+    "returns to her starting point",
+    "returns to his starting point",
+    "back to the start",
+    "one full lap",
+    "one complete lap",
+    "full circle",
+    "complete circle",
+)
 
 # d = vt holds for a speed that never changes and for an average one: 12 m/s on average over
 # 30 s is 360 m, however the speed went (``law_binding.labels``).
@@ -100,6 +111,26 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("meter / second",),
             inputs=(frozenset({"d", "t"}),),
             nonnegative=True,
+        ),
+    ),
+    formula(
+        "closed_path_average_velocity",
+        "kinematics",
+        "Average velocity",
+        r"\bar{v}",
+        base_latex=r"\bar{v} = \frac{\Delta{x}}{t}",
+        expression="0/t",
+        assumptions=("the interval ends at its starting point, so displacement is zero",),
+        variables=(
+            var("d", "d", "meter"),
+            var("t", "t", "second"),
+        ),
+        binding=Binding(
+            asks=("average velocity",),
+            cues=_RETURNS_TO_START,
+            result=("meter / second",),
+            inputs=(frozenset({"t"}), frozenset({"d", "t"})),
+            requires=("t",),
         ),
     ),
     # Two legs at two speeds: the average is the whole distance over the whole

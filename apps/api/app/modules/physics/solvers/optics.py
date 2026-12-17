@@ -247,7 +247,7 @@ def _virtual_image_distance(obj: float, focal: float, shown: str, *, mirror: boo
         ),
         formulas=(r"|d_i| = \frac{d_o f}{f - d_o}",),
         substitutions=(rf"|d_i| = \frac{{{obj:g} \cdot {focal:g}}}{{{focal:g} - {obj:g}}}",),
-        quantities=(QuantityResult("", img, shown, detail=side),),
+        quantities=(QuantityResult("", img, shown, detail=side, signed_value=-img),),
     )
 
 
@@ -309,7 +309,13 @@ def _diverging_lens_image_distance(intent: PhysicsIntent, p: dict[str, float]) -
         formulas=(r"|d_i| = \frac{d_o |f|}{d_o + |f|}",),
         substitutions=(substitution,),
         quantities=(
-            QuantityResult("", img, shown, detail="virtual, on the object's side of the lens"),
+            QuantityResult(
+                "",
+                img,
+                shown,
+                detail="virtual, on the object's side of the lens",
+                signed_value=-img,
+            ),
         ),
     )
 
