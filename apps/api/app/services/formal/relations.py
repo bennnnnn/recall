@@ -29,22 +29,25 @@ def _number_spans(text: str) -> set[tuple[int, int]]:
 
 
 def _quoted_number(
-    source: str, quote: str, spans: set[tuple[int, int]], *, binary_minus: bool = False
+    source: str, quote: str, spans: set[tuple[int, int]], *, binary_adjustment: bool = False
 ) -> tuple[re.Match[str], tuple[int, int]] | None:
     numbers = _number_spans(quote)
     if len(numbers) != 1:
         return None
-    return quoted_number(source, quote, spans, next(iter(numbers)), binary_minus=binary_minus)
+    return quoted_number(
+        source, quote, spans, next(iter(numbers)), binary_adjustment=binary_adjustment
+    )
 
 
-def _minus_belongs_to_relation(
+def _attached_operator_belongs_to_relation(
     problem: FormalProblem, name: str, source: str, span: tuple[int, int]
 ) -> bool:
     """The consuming clause must include the original operator and its left operand."""
     start, end = span
+    direction = "add" if source.startswith("+", start) else "subtract"
     for relation in problem.relations:
         if not isinstance(relation, LinearRelationship) or (
-            relation.offset != name or relation.direction != "subtract"
+            relation.offset != name or relation.direction != direction
         ):
             continue
         clause = _folded(relation.quote)
@@ -63,12 +66,14 @@ def _source_quotes(problem: FormalProblem, question: str) -> dict[str, str]:
     quotes = {given.symbol: _folded(given.quote) for given in problem.givens}
     offsets = {r.offset for r in problem.relations if isinstance(r, LinearRelationship)}
     for name, quote in sorted(quotes.items(), key=lambda item: len(item[1]), reverse=True):
-        evidence = _quoted_number(source, quote, unused, binary_minus=name in offsets)
+        evidence = _quoted_number(source, quote, unused, binary_adjustment=name in offsets)
         if evidence is None:
             raise ValueError("each given needs its own complete source number")
         match, span = evidence
-        if span[0] < match.start() and not _minus_belongs_to_relation(problem, name, source, span):
-            raise ValueError("the source minus is outside its subtraction clause")
+        if span[0] < match.start() and not _attached_operator_belongs_to_relation(
+            problem, name, source, span
+        ):
+            raise ValueError("the source sign is outside its adjustment clause")
         unused.remove(span)
     if unused:
         raise ValueError("the plan omitted a source number")
@@ -185,28 +190,30 @@ def _validate_linear_offset(
     spans = _number_spans(quote)
     factor_source, offset_source = givens.get(relation.factor), givens.get(relation.offset)
     factor = _relation_given(quote, spans, factor_source)
-    offset = _relation_given(quote, spans, offset_source, binary_minus=True)
+    offset = _relation_given(quote, spans, offset_source, binary_adjustment=True)
     operators = {
         _adjustment_operator(match, quote, spans, factor_source, offset_source)
         for match in _OFFSET_CUE.finditer(quote)
         if not any(start <= match.start() < end for start, end in spans)
     }
     if offset_source is not None and not operators:
-        # A minus may be attached to the adjustment's value. Prefer its distinct span.
-        signed = {span for span in spans if quote.startswith(("minus ", "-", "\u2212"), span[0])}
-        offset = _quoted_number(quote, offset_source, signed, binary_minus=True) or offset
+        # Prefer the adjustment occurrence joined to its operator.
+        signed = {
+            span for span in spans if quote.startswith(("minus ", "-", "\u2212", "+"), span[0])
+        }
+        offset = _quoted_number(quote, offset_source, signed, binary_adjustment=True) or offset
     if offset is not None and not operators:
         match, (start, _) = offset
-        if start < match.start():
+        if start < match.start() or quote.startswith("+", start):
             _require_top_level_adjustment(quote, start)
-            # The offset can drop an attached minus only after the operand in this clause.
+            # An attached sign is an operator only after the preceding operand.
             if (
                 start == 0
                 or _UNARY_CONTEXT.search(quote, 0, start)
                 or (factor and factor[1][1] > start)
             ):
-                raise ValueError("a signed offset cannot be treated as binary subtraction")
-            operators.add("subtract")
+                raise ValueError("a signed offset cannot be treated as a binary operator")
+            operators.add("add" if quote.startswith("+", start) else "subtract")
         if symbol := _SYMBOLIC_OFFSET.search(quote, 0, start):
             _require_top_level_adjustment(quote, symbol.start())
             operators.add("add" if symbol["symbol"] == "+" else "subtract")
@@ -215,14 +222,24 @@ def _validate_linear_offset(
 
 
 def _relation_given(
-    quote: str, spans: set[tuple[int, int]], evidence: str | None, *, binary_minus: bool = False
+    quote: str,
+    spans: set[tuple[int, int]],
+    evidence: str | None,
+    *,
+    binary_adjustment: bool = False,
 ) -> tuple[re.Match[str], tuple[int, int]] | None:
     if evidence is None:
         return None
-    bound = _quoted_number(quote, evidence, spans, binary_minus=binary_minus)
+    bound = _quoted_number(quote, evidence, spans, binary_adjustment=binary_adjustment)
     if bound is None:
         raise ValueError("quote the multiplier and adjustment in the relationship")
     return bound
+
+
+_SCALE_CUE = re.compile(r"\b(?:times|twice|thrice|multipl(?:y|ied|ying)|per|each)\b|[\u00d7⋅*]")
+_UNSUPPORTED_SCALE = re.compile(
+    r"\b(?:divide|divided|dividing|division|squared|cubed|power|exponent|roots?)\b|[/÷√^]"
+)
 
 
 def _linear_equation(
@@ -231,6 +248,8 @@ def _linear_equation(
     names = (relation.base, relation.factor, relation.offset, relation.result)
     if len(set(names)) != len(names) or not all(name in setup.symbols for name in names):
         raise ValueError("declare distinct linear relationship quantities")
+    if len(_SCALE_CUE.findall(quote)) != 1 or _UNSUPPORTED_SCALE.search(quote):
+        raise ValueError("the source must specify one multiplication of the base")
     _require_linear_units(setup, names)
     _validate_linear_offset(relation, quote, givens)
     base, factor, offset, result = (setup.symbols[name] for name in names)
