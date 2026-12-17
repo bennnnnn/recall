@@ -35,7 +35,7 @@ export type LiveNode =
   | { kind: "number"; text: string }
   | { kind: "pi" }
   | { kind: "e" }
-  | { kind: "add"; relativePercent?: boolean; op: "+" | "-"; left: LiveNode; right: LiveNode }
+  | { kind: "add"; op: "+" | "-"; left: LiveNode; right: LiveNode }
   | { kind: "mul"; op: "*" | "/" | "mod"; left: LiveNode; right: LiveNode }
   | { kind: "neg"; operand: LiveNode }
   | { kind: "pow"; base: LiveNode; exponent: LiveNode }
@@ -160,7 +160,7 @@ class Reader {
       const c = this.peek();
       if (c === "+" || c === "-" || c === "−") {
         this.pos += 1;
-        left = { kind: "add", op: c === "+" ? "+" : "-", left, right: this.term(), relativePercent: this.calculator };
+        left = { kind: "add", op: c === "+" ? "+" : "-", left, right: this.term() };
         continue;
       }
       const sign = this.plusMinus();

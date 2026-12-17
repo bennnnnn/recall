@@ -57,7 +57,7 @@ from app.modules.chat.turn_prep.clauses import (
     is_request,
     request_body,
 )
-from app.modules.chat.worked.formal_cards import held_to_server
+from app.modules.chat.worked.formal_cards import held_to_server, working_reaches_a_card
 from app.modules.chat.worked.formal_workout import formal_workout
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.formal.answer import FormalAnswer, StatedConflict
@@ -309,7 +309,17 @@ async def attach_formal(state: FinalizeState) -> str:
         asked = data_precision(asked_precision(ctx.user_message_content or ""), 0)
         # Model interpretations can agree on the same wrong equation.
         layout = ctx.worked
-        if _can_rebuild(subject, answer, layout, ctx.user_message_content or "", state.text):
+        # The owner's rule (2026-11-18, 2026-11-30): a model's reading of the question never
+        # replaces a worked answer. A reply whose own arithmetic reaches its card keeps its
+        # working and its card, unchecked, over a solve of equations a model wrote (a "from
+        # rest to 20 m/s in 5 s" reply worked to 50 m was rebuilt as d = vt = 100 m,
+        # 2026-12-17). Relations the server checked clause by clause against the question
+        # (``from_relations``) still correct a worked slip of formula (80(1 + 0.2) for a
+        # price before a 20% discount).
+        worked_kept = working_reaches_a_card(state.text) and not answer.from_relations
+        if not worked_kept and _can_rebuild(
+            subject, answer, layout, ctx.user_message_content or "", state.text
+        ):
             workout = formal_workout(
                 answer,
                 asked,

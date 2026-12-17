@@ -127,6 +127,12 @@ _ONE_NUMBER = re.compile(r"\(*[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?\)*")
 _DECIMAL = re.compile(r"(?<![\d.])\d+\.\d+(?![\d.])")
 
 
+def working_reaches_a_card(text: str) -> bool:
+    """A card of the reply's that its own working works out (``ReplyCard.worked``): a worked
+    answer, which the owner's rule keeps over any server value."""
+    return any(card.worked for card in reply_cards(text))
+
+
 def _arithmetic(line: str) -> list[tuple[str, float]]:
     """Each side of a line that works something out, as plain arithmetic, with its value."""
     from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic

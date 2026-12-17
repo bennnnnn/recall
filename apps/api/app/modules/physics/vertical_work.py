@@ -28,8 +28,34 @@ _UNSTEADY = re.compile(
     r"(?:constant|steady|uniform)\s+(?:speed|velocity)\b",
     re.I,
 )
-_DOWN = re.compile(r"\b(?:lower(?:s|ed|ing)?|descend(?:s|ed|ing)?|downwards?)\b", re.I)
-_UP = re.compile(r"\b(?:lift(?:s|ed|ing)?|rais(?:e|es|ed|ing)|upwards?)\b", re.I)
+# Which way the body moves, read from the words that move it. "Lower" counts only as a verb with
+# an object ("lowers the beam", "lower it"): "the lower deck" or "a lower shelf" is a place, not
+# a motion. A bare "up" or "down" counts unless a phrasal verb owns it ("speeds up", "slows
+# down", "upside down"), which says nothing about height.
+_DOWN = re.compile(
+    r"\blower(?:s|ed|ing)\b"
+    r"|\blower\s+(?=(?:the|a|an|it|its|this|that|them|him|her|his|their|one|\d)\b)"
+    r"|\bdescen(?:d|ds|ded|ding|t)\b|\bdownwards?\b|\bdownstairs\b|\bdownhill\b"
+    r"|\b(?:fall|falls|fell|fallen|falling)\b|\b(?:drop|drops|dropped|dropping)\b"
+    r"|\bdown\b",
+    re.I,
+)
+_UP = re.compile(
+    r"\blift(?:s|ed|ing)?\b|\brais(?:e|es|ed|ing)\b|\bupwards?\b|\bupstairs\b|\buphill\b"
+    r"|\bclimb(?:s|ed|ing)?\b(?!\s+down)|\bascen(?:d|ds|ded|ding|t)\b"
+    r"|\b(?:rise|rises|rose|risen|rising)\b"
+    r"|\bup\b",
+    re.I,
+)
+# Phrasal verbs whose "up" or "down" is no direction of travel.
+_NOT_TRAVEL = re.compile(
+    r"\b(?:speed|speeds|sped|speeding|slow|slows|slowed|slowing|calm|calms|calmed|break|breaks|"
+    r"broke|broken|shut|shuts|count|counts|counted|cool|cools|cooled|settle|settles|settled|"
+    r"warm|warms|warmed|end|ends|ended|set|sets|add|adds|added|sum|sums|summed|use|uses|used|"
+    r"made|make|makes|show|shows|showed|catch|catches|caught|fill|fills|filled|"
+    r"upside|line|lines|lined|wind|winds|wound|let|lets)\s+(?:up|down)\b",
+    re.I,
+)
 
 
 def vertical_work_target(text: str) -> float | None:
@@ -46,14 +72,19 @@ def vertical_work_target(text: str) -> float | None:
     return None
 
 
+def _moves(pattern: re.Pattern[str], text: str) -> bool:
+    return pattern.search(_NOT_TRAVEL.sub(" ", text)) is not None
+
+
 def downward_displacement(text: str, _start: int, _end: int) -> bool:
-    return _DOWN.search(text) is not None and _UP.search(text) is None
+    """The body moves down, and nothing says it moves up (both: `vertical_work_unread`)."""
+    return _moves(_DOWN, text) and not _moves(_UP, text)
 
 
 def vertical_work_unread(text: str) -> bool:
     ask = ask_clause(text) or ""
     target = vertical_work_target(text)
-    if _DOWN.search(text) and _UP.search(text):
+    if _moves(_DOWN, text) and _moves(_UP, text):
         return True
     if target == -1:
         return False

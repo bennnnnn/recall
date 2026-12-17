@@ -476,12 +476,12 @@ function evaluate(node: LiveNode, inAngle = false): LiveValue {
       return v.kind === "exact" ? exact(rational(-v.r.n, v.r.d)) : approx(-v.x);
     }
     case "add": {
-      const percent = isPercent(node.right);
-      if (isPercent(node.left) || (percent && !node.relativePercent)) fail();
+      // `50 + 10%` is 55 on a phone calculator and 50.1 to SymPy: the chat would answer 50.1
+      // under a draft that showed 55, so it shows nothing (docs/fixtures/live_answer_cases.json,
+      // `percent-after-plus`).
+      if (isPercent(node.left) || isPercent(node.right)) fail();
       const a = evaluate(node.left, inAngle);
-      const right = evaluate(node.right, inAngle);
-      // On the calculator, `50 + 10%` adds ten percent of 50.
-      const b = percent ? combine(a, right, mul, (x, y) => x * y) : right;
+      const b = evaluate(node.right, inAngle);
       // A float sum that cancels to its operands' rounding is a doubtful 0: no value
       // (`√2·√2 − 2`, where SymPy, exact, says 0 and its reciprocal undefined).
       const alike = node.op === "-" && JSON.stringify(node.left) === JSON.stringify(node.right);

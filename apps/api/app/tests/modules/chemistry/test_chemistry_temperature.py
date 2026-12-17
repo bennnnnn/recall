@@ -86,7 +86,7 @@ def _answer(text: str) -> str | None:
 
 
 @pytest.mark.parametrize(("formula", "expected"), [("HCl", 3.0), ("NaOH", 11.0)])
-@pytest.mark.parametrize("temperature", ["25 C", "25 °C", "298.15 K"])
+@pytest.mark.parametrize("temperature", ["25 °C", "298.15 K"])
 def test_an_acid_base_calculation_accounts_for_the_stated_standard_temperature(
     formula: str, expected: float, temperature: str
 ) -> None:
@@ -98,6 +98,14 @@ def test_an_acid_base_calculation_accounts_for_the_stated_standard_temperature(
 @pytest.mark.parametrize("temperature", ["40 C", "40 °C", "25 C and 40 °C"])
 def test_a_strong_base_calculation_declines_a_nonstandard_temperature(temperature: str) -> None:
     assert _answer(f"Calculate the pH of the strong base 0.001 M NaOH at {temperature}.") is None
+
+
+# A bare C is never °C (the owner, 2026-12-03): "at 25 C" or "at 40 C" is checked at no
+# temperature, rather than read as Celsius or answered at the standard 25 °C.
+@pytest.mark.parametrize("temperature", ["25 C", "40 C"])
+@pytest.mark.parametrize("formula", ["HCl", "NaOH"])
+def test_a_bare_c_is_never_read_as_celsius(formula: str, temperature: str) -> None:
+    assert _answer(f"Calculate the pH of 0.001 M {formula} at {temperature}.") is None
 
 
 def _volts(answer: str | None) -> float:

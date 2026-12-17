@@ -38,14 +38,17 @@ describe("liveAnswer", () => {
   });
 
   it.each([
-    ["$50+10\\%$", "= 55"],
-    ["200-15%", "= 170"],
-    ["100+10%+10%", "= 121"],
-    ["50-(-10%)", "= 55"],
     ["80*25%", "= 20"],
     ["5%", "= 0.05"],
   ])("calculates percentages in %s", (draft, expected) => {
     expect(shown(draft)).toBe(expected);
+  });
+
+  // A phone calculator adds a percent of the sum so far (`50 + 10%` = 55); SymPy reads 10% as
+  // 0.1 (50.1). The chat answers with SymPy, so the draft shows nothing rather than a value the
+  // answer under it contradicts.
+  it.each(["$50+10\\%$", "200-15%", "100+10%+10%", "50-(-10%)"])("shows nothing for %s", (draft) => {
+    expect(answer(draft)).toBeNull();
   });
 
   it.each([
@@ -77,13 +80,17 @@ describe("liveAnswer", () => {
     expect(shown(draft)).toBeNull();
   });
 
-  it("reuses exact results and the displayed digits of approximate results", () => {
+  it("reuses exact results, short enough to keep editing, and never a rounded one", () => {
     expect(answer("$1\\div 3$")?.reuse).toBe("\\frac{1}{3}");
     expect(shown("$\\frac{1}{3}\\times 3$")).toBe("= 1");
     expect(answer("$2-5$")?.reuse).toBe("(-3)");
     expect(shown("$(-3)^{2}$")).toBe("= 9");
-    expect(answer("$\\sqrt{2}$")?.reuse).toBe("1.414213562");
-    expect(answer("$\\pi\\times 10^{-10}$")?.reuse).toBe("0.0000000003141592654");
+    // A rounded value carried on drifts: √2's shown digits, squared, are 1.999999999.
+    expect(answer("$\\sqrt{2}$")?.reuse).toBeUndefined();
+    expect(answer("$\\pi\\times 10^{-10}$")?.reuse).toBeUndefined();
+    // Exact, but too long to write into a draft.
+    expect(answer("$100!$")?.reuse).toBeUndefined();
+    expect(answer("$1.414213562^{2}$")?.reuse).toBeUndefined();
     expect(answer("$\\frac{1}{3}$")?.reuse).toBeUndefined();
     expect(answer("$2\\pm 1$")?.reuse).toBeUndefined();
     expect(answer("$1\\div 0$")?.reuse).toBeUndefined();

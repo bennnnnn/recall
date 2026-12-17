@@ -52,8 +52,8 @@ function read(draft: string, mode: LiveMode): { node: LiveNode; signs: LiveSigns
 const prefersFraction = (draft: string): boolean => /\\[dt]?frac\{/.test(draft);
 
 /** The draft's values as the composer shows them (one, or a ± draft's each), or `null`. */
-export function liveValuesForTest(draft: string): LiveResult[] | null {
-  const signs = read(draft, "shared")?.signs;
+export function liveValuesForTest(draft: string, mode: LiveMode = "shared"): LiveResult[] | null {
+  const signs = read(draft, mode)?.signs;
   if (!signs) return null;
   if (signs.kind === "one") return [signs.result];
   if (signs.kind === "branches") return signs.branches.map((branch) => branch.result);
