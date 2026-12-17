@@ -134,24 +134,20 @@ beforeEach(() => {
 it("offers free users the one plan, monthly to start, with the store's prices and what a year saves", async () => {
   const screen = await openSheet();
   expect(screen.getByTestId("upgrade-period-monthly").props.accessibilityState.checked).toBe(true);
-  expect(screen.getAllByText("$7.99").length).toBeGreaterThan(0);
-  expect(screen.getByText('upgrade.subscribe_price {"plan":"plans.pro","price":"$7.99upgrade.per_month_suffix"}')).toBeOnTheScreen();
+  expect(screen.getByText("$7.99upgrade.per_month_suffix")).toBeOnTheScreen();
   expect(screen.getByText("upgrade.renews_monthly")).toBeOnTheScreen();
+  expect(screen.getByText("upgrade.due_today")).toBeOnTheScreen();
   // A month over four weeks: 7.99 / 4 = 1.9975, said as $2.00; no saving on the month.
   expect(screen.getByText('upgrade.price_per_week {"price":"$2.00"}')).toBeOnTheScreen();
-  expect(screen.queryByTestId("upgrade-saving")).toBeNull();
   // 59.99 against 12 × 7.99 = 95.88: 37.4% less, said as 37 (never rounded up).
   expect(screen.getByText('upgrade.period_yearly_save {"percent":37}')).toBeOnTheScreen();
   await pick(screen, "yearly");
-  expect(screen.getAllByText("$59.99").length).toBeGreaterThan(0);
-  expect(screen.getByText('upgrade.subscribe_price {"plan":"plans.pro","price":"$59.99upgrade.per_year_suffix"}')).toBeOnTheScreen();
+  expect(screen.getByText("$59.99upgrade.per_year_suffix")).toBeOnTheScreen();
   expect(screen.getByText("upgrade.renews_yearly")).toBeOnTheScreen();
   // A year over 52 weeks: 59.99 / 52 = 1.1537, said as $1.15, beside the year's saving.
   expect(screen.getByText('upgrade.price_per_week {"price":"$1.15"}')).toBeOnTheScreen();
-  expect(screen.getByTestId("upgrade-saving")).toHaveTextContent('upgrade.save_percent {"percent":37}');
-  // Without a trial the dates' rows are the prices billed: the week's price comes after them.
   const order = JSON.stringify(screen.toJSON());
-  expect(order.indexOf("upgrade.due_today")).toBeLessThan(order.indexOf("upgrade.price_per_week"));
+  expect(order.indexOf("upgrade.price_per_week")).toBeLessThan(order.indexOf("upgrade.due_today"));
   expect(mockTrack).toHaveBeenCalledWith("paywall_viewed", { source: "live_talk" });
 });
 
@@ -187,7 +183,7 @@ it("says the store is unavailable, never an empty shop, and reads it again on Re
   });
   expect(getPlanPackages).toHaveBeenCalledTimes(2);
   expect(screen.queryByText("upgrade.store_unavailable")).toBeNull();
-  expect(screen.getAllByText("$7.99").length).toBeGreaterThan(0);
+  expect(screen.getByText("$7.99upgrade.per_month_suffix")).toBeOnTheScreen();
 });
 
 it("shows a subscriber their plan, with nothing to buy", async () => {
@@ -348,34 +344,31 @@ it("reads the account again each time it opens, and offers Pro to a lapsed Pro",
   expect(mockReadPlan).toHaveBeenCalledTimes(2);
 });
 
-it("sells what Pro adds, never a count or a model's name: two lines, the rest from under the button", async () => {
+it("sells what Pro adds, never a count or a model's name: five benefits, with the rest available in place", async () => {
   const screen = await openSheet();
   expect(screen.getByText('upgrade.plan_title {"plan":"plans.pro"}')).toBeOnTheScreen();
   expect(screen.getByText("upgrade.benefit_chat")).toBeOnTheScreen();
-  expect(screen.getByText("upgrade.benefit_searches")).toBeOnTheScreen();
+  expect(screen.queryByText("settings.web_search")).toBeNull();
   expect(screen.queryByText("upgrade.benefit_storage")).toBeNull();
   await act(async () => {
     fireEvent.press(screen.getByText('upgrade.see_all_benefits {"plan":"plans.pro"}'));
   });
-  // The full list opens under the link, not in the card.
-  const all = within(screen.getByTestId("upgrade-all-benefits"));
-  const adds = ["chat", "searches", "more_images", "lookups", "documents", "transcription", "read_aloud", "storage"];
+  const all = within(screen.getByTestId("upgrade-benefits"));
+  const adds = ["chat", "more_images", "documents", "transcription", "read_aloud", "storage"];
   for (const name of adds) {
     expect(all.getByText(`upgrade.benefit_${name}`)).toBeOnTheScreen();
   }
-  // Live talk is the feature's own name, one key in every language.
-  expect(all.getByText("chat.live_talk_a11y")).toBeOnTheScreen();
-  // Nothing Free has too: maths help, the scanner, PDFs and web search are every plan's.
-  for (const free of ["upgrade.benefit_maths", "upgrade.benefit_scanner", "upgrade.benefit_pdf", "settings.web_search"]) {
+  expect(all.getByText("settings.web_search")).toBeOnTheScreen();
+  expect(all.getByText("settings.image_search")).toBeOnTheScreen();
+  expect(all.getByText("upgrade.benefit_live")).toBeOnTheScreen();
+  expect(all.getByText("upgrade.tool_calculator")).toBeOnTheScreen();
+  expect(all.getByText("upgrade.tool_scanner")).toBeOnTheScreen();
+  for (const free of ["upgrade.benefit_maths", "upgrade.benefit_scanner", "upgrade.benefit_pdf"]) {
     expect(screen.queryByText(free)).toBeNull();
   }
   expect(screen.queryByText(/model/i)).toBeNull();
-  // Open, the link keeps its words; only its arrow turns. It closes the list again.
-  expect(screen.getByTestId("upgrade-benefits-toggle").props.accessibilityState.expanded).toBe(true);
-  await act(async () => {
-    fireEvent.press(screen.getByText('upgrade.see_all_benefits {"plan":"plans.pro"}'));
-  });
-  expect(screen.queryByTestId("upgrade-all-benefits")).toBeNull();
+  await act(() => fireEvent.press(screen.getByText("common.show_less")));
+  expect(screen.queryByText("upgrade.benefit_storage")).toBeNull();
 });
 
 it("says a release built without the store cannot sell, instead of a page with no button", async () => {
@@ -402,7 +395,7 @@ it("shows a development build example prices, so the page can be seen whole", as
   const screen = await openSheet();
   // $79.99 a year against 12 × $8.99: 25.9% less.
   expect(screen.getByText('upgrade.period_yearly_save {"percent":25}')).toBeOnTheScreen();
-  expect(screen.getByText('upgrade.trial_day {"count":3}')).toBeOnTheScreen();
+  expect(screen.getByText("upgrade.try_for_free")).toBeOnTheScreen();
   // It still cannot sell: the button is the development switch, never a store purchase.
   expect(screen.queryByTestId("upgrade-subscribe")).toBeNull();
   expect(getPlanPackages).not.toHaveBeenCalled();
@@ -434,7 +427,7 @@ it("waits for the store to be set up before reading it, never saying it is unava
     setMockStore(mockStoreReady, true);
   });
   expect(getPlanPackages).toHaveBeenCalledTimes(1);
-  expect(screen.getAllByText("$7.99").length).toBeGreaterThan(0);
+  expect(screen.getByText("$7.99upgrade.per_month_suffix")).toBeOnTheScreen();
 });
 
 it("says the store is unavailable when its set-up never came, and Retry sets it up again", async () => {
@@ -458,7 +451,7 @@ it("says the store is unavailable when its set-up never came, and Retry sets it 
     });
     expect(getPlanPackages).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("upgrade.store_unavailable")).toBeNull();
-    expect(screen.getAllByText("$7.99").length).toBeGreaterThan(0);
+    expect(screen.getByText("$7.99upgrade.per_month_suffix")).toBeOnTheScreen();
   } finally {
     jest.useRealTimers();
   }
@@ -504,7 +497,7 @@ it("shows today's payment and the renewal's day under the plan", async () => {
   const screen = await openSheet();
   expect(screen.getByText("upgrade.due_today")).toBeOnTheScreen();
   expect(screen.getByText(/^upgrade\.renews_on /)).toBeOnTheScreen();
-  expect(screen.queryByText(/upgrade\.start_trial/)).toBeNull();
+  expect(screen.queryByText("upgrade.try_for_free")).toBeNull();
   expect(screen.queryByText("upgrade.trial_reminder")).toBeNull();
 });
 
@@ -524,18 +517,21 @@ const TRIAL_YEAR = {
   unavailable: false,
 };
 
-it("offers a free trial only when the store gives this account one, named by its length", async () => {
+it("offers a free trial only when the store gives this account one", async () => {
   jest.mocked(getPlanPackages).mockResolvedValueOnce(TRIAL_YEAR);
   const screen = await openSheet();
-  expect(screen.getByText('upgrade.start_trial_day {"count":3}')).toBeOnTheScreen();
-  expect(screen.getByText("$0.00")).toBeOnTheScreen();
+  expect(screen.getByText("upgrade.try_for_free")).toBeOnTheScreen();
   expect(screen.getByText('upgrade.trial_day {"count":3}')).toBeOnTheScreen();
+  expect(screen.getByText("$0.00")).toBeOnTheScreen();
   expect(screen.getByText(/^upgrade\.due_on /)).toBeOnTheScreen();
   expect(screen.getByText("upgrade.trial_reminder")).toBeOnTheScreen();
-  // What the trial then costs is the main price line; "Due today $0.00" is not.
-  expect(screen.getByTestId("upgrade-trial-price")).toHaveTextContent(
-    'upgrade.trial_then_price {"price":"$59.99upgrade.per_year_suffix","trial":"upgrade.trial_day {\\"count\\":3}"}',
-  );
+  expect(screen.getByText("$59.99upgrade.per_year_suffix")).toBeOnTheScreen();
+  const order = JSON.stringify(screen.toJSON());
+  expect(order.indexOf("upgrade.due_today")).toBeLessThan(order.indexOf("upgrade.trial_day"));
+  expect(order.indexOf("upgrade.trial_day")).toBeLessThan(order.indexOf("$0.00"));
+  expect(order.indexOf("upgrade.try_for_free")).toBeLessThan(order.indexOf("upgrade.trial_reminder"));
+  expect(order.indexOf("upgrade.trial_reminder")).toBeLessThan(order.indexOf("upgrade.renews_yearly"));
+  expect(order.indexOf("upgrade.renews_yearly")).toBeLessThan(order.indexOf("privacy.title"));
   // The year's price per week, in the store's currency.
   expect(screen.getByText('upgrade.price_per_week {"price":"$1.15"}')).toBeOnTheScreen();
 });
@@ -544,7 +540,7 @@ it("promises no reminder where notifications are turned off", async () => {
   jest.mocked(getPlanPackages).mockResolvedValueOnce(TRIAL_YEAR);
   mockCanRemind.mockResolvedValue(false);
   const screen = await openSheet();
-  expect(screen.getByText('upgrade.start_trial_day {"count":3}')).toBeOnTheScreen();
+  expect(screen.getByText("upgrade.try_for_free")).toBeOnTheScreen();
   expect(screen.queryByText("upgrade.trial_reminder")).toBeNull();
 });
 
@@ -572,9 +568,10 @@ it("sets no reminder when the store holds no trial for the purchase", async () =
   expect(mockRemind).not.toHaveBeenCalled();
 });
 
-it("shows no trial price line without a trial: the timeline's first row is the price", async () => {
+it("offers a paid subscription when the offer has no trial", async () => {
   const screen = await openSheet();
-  expect(screen.queryByTestId("upgrade-trial-price")).toBeNull();
+  expect(screen.queryByText(/^upgrade\.trial_(day|week|month|year) /)).toBeNull();
+  expect(screen.getByTestId("upgrade-subscribe")).toHaveTextContent('upgrade.subscribe_plan {"plan":"plans.pro"}');
 });
 
 it("sets no reminder it did not promise, where notifications cannot arrive", async () => {
