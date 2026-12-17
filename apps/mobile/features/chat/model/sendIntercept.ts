@@ -1,6 +1,6 @@
 import type { Message } from "@/lib/api";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
-import { readImageTurn } from "@/features/images/model/imageGenTurn";
+import { readImageTurn } from "@/features/images/intent";
 import { mightBeImageTurn } from "@/features/images/model/imageIntentPrefilter";
 
 type ImageReference = { attachment?: PendingAttachment; ids?: string[] };
