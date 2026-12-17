@@ -63,12 +63,15 @@ function tightenCoefficients(s: string): string {
 /**
  * Keypad-only OCR shorthand: a bare variable + digits → exponent (`x2` → `x^2`).
  * Not used on model replies or MathText — `x2` is an identifier there.
- * The lookbehind skips command tails (`\pm2` must not become `\pm^2`).
+ * Consume command names before looking for shorthand (`\pm2` stays `\pm2`). A
+ * variable-length lookbehind rescanned the preceding letters at every character.
  */
 export function applyImplicitPowerNotation(expr: string): string {
   const s = expr.trim();
   if (!s) return s;
-  return s.replace(/(?<!\\[a-zA-Z]*)([a-zA-Z])([0-9]+)(?=[+\-=)\]|,\s]|$)/g, "$1^$2");
+  return s.replace(/\\[a-zA-Z]+|([a-zA-Z])([0-9]+)(?=[+\-=)\]|,\s]|$)/g,
+    (match: string, letter: string | undefined, power: string | undefined) =>
+      letter && power ? `${letter}^${power}` : match);
 }
 
 /** True when a parenthetical looks like English prose, not `(2x-1)` / `(x+3)`. */

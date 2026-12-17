@@ -168,3 +168,8 @@ def asked_rounding(text: str) -> tuple[int, int, tuple[int, int] | None]:
     said = found.group("count").lower()
     count = int(said) if said.isdigit() else number_word_value(said) or 0
     return (count, -1, span) if found.group("figures") else (0, count, span)
+
+
+def without_asked_rounding(text: str) -> str:
+    """Remove recognized rounding instructions before reading numerical inputs."""
+    return _ROUNDING.sub(" ", text)

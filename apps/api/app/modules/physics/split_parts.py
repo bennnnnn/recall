@@ -113,6 +113,7 @@ def part_working(block: VerifiedPhysicsBlock, ask: str, givens: str) -> PhysicsP
         display_answer=block.display_answer,
         answer_values=block.answer_values,
         answer_units=block.answer_units,
+        comparison_values=block.comparison_values,
     )
 
 

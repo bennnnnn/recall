@@ -69,10 +69,11 @@ def solve_expression(intent: PhysicsIntent) -> PhysicsResult:
     if binding is None:  # pragma: no cover - a law solved for an input keeps a binding
         raise SolveServiceError(f"{spec.id} has no binding")
     detail = None
+    sign_in_detail = False
     if binding.negative_detail and value < 0:
-        # A sign an axis gives is a direction, said in words; a sign the result's own
-        # definition gives stays on the number (``Binding.keeps_sign``).
-        value = value if binding.keeps_sign else abs(value)
+        # Keep the signed value for comparisons when the card gives a size and direction.
+        sign_in_detail = not binding.keeps_sign
+        value = abs(value) if sign_in_detail else value
         detail = binding.negative_detail
     elif binding.nonnegative and value < 0 and binding.negative_case is not None:
         raise NoSuchCaseError(binding.negative_case(params))
@@ -108,8 +109,15 @@ def solve_expression(intent: PhysicsIntent) -> PhysicsResult:
     else:
         # The arithmetic is in SI; the step to the givens' unit is part of the working.
         rows = (substitution, conversion_row(symbol, (value, unit), shown))
+    shown_value, shown_unit = shown or (value, unit)
     return solved(
-        QuantityResult("", *(shown or (value, unit)), detail=detail),
+        QuantityResult(
+            "",
+            shown_value,
+            shown_unit,
+            detail=detail,
+            signed_value=-shown_value if sign_in_detail else None,
+        ),
         answer=substitution,
         formulas=((difference, formula) if difference else (formula,)),
         substitutions=rows,

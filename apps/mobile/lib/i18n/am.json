@@ -221,7 +221,7 @@
   "chat.pinned_toast": "ውይይት ተሰክቷል",
   "chat.placeholder": "ለRaylem ምላሽ ይስጡ",
   "chat.placeholder_home": "Raylemን ይጠይቁ",
-  "chat.quota_exceeded_free": "የዛሬን ነጻ ገደብ ተጠቅመዋል። ያሻሽሉ፣ ወይም ከ{{reset_time}} በኋላ እንደገና ይሞክሩ።",
+  "chat.quota_exceeded_free": "የዛሬ ነጻ መልዕክቶችዎን ጨርሰዋል። ለተጨማሪ ያሻሽሉ፣ ወይም ከ{{reset_time}} በኋላ ይመለሱ።",
   "chat.quota_exceeded_pro": "የዛሬን የአጠቃቀም ገደብ ደርሰዋል። በ{{reset_time}} እንደገና ይጀምራል።",
   "chat.quota_nudge_body": "የዛሬው ነጻ ገደብ {{pct}}% ተጠቅመዋል",
   "chat.quota_nudge_cta": "እቅድ ያሻሽሉ",

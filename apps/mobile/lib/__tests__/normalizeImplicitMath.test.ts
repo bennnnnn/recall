@@ -378,6 +378,19 @@ describe("fixImplicitExponents", () => {
 });
 
 describe("applyImplicitPowerNotation", () => {
+  it.each([
+    ["\\alpha2+x3", "\\alpha2+x^3"],
+    ["\\frac{x2}{y12}", "\\frac{x2}{y12}"],
+    ["\\sqrt[2]x3", "\\sqrt[2]x^3"],
+    ["\\pm2x3", "\\pm2x^3"],
+    ["\\alpha_beta2", "\\alpha_beta^2"],
+    ["x2+y12,z0", "x^2+y^12,z^0"],
+    ["(x2)[y3]", "(x^2)[y^3]"],
+    ["x2a+x3}", "x2a+x3}"],
+  ])("keeps command names and the existing OCR boundaries: %s", (input, expected) => {
+    expect(applyImplicitPowerNotation(input)).toBe(expected);
+  });
+
   it("converts keypad OCR x2 to x^2", () => {
     expect(applyImplicitPowerNotation("x2+2=6")).toBe("x^2+2=6");
     expect(applyImplicitPowerNotation("x2 = 4")).toBe("x^2 = 4");

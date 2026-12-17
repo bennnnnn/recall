@@ -8,6 +8,7 @@ import asyncio
 import pytest
 
 from app.modules.chat.worked.working_cards import held_cards
+from app.modules.chat.worked.working_pass import checked_working
 
 
 def _reply(working: str, card: str, closing: str = "") -> str:
@@ -94,6 +95,14 @@ def test_a_number_of_the_question_is_the_workings() -> None:
     text, note = held_cards(reply, "what is 5 plus 25% of 80?")
     assert note is None
     assert text == _reply(working, "total = 25")
+
+
+def test_a_card_that_disagrees_with_a_stated_working_result_is_flagged() -> None:
+    reply = _reply("**Substitution**\n$K = 144$", r"148\,\mathrm{J}")
+    text = checked_working(
+        reply, "Find the kinetic energy.", school=True, laid_out=True, decimal_comma=False
+    )
+    assert "The working gives $144$ and the answer card gives $148" in text
 
 
 def test_a_checked_card_is_the_solvers() -> None:

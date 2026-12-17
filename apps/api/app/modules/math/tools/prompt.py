@@ -19,6 +19,7 @@ from app.modules.math.response_intent import (
     classify_math_response_intent,
     response_intent_prompt,
 )
+from app.modules.math.root_aggregate_request import root_aggregate_request
 from app.modules.math.schemas import (
     MathImageExtract,
     MathIntent,
@@ -233,6 +234,18 @@ def borrows_earlier_lines(text: str) -> bool:
     return is_graph_followup(text) or is_fragment(text)
 
 
+def _photo_root_request(intent: MathIntent, sources: list[str]) -> bool:
+    """Keep accepted root targets and domain instructions across the photo audit sources."""
+    requests = [request for source in sources if (request := root_aggregate_request(source))]
+    if not requests:
+        return True
+    if len({(frozenset(request.operations), request.both) for request in requests}) != 1:
+        return False
+    intent._root_aggregate_request = requests[0]
+    intent._request_text = "\n".join(source for source in sources if source)
+    return True
+
+
 def read_math_request(
     user_content: str,
     *,
@@ -277,7 +290,9 @@ def read_math_request(
                 audit_sources.append(image_math_extract.alternate_source_text)
             if any(not _intent_preserves_request(source, intent) for source in audit_sources):
                 intent = None
-            elif not image_intent_on_the_page(intent, image_math_extract):
+            elif not image_intent_on_the_page(
+                intent, image_math_extract
+            ) or not _photo_root_request(intent, audit_sources):
                 intent = None
     else:
         intent = extract_math_intent(user_content)
@@ -477,6 +492,8 @@ async def _llm_extract_preserving(user_content: str, settings: Settings) -> Math
         timeout=settings.subject_read_timeout_seconds,
     ):
         return None
+    if intent is not None and root_aggregate_request(user_content) is not None:
+        intent._request_text = user_content
     return intent
 
 

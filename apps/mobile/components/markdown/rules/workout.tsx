@@ -60,7 +60,7 @@ function plainInline(node: AstNode): boolean {
 export function workoutSectionParts(
   node: AstNode,
   underSolution = false,
-): { heading: string; lines: string[] } | null {
+): { heading: string; lines: string[]; caret?: boolean } | null {
   const kids = unwrapSingle(node).children ?? [];
   const strong = openingStrong(kids[0]);
   if (!strong) return null;
@@ -68,8 +68,9 @@ export function workoutSectionParts(
   // **Solution** stands alone: the sections after it are its working.
   const restText = rest.map((kid) => astTextWithBreaks(kid)).join("");
   const written = splitStreamCaret(astText(strong)).text.trim().replace(/:$/, "");
-  if (!restText.trim() && isSolutionHeading(written)) {
-    return { heading: written, lines: [] };
+  const marked = splitStreamCaret(restText);
+  if (!marked.text.trim() && isSolutionHeading(written)) {
+    return { heading: written, lines: [], caret: marked.caret || splitStreamCaret(astText(strong)).caret };
   }
   if (!rest.length || !rest.every(plainInline)) return null;
   const tail = rest.map((kid) => astTextWithBreaks(kid)).join("");
@@ -295,8 +296,9 @@ function renderWorkingSteps(
 ): React.ReactElement {
   const label = subheadingStyle(styles, t);
   const size = mathSizeOf(styles.body);
+  const heading = workingHeading(section.heading, `${key}-heading`, label, t, headingID);
   const steps: { heading: ReactNode; lines: React.ReactElement[] }[] = [
-    { heading: workingHeading(section.heading, `${key}-heading`, label, t, headingID), lines: [] },
+    { heading: headingID === "workout-heading" ? solutionLabel(heading, t) : heading, lines: [] },
   ];
   section.lines.forEach((line, index) => {
     const marked = splitStreamCaret(line);
@@ -345,7 +347,7 @@ function renderWorkingSteps(
  */
 export function renderWorkoutSection(
   key: string,
-  section: { heading: string; lines: string[] },
+  section: { heading: string; lines: string[]; caret?: boolean },
   styles: StyleMap,
   t: Theme,
 ): React.ReactElement {
@@ -383,14 +385,14 @@ export function renderWorkoutSection(
         { ...Weight.bold, color: t.assistantText },
       ]}
     >
-      {section.heading}
+      {section.caret ? <>{section.heading}<StreamingCursor inline /></> : section.heading}
     </Text>
   );
   // **Solution** has no lines: the sections below it are its working.
   if (!section.lines.length) {
     return (
       <View key={key} testID="workout-section" style={styles.paragraphRun}>
-        {heading}
+        {solutionLabel(heading, t)}
       </View>
     );
   }
@@ -429,6 +431,28 @@ export function renderWorkoutSection(
           lines
         )}
       </View>
+    </View>
+  );
+}
+
+/**
+ * **Solution** on a faint label: the accent's light tint, a rectangle just wider than the word,
+ * no border (the owner, 2026-12-15), so it reads as the title of the steps under it, not one
+ * more step. Only Solution gets one; the Answer keeps its outlined box.
+ */
+function solutionLabel(heading: ReactNode, t: Theme): React.ReactElement {
+  return (
+    <View
+      testID="workout-solution-label"
+      style={{
+        alignSelf: "flex-start",
+        backgroundColor: t.primaryLight,
+        borderRadius: Radius.sm,
+        paddingHorizontal: Space.sm,
+        paddingVertical: Space.xxs,
+      }}
+    >
+      {heading}
     </View>
   );
 }

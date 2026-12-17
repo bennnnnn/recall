@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from app.modules.math.match.asked_quantities import asked_quantities
 from app.modules.math.match.scan import strip_command_lead
 from app.modules.math.match.units import solid_length_unit, strip_geometry_length_units
 
@@ -28,6 +29,7 @@ class NamedRectangleRequest:
     quantity: str
     given_area: float | None = None
     target: Literal["width", "length"] | None = None
+    perimeter_first: bool = False
 
 
 _NAMED_VALUE = rf"(?:is|equals|=|of|:)?\s*({GEOMETRY_DECIMAL})"
@@ -189,7 +191,15 @@ def parse_named_rectangle_request(text: str) -> NamedRectangleRequest | None:
             return None
         if not (0 < width <= 1_000_000 and 0 < length <= 1_000_000):
             return None
-        return NamedRectangleRequest(width, length, unit, quantity)
+        return NamedRectangleRequest(
+            width,
+            length,
+            unit,
+            quantity,
+            perimeter_first=(
+                quantity == "area_and_perimeter" and asked_quantities(text) == ["perimeter", "area"]
+            ),
+        )
 
     if area is None or numeric_count != 2 or not 0 < area <= 1_000_000_000_000:
         return None

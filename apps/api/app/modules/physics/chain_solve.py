@@ -170,6 +170,8 @@ def _block(
     workings: list[PhysicsPartWorking] = []
     before: list[VerifiedPhysicsBlock] = []
     for step, intent in zip(steps, intents, strict=True):
+        if step.answers is not None and asked[step.answers].magnitude:
+            intent = intent.model_copy(update={"answer_magnitude": True})
         try:
             built = build_verified_physics_block(intent, settings)
         except Exception:
@@ -222,4 +224,5 @@ def _with_steps_before(
         display_answer=working.display_answer,
         answer_values=working.answer_values,
         answer_units=working.answer_units,
+        comparison_values=working.comparison_values,
     )

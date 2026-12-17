@@ -221,7 +221,7 @@
   "chat.pinned_toast": "Sohbet sabitlendi",
   "chat.placeholder": "Raylem'e yanıt ver",
   "chat.placeholder_home": "Raylem'e sor",
-  "chat.quota_exceeded_free": "Bugünkü ücretsiz limitinizi kullandınız. Yükseltin ya da {{reset_time}} sonrasında tekrar deneyin.",
+  "chat.quota_exceeded_free": "Bugünkü ücretsiz mesajlarınızın hepsini kullandınız. Daha fazlası için yükseltin ya da {{reset_time}} sonrasında tekrar gelin.",
   "chat.quota_exceeded_pro": "Bugünkü kullanım limitinize ulaştınız. {{reset_time}} itibarıyla sıfırlanır.",
   "chat.quota_nudge_body": "Bugünkü ücretsiz limitin %{{pct}}'i kullanıldı",
   "chat.quota_nudge_cta": "Planı yükselt",
