@@ -27,7 +27,6 @@ from app.modules.physics.extractors.unit_patterns import (
     NUMBER,
     VELOCITY_UNIT_PATTERN,
 )
-from app.modules.physics.motion import read_motion
 from app.modules.physics.numbers import (
     normalize_physics_numbers,
     normalize_physics_units,
@@ -562,30 +561,6 @@ def _taking_stated_constants(
     return completed
 
 
-def _with_suvat_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
-    """Whether constant-acceleration motion asks path length, and stops at rest."""
-    from app.modules.physics.ask import asked_phrases
-
-    if intent.kind != "suvat":
-        return intent
-    phrases = asked_phrases(text)
-    displacement = (
-        bool(phrases and phrases[0] == "displacement")
-        if intent.physics_op == "suvat_distance"
-        else "displacement" in text.lower()
-    )
-    flags = {"distance_path": not displacement, "halts": read_motion(text).halts}
-    return intent.model_copy(
-        update={
-            "physics_params": {
-                **(intent.physics_params or {}),
-                **{name: float(on) for name, on in flags.items()},
-            },
-            "physics_units": {**(intent.physics_units or {}), **dict.fromkeys(flags, "")},
-        }
-    )
-
-
 @_taking_stated_constants
 def complete_physics_intent(
     intent: PhysicsIntent,
@@ -612,11 +587,11 @@ def complete_physics_intent(
     from app.modules.physics.counted import accounts_for_counted_items, unclear_part_or_count
     from app.modules.physics.extractors.surface_gravity import gravity_unit_unread
     from app.modules.physics.law_refusals import refuses
-    from app.modules.physics.scene_drawing.context import with_scene_setup
+    from app.modules.physics.request_context import with_request_context
     from app.modules.physics.set_aside import uses_set_aside_part
     from app.modules.physics.unread import unread_in_reading
 
-    intent = with_scene_setup(_with_suvat_context(intent, request.text), request.text)
+    intent = with_request_context(intent, request.text)
     params = intent.physics_params or {}
     spec = formula_spec(intent.physics_op or "")
     if spec is not None and refuses(spec, intent, request.text, chained=step_of is not None):

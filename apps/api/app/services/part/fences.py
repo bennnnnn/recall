@@ -50,6 +50,7 @@ def _keys(cards: Sequence[str]) -> set[tuple[str, str]]:
 
 def add_part_pictures(text: str, pictures: Sequence[tuple[str, str]]) -> str:
     """Put a missing solver picture under its part once, even if the model omitted it."""
+    from app.services.part.part_cards import place_in_section
     from app.services.part.place import place_after_part
 
     seen = _keys([text])
@@ -61,7 +62,11 @@ def add_part_pictures(text: str, pictures: Sequence[tuple[str, str]]) -> str:
             seen.update(keys)
     for letter, group in missing.items():
         together = "\n\n".join(group)
-        text = place_after_part(text, letter, together) or f"{text.rstrip()}\n\n{together}"
+        text = (
+            place_after_part(text, letter, together)
+            or place_in_section(text, ord(letter) - ord("a"), together)
+            or f"{text.rstrip()}\n\n{together}"
+        )
     return text
 
 

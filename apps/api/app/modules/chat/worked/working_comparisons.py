@@ -63,6 +63,18 @@ def checked_comparison(text: str) -> str:
     given = _GIVENS.search(text, 0, answers[0].start)
     if not given or len(cards) != 1 or not cards[0].worked:
         return text
+    # A card giving average speed cannot disprove a statement about the final speed.
+    required, solution, _ = text[given.end() : answers[0].start].partition("**Solution**")
+    if not solution or not required.startswith("**Required**"):
+        return text
+    asked = required.removeprefix("**Required**").strip()
+    quantity = (
+        r"(?:common|shared|combined|joint) (?:velocity|speed)(?: after (?:impact|collision))?"
+        if joint
+        else rf"(?:final|new|resulting) {name}"
+    )
+    if not re.fullmatch(rf"(?:\$[^$\n]+\$\s*\({quantity}\)|(?:the )?{quantity})[.]?", asked, re.I):
+        return text
     card = cards[0]
     target, standard = quantity_unit(card.unit), quantity_unit(_UNITS[name])
     if target is None or standard is None or not target.is_compatible_with(standard):
@@ -90,14 +102,7 @@ def checked_comparison(text: str) -> str:
         ):
             return text
         starts.append(start)
-    if joint and (
-        zero_speeds != 1
-        or not re.search(
-            r"\b(?:common|shared|combined|joint) (?:velocity|speed)\b",
-            text[given.end() : answers[0].start],
-            re.I,
-        )
-    ):
+    if joint and zero_speeds != 1:
         return text
     factor = scale_factor(match["scale"].lower())
     if len(starts) != 1 or starts[0] <= 0 or factor is None or card.value <= 0:

@@ -175,3 +175,14 @@ async def test_solved_parts_supply_pictures_the_model_omitted(
     assert _langs(saved).count("simulation") == 2
     assert _langs(saved).count("graph") == 1
     assert done["final_content"] == saved
+
+
+def test_named_sections_restore_their_own_missing_pictures() -> None:
+    from app.services.part.fences import add_part_pictures
+
+    speed = '```graph\n{"type":"trajectory"}\n```'
+    time = '```simulation\n{"type":"projectile_motion"}\n```'
+    reply = "### Speed\n**Answer**\n9.81 m/s\n\n### Time\n**Answer**\n2.02 s"
+    saved = add_part_pictures(reply, [("a", speed), ("b", time)])
+    assert saved.index(speed) < saved.index("### Time") < saved.index(time)
+    assert add_part_pictures(saved, [("a", speed), ("b", time)]) == saved
