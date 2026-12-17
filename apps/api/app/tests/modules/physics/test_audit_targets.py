@@ -276,6 +276,21 @@ def test_current_and_unit_only_survive_finalization_without_a_circuit(instructio
 # read as a descent and verified with the wrong sign, 2026-12-17), and "falls", "drops", "walks
 # down", "climbs", "ascends" and "rises" are read, while "slows down" or "speeds up" are not.
 @pytest.mark.parametrize(
+    ("question", "down"),
+    [
+        ("A man carries the 2.5 kg box down 4 m. How much work does gravity do?", True),
+        ("A 5 kg bucket is let down 5 m into a well. How much work does gravity do?", True),
+        ("She goes to class. Write it down: how much work lifts 2 kg by 3 m?", False),
+        ("A 5 kg box is lifted 2 m. Round down: how much work does gravity do?", False),
+    ],
+)
+def test_vertical_work_down_counts_only_after_a_motion_verb(question: str, down: bool) -> None:
+    from app.modules.physics.vertical_work import downward_displacement
+
+    assert downward_displacement(question, 0, len(question)) is down
+
+
+@pytest.mark.parametrize(
     ("question", "expected"),
     [
         (
@@ -327,6 +342,18 @@ def test_current_and_unit_only_survive_finalization_without_a_circuit(instructio
             "A 10 kg box is lifted 2 m. How much work is done against gravity? Round down to the nearest joule.",
             196.2,
         ),
+        # A bare "down" moves no body: only a motion verb's does (review of #3108, round 2).
+        (
+            "A 60 kg student takes the stairs to the third floor, 9 m. Break it down step by "
+            "step: how much work did she do against gravity?",
+            5297.4,
+        ),
+        (
+            "A 60 kg student climbs the stairs, 9 m. Write it down: how much work did she do "
+            "against gravity?",
+            5297.4,
+        ),
+        ("A 70 kg climber climbs back down 20 m. How much work does gravity do on him?", 13734),
     ],
 )
 def test_vertical_work_reads_the_direction_of_travel(question: str, expected: float) -> None:

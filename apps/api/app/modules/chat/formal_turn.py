@@ -318,7 +318,9 @@ async def attach_formal(state: FinalizeState) -> str:
         # 2026-12-17). Relations the server checked clause by clause against the question
         # (``from_relations``) still correct a worked slip of formula (80(1 + 0.2) for a
         # price before a 20% discount).
-        worked_kept = working_reaches_its_answer(state.text) and not answer.from_relations
+        worked_kept = (
+            working_reaches_its_answer(state.text, answer.values) and not answer.from_relations
+        )
         if not worked_kept and _can_rebuild(
             subject, answer, layout, ctx.user_message_content or "", state.text
         ):

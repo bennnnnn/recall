@@ -881,12 +881,16 @@ async def test_a_worked_reply_is_never_rebuilt_from_a_model_written_equation(
     assert "100" not in text
 
 
+@pytest.mark.parametrize(
+    "last_card",
+    ["100\\,\\mathrm{m}", "100\\,\\mathrm{m} = 0.1\\,\\mathrm{km}"],
+)
 async def test_a_worked_step_card_does_not_keep_a_slipped_answer(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, last_card: str
 ) -> None:
     """Only the answer card's own working keeps it: a reply that cards a worked step (a = 4)
-    and then slips (s = 4 * 5^2 / 2 = 100 m) is rebuilt on the server's 50 m (review,
-    2026-12-17)."""
+    and then slips (s = 4 * 5^2 / 2 = 100 m) is rebuilt on the server's 50 m, its last card one
+    value or two (review, 2026-12-17)."""
     import json
 
     from app.modules.chat.worked.worked_render import WorkedLayout
@@ -919,7 +923,7 @@ async def test_a_worked_step_card_does_not_keep_a_slipped_answer(
         "$a = \\frac{v-u}{t} = \\frac{20-0}{5} = 4\\,\\mathrm{m/s^2}$\n\n"
         + _card("a = 4\\,\\mathrm{m/s^2}")
         + "\n\n$s = \\frac{1}{2} a t^2 = \\frac{1}{2} \\times 4 \\times 5^2 = 100\\,\\mathrm{m}$"
-        "\n\n**Answer**\n\n" + _card("100\\,\\mathrm{m}")
+        "\n\n**Answer**\n\n" + _card(last_card)
     )
     ctx = _ctx(question, live_read=_read(), worked=WorkedLayout(law_heading=True))
     text = await _finalized(ctx, reply)
