@@ -767,3 +767,28 @@ def test_a_formula_needs_source_evidence_for_the_adjustment() -> None:
     quote = "Seven and three times a number are related"
     problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
     assert not _solve(problem, f"{quote}. The result is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize(
+    ("clause", "solvable"),
+    [
+        ("Seven subtracted from three times a number", True),
+        ("Three times a number subtracted from seven", False),
+        ("Seven minus three times a number", False),
+        ("Three times a number minus seven", True),
+        ("Three times a number decreased by seven", True),
+        ("Three times a number less than seven", False),
+    ],
+)
+def test_asymmetric_operators_apply_the_adjustment_to_the_scaled_quantity(
+    clause: str,
+    solvable: bool,
+) -> None:
+    problem = linear_word_problem()
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": clause, "direction": "subtract"})
+    ]
+    result = _solve(problem, f"{clause} is 31. What is the number?")
+    assert result["solved"] is solvable
+    if solvable:
+        assert result["answers"][0]["value"] == pytest.approx(38 / 3)

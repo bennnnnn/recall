@@ -124,11 +124,26 @@ def _average_motion_equation(relation: AverageMotion, setup: Setup) -> tuple[Any
 
 
 _OFFSET_CUE = re.compile(
-    r"\b(?:(?P<add>plus|more\s+than|added\s+to|increased\s+by)"
-    r"|(?P<subtract>minus|less\s+than|subtracted\s+from|decreased\s+by))\b"
+    r"\b(?:(?P<add>plus|added\s+to|increased\s+by)"
+    r"|(?P<forward>minus|decreased\s+by)"
+    r"|(?P<reverse>subtracted\s+from|more\s+than|less\s+than))\b"
 )
 _SYMBOLIC_OFFSET = re.compile(r"(?P<symbol>[+\-\u2212])\s*$")
 _UNARY_CONTEXT = re.compile(r"(?:[=,.;:?!+\-]|\b(?:is|equals|by|and|with|of|plus|minus))\s*$")
+
+
+def _adjustment_operator(
+    cue: re.Match[str], factor: tuple[int, int] | None, offset: tuple[int, int] | None
+) -> str:
+    """Read the operands on the sides prescribed by an asymmetric operator."""
+    if cue["add"]:
+        return "add"
+    if factor is None and offset is None:
+        raise ValueError("anchor the operands of the adjustment in the source")
+    left, right = (offset, factor) if cue["reverse"] else (factor, offset)
+    if (left and left[1] > cue.start()) or (right and right[0] < cue.end()):
+        raise ValueError("the source does not apply the offset to the scaled amount")
+    return "add" if (cue["reverse"] or "").startswith("more") else "subtract"
 
 
 def _validate_linear_offset(
@@ -138,7 +153,7 @@ def _validate_linear_offset(
     factor = _relation_given(quote, spans, givens.get(relation.factor))
     offset = _relation_given(quote, spans, givens.get(relation.offset), binary_minus=True)
     operators = {
-        "add" if match["add"] else "subtract"
+        _adjustment_operator(match, factor[1] if factor else None, offset[1] if offset else None)
         for match in _OFFSET_CUE.finditer(quote)
         if not any(start <= match.start() < end for start, end in spans)
     }
