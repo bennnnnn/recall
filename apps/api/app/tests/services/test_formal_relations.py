@@ -887,3 +887,40 @@ def test_the_multiplier_must_belong_to_the_scaled_operand(clause: str) -> None:
     problem.givens[1].quote = "3" if "+3" in clause else "three"
     solved = answer_of(_solve(problem, question))
     assert solved is not None and solved.values[0].value == pytest.approx(4)
+
+
+@pytest.mark.parametrize("base", ["31", "thirty-one"])
+@pytest.mark.parametrize("quote_result", [False, True])
+def test_the_scaled_input_and_the_stated_result_have_distinct_roles(
+    base: str, quote_result: bool
+) -> None:
+    problem = linear_word_problem()
+    clause = f"Seven more than three times {base}"
+    stated = f"{clause} is a number"
+    question = f"{stated}. What is the number?"
+    quote = stated if quote_result else clause
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    problem.givens[2].quote = base
+    assert not _solve(problem, question)["solved"]
+
+    problem.givens[2].symbol = "base"
+    problem.relations = [problem.relations[0].model_copy(update={"base": "base", "result": "x"})]
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(100)
+
+
+@pytest.mark.parametrize(
+    "written,unit", [("m²", "m^2"), ("m**2", "m^2"), ("m/s", "m/s"), ("metres per second", "m/s")]
+)
+def test_measurement_notation_is_not_an_operation_on_the_scaled_amount(
+    written: str, unit: str
+) -> None:
+    problem = linear_word_problem()
+    quote = f"three times a measurement plus seven {written}"
+    question = f"{quote} is 31 {written}. What is the measurement?"
+    problem.givens[1].quote, problem.givens[1].unit = f"seven {written}", unit
+    problem.givens[2].quote, problem.givens[2].unit = f"31 {written}", unit
+    problem.unknowns[0].unit = problem.asked[0].unit = unit
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(8)
