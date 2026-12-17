@@ -37,6 +37,7 @@ import { useChatRegenerate } from "@/features/chat/hooks/useChatRegenerate";
 import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { useChatScroll, useScrollHoldForHighlight } from "@/features/chat/hooks/useChatScroll";
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
+import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import { useDraftReturnSlot, useReturnedDraft } from "@/features/chat/hooks/useReturnedDraft";
 import { useDraftChat } from "@/features/chat/hooks/useDraftChat";
 import { useOfflineRetry } from "@/features/chat/hooks/useOfflineRetry";
@@ -61,10 +62,12 @@ import type { FirstReply } from "@/features/chat/model/chatTurnCore";
  * The route's chat and the message a Library item opens it at; anything but one server id names
  * none, so a crafted link (`raylem://?chatId=..%2Fchats`) opens a fresh chat (`routeServerId`).
  */
-function useChatRouteParams() {
+function useChatRouteState() {
   const params = useLocalSearchParams<{ chatId?: string; highlightMessage?: string }>();
+  const routeChatId = routeServerId(params.chatId);
+  const view = useChatViewVersion(routeChatId);
   return {
-    routeChatId: routeServerId(params.chatId),
+    routeChatId, view,
     routeHighlightMessage: routeServerId(params.highlightMessage),
   };
 }
@@ -79,7 +82,7 @@ function ChatScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions(), windowHeight = useScreenHeight();
-  const { routeChatId, routeHighlightMessage } = useChatRouteParams();
+  const { routeChatId, routeHighlightMessage, view } = useChatRouteState();
 
   const [chatId, setChatId] = useState<string | null>(null);
   const composerActive = useComposerDraftActivity();
@@ -128,7 +131,7 @@ function ChatScreen() {
   const stopTurn = useCallback(() => stopTurnRef.current(), [stopTurnRef]);
 
   const routeLoader = useChatRouteLoader({
-    token, routeChatId, routeHighlightMessage, router, draft, chatId, setChatId, editThread, messages,
+    token, routeChatId, routeHighlightMessage, view, router, draft, chatId, setChatId, editThread, messages,
     streaming: llmBusy, imageGenerating: imageGen.generating, stopGeneration: stopTurn, listRef: scroll.listRef,
     metadata, showActionBanner, t, followOpenedTurn: chat.followOpenedTurn,
   });
@@ -142,7 +145,7 @@ function ChatScreen() {
     rejected: chat.rejectedSend, onRejectedSendChange: errors.handleRejectedSendChange });
 
   const send = useChatSend({
-    token, chatId, chatLoading: historyPending, routeChatId, setChatId, setChatTitle: metadata.setChatTitle, router,
+    token, chatId, chatLoading: historyPending, routeChatId, view, setChatId, setChatTitle: metadata.setChatTitle, router,
     draft, scroll,
     // A reply that is only saving (after `stream_end`) does not hold the next send.
     streaming: (streaming && !finalizing) || imageGen.generating,
