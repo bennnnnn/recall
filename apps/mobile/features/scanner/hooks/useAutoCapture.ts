@@ -23,15 +23,25 @@ type Args = {
  */
 export function useAutoCapture({ enabled, steadyText, held, capture, resetKey }: Args) {
   const [lastShotText, setLastShotText] = useState<string | null>(null);
+  // A shutter shot taken before the frame held anything steady: what it took is unknown.
+  const [unreadShot, setUnreadShot] = useState(false);
   const [shotKey, setShotKey] = useState(resetKey);
   if (shotKey !== resetKey) {
     setShotKey(resetKey);
     setLastShotText(null);
+    setUnreadShot(false);
   }
-  const counting = enabled && autoCaptureArmed(steadyText, lastShotText);
+  // After Retake that shot's problem is taken to be the first one the frame holds steady, so it
+  // waits for the shutter like any retaken problem; a different one after it is taken by itself.
+  if (unreadShot && enabled && steadyText) {
+    setUnreadShot(false);
+    setLastShotText(steadyText);
+  }
+  const counting = enabled && !unreadShot && autoCaptureArmed(steadyText, lastShotText);
 
   const shoot = useCallback(() => {
     setLastShotText(steadyText);
+    setUnreadShot(!steadyText);
     capture();
   }, [capture, steadyText]);
   const shootRef = useRef(shoot);

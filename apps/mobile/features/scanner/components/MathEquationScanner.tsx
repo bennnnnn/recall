@@ -113,6 +113,36 @@ type ScanShot = PendingAttachment & {
 
 const ANDROID_DISMISS_MS = 400;
 
+type ShotSetters = {
+  setBusy: (busy: boolean) => void;
+  setCapturing: (capturing: boolean) => void;
+  setError: (error: string | null) => void;
+};
+
+/**
+ * One shot's work at a time (a capture or a preview Solve, never two), told whether the
+ * scanner is still the session it started in; when it ends the shutter is free again.
+ */
+function useShotRunner(sessionRef: { current: number }, setters: ShotSetters, t: (key: string) => string) {
+  const pendingRef = useRef(false);
+  const { setBusy, setCapturing, setError } = setters;
+  return useCallback(async (work: (isCurrent: () => boolean) => Promise<void>) => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    const session = sessionRef.current;
+    const isCurrent = () => session === sessionRef.current;
+    try {
+      await work(isCurrent);
+    } catch {
+      if (isCurrent()) setError(t("chat.math_scan_failed"));
+    } finally {
+      pendingRef.current = false;
+      setBusy(false);
+      setCapturing(false);
+    }
+  }, [sessionRef, setBusy, setCapturing, setError, t]);
+}
+
 /**
  * Keep the crop frame live over the camera so the student aims before capture; a tap
  * focuses there. A camera shot is cut to that live region with room around it and shown
@@ -165,8 +195,6 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
   const [zoom, setZoom] = useState(0);
   const [liveRegion, setLiveRegion] = useState<ScanRegion | null>(null);
   const { liveStatus, steadyText, readEpoch, resetLive, handleLiveDetection } = useLiveScanStatus();
-  // One shot at a time: a capture or a preview Solve, never two.
-  const shotPendingRef = useRef(false);
   const inset = useMemo(
     () => scanChromeInset(view.width, view.height, insets),
     [view.width, view.height, insets.top, insets.bottom],
@@ -235,22 +263,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     [files, t],
   );
 
-  /** One shot's work, told whether the scanner is still the session it started in. */
-  const runShot = useCallback(async (work: (isCurrent: () => boolean) => Promise<void>) => {
-    if (shotPendingRef.current) return;
-    shotPendingRef.current = true;
-    const session = sessionRef.current;
-    const isCurrent = () => session === sessionRef.current;
-    try {
-      await work(isCurrent);
-    } catch {
-      if (isCurrent()) setError(t("chat.math_scan_failed"));
-    } finally {
-      shotPendingRef.current = false;
-      setBusy(false);
-      setCapturing(false);
-    }
-  }, [t]);
+  const runShot = useShotRunner(sessionRef, { setBusy, setCapturing, setError }, t);
 
   /** Send a fresh crop, unless the scanner closed while it was cut. It becomes the chat's file. */
   const deliverCrop = useCallback(

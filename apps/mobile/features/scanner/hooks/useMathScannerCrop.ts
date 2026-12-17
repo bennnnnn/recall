@@ -4,6 +4,7 @@ import { Gesture } from "react-native-gesture-handler";
 import {
   runOnJS,
   runOnUI,
+  type SharedValue,
   useAnimatedReaction,
   useSharedValue,
   withTiming,
@@ -259,20 +260,7 @@ export function useMathScannerCrop({
   // Each edge and corner of the frame, with what it draws and does.
   const handles = SCAN_HANDLES.map((handle, index) => ({ handle, gesture: handleGestures[index]!, style: handleStyles[handle] }));
 
-  // Read when a fit starts: a fit that changed with Reduce Motion reset the student's frame.
-  const fitMsRef = useRef(motionMs(Motion.duration.short, reduceMotion));
-  useEffect(() => {
-    fitMsRef.current = motionMs(Motion.duration.short, reduceMotion);
-  }, [reduceMotion]);
-  /** Move the frame onto a still's problem (`fitToContent`), gliding unless motion is reduced. */
-  const fitRegion = useCallback((next: ScanRegion) => {
-    const duration = fitMsRef.current;
-    runOnUI((requested: ScanRegion) => {
-      const target = clampScanRegion(requested, insetSv.value);
-      region.value = duration > 0 ? withTiming(target, { duration }) : target;
-      runOnJS(pushRegion)(target);
-    })(next);
-  }, [insetSv, pushRegion, region]);
+  const fitRegion = useFitRegion(region, insetSv, pushRegion, reduceMotion);
 
   const resetRegion = useCallback((next?: ScanRegion) => {
     runOnUI((requested?: ScanRegion) => {
@@ -329,4 +317,26 @@ export function useMathScannerCrop({
     gestureActive,
     resetZoom,
   };
+}
+
+/** Move the frame onto a still's problem (`fitToContent`), gliding unless motion is reduced. */
+function useFitRegion(
+  region: SharedValue<ScanRegion>,
+  insetSv: SharedValue<ScanChromeInset>,
+  pushRegion: (next: ScanRegion) => void,
+  reduceMotion: boolean,
+) {
+  // Read when a fit starts: a fit that changed with Reduce Motion reset the student's frame.
+  const fitMsRef = useRef(motionMs(Motion.duration.short, reduceMotion));
+  useEffect(() => {
+    fitMsRef.current = motionMs(Motion.duration.short, reduceMotion);
+  }, [reduceMotion]);
+  return useCallback((next: ScanRegion) => {
+    const duration = fitMsRef.current;
+    runOnUI((requested: ScanRegion) => {
+      const target = clampScanRegion(requested, insetSv.value);
+      region.value = duration > 0 ? withTiming(target, { duration }) : target;
+      runOnJS(pushRegion)(target);
+    })(next);
+  }, [insetSv, pushRegion, region]);
 }

@@ -95,4 +95,27 @@ describe("useAutoCapture", () => {
     });
     expect(capture).toHaveBeenCalledTimes(2);
   });
+
+  // Review of #3105: a shutter shot before any steady read still keeps its problem from
+  // being taken again by itself after Retake.
+  it("does not retake a problem the shutter took before the frame read it", async () => {
+    const { capture, hook } = await setup({ steadyText: null });
+    await act(async () => {
+      hook.result.current.shoot();
+    });
+    expect(capture).toHaveBeenCalledTimes(1);
+    await hook.rerender({ enabled: false, steadyText: null, resetKey: "open:math" });
+    // Back on the live camera after Retake: the same problem reads steady.
+    await hook.rerender({ enabled: true, steadyText: "2x + 3 = 7", resetKey: "open:math" });
+    expect(hook.result.current.counting).toBe(false);
+    await act(async () => {
+      jest.advanceTimersByTime(AUTO_CAPTURE_HOLD_MS * 2);
+    });
+    expect(capture).toHaveBeenCalledTimes(1);
+    await hook.rerender({ enabled: true, steadyText: "x^2 - 5x + 6 = 0", resetKey: "open:math" });
+    await act(async () => {
+      jest.advanceTimersByTime(AUTO_CAPTURE_HOLD_MS);
+    });
+    expect(capture).toHaveBeenCalledTimes(2);
+  });
 });
