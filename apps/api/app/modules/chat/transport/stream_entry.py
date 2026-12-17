@@ -123,7 +123,9 @@ def _attach_reads(
 ) -> None:
     """The turn's read, its one search budget and what the intercepts missed, on the
     context; the picture a maths question asks to see starts here, beside the reply
-    (``chat.figure_turn``)."""
+    (``chat.figure_turn``). A spoken turn (``spoken_turn``) gets its voice note."""
+    if settings.spoken_turn:
+        ctx.prompt_messages = append_after_history(ctx.prompt_messages, VOICE_TURN_NOTE)
     ctx.search_budget = search_budget
     ctx.live_read = live_read
     ctx.photo_missed = "photo" in misses
@@ -299,11 +301,9 @@ async def stream_chat_response(
     chat: Chat | None = None,
     skip_usage_seed: bool = False,
     resources: TurnResources | None = None,
-    voice: bool = False,
 ) -> AsyncIterator[str]:
     """``user``: the transport's current copy of the user, if any; ``user_generation``: the
-    generation it read (``core/user_cache``), under which a row read instead is kept.
-    ``voice``: a live talk turn, said aloud and answered aloud (``VOICE_TURN_NOTE``)."""
+    generation it read (``core/user_cache``), under which a row read instead is kept."""
     content = content.strip()
     if not content and not attachment_ids:
         raise ChatNotFoundError("Message cannot be empty.")
@@ -360,8 +360,6 @@ async def stream_chat_response(
                 client_latitude=client_latitude,
                 client_longitude=client_longitude,
             )
-        if voice:
-            ctx.prompt_messages = append_after_history(ctx.prompt_messages, VOICE_TURN_NOTE)
         try:
             _attach_reads(ctx, settings, live_read, misses, budget)
             ctx.reply_picture = _start_picture(deps, settings, ctx, turn.user, content, live_read)

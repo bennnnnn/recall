@@ -52,8 +52,11 @@ _UNSPOKEN_FEATURES = (
 
 
 def spoken_settings(settings: Settings) -> Settings:
-    """The server's switches for a spoken turn: those it cannot say turned off."""
-    return settings.model_copy(update=dict.fromkeys(_UNSPOKEN_FEATURES, False))
+    """The server's switches for a spoken turn: those it cannot say turned off, and the turn
+    marked spoken (``spoken_turn``: its voice note beside the line)."""
+    update: dict[str, bool] = dict.fromkeys(_UNSPOKEN_FEATURES, False)
+    update["spoken_turn"] = True
+    return settings.model_copy(update=update)
 
 
 @dataclass(frozen=True)
@@ -113,7 +116,6 @@ async def run_spoken_turn(
         should_cancel=stop.is_set,
         outcome=outcome,
         client_timezone=client_timezone,
-        voice=True,
     )
     first: list[float] = []
     producer = asyncio.create_task(_consume(stream, on_token, stop, first))

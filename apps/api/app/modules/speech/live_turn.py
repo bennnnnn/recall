@@ -242,6 +242,7 @@ def log_timing(
         return "-" if start is None or end is None else str(round((end - start) * 1000))
 
     queue = reply.queue
+    reply_audio_s, tts_usd = reply.seconds, reply.usd
     logger.info(
         "live_talk_turn turn=%s speech_to_transcript_ms=%s transcript_to_first_token_ms=%s "
         "first_token_to_first_sentence_ms=%s first_sentence_to_first_audio_ms=%s "
@@ -255,8 +256,8 @@ def log_timing(
         ms(ask.speech_ended_at, queue.first_sent_at),
         queue.sent,
         ask.speech_seconds(),
-        reply.seconds,
+        reply_audio_s,
         stt_usd,
-        reply.usd,
+        tts_usd,
         interrupted,
     )

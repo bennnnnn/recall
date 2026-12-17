@@ -86,8 +86,17 @@ def _makers_bullet() -> str:
     return next(line for line in lines if line.startswith("- **AI model providers"))
 
 
+# A model called on its maker's own API, not through OpenRouter: the policy's bullet for it.
+_DIRECT = {"gemini": "- **Google, for spoken replies**"}
+
+
 @pytest.mark.parametrize("model", CATALOG, ids=lambda model: model.id)
 def test_privacy_policy_names_the_maker_of_every_model_the_app_calls(model: ChatModel) -> None:
+    if model.provider in _DIRECT:
+        from app.content.privacy_policy import privacy_policy_markdown
+
+        assert _DIRECT[model.provider] in privacy_policy_markdown(_SUPPORT)
+        return
     maker = openrouter_slug(model.id).split("/", 1)[0]
     assert maker in _MAKERS, f"{model.id}: name its maker {maker!r} here and in the policy"
     assert _MAKERS[maker] in _makers_bullet()

@@ -36,7 +36,12 @@ from app.core.rate_limit import allow_request_unless_down
 from app.core.redis import get_redis_client
 from app.core.spend_counter import bind_spender
 from app.core.validation import normalize_locale_code
-from app.exceptions import AuthenticationError, DomainError, RedisUnavailableError
+from app.exceptions import (
+    AuthenticationError,
+    ConsentRequiredError,
+    DomainError,
+    RedisUnavailableError,
+)
 from app.models.orm import User
 from app.modules.billing import can_use
 from app.modules.chat import spoken_turn_error
@@ -116,7 +121,7 @@ async def _gate(redis: Redis, settings: Settings, user: User | None) -> tuple[Us
         )
     if not has_ai_data_consent(user):
         raise SpeechRefusedError(
-            "Agree to the AI data notice first.", status_code=403, code="consent_required"
+            str(ConsentRequiredError()), status_code=403, code="consent_required"
         )
     await require_voice_spend_ok(redis, settings)
     cycle = quota_service.live_talk_cycle(user, settings)
@@ -206,7 +211,7 @@ class _Call:
                 await call.send(refusal)
                 if refusal["ends_call"]:
                     self.ended = True
-                    with contextlib.suppress(Exception):
+                    with contextlib.suppress(WebSocketDisconnect, RuntimeError):
                         await self.websocket.close()
 
     async def _answer(self, user: User, ask: TurnAsk, stop: asyncio.Event) -> None:
@@ -252,8 +257,12 @@ class _Call:
         """The call ends: the voice stops at once, the turn's reply still saves."""
         await self.interrupt()
         if self.turn is not None and not self.turn.done():
-            with contextlib.suppress(Exception, asyncio.CancelledError, TimeoutError):
+            try:
                 await asyncio.wait_for(asyncio.shield(self.turn), _CLOSE_WAIT_SECONDS)
+            except TimeoutError:
+                logger.warning("Live talk turn still saving at hang-up; left to finish")
+            except asyncio.CancelledError:
+                logger.info("Live talk hang-up cancelled while its turn saved")
 
 
 async def _authenticate(
@@ -283,6 +292,7 @@ async def _authenticate(
         await send(_error("auth_timeout", "Sign in again."))
         return None
     except Exception as exc:
+        logger.info("Live talk call refused: %s", type(exc).__name__)
         await send(_refusal(exc))
         return None
     bind_spender(user.id, user.plan)
@@ -357,7 +367,7 @@ async def live_talk_socket(websocket: WebSocket, chat_id: UUID) -> None:
         return
     opened = await _authenticate(websocket, redis, settings, chat_id)
     if opened is None:
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(WebSocketDisconnect, RuntimeError):
             await websocket.close()
         return
     conn = _Call(websocket, *opened)
@@ -376,5 +386,5 @@ async def live_talk_socket(websocket: WebSocket, chat_id: UUID) -> None:
                     "limit_seconds": cycle.allowance_seconds,
                 }
             )
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(WebSocketDisconnect, RuntimeError):
             await websocket.close()

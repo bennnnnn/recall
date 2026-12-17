@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import re
 
+from app.services.text.md_fence_scan import FenceMarker, read_fence_marker
+
 FIRST_CLAUSE_WORDS = 6
 LONG_WORDS = 28
 
@@ -36,7 +38,6 @@ _ABBREVIATIONS = frozenset(
 _WORD_BEFORE = re.compile(r"([^\W\d_]+(?:\.[^\W\d_]+)*)\.$")
 _LIST_NUMBER = re.compile(r"^\s*\d+\.$")
 _TABLE_ROW = re.compile(r"^\s*\|")
-_FENCE = re.compile(r"^\s*(```|~~~)\s*(\w*)")
 # An answer card's own lines that are no value: whether the server checked it.
 _CARD_FIELD = re.compile(r"^\s*verified\s*:", re.IGNORECASE)
 
@@ -70,6 +71,8 @@ class SentenceSplitter:
         self._buffer = ""
         self._pieces = 0
         # The open fence's language ("answer", "python"); None outside a fence.
+        # The open fence's opening line, and its language ("" for none); None outside one.
+        self._opener: FenceMarker | None = None
         self._fence: str | None = None
 
     def feed(self, text: str) -> list[str]:
@@ -103,9 +106,10 @@ class SentenceSplitter:
         rows), its lines joined by spaces."""
         kept: list[str] = []
         for line in piece.split("\n"):
-            fence = _FENCE.match(line)
-            if fence:
-                self._fence = None if self._fence is not None else fence.group(2).lower()
+            fence = read_fence_marker(line, lenient=True)
+            if fence is not None and (self._opener is None or fence.closes(self._opener)):
+                self._opener = fence if self._opener is None else None
+                self._fence = fence.lang if self._opener is not None else None
                 continue
             if self._fence == "answer" and line.strip() and not _CARD_FIELD.match(line):
                 # The card's value is maths as LaTeX: said as maths (``spoken_reply``).

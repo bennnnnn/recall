@@ -23,6 +23,10 @@ class ChatContextSettings(BaseModel):
     # (``chat.ordinary_prompt``): no format contract, draft or clarification packs. Off: every
     # turn sends the full prompt.
     ordinary_prompt_enabled: bool = True
+    # A live talk turn, said aloud and answered aloud: ``VOICE_TURN_NOTE`` goes beside the
+    # line. Never set in the environment: ``chat.transport.spoken_turn.spoken_settings`` turns
+    # it on for that turn's copy of the settings.
+    spoken_turn: bool = False
     link_preview_cache_ttl: int = 3600
     todo_inject_limit: int = 100
     todo_prompt_limit: int = 48

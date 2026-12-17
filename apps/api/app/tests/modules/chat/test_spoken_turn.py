@@ -53,9 +53,10 @@ async def test_spoken_turn_runs_the_chat_turn_aloud_without_what_a_voice_cannot_
     assert said == ["Light ", "scatters."]
     assert turn.message_id == "m1" and turn.stopped is False and turn.first_token_at is not None
     kwargs = called.call_args.kwargs
-    assert kwargs["voice"] is True
     assert kwargs["content"] == "Why is the sky blue?"
     settings = called.call_args.args[2]
+    assert settings.spoken_turn is True
+    assert Settings().spoken_turn is False
     assert settings.worked_layout_enabled is False
     assert settings.figure_read_enabled is False
     assert settings.lesson_shape_enabled is False

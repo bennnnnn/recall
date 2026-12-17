@@ -384,6 +384,9 @@ def _env_value(name: str, annotation: object, default: object, index: int) -> tu
         return f'["value-{name}"]', [f"value-{name}"]
     if annotation is float or annotation == float | None:
         return f"{index}.25", float(f"{index}.25")
+    # A table by key (``speech_tts_engine_by_language``): JSON in the env.
+    if annotation == dict[str, str]:
+        return f'{{"xx": "value-{name}"}}', {"xx": f"value-{name}"}
     assert annotation is str, f"{name}: add a case for {annotation!r}"
     return f"value-{name}", f"value-{name}"
 

@@ -27,6 +27,8 @@ _TTS1_VOICES = ("coral", "alloy", "nova", "sage", "shimmer", "ash", "echo", "fab
 
 
 def upgrade() -> None:
+    # expand-contract: this release stops reading users.tts_voice (live talk speaks in the
+    # reply voice); nothing has been deployed, so no running or rollback image reads it.
     op.drop_column("users", "tts_voice")
     op.execute(
         sa.text("UPDATE users SET reply_voice = NULL WHERE reply_voice IN :voices").bindparams(
