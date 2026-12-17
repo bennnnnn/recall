@@ -10,8 +10,12 @@ compared.
 
 from __future__ import annotations
 
+import math
+
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
+from app.modules.physics.ask import asked_dimensions, result_reading
+from app.modules.physics.extractors.surface_gravity import stated_gravity
 from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.problem import FormalProblem
 from app.services.formal.reader import FormalReading, read_setup, solved_reading
@@ -21,6 +25,10 @@ _MAX_TOKENS = 1400
 PROMPT = (
     "Write this physics question down as maths, as JSON. The question may be in any "
     "language and any wording; read what it means.\n"
+    "Distinguish average velocity (signed displacement divided by elapsed time) from "
+    "average speed (path length divided by elapsed time). A return to the start has zero "
+    "displacement. Keep the sign of work and the named force doing it. Apply absolute "
+    "value to a requested magnitude after computing the signed quantity.\n"
     "\n"
     "givens: each value the question states, one entry each: symbol, value (the number "
     "exactly as the question writes it, digits only), unit (in standard symbols even when "
@@ -87,12 +95,32 @@ async def read_physics_setup(
     )
 
 
+def _keeps_stated_gravity(setup: FormalProblem, question: str) -> bool:
+    gravity = stated_gravity(question)
+    if gravity is None:
+        return True
+    acceleration = result_reading("m/s^2")
+    for given in setup.givens:
+        kind = result_reading(given.unit)
+        symbol = given.symbol.strip()
+        names_gravity = symbol == "g" or symbol.casefold() == "gravity"
+        standard_acceleration = (
+            given.constant and kind and acceleration and kind[0] == acceleration[0]
+        )
+        if not (names_gravity or standard_acceleration):
+            continue
+        shown = stated_gravity(f"g = {given.value} {given.unit}")
+        if shown is None or not math.isclose(shown, gravity):
+            return False
+    return True
+
+
 async def formal_reading(
     question: str, settings: Settings, *, model_alias: str | None = None
 ) -> FormalReading | None:
     """The question written down by the model and solved by the server; None with no read."""
     setup = await read_physics_setup(settings, question, model_alias=model_alias)
-    if setup is None:
+    if setup is None or not _keeps_stated_gravity(setup, question):
         return None
     return await solved_reading(setup, question, settings, label="physics")
 
@@ -102,4 +130,12 @@ async def formal_answer(question: str, settings: Settings) -> FormalAnswer | Non
     checks its values break; None with no read or a setup the server refuses. A part whose
     setup answer is not the server's is left out: that reading is not to be trusted."""
     reading = await formal_reading(question, settings)
-    return None if reading is None else answer_of(reading.result)
+    answer = None if reading is None else answer_of(reading.result)
+    if answer is None or not answer.values:
+        return answer
+    dimensions = set(asked_dimensions(question))
+    if dimensions and len(answer.values) == 1:
+        units = result_reading(answer.values[0].unit)
+        if units is not None and units[0] not in dimensions:
+            return None
+    return answer

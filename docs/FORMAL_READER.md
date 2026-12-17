@@ -107,7 +107,8 @@ answer disagreed with the server's: that is why finalize requires them to agree.
   server did not write itself (`ctx.verified_subject` and `ctx.instant_reply` both None).
   A turn a solver answered is read too, before its answer is checked: below.
 - **Beside the reply:** the setup read (`physics_setup` lane, smart-chat) and the solve
-  start with the reply (`chat/formal_turn.py`); the reply streams as before.
+  start with the reply (`chat/formal_turn.py`). Model calculations are held until finalize
+  so the phone and saved chat receive the settled answer together.
 - **What the setup writes** besides its givens and equations: `asked`, one entry per part
   ("a" to "h", "" for the whole question) with the model's own answer, and `checks`, the
   relations the question's values must keep (a stated balance, an equilibrium, MA ≤ VR),
@@ -120,7 +121,10 @@ answer disagreed with the server's: that is why finalize requires them to agree.
     and 3 m): the reply opens with one line per broken relation in the reply's language
     ("These values can't all be right: a balanced lever has equal moments on each side,
     but here 2400 N·m ≠ 240 N·m."), and no card changes;
-  - otherwise each card is held to the server's value for its part, card to card, in any
+  - a single-part scalar physics reply with an accepted setup and worked rows uses the
+    server's givens, equations, substitutions and answer. Closed app pictures already
+    attached to the reply stay. For an answer-only request, the working is omitted.
+  - for other replies, each card is held to the server's value for its part, card to card, in any
     unit of its kind (100 cm² is 0.01 m², 50 Ω a resistance), paired by the part's letter or,
     when the reply letters its parts its own way, in order within each kind. A card stands
     within its own rounding (and 0.5% of drift from a working that rounded on the way), for
@@ -134,8 +138,7 @@ answer disagreed with the server's: that is why finalize requires them to agree.
     textbook round 2026-11-26). Any other card, one no working reaches, gets the server's
     value, with "Worked out again from the values in the question:" above it, marked
     `verified: false`.
-  - A card is never added. The old check added the server's card under a reply whose value
-    it could not read, so "50 Ω" was carded twice.
+    The card check updates existing cards in place and removes duplicate answer cards.
 - **Wait and cost** (130 turns, smart-chat): median 0.99 s, p90 1.5 s, max 3.6 s for the
   setup read; $0.18 per 1,000 turns. It runs beside a streamed reply that usually takes
   longer, so finalize rarely waits; the wait it does take is logged (`formal answer: reply

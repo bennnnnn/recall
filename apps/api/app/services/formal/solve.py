@@ -36,7 +36,7 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from app.services.formal.answer import FormalValue, StatedConflict
+from app.services.formal.answer import FormalValue, FormalWorking, StatedConflict
 from app.services.formal.checks import broken_checks
 from app.services.formal.constants import TOLERANCE, is_standard, standard_value
 from app.services.formal.maths import (
@@ -48,6 +48,7 @@ from app.services.formal.maths import (
     unit_registry,
 )
 from app.services.formal.problem import Asked, FormalProblem
+from app.services.formal.working import solved_working
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +123,7 @@ class FormalResult:
     answers: list[FormalValue] = field(default_factory=list)
     # The checks the question's own values break.
     conflicts: list[StatedConflict] = field(default_factory=list)
+    working: FormalWorking | None = None
 
 
 def _refused(reason: str) -> str:
@@ -281,9 +283,13 @@ def _given_base(given: Any, registry: Any) -> tuple[float | None, Any]:
     with no value takes the table's, when only one is of its kind (water's specific heat)."""
     number = parse_number(given.value)
     if number is None and given.constant:
-        kind = as_quantity(1.0, given.unit).to_base_units().units
+        written = as_quantity(1.0, given.unit)
+        kind = written.to_base_units().units
         number = standard_value(kind, registry)
-        return number, None if number is None else registry.Quantity(number, kind)
+        if number is None:
+            return None, None
+        base = registry.Quantity(number, kind)
+        return float(base.to(written.units).magnitude), base
     return number, None if number is None else as_quantity(number, given.unit).to_base_units()
 
 
@@ -414,8 +420,8 @@ def _band(setup: Setup, target: Any, unit: str, value: float, uses: set[Any]) ->
 
 def _answer(
     setup: Setup, asked: Asked, system: list[Any], solutions: list[dict[Any, Any]]
-) -> FormalValue | str:
-    """The server's value for one asked part, or why there is none."""
+) -> tuple[FormalValue, list[dict[Any, Any]]] | str:
+    """The server's value, the solutions that support it, or why none was accepted."""
     target = setup.symbols[asked.symbol]
     candidates = _target_values(solutions, target, setup.unknowns)
     if not candidates:
@@ -424,7 +430,8 @@ def _answer(
     chosen = _choose(shown, asked.answer)
     if chosen is None:
         return "several solutions"
-    if not _satisfies(system, solutions, target, candidates[shown.index(chosen)]):
+    matching = _matching_solutions(system, solutions, target, candidates[shown.index(chosen)])
+    if not matching:
         return "solution does not satisfy the equations"
     uses = _uses(setup, target)
     band = _band(setup, target, asked.unit, chosen, uses)
@@ -432,7 +439,7 @@ def _answer(
     agrees = None
     if asked.answer is not None:
         agrees = _close(asked.answer, chosen) or low <= asked.answer <= high
-    return FormalValue(
+    answer = FormalValue(
         part=asked.part,
         symbol=asked.symbol,
         value=chosen,
@@ -442,6 +449,7 @@ def _answer(
         uses=tuple(sorted(setup.written[s] for s in uses - setup.constants)),
         agrees=agrees,
     )
+    return answer, matching
 
 
 def solve_formal(problem_json: str, question: str) -> str:
@@ -456,18 +464,24 @@ def solve_formal(problem_json: str, question: str) -> str:
     except _Refused as refused:
         return _refused(str(refused))
     answers, reasons = [], []
+    matching: list[dict[Any, Any]] = []
     for asked in problem.asked:
-        answer = _answer(setup, asked, system, solutions)
-        if isinstance(answer, str):
-            reasons.append(answer)
+        resolved = _answer(setup, asked, system, solutions)
+        if isinstance(resolved, str):
+            reasons.append(resolved)
         else:
+            answer, matching = resolved
             answers.append(answer)
     conflicts = broken_checks(problem.checks, setup, solutions, answers)
     if not answers and not conflicts:
         return _refused(reasons[0] if reasons else "no real solution")
-    return json.dumps(
-        asdict(FormalResult(solved=True, answers=answers, conflicts=conflicts)), default=str
+    working = (
+        solved_working(setup, problem, matching, answers[0])
+        if len(problem.asked) == len(answers) == 1 and answers[0].agrees is True and not conflicts
+        else None
     )
+    result = FormalResult(solved=True, answers=answers, conflicts=conflicts, working=working)
+    return json.dumps(asdict(result), default=str)
 
 
 def _close(a: float, b: float) -> bool:
@@ -488,9 +502,10 @@ def _choose(candidates: list[float], answer: float | None) -> float | None:
     return None
 
 
-def _satisfies(
+def _matching_solutions(
     system: list[Any], solutions: list[dict[Any, Any]], target: Any, value: float
-) -> bool:
+) -> list[dict[Any, Any]]:
+    matching = []
     for solution in solutions:
         try:
             if not math.isclose(
@@ -503,7 +518,7 @@ def _satisfies(
                 if abs(residual) > _RESIDUAL * size:
                     break
             else:
-                return True
+                matching.append(solution)
         except (TypeError, ValueError, KeyError):
             continue
-    return False
+    return matching

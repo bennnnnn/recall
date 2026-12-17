@@ -628,6 +628,7 @@ async def enrich_final_content(
     was_cancelled: bool,
     should_cancel: Callable[[], bool] | None,
     user_stopped: bool = False,
+    replace_streamed_text: bool = False,
     on_status: StreamStatusFn | None = None,
 ) -> str:
     """The reply as it persists: the finalize passes, then the to-do pass.
@@ -653,14 +654,10 @@ async def enrich_final_content(
     # Last, on the finished text: a read-back stands in for the whole reply.
     text = state.text if user_stopped else await _todo_pass(state)
 
-    # One write: done.final_content must equal the string we persist. Skip on
-    # an unchanged normal turn so done payloads stay small. The client settles
-    # what it streamed unless done carries the text, so any text that differs
-    # (a stripped forged marker, a marked instant card, a reply its safety passes
-    # emptied) is always sent back, an empty one included.
-    if outcome is not None:
-        if was_cancelled and text:
-            outcome.final_content = text
-        elif text != assistant_text:
-            outcome.final_content = text
+    # Withheld or replaced drafts need a full snapshot even when the passes left them alone.
+    # A changed reply can be empty: the client must clear what it already drew.
+    if outcome is not None and (
+        replace_streamed_text or text != assistant_text or (was_cancelled and text)
+    ):
+        outcome.final_content = text
     return text

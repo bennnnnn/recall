@@ -52,6 +52,12 @@ _LIFT = "A crane lifts a 250 kg beam through 15 m at constant speed. Take g = 9.
             "of motion. Find the work done.",
             50,
         ),
+        (
+            "A 2 kg block starts at rest. A 6 N net force acts for 4 s. "
+            "Find the kinetic energy of the block.",
+            144,
+        ),
+        ("A runner runs one full lap of a 120 m track in 20 s. Find her average velocity.", 0),
     ],
 )
 def test_direct_physics_answers_the_requested_target(question: str, expected: float) -> None:
@@ -212,3 +218,37 @@ def test_impulse_compares_its_signed_component_while_displaying_the_direction() 
     assert block is not None
     assert block.answer_values == pytest.approx((3.6,))
     assert verdict(solver_answers(block), [ReadAsk("N*s", ((-3.6, -3.6),))]) == "agree"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A runner completes one full lap of a 120 m track in 20 s. "
+        "Find her average velocity over the first half of the lap.",
+        "A 2 kg solid cylinder starts at rest and rolls without slipping. "
+        "A constant 6 N net force acts for 4 s. Find its total kinetic energy.",
+        "A 2 kg block starts at rest. A net force of 6 N decreases linearly to zero over 4 s. "
+        "Find its kinetic energy.",
+    ],
+)
+def test_simple_energy_and_velocity_laws_decline_a_different_target(question: str) -> None:
+    assert extract_physics_intent(question) is None
+
+
+def test_direct_physics_answer_only_keeps_each_part_in_order() -> None:
+    question = (
+        "A car slows from 24 m/s to 6 m/s in 3 s. "
+        "Find the magnitude of its displacement and its acceleration, just the answers."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None
+    reply = maybe_direct_physics_reply(block, question)
+    assert reply is not None
+    first, second = block.physics_parts
+    assert reply.count("```answer") == 2
+    assert f"**Answer (a)**\n\n```answer\n{first.display_answer}\n```" in reply
+    assert f"**Answer (b)**\n\n```answer\n{second.display_answer}\n```" in reply
+    assert reply.index("**Answer (a)**") < reply.index("**Answer (b)**")
+    assert "**Given**" not in reply and "**Solution**" not in reply

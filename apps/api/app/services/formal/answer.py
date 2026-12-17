@@ -48,12 +48,23 @@ class StatedConflict:
 
 
 @dataclass(frozen=True)
+class FormalWorking:
+    """Display rows from one grounded setup and its unique, checked solution."""
+
+    target: str
+    givens: tuple[str, ...]
+    equations: tuple[str, ...]
+    substitutions: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class FormalAnswer:
     """What the server worked out from the model's setup: each part's value whose setup
     answer agrees with it, and the checks the question's own values break."""
 
     values: tuple[FormalValue, ...] = ()
     conflicts: tuple[StatedConflict, ...] = ()
+    working: FormalWorking | None = None
 
 
 def card_maths_of(value: float, unit: str) -> str:
@@ -110,4 +121,15 @@ def answer_of(result: dict[str, Any]) -> FormalAnswer | None:
     conflicts = tuple(
         StatedConflict(**conflict) for conflict in (result.get("conflicts") or []) if trusted
     )
-    return FormalAnswer(values=values, conflicts=conflicts) if values or conflicts else None
+    raw_work = result.get("working")
+    working = (
+        FormalWorking(
+            target=raw_work["target"],
+            givens=tuple(raw_work["givens"]),
+            equations=tuple(raw_work["equations"]),
+            substitutions=tuple(raw_work["substitutions"]),
+        )
+        if trusted and len(values) == 1 and raw_work
+        else None
+    )
+    return FormalAnswer(values, conflicts, working) if values or conflicts else None
