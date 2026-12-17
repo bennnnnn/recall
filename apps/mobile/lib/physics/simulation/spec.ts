@@ -115,6 +115,7 @@ export const SCENE_TITLE_KEYS = [
   "circular_motion",
   "collision",
   "recoil",
+  "straight_line",
   "incline",
   "moments",
   "free_body",

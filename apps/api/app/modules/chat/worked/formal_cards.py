@@ -38,7 +38,8 @@ from app.services.stem.answer_fence import (
     UNCHECKED_ANSWER_MARKER,
     answer_fence_value,
 )
-from app.services.stem.rounding_rule import RULE, Precision
+from app.services.stem.latex_markup import without_markup
+from app.services.stem.rounding_rule import RULE, Precision, for_card
 from app.services.text.md_fence_scan import iter_fences
 
 logger = logging.getLogger(__name__)
@@ -77,6 +78,12 @@ class ReplyCard:
     label: str = ""
     # The working above the card ends on the card's value: the reply worked it out.
     worked: bool = False
+
+    def shown_quantity(self, text: str) -> str:
+        """The digits and unit as displayed, without a label or directional note."""
+        body = _plain_value(_one_form(text[self.body_start : self.body_end]))
+        shown = without_markup(answer_fence_value(body))
+        return _SIDES.split(shown)[-1].strip()
 
 
 def reply_cards(text: str, marks: Sequence[str] = ()) -> list[ReplyCard]:
@@ -392,7 +399,8 @@ def _card_label(body: str) -> str:
 
 
 def _asked_slack(card: ReplyCard, asked: Precision) -> float:
-    """The rounding the question asked of the card's value."""
+    """The rounding the question asked of the card's value (one of a unit, its cards')."""
+    asked = for_card(asked, card.unit)
     if asked.places >= 0:
         return half_last_place(asked.places)
     if asked.figures > 0 and card.value:

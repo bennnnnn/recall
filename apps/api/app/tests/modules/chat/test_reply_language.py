@@ -95,14 +95,22 @@ def test_a_message_that_names_a_language_chooses_it(query: str) -> None:
     assert reply_language_hint(query, [], "hi", None) is None
 
 
-@pytest.mark.parametrize(
-    "earlier",
-    ["reply in Spanish from now on", "Contéstame en inglés a partir de ahora", "Teach me Spanish"],
-)
+@pytest.mark.parametrize("earlier", ["reply in Spanish from now on", "Teach me Spanish"])
 def test_a_language_named_earlier_in_the_chat_stays_theirs(earlier: str) -> None:
     """Only as a language: "Best Italian restaurants near me?" names none."""
     prior = [("user", earlier), ("assistant", "¡Claro!")]
     assert reply_language_hint("Teach me how to improve recall", prior, "en", None) is None
+
+
+@pytest.mark.parametrize(
+    "earlier", ["Contéstame en inglés a partir de ahora", "Back to English, please."]
+)
+def test_a_line_in_the_language_the_chat_named_last_is_held_to_it(earlier: str) -> None:
+    """Their choice, then a line in it: the note holds the reply to it (an English follow-up
+    after "Back to English" got the earlier Amharic turns' headings, 2026-12-17)."""
+    prior = [("user", earlier), ("assistant", "Sure!")]
+    hint = reply_language_hint("Teach me how to improve recall", prior, "en", None)
+    assert hint is not None and hint.startswith("Write this reply in English")
 
 
 @pytest.mark.parametrize(

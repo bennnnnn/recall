@@ -29,9 +29,10 @@ from app.modules.physics.solvers.circular import _orbit_scene
 from app.modules.physics.solvers.energy import height_scene
 from app.modules.physics.solvers.force_scenes import free_body_scene
 from app.modules.physics.solvers.friction import _floor_scene, incline_scene
+from app.modules.physics.solvers.line_scenes import LineBody, line_scene
 from app.modules.physics.solvers.momentum import _collision_scene
 from app.modules.physics.solvers.motion_scenes import vertical_scene
-from app.modules.physics.solvers.optics_scenes import interface_scene, lens_scene
+from app.modules.physics.solvers.optics_scenes import focal_rays, interface_scene, lens_scene
 from app.modules.physics.solvers.oscillations import (
     _displacement_samples,
     _pendulum_scene,
@@ -383,6 +384,34 @@ _SCENES: dict[str, Callable[[dict[str, float], float], Scenes]] = {
 }
 
 
+def _moving(body: LineBody, t_end: float, alt: str) -> Scenes:
+    scene = line_scene([body], t_end, alt=alt)
+    return [scene] if scene is not None else []
+
+
+# Laws of motion along a level line, drawn moving when the question asks to see it.
+_LINE_MOTION: dict[str, Callable[[dict[str, float], float], Scenes]] = {
+    "rate_distance": lambda p, value: _moving(
+        LineBody(p["v"]),
+        p["t"],
+        f"A body moving at a steady {_given(p['v'])} m/s covers {plain_number(value)} m "
+        f"in {_given(p['t'])} s.",
+    ),
+    "rate_time": lambda p, value: _moving(
+        LineBody(p["v"]),
+        value,
+        f"A body moving at a steady {_given(p['v'])} m/s takes {plain_number(value)} s "
+        f"to cover {_given(p['d'])} m.",
+    ),
+    "speed_from_net_force": lambda p, value: _moving(
+        LineBody(0.0, p["F"] / p["m"], label=_kg(p["m"])),
+        p["t"],
+        f"A {_given(p['F'])} N push on a {_kg(p['m'])} body at rest for {_given(p['t'])} s "
+        f"speeds it up to {plain_number(value)} m/s.",
+    ),
+}
+
+
 def _magnification(intent: PhysicsIntent, value: float) -> Scenes:
     """A real image from a lens, in the question's own length unit."""
     given = intent.physics_params or {}
@@ -394,6 +423,16 @@ def _magnification(intent: PhysicsIntent, value: float) -> Scenes:
     return lens_scene(u, u * v / (u + v), v, unit)
 
 
+def _focus(intent: PhysicsIntent) -> Scenes:
+    """A concave mirror's focus, half its radius, in the question's own length unit (as
+    ``_magnification`` draws a lens): "30 cm" is labelled 15 cm, whatever unit the card asks."""
+    radius = (intent.physics_params or {}).get("radius_curvature", 0.0)
+    unit = (intent.physics_units or {}).get("radius_curvature", "m")
+    if radius <= 0 or unit not in ("m", "cm", "mm"):
+        return []
+    return focal_rays(radius / 2, unit)
+
+
 def catalog_scene(intent: PhysicsIntent, p: dict[str, float], value: float) -> Scenes:
     """The picture for this solved catalog law, or nothing when it has none.
 
@@ -402,9 +441,12 @@ def catalog_scene(intent: PhysicsIntent, p: dict[str, float], value: float) -> S
     """
     op = intent.physics_op or ""
     try:
+        if op == "mirror_focal_length" and intent.scene_setup == "concave_mirror":
+            return _focus(intent)
         if op == "magnification_distances":
             return _magnification(intent, value)
-        builder = _SCENES.get(op)
+        moving = _LINE_MOTION.get(op) if intent.shown else None
+        builder = moving or _SCENES.get(op)
         return builder(p, value) if builder else []
     except (KeyError, ValueError, ZeroDivisionError):
         return []

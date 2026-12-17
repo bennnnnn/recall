@@ -13,7 +13,9 @@ a wrong one. It is left out when the reading is unsure (one stray word: "Los Ang
 weather"; a Cyrillic name in an English line), and whenever a language is named — in the
 message ("write an email in Spanish", "translate …"), earlier in the chat ("reply in
 Spanish from now on", "Teach me Spanish") or in their custom instructions, in any of the
-app's languages ("responde en inglés", "अंग्रेज़ी में जवाब दो"): that choice is theirs. A
+app's languages ("responde en inglés", "अंग्रेज़ी में जवाब दो"): that choice is theirs. Only
+when the newest line naming one names the message's own language ("Back to English", then an
+English line) is the message's language the reply's. A
 line of two words or fewer after a user line in another language ("yes" after a Spanish
 problem, sofia#150) gets none either: a word any chat uses keeps the conversation's language.
 """
@@ -31,8 +33,9 @@ from app.services.text.md_fence_scan import without_fences
 from app.services.text.text_normalize import straighten_apostrophes
 
 _WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
-# English words the app's other languages do not write ("has" is Spanish, "for"
-# Portuguese, "me", "no", "a", "in" several).
+# English words the app's other languages do not write ("has" is Spanish, "for" and "do"
+# Portuguese, "me", "no", "a", "in" several). "What if I apply the same force for only half
+# the time?" read as no plain language with too few of them (student chat QA, 2026-12-17).
 _ENGLISH = frozenset(
     {
         "the", "is", "are", "were", "to", "of", "and", "with", "what", "how", "why", "when",
@@ -40,7 +43,9 @@ _ENGLISH = frozenset(
         "teach", "tell", "explain", "help", "show", "give", "about", "from", "have", "not",
         "yes", "make", "want", "need", "know", "think", "should", "would", "could", "just",
         "get", "thanks", "thank", "hello", "hey", "don't", "i'm", "it's", "what's", "can't",
-        "mean", "understand",
+        "mean", "understand", "if", "only", "same", "did", "their", "both", "will", "they",
+        "we", "our", "there", "then", "than", "into", "been", "doesn't", "didn't", "isn't",
+        "i've", "i'll", "you're", "let's",
     }
 )  # fmt: skip
 _SCRIPTS = ("ru", "am", "hi")
@@ -82,9 +87,26 @@ _LANGUAGE_NAME = re.compile(
     rf"|(?<![\u0900-\u097f])(?:{_HI_NAMES})\s+(?:में|भाषा)"
     rf"|\b(?:speak\w*|learn\w*|teach(?:\s+me)?|stud\w*|practi[cs]\w*|reply|answer|respond|"
     rf"write|talk)\s+{_NAMES}(?![\w-])"
-    rf"|{_NAMES}\s+(?:please|only|from now on|lessons?|class(?:es)?|words?|grammar|vocabulary)\b",
+    rf"|{_NAMES}\s+(?:please|only|from now on|lessons?|class(?:es)?|words?|grammar|vocabulary)\b"
+    # Amharic writes "in" on the name: "በአማርኛ" (in Amharic).
+    r"|በ(?:አማርኛ|እንግሊዝኛ)",
     re.IGNORECASE,
 )
+# Which app language a named language is: "Back to English" under an English line names the
+# language the line is written in, and holds it.
+_NAMED = {
+    code: re.compile(names, re.IGNORECASE)
+    for code, names in {
+        "en": r"english|ingl[eé]s|anglais|englisch|inglese|ingil[iı]zce|английск|እንግሊዝኛ|अंग्रेज़ी|अंग्रेजी",
+        "es": r"spanish|espa[nñ]ol|espagnol|spanisch|spagnolo|espanhol|[iı]spanyolca|испанск|स्पेनिश|स्पैनिश",
+        "fr": r"french|fran[cç]ais|franc[eéê]s|franz[oö]sisch|francese|frans[iı]zca|французск|फ्रेंच|फ़्रेंच|फ्रांसीसी",
+        "pt": r"portuguese|portugu[eêé]s|portugais|portugiesisch|portoghese|portekizce|португальск|पुर्तगाली",
+        "ru": r"russian|ruso|russe|russisch|russo|rus[cç]a|русск|रूसी",
+        "tr": r"turkish|t[uü]rk[cç]e|turco|turc|t[uü]rkisch|турецк|तुर्की",
+        "am": r"amharic|am[aá]rico|amharique|amharisch|amarico|амхарск|አማርኛ|अम्हारिक",
+        "hi": r"hindi|хинди|हिन्दी|हिंदी",
+    }.items()
+}
 # "Use my language", "responde en mi idioma": custom instructions about the reply language.
 _LANGUAGE_WORD = re.compile(
     r"\b(?:language|idioma|langue|sprache|lingua|língua|dil)\b|язык|भाषा", re.I
@@ -135,6 +157,25 @@ def _names_a_language(*texts: str | None) -> bool:
     )
 
 
+def _named_codes(text: str) -> set[str]:
+    """The languages ``text`` names as languages, by app language code ("other" for one the
+    app does not speak)."""
+    named: set[str] = set()
+    for found in _LANGUAGE_NAME.finditer(unify_devanagari(text)):
+        codes = {code for code, names in _NAMED.items() if names.search(found.group(0))}
+        named |= codes or {"other"}
+    return named
+
+
+def _newest_named(query: str, earlier: Sequence[str]) -> set[str]:
+    """The languages the newest line naming any names: the message, else the newest of the
+    user's lines before it; empty when none does."""
+    for text in (query, *reversed(earlier)):
+        if named := _named_codes(text):
+            return named
+    return set()
+
+
 def _instructions_name_a_language(instructions: Any) -> bool:
     if not isinstance(instructions, str):
         return False
@@ -152,9 +193,13 @@ def message_reply_language(
     earlier = [text for role, text in prior if role == "user"]
     if _instructions_name_a_language(instructions) or _TRANSLATE.search(unify_devanagari(query)):
         return None
-    if _names_a_language(query, *earlier):
-        return None
     found = _plainly(query)
+    # A language named in the chat is the user's choice, unless the newest naming one names
+    # the message's own: "Back to English", then an English line, is English (an English
+    # follow-up got the earlier Amharic turns' headings, student chat QA, 2026-12-17).
+    named = _newest_named(query, earlier)
+    if named and named != {found}:
+        return None
     if found is None or _words_in(query) > _CHAT_WORDS or says_it_missed_in_english(query):
         return found
     # "yes" after a Spanish line: a word or two any chat uses is no language of its own, and

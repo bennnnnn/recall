@@ -27,6 +27,14 @@ SuvatQuantity = Literal[
 RequestedQuantity = ProjectileQuantity | SuvatQuantity
 
 
+class SideBody(BaseModel):
+    """One of two bodies leaving one height together (``physics.side_by_side``): dropped, or
+    ``launched`` level at the question's speed."""
+
+    launched: bool = False
+    label: str | None = Field(default=None, max_length=24)
+
+
 class PhysicsIntent(BaseModel):
     kind: Literal[
         "kinematics",
@@ -59,6 +67,8 @@ class PhysicsIntent(BaseModel):
     # A catalog id. The catalog is the one list of operations: the validator
     # below refuses an id it does not declare, so no second list is kept here.
     physics_op: str | None = Field(default=None, max_length=64)
+    # A physical setup the question names but the equation alone cannot distinguish.
+    scene_setup: Literal["vertical_drop", "concave_mirror"] | None = None
     # Initial conditions / knowns: {"h0": 20.0, "v0": 0.0, "g": 9.81, ...}.
     # Keys are the canonical variable names the solver expects.
     physics_params: dict[str, float] | None = None
@@ -78,6 +88,11 @@ class PhysicsIntent(BaseModel):
     # A constant's value as the question states it ("h = 6.63e-34"), by the name a law's
     # expression uses ("h_planck"): the law is worked with it (``expression.stated_constants``).
     stated_constants: dict[str, float] = Field(default_factory=dict, max_length=8)
+    # The question asks to see a level motion ("animate the cart", "a simulation"), never one
+    # up or down: a law of straight-line motion then draws it moving (``solvers/line_scenes``).
+    shown: bool = False
+    # Two bodies leaving one height together, drawn side by side: empty for one body.
+    beside: tuple[SideBody, ...] = Field(default=(), max_length=2)
 
     @model_validator(mode="after")
     def coherent_requested_ops(self) -> PhysicsIntent:

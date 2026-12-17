@@ -14,9 +14,12 @@ from __future__ import annotations
 import math
 
 from app.modules.math.schemas import GraphBlockSpec
+from app.modules.physics.display import plain_number
 from app.modules.physics.graph_labels import SYMBOLS, TIME, axis_label, graph_title
-from app.modules.physics.schemas import PhysicsIntent
+from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
 from app.modules.physics.solvers.arithmetic import latex_num, quadratic_roots
+from app.modules.physics.solvers.line_scenes import LineBody, line_scene
+from app.modules.physics.solvers.motion_scenes import vertical_scene
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
 from app.modules.physics.solvers.si import params_in_si
 from app.services.solving import SolveServiceError
@@ -335,6 +338,29 @@ def _suvat_graph(op: str, p: dict[str, float], solved: dict[str, float]) -> list
     return [spec]
 
 
+def _suvat_motion(known: dict[str, float]) -> list[SimulationBlockSpec]:
+    """The motion itself, asked to be seen: u, a and t, the last two from v when not given."""
+    u, a, t, v = (known.get(name) for name in ("u", "a", "t", "v"))
+    if u is None and v is not None and a is not None and t is not None:
+        u = v - a * t
+    if a is None and u is not None and v is not None and t:
+        a = (v - u) / t
+    if t is None and u is not None and v is not None and a:
+        t = (v - u) / a
+    if u is None or a is None or t is None or t <= 0:
+        return []
+    halts = bool(known.get("halts"))
+    scene = line_scene(
+        [LineBody(u, a, halts=halts)],
+        t,
+        alt=(
+            f"A body starting at {plain_number(u)} m/s with an acceleration of "
+            f"{plain_number(a)} m/s², for {plain_number(t)} s."
+        ),
+    )
+    return [scene] if scene is not None else []
+
+
 def solve_suvat(intent: PhysicsIntent) -> PhysicsResult:
     p = params_in_si(intent)
     op = intent.physics_op or "suvat_velocity"
@@ -396,11 +422,21 @@ def solve_suvat(intent: PhysicsIntent) -> PhysicsResult:
                     implied = (initial**2 + final**2) * duration / (2 * abs(final - initial))
             if duration < 0 or not math.isclose(implied, p["d"], rel_tol=1e-8, abs_tol=1e-8):
                 raise SolveServiceError("the motion does not cover the stated distance")
-    graphs = _suvat_graph(op, p, {solved: value} if solved else {})
+    known = {**p, **({solved: value} if solved else {})}
+    # A release from rest under the stated g falls: the drop itself, never a level line.
+    drop = (
+        vertical_scene(0, 0, abs(p["a"]), p["t"], ground=False)
+        if intent.scene_setup == "vertical_drop" and p.get("a") and p.get("t", 0) > 0
+        else None
+    )
+    motion = [drop] if drop is not None else _suvat_motion(known) if intent.shown else []
     return PhysicsResult(
+        simulation_specs=motion,
         answer=rf"{workings} \approx {value:.2f} \text{{ {unit} }}",
         formulas=(formula,),
         substitutions=(substitution,),
         quantities=(QuantityResult("", value, unit),),
-        graph_specs=graphs,
+        graph_specs=[]
+        if drop is not None
+        else _suvat_graph(op, p, {solved: value} if solved else {}),
     )

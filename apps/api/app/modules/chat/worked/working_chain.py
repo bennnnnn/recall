@@ -37,8 +37,10 @@ from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.either_pi import reading_on_both
 from app.modules.chat.worked.question_values import key_of, question_numbers
 from app.modules.chat.worked.tex_arithmetic import (
+    FLOAT_EDGE,
     evaluate,
     is_unit_word,
+    magnitude,
     math_statement_spans,
     plain_arithmetic,
 )
@@ -118,6 +120,8 @@ class Chain:
     # What the last part was worth as written: a part that follows it carries its slip.
     last: float | None = None
     step: tuple[float, float] | None = None  # the last worked form on its digits, as written
+    # The size of the terms the method works with (``magnitude``): float's residue is no slip.
+    size: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -446,6 +450,7 @@ def _start(name: str, part: str, unit: str, at: int, env: _Env, formula: str) ->
             return None
         chain = Chain(name, alias, unit or source.unit, at, at + len(part), part, source.reach)
         chain.written = source.written
+        chain.size = source.size
         return chain
     written, whole, placed = sides
     value = evaluate(whole)
@@ -453,6 +458,7 @@ def _start(name: str, part: str, unit: str, at: int, env: _Env, formula: str) ->
         return None
     chain = Chain(name, value, unit, at, at + len(part), part, _reach(whole, env, placed))
     chain.written = _written_value(chain, env)
+    chain.size = magnitude(whole) or abs(value)
     chain.last = evaluate(written)
     chain.slip = part if misput else ""
     if not _worked(written):
@@ -527,7 +533,9 @@ def _hold(chain: Chain, part: str, unit: str, env: _Env) -> None:
     reach = _reach(whole, env, placed)
     if as_written is not None:
         chain.step = (as_written, 0.0)  # no reach: the number rounds it as it stands
-    if abs(value - chain.value) <= (reach + chain.reach) * (1 + 1e-9) + 1e-12 * abs(chain.value):
+    # Float's residue of the terms worked with is no slip: 300(0) holds 300 cos 90°.
+    residue = FLOAT_EDGE * max(chain.size, magnitude(whole) or 0.0, abs(chain.value))
+    if abs(value - chain.value) <= (reach + chain.reach) * (1 + 1e-9) + residue:
         return
     pattern = _form_pattern(part)
     if pattern is not None:

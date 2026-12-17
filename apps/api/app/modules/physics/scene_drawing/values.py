@@ -24,7 +24,7 @@ from app.services.law_binding.ask import ASK_VERBS
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.stem.latex_markup import without_markup
-from app.services.text.number_text import fold_scientific
+from app.services.text.number_text import count_word_pattern, fold_scientific, number_word_value
 
 # Where a sentence ends: a full stop not inside a number ("1.5").
 _SENTENCE_END = re.compile(r"[.;?!](?!\d)")
@@ -48,6 +48,28 @@ def _plain(text: str) -> str:
     return fold_scientific(without_markup(text))
 
 
+# Only a complete positive length assignment. The general solver still declines
+# word quantities. Replacing the last word of "two point five metres" would invent 5 m.
+_LENGTH_IN_WORDS = (
+    rf"(?P<number>{count_word_pattern()})[ \t]+(?P<unit>(?:centi|milli|kilo)?met(?:er|re)s?)"
+)
+_STATED_LENGTH = re.compile(
+    rf"\b(?:length\s+(?:is|of)|string\s+is|length\s*=)\s+{_LENGTH_IN_WORDS}"
+    r"(?:\s+long\b|(?=\s*(?:[.!?;]|$)))",
+    re.I,
+)
+_NAMED_LENGTH = re.compile(_LENGTH_IN_WORDS, re.I)
+
+
+def _numeric_length(match: re.Match[str]) -> str:
+    start, end = match.span("number")
+    return (
+        match.string[match.start() : start]
+        + str(number_word_value(match["number"]))
+        + match.string[end : match.end()]
+    )
+
+
 def dimension_of(sample: str) -> str | None:
     if not sample:
         return None
@@ -65,7 +87,7 @@ class Stated:
 
     @classmethod
     def of(cls, text: str) -> Stated:
-        plain = _plain(text)
+        plain = _STATED_LENGTH.sub(_numeric_length, _plain(text))
         quantities = [
             given
             for given in read_givens(plain, PHYSICS_UNITS)
@@ -85,7 +107,10 @@ class Stated:
     def equal_to(self, written: str, sample: str) -> list[Given]:
         """Every stated quantity not yet taken that ``written`` names, of ``sample``'s kind, in
         the question's order: "20 m/s" twice when two cars travel at 20 m/s."""
-        read = list(read_givens(_plain(written), PHYSICS_UNITS))
+        plain = _plain(written)
+        if (named := _NAMED_LENGTH.fullmatch(plain)) is not None:
+            plain = _numeric_length(named)
+        read = list(read_givens(plain, PHYSICS_UNITS))
         if len(read) != 1:
             return []
         (value,) = read
@@ -204,6 +229,16 @@ def starts_from_rest(text: str) -> bool:
     """The words start the body from rest ("released from rest", "Both masses start from
     rest")."""
     return FROM_REST_RE.search(_plain(text)) is not None
+
+
+# A body let go with no speed of its own: "is dropped from 20 m", "released from a bridge".
+_LET_GO = re.compile(r"\b(?:dropped|released|let\s+go)\b", re.IGNORECASE)
+
+
+def released_from_rest(text: str) -> bool:
+    """The body starts from rest (``starts_from_rest``) or is let go ("dropped"): the one
+    reader of a release, for the drawn drop and the solve's drop alike."""
+    return starts_from_rest(text) or _LET_GO.search(_plain(text)) is not None
 
 
 def _one_noun(word: str, name: str) -> bool:

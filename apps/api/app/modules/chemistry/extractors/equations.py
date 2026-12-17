@@ -50,11 +50,30 @@ _COORDINATED_SPECIES = re.compile(
 )
 
 
+# "Balance it", "balances", "balancing": the verb, an ask on its own. So is the balanced
+# equation asked for ("give the balanced equation for burning 2 moles of methane", review of
+# #3109). Anywhere else "the balanced equation" describes the equation given: an ask only when
+# nothing else is (below).
+_BALANCE_VERB = re.compile(
+    r"\bbal+[ae]nc(?:e|es|ing)\b"
+    r"|\b(?:give|write|what\s+is|what's|whats|find|state|show|provide|tell\s+me)\s+"
+    r"(?:me\s+|us\s+)?(?:the\s+|a\s+)?(?:fully\s+)?bal+[ae]nced\b",
+    re.IGNORECASE,
+)
+
+
 def asks_the_balance(text: str) -> bool:
-    """ "Balance it", or the coefficients asked for and nothing else worked out with them."""
-    if _BALANCE.search(text):
+    """ "Balance it", or the balanced equation or its coefficients asked for and nothing else
+    worked out with them.
+
+    "For the balanced equation 2 H2 + O2 -> 2 H2O, how many moles of O2 are required for
+    0.600 mol H2?" asks the moles: "balanced" says the equation is, and balancing it again
+    answered nothing asked (QA, 2026-12-17).
+    """
+    if _BALANCE_VERB.search(text):
         return True
-    return _COEFFICIENT_WORD.search(text) is not None and not _ANOTHER_ASK.search(text)
+    named = _BALANCE.search(text) or _COEFFICIENT_WORD.search(text)
+    return named is not None and not _ANOTHER_ASK.search(text)
 
 
 def extract_equations(text: str) -> ChemistryIntent | None:

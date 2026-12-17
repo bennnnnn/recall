@@ -13,7 +13,12 @@ of its question that changes the answer:
 - a stated equivalence ("1 liter of water = 1 kg of water") that the reader of equivalences
   did not apply (``stated_equivalence``): its 1 kg is never the mass;
 - every direction: two values of one quantity at the two ends of a change, stated in
-  opposite directions, are read with opposite signs;
+  opposite directions, are read with opposite signs; and a sign convention the question
+  states ("take up positive", "with east positive") is the reading's own: each value written
+  with a direction along it carries the sign it gives, and a law that signs its result by a
+  convention of its own (a fall's velocity, up positive) never answers another (QA,
+  2026-12-17: "moves at 4 m/s to the west. With east positive, what is its momentum?" was
+  12 kg·m/s, verified, for -12; "thrown downward at 2 m/s. Take up positive" +7 m for -7);
 - every asked quantity: the end of the change it is at, or the whole change (an average),
   is the law's result's (``asked_end_check``).
 
@@ -26,6 +31,7 @@ and to the formal check where it applies, never to a law's default.
 from __future__ import annotations
 
 import logging
+import math
 import re
 from itertools import product
 
@@ -35,6 +41,7 @@ from app.modules.physics.numbers import quantity_unit_at
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.spelled import has_unread_quantity
 from app.modules.physics.stated_equivalence import states_an_equivalence
+from app.services.formal.motion_axis import stated_positive
 from app.services.law_binding.roles import variable_role
 from app.services.law_binding.spec import FormulaSpec
 from app.services.law_binding.units import dimension_of
@@ -78,6 +85,8 @@ def unread_in_reading(intent: PhysicsIntent, text: str) -> str | None:
     params = intent.physics_params or {}
     if any(_directions_unread(spec, params, text) for spec in specs):
         return "two directions read as one"
+    if _against_the_stated_axis(intent, specs, text):
+        return "a stated positive direction"
     return None
 
 
@@ -160,3 +169,61 @@ def _directions_unread(spec: FormulaSpec, params: dict[str, float], text: str) -
         for kind in kinds
         for start, end in product(ends.get((kind, "initial"), []), ends.get((kind, "final"), []))
     )
+
+
+# An ask of a size, which no axis signs: a speed, a distance, a magnitude. A velocity, a
+# displacement or a value asked "with sign" is signed.
+_SIZE_ASK = re.compile(r"\bspeeds?\b|\bhow\s+fast\b|\bmagnitudes?\b|\bdistance\b")
+_SIGNED_ASK = re.compile(r"\bvelocit|\bdisplacement\b|\bsign(?:ed)?\b")
+
+
+def _asks_a_size(text: str) -> bool:
+    from app.modules.physics.ask import ask_clause
+
+    clause = (ask_clause(text) or text).lower()
+    return _SIZE_ASK.search(clause) is not None and _SIGNED_ASK.search(clause) is None
+
+
+# The laws that sign their result by a convention of their own: a fall's velocity and
+# position are up positive (``solvers.kinematics``).
+_SIGNED_UP = frozenset({"velocity", "position"})
+
+
+def _against_the_stated_axis(intent: PhysicsIntent, specs: list[FormulaSpec], text: str) -> bool:
+    """The question takes a direction as positive and the reading signs along another: a
+    value written with a direction on that line read with the other sign ("4 m/s to the west"
+    read +4 with east positive), or one value of it read as two signs at once (two equal
+    speeds that cannot be told apart), or a law up positive under "take down as positive"."""
+    axes = dict(_AXES[way] for way in stated_positive(text) if way in _AXES)
+    if not axes or _asks_a_size(text):
+        return False
+    if (
+        intent.kind == "kinematics"
+        and intent.physics_op in _SIGNED_UP
+        and axes.get("up-down") == -1
+    ):
+        return True
+    params = intent.physics_params or {}
+    kinds = {
+        variable.name: dimension_of(variable.dimension or "")
+        for spec in specs
+        for variable in spec.variables
+    }
+    for given in scan_givens(text):
+        way = _way(given, text)
+        if given.dimension is None or way is None or way[0] not in axes:
+            continue
+        sizes = {abs(given.value), abs(given.si) if given.si is not None else abs(given.value)}
+        read = [
+            value
+            for name, value in params.items()
+            if value
+            and kinds.get(name) == given.dimension
+            and any(math.isclose(abs(value), size) for size in sizes)
+        ]
+        # The sign each reading of it gives the stated positive direction: the way's own sense
+        # where it was read positive, the other where it was read negative.
+        senses = {way[1] if value > 0 else -way[1] for value in read}
+        if senses and senses != {axes[way[0]]}:
+            return True
+    return False

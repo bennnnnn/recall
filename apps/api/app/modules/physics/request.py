@@ -14,8 +14,9 @@ from dataclasses import dataclass
 from functools import wraps
 from typing import TYPE_CHECKING, Any
 
+from app.modules.physics.collision_words import read_collision, told_by_contact
 from app.modules.physics.extractors.launch_direction import TWO_WAYS, moving_sense
-from app.modules.physics.extractors.momentum import _COLLISION_SUBJECT_RE, _TWO_DIMENSIONAL_RE
+from app.modules.physics.extractors.momentum import _TWO_DIMENSIONAL_RE
 from app.modules.physics.extractors.surface_gravity import (
     detect_gravity,
     stated_gravity,
@@ -27,7 +28,6 @@ from app.modules.physics.extractors.unit_patterns import (
     NUMBER,
     VELOCITY_UNIT_PATTERN,
 )
-from app.modules.physics.motion import read_motion
 from app.modules.physics.numbers import (
     normalize_physics_numbers,
     normalize_physics_units,
@@ -65,9 +65,9 @@ _ASKED_TYPE = re.compile(
 )
 _STICKING = re.compile(
     r"\b(?:perfectly|completely|totally)\s+inelastic(?:ally)?\b"
-    r"|\bsticks? together\b|\bstuck together\b|\bcoupled?\b"
+    r"|\bsticks? together\b|\bstuck together\b|\bcoupl(?:es?|ed|ing)\b"
     # "collides with and sticks to a stationary 1 kg cart"
-    r"|\b(?:sticks?|stuck|sticking)\s+to\b"
+    r"|\b(?:sticks?|stuck|sticking)\s+(?:to|onto)\b|\bjoin(?:s|ed)?\b|\blatch(?:es|ed)?\s+onto\b"
     r"|\bembed(?:s|ded)?\b|\blocks? together\b|\block(?:s|ed)?\s+bumpers\b"
     r"|\blodge[sd]?\b|\bmoves?\s+off\s+together\b",
     re.IGNORECASE,
@@ -478,12 +478,14 @@ def _projectile_parts(text: str) -> tuple[ProjectileQuantity, ...] | None:
 
 def prepare_physics_request(text: str) -> PhysicsRequest:
     """Preflight at the dispatch boundary so refusals cannot fall into algebra."""
-    unit_normalized = normalize_physics_units(text)
+    from app.modules.physics.extractors.stated_change import induction_givens
+
+    unit_normalized = normalize_physics_units(induction_givens(text))
     if logged(unread_in_request(unit_normalized), None):
         # "dropped from ten metres onto a 1 m table", ""4 x 100 m"": a part no reader
         # reads (``unread``).
         return PhysicsRequest(text, rejected=True)
-    if not has_supported_physics_cue(unit_normalized):
+    if not has_supported_physics_cue(unit_normalized) and not told_by_contact(unit_normalized):
         return PhysicsRequest(unit_normalized)
     normalized = normalize_physics_numbers(unit_normalized)
     if normalized is None:
@@ -493,9 +495,8 @@ def prepare_physics_request(text: str) -> PhysicsRequest:
         # exponent request later in the message. The subject layer may decline
         # the compound turn, but it must never certify the unrelated 20 W.
         return PhysicsRequest(normalized, rejected=True)
-    if _COLLISION_SUBJECT_RE.search(normalized) and len(list(_MASS.finditer(normalized))) >= 2:
-        collision = _collision_intent(normalized)
-        return PhysicsRequest(normalized, rejected=collision is None, collision=collision)
+    if (read := read_collision(normalized, _collision_intent)) is not None:
+        return PhysicsRequest(normalized, rejected=read.intent is None, collision=read.intent)
     ops = _projectile_parts(normalized)
     return PhysicsRequest(normalized, rejected=ops is None, projectile_ops=ops or ())
 
@@ -560,30 +561,6 @@ def _taking_stated_constants(
     return completed
 
 
-def _with_suvat_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
-    """Whether constant-acceleration motion asks path length, and stops at rest."""
-    from app.modules.physics.ask import asked_phrases
-
-    if intent.kind != "suvat":
-        return intent
-    phrases = asked_phrases(text)
-    displacement = (
-        bool(phrases and phrases[0] == "displacement")
-        if intent.physics_op == "suvat_distance"
-        else "displacement" in text.lower()
-    )
-    flags = {"distance_path": not displacement, "halts": read_motion(text).halts}
-    return intent.model_copy(
-        update={
-            "physics_params": {
-                **(intent.physics_params or {}),
-                **{name: float(on) for name, on in flags.items()},
-            },
-            "physics_units": {**(intent.physics_units or {}), **dict.fromkeys(flags, "")},
-        }
-    )
-
-
 @_taking_stated_constants
 def complete_physics_intent(
     intent: PhysicsIntent,
@@ -610,10 +587,11 @@ def complete_physics_intent(
     from app.modules.physics.counted import accounts_for_counted_items, unclear_part_or_count
     from app.modules.physics.extractors.surface_gravity import gravity_unit_unread
     from app.modules.physics.law_refusals import refuses
+    from app.modules.physics.request_context import with_request_context
     from app.modules.physics.set_aside import uses_set_aside_part
     from app.modules.physics.unread import unread_in_reading
 
-    intent = _with_suvat_context(intent, request.text)
+    intent = with_request_context(intent, request.text)
     params = intent.physics_params or {}
     spec = formula_spec(intent.physics_op or "")
     if spec is not None and refuses(spec, intent, request.text, chained=step_of is not None):

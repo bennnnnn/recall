@@ -12,6 +12,7 @@ import re
 from decimal import ROUND_HALF_UP, Context, Decimal
 from fractions import Fraction
 
+from app.services.stem.rounding_asks import OTHER_ROUNDING, answer_precision, other_roundings
 from app.services.text.number_text import count_word_pattern, number_word_value
 
 # Decimal's default precision. A wider value gets the digits it needs, since 1e20 to twelve
@@ -138,38 +139,67 @@ def trim_zeros(text: str) -> str:
 
 # "to three significant digits", "correct to 2 decimal places", "to the nearest tenth". On
 # one line, its spaces horizontal, and an abbreviation's stop never the sentence's: "from t = 0
-# to 1 s. F(t) = 5t^2 N." is one second, then a force (Gemini on #2489).
+# to 1 s. F(t) = 5t^2 N." is one second, then a force (Gemini on #2489). The count follows a
+# word that asks it ("to", "give", "with", "using", "I need"): "Give three significant
+# figures" read as no precision put 8 L on a card asked 8.00 L, and "to the nearest kelvin"
+# kept 298.15 K (STEM QA, 2026-12-17); "0.500 has three significant figures" asks none.
 _H = r"[ \t]"
 _STOP = rf"\.(?!{_H}+(?-i:[A-Z]))"
+_LEAD = rf"to|in|correct{_H}+to|with|using|use|give|giving|keep|keeping|report|express|need|want"
 _ROUNDING = re.compile(
-    rf"\b(?:to|in|correct{_H}+to){_H}+(?:(?P<count>\d+|{count_word_pattern(low=1, high=12)}){_H}+"
-    rf"(?:(?P<figures>significant{_H}+(?:figures?|digits?)|s(?:{_STOP})?{_H}?f\.?)"
+    # A precision said beside a value, "9 g, one significant figure" or "(3 s.f.)", asks it too.
+    rf"(?:\b(?:{_LEAD}){_H}+|[,(]{_H}*)(?:(?P<count>\d+|{count_word_pattern(low=1, high=12)}){_H}+"
+    rf"(?:(?P<figures>significant{_H}+(?:figures?|digits?)|sig\.?{_H}*figs?|s(?:{_STOP})?{_H}?f\.?)"
     rf"|(?P<places>decimal{_H}+places?|d(?:{_STOP})?{_H}?p\.?))"
-    rf"|the{_H}+nearest{_H}+(?P<nearest>whole{_H}+number|integer|tenth|hundredth|thousandth))"
+    rf"|the{_H}+nearest{_H}+(?P<nearest>whole{_H}+number|whole|integer|tenth|hundredth"
+    rf"|thousandth|degrees?|kelvins?|percent(?:age{_H}+point)?|per{_H}+cent|unit))"
     r"(?![a-z])",
     re.I,
 )
 # The most significant figures or decimal places an answer is worked to; more is no
 # precision a card keeps ("to 30 d.p." would ask Decimal for more digits than it holds).
 MOST_DIGITS = 15
-_NEAREST = {"whole number": 0, "integer": 0, "tenth": 1, "hundredth": 2, "thousandth": 3}
+# A whole unit of what the card measures (a degree, a kelvin, a percent) is no decimal place.
+_NEAREST = {"tenth": 1, "hundredth": 2, "thousandth": 3}
 
 
 def asked_rounding(text: str) -> tuple[int, int, tuple[int, int] | None]:
     """The precision ``text`` asks an answer to: (significant figures, decimal places, the
     span that asks), 0 and -1 for neither ("to 4 s.f." is (4, -1), "to the nearest tenth"
-    is (0, 1))."""
-    found = _ROUNDING.search(text)
-    if found is None:
-        return 0, -1, None
-    span = (found.start(), found.end())
-    if found.group("nearest"):
-        return 0, _NEAREST[" ".join(found.group("nearest").lower().split())], span
-    said = found.group("count").lower()
-    count = int(said) if said.isdigit() else number_word_value(said) or 0
-    return (count, -1, span) if found.group("figures") else (0, count, span)
+    is (0, 1)), in English or another app language (``rounding_asks``). Of several, the
+    answer's, never the working's (``rounding_asks.answer_precision``)."""
+    found = [*_english_roundings(text), *other_roundings(text)]
+    chosen = answer_precision(text, found)
+    return chosen if chosen is not None else (0, -1, None)
+
+
+def _english_roundings(text: str) -> list[tuple[int, int, tuple[int, int]]]:
+    found: list[tuple[int, int, tuple[int, int]]] = []
+    for match in _ROUNDING.finditer(text):
+        span = match.span()
+        if match.group("nearest"):
+            found.append((0, _NEAREST.get(match.group("nearest").lower(), 0), span))
+            continue
+        said = match.group("count").lower()
+        count = int(said) if said.isdigit() else number_word_value(said) or 0
+        found.append((count, -1, span) if match.group("figures") else (0, count, span))
+    return found
+
+
+# The unit a nearest names: "to the nearest degree", "au degré près", "nearest kelvin".
+_NEAREST_UNITS = {
+    "degree": re.compile(r"\bdegrees?\b|grado|degré|grau", re.IGNORECASE),
+    "kelvin": re.compile(r"kelvin", re.IGNORECASE),
+    "percent": re.compile(r"percent|per[ \t]+cent|percentage", re.IGNORECASE),
+}
+
+
+def nearest_unit(said: str) -> str:
+    """The unit an asked nearest (``said``, the words that ask it) names: "degree",
+    "kelvin", "percent", or "" for a place of any value (a tenth, a whole number)."""
+    return next((unit for unit, names in _NEAREST_UNITS.items() if names.search(said)), "")
 
 
 def without_asked_rounding(text: str) -> str:
     """Remove recognized rounding instructions before reading numerical inputs."""
-    return _ROUNDING.sub(" ", text)
+    return OTHER_ROUNDING.sub(" ", _ROUNDING.sub(" ", text))
