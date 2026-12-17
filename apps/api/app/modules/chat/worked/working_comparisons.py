@@ -117,4 +117,4 @@ def checked_comparison(text: str) -> str:
         return text
     start = end + len(tail) - len(tail.lstrip())
     at = start + match.start("scale")
-    return text[:at] + f"{card.value:g} {card.unit}" + text[start + match.end() :]
+    return text[:at] + card.shown_quantity(text) + text[start + match.end() :]

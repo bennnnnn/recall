@@ -62,3 +62,10 @@ def test_an_average_speed_card_cannot_overwrite_the_final_speed() -> None:
     assert checked_comparison(work + claim) == work + claim
     final = work.replace("average speed", "final speed") + claim
     assert checked_comparison(final) == final.replace("twice the initial speed", "15 m/s")
+
+
+@pytest.mark.parametrize("number", ["12.50", "2000000"])
+def test_comparison_preserves_the_digits_from_the_answer_card(number: str) -> None:
+    work = _WORK.replace("6/3", f"{number} * 1").replace(r"2\,", number + r"\,")
+    checked = checked_comparison(work + _CLAIM)
+    assert checked == work + _CLAIM.replace("half the original speed", f"{number} m/s")

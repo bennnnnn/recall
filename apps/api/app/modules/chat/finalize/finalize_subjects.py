@@ -177,14 +177,14 @@ def _check_part_fences(state: FinalizeState) -> str | None:
     # The part's own card is the server's: one the model wrote goes, its value a line of the
     # part's answer, so a part that answers another value (the perimeter under the area's
     # heading) is held to it and gets no card claiming either.
-    written = own_line_part_answers(_cards_as_lines(state.text))
-    if not all(answers) or parts_conflict(written, answers):
-        return kept
-    landed = land_part_cards(written, answers, stated=True)
-    if landed is None:
-        if not no_answer_card(kept):
-            return kept
-        landed = land_answer_card(kept, ",\\quad ".join(answers))
+    written = own_line_part_answers(keep_part_fences(_cards_as_lines(state.text), cards))
+    landed = kept
+    if all(answers) and not parts_conflict(written, answers):
+        part_cards = land_part_cards(written, answers, stated=True)
+        if part_cards is not None:
+            landed = part_cards
+        elif no_answer_card(kept):
+            landed = land_answer_card(kept, ",\\quad ".join(answers))
     if asks_answer_only(state.ctx.user_message_content or ""):
         return landed
     pictures = [

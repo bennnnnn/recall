@@ -39,6 +39,7 @@ from app.services.stem.answer_fence import (
     VERIFIED_ANSWER_MARKER,
     answer_fence_value,
 )
+from app.services.stem.latex_markup import without_markup
 from app.services.stem.rounding_rule import RULE, Precision
 from app.services.text.md_fence_scan import iter_fences
 
@@ -78,6 +79,12 @@ class ReplyCard:
     label: str = ""
     # The working above the card ends on the card's value: the reply worked it out.
     worked: bool = False
+
+    def shown_quantity(self, text: str) -> str:
+        """The digits and unit as displayed, without a label or directional note."""
+        body = _plain_value(_one_form(text[self.body_start : self.body_end]))
+        shown = without_markup(answer_fence_value(body))
+        return _SIDES.split(shown)[-1].strip()
 
 
 def reply_cards(text: str, marks: Sequence[str] = ()) -> list[ReplyCard]:

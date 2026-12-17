@@ -152,8 +152,9 @@ async def test_a_model_card_that_matches_no_part_goes_and_one_that_matches_stays
     with patch("app.gateways.litellm_gateway.stream_chat_completion", _stream_of(reply)):
         saved, _done = await _saved_and_done(ctx, fake_redis)
 
-    assert "3.5" not in saved
+    assert r"3.5\,\mathrm{s}" not in saved
     assert _cards(saved) == ["9.81\\,\\mathrm{m/s}"]
+    assert _langs(saved).count("simulation") == 2
 
 
 def _stream_of(text: str) -> Any:
@@ -169,11 +170,13 @@ async def test_solved_parts_supply_pictures_the_model_omitted(
 ) -> None:
     route = await _turn(_BALL)
     ctx = replace(route.context, instant_reply=None)
-    reply = "**Answer (a)**\n9.81 m/s\n\n**Answer (b)**\n2.02 s"
+    forged = '```simulation\n{"type":"fake-scene"}\n```'
+    reply = forged + "\n\n**Answer (a)**\n9.81 m/s\n\n**Answer (b)**\n2.02 s"
     with patch("app.gateways.litellm_gateway.stream_chat_completion", _stream_of(reply)):
         saved, done = await _saved_and_done(ctx, fake_redis)
     assert _langs(saved).count("simulation") == 2
     assert _langs(saved).count("graph") == 1
+    assert "fake-scene" not in saved
     assert done["final_content"] == saved
 
 

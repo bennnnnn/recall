@@ -84,12 +84,26 @@ def _projectile(stated: Stated, held: Mapping[str, Given]) -> bool:
     return angle is not None and _NOT_ABOVE.search(stated.sentence(angle)) is not None
 
 
-def _free_fall(stated: Stated, held: Mapping[str, Given]) -> bool:
-    lower = stated.text.lower()
+def is_vertical_release(text: str) -> bool:
+    """A release under gravity with no other motion, support or drag to draw."""
+    lower = text.lower()
     released = (
         starts_from_rest(lower) or re.search(r"\b(?:is|was) dropped from\b", lower) is not None
     )
-    return not (released and gravity_moves_it(lower)) or unexcluded_air_resistance(lower)
+    return bool(
+        released
+        and gravity_moves_it(lower)
+        and not unexcluded_air_resistance(lower)
+        and not _SLOPED.search(lower)
+        and not re.search(
+            r"\b(?:parachutes?|flying|horizontally|moving\s+(?:aircraft|plane|vehicle|train|car|helicopter|platform))\b",
+            lower,
+        )
+    )
+
+
+def _free_fall(stated: Stated, held: Mapping[str, Given]) -> bool:
+    return not is_vertical_release(stated.text)
 
 
 def _incline(stated: Stated, held: Mapping[str, Given]) -> bool:

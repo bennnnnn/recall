@@ -405,9 +405,7 @@ def catalog_scene(
     op = intent.physics_op or ""
     try:
         if op == "mirror_focal_length" and intent.scene_setup == "concave_mirror":
-            from app.modules.physics.solvers.si import to_si
-
-            return focal_rays(to_si(value, unit))
+            return focal_rays(value, unit)
         if op == "magnification_distances":
             return _magnification(intent, value)
         builder = _SCENES.get(op)
