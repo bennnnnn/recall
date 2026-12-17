@@ -21,8 +21,8 @@ from dataclasses import dataclass
 
 from app.modules.physics.extractors.cues import no_friction_acts
 from app.modules.physics.force_joined import joined_blocks
+from app.modules.physics.force_mentions import air_resistance_set_aside
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
-from app.modules.physics.law_refusals import air_resistance_set_aside
 from app.modules.physics.schemas import (
     SimulationAngle,
     SimulationBlockSpec,

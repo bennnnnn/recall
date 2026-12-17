@@ -24,12 +24,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 
+from app.services.law_binding.trigonometry import cosine
 from app.services.times_sign import times
 
 _FUNCTIONS: dict[str, Callable[[float], float]] = {
     "sqrt": math.sqrt,
     "sin": math.sin,
-    "cos": math.cos,
+    "cos": cosine,
     "tan": math.tan,
     "asin": math.asin,
     "acos": math.acos,

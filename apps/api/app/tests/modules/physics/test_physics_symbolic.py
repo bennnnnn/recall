@@ -199,3 +199,46 @@ async def test_symbolic_boundary_uses_worker_timeout_and_declines(monkeypatch) -
         False,
         False,
     )
+
+
+_ORBIT_COMPARISON = (
+    "satellite orbits Earth in a uniform circular orbit of radius R with orbital speed v. "
+    "If a second identical satellite is placed in a circular orbit of radius 4R, "
+    "what is its orbital speed?"
+)
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        (_ORBIT_COMPARISON, r"v_2 = \frac{v}{2}"),
+        (_ORBIT_COMPARISON.replace("4R", "9 R"), r"v_2 = \frac{v}{3}"),
+        (_ORBIT_COMPARISON.replace("4R", "0.25 × R").replace("speed v", "speed w"), "v_2 = 2 w"),
+    ],
+)
+async def test_orbit_comparison_is_verified_in_chat(question: str, answer: str) -> None:
+    from app.tests.behavior.cases import Case, Expect
+    from app.tests.behavior.harness import route_case, saved_reply
+
+    route = await route_case(Case("orbital-speed-ratio", "physics", question, Expect(), ""))
+    assert route.instant_text
+    reply = await saved_reply(route)
+    assert f"```answer\nverified: true\n{answer}\n```" in reply
+    assert "7909.81" not in reply
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        _ORBIT_COMPARISON.replace("4R", "4r"),
+        _ORBIT_COMPARISON.replace("4R", "0R"),
+        _ORBIT_COMPARISON.replace("4R", "4R around Mars"),
+        _ORBIT_COMPARISON.replace("its orbital speed?", "its orbital speed and period?"),
+        "A satellite orbits Earth in a circular orbit of radius R. Find its orbital speed.",
+    ],
+)
+def test_unsupported_orbit_comparisons_do_not_default_to_the_surface(question: str) -> None:
+    from app.modules.physics.prompt import solve_physics_request
+
+    _outcome, block = solve_physics_request(question, Settings(), True)
+    assert block is None

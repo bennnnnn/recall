@@ -96,17 +96,17 @@ _TEN = FormalValue("", "n", 10.0, "", 10.0, 10.0, (1.2, 3.0, 4.0), agrees=True)
 _FOUR_DOLLARS = FormalValue("", "c2", 4.0, "currency:$", 4.0, 4.0, (1.2, 3.0, 10.0), agrees=True)
 
 
-async def test_a_card_that_agrees_is_checked_as_written(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_a_card_that_agrees_remains_unverified(monkeypatch: pytest.MonkeyPatch) -> None:
     asked = _server(monkeypatch, _TEN)
     text = await _finalized(_ctx(_COUNT), _WORKING + _card("10\\ \\text{pencils}"))
-    assert text.endswith(_card("verified: true\n10\\ \\text{pencils}"))
+    assert text.endswith(_card("verified: false\n10\\ \\text{pencils}"))
     assert asked == [_COUNT]
 
 
 @pytest.mark.parametrize(
     "card", ["\\$4", "4", "\\$4.00", "4\\ \\text{dollars}", "C = 4\\,\\mathrm{USD}"]
 )
-async def test_a_sum_of_money_that_agrees_is_checked_to_the_cent(
+async def test_an_unverified_sum_of_money_keeps_its_currency(
     monkeypatch: pytest.MonkeyPatch, card: str
 ) -> None:
     _server(monkeypatch, _FOUR_DOLLARS)
@@ -116,7 +116,7 @@ async def test_a_sum_of_money_that_agrees_is_checked_to_the_cent(
     )
     text = await _finalized(_ctx(_COST), reply)
     label = "C = " if card.startswith("C = ") else ""
-    assert text.endswith(_card(f"verified: true\n{label}\\$4.00"))
+    assert text.endswith(_card(f"verified: false\n{label}\\$4.00"))
 
 
 async def test_a_result_written_down_wrong_gets_the_server_s(
@@ -198,7 +198,7 @@ async def test_money_below_a_cent_keeps_its_real_value(monkeypatch: pytest.Monke
     """Never a checked $0.00 for a sheet of a $2 pack of 500 (review of #2641)."""
     _server(monkeypatch, _ONE_SHEET)
     text = await _finalized(_ctx(_SHEET), _SHEET_WORKING + _card("\\$0.004"))
-    assert text.endswith(_card("verified: true\n\\$0.004"))
+    assert text.endswith(_card("verified: false\n\\$0.004"))
     wrong = await _finalized(_ctx(_SHEET), _SHEET_WORKING + _card("\\$0.04"))
     assert wrong.endswith(_card("verified: false\n\\$0.004"))
 
@@ -216,11 +216,11 @@ async def test_maths_left_to_the_model_is_read_whatever_the_read_says(
         ctx.live_read = None
     ctx.unverified_subject = "math"
     text = await _finalized(ctx, _WORKING + _card("10"))
-    assert text.endswith(_card("verified: true\n10"))
+    assert text.endswith(_card("verified: false\n10"))
     assert asked == [_COUNT]
 
 
-async def test_of_several_cards_only_the_one_stating_the_value_is_checked(
+async def test_of_several_cards_only_the_exact_value_is_normalized(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A step's value carded, then the answer: the answer's card is checked, the step's left."""
@@ -236,4 +236,148 @@ async def test_of_several_cards_only_the_one_stating_the_value_is_checked(
     )
     text = await _finalized(_ctx(question), reply)
     assert _card("D = 2040") in text
-    assert text.endswith(_card("verified: true\nF = 2{,}366.40\\ \\text{shillings}"))
+    assert text.endswith(_card("verified: false\nF = 2{,}366.40\\ \\text{shillings}"))
+
+
+async def test_a_server_relation_rebuilds_the_wrong_model_working(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.tests.services.test_formal_relations import DISCOUNT_QUESTION, discount_problem
+
+    async def setup(*args, **kwargs):
+        return discount_problem()
+
+    monkeypatch.setattr(formal_read, "read_math_setup", setup)
+    wrong = (
+        "**Given**\nSale price $80, rate 20%\n\n**Solution**\n"
+        "$P = S(1+r)$\n\n$P = 80(1+0.2) = 96$\n\n**Answer**\n\n" + _card("96")
+    )
+    text = await _finalized(_ctx(DISCOUNT_QUESTION), wrong)
+    assert text.endswith(_card("verified: false\n\\$100.00"))
+    assert "1 - rate" in text
+    assert "96" not in text
+    assert "S(1+r)" not in text
+
+
+async def test_matching_model_equations_cannot_verify_a_wrong_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.tests.services.test_formal_relations import DISCOUNT_QUESTION, discount_problem
+
+    async def setup(*args, **kwargs):
+        problem = discount_problem()
+        problem.relations = []
+        problem.equations = ["original = sale * (1 + rate)"]
+        return problem
+
+    monkeypatch.setattr(formal_read, "read_math_setup", setup)
+    wrong = (
+        "**Given**\nSale price $80, rate 20%\n\n**Solution**\n"
+        "$P = 80(1+0.2) = 96$\n\n**Answer**\n\n" + _card("96")
+    )
+    text = await _finalized(_ctx(DISCOUNT_QUESTION), wrong)
+    assert text.endswith(_card("verified: false\n\\$96.00"))
+
+
+async def test_rounding_does_not_block_rebuilding_a_supported_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.tests.services.test_formal_relations import DISCOUNT_QUESTION, discount_problem
+
+    async def setup(*args, **kwargs):
+        return discount_problem()
+
+    monkeypatch.setattr(formal_read, "read_math_setup", setup)
+    line = f"{DISCOUNT_QUESTION} Give your answer to 2 decimal places."
+    wrong = "Working from $80 and 20%.\n\n" + _card("96")
+    text = await _finalized(_ctx(line), wrong)
+    assert text.endswith(_card("verified: false\n\\$100.00"))
+
+
+async def test_a_numeric_relation_keeps_a_requested_explanation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    from app.modules.physics import formal_read as physics_reader
+    from app.services.formal.answer import answer_of
+    from app.services.formal.solve import solve_formal
+    from app.tests.services.test_formal_relations import MULTIPART_TRIP, multipart_trip_problem
+
+    line = MULTIPART_TRIP.replace(
+        "average speed and (b)",
+        "average speed and explain the difference between speed and velocity, and (b)",
+    )
+    answer = answer_of(json.loads(solve_formal(multipart_trip_problem().model_dump_json(), line)))
+    assert answer is not None and answer.from_relations and answer.working is not None
+
+    async def worked(question, settings):
+        return answer
+
+    monkeypatch.setattr(physics_reader, "formal_answer", worked)
+    reply = (
+        "**Answer (a)**\n\n"
+        + _card("6 m/s")
+        + "\n\nSpeed uses distance. Velocity uses displacement.\n\n**Answer (b)**\n\n"
+        + _card("0 m/s")
+    )
+    text = await _finalized(_ctx(line, "physics"), reply)
+    assert "Speed uses distance. Velocity uses displacement." in text
+
+
+async def test_a_localized_percentage_can_rebuild_the_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.tests.services.test_formal_relations import discount_problem
+
+    problem = discount_problem()
+    problem.givens[0].unit, problem.givens[0].quote = "currency:€", "80 €"
+    problem.givens[1].quote = "20 pour cent"
+    problem.unknowns[0].unit = "currency:€"
+    problem.asked[0].unit = "currency:€"
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": "remise de 20 pour cent"})
+    ]
+
+    async def setup(*args, **kwargs):
+        return problem
+
+    monkeypatch.setattr(formal_read, "read_math_setup", setup)
+    line = "Une veste coûte 80 € après une remise de 20 pour cent. Quel était son prix initial ?"
+    text = await _finalized(_ctx(line), _card("96"))
+    assert text.endswith(_card("verified: false\n€100.00"))
+
+
+async def test_explicit_rounding_overrides_the_default_money_precision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.tests.services.test_formal_relations import DISCOUNT_QUESTION, discount_problem
+
+    problem = discount_problem()
+    problem.givens[0].value = "81"
+    problem.givens[0].quote = "$81"
+
+    async def setup(*args, **kwargs):
+        return problem
+
+    monkeypatch.setattr(formal_read, "read_math_setup", setup)
+    line = (
+        DISCOUNT_QUESTION.replace("$80", "$81") + " Give your answer to the nearest whole number."
+    )
+    text = await _finalized(_ctx(line), _card("101"))
+    assert text.endswith(_card("verified: false\n\\$101"))
+
+
+@pytest.mark.parametrize("hint", ["Hint only.", "Give me a nudge without giving the solution."])
+async def test_formal_read_never_reveals_the_solution_to_a_hint_request(
+    monkeypatch: pytest.MonkeyPatch, hint: str
+) -> None:
+    from app.tests.services.test_formal_relations import DISCOUNT_QUESTION, discount_problem
+
+    async def setup(*args, **kwargs):
+        return discount_problem()
+
+    monkeypatch.setattr(formal_read, "read_math_setup", setup)
+    reply = "Start by finding the percentage of the original price that remains."
+    text = await _finalized(_ctx(f"{DISCOUNT_QUESTION} {hint}"), reply)
+    assert text == reply

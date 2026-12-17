@@ -65,6 +65,7 @@ class WorkedFilter:
         # A block closed at the length cap: its own closer line is dropped when it comes.
         self._cut_off: FenceMarker | None = None
         self.blocks = 0
+        self.malformed = False
         # The app language a block's ``language`` record named (``worked_language``).
         self.language: str | None = None
         # Every block as laid out, in order: what lies outside them is the model's own
@@ -155,6 +156,7 @@ class WorkedFilter:
             self.laid_out.append(rendered)
             logger.info("worked block laid out records=%d", len(self._records))
         else:
+            self.malformed = True
             logger.info("worked block had no records; shown as written")
         self._fence = None
         self._records = []
@@ -198,6 +200,10 @@ class ReplyFilter:
         self._accum.worked_language = self._worked.language
         self._accum.worked_layouts = tuple(self._worked.laid_out)
         return self._delta(self._worked.text)
+
+    @property
+    def malformed_worked_block(self) -> bool:
+        return self._worked is not None and self._worked.malformed and not self._worked.blocks
 
     def flush(self) -> str:
         scaffold = self._scaffold.flush()
