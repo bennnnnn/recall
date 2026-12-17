@@ -16,7 +16,7 @@ _COMMAND = re.compile(r"([a-z]+)\s+(.+)\Z", re.IGNORECASE | re.DOTALL)
 
 # A closed comparison around one central body. Keep the written symbol case for binding.
 _ORBIT_SPEED_RATIO = re.compile(
-    r"\s*(?:a\s+)?(?:first\s+)?satellite\s+orbits\s+(?:(?:the|a)\s+)?[a-z]+\s+"
+    r"\A\s*(?:a\s+)?(?:first\s+)?satellite\s+orbits\s+(?:(?:the|a)\s+)?[a-z]+\s+"
     r"in\s+a\s+(?:uniform\s+)?circular\s+orbit\s+of\s+radius\s+(?P<radius>r)\s+"
     r"with\s+(?:an?\s+)?(?:orbital\s+)?speed\s+(?P<speed>[a-z])\s*[.;]\s*"
     r"(?:if\s+)?(?:a|the)\s+second\s+(?:identical\s+)?satellite\s+"
