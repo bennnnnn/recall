@@ -76,6 +76,15 @@ def test_contradicts_the_reply_a_stale_figure(
             "A 20 N force pushes a 4 kg box. Its acceleration?",
         ),
         (("c = 12.81 cm",), "The hypotenuse is about 12.8 cm.", ""),
+        # A zero this reply states is the figure's zero (an earlier reply's 10 m/s holds nothing).
+        (("v = 0 m/s",), "At the top $v = 0\\,\\text{m/s}$.", "And at the top?"),
+        # A decimal comma is a decimal point (fr, es, pt, ru, tr).
+        (
+            ("3.5 cm", "4.5 cm"),
+            "Les côtés mesurent 3,5 cm et 4,5 cm, donc l'aire vaut 7,875 cm².",
+            "",
+        ),
+        (("1000 m",), "The track is 1,000 m long.", ""),
     ],
 )
 def test_contradicts_the_reply_keeps_a_figure_of_the_replys_values(
@@ -91,6 +100,14 @@ def test_contradicts_the_reply_a_figure_without_values_holds_nothing() -> None:
 def test_contradicts_the_reply_reads_a_long_chain_once() -> None:
     """Each "=" of a chain read once: a lazy repeat of "… =" read 2^n ways (review, #3109)."""
     chain = "x = " + " = ".join(["2 + 3"] * 200) + " = and on"
+    started = time.perf_counter()
+    assert not contradicts_the_reply(_fence("x = 5 m"), chain, "")
+    assert time.perf_counter() - started < 0.01
+
+
+def test_contradicts_the_reply_reads_a_spaced_chain_with_no_unit_once() -> None:
+    """TeX spaces around each "=" and no unit at the end (review of #3109): read once."""
+    chain = "$x \\;=\\; " + " \\;=\\; ".join(["a"] * 200) + " \\;=\\; 5$"
     started = time.perf_counter()
     assert not contradicts_the_reply(_fence("x = 5 m"), chain, "")
     assert time.perf_counter() - started < 0.01

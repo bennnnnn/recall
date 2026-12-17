@@ -7,6 +7,8 @@ solver had right still answers."""
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from app.core.config import Settings
@@ -224,9 +226,44 @@ _PUSHED = "A 3 kg cart starts from rest. A constant force of 6 N acts for 4 s. "
         (_PUSHED + "Tell me its acceleration.", "2 m/s²"),
         # A reason told beside a quantity asked leaves the quantity the ask.
         (_PUSHED + "Find its acceleration and tell me why it is constant.", "2 m/s²"),
+        # A telling verb that asks no quantity is a second request, never the ask (review of
+        # #3109: each was a checked 2 m/s²).
+        (_PUSHED + "What is its final speed? Give me the formula too.", "8 m/s"),
+        (_PUSHED + "What is its final speed? Give us your working.", "8 m/s"),
+        (_PUSHED + "Find its final speed and give me some tips for exams.", None),
+        (_PUSHED + "What is its final speed? Give the answer to 2 significant figures.", "8 m/s"),
         # A reason alone asks no quantity: none is picked for the student.
         ("A 2 kg ball is dropped from 20 m. Tell me why it speeds up.", None),
     ],
 )
 def test_a_told_ask_is_the_quantity_asked(text: str, answer: str | None) -> None:
     assert _answer(text) == answer
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # A level launch from a height still falls that height (review of #3109).
+        (
+            "A 2 kg ball is thrown horizontally from a 20 m cliff. How much gravitational "
+            "potential energy does it lose by the time it hits the ground?",
+            "392.40 J",
+        ),
+        # A doubt about the velocity is no doubt about the acceleration.
+        (
+            "A car starts from rest. Its velocity is not constant but its acceleration is "
+            "constant, and it reaches 9 m/s after 3 s. How far does it travel?",
+            "13.50 m",
+        ),
+    ],
+)
+def test_refusals_keep_what_the_question_settles(text: str, answer: str) -> None:
+    assert _answer(text) == answer
+
+
+def test_acceleration_doubt_reads_a_digit_run_once() -> None:
+    from app.modules.physics.law_refusals import _ACCELERATION_IN_DOUBT
+
+    started = time.perf_counter()
+    _ACCELERATION_IN_DOUBT.search("1" * 20_000 + "!")
+    assert time.perf_counter() - started < 0.05

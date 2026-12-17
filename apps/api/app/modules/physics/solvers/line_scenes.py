@@ -18,7 +18,8 @@ from app.modules.physics.schemas import SimulationBlockSpec, SimulationBody
 
 _SAMPLES = 61
 # The question asks to see the motion: "animate the cart", "an animation", "simulate it".
-SEES_MOTION = re.compile(r"\b(?:animat\w*|simulat\w*|in\s+motion)\b", re.IGNORECASE)
+# Never "in motion", which describes a body ("an object in motion at 3 m/s").
+SEES_MOTION = re.compile(r"\b(?:animat\w*|simulat\w*)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)

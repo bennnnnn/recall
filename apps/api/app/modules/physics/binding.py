@@ -26,6 +26,7 @@ from app.modules.physics.ask import (
     asked_dimensions,
     asked_end,
     asked_unit,
+    told_ask,
 )
 from app.modules.physics.binding_values import fallback_value, light_starts_inside, si_unit
 from app.modules.physics.bodies import names_only_water
@@ -92,14 +93,17 @@ _MAX_GIVENS = 16
 # question the verified answer finishes.
 _SECOND_REQUEST = re.compile(
     r"\b(?:and|also|then)\s+(?:also\s+)?"
-    # "and tell me its final speed", "and show how far she goes" are the ask itself
-    # (``ASK_VERBS``); "and tell me why" is not.
-    r"(?:(?:tell|show|give)(?!(?:\s+(?:me|us))?\s+(?:what\b|how\s+(?:long|far|fast|high|much)\b))"
-    r"(?!(?<=tell|give)\s+(?:me|us)\s+(?!(?:why|how|whether|if|when|where|about|more|again"
-    r"|an?\s+|the\s+(?:animation|picture|diagram|graph)|animation|picture|diagram|graph)\b))"
-    r"|explain|write|convert|calculate|compute|solve|draw|plot|describe)\b",
+    r"(?:tell|explain|show|write|give|convert|calculate|compute|solve|draw|plot|describe)\b",
     re.IGNORECASE,
 )
+
+
+def _second_request(text: str) -> bool:
+    """A second request beside the one the law answers; never the ask itself told by its
+    verb ("and tell me its final speed", "and show how far she goes": ``ask.told_ask``)."""
+    return any(not told_ask(text, request.end()) for request in _SECOND_REQUEST.finditer(text))
+
+
 # "Calculate his average speed and write the correct unit of speed" (a Class 8 book,
 # 2026-10-30): the unit is part of the answer the card gives, not a second request.
 # The spaces start after a comma (dropped with them), a word (``\b``) or another mark (kept,
@@ -166,7 +170,7 @@ def bind_physics_intent(text: str) -> PhysicsIntent | None:
     """
     text = drop_unit_request(text)
     clause = ask_clause(text)
-    if clause is None or _SECOND_REQUEST.search(text):
+    if clause is None or _second_request(text):
         return None
     named = [(spec, spec, strength) for spec, strength in named_laws(text, clause)]
     if not named:
@@ -223,7 +227,7 @@ def bind_solved_for(text: str) -> PhysicsIntent | None:
     text = drop_unit_request(text)
     clause = ask_clause(text)
     asked = frozenset(asked_dimensions(text))
-    if clause is None or len(asked) != 1 or _SECOND_REQUEST.search(text):
+    if clause is None or len(asked) != 1 or _second_request(text):
         return None
     question = read_question(text, clause, PHYSICS_UNITS, max_givens=_MAX_GIVENS, asked=asked)
     if question is None:
@@ -398,7 +402,7 @@ def _at_the_asked_end(
 
 def asks_another_thing(text: str) -> bool:
     """A second request ("... and tell me a joke") the verified answer does not finish."""
-    return _SECOND_REQUEST.search(text) is not None
+    return _second_request(text)
 
 
 def bindable_of_kind(kind: str) -> tuple[FormulaSpec, ...]:

@@ -81,9 +81,21 @@ def _moves(pattern: re.Pattern[str], text: str) -> bool:
     return pattern.search(_NOT_TRAVEL.sub(" ", text)) is not None
 
 
+# Leaving a height or landing: "thrown horizontally from a 20 m cliff", "rolls off the table",
+# "by the time it hits the ground". A level launch from a height still falls that height.
+_LEAVES_A_HEIGHT = re.compile(
+    r"\bfrom\s+(?:the\s+top\s+of\s+)?(?:a|an|the)\s+(?:[\w.-]+\s+){0,3}?"
+    r"(?:cliff|ledge|table|roof|tower|building|bridge|window|balcony|platform|wall)\b"
+    r"|\brolls?\s+off\b|\b(?:hits?|reach(?:es)?|strikes?)\s+the\s+(?:ground|floor|water)\b"
+    r"|\blands?\b",
+    re.I,
+)
+
+
 def travels_vertically(text: str) -> bool:
-    """The words move the body up or down: "lowers", "falls", "climbs", "up the stairs"."""
-    return _moves(_DOWN, text) or _moves(_UP, text)
+    """The words move the body up or down: "lowers", "falls", "climbs", "up the stairs", or it
+    leaves a height ("thrown horizontally from a cliff") or lands."""
+    return _moves(_DOWN, text) or _moves(_UP, text) or _LEAVES_A_HEIGHT.search(text) is not None
 
 
 def downward_displacement(text: str, _start: int, _end: int) -> bool:

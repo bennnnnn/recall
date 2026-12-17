@@ -42,12 +42,16 @@ _LABEL_KEYS = frozenset({"label", "labels"})
 # "R = 6 × 1 = 6 m", "d_o = 30 cm", "10.10 m". A name, when written, is the one before the
 # chain's first "="; the value is the chain's last number.
 _UNIT = r"(?:[A-Za-zµΩ°][A-Za-z/µΩ°²³]*(?:\^?-?\d)?(?:/[A-Za-z]+(?:\^?\d)?)?)"
-_VALUE = re.compile(rf"(?<![\w.])(-?\d+(?:\.\d+)?)[ \t]*({_UNIT})(?![\w])")
+# A number as a reply writes it: "3.5", a decimal comma "3,5" (fr, es, pt, ru, tr), and a
+# thousands group "1,000", which a decimal comma never is (three digits after it).
+_NUMBER = r"-?(?:\d{1,3}(?:,\d{3})+(?![\d,])|\d+(?:[.,]\d+)?)"
+_THOUSANDS = re.compile(r"-?\d{1,3}(?:,\d{3})+")
+_VALUE = re.compile(rf"(?<![\w.,])({_NUMBER})[ \t]*({_UNIT})(?![\w])")
 _NAME = r"[A-Za-z](?:_\{?\w+\}?|[\u2080-\u209c\u1d62-\u1d6a])?"
 # "name =": where a statement's chain starts. Its value is the number with a unit that
 # follows the "=" or one of the chain's later ones on the same line (``_statements``).
 _NAME_EQUALS = re.compile(rf"(?<![A-Za-z])(?P<name>{_NAME})[ \t]*=")
-_VALUE_HERE = re.compile(rf"[ \t]*(?P<value>-?\d+(?:\.\d+)?)[ \t]*(?P<unit>{_UNIT})(?![\w])")
+_VALUE_HERE = re.compile(rf"[ \t]*(?P<value>{_NUMBER})[ \t]*(?P<unit>{_UNIT})(?![\w])")
 _CHAIN_END = re.compile(r"[\n$]")
 # TeX made plain: "\mathrm{cm}" is "cm", "\," a space, "\times" a times; "$" dropped.
 _TEX_WORD = re.compile(r"\\(?:mathrm|text|operatorname|textrm)\s*\{([^{}]*)\}")
@@ -103,7 +107,8 @@ def contradicts_the_reply(fence: str, reply: str, line: str) -> bool:
 
 
 def _number(text: str) -> tuple[float, float]:
-    """A written number and half its last place: "2.0" is 2 give or take 0.05."""
+    """A written number and half its last place: "2.0" is 2 give or take 0.05, "3,5" is 3.5."""
+    text = text.replace(",", "") if _THOUSANDS.fullmatch(text) else text.replace(",", ".")
     decimals = len(text.split(".", 1)[1]) if "." in text else 0
     return float(text), 0.5 * 10.0**-decimals
 

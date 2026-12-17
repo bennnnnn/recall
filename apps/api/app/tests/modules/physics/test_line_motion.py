@@ -191,6 +191,35 @@ def _scenes(text: str) -> tuple[str | None, list[tuple[str, int]]]:
             "2.02 s",
             [("projectile_motion", 2)],
         ),
+        # Up and down is no level line: the graph alone, as before (review of #3109).
+        (
+            "A stone is dropped from rest. Taking a = 9.8 m/s², how far does it fall in 3 s? "
+            "Animate it.",
+            "44.10 m",
+            [],
+        ),
+        (
+            "A lift accelerates upward from rest at 2 m/s² for 3 s. How far does it rise? "
+            "Animate it.",
+            "9 m",
+            [],
+        ),
+        # "In motion" describes the body; it asks to see nothing.
+        ("An object in motion at 3 m/s travels for 4 s. How far does it go?", "12 m", []),
+        # Masses as the givens reader folds them.
+        (
+            "A 1.5 × 10^3 kg car and a 2.0 × 10^3 kg truck are dropped together from 20 m. How "
+            "long does each take to land?",
+            "2.02 s",
+            [("projectile_motion", 2)],
+        ),
+        # Joined together, one body.
+        (
+            "A 2 kg block and a 3 kg block glued together are dropped from 5 m. How long does it "
+            "take to land?",
+            "1.01 s",
+            [("projectile_motion", 1)],
+        ),
         # Look-alikes: one body, as before.
         (
             "A 2 kg ball is dropped from 5 m. How long does it take to land?",
@@ -214,3 +243,25 @@ def test_questions_draw_the_motion_they_describe(
     text: str, answer: str, scenes: list[tuple[str, int]]
 ) -> None:
     assert _scenes(text) == (answer, scenes)
+
+
+@pytest.mark.parametrize(
+    "text,labels",
+    [
+        (
+            "A 1.5 × 10^3 kg car and a 2.0 × 10^3 kg truck are dropped together from 20 m. How "
+            "long does each take to land?",
+            ("1500 kg", "2000 kg"),
+        ),
+        # A label too long to show is left off, never a failed reading.
+        (
+            "A 1.2500000000001 kilograms ball and a 3 kg ball are dropped together from 5 m. How "
+            "long does each take to land?",
+            ("1.25 kg", "3 kg"),
+        ),
+    ],
+)
+def test_side_by_side_labels_each_mass_as_read(text: str, labels: tuple[str, str]) -> None:
+    intent = extract_physics_intent(text)
+    assert intent is not None
+    assert tuple(body.label for body in intent.beside) == labels

@@ -12,14 +12,20 @@ from __future__ import annotations
 
 import re
 
-from app.modules.physics.extractors.unit_patterns import MASS_UNITS, NUMBER
+from app.modules.physics.display import GIVEN_FIGURES, plain_number
+from app.modules.physics.givens import scan_givens
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.schemas.intent import SideBody
 
+# Leaving together, never joined together: "two blocks glued together are dropped" is one body.
 _TOGETHER = re.compile(
-    r"\btogether\b|\bsimultaneously\b|\bat\s+the\s+same\s+(?:time|instant|moment)\b",
+    r"(?<!glued\s)(?<!tied\s)(?<!stuck\s)(?<!joined\s)(?<!fixed\s)(?<!bolted\s)"
+    r"(?<!fastened\s)(?<!attached\s)(?<!strapped\s)(?<!taped\s)(?<!welded\s)(?<!locked\s)"
+    r"(?<!connected\s)(?<!clamped\s)\btogether\b"
+    r"|\bsimultaneously\b|\bat\s+the\s+same\s+(?:time|instant|moment)\b",
     re.IGNORECASE,
 )
+_LABEL_LENGTH = 24
 _DROPPED = re.compile(r"\b(?:dropped|released)\b", re.IGNORECASE)
 # "One is dropped", "the other ball is released": a second body dropped beside the launch.
 _ONE_DROPPED = re.compile(
@@ -27,7 +33,6 @@ _ONE_DROPPED = re.compile(
     r"\s+(?:is\s+)?(?:simply\s+|just\s+)?(?:dropped|released)\b",
     re.IGNORECASE,
 )
-_MASS = re.compile(rf"({NUMBER})\s*({MASS_UNITS})(?![A-Za-z0-9/^])", re.IGNORECASE)
 
 
 def side_by_side(intent: PhysicsIntent, text: str) -> tuple[SideBody, ...]:
@@ -38,11 +43,29 @@ def side_by_side(intent: PhysicsIntent, text: str) -> tuple[SideBody, ...]:
     if p.get("h0", 0.0) <= 0:
         return ()
     if intent.kind == "kinematics" and p.get("v0", 0.0) == 0:
-        dropped = _DROPPED.search(text)
-        masses = _MASS.findall(text[: dropped.start()]) if dropped else []
+        masses = _masses(text)
         if len(masses) != 2:
             return ()
-        return tuple(SideBody(label=f"{number} {unit}") for number, unit in masses)
+        return tuple(
+            SideBody(label=label if len(label) <= _LABEL_LENGTH else None) for label in masses
+        )
     if intent.kind == "projectile" and p.get("angle") == 0 and _ONE_DROPPED.search(text):
         return (SideBody(), SideBody(launched=True))
     return ()
+
+
+def _masses(text: str) -> list[str]:
+    """The masses stated before the drop, as the givens reader folds them ("1.5 x 10^3 kg" is
+    1500 kg), each written at its stated figures."""
+    from app.modules.physics.extract import read_physics_request
+
+    request = read_physics_request(text)
+    folded = request.text if request is not None else text
+    dropped = _DROPPED.search(folded)
+    if dropped is None:
+        return []
+    return [
+        f"{plain_number(given.value, GIVEN_FIGURES)} {given.unit}"
+        for given in scan_givens(folded[: dropped.start()])
+        if given.dimension == "[mass]^1"
+    ]
