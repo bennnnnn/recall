@@ -76,6 +76,11 @@ def _moves(pattern: re.Pattern[str], text: str) -> bool:
     return pattern.search(_NOT_TRAVEL.sub(" ", text)) is not None
 
 
+def travels_vertically(text: str) -> bool:
+    """The words move the body up or down: "lowers", "falls", "climbs", "up the stairs"."""
+    return _moves(_DOWN, text) or _moves(_UP, text)
+
+
 def downward_displacement(text: str, _start: int, _end: int) -> bool:
     """The body moves down, and nothing says it moves up (both: `vertical_work_unread`)."""
     return _moves(_DOWN, text) and not _moves(_UP, text)

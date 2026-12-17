@@ -19,9 +19,16 @@ _OPPOSITE = {
 }
 _NAMES = "|".join(_OPPOSITE)
 _DIRECTION = re.compile(rf"\b({_NAMES}|back|backwards|forwards)\b")
+# A sign convention the question states: "take up positive", "upward as positive", "with east
+# positive", "east-positive", "the downward direction is taken as positive", "the positive
+# direction is to the right", "down as negative" (up is then positive).
 _AXIS = re.compile(
-    rf"\b(?:(?P<first>{_NAMES})\s+(?:(?:as|is)\s+)?positive"
-    rf"|positive(?:\s+direction)?\s+(?:(?:is|as|toward)\s+)?(?P<last>{_NAMES}))\b"
+    rf"\b(?:(?P<first>{_NAMES})(?:wards?)?(?:\s+direction)?[\s-]+(?:(?:as|is|be|being|to\s+be)"
+    rf"\s+)?(?:(?:taken|considered|chosen|defined)\s+(?:as\s+|to\s+be\s+)?)?(?:the\s+)?"
+    rf"(?P<sign>positive|negative)"
+    rf"|positive(?:\s+direction)?\s+(?:(?:is|as|toward|towards)\s+)?(?:(?:to\s+)?the\s+)?"
+    rf"(?P<last>{_NAMES})(?:wards?)?)\b",
+    re.IGNORECASE,
 )
 _DIRECTION_ALIAS = {"back": "backward", "backwards": "backward", "forwards": "forward"}
 
@@ -64,9 +71,19 @@ def motion_axis(relation: AverageMotion, givens: dict[str, str], source: str) ->
             continue
         (direction,) = directions
         axis.add(direction if leg.sign == 1 else _OPPOSITE[direction])
-    stated = {match["first"] or match["last"] for match in _AXIS.finditer(source)}
+    stated = stated_positive(source)
     if len(axis | stated) > 1:
         raise ValueError("motion leg signs conflict with the source directions")
     if ungrounded or not axis:
         return _quoted_directions(relation, givens)
     return next(iter(axis)), 1
+
+
+def stated_positive(source: str) -> set[str]:
+    """The directions the question takes as positive (``_AXIS``): "take down as negative"
+    takes up."""
+    found = set()
+    for match in _AXIS.finditer(source):
+        named = (match["first"] or match["last"]).lower()
+        found.add(_OPPOSITE[named] if (match["sign"] or "").lower() == "negative" else named)
+    return found
