@@ -1,0 +1,485 @@
+"""Server-owned relations exercised with model-supplied roles and source quotes."""
+
+from __future__ import annotations
+
+import json
+from typing import Literal
+
+import pytest
+
+from app.services.formal.answer import answer_of
+from app.services.formal.problem import Asked, FormalProblem, Given, PercentageChange, Unknown
+from app.services.formal.solve import solve_formal
+
+DISCOUNT_QUESTION = "A jacket costs $80 after a 20% discount. What was its original price?"
+
+
+def discount_problem() -> FormalProblem:
+    return FormalProblem(
+        givens=[
+            Given(symbol="sale", value="80", unit="currency:$", quote="$80"),
+            Given(symbol="rate", value="20", unit="%", quote="20%"),
+        ],
+        unknowns=[Unknown(symbol="original", unit="currency:$")],
+        asked=[Asked(symbol="original", unit="currency:$", answer=96)],
+        relations=[
+            PercentageChange(
+                kind="percentage_change",
+                before="original",
+                after="sale",
+                rate="rate",
+                direction="decrease",
+                quote="20% discount",
+            ),
+        ],
+    )
+
+
+def _solve(problem: FormalProblem, question: str):
+    return json.loads(solve_formal(problem.model_dump_json(), question))
+
+
+def test_original_price_is_recomputed_even_when_the_setup_guessed_wrong() -> None:
+    result = _solve(discount_problem(), DISCOUNT_QUESTION)
+    answer = answer_of(result)
+    assert answer is not None and answer.from_relations
+    assert answer.values[0].value == pytest.approx(100)
+    assert answer.values[0].agrees is False
+    assert answer.working is not None
+    assert r"original = \$100.00" in answer.working.substitutions
+    assert all("96" not in row for row in answer.working.substitutions)
+
+
+@pytest.mark.parametrize(
+    ("before", "rate", "direction", "unit", "before_quote", "change_quote", "expected"),
+    [
+        ("120", "25", "decrease", "currency:€", "€120", "25% de réduction", 90),
+        ("40", "12.5", "increase", "currency:$", "$40", "12.5% tax", 45),
+        ("250", "30", "increase", "kg", "250 kg", "30% more", 325),
+        ("150", "20", "increase", "currency:ETB", "150 ETB", "20% markup", 180),
+        ("12", "100", "decrease", "meter", "12 m", "100% decrease", 0),
+    ],
+)
+def test_forward_changes_share_one_relationship(
+    before: str,
+    rate: str,
+    direction: Literal["increase", "decrease"],
+    unit: str,
+    before_quote: str,
+    change_quote: str,
+    expected: float,
+) -> None:
+    question = f"Initial amount {before_quote}. Apply {change_quote}. Find the new amount."
+    problem = FormalProblem(
+        givens=[
+            Given(symbol="prior", value=before, unit=unit, quote=before_quote),
+            Given(symbol="rate", value=rate, unit="%", quote=f"{rate}%"),
+        ],
+        unknowns=[Unknown(symbol="result", unit=unit)],
+        asked=[Asked(symbol="result", unit=unit)],
+        relations=[
+            PercentageChange(
+                kind="percentage_change",
+                before="prior",
+                after="result",
+                rate="rate",
+                direction=direction,
+                quote=change_quote,
+            ),
+        ],
+    )
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(expected)
+
+
+def test_discount_then_tax_recomputes_the_intermediate_from_its_own_base() -> None:
+    question = "A shirt costs $100. Take 20% off, then add 10% tax. How much do you pay?"
+    problem = FormalProblem(
+        givens=[
+            Given(symbol="prior", value="100", unit="currency:$", quote="$100"),
+            Given(symbol="discount", value="20", unit="%", quote="20%"),
+            Given(symbol="tax", value="10", unit="%", quote="10%"),
+        ],
+        unknowns=[Unknown(symbol=name, unit="currency:$") for name in ("sale", "result")],
+        asked=[Asked(symbol="result", unit="currency:$", answer=90)],
+        relations=[
+            PercentageChange(
+                kind="percentage_change",
+                before="prior",
+                after="sale",
+                rate="discount",
+                direction="decrease",
+                quote="20% off",
+            ),
+            PercentageChange(
+                kind="percentage_change",
+                before="sale",
+                after="result",
+                rate="tax",
+                direction="increase",
+                quote="10% tax",
+            ),
+        ],
+    )
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(88)
+    assert answer.working is not None
+    assert r"sale = \$80.00" in answer.working.substitutions
+    assert r"result = \$88.00" in answer.working.substitutions
+
+
+def test_the_percentage_can_be_the_unknown() -> None:
+    problem = discount_problem()
+    problem.givens.pop()
+    problem.givens.append(Given(symbol="original", value="100", unit="currency:$", quote="$100"))
+    problem.unknowns = [Unknown(symbol="rate", unit="%")]
+    problem.asked = [Asked(symbol="rate", unit="%")]
+    problem.relations[0].quote = "marked down to $80"
+    question = "A jacket costs $100 and is marked down to $80. What was the percentage discount?"
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(20)
+
+
+def test_a_missing_stage_cannot_take_over_the_reply() -> None:
+    result = _solve(discount_problem(), DISCOUNT_QUESTION.replace("$80", "$80 with $5 tax"))
+    assert not result["solved"]
+    assert "omitted a source number" in result["reason"]
+
+
+def test_a_plan_cannot_override_the_named_equation() -> None:
+    problem = discount_problem()
+    problem.equations = ["original = sale * (1 + rate)"]
+    result = _solve(problem, DISCOUNT_QUESTION)
+    assert not result["solved"]
+
+
+def test_a_quote_cannot_turn_the_tail_of_a_percentage_into_the_rate() -> None:
+    problem = discount_problem()
+    question = DISCOUNT_QUESTION.replace("20%", "120%")
+    result = _solve(problem, question)
+    assert not result["solved"]
+
+
+def test_a_plan_with_an_impossible_rate_cannot_be_used() -> None:
+    problem = discount_problem()
+    problem.givens[1].value = "120"
+    problem.givens[1].quote = "120%"
+    problem.relations[0].quote = "120% discount"
+    result = _solve(problem, DISCOUNT_QUESTION.replace("20%", "120%"))
+    assert not result["solved"]
+
+
+TRIP_QUESTION = (
+    "A runner travels 60 m east and then 60 m west in a total time of 20 s. "
+    "Find the average velocity."
+)
+
+
+@pytest.mark.parametrize(
+    ("quantity", "second_distance", "answer"),
+    [("velocity", 60, 0), ("velocity", 90, -1.5), ("speed", 60, 6)],
+)
+def test_an_average_matches_the_path_length_or_signed_displacement(
+    quantity: Literal["speed", "velocity"], second_distance: int, answer: float
+) -> None:
+    from app.services.formal.problem import AverageMotion, TravelLeg
+
+    second = f"{second_distance} m west"
+    question = TRIP_QUESTION.replace("60 m west", second).replace("velocity", quantity)
+    problem = FormalProblem(
+        givens=[
+            Given(symbol="out", value="60", unit="m", quote="60 m east"),
+            Given(symbol="back", value=str(second_distance), unit="m", quote=second),
+            Given(symbol="time", value="20", unit="s", quote="20 s"),
+        ],
+        unknowns=[Unknown(symbol="v", unit="m/s")],
+        asked=[Asked(symbol="v", unit="m/s", answer=6)],
+        relations=[
+            AverageMotion(
+                kind="average_motion",
+                quantity=quantity,
+                legs=[TravelLeg(distance="out", sign=1), TravelLeg(distance="back", sign=-1)],
+                durations=["time"],
+                result="v",
+                quote=f"average {quantity}",
+            ),
+        ],
+    )
+    solved = answer_of(_solve(problem, question))
+    assert solved is not None and solved.from_relations
+    assert solved.values[0].value == pytest.approx(answer)
+
+
+def test_equal_repeated_legs_with_multiple_elapsed_intervals() -> None:
+    from app.services.formal.problem import AverageMotion, TravelLeg
+
+    problem = FormalProblem(
+        givens=[
+            Given(symbol="d", value="90", unit="m", quote="90 m"),
+            Given(symbol="out", value="10", unit="s", quote="10 s"),
+            Given(symbol="back", value="20", unit="s", quote="20 s"),
+        ],
+        unknowns=[Unknown(symbol="v", unit="m/s")],
+        asked=[Asked(symbol="v", unit="m/s")],
+        relations=[
+            AverageMotion(
+                kind="average_motion",
+                quantity="velocity",
+                legs=[TravelLeg(distance="d", sign=1), TravelLeg(distance="d", sign=-1)],
+                durations=["out", "back"],
+                result="v",
+                quote="average velocity",
+            ),
+        ],
+    )
+    question = "A cyclist rides 90 m out in 10 s and back in 20 s. Find the average velocity."
+    solved = answer_of(_solve(problem, question))
+    assert solved is not None
+    assert solved.values[0].value == 0
+
+    problem.givens[1].value = problem.givens[2].value = "0"
+    problem.givens[1].quote = problem.givens[2].quote = "0 s"
+    zero_time = question.replace("10 s", "0 s").replace("20 s", "0 s")
+    assert not _solve(problem, zero_time)["solved"]
+
+
+MULTIPART_TRIP = "A runner goes 60 m east and 60 m west in 20 s. Find (a) average speed and (b) average velocity."
+
+
+def multipart_trip_problem() -> FormalProblem:
+    from app.services.formal.problem import AverageMotion, TravelLeg
+
+    return FormalProblem(
+        givens=[
+            Given(symbol="east", value="60", unit="m", quote="60 m east"),
+            Given(symbol="west", value="60", unit="m", quote="60 m west"),
+            Given(symbol="t", value="20", unit="s", quote="20 s"),
+        ],
+        unknowns=[Unknown(symbol=name, unit="m/s") for name in ("speed", "velocity")],
+        asked=[
+            Asked(part="a", symbol="speed", unit="m/s", answer=0, quote="average speed"),
+            Asked(part="b", symbol="velocity", unit="m/s", answer=6, quote="average velocity"),
+        ],
+        relations=[
+            AverageMotion(
+                kind="average_motion",
+                quantity=quantity,
+                legs=[TravelLeg(distance="east", sign=1), TravelLeg(distance="west", sign=-1)],
+                durations=["t"],
+                result=quantity,
+                quote=f"average {quantity}",
+            )
+            for quantity in ("speed", "velocity")
+        ],
+    )
+
+
+def test_structured_work_covers_each_label_in_order() -> None:
+    answer = answer_of(_solve(multipart_trip_problem(), MULTIPART_TRIP))
+    assert answer is not None and answer.working is not None
+    assert [(part.part, part.value) for part in answer.values] == [("a", 6), ("b", 0)]
+
+
+@pytest.mark.parametrize("problem_kind", ["missing", "reversed"])
+def test_a_departure_from_the_source_part_map_invalidates_the_plan(problem_kind: str) -> None:
+    problem = multipart_trip_problem()
+    if problem_kind == "missing":
+        problem.asked.pop()
+    else:
+        problem.asked[0].symbol, problem.asked[1].symbol = (
+            problem.asked[1].symbol,
+            problem.asked[0].symbol,
+        )
+    result = _solve(problem, MULTIPART_TRIP)
+    assert not result["solved"]
+    assert "part" in result["reason"]
+
+
+@pytest.mark.parametrize(
+    ("phrase", "rate_quote"),
+    [
+        ("une remise de 20 pour cent", "20 pour cent"),
+        ("un descuento del 20 por ciento", "20 por ciento"),
+    ],
+)
+def test_a_percent_relation_can_use_the_questions_language(phrase: str, rate_quote: str) -> None:
+    problem = discount_problem()
+    problem.givens[1].quote = rate_quote
+    problem.relations = [problem.relations[0].model_copy(update={"quote": phrase})]
+    question = f"$80 after {phrase}. What was the original price?"
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(100)
+
+
+@pytest.mark.parametrize("digits", ["2", "two"])
+def test_rounding_precision_is_not_a_source_quantity(digits: str) -> None:
+    question = f"{DISCOUNT_QUESTION} Give your answer to {digits} decimal places."
+    answer = answer_of(_solve(discount_problem(), question))
+    assert answer is not None and answer.values[0].value == pytest.approx(100)
+
+
+@pytest.mark.parametrize(("sale", "solvable"), [("80", True), ("81", False)])
+def test_a_fully_stated_stage_is_checked_before_solving_later_stages(
+    sale: str, solvable: bool
+) -> None:
+    question = f"A jacket costs $100. It is discounted 20% to ${sale}, then 10% tax is added."
+    problem = FormalProblem(
+        givens=[
+            Given(symbol="price", value="100", unit="currency:$", quote="$100"),
+            Given(symbol="discount", value="20", unit="%", quote="20%"),
+            Given(symbol="sale", value=sale, unit="currency:$", quote=f"${sale}"),
+            Given(symbol="tax", value="10", unit="%", quote="10%"),
+        ],
+        unknowns=[Unknown(symbol="total", unit="currency:$")],
+        asked=[Asked(symbol="total", unit="currency:$")],
+        relations=[
+            PercentageChange(
+                kind="percentage_change",
+                before="price",
+                after="sale",
+                rate="discount",
+                direction="decrease",
+                quote="discounted 20%",
+            ),
+            PercentageChange(
+                kind="percentage_change",
+                before="sale",
+                after="total",
+                rate="tax",
+                direction="increase",
+                quote="10% tax",
+            ),
+        ],
+    )
+    result = _solve(problem, question)
+    assert result["solved"] is solvable
+    if solvable:
+        assert result["answers"][0]["value"] == pytest.approx(88)
+    else:
+        assert result["reason"] == "a stated relation does not hold"
+
+
+def test_a_scientific_literal_counts_as_a_single_given() -> None:
+    from app.services.formal.problem import AverageMotion, TravelLeg
+
+    distance = "3 " + chr(215) + " 10^3"
+    question = f"A runner travels {distance} m east in 200 s. Find the average speed."
+    problem = FormalProblem(
+        givens=[
+            Given(symbol="d", value=distance, unit="m", quote=f"{distance} m east"),
+            Given(symbol="t", value="200", unit="s", quote="200 s"),
+        ],
+        unknowns=[Unknown(symbol="v", unit="m/s")],
+        asked=[Asked(symbol="v", unit="m/s")],
+        relations=[
+            AverageMotion(
+                kind="average_motion",
+                quantity="speed",
+                legs=[TravelLeg(distance="d", sign=1)],
+                durations=["t"],
+                result="v",
+                quote="average speed",
+            )
+        ],
+    )
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None
+    assert answer.values[0].value == pytest.approx(15)
+
+
+@pytest.mark.parametrize("measure", ["100 m²", "100 m^2", "100 m**2", "100 m³"])
+@pytest.mark.parametrize("quote_unit", [True, False])
+def test_powered_units_do_not_add_a_source_given(measure: str, quote_unit: bool) -> None:
+    problem = discount_problem()
+    unit = measure.split()[1]
+    problem.givens[0] = Given(
+        symbol="sale", value="100", unit=unit, quote=measure if quote_unit else "100"
+    )
+    problem.unknowns[0].unit = unit
+    problem.asked[0].unit = unit
+    line = f"A measurement is {measure} after a 20% discount. Find the initial size."
+    answer = answer_of(_solve(problem, line))
+    assert answer is not None and answer.values[0].value == pytest.approx(125)
+
+    problem.givens[0].value = "3" if unit.endswith("³") else "2"
+    assert not _solve(problem, line)["solved"]
+
+
+@pytest.mark.parametrize(("positive", "expected"), [("east", -1.5), ("west", 1.5)])
+def test_signed_results_have_their_grounded_axis(positive: str, expected: float) -> None:
+    from app.services.formal.problem import AverageMotion
+
+    problem = multipart_trip_problem()
+    velocity = problem.relations[1]
+    assert isinstance(velocity, AverageMotion)
+    problem.givens[1].value = "90"
+    problem.givens[1].quote = "90 m west"
+    if positive == "west":
+        for leg in velocity.legs:
+            leg.sign = -leg.sign
+
+    line = MULTIPART_TRIP.replace("60 m west", "90 m west")
+    answer = answer_of(_solve(problem, line))
+    assert answer is not None and answer.working is not None
+    assert answer.values[1].value == pytest.approx(expected)
+    assert rf"+:\ \text{{{positive}}}" in answer.values[1].card_value
+    assert rf"+:\ \text{{{positive}}}" in answer.working.substitutions[-1]
+    opposite = "east" if positive == "west" else "west"
+    assert not _solve(problem, f"{line} Take {opposite} as positive.")["solved"]
+
+    problem.givens[1].quote = "90 m"
+    assert not _solve(problem, line)["solved"]
+
+
+@pytest.mark.parametrize("space", [" ", "\u00a0", "\u202f"])
+def test_grouping_spaces_are_bound_as_part_of_one_given(space: str) -> None:
+    problem = discount_problem()
+    given = problem.givens[0]
+    given.quote, given.value = f"$1{space}200", "1200"
+    question = DISCOUNT_QUESTION.replace("$80", given.quote)
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(1500)
+    given.quote, given.value = "200", "200"
+    assert not _solve(problem, question)["solved"]
+
+
+@pytest.mark.parametrize(
+    ("out", "back", "target"),
+    [
+        ("vers l’est", "vers l’ouest", "la vitesse moyenne vectorielle"),
+        ("hacia el este", "hacia el oeste", "la velocidad media"),
+    ],
+)
+def test_motion_preserves_source_language_direction(out: str, back: str, target: str) -> None:
+    from app.services.formal.problem import AverageMotion, TravelLeg
+
+    question = f"60 m {out}, 90 m {back}, 20 s. {target}?"
+    problem = FormalProblem(
+        givens=[
+            Given(symbol="d1", value="60", unit="m", quote=f"60 m {out}"),
+            Given(symbol="d2", value="90", unit="m", quote=f"90 m {back}"),
+            Given(symbol="t", value="20", unit="s", quote="20 s"),
+        ],
+        unknowns=[Unknown(symbol="v", unit="m/s")],
+        asked=[Asked(symbol="v", unit="m/s")],
+        relations=[
+            AverageMotion(
+                kind="average_motion",
+                quantity="velocity",
+                legs=[
+                    TravelLeg(distance="d1", sign=1, direction_quote=out),
+                    TravelLeg(distance="d2", sign=-1, direction_quote=back),
+                ],
+                durations=["t"],
+                result="v",
+                quote=target,
+            )
+        ],
+    )
+    answer = answer_of(_solve(problem, question))
+    assert answer is not None and answer.values[0].value == pytest.approx(-1.5)
+    assert out in answer.values[0].card_value
+    motion = problem.relations[0]
+    assert isinstance(motion, AverageMotion)
+    motion.legs[0].direction_quote = back
+    assert not _solve(problem, question)["solved"]

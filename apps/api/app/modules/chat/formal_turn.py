@@ -28,18 +28,19 @@ answers are its cards, and then:
   value, with a line in the reply's language saying where it comes from. A card is never
   added: a second "Answer" card under an identical first one (50 Ω twice, G8 round) is gone.
 
-A card supplied by the formal physics solve is marked ``verified: false``: the server did
-the arithmetic, the reading is the model's. On a maths word problem a card that agrees with
-the server's value is marked checked, as written (a sum of money in its currency to the cent):
-the reply's own answer, never swapped for the server's.
+Formal cards are unverified because the model interprets the source. On a maths word
+problem, agreement still lets the server format the amount in the source currency. A complete
+calculation using named server relations can rebuild the working and answer.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import Sequence
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 from app.core.aio import settled_result
@@ -50,18 +51,27 @@ from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
 from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.reply_language import line_language
+from app.modules.chat.turn_prep.clauses import (
+    TASK_PATTERN,
+    candidate_segments,
+    is_request,
+    request_body,
+)
 from app.modules.chat.worked.formal_cards import held_to_server
 from app.modules.chat.worked.formal_workout import formal_workout
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
-from app.services.stem.question_form import asks_answer_only
+from app.services.stem.question_form import asks_answer_only, asks_for_hint
+from app.services.stem.question_parts import part_labels
 from app.services.stem.rounding_rule import asked_precision, data_precision
+from app.services.stem.school_rounding import asked_rounding
 from app.services.subjects.registry import subject_adapter
 from app.services.text.md_fence_scan import iter_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.modules.chat.turn_prep.context import StreamContext
+    from app.modules.chat.worked.worked_answers import WorkedLayout
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +112,7 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
         or ctx.verified_subject is not None
         or ctx.instant_reply is not None
         or not line.strip()
+        or asks_for_hint(line)
     ):
         return None
     return asyncio.create_task(_work_out(settings, ctx.live_read, line, maths=maths))
@@ -185,6 +196,77 @@ def stated_conflicts(text: str, conflicts: Sequence[StatedConflict], language: s
     return "\n\n".join([*lines, text]) if lines else text
 
 
+_TASK_START = re.compile(rf"^(?:{TASK_PATTERN})\b", re.IGNORECASE)
+_ROUNDING_ONLY = re.compile(
+    r"(?:round|give|report|express|write)(?: (?:your|the|it|answer|result))*"
+)
+
+
+def _request_count(text: str) -> int | None:
+    segments = candidate_segments(text)
+    if not segments:
+        return None
+    count = 0
+    for segment, cut in segments:
+        _, _, span = asked_rounding(segment)
+        if span is not None:
+            rest = (segment[: span[0]] + segment[span[1] :]).strip(" .?!").casefold()
+            if not rest or _ROUNDING_ONLY.fullmatch(rest):
+                continue
+        if is_request(segment, cut) or _TASK_START.match(request_body(segment)):
+            count += 1
+    return count
+
+
+def _covers_requests(question: str, answer: FormalAnswer, reply: str) -> bool:
+    parts = part_labels(question, inline=True)
+    cards = sum(fence.lang == "answer" for fence in iter_fences(reply))
+    if len(answer.values) == 1:
+        count = _request_count(question)
+        return (
+            not parts
+            and cards <= 1
+            and count is not None
+            and count <= 1
+            and question.count("?") + question.count("؟") <= 1
+        )
+    if [part.name for part in parts] != [value.part for value in answer.values] or cards > len(
+        parts
+    ):
+        return False
+    head = question[: parts[0].start].strip()
+    head_count = _request_count(head) if head else 0
+    ends = [*(part.start for part in parts), len(question)]
+    return (
+        head_count is not None
+        and head_count <= 1
+        and all(
+            _request_count(f"Find {question[part.end : end]}") == 1
+            for part, (_, end) in zip(parts, pairwise(ends), strict=True)
+        )
+    )
+
+
+def _can_rebuild(
+    subject: SubjectName,
+    answer: FormalAnswer,
+    layout: WorkedLayout | None,
+    question: str,
+    reply: str,
+) -> bool:
+    if answer.working is None or (layout is not None and layout.column_vectors):
+        return False
+    if answer.from_relations:
+        return _covers_requests(question, answer, reply)
+    return (
+        subject == "physics"
+        and layout is not None
+        and not layout.question_parts
+        and len(answer.values) == 1
+        and not answer.values[0].part
+    )
+
+
 async def attach_formal(state: FinalizeState) -> str:
     """The reply held to the server's answer, as the module docstring says."""
     ctx = state.ctx
@@ -207,17 +289,9 @@ async def attach_formal(state: FinalizeState) -> str:
         line = _LINES.get(language, _LINES["en"])
         # No solver read the question's values: the data's figures are unknown here.
         asked = data_precision(asked_precision(ctx.user_message_content or ""), 0)
-        # A maths card the server's value agrees with is checked (2026-11-30).
+        # Model interpretations can agree on the same wrong equation.
         layout = ctx.worked
-        if (
-            subject == "physics"
-            and layout is not None
-            and not layout.question_parts
-            and not layout.column_vectors
-            and len(answer.values) == 1
-            and not answer.values[0].part
-            and answer.working is not None
-        ):
+        if _can_rebuild(subject, answer, layout, ctx.user_message_content or "", state.text):
             workout = formal_workout(
                 answer,
                 asked,

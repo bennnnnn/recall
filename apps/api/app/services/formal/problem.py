@@ -10,7 +10,7 @@ answer to each part travels with it, so the two can be compared.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -19,6 +19,7 @@ MAX_SYMBOLS = 16
 MAX_EQUATIONS = 12
 MAX_PARTS = 8
 MAX_CHECKS = 4
+MAX_RELATIONS = 6
 
 
 class Given(BaseModel):
@@ -50,6 +51,7 @@ class Asked(BaseModel):
     unit: str = Field(default="", max_length=40)
     # The model's own answer, in ``unit``: compared with the server's.
     answer: float | None = None
+    quote: str = Field(default="", max_length=160)
 
     @field_validator("part", mode="before")
     @classmethod
@@ -77,6 +79,37 @@ class Check(BaseModel):
         return meaning[:160] if isinstance(meaning, str) else meaning
 
 
+class PercentageChange(BaseModel):
+    """A single multiplicative change with a rate in percent."""
+
+    kind: Literal["percentage_change"]
+    before: str = Field(max_length=24)
+    after: str = Field(max_length=24)
+    rate: str = Field(max_length=24)
+    direction: Literal["increase", "decrease"]
+    quote: str = Field(min_length=1, max_length=160)
+
+
+class TravelLeg(BaseModel):
+    distance: str = Field(max_length=24)
+    sign: Literal[-1, 1]
+    direction_quote: str = Field(default="", max_length=32)
+
+
+class AverageMotion(BaseModel):
+    """One-dimensional motion over one or more legs and elapsed intervals."""
+
+    kind: Literal["average_motion"]
+    quantity: Literal["speed", "velocity"]
+    legs: list[TravelLeg] = Field(min_length=1, max_length=8)
+    durations: list[str] = Field(min_length=1, max_length=8)
+    result: str = Field(max_length=24)
+    quote: str = Field(min_length=1, max_length=160)
+
+
+FormalRelation = Annotated[PercentageChange | AverageMotion, Field(discriminator="kind")]
+
+
 class FormalProblem(BaseModel):
     # False when the message asks no value from one setup (a concept, an explanation,
     # unrelated questions, data missing).
@@ -87,6 +120,7 @@ class FormalProblem(BaseModel):
     # asin, acos, atan, exp, log, pi). Angles in trig functions are in radians unless a
     # given is in degrees, which the server converts.
     equations: list[str] = Field(default_factory=list, max_length=MAX_EQUATIONS)
+    relations: list[FormalRelation] = Field(default_factory=list, max_length=MAX_RELATIONS)
     # What the question asks, one entry per part.
     asked: list[Asked] = Field(default_factory=list, max_length=MAX_PARTS)
     checks: list[Check] = Field(default_factory=list, max_length=MAX_CHECKS)

@@ -46,3 +46,32 @@ def asks_interval(text: str) -> bool:
 def asks_answer_only(text: str) -> bool:
     """The question uses a separate instruction to display only its results."""
     return _ANSWER_ONLY.search(text) is not None
+
+
+_HINT_NEGATIONS = frozenset({"no", "not", "without", "don't", "dont", "never"})
+_HINT_ANSWER_NOUNS = frozenset(
+    {"answer", "answers", "solution", "solutions", "root", "roots", "number", "value"}
+)
+
+
+def asks_for_hint(text: str) -> bool:
+    """Whether the learner requests guidance without the solution."""
+    if len(text) > 1000:
+        return False
+    tokens = re.findall(r"[a-z0-9']+", text.lower().translate({0x2019: "'"}))
+    joined = " ".join(tokens)
+    if any(word in tokens for word in ("hint", "nudge", "clue")):
+        return True
+    if "give it away" in joined or "giving it away" in joined:
+        return True
+    # "do not tell me either root", "without giving the solution", etc.
+    for index, token in enumerate(tokens):
+        if token not in _HINT_NEGATIONS:
+            continue
+        tail = tokens[index + 1 : index + 7]
+        if any(noun in tail for noun in _HINT_ANSWER_NOUNS) and any(
+            verb in tail
+            for verb in ("give", "giving", "tell", "telling", "reveal", "show", "solve")
+        ):
+            return True
+    return False
