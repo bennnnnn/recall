@@ -1154,6 +1154,28 @@ describe("scanner sessions and scan files", () => {
     expect(deletedFiles()).toEqual(expect.arrayContaining(["file:///shot.jpg", "file:///cropped.jpg"]));
   });
 
+  it.each(["camera", "crop", "library"] as const)("discards a late %s file after the scanner unmounts", async (stage) => {
+    let finish!: () => void;
+    const lateUri = stage === "camera" ? "file:///shot.jpg" : stage === "crop" ? "file:///cropped.jpg" : "file:///landscape.png";
+    if (stage === "camera") finish = deferredPhoto();
+    else if (stage === "crop") jest.mocked(cropScanImage).mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve({ uri: lateUri, width: 10, height: 10 });
+    }));
+    else jest.mocked(pickFromPhotoLibrary).mockImplementationOnce(() => new Promise((resolve) => {
+      finish = () => resolve({ localUri: lateUri, contentType: "image/png", fileName: "landscape.png", kind: "image" });
+    }));
+    const { all, element } = scanner();
+    const view = await render(element());
+    await act(async () => {
+      fireEvent.press(stage === "library" ? view.getByTestId("math-scanner-photos") : view.getByLabelText("chat.math_scan_capture_a11y"));
+    });
+    await view.unmount();
+    await act(async () => { finish(); });
+    expect(all.onCaptured).not.toHaveBeenCalled();
+    expect(deletedFiles()).toContain(lateUri);
+    if (stage === "camera") expect(cropScanImage).not.toHaveBeenCalled();
+  });
+
   it("sends with the subject the shot was taken with", async () => {
     const finish = deferredPhoto();
     const { all, element } = scanner();

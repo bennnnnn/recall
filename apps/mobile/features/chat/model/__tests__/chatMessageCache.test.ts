@@ -1,25 +1,5 @@
 import { emitAppEvent } from "@/lib/appEvents";
 
-jest.mock("expo-file-system/legacy", () => ({
-  cacheDirectory: "/mock-cache/",
-  getInfoAsync: jest.fn(),
-  makeDirectoryAsync: jest.fn(),
-  readAsStringAsync: jest.fn(),
-  writeAsStringAsync: jest.fn(),
-  deleteAsync: jest.fn(),
-  readDirectoryAsync: jest.fn(async () => []),
-}));
-
-jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
-let mockSession = 0;
-const mockIdle: (() => void)[] = [];
-jest.mock("@/lib/scheduleIdle", () => ({
-  scheduleIdleTask: (task: () => void) => {
-    mockIdle.push(task);
-    return () => { mockIdle.splice(mockIdle.indexOf(task), 1); };
-  },
-}));
-
 import {
   clearAllCachedChatMessages,
   cachedChatPageFetchedAt,
@@ -43,6 +23,26 @@ import {
   readDirectoryAsync,
   writeAsStringAsync,
 } from "expo-file-system/legacy";
+
+jest.mock("expo-file-system/legacy", () => ({
+  cacheDirectory: "/mock-cache/",
+  getInfoAsync: jest.fn(),
+  makeDirectoryAsync: jest.fn(),
+  readAsStringAsync: jest.fn(),
+  writeAsStringAsync: jest.fn(),
+  deleteAsync: jest.fn(),
+  readDirectoryAsync: jest.fn(async () => []),
+}));
+
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
+let mockSession = 0;
+const mockIdle: (() => void)[] = [];
+jest.mock("@/lib/scheduleIdle", () => ({
+  scheduleIdleTask: (task: () => void) => {
+    mockIdle.push(task);
+    return () => { mockIdle.splice(mockIdle.indexOf(task), 1); };
+  },
+}));
 
 const messages: Message[] = [
   { id: "m1", role: "user", content: "Hi", model: null, created_at: "2026-01-01T00:00:00Z" },

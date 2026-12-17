@@ -15,8 +15,8 @@ export function isSkiaAvailable(): boolean {
     return cached;
   }
   try {
-    const { Skia } =
-      require("@shopify/react-native-skia") as typeof import("@shopify/react-native-skia");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- probe only outside Expo Go and catch a stale client's missing native module
+    const { Skia } = require("@shopify/react-native-skia") as typeof import("@shopify/react-native-skia");
     cached = Skia.Path.Make() != null;
   } catch {
     cached = false;

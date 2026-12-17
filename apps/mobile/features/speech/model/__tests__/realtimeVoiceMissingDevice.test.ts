@@ -1,3 +1,6 @@
+import { isRealtimeVoiceAvailable } from "@/features/speech/model/realtimeVoice";
+import { webRtcMicConstraints } from "@/features/speech/model/realtimePeer";
+
 jest.mock("react-native", () => ({
   Platform: { OS: "ios" },
 }));
@@ -14,9 +17,6 @@ jest.mock("react-native-webrtc", () => ({
 jest.mock("@/features/speech/api", () => ({
   speechApi: { createRealtimeSession: jest.fn() },
 }));
-
-import { isRealtimeVoiceAvailable } from "@/features/speech/model/realtimeVoice";
-import { webRtcMicConstraints } from "@/features/speech/model/realtimePeer";
 
 describe("realtimeVoice without ExpoDevice", () => {
   it("imports without crashing when the native module is missing", () => {

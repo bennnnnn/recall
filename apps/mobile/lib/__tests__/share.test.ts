@@ -1,7 +1,9 @@
-const platform = { OS: "ios" };
+import { Platform, Share } from "react-native";
+
+import { presentLinkShareSheet } from "@/lib/share/text";
 
 jest.mock("react-native", () => ({
-  Platform: platform,
+  Platform: { OS: "ios" },
   Share: {
     share: jest.fn(),
     sharedAction: "sharedAction",
@@ -9,13 +11,9 @@ jest.mock("react-native", () => ({
   },
 }));
 
-import { Share } from "react-native";
-
-import { presentLinkShareSheet } from "@/lib/share/text";
-
 describe("link share sheet", () => {
   beforeEach(() => {
-    platform.OS = "ios";
+    Object.assign(Platform, { OS: "ios" });
     jest.mocked(Share.share).mockReset();
     jest.mocked(Share.share).mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
   });
@@ -29,7 +27,7 @@ describe("link share sheet", () => {
   });
 
   it("puts a link under its title on Android, which has one text field", async () => {
-    platform.OS = "android";
+    Object.assign(Platform, { OS: "android" });
     await presentLinkShareSheet({ url: "https://recall.example/s/abc", title: "My chat" });
     expect(Share.share).toHaveBeenCalledWith(
       { message: "My chat\nhttps://recall.example/s/abc", title: "My chat" },

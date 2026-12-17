@@ -26,7 +26,7 @@ function appBecomes(state: AppStateStatus): void {
 }
 
 describe("clockTick", () => {
-  let unsubscribers: Array<() => void>;
+  let unsubscribers: (() => void)[];
 
   beforeEach(() => {
     jest.useFakeTimers();

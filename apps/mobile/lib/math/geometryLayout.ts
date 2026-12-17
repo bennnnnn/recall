@@ -79,7 +79,7 @@ export function equalSideTickCounts(
   c: number,
   eps = 1e-6,
 ): { a: number; b: number; c: number } {
-  const sides: Array<{ key: "a" | "b" | "c"; len: number }> = [
+  const sides: { key: "a" | "b" | "c"; len: number }[] = [
     { key: "a", len: a },
     { key: "b", len: b },
     { key: "c", len: c },

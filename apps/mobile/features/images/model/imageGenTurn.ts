@@ -1,46 +1,10 @@
-import { api, type Message } from "@/lib/api";
+import type { Message } from "@/lib/api";
 import {
   IMAGE_GEN_FAILED_ASSISTANT_ID,
   IMAGE_GEN_PENDING_ASSISTANT_ID,
 } from "@/features/images/model/imageGenMessages";
 
 type ImageGenFailure = "canceled" | "failed";
-
-/** What the server reads a composer send as. A maths, physics or chemistry turn is a send. */
-type ImageTurnReading =
-  | { kind: "send" }
-  /** A real photo: the chat turn looks it up and attaches it to its reply. */
-  | { kind: "lookup" }
-  /** A picture to draw from the composer; `referenceIds` is the earlier picture an edit starts from. */
-  | { kind: "generate"; prompt: string; referenceIds: string[] };
-
-/**
- * The server's reading of a send that might be a picture (POST /images/intent).
- * Any failure (offline, an error, a slow answer) reads as a plain send: the chat
- * turn reads the text again on the server, so a picture request still draws.
- */
-export async function readImageTurn(
-  token: string,
-  send: { text: string; chatId: string | null; imageAttached: boolean },
-): Promise<ImageTurnReading> {
-  try {
-    const verdict = await api.imageIntent(token, {
-      text: send.text,
-      chat_id: send.chatId,
-      image_attached: send.imageAttached,
-    });
-    if (verdict.generate_prompt) {
-      return {
-        kind: "generate",
-        prompt: verdict.generate_prompt,
-        referenceIds: verdict.reference_attachment_ids ?? [],
-      };
-    }
-    return verdict.lookup_query ? { kind: "lookup" } : { kind: "send" };
-  } catch {
-    return { kind: "send" };
-  }
-}
 
 /** Show what the user typed — never rewrite to "Generate image: …". */
 export function imageGenUserBubble(userMessage: string, prompt: string): string {
@@ -82,7 +46,7 @@ export function applyImageGenSuccess(
   return [...kept, ...saved.filter((row) => !shown.has(row.id))];
 }
 
-export function restoreImageGenPending(messages: readonly Message[]): Message[] {
+function restoreImageGenPending(messages: readonly Message[]): Message[] {
   return messages.map((row) =>
     row.id === IMAGE_GEN_FAILED_ASSISTANT_ID
       ? {
@@ -97,6 +61,51 @@ export function restoreImageGenPending(messages: readonly Message[]): Message[] 
   );
 }
 
-export function hasImageGenFailedAssistant(messages: readonly Message[]): boolean {
+function hasImageGenFailedAssistant(messages: readonly Message[]): boolean {
   return messages.some((row) => row.id === IMAGE_GEN_FAILED_ASSISTANT_ID);
+}
+
+/** Paint a new request, adopt the composer's bubble, or retry this same failed turn in place. */
+export function applyImageGenPending(messages: readonly Message[], {
+  adoptedId, priorUserId, optimisticUserId, userContent, createdAt,
+}: {
+  adoptedId?: string;
+  priorUserId: string | null;
+  optimisticUserId: string;
+  userContent: string;
+  createdAt: string;
+}): Message[] {
+  const retrySameTurn =
+    !adoptedId &&
+    hasImageGenFailedAssistant(messages) &&
+    Boolean(priorUserId) &&
+    messages.some((row) => row.id === priorUserId && row.content === userContent);
+  if (retrySameTurn) {
+    return restoreImageGenPending(messages);
+  }
+  const adopted = adoptedId ? messages.find((row) => row.id === adoptedId) : undefined;
+  const without = messages.filter(
+    (row) =>
+      row.id !== IMAGE_GEN_FAILED_ASSISTANT_ID &&
+      row.id !== IMAGE_GEN_PENDING_ASSISTANT_ID &&
+      row.id !== priorUserId &&
+      row.id !== adoptedId,
+  );
+  return [
+    ...without,
+    adopted ? { ...adopted, content: userContent } : {
+      id: optimisticUserId,
+      role: "user",
+      content: userContent,
+      model: null,
+      created_at: createdAt,
+    },
+    {
+      id: IMAGE_GEN_PENDING_ASSISTANT_ID,
+      role: "assistant",
+      content: "",
+      model: "image-gen-model",
+      created_at: createdAt,
+    },
+  ];
 }

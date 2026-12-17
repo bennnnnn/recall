@@ -1,3 +1,12 @@
+import {
+  endServerSession,
+  PENDING_LOGOUT_MAX_AGE_MS,
+  resetPendingLogoutsForTest,
+  retryPendingLogouts,
+  watchPendingLogouts,
+  type ServerLogout,
+} from "@/lib/auth/pendingLogout";
+
 const mockStore = new Map<string, string>();
 const mockLogoutSession = jest.fn<Promise<boolean>, [string, string | null, string | null]>();
 const mockGetToken = jest.fn<Promise<string | null>, []>();
@@ -34,15 +43,6 @@ jest.mock("@/lib/api/client", () => ({
   logoutSession: (...args: [string, string | null, string | null]) => mockLogoutSession(...args),
 }));
 jest.mock("@/lib/auth/session", () => ({ getToken: () => mockGetToken() }));
-
-import {
-  endServerSession,
-  PENDING_LOGOUT_MAX_AGE_MS,
-  resetPendingLogoutsForTest,
-  retryPendingLogouts,
-  watchPendingLogouts,
-  type ServerLogout,
-} from "@/lib/auth/pendingLogout";
 
 const KEY = "recall_pending_logouts_v1";
 const LOGOUT_A: ServerLogout = { accessToken: "access-a", refreshToken: "refresh-a", pushToken: "Expo[phone]" };

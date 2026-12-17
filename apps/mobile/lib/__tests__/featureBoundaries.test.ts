@@ -77,7 +77,7 @@ const PUBLIC: Record<string, readonly string[]> = {
     "components/ImageGenPlaceholder.tsx",
     "hooks/useImageGeneration.ts",
     "model/imageGenMessages.ts",
-    "model/imageGenTurn.ts",
+    "intent.ts",
     "model/imageIntentPrefilter.ts",
   ],
   memory: ["model/memoryListCache.ts"],
