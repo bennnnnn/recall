@@ -44,12 +44,7 @@ export function PlanBenefits({ more, less }: { more: string; less: string }) {
   return (
     <View style={s.cardList} testID="upgrade-benefits">
       {(expanded ? PRO_BENEFITS : PRO_BENEFITS.slice(0, 3)).map(row)}
-      {expanded ? (
-        <>
-          <Text accessibilityRole="header" style={s.sharedTitle}>{t("upgrade.in_both_plans")}</Text>
-          {SHARED_TOOLS.map(row)}
-        </>
-      ) : null}
+      {expanded ? SHARED_TOOLS.map(row) : null}
       <Disclosure open={expanded} label={expanded ? less : more} onPress={() => setExpanded(!expanded)} />
     </View>
   );
@@ -130,7 +125,6 @@ function makeStyles(theme: Theme) {
   return StyleSheet.create({
     cardList: { gap: Space.xs },
     symbol: { width: IconSize.sm, height: IconSize.sm, fontSize: IconSize.sm },
-    sharedTitle: { ...Type.secondary, ...Weight.semibold, color: theme.textSecondary, marginTop: Space.xs },
     cardItem: { flexDirection: "row", alignItems: "center", gap: Space.sm },
     cardBody: { flex: 1, ...Type.body, color: theme.text },
     more: { flexDirection: "row", alignItems: "center", gap: Space.xxs, alignSelf: "flex-start", minHeight: Space.minTouch },

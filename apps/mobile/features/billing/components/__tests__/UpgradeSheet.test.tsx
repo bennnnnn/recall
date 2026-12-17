@@ -362,7 +362,6 @@ it("sells what Pro adds, never a count or a model's name: three benefits, with t
   expect(all.getByText("upgrade.benefit_live")).toBeOnTheScreen();
   expect(all.getByText("upgrade.tool_calculator")).toBeOnTheScreen();
   expect(all.getByText("upgrade.tool_scanner")).toBeOnTheScreen();
-  // Shared tools have their own heading, separate from the upgrades.
   for (const free of ["upgrade.benefit_maths", "upgrade.benefit_scanner", "upgrade.benefit_pdf"]) {
     expect(screen.queryByText(free)).toBeNull();
   }
