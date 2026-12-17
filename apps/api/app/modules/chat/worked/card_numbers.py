@@ -41,6 +41,7 @@ from app.modules.chat.money_cards import is_money, money_to_the_cent
 from app.modules.chat.worked.card_decimals import with_asked_decimals
 from app.modules.chat.worked.card_intervals import interval_cards
 from app.modules.chat.worked.card_lists import known_value, listed_values
+from app.modules.chat.worked.card_question import card_question
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.card_working import (
     ROUNDED_TO,
@@ -49,6 +50,7 @@ from app.modules.chat.worked.card_working import (
     unrounded_each,
     worked_value,
 )
+from app.modules.chat.worked.card_zeros import working_zeros
 from app.modules.chat.written_numbers import (
     WRITTEN_NUMBER,
     any_numbers,
@@ -120,7 +122,9 @@ def writes_a_decimal_comma(body: str, comma_language: bool) -> bool:
 OwnPrecision = Callable[[float, int, str], Precision | None]
 
 
-def _subject_precision(state: FinalizeState, asked: Precision) -> OwnPrecision | None:
+def _subject_precision(
+    state: FinalizeState, asked: Precision, question: str
+) -> OwnPrecision | None:
     """The turn's subject's rounding of the model's own cards, when the question asks for
     none: the solving subject's, else the one the turn's read names."""
     # "To the correct number of significant figures" asks for the data's figures, which the
@@ -138,7 +142,6 @@ def _subject_precision(state: FinalizeState, asked: Precision) -> OwnPrecision |
     if name is None:
         return None
     fence = subject_adapter(name).fence
-    question = state.ctx.user_message_content or ""
     if _DECIMAL_COMMA.search(question):
         return None  # "10,0 g": the subject reads no number written with a decimal comma
     return lambda value, places, unit: fence.card_precision(question, value, places, unit)
@@ -147,11 +150,13 @@ def _subject_precision(state: FinalizeState, asked: Precision) -> OwnPrecision |
 def format_card_numbers(state: FinalizeState) -> str:
     """The reply with each card's numbers by the rule (the module docstring). A solver that
     writes its cards to its subject's own precision (chemistry's significant figures of the
-    data) keeps them, unless the question asks for another."""
-    question = state.ctx.user_message_content or ""
+    data) keeps them, unless the question asks for another. A card the rule leaves as
+    written keeps the zeros its working wrote (``card_zeros``)."""
+    # A follow-up that names no value is graded by the problem it continues (``card_question``).
+    question = card_question(state.ctx)
     text = interval_cards(state.text) if asks_interval(question) else state.text
     asked = asked_precision(question)
-    own = _subject_precision(state, asked)
+    own = _subject_precision(state, asked, question)
     verified = state.ctx.verified_subject
     # A gas law's checked card keeps its data's figures unasked (owner, 2026-12-03): 48.9
     # g/mol. Only the server's card: the model's own takes its subject's (``own``).
@@ -166,9 +171,10 @@ def format_card_numbers(state: FinalizeState) -> str:
         question, locale if isinstance(locale, str) else None, state.text
     )
     if verified is None or not verified.cards_keep_precision:
-        return card_numbers(
+        shown = card_numbers(
             text, precision, model_cards=not laid_out, own=own, checked=checked, comma=comma
         )
+        return shown if comma else working_zeros(shown, question, plain_numbers)
     # A photo read uncertainly unchecks the solver's card; it is still the solver's, and is
     # known by its numbers. The model's own card there takes its subject's rounding (``own``).
     unchecked: frozenset[str] = frozenset()
@@ -177,9 +183,10 @@ def format_card_numbers(state: FinalizeState) -> str:
         unchecked = frozenset(
             number for block in answers for number in any_numbers(block.canonical_answer or "")
         )
-    return card_numbers(
+    shown = card_numbers(
         text, precision, keep_checked=True, solver_numbers=unchecked, own=own, comma=comma
     )
+    return shown if comma else working_zeros(shown, question, plain_numbers)
 
 
 def card_numbers(

@@ -29,6 +29,12 @@ def worked_value(above: str) -> Number | None:
     # calculation layout sets a chain with no unit one state per row) reaches nothing new.
     if len(lines) > 1 and "=" not in lines[-1] and ROUNDED_TO.search(lines[-1]):
         lines.pop()
+    # A line of words after the result that reaches no value ("doubling the volume gives
+    # $V_2 = 2V_1$") ends no working: the value is the line above it. A card of 0.25 mol/L
+    # under a working's 0.2500 read no working and kept two figures of the data's three
+    # (STEM QA, 2026-12-17).
+    while len(lines) > 1 and line_value(lines[-1]) is None:
+        lines.pop()
     return line_value(lines[-1]) if lines else None
 
 

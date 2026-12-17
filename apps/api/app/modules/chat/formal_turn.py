@@ -59,6 +59,7 @@ from app.modules.chat.turn_prep.clauses import (
 )
 from app.modules.chat.worked.formal_cards import held_to_server, working_reaches_a_card
 from app.modules.chat.worked.formal_workout import formal_workout
+from app.modules.chat.worked.worked_language import WORKED_WORDS, localized_working
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
@@ -283,6 +284,16 @@ def _can_rebuild(
     )
 
 
+def _rebuild_language(ctx: StreamContext, language: str) -> str:
+    """The language of a layout the server rebuilt: the one the reply's ```worked block
+    named, else the one its server lines are in (``line_language``: the message's own when it
+    is plainly one). The layout pass's own fallback reads a language named anywhere in the
+    chat as no plain language and wrote English headings under an Amharic question that
+    asked Amharic ones, after Spanish lines that named Spanish (STEM QA, 2026-12-17)."""
+    named = ctx.worked_language
+    return named if named in WORKED_WORDS else language
+
+
 async def attach_formal(state: FinalizeState) -> str:
     """The reply held to the server's answer, as the module docstring says."""
     ctx = state.ctx
@@ -320,10 +331,11 @@ async def attach_formal(state: FinalizeState) -> str:
         if not worked_kept and _can_rebuild(
             subject, answer, layout, ctx.user_message_content or "", state.text
         ):
-            workout = formal_workout(
-                answer,
-                asked,
-                answer_only=asks_answer_only(ctx.user_message_content or ""),
+            workout = localized_working(
+                formal_workout(
+                    answer, asked, answer_only=asks_answer_only(ctx.user_message_content or "")
+                ),
+                _rebuild_language(ctx, language),
             )
             # The drawing passes have already attached their pictures.
             pictures = [

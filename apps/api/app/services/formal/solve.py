@@ -37,6 +37,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from app.services.formal.answer import FormalValue, FormalWorking, StatedConflict
+from app.services.formal.asked_end import chain_end
 from app.services.formal.checks import broken_checks
 from app.services.formal.constants import TOLERANCE, is_standard, standard_value
 from app.services.formal.evidence import fold_evidence, number_tokens
@@ -530,6 +531,7 @@ def solve_formal(problem_json: str, question: str) -> str:
             solutions = solutions_in_domain(problem.relations, setup, solutions)
             if len(solutions) != 1:
                 return _refused("the named relations need one complete solution")
+        problem = _asked_at_the_end(setup, problem, solutions)
     except _Refused as refused:
         return _refused(str(refused))
     answers, reasons = [], []
@@ -563,6 +565,31 @@ def solve_formal(problem_json: str, question: str) -> str:
         from_relations=bool(problem.relations),
     )
     return json.dumps(asdict(result), default=str)
+
+
+def _asked_at_the_end(
+    setup: Setup, problem: FormalProblem, solutions: list[dict[Any, Any]]
+) -> FormalProblem:
+    """The setup asking the value it ends on, when it works one out past the asked one
+    (``formal.asked_end``): renamed only when the setup's own answer is that value (it named
+    the wrong unknown), refused when it is not (the setup is no reading of one question)."""
+    if len(problem.asked) != 1 or problem.asked[0].part:
+        return problem
+    asked = problem.asked[0]
+    end = chain_end(setup, setup.symbols[asked.symbol])
+    if end is None:
+        return problem
+    kind = as_quantity(1.0, asked.unit).to_base_units().dimensionality
+    if (
+        asked.answer is None
+        or setup.symbols.get(str(end)) is not end
+        or setup.units[end].dimensionality != kind
+    ):
+        raise _Refused("a value is worked out past the asked one")
+    values = in_unit(_target_values(solutions, end, setup.unknowns), asked.unit)
+    if not any(_close(asked.answer, value) for value in values):
+        raise _Refused("a value is worked out past the asked one")
+    return problem.model_copy(update={"asked": [asked.model_copy(update={"symbol": str(end)})]})
 
 
 def _close(a: float, b: float) -> bool:

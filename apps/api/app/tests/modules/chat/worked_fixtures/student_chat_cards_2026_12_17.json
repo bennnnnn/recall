@@ -1,0 +1,46 @@
+{
+ "93": {
+  "question": "What if I genuinely double the absolute temperature from the original state?",
+  "reply": "**Substitution**  \n$T_2 = 2 \\times 298.15$  \n$T_2 = 596.30\\,\\mathrm{K}$  \n$V_2 = 2.00 \\times \\frac{596.30}{298.15}$  \n$V_2 = 4.00\\,\\mathrm{L}$\n\n**Answer**\n\n```answer\nverified: false\n4\\,\\mathrm{L}\n```\n\nThat works out to about 323 °C, since 596 K − 273 = 323 °C. So a true doubling of the kelvin temperature does give 4 L — the earlier trap was only that 50 °C isn't double 25 °C in absolute terms.\n\nWant to try a similar problem?\n",
+  "earlier": [
+   "Can you tell me whether doubling only the bob's mass changes that answer? Why?",
+   "Chemistry now. An ideal gas occupies 2.00 L at 25 C. At constant pressure, what volume at 50 C? Give three significant figures.",
+   "Why can't I just do 50 divided by 25? That's literally double."
+  ]
+ },
+ "107": {
+  "question": "Don't use the dilution formula. Can we do it by counting moles first?",
+  "reply": "Yes — same 125 mL of solution from the earlier mix, worked from moles alone.\n\n**Moles of salt**  \n$n = c \\times V$  \n$n = 2.00\\,\\mathrm{mol/L} \\times 0.0250\\,\\mathrm{L}$  \n$n = 0.0500\\,\\mathrm{mol}$\n\n**Total volume**  \n$V = 0.0250\\,\\mathrm{L} + 0.100\\,\\mathrm{L}$  \n$V = 0.125\\,\\mathrm{L}$\n\n**Concentration**  \n$c = \\frac{n}{V}$  \n$c = \\frac{0.0500\\,\\mathrm{mol}}{0.125\\,\\mathrm{L}}$  \n$c = 0.400\\,\\mathrm{mol/L}$\n\n**Answer**\n\n```answer\nverified: false\nc = 0.40\\,\\mathrm{mol/L}\n```\n\nIt gives the same figure because the dilution formula is just this mole count rearranged — nothing extra happening.\n\nWant to try a similar problem?\n",
+  "earlier": [
+   "I mix 25.0 mL of 2.00 M salt solution with 100.0 mL of water. What concentration results if the volumes add?",
+   "Why did you add the volumes instead of using 100 as the denominator?",
+   "What if the wording were diluted TO 100.0 mL instead?",
+   "So do the moles of salt disappear when I add water?"
+  ]
+ },
+ "133": {
+  "question": "What is 9.00 g of water in moles using 18.0 g/mol? I need three significant figures.",
+  "reply": "**Given**  \n$m = 9\\,\\mathrm{g}$  \n$M = 18\\,\\mathrm{g/mol}$  \nwhere $m$ = mass of water, $M$ = molar mass of water\n\n**Required**  \n$n$ (amount in moles)\n\n**Solution**\n\n**Moles from mass formula**  \n$n = \\frac{m}{M}$\n\n**Substitution**  \n$n = \\frac{9}{18}$  \n$n = 0.5\\,\\mathrm{mol}$\n\n**Answer**\n\n```answer\nverified: false\nn = 0.50\\,\\mathrm{mol}\n```",
+  "earlier": []
+ },
+ "135": {
+  "question": "What if the mass were only measured as 9 g, one significant figure?",
+  "reply": "**Given**  \n$m = 9\\,\\mathrm{g}$  \n$M = 18\\,\\mathrm{g/mol}$  \nwhere $m$ = mass of water, $M$ = molar mass of water\n\n**Required**  \n$n$ (amount in moles)\n\n**Solution**\n\n**Moles from mass formula**  \n$n = \\frac{m}{M}$\n\n**Substitution**  \n$n = \\frac{9}{18}$  \n$n = 0.5\\,\\mathrm{mol}$\n\n**Answer**\n\n```answer\nverified: false\nn = 0.50\\,\\mathrm{mol}\n```\n\nWith one significant figure, the answer is properly reported as 0.5 mol rather than 0.500 mol.",
+  "earlier": [
+   "What is 9.00 g of water in moles using 18.0 g/mol? I need three significant figures.",
+   "Is 0.5 numerically different from 0.500, or is this just a weird grading thing?"
+  ]
+ },
+ "266": {
+  "question": "What if I apply the same force for only half the time?",
+  "earlier": [
+   "Back to English. Animate two runners on a straight 100 m track. Ada starts at 0 m at 4 m/s and Ben starts at 20 m at 2 m/s in the same direction. When does Ada catch him?",
+   "Why did you subtract their speeds when both runners move forward?",
+   "What if Ben turns around at the start and runs toward Ada instead?",
+   "Can you show that changed meeting on a position–time graph?",
+   "Nice, so subtract if they're friends and add if they're enemies? Kidding. What's the actual rule?",
+   "Give just the original catch location, no time.",
+   "A 3 kg cart starts from rest. A constant force of 6 N acts for 4 s. Animate the cart speeding up and tell me its final speed."
+  ]
+ }
+}
