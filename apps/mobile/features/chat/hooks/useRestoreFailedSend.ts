@@ -15,6 +15,8 @@ export type SendTurn = {
   threadKey: string;
   isCurrentSession: () => boolean;
   isCurrentView: () => boolean;
+  /** Only this send may reset the preparation UI; a newer send owns its own busy state. */
+  isCurrentSend: () => boolean;
   /** A tapped line (a follow-up, a card's answer): the composer's draft and file never went with it. */
   leavesComposer?: boolean;
 };
@@ -63,13 +65,10 @@ export function useRestoreFailedSend({
         stashFailedDraftForThread(turn.threadKey, turn.composerText);
         stashAttachmentForThread(turn.threadKey, getThreadKey(), attached);
       };
-      if (!turn.isCurrentView()) {
-        if (!turn.leavesComposer) stash();
-        return;
+      if (turn.isCurrentView()) {
+        editThread((prev) => prev.filter((m) => m.id !== optimisticId), "failed_send_withdrawn");
+        newMessageCountRef.current = Math.max(0, newMessageCountRef.current - 1);
       }
-      setPendingOutboundId(null);
-      editThread((prev) => prev.filter((m) => m.id !== optimisticId), "failed_send_withdrawn");
-      newMessageCountRef.current = Math.max(0, newMessageCountRef.current - 1);
       if (turn.leavesComposer) {
         // Nothing of the composer's went: only the bubble comes back.
       } else if (getThreadKey() !== turn.threadKey) {
@@ -81,8 +80,11 @@ export function useRestoreFailedSend({
         discardDraftAttachment(token, attached);
         feedback?.error(t("chat.restore_draft_blocked"));
       }
-      sendInFlightRef.current = false;
-      setSendPhase("idle");
+      if (turn.isCurrentSend()) {
+        setPendingOutboundId(null);
+        sendInFlightRef.current = false;
+        setSendPhase("idle");
+      }
     },
     [
       stashFailedDraftForThread, stashAttachmentForThread, editThread, newMessageCountRef, getThreadKey,

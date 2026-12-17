@@ -20,6 +20,7 @@ _VELOCITY_ASK_RE = re.compile(r"\bvelocit(?:y|ies)\b")
 
 _RATE_CUES = (
     "average speed",
+    "average velocity",
     "what is its speed",
     "what is the speed",
     "what distance",

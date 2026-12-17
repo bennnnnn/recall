@@ -15,6 +15,8 @@ from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.worked.worked_again import drop_working_again_pass
+from app.tests.fakes import isolated_settings, redis_mock
+from app.tests.modules.chat.chat_test_support import offline_deps
 from app.tests.modules.chat.test_worked_again import BLOCK, PHYSICS, QUESTION, RECAP, _streamed
 
 
@@ -107,3 +109,41 @@ async def test_the_streamed_layout_reaches_the_finalize_pass() -> None:
     assert ctx.worked_layouts
     assert saved.await_args is not None
     assert "step-by-step" not in saved.await_args.kwargs["assistant_text"]
+
+
+async def test_a_held_reply_reaches_the_phone_as_the_exact_persisted_text() -> None:
+    ctx = StreamContext(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="free-chat",
+        prompt_messages=[{"role": "user", "content": QUESTION}],
+        run_title=False,
+        user_message_content=QUESTION,
+        reserved_tokens=0,
+        max_output_tokens=50,
+        assistant_message_id=uuid4(),
+    )
+    ctx.worked = PHYSICS
+    draft = "The answer is 15."
+    accum = StreamAccum(parts=[draft], shown=[draft], held_for_check=True)
+    saved = AsyncMock()
+    outcome = TurnOutcome()
+    with (
+        patch.object(stream_pipeline, "await_user_message_persist", AsyncMock()),
+        patch.object(stream_pipeline, "register_and_enqueue_finalize", saved),
+    ):
+        await stream_pipeline._settle_reply(
+            offline_deps(),
+            redis_mock(),
+            isolated_settings(),
+            ctx,
+            usage={},
+            accum=accum,
+            should_cancel=None,
+            outcome=outcome,
+            resources=None,
+        )
+    assert saved.await_args is not None
+    assert outcome.final_content == saved.await_args.kwargs["assistant_text"] == draft
+    accum.mark_user_stop()
+    assert accum.reply_text() == ""

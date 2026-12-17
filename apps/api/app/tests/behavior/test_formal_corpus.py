@@ -52,3 +52,25 @@ def test_every_casual_rewording_keeps_its_corpus_entry_and_numbers() -> None:
         entry = entries[item["source"]]
         assert tuple(item["answer"]) == entry.answers[0], item["id"]
         assert numbers_kept(entry.prompt, item["prompt"]), item["id"]
+
+
+def test_formal_eval_uses_a_relation_result_with_no_model_answer() -> None:
+    import json
+
+    from app.services.formal.solve import solve_formal
+    from app.tests.behavior.formal_eval import READERS, Question, Row, choose
+    from app.tests.services.test_formal_relations import DISCOUNT_QUESTION, discount_problem
+
+    setup = discount_problem()
+    setup.asked[0].answer = None
+    server = json.loads(solve_formal(setup.model_dump_json(), DISCOUNT_QUESTION))
+    assert server["from_relations"] and server["answers"][0]["agrees"] is None
+    server["right"] = True
+    row = Row(Question("discount", "regression", DISCOUNT_QUESTION, (100, "currency:$")))
+    row.model["draft"] = False
+    row.formal[READERS[0]] = server
+    assert choose(row, "draft", READERS[0], escalate=False) is True
+
+    row.formal[READERS[0]] = {**server, "from_relations": False}
+    row.formal[READERS[-1]] = server
+    assert choose(row, "draft", READERS[0], escalate=True) is True

@@ -84,7 +84,7 @@ class StemSettings(BaseModel):
     formal_reader_enabled: bool = True
     # A maths word problem (prices, proportions, rates, percents of an amount, ages): the
     # same reading, with maths' prompt (``math.formal_read``), in place of the rules on its
-    # words; a card that agrees with the server's value is checked. Off: the reply stands.
+    # words. Agreement can normalize a card's format. Off means the reply stands.
     math_formal_reader_enabled: bool = True
     formal_read_timeout_seconds: float = 6.0
     formal_wait_seconds: float = 2.0

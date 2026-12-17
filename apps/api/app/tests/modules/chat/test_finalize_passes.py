@@ -109,6 +109,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "data_chart",
         "server_answer_cards",
         "unverified_notes",
+        "working_left_side",
         "working_check",
         "worked_lead",
         "formal_answer",

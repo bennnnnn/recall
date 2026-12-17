@@ -8,6 +8,7 @@ time the work.
 from __future__ import annotations
 
 from app.modules.physics.motion import ROLLING_BODY_MARKER
+from app.modules.physics.work_direction import direction_angle
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
 
 SPECS: tuple[FormulaSpec, ...] = (
@@ -31,6 +32,29 @@ SPECS: tuple[FormulaSpec, ...] = (
             # Classical only: past 8% of c, ½mv² falls short of the relativistic energy by
             # half a percent.
             requires=("0.08*c_light - v",),
+            nonnegative=True,
+        ),
+    ),
+    formula(
+        "kinetic_energy_after_net_force",
+        "energy",
+        "Kinetic energy after a net force",
+        "E_k",
+        base_latex=r"E_k = \frac{1}{2}m\left(\frac{Ft}{m}\right)^2",
+        expression="1/2*m*(F*t/m)**2",
+        assumptions=("the stated net force is constant over the interval",),
+        variables=(
+            var("m", "m", "kilogram"),
+            var("F", "F", "newton"),
+            var("t", "t", "second"),
+        ),
+        binding=Binding(
+            asks=("kinetic energy",),
+            result=("joule",),
+            inputs=(frozenset({"m", "F", "t"}),),
+            cues=("net force", "resultant force", "unbalanced force"),
+            excludes=(ROLLING_BODY_MARKER,),
+            requires=("m", "t", "0.08*c_light - abs(F)*t/m"),
             nonnegative=True,
         ),
     ),
@@ -79,7 +103,7 @@ SPECS: tuple[FormulaSpec, ...] = (
         ),
         variables=(
             var("F", "F", "newton"),
-            var("angle", r"\theta", dimensionless=True),
+            var("angle", r"\theta", dimensionless=True, implied_by=direction_angle),
             var("d", "s", "meter"),
         ),
         binding=Binding(
@@ -115,7 +139,7 @@ SPECS: tuple[FormulaSpec, ...] = (
         variables=(
             var("F", "F", "newton"),
             var("W", "W", "joule"),
-            var("angle", r"\theta", dimensionless=True),
+            var("angle", r"\theta", dimensionless=True, implied_by=direction_angle),
             var("t", "t", "second"),
             var("v", "v", "meter / second"),
         ),

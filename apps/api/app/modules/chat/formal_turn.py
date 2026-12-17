@@ -13,8 +13,11 @@ answers are its cards, and then:
   moments differ, a mechanical advantage above the velocity ratio): the reply opens with
   one plain line per broken relation, its two sides in numbers, and no card changes, as no
   value answers a question that contradicts itself (live, 2026-11-18);
-- otherwise each card is held to the server's value for its part, card to card, in any
-  unit of its kind (``formal_cards``). A card within its rounding of the server's value,
+- a single-part scalar physics reply with an accepted setup and worked rows uses the
+  server's givens, equations, substitutions and answer together (``formal_workout``).
+  Closed app pictures already attached to the reply are preserved.
+- for other replies, each card is held to the server's value for its part, card to card,
+  in any unit of its kind (``formal_cards``). A card within its rounding of the server's value,
   for any standard value of a constant it uses (g as 9.8, 9.81 or 10), stands: the book's
   g is an assumption, not an error (245 Pa stamped over a working of 250 Pa at g = 10,
   G8 round, 2026-11-18). A card worked from numbers the reply never wrote read the question
@@ -25,18 +28,19 @@ answers are its cards, and then:
   value, with a line in the reply's language saying where it comes from. A card is never
   added: a second "Answer" card under an identical first one (50 Ω twice, G8 round) is gone.
 
-A replaced card is marked ``verified: false``: the server did the arithmetic, the reading
-is the model's. On a maths word problem a card that agrees with the server's value is marked
-checked, as written (a sum of money in its currency to the cent): the reply's own answer,
-never swapped for the server's.
+Formal cards are unverified because the model interprets the source. On a maths word
+problem, agreement still lets the server format the amount in the source currency. A complete
+calculation using named server relations can rebuild the working and answer.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from collections.abc import Sequence
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 from app.core.aio import settled_result
@@ -45,16 +49,30 @@ from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
+from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.reply_language import line_language
+from app.modules.chat.turn_prep.clauses import (
+    TASK_PATTERN,
+    candidate_segments,
+    is_request,
+    request_body,
+)
 from app.modules.chat.worked.formal_cards import held_to_server
+from app.modules.chat.worked.formal_workout import formal_workout
+from app.modules.turn_reading.turn import current_turn_reading
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
+from app.services.stem.question_form import asks_answer_only, asks_for_hint
+from app.services.stem.question_parts import part_labels
 from app.services.stem.rounding_rule import asked_precision, data_precision
+from app.services.stem.school_rounding import asked_rounding
 from app.services.subjects.registry import subject_adapter
+from app.services.text.md_fence_scan import iter_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.modules.chat.turn_prep.context import StreamContext
+    from app.modules.chat.worked.worked_answers import WorkedLayout
 
 logger = logging.getLogger(__name__)
 
@@ -88,16 +106,17 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
     """The server's answer's task, on a turn whose reply is the model's alone: never when a
     solver answered (``verified_subject``) or the server wrote the reply itself."""
     line = ctx.user_message_content or ""
-    maths = _maths_left(ctx)
+    fallback = _formal_fallback(ctx, settings)
     if (
         not settings.formal_reader_enabled
-        or (ctx.live_read is None and not maths)
+        or (ctx.live_read is None and fallback is None)
         or ctx.verified_subject is not None
         or ctx.instant_reply is not None
         or not line.strip()
+        or asks_for_hint(line)
     ):
         return None
-    return asyncio.create_task(_work_out(settings, ctx.live_read, line, maths=maths))
+    return asyncio.create_task(_work_out(settings, ctx.live_read, line, fallback=fallback))
 
 
 # The subjects a model's setup is read for: physics, and a maths word problem
@@ -105,24 +124,35 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
 _FORMAL_SUBJECTS: frozenset[SubjectName] = frozenset({"physics", "math"})
 
 
-def _maths_left(ctx: StreamContext) -> bool:
-    """Maths left the turn to the model (no reader of notation read it): a word problem
-    asks no model before the reply (``math.tools.prompt``), so it is read here whatever the
-    turn's read says, or when it says nothing (review of #2641)."""
-    return getattr(ctx, "unverified_subject", None) == "math"
+def _formal_fallback(ctx: StreamContext, settings: Settings) -> SubjectName | None:
+    """Reuse the turn's subject reading when Auto has no STEM prediction."""
+    hint = getattr(ctx, "unverified_subject", None)
+    if hint == "math":
+        return "math"
+    if hint == "physics":
+        return "physics"
+    kept = current_turn_reading()
+    line = ctx.user_message_content or ""
+    if kept is None or not kept.reads(line, chemistry_enabled=settings.chemistry_enabled):
+        return None
+    if kept.solve_subject == "physics" or (kept.subject == "physics" and ctx.worked is not None):
+        return "physics"
+    return None
 
 
 def _subject(
-    read: asyncio.Task[TurnDecision | None] | None, settings: Settings, *, maths: bool = False
+    read: asyncio.Task[TurnDecision | None] | None,
+    settings: Settings,
+    *,
+    fallback: SubjectName | None = None,
 ) -> SubjectName | None:
-    """The subject the turn's read names, when its reading is on; maths when maths left the
-    turn to the model and the read names no subject of a reading (``_maths_left``)."""
+    """Use the model's STEM classification when present, else the turn's existing reading."""
     decision = settled_result(read) if read is not None else None
     read_subject = decision.subject if decision is not None else None
     named = READ_SUBJECTS.get(read_subject) if read_subject is not None else None
     subject: SubjectName | None = named if named in _FORMAL_SUBJECTS else None
-    if subject is None and maths:
-        subject = "math"
+    if subject is None:
+        subject = fallback
     if subject == "physics" and settings.physics_enabled:
         return subject
     if subject == "math" and settings.math_tools_enabled and settings.math_formal_reader_enabled:
@@ -131,12 +161,16 @@ def _subject(
 
 
 async def _work_out(
-    settings: Settings, read: asyncio.Task[TurnDecision | None] | None, line: str, *, maths: bool
+    settings: Settings,
+    read: asyncio.Task[TurnDecision | None] | None,
+    line: str,
+    *,
+    fallback: SubjectName | None,
 ) -> Any:
     if read is not None:
         # Waited on, never awaited: the reply may cancel the read when it stops waiting.
         await asyncio.wait([read])
-    subject = _subject(read, settings, maths=maths)
+    subject = _subject(read, settings, fallback=fallback)
     formal = subject_adapter(subject).formal if subject is not None else None
     if formal is None:
         return None
@@ -178,12 +212,85 @@ def stated_conflicts(text: str, conflicts: Sequence[StatedConflict], language: s
     return "\n\n".join([*lines, text]) if lines else text
 
 
+_TASK_START = re.compile(rf"^(?:{TASK_PATTERN})\b", re.IGNORECASE)
+_ROUNDING_ONLY = re.compile(
+    r"(?:round|give|report|express|write)(?: (?:your|the|it|answer|result))*"
+)
+
+
+def _request_count(text: str) -> int | None:
+    segments = candidate_segments(text)
+    if not segments:
+        return None
+    count = 0
+    for segment, cut in segments:
+        _, _, span = asked_rounding(segment)
+        if span is not None:
+            rest = (segment[: span[0]] + segment[span[1] :]).strip(" .?!").casefold()
+            if not rest or _ROUNDING_ONLY.fullmatch(rest):
+                continue
+        if is_request(segment, cut) or _TASK_START.match(request_body(segment)):
+            count += 1
+    return count
+
+
+def _covers_requests(question: str, answer: FormalAnswer, reply: str) -> bool:
+    parts = part_labels(question, inline=True)
+    cards = sum(fence.lang == "answer" for fence in iter_fences(reply))
+    if len(answer.values) == 1:
+        count = _request_count(question)
+        return (
+            not parts
+            and cards <= 1
+            and count is not None
+            and count <= 1
+            and question.count("?") + question.count("؟") <= 1
+        )
+    if [part.name for part in parts] != [value.part for value in answer.values] or cards > len(
+        parts
+    ):
+        return False
+    head = question[: parts[0].start].strip()
+    head_count = _request_count(head) if head else 0
+    ends = [*(part.start for part in parts), len(question)]
+    return (
+        head_count is not None
+        and head_count <= 1
+        and all(
+            _request_count(f"Find {question[part.end : end]}") == 1
+            for part, (_, end) in zip(parts, pairwise(ends), strict=True)
+        )
+    )
+
+
+def _can_rebuild(
+    subject: SubjectName,
+    answer: FormalAnswer,
+    layout: WorkedLayout | None,
+    question: str,
+    reply: str,
+) -> bool:
+    if answer.working is None or (layout is not None and layout.column_vectors):
+        return False
+    if answer.from_relations:
+        return _covers_requests(question, answer, reply)
+    return (
+        subject == "physics"
+        and layout is not None
+        and not layout.question_parts
+        and len(answer.values) == 1
+        and not answer.values[0].part
+    )
+
+
 async def attach_formal(state: FinalizeState) -> str:
     """The reply held to the server's answer, as the module docstring says."""
     ctx = state.ctx
     if ctx.formal is None:
         return state.text
-    subject = _subject(ctx.live_read, state.settings, maths=_maths_left(ctx))
+    subject = _subject(
+        ctx.live_read, state.settings, fallback=_formal_fallback(ctx, state.settings)
+    )
     if state.was_cancelled or subject is None:
         stop_formal(ctx)
         return state.text
@@ -200,8 +307,23 @@ async def attach_formal(state: FinalizeState) -> str:
         line = _LINES.get(language, _LINES["en"])
         # No solver read the question's values: the data's figures are unknown here.
         asked = data_precision(asked_precision(ctx.user_message_content or ""), 0)
-        # A maths card the server's value agrees with is checked (2026-11-30).
-        text = held_to_server(state.text, answer.values, line, asked, check=subject == "math")
+        # Model interpretations can agree on the same wrong equation.
+        layout = ctx.worked
+        if _can_rebuild(subject, answer, layout, ctx.user_message_content or "", state.text):
+            workout = formal_workout(
+                answer,
+                asked,
+                answer_only=asks_answer_only(ctx.user_message_content or ""),
+            )
+            # The drawing passes have already attached their pictures.
+            pictures = [
+                state.text[fence.start : fence.end].strip()
+                for fence in iter_fences(state.text)
+                if fence.closed and fence.lang in APP_PICTURES
+            ]
+            text = "\n\n".join([workout, *pictures])
+        else:
+            text = held_to_server(state.text, answer.values, line, asked, check=subject == "math")
     if text != state.text:
         # Committed, so a later pass that falls back keeps the server's value.
         state.committed = fallback_text(text, server_text=state.server_text)

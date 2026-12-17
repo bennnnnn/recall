@@ -19,17 +19,13 @@ import { reportFailure } from "@/lib/sentry";
 export function useRefusedDay({
   isPaid,
   refused,
-  onRefused,
 }: {
   isPaid: boolean;
   /** The chat's error is a refusal for the day's limit. */
   refused: boolean;
-  /** Each new refusal, after it is counted. */
-  onRefused: () => void;
 }) {
   const [refusedDay, setRefusedDay] = useState<string | null>(null);
   const refreshUserRef = useLatestRef(useAuthOptional()?.refreshUser);
-  const onRefusedRef = useLatestRef(onRefused);
 
   /** A refusal for the day's limit, the chat's or one said elsewhere (a picture's card refused
    * for the account's own ceiling): Send waits for the next UTC day, and the account is read. */
@@ -44,8 +40,7 @@ export function useRefusedDay({
     wasRefused.current = refused;
     if (!fresh) return;
     refuseDay();
-    onRefusedRef.current();
-  }, [refused, onRefusedRef, refuseDay]);
+  }, [refused, refuseDay]);
 
   const wasPaid = useRef(isPaid);
   useEffect(() => {
