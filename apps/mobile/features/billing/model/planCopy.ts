@@ -30,6 +30,11 @@ export function yearlySaving(packages: Partial<Record<BillingPeriod, { price: nu
   return percent >= 1 ? percent : null;
 }
 
+/** "Start 3-day free trial": the button names the trial's length (the owner, 2026-11-24). */
+export function startTrialText(trial: FreeTrial, t: Translate): string {
+  return t(`upgrade.start_trial_${trial.unit}`, { count: trial.count });
+}
+
 /** Weeks a period is shown in: a month as four (the owner's rule, 2026-12-07), a year as 52. */
 const WEEKS: Record<BillingPeriod, number> = { monthly: 4, yearly: 52 };
 const ISO_CURRENCY = /^[A-Z]{3}$/;
@@ -58,7 +63,7 @@ export function perWeekLine(
 }
 
 /** One row of the page's dates: what is paid, and when ("Due today", "$0.00"). */
-export type TimelineRow = { label: string; amount: string; chip?: string };
+export type TimelineRow = { label: string; amount: string };
 
 /** What is paid today and on the next payment's day; none until the store says a price. */
 export function timelineRows(
@@ -73,7 +78,7 @@ export function timelineRows(
   const recurring = priceWithPeriod({ priceString: price, period }, t);
   if (trial) {
     return [
-      { label: t("upgrade.due_today"), amount: trial.priceString, chip: t(`upgrade.trial_${trial.unit}`, { count: trial.count }) },
+      { label: t("upgrade.due_today"), amount: trial.priceString },
       { label: t("upgrade.due_on", { date }), amount: recurring },
     ];
   }
