@@ -792,3 +792,46 @@ def test_asymmetric_operators_apply_the_adjustment_to_the_scaled_quantity(
     assert result["solved"] is solvable
     if solvable:
         assert result["answers"][0]["value"] == pytest.approx(38 / 3)
+
+
+@pytest.mark.parametrize("seven", ["seven", "7"])
+@pytest.mark.parametrize(
+    ("clause", "direction", "expected"),
+    [
+        ("{n} more than {n} times a number", "add", 4),
+        ("{n} times a number plus {n}", "add", 4),
+        ("{n} times a number minus {n}", "subtract", 6),
+        ("{n} subtracted from {n} times a number", "subtract", 6),
+    ],
+)
+def test_equal_multiplier_and_offset_bind_distinct_source_occurrences(
+    seven: str,
+    clause: str,
+    direction: str,
+    expected: int,
+) -> None:
+    problem = linear_word_problem()
+    problem.givens[0].value = "7"
+    problem.givens[0].quote = problem.givens[1].quote = seven
+    problem.givens[2].quote = problem.givens[2].value = "35"
+    quote = clause.format(n=seven)
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": quote, "direction": direction})
+    ]
+    answer = answer_of(_solve(problem, f"{quote} is 35. What is the number?"))
+    assert answer is not None and answer.values[0].value == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "three times the sum of a number plus seven",
+        "three times (a number plus seven)",
+        "three times (a number + seven)",
+        "three times the total of a number plus seven",
+    ],
+)
+def test_a_grouped_input_is_not_an_adjustment_to_the_scaled_amount(clause: str) -> None:
+    problem = linear_word_problem()
+    problem.relations = [problem.relations[0].model_copy(update={"quote": clause})]
+    assert not _solve(problem, f"{clause} is 31. What is the number?")["solved"]
