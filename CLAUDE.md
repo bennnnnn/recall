@@ -106,6 +106,11 @@ and extractors stay inside the owning module. Do not rename `core/` or
 
 **Streaming:** WebSocket (`modules/chat/transport/ws_api.py`) preferred (stop-generation); SSE fallback (`modules/chat/transport/stream_api.py`). Both share `modules/chat/transport/stream_events.py` for `done` / `error` payloads. A cancel message aborts the active LLM task; over SSE the Stop is `POST /chats/{id}/stream/stop` for the stream the phone named (`modules/chat/transport/sse_stop.py`). A dropped connection on either is no Stop: the reply finishes and saves.
 
+Mobile chat composition: `ChatScreen` wires the thread (`useChat`), navigation/history
+(`useChatRouteLoader`) and titles (`useChatTitle`) independently. First-reply notifications
+carry their chat ID, first user text or attachment marker, and stream-title flag
+(`model/firstReply.ts`); title handling never reads the thread through the route loader.
+
 **Clients & the API contract:** the backend is a client-agnostic HTTP/WebSocket API with JWT auth. Mobile uses Bearer + `expo-secure-store`. `apps/web` uses an in-memory access token plus an httpOnly refresh cookie. Keep `apps/mobile/lib/api.ts` the **barrel** over `lib/api/*.ts` (single network boundary for mobile). Rich-block rendering should stay swappable; only platform bits differ per client.
 
 Mobile's API response types live in `apps/mobile/lib/api/contracts.ts`. Its public
@@ -197,11 +202,19 @@ Steps 6–8 are the only ones on the user's critical path. Everything in step 9 
 
 ## Mobile map
 
+Mobile structure and hygiene cleanup: [docs/MOBILE_CLEANUP.md](./docs/MOBILE_CLEANUP.md).
+
 Expo Router (`apps/mobile/app/`): Login, Onboarding, Chat (`index`), Memory, Todos/Schedule, Settings (profile, preferences, memory, models, voice, notifications, data-controls (web search, image search, location), security, help, about, licenses; every page builds from `features/account/components/settingsUi.tsx`). **Chat history is the drawer** (`features/chat/drawer/`, `ConversationList.tsx`), not a standalone screen: the word "Raylem" and New chat at the top; To-do and Library; the chats under plain date headings; the account with its plan (Free opens the plans page, Pro Settings) and Settings at the bottom. It has no search: users scan titles (owner, 2026-12-05).
 
 - Network: `lib/api.ts` barrel → `lib/api/{client,discover,connectivity,analytics,types}.ts` plus feature slices (`features/chat/api.ts`, `features/notifications/api.ts` (push tokens), `features/auth/api.ts`, `features/account/api.ts`, `features/memory/api.ts`, `features/todos/api.ts`, `features/attachments/api.ts`, `features/images/api.ts`, `features/speech/api.ts`)
 - Tokens: `expo-secure-store` only, through `lib/storage/secureStore.ts` (this device only; an install marker clears the session on a reinstall)
+- Account startup: `contexts/useAuthRestore.ts` restores the stored session and matching cached profile, handles retry and corrupt records, and fences late reads; `AuthContext` composes it with sign-in, sign-out and profile updates.
 - Chat logic: `features/chat/hooks/useChat.ts` plus focused `useChatSend` / `useChatRegenerate` / … — the screen stays thin. The turn itself (send, socket and SSE frames, Stop, regenerate, dropped connections) is the pure reducer `features/chat/model/chatTurnState.ts`; `useChat` holds it and runs its commands. Chat code reads refs only in callbacks and effects (`react-hooks/refs` is on for `features/chat`)
+- Composer sends: `useChatSend` composes the draft and attachment lifecycle with `useChatSendAdmission` (tap guards, the frozen draft, page readiness, optimistic paint and offline retry), `useChatSendRoute` (the painted turn's destination and prerequisites), and `usePendingChatSend` (handoff once a new chat's ID is loaded).
+- Composer editing: `ChatComposer` composes attachment, voice, send and math-pad chrome; `ComposerDraftField` owns the visual editor, its native input, drawn maths and caret transitions. Draft and keyboard state stay in their existing hooks.
+- Scanner images: `useScannerImageInput` owns camera and library intake, preserving the captured subject and frame; `MathEquationScanner` owns the preview, crop and delivery. Closing or unmounting ends its file session, so late images are discarded.
+- Live Talk: `useLiveTalk` owns the native call lifecycle, `useLiveTalkEvents` interprets audio/transcript events, and `useLiveTalkPersistence` saves completed turns through the call's ordered queue before hang-up settles it.
+- Image turns: the pure `features/images/model/imageGenTurn.ts` owns pending, failed and saved message transitions; `features/images/intent.ts` reads the server's image intent. `useImageGeneration` coordinates persistence, uploads and generation, fixing request identity before React can replay an edit.
 - Domain libs: `lib/<domain>/` — `math/`, `physics/`, `chemistry/`, `api/`, `markdown/`, `cache/` (and `cache/freshness.ts`, the one age check and the foreground table), `datetime/` (with the clock card's zone, `clockTime.ts`), `theme/` (colors, type, space, radius, shadow, motion, fonts), `auth/` (the session, sign-in, sign-out), `network/` (status, probe, reconnect), `models/` (the model list cache), `links/` (link previews and allowed schemes), `storage/` (secure store, prefs files, durable files), `i18n/`, `speech/`, `places/` (where a message asks about a place), `preview/` (the sandboxed HTML and diagram preview), `fence/` (the fence registry, dispatch and readers), `chart/` and `mermaid/` (their specs and preview pages), `share/` (the OS share sheet). To-dos live in `features/todos/`, not `lib/`. A module belongs in its domain folder, not beside it (`math/html.ts`, not `lib/mathHtml.ts`), and three flat modules of one domain get a folder (`lib/__tests__/libLayout.test.ts`). What stays flat in `lib/` is genuinely cross-cutting. Hooks one owner uses live with it (`features/*/hooks`, `contexts/`, `components/rich/`); `hooks/` keeps the shared ones, and the markdown and preview components are `components/markdown/`.
 - Messages: FlashList; markdown + `components/rich/*` + `components/markdown/*`
 - Fences: `lib/fence/registry.ts` is the lang/id table; `RichFence` renders

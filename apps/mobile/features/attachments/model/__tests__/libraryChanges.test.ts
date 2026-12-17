@@ -1,3 +1,5 @@
+import { attachmentsApi, libraryChangedAt } from "@/features/attachments/api";
+
 const mockRequest = jest.fn();
 jest.mock("@/lib/api/client", () => ({
   request: (...args: unknown[]) => mockRequest(...args),
@@ -11,8 +13,6 @@ jest.mock("@/lib/auth/session", () => ({
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
   removeCachedAttachmentFiles: async () => {},
 }));
-
-import { attachmentsApi, libraryChangedAt } from "@/features/attachments/api";
 
 /**
  * Settings' storage line reads again at once after a change to what Library holds

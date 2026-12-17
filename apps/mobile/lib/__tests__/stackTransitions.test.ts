@@ -1,7 +1,3 @@
-jest.mock("react-native", () => ({
-  Platform: { OS: "ios" },
-}));
-
 import {
   stackAuthTransition,
   stackHomeTransition,
@@ -9,6 +5,10 @@ import {
   stackUtilityTransition,
 } from "@/lib/stackTransitions";
 import { Platform } from "react-native";
+
+jest.mock("react-native", () => ({
+  Platform: { OS: "ios" },
+}));
 
 describe("stackTransitions", () => {
   it("stackPushTransition enables back gestures", () => {

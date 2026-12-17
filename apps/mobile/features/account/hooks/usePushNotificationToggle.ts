@@ -89,7 +89,7 @@ export function usePushNotificationToggle({
     setPermissionGranted(false);
     setOptimisticValue(false);
     if (offerSettings) onPermissionDenied();
-  }, [isCurrent, onPermissionDenied]);
+  }, [isCurrent, onPermissionDenied, setPermissionGranted]);
 
   const toggle = useCallback(async (enabled: boolean) => {
     if (!token || !isCurrent()) return;
@@ -132,6 +132,7 @@ export function usePushNotificationToggle({
     onError,
     sameAccount,
     setDenied,
+    setPermissionGranted,
     token,
     updatePreference,
   ]);

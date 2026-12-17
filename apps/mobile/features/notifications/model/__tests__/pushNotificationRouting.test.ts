@@ -1,4 +1,12 @@
 // The token this install last registered (a device file): none here.
+import * as Notifications from "expo-notifications";
+
+import {
+  configurePushNotificationHandler,
+  handlePushNotificationResponse,
+} from "@/features/notifications/model/pushNotifications";
+import { takePushedQuestion } from "@/features/notifications/model/pushedQuestion";
+
 jest.mock("@/features/notifications/model/registeredPushToken", () => ({
   readRegisteredPushToken: async () => null,
   rememberRegisteredPushToken: async () => undefined,
@@ -45,14 +53,6 @@ jest.mock("react-native", () => ({
 }));
 
 jest.mock("@/lib/storage/syncRecords", () => ({ recentSyncAt: jest.fn(), recordSync: jest.fn() }));
-
-import * as Notifications from "expo-notifications";
-
-import {
-  configurePushNotificationHandler,
-  handlePushNotificationResponse,
-} from "@/features/notifications/model/pushNotifications";
-import { takePushedQuestion } from "@/features/notifications/model/pushedQuestion";
 
 function fakeRouter() {
   return { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), setParams: jest.fn() };

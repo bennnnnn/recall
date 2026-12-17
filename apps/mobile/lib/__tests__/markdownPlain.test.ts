@@ -32,7 +32,7 @@ describe("markdownPlain", () => {
     jest.doMock("@/features/chat/model/printDocument", () => {
       throw new Error("markdownPlain must not import printDocument");
     });
-    expect(() => require("@/lib/markdown/plain")).not.toThrow();
+    expect(() => jest.requireActual("@/lib/markdown/plain")).not.toThrow();
     jest.dontMock("@/features/chat/model/printDocument");
   });
 

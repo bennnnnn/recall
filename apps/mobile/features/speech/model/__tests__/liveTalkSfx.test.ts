@@ -1,3 +1,9 @@
+import {
+  LIVE_TALK_CUE_TONES,
+  buildLiveTalkCueWavBase64,
+  playLiveTalkCue,
+} from "@/features/speech/model/liveTalkSfx";
+
 const mockPlay = jest.fn();
 const mockRemove = jest.fn();
 const mockCreateAudioPlayer = jest.fn(() => ({
@@ -21,12 +27,6 @@ jest.mock("@/lib/haptics", () => ({
 jest.mock("@/lib/speech/voiceAudio", () => ({
   loadExpoAudio: () => ({ createAudioPlayer: mockCreateAudioPlayer }),
 }));
-
-import {
-  LIVE_TALK_CUE_TONES,
-  buildLiveTalkCueWavBase64,
-  playLiveTalkCue,
-} from "@/features/speech/model/liveTalkSfx";
 
 describe("liveTalkSfx", () => {
   beforeEach(() => {
