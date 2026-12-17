@@ -17,11 +17,8 @@ from app.models.orm import User
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.decider_read import decision_fields
 from app.modules.chat.decision.instant_by_read import instant_reply_by_read
-from app.modules.chat.decision.turn_decision import (
-    TurnDecision,
-    _lesson_questions,
-    _no_lesson_asked,
-)
+from app.modules.chat.decision.lesson_questions import lesson_questions, no_lesson_asked
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.practice_open import SHOWS_WORKING, open_practice_card
 from app.modules.chat.practice_shown import (
     asks_the_working,
@@ -86,10 +83,10 @@ def test_the_practice_problem_a_chat_is_on(replies: tuple[str, ...], open_: bool
 
 
 def test_the_read_is_asked_only_while_a_practice_problem_is_open() -> None:
-    asked = _lesson_questions(_rows(_WORKED, _card(), _GRADED)) or {}
+    asked = lesson_questions(_rows(_WORKED, _card(), _GRADED)) or {}
     assert _QUESTION in asked[SHOWS_WORKING]["instructions"]
-    assert _no_lesson_asked(asked)  # a how-to after the grade is still asked the steps question
-    assert SHOWS_WORKING not in (_lesson_questions(_rows(_WORKED)) or {})
+    assert no_lesson_asked(asked)  # a how-to after the grade is still asked the steps question
+    assert SHOWS_WORKING not in (lesson_questions(_rows(_WORKED)) or {})
     base = {
         "subject": {"choice": "physics"},
         **{name: {"noul": 0.0} for name in ("think", "hard", "live", "asked")},
@@ -132,7 +129,8 @@ async def test_the_turn_takes_the_practice_problem_when_the_read_asks_it() -> No
         kept: asyncio.Future[TurnDecision | None] = asyncio.get_running_loop().create_future()
         kept.set_result(read)
         readings.keep_for_turn(readings.LIVE_READ, kept)
-        assert await practice_to_show(_SETTINGS, rows) == problem
+        selected = await practice_to_show(_SETTINGS, rows)
+        assert (selected.problem if selected else None) == problem
     readings.begin_turn()  # no read kept: nothing waits, nothing is taken
     assert await practice_to_show(_SETTINGS, rows) is None
 
@@ -249,6 +247,8 @@ async def test_requested_units_survive_turn_preparation_and_stream_decisions(fak
         stream_context_from_bundle,
     )
     from app.modules.chat.turn_prep.request import TurnRequest
+    from app.modules.physics.fence import validate_physics_fences
+    from app.services.solving import VerifiedPhysicsBlock
     from app.tests.modules.chat.test_turn_prep_parallel import (
         _make_chat,
         _make_user,
@@ -301,6 +301,14 @@ async def test_requested_units_survive_turn_preparation_and_stream_decisions(fak
     )
     ctx.live_read = cast("Any", future)
     assert ctx.followup_problem == _QUESTION
+    assert isinstance(ctx.verified_subject, VerifiedPhysicsBlock)
+    assert "12.5" in (ctx.verified_subject.canonical_answer or "")
+    assert "km" not in (ctx.verified_subject.canonical_answer or "")
+    saved = validate_physics_fences(
+        "The speed is 12.5 m/s.", verified=ctx.verified_subject, user_text=line
+    )
+    answer = saved.split("```answer", 1)[1].split("```", 1)[0]
+    assert "12.5" in answer and "m/s" in answer and "km" not in answer
     await instant_reply_by_read(ctx, settings)
     assert ctx.instant_reply is None
     await decide_from_the_read(ctx, settings)

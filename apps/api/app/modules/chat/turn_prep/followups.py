@@ -36,6 +36,8 @@ class SubjectFollowup:
     chemistry: str | None = None
     physics: str | None = None
     asked: str | None = None
+    # Extra instructions for solving the selected practice problem, including the answer unit.
+    requirements: str | None = None
 
     def problem_of(self, subject: SubjectName) -> str | None:
         """The earlier problem a follow-up solves again with ``subject``, if any."""

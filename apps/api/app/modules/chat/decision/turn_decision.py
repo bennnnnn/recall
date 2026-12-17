@@ -41,20 +41,17 @@ from app.core.timezone import resolve_timezone
 from app.models.routing_lanes import ROUTING
 from app.modules.chat import shown_pictures
 from app.modules.chat.decision import decider_read, picture_read
+from app.modules.chat.decision.lesson_questions import lesson_questions, no_lesson_asked
 from app.modules.chat.decision.turn_decision_prompt import READ_INSTRUCTIONS
 from app.modules.chat.decision.unseen import as_sent
-from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
 from app.modules.chat.practice_offer import taken_offer
-from app.modules.chat.practice_open import PLAIN_WORKING, SHOWS_WORKING, shows_working_question
 from app.modules.chat.quiz_cards import (
     block_end_of_cards,
-    last_reply_cards,
     option_letter,
     practice_cards,
 )
 from app.modules.chat.read_day import DAYS, dated_query
 from app.modules.chat.shown_pictures import ShownPicture, ShownPictures
-from app.modules.turn_reading.lesson_flow import active_lesson_step
 from app.services.time.place_clocks import with_clock_note
 
 logger = logging.getLogger(__name__)
@@ -148,7 +145,7 @@ class TurnDecision(BaseModel):
     # for no answer), whether it gives that as its answer ("why is 18 wrong?" answers nothing),
     # whether its one answer leaves unsaid which card it is for; after a lesson, whether it asks
     # to go on; while a practice problem is open, whether it asks to see it worked out
-    # (``practice_open``). The Decider's alone, asked only then (``_lesson_questions``).
+    # (``practice_open``). The Decider's alone, asked only then (``lesson_questions``).
     card_picks: list[str] | None = None
     answers: bool | None = None
     unplaced: bool | None = None
@@ -418,7 +415,7 @@ async def read_decision(
             earlier,
             ask_work=ask_work,
             ask_photo=settings.image_search_enabled,
-            ask_steps=steps and _no_lesson_asked(lesson),
+            ask_steps=steps and no_lesson_asked(lesson),
             lesson=lesson,
             raw=earlier if raw is None else raw,
         )
@@ -592,8 +589,8 @@ def start_turn_decision(
     ``timezone``: the user's, whose day a query about today is dated with."""
     if not settings.live_read_enabled:
         return None
-    lesson = _lesson_questions(recent)
-    asked = StepsAsked(steps and _no_lesson_asked(lesson))
+    lesson = lesson_questions(recent)
+    asked = StepsAsked(steps and no_lesson_asked(lesson))
 
     async def read() -> TurnDecision | None:
         labels = await shown_pictures.settled_labels(pictures)
@@ -640,33 +637,6 @@ def asks_steps(task: asyncio.Future[Any] | None) -> bool:
     started by ``start_turn_decision``."""
     found = _STEPS_ASKED.get(task) if task is not None else None
     return found is not None and found.asked
-
-
-def _lesson_questions(recent: list[Any] | None) -> dict[str, dict[str, Any]] | None:
-    """The questions about the last replies: their cards and lesson, the open practice problem
-    (``practice_open``), and whether the message goes on with a reply cut off before its end."""
-    try:
-        cards = last_reply_cards(recent)
-        lesson = active_lesson_step(list(recent or [])) is not None
-        shown = shows_working_question(recent)  # a practice problem open: asked to see it?
-    except Exception as exc:  # A read is a hint: a reply it cannot read asks nothing of it.
-        logger.info("lesson questions not built (%s)", type(exc).__name__)
-        return None
-    questions = {**decider_read.lesson_questions(cards, lesson=lesson), **shown}
-    if follows_a_cut_off_reply(recent):
-        questions = {**questions, **decider_read.RESUME_QUESTION}
-    return questions or None
-
-
-def _no_lesson_asked(lesson: dict[str, dict[str, Any]] | None) -> bool:
-    """No question about a lesson or its cards: none, or only whether the message goes on with a
-    cut-off reply or asks to see a practice problem worked. "how do I change a flat tire" after
-    a reply that ran out of room is still asked the steps question (review of #2610)."""
-    return lesson is None or set(lesson) <= {
-        *decider_read.RESUME_QUESTION,
-        SHOWS_WORKING,
-        PLAIN_WORKING,
-    }
 
 
 def drop_read(task: asyncio.Task[TurnDecision | None] | None) -> None:

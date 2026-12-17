@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from app.core.aio import settled_result
@@ -64,7 +65,13 @@ def asks_the_working(decision: TurnDecision | None) -> bool:
     return decision.follow in _ASKS_IT
 
 
-async def practice_to_show(settings: Settings, recent: Sequence[Any]) -> str | None:
+@dataclass(frozen=True)
+class PracticeWorking:
+    problem: str
+    plain: bool
+
+
+async def practice_to_show(settings: Settings, recent: Sequence[Any]) -> PracticeWorking | None:
     """The open practice problem's question when the turn's read, waited for at most its own
     budget, says the message asks to see it worked out; None otherwise (no problem open, no
     read, a late one, or another ask)."""
@@ -75,7 +82,10 @@ async def practice_to_show(settings: Settings, recent: Sequence[Any]) -> str | N
     if not isinstance(read, asyncio.Future):
         return None
     await asyncio.wait([read], timeout=settings.live_read_timeout_seconds)
-    return card.question if asks_the_working(settled_result(read)) else None
+    decision = settled_result(read)
+    if decision is None or not asks_the_working(decision):
+        return None
+    return PracticeWorking(card.question, plain=decision.plain_working is True)
 
 
 def shows_the_practice(ctx: StreamContext) -> bool:

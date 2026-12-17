@@ -31,8 +31,8 @@ async def measure(corpus: dict[str, Any], runs: int) -> dict[tuple[str, str], li
     from app.gateways.decider_gateway import decide
     from app.models import model_catalog
     from app.models.routing_lanes import ROUTING
+    from app.modules.chat.decision.lesson_questions import lesson_questions
     from app.modules.chat.decision.turn_decision import (
-        _lesson_questions,
         decision_messages,
         earlier_turns,
     )
@@ -46,7 +46,7 @@ async def measure(corpus: dict[str, Any], runs: int) -> dict[tuple[str, str], li
 
     async def one(name: str, history: list[list[str]], line: str) -> None:
         recent = [SimpleNamespace(role=role, content=text) for role, text in history]
-        questions = _lesson_questions(recent) or {}
+        questions = lesson_questions(recent) or {}
         assert SHOWS_WORKING in questions
         state = decision_messages(line, earlier_turns(recent))[-1]["content"]
         async with gate:
