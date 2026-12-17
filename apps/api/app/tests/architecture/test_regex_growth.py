@@ -40,6 +40,7 @@ _PACKAGES = ("app.modules.chat.finalize", "app.modules.chat.worked")
 _MODULES = (
     "app.modules.chat.chart_turn",
     "app.modules.chat.evaluated_end",
+    "app.modules.chat.figure_values",
     "app.modules.chat.formula_inputs",
     "app.modules.chat.lesson.lesson_calls",
     "app.modules.chat.quiz_values",

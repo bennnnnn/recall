@@ -62,6 +62,17 @@ def _told(text: str) -> bool:
     return _COLLISION_SUBJECT_RE.search(text) is not None and len(_MASS.findall(text)) >= 2
 
 
+def told_by_contact(text: str) -> bool:
+    """Two stated masses, a speed and a contact verb: a collision only the collision reader
+    reads. One it cannot bind declines; no other reader takes it (review of #3109: "sticks to
+    a ball moving toward it" was a verified 3.20 m/s for 0.80 m/s, the direction unread)."""
+    return (
+        _CONTACT.search(text) is not None
+        and _SPEED.search(text) is not None
+        and len(_MASS.findall(text)) >= 2
+    )
+
+
 def collision_text(text: str) -> str | None:
     """The question as the collision reader binds it, or None when it tells no collision."""
     told = _COLLISION_SUBJECT_RE.search(text) is not None or (
@@ -78,16 +89,16 @@ def collision_text(text: str) -> str | None:
 def read_collision(text: str, bind: Callable[[str], PhysicsIntent | None]) -> CollisionRead | None:
     """The collision ``bind`` reads from ``text``; None when the text is no collision.
 
-    A question that tells a collision of two stated masses as written ("collides", "hits")
-    is the reader's whether it binds or not: one it cannot bind declines. A question that
+    A question that tells a collision of two stated masses as written ("collides", "hits",
+    or a contact verb beside a speed) is the reader's whether it binds or not: one it cannot
+    bind declines. A question that
     is one only as read here (a contact verb, an identical body, "1D", a stated axis) is the
     reader's only when it binds: "a 2 kg ball at 3 m/s hits an identical ball; find its
     momentum" stays the p = mv question it was.
     """
+    declines = _told(text) or told_by_contact(text)
     bodies = collision_text(text)
-    if bodies is None:
-        return CollisionRead(None) if _told(text) else None
-    intent = bind(bodies)
-    if intent is None and not _told(text):
+    intent = None if bodies is None else bind(bodies)
+    if intent is None and not declines:
         return None
     return CollisionRead(intent)

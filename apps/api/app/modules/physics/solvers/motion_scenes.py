@@ -183,10 +183,8 @@ def vertical_scene(
     radius = size * 0.04
     gap = size * 0.08
     times = _times(t_end)
-    starts = [
-        (index * 3 * radius if speed == 0 else 0.0, speed)
-        for index, (speed, _) in enumerate(beside)
-    ]
+    # Side by side, three radii apart, so two balls leaving together never start as one.
+    starts = [(index * 3 * radius, speed) for index, (speed, _) in enumerate(beside)]
     paths = [
         [
             [round(x0 + speed * t, 6), height - base + radius]
@@ -225,6 +223,9 @@ def vertical_scene(
             )
         )
     title, title_key = _VERTICAL_TITLES[(v0 > 0) - (v0 < 0)]
+    if any(speed for speed, _ in beside):
+        # One of them is launched level: a projectile beside the drop, no free fall alone.
+        title, title_key = "Projectile", "projectile"
     if v0 > 0:
         alt = f"A ball thrown straight up at {_given(v0)} m/s rises {plain_number(top - h0)} m."
     elif v0 < 0:

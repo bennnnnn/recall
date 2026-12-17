@@ -655,7 +655,7 @@ async def attach_figure(state: FinalizeState) -> str:
         if not figure.adds_to(_without(reply, drawn), fence):
             logger.info("figure left out: the reply already shows it")
             continue
-        if contradicts_the_reply(fence, reply, _last_reply(ctx), ctx.user_message_content or ""):
+        if contradicts_the_reply(fence, reply, ctx.user_message_content or ""):
             logger.info("figure left out: its values are not the reply's")
             continue
         kept.append(fence)

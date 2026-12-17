@@ -113,6 +113,10 @@ def test_vertical_scene_two_bodies_fall_the_same(beside: tuple[tuple[float, str]
     for path, (speed, _) in zip((first, second), beside, strict=True):
         assert path[-1][0] - path[0][0] == pytest.approx(speed * (2 * 20.0 / 9.8) ** 0.5)
     assert [body.label for body in scene.bodies] == [label for _, label in beside]
+    # Two balls never start as one, and a level launch beside the drop is a projectile.
+    assert first[0] != second[0]
+    launched = any(speed for speed, _ in beside)
+    assert scene.title_key == ("projectile" if launched else "free_fall")
 
 
 def _scenes(text: str) -> tuple[str | None, list[tuple[str, int]]]:

@@ -9,19 +9,22 @@ explanation of the range doubled to 6 m, a 2.02 s fall at g = 9.81 under a reply
 g = 10 (QA, 2026-12-17). A picture that contradicts the words beside it teaches the wrong
 problem; no picture is better.
 
-So the values a figure labels with a unit ("3 cm", "R = 3 m") are held to the reply:
+So the values a figure labels with a unit ("3 cm", "R = 3 m") are held to the values this
+reply states (outside its pictures), each compared at the coarser of the two roundings (half
+its last place: 2.02 s is the reply's "2.0 s"):
 
-- of a unit the reply also states (outside its pictures), at least one must be one of the
-  reply's values of that unit, or the user's own line's: a figure may add a value the reply
-  never wrote (a resultant's 4 m beside 6 m and 2 m), never show only others;
-- a value the figure names ("R = 3 m") must be the value the reply gives that name, or, when
-  the reply names no such value, the value the reply before it gave ("R = 6 m" there): an
-  explanation with no numbers under a changed problem shows the changed problem or nothing;
-- a value within a few percent of one the reply or the reply before it states, and equal to
-  none, is the same quantity read another way (10.10 m at g = 9.81 for the reply's 10 m).
+- of a unit the reply states, at least one of the figure's must be one of the reply's values
+  of that unit, or the user's own line's: a figure may add a value the reply never wrote (a
+  resultant's 4 m beside 6 m and 2 m), never show only others;
+- a value the figure names ("R = 3 m") must be the value this reply gives that name, when it
+  gives one;
+- a value within a few percent of one the reply states, and equal to none, is the same
+  quantity read another way (10.4 m at g = 9.81 for the reply's 10.0 m at g = 10).
 
-Labels without a unit (a vertex's "A", an angle's "θ") and values the replies never state
-hold nothing. Pure: no IO.
+A reply that states no value of a figure's unit holds that figure to nothing: a new problem
+written in words, or an explanation, keeps its picture. A follow-up that changes the problem
+is held by ``figure_turn`` (only the rewritten problem is drawn). Labels without a unit (a
+vertex's "A", an angle's "θ") hold nothing. Pure: no IO; every pattern reads its text once.
 """
 
 from __future__ import annotations
@@ -40,10 +43,12 @@ _LABEL_KEYS = frozenset({"label", "labels"})
 # chain's first "="; the value is the chain's last number.
 _UNIT = r"(?:[A-Za-zµΩ°][A-Za-z/µΩ°²³]*(?:\^?-?\d)?(?:/[A-Za-z]+(?:\^?\d)?)?)"
 _VALUE = re.compile(rf"(?<![\w.])(-?\d+(?:\.\d+)?)[ \t]*({_UNIT})(?![\w])")
-_STATEMENT = re.compile(
-    rf"(?P<name>[A-Za-z](?:_\{{?\w+\}}?|[\u2080-\u209c\u1d62-\u1d6a])?)\s*=\s*"
-    rf"(?:[^=\n$]*=\s*)*?(?P<value>-?\d+(?:\.\d+)?)[ \t]*(?P<unit>{_UNIT})(?![\w])"
-)
+_NAME = r"[A-Za-z](?:_\{?\w+\}?|[\u2080-\u209c\u1d62-\u1d6a])?"
+# "name =": where a statement's chain starts. Its value is the number with a unit that
+# follows the "=" or one of the chain's later ones on the same line (``_statements``).
+_NAME_EQUALS = re.compile(rf"(?<![A-Za-z])(?P<name>{_NAME})[ \t]*=")
+_VALUE_HERE = re.compile(rf"[ \t]*(?P<value>-?\d+(?:\.\d+)?)[ \t]*(?P<unit>{_UNIT})(?![\w])")
+_CHAIN_END = re.compile(r"[\n$]")
 # TeX made plain: "\mathrm{cm}" is "cm", "\," a space, "\times" a times; "$" dropped.
 _TEX_WORD = re.compile(r"\\(?:mathrm|text|operatorname|textrm)\s*\{([^{}]*)\}")
 _TEX_SPACE = re.compile(r"\\[,;:! ]|~")
@@ -68,56 +73,82 @@ _SUBSCRIPTS = str.maketrans(
 )
 
 
-def contradicts_the_reply(fence: str, reply: str, last_reply: str | None, line: str) -> bool:
+Value = tuple[float, float, str]  # the value, half its last place, its unit
+
+
+def contradicts_the_reply(fence: str, reply: str, line: str) -> bool:
     """The figure ``fence`` labels values the reply works without (the module docstring)."""
     labels = [value for label in _labels(_spec(fence)) for value in _label_values(_plain(label))]
     if not labels:
         return False
     said = _plain(_words(reply))
-    before = _plain(_words(last_reply or ""))
     stated, own = _values(said), _values(_plain(line))
-    earlier = stated + own + _values(before)
-    named_now, named_before = _named(said), _named(before)
-    for unit in {unit for _name, _value, unit in labels}:
-        drawn = [value for _name, value, kind in labels if kind == unit]
-        others = [number for number, kind in stated if kind == unit]
-        known = others + [number for number, kind in own if kind == unit]
-        if others and not any(_same(value, number) for value in drawn for number in known):
-            return True  # none of the figure's lengths is one the reply works with
-    for name, value, unit in labels:
-        given = named_now.get((name, unit)) or named_before.get((name, unit))
-        if name and given is not None and not _same(value, given):
+    named = {(name, unit): (value, place) for name, value, place, unit in _statements(said)}
+    for unit in {unit for _name, _value, _place, unit in labels}:
+        drawn = [(value, place) for _name, value, place, kind in labels if kind == unit]
+        others = [value for value in stated if value[2] == unit]
+        known = others + [value for value in own if value[2] == unit]
+        if others and not any(_same(label, value) for label in drawn for value in known):
+            return True  # none of the figure's values of this unit is one the reply works with
+    for name, value, place, unit in labels:
+        given = named.get((name, unit)) if name else None
+        if given is not None and not _same((value, place), given):
             return True  # the reply gives the name another value
-        near = [number for number, kind in earlier if kind == unit and _near(value, number)]
-        if near and not any(_same(value, number) for number, kind in earlier if kind == unit):
-            return True  # another reading of a value the replies state: 2.02 s for 2 s
+        mine = [number for number in stated if number[2] == unit]
+        if any(_near(value, number[0]) for number in mine) and not any(
+            _same((value, place), number) for number in mine
+        ):
+            return True  # another reading of a value the reply states: 10.4 m for 10.0 m
     return False
 
 
-def _label_values(label: str) -> Iterator[tuple[str, float, str]]:
-    named = [(m["name"], float(m["value"]), m["unit"]) for m in _STATEMENT.finditer(label)]
+def _number(text: str) -> tuple[float, float]:
+    """A written number and half its last place: "2.0" is 2 give or take 0.05."""
+    decimals = len(text.split(".", 1)[1]) if "." in text else 0
+    return float(text), 0.5 * 10.0**-decimals
+
+
+def _statements(text: str) -> Iterator[tuple[str, float, float, str]]:
+    """Each "name = … = value unit" chain: its name and the first number with a unit that
+    opens one of its "=" on the line. A line is read once: a chain with no such value ends
+    its line, since every later name on it opens a part of the same chain."""
+    at = 0
+    while (start := _NAME_EQUALS.search(text, at)) is not None:
+        stop = _CHAIN_END.search(text, start.end())
+        end = stop.start() if stop else len(text)
+        here = start.end()
+        found = None
+        while found is None:
+            found = _VALUE_HERE.match(text, here, end)
+            if found is None:
+                here = text.find("=", here, end) + 1
+                if here == 0:
+                    break
+        if found is None:
+            at = end
+            continue
+        value, place = _number(found["value"])
+        yield _key(start["name"]), value, place, found["unit"]
+        at = found.end()
+
+
+def _label_values(label: str) -> Iterator[tuple[str, float, float, str]]:
+    named = list(_statements(label))
     if named:
-        yield from ((_key(name), value, unit) for name, value, unit in named)
+        yield from named
         return
-    yield from (("", float(number), unit) for number, unit in _VALUE.findall(label))
+    for number, unit in _VALUE.findall(label):
+        yield ("", *_number(number), unit)
 
 
-def _named(text: str) -> dict[tuple[str, str], float]:
-    """Each name's value as the text last gives it, by name and unit."""
-    return {
-        (_key(match["name"]), match["unit"]): float(match["value"])
-        for match in _STATEMENT.finditer(text)
-    }
+def _values(text: str) -> list[Value]:
+    return [(*_number(number), unit) for number, unit in _VALUE.findall(text)]
 
 
-def _values(text: str) -> list[tuple[float, str]]:
-    return [(float(number), unit) for number, unit in _VALUE.findall(text)]
-
-
-def _same(first: float, second: float) -> bool:
-    """One value, as a label and a reply may round it (10.10 and 10.1), and a label's size
-    of a signed value ("4 m/s" for v = -4 m/s, left positive)."""
-    return math.isclose(abs(first), abs(second), rel_tol=5e-3, abs_tol=1e-9)
+def _same(first: tuple[float, float], second: tuple[float, float] | Value) -> bool:
+    """One value at the coarser of two roundings (2.02 and the reply's "2.0"), and a label's
+    size of a signed value ("4 m/s" for v = -4 m/s, left positive)."""
+    return abs(abs(first[0]) - abs(second[0])) <= max(first[1], second[1]) * (1 + 1e-9)
 
 
 def _near(first: float, second: float) -> bool:
