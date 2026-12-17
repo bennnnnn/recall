@@ -64,9 +64,8 @@ function resolvedPluginOptions(name: string): Map<string, unknown> {
 
 const infoPlist = new Map<string, unknown>(Object.entries(resolved.ios?.infoPlist ?? {}));
 
-/** The permissions the app asks for (camera, microphone, photos, saving photos, location, notifications). */
+/** The permissions the app asks for (camera, microphone, photos, saving photos, location). */
 const TRANSLATED_PERMISSIONS = [
-  "NSUserNotificationsUsageDescription",
   "NSCameraUsageDescription",
   "NSMicrophoneUsageDescription",
   "NSPhotoLibraryUsageDescription",

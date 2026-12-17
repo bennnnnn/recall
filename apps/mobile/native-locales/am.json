@@ -4,7 +4,6 @@
     "NSMicrophoneUsageDescription": "Raylem መልዕክቶችን በድምጽ እንዲጽፉ እና በLive talk ከRaylem ጋር እንዲነጋገሩ ማይክሮፎኑን ይጠቀማል።",
     "NSPhotoLibraryUsageDescription": "Raylem በውይይት ውስጥ ምስሎችን እንዲያያይዙ ፎቶዎችዎን ማግኘት ያስፈልገዋል።",
     "NSPhotoLibraryAddUsageDescription": "አውርድን ሲነኩ Raylem የተፈጠሩ እና የውይይት ምስሎችን በፎቶ ቤተ-መጽሐፍትዎ ውስጥ ያስቀምጣል።",
-    "NSLocationWhenInUseUsageDescription": "Raylem ለአካባቢ ሰዓት እና የት እንዳሉ ለመመለስ አካባቢዎን ይጠቀማል።",
-    "NSUserNotificationsUsageDescription": "Raylem ለተግባራትዎ ማስታወሻዎችን ይልካል፤ አልፎ አልፎም መልስ ዝግጁ ሲሆን ያሳውቅዎታል።"
+    "NSLocationWhenInUseUsageDescription": "Raylem ለአካባቢ ሰዓት እና የት እንዳሉ ለመመለስ አካባቢዎን ይጠቀማል።"
   }
 }

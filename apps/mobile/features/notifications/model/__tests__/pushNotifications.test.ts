@@ -92,6 +92,7 @@ import * as Notifications from "expo-notifications";
 import { api } from "@/lib/api";
 import {
   askNotificationPermission,
+  requestNotificationPermission,
   attachPushForegroundSync,
   clearPushSyncRecord,
   ensureNotificationPermission,
@@ -175,6 +176,26 @@ describe("push gating on user.push_notifications_enabled", () => {
     expect(registerMock).not.toHaveBeenCalled();
     expect(updateMeMock).not.toHaveBeenCalled();
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(mockConfirm).not.toHaveBeenCalled();
+  });
+
+  it("requests permission directly and shares the native prompt across simultaneous taps", async () => {
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "undetermined", canAskAgain: true });
+    const results = await Promise.all([requestNotificationPermission(), requestNotificationPermission()]);
+    expect(results).toEqual(["granted", "granted"]);
+    expect(mockConfirm).not.toHaveBeenCalled();
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("distinguishes declining this prompt from permission already blocked in Settings", async () => {
+    (Notifications.getPermissionsAsync as jest.Mock)
+      .mockResolvedValueOnce({ status: "undetermined", canAskAgain: true })
+      .mockResolvedValueOnce({ status: "denied", canAskAgain: false });
+    (Notifications.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: "denied" });
+    await expect(requestNotificationPermission()).resolves.toBe("declined");
+    await expect(requestNotificationPermission()).resolves.toBe("blocked");
+    await expect(requestNotificationPermission()).resolves.toBe("granted");
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(mockConfirm).not.toHaveBeenCalled();
   });
 

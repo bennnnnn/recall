@@ -59,8 +59,7 @@ type NotificationAsk = "granted" | "denied" | "not_now";
 let asking: Promise<NotificationAsk> | null = null;
 
 /**
- * Asks for notifications on the user's own step (a reminder saved, the Notifications switch
- * turned on, a trial reminder), never at launch. iOS shows its prompt once, so Recall says
+ * Asks when saving a reminder or requesting a trial reminder. iOS shows its prompt once, so Recall says
  * why first (`confirmDialog`) and the phone asks only on Continue. Granted already, or
  * refused for good (`canAskAgain` false), asks nothing. Asks made together share one answer.
  */
@@ -84,11 +83,31 @@ async function askOnce(): Promise<NotificationAsk> {
     confirmLabel: i18n.t("permissions.notifications_ask_continue"),
   });
   if (!proceed) return "not_now";
+  const result = await requestNotificationPermission();
+  return result === "granted" ? "granted" : "denied";
+}
+
+type NativePermissionResult = "granted" | "declined" | "blocked";
+let nativeRequest: Promise<NativePermissionResult> | null = null;
+
+/** An explicit opt-in goes straight to the system prompt. Concurrent callers share it. */
+export function requestNotificationPermission(): Promise<NativePermissionResult> {
+  if (!nativeRequest) {
+    nativeRequest = requestOnce().finally(() => { nativeRequest = null; });
+  }
+  return nativeRequest;
+}
+
+async function requestOnce(): Promise<NativePermissionResult> {
+  await ensureReminderChannel();
+  const state = await notificationPermissionState();
+  if (state === "granted") return "granted";
+  if (state === "denied") return "blocked";
   const { status } = await Notifications.requestPermissionsAsync();
   trackProductEvent("push_permission", {
     status: status === "granted" ? "granted" : "denied",
   });
-  return status === "granted" ? "granted" : "denied";
+  return status === "granted" ? "granted" : "declined";
 }
 
 /** `askNotificationPermission`, for a caller that needs only whether alerts can show. */
