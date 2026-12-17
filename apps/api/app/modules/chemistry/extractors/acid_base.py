@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from dataclasses import dataclass
 
 from app.modules.chemistry.extractors.parsing import (
     _N,
@@ -20,16 +21,50 @@ _NEXT_VALUE = re.compile(
 )
 
 
-def _stated(pattern: str, text: str, flags: int = re.IGNORECASE) -> tuple[float, ...]:
-    """Every distinct value ``pattern`` labels, in order, with a second one run on after it."""
-    values: list[float] = []
+# A pH stated as a fact of the scale ("pH 7 is neutral") is no value of this solution.
+_REFERENCE = re.compile(r"\bneutral\b|\bpure\s+water\b", re.IGNORECASE)
+# The solution changed after its value was stated: the asked one is the new solution's
+# ("A solution has pH 3. It is diluted 100-fold. What is the new [H+]?", review of #3109).
+_CHANGED = re.compile(
+    r"\b(?:dilut\w*|\w*fold|add(?:s|ed|ing)?|mix(?:es|ed|ing)?|evaporat\w*|new|now|after|then|"
+    r"final|resulting)\b",
+    re.IGNORECASE,
+)
+_SENTENCE_END = re.compile(r"[.?!](?=\s|$)")
+
+
+@dataclass(frozen=True, slots=True)
+class _Stated:
+    """The distinct values a label states, and where the first of them ends."""
+
+    values: tuple[float, ...] = ()
+    end: int = 0
+
+
+def _sentence(text: str, at: int) -> str:
+    starts = [match.end() for match in _SENTENCE_END.finditer(text, 0, at)]
+    end = _SENTENCE_END.search(text, at)
+    return text[starts[-1] if starts else 0 : end.start() if end else len(text)]
+
+
+def _stated(pattern: str, text: str, flags: int = re.IGNORECASE) -> _Stated:
+    """Every distinct value ``pattern`` labels, in order, with a second one run on after it.
+    A reference value ("pH 7 is neutral") counts only when nothing else is stated."""
+    own: list[tuple[float, int]] = []
+    reference: list[tuple[float, int]] = []
     for match in re.finditer(pattern, text, flags):
         found = [float(match.group(1))]
         after = _NEXT_VALUE.match(text, match.end())
         if after is not None:
             found.append(float(after.group(1)))
-        values.extend(value for value in found if value not in values)
-    return tuple(values)
+        kind = reference if _REFERENCE.search(_sentence(text, match.start())) else own
+        kind.extend((value, match.end()) for value in found)
+    kept = own or reference
+    values: list[float] = []
+    for value, _ in kept:
+        if value not in values:
+            values.append(value)
+    return _Stated(tuple(values), kept[0][1] if kept else 0)
 
 
 def _extract_ph(text: str) -> ChemistryIntent | None:
@@ -39,19 +74,19 @@ def _extract_ph(text: str) -> ChemistryIntent | None:
     # and one of them converted answers none of it, so it declines (QA, 2026-12-17).
     asked = ask_clause(text) or ""
     h = _stated(rf"\[H\+?\]\s*=\s*({_N})", text, flags=0)
-    if h and re.search(r"\bpH\b", asked):
-        return _one("ph_from_h", "h", h)
+    if h.values and re.search(r"\bpH\b", asked):
+        return _one("ph_from_h", "h", h, text)
     oh = _stated(rf"\[OH-?\]\s*=\s*({_N})", text, flags=0)
-    if oh and re.search(r"\bpOH\b", asked):
-        return _one("poh_from_oh", "oh", oh)
+    if oh.values and re.search(r"\bpOH\b", asked):
+        return _one("poh_from_oh", "oh", oh, text)
     poh = _stated(rf"\bpOH\s*=\s*({_N})", text)
-    if poh and re.search(r"\bpH\b", text):
-        return _one("ph_from_poh", "poh", poh)
+    if poh.values and re.search(r"\bpH\b", text):
+        return _one("ph_from_poh", "poh", poh, text)
     # "pH = 4.75", "a pH of 4.75", "pH 4.75"; never "the pH of 0.01 M HCl".
     ph = _stated(rf"\bpH\s*(?:=|of|is|:)?\s*({_N})(?!\s*(?:M|mM|mol)\b)(?!\.?\d)", text)
     # [H+] stated beside the pH is a given, not what is asked ("Find the conjugate fraction").
-    if ph and not h and re.search(r"\[H\+?\]|hydrogen ion", text, re.IGNORECASE):
-        return _one("h_from_ph", "ph", ph)
+    if ph.values and not h.values and re.search(r"\[H\+?\]|hydrogen ion", text, re.IGNORECASE):
+        return _one("h_from_ph", "ph", ph, text)
     if re.search(r"\b(?:buffer|Henderson)\b", text, re.IGNORECASE):
         pka = _search(rf"\bpK(?:a|ₐ)\s*=\s*({_N})", text)
         base = _search(rf"\[(?:A-|A⁻|base)\]\s*=\s*({_N})", text)
@@ -65,11 +100,14 @@ def _extract_ph(text: str) -> ChemistryIntent | None:
     return None
 
 
-def _one(operation: str, name: str, values: tuple[float, ...]) -> ChemistryIntent | None:
-    """The conversion of the one value stated, or None when two are."""
-    if len(values) != 1:
+def _one(operation: str, name: str, stated: _Stated, text: str) -> ChemistryIntent | None:
+    """The conversion of the one value stated, or None when two are or the solution changes
+    after it."""
+    if len(stated.values) != 1 or _CHANGED.search(text, stated.end):
         return None
-    return ChemistryIntent(kind="acid_base", chemistry_op=operation, params={name: values[0]})
+    return ChemistryIntent(
+        kind="acid_base", chemistry_op=operation, params={name: stated.values[0]}
+    )
 
 
 _AMPHIPROTIC = re.compile(r"\bamphiprotic\b|\bintermediate form\b", re.IGNORECASE)

@@ -50,9 +50,20 @@ METHODS = frozenset(
 )
 
 
-# Operations whose answer is a ratio of two values (rate1 / rate2, m/q): the only ones that
-# answer "by what factor", "how many times" or "what is the ratio" (``comparison_ask``).
-RATIO_ANSWERS = frozenset({"graham", "graham_ratio", "magnetic_sector"})
+# Operations whose answer is a ratio of two values (rate1 / rate2, m/q, Rf, k2 / k1): the
+# only ones that answer "by what factor", "how many times" or "what is the ratio of A to B"
+# (``comparison_ask``).
+RATIO_ANSWERS = frozenset(
+    {
+        "graham",
+        "graham_ratio",
+        "magnetic_sector",
+        "molecular_ion",
+        "chromatography_rf",
+        "selectivity",
+        "capacity_factor",
+    }
+)
 
 
 def _spec(operation: str, kind: str, law_name: str, base_formula: str) -> ChemistryOp:

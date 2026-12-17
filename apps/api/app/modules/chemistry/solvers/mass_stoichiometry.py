@@ -21,6 +21,7 @@ from app.modules.chemistry.solvers.display import (
 )
 from app.modules.chemistry.solvers.stoichiometry import balanced_text
 from app.modules.chemistry.solvers.types import ChemistryResult
+from app.modules.chemistry.species import as_written
 from app.modules.chemistry.stoichiometry import (
     molar_mass,
 )
@@ -143,6 +144,8 @@ def _ratio(intent: ChemistryIntent) -> tuple[str, str, int, int, str]:
     # Any two species of the balanced equation: a product from a reactant, or the reactant
     # needed for a product, or one reactant for another.
     coefficients = {**balanced.reactants, **balanced.products}
+    # An amount stated with no state ("2.0 mol H2") is the H2(g) the equation writes.
+    known = as_written(known, coefficients) or known
     if known == target or known not in coefficients or target not in coefficients:
         raise SolveServiceError("both species must be in the balanced equation")
     return known, target, coefficients[known], coefficients[target], equation
