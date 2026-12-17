@@ -71,7 +71,13 @@ from app.modules.chat.lesson.lesson_again import lesson_again
 from app.modules.chat.lesson.lesson_answers import answer_contract
 from app.modules.chat.lesson.lesson_layout import no_lesson_for_a_picture
 from app.modules.chat.model_routing.choice import everyday_for_language
-from app.modules.chat.model_routing.decided import Effort, decided_lane, decided_level, lane_backups
+from app.modules.chat.model_routing.decided import (
+    Effort,
+    decided_lane,
+    decided_level,
+    fast_effort,
+    lane_backups,
+)
 from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply, thinks_through_parts
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.ordinary_prompt import is_ordinary
@@ -185,6 +191,7 @@ async def _apply_the_read(
     if read is None or read.effort is None:
         note_decision("rules")
         pace_the_regenerate(ctx, None, None)
+        _fast_by_the_rules(ctx, settings)
         return
     note_decision(
         "read",
@@ -195,6 +202,7 @@ async def _apply_the_read(
         work=None if read.work is None else ("yes" if read.work else "no"),
     )
     subject, effort = _routed_by(ctx, settings, read)
+    effort = fast_effort(subject, effort, fast=settings.spoken_turn)
     ctx.thinking = _level(ctx, read, subject, effort)
     _follow_the_lane(ctx, settings, subject, effort, by_parts=subject != read.subject)
     pace_the_regenerate(ctx, subject, effort)  # an everyday "Try again" quick, thinking off
@@ -407,6 +415,21 @@ def _routed_by(
     return subject, effort if read.hard_odds is None else stem_effort(read.hard_odds)
 
 
+def _fast_by_the_rules(ctx: StreamContext, settings: Settings) -> None:
+    """A fast turn (``spoken_turn``) the read gave no answer for: the everyday lane
+    with thinking off, unless the subject readers claimed a maths, physics or chemistry
+    problem in it, which keeps the rules' lane and thinking as a typed turn would."""
+    if not settings.spoken_turn or ctx.thinking == "escalate":
+        return
+    content = ctx.user_message_content or ""
+    kept = current_turn_reading()
+    if kept is not None and kept.reads(content, chemistry_enabled=settings.chemistry_enabled):
+        if kept.solve_subject:
+            return
+    ctx.thinking = "off"
+    _follow_the_lane(ctx, settings, "everyday", "none", via="rules.fast")
+
+
 def _level(
     ctx: StreamContext, read: TurnDecision, subject: str | None, effort: Effort
 ) -> bool | str:
@@ -424,10 +447,17 @@ def _level(
 
 
 def _follow_the_lane(
-    ctx: StreamContext, settings: Settings, subject: str | None, effort: Effort, *, by_parts: bool
+    ctx: StreamContext,
+    settings: Settings,
+    subject: str | None,
+    effort: Effort,
+    *,
+    by_parts: bool = False,
+    via: str = "read",
 ) -> None:
     """Auto's lane for the subject and effort routing follows (``_routed_by``), where it may
-    move (``_lane_may_move``). ``by_parts``: the subject is a request's, not the read's."""
+    move (``_lane_may_move``). ``by_parts``: the subject is a request's, not the read's;
+    ``via``: what decided it, for the trace (the read, or a fast turn's rules)."""
     if not _lane_may_move(ctx) or ctx.user is None or subject is None:
         return
     pool = plan_service.model_pool(ctx.user, settings)
@@ -448,7 +478,7 @@ def _follow_the_lane(
         # language it stays so (review 2 of #3044).
         ctx.thinking = "off"
     lane = spoken
-    note_route(f"read.{'parts.' if by_parts else ''}{subject}.{effort}{moved}")
+    note_route(f"{via}.{'parts.' if by_parts else ''}{subject}.{effort}{moved}")
     # A lane's own backup first (Haiku), then the rules' model, then the pool's order.
     own = lane_backups(subject, lane, pool, ctx.cooling_models)
     backups = [a for a in dict.fromkeys([*own, ctx.model, *ctx.fallback_models]) if a != lane]

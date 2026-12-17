@@ -24,8 +24,12 @@ class ChatContextSettings(BaseModel):
     # turn sends the full prompt.
     ordinary_prompt_enabled: bool = True
     # A live talk turn, said aloud and answered aloud: ``VOICE_TURN_NOTE`` goes beside the
-    # line. Never set in the environment: ``chat.transport.spoken_turn.spoken_settings`` turns
-    # it on for that turn's copy of the settings.
+    # line, and a turn the read calls no maths, physics or chemistry answers on Auto's
+    # everyday lane with thinking off (owner, 2026-12-17: "use fast model"; a spoken reply
+    # waits mostly on the turn's first token), a STEM one on the lane and thinking a typed
+    # turn would get (``chat.model_routing.decided.fast_effort``). Never set in the
+    # environment: ``chat.transport.spoken_turn.spoken_settings`` turns it on for that turn's
+    # copy of the settings.
     spoken_turn: bool = False
     link_preview_cache_ttl: int = 3600
     todo_inject_limit: int = 100

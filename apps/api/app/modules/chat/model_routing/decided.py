@@ -40,6 +40,13 @@ def decided_level(subject: str | None, effort: Effort) -> ThinkingLevel:
     return _LEVELS[effort]
 
 
+def fast_effort(subject: str | None, effort: Effort, *, fast: bool) -> Effort:
+    """The effort a fast turn (``spoken_turn``: live talk) is routed by: none, so
+    Auto's everyday lane and no thinking, unless the subject is maths, physics or chemistry,
+    which keeps the read's effort and so the lane and thinking a typed turn would get."""
+    return "none" if fast and subject not in _STEM else effort
+
+
 def decided_lane(
     subject: str,
     effort: Effort,

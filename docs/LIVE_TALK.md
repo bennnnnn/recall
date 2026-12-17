@@ -13,7 +13,9 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
 3. **Think** (server). The words run as the chat's own turn (`chat.run_spoken_turn` over
    `stream_entry.stream_chat_response`): the same model choice, memory, history, checked
    answers, quota, spend limits and save as a typed message, with `VOICE_TURN_NOTE` beside the
-   line (`chat/prompt_constants/voice.py`) and without the features a voice cannot say (the
+   line (`chat/prompt_constants/voice.py`), on Auto's everyday lane with thinking off unless the
+   read calls it maths, physics or chemistry (owner, 2026-12-17: `spoken_turn`,
+   `model_routing.decided.fast_effort`), and without the features a voice cannot say (the
    worked layout, figures, charts, a lesson's card: `spoken_turn.spoken_settings`).
 4. **Speak** (server). The streamed reply is cut into sentences (`speech/sentences.py`), each
    said as words (`speech/spoken_reply.py`) and sent to text-to-speech at once, up to

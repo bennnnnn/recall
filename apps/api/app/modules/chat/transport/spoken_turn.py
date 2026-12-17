@@ -53,7 +53,8 @@ _UNSPOKEN_FEATURES = (
 
 def spoken_settings(settings: Settings) -> Settings:
     """The server's switches for a spoken turn: those it cannot say turned off, and the turn
-    marked spoken (``spoken_turn``: its voice note beside the line)."""
+    marked spoken (``spoken_turn``: its voice note beside the line, and the fast lane: Auto's
+    everyday model, thinking off, for all but a maths, physics or chemistry question)."""
     update: dict[str, bool] = dict.fromkeys(_UNSPOKEN_FEATURES, False)
     update["spoken_turn"] = True
     return settings.model_copy(update=update)
