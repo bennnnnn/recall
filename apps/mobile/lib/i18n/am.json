@@ -1153,7 +1153,7 @@
   "upgrade.renews_yearly": "በየዓመቱ ይታደሳል። በማንኛውም ጊዜ መሰረዝ ይችላሉ።",
   "upgrade.benefit_chat": "ያልተገደቡ መልዕክቶች (በአግባቡ ሲጠቀሙ)",
   "upgrade.benefit_more_images": "ምስል መፍጠር",
-  "upgrade.benefit_documents": "ሰነድ መጫን",
+  "upgrade.benefit_documents": "ከፍ ያለ የሰነድ መጫኛ ገደብ",
   "upgrade.benefit_read_aloud": "የድምፅ መልሶች",
   "upgrade.benefit_storage": "ተጨማሪ ማከማቻ",
   "upgrade.benefit_transcription": "በድምፅ መጻፍ",
@@ -1184,5 +1184,7 @@
   "shared_chat.gone_body": "ያጋራው ሰው ሰርዞት ሊሆን ይችላል።",
   "upgrade.benefit_live": "የድምፅ ውይይት",
   "upgrade.tool_calculator": "የሂሳብ ካልኩሌተር",
-  "upgrade.tool_scanner": "ስካነር"
+  "upgrade.tool_scanner": "ስካነር",
+  "upgrade.benefit_speed": "በጣም ፈጣን መልሶች",
+  "upgrade.benefit_scan_question": "ማንኛውንም ጥያቄ ይቃኙ"
 }

@@ -1153,7 +1153,7 @@
   "upgrade.renews_yearly": "Her yıl yenilenir. İstediğin zaman iptal et.",
   "upgrade.benefit_chat": "Sınırsız mesaj (adil kullanım)",
   "upgrade.benefit_more_images": "Görsel oluşturma",
-  "upgrade.benefit_documents": "Belge yükleme",
+  "upgrade.benefit_documents": "Daha yüksek yükleme sınırları",
   "upgrade.benefit_read_aloud": "Sesli yanıtlar",
   "upgrade.benefit_storage": "Ek depolama alanı",
   "upgrade.benefit_transcription": "Dikte",
@@ -1184,5 +1184,7 @@
   "shared_chat.gone_body": "Paylaşan kişi bağlantıyı silmiş olabilir.",
   "upgrade.benefit_live": "Sesli sohbet",
   "upgrade.tool_calculator": "Matematik hesap makinesi",
-  "upgrade.tool_scanner": "Tarayıcı"
+  "upgrade.tool_scanner": "Tarayıcı",
+  "upgrade.benefit_speed": "En hızlı yanıtlar",
+  "upgrade.benefit_scan_question": "Her soruyu tara"
 }

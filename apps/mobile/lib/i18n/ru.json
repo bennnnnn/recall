@@ -1185,7 +1185,7 @@
   "upgrade.renews_yearly": "Продлевается каждый год. Отменить можно в любой момент.",
   "upgrade.benefit_chat": "Сообщения без ограничений (при разумном использовании)",
   "upgrade.benefit_more_images": "Генерация изображений",
-  "upgrade.benefit_documents": "Загрузка документов",
+  "upgrade.benefit_documents": "Повышенные лимиты загрузки",
   "upgrade.benefit_read_aloud": "Озвучка ответов",
   "upgrade.benefit_storage": "Больше места для файлов",
   "upgrade.benefit_transcription": "Диктовка",
@@ -1216,5 +1216,7 @@
   "shared_chat.gone_body": "Возможно, её удалил тот, кто ею поделился.",
   "upgrade.benefit_live": "Голосовой чат",
   "upgrade.tool_calculator": "Математический калькулятор",
-  "upgrade.tool_scanner": "Сканер"
+  "upgrade.tool_scanner": "Сканер",
+  "upgrade.benefit_speed": "Самые быстрые ответы",
+  "upgrade.benefit_scan_question": "Сканируйте любой вопрос"
 }

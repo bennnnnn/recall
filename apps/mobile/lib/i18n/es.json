@@ -1169,7 +1169,7 @@
   "upgrade.renews_yearly": "Se renueva cada año. Cancela cuando quieras.",
   "upgrade.benefit_chat": "Mensajes ilimitados (uso razonable)",
   "upgrade.benefit_more_images": "Generación de imágenes",
-  "upgrade.benefit_documents": "Carga de documentos",
+  "upgrade.benefit_documents": "Límites de carga más altos",
   "upgrade.benefit_read_aloud": "Respuestas en audio",
   "upgrade.benefit_storage": "Almacenamiento adicional",
   "upgrade.benefit_transcription": "Dictado",
@@ -1200,5 +1200,7 @@
   "shared_chat.gone_body": "Es posible que la persona que lo compartió lo haya eliminado.",
   "upgrade.benefit_live": "Chat de voz",
   "upgrade.tool_calculator": "Calculadora matemática",
-  "upgrade.tool_scanner": "Escáner"
+  "upgrade.tool_scanner": "Escáner",
+  "upgrade.benefit_speed": "Respuestas más rápidas",
+  "upgrade.benefit_scan_question": "Escanea cualquier pregunta"
 }

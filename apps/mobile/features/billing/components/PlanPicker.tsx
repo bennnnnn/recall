@@ -7,7 +7,7 @@ import { Image } from "expo-image";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { PRO_BENEFITS, SHARED_TOOLS, type PlanBenefit } from "@/features/billing/model/planBenefits";
+import { PLAN_BENEFITS, type PlanBenefit } from "@/features/billing/model/planBenefits";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 import type { TimelineRow } from "@/features/billing/model/planCopy";
@@ -43,9 +43,7 @@ export function PlanBenefits({ more, less }: { more: string; less: string }) {
 
   return (
     <View style={s.cardList} testID="upgrade-benefits">
-      {row(PRO_BENEFITS[0])}
-      {SHARED_TOOLS.map(row)}
-      {expanded ? PRO_BENEFITS.slice(1).map(row) : null}
+      {(expanded ? PLAN_BENEFITS : PLAN_BENEFITS.slice(0, 3)).map(row)}
       <Disclosure open={expanded} label={expanded ? less : more} onPress={() => setExpanded(!expanded)} />
     </View>
   );

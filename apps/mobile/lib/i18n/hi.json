@@ -1153,7 +1153,7 @@
   "upgrade.renews_yearly": "हर साल रिन्यू होता है। कभी भी रद्द करें।",
   "upgrade.benefit_chat": "असीमित संदेश (उचित उपयोग के तहत)",
   "upgrade.benefit_more_images": "चित्र निर्माण",
-  "upgrade.benefit_documents": "दस्तावेज़ अपलोड",
+  "upgrade.benefit_documents": "ज़्यादा अपलोड की सुविधा",
   "upgrade.benefit_read_aloud": "ऑडियो जवाब",
   "upgrade.benefit_storage": "अतिरिक्त स्टोरेज",
   "upgrade.benefit_transcription": "बोलकर लिखना",
@@ -1184,5 +1184,7 @@
   "shared_chat.gone_body": "हो सकता है शेयर करने वाले ने इसे मिटा दिया हो।",
   "upgrade.benefit_live": "वॉइस चैट",
   "upgrade.tool_calculator": "गणित कैलकुलेटर",
-  "upgrade.tool_scanner": "स्कैनर"
+  "upgrade.tool_scanner": "स्कैनर",
+  "upgrade.benefit_speed": "सबसे तेज़ जवाब",
+  "upgrade.benefit_scan_question": "कोई भी सवाल स्कैन करें"
 }

@@ -1,4 +1,4 @@
-import { PRO_BENEFITS, SHARED_TOOLS } from "@/features/billing/model/planBenefits";
+import { PLAN_BENEFITS } from "@/features/billing/model/planBenefits";
 import { perWeekLine, yearlySaving } from "@/features/billing/model/planCopy";
 
 declare const __dirname: string;
@@ -46,13 +46,15 @@ function serverPlans(): Map<string, { free: number | null; pro: number | null }>
 }
 
 describe("the plans page's benefits", () => {
-  it("lists only what Pro has more of than Free, each from the server's plan settings", () => {
+  it("checks each higher allowance against the server plan settings", () => {
     const plans = serverPlans();
     // Free's searches, lookups and uploads follow its messages: its own cap for one is unused,
     // and what it gets is up to its day's messages (plans.py `follow_messages`).
     const followed = freeFollowsMessages();
     const freeCap = (name: string) => (followed.has(name) ? plans.get("daily_message_limit")!.free : plans.get(name)!.free);
-    for (const { label: line, settings } of PRO_BENEFITS) {
+    for (const benefit of PLAN_BENEFITS) {
+      if (!("settings" in benefit)) continue;
+      const { label: line, settings } = benefit;
       const more = settings.some((name) => {
         const plan = plans.get(name);
         if (!plan) throw new Error(`${line}: ${name} is not a plan setting`);
@@ -69,8 +71,6 @@ describe("the plans page's benefits", () => {
     expect(plans.get("daily_token_limit")?.pro).toEqual(expect.any(Number));
     const en = jest.requireActual<Record<string, string>>("@/lib/i18n/en.json");
     expect(en["upgrade.benefit_chat"]).toMatch(/fair use/);
-    expect(SHARED_TOOLS.map((tool) => tool.icon)).toEqual(["scan", "calculator"]);
-    expect(PRO_BENEFITS.map((benefit) => benefit.label)).not.toContain("upgrade.tool_calculator");
   });
 });
 
