@@ -6,6 +6,7 @@ import * as Notifications from "expo-notifications";
 import { api } from "@/lib/api";
 import {
   askNotificationPermission,
+  requestNotificationPermission,
   attachPushForegroundSync,
   clearPushSyncRecord,
   ensureNotificationPermission,
@@ -175,6 +176,26 @@ describe("push gating on user.push_notifications_enabled", () => {
     expect(registerMock).not.toHaveBeenCalled();
     expect(updateMeMock).not.toHaveBeenCalled();
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(mockConfirm).not.toHaveBeenCalled();
+  });
+
+  it("requests permission directly and shares the native prompt across simultaneous taps", async () => {
+    (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "undetermined", canAskAgain: true });
+    const results = await Promise.all([requestNotificationPermission(), requestNotificationPermission()]);
+    expect(results).toEqual(["granted", "granted"]);
+    expect(mockConfirm).not.toHaveBeenCalled();
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("distinguishes declining this prompt from permission already blocked in Settings", async () => {
+    (Notifications.getPermissionsAsync as jest.Mock)
+      .mockResolvedValueOnce({ status: "undetermined", canAskAgain: true })
+      .mockResolvedValueOnce({ status: "denied", canAskAgain: false });
+    (Notifications.requestPermissionsAsync as jest.Mock).mockResolvedValueOnce({ status: "denied" });
+    await expect(requestNotificationPermission()).resolves.toBe("declined");
+    await expect(requestNotificationPermission()).resolves.toBe("blocked");
+    await expect(requestNotificationPermission()).resolves.toBe("granted");
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(mockConfirm).not.toHaveBeenCalled();
   });
 
@@ -693,6 +714,16 @@ describe("push token failures are reported, routine states stay quiet", () => {
     }
     expect(loaded.notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
     expect(loaded.report).not.toHaveBeenCalled();
+  });
+
+  it("keeps local alerts available on a simulator that granted permission but has no push token", async () => {
+    const { push, notifications, runtime } = load();
+    runtime.isPhysicalDevice.mockReturnValue(false);
+    notifications.getPermissionsAsync.mockResolvedValue({ status: "granted" });
+    notifications.getExpoPushTokenAsync.mockRejectedValue(new Error("no APNs token"));
+    await expect(push.registerRemotePushToken("tok", true)).resolves.toBe("skipped");
+    const { api: currentApi } = jest.requireMock("@/lib/api");
+    expect(currentApi.registerPushToken).not.toHaveBeenCalled();
   });
 
   it("leaves the Settings switch to report its own failure", async () => {

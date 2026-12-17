@@ -23,7 +23,7 @@ import {
 } from "@/features/todos/model/reminderTiming";
 import { type User } from "@/lib/api";
 import { createListenerSet } from "@/lib/listenerSet";
-import { alertDialog } from "@/ui/overlay/dialogs";
+import { alertDialog, offerSettings } from "@/ui/overlay/dialogs";
 import { TimePickerDialog } from "@/ui/pickers/TimePickerDialog";
 
 const DEFAULT_QUIET_START = 1320;
@@ -87,11 +87,8 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
     [updateUser],
   );
   const reportPushDenied = useCallback(() => {
-    void alertDialog({
-      title: t("settings.push_blocked_title"),
-      message: t("settings.push_blocked_message"),
-    });
-  }, [t]);
+    void offerSettings("notifications");
+  }, []);
   const reportPushError = useCallback(
     () => reportError("settings.push_register_failed"),
     [reportError],

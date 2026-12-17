@@ -288,6 +288,7 @@ const NO_ACCOUNT_DATA = [
   "features/notifications/model/pushNotifications.ts#androidChannelReady",
   // The phone's permission ask on screen: the same for every account.
   "features/notifications/model/pushNotifications.ts#asking",
+  "features/notifications/model/pushNotifications.ts#nativeRequest",
   "features/notifications/model/pushNotifications.ts#pushTokenFailureReported",
   "lib/network/reconnectRefresh.ts#lostAt",
   "lib/theme/reduceMotion.ts#knownReduceMotion",
