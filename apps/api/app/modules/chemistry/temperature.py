@@ -46,9 +46,10 @@ _NAMED = re.compile(r"(?<!room\s)(?<!standard\s)(?<!ambient\s)\btemp(?:erature)?
 _SAME_TEMPERATURE_K = 0.5
 # The kinds whose solvers hold water at 25 °C (Kw = 1.0e-14, pKw = 14).
 _AT_25_C_KINDS = frozenset({"acid_base"})
-# "at 25 C": a bare C is never read as °C (the owner, 2026-12-03); C is also the coulomb. A
-# question about water's temperature that writes one is not checked at all, so no solver
-# answers it at 25 °C when the student meant 40.
+# "at 25 C" left bare: the question is read through ``bare_celsius`` first, which writes a
+# temperature's C as °C (the owner, 2026-12-17), so a C still bare here is a coulomb the reader
+# could not tell from one; a question about water's temperature that writes one is not
+# checked, so no solver answers it at 25 °C when the student meant 40.
 _BARE_C = re.compile(rf"\bat\s+{TEXT_NUMBER}\s*(?-i:C)(?![\w/·*^⁻])", re.I)
 
 

@@ -80,7 +80,11 @@ chemistry. The mobile app renders the result; it does not solve chemistry on-dev
        “at 350 K”, “at 25 °C”, “98.6 °F”; “25 °C (298 K)” is one, within half a kelvin); one
        named but not read (“at body temperature”, two different values, “T = 310”) declines,
        never 25 °C. The acid–base solvers hold
-       water at 25 °C (Kw = 1.0 × 10^-14), so a pH at another stated temperature declines;
+       water at 25 °C (Kw = 1.0 × 10^-14), so a pH at another stated temperature declines.
+       A bare C in a temperature's place (“at 25 C”, “from 20 C to 80 C”, “T = 25 C”, any C
+       in a question about heat or gases) is °C, and one said of a charge (“a charge of 5 C”,
+       “Q = 965 C”) stays the coulomb (`services/text/bare_celsius.py`, owner 2026-12-17; the
+       physics readers read through it too);
    - each input is converted to the unit its solver reads, so the solver is the same one
      a template reaches.
 
