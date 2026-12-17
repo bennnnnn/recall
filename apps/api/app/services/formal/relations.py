@@ -132,34 +132,73 @@ _SYMBOLIC_OFFSET = re.compile(r"(?P<symbol>[+\-\u2212])\s*$")
 _UNARY_CONTEXT = re.compile(r"(?:[=,.;:?!+\-]|\b(?:is|equals|by|and|with|of|plus|minus))\s*$")
 
 
+_GROUPED_OPERAND = re.compile(
+    r"\b(?:sum|difference|product|quotient|ratio|average|total|result)\s+of\b"
+)
+
+
+def _operands_around(
+    cue: re.Match[str], quote: str, spans: set[tuple[int, int]], left: str | None, right: str | None
+) -> bool:
+    before = {span for span in spans if span[1] <= cue.start()}
+    after = {span for span in spans if span[0] >= cue.end()}
+    return (left is None or _quoted_number(quote, left, before) is not None) and (
+        right is None or _quoted_number(quote, right, after) is not None
+    )
+
+
+def _require_top_level_adjustment(quote: str, position: int) -> None:
+    prefix = quote[:position]
+    if any(prefix.count(a) > prefix.count(b) for a, b in ("()", "[]", "{}")):
+        raise ValueError("the adjustment is inside a grouped expression")
+
+
 def _adjustment_operator(
-    cue: re.Match[str], factor: tuple[int, int] | None, offset: tuple[int, int] | None
+    cue: re.Match[str],
+    quote: str,
+    spans: set[tuple[int, int]],
+    factor: str | None,
+    offset: str | None,
 ) -> str:
-    """Read the operands on the sides prescribed by an asymmetric operator."""
-    if cue["add"]:
-        return "add"
+    """Bind each operand on its own side of the source operator."""
+    _require_top_level_adjustment(quote, cue.start())
     if factor is None and offset is None:
         raise ValueError("anchor the operands of the adjustment in the source")
-    left, right = (offset, factor) if cue["reverse"] else (factor, offset)
-    if (left and left[1] > cue.start()) or (right and right[0] < cue.end()):
-        raise ValueError("the source does not apply the offset to the scaled amount")
-    return "add" if (cue["reverse"] or "").startswith("more") else "subtract"
+    if cue["add"]:
+        if _operands_around(cue, quote, spans, factor, offset) or _operands_around(
+            cue, quote, spans, offset, factor
+        ):
+            return "add"
+    elif cue["reverse"]:
+        if _operands_around(cue, quote, spans, offset, factor):
+            return "add" if cue["reverse"].startswith("more") else "subtract"
+    elif _operands_around(cue, quote, spans, factor, offset):
+        return "subtract"
+    raise ValueError("the source does not apply the offset to the scaled amount")
 
 
 def _validate_linear_offset(
     relation: LinearRelationship, quote: str, givens: dict[str, str]
 ) -> None:
+    if _GROUPED_OPERAND.search(quote):
+        raise ValueError("a named linear adjustment requires a single ungrouped operand")
     spans = _number_spans(quote)
-    factor = _relation_given(quote, spans, givens.get(relation.factor))
-    offset = _relation_given(quote, spans, givens.get(relation.offset), binary_minus=True)
+    factor_source, offset_source = givens.get(relation.factor), givens.get(relation.offset)
+    factor = _relation_given(quote, spans, factor_source)
+    offset = _relation_given(quote, spans, offset_source, binary_minus=True)
     operators = {
-        _adjustment_operator(match, factor[1] if factor else None, offset[1] if offset else None)
+        _adjustment_operator(match, quote, spans, factor_source, offset_source)
         for match in _OFFSET_CUE.finditer(quote)
         if not any(start <= match.start() < end for start, end in spans)
     }
-    if offset is not None:
+    if offset_source is not None and not operators:
+        # A minus may be attached to the adjustment's value. Prefer its distinct span.
+        signed = {span for span in spans if quote.startswith(("minus ", "-", "\u2212"), span[0])}
+        offset = _quoted_number(quote, offset_source, signed, binary_minus=True) or offset
+    if offset is not None and not operators:
         match, (start, _) = offset
         if start < match.start():
+            _require_top_level_adjustment(quote, start)
             # The offset can drop an attached minus only after the operand in this clause.
             if (
                 start == 0
@@ -169,6 +208,7 @@ def _validate_linear_offset(
                 raise ValueError("a signed offset cannot be treated as binary subtraction")
             operators.add("subtract")
         if symbol := _SYMBOLIC_OFFSET.search(quote, 0, start):
+            _require_top_level_adjustment(quote, symbol.start())
             operators.add("add" if symbol["symbol"] == "+" else "subtract")
     if operators != {relation.direction}:
         raise ValueError("direction conflicts with the quoted adjustment")
