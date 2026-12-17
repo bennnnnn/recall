@@ -1,8 +1,15 @@
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useWelcomePlans } from "@/features/billing/hooks/useWelcomePlans";
-import { takeOutOfCreditOffer, takePlansOffer } from "@/features/billing/model/welcomePlans";
+import { useQuotaNudge } from "@/features/chat/hooks/useQuotaNudge";
+import { fetchTodayUsage } from "@/lib/cache/usageCache";
+import { takePlansOffer } from "@/features/billing/model/welcomePlans";
 import type { User } from "@/lib/api/types";
+import type { Usage } from "@/lib/api";
+
+const mockGetToken = () => "token";
+jest.mock("@/contexts/accountSession", () => ({ useAccountSession: () => ({ account: "free-user:0", getToken: mockGetToken }) }));
+jest.mock("@/lib/cache/usageCache", () => ({ fetchTodayUsage: jest.fn() }));
 
 // The launch cache paints every plan "free" (lib/auth/cachedUser.ts): a Plus or Pro account got
 // the day's plans sheet before /auth/me answered, and a free one "store unavailable" before
@@ -24,7 +31,6 @@ jest.mock("@/features/billing/model/purchases", () => ({
 
 jest.mock("@/features/billing/model/welcomePlans", () => ({
   takePlansOffer: jest.fn(async () => "nudge"),
-  takeOutOfCreditOffer: jest.fn(async () => true),
 }));
 
 const cachedPro = { id: "u1", plan: "free" } as User;
@@ -40,7 +46,7 @@ async function mountHook(user: User, outOfCredit = false) {
   const open = jest.fn();
   const hook = await renderHook(
     (props: { user: User; outOfCredit: boolean }) =>
-      useWelcomePlans({ user: props.user, busy: false, outOfCredit: props.outOfCredit, open }),
+      useWelcomePlans({ user: props.user, busy: false, outOfCredit: props.outOfCredit, usageReady: true, open }),
     { initialProps: { user, outOfCredit } },
   );
   await act(async () => {});
@@ -58,7 +64,6 @@ it("offers nothing on the launch cache's plan, before the server has said it", a
   mockStore.ready = true;
   const { open } = await mountHook(cachedPro, true);
   expect(takePlansOffer).not.toHaveBeenCalled();
-  expect(takeOutOfCreditOffer).not.toHaveBeenCalled();
   expect(open).not.toHaveBeenCalled();
 });
 
@@ -82,12 +87,55 @@ it("offers a free account the plans only once the store can sell them", async ()
   expect(open).toHaveBeenCalledWith("nudge");
 });
 
-it("offers the plans when a free account's allowance runs out, once both are known", async () => {
+it("keeps automatic offers away when the daily limit is reached", async () => {
   mockProfileValidated = true;
   mockStore.ready = true;
-  jest.mocked(takePlansOffer).mockResolvedValue(null);
+  const { open } = await mountHook(freeUser, true);
+  expect(takePlansOffer).not.toHaveBeenCalled();
+  expect(open).not.toHaveBeenCalled();
+});
+
+it("discards an automatic offer that resolves after the limit is reached", async () => {
+  mockProfileValidated = true;
+  mockStore.ready = true;
+  let resolve!: (offer: "nudge") => void;
+  jest.mocked(takePlansOffer).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
   const { open, hook } = await mountHook(freeUser);
   await hook.rerender({ user: freeUser, outOfCredit: true });
-  await act(async () => {});
-  expect(open).toHaveBeenCalledWith("quota");
+  await act(async () => { resolve("nudge"); });
+  expect(open).not.toHaveBeenCalled();
+});
+
+it("discards a pending automatic offer when a reply starts", async () => {
+  mockProfileValidated = true;
+  mockStore.ready = true;
+  let resolve!: (offer: "nudge") => void;
+  jest.mocked(takePlansOffer).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  const open = jest.fn();
+  const hook = await renderHook(({ busy }: { busy: boolean }) => useWelcomePlans({
+    user: freeUser, busy, outOfCredit: false, usageReady: true, open,
+  }), { initialProps: { busy: false } });
+  await hook.rerender({ busy: true });
+  await act(async () => { resolve("nudge"); });
+  expect(open).not.toHaveBeenCalled();
+});
+
+it.each([0, 10])("waits for usage before an immediate local offer (messages used %s)", async (messagesUsed) => {
+  mockProfileValidated = true;
+  mockStore.ready = true;
+  let resolve!: (usage: Usage) => void;
+  jest.mocked(fetchTodayUsage).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  const open = jest.fn();
+  const hook = await renderHook(() => {
+    const quota = useQuotaNudge({ isPaid: false });
+    useWelcomePlans({ user: freeUser, busy: false, outOfCredit: quota.outOfMessages, usageReady: quota.usageReady, open });
+    return quota;
+  });
+  expect(hook.result.current.usageReady).toBe(false);
+  expect(takePlansOffer).not.toHaveBeenCalled();
+  await act(async () => { resolve({ date: "2026-12-16", remaining: 99_000, used_tokens: 1_000, daily_limit: 100_000, messages_used: messagesUsed, daily_messages: 10 }); });
+  expect(hook.result.current.usageReady).toBe(true);
+  expect(hook.result.current.outOfMessages).toBe(messagesUsed === 10);
+  if (messagesUsed === 10) expect(open).not.toHaveBeenCalled();
+  else expect(open).toHaveBeenCalledWith("nudge");
 });

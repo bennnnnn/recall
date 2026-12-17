@@ -281,10 +281,11 @@ export const CHAT_FLOAT_GAP = 8;
 /**
  * How much of the list a banner over the composer (the quota nudge, an error) covers, above the
  * composer's resting clearance: its height, the gap under it, and `liftAboveResting` (the
- * read-aloud player it rides above while that shows). 0 while no banner shows.
+ * read-aloud player it rides above while that shows). The player needs its clearance even
+ * when no banner shows.
  */
 export function chatBannerClearance(bannerHeight: number, liftAboveResting = 0): number {
-  if (bannerHeight <= 0) return 0;
+  if (bannerHeight <= 0) return liftAboveResting;
   return Math.ceil(bannerHeight) + CHAT_FLOAT_GAP + liftAboveResting;
 }
 
@@ -320,7 +321,7 @@ export function computeChatLayoutMetrics(options: {
   composerHeight: number;
   attachmentExtra: number;
   mathBarExtra?: number;
-  /** A banner over the composer: the list keeps its newest row clear of it (`chatBannerClearance`). */
+  /** Player/banner space over the composer: the list keeps its newest row clear of both. */
   bannerExtra?: number;
   messagesLength: number;
   streaming: boolean;
