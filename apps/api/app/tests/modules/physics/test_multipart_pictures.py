@@ -20,7 +20,8 @@ import pytest
 from app.modules.physics.extract import extract_physics_intent
 from app.modules.physics.force_pictures import force_picture
 from app.modules.physics.scene_drawing.build import physics_fences
-from app.modules.physics.scene_drawing.figure_read import _blocks, normalized
+from app.modules.physics.scene_drawing.describe import normalized
+from app.modules.physics.scene_drawing.figure_read import _blocks
 from app.modules.physics.solvers.force_scenes import _atwood_scene
 from app.services.stem.question_parts import statement_before_parts
 

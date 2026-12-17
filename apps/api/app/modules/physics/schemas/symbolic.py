@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 SymbolicOperation = Literal[
     "solve",
     "simplify",
+    "orbit_speed_ratio",
     "differentiate",
     "integrate",
     "ode",

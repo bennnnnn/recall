@@ -114,6 +114,13 @@ def measures_card(
     )
 
 
+def rectangle_measures_card(
+    area: float, perimeter: float, unit: str, *, perimeter_first: bool
+) -> str:
+    parts = [("area", area, unit), ("perimeter", perimeter, unit)]
+    return measures_card(parts[::-1] if perimeter_first else parts)
+
+
 def with_every_measure(intent: MathIntent, block: VerifiedMathBlock) -> VerifiedMathBlock | None:
     """``block`` with a card holding every measure the question asks for; ``block`` as it
     is when it asks for one; None when the block's picture lacks one asked."""

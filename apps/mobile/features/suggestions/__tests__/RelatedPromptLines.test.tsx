@@ -165,7 +165,7 @@ describe("RelatedPromptLines maths before a question mark", () => {
       if (!node || typeof node !== "object") return;
       if (Array.isArray(node)) return node.forEach(walk);
       const element = node as { props?: { style?: unknown }; children?: unknown };
-      const flat = [element.props?.style].flat(Infinity) as Array<{ fontSize?: number } | null>;
+      const flat = [element.props?.style].flat(Infinity) as ({ fontSize?: number } | null)[];
       for (const style of flat) if (style && typeof style.fontSize === "number") sizes.add(style.fontSize);
       walk(element.children);
     };

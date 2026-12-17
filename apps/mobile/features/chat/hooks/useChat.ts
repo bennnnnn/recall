@@ -11,8 +11,9 @@ import { useThreadEdits } from "@/features/chat/hooks/useThreadEdits";
 import { useTurnStart } from "@/features/chat/hooks/useTurnStart";
 import { useUnsentOfDeletedChats } from "@/features/chat/hooks/useUnsentOfDeletedChats";
 import {
-  headRejectedSend, initialChatTurnState, type ChatTurnEvent, type DroppedTurnFollow, type FirstReply,
+  headRejectedSend, initialChatTurnState, type ChatTurnEvent, type DroppedTurnFollow,
 } from "@/features/chat/model/chatTurnCore";
+import { firstUserText, type FirstReplyContext } from "@/features/chat/model/firstReply";
 import { runChatTurnCommands, type ChatTurnEffects } from "@/features/chat/model/chatTurnEffects";
 import { createTurnEffectsSlot } from "@/features/chat/model/turnEffectsSlot";
 import { reduceChatTurn } from "@/features/chat/model/chatTurnState";
@@ -23,7 +24,7 @@ import { createStreamCueGate } from "@/features/chat/model/streamFeedback";
 
 type UseChatOptions = {
   /** The view's first saved reply: its chat reaches the drawer and gets its title. */
-  onFirstReply?: (reply: FirstReply) => void;
+  onFirstReply?: (reply: FirstReplyContext) => void;
   /** Called when the server or socket reports an error */
   onError?: (message: string, code?: string, cause?: string) => void;
   /** The day's usage a finished turn reports. */
@@ -43,7 +44,7 @@ function awaitedOf(follow: DroppedTurnFollow): string | undefined {
  * shows into React state (code-health audit CLAR-04). It is the thread's one owner: every
  * other writer changes the list through `editThread`, a step of the same machine.
  */
-export function useChat(token: string | null, chatId: string | null, options: UseChatOptions = {}) {
+export function useChat(token: string | null, chatId: string | null, { onError, onFirstReply, onUsage, onDraftReturned }: UseChatOptions = {}) {
   const { t } = useTranslation();
   const [messages, setMessages] = useState<Message[]>([]);
   const [streaming, setStreaming] = useState(false);
@@ -128,14 +129,14 @@ export function useChat(token: string | null, chatId: string | null, options: Us
       setMessages,
       popForRegenerate,
       cue,
-      onError: options.onError, onFirstReply: options.onFirstReply,
-      onUsage: options.onUsage, onDraftReturned: options.onDraftReturned,
+      onFirstReply: (reply) => onFirstReply?.({ ...reply, chatId, firstUserText: firstUserText(messagesRef.current) }),
+      onError, onUsage, onDraftReturned,
       dropSocket: transport.dropSocket, abortSse: transport.abortSse, cancelSocket: transport.cancelSocket,
       followDroppedTurn: (follow, polls, pollMs) =>
         followDroppedTurn((result) => step({ type: "dropped_turn", follow, result }), polls, pollMs, awaitedOf(follow)),
     });
   }, [
-    t, popForRegenerate, cue, options.onError, options.onFirstReply, options.onUsage, options.onDraftReturned,
+    t, chatId, popForRegenerate, cue, onError, onFirstReply, onUsage, onDraftReturned,
     transport.dropSocket, transport.abortSse, transport.cancelSocket, followDroppedTurn, step, effects,
   ]);
 

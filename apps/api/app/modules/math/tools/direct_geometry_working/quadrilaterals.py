@@ -109,15 +109,22 @@ def rectangle_area_and_perimeter(request: GeometryRequest, spec: Spec, result: s
     if sides is None or area is None or perimeter is None:
         return None
     length, width = sides
+    formulas = [r"A = l \times w", r"P = 2(l+w)"]
+    substitutions = [
+        rf"A = {display(length)} \times {display(width)} = {display(area)}",
+        rf"P = 2({display(length)}+{display(width)}) = {display(perimeter)}",
+    ]
+    required = "Area ($A$) and perimeter ($P$)"
+    if request.perimeter_first:
+        required = "Perimeter ($P$) and area ($A$)"
+        formulas.reverse()
+        substitutions.reverse()
     return section(
         _rectangle_givens(length, width, figure_unit(spec)),
-        "Area ($A$) and perimeter ($P$)",
+        required,
         "Rectangle formulas",
-        [r"A = l \times w", r"P = 2(l+w)"],
-        [
-            rf"A = {display(length)} \times {display(width)} = {display(area)}",
-            rf"P = 2({display(length)}+{display(width)}) = {display(perimeter)}",
-        ],
+        formulas,
+        substitutions,
     )
 
 

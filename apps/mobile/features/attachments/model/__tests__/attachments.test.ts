@@ -6,11 +6,6 @@ import {
   GPS_XMP,
   jpegHasGps,
 } from "@/features/attachments/model/__tests__/fixtures/photoBytes";
-// lib/ tests run under ts-jest/node — react-native is ESM and cannot load
-// as CJS.
-jest.mock("react-native", () => ({
-  Linking: { openSettings: jest.fn() },
-}));
 
 import { File } from "expo-file-system";
 import { api } from "@/lib/api";
@@ -32,6 +27,11 @@ import { CONFIRM_TRIES } from "@/features/attachments/model/confirmUpload";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator } from "expo-image-manipulator";
+// lib/ tests run under ts-jest/node — react-native is ESM and cannot load
+// as CJS.
+jest.mock("react-native", () => ({
+  Linking: { openSettings: jest.fn() },
+}));
 
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
 

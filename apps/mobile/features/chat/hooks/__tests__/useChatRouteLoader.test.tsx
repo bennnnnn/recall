@@ -1,4 +1,5 @@
 import React, { memo, useLayoutEffect, useState } from "react";
+import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import { AppState, Text } from "react-native";
 import { act, render, waitFor } from "@testing-library/react-native";
 
@@ -25,6 +26,7 @@ import {
 } from "@/features/attachments/model/pendingComposerAttachment";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import type { PendingSend } from "@/features/chat/model/sendLogic";
+import { ApiRequestError } from "@/lib/api/client";
 
 
 let mockSession = 0;
@@ -40,7 +42,6 @@ jest.mock("@/features/chat/drawer/drawer", () => ({
 jest.mock("@/lib/api/client", () => ({
   ApiRequestError: jest.requireActual("@/lib/api/errorBody").ApiRequestError,
 }));
-import { ApiRequestError } from "@/lib/api/client";
 
 jest.mock("expo-router", () => ({
   useFocusEffect: () => undefined,
@@ -72,13 +73,6 @@ jest.mock("@/features/chat/model/messageCache", () => {
   };
 });
 
-jest.mock("@/features/chat/hooks/useChatTitle", () => ({
-  useChatTitle: () => ({
-    titleGenerating: false,
-    awaitTitle: jest.fn(),
-    handleFirstReply: mockHandleFirstReply,
-  }),
-}));
 jest.mock("@/features/chat/hooks/useChatHighlightScroll", () => ({
   useChatHighlightScroll: () => ({ highlightedMessageId: null }),
 }));
@@ -90,9 +84,13 @@ const mockHandleFirstReply = jest.fn();
 const setChatId = jest.fn();
 const setMessages = jest.fn();
 
+const title = { awaitTitle: jest.fn(), handleFirstReply: mockHandleFirstReply };
+
 function Probe() {
   const metadata = useChatMetadata(null);
+  const chatView = useChatViewVersion("chat-1");
   const result = useChatRouteLoader({
+    view: chatView,
     token: "token",
     routeChatId: "chat-1",
     routeHighlightMessage: undefined,
@@ -114,7 +112,7 @@ function Probe() {
     streaming: false,
     stopGeneration: jest.fn(),
     listRef: { current: null },
-    metadata,
+    metadata, title,
     showActionBanner: jest.fn(),
     t: (key) => key,
   });
@@ -200,7 +198,9 @@ describe("useChatRouteLoader", () => {
     let startNewChat: ((opts?: { force?: boolean }) => void) | undefined;
     function StreamingProbe() {
       const metadata = useChatMetadata("open-1");
+      const chatView = useChatViewVersion("open-1");
       const result = useChatRouteLoader({
+        view: chatView,
         token: "token",
         routeChatId: "open-1",
         routeHighlightMessage: undefined,
@@ -237,7 +237,7 @@ describe("useChatRouteLoader", () => {
         streaming: true,
         stopGeneration,
         listRef: { current: null },
-        metadata,
+        metadata, title,
         showActionBanner: jest.fn(),
         t: (key) => key,
       });
@@ -251,7 +251,9 @@ describe("useChatRouteLoader", () => {
       startNewChat?.();
     });
     expect(stopGeneration).not.toHaveBeenCalled();
-    expect(mockHandleFirstReply).toHaveBeenCalled();
+    expect(mockHandleFirstReply).toHaveBeenCalledWith({
+      chatId: "open-1", firstUserText: "Tell me a long story", titleOnStream: false,
+    });
     expect(setChatId).toHaveBeenCalledWith(null);
     expect(setMessages).toHaveBeenCalledWith([], "view_cleared");
     expect(setParams).toHaveBeenCalledWith({ chatId: undefined });
@@ -262,7 +264,9 @@ describe("useChatRouteLoader", () => {
     let startNewChat: ((opts?: { force?: boolean }) => void) | undefined;
     function DeletedProbe() {
       const metadata = useChatMetadata("open-1");
+      const chatView = useChatViewVersion("open-1");
       const result = useChatRouteLoader({
+        view: chatView,
         token: "token",
         routeChatId: "open-1",
         routeHighlightMessage: undefined,
@@ -292,7 +296,7 @@ describe("useChatRouteLoader", () => {
         streaming: true,
         stopGeneration,
         listRef: { current: null },
-        metadata,
+        metadata, title,
         showActionBanner: jest.fn(),
         t: (key) => key,
       });
@@ -339,12 +343,14 @@ function useRouteProbe(routeId: string, token: string, streaming: boolean) {
   const [chatId, updateChatId] = useState<string | null>(null);
   const [messages, updateMessages] = useState<Message[]>([]);
   const metadata = useChatMetadata(chatId);
+  const chatView = useChatViewVersion(routeId);
   const result = useChatRouteLoader({
+    view: chatView,
     token, routeChatId: routeId, routeHighlightMessage: undefined,
     router: { setParams: jest.fn() } as never,
     draft: routeDraft as never,
     chatId, setChatId: updateChatId, messages, editThread: updateMessages,
-    streaming, stopGeneration: jest.fn(), listRef: { current: null }, metadata,
+    streaming, stopGeneration: jest.fn(), listRef: { current: null }, metadata, title,
     showActionBanner: banner, t: translate,
   });
   useLayoutEffect(() => { routeState = { ...result, ...metadata }; visibleMessages = messages; });
@@ -369,7 +375,9 @@ describe("a chat opened while its reply is still coming", () => {
     const metadata = useChatMetadata(null);
     const [chatId, setLiveChatId] = useState<string | null>(null);
     const [messages, setLiveMessages] = useState<Message[]>([]);
+    const chatView = useChatViewVersion("chat-1");
     const result = useChatRouteLoader({
+      view: chatView,
       token: "token", routeChatId: "chat-1", routeHighlightMessage: undefined,
       router: { setParams: jest.fn() } as never,
       draft: {
@@ -378,7 +386,7 @@ describe("a chat opened while its reply is still coming", () => {
         discardEmptyChat: jest.fn(), clearDraftChat: jest.fn(), prepareDraftChat: jest.fn(),
       } as never,
       chatId, setChatId: setLiveChatId as never, editThread: setLiveMessages as never, messages, streaming,
-      stopGeneration: jest.fn(), followOpenedTurn: follow, listRef: { current: null }, metadata,
+      stopGeneration: jest.fn(), followOpenedTurn: follow, listRef: { current: null }, metadata, title,
       showActionBanner: jest.fn(), t: (key) => key,
     });
     return <Text>{result.chatLoading ? "loading" : "ready"}</Text>;

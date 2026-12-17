@@ -18,7 +18,9 @@ import re
 from collections.abc import Callable, Mapping
 
 from app.modules.physics.catalog import formula_spec
-from app.modules.physics.scene_drawing.values import Stated
+from app.modules.physics.extractors.kinematics import gravity_moves_it
+from app.modules.physics.force_mentions import unexcluded_air_resistance
+from app.modules.physics.scene_drawing.values import Stated, starts_from_rest
 from app.services.law_binding.givens import Given
 from app.services.law_binding.spec import variable_for
 from app.services.law_binding.words import implied_value
@@ -82,6 +84,13 @@ def _projectile(stated: Stated, held: Mapping[str, Given]) -> bool:
     return angle is not None and _NOT_ABOVE.search(stated.sentence(angle)) is not None
 
 
+def _free_fall(stated: Stated, held: Mapping[str, Given]) -> bool:
+    lower = stated.text.lower()
+    return not (starts_from_rest(lower) and gravity_moves_it(lower)) or unexcluded_air_resistance(
+        lower
+    )
+
+
 def _incline(stated: Stated, held: Mapping[str, Given]) -> bool:
     """One block sliding down, from kinetic friction: never up, never held by static
     friction, never tied over a pulley to another."""
@@ -97,7 +106,7 @@ def _collision(stated: Stated, held: Mapping[str, Given]) -> bool:
     if len({side.lower() for side in _SIDES.findall(stated.text)}) > 1:
         return True
     first, second = held.get("speed1"), held.get("speed2")
-    if first is None or second is None:
+    if first is None or second is None or second.value == 0:
         return False
     # Both moving: the words must say they go the same way, the first the faster.
     return _SAME_WAY.search(stated.text) is None or (first.si or 0.0) <= (second.si or 0.0)
@@ -170,6 +179,7 @@ def _none(stated: Stated, held: Mapping[str, Given]) -> bool:
 
 
 GUARDS: dict[str, Guard] = {
+    "free_fall": _free_fall,
     "projectile": _projectile,
     "incline": _incline,
     "collision": _collision,

@@ -326,6 +326,15 @@ def test_signed_free_fall_answer_states_reference_direction(index: int) -> None:
     query, _, _ = _CASES[index]
     reply = maybe_direct_physics_reply(_verified(query), query)
     assert reply is not None and reply.startswith("Upward is positive.\n\n**Given**")
+    short = query + " Just the answer."
+    brief = maybe_direct_physics_reply(_verified(short), short)
+    assert brief is not None and brief.startswith("Upward is positive.\n\n```answer")
+    assert "**Given**" not in brief
+    from app.modules.physics.fence import validate_physics_fences
+
+    assert "Upward is positive." in validate_physics_fences(
+        brief, verified=_verified(short), user_text=short
+    )
 
 
 @pytest.mark.parametrize("query,answer,graph", _CASES)

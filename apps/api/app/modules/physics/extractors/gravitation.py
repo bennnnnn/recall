@@ -50,6 +50,11 @@ _IDENTICAL_PAIR_RE = re.compile(
 )
 
 
+_ORBIT_RADIUS_SYMBOL = re.compile(
+    r"\b(?:radius|radii)\s+(?:of\s+)?(?:[0-9]+(?:\.[0-9]+)?\s*(?:[\u00d7*]\s*)?)?r\b"
+)
+
+
 def _extract_gravitation_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     if not has_cue(lower, _GRAVITATION_CUES, _GRAVITATION_CUE_RES):
@@ -82,6 +87,9 @@ def _extract_gravitation_intent(cleaned: str) -> PhysicsIntent | None:
     if "orbital" in lower:
         # Vis-viva needs the semi-major axis. Circular orbital speed would drop it.
         if re.search(r"semi-?major|vis-?viva", lower):
+            return None
+        # A stated symbolic orbit radius is independent of the central body's radius.
+        if _ORBIT_RADIUS_SYMBOL.search(lower) is not None:
             return None
         planet_mass, planet_radius = _resolve_body(body, cleaned, radius)
         if planet_mass is None or planet_radius is None:

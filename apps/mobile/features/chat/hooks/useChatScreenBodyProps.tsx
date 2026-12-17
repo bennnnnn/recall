@@ -54,7 +54,8 @@ type Params = {
   scrollToLatest: () => void;
   messages: Message[];
   chatTitle: string | null;
-  routeLoader: Pick<ReturnType<typeof useChatRouteLoader>, "titleGenerating" | "startNewChat" | "hasMoreOlder" |
+  titleGenerating: boolean;
+  routeLoader: Pick<ReturnType<typeof useChatRouteLoader>, "startNewChat" | "hasMoreOlder" |
     "loadingOlder" | "newerPage" | "chatLoading" | "loadOlderMessages">;
   messageList: Pick<ReturnType<typeof useChatMessageList>, "renderItem"> & { headerTitleLabel: string | null };
   chatActions: Pick<
@@ -65,7 +66,7 @@ type Params = {
   menuAnchorRef: RefObject<HostInstance | null>;
   handleSend: (prompt?: string) => unknown;
   wiring: { attachments: Wiring["attachments"]; voice: Wiring["voice"] };
-  quotaNudge: Pick<ReturnType<typeof useQuotaNudge>, "show" | "label" | "dismiss"> & { outOfMessages?: boolean };
+  quotaNudge: Pick<ReturnType<typeof useQuotaNudge>, "show" | "label" | "outLabel" | "dismiss"> & { outOfMessages?: boolean };
   errors: Pick<ReturnType<typeof useChatErrorHandlers>, "chatError" | "dismissChatError">;
   retryChatError: () => void;
   upgrade: ReturnType<typeof useUpgradeSheet>;
@@ -86,10 +87,10 @@ type Params = {
 
 /** The collapsible header; hidden while the drawer is open, which it reads itself, so this screen never re-renders for it. */
 function useHeader(p: Params): ReactElement {
-  const { insetsTop, routeChatId, menuOverlayOpen, menuAnchorRef, chatTitle } = p;
+  const { insetsTop, routeChatId, menuOverlayOpen, menuAnchorRef, chatTitle, titleGenerating } = p;
   const { headerMinimumHeight, onHeaderHeightChange } = p.layout;
   const { headerTitleLabel } = p.messageList;
-  const { titleGenerating, startNewChat } = p.routeLoader;
+  const { startNewChat } = p.routeLoader;
   const { setMenuVisible } = p.chatActions;
   const messagesLength = p.messages.length;
   return useMemo(
@@ -172,9 +173,9 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
   const { scrollToLatest, isPaid, retryChatError, router } = p;
   const { actionBanner, dismissActionBanner } = p.chatActions;
   const { showScrollToBottom, scrollAwayCount } = p.scroll;
-  const { show: quotaNudgeVisible, label: quotaLabel, dismiss: quotaDismiss } = p.quotaNudge;
-  const outOfMessages = p.quotaNudge.outOfMessages ?? false;
+  const { show: quotaNudgeVisible, label: quotaLabel, outLabel: quotaOutLabel, dismiss: quotaDismiss } = p.quotaNudge;
   const { chatError, dismissChatError } = p.errors;
+  const outOfMessages = p.quotaNudge.outOfMessages || chatError?.outOfMessages === true;
   const { open: openUpgrade } = p.upgrade;
   // Each is a button's onPress: the press event never reaches the sheet as its source.
   const onQuotaUpgrade = useCallback(() => {
@@ -189,13 +190,16 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
   return useMemo(
     () => ({
       actionBanner, onDismissActionBanner: dismissActionBanner, showScrollToBottom, scrollAwayCount,
-      onScrollToLatest: scrollToLatest, quotaNudgeVisible, quotaLabel,
+      // Used up for the day: said in the chat (`quotaOut`), never the banner (`useQuotaNudge`).
+      onScrollToLatest: scrollToLatest, quotaNudgeVisible: quotaNudgeVisible && !outOfMessages, quotaLabel, quotaOut: outOfMessages, quotaOutLabel,
       onQuotaUpgrade: isPaid ? undefined : onQuotaUpgrade,
-      onQuotaDismiss: outOfMessages ? undefined : quotaDismiss,
-      chatError, isPaid, onUpgrade, onRetryChatError: retryChatError, onChangeModel, onDismissChatError: dismissChatError,
+      onQuotaDismiss: quotaDismiss,
+      // A send refused for the day's messages is said in the chat too, never as the banner.
+      chatError: outOfMessages && chatError?.outOfMessages ? null : chatError,
+      isPaid, onUpgrade, onRetryChatError: retryChatError, onChangeModel, onDismissChatError: dismissChatError,
     }),
     [actionBanner, dismissActionBanner, showScrollToBottom, scrollAwayCount, scrollToLatest, quotaNudgeVisible,
-      quotaLabel, onQuotaUpgrade, quotaDismiss, outOfMessages, chatError, isPaid, onUpgrade, retryChatError, onChangeModel,
+      quotaLabel, quotaOutLabel, onQuotaUpgrade, quotaDismiss, outOfMessages, chatError, isPaid, onUpgrade, retryChatError, onChangeModel,
       dismissChatError],
   );
 }

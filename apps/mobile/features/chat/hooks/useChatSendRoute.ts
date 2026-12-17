@@ -168,7 +168,7 @@ export function useChatSendRoute({
         send.dots?.cancel();
         restoreFailedSend(send, send.optimisticId, attached);
       };
-      const stillSending = () => send.isCurrentView() && (send.dots?.current() ?? true);
+      const stillSending = () => send.isCurrentView() && send.isCurrentSend() && (send.dots?.current() ?? true);
       /** The last check before either hand-over: every gate open, and the send still stands. */
       const clearToHandOver = async () => {
         await gates;

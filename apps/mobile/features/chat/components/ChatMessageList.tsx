@@ -57,6 +57,8 @@ type Props = {
   covered?: boolean;
   /** What sits under the home's greeting: the screen's `HomeFoot`. */
   homeFoot?: ReactNode;
+  /** A reply on an empty thread, visible even while the composer holds a draft. */
+  emptyReply?: ReactNode;
 };
 
 /** What the list draws beyond the screen, and how many rows it keeps off it for reuse. */
@@ -85,12 +87,12 @@ function ChatMessageListComponent({
   footer,
   covered = false,
   homeFoot,
+  emptyReply,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   useWarmRenderers(messages);
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const composerActive = useComposerDraftActivity();
   const contentContainerStyle = useListContentStyle(s.listContent, headerInset, listBottomPad);
   // Latched per chat: a value kept from earlier renders, adjusted while rendering.
   const [startLatch, setStartLatch] = useState({ chatKey: "", value: false });
@@ -161,11 +163,8 @@ function ChatMessageListComponent({
           ) : null
         }
         ListEmptyComponent={
-          <View style={[s.empty, { height: emptyHeight }]}>
-            {chatLoading && routeChatId ? <SkeletonChatBubbles /> : (
-              <HomeContent composerActive={composerActive} footer={homeFoot} />
-            )}
-          </View>
+          <EmptyChat height={emptyHeight} loading={chatLoading && Boolean(routeChatId)}
+            homeFoot={homeFoot} reply={emptyReply} />
         }
       />
 
@@ -175,6 +174,18 @@ function ChatMessageListComponent({
 }
 
 export const ChatMessageList = memo(ChatMessageListComponent);
+
+/** Home chrome follows draft activity; a quota explanation is the thread's own reply. */
+function EmptyChat({ height, loading, homeFoot, reply }: { height: number; loading: boolean; homeFoot: ReactNode; reply: ReactNode }) {
+  const composerActive = useComposerDraftActivity();
+  return (
+    <View style={[emptyStyle, { height }]}>
+      {loading ? <SkeletonChatBubbles /> : <><HomeContent composerActive={composerActive} footer={homeFoot} />{reply}</>}
+    </View>
+  );
+}
+
+const emptyStyle = { flexGrow: 1, alignItems: "stretch", justifyContent: "flex-start", paddingTop: Space.xxs } as const;
 
 /**
  * Load earlier (or newer) messages. While the page loads it says so, with a spinner, and a
@@ -231,11 +242,5 @@ function makeStyles(theme: Theme) {
       borderColor: theme.border,
     },
     loadEarlierText: { ...Type.label, color: theme.primary },
-    empty: {
-      flexGrow: 1,
-      alignItems: "stretch",
-      justifyContent: "flex-start",
-      paddingTop: Space.xxs,
-    },
   });
 }

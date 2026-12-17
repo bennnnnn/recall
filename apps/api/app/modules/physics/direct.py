@@ -43,6 +43,7 @@ from app.modules.physics.working_steps import (
 from app.services.law_binding.inverse import form_params
 from app.services.solving import PhysicsPartWorking, VerifiedPhysicsBlock
 from app.services.stem.latex_markup import without_markup
+from app.services.stem.question_form import asks_answer_only
 from app.services.stem.workout import Workout, math_line, render_workout, text_line, where_line
 from app.services.text.glyphs import SUPERSCRIPT_SIGNED
 from app.services.worked_parts import WorkedPart, render_parts
@@ -374,29 +375,33 @@ def maybe_direct_physics_reply(
     fences = solver_specs(verified)
     if not can_direct_physics(verified, user_text, fences):
         return None
-    working = format_direct_physics_working(verified)
-    if working is None:
-        return None
     answer = (verified.display_answer or verified.canonical_answer or "").strip()
     if not answer:
         return None
+    card = f"```answer\n{answer}\n```"
+    intent = verified.physics_intent
+    direction = (
+        "Upward is positive.\n\n"
+        if intent
+        and intent.kind == "kinematics"
+        and intent.physics_op in {"velocity", "acceleration"}
+        else ""
+    )
+    if asks_answer_only(user_text):
+        if len(verified.physics_parts) > 1:
+            return render_parts(
+                [WorkedPart(part.title, "", part.display_answer) for part in verified.physics_parts]
+            )
+        return direction + card
+    working = format_direct_physics_working(verified)
+    if working is None:
+        return None
     # A question in parts carries a card per part already.
-    parts = [working] if len(verified.physics_parts) > 1 else [working, f"```answer\n{answer}\n```"]
+    parts = [working] if len(verified.physics_parts) > 1 else [working, card]
     # Written as every physics picture is (``scene_fence``), so finalize reads it back the same.
     parts.extend(scene_fence(fence) for fence in fences if fence.get("type") != "answer")
     reply = "\n\n".join(parts) + "\n"
     verdict = _claim_line(verified, user_text)
     if verdict is not None:
         reply = f"{verdict}\n\n{reply}"
-    intent = verified.physics_intent
-    if (
-        intent is not None
-        and intent.kind == "kinematics"
-        and intent.physics_op
-        in {
-            "velocity",
-            "acceleration",
-        }
-    ):
-        return present_assistant_markdown(f"Upward is positive.\n\n{reply}")
-    return present_assistant_markdown(reply)
+    return present_assistant_markdown(f"{direction}{reply}")
