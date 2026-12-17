@@ -1,0 +1,7 @@
+[
+  {"id": "ia-linear", "area": "integral", "prompt": "Evaluate the definite integral ∫_1^3 (2x + 1) dx", "expect": "answer", "check": ["num", "10"], "visual": "graph:plot", "note": "owner, 2026-12-14: a definite integral gets its curve with the area from 1 to 3 shaded"},
+  {"id": "ia-below-axis", "area": "integral", "prompt": "integrate x^2 - 1 from -1 to 2", "expect": "answer", "check": ["num", "0"], "visual": "graph:plot", "note": "the part below the x-axis shaded in its own colour; the signed parts cancel"},
+  {"id": "ia-sine", "area": "integral", "prompt": "∫_0^π sin x dx", "expect": "answer", "check": ["num", "2"], "visual": "graph:plot"},
+  {"id": "ia-exponential", "area": "integral", "prompt": "evaluate the integral of e^x from 0 to 1", "expect": "answer", "check": ["num", "1.718281828"], "visual": "graph:plot"},
+  {"id": "ia-latex", "area": "integral", "prompt": "$\\int_{0}^{2} (3x^2 - 2x)\\,dx$", "expect": "answer", "check": ["num", "4"], "visual": "graph:plot"}
+]

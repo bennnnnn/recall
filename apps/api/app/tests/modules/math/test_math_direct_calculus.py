@@ -50,10 +50,12 @@ def test_complete_calculus_request_preserves_the_full_verified_answer(query, ans
     reply = maybe_direct_math_reply(block, query)
     assert reply is not None
     assert f"```answer\n{answer}\n```" in reply
-    assert (
-        validate_math_fences(reply, verified=block).strip()
-        == mark_server_answer_fences(reply).strip()
-    )
+    checked = validate_math_fences(reply, verified=block).strip()
+    if any(spec.get("type") == "plot" for spec in block.canonical_fences):
+        # A definite integral's shaded area comes under its card, once (``with_area_graph``).
+        checked, graph = checked.rsplit("\n\n```graph\n", 1)
+        assert '"type":"plot"' in graph
+    assert checked == mark_server_answer_fences(reply).strip()
 
 
 @pytest.mark.parametrize("query,answer", _CASES)

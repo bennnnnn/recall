@@ -77,6 +77,14 @@ def test_extract_equation_intent() -> None:
     assert intent.variable == "x"
 
 
+def test_repeated_root_does_not_get_a_two_solution_conclusion() -> None:
+    intent = math_tools.extract_math_intent("Solve x^2 - 4x + 4 = 0 by factoring.")
+    assert intent is not None
+    block = math_tools._build_verified_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None and block.canonical_answer == "x = 2"
+    assert "two solutions" not in (block.alternate_method_note or "")
+
+
 def test_chained_equality_is_not_claimed_by_the_equation_solver() -> None:
     assert math_tools.extract_math_intent("2x+3=3=7") is None
 

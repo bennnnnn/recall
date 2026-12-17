@@ -18,6 +18,7 @@ from app.modules.math.schemas import (
     GeometryBlockSpec,
     GraphBlockSpec,
     MathExprResult,
+    MathIntent,
     NewtonMethodInput,
     RectangleGeometryInput,
     SquareGeometryInput,
@@ -25,6 +26,7 @@ from app.modules.math.schemas import (
 )
 from app.modules.math.solve.graph import GraphCall, sample_graph_call
 from app.modules.math.solve.restated import REWRITES, card_restates
+from app.modules.math.tools.block.graph_area import integral_plot
 from app.modules.math.tools.calculus_outcome import infinite_integral_note, undefined_integral_note
 
 logger = logging.getLogger(__name__)
@@ -228,11 +230,21 @@ class SympyAdapter:
             canonical_answer=answer,
             antiderivative=indefinite,
         )
-        return ToolResult(
-            name=self.name,
-            content=_verified_content(f"Result: {answer}\nVerified result: {answer}"),
-            data=data,
-        )
+        content = f"Result: {answer}\nVerified result: {answer}"
+        if data and action == "integrate" and not indefinite:
+            intent = MathIntent(
+                kind="calculus",
+                operation="integrate",
+                variable=variable,
+                expr=expr,
+                integral_lower=lower,
+                integral_upper=upper,
+            )
+            plotted = await self._optional(integral_plot, intent)
+            if plotted is not None:
+                data["integral_plot"], note = plotted
+                content += f"\n{note}"
+        return ToolResult(name=self.name, content=_verified_content(content), data=data)
 
     async def _action_inequality(self, args: dict[str, Any]) -> ToolResult:
         comparator = str(args.get("comparator") or "").strip()
