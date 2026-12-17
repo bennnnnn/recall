@@ -341,10 +341,9 @@ def _solver_card(body: str, solver_numbers: frozenset[str]) -> bool:
 
 
 def cards_again(text: str, precision: Precision) -> list[tuple[str, str]] | None:
-    """Every answer card of ``text`` again, its numbers in ``precision``, each with the Answer
-    heading above it ("**Answer (b)**", "" for none): a precision-only follow-up ("1 digit")
-    shows the cards of the reply before it once more, rounded as asked.
-
+    """Every answer card of ``text`` again, its numbers in ``precision`` (of that card:
+    ``for_card``), each with the Answer heading above it ("**Answer (b)**", "" for none): a
+    precision-only follow-up ("1 digit") shows the cards of the reply before it once more.
     None when a card cannot show it honestly: a number known to fewer places or figures than
     asked (a card of 3.13 with no working above it is no 3.130), one the precision would show
     as no figure at all (0.0456 A to one place is no 0.0 A), or one the rule leaves as
@@ -354,8 +353,9 @@ def cards_again(text: str, precision: Precision) -> list[tuple[str, str]] | None
     for card in answer_cards(text):
         fence = card.fence
         above, body = text[card.since_card : fence.start], card.body(text)
-        shown = _shown(body, above, precision)
-        if shown is None or not _known_to(body, above, precision):
+        held = for_card(precision, answer_header_and_value(body)[1])
+        shown = _shown(body, above, held)
+        if shown is None or not _known_to(body, above, held):
             return None
         whole = text[fence.start : fence.body_start] + shown + text[fence.body_end : fence.end]
         cards.append((_heading_above(above), whole.strip()))

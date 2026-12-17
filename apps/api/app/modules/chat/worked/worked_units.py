@@ -238,9 +238,23 @@ def real_unit(unit: str) -> str:
     return unit
 
 
+# A unit named in two words, as the units table knows it: "light years", "square feet". No
+# other two words are one unit: "newtons downward", "joules total" and "metres east" are a
+# unit and words that say what the value is (review of #3109, round 2).
+_LENGTHS = (
+    "metre|meter|centimetre|centimeter|millimetre|millimeter|kilometre|kilometer|foot|feet"
+    "|inch|inches|yard|mile"
+)
+_TWO_WORD_UNIT = re.compile(
+    rf"(?:square|cubic)\s+(?:{_LENGTHS})s?|percentage\s+points?|light\s+years?"
+    r"|electron\s+volts?|nautical\s+miles?|kilowatt\s+hours?|watt\s+hours?"
+    r"|newton\s+(?:metres?|meters?)|degrees?\s+(?:celsius|fahrenheit)|metric\s+tonn?es?"
+    r"|fluid\s+ounces?|astronomical\s+units?",
+    re.IGNORECASE,
+)
+
+
 def _two_word_unit(first: str, words: list[str]) -> bool:
-    """A unit named in two words: "percentage points", "light years", "square feet". Its first
-    word is a word, not a symbol ("cm", "m/s", "cm^2"), and it is cut from nothing: cut, the
-    card read "15 percentage" (QA, 2026-12-17). A symbol's words after it say what the value
-    is, and so do three words or more after a word ("metres total distance travelled")."""
-    return len(words) == 1 and first.isalpha() and len(first) >= 4
+    """A unit named in two words the units table knows (``_TWO_WORD_UNIT``): cut, "15
+    percentage points" read "15 percentage" (QA, 2026-12-17)."""
+    return len(words) == 1 and _TWO_WORD_UNIT.fullmatch(f"{first} {words[0]}") is not None

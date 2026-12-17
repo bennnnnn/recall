@@ -188,13 +188,13 @@ def test_a_measured_quantity_still_rounds(value: str, unit: str, card: str) -> N
 )
 def test_a_card_keeps_the_precision_the_question_asks(question: str, value: str, card: str) -> None:
     """Claude on #2489: "to 4 s.f." came back to 3, its note dropped."""
-    from app.services.stem.school_rounding import asked_rounding
+    from app.services.stem.rounding_rule import RULE, rounding_asked
 
-    figures, places, _ = asked_rounding(question)
+    asked = rounding_asked(question)
     answer = Answer(symbol="F", value=value, unit="N", note="to 4 s.f.")
-    out = card_answer(answer, (figures, places))
+    out = card_answer(answer, asked)
     assert out.value == card
-    if figures or places >= 0:
+    if asked != RULE:
         assert out.note == "to 4 s.f."
 
 
@@ -220,8 +220,10 @@ def test_the_asked_precision_is_read_on_one_line(question: str, asked: tuple[int
 def test_a_precision_beyond_what_a_card_keeps_leaves_the_value() -> None:
     """Gemini on #2489: "to 30 d.p." asked Decimal for more digits than it holds."""
     answer = Answer(symbol="F", value="1.23456789", unit="N")
-    assert card_answer(answer, (0, 30)) == answer
-    assert card_answer(answer, (40, -1)) == answer
+    from app.services.stem.rounding_rule import Precision
+
+    assert card_answer(answer, Precision(places=30)) == answer
+    assert card_answer(answer, Precision(figures=40)) == answer
 
 
 def test_a_card_in_parts_rounds_its_part_s_working_too() -> None:

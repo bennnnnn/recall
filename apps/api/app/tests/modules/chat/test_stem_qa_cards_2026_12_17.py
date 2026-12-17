@@ -51,9 +51,10 @@ _TURNS: dict[str, dict[str, str]] = json.loads(
     ("said", "figures", "places"),
     [
         ("Give three significant figures.", 3, -1),
-        ("Give the answer to the nearest kelvin.", 0, 0),
-        ("What is 298 K on the Celsius scale, to the nearest degree?", 0, 0),
-        ("Round it to the nearest percent.", 0, 0),
+        # A unit's nearest counts no card's places: it is its Precision's unit (below).
+        ("Give the answer to the nearest kelvin.", 0, -1),
+        ("What is 298 K on the Celsius scale, to the nearest degree?", 0, -1),
+        ("Round it to the nearest percent.", 0, -1),
         ("Answer with 2 d.p.", 0, 2),
         ("Use 3 sig figs.", 3, -1),
         ("to the nearest tenth of a degree", 0, 1),
@@ -65,7 +66,7 @@ _TURNS: dict[str, dict[str, str]] = json.loads(
         ("በሦስት ጉልህ አኃዞች መልስ።", 3, -1),
         ("Exprésalo con dos decimales.", 0, 2),
         ("Arrondis au dixième près.", 0, 1),
-        ("Redondea al grado más cercano.", 0, 0),
+        ("Redondea al grado más cercano.", 0, -1),
         ("ao centésimo mais próximo", 0, 2),
         # A sentence about figures, or a nearest that is no place, asks none.
         ("Why does 0.500 have three significant figures?", 0, -1),
@@ -76,6 +77,21 @@ _TURNS: dict[str, dict[str, str]] = json.loads(
 )
 def test_asked_rounding_reads_the_precision_asked(said: str, figures: int, places: int) -> None:
     assert asked_rounding(said)[:2] == (figures, places)
+
+
+@pytest.mark.parametrize(
+    ("said", "unit"),
+    [
+        ("Give the answer to the nearest kelvin.", "kelvin"),
+        ("What is 298 K on the Celsius scale, to the nearest degree?", "degree"),
+        ("Round it to the nearest percent.", "percent"),
+        ("Redondea al grado más cercano.", "degree"),
+    ],
+)
+def test_a_unit_s_nearest_is_asked_of_that_unit(said: str, unit: str) -> None:
+    from app.services.stem.rounding_rule import asked_precision
+
+    assert asked_precision(said).unit == unit
 
 
 @pytest.mark.parametrize(
