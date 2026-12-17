@@ -14,11 +14,13 @@ from app.services.formal.evidence import (
     quoted_number,
 )
 from app.services.formal.maths import Setup, unit_registry
+from app.services.formal.money import currency_mark
 from app.services.formal.motion_axis import motion_axis
 from app.services.formal.problem import (
     AverageMotion,
     FormalProblem,
     FormalRelation,
+    Given,
     LinearRelationship,
     PercentageChange,
 )
@@ -203,11 +205,11 @@ def _validate_linear_offset(
     factor_source, offset_source = givens.get(relation.factor), givens.get(relation.offset)
     scaled_operands = (factor_source, givens.get(relation.base))
     offset = _relation_given(quote, spans, offset_source, binary_adjustment=True)
-    operators = {
+    operators = [
         _adjustment_operator(match, scale, quote, spans, scaled_operands, offset_source)
         for match in _OFFSET_CUE.finditer(quote)
         if not any(start <= match.start() < end for start, end in spans)
-    }
+    ]
     if offset_source is not None and not operators:
         # Prefer the adjustment occurrence joined to its operator.
         signed = {
@@ -224,11 +226,11 @@ def _validate_linear_offset(
             # An attached sign is an operator only after the preceding operand.
             if start == 0 or _UNARY_CONTEXT.search(quote, 0, start):
                 raise ValueError("a signed offset cannot be treated as a binary operator")
-            operators.add("add" if quote.startswith("+", start) else "subtract")
+            operators.append("add" if quote.startswith("+", start) else "subtract")
         if symbol := _SYMBOLIC_OFFSET.search(quote, 0, start):
             _require_top_level_adjustment(quote, symbol.start())
-            operators.add("add" if symbol["symbol"] == "+" else "subtract")
-    if operators != {relation.direction}:
+            operators.append("add" if symbol["symbol"] == "+" else "subtract")
+    if operators != [relation.direction]:
         raise ValueError("direction conflicts with the quoted adjustment")
 
 
@@ -270,30 +272,62 @@ def _linear_expression(quote: str) -> tuple[str, re.Match[str]]:
     return candidates[0]
 
 
-def _result_outside_calculation(source: str, calculation: str, result: str) -> bool:
-    spans = _number_spans(source)
+_RESULT_CLAUSES = re.compile(r"[!?;]|\.(?=\s|$)")
+_RESULT_LEAD = re.compile(r"(?:(?:i|we|they) paid|it reports|the (?:result|total) was)?")
+
+
+def _plain_result(phrase: str, given: Given) -> bool:
+    spans = _number_spans(phrase)
+    bound = _quoted_number(phrase, _folded(given.quote), spans)
+    if bound is None or len(spans) != 1:
+        return False
+    start, end = bound[1]
+    masked = mask_measurement_units(phrase, spans)
+    lead, tail = masked[:start].strip(), masked[end:].strip()
+    mark = currency_mark(given.unit)
+    if mark:
+        lead = lead.removesuffix(_folded(mark)).strip()
+        tail = tail.removeprefix(_folded(mark)).strip()
+    return bool(_RESULT_LEAD.fullmatch(lead)) and not tail
+
+
+def _result_outside_calculation(source: str, calculation: str, given: Given) -> bool:
+    """Require the other side of the equality or a separate statement of the result."""
     for expression in quote_pattern(calculation).finditer(source):
-        outside = {
-            span for span in spans if span[1] <= expression.start() or span[0] >= expression.end()
-        }
-        if _quoted_number(source, result, outside) is not None:
-            return True
+        for side, before in (
+            (source[: expression.start()], True),
+            (source[expression.end() :], False),
+        ):
+            clauses = _RESULT_CLAUSES.split(side)
+            adjacent = clauses.pop(-1 if before else 0).strip()
+            parts = _STATED_RESULT.split(adjacent)
+            if len(parts) == 2 and not parts[1 if before else 0].strip():
+                if _plain_result(parts[0 if before else 1], given):
+                    return True
+            if not adjacent and any(
+                _plain_result(_STATED_RESULT.split(clause)[-1], given) for clause in clauses
+            ):
+                return True
     return False
 
 
 def _linear_equation(
-    relation: LinearRelationship, setup: Setup, quote: str, givens: dict[str, str], source: str
+    relation: LinearRelationship,
+    setup: Setup,
+    quote: str,
+    givens: dict[str, str],
+    source: str,
+    result_given: Given | None,
 ) -> tuple[Any, Any]:
     names = (relation.base, relation.factor, relation.offset, relation.result)
     if len(set(names)) != len(names) or not all(name in setup.symbols for name in names):
         raise ValueError("declare distinct linear relationship quantities")
     calculation, scale = _linear_expression(quote)
-    result_source = givens.get(relation.result)
-    if result_source is not None and not _result_outside_calculation(
-        source, calculation, result_source
+    _require_linear_units(setup, names)
+    if result_given is not None and not _result_outside_calculation(
+        source, calculation, result_given
     ):
         raise ValueError("bind the stated result outside the calculation")
-    _require_linear_units(setup, names)
     _validate_linear_offset(relation, scale, calculation, givens)
     base, factor, offset, result = (setup.symbols[name] for name in names)
     return result, base * factor + offset if relation.direction == "add" else base * factor - offset
@@ -348,7 +382,8 @@ def relation_equations(
                 setup.motion_axes[relation.result] = motion_axis(relation, givens, source)
             equations.append(_average_motion_equation(relation, setup))
         else:
-            equations.append(_linear_equation(relation, setup, quote, givens, source))
+            result_given = next((g for g in problem.givens if g.symbol == relation.result), None)
+            equations.append(_linear_equation(relation, setup, quote, givens, source, result_given))
     used = set().union(*(left.free_symbols | right.free_symbols for left, right in equations))
     if used != set(setup.symbols.values()):
         raise ValueError("every declared quantity must be used in the calculation")
