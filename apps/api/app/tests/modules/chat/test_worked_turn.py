@@ -223,15 +223,20 @@ def test_a_tool_that_verifies_the_turn_withdraws_the_block() -> None:
     assert all(message["content"] != WORKED_BLOCK_CONTRACT for message in ctx.prompt_messages)
 
 
-async def _streamed(reply: str, worked: WorkedLayout | None) -> tuple[list[str], str]:
+async def _streamed(
+    reply: str, worked: WorkedLayout | None, *, retry: str | None = None
+) -> tuple[list[str], str]:
     """The model writes ``reply`` in small chunks: what the phone was sent, and the reply
     the stream hands the finalize passes."""
     from app.modules.chat.transport.stream_accum import StreamAccum
     from app.modules.chat.transport.stream_paths import run_llm_token_stream
 
+    replies = iter((reply,) if retry is None else (reply, retry))
+
     async def fake_stream(**_kwargs: object) -> AsyncIterator[str]:
-        for start in range(0, len(reply), 9):
-            yield reply[start : start + 9]
+        text = next(replies)
+        for start in range(0, len(text), 9):
+            yield text[start : start + 9]
             await asyncio.sleep(0)
 
     accum = StreamAccum()
@@ -253,16 +258,14 @@ async def _streamed(reply: str, worked: WorkedLayout | None) -> tuple[list[str],
 
 
 @pytest.mark.asyncio
-async def test_the_phone_is_sent_the_layout_and_the_reply_saves_with_a_not_checked_card(
+async def test_the_phone_gets_the_worked_reply_after_finalization(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     yielded, sent = await _streamed(DISPLACEMENT, WorkedLayout(law_heading=True))
-    streamed = "".join(yielded)
-    assert sent == streamed.strip()
+    assert yielded == []
     saved = await _finalize(monkeypatch, sent, prompt=DISPLACEMENT_ASK)
-    assert streamed.startswith("**Given**  \n$v = 20\\,\\mathrm{m/s}$")
-    assert "given:" not in streamed and "```worked" not in streamed
-    assert len(yielded) > 3  # section by section, not all at the end
+    assert sent.startswith("**Given**  \n$v = 20\\,\\mathrm{m/s}$")
+    assert "given:" not in sent and "```worked" not in sent
     assert "**Answer**\n\n```answer\nverified: false\n$2400\\,\\mathrm{m}$ (east)\n```" in saved
     assert VERIFIED_ANSWER_MARKER not in saved
     # Every section survives the finalize passes (the prompt-leak pass among them).
@@ -280,6 +283,23 @@ async def test_the_phone_is_sent_the_layout_and_the_reply_saves_with_a_not_check
 async def test_a_turn_without_the_block_streams_the_model_text() -> None:
     yielded, _saved = await _streamed(DISPLACEMENT, None)
     assert "".join(yielded) == DISPLACEMENT
+
+
+@pytest.mark.parametrize("repair", ["worked", "malformed", "drawing_only"])
+async def test_malformed_working_is_retried_once_and_never_published(repair: str) -> None:
+    invalid = "```worked\nunreadable record\n```\n\n**Answer**\n\n999 J"
+    replacement = {
+        "worked": DISPLACEMENT,
+        "malformed": invalid,
+        "drawing_only": '```draw\n{"kind": "vectors"}\n```',
+    }[repair]
+    yielded, result = await _streamed(invalid, WorkedLayout(law_heading=True), retry=replacement)
+    assert yielded == []
+    assert "999" not in result
+    if repair == "worked":
+        assert "**Given**" in result
+    else:
+        assert result == "I couldn't verify the calculation from the given information."
 
 
 @pytest.mark.asyncio

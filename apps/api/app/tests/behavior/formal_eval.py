@@ -213,17 +213,24 @@ async def formal(settings: Any, alias: str, question: Question) -> dict[str, Any
     return result
 
 
+def _accepted(result: dict[str, Any]) -> bool:
+    from app.services.formal.answer import answer_of
+
+    answer = answer_of(result)
+    return bool(answer and answer.values)
+
+
 def choose(row: Row, reply: str, reader: str, escalate: bool) -> bool | None:
     """The answer a student would get on a path: True right, False wrong, None no number."""
     fallback = row.today_right if row.today_solved else row.model.get(reply)
     if row.today_solved:
         return row.today_right
     first = row.formal.get(reader, {})
-    if first.get("solved") and first.get("agrees"):
+    if _accepted(first):
         return bool(first.get("right"))
-    if escalate and first.get("solved") and not first.get("agrees"):
+    if escalate and first.get("solved"):
         second = row.formal.get(READERS[-1], {})
-        if second.get("solved") and second.get("agrees"):
+        if _accepted(second):
             return bool(second.get("right"))
     return fallback
 
@@ -327,7 +334,7 @@ def disagreements(rows: list[Row]) -> None:
                 if not formal_result.get("solved"):
                     tally["server: no answer"] += 1
                     continue
-                accepted = "accepted" if formal_result.get("agrees") else "self-disagreeing"
+                accepted = "accepted" if _accepted(formal_result) else "self-disagreeing"
                 same = _same(
                     formal_result["value"],
                     formal_result["unit"],

@@ -121,7 +121,7 @@ def _held(statements: list[str], expression: str, value: float, earlier: str, na
             and math.isclose(same, value, rel_tol=1e-9, abs_tol=1e-12)
         ):
             return True
-    return any_numbers(expression) <= any_numbers(earlier)
+    return _plain_number(expression) is None and any_numbers(expression) <= any_numbers(earlier)
 
 
 def counted(value: float, shown: str) -> bool:
@@ -159,7 +159,9 @@ def card_slips(text: str, question: str = "") -> list[CardSlip]:
         parts = statement_parts(statements[-1], 0)[0]
         expression_tex = parts[-1].strip()
         expression = plain_arithmetic(expression_tex)
-        if expression is None or OPERATOR.search(expression.lstrip("-+")) is None:
+        if expression is None or (
+            len(parts) == 1 and OPERATOR.search(expression.lstrip("-+")) is None
+        ):
             continue
         name = _name(parts[0]) if len(parts) > 1 else ""
         symbol, shown_tex, approximate = card
@@ -169,9 +171,20 @@ def card_slips(text: str, question: str = "") -> list[CardSlip]:
         value = evaluate(expression)
         if shown is None or value is None or counted(value, shown_tex):
             continue
-        step = slip(expression_tex, shown_tex, expression, shown, approximate, {})
+        compare_values = (
+            len(parts) == 2 and bool(name) and _plain_number(expression_tex) is not None
+        )
+        step = slip(
+            expression_tex,
+            shown_tex,
+            expression,
+            shown,
+            approximate,
+            {},
+            compare_values=compare_values,
+        )
         if step is None or _right_on_pi_itself(
-            expression_tex, shown_tex, expression, shown, approximate
+            expression_tex, shown_tex, expression, shown, approximate, compare_values=compare_values
         ):
             continue
         earlier = f"{question}\n{text[: start + lines[-1].start()]}"
@@ -188,12 +201,26 @@ def card_slips(text: str, question: str = "") -> list[CardSlip]:
 
 
 def _right_on_pi_itself(
-    expression_tex: str, shown_tex: str, expression: str, shown: str, approximate: bool
+    expression_tex: str,
+    shown_tex: str,
+    expression: str,
+    shown: str,
+    approximate: bool,
+    *,
+    compare_values: bool,
 ) -> bool:
     """A card on a question's own π that is right on π itself: "π × 144 = 452.39" under
     "Use π = 3.14" is no slip (``either_pi``), nor 452.16 the other way."""
     again = on_pi_itself(
-        lambda: slip(expression_tex, shown_tex, expression, shown, approximate, {})
+        lambda: slip(
+            expression_tex,
+            shown_tex,
+            expression,
+            shown,
+            approximate,
+            {},
+            compare_values=compare_values,
+        )
     )
     return again is None and pi_is_stated()
 
@@ -240,7 +267,12 @@ def held_cards(text: str, question: str = "") -> tuple[str, str | None]:
     for found in reversed(card_slips(text, question)):
         if not found.held:
             right = shown_like(found.value, found.shown)
-            note = note or f"Check the answer: ${found.expression} = {right}$, not ${found.shown}$."
+            note = note or (
+                f"The working gives ${found.expression}$ and the answer card gives ${found.shown}$. "
+                "I couldn't confirm the result."
+                if _plain_number(found.expression) is not None
+                else f"Check the answer: ${found.expression} = {right}$, not ${found.shown}$."
+            )
             continue
         # The number alone, as the card wrote it: its unit stays, and is the prose's own.
         number = _plain_number(found.shown) or found.shown

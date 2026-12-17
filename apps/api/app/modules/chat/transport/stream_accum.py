@@ -47,6 +47,8 @@ class StreamAccum:
     # The reply stopped extending what the client was sent (a ```worked block laid out
     # again when a record came out of order, ``worked_stream``): ``done`` carries it.
     rewritten: bool = False
+    # Model calculations stay private until the finalizer settles their working and answer.
+    held_for_check: bool = False
     # The app language the reply's ```worked block named for its words (``worked_stream``).
     worked_language: str | None = None
     # Each ```worked block as the server laid it out, in order (``worked_again``).
@@ -61,9 +63,15 @@ class StreamAccum:
         """The text taken back, as the client was sent it."""
         return "".join(shown for _parts, shown in self.taken_back)
 
-    def retract(self, parts_from: int, shown_from: int) -> None:
-        taken = ("".join(self.parts[parts_from:]), "".join(self.shown[shown_from:]))
-        self.taken_back.append(taken)
+    @property
+    def needs_final_content(self) -> bool:
+        """The client needs the settled text even if finalization leaves the draft alone."""
+        return self.held_for_check or self.rewritten or self.restored or bool(self.retracted)
+
+    def retract(self, parts_from: int, shown_from: int, *, restorable: bool = True) -> None:
+        if restorable:
+            taken = ("".join(self.parts[parts_from:]), "".join(self.shown[shown_from:]))
+            self.taken_back.append(taken)
         del self.parts[parts_from:], self.shown[shown_from:]
         self.drawings = [(at, body) for at, body in self.drawings if at < shown_from]
 
@@ -111,6 +119,11 @@ class StreamAccum:
         down comes back on a Stop, ``chatTurnState``), so the reply is the last piece
         the client drew anything of: the answer, else what was taken back."""
         shown = "".join(self.shown)
+        if self.held_for_check:
+            if self.completion == "user_stop":
+                return ""
+            if self.completion == "interrupted":
+                return "I couldn't finish checking the calculation." if self.parts else ""
         # After a rewrite the client's count is of other text: the reply is kept whole,
         # and ``done`` carries it (``rewritten``).
         stopped = self.completion == "user_stop" and not self.rewritten
