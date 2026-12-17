@@ -421,7 +421,6 @@
   "gallery.delete_failed": "Не удалось удалить этот элемент.",
   "gallery.empty": "В библиотеке пока пусто",
   "gallery.empty_files": "Файлов пока нет",
-  "gallery.empty_hint": "Здесь появятся фото и файлы, которыми вы делитесь в чате, и изображения, которые создаёт Raylem.",
   "gallery.empty_images": "Изображений пока нет",
   "gallery.empty_search": "Нет совпадений",
   "gallery.file_preview_failed": "Не удалось открыть этот файл.",

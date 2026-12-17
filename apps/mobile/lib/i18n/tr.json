@@ -405,7 +405,6 @@
   "gallery.delete_failed": "Bu öğe silinemedi.",
   "gallery.empty": "Kütüphanede henüz bir şey yok",
   "gallery.empty_files": "Henüz dosya yok",
-  "gallery.empty_hint": "Sohbette paylaştığınız fotoğraflar ve dosyalar ile Raylem'in oluşturduğu görseller burada görünür.",
   "gallery.empty_images": "Henüz görsel yok",
   "gallery.empty_search": "Eşleşme yok",
   "gallery.file_preview_failed": "Bu dosya açılamadı.",
