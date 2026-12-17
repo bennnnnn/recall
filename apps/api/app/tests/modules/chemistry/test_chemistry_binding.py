@@ -144,6 +144,12 @@ def test_a_volume_keeps_the_unit_the_dilution_was_written_in() -> None:
             "v_added",
             0.4,
         ),
+        (
+            "Find the concentration after adding 100 mL of water to 25 mL of 2.00 M NaCl, "
+            "expressed in mol/L.",
+            "v_added",
+            0.4,
+        ),
     ],
 )
 def test_dilution_binds_the_volume_role(question: str, volume_role: str, expected: float) -> None:
@@ -205,11 +211,39 @@ def test_dilution_requires_a_molar_concentration_target(target: str) -> None:
     assert extract_chemistry_intent(question) is None
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Find the concentration in g/L after adding 100 mL of water to 25 mL of 2.00 M NaCl.",
+        "Find the concentration after adding 100 mL of water to 25 mL of 2.00 M NaCl, "
+        "expressed in g/L.",
+    ],
+)
+def test_dilution_respects_units_before_and_after_the_setup(question: str) -> None:
+    assert extract_chemistry_intent(question) is None
+
+
 def test_a_stated_result_does_not_bind_as_stock_concentration() -> None:
     question = (
         "Add 100 mL of water to 25 mL of HCl to obtain a 0.400 M solution. "
         "What was the initial concentration?"
     )
+    assert extract_chemistry_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "After adding 100 mL of water to 25 mL of HCl, the concentration is 0.400 M. "
+        "Find the concentration before adding water.",
+        "After adding 100 mL of water to 25 mL of HCl, the concentration is 0.400 M. "
+        "Find the final concentration.",
+        "Add 100 mL of water to 25 mL of 2.00 M HCl. Find the concentration before adding water.",
+    ],
+)
+def test_dilution_does_not_treat_the_result_or_inverse_target_as_stock_input(
+    question: str,
+) -> None:
     assert extract_chemistry_intent(question) is None
 
 
