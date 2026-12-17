@@ -11,6 +11,7 @@ from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE
 from app.modules.chemistry.quantity import to_atm, to_kelvin
 from app.modules.chemistry.species import counts_in_mass_action
 from app.modules.chemistry.species_facts import names_substance
+from app.modules.chemistry.species_words import substance_mentions, with_formulas
 from app.services.text.number_text import TEXT_NUMBER
 
 # The extractors' short name for the shared running-text number.
@@ -148,6 +149,8 @@ _UNIT_WORDS = {
     "amount": "mol",
     "gram": "g",
     "grams": "g",
+    "g": "g",
+    "l": "L",
     "mass": "g",
     "liter": "L",
     "liters": "L",
@@ -168,7 +171,10 @@ _UNIT_AFTER = (
 _ASKED = re.compile(
     r"\b(?:how\s+(?:many|much)|what(?:\s+is)?(?:\s+the)?|find|calculate|determine)\s+"
     r"(?:the\s+)?"
-    r"(?:(?P<unit>moles?|amount|grams?|mass|liters?|litres?|volume|molecules|particles|atoms)"
+    # A unit's symbol asks it as its word does: "how many mol O2" asks O2's moles (QA,
+    # 2026-12-17: read as no ask, the sole product H2O was answered).
+    r"(?:(?P<unit>moles?|mol|amount|grams?|g|mass|liters?|litres?|L|volume|molecules|particles"
+    r"|atoms)"
     rf"\s+(?:of\s+)?)?(?:(?P<species>{CHEMICAL_FORMULA}){FORMULA_END}{_UNIT_AFTER})?",
     re.IGNORECASE,
 )
@@ -306,7 +312,10 @@ def _target(text: str, equation: str) -> str | None:
     if any(match.group(1) in balanced.reactants for match in _LEFT_NAMED.finditer(text)):
         # "How many grams of the remaining O2 would react…": the reactant is asked about.
         return None
-    asked = asked_quantity(text)
+    # The asked substance named in words is the formula it names: "how many moles of oxygen
+    # gas" asks O2. Read as no species, the sole product (H2O) was answered (QA, 2026-12-17).
+    mentions = substance_mentions(text)
+    asked = asked_quantity(text if mentions is None else with_formulas(text, mentions))
     if asked is not None and asked.species is not None:
         if asked.species in balanced.products:
             return asked.species
