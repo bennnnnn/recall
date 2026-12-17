@@ -778,6 +778,7 @@ beforeEach(() => {
   installServer();
 });
 
+
 it("keeps every step of an everyday session within its requests", async () => {
   mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
   mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
@@ -1772,4 +1773,51 @@ it("opens a fresh chat for a link whose chat is no server id, and deletes nothin
   const filesAfter = [...mockFiles.keys()].filter((path) => !path.includes("chat-pages/"));
   expect(filesAfter.filter((path) => !filesBefore.includes(path)).filter((path) => path.includes(".."))).toEqual([]);
   expect([...mockFiles.keys()].filter((path) => path.includes("chat-pages/") && path.includes(".."))).toEqual([]);
+});
+
+it("withdraws a slow first send when New chat is tapped from Home", async () => {
+  mockSecure.clear();
+  mockFiles.clear();
+  mockParams = {};
+  mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
+  mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
+    id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
+  }));
+  const app = await launch();
+  await settle(10_000);
+  const { api } = await import("@/lib/api");
+  const { startNewChatGlobal } = await import("@/features/chat/drawer/drawer");
+  const create = api.createChat.bind(api);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let createdId: string | undefined;
+  const creating = jest.spyOn(api, "createChat").mockImplementationOnce(async (...args) => {
+    const chat = await create(...args);
+    createdId = chat.id;
+    await held;
+    return chat;
+  });
+  const repliesBefore = replies;
+  try {
+    await send(app, "withdraw this first send");
+    await settle(300);
+    expect(createdId).toBeDefined();
+    await rtl.act(async () => startNewChatGlobal());
+    await settle(100);
+    await rtl.act(async () => release());
+    await settle(5000);
+    expect(mockParams.chatId).toBeUndefined();
+    expect(mockRouter.setParams).not.toHaveBeenCalledWith({ chatId: createdId });
+    expect(replies).toBe(repliesBefore);
+    expect(app.ui.getByTestId("chat-composer-input").props.value).toBe("withdraw this first send");
+    await send(app, "a fresh first send");
+    await settle(3000);
+    expect(replies).toBe(repliesBefore + 1);
+    expect(mockParams.chatId).not.toBe(createdId);
+  } finally {
+    release();
+    creating.mockRestore();
+    await app.ui.unmount();
+    mockRerender = null;
+  }
 });

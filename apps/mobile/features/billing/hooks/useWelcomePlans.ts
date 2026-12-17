@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { useAuthOptional } from "@/contexts/AuthContext";
@@ -6,7 +6,6 @@ import type { UpgradeSource } from "@/features/billing/components/UpgradeSheet";
 import { isStoreReady, subscribeStoreReady } from "@/features/billing/model/purchases";
 import {
   type OfferMoment,
-  takeOutOfCreditOffer,
   takePlansOffer,
 } from "@/features/billing/model/welcomePlans";
 import { planOf } from "@/lib/plan";
@@ -16,29 +15,34 @@ type Options = {
   user: User | null;
   /** A reply is being written: no offer covers it; its end is the "chatted" moment. */
   busy: boolean;
-  /** Today's free allowance is used up, or the server refused a turn for it. */
+  /** Today's limit is reached: the chat explains it, so no automatic offer covers it. */
   outOfCredit: boolean;
+  /** Initial usage has returned for this account: an exhausted day never gets an offer first. */
+  usageReady: boolean;
   open: (source: UpgradeSource) => void;
 };
 
 /**
  * Offers a free account the plans when one is due (`welcomePlans`): as the app opens or comes
- * back, after a reply, and when the day's allowance runs out. A paid account never sees it.
+ * back and after a reply. Once the day's limit is reached, Upgrade is an explicit action
+ * in the chat instead. A paid account never sees an automatic offer.
  *
  * The launch cache holds the plan last shown (`lib/auth/cachedUser.ts`), which may have changed since,
  * so nothing is offered until the server has said the plan, nor before the store can sell: RevenueCat answers no read
  * before it is set up for the account, and the sheet said "store unavailable".
  */
-export function useWelcomePlans({ user, busy, outOfCredit, open }: Options) {
+export function useWelcomePlans({ user, busy, outOfCredit, usageReady, open }: Options) {
   const openRef = useRef(open);
   const busyRef = useRef(busy);
+  const outOfCreditRef = useRef(outOfCredit);
   const wasBusy = useRef(busy);
   const planKnown = useAuthOptional()?.profileValidated ?? false;
   const storeReady = useSyncExternalStore(subscribeStoreReady, isStoreReady);
-  const free = planKnown && storeReady && user !== null && planOf(user) === "free";
-  useEffect(() => {
+  const free = planKnown && storeReady && usageReady && user !== null && planOf(user) === "free";
+  useLayoutEffect(() => {
     openRef.current = open;
     busyRef.current = busy;
+    outOfCreditRef.current = outOfCredit;
   });
 
   const offerAt = useRef<(moment: OfferMoment) => void>(() => {});
@@ -49,9 +53,9 @@ export function useWelcomePlans({ user, busy, outOfCredit, open }: Options) {
     }
     let live = true;
     offerAt.current = (moment) => {
-      if (busyRef.current) return;
+      if (busyRef.current || outOfCreditRef.current) return;
       void takePlansOffer(moment).then((offer) => {
-        if (live && offer) openRef.current(offer);
+        if (live && offer && !busyRef.current && !outOfCreditRef.current) openRef.current(offer);
       });
     };
     offerAt.current("open");
@@ -69,15 +73,4 @@ export function useWelcomePlans({ user, busy, outOfCredit, open }: Options) {
     if (wasBusy.current && !busy) offerAt.current("chatted");
     wasBusy.current = busy;
   }, [busy]);
-
-  useEffect(() => {
-    if (!free || !outOfCredit) return;
-    let live = true;
-    void takeOutOfCreditOffer().then((due) => {
-      if (live && due) openRef.current("quota");
-    });
-    return () => {
-      live = false;
-    };
-  }, [free, outOfCredit]);
 }

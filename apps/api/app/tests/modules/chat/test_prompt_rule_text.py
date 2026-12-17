@@ -289,8 +289,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # area or volume with no unit given carded in units (WORKED_BLOCK_CONTRACT; owner, 2026-12-14).
 # Moving physics scenes and short answer instructions update the visible prompt rules.
 _RULES = 287
-_RULE_GRAMS = 22710
-_RULE_GRAMS_SHA = "80d872d9875e2cf2"
+_RULE_GRAMS = 22749
+_RULE_GRAMS_SHA = "7cab9c1ad917076e"
 
 
 def _rules() -> list[str]:

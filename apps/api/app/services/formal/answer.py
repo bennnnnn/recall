@@ -25,11 +25,20 @@ class FormalValue:
     uses: tuple[float, ...]
     # The setup's own answer agrees; None when it gave none.
     agrees: bool | None = None
+    axis_label: str = ""
+    axis_sign: int = 1
 
     @property
     def card_value(self) -> str:
         """The value as card maths: "31.07\\ \\mathrm{m}"."""
-        return card_maths_of(self.value, self.unit)
+        return card_maths_of(self.value, self.unit) + self.axis_latex
+
+    @property
+    def axis_latex(self) -> str:
+        if not self.axis_label or self.value == 0:
+            return ""
+        sign = "+" if self.axis_sign == 1 else "-"
+        return rf"\quad ({sign}:\ \text{{{self.axis_label}}})"
 
 
 @dataclass(frozen=True)
@@ -65,6 +74,7 @@ class FormalAnswer:
     values: tuple[FormalValue, ...] = ()
     conflicts: tuple[StatedConflict, ...] = ()
     working: FormalWorking | None = None
+    from_relations: bool = False
 
 
 def card_maths_of(value: float, unit: str) -> str:
@@ -109,10 +119,11 @@ def answer_of(result: dict[str, Any]) -> FormalAnswer | None:
     """A solved setup's ``FormalResult`` JSON as the answer a reply is held to."""
     if not result.get("solved"):
         return None
+    from_relations = result.get("from_relations") is True
     values = tuple(
         FormalValue(**{**value, "uses": tuple(value.get("uses") or ())})
         for value in result.get("answers") or []
-        if value.get("agrees") is True
+        if from_relations or value.get("agrees") is True
     )
     # A broken check is said only of a setup whose own answers all agree with the server's:
     # a misread setup (the wrong arms) would open a right reply with a false contradiction.
@@ -129,7 +140,7 @@ def answer_of(result: dict[str, Any]) -> FormalAnswer | None:
             equations=tuple(raw_work["equations"]),
             substitutions=tuple(raw_work["substitutions"]),
         )
-        if trusted and len(values) == 1 and raw_work
+        if raw_work and (from_relations or (trusted and len(values) == 1))
         else None
     )
-    return FormalAnswer(values, conflicts, working) if values or conflicts else None
+    return FormalAnswer(values, conflicts, working, from_relations) if values or conflicts else None

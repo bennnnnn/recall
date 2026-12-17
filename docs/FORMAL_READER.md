@@ -164,13 +164,18 @@ percent change between two numbers, a ratio to simplify, rounding, sequences, se
   percentage is a fraction by its unit, never divided by 100 in an equation.
 - **When:** a turn the read calls maths that no solver answered; a typed word problem asks no
   model before the reply (the pre-reply translation and extraction are skipped).
-- **At finalize:** as physics, with one difference: a card that agrees with the server's value
-  is marked checked as the reply wrote it, a sum of money written in its currency to the cent
-  (`\$4.00`, `€36.00`, `126.00\ \text{ETB}`); one value asked and one card pair whatever
-  words the card names its unit in ("24 years", "7.50 cups", "4 dollars"). A card no right
-  working reaches gets the server's value, unchecked, with the line saying so; one the reply's
-  own working reaches stands. A working line whose sides differ ("4 / 0.40 = 10 × 2 = 20") is
-  a slip, not a working, for physics too.
+- A maths answer based on a model's interpretation stays unverified even when the
+  calculation agrees with the draft. Matching money answers still use the source currency.
+- The reader can bind source quantities to server-owned percentage changes or
+  one-dimensional average motion. Linear problems can also bind a multiplier and a
+  fixed adjustment, including source numbers written as words. The server builds the equations and requires a
+  complete, unique solution within the relationship's domain. Successive changes
+  reuse the same intermediate quantity. Average speed sums leg lengths, and
+  average velocity sums signed displacements.
+- A complete supported calculation can replace the working and all its answer cards
+  together. A multipart plan must ground each target in its matching question part. The app leaves it unverified because the interpretation
+  came from a model. An open-ended equation can still correct an arithmetic slip,
+  while a draft with coherent but different working keeps its own calculation.
 
 Measured live (2026-11-30, port 8003, `formal_corpus/math_word_problems.json`: 20 problems in
 English, Spanish and Amharic with $, €, ₹, ETB, ብር and shillings, each on Free and Pro):

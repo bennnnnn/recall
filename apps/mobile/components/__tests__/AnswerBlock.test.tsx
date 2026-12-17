@@ -113,6 +113,19 @@ describe("AnswerBlock", () => {
     expect(getByLabelText(label)).toBeOnTheScreen();
   });
 
+  it("sends roots and their requested sum to the renderer as one verified card", async () => {
+    const latex = String.raw`\begin{gathered}
+x = \pm 4 \\
+\text{Sum of roots} = 0
+\end{gathered}`;
+    const { getByTestId, getByLabelText } = await render(
+      <AnswerBlock content={`verified: true\n${latex}`} />,
+    );
+    expect(mockFormula).toHaveBeenCalledWith(expect.objectContaining({ latex }));
+    expect(getByLabelText(/Answer: .*plus or minus 4.*sum of roots.*0/i)).toBeOnTheScreen();
+    expect(within(getByTestId("answer-box")).getByTestId("answer-success-check")).toBeOnTheScreen();
+  });
+
   it("keeps light finals on MathText (no display-math renderer)", async () => {
     const { getByLabelText } = await render(
       <AnswerBlock content={String.raw`x = \pm 2`} />,

@@ -4,7 +4,7 @@
  *   come after the user has seen what Recall does (the landing asks for it when it is finished);
  * - on the first open of each day, and once more that day after a chat, ``SECOND_OFFER_AFTER_MS``
  *   after the first, so at most twice a day;
- * - when the day's free allowance runs out, once that day.
+ * The chat's daily limit uses an explicit Upgrade button, never an automatic offer.
  * Device preferences like onboarding (`lib/onboarding.ts`), read from their files each time,
  * so no account's data is kept here.
  */
@@ -12,7 +12,7 @@ import { localDayKey } from "@/lib/datetime/dayKey";
 import { prefFilePath, readPrefFile, writePrefFile } from "@/lib/storage/filePrefs";
 
 const WELCOME_FILE = "recall.welcome_plans.txt";
-/** "day|shown|lastAt|creditDay": four fields, so a damaged file reads as no offers yet. */
+/** "day|shown|lastAt": the day's automatic offers. */
 const OFFERS_FILE = "recall.plans_offers.txt";
 
 /** The wait between the day's first offer and its second, which only a chat brings. */
@@ -23,11 +23,11 @@ type PlansOffer = "welcome" | "nudge";
 /** The app was opened or came back, or a reply just finished. */
 export type OfferMoment = "open" | "chatted";
 
-type Offers = { day: string; shown: number; lastAt: number; creditDay: string };
+type Offers = { day: string; shown: number; lastAt: number };
 
 /**
  * A day as `localDayKey` writes it. Files from before it wrote "2026-11-8"; read as written,
- * that day's offers counted from zero again, and its out-of-credit offer showed twice.
+ * that day's offers counted from zero again.
  */
 function paddedDay(day: string): string {
   const parts = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(day);
@@ -35,26 +35,25 @@ function paddedDay(day: string): string {
 }
 
 async function readOffers(): Promise<Offers> {
-  const [day = "", shown = "", lastAt = "", creditDay = ""] = (
+  const [day = "", shown = "", lastAt = ""] = (
     (await readPrefFile(prefFilePath(OFFERS_FILE))) ?? ""
   ).split("|");
   const count = (text: string) =>
     Number.isFinite(Number(text)) ? Number(text) : 0;
-  return { day: paddedDay(day), shown: count(shown), lastAt: count(lastAt), creditDay: paddedDay(creditDay) };
+  return { day: paddedDay(day), shown: count(shown), lastAt: count(lastAt) };
 }
 
 async function writeOffers(offers: Offers): Promise<void> {
-  const { day, shown, lastAt, creditDay } = offers;
+  const { day, shown, lastAt } = offers;
   await writePrefFile(
     prefFilePath(OFFERS_FILE),
-    [day, shown, lastAt, creditDay].join("|"),
+    [day, shown, lastAt].join("|"),
   );
 }
 
 /**
- * Each offer reads and writes the file in turn. A reply that uses up the allowance is a
- * "chatted" moment and an out-of-credit one at once; both reading the old file, the later
- * write would drop the other's.
+ * Each offer reads and writes the file in turn: an app-open and a completed reply can
+ * arrive together, and must not both consume the same offer.
  */
 let pending: Promise<unknown> = Promise.resolve();
 
@@ -102,17 +101,4 @@ async function nextPlansOffer(
   if (!first && !second) return null;
   await writeOffers({ ...offers, shown: offers.shown + 1, lastAt: now });
   return "nudge";
-}
-
-/** True once a day, when the day's free allowance has just run out. */
-export function takeOutOfCreditOffer(
-  now: number = Date.now(),
-): Promise<boolean> {
-  return inTurn(async () => {
-    const offers = await readOffers();
-    const day = localDayKey(new Date(now));
-    if (offers.creditDay === day) return false;
-    await writeOffers({ ...offers, creditDay: day });
-    return true;
-  });
 }
