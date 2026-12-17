@@ -1,0 +1,90 @@
+"""Read stated and neglected forces in a physics question."""
+
+import re
+
+# Air resistance and what the words say of it. It acts when the words right after it say so
+# ("is significant", "must be taken into account", "cannot be ignored", "is not negligible")
+# or it is brought in ("with air resistance", "due to air resistance") and nothing after sets
+# it aside. Named in a question about it ("why does air resistance matter?") or set aside
+# ("ignore air resistance", "taken as zero") it is said to do nothing.
+_AIR = re.compile(r"\b(?:air\s+(?:resistance|friction|drag)|drag)\b")
+_BROUGHT_IN = re.compile(
+    r"\b(?:with|including|considering|taking\s+into\s+account|accounting\s+for|due\s+to)"
+    r"\s+(?:the\s+)?$"
+)
+_SET_ASIDE_WORD = re.compile(
+    r"\b(?:neglected|negligible|ignored|disregarded|zero|absent|omitted|excluded)\b"
+)
+_ACTS_WORD = re.compile(
+    r"\b(?:significant|important|present|included|considered|large|considerable|appreciable"
+    r"|taken\s+into\s+account|accounted\s+for)\b"
+)
+_NEGATION = re.compile(r"\b(?:not|never|cannot)\b|n['\u2019]t\b")
+# "non-negligible", "non zero": a "non" on the set-aside word itself turns it (review of #3028);
+# one on another word ("the non-spherical ball is negligible") does not.
+_NON = re.compile(r"\bnon[-\s]?$")
+_WORDS_AFTER = 6
+
+
+def air_resistance_acts(lower: str) -> bool:
+    """The question says air resistance acts on the motion, and does not set it aside."""
+    for found in _AIR.finditer(lower):
+        said = _said_after(lower, found.end())
+        if said == "acts" or (
+            said is None and _BROUGHT_IN.search(lower, max(0, found.start() - 40), found.start())
+        ):
+            return True
+    return False
+
+
+# A set-aside said before the mention: "neglecting air resistance", "in the absence of drag".
+# A short list or "the effect of" may stand between: "neglecting friction and air resistance",
+# "neglect the effect of air resistance" (review of #3028).
+_SET_ASIDE_BEFORE = re.compile(
+    # A verb that sets aside may run over a short list or "the effect of" ("neglecting
+    # friction and air resistance"); "no" only names the next thing ("no wind and air
+    # resistance acts" sets the wind aside, review of #3028).
+    r"\b(?:ignor\w*|neglect\w*|disregard\w*)\s+(?:the\s+|any\s+)?(?:effects?\s+of\s+(?:the\s+)?)?"
+    r"(?:[a-z]+\s+(?:and|or)\s+(?:the\s+)?)?$"
+    # "no friction or air resistance", "without friction and air resistance": one word before
+    # the mention, and never "no wind and air resistance acts", read after (review of #3028).
+    r"|\b(?:without|no|(?<!non-)(?<!non )negligible|absence\s+of)\s+(?:the\s+|any\s+)?"
+    r"(?:[a-z]+\s+(?:or|and)\s+(?:the\s+)?)?$"
+)
+
+
+def air_resistance_set_aside(lower: str) -> bool:
+    """The question sets air resistance aside, before its mention ("neglecting air
+    resistance") or after it ("air resistance is assumed negligible"); a negation turns
+    either ("do not neglect air resistance", "don't ignore drag")."""
+    return any(force_set_aside(lower, found) for found in _AIR.finditer(lower))
+
+
+def force_set_aside(lower: str, mention: re.Match[str]) -> bool:
+    """A specific force is explicitly excluded or described as negligible."""
+    said = _said_after(lower, mention.end())
+    if said is not None:
+        return said == "aside"
+    before = lower[max(0, mention.start() - 40) : mention.start()]
+    aside = _SET_ASIDE_BEFORE.search(before)
+    return (
+        aside is not None
+        and _NEGATION.search(before, max(0, aside.start() - 12), aside.start()) is None
+    )
+
+
+def _said_after(lower: str, end: int) -> str | None:
+    """What the words right after a mention say of it: "acts", "aside", or nothing. A
+    negation before the word turns it: "cannot be ignored" acts, "not included" is aside."""
+    clause = re.split(r"[.,;:?!]", lower[end : end + 60], maxsplit=1)[0]
+    words = " ".join(clause.split()[:_WORDS_AFTER])
+    found = [m for m in (_SET_ASIDE_WORD.search(words), _ACTS_WORD.search(words)) if m]
+    if not found:
+        return None
+    first = min(found, key=lambda match: match.start())
+    negated = (
+        _NEGATION.search(words, 0, first.start()) is not None
+        or _NON.search(words, 0, first.start()) is not None
+    )
+    aside = _SET_ASIDE_WORD.fullmatch(first.group()) is not None
+    return "aside" if aside != negated else "acts"

@@ -10,6 +10,7 @@ from app.modules.math.function_calls import functions_dropped
 from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.modules.math.match.literal_plot import literal_plot_point
 from app.modules.math.request_consumption import request_consumption_complete
+from app.modules.math.root_aggregate_request import root_aggregate_request
 from app.modules.math.schemas import MathIntent, is_declined
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.extractors.algebra import (
@@ -342,6 +343,7 @@ def _extract_math_intent_any(text: str) -> MathIntent | None:
     # double prime is two. Normalize them before every extractor while retaining the
     # original request text for whole-request direct-reply checks.
     normalized = fold_primes(text)
+    aggregates = root_aggregate_request(normalized)
     # Read on the raw text: prepare() collapses the newlines that separate
     # a student's lines of work.
     work = work_check_intent(normalized)
@@ -355,7 +357,11 @@ def _extract_math_intent_any(text: str) -> MathIntent | None:
 
     def tried(candidate: str) -> MathIntent | None:
         intent = _extract_math_intent(candidate)
-        if intent is None or not request_consumption_complete(candidate, intent):
+        if (
+            intent is None
+            or not request_consumption_complete(candidate, intent)
+            or (aggregates is not None and not request_consumption_complete(normalized, intent))
+        ):
             return None
         intent._request_text = text.strip()
         if is_declined(intent):
@@ -376,6 +382,8 @@ def _extract_math_intent_any(text: str) -> MathIntent | None:
     # A product's ``n=1`` bound reads as an equation, so it goes plain first.
     plain = keyboard_math_to_plain(normalized)
     readings = [normalized, plain]
+    if aggregates is not None:
+        readings.insert(0, aggregates.equation_request)
     if keyboard_bounds_read_first(normalized):
         readings.reverse()
     for candidate in dict.fromkeys(readings):

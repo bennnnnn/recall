@@ -34,7 +34,7 @@ def _answer_orders() -> tuple[re.Pattern[str], re.Pattern[str]]:
     # "write the result as a fraction", "round it to 1 dp", "give your answer.".
     gives = re.compile(
         rf"{opening}(?:give|write|express|state|leave|present|quote|round|report)\s+"
-        rf"{its}(?:answers?|results?|values?|it|them)\b{form}{ending}",
+        rf"{its}(?:answers?|results?|values?|(?:correct\s+)?units?|it|them)\b{form}{ending}",
         re.IGNORECASE,
     )
     # Showing how it was found, and nothing more: "show your working", "explain your answer".

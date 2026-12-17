@@ -1,0 +1,26 @@
+[
+ {
+  "id": "ia-owner-2026-12-14",
+  "area": "definite integral",
+  "prompt": "Evaluate the definite integral ∫_1^3 (2x + 1) dx",
+  "history": [],
+  "reply": "**Given**\n$\\int_{1}^{3} (2x + 1)\\,dx$\n\n**Required**\nThe value of the definite integral.\n\n**Solution**\n\n**Power rule formula**\n$\\int x^n\\,dx = \\frac{x^{n+1}}{n+1}$\n\n**Antiderivative**\n$\\int (2x + 1)\\,dx = x^2 + x$\n\n**Fundamental theorem of calculus**\n$\\int_{1}^{3} (2x + 1)\\,dx = \\left[x^2 + x\\right]_{1}^{3}$\n\n**Substitution**\n$= (3^2 + 3) - (1^2 + 1)$\n$= (9 + 3) - (1 + 1)$\n$= 12 - 2$\n$= 10$\n\n**Answer**\n\n```answer\n10\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "ia-below-axis",
+  "area": "definite integral",
+  "prompt": "integrate x^2 - 1 from -1 to 2",
+  "history": [],
+  "reply": "**Substitution**\n$\\int_{-1}^{2} (x^2 - 1)\\,dx = \\left[\\frac{x^3}{3} - x\\right]_{-1}^{2} = \\frac{2}{3} - \\frac{2}{3}$\n\n**Answer**\n\n```answer\n0\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "ia-indefinite-lookalike",
+  "area": "definite integral",
+  "prompt": "integrate 2x + 1",
+  "history": [],
+  "reply": "**Antiderivative**\n$\\int (2x + 1)\\,dx = x^2 + x + C$\n\n**Answer**\n\n```answer\nx^2 + x + C\n```",
+  "expect": "answer"
+ }
+]

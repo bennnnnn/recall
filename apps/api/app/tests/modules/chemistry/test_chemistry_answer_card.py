@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chemistry.block import VerifiedChemistry, build_verified_chemistry
-from app.modules.chemistry.direct import format_direct_chemistry_reply
+from app.modules.chemistry.direct import format_direct_chemistry_reply, maybe_direct_chemistry_reply
 from app.modules.chemistry.extract import extract_chemistry_intent
 from app.modules.chemistry.fence import (
     replace_unclosed_chemistry_fences_safe,
@@ -27,6 +27,13 @@ def _verified(question: str) -> VerifiedChemistry:
 
 
 _HCL = "Find pH when [H+] = 0.01"
+
+
+def test_direct_chemistry_answer_only_keeps_the_checked_value() -> None:
+    question = f"{_HCL}, just the answer."
+    verified = _verified(question)
+    reply = maybe_direct_chemistry_reply(verified, has_image_attachment=False, user_text=question)
+    assert reply == "```answer\n\\mathrm{pH} = 2.00\n```\n"
 
 
 def test_the_solver_card_carries_the_marker_before_its_value() -> None:
