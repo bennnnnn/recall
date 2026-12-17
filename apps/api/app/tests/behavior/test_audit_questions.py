@@ -110,3 +110,22 @@ async def test_partial_reply_keeps_the_model_working_and_unchecked_card(
 def test_shared_algebra_instructions_stay_together(question: str) -> None:
     plan = plan_turn(question)
     assert plan.texts() == (question,)
+
+
+async def test_multiple_pending_parts_keep_titles_and_content_after_the_bold_label() -> None:
+    question = (
+        "1) Solve x + 7 = 10.\n2) A car travels 100 m. Find its average speed.\n"
+        "3) Find the area of a circle of radius 2 cm."
+    )
+    route = await route_case(Case("pending-sections", "multi-intent", question, Expect(), ""))
+    parts = route.context.verified_subject.partial_replies
+    assert [part.direct_text is None for part in parts] == [False, True, True]
+    reply = (
+        "**(b)** Average speed\n\nHow long did the car take?\n\n"
+        "**(c)** Circle area\n\nSquare the radius and multiply by pi."
+    )
+    text = await saved_reply(replace(route, instant_text=reply))
+    assert text.index("verified: true") < text.index("How long did the car take?")
+    assert text.index("How long did the car take?") < text.index(
+        "Square the radius and multiply by pi."
+    )

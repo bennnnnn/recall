@@ -18,15 +18,18 @@ from app.services.stem.answer_fence import (
 from app.services.text.md_fence_scan import line_fences, map_closed_fences
 from app.services.worked_parts import answers_in_parts, part_letter
 
-_LABEL = re.compile(r"^\*\*\((?P<letter>[a-h])\)(?:\s+[^*]+)?\*\*$", re.IGNORECASE)
+_LABEL = re.compile(
+    r"^\*\*\((?P<letter>[a-h])\)(?:\s+[^*]+)?\*\*(?:\s+(?P<tail>.+))?$", re.IGNORECASE
+)
 _TITLED = re.compile(r"^#{2,3}\s+(?P<title>\S.*)$")
 _SOLVER_DIAGRAMS = (*SERVER_DRAWN_LANGS, "arithmetic", "geometry", "graph")
 
 
-def _section_letter(line: str, parts: Sequence[PartReply]) -> str | None:
-    heading = _LABEL.fullmatch(line) or PART_ANSWER_HEADING.fullmatch(line)
-    if heading is not None:
-        return heading["letter"].lower()
+def _section_heading(line: str, parts: Sequence[PartReply]) -> tuple[str, str] | None:
+    if heading := _LABEL.fullmatch(line):
+        return heading["letter"].lower(), heading["tail"] or ""
+    if answer := PART_ANSWER_HEADING.fullmatch(line):
+        return answer["letter"].lower(), "**Answer**"
     title = _TITLED.fullmatch(line)
     if title is None:
         return None
@@ -36,7 +39,7 @@ def _section_letter(line: str, parts: Sequence[PartReply]) -> str | None:
         for index, part in enumerate(parts)
         if words and words in part.question.casefold()
     ]
-    return matches[0] if len(matches) == 1 else None
+    return (matches[0], "") if len(matches) == 1 else None
 
 
 def _unchecked_card(body: str) -> str:
@@ -55,16 +58,16 @@ def finish_partial_answers(text: str, parts: Sequence[PartReply]) -> str:
     sections: dict[str, list[str]] = {}
     current: list[str] = []
     for line, fence in zip(text.split("\n"), line_fences(text), strict=True):
-        label = _section_letter(line.strip(), parts) if fence is None else None
-        if label is None:
+        heading = _section_heading(line.strip(), parts) if fence is None else None
+        if heading is None:
             current.append(line)
             continue
-        is_answer = PART_ANSWER_HEADING.fullmatch(line) is not None
+        label, tail = heading
         # The sole pending part can begin with working before its first heading.
-        leading = current if is_answer and not sections and pending == [label] else []
+        leading = current if tail == "**Answer**" and not sections and pending == [label] else []
         current = sections.setdefault(label, leading)
-        if is_answer:
-            current.append("**Answer**")
+        if tail:
+            current.append(tail)
     replies = []
     for index, part in enumerate(parts):
         if part.direct_text is not None:
