@@ -835,3 +835,97 @@ async def test_scalar_speed_does_not_verify_velocity_in_a_signed_frame(
     assert bool(route.instant_text) is direct
     if not direct:
         assert route.context.verified_subject is None
+
+
+async def test_a_worked_reply_is_never_rebuilt_from_a_model_written_equation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The owner's rule: a reply whose own arithmetic reaches its card keeps it over a solve of
+    the equations a model wrote. A reader that took "from rest to 20 m/s in 5 s" as d = vt made
+    the server rebuild a right 50 m working as 100 m (review, 2026-12-17)."""
+    import json
+
+    from app.modules.chat.worked.worked_render import WorkedLayout
+    from app.modules.physics import formal_read as physics_reader
+    from app.services.formal.answer import answer_of
+    from app.services.formal.solve import solve_formal
+
+    question = (
+        "A car starts from rest and accelerates uniformly to 20 m/s in 5 s. "
+        "How far does it travel in this time?"
+    )
+    setup = {
+        "givens": [
+            {"symbol": "v", "value": "20", "unit": "m/s", "quote": "20 m/s"},
+            {"symbol": "t", "value": "5", "unit": "s", "quote": "5 s"},
+        ],
+        "unknowns": [{"symbol": "d", "unit": "m"}],
+        "equations": ["d=v*t"],
+        "asked": [{"symbol": "d", "unit": "m", "answer": 100}],
+    }
+    misread = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
+    assert misread is not None and not misread.from_relations
+
+    async def read(*_args: object, **_kwargs: object) -> object:
+        return misread
+
+    monkeypatch.setattr(physics_reader, "formal_answer", read)
+    reply = (
+        "**Given**\n\n$u = 0$, $v = 20\\,\\mathrm{m/s}$, $t = 5\\,\\mathrm{s}$\n\n"
+        "$s = \\frac{u+v}{2} t = \\frac{0+20}{2} \\times 5 = 50\\,\\mathrm{m}$\n\n**Answer**\n\n"
+        + _card("50\\,\\mathrm{m}")
+    )
+    ctx = _ctx(question, live_read=_read(), worked=WorkedLayout(law_heading=True))
+    text = await _finalized(ctx, reply)
+    assert "50\\,\\mathrm{m}" in text.split("**Answer**")[1]
+    assert "100" not in text
+
+
+@pytest.mark.parametrize(
+    "last_card",
+    ["100\\,\\mathrm{m}", "100\\,\\mathrm{m} = 0.1\\,\\mathrm{km}"],
+)
+async def test_a_worked_step_card_does_not_keep_a_slipped_answer(
+    monkeypatch: pytest.MonkeyPatch, last_card: str
+) -> None:
+    """Only the answer card's own working keeps it: a reply that cards a worked step (a = 4)
+    and then slips (s = 4 * 5^2 / 2 = 100 m) is rebuilt on the server's 50 m, its last card one
+    value or two (review, 2026-12-17)."""
+    import json
+
+    from app.modules.chat.worked.worked_render import WorkedLayout
+    from app.modules.physics import formal_read as physics_reader
+    from app.services.formal.answer import answer_of
+    from app.services.formal.solve import solve_formal
+
+    question = (
+        "A car starts from rest and accelerates uniformly to 20 m/s in 5 s. "
+        "How far does it travel in this time?"
+    )
+    setup = {
+        "givens": [
+            {"symbol": "v", "value": "20", "unit": "m/s", "quote": "20 m/s"},
+            {"symbol": "t", "value": "5", "unit": "s", "quote": "5 s"},
+        ],
+        "unknowns": [{"symbol": "d", "unit": "m"}],
+        "equations": ["d=v*t/2"],
+        "asked": [{"symbol": "d", "unit": "m", "answer": 50}],
+    }
+    read_right = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
+    assert read_right is not None
+
+    async def read(*_args: object, **_kwargs: object) -> object:
+        return read_right
+
+    monkeypatch.setattr(physics_reader, "formal_answer", read)
+    reply = (
+        "**Given**\n\n$u = 0$, $v = 20\\,\\mathrm{m/s}$, $t = 5\\,\\mathrm{s}$\n\n"
+        "$a = \\frac{v-u}{t} = \\frac{20-0}{5} = 4\\,\\mathrm{m/s^2}$\n\n"
+        + _card("a = 4\\,\\mathrm{m/s^2}")
+        + "\n\n$s = \\frac{1}{2} a t^2 = \\frac{1}{2} \\times 4 \\times 5^2 = 100\\,\\mathrm{m}$"
+        "\n\n**Answer**\n\n" + _card(last_card)
+    )
+    ctx = _ctx(question, live_read=_read(), worked=WorkedLayout(law_heading=True))
+    text = await _finalized(ctx, reply)
+    assert "50" in text.split("```answer")[-1]
+    assert "= 100" not in text

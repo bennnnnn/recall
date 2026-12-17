@@ -28,8 +28,48 @@ _UNSTEADY = re.compile(
     r"(?:constant|steady|uniform)\s+(?:speed|velocity)\b",
     re.I,
 )
-_DOWN = re.compile(r"\b(?:lower(?:s|ed|ing)?|descend(?:s|ed|ing)?|downwards?)\b", re.I)
-_UP = re.compile(r"\b(?:lift(?:s|ed|ing)?|rais(?:e|es|ed|ing)|upwards?)\b", re.I)
+# Which way the body moves, read only from verbs that move it. A bare "up" or "down" counts only as
+# the particle of a motion verb in the same sentence, within four words ("carries the 2.5 kg box
+# down", "climbs back down"), never on its own:
+# "break it down", "round down", "from 10 m down" and "pulls down on the rope" move no body
+# (review of #3108: a word list of the exceptions kept missing one, and a missed one flipped a
+# checked sign). Up and down together are unread (`vertical_work_unread`), so an unclear question
+# gets no checked answer, never a wrong sign; no direction at all is the lift the law assumes.
+_MOTION_VERB = (
+    r"(?:go|goes|went|gone|going|walk(?:s|ed|ing)?|come|comes|came|coming|climb(?:s|ed|ing)?"
+    r"|carr(?:y|ies|ied|ying)|bring(?:s|ing)?|brought|mov(?:e|es|ed|ing)|slid(?:e|es|ing)?"
+    r"|roll(?:s|ed|ing)?|run(?:s|ning)?|ran|rid(?:e|es|ing)|rode|tak(?:e|es|ing)|took|taken"
+    r"|send(?:s|ing)?|sent|haul(?:s|ed|ing)?|pull(?:s|ed|ing)?|push(?:es|ed|ing)?|let(?:s|ting)?"
+    r"|step(?:s|ped|ping)?|swing(?:s|ing)?|swung|slip(?:s|ped|ping)?|sink(?:s|ing)?|sank|sunk"
+    r"|travel(?:s|led|ed|ing|ling)?|jump(?:s|ed|ing)?|float(?:s|ed|ing)?|fly|flies|flew|flown"
+    r"|flying|winch(?:es|ed|ing)?|reel(?:s|ed|ing)?|ship(?:s|ped|ping)?|head(?:s|ed|ing)?)"
+)
+_PARTICLE = (
+    r"\b" + _MOTION_VERB + r"\s+(?:(?:\d+\.\d+|[\w'-]+),?\s+){{0,4}}?(?:back\s+)?{0}\b(?!\s+on\b)"
+)
+_DOWN = re.compile(
+    r"\blower(?:s|ed|ing)\b"
+    r"|\bdescen(?:d|ds|ded|ding|t)\b|\bdownwards?\b|\bdownstairs\b|\bdownhill\b"
+    r"|\b(?:fall|falls|fell|fallen|falling)\b|\b(?:drop|drops|dropped|dropping)\b"
+    r"|" + _PARTICLE.format("down"),
+    re.I,
+)
+_UP = re.compile(
+    r"\blift(?:s|ed|ing)?\b|\brais(?:e|es|ed|ing)\b|\bupwards?\b|\bupstairs\b|\buphill\b"
+    r"|\bascen(?:d|ds|ded|ding|t)\b|\bhoist(?:s|ed|ing)?\b"
+    r"|\b(?:pull|pulls|pulled|pulling|haul|hauls|hauled|hauling)\s+(?:\w+\s+){0,3}?out\b"
+    r"|\bto\s+the\s+(?:surface|top)\b"
+    r"|" + _PARTICLE.format("up"),
+    re.I,
+)
+# "Lower" in adjective position ("the lower deck", "from lower camp") or a comparison ("lower
+# than") is a place; anywhere else it is the verb ("to lower 15 kg", "Lower the box").
+_LOWER = re.compile(r"\blower\b(?!\s+than\b)", re.I)
+_PLACE_BEFORE_LOWER = frozenset(
+    "the a an its his her their our my your this that these those from on at in into onto of "
+    "off above below near by".split()
+)
+_WORD_BEFORE = re.compile(r"([a-z]+)\W*$", re.I)
 
 
 def vertical_work_target(text: str) -> float | None:
@@ -46,14 +86,27 @@ def vertical_work_target(text: str) -> float | None:
     return None
 
 
+def _lowers(text: str) -> bool:
+    for found in _LOWER.finditer(text):
+        before = _WORD_BEFORE.search(text[: found.start()])
+        if before is None or before.group(1).lower() not in _PLACE_BEFORE_LOWER:
+            return True
+    return False
+
+
+def _moves(pattern: re.Pattern[str], text: str) -> bool:
+    return pattern.search(text) is not None or (pattern is _DOWN and _lowers(text))
+
+
 def downward_displacement(text: str, _start: int, _end: int) -> bool:
-    return _DOWN.search(text) is not None and _UP.search(text) is None
+    """The body moves down, and nothing says it moves up (both: `vertical_work_unread`)."""
+    return _moves(_DOWN, text) and not _moves(_UP, text)
 
 
 def vertical_work_unread(text: str) -> bool:
     ask = ask_clause(text) or ""
     target = vertical_work_target(text)
-    if _DOWN.search(text) and _UP.search(text):
+    if _moves(_DOWN, text) and _moves(_UP, text):
         return True
     if target == -1:
         return False

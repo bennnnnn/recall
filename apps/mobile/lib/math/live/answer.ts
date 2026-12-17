@@ -11,7 +11,7 @@
  */
 import type { LiveResult } from "@/lib/math/live/evaluate";
 import { formatBranches, formatLiveResult, formatValues, reusableValue, shownValues, type LiveAnswer } from "@/lib/math/live/format";
-import { LATEX_SPACE, MAX_CALCULATION_LENGTH, readCalculation, type LiveMode, type LiveNode } from "@/lib/math/live/read";
+import { LATEX_SPACE, readCalculation, type LiveMode, type LiveNode } from "@/lib/math/live/read";
 import { isTypedFraction, workSigns, type LiveSigns } from "@/lib/math/live/signs";
 
 export type { LiveAnswer };
@@ -52,8 +52,8 @@ function read(draft: string, mode: LiveMode): { node: LiveNode; signs: LiveSigns
 const prefersFraction = (draft: string): boolean => /\\[dt]?frac\{/.test(draft);
 
 /** The draft's values as the composer shows them (one, or a ± draft's each), or `null`. */
-export function liveValuesForTest(draft: string): LiveResult[] | null {
-  const signs = read(draft, "shared")?.signs;
+export function liveValuesForTest(draft: string, mode: LiveMode = "shared"): LiveResult[] | null {
+  const signs = read(draft, mode)?.signs;
   if (!signs) return null;
   if (signs.kind === "one") return [signs.result];
   if (signs.kind === "branches") return signs.branches.map((branch) => branch.result);
@@ -73,6 +73,6 @@ export function liveAnswer(draft: string, undefinedWord: string, mode: LiveMode 
   if (signs.kind === "values") return formatValues(signs.values, preferFraction);
   const answer = formatLiveResult(signs.result, { preferFraction, typedFraction: isTypedFraction(node, signs.result) }, undefinedWord);
   const reuse = mode === "calculator" ? reusableValue(signs.result) : null;
-  if (!reuse || reuse.length + 2 > MAX_CALCULATION_LENGTH || withoutClosingEquals(draft).trim() === `$${reuse}$`) return answer;
+  if (!reuse || withoutClosingEquals(draft).trim() === `$${reuse}$`) return answer;
   return { ...answer, reuse };
 }

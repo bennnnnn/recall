@@ -15,7 +15,8 @@
  * none of them. `0^0` is 1, as
  * SymPy and the server read it. Anything else the server would not call one real number gives
  * no value: a root or a log of a negative (complex numbers are the server's), an infinity
- * (`atanh 1`), or a number too big. The keypad reads `50 + 10%` as a percentage increase.
+ * (`atanh 1`), or a number too big. A percent added to or taken from a sum (`50 + 10%`) has no
+ * value: a phone calculator reads 55, SymPy 50.1, and the chat answers with SymPy.
  *
  * Angles follow the server's reading: `30^{\circ}` is degrees, an angle with π (or `rad`) is
  * radians, and a bare number is degrees (`\sin(30)` is ½, the school shorthand the server
@@ -476,12 +477,12 @@ function evaluate(node: LiveNode, inAngle = false): LiveValue {
       return v.kind === "exact" ? exact(rational(-v.r.n, v.r.d)) : approx(-v.x);
     }
     case "add": {
-      const percent = isPercent(node.right);
-      if (isPercent(node.left) || (percent && !node.relativePercent)) fail();
+      // `50 + 10%` is 55 on a phone calculator and 50.1 to SymPy: the chat would answer 50.1
+      // under a draft that showed 55, so it shows nothing (docs/fixtures/live_answer_cases.json,
+      // `percent-after-plus`).
+      if (isPercent(node.left) || isPercent(node.right)) fail();
       const a = evaluate(node.left, inAngle);
-      const right = evaluate(node.right, inAngle);
-      // On the calculator, `50 + 10%` adds ten percent of 50.
-      const b = percent ? combine(a, right, mul, (x, y) => x * y) : right;
+      const b = evaluate(node.right, inAngle);
       // A float sum that cancels to its operands' rounding is a doubtful 0: no value
       // (`√2·√2 − 2`, where SymPy, exact, says 0 and its reciprocal undefined).
       const alike = node.op === "-" && JSON.stringify(node.left) === JSON.stringify(node.right);

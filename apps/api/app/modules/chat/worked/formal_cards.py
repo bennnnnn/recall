@@ -127,6 +127,23 @@ _ONE_NUMBER = re.compile(r"\(*[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?\)*")
 _DECIMAL = re.compile(r"(?<![\d.])\d+\.\d+(?![\d.])")
 
 
+def working_reaches_its_answer(text: str, values: Sequence[FormalValue]) -> bool:
+    """The reply's answer, its last card, is one its own working works out
+    (``ReplyCard.worked``): a worked answer, which the owner's rule keeps over any server value.
+    A worked step carded earlier says nothing of a slip after it, and a last card that holds no
+    one value (``100 m = 0.1 km``, a sentence) is no worked answer either. ``values``: the
+    server's, whose currencies a card's sum of money is read in, as ``held_to_server`` reads it."""
+    every = list(answer_cards(text))
+    if not every:
+        return False
+    last = every[-1]
+    from app.services.formal.money import currency_mark
+
+    marks = [mark for value in values if (mark := currency_mark(value.unit)) is not None]
+    cards = reply_cards(text, marks)
+    return bool(cards) and cards[-1].body_start == last.fence.body_start and cards[-1].worked
+
+
 def _arithmetic(line: str) -> list[tuple[str, float]]:
     """Each side of a line that works something out, as plain arithmetic, with its value."""
     from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
