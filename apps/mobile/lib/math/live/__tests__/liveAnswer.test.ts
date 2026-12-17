@@ -67,6 +67,10 @@ describe("liveAnswer", () => {
     expect(shown(draft)).toBe(expected);
   });
 
+  it.each(["sum", "mean"])("withholds a rounded-away difference in %s", (fn) => {
+    expect(answer(`$${fn}(10000000000000000,\\pi,-10000000000000000)$`)).toBeNull();
+  });
+
   it.each(["mean()", "mean(,2)", "mean(2,)", "mean(2,3", "mean(x,3)", "unknown(2,3)",
     `mean(${Array(33).fill(1).join(",")})`,
   ])("waits for a supported numeric list in %s", (draft) => {

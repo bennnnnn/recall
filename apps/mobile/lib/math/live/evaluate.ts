@@ -431,8 +431,10 @@ export function compareValues(a: LiveValue, b: LiveValue): number {
   return difference < 0n ? -1 : difference > 0n ? 1 : 0;
 }
 
-const sum = (values: LiveValue[]): LiveValue =>
-  values.reduce((total, value) => combine(total, value, add, (x, y) => x + y), ZERO);
+const addValues = (a: LiveValue, b: LiveValue): LiveValue =>
+  combine(a, b, add, (x, y) => cancelled(x + y, x, y, false));
+
+const sum = (values: LiveValue[]): LiveValue => values.reduce(addValues);
 
 function mean(values: LiveValue[]): LiveValue {
   const count = exact(rational(BigInt(values.length)));
@@ -484,7 +486,7 @@ function evaluate(node: LiveNode, inAngle = false): LiveValue {
       // (`√2·√2 − 2`, where SymPy, exact, says 0 and its reciprocal undefined).
       const alike = node.op === "-" && JSON.stringify(node.left) === JSON.stringify(node.right);
       return node.op === "+"
-        ? combine(a, b, add, (x, y) => cancelled(x + y, x, y, false))
+        ? addValues(a, b)
         : combine(a, b, sub, (x, y) => cancelled(x - y, x, y, alike));
     }
     case "mul": {
