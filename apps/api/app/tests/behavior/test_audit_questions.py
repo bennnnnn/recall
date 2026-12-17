@@ -112,7 +112,14 @@ def test_shared_algebra_instructions_stay_together(question: str) -> None:
     assert plan.texts() == (question,)
 
 
-async def test_multiple_pending_parts_keep_titles_and_content_after_the_bold_label() -> None:
+@pytest.mark.parametrize(
+    ("speed", "area"),
+    [
+        ("**(b)** Average speed", "**(c)** Circle area"),
+        ("### Average speed of the car", "### Area of the circle"),
+    ],
+)
+async def test_multiple_pending_parts_keep_their_own_content(speed: str, area: str) -> None:
     question = (
         "1) Solve x + 7 = 10.\n2) A car travels 100 m. Find its average speed.\n"
         "3) Find the area of a circle of radius 2 cm."
@@ -121,8 +128,8 @@ async def test_multiple_pending_parts_keep_titles_and_content_after_the_bold_lab
     parts = route.context.verified_subject.partial_replies
     assert [part.direct_text is None for part in parts] == [False, True, True]
     reply = (
-        "**(b)** Average speed\n\nHow long did the car take?\n\n"
-        "**(c)** Circle area\n\nSquare the radius and multiply by pi."
+        f"### Solve x + 7 = 10\n\nx = 3\n\n{speed}\n\nHow long did the car take?\n\n"
+        f"{area}\n\nSquare the radius and multiply by pi."
     )
     text = await saved_reply(replace(route, instant_text=reply))
     assert text.index("verified: true") < text.index("How long did the car take?")
