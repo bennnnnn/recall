@@ -219,6 +219,8 @@ export async function registerRemotePushToken(
   const expoPushToken = await resolveExpoPushToken(feedback);
   if (!expoPushToken) {
     setRemotePushRegistered(false);
+    // A simulator can allow and schedule local alerts without a remote push token.
+    if (isPhysicalDevice() === false) return "skipped";
     throw new Error("push_token_unavailable");
   }
 

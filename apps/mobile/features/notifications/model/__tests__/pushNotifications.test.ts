@@ -716,6 +716,16 @@ describe("push token failures are reported, routine states stay quiet", () => {
     expect(loaded.report).not.toHaveBeenCalled();
   });
 
+  it("keeps local alerts available on a simulator that granted permission but has no push token", async () => {
+    const { push, notifications, runtime } = load();
+    runtime.isPhysicalDevice.mockReturnValue(false);
+    notifications.getPermissionsAsync.mockResolvedValue({ status: "granted" });
+    notifications.getExpoPushTokenAsync.mockRejectedValue(new Error("no APNs token"));
+    await expect(push.registerRemotePushToken("tok", true)).resolves.toBe("skipped");
+    const { api: currentApi } = jest.requireMock("@/lib/api");
+    expect(currentApi.registerPushToken).not.toHaveBeenCalled();
+  });
+
   it("leaves the Settings switch to report its own failure", async () => {
     const { push, notifications, report } = load();
     notifications.getExpoPushTokenAsync.mockRejectedValue(new Error("E_REGISTRATION_FAILED"));
