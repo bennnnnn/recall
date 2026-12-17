@@ -379,12 +379,20 @@ def maybe_direct_physics_reply(
     if not answer:
         return None
     card = f"```answer\n{answer}\n```"
+    intent = verified.physics_intent
+    direction = (
+        "Upward is positive.\n\n"
+        if intent
+        and intent.kind == "kinematics"
+        and intent.physics_op in {"velocity", "acceleration"}
+        else ""
+    )
     if asks_answer_only(user_text):
         if len(verified.physics_parts) > 1:
             return render_parts(
                 [WorkedPart(part.title, "", part.display_answer) for part in verified.physics_parts]
             )
-        return card
+        return direction + card
     working = format_direct_physics_working(verified)
     if working is None:
         return None
@@ -396,15 +404,4 @@ def maybe_direct_physics_reply(
     verdict = _claim_line(verified, user_text)
     if verdict is not None:
         reply = f"{verdict}\n\n{reply}"
-    intent = verified.physics_intent
-    if (
-        intent is not None
-        and intent.kind == "kinematics"
-        and intent.physics_op
-        in {
-            "velocity",
-            "acceleration",
-        }
-    ):
-        return present_assistant_markdown(f"Upward is positive.\n\n{reply}")
-    return present_assistant_markdown(reply)
+    return present_assistant_markdown(f"{direction}{reply}")

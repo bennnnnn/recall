@@ -857,7 +857,7 @@ typical values is drawn only when the whole problem states no value, so a bare "
 gets one over a problem that states its values.
 
 A request to animate a drop from rest can use the same vertical trajectory as the verified
-fall calculation. The scene reader checks the release height, gravity and rest condition.
+fall calculation. The scene reader checks the release height, gravity and rest condition. A requested playback interval or set of observation times uses the position solver through the last requested instant.
 For colliding carts the moving collision scene shows the approach and impact. Vector diagrams
 still illustrate questions about the velocity or momentum arrows themselves. A request for
 just a numerical answer and its unit omits the optional scene and worked steps.

@@ -26,7 +26,7 @@ from app.modules.physics.ask import asks
 from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.scene_drawing.guards import GUARDS
 from app.modules.physics.scene_drawing.kinds import SCENES, Quantities, SceneKind
-from app.modules.physics.scene_drawing.setup import setup_readings
+from app.modules.physics.scene_drawing.setup import fall_window_question, setup_readings
 from app.modules.physics.scene_drawing.values import Stated, stated_texts
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
@@ -106,6 +106,8 @@ def described_scene(
     if kind is None:
         logger.info("described scene %s not drawn: no such scene", described.scene[:40])
         return []
+    if asked and described.scene == "free_fall" and texts:
+        texts = [fall_window_question(texts[0]), *texts[1:]]
     stated = stated_texts(texts)
     held = _values(kind, described, stated)
     if held is None:

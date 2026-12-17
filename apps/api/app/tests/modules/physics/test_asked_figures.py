@@ -370,7 +370,15 @@ def test_animation_uses_the_stated_fall_and_does_not_answer_a_different_question
     (scene,) = _drawn(question, [], block)
     assert scene["type"] == "projectile_motion"
     path = scene["bodies"][0]["path"]
-    assert path[0][1] - path[-1][1] == pytest.approx(20)
+    assert path[0][1] - path[-1][1] == pytest.approx(5)
+    for checkpoints in ("at 1 s and at 2 s", "at 2 s and at 1 s"):
+        through_impact = question.replace(
+            "Show its motion during the first second", f"Show its position {checkpoints}"
+        )
+        (full,) = _drawn(through_impact, [], block)
+        full_path = full["bodies"][0]["path"]
+        assert full_path[0][1] - full_path[-1][1] == pytest.approx(20)
+    assert not _drawn(question.replace("first second", "first 5 seconds"), [], block)
     assert not _drawn(
         question.replace("Ignore drag", "Include significant air resistance"), [], block
     )
@@ -400,3 +408,20 @@ def test_colliding_carts_accept_a_nested_sticking_flag_only_when_the_words_agree
     assert scene["type"] == "collision"
     assert not _drawn(question, [], {**block, "sticks": False})
     assert not _drawn(question, [], {**block, "values": {**values, "mass1": "9 kg"}})
+
+
+@pytest.mark.parametrize(
+    ("question", "block"),
+    [
+        ("Animate a simple pendulum.", {"kind": "pendulum"}),
+        (
+            "Animate two carts sticking together.",
+            {"kind": "scene", "scene": "collision", "values": {"sticks": True}},
+        ),
+    ],
+)
+def test_flat_and_nested_descriptions_reach_illustrations(
+    question: str, block: dict[str, Any]
+) -> None:
+    (scene,) = _drawn(question, [], block)
+    assert scene["title_key"] == "illustration"
