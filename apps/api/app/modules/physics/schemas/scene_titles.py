@@ -16,6 +16,8 @@ TitleKey = Literal[
     "circular_motion",
     "collision",
     "recoil",
+    # Bodies on one level line (``solvers/line_scenes.py``), on the collision scene's track.
+    "straight_line",
     "incline",
     "moments",
     "free_body",

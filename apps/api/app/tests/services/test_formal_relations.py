@@ -8,6 +8,7 @@ from typing import Literal
 import pytest
 
 from app.services.formal.answer import answer_of
+from app.services.formal.motion_axis import stated_positive
 from app.services.formal.problem import Asked, FormalProblem, Given, PercentageChange, Unknown
 from app.services.formal.solve import solve_formal
 
@@ -943,3 +944,20 @@ def test_linear_plan_needs_the_complete_equation(
     quote = equation if full_quote else calculation
     problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
     assert not _solve(problem, f"{equation}. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize(
+    ("text", "positive"),
+    [
+        ("Take up positive and g = 10 m/s².", {"up"}),
+        ("With east positive, what is its momentum?", {"east"}),
+        ("Take downward as positive.", {"down"}),
+        ("the downward direction is taken as positive", {"down"}),
+        ("The positive direction is to the right.", {"right"}),
+        ("Take down as negative.", {"up"}),
+        ("an east-positive axis", {"east"}),
+        ("A positive charge moves west at 4 m/s.", set()),
+    ],
+)
+def test_stated_positive_reads_the_questions_sign_convention(text: str, positive: set[str]) -> None:
+    assert stated_positive(text) == positive

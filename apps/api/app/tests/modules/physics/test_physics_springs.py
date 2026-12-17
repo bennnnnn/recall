@@ -136,7 +136,9 @@ def test_an_shm_period_emits_an_animatable_trajectory() -> None:
     scene = result.simulation_specs[0]
     assert scene.type == "spring"
     assert scene.anchor is not None
-    assert [point[0] for point in scene.bodies[0].path] == ys
+    # One oscillation of the graph's two periods: the phone loops it.
+    path = [point[0] for point in scene.bodies[0].path]
+    assert path == ys[: len(path)] and len(path) == len(ys) // 2
 
 
 def test_an_unstated_amplitude_is_normalised_not_invented() -> None:

@@ -17,6 +17,13 @@ ASK_VERBS = re.compile(
     r"\b(?:find|calculate|compute|determine|work\s+out|estimate|evaluate|"
     # "whats the deceleration": the apostrophe is often left out.
     r"what(?:s(?=\s))?|"
+    # Asking by telling: "and tell me its final speed", "predict their final velocities".
+    # "Tell me why" asks no quantity, "tell me how fast" asks by its "how fast", and "give me
+    # an animation" (like "show me") asks for a picture.
+    r"(?:tell|give)\s+(?:me|us)(?!\s+(?:why|how|whether|if|when|where|about|more|again)\b)"
+    r"(?!\s+(?:an?\s+|the\s+)?(?:animation|picture|diagram|graph|sketch|drawing|simulation)"
+    r"\b)|"
+    r"predict|"
     r"how\s+(?:long|far|fast|high|deep|much|many|tall))\b",
     re.IGNORECASE,
 )

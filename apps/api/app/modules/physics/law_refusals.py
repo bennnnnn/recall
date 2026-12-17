@@ -25,7 +25,15 @@ Each is a question the law does not describe, whichever reader filled it:
 - a clause that scales a stated value: "amplitude 0.1 m and period 2 s. If the amplitude is
   doubled, what is its maximum speed?" answered for 0.1 m, 0.314 m/s for 0.628;
 - a straight-line law of a force's work for a turn, or with an angle measured from another
-  line than the motion (``work_geometry``): half a turn of a spanner was 135 J for 424 J.
+  line than the motion (``work_geometry``): half a turn of a spanner was 135 J for 424 J;
+- a change of height energy (mgh, the work against or by gravity) for a body moved only
+  along the level: "moved horizontally across the lower deck. The deck is 5 m below the
+  bridge. The change in gravitational potential energy?" was 147.15 J, verified, for 0 J
+  (QA, 2026-12-17): the 5 m is where it is, never how far it rose;
+- a law of constant acceleration where the question says the acceleration may not be
+  constant: "reaches 9 m/s after 3 s. I don't know whether the acceleration was constant.
+  Can you determine the distance uniquely?" was 13.50 m, verified, for "no" (QA,
+  2026-12-17).
 """
 
 from __future__ import annotations
@@ -41,11 +49,16 @@ from app.modules.physics.motion import read_motion
 from app.modules.physics.place_laws import names_another_place
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.si import params_in_si
-from app.modules.physics.vertical_work import vertical_work_unread
+from app.modules.physics.vertical_work import (
+    downward_displacement,
+    travels_vertically,
+    vertical_work_unread,
+)
 from app.modules.physics.work_direction import conflicting_work_direction
 from app.modules.physics.work_geometry import (
     angle_from_another_line,
     force_work_law,
+    moves_along_the_level,
     states_a_turn,
 )
 from app.services.law_binding.domains import outside_domain
@@ -74,6 +87,46 @@ _HOLDS_ITS_SPEED = re.compile(
     r"\b(?:constant|steady|uniform|unchanging|unchanged)\s+(?:speed|velocity)\b"
 )
 
+# The question doubts the constant acceleration its law needs: "I don't know whether the
+# acceleration was constant", "the acceleration is not necessarily uniform", "a varying
+# acceleration", "not uniformly accelerated". "Assuming the acceleration is constant" keeps it.
+_DOUBT = r"(?:[\w']*n't|\bnot|\bnever|\bno\s+longer|\bwhether|\bunsure|\bunknown|\buncertain)"
+_STEADY_WORD = r"(?:constant|uniform|steady)\b"
+_ACCELERATION_IN_DOUBT = re.compile(
+    r"\b(?:non[-\s]?(?:uniform|constant|steady)|varying|variable|changing|uneven|irregular)"
+    r"\s+acceleration\b"
+    rf"|\bacceleration\s+(?:[\w']+\s+){{0,3}}?{_DOUBT}\s+(?:[\w']+\s+){{0,2}}?{_STEADY_WORD}"
+    rf"|{_DOUBT}\s+(?:[\w']+\s+){{0,4}}?acceleration\s+(?:[\w']+\s+){{0,2}}?{_STEADY_WORD}"
+    r"|\b(?:not|never)\s+(?:[\w']+\s+)?(?:uniformly|steadily|constantly)\s+accelerat"
+    r"|\baccelerat\w*\s+non[-\s]?uniformly\b"
+    r"|\bacceleration\s+(?:varies|varied|changes|changed|(?:is|was)\s+changing)\b"
+)
+# The laws of a change of height: mgh, and the work against or by gravity.
+_HEIGHT_CHANGE_LAWS = frozenset({"potential_energy", "work_against_gravity"})
+# An ask of a change: "the change in", "gains", "loses", "ΔU". A potential energy asked as it
+# stands ("what is its potential energy?") is the height's, wherever the body moved.
+_ASKS_A_CHANGE = re.compile(
+    r"\b(?:chang\w*|gain\w*|los(?:e|es|t|ing)|increas\w*|decreas\w*)\b|Δ|\\Delta"
+)
+# A signed change: "the change in", "ΔU". "Gains" and "loses" name their sign in words.
+_ASKS_A_SIGNED_CHANGE = re.compile(r"\bchang\w*\b|Δ|\\Delta")
+
+
+def _no_height_change(spec: FormulaSpec, text: str) -> bool:
+    """The height energy's change is not mgh as stated: the body is moved only along the
+    level, and the ask is a change (the work against or by gravity always is one, a potential
+    energy when asked as a change); or a potential energy's signed change for a body that
+    goes down, which mgh gives positive (a 2 kg box falling 4 m changes it by -78.48 J)."""
+    ask = ask_clause(text) or ""
+    if moves_along_the_level(text) and not travels_vertically(text):
+        return spec.id != "potential_energy" or _ASKS_A_CHANGE.search(ask) is not None
+    return (
+        spec.id == "potential_energy"
+        and _ASKS_A_SIGNED_CHANGE.search(ask) is not None
+        and downward_displacement(text, 0, 0)
+    )
+
+
 _EXPLICIT_AXIS_SIGN = re.compile(r"\b(?:positive|negative)\b")
 _VELOCITY = re.compile(r"\bvelocity\b")
 _MAGNITUDE = re.compile(r"\bmagnitudes?\b")
@@ -100,6 +153,8 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
         or _starts_where_it_gets_to(spec, intent, text)
         or (spec.kind in _MOTION_KINDS and _uses_gravity(spec) and air_resistance_acts(lower))
         or (spec.kind == "suvat" and holds_its_speed(lower))
+        or (spec.kind == "suvat" and _ACCELERATION_IN_DOUBT.search(lower) is not None)
+        or (spec.id in _HEIGHT_CHANGE_LAWS and _no_height_change(spec, text))
         or (names_another_place(spec, lower) and not holds_its_speed(lower))
         or (_gives_what_is_left(spec) and asked_share(text) in ("gone", "unsaid"))
         or _scales_a_given(lower)
