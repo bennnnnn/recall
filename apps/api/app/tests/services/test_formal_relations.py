@@ -924,3 +924,22 @@ def test_measurement_notation_is_not_an_operation_on_the_scaled_amount(
     problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
     answer = answer_of(_solve(problem, question))
     assert answer is not None and answer.values[0].value == pytest.approx(8)
+
+
+@pytest.mark.parametrize("full_quote", [True, False])
+@pytest.mark.parametrize(
+    ("calculation", "result"),
+    [
+        ("Three times a number plus seven", "the square root of 31"),
+        ("Three times a number plus seven", "31 squared"),
+        ("Three times a number plus that number plus seven", "31"),
+    ],
+)
+def test_linear_plan_needs_the_complete_equation(
+    calculation: str, result: str, full_quote: bool
+) -> None:
+    problem = linear_word_problem()
+    equation = f"{calculation} is {result}"
+    quote = equation if full_quote else calculation
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    assert not _solve(problem, f"{equation}. What is the number?")["solved"]
