@@ -78,6 +78,7 @@ from app.services.stem.rounding_rule import (
     Precision,
     asked_precision,
     data_precision,
+    for_card,
     number_latex,
     number_parts,
     without_form,
@@ -120,6 +121,7 @@ def writes_a_decimal_comma(body: str, comma_language: bool) -> bool:
 # How the model's own card of a value (its decimal places, its unit) rounds on the turn's
 # subject; None for the rule's.
 OwnPrecision = Callable[[float, int, str], Precision | None]
+_UNASKED = (RULE, Precision(data=True))
 
 
 def _subject_precision(
@@ -129,7 +131,8 @@ def _subject_precision(
     none: the solving subject's, else the one the turn's read names."""
     # "To the correct number of significant figures" asks for the data's figures, which the
     # subject reads as when nothing is asked (review of #2706).
-    if without_form(asked) not in (RULE, Precision(data=True)):
+    # One asked of a unit ("to the nearest degree") leaves the other cards to it (``for_card``).
+    if not asked.unit and without_form(asked) not in _UNASKED:
         return None
     verified = state.ctx.verified_subject
     live = getattr(state.ctx, "live_read", None)
@@ -211,11 +214,14 @@ def card_numbers(
     data's figures). ``comma``: the reply's language writes a decimal comma; a card that
     writes one is left as written (``writes_a_decimal_comma``)."""
     changes: list[tuple[int, int, str]] = []
+    asked = precision
     for card in answer_cards(text):
         fence = card.fence
         above, body = text[card.since_card : fence.start], card.body(text)
         if writes_a_decimal_comma(body, comma):
             continue
+        precision = for_card(asked, answer_header_and_value(body)[1])
+        mine = own if without_form(precision) in _UNASKED else None
         decimals = with_asked_decimals(body, precision)
         if decimals != body:
             # An exact value keeps its form and gains the decimal asked (``card_decimals``).
@@ -242,7 +248,7 @@ def card_numbers(
                 changes.append((fence.body_start, fence.body_end, shown))
             continue
         server = server_valued(above)
-        card_precision = _own_precision(body, above, own) if own and not server else None
+        card_precision = _own_precision(body, above, mine) if mine and not server else None
         if card_precision is not None:
             card_precision = replace(card_precision, power=precision.power)
         shown = _shown(
@@ -250,7 +256,7 @@ def card_numbers(
             above,
             card_precision or precision,
             model=model_cards and not server,
-            own=None if server else own,
+            own=None if server else mine,
         )
         if shown is not None and shown != body:
             changes.append((fence.body_start, fence.body_end, shown))
