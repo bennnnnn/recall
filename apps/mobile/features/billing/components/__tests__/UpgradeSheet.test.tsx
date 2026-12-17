@@ -507,7 +507,6 @@ it("shows today's payment and the renewal's day under the plan", async () => {
   expect(screen.getByText("upgrade.due_today")).toBeOnTheScreen();
   expect(screen.getByText(/^upgrade\.renews_on /)).toBeOnTheScreen();
   expect(screen.queryByText(/^upgrade\.start_trial/)).toBeNull();
-  expect(screen.queryByTestId("upgrade-trial-price")).toBeNull();
   expect(screen.queryByText("upgrade.trial_reminder")).toBeNull();
 });
 
@@ -530,12 +529,10 @@ const TRIAL_YEAR = {
 it("offers a free trial only when the store gives this account one", async () => {
   jest.mocked(getPlanPackages).mockResolvedValueOnce(TRIAL_YEAR);
   const screen = await openSheet();
-  // The owner, 2026-11-24: the button names the trial, and the plan's main price line says
-  // what the trial then costs.
+  // The button names the trial (the owner, 2026-11-24); no "3 days free, then …" line above the
+  // price (the owner, 2026-12-17).
   expect(screen.getByText('upgrade.start_trial_day {"count":3}')).toBeOnTheScreen();
-  expect(screen.getByTestId("upgrade-trial-price")).toHaveTextContent(
-    'upgrade.trial_then_price {"price":"$59.99upgrade.per_year_suffix","trial":"upgrade.trial_day {\\"count\\":3}"}',
-  );
+  expect(screen.queryByText(/^upgrade\.trial_then_price/)).toBeNull();
   // The trial is named once in the plan card: no tag beside "Due today" repeats it.
   expect(screen.queryByText('upgrade.trial_day {"count":3}')).toBeNull();
   expect(screen.getByText("$0.00")).toBeOnTheScreen();
@@ -543,7 +540,6 @@ it("offers a free trial only when the store gives this account one", async () =>
   expect(screen.getByText("upgrade.trial_reminder")).toBeOnTheScreen();
   expect(screen.getByText("$59.99upgrade.per_year_suffix")).toBeOnTheScreen();
   const order = JSON.stringify(screen.toJSON());
-  expect(order.indexOf("upgrade.trial_then_price")).toBeLessThan(order.indexOf("upgrade.due_today"));
   expect(order.indexOf("upgrade.due_today")).toBeLessThan(order.indexOf("$0.00"));
   expect(order.indexOf("upgrade.start_trial_day")).toBeLessThan(order.indexOf("upgrade.trial_reminder"));
   expect(order.indexOf("upgrade.trial_reminder")).toBeLessThan(order.indexOf("upgrade.renews_yearly"));

@@ -14,7 +14,6 @@ import {
   perWeekLine,
   startTrialText,
   timelineRows,
-  trialPriceLine,
   yearlySaving,
 } from "@/features/billing/model/planCopy";
 import { PLANS_PROFILE_STALE_MS, useRereadProfile } from "@/contexts/profileReread";
@@ -129,7 +128,6 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
               periodSwitch={periods.length > 1 ? (
                 <PeriodSwitch periods={periods} period={period} saving={saving} onPick={busy == null ? setPicked : undefined} t={t} />
               ) : null}
-              trialPrice={trialPriceLine(pkg, t)}
               perWeek={pkg ? perWeek : null}
               rows={pkg ? rows : null}
               styles={s}
@@ -224,10 +222,9 @@ const CLOSE_WELL = 34;
 /** Restore is about 17pt tall: this makes it a 45pt target. */
 const TOP_LINK_SLOP = { top: 14, bottom: 14, left: Space.xs, right: Space.xs };
 
-/** The period switch, then what a trial then costs, the price a week and what its days bring. */
-function PlanBilling({ periodSwitch, trialPrice, perWeek, rows, styles: s }: {
+/** The period switch, then the price a week and what its days bring. */
+function PlanBilling({ periodSwitch, perWeek, rows, styles: s }: {
   periodSwitch: ReactNode;
-  trialPrice: string | null;
   perWeek: string | null | undefined;
   rows: ReturnType<typeof timelineRows> | null;
   styles: ReturnType<typeof makeStyles>;
@@ -235,14 +232,7 @@ function PlanBilling({ periodSwitch, trialPrice, perWeek, rows, styles: s }: {
   return (
     <View style={s.billing}>
       {periodSwitch}
-      {trialPrice ? (
-        <Text style={s.trialPrice} maxFontSizeMultiplier={PLANS_FONT_SCALE} testID="upgrade-trial-price">
-          {trialPrice}
-        </Text>
-      ) : null}
-      {/* Under a trial line the week's price is its quiet aside: the billed price stays the
-          largest (App Review 3.1.2, the owner's 2026-12-07 rule). */}
-      {perWeek ? <Text style={trialPrice ? s.priceAside : s.price}>{perWeek}</Text> : null}
+      {perWeek ? <Text style={s.price}>{perWeek}</Text> : null}
       {rows ? (
         <View style={s.details}>
           <PlanTimeline rows={rows} />
@@ -454,9 +444,7 @@ const makeStyles = (theme: Theme) =>
     details: { gap: Space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border, paddingTop: Space.sm },
     footer: { gap: Space.sm },
     footerNote: { ...Type.secondary, color: theme.textSecondary, textAlign: "center" },
-    trialPrice: { ...Type.title, ...Weight.bold, color: theme.text, paddingTop: Space.sm },
     price: { ...Type.body, ...Weight.bold, color: theme.text, paddingTop: Space.sm },
-    priceAside: { ...Type.secondary, color: theme.textSecondary, paddingBottom: Space.xs },
     error: { ...Type.secondary, color: theme.danger, textAlign: "center" },
     note: { ...Type.secondary, color: theme.textSecondary },
   });
