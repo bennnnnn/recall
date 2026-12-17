@@ -37,6 +37,58 @@ describe("liveAnswer", () => {
     expect(shown(draft)).toBe(latex);
   });
 
+  it.each([
+    ["$50+10\\%$", "= 55"],
+    ["200-15%", "= 170"],
+    ["100+10%+10%", "= 121"],
+    ["50-(-10%)", "= 55"],
+    ["80*25%", "= 20"],
+    ["5%", "= 0.05"],
+  ])("calculates percentages in %s", (draft, expected) => {
+    expect(shown(draft)).toBe(expected);
+  });
+
+  it.each([
+    ["$\\operatorname{mean}(2,4,9)$", "= 5"],
+    ["median(10,2,6,4)", "= 5"],
+    ["median(-2,0,100)", "= 0"],
+    ["sum(0.1,0.2,0.3)", "= 0.6"],
+    ["min(-2,-5,4)", "= -5"],
+    ["max(-2,3*4,4)", "= 12"],
+    ["count(-2,3/4,4)", "= 3"],
+    ["variance(2,4,4,4,5,5,7,9)", "= 4"],
+    ["stdev(2,4,4,4,5,5,7,9)", "= 2"],
+    ["variance(0.01,0.01,0.01)", "= 0"],
+    ["mean(min(2,4),max(6,8))", "= 5"],
+    ["2mean(2,4)", "= 6"],
+    ["mean(2,4)+1", "= 4"],
+    ["mean(1,1/0)", "= \\text{undefined}"],
+  ])("evaluates the statistics expression %s locally", (draft, expected) => {
+    expect(shown(draft)).toBe(expected);
+  });
+
+  it.each(["sum", "mean"])("withholds a rounded-away difference in %s", (fn) => {
+    expect(answer(`$${fn}(10000000000000000,\\pi,-10000000000000000)$`)).toBeNull();
+  });
+
+  it.each(["mean()", "mean(,2)", "mean(2,)", "mean(2,3", "mean(x,3)", "unknown(2,3)",
+    `mean(${Array(33).fill(1).join(",")})`,
+  ])("waits for a supported numeric list in %s", (draft) => {
+    expect(shown(draft)).toBeNull();
+  });
+
+  it("reuses exact results and the displayed digits of approximate results", () => {
+    expect(answer("$1\\div 3$")?.reuse).toBe("\\frac{1}{3}");
+    expect(shown("$\\frac{1}{3}\\times 3$")).toBe("= 1");
+    expect(answer("$2-5$")?.reuse).toBe("(-3)");
+    expect(shown("$(-3)^{2}$")).toBe("= 9");
+    expect(answer("$\\sqrt{2}$")?.reuse).toBe("1.414213562");
+    expect(answer("$\\pi\\times 10^{-10}$")?.reuse).toBe("0.0000000003141592654");
+    expect(answer("$\\frac{1}{3}$")?.reuse).toBeUndefined();
+    expect(answer("$2\\pm 1$")?.reuse).toBeUndefined();
+    expect(answer("$1\\div 0$")?.reuse).toBeUndefined();
+  });
+
   it("works a draft out when = is pressed at its end, as a calculator does", () => {
     expect(shown("$3+4=$")).toBe("= 7");
     expect(shown("$3\\times (2+1) = $")).toBe("= 9");

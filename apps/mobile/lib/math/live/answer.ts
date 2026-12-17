@@ -1,8 +1,7 @@
 /**
  * The composer's live answer: while the math keyboard is open, a draft that is a calculation
- * (`$3+1\times 2$`) shows its value under it (`= 5`) as each key lands. It is a typing
- * preview, worked on the phone; Send still asks the server, whose checked answer is the one
- * the chat keeps (CLAUDE.md, Golden Rule 7). A draft that is not a calculation shows nothing.
+ * (`$3+1\times 2$`) shows its value under it (`= 5`) as each key lands. The answer is worked on
+ * the phone and can be used in another calculation. Ask sends the draft to the chat (CLAUDE.md, Golden Rule 7). A draft that is not a calculation shows nothing.
  * One with no number at all says undefined (`1 ÷ 0`, `tan 90°`, `log 0`), and one with ± shows
  * each branch (`signs.ts`).
  *
@@ -11,8 +10,8 @@
  * the phone's test checks this module against the same file.
  */
 import type { LiveResult } from "@/lib/math/live/evaluate";
-import { formatBranches, formatLiveResult, formatValues, shownValues, type LiveAnswer } from "@/lib/math/live/format";
-import { LATEX_SPACE, readCalculation, type LiveNode } from "@/lib/math/live/read";
+import { formatBranches, formatLiveResult, formatValues, reusableValue, shownValues, type LiveAnswer } from "@/lib/math/live/format";
+import { LATEX_SPACE, MAX_CALCULATION_LENGTH, readCalculation, type LiveMode, type LiveNode } from "@/lib/math/live/read";
 import { isTypedFraction, workSigns, type LiveSigns } from "@/lib/math/live/signs";
 
 export type { LiveAnswer };
@@ -42,8 +41,8 @@ function withoutClosingEquals(draft: string): string {
     : draft.replace(CLOSING_EQUALS_PLAIN, "");
 }
 
-function read(draft: string): { node: LiveNode; signs: LiveSigns } | null {
-  const reading = readCalculation(withoutClosingEquals(draft));
+function read(draft: string, mode: LiveMode): { node: LiveNode; signs: LiveSigns } | null {
+  const reading = readCalculation(withoutClosingEquals(draft), mode);
   if (!reading || isPlainNumber(reading.node)) return null;
   const signs = workSigns(reading);
   return signs ? { node: reading.node, signs } : null;
@@ -54,7 +53,7 @@ const prefersFraction = (draft: string): boolean => /\\[dt]?frac\{/.test(draft);
 
 /** The draft's values as the composer shows them (one, or a ± draft's each), or `null`. */
 export function liveValuesForTest(draft: string): LiveResult[] | null {
-  const signs = read(draft)?.signs;
+  const signs = read(draft, "shared")?.signs;
   if (!signs) return null;
   if (signs.kind === "one") return [signs.result];
   if (signs.kind === "branches") return signs.branches.map((branch) => branch.result);
@@ -65,12 +64,15 @@ export function liveValuesForTest(draft: string): LiveResult[] | null {
  * What the composer shows under the draft, or `null` for no answer. `undefinedWord` is
  * "undefined" in the app's language (`chat.math_live_undefined`).
  */
-export function liveAnswer(draft: string, undefinedWord: string): LiveAnswer | null {
-  const found = read(draft);
+export function liveAnswer(draft: string, undefinedWord: string, mode: LiveMode = "calculator"): LiveAnswer | null {
+  const found = read(draft, mode);
   if (!found) return null;
   const { node, signs } = found;
   const preferFraction = prefersFraction(draft);
   if (signs.kind === "branches") return formatBranches(signs.branches, preferFraction, undefinedWord);
   if (signs.kind === "values") return formatValues(signs.values, preferFraction);
-  return formatLiveResult(signs.result, { preferFraction, typedFraction: isTypedFraction(node, signs.result) }, undefinedWord);
+  const answer = formatLiveResult(signs.result, { preferFraction, typedFraction: isTypedFraction(node, signs.result) }, undefinedWord);
+  const reuse = mode === "calculator" ? reusableValue(signs.result) : null;
+  if (!reuse || reuse.length + 2 > MAX_CALCULATION_LENGTH || withoutClosingEquals(draft).trim() === `$${reuse}$`) return answer;
+  return { ...answer, reuse };
 }

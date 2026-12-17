@@ -57,6 +57,14 @@ const PAGES: Record<SymbolPage, readonly (readonly string[])[]> = {
     ["log", "ln", "logn", "exp", "euler", "tenpow"],
     ["e-const", "imag", "fact"],
   ],
+  stats: [
+    ["stat-mean", "stat-median", "stat-sum", "stat-min", "stat-max", "stat-count"],
+    ["stat-stdev", "stat-variance", "digit-7", "digit-8", "digit-9", "div"],
+    ["sqrt", "sup", "digit-4", "digit-5", "digit-6", "times"],
+    ["parens", "comma", "digit-1", "digit-2", "digit-3", "minus"],
+    ["pi", "percent", "digit-0", "digit-dot", "eq", "plus"],
+    ["abs", "frac", "fact"],
+  ],
   greek: [
     ["alpha", "beta", "gamma", "delta", "epsilon", "zeta"],
     ["eta", "theta", "iota", "kappa", "lambda", "mu"],

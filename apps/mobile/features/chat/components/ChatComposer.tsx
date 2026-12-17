@@ -299,6 +299,7 @@ export const ChatComposer = memo(function ChatComposer({
         onStop={onStop}
         onSend={() => sendAndCloseMath()}
         showSend={showSend}
+        askMath={mathBarOpen && math.mathGroup !== "converter"}
         sendBusy={sendBusy}
         isOffline={isOffline} quotaBlocked={quotaBlocked}
         tooLong={tooLong}
@@ -391,9 +392,8 @@ export const ChatComposer = memo(function ChatComposer({
               {stacked ? null : trailingControls}
             </View>
             {stacked ? (
-              <View style={s.controlsRow} testID="composer-controls-row">
-                {mathBarOpen ? <View style={mathCardStyles.answerBalance} /> : attachButton}
-                {answerShows ? <MathLiveAnswer input={input} /> : null}
+              <View style={[s.controlsRow, mathBarOpen && mathCardStyles.controlsRow]} testID="composer-controls-row">
+                {mathBarOpen ? answerShows && <MathLiveAnswer input={input} onUseResult={math.useResult} /> : attachButton}
                 {trailingControls}
               </View>
             ) : null}

@@ -1,3 +1,4 @@
+import english from "@/lib/i18n/en.json";
 import { autoAdvanceNextEmptySlot, caretInGroup, caretStepLeft, caretStepRight, MATH_KEYBOARD_GROUPS, MATH_KEYBOARD_SYMBOLS, padRows, spliceMathInsert, symbolA11yLabel, tapAdvancesToNextSlot, type SymbolPage } from "@/lib/math/keyboard/symbols";
 import { findFracSlots, findLognSlots, findNrootSlots } from "@/lib/math/keyboard/slots";
 import { isCursorInsideInlineMath, MATH_PAD_KEYS, SYMBOL_A11Y } from "@/lib/math/keyboard/catalog";
@@ -419,7 +420,7 @@ describe("slot navigation", () => {
 
 describe("keyboard pages", () => {
   it("lays every page out as the same 6 × 6 grid ending in ← → ⌫", () => {
-    expect(SYMBOL_PAGES).toEqual(["basics", "symbols", "trig", "calc", "greek"]);
+    expect(SYMBOL_PAGES).toEqual(["basics", "symbols", "trig", "calc", "stats", "greek"]);
     for (const page of SYMBOL_PAGES) {
       const rows = padRows(page);
       expect(rows).toHaveLength(PAD_ROWS);
@@ -444,12 +445,18 @@ describe("keyboard pages", () => {
     }
   });
 
-  it("puts every key on a page, and only π and θ on two", () => {
+  it("puts every key on a page and repeats the calculator keys on Stats", () => {
     const placed = SYMBOL_PAGES.flatMap((page) => pageKeyIds(page));
     const all = [...MATH_KEYBOARD_SYMBOLS, ...MATH_PAD_KEYS].map((spec) => spec.id);
     expect(all.filter((id) => !placed.includes(id))).toEqual([]);
-    const twice = [...new Set(placed.filter((id, i) => placed.indexOf(id) !== i))].sort();
-    expect(twice).toEqual(["pi", "theta"]);
+    const stats = pageKeyIds("stats");
+    const basics = pageKeyIds("basics");
+    for (const [position, id] of basics.entries()) {
+      if (id.startsWith("digit-")) expect(stats[position]).toBe(id);
+    }
+    const originalPages = SYMBOL_PAGES.filter((page) => page !== "stats").flatMap(pageKeyIds);
+    const repeated = [...new Set(originalPages.filter((id, i) => originalPages.indexOf(id) !== i))].sort();
+    expect(repeated).toEqual(["pi", "theta"]);
   });
 
   it("adds the keys the review found missing", () => {
@@ -479,9 +486,11 @@ describe("symbolA11yLabel (KB-005)", () => {
   });
 
   it("names every key, so a screen reader never reads the face's markup", () => {
-    const missing = [...MATH_KEYBOARD_SYMBOLS, ...MATH_PAD_KEYS]
-      .map((spec) => spec.id)
-      .filter((id) => !SYMBOL_A11Y[id]);
+    const missing = [...MATH_KEYBOARD_SYMBOLS, ...MATH_PAD_KEYS].filter((spec) => (
+      spec.group === "stats"
+        ? !Object.hasOwn(english, `chat.math_keyboard_${spec.id}`)
+        : !SYMBOL_A11Y[spec.id]
+    ));
     expect(missing).toEqual([]);
   });
 });

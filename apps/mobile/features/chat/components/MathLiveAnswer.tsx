@@ -13,6 +13,7 @@ import { liveAnswer } from "@/lib/math/live/answer";
 import { MATH_TALL_LINE_HEIGHT } from "@/lib/math/text";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
+import { Button } from "@/ui/controls/Button";
 
 /**
  * The answer's height, which the row of buttons under the draft takes while the math keyboard
@@ -55,6 +56,7 @@ export const mathCardStyles = StyleSheet.create({
   emptyCaret: { bottom: undefined, height: MATH_DRAFT_PREVIEW_HEIGHT },
   // Where + stood beside the answer, so the answer sits in the row's middle.
   answerBalance: { width: COMPOSER_CONTROL_SIZE },
+  controlsRow: { gap: Space.xxs },
 });
 
 /**
@@ -85,10 +87,12 @@ function AnswerScroll({ children }: { children: ReactNode }) {
  * At the bottom of the composer while the math keyboard is open, in the row's middle: the
  * draft's value as each key lands (`= 5` for `3+1×2`, `= undefined` for `1÷0`, both branches
  * of `2±1`), worked on the phone (`lib/math/live/answer.ts`), in the green accent whatever
- * accent the app wears. An answer wider than the row scrolls sideways. Send still asks the
- * server.
+ * accent the app wears. An answer wider than the row scrolls sideways.
  */
-export const MathLiveAnswer = memo(function MathLiveAnswer({ input }: { input: string }) {
+export const MathLiveAnswer = memo(function MathLiveAnswer({ input, onUseResult }: {
+  input: string;
+  onUseResult?: (expression: string) => void;
+}) {
   const { t } = useTranslation();
   const theme = useTheme();
   const undefinedWord = t("chat.math_live_undefined");
@@ -105,21 +109,33 @@ export const MathLiveAnswer = memo(function MathLiveAnswer({ input }: { input: s
     if (!answer.short || fitsRow(answer.latex, size, fontScale)) return answer.latex;
     return mathHeight(answer.short, size) < mathHeight(answer.latex, size) ? answer.short : answer.latex;
   }, [answer, size, fontScale]);
+  const reuse = answer?.reuse;
   return (
-    <View
-      style={styles.line}
-      testID="math-live-answer"
-      accessible={answer != null}
-      accessibilityLabel={answer ? t("chat.math_live_answer_a11y", { value: answer.spoken }) : undefined}
-    >
-      {latex ? (
-        <AccessibleElementChildren>
-          <AnswerScroll key={latex}>
-            <MathText latex={latex} textColor={color} fontSize={size} />
-          </AnswerScroll>
-        </AccessibleElementChildren>
+    <>
+      {onUseResult && !reuse ? <View style={mathCardStyles.answerBalance} /> : null}
+      <View
+        style={styles.line}
+        testID="math-live-answer"
+        accessible={answer != null}
+        accessibilityLabel={answer ? t("chat.math_live_answer_a11y", { value: answer.spoken }) : undefined}
+      >
+        {latex ? (
+          <AccessibleElementChildren>
+            <AnswerScroll key={latex}>
+              <MathText latex={latex} textColor={color} fontSize={size} />
+            </AnswerScroll>
+          </AccessibleElementChildren>
+        ) : null}
+      </View>
+      {onUseResult && reuse ? (
+        <Button
+          size="sm"
+          title={t("chat.math_use_result")}
+          testID="math-use-result"
+          onPress={() => onUseResult(reuse)}
+        />
       ) : null}
-    </View>
+    </>
   );
 });
 

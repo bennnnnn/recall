@@ -1,7 +1,7 @@
 /**
  * docs/fixtures/live_answer_cases.json holds math keyboard drafts and SymPy's value for each,
  * and the API's test (test_live_answer_fixture.py) holds the chat turn to the same values:
- * the answer the composer shows while typing is the one Send verifies. A null value is a
+ * the common calculator and server syntax uses the same reading. A null value is a
  * draft that shows no live answer, `"undefined"` one that says undefined, and a list a ± draft's
  * values, in the order the composer shows them.
  */
@@ -45,7 +45,7 @@ describe("live answer parity with the server", () => {
     const values = liveValuesForTest(c.draft)?.map(resultOf) ?? null;
     if (c.value === null) {
       expect({ draft: c.draft, values }).toEqual({ draft: c.draft, values: null });
-      expect(liveAnswer(c.draft, UNDEFINED)).toBeNull();
+      expect(liveAnswer(c.draft, UNDEFINED, "shared")).toBeNull();
       return;
     }
     const want = (Array.isArray(c.value) ? c.value : [c.value]).map(shownOf);
