@@ -103,7 +103,10 @@ function pieceWidth(node: Element): number {
  */
 export function drawnBox(view: Element): { box: number; ink: number } {
   const style = styleOf(view);
-  const pieces = (view.children ?? []).filter((child): child is Element => typeof child !== "string").map(pieceWidth);
+  // A piece placed absolutely (a root's radical sign, its index) takes no room in the row.
+  const pieces = (view.children ?? [])
+    .filter((child): child is Element => typeof child !== "string" && styleOf(child).position !== "absolute")
+    .map(pieceWidth);
   const content = style.flexDirection === "row"
     ? pieces.reduce((sum, width) => sum + width, 0)
     : Math.max(0, ...pieces);

@@ -23,6 +23,17 @@ export function scaled(px: number, fontScale: number): number {
   return px * fontScale;
 }
 
+/**
+ * The width of a box glyphs are drawn in, `px` laid out: a floor, never a cap. Yoga measures
+ * a Text at most as wide as the View holding it, and a phone draws glyphs a hair wider than
+ * the advances the layout adds up (pixel snapping: 3.1875 px a point on the S23). Capped at
+ * the estimate, a box wrapped its last glyph onto a second line its height cut off: `\sqrt{109}`
+ * drew √10 and `F_{\text{net}}` lost its t (2026-12-17).
+ */
+export function glyphRoom(px: number, fontScale: number): { minWidth: number } {
+  return { minWidth: scaled(px, fontScale) };
+}
+
 export function runStyle(ctx: RenderCtx): object {
   if (ctx.textStyle) return ctx.textStyle;
   return ctx.inFrac ? ctx.styles.fracPart : ctx.styles.base;
