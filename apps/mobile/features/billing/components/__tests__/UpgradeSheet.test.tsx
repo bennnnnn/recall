@@ -527,6 +527,8 @@ it("offers a free trial only when the store gives this account one", async () =>
   expect(screen.getByText("upgrade.trial_reminder")).toBeOnTheScreen();
   expect(screen.getByText("$59.99upgrade.per_year_suffix")).toBeOnTheScreen();
   const order = JSON.stringify(screen.toJSON());
+  expect(order.indexOf("upgrade.due_today")).toBeLessThan(order.indexOf("upgrade.trial_day"));
+  expect(order.indexOf("upgrade.trial_day")).toBeLessThan(order.indexOf("$0.00"));
   expect(order.indexOf("upgrade.try_for_free")).toBeLessThan(order.indexOf("upgrade.trial_reminder"));
   expect(order.indexOf("upgrade.trial_reminder")).toBeLessThan(order.indexOf("privacy.title"));
   // The year's price per week, in the store's currency.

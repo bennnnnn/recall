@@ -11,10 +11,11 @@ import { PLAN_BENEFITS, type PlanBenefit } from "@/features/billing/model/planBe
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 import type { TimelineRow } from "@/features/billing/model/planCopy";
+import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "@/lib/legalUrls";
 import { openAllowedUrl } from "@/lib/links/schemePolicy";
-import { Theme, useTheme } from "@/lib/theme/colors";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 
 /** The page's text grows with the phone's text size up to this, so it still fits one screen. */
@@ -68,6 +69,11 @@ export function PlanTimeline({ rows }: { rows: readonly TimelineRow[] }) {
       {rows.map((row) => (
         <View key={row.label} style={s.timelineRow}>
           <Text style={s.timelineLabel}>{row.label}</Text>
+          {row.chip ? (
+            <View style={s.trialChip}>
+              <Text style={s.trialChipText}>{row.chip}</Text>
+            </View>
+          ) : null}
           <Text style={s.amount}>{row.amount}</Text>
         </View>
       ))}
@@ -129,8 +135,16 @@ function makeStyles(theme: Theme) {
     more: { flexDirection: "row", alignItems: "center", gap: Space.xxs, alignSelf: "flex-start", minHeight: Space.minTouch },
     moreText: { ...Type.secondary, ...Weight.semibold, color: theme.primary, flexShrink: 1 },
     timelineRows: { gap: Space.xs },
-    timelineRow: { flexDirection: "row", alignItems: "center", gap: Space.sm },
+    timelineRow: { flexDirection: "row", alignItems: "center", gap: Space.xs },
     timelineLabel: { flex: 1, ...Type.secondary, color: theme.textSecondary },
+    trialChip: {
+      borderRadius: Radius.full,
+      backgroundColor: withAlpha(theme.primary, theme.isDark ? 0.24 : 0.12),
+      paddingHorizontal: Space.xxs,
+      paddingVertical: 1,
+      flexShrink: 1,
+    },
+    trialChipText: { ...Type.micro, ...Weight.semibold, color: theme.primary },
     amount: { ...Type.body, ...Weight.semibold, color: theme.text, fontVariant: ["tabular-nums"] },
     small: { gap: Space.sm, alignItems: "center" },
     smallLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center" },
