@@ -43,7 +43,16 @@ from app.modules.chat.turn_trace import begin_turn_trace
 from app.tests.fakes import isolated_settings
 from app.tests.modules.chat.test_decided_turn import _card_read, _turn
 
-_SETTINGS = isolated_settings()
+# A verdict here is worked in the SymPy pool within the grading's wait; on a loaded CI runner
+# 2 s ran out and "differentiates to …" was left off a line (#3112's run). The tests judge
+# what a verdict says, not how fast it comes, so they wait as long as a solve may take.
+_SETTINGS = isolated_settings().model_copy(update={"quiz_check_wait_seconds": 60.0})
+
+
+@pytest.fixture(autouse=True)
+def _patient_grading(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.modules.chat.card_grading._WAIT_SECONDS", 60.0)
+
 
 # kebede#20: keyed D, right.
 _ALUMINIUM = PracticeCard(
