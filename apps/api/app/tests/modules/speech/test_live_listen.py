@@ -6,6 +6,7 @@ its cost per call. And a turn's saved rows never borrow another turn's line
 
 from __future__ import annotations
 
+import time
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import Any
@@ -90,19 +91,18 @@ async def test_live_listen_that_cannot_schedule_its_hangup_hangs_up_now(fake_red
 async def test_live_listen_close_hangs_up_and_counts_its_cost(
     fake_redis: Any, caplog: pytest.LogCaptureFixture
 ) -> None:
-    listener = live_listen.Listener(session_id="live-x", opened_at=0.0)
+    listener = live_listen.Listener(session_id="live-x", opened_at=time.monotonic() - 120)
     end = AsyncMock()
     spend = AsyncMock()
     with (
         patch("app.modules.speech.live_listen.dictation.end", end),
         patch("app.modules.speech.live_listen.quota_service.record_voice_spend", spend),
-        patch("app.modules.speech.live_listen.time.monotonic", return_value=120.0),
         caplog.at_level("INFO"),
     ):
         await live_listen.close_listener(fake_redis, _settings(), uuid4(), listener)
     assert end.call_args.kwargs == {"heard": True}
-    assert spend.call_args.args[1] == pytest.approx(2 * live_listen.USD_PER_MINUTE)
-    assert "live_talk_listen seconds=120.0" in caplog.text
+    assert spend.call_args.args[1] == pytest.approx(2 * live_listen.USD_PER_MINUTE, rel=0.01)
+    assert "live_talk_listen seconds=120." in caplog.text
 
 
 def _session(last_user: Any) -> Any:

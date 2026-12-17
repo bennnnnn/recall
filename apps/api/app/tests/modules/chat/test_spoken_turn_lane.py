@@ -13,7 +13,7 @@ import pytest
 
 from app.models.orm import User
 from app.models.routing_lanes import ROUTING
-from app.modules.chat.decision import decided_turn
+from app.modules.chat.decision import turn_lane
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.model_routing.decided import fast_effort
@@ -114,7 +114,7 @@ async def test_fast_turn_with_no_read_goes_unthinking_unless_the_readers_claim_s
     await decide_from_the_read(spoken, _SPOKEN)
     assert spoken.thinking == "off"
     claimed = SimpleNamespace(reads=lambda *_a, **_k: True, solve_subject="maths")
-    monkeypatch.setattr(decided_turn, "current_turn_reading", lambda: claimed)
+    monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: claimed)
     stem = _turn("solve 2x + 5 = 17", None, thinking="hard")
     await decide_from_the_read(stem, _SPOKEN)
     assert (stem.model, stem.thinking) == ("free-chat", "hard")
