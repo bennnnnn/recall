@@ -8,6 +8,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.modules.math import solve as math_solve
+from app.modules.math.root_aggregate_request import root_aggregate_request
 from app.modules.math.schemas import (
     EquationInput,
     MathIntent,
@@ -85,15 +86,19 @@ def _rational_interval_is_clearer(intent: MathIntent) -> bool:
     return variable in denominator.free_symbols and variable in numerator.free_symbols
 
 
-_COMPLEX_ROOT_CUE = re.compile(
-    r"\b(?:complex|imaginary|all\s+(?:the\s+)?(?:roots|solutions|zeros))\b|\\mathbb\{C\}|\u2102",
+_EXPLICIT_COMPLEX_ROOT_CUE = re.compile(
+    r"\b(?:complex|imaginary)\b|\\mathbb\{C\}|\u2102",
     re.IGNORECASE,
 )
+_ALL_ROOTS_CUE = re.compile(r"\ball\s+(?:the\s+)?(?:roots|solutions|zeros|zeroes)\b", re.I)
 
 
 def wants_complex_roots(text: str) -> bool:
-    """``complex roots of x^3 = 8`` asks for every root; ``solve x^3 = 8`` does not."""
-    return _COMPLEX_ROOT_CUE.search(text) is not None
+    """An explicit domain takes priority over a request for all roots."""
+    return bool(
+        _EXPLICIT_COMPLEX_ROOT_CUE.search(text)
+        or (_ALL_ROOTS_CUE.search(text) and not _REAL_DOMAIN_CUE.search(text))
+    )
 
 
 # A real domain stated: "over the reals", "in \\mathbb{R}" (or its symbol), "for real x",
@@ -116,7 +121,7 @@ def wants_real_roots(text: str) -> bool:
 
     A question that also asks for complex roots keeps them.
     """
-    return _REAL_DOMAIN_CUE.search(text) is not None and not wants_complex_roots(text)
+    return _REAL_DOMAIN_CUE.search(text) is not None and not _EXPLICIT_COMPLEX_ROOT_CUE.search(text)
 
 
 def _written_given(
@@ -214,16 +219,26 @@ def _verified_block_equation(
     if not (intent.lhs and intent.rhs):
         return None
     request = intent._request_text or ""
+    aggregates = intent._root_aggregate_request or root_aggregate_request(request)
     eq = EquationInput(
         lhs=intent.lhs,
         rhs=intent.rhs,
         variables=[intent.variable],
         complex_roots=wants_complex_roots(request),
         real_only=wants_real_roots(request),
+        root_aggregates=aggregates.operations if aggregates else (),
+        both_roots=bool(aggregates and aggregates.both),
     )
     result = math_solve.solve_equation(eq)
     lines.extend(result.steps)
     answer = _equation_answer(result, intent.variable)
+    if aggregates is not None:
+        if not result.root_aggregates_latex:
+            return None
+        row_break = r" \\" + "\n"
+        rows = row_break.join([answer, *result.root_aggregates_latex])
+        answer = f"\\begin{{gathered}}\n{rows}\n\\end{{gathered}}"
+        lines.extend(result.root_aggregates_latex)
     _, lhs, rhs = parse_eq(eq)
     key_steps = equation_key_steps(
         lhs,
