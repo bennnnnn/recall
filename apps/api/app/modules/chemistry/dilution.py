@@ -10,7 +10,7 @@ from app.services.law_binding.units import dimension_of
 
 _FINAL = re.compile(
     r"\b(?:dilut\w*\s+(?:\w+\s+){0,3}to(?:\s+(?:a\s+)?volume\s+of)?|"
-    r"(?:final|total)\s+volume(?:\s+of)?|"
+    r"(?:final|total)\s+volume(?:\s+(?:of|is|was|equals?))?|"
     r"made\s+up\s+to|to\s+(?:a\s+)?(?:final|total)\s+volume\s+of)\s*[:=]?\s*$",
     re.I,
 )

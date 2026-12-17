@@ -106,6 +106,19 @@ def test_a_volume_keeps_the_unit_the_dilution_was_written_in() -> None:
             "v_added",
             0.4,
         ),
+        *(
+            (
+                f"{setup} 100 mL. Find the final concentration.",
+                "v2",
+                0.5,
+            )
+            for setup in (
+                "25 mL of 2.00 M HCl is diluted until the final volume is",
+                "25 mL of 2.00 M HCl is diluted until the final volume equals",
+                "Water is added to 25 mL of 2.00 M HCl until the final volume is",
+                "25 mL of 2.00 M HCl is diluted to a final volume of",
+            )
+        ),
         ("Dilute 25 mL of 2.00 M HCl to 100 mL. Find the final concentration.", "v2", 0.5),
         (
             "Add 100 mL of water to 25 mL of 2.00 M CaCl2. Find the final concentration of CaCl2.",
