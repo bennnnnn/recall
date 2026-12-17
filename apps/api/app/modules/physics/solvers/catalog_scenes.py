@@ -423,9 +423,17 @@ def _magnification(intent: PhysicsIntent, value: float) -> Scenes:
     return lens_scene(u, u * v / (u + v), v, unit)
 
 
-def catalog_scene(
-    intent: PhysicsIntent, p: dict[str, float], value: float, unit: str = ""
-) -> Scenes:
+def _focus(intent: PhysicsIntent) -> Scenes:
+    """A concave mirror's focus, half its radius, in the question's own length unit (as
+    ``_magnification`` draws a lens): "30 cm" is labelled 15 cm, whatever unit the card asks."""
+    radius = (intent.physics_params or {}).get("radius_curvature", 0.0)
+    unit = (intent.physics_units or {}).get("radius_curvature", "m")
+    if radius <= 0 or unit not in ("m", "cm", "mm"):
+        return []
+    return focal_rays(radius / 2, unit)
+
+
+def catalog_scene(intent: PhysicsIntent, p: dict[str, float], value: float) -> Scenes:
     """The picture for this solved catalog law, or nothing when it has none.
 
     A builder that cannot draw these values (a zero length, a mass missing)
@@ -434,7 +442,7 @@ def catalog_scene(
     op = intent.physics_op or ""
     try:
         if op == "mirror_focal_length" and intent.scene_setup == "concave_mirror":
-            return focal_rays(value, unit)
+            return _focus(intent)
         if op == "magnification_distances":
             return _magnification(intent, value)
         moving = _LINE_MOTION.get(op) if intent.shown else None

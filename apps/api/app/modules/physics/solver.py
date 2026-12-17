@@ -160,7 +160,7 @@ def solve_physics(intent: PhysicsIntent) -> PhysicsResult:
     if result.quantities and not result.simulation_specs and not result.graph_specs:
         quantity = result.quantities[0]
         values, value = drawn_values(intent, params_in_si(intent), quantity.value, quantity.unit)
-        scene = catalog_scene(intent, values, value, quantity.unit)
+        scene = catalog_scene(intent, values, value)
         if scene:
             result = replace(result, simulation_specs=scene)
     return result

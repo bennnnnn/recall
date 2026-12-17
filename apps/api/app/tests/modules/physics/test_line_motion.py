@@ -191,12 +191,13 @@ def _scenes(text: str) -> tuple[str | None, list[tuple[str, int]]]:
             "2.02 s",
             [("projectile_motion", 2)],
         ),
-        # Up and down is no level line: the graph alone, as before (review of #3109).
+        # Up and down is no level line (review of #3109): a drop at g falls, in the existing
+        # vertical scene (#3106); a lift keeps its graph alone.
         (
             "A stone is dropped from rest. Taking a = 9.8 m/s², how far does it fall in 3 s? "
             "Animate it.",
             "44.10 m",
-            [],
+            [("projectile_motion", 1)],
         ),
         (
             "A lift accelerates upward from rest at 2 m/s² for 3 s. How far does it rise? "

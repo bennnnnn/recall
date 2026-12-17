@@ -7,6 +7,19 @@ from app.modules.physics.scene_drawing.values import Stated
 from app.modules.physics.solver import solve_physics
 
 
+def test_concave_focus_is_labelled_in_the_question_unit_whatever_the_card_unit() -> None:
+    from app.modules.physics.solvers.catalog_scenes import catalog_scene
+
+    intent = extract_physics_intent(
+        "The radius of curvature of a concave mirror is 30 cm. What is the focal length?"
+    )
+    assert intent is not None and intent.scene_setup == "concave_mirror"
+    # Whatever the card's value and unit, the rays read in the question's centimetres.
+    (scene,) = catalog_scene(intent, {}, 0.15)
+    assert scene.optics and scene.optics.focal == pytest.approx(15)
+    assert scene.alt and "15 cm" in scene.alt
+
+
 @pytest.mark.parametrize(("radius", "focal", "label"), [("30cm", 15, "15 cm"), ("2 m", 1, "1 m")])
 def test_concave_focus_in_the_asked_unit(radius: str, focal: float, label: str) -> None:
     intent = extract_physics_intent(
@@ -15,7 +28,7 @@ def test_concave_focus_in_the_asked_unit(radius: str, focal: float, label: str) 
     assert intent is not None
     (scene,) = solve_physics(intent).simulation_specs
     assert scene.optics and scene.optics.focal == pytest.approx(focal)
-    assert label in scene.alt
+    assert scene.alt and label in scene.alt
     assert scene.optics.object is None and scene.optics.image is None
     for ray in scene.optics.rays:
         hit, end = ray.points[-2:]
@@ -87,3 +100,71 @@ def test_convex_mirror_does_not_draw_a_real_focus() -> None:
     assert intent and intent.scene_setup == "concave_mirror"
     original = intent.model_copy(update={"scene_setup": None})
     assert with_request_context(original, question.replace("concave", "convex")).scene_setup is None
+
+
+_TIMED = "Using g = 10 m/s^2, how far does {} in 3 s?"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        _TIMED.format("an object fall from rest") + " Draw the graph.",
+        _TIMED.format("an object fall from rest") + " Plot it.",
+        _TIMED.format("a block released from rest slide down the incline"),
+        _TIMED.format("a skydiver with a parachute fall from rest"),
+        _TIMED.format("an object fall from rest with air resistance"),
+        _TIMED.format("a package dropped from a plane flying horizontally fall"),
+        _TIMED.format("a sandbag dropped from a rising balloon fall"),
+        _TIMED.format("a box dropped from a moving train fall"),
+    ],
+)
+def test_timed_drop_scene_refuses_every_other_setup(question: str) -> None:
+    from app.modules.physics.request_context import with_request_context
+
+    intent = extract_physics_intent(_TIMED.format("an object fall from rest"))
+    assert intent and intent.scene_setup == "vertical_drop"
+    original = intent.model_copy(update={"scene_setup": None})
+    assert with_request_context(original, question).scene_setup is None
+
+
+def test_timed_drop_scene_refuses_an_acceleration_that_is_not_g() -> None:
+    from app.modules.physics.request_context import with_request_context
+
+    question = _TIMED.format("an object fall from rest")
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    params = {**(intent.physics_params or {}), "a": 5.0}
+    original = intent.model_copy(update={"scene_setup": None, "physics_params": params})
+    assert with_request_context(original, question).scene_setup is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A sandbag is dropped from a rising balloon 100 m above the ground.",
+        "A ball falls from rest with an acceleration of 5 m/s^2.",
+        "A parachutist is dropped from a hovering helicopter.",
+        "A crate is released from rest at the top of a ramp.",
+        "A stone falls from rest. Ignore nothing: drag acts on it.",
+    ],
+)
+def test_drop_guard_refuses_sideways_held_dragged_or_another_acceleration(question: str) -> None:
+    from app.modules.physics.scene_drawing.guards import GUARDS
+
+    assert GUARDS["free_fall"](Stated.of(question), {})
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A ball released from rest falls for 3 s.",
+        "A ball falls from rest for 3 s.",
+        "A ball is dropped from a 20 m tower.",
+        "A stone is dropped from rest. Take g = 9.8 m/s^2.",
+        "A ball is dropped from a hovering helicopter, neglecting air resistance.",
+    ],
+)
+def test_drop_guard_draws_a_plain_release_however_it_is_worded(question: str) -> None:
+    from app.modules.physics.scene_drawing.guards import GUARDS
+
+    assert not GUARDS["free_fall"](Stated.of(question), {})

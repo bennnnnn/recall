@@ -231,6 +231,16 @@ def starts_from_rest(text: str) -> bool:
     return FROM_REST_RE.search(_plain(text)) is not None
 
 
+# A body let go with no speed of its own: "is dropped from 20 m", "released from a bridge".
+_LET_GO = re.compile(r"\b(?:dropped|released|let\s+go)\b", re.IGNORECASE)
+
+
+def released_from_rest(text: str) -> bool:
+    """The body starts from rest (``starts_from_rest``) or is let go ("dropped"): the one
+    reader of a release, for the drawn drop and the solve's drop alike."""
+    return starts_from_rest(text) or _LET_GO.search(_plain(text)) is not None
+
+
 def _one_noun(word: str, name: str) -> bool:
     """ "masses" and "mass", "balls" and "ball": one noun, singular or plural."""
     return word == name or word in (f"{name}s", f"{name}es") or name in (f"{word}s", f"{word}es")
