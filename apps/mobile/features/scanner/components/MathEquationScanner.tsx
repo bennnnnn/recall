@@ -18,6 +18,7 @@ import { ScannerCameraUnavailable } from "@/features/scanner/components/ScannerC
 import { ScannerFocusArea, ScannerFocusRing } from "@/features/scanner/components/ScannerFocusRing";
 import { ScannerPermission } from "@/features/scanner/components/ScannerPermission";
 import { ScannerPreviewImage } from "@/features/scanner/components/ScannerPreviewImage";
+import { useAutoCapture } from "@/features/scanner/hooks/useAutoCapture";
 import { useLiveScanStatus } from "@/features/scanner/hooks/useLiveScanStatus";
 import { useMathScannerCrop } from "@/features/scanner/hooks/useMathScannerCrop";
 import { useScanContentFit } from "@/features/scanner/hooks/useScanContentFit";
@@ -121,6 +122,9 @@ const ANDROID_DISMISS_MS = 400;
  * with the subject, and the turn reads and solves it; on the Other tab the button is Ask,
  * and the crop goes into the composer for the student to write what to ask.
  *
+ * On a solving tab a problem the live reader holds steady is taken by itself, the shutter's
+ * ring turning first (`useAutoCapture`); the same problem is not taken again after Retake.
+ *
  * Capture is never a silent tap: while the camera starts the shutter says so, and
  * a camera that cannot run says why in the viewfinder and offers a photo instead.
  *
@@ -160,7 +164,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
   const sessionRef = useRef(0);
   const [zoom, setZoom] = useState(0);
   const [liveRegion, setLiveRegion] = useState<ScanRegion | null>(null);
-  const { liveStatus, readEpoch, resetLive, handleLiveDetection } = useLiveScanStatus();
+  const { liveStatus, steadyText, readEpoch, resetLive, handleLiveDetection } = useLiveScanStatus();
   // One shot at a time: a capture or a preview Solve, never two.
   const shotPendingRef = useRef(false);
   const inset = useMemo(
@@ -314,6 +318,16 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
     });
   }, [busy, cameraRef, cameraStatus.kind, crop, files, liveFrame, preview, resetLive, runShot, showShot, subject, t, view]);
 
+  // A problem held steady in the frame on a solving tab is taken by itself; Other waits for the
+  // shutter, since any page there may be the one. Nothing is sent before Solve either way.
+  const autoCapture = useAutoCapture({
+    enabled: granted && visible && !preview && !busy && cameraStatus.kind === "ready" && isSolveSubject(subject),
+    steadyText,
+    held: crop.gestureActive,
+    capture,
+    resetKey: `${visible ? "open" : "closed"}:${subject}`,
+  });
+
   const confirmPreview = useCallback(() => {
     if (!preview || busy || !previewFrame) return;
     const shotSubject = preview.subject;
@@ -452,7 +466,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
           granted={granted}
           preview={Boolean(preview)}
           busy={busy}
-          capturing={capturing}
+          capturing={capturing || autoCapture.counting}
           camera={cameraStatus.kind}
           torchOn={torchOn}
           subject={preview?.subject ?? subject}
@@ -465,7 +479,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
           }}
           onOpenPhotos={() => void openLibrary("photos")}
           onOpenFiles={() => void openLibrary("files")}
-          onCapture={capture}
+          onCapture={autoCapture.shoot}
           onRetake={retake}
           onSolve={confirmPreview}
         />

@@ -307,6 +307,8 @@ export function useMathScannerCrop({
 
   const readRegion = useCallback((): ScanRegion => region.value, [region]);
   const adjustments = useCallback(() => adjustCount.current, []);
+  /** A finger is on the frame (or it is still settling from one): a moved frame is not aimed yet. */
+  const gestureActive = useCallback(() => dragging.value > 0, [dragging]);
 
   const resetZoom = useCallback(() => {
     zoomSv.value = 0;
@@ -324,6 +326,7 @@ export function useMathScannerCrop({
     shrinkRegion,
     readRegion,
     adjustments,
+    gestureActive,
     resetZoom,
   };
 }
