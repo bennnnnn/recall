@@ -50,15 +50,15 @@ def quoted_number(
     spans: set[tuple[int, int]],
     number: tuple[int, int],
     *,
-    binary_minus: bool = False,
+    binary_adjustment: bool = False,
 ) -> tuple[re.Match[str], tuple[int, int]] | None:
     start, end = number
     for match in quote_pattern(quote).finditer(source):
         span = (match.start() + start, match.start() + end)
         if span in spans:
             return match, span
-        if binary_minus:
-            for prefix in ("minus ", "-", "\u2212"):
+        if binary_adjustment:
+            for prefix in ("minus ", "-", "\u2212", "+"):
                 left = span[0] - len(prefix)
                 if (left, span[1]) in spans and source.startswith(prefix, left):
                     return match, (left, span[1])

@@ -835,3 +835,33 @@ def test_a_grouped_input_is_not_an_adjustment_to_the_scaled_amount(clause: str) 
     problem = linear_word_problem()
     problem.relations = [problem.relations[0].model_copy(update={"quote": clause})]
     assert not _solve(problem, f"{clause} is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize("offset_quote", ["7", "+7"])
+def test_an_attached_plus_can_be_the_binary_adjustment(offset_quote: str) -> None:
+    problem = linear_word_problem()
+    quote = "three times a number +7"
+    problem.givens[1].quote = offset_quote
+    problem.relations = [problem.relations[0].model_copy(update={"quote": quote})]
+    answer = answer_of(_solve(problem, f"{quote} is 31. What is the number?"))
+    assert answer is not None and answer.values[0].value == pytest.approx(8)
+
+    problem.relations = [
+        problem.relations[0].model_copy(update={"quote": quote, "direction": "subtract"})
+    ]
+    assert not _solve(problem, f"{quote} is 31. What is the number?")["solved"]
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "seven more than a number divided by three",
+        "seven more than a number / three",
+        "seven more than three times a number squared",
+        "seven more than three times a number divided by itself",
+    ],
+)
+def test_a_scaled_amount_requires_a_single_source_multiplication(clause: str) -> None:
+    problem = linear_word_problem()
+    problem.relations = [problem.relations[0].model_copy(update={"quote": clause})]
+    assert not _solve(problem, f"{clause} is 31. What is the number?")["solved"]
