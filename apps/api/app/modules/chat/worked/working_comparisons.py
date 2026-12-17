@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
 import math
 import re
 from typing import TYPE_CHECKING
 
+from app.core import sympy_executor
 from app.modules.chat.worked.formal_cards import reply_cards
 from app.modules.chat.worked.working_numbers import within_rounding
 from app.modules.chat.worked.working_units import converted, quantity_unit, unit_after
@@ -22,7 +22,9 @@ async def check_result_comparison(state: FinalizeState) -> str:
     text = state.text
     if state.was_cancelled or "```answer" not in text or not _COMPARISON.search(text):
         return text
-    return await asyncio.to_thread(checked_comparison, text)
+    return await sympy_executor.run_sympy(
+        checked_comparison, text, timeout=state.settings.stem_solve_timeout_seconds
+    )
 
 
 # A standalone statement of the result, never a hypothesis, quotation or negation.
