@@ -68,7 +68,7 @@ def fall_window_question(text: str) -> str:
     times = re.findall(r"\d+(?:\.\d+)?|\.\d+", match.group())
     # "the first second" ends at 1 s. For snapshots play through the last instant.
     last = max(times, key=float) if times else "1"
-    return f"{text[:match.start()]} Find its position after {last} s."
+    return f"{text[: match.start()]} Find its position after {last} s."
 
 
 def without_picture_requests(text: str) -> str:
