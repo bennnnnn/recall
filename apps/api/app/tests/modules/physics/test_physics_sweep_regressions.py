@@ -495,6 +495,12 @@ _ROUND5_RIGHT: list[tuple[str, float, str]] = [
         4.712,
         "m/s",
     ),
+    # 8. A full lap ends where it started, so the average velocity is zero.
+    (
+        "a runner does one full lap of a 400 m track in 80 s. what is her average velocity?",
+        0.0,
+        "m/s",
+    ),
     # 9. Rolling without slipping carries rotational energy too.
     (
         "a solid sphere of mass 2 kg and radius 10 cm rolls without slipping at 3 m/s. "
@@ -591,8 +597,6 @@ _ROUND5_DECLINED = [
     # 6. A push along an incline that cannot move the block up it has no upward acceleration.
     "A 5 kg block is pushed up a 30 degree incline with a force of 10 N parallel to the "
     "incline. μk = 0.2. find the acceleration",
-    # 8. A full lap ends where it started: the average velocity is not d/t.
-    "a runner does one full lap of a 400 m track in 80 s. what is her average velocity?",
     # 11. Series and parallel together are not one sum. One resistor in series with a
     # parallel group is now read and solved, with or without R1 = … names
     # (test_physics_series_parallel.py, test_physics_named_resistors.py); any other

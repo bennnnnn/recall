@@ -77,7 +77,9 @@ const router = {
   push: jest.fn(),
 } as never;
 
-function useHarness(streaming: boolean, messages: Message[], replySaving = false, isOffline = false, isPaid = false) {
+function useHarness(
+  streaming: boolean, messages: Message[], replySaving = false, isOffline = false, isPaid = false, outOfMessages = false, refused = outOfMessages,
+) {
   const bodyProps = useChatScreenBodyProps({
     styles,
     theme: lightTheme,
@@ -154,9 +156,14 @@ function useHarness(streaming: boolean, messages: Message[], replySaving = false
     quotaNudge: {
       show: false,
       label: "",
+      outLabel: "chat.quota_exceeded_free",
       dismiss: quotaDismiss,
+      outOfMessages,
     },
-    errors: { chatError: null, dismissChatError },
+    errors: {
+      chatError: refused ? { kind: "quota", message: "chat.quota_exceeded_free", outOfMessages: true } : null,
+      dismissChatError,
+    },
     retryChatError,
     upgrade: { visible: false, source: "other", open: openUpgrade, close: closeUpgrade },
     isPaid,
@@ -265,6 +272,21 @@ describe("useChatScreenBodyProps", () => {
     expect(updated.composer).toBe(initial.composer);
     expect(updated.chrome).toBe(initial.chrome);
     expect(updated.sheets).toBe(initial.sheets);
+  });
+
+  // Review of #3069: out for the day, the line is in the chat and the quota error is not a banner.
+  it("moves a used-up day into the chat: no banner, no quota error, the line's own words", async () => {
+    const { result } = await renderHook(() => useHarness(false, [message], false, false, false, true));
+    const { chrome } = result.current.bodyProps;
+    expect(chrome.quotaOut).toBe(true);
+    expect(chrome.quotaNudgeVisible).toBe(false);
+    expect(chrome.chatError).toBeNull();
+    expect(chrome.quotaOutLabel).toBe("chat.quota_exceeded_free");
+  });
+
+  it("shows a refusal in the chat on its first render, before the day effect runs", async () => {
+    const { result } = await renderHook(() => useHarness(false, [], false, false, false, false, true));
+    expect(result.current.bodyProps.chrome).toMatchObject({ quotaOut: true, quotaNudgeVisible: false, chatError: null });
   });
 
   it("opens the plans as 'quota' from the nudge and 'other' from an error, whatever the press hands it", async () => {

@@ -228,7 +228,7 @@
   "chat.pinned_toast": "Chat épinglé",
   "chat.placeholder": "Répondre à Raylem",
   "chat.placeholder_home": "Demander à Raylem",
-  "chat.quota_exceeded_free": "Vous avez épuisé la limite gratuite du jour. Passez à une formule supérieure ou réessayez après {{reset_time}}.",
+  "chat.quota_exceeded_free": "Vous avez utilisé tous vos messages gratuits du jour. Passez à une formule supérieure pour en avoir plus, ou revenez après {{reset_time}}.",
   "chat.quota_exceeded_pro": "Vous avez atteint la limite d'utilisation du jour. Elle se réinitialise à {{reset_time}}.",
   "chat.quota_nudge_body": "{{pct}} % de la limite gratuite du jour utilisés",
   "chat.quota_nudge_cta": "Changer de forfait",

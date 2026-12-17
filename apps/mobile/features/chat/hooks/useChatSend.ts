@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 
 import { useComposerDraftApi } from "@/features/chat/context/ComposerDraftContext";
@@ -19,6 +19,7 @@ import {
 import { canSend } from "@/features/chat/model/sendGuards";
 import { useComposerAttachmentSheet } from "@/features/chat/hooks/useComposerAttachmentSheet";
 import { useChatSendRoute, type PaintedSend } from "@/features/chat/hooks/useChatSendRoute";
+import { usePendingChatSend } from "@/features/chat/hooks/usePendingChatSend";
 import { usePaintUserTurn } from "@/features/chat/hooks/usePaintUserTurn";
 import { useEnsureChatId } from "@/features/chat/hooks/useEnsureChatId";
 import { useMathScanSend } from "@/features/chat/hooks/useMathScanSend";
@@ -32,8 +33,8 @@ import { type LocationSwitch, queryNeedsClientGeo } from "@/features/chat/model/
 import { useViewOwner } from "@/features/chat/hooks/useViewOwner";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { hideSendUpload } from "@/features/chat/model/sendUpload";
-import { discardDraftAttachment } from "@/features/attachments/model/attachments";
 import type { Translate } from "@/lib/i18n/translate";
+import type { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 
 type Router = ReturnType<typeof useRouter>;
 type DraftChat = ReturnType<typeof useDraftChat>;
@@ -53,19 +54,13 @@ type SendLineOptions = {
   leaveComposer?: boolean;
 };
 
-/** A send waiting for its new chat's id; dropped if the view moves on first. */
-type PendingChatSend = ReturnType<typeof buildPendingSendAfterCreate> & {
-  chatId: string;
-  session: number;
-  originViewVersion: number;
-};
-
 type Options = {
   token: string | null;
   chatId: string | null;
   chatLoading?: boolean;
   /** Route `chatId` — composer drafts key off this, not the lagging loaded id. */
   routeChatId?: string;
+  view: ReturnType<typeof useChatViewVersion>;
   setChatId: React.Dispatch<React.SetStateAction<string | null>>;
   setChatTitle: React.Dispatch<React.SetStateAction<string | null>>;
   router: Router;
@@ -117,6 +112,7 @@ export function useChatSend({
   chatId,
   chatLoading = false,
   routeChatId,
+  view,
   setChatId,
   setChatTitle,
   router,
@@ -139,6 +135,7 @@ export function useChatSend({
   imageGenerating = false, reportUploadFailure,
 }: Options) {
   const { creatingRef, discardEmptyChat } = draft;
+  const { ref: viewRef, revision } = view;
   const { newMessageCountRef } = scroll;
 
   const {
@@ -156,20 +153,12 @@ export function useChatSend({
   const ensureChatId = useEnsureChatId({ chatId, selectedModel, draft, setChatId, setChatTitle, router });
   const [sendPhase, setSendPhase] = useState<ChatSendPhase>("idle");
   const [pendingOutboundId, setPendingOutboundId] = useState<string | null>(null);
-  const [pendingSend, setPendingSend] = useState<PendingChatSend | null>(null);
 
   const sendInFlightRef = useRef(false);
+  const sendAttemptRef = useRef(0);
   const composerThread = composerThreadKey(routeChatId);
   const session = getSessionGeneration();
-  // Bumped by each new account or composer thread and on unmount: a send from before lands nowhere.
-  const viewRef = useRef({ version: 0 });
-  useLayoutEffect(() => {
-    viewRef.current.version += 1;
-  }, [session, composerThread]);
-  const { owns } = useViewOwner(`${session}:${composerThread}`);
-  useEffect(() => () => {
-    viewRef.current.version += 1;
-  }, []);
+  const { owns, mounted } = useViewOwner(`${session}:${composerThread}`);
   const {
     attachSheetOpen,
     setAttachSheetOpen,
@@ -190,12 +179,13 @@ export function useChatSend({
     t,
   });
 
-  const prevComposerThreadRef = useRef(composerThread);
-  const prevSessionRef = useRef(session);
+  const previousComposerRef = useRef({ thread: composerThread, session, revision });
   useLayoutEffect(() => {
     const fromKey = getThreadKey();
-    const accountChanged = prevSessionRef.current !== session;
-    prevSessionRef.current = session;
+    const previous = previousComposerRef.current;
+    previousComposerRef.current = { thread: composerThread, session, revision };
+    const accountChanged = previous.session !== session;
+    const viewChanged = previous.revision !== revision;
     // Wipe before switchThread: the shared "new" key no-ops and would keep the
     // previous account's unsent text if we only switched.
     if (accountChanged) {
@@ -203,8 +193,7 @@ export function useChatSend({
       resetAttachmentDrafts();
     }
     switchThread(composerThread);
-    if (!accountChanged && prevComposerThreadRef.current === composerThread) return;
-    prevComposerThreadRef.current = composerThread;
+    if (!accountChanged && !viewChanged && previous.thread === composerThread) return;
     sendInFlightRef.current = false;
     setSendPhase("idle"); hideSendUpload(); // The last chat's file goes on uploading, unseen here.
     setPendingOutboundId(null);
@@ -214,79 +203,17 @@ export function useChatSend({
     setMathScannerOpen(false);
   }, [
     composerThread, session, switchThread, getThreadKey, switchAttachmentThread, resetForNewSession,
-    resetAttachmentDrafts, setAttachSheetOpen, setMathScannerOpen,
+    resetAttachmentDrafts, setAttachSheetOpen, setMathScannerOpen, revision,
   ]);
   useQueuedComposerInput({ composerThread, signedIn: Boolean(token), session, replacePendingAttachment });
   const restoreFailedSend = useRestoreFailedSend({
     token, editThread, newMessageCountRef, pendingAttachmentRef, setPendingAttachment,
     stashAttachmentForThread, setPendingOutboundId, sendInFlightRef, setSendPhase, t,
   });
-  useEffect(() => {
-    if (
-      pendingSend &&
-      (session !== pendingSend.session ||
-        (routeChatId != null
-          ? routeChatId !== pendingSend.chatId
-          : viewRef.current.version !== pendingSend.originViewVersion))
-    ) {
-      if (session === pendingSend.session) {
-        stashFailedDraftForThread(pendingSend.chatId, pendingSend.text);
-        stashAttachmentForThread(pendingSend.chatId, getThreadKey(), pendingSend.composerDraft.attachment);
-      } else discardDraftAttachment(null, pendingSend.composerDraft.attachment);
-      setPendingSend(null);
-      setPendingOutboundId(null);
-      sendInFlightRef.current = false;
-      setSendPhase("idle");
-      return;
-    }
-    if (chatId && pendingSend && chatId === pendingSend.chatId) {
-      const {
-        text,
-        skipUserBubble,
-        trackSendingMessageId,
-        attachmentIds,
-        localImageUri,
-        localFileUri,
-        localFileName,
-        localFileContentType,
-        clientGeo,
-        composerDraft,
-        model,
-      } = pendingSend;
-      setPendingSend(null);
-      const sending = sendMessage(text, {
-        skipUserBubble,
-        trackSendingMessageId,
-        attachmentIds,
-        localImageUri,
-        localFileUri,
-        localFileName,
-        localFileContentType,
-        model,
-        clientGeo,
-        composerDraft,
-      });
-      setPendingOutboundId(null);
-      sendInFlightRef.current = false;
-      setSendPhase("idle");
-      // Refused before it showed: the draft comes back to the new chat's composer.
-      const isCurrentSession = () => session === getSessionGeneration();
-      const turn: SendTurn = {
-        text: composerDraft.text.trim(),
-        composerText: composerDraft.text,
-        attachment: composerDraft.attachment,
-        threadKey: chatId,
-        isCurrentSession,
-        isCurrentView: () => isCurrentSession() && getThreadKey() === chatId,
-      };
-      void sending.then((sent) => {
-        if (!sent) restoreFailedSend(turn, trackSendingMessageId, composerDraft.attachment);
-      });
-    }
-  }, [
-    chatId, routeChatId, session, pendingSend, sendMessage, stashFailedDraftForThread, stashAttachmentForThread,
-    getThreadKey, restoreFailedSend,
-  ]);
+  const queueNewChatSend = usePendingChatSend({
+    chatId, routeChatId, session, viewRef, sendMessage, setPendingOutboundId,
+    sendInFlightRef, setSendPhase, stashAttachmentForThread, restoreFailedSend,
+  });
 
   const { clearComposer, paintUserTurn } = usePaintUserTurn({
     setInput, setPendingAttachment, setPendingOutboundId, editThread, newMessageCountRef, sendStart,
@@ -298,18 +225,18 @@ export function useChatSend({
       setSendPhase("creating");
       try {
         const id = await ensureChatId({
-          isCurrent: send.isCurrentView,
+          isCurrent: () => send.isCurrentView() && send.isCurrentSend() && (send.dots?.current() ?? true),
           discard: discardEmptyChat,
           adopt: adoptComposerThread,
         });
         if (!id) giveBack();
-        else setPendingSend({ chatId: id, session, originViewVersion: send.version, ...pending });
+        else queueNewChatSend({ chatId: id, session, originViewVersion: send.version, isCurrentSend: send.isCurrentSend, ...pending });
       } catch {
         giveBack();
         if (send.isCurrentView()) feedback?.error(t("chat.not_sent"));
       }
     },
-    [ensureChatId, discardEmptyChat, adoptComposerThread, session, feedback, t],
+    [ensureChatId, discardEmptyChat, adoptComposerThread, session, queueNewChatSend, feedback, t],
   );
 
   const routeSend = useChatSendRoute({
@@ -345,6 +272,7 @@ export function useChatSend({
       if (verdict === "offline") notifyOfflineSendBlocked({ warn: notifyWarning, onBlocked: () => onOfflineBlocked?.(() => { if (leavesComposer || inputRef.current === composerText) void retrySend.current(options?.leaveComposer ? overrideText : undefined, options); }) });
       if (verdict === "streaming") onStreamBusy?.();
       if (verdict !== "send") return false;
+      const attempt = ++sendAttemptRef.current;
       tap();
       const isCurrentSession = () => session === getSessionGeneration();
       const turn: SendTurn = {
@@ -354,6 +282,7 @@ export function useChatSend({
         threadKey: getThreadKey(),
         isCurrentSession,
         isCurrentView: () => isCurrentSession() && viewRef.current.version === version,
+        isCurrentSend: () => mounted() && sendAttemptRef.current === attempt,
         leavesComposer,
       };
       // A send from a window waits for the newest page. The field empties at the tap, as any
@@ -370,10 +299,10 @@ export function useChatSend({
           // The send goes on, as after a newest page that did not load (that read says so itself).
           reportFailure("chat_page", error);
         } finally {
-          if (turn.isCurrentView()) sendInFlightRef.current = false; // Another chat's own send may be out.
+          if (turn.isCurrentView() && turn.isCurrentSend()) sendInFlightRef.current = false;
         }
         // Another chat or account opened meanwhile: the text goes back to the chat it was typed in.
-        if (!turn.isCurrentView()) {
+        if (!turn.isCurrentView() || !turn.isCurrentSend()) {
           restoreFailedSend(turn, `local-${tappedAt}`, turn.attachment);
           return false;
         }
@@ -391,7 +320,7 @@ export function useChatSend({
     [
       session, inputRef, chatLoading, chatId, routeChatId, isOffline, quotaBlocked, streaming, pendingAttachmentRef,
       token, creatingRef, attachPickInFlightRef, onOfflineBlocked, onStreamBusy, getThreadKey, paintUserTurn, routeSend,
-      beforeSend, clearComposer, restoreFailedSend,
+      beforeSend, clearComposer, restoreFailedSend, viewRef, mounted,
     ],
   );
 

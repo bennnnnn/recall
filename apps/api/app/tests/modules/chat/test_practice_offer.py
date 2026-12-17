@@ -61,6 +61,20 @@ def test_offer_pass_only_on_a_verified_server_reply() -> None:
     assert offer_practice(other) == "It is 9:00 in Tokyo."
 
 
+@pytest.mark.parametrize(
+    "line",
+    ["Just the answer: What is the kinetic energy?", "Find the kinetic energy. No steps, please."],
+)
+def test_answer_only_request_suppresses_practice(line: str) -> None:
+    assert offer_practice(_state(_ANSWER, instant=_ANSWER, verified=object(), line=line)) == _ANSWER
+
+
+def test_request_for_more_than_the_answer_keeps_practice() -> None:
+    line = "I don't want just the answer. Find the kinetic energy and show the steps."
+    state = _state(_ANSWER, instant=_ANSWER, verified=object(), line=line)
+    assert offer_practice(state).rstrip().endswith(OFFERS["en"])
+
+
 def test_offer_pass_in_the_message_language() -> None:
     line = "¿Por qué la pelota que lanzamos ayer en el parque cayó tan rápido al suelo?"
     state = _state(_ANSWER, instant=_ANSWER, verified=object(), line=line)
