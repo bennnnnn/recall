@@ -64,8 +64,8 @@ _ROLLING = re.compile(r"\broll(?:s|ed|ing)?\b", re.I)
 # Several free-body diagrams asked for ("at the start, during and at the end of its fall"):
 # this file draws one, which would say only part of it.
 _SEVERAL = re.compile(r"\b(?:free[\s-]?body|force)\s+diagrams\b|\bfbds\b", re.IGNORECASE)
-# What "forces ... on" names when it is no body this file draws: a ladder against a wall, a
-# beam, a bridge. A pronoun points back to the body named before it, and so do "each" and
+# What "forces ... on" names when it is no body this file draws: a beam, a bridge, a crane's
+# jib. A pronoun points back to the body named before it, and so do "each" and
 # "both" standing alone ("the forces on each and graph ..."), never before a noun ("both ends
 # of the ladder", "each wheel").
 _POINTS_BACK = re.compile(
@@ -319,7 +319,8 @@ _RESTS_ON = re.compile(
 def _on_something_else(text: str) -> bool:
     """ "the forces that act on the ladder": the forces are named on a thing that is no body
     this file draws, so a box drawn for the ladder's "mass" would be another picture (a
-    ladder against a wall was drawn as a box on level ground, textbook round 2026-11-25)."""
+    ladder against a wall was drawn as a box on level ground, textbook round 2026-11-25; a
+    ladder its own picture refuses, ``force_ladder``, still draws nothing)."""
     asked = _FORCES_ON.search(text)
     if asked is None or _POINTS_BACK.match(text, asked.end()) is not None:
         return False

@@ -11,7 +11,7 @@ The server reads the situation itself (``physics.force_pictures``: a slope, a le
 a rope, a push, a hanging body, a body in the air, a pulley rig, a curve) and draws its own
 free-body diagram only when the forces it reads are exactly the ones named: two readings that
 agree. A ball "held on a slope ... let go" reads as held still to the server and sliding to
-the read, so nothing is drawn. A body the server does not draw (a ladder against a wall), or a
+the read, so nothing is drawn. A body the server does not draw (a bridge, a crane's jib), or a
 force either reading lacks, draws nothing.
 """
 

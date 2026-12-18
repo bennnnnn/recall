@@ -27,7 +27,6 @@ import logging
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import pairwise
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -168,12 +167,14 @@ def _laid_out(described: _Beam, stated: Stated) -> _Layout | None:
         if length is None:
             return _refused("a distance the question does not state")
         lengths.append(length)
-    places = _places(described.marks[1:], lengths)
+    middle = _middle(described.marks, lengths, stated)
+    if middle is False:
+        return _refused("a middle that is not a uniform bar's")
+    places = _places(described.marks[1:], lengths, middle)
     if places is None:
         return _refused("marks out of order")
-    places = _centred(described.marks, places, lengths, stated)
-    if places is None:
-        return _refused("a middle that is not a uniform bar's, or out of order")
+    if middle is not None and abs(places[-1] - 2 * middle) > 1e-9 * max(1.0, places[-1]):
+        return _refused("a middle the marks do not reach end to end")
     if any(mark.support for mark in described.marks) and _SUPPORTED.search(stated.text) is None:
         return _refused("a support the question does not name")
     measures = [
@@ -203,25 +204,31 @@ def _laid_out(described: _Beam, stated: Stated) -> _Layout | None:
     return places, measures, loads
 
 
-def _places(marks: Sequence[_Mark], lengths: Sequence[_Length]) -> list[float] | None:
+def _places(
+    marks: Sequence[_Mark], lengths: Sequence[_Length], middle: float | None = None
+) -> list[float] | None:
     """Each mark's place from the first, in metres: a gap from the mark before, an "at" from
-    the first. A distance the question asks for is drawn between its neighbours (midway to
-    the next mark placed from the first, else one typical gap on); None when the marks go
-    backwards."""
+    the first, a uniform bar's middle at ``middle``, before the gaps measured from it (review
+    of #3125: a load 1 m right of the centre went 1 m right of a stand-in). A distance the
+    question asks for is drawn between its neighbours (midway to the next mark placed from
+    the first, else one typical gap on); None when the marks go backwards."""
     stated = [length.si for length in lengths if length.si is not None]
     typical = sum(stated) / len(stated) if stated else 1.0
     places: list[float] = [0.0]
     for index, (mark, length) in enumerate(zip(marks, lengths, strict=True)):
-        if length.si is not None:
+        if mark.centre and middle is not None:
+            place = middle
+        elif length.si is not None:
             place = places[-1] + length.si if mark.gap is not None else length.si
         else:
             ahead = next(
                 (
-                    later.si
+                    middle if later_mark.centre else later.si
                     for later_mark, later in zip(
                         marks[index + 1 :], lengths[index + 1 :], strict=True
                     )
-                    if later.si is not None and later_mark.at is not None
+                    if (later_mark.centre and middle is not None)
+                    or (later.si is not None and later_mark.at is not None)
                 ),
                 None,
             )
@@ -248,8 +255,10 @@ def _unnamed_ends(data: dict[str, object]) -> dict[str, object]:
 
 
 # A bar resting on supports at both its ends.
+# Plural only: "hinged at the end", "40 N at the end of a spanner" is one end, a pivot
+# (review of #3125).
 _AT_ITS_ENDS = re.compile(
-    r"\b(?:at|on)\s+(?:its|both|each|either|the(?:\s+two)?)\s+ends?\b|\bat\s+each\s+end\b",
+    r"\b(?:at|on)\s+(?:its|both|the(?:\s+two)?)\s+ends\b|\b(?:at|on)\s+(?:each|either|both)\s+ends?\b",
     re.IGNORECASE,
 )
 
@@ -258,7 +267,10 @@ def _to_the_ends(described: _Beam, stated: Stated) -> _Beam:
     """The read's marks with a uniform bar's middle at no distance of its own (its place is
     the middle, whatever the read worked out for it), and a last support with no distance at
     the far end of a bar the words support at its ends, the bar's stated length away."""
-    ends = _AT_ITS_ENDS.search(stated.text) is not None
+    # Supported at its ends: the plural, and a word that supports it (review of #3125).
+    ends = (
+        _AT_ITS_ENDS.search(stated.text) is not None and _SUPPORTED.search(stated.text) is not None
+    )
     marks = [
         mark.model_copy(update={"gap": None, "at": None}) if mark.centre else mark
         for mark in described.marks
@@ -282,31 +294,26 @@ def _to_the_ends(described: _Beam, stated: Stated) -> _Beam:
     return described.model_copy(update={"marks": marks})
 
 
-def _centred(
-    marks: Sequence[_Mark], places: list[float], lengths: Sequence[_Length], stated: Stated
-) -> list[float] | None:
-    """The places with each middle mark at the middle of the bar: only a uniform bar's, whose
-    whole length the question states as the bar's and the marks reach end to end ("a 4 m
-    uniform beam … supported at its ends"); None when a middle is anything else or falls out
-    of order."""
+def _middle(
+    marks: Sequence[_Mark], lengths: Sequence[_Length], stated: Stated
+) -> float | Literal[False] | None:
+    """Where a middle mark sits: half the whole length of a uniform bar the question states
+    as the bar's ("a 4 m uniform beam … supported at its ends"); None with no middle mark,
+    False when a middle is anything else (a first mark, a distance of its own, a bar not
+    uniform, its whole length unstated or stated twice over)."""
     middles = [index for index, mark in enumerate(marks) if mark.centre]
     if not middles:
-        return places
-    if any(marks[index].gap or marks[index].at for index in middles):
         return None
-    whole = [
+    if middles[0] == 0 or any(marks[index].gap or marks[index].at for index in middles):
+        return False
+    whole = {
         given.si
         for given in [*stated.left, *stated.taken]
         if given.dimension == _LENGTH and given.si and _WHOLE.match(stated.text, given.end)
-    ]
-    if _UNIFORM.search(stated.text) is None or lengths[-1].si is None:
-        return None
-    if not any(abs(places[-1] - length) <= 1e-9 * max(1.0, length) for length in whole):
-        return None
-    centred = list(places)
-    for index in middles:
-        centred[index] = places[-1] / 2
-    return centred if all(b > a for a, b in pairwise(centred)) else None
+    }
+    if _UNIFORM.search(stated.text) is None or lengths[-1].si is None or len(whole) != 1:
+        return False
+    return whole.pop() / 2
 
 
 def _refused(why: str) -> _Layout | None:
@@ -363,11 +370,18 @@ _WHOLE = re.compile(
     rf"{_BARS}\b)",
     re.IGNORECASE,
 )
-# The bar's own weight said in a value's part: "a uniform beam weighing 200 N", "the rod's
-# mass is 2 kg", "a plank of weight 150 N".
-_OWN_WEIGHT = re.compile(
-    rf"\b{_BARS}(?:'s)?\b[^.;?!]*?\b(?:weigh\w*|weight|mass)\b"
-    rf"|\b(?:weigh\w*|weight|mass)\s+of\s+(?:the\s+)?(?:\w+\s+)?{_BARS}\b",
+# The bar's own weight just before its value: "a uniform beam weighing 200 N", "the rod's
+# mass is 2 kg", "a plank of weight 150 N", "the weight of the beam is 200 N".
+_WEIGHT_BEFORE = re.compile(
+    rf"(?:\b{_BARS}(?:'s)?\s+(?:\w+\s+){{0,2}}?(?:weigh\w*|weight|mass)"
+    rf"|\b(?:weight|mass)\s+of\s+(?:the\s+)?(?:\w+\s+)?{_BARS})"
+    r"\s*(?:is\s+|of\s+|=\s*|:\s*)?$",
+    re.IGNORECASE,
+)
+# The bar right after its value and unit: "a 200 N beam", "a 20 kg uniform plank".
+_BAR_AFTER = re.compile(
+    r"\A\s*(?:[a-zA-Z]{1,3}\s+)?(?:(?:uniform|light|heavy|wooden|steel|metal|horizontal|thin)\s+)"
+    rf"{{0,3}}{_BARS}\b",
     re.IGNORECASE,
 )
 _UNIFORM = re.compile(r"\buniform\b", re.IGNORECASE)
@@ -450,12 +464,23 @@ class _Ties:
         return rivals == {self.index}
 
     def _own_weight(self, start: int, end: int) -> bool:
-        """A uniform bar's own weight acts at its middle: the value's part of its sentence
-        names the bar's weight or mass ("a 4 m uniform beam weighing 200 N")."""
-        begin = max((m.end() for m in _PART_STOP.finditer(self.text, 0, start)), default=0)
-        stop = _PART_STOP.search(self.text, end)
-        part = self.text[begin : stop.start() if stop else len(self.text)]
-        return _OWN_WEIGHT.search(part) is not None
+        """A uniform bar's own weight acts at its middle: the value is the one its words make
+        the bar's weight or mass, "a beam weighing 200 N", "the rod's mass is 2 kg", "a
+        200 N beam", never another value of the same part ("a beam weighing 200 N carries a
+        500 N load": review of #3125)."""
+        begin, finish = _part(self.text, start, end)
+        return (
+            _WEIGHT_BEFORE.search(self.text, begin, start) is not None
+            or _BAR_AFTER.match(self.text[end:finish]) is not None
+        )
+
+
+def _part(text: str, start: int, end: int) -> tuple[int, int]:
+    """Where the value between ``start`` and ``end`` has its own part of its sentence: up to a
+    stop, a comma or an "and" (``_PART_STOP``)."""
+    begin = max((m.end() for m in _PART_STOP.finditer(text, 0, start)), default=0)
+    stop = _PART_STOP.search(text, end)
+    return begin, stop.start() if stop else len(text)
 
 
 def _letter_spans(text: str, length: _Length) -> list[tuple[int, int]]:
@@ -518,10 +543,8 @@ def _direction(text: str, start: int, end: int) -> bool | None:
     said = _said_direction(text, start, end)
     if said is not None:
         return said
-    begin = max((m.end() for m in _PART_STOP.finditer(text, 0, start)), default=0)
-    stop = _PART_STOP.search(text, end)
-    part = text[begin : stop.start() if stop else len(text)]
-    return False if _A_WEIGHT.search(part) else None
+    begin, finish = _part(text, start, end)
+    return False if _A_WEIGHT.search(text, begin, finish) else None
 
 
 def _said_direction(text: str, start: int, end: int) -> bool | None:
