@@ -66,10 +66,13 @@ _AMOUNT_HEAD = re.compile(
 # A unit in any case ("100 G of air", "2 Moles"), but milligrams only as "mg": "2Mg" in "2Mg +
 # O2 -> 2MgO" is two magnesium atoms, never 2 mg (live STEM round, 2026-12-17: a practice
 # card's question was read as stating 2 mg of nothing, so no solve held its wrong key). A
-# unit per another ("24.305 g/mol", a molar mass the card gives) is no amount of a substance.
+# molar mass ("24.305 g/mol", one the card gives) is no amount of a substance; every other
+# unit per another is (review of #3117: "50 mL of 1.0 mol/L HCl" and "10 L at 1.43 g/L" each
+# give a second reactant's amount, and a solve from the first alone missed the limiting one).
 _STATED_AMOUNT = re.compile(
     rf"(?<![A-Za-z0-9.])(?i:{TEXT_NUMBER})\s*"
-    r"(?:(?i:g|grams?|kg|mol|moles?|mmol|l|ml|liters?|litres?)|mg)(?![A-Za-z]|\s*/)"
+    r"(?:(?i:g|grams?|kg|mol|moles?|mmol|l|ml|liters?|litres?)|mg)"
+    r"(?![A-Za-z]|\s*/\s*(?i:mol|mole)\b)"
 )
 _LIMITING = re.compile(r"\blimiting\b", re.IGNORECASE)
 # A verb before what a reaction makes: "to make water", "produces CO2 and H2O".

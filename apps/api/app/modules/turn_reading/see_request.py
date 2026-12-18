@@ -105,8 +105,19 @@ def _shown_object(line: str) -> str | None:
 
 
 # A request to see it move: a still graph or shape is no answer to it (review of #3117:
-# "animate it" after "graph y = sin(x)" got the same still graph, with no reply).
+# "animate it" after "graph y = sin(x)" got the same still graph, with no reply). The verb
+# ("animate it") or the picture it names ("show me an animation of it").
 _MOVING_VERBS = ("animate", "simulate")
+_MOVING_PICTURE = re.compile(r"\b(?:animat\w*|simulat\w*)\b")
+
+
+def asks_to_see_moving(line: str) -> bool:
+    """A request to see something move: "animate it", "simulate it", "show me an animation
+    of it". A still picture (a maths graph, a circuit) answers none of them."""
+    lower = _without_politeness(collapse_ws(line).lower().rstrip(".!?"))
+    return lower.startswith(_MOVING_VERBS) or (
+        _shown_object(line) is not None and _MOVING_PICTURE.search(lower) is not None
+    )
 
 
 def asks_to_see(line: str) -> bool:
@@ -118,5 +129,4 @@ def asks_to_see(line: str) -> bool:
 def asks_to_see_still(line: str) -> bool:
     """``asks_to_see``, but never "animate it" or "simulate it": a request a still picture
     answers (a maths graph or shape)."""
-    lower = _without_politeness(collapse_ws(line).lower())
-    return asks_to_see(line) and not lower.startswith(_MOVING_VERBS)
+    return asks_to_see(line) and not asks_to_see_moving(line)
