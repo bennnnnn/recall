@@ -81,15 +81,24 @@ _NAMES = (
 # A language named as a language, in any app language: "in Spanish", "en inglés", "auf
 # Englisch", "на английском", "по-английски", "teach me Spanish", "Spanish lessons". Not
 # "Italian restaurants", "French toast" or "German shepherd".
-_LANGUAGE_NAME = re.compile(
+# Of these, the forms that choose the reply's language: "in Spanish", "back to English",
+# "reply in French", "English please", "Spanish from now on". A language named as a subject
+# ("English class", "learn Spanish", "English words") chooses none: after "Reply in Spanish
+# from now on", "I have English class tomorrow" is still answered in Spanish (review of #3106).
+_CHOICE_FORMS = (
     rf"\b(?:in|into|to|en|auf|em|al|à|ins|в|на|da)\s+(?:the\s+)?{_NAMES}(?![\w-])"
     rf"|по-(?:английски|русски|испански|французски|немецки|итальянски|португальски|турецки)"
     rf"|(?<![\u0900-\u097f])(?:{_HI_NAMES})\s+(?:में|भाषा)"
-    rf"|\b(?:speak\w*|learn\w*|teach(?:\s+me)?|stud\w*|practi[cs]\w*|reply|answer|respond|"
-    rf"write|talk)\s+{_NAMES}(?![\w-])"
-    rf"|{_NAMES}\s+(?:please|only|from now on|lessons?|class(?:es)?|words?|grammar|vocabulary)\b"
+    rf"|\b(?:reply|answer|respond|write|talk|speak)\s+{_NAMES}(?![\w-])"
+    rf"|{_NAMES}\s+(?:please|only|from now on)\b"
     # Amharic writes "in" on the name: "በአማርኛ" (in Amharic).
-    r"|በ(?:አማርኛ|እንግሊዝኛ)",
+    r"|በ(?:አማርኛ|እንግሊዝኛ)"
+)
+_REPLY_CHOICE = re.compile(_CHOICE_FORMS, re.IGNORECASE)
+_LANGUAGE_NAME = re.compile(
+    rf"{_CHOICE_FORMS}"
+    rf"|\b(?:speak\w*|learn\w*|teach(?:\s+me)?|stud\w*|practi[cs]\w*)\s+{_NAMES}(?![\w-])"
+    rf"|{_NAMES}\s+(?:lessons?|class(?:es)?|words?|grammar|vocabulary)\b",
     re.IGNORECASE,
 )
 # Which app language a named language is: "Back to English" under an English line names the
@@ -158,18 +167,18 @@ def _names_a_language(*texts: str | None) -> bool:
 
 
 def _named_codes(text: str) -> set[str]:
-    """The languages ``text`` names as languages, by app language code ("other" for one the
-    app does not speak)."""
+    """The languages ``text`` chooses for the reply (``_REPLY_CHOICE``), by app language code
+    ("other" for one the app does not speak)."""
     named: set[str] = set()
-    for found in _LANGUAGE_NAME.finditer(unify_devanagari(text)):
+    for found in _REPLY_CHOICE.finditer(unify_devanagari(text)):
         codes = {code for code, names in _NAMED.items() if names.search(found.group(0))}
         named |= codes or {"other"}
     return named
 
 
 def _newest_named(query: str, earlier: Sequence[str]) -> set[str]:
-    """The languages the newest line naming any names: the message, else the newest of the
-    user's lines before it; empty when none does."""
+    """The languages the newest line choosing any chooses: the message, else the newest of
+    the user's lines before it; empty when none does."""
     for text in (query, *reversed(earlier)):
         if named := _named_codes(text):
             return named
@@ -194,11 +203,10 @@ def message_reply_language(
     if _instructions_name_a_language(instructions) or _TRANSLATE.search(unify_devanagari(query)):
         return None
     found = _plainly(query)
-    # A language named in the chat is the user's choice, unless the newest naming one names
-    # the message's own: "Back to English", then an English line, is English (an English
-    # follow-up got the earlier Amharic turns' headings, student chat QA, 2026-12-17).
-    named = _newest_named(query, earlier)
-    if named and named != {found}:
+    # A language named in the chat is the user's choice, unless the newest line choosing one
+    # chooses the message's own: "Back to English", then an English line, is English (an
+    # English follow-up got the earlier Amharic turns' headings, student chat QA, 2026-12-17).
+    if _names_a_language(query, *earlier) and _newest_named(query, earlier) != {found}:
         return None
     if found is None or _words_in(query) > _CHAT_WORDS or says_it_missed_in_english(query):
         return found

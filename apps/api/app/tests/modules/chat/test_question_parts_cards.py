@@ -152,8 +152,9 @@ async def test_a_model_card_that_matches_no_part_goes_and_one_that_matches_stays
     with patch("app.gateways.litellm_gateway.stream_chat_completion", _stream_of(reply)):
         saved, _done = await _saved_and_done(ctx, fake_redis)
 
-    assert "3.5" not in saved
+    assert r"3.5\,\mathrm{s}" not in saved
     assert _cards(saved) == ["9.81\\,\\mathrm{m/s}"]
+    assert _langs(saved).count("simulation") == 2
 
 
 def _stream_of(text: str) -> Any:
@@ -161,3 +162,50 @@ def _stream_of(text: str) -> Any:
         yield text
 
     return stream
+
+
+@pytest.mark.asyncio
+async def test_solved_parts_supply_pictures_the_model_omitted(
+    fake_redis: Any, stream_offline_io: Any
+) -> None:
+    route = await _turn(_BALL)
+    ctx = replace(route.context, instant_reply=None)
+    forged = '```simulation\n{"type":"fake-scene"}\n```'
+    reply = forged + "\n\n**Answer (a)**\n9.81 m/s\n\n**Answer (b)**\n2.02 s"
+    with patch("app.gateways.litellm_gateway.stream_chat_completion", _stream_of(reply)):
+        saved, done = await _saved_and_done(ctx, fake_redis)
+    assert _langs(saved).count("simulation") == 2
+    assert _langs(saved).count("graph") == 1
+    assert "fake-scene" not in saved
+    assert done["final_content"] == saved
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # Part (a) states another value (``parts_conflict``): no card, the pictures still.
+        "**Answer (a)**\n12 m/s\n\n**Answer (b)**\n2.02 s",
+        # One part carded, one in prose.
+        "**Answer (a)**\n9.81 m/s\n\nIt takes about 2.02 s to land.",
+    ],
+)
+async def test_a_reply_kept_as_written_still_gets_its_parts_pictures(
+    reply: str, fake_redis: Any, stream_offline_io: Any
+) -> None:
+    route = await _turn(_BALL)
+    ctx = replace(route.context, instant_reply=None)
+    with patch("app.gateways.litellm_gateway.stream_chat_completion", _stream_of(reply)):
+        saved, _done = await _saved_and_done(ctx, fake_redis)
+    assert _langs(saved).count("simulation") == 2
+    assert _langs(saved).count("graph") == 1
+
+
+def test_named_sections_restore_their_own_missing_pictures() -> None:
+    from app.services.part.fences import add_part_pictures
+
+    speed = '```graph\n{"type":"trajectory"}\n```'
+    time = '```simulation\n{"type":"projectile_motion"}\n```'
+    reply = "### Speed\n**Answer**\n9.81 m/s\n\n### Time\n**Answer**\n2.02 s"
+    saved = add_part_pictures(reply, [("a", speed), ("b", time)])
+    assert saved.index(speed) < saved.index("### Time") < saved.index(time)
+    assert add_part_pictures(saved, [("a", speed), ("b", time)]) == saved

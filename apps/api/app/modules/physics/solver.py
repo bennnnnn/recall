@@ -161,7 +161,12 @@ def solve_physics(intent: PhysicsIntent) -> PhysicsResult:
     # A law solved as arithmetic has no solver of its own to draw it.
     if result.quantities and not result.simulation_specs and not result.graph_specs:
         quantity = result.quantities[0]
-        values, value = drawn_values(intent, params_in_si(intent), quantity.value, quantity.unit)
+        try:
+            values, value = drawn_values(
+                intent, params_in_si(intent), quantity.value, quantity.unit
+            )
+        except SolveServiceError:
+            return result  # a result no SI reads is drawn as nothing, never at its card's number
         scene = catalog_scene(intent, values, value)
         if scene:
             result = replace(result, simulation_specs=scene)

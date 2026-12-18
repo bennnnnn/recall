@@ -9,6 +9,7 @@ from __future__ import annotations
 
 SAMPLES: dict[str, float] = {
     "work_target": -1.0,
+    "height_change": -1.0,
     "u": 10.0,
     "v": 20.0,
     "a": 2.0,
