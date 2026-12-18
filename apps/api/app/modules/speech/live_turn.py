@@ -229,6 +229,10 @@ class SpokenReply:
         for clip in played:
             self.usd += clip.usd
             await quota_service.record_voice_spend(self._call.redis, clip.usd)
+        if played and audio is not None:
+            # A clip its engine failed played on a backup: the rest of the reply keeps that
+            # voice, as Listen's reading does, never trying the failed engine first again.
+            self._reading = played[-1].reading
         return audio
 
     async def _send_clip(self, clip: Clip) -> None:

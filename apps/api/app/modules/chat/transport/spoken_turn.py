@@ -38,9 +38,13 @@ logger = logging.getLogger(__name__)
 OnToken = Callable[[str], Awaitable[None]]
 
 # What a reply drawn for the screen adds that a voice cannot say: the worked layout's
-# Given/Required/Solution form, pictures and charts drawn beside the reply, and a lesson's
-# title and practice card. A spoken turn goes without them; a checked answer's card stays
-# (its value is said, ``speech.sentences``).
+# Given/Required/Solution form, pictures and charts drawn beside the reply, a painted
+# picture or a looked-up photo in place of a reply (the call went silent while one was made,
+# and the day's image was spent), and a lesson's title and practice card. Nor what rewrites
+# the reply at finalize, after its words were said: a formal reading's value, a cut claim, a
+# practice card's key; the saved reply would differ from what was heard. A spoken turn goes
+# without them. What is checked before it speaks stays: a solver's checked value is said
+# (``speech.sentences``), and the cross-check only takes back a saved card's check.
 _UNSPOKEN_FEATURES = (
     "worked_layout_enabled",
     "figure_read_enabled",
@@ -48,12 +52,18 @@ _UNSPOKEN_FEATURES = (
     "draw_descriptions_enabled",
     "data_charts_enabled",
     "lesson_shape_enabled",
+    "image_generation_enabled",
+    "image_search_enabled",
+    "formal_reader_enabled",
+    "math_formal_reader_enabled",
+    "claim_check_enabled",
+    "quiz_check_enabled",
 )
 
 
 def spoken_settings(settings: Settings) -> Settings:
     """The server's switches for a spoken turn: those it cannot say turned off, and the turn
-    marked spoken (``spoken_turn``: its voice note beside the line, and the fast lane: Auto's
+    marked spoken (``spoken_turn``: its voice note in the user's line, and the fast lane: Auto's
     everyday model, thinking off, for all but a maths, physics or chemistry question)."""
     update: dict[str, bool] = dict.fromkeys(_UNSPOKEN_FEATURES, False)
     update["spoken_turn"] = True

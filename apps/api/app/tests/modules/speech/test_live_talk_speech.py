@@ -42,6 +42,8 @@ def _split(text: str, step: int = 3) -> list[str]:
         ("Speed is 45 km/h. Done.", ["Speed is 45 km/h.", "Done."]),
         # Maths between dollars is never cut; money is no maths.
         ("Solve $x = 4.5$ now. It costs $5. Ok.", ["Solve $x = 4.5$ now.", "It costs $5.", "Ok."]),
+        # Display maths' "$$" is one mark: a full stop inside it cuts nothing.
+        ("So $$a = 1. b = 2$$ fine. Next.", ["So $$a = 1. b = 2$$ fine.", "Next."]),
         # Ethiopic and Devanagari stops.
         ("ሰላም። እንዴት ነህ? ठीक है।", ["ሰላም።", "እንዴት ነህ?", "ठीक है।"]),
     ],
@@ -102,6 +104,14 @@ def test_sentence_splitter_keeps_an_unfinished_sentence_until_the_end() -> None:
         # Another language keeps its signs and units: its own voice says them.
         ("La velocidad es **45 km/h**.", "es", "La velocidad es 45 km/h."),
         ("$\\frac{a+b}{2}$", "ru", "(a+b)/2"),
+        # A command is read whole: \\left is never \\le ("is at most ft"), \\sin is said, and a
+        # root inside a fraction folds (review of #3111).
+        ("$\\left(x + 1\\right)^{2}$", "en", "(x plus 1) squared"),
+        ("$\\sin\\left(x\\right)$", "en", "sin (x)"),
+        ("$\\frac{\\sqrt{3}}{2}$", "en", "(the square root of (3)) over 2"),
+        ("\\(v = 20\\ \\text{m/s}\\)", "en", "v equals 20 metres per second"),
+        ("$x \\to \\infty$", "en", "x to infinity"),
+        ("$30^\\circ$", "es", "30°"),
     ],
 )
 def test_spoken_says_maths_and_units_as_words(piece: str, language: str, said: str) -> None:

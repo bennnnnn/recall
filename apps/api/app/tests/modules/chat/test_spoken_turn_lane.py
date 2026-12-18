@@ -76,6 +76,24 @@ def test_spoken_settings_turn_the_fast_lane_on_and_typed_turns_keep_it_off() -> 
     assert _SPOKEN.spoken_turn is True
 
 
+@pytest.mark.parametrize(
+    "switch",
+    [
+        # A picture in place of the reply: the call went silent while it was made.
+        "image_generation_enabled",
+        "image_search_enabled",
+        # A rewrite at finalize, after the words were said: the saved reply would differ.
+        "formal_reader_enabled",
+        "math_formal_reader_enabled",
+        "claim_check_enabled",
+        "quiz_check_enabled",
+    ],
+)
+def test_spoken_settings_leave_out_what_the_voice_cannot_say(switch: str) -> None:
+    assert getattr(_TYPED, switch) is True
+    assert getattr(_SPOKEN, switch) is False
+
+
 @pytest.mark.asyncio
 async def test_fast_turn_a_hard_everyday_question_stays_on_the_everyday_lane_unthinking() -> None:
     begin_turn_trace("new")
@@ -117,7 +135,8 @@ async def test_fast_turn_with_no_read_goes_unthinking_unless_the_readers_claim_s
     calm = _turn(question, _read("everyday", False, False))
     await decide_from_the_read(calm, _TYPED)
     assert spoken.model == calm.model
-    claimed = SimpleNamespace(reads=lambda *_a, **_k: True, solve_subject="maths")
+    # A one-request message: its own subject, no several-request solve (``reading.py``).
+    claimed = SimpleNamespace(reads=lambda *_a, **_k: True, solve_subject=None, subject="math")
     monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: claimed)
     stem = _turn("solve 2x + 5 = 17", None, thinking="hard")
     await decide_from_the_read(stem, _SPOKEN)

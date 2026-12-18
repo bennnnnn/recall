@@ -32,30 +32,41 @@ _MATHS_SPAN = re.compile(r"\$\$(.+?)\$\$|\$([^$]*[\\^_{}=][^$]*)\$|\\\((.+?)\\\)
 _FRAC = re.compile(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}")
 _SQRT = re.compile(r"\\sqrt\{([^{}]*)\}")
 _TEXT = re.compile(r"\\(?:text|mathrm|mathbf|operatorname|mathit)\{([^{}]*)\}")
+# A command is read whole (``\left`` is never ``\le`` and "ft"): a name of letters, or one
+# mark (``\,``, ``\ ``, ``\%``). Each says its sign, a function its name; any other goes.
+_COMMAND = re.compile(r"\\([A-Za-z]+|[^A-Za-z])")
 _SIGNS = {
-    r"\times": "×",
-    r"\cdot": "×",
-    r"\div": "÷",
-    r"\pm": "±",
-    r"\approx": "≈",
-    r"\leq": "≤",
-    r"\le": "≤",
-    r"\geq": "≥",
-    r"\ge": "≥",
-    r"\neq": "≠",
-    r"\pi": "π",
-    r"\theta": "θ",
-    r"\degree": "°",
-    r"^\circ": "°",
-    r"\circ": "°",
-    r"\%": "%",
-    r"\left": "",
-    r"\right": "",
-    r"\,": " ",
-    r"\;": " ",
-    r"\quad": " ",
+    "times": "×",
+    "cdot": "×",
+    "div": "÷",
+    "pm": "±",
+    "approx": "≈",
+    "leq": "≤",
+    "le": "≤",
+    "geq": "≥",
+    "ge": "≥",
+    "neq": "≠",
+    "ne": "≠",
+    "pi": "π",
+    "theta": "θ",
+    "infty": "∞",
+    "to": "→",
+    "rightarrow": "→",
+    "degree": "°",
+    "circ": "°",
+    "%": "%",
+    ",": " ",
+    ";": " ",
+    ":": " ",
+    " ": " ",
+    "quad": " ",
+    "qquad": " ",
 }
-_COMMAND = re.compile(r"\\[A-Za-z]+")
+_FUNCTIONS = frozenset(
+    {"sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "log", "ln", "exp"}
+    | {"lim", "max", "min"}
+)
+_DEGREES = re.compile(r"\^\{?\\circ\}?")
 
 # English words for what is left (the phone's read-aloud says the same, lib/math/speechWords).
 _POWER = re.compile(r"\^\{?(-?\w+)\}?")
@@ -138,6 +149,8 @@ _ENGLISH_SIGNS = (
     ("=", " equals "),
     ("π", "pi"),
     ("√", "the square root of "),
+    ("∞", "infinity"),
+    ("→", " to "),
     ("−", " minus "),
 )
 _MINUS_BETWEEN_NUMBERS = re.compile(r"(?<=\d)\s+-\s+(?=\d)")
@@ -150,14 +163,23 @@ def _fraction(match: re.Match[str]) -> str:
     return "/".join(sides)
 
 
+def _command(match: re.Match[str]) -> str:
+    name = match.group(1)
+    if name in _FUNCTIONS:
+        return f"{name} "
+    return _SIGNS.get(name, "")
+
+
 def _latex_to_signs(maths: str) -> str:
-    text = _TEXT.sub(r"\1", maths)
-    for _ in range(3):
-        text = _FRAC.sub(_fraction, text)
-    text = _SQRT.sub(r"√(\1)", text)
-    for command, sign in _SIGNS.items():
-        text = text.replace(command, sign)
-    text = _COMMAND.sub("", text)
+    text = _DEGREES.sub("°", _TEXT.sub(r"\1", maths))
+    # Innermost first, until nothing is left to fold: ``\frac{\sqrt{3}}{2}`` is a fraction
+    # once its root is folded, and a root may hold a fraction.
+    while True:
+        folded = _SQRT.sub(r"√(\1)", _FRAC.sub(_fraction, text))
+        if folded == text:
+            break
+        text = folded
+    text = _COMMAND.sub(_command, text)
     return text.replace("{", "").replace("}", "")
 
 

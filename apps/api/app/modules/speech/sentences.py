@@ -130,6 +130,12 @@ class SentenceSplitter:
         i = 0
         while i < len(text):
             char = text[i]
+            if text.startswith("$$", i):
+                # Display maths' "$$" is one mark: toggled twice, it protected nothing, and
+                # "$$a = 1. B$$" was cut at its full stop.
+                in_maths = not in_maths
+                i += 2
+                continue
             if char == "$" and (in_maths or not text[i + 1 : i + 2].isdigit()):
                 # "$5" is money, not maths: a "$" before a digit opens nothing.
                 in_maths = not in_maths

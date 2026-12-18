@@ -299,6 +299,6 @@ async def live_talk_status(
     user: User = Depends(get_current_user),
     settings: Settings = Depends(get_settings_dep),
 ) -> SpeechLiveStatusOut:
-    if not settings.speech_live_talk_enabled:
+    if not live_talk_service.live_talk_available(settings):
         return SpeechLiveStatusOut(enabled=False, entitled=False, remaining=0, limit=0)
     return await live_talk_service.live_talk_status(get_redis_client(), user, settings)

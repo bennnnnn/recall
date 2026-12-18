@@ -54,6 +54,7 @@ from app.modules.speech.live_listen import (
     listen_available,
     open_listener,
 )
+from app.modules.speech.live_talk import live_talk_available
 from app.modules.speech.live_turn import (
     LiveCall,
     SpokenReply,
@@ -125,7 +126,7 @@ async def _load_user(user_id: UUID) -> User | None:
 async def _gate(redis: Redis, settings: Settings, user: User | None) -> tuple[User, int]:
     """Refuse a call or turn the account may not take now; the account and the month's
     seconds left."""
-    if not settings.speech_live_talk_enabled or not settings.speech_transcription_enabled:
+    if not live_talk_available(settings):
         raise SpeechRefusedError("Not available", status_code=404, code="not_available")
     if user is None:
         raise AuthenticationError("Unknown user")
@@ -247,7 +248,11 @@ class _Call:
                 logger.warning("Live talk barge-in: the turn before was still saving")
         with bound_log_ids(chat_id=call.chat_id, turn=ask.turn_id, transport="live_talk"):
             try:
-                await access_tokens.check_access(call.redis, self.token, call.settings)
+                # Its expiry was checked when the call opened (``_authenticate``); each turn asks
+                # only whether a sign-out or a deletion revoked it since.
+                await access_tokens.check_access(
+                    call.redis, self.token, call.settings, expired_ok=True
+                )
                 user, left = await _gate(call.redis, call.settings, await _load_user(call.user_id))
                 await require_speech_rate(
                     call.redis,
@@ -471,8 +476,6 @@ async def _serve(conn: _Call) -> None:
                     str(frame.get("turn_id"))[:64],
                     heard,
                 )
-        elif kind == "ping":
-            await conn.call.send({"type": "pong"})
         elif kind == "end":
             return
 

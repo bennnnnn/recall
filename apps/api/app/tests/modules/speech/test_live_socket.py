@@ -22,7 +22,9 @@ from app.core.config import Settings
 from app.main import create_app
 from app.modules.chat.transport.spoken_turn import SpokenTurn
 from app.modules.speech.live_listen import Listener
+from app.modules.speech.live_talk import live_talk_available
 from app.modules.speech.live_turn import TurnAsk
+from app.modules.speech.service import ListenClip
 from app.tests.api_support import api_user
 
 _SOCKET = "app.modules.speech.live_socket"
@@ -140,6 +142,38 @@ def test_live_talk_turn_is_transcribed_answered_spoken_in_order_and_charged() ->
     kwargs = seen["turn"].await_args.kwargs
     assert kwargs["content"] == "What is the capital of Australia?"
     assert str(kwargs["chat_id"]) == chat_id
+
+
+def test_live_talk_keeps_the_backup_voice_once_a_clip_s_engine_failed() -> None:
+    """A clip Kokoro failed played on its backup: the rest of the reply asks the backup first,
+    in one voice, as Listen does (review of #3111)."""
+    readings: list[str | None] = []
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        for token in ["The capital is Canberra. ", "It was chosen in 1908. ", "It is inland."]:
+            await kw["on_token"](token)
+            await asyncio.sleep(0.05)
+        return SpokenTurn(message_id="a", stopped=False, first_token_at=0.0)
+
+    async def synthesize(settings: Settings, text: str, **kw: Any) -> tuple[bytes, str]:
+        reading = kw["reading"]
+        readings.append(reading.alias if reading else None)
+        kw["on_played"](ListenClip(alias="backup-voice", language="en", usd=0.0))
+        return _ONE_SECOND_WAV, "audio/wav"
+
+    with _call(user=_pro_user(), reply=AsyncMock(side_effect=reply), synthesize=synthesize):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json(_turn_frame())
+            _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+
+    assert len(readings) == 3
+    assert readings[0] != "backup-voice"
+    assert readings[1:] == ["backup-voice", "backup-voice"]
 
 
 def test_live_talk_interrupt_stops_the_voice_and_the_reply() -> None:
@@ -541,3 +575,26 @@ def test_live_talk_call_open_reads_the_users_own_spend_cap() -> None:
             ws.__exit__(None, None, None)
     assert ready["type"] == "ready"
     assert seen["plan"] == "pro"
+
+
+@pytest.mark.parametrize(
+    "switch",
+    ["speech_live_talk_enabled", "speech_transcription_enabled", "speech_tts_enabled"],
+)
+def test_live_talk_is_not_available_without_one_of_its_switches(switch: str) -> None:
+    """With read-aloud off a call ran, and was charged, in silence (review of #3111): the
+    status the phone reads and the socket both say not available."""
+    off = _settings().model_copy(update={switch: False})
+    assert live_talk_available(_settings()) is True
+    assert live_talk_available(off) is False
+    with (
+        _call(user=_pro_user(), reply=AsyncMock()),
+        patch(f"{_SOCKET}.get_settings", return_value=off),
+    ):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            refused = socket.receive_json()
+        finally:
+            ws.__exit__(None, None, None)
+    assert refused["type"] == "error" and refused["code"] == "not_available"

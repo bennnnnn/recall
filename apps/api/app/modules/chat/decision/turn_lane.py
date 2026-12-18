@@ -43,22 +43,26 @@ def routed_by(
     return subject, effort if read.hard_odds is None else stem_effort(read.hard_odds)
 
 
-def _claimed_subject(ctx: StreamContext, settings: Settings) -> str | None:
-    """The maths, physics or chemistry problem the subject readers claimed in the message."""
+def _claimed_subject(ctx: StreamContext, settings: Settings, *, whole: bool = False) -> str | None:
+    """The maths, physics or chemistry problem the subject readers claimed in one of the
+    message's several requests (``TurnReading.solve_subject``); with ``whole``, in the
+    message itself too (``TurnReading.subject``), which is all a one-request message has."""
     content = ctx.user_message_content or ""
     kept = current_turn_reading()
     if kept is None or not kept.reads(content, chemistry_enabled=settings.chemistry_enabled):
         return None
-    return kept.solve_subject
+    return kept.solve_subject or (kept.subject if whole else None)
 
 
 def fast_by_the_rules(ctx: StreamContext, settings: Settings) -> bool:
     """A fast turn (``spoken_turn``) the read gave no answer for goes on the everyday lane
     with thinking off, unless the subject readers claimed a maths, physics or chemistry
-    problem in it, or it escalates: those keep the rules' lane and thinking, as typed."""
+    problem in it, or it escalates: those keep the rules' lane and thinking, as typed. A
+    one-question "solve 2x + 5 = 17" is claimed by the message's own subject; reading only
+    the several-request one sent it to the everyday lane unthinking (review of #3111)."""
     if not settings.spoken_turn or ctx.thinking == "escalate":
         return False
-    return not _claimed_subject(ctx, settings)
+    return not _claimed_subject(ctx, settings, whole=True)
 
 
 def move_the_lane(
