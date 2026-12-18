@@ -63,13 +63,13 @@ _AMOUNT_HEAD = re.compile(
     r"|(?:find|calculate|determine|work\s+out)\s+the\s+(?:mass|amount|moles|volume|number)\b)",
     re.IGNORECASE,
 )
-# A unit is read as written: "2Mg" in "2Mg + O2 -> 2MgO" is two magnesium atoms, never 2 mg
-# (live STEM round, 2026-12-17: a practice card's question was read as stating 2 mg of nothing,
-# so no solve held its wrong key). The number's words ("two") keep their case. A unit per
-# another ("24.305 g/mol", a molar mass the card gives) is no amount of a substance.
+# A unit in any case ("100 G of air", "2 Moles"), but milligrams only as "mg": "2Mg" in "2Mg +
+# O2 -> 2MgO" is two magnesium atoms, never 2 mg (live STEM round, 2026-12-17: a practice
+# card's question was read as stating 2 mg of nothing, so no solve held its wrong key). A
+# unit per another ("24.305 g/mol", a molar mass the card gives) is no amount of a substance.
 _STATED_AMOUNT = re.compile(
     rf"(?<![A-Za-z0-9.])(?i:{TEXT_NUMBER})\s*"
-    r"(?:g|grams?|kg|mg|mol|moles?|mmol|L|mL|ml|liters?|litres?)(?![A-Za-z]|\s*/)"
+    r"(?:(?i:g|grams?|kg|mol|moles?|mmol|l|ml|liters?|litres?)|mg)(?![A-Za-z]|\s*/)"
 )
 _LIMITING = re.compile(r"\blimiting\b", re.IGNORECASE)
 # A verb before what a reaction makes: "to make water", "produces CO2 and H2O".

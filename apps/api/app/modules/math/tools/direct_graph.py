@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from app.modules.math.match.literal_plot import literal_number, literal_pair, plot_command_object
 from app.modules.math.tools.direct_fences import MAX_DIRECT_ANSWER_CHARS, solver_fences
-from app.modules.turn_reading.see_request import asks_to_see
+from app.modules.turn_reading.see_request import asks_to_see_still
 from app.services.solving import VerifiedMathBlock
 
 _GRAPH_INTERACTION_WORDS = frozenset(
@@ -276,7 +276,7 @@ def can_direct_graph(verified: VerifiedMathBlock, user_text: str) -> bool:
         # its integral, ``graph_followup.drawn_area``): the line asks to see it, no more.
         from app.modules.math.tools.graph_followup import is_graph_followup
 
-        return is_graph_followup(user_text) or asks_to_see(user_text)
+        return is_graph_followup(user_text) or asks_to_see_still(user_text)
     points, expr = graph.get("points"), graph.get("expr")
     expr2, points2 = graph.get("expr2"), graph.get("points2")
     paired = bool(expr2 or points2)
@@ -301,7 +301,7 @@ def can_direct_graph(verified: VerifiedMathBlock, user_text: str) -> bool:
     # Follow-ups ("Plot", "graph it", "show it") reuse the verified samples from a prior
     # message; the current line has no f(x) to string-match. A bare "Plot" has
     # no "plot " prefix, and fell to the model, which wrote out its reasoning.
-    if is_graph_followup(user_text) or asks_to_see(user_text):
+    if is_graph_followup(user_text) or asks_to_see_still(user_text):
         return True
     plotted = _plotted_text(request)
     if plotted is None:

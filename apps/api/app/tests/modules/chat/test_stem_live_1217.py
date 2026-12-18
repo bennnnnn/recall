@@ -122,3 +122,80 @@ def test_a_step_the_named_reply_numbers_stays_there() -> None:
     # The last reply numbers step 3: it is that reply's, by its words.
     last = follow_up_from(PosedPick(kind="explain", message=4, part="step 3"), numbered)
     assert last is not None and last.text == "1. a\n2. b\n3. c" and last.part_text is None
+
+
+# Review of #3117: a step stays with the reply that has it.
+_KE = "**Solution**\n$KE = \\frac{1}{2}mv^2$\n$KE = \\frac{1}{2}(2)(3)^2$\n$KE = 9$ J"
+
+
+def test_a_reply_with_no_working_in_between_takes_no_step() -> None:
+    chat = [
+        ("user", "KE of a 2 kg ball at 3 m/s?"),
+        ("assistant", _KE),
+        ("user", "what does J stand for?"),
+        ("assistant", "J is the joule, the unit of energy."),
+    ]
+    follow = follow_up_from(PosedPick(kind="explain", message=2, part="step 3"), chat)
+    assert follow is not None and follow.text == _KE
+    assert follow.part_text == "$KE = 9$ J"
+
+
+def test_a_step_in_a_named_part_is_that_parts_line() -> None:
+    reply = "(a)\n$u = 0$\n$a = 2$\n\n(b)\n$v = u + at$\n$v = 0 + 2(5) = 10$"
+    chat = [("user", "(a) the start (b) the speed after 5 s"), ("assistant", reply)]
+    follow = follow_up_from(PosedPick(kind="explain", message=2, part="part b step 2"), chat)
+    assert follow is not None and follow.part_text == "$v = 0 + 2(5) = 10$"
+    for part in ("part b step 3", "part a step 3"):
+        none = follow_up_from(PosedPick(kind="explain", message=2, part=part), chat)
+        assert none is not None and none.part_text is None
+    # Parts no reader finds: no line quoted, never part (a)'s counted as part b's.
+    bold = [chat[0], ("assistant", reply.replace("(a)", "**(a)**").replace("(b)", "**(b)**"))]
+    follow = follow_up_from(PosedPick(kind="explain", message=2, part="part b step 2"), bold)
+    assert follow is not None and follow.part_text is None
+
+
+def test_the_users_own_step_stays_theirs() -> None:
+    chat = [
+        ("user", "check my work:\n2x + 3 = 7\n2x = 10\nx = 5"),
+        ("assistant", "**Solution**\n$2x + 3 = 7$\n$2x = 4$\n$x = 2$"),
+    ]
+    follow = follow_up_from(PosedPick(kind="explain", message=1, part="step 2"), chat)
+    assert follow is not None and follow.role == "user"
+
+
+@pytest.mark.parametrize(
+    ("reply", "line"),
+    [
+        ("```python\nsolution = x\ny = 2\n```\n**Solution**\n$a = 1$\n$b = 2$", "$b = 2$"),
+        ("Title\n=====\n$a = 1$\n$b = 2$", "$b = 2$"),
+    ],
+)
+def test_code_and_a_heading_rule_are_no_working(reply: str, line: str) -> None:
+    from app.modules.chat.step_reference import working_line
+
+    assert working_line(reply, 2) == line
+
+
+def test_a_bracketed_step_number_is_a_step() -> None:
+    from app.modules.chat.step_reference import numbers_step
+
+    assert numbers_step("(1) Move the 3 over.\n(2) Divide by 2.", 2)
+
+
+def test_a_closing_look_hides_no_part_of_the_problem() -> None:
+    from app.modules.physics.extract import extract_physics_intent
+
+    kicked = (
+        "A ball is kicked at 20 m/s at 30°. Use 10 m/s² for g. Find (a) the max height "
+        "(b) the range."
+    )
+    base = extract_physics_intent(kicked)
+    asked = extract_physics_intent(kicked + " draw it")
+    assert base is not None and asked is not None
+    assert asked.physics_op == base.physics_op
+    spring = (
+        "A spring of k = 200 N/m is compressed by a 2 kg block moving at 3 m/s. maximum "
+        "compression? animate it. animate it"
+    )
+    twice = extract_physics_intent(spring)
+    assert twice is not None and twice.physics_op == "spring_compression_from_speed"
