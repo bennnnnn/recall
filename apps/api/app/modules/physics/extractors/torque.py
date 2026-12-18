@@ -9,11 +9,7 @@ from app.modules.physics.extractors.assignments import strip_param_assignments
 from app.modules.physics.extractors.cues import (
     has_cue,
 )
-from app.modules.physics.extractors.scale_moments import (
-    marks_a_scale,
-    positions_on_a_scale,
-    scale_moment_intent,
-)
+from app.modules.physics.extractors.scale_places import placed_off_the_pivot
 from app.modules.physics.extractors.stated_values import positioned_values
 from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN, MASS_UNITS, NUMBER
 from app.modules.physics.schemas import PhysicsIntent
@@ -55,7 +51,7 @@ _DIRECTION_PATTERN = r"\b(clockwise|counterclockwise|anticlockwise)\b"
 
 def _extract_torque_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
-    if not has_cue(lower, _TORQUE_CUES, _TORQUE_CUE_RES) and not positions_on_a_scale(cleaned):
+    if not has_cue(lower, _TORQUE_CUES, _TORQUE_CUE_RES):
         return None
     # τ = μB sinθ is a catalog law. A lever reading of "torque" would guess.
     if "magnetic moment" in lower:
@@ -64,10 +60,8 @@ def _extract_torque_intent(cleaned: str) -> PhysicsIntent | None:
         return None
     if has_equation(strip_param_assignments(cleaned)):
         return None
-    if (on_a_scale := scale_moment_intent(cleaned)) is not None or marks_a_scale(cleaned):
-        # "pivoted at the 30 cm mark": positions, never arms (``scale_moments``). A place
-        # "3 m from that end" the scale's reader cannot place is the arm it reads as here.
-        return on_a_scale
+    if placed_off_the_pivot(cleaned):
+        return None  # positions, never arms (``scale_places``)
 
     torque_values = [
         (match.start(), float(match.group(1))) for match in _TORQUE_VALUE_RE.finditer(cleaned)

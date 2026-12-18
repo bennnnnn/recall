@@ -364,3 +364,58 @@ def test_the_gate_declines_a_reading_that_kept_a_default(text: str) -> None:
     fresh()
     assert held is not None and held.physics_params is not None
     assert held.physics_params["m"] == pytest.approx(9.1093837139e-31)
+
+
+def _fresh(text: str) -> float | None:
+    from app.modules.physics import extract
+
+    extract._extract_physics_intent.cache_clear()
+    extract.needs_physics.cache_clear()
+    return _answer(text)
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # A ratio states no value of the setting: the default stands (review of #3118).
+        (
+            "A 700 Hz siren approaches you at 2 m/s. The speed of sound in water is 4.3 times "
+            "greater than in air. What frequency do you hear?",
+            700 * 343 / 341,
+        ),
+        (
+            "How much heat raises 2 kg of water by 10 °C? The specific heat of water is 5 "
+            "times that of sand.",
+            83720.0,
+        ),
+        # Gravity's ratio leaves no g at all: declined, never 0.38 m/s².
+        (
+            "A stone is dropped from a 50 m cliff on Mars. The acceleration due to gravity on "
+            "Mars is 0.38 times that on Earth. How long does it take to fall?",
+            None,
+        ),
+        # The speed of sound a few words from its name, as the Doppler reader read it.
+        (f"{_SIREN} Speed of sound ~ 330 m/s.", 700 * 330 / 300),
+        (f"{_SIREN} The speed of sound is roughly 340 m/s.", 700 * 340 / 310),
+        (f"{_SIREN} Let the speed of sound be 340 m/s.", 700 * 340 / 310),
+        (f"{_SIREN} Take the speed of sound being 340 m/s.", 700 * 340 / 310),
+        (f"{_SIREN} Speed of sound ≈ 340.", 700 * 340 / 310),
+        # A density in g/cm³ is worked in kg/m³ by every fluid law.
+        (
+            "Oil of density 0.9 g/cm^3 flows through a pipe of cross-sectional area 0.02 m^2 "
+            "at 3 m/s. Find the mass flow rate.",
+            54.0,
+        ),
+        (
+            "Use Bernoulli for water flow with initial height of 5 m and final height of 1 m. "
+            "P1 is 100000 Pa, density 1 g/cm^3, v1 is 2 m/s and v2 is 2 m/s. Find P2.",
+            139240.0,
+        ),
+    ],
+)
+def test_a_value_is_stated_only_where_its_statement_ends(text: str, answer: float | None) -> None:
+    found = _fresh(text)
+    if answer is None:
+        assert found is None
+    else:
+        assert found == pytest.approx(answer, rel=1e-4)

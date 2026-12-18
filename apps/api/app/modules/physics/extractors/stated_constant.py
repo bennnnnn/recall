@@ -13,10 +13,14 @@ One reader reads every such statement, in the shapes g's reader always read ("g 
 temperature, which is never the value ("the speed of sound in air at 20 °C is 343 m/s"), and a
 joiner, or none when the value's unit or the clause's end follows ("speed of sound 340"); a
 value comes first only after a verb that sets it or a bracket ("take 340 m/s for the speed of
-sound", "(10 N/kg for g)"). A unit after the value is read by the shared table as the
-setting's kind; one of another kind is another quantity ("gravity of 5 kg" is a mass), and one
-nothing reads is a statement left unread (``unread``), which declines a law that filled the
-default in its place (``stated_defaults.fills_a_default``).
+sound", "(10 N/kg for g)"). A value is read whole and never before a ratio ("the speed of
+sound in water is 4.3 times greater", "gravity on Mars is 0.38 times that on Earth"), and one
+its name stands apart from is read only when its unit or the clause's end follows; the speed
+of sound may stand a few words from its name ("is roughly 340 m/s", "be 340 m/s"). A unit
+after the value is read by the shared table as the setting's kind; one of another kind is
+another quantity ("gravity of 5 kg" is a mass), and one nothing reads is a statement left
+unread (``unread``), which declines a law that filled the default in its place
+(``stated_defaults.fills_a_default``).
 """
 
 from __future__ import annotations
@@ -58,6 +62,36 @@ _CONDITION = (
 # speed of sound is 340 m/s" is the walker's speed (review of #3118).
 _SETS = r"(?:\b(?:take|taking|use|using|assume|assuming)\s+(?:a\s+value\s+of\s+)?|\(\s*)"
 _SETTING_WORD = re.compile(_SETS, re.IGNORECASE)
+# A number read whole: never "4" of "4.3", "6.63" of "6.63e-34", "34" of "340".
+_WHOLE = r"(?!\.?\d|[eE][-+]?\d)"
+# Where a clause or sentence ends after a value: a mark, the end, or a word opening the next.
+_CLAUSE_END = (
+    r"\s*(?:[,;:?!)\]]|\.(?!\d)|$"
+    r"|\b(?:and|but|so|then|when|while|where|if|find|what|how|calculate|determine)\b)"
+)
+# A ratio or comparison after a number: "4.3 times greater", "0.38 times that on Earth",
+# "5 times that of sand", "20 % more" state no value of the setting (review of #3118).
+_RATIO = (
+    r"\s*(?:times\b|x\b|×|-?fold\b|%|/|per\s*cent\b|percent\b|of\s+that\b"
+    r"|(?:greater|less|more|smaller|larger|higher|lower|bigger)\b)"
+)
+
+
+# A unit written after a value that the table did not take whole: a run with a slash, a dot
+# or a power in it ("kJ/(kg·K)"), never a word ("340 and").
+_UNIT_RUN = r"[ \t]*[A-Za-z\u00b5\u03bc\u03a9\u00b0][^\s,;?!]*[/\u00b7^]"
+_UNIT_LIKE = re.compile(_UNIT_RUN)
+# After a value joined to its name ("is", "="): anything but a ratio. A unit of another kind
+# or one nothing reads is still read, to be set aside or declined (``statements``, ``unread``).
+_JOINED_END = rf"{_WHOLE}(?!{_RATIO})"
+
+
+def _ends(unit: str) -> str:
+    """What follows a value its name stands apart from (no joiner, or a few words between):
+    its unit, a unit nothing reads (for ``unread``) or the clause's end, never a ratio."""
+    if unit:
+        return rf"{_WHOLE}(?!{_RATIO})(?=\s*(?:{unit})(?![A-Za-z])|{_UNIT_RUN}|{_CLAUSE_END})"
+    return rf"{_WHOLE}(?!{_RATIO})(?={_CLAUSE_END})"
 
 
 @dataclass(frozen=True)
@@ -83,6 +117,10 @@ class Setting:
     # The catalog fallbacks that fill it: the inputs a law fills it into, besides ``key``
     # (``stated_defaults``).
     fallbacks: tuple[str, ...] = ()
+    # Its words may stand apart from the value by a few words of any kind ("the speed of
+    # sound is roughly 340 m/s", "let the speed of sound be 340 m/s", "speed of sound ~ 330
+    # m/s"), as the Doppler reader always read it; its unit or the clause's end still follows.
+    reach: bool = False
 
     @property
     def patterns(self) -> tuple[re.Pattern[str], ...]:
@@ -99,11 +137,19 @@ def _patterns(setting: Setting) -> tuple[re.Pattern[str], ...]:
         if setting.symbol:
             found.append(
                 re.compile(
-                    rf"(?<![\w\\]){setting.symbol}\s*{_SYMBOL_JOINER}\s*{_NUMBER}", re.IGNORECASE
+                    rf"(?<![\w\\]){setting.symbol}\s*{_SYMBOL_JOINER}\s*{_NUMBER}{_JOINED_END}",
+                    re.IGNORECASE,
                 )
             )
         found.append(named_value(setting.words, setting.unit))
         found.append(value_first(setting.labels, setting.unit))
+        if setting.reach:
+            found.append(
+                re.compile(
+                    rf"\b(?:{setting.words})\b[^.\d]{{0,30}}?{_NUMBER}{_ends(setting.unit)}",
+                    re.IGNORECASE,
+                )
+            )
         compiled = _COMPILED[setting] = tuple(found)
     return compiled
 
@@ -113,13 +159,12 @@ def named_value(words: str, unit: str = "") -> re.Pattern[str]:
     constant = 6.63e-34", "take the gas constant as 8.3", and with no joiner only when its
     unit or the clause's end follows it ("speed of sound 340 m/s", "… speed of sound 340.").
     "Under gravity, 2 identical stones" states no g: the value is never across a comma, nor
-    one that more words follow (review of #3118)."""
-    after = rf"\s*(?:{unit})(?![A-Za-z])|" if unit else ""
+    one that more words follow; and with a joiner too, its unit or the clause's end follows,
+    never a ratio ("the speed of sound in water is 4.3 times greater") (review of #3118)."""
     return re.compile(
         rf"\b(?:{words})(?:{_CONDITION}){{0,3}}"
-        rf"(?:\s*(?:{_IS}|\bas\b|\bto\s+be\b|:)\s*"
-        rf"|\s+(?={_BARE_NUMBER}(?:{after}\s*(?:[,.;?!)]|$))))"
-        rf"{_NUMBER}",
+        rf"(?:\s*(?:{_IS}|\bas\b|\bto\s+be\b|:)\s*|\s+(?={_BARE_NUMBER}{_ends(unit)}))"
+        rf"{_NUMBER}{_JOINED_END}",
         re.IGNORECASE,
     )
 
@@ -132,7 +177,7 @@ def value_first(labels: str, unit: str = "") -> re.Pattern[str]:
     is 340" is no statement (review of #3118)."""
     between = rf"\s*(?:{unit})?" if unit else r"\s*(?:[^\s,.;?!]+\s*)?"
     return re.compile(
-        rf"{_SETS}{_NUMBER}{between}\s*\b(?:as|for)\s+(?:the\s+|an?\s+)?"
+        rf"{_SETS}{_NUMBER}{_WHOLE}{between}\s*\b(?:as|for)\s+(?:the\s+|an?\s+)?"
         rf"(?:{labels})(?!(?:{_CONDITION}){{0,3}}\s*(?:{_IS}|:)\s*-?\d)",
         re.IGNORECASE,
     )
@@ -161,6 +206,7 @@ SOUND_SPEED = Setting(
     labels=r"(?:speed|velocity)\s+of\s+sound\b|sound(?:['’]s)?\s+speed\b",
     unit=VELOCITY_UNIT_PATTERN,
     default=343.0,
+    reach=True,
 )
 WATER_DENSITY = Setting(
     key="rho",
@@ -222,11 +268,6 @@ def _another_kind(unit: str, setting: Setting) -> bool:
     except SolveServiceError:
         return False
     return _in_si(1.0, unit, setting) is None
-
-
-# A unit written after a value that the table did not take whole: a run with a slash, a dot
-# or a power in it ("kJ/(kg·K)"), never a word ("340 and").
-_UNIT_LIKE = re.compile(r"[ \t]*[A-Za-z\u00b5\u03bc\u03a9\u00b0][^\s,;?!]*[/\u00b7^]")
 
 
 def _all_statements(text: str, setting: Setting) -> Iterator[tuple[re.Match[str], str]]:

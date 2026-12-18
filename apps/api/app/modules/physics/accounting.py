@@ -25,7 +25,6 @@ from itertools import combinations, product
 
 from app.modules.physics.bodies import orbiting_body_masses
 from app.modules.physics.extractors.cues import FROM_REST_RE
-from app.modules.physics.extractors.scale_moments import scale_spans
 from app.modules.physics.extractors.unit_patterns import NUMBER
 from app.modules.physics.givens import ANGLE, Given, scan_givens, unit_dimension, unit_expression
 from app.modules.physics.net_force import friction_coefficients, states_net_force
@@ -313,11 +312,10 @@ def competing_given_of(intents: Sequence[PhysicsIntent], text: str) -> Given | N
     params = [param for intent in intents for param in _params(intent)]
     op = ", ".join(intent.physics_op or "" for intent in intents)
     # A stated g, speed of sound or water's density the law takes as stated is a setting
-    # (``stated_defaults.held_setting_spans``), and a place on a scale the scale's reader
-    # placed is no length of its own (``scale_moments``): neither is a competing given.
+    # (``stated_defaults.held_setting_spans``), not a competing given.
     from app.modules.physics.stated_defaults import held_setting_spans
 
-    settings = [*held_setting_spans(intents, text), *scale_spans(text)]
+    settings = held_setting_spans(intents, text)
     givens = [
         given
         for given in scan_givens(text)
