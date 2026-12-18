@@ -127,8 +127,8 @@ def test_no_setting_is_read_from_another_quantity(text: str) -> None:
 
 def test_a_setting_stated_in_a_unit_nothing_reads_has_no_default() -> None:
     assert unread("the speed of sound is 340 zorb/s", SOUND_SPEED)
-    # A unit misread as another kind after the setting's own name is unread, never ignored.
-    assert unread("specific heat of water 4.2 kJ/kg K", WATER_HEAT)
+    # A unit nothing reads after the setting's own name is unread, never ignored.
+    assert unread("specific heat of water 4.2 kJ/zorb", WATER_HEAT)
     # Gravity names other things too: "energy due to gravity of 5 kg" is a mass.
     assert not unread("the potential energy due to gravity of 5 kg", GRAVITY)
     assert value_or_default("the speed of sound is 340 zorb/s", SOUND_SPEED) is None
@@ -186,3 +186,181 @@ def test_a_reading_that_holds_a_default_over_a_stated_value_is_declined() -> Non
     assert held.physics_params is not None
     own = held.model_copy(update={"physics_params": {**held.physics_params, "v_sound": 340.0}})
     assert not fills_a_default(own, f"{_SIREN} speed of sound 340")
+
+
+# Review of #3118: each wrong answer the first version checked now answers right or declines,
+# and each question main answered keeps its answer.
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # A setting is held only in the inputs a law fills it into: a car's 9.81 m/s² is the
+        # car's, whatever g the question takes.
+        (
+            "Take g = 10. A car accelerates uniformly from rest at 9.81 m/s² for 2 s. How far "
+            "does it travel?",
+            19.62,
+        ),
+        # A stated density in g/cm³ is 1000 kg/m³, never 1.
+        ("What is the pressure 10 m deep in water? The density of water is 1 g/cm^3.", 98100.0),
+        ("What is the pressure 5 m deep in water? Density of water = 1.03 g/cm^3.", 50521.5),
+        # A count after "gravity," is no g.
+        (
+            "Under gravity, 2 identical stones are dropped from a 45 m cliff. How long does each"
+            " take to fall?",
+            (2 * 45 / 9.81) ** 0.5,
+        ),
+        # A label's own statement after it is the value, never the speed written before it.
+        (
+            "A 700 Hz siren approaches a stationary observer at 30 m/s as the speed of sound is "
+            "340 m/s. What frequency does the observer hear?",
+            700 * 340 / 310,
+        ),
+        # A temperature or a place after the name is where the value holds, never the value.
+        (
+            "A tuning fork vibrates at 512 Hz. The speed of sound in air at 20 °C is 343 m/s. "
+            "What is the wavelength of the sound?",
+            343 / 512,
+        ),
+        (
+            "A 500 Hz siren approaches a stationary observer at 20 m/s. The speed of sound in "
+            "air at 20 °C is 343 m/s. What frequency does the observer hear?",
+            500 * 343 / 323,
+        ),
+        (
+            "A block of 0.002 m^3 is fully submerged in water. The density of water in the tank"
+            " at 4 °C is 1000 kg/m^3. Find the buoyant force.",
+            1000 * 0.002 * 9.81,
+        ),
+        (
+            "A 600 Hz horn approaches a stationary listener at 15 m/s. The speed of sound on "
+            "that day at 0 degrees Celsius is 331 m/s. What frequency is heard?",
+            600 * 331 / 316,
+        ),
+        # "Sound travels 1700 m" is a distance, never a speed of sound.
+        ("Sound travels 1700 m through the air at 340 m/s. How long does it take?", 5.0),
+        # A specific heat in kJ is read whole.
+        (
+            "How much heat is needed to warm 2 kg of water by 10 °C? Specific heat of water = "
+            "4.2 kJ/kg°C",
+            84000.0,
+        ),
+        (
+            "How much heat is needed to warm 2 kg of water by 10 °C? Specific heat of water is "
+            "4.2 kJ/kg K",
+            84000.0,
+        ),
+        # A stated e is the particle's setting: an alpha particle carries two of them.
+        (
+            "An alpha particle is accelerated through a potential difference of 100 V. Find the"
+            " energy gained. Take the elementary charge as 1.6e-19 C.",
+            3.2e-17,
+        ),
+        (
+            "An electron is accelerated through 200 V. How much energy does it gain? The "
+            "elementary charge is 1.6e-19.",
+            3.2e-17,
+        ),
+    ],
+)
+def test_a_stated_setting_is_read_only_where_it_is_stated(text: str, answer: float) -> None:
+    intent = extract_physics_intent(text)
+    assert intent is not None
+    result = solve_physics(intent).quantities[0]
+    from app.modules.physics.solvers.si import to_si
+
+    assert to_si(result.value, result.unit) == pytest.approx(answer, rel=1e-4)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # "2 m/s as the speed of sound is 340 m/s": the walker's speed, never the sound's.
+        "A 700 Hz siren approaches you at 30 m/s while you walk toward it at 2 m/s as the speed"
+        " of sound is 340 m/s. What frequency do you hear?",
+        "A 600 Hz horn moves toward you at 20 m/s and you run at 3 m/s as the speed of sound "
+        "is 330 m/s. What frequency do you hear?",
+    ],
+)
+def test_a_value_before_a_label_is_never_the_setting_unless_set(text: str) -> None:
+    intent = extract_physics_intent(text)
+    params = None if intent is None else intent.physics_params
+    assert params is None or params.get("v_sound") in {340.0, 330.0}
+    assert params is None or not {2.0, 3.0} <= set(params.values()) - {params.get("v_sound")}
+
+
+@pytest.mark.parametrize(
+    ("setting", "text", "value"),
+    [
+        (SOUND_SPEED, "the speed of sound in air at 20 °C is 343 m/s", 343.0),
+        (SOUND_SPEED, "the speed of sound at room temperature is 340", 340.0),
+        (SOUND_SPEED, "sound travels at 330 m/s", 330.0),
+        (SOUND_SPEED, "using 340 m/s as the speed of sound", 340.0),
+        (SOUND_SPEED, "it moves at 2 m/s as the speed of sound is 340 m/s", 340.0),
+        (WATER_DENSITY, "the density of water at 4 °C is 1000 kg/m^3", 1000.0),
+        (WATER_DENSITY, "the density of water is 1 g/cm^3", 1000.0),
+        (WATER_HEAT, "specific heat of water = 4.2 kJ/kg°C", 4200.0),
+        (WATER_HEAT, "the specific heat capacity of water is 4.2 kJ/(kg K)", 4200.0),
+        (GRAVITY, "g = 10, find the time", 10.0),
+        (GRAVITY, "(10 N/kg for g)", 10.0),
+    ],
+)
+def test_a_setting_is_read_in_its_statement_shapes(
+    setting: object, text: str, value: float
+) -> None:
+    assert stated_value(text, setting) == pytest.approx(value)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("setting", "text"),
+    [
+        # A count after "gravity," a length after "sound travels", a value before a label
+        # with no verb that sets it, a temperature where the value holds.
+        (GRAVITY, "Under gravity, 2 identical stones are dropped"),
+        (GRAVITY, "under gravity 3 balls fall"),
+        (SOUND_SPEED, "Sound travels 1700 m through the air"),
+        (SOUND_SPEED, "you walk at 2 m/s as the speed of sound"),
+        (SOUND_SPEED, "the speed of sound in air at 20 °C"),
+        (WATER_HEAT, "the specific heat of water in the kettle at 25 °C"),
+        (WATER_DENSITY, "the density of water in the tank at 4 °C"),
+        (GRAVITY, "the car accelerates at 9.81 m/s² for gravity reasons"),
+        (SOUND_SPEED, "speed of sound 340 cars"),
+        (GRAVITY, "gravity 5 times"),
+    ],
+)
+def test_no_setting_is_read_outside_a_statement(setting: object, text: str) -> None:
+    assert stated_value(text, setting) is None  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Readings that fill the electron's own mass over the one the question states, with no
+        # unit for any other check to see: only the gate declines them.
+        "An electron moves at 2e6 m/s. Find its de Broglie wavelength. Take the electron's mass"
+        " as 9.1e-31.",
+        "An electron moves at 2e6 m/s. Find its de Broglie wavelength. The electron's mass is "
+        "9.1e-31.",
+        "An electron moves at 2e6 m/s. Find its de Broglie wavelength (electron mass = 9.11e-31).",
+        "What is the de Broglie wavelength of an electron travelling at 5e5 m/s? Use 9.1e-31 for"
+        " the mass of an electron.",
+        "An electron moves at 1e7 m/s. Calculate its de Broglie wavelength, taking the mass of "
+        "the electron as 9.1e-31.",
+    ],
+)
+def test_the_gate_declines_a_reading_that_kept_a_default(text: str) -> None:
+    from unittest import mock
+
+    from app.modules.physics import extract, stated_defaults
+
+    def fresh() -> PhysicsIntent | None:
+        extract._extract_physics_intent.cache_clear()
+        extract.needs_physics.cache_clear()
+        return extract_physics_intent(text)
+
+    assert fresh() is None
+    # The gate alone declines it: without it the electron's own mass is solved with.
+    with mock.patch.object(stated_defaults, "fills_a_default", lambda *_args: False):
+        held = fresh()
+    fresh()
+    assert held is not None and held.physics_params is not None
+    assert held.physics_params["m"] == pytest.approx(9.1093837139e-31)

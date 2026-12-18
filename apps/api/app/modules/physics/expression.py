@@ -127,23 +127,47 @@ def stated_constants(text: str) -> dict[str, float]:
     7.27e-10 m missed the 7.28e-10 m the question's own h gives (kofi#103, STEM round,
     2026-12-06)."""
     found: dict[str, float] = {}
+    for key, value, _span, by_symbol in _statements(text):
+        if by_symbol:
+            found[key] = value
+        else:
+            found.setdefault(key, value)
+    return found
+
+
+def stated_constant_spans(text: str, keys: frozenset[str]) -> list[tuple[int, int]]:
+    """Where ``text`` states its own value of one of the constants ``keys`` names, by its
+    own symbol or words: never a bare "m", which is a body's mass as often as an electron's
+    (``binding_values.particle_setting_spans``)."""
+    return [
+        span
+        for key, _value, span, by_symbol in _statements(text)
+        if key in keys and not (by_symbol and text[span[0]] in "mkK" and text[span[0] + 1] in " =≈")
+    ]
+
+
+def _statements(text: str) -> Iterator[tuple[str, float, tuple[int, int], bool]]:
+    """Each statement of a constant's own value: its key, the value, where it is written, and
+    whether by its symbol (``_STATED``) or its words (``_STATED_WORDS``)."""
     for match in _STATED.finditer(text):
         name, value = match.group(1), float(match.group(2))
         for key, (constant, names, unit) in _STATED_NAMES.items():
             near = name in names and abs(value - constant) <= _STATED_REACH * constant
             if near and is_its_own_kind(text[match.end() :], unit):
-                found[key] = value
+                yield key, value, match.span(), True
     # By its name in words too, the same reach and kind held (``_STATED_WORDS``).
-    from app.modules.physics.extractors.stated_constant import named_value
+    from app.modules.physics.extractors.stated_constant import named_value, value_first
 
     for key, words in _STATED_WORDS.items():
         constant, _names, unit = _STATED_NAMES[key]
-        for match in named_value(words).finditer(text):
+        for match in (
+            *named_value(words).finditer(text),
+            *value_first(rf"(?:{words})\b").finditer(text),
+        ):
             value = abs(float(match.group(1)))
             near = abs(value - constant) <= _STATED_REACH * constant
             if near and is_its_own_kind(text[match.end() :], unit):
-                found.setdefault(key, value)
-    return found
+                yield key, value, match.span(), False
 
 
 def stated_constant_values(text: str) -> list[tuple[float, float, str]]:

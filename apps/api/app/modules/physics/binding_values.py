@@ -55,6 +55,19 @@ def fallback_value(variable: VariableSpec, text: str, lower: str) -> float | Non
     return None
 
 
+def particle_setting_spans(text: str) -> list[tuple[int, int]]:
+    """Where a question that names a particle states its own e or mₑ: a setting the particle's
+    charge or mass is worked from (``_particle_value``), never the charge or mass itself. "An
+    alpha particle … Take the elementary charge as 1.6e-19 C" bound 1.6e-19 C as its charge,
+    1.6e-17 J for 3.2e-17 J (review of #3118)."""
+    from app.modules.physics.expression import stated_constant_spans
+
+    lower = text.lower()
+    if named_particle_charge(lower) is None and named_particle_mass(lower) is None:
+        return []
+    return stated_constant_spans(text, frozenset({"e_charge", "m_e"}))
+
+
 def _particle_value(fallback: str, text: str, lower: str) -> float | None:
     """The named particle's charge or mass, in the question's own e or mₑ when it states one
     ("e = 1.6e-19 C": the student's charge, never CODATA's)."""

@@ -120,3 +120,139 @@ def test_arms_from_the_pivot_are_still_arms() -> None:
         " a 400 N child sit?"
     ) == pytest.approx(1.5)
     assert _answer("A force of 50 N acts 2 m from a pivot. What is the moment?") == 100.0
+
+
+# Review of #3118: a scale reading only when every force is owned by the one place in its
+# clause, each place by at most one force, one unknown, and places from one origin.
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # The force after its place in a clause of its own: W = 3 * 30 / 40.
+        (
+            "A uniform metre rule is pivoted at the 50 cm mark. At the 20 cm mark hangs a 3 N "
+            "weight, and at the 90 cm mark hangs an unknown weight W. Find W.",
+            2.25,
+        ),
+        (
+            "A light metre rule is pivoted at the 40 cm mark. At the 10 cm mark hangs a 4 N "
+            "weight; what force at the 70 cm mark balances it?",
+            4.0,
+        ),
+        # Places from the same end.
+        (
+            "A light rod is pivoted 30 cm from the left end. A 2 N weight hangs 10 cm from the "
+            "left end. What force 60 cm from the left end balances it?",
+            4.0 / 3.0,
+        ),
+        # A load in kN.
+        (
+            "A light beam is pivoted at the 2 m mark. A 0.5 kN load hangs at the 1 m mark. What"
+            " force at the 4 m mark balances it?",
+            250.0,
+        ),
+    ],
+)
+def test_a_scale_read_beyond_doubt_is_solved(text: str, answer: float) -> None:
+    assert _answer(text) == pytest.approx(answer)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Two unknowns: the rule's weight and another weight.
+        "A uniform metre rule is pivoted at the 30 cm mark. A 0.5 N weight hangs at the 10 cm "
+        "mark. An unknown weight hangs at the 90 cm mark. What is the weight of the rule?",
+        "A uniform metre rule is pivoted at the 30 cm mark. A 0.5 N weight hangs at the 10 cm "
+        "mark. A second, unknown weight hangs at the 90 cm mark. Find the weight of the rule.",
+        # A load as heavy as the rule: three turning moments.
+        "A uniform metre rule weighing 2 N is pivoted at the 40 cm mark. A 2 N weight hangs at "
+        "the 70 cm mark. What force at the 10 cm mark balances it?",
+        "A uniform metre rule weighing 2 N is pivoted at the 30 cm mark. A 2 N weight hangs at "
+        "the 90 cm mark. What force at the 10 cm mark balances it?",
+        # "Carrying (or with) a weight of" is a load; the rule's own weight is not stated.
+        "A uniform metre rule carrying a weight of 0.5 N at the 90 cm mark is pivoted at the 40"
+        " cm mark. What force at the 10 cm mark keeps it level?",
+        "A uniform metre rule with a weight of 0.5 N at the 90 cm mark is pivoted at the 40 cm "
+        "mark. What force at the 10 cm mark keeps it level?",
+        # A load in kN beside one in N: three moments with the beam's weight asked.
+        "A uniform 4 m beam is pivoted at the 2.5 m mark. A 100 N load hangs at the 3.5 m mark."
+        " A 0.1 kN load hangs at the 4 m mark. Find the weight of the beam.",
+        # Distances from two ends.
+        "A light metre rule is pivoted 30 cm from the left end. A 2 N weight hangs 40 cm from "
+        "the right end. What force at 10 cm from the left end balances it?",
+        # Neither light nor uniform, off its middle: its weight acts where nothing says.
+        "A metre rule is pivoted at the 40 cm mark. A 2 N weight hangs at the 10 cm mark. What "
+        "force at the 90 cm mark balances it?",
+        # Two forces in one clause, and a force in a clause with no place.
+        "A light metre rule is pivoted at the 50 cm mark. A 2 N and a 3 N weight hang at the 20"
+        " cm mark. What force at the 90 cm mark balances it?",
+        "A light metre rule is pivoted at the 50 cm mark. A 2 N weight hangs from it. What "
+        "force at the 90 cm mark balances it?",
+        # The rule's weight in a unit no force is written in.
+        "A uniform metre rule weighing 0.2 kg is pivoted at the 30 cm mark. A 1 N weight hangs "
+        "at the 10 cm mark. What force at the 90 cm mark balances it?",
+    ],
+)
+def test_a_scale_not_placed_beyond_doubt_is_declined(text: str) -> None:
+    assert extract_physics_intent(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # A distance "from that end" with the pivot at that end is an arm, as main read it.
+        (
+            "A uniform beam is pivoted at one end. A 50 N force acts 3 m from that end. What is"
+            " the torque about the pivot?",
+            150.0,
+        ),
+        (
+            "A rod is pivoted at one end. A 10 N force is applied 0.3 m from that end. Find the"
+            " torque.",
+            3.0,
+        ),
+    ],
+)
+def test_a_distance_from_the_pivots_end_is_still_an_arm(text: str, answer: float) -> None:
+    assert _answer(text) == pytest.approx(answer)
+
+
+def test_unread_holds_every_reading_of_a_scale_to_the_scales_own() -> None:
+    from app.modules.physics.schemas import PhysicsIntent
+    from app.modules.physics.unread import unread_in_reading
+
+    def moment(f1: float, d1: float, d2: float) -> PhysicsIntent:
+        return PhysicsIntent(
+            kind="torque",
+            physics_op="moment_balance",
+            physics_params={"F1": f1, "d1": d1, "d2": d2},
+            physics_units={"F1": "N", "d1": "cm", "d2": "cm"},
+            operation="solve",
+        )
+
+    live = (
+        "a uniform metre rule is pivoted at the 30 cm mark and balances when a 0.5 N weight "
+        "hangs at the 10 cm mark. weight of the rule?"
+    )
+    # Marks read as arms (the live 0.17 N) are unread; the scale's own reading stands.
+    assert unread_in_reading(moment(0.5, 10.0, 30.0), live) == "positions on a scale"
+    assert unread_in_reading(moment(0.5, 20.0, 20.0), live) is None
+    # Marks the scale's reader declines are read by no other reader.
+    three = (
+        "A uniform metre rule weighing 2 N is pivoted at the 40 cm mark. A 2 N weight hangs at"
+        " the 70 cm mark. What force at the 10 cm mark balances it?"
+    )
+    assert unread_in_reading(moment(2.0, 30.0, 30.0), three) == "positions on a scale"
+    # A distance from the pivot's own end marks no scale.
+    end = (
+        "A uniform beam is pivoted at one end. A 50 N force acts 3 m from that end. What is the"
+        " torque about the pivot?"
+    )
+    torque = PhysicsIntent(
+        kind="torque",
+        physics_op="torque",
+        physics_params={"F": 50.0, "d": 3.0},
+        physics_units={"F": "N", "d": "m"},
+        operation="solve",
+    )
+    assert unread_in_reading(torque, end) is None

@@ -10,6 +10,7 @@ from app.modules.physics.extractors.cues import (
     has_cue,
 )
 from app.modules.physics.extractors.scale_moments import (
+    marks_a_scale,
     positions_on_a_scale,
     scale_moment_intent,
 )
@@ -63,9 +64,10 @@ def _extract_torque_intent(cleaned: str) -> PhysicsIntent | None:
         return None
     if has_equation(strip_param_assignments(cleaned)):
         return None
-    if positions_on_a_scale(cleaned):
-        # "pivoted at the 30 cm mark": positions, never arms (``scale_moments``).
-        return scale_moment_intent(cleaned)
+    if (on_a_scale := scale_moment_intent(cleaned)) is not None or marks_a_scale(cleaned):
+        # "pivoted at the 30 cm mark": positions, never arms (``scale_moments``). A place
+        # "3 m from that end" the scale's reader cannot place is the arm it reads as here.
+        return on_a_scale
 
     torque_values = [
         (match.start(), float(match.group(1))) for match in _TORQUE_VALUE_RE.finditer(cleaned)

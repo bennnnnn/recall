@@ -9,12 +9,14 @@ the solve works with: "an ambulance siren at 700 Hz approaches you at 30 m/s …
 
 One reader reads every such statement, in the shapes g's reader always read ("g = 10",
 "take g as 10 m/s²", "gravity is 9.8", "use 10 N/kg for g"), each setting by its own names
-(``Setting``): its symbol needs a joiner ("g = 10", "g is 10"), its words may take a place
-("the speed of sound in air is 330 m/s") and a joiner or none ("speed of sound 340"), and a
-value may come first ("340 m/s for the speed of sound"). A unit after the value is read by
-the shared table as the setting's kind; one of another kind is another quantity ("gravity of
-5 kg" is a mass), and one nothing reads is a statement left unread (``unread``), which the
-law declines rather than fill the default (``request.complete_physics_intent``).
+(``Setting``): its symbol needs a joiner ("g = 10", "g is 10"); its words may take a place or a
+temperature, which is never the value ("the speed of sound in air at 20 °C is 343 m/s"), and a
+joiner, or none when the value's unit or the clause's end follows ("speed of sound 340"); a
+value comes first only after a verb that sets it or a bracket ("take 340 m/s for the speed of
+sound", "(10 N/kg for g)"). A unit after the value is read by the shared table as the
+setting's kind; one of another kind is another quantity ("gravity of 5 kg" is a mass), and one
+nothing reads is a statement left unread (``unread``), which declines a law that filled the
+default in its place (``stated_defaults.fills_a_default``).
 """
 
 from __future__ import annotations
@@ -33,16 +35,28 @@ from app.modules.physics.extractors.unit_patterns import VELOCITY_UNIT_PATTERN
 from app.modules.physics.extractors.written_unit import written_unit
 from app.services.solving import SolveServiceError
 
-_NUMBER = r"(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)"
+_BARE_NUMBER = r"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?"
+_NUMBER = rf"({_BARE_NUMBER})"
 # How a stated value is joined to its name: "is", "equals", "is equal to", "of", "=". "the
 # acceleration due to gravity is equal to 1.63 m/s2" was read as no g (g7-047, #2491).
 _IS = r"(?:of|=|equals?|equal\s+to|(?:is|was)(?:\s+(?:equal\s+to|taken\s+as|about|approximately))?)"
 # A joiner a symbol needs: "g = 10", "g ≈ 9.8", "g: 9.81", "g as 10", "g to be 10" (Claude on
 # #2491: "Take g as 10 m/s²" was dropped, 19.6 N for 20 N).
 _SYMBOL_JOINER = rf"(?:{_IS}|≈|~|:|\bas\b|\bto\s+be\b)"
-# Where the words may say the setting holds: "the speed of sound in air", "gravity on the
-# Moon", "water's density at 4 °C" is no place (a number follows), so two words at most.
-_PLACE = r"(?:\s+(?:in|on|at|through|near)\s+(?:the\s+)?[a-z]+(?:\s+[a-z]+)?)?"
+# Where or when the words say the setting holds, never its value: a place ("in air", "on the
+# Moon", "in the tank"), one or two words, neither a joiner nor another preposition, or a
+# temperature ("at 20 °C", "at 4 degrees Celsius"). "The speed of sound in air at 20 °C is 343
+# m/s" states 343, never 20 (review of #3118).
+_NOT_A_PLACE = r"(?!(?:in|on|at|through|near|for|of|is|was|are|equals?|as|to)\b)"
+_CONDITION = (
+    r"\s+(?:in|on|at|through|near|inside|within)\s+(?:the\s+|a\s+)?"
+    r"(?:-?\d+(?:\.\d+)?\s*(?:°\s*[CFK]?|K\b|degrees?(?:\s+(?:celsius|fahrenheit|C|F)\b)?)"
+    rf"|{_NOT_A_PLACE}[a-z]+(?:\s+{_NOT_A_PLACE}[a-z]+)?\b)"
+)
+# A value written first must follow a verb that sets it, or a bracket: "take 10 m/s² for g",
+# "using 340 m/s as the speed of sound", "(10 N/kg for g)". "walks toward it at 2 m/s as the
+# speed of sound is 340 m/s" is the walker's speed (review of #3118).
+_SETS = r"(?:\b(?:take|taking|use|using|assume|assuming)\s+(?:a\s+value\s+of\s+)?|\(\s*)"
 
 
 @dataclass(frozen=True)
@@ -65,6 +79,9 @@ class Setting:
     # value in a unit of another kind is another quantity's. For any other setting it is the
     # setting's, in a unit misread ("specific heat of water 4.2 kJ/kg K"): unread.
     homonym: bool = False
+    # The catalog fallbacks that fill it: the inputs a law fills it into, besides ``key``
+    # (``stated_defaults``).
+    fallbacks: tuple[str, ...] = ()
 
     @property
     def patterns(self) -> tuple[re.Pattern[str], ...]:
@@ -84,26 +101,38 @@ def _patterns(setting: Setting) -> tuple[re.Pattern[str], ...]:
                     rf"(?<![\w\\]){setting.symbol}\s*{_SYMBOL_JOINER}\s*{_NUMBER}", re.IGNORECASE
                 )
             )
-        found.append(named_value(setting.words))
-        # Started where a number starts, never inside one (tried from every digit of a run,
-        # the search was quadratic), and only its own unit between it and the label: "μ =
-        # 0.5 (10 N/kg for g)" is 10, never the 0.5 before it (Gemini on #2491).
-        found.append(
-            re.compile(
-                rf"(?<![\d.]){_NUMBER}\s*(?:{setting.unit})?\s*\b(?:as|for)\s+(?:the\s+)?"
-                rf"(?:{setting.labels})",
-                re.IGNORECASE,
-            )
-        )
+        found.append(named_value(setting.words, setting.unit))
+        found.append(value_first(setting.labels, setting.unit))
         compiled = _COMPILED[setting] = tuple(found)
     return compiled
 
 
-def named_value(words: str) -> re.Pattern[str]:
-    """A value after one of ``words``, a place between them allowed: "the speed of sound in
-    air is 330", "speed of sound 340", "Planck's constant = 6.63e-34"."""
+def named_value(words: str, unit: str = "") -> re.Pattern[str]:
+    """A value stated for one of ``words``: "the speed of sound in air is 330", "Planck's
+    constant = 6.63e-34", "take the gas constant as 8.3", and with no joiner only when its
+    unit or the clause's end follows it ("speed of sound 340 m/s", "… speed of sound 340.").
+    "Under gravity, 2 identical stones" states no g: the value is never across a comma, nor
+    one that more words follow (review of #3118)."""
+    after = rf"\s*(?:{unit})(?![A-Za-z])|" if unit else ""
     return re.compile(
-        rf"\b(?:{words}){_PLACE}\s*,?\s*(?:{_IS}|\bas\b|\bto\s+be\b|:)?\s*{_NUMBER}",
+        rf"\b(?:{words})(?:{_CONDITION}){{0,3}}"
+        rf"(?:\s*(?:{_IS}|\bas\b|\bto\s+be\b|:)\s*"
+        rf"|\s+(?={_BARE_NUMBER}(?:{after}\s*(?:[,.;?!)]|$))))"
+        rf"{_NUMBER}",
+        re.IGNORECASE,
+    )
+
+
+def value_first(labels: str, unit: str = "") -> re.Pattern[str]:
+    """A value written before its name, after a verb that sets it or a bracket: "take 10 m/s²
+    for g", "use 9.1e-31 for the mass of an electron". Only its own unit between the value and
+    the label, and the label states nothing of its own after it: "μ = 0.5 (10 N/kg for g)" is
+    10, never the 0.5 before it (Gemini on #2491), and "walks at 2 m/s as the speed of sound
+    is 340" is no statement (review of #3118)."""
+    between = rf"\s*(?:{unit})?" if unit else r"\s*(?:[^\s,.;?!]+\s*)?"
+    return re.compile(
+        rf"{_SETS}{_NUMBER}{between}\s*\b(?:as|for)\s+(?:the\s+|an?\s+)?"
+        rf"(?:{labels})(?!(?:{_CONDITION}){{0,3}}\s*(?:{_IS}|:)\s*-?\d)",
         re.IGNORECASE,
     )
 
@@ -116,6 +145,7 @@ GRAVITY = Setting(
     r"|(?:gravitational|free[\s-]?fall)\s+(?:acceleration|field(?:\s+strength)?)",
     labels=r"g\b|gravity\b|acceleration\s+due\s+to\s+gravity|gravitational\s+acceleration",
     homonym=True,
+    fallbacks=("gravity",),
     # An acceleration's or a field strength's unit, as a g is written: m/s², m s^-2, N/kg.
     unit=r"(?:m|cm|ft)\s*/\s*s\s*(?:\^\s*\{?2\}?|²|2)?"
     r"|(?:m|ft)\s*s\s*(?:\^\s*\{?-2\}?|⁻²)"
@@ -126,7 +156,7 @@ SOUND_SPEED = Setting(
     key="v_sound",
     symbol=r"v_\{?sound\}?",
     words=r"speed\s+of\s+sound|sound(?:['’]s)?\s+speed|velocity\s+of\s+sound"
-    r"|sound\s+velocity|sound\s+travels(?:\s+at)?",
+    r"|sound\s+velocity|sound\s+travels\s+at",
     labels=r"(?:speed|velocity)\s+of\s+sound\b|sound(?:['’]s)?\s+speed\b",
     unit=VELOCITY_UNIT_PATTERN,
     default=343.0,
@@ -138,6 +168,7 @@ WATER_DENSITY = Setting(
     labels=r"(?:the\s+)?density\s+of\s+(?:the\s+)?water\b|water(?:['’]s)?\s+density\b",
     unit=r"kg\s*/\s*m\s*(?:\^?\s*3|³)|g\s*/\s*(?:cm\s*(?:\^?\s*3|³)|m[lL])",
     default=WATER_DENSITY_DEFAULT,
+    fallbacks=("water_density",),
 )
 WATER_HEAT = Setting(
     key="c_water",
@@ -148,6 +179,7 @@ WATER_HEAT = Setting(
     r"|water(?:['’]s)?\s+specific\s+heat\b",
     unit=r"J\s*/\s*\(?\s*kg[\s·* ]*(?:°\s*C|K|C)\)?|J\s*kg\S{0,12}",
     default=WATER_SPECIFIC_HEAT,
+    fallbacks=("water_specific_heat", "calorimeter_water"),
 )
 ATMOSPHERE = Setting(
     key="pres_atm",
@@ -157,6 +189,7 @@ ATMOSPHERE = Setting(
     labels=r"(?:the\s+)?atmospheric\s+pressure\b|(?:the\s+)?pressure\s+of\s+the\s+atmosphere\b",
     unit=r"k?Pa|atm|bar|mm\s*Hg|N\s*/\s*m\s*(?:\^?\s*2|²)",
     default=SEA_LEVEL_PRESSURE,
+    fallbacks=("sea_level_pressure",),
 )
 
 # Every setting a law fills when unstated, read by this one reader.
@@ -259,12 +292,6 @@ def stated_spans(text: str, setting: Setting) -> list[tuple[int, int]]:
         unit_end = text.find(unit, match.end(1)) + len(unit) if unit else match.end()
         spans.setdefault(match.start(1), (match.start(), max(match.end(), unit_end)))
     return list(spans.values())
-
-
-def setting_spans(text: str) -> list[tuple[int, int]]:
-    """Where ``text`` states a value for any setting: a setting for whichever law needs it,
-    never a given competing with the law's own (``accounting``)."""
-    return [span for setting in SETTINGS for span in stated_spans(text, setting)]
 
 
 def stated_at(text: str, setting: Setting, start: int, end: int) -> bool:

@@ -45,3 +45,10 @@ PER_KELVIN_WORDS: dict[str, str] = {
     "w/(m*k)": "watt / meter / kelvin",
     "w m^-1 k^-1": "watt / meter / kelvin",
 }
+# Each per-mass spelling in kilojoules too: "4.2 kJ/kg°C", "4.2 kJ/kg K" (physics round,
+# 2026-12-17: a stated specific heat in kJ read as no unit at all).
+PER_KELVIN_WORDS |= {
+    f"k{spelling}": f"kilo{words}"
+    for spelling, words in tuple(PER_KELVIN_WORDS.items())
+    if spelling.startswith("j") and words.startswith("joule")
+}

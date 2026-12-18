@@ -10,15 +10,20 @@ placed so, "2 m from one end") is a position, never an arm: each arm is a positi
 pivot's. A uniform rule, rod, beam or plank weighs at its middle, so its own weight is one of
 the moments unless it is light or its middle is the pivot.
 
-Read here: forces in newtons at positions, the pivot at one, the body's weight given or
-asked, one unknown (the body's weight or a force at a position), and the two moments that
-turn it, one on each side. Anything else written on a scale (a mass for a weight, a place
-asked for, three turning moments, a body whose middle cannot be placed) is declined: no
-reader takes those positions for arms (``positions_on_a_scale``, ``unread``).
+Read here, and only when every part is placed beyond doubt: forces at positions, the pivot at
+one, the body's weight given or asked, one unknown, and the two moments that turn it, one on
+each side. Each force is owned by the one place in its own clause, and each place owns at most
+one force; the body's own weight is the occurrence its words name ("a rule weighing 2 N"),
+never a load of the same size; places counted from an end are counted from the same end. A
+body neither light nor uniform weighs where nothing says, unless its middle is the pivot.
+Anything else (a mass for a weight, a place asked for, three turning moments, two unknowns, a
+force in no place's clause) is declined, and a question whose places are marks on a scale is
+declined whole: no other reader takes those marks for arms (``marks_a_scale``, ``unread``).
 """
 
 from __future__ import annotations
 
+import itertools
 import math
 import re
 from dataclasses import dataclass
@@ -37,7 +42,7 @@ _MARK = re.compile(
 _AT_X = re.compile(rf"\bx\s*=\s*({NUMBER})\s*({_LENGTH})\b", re.IGNORECASE)
 _FROM_END = re.compile(
     rf"\b({NUMBER})\s*({_LENGTH})\s+from\s+(?:the\s+|one\s+|its\s+|that\s+|the\s+same\s+)?"
-    r"(?:(?:left|right|zero|first|same)\s+)?end\b",
+    r"(?:(left|right|zero|first|same)\s+)?end\b",
     re.IGNORECASE,
 )
 # "at 30 cm", a place once the pivot is placed on the scale: never "30 cm from the pivot".
@@ -50,7 +55,9 @@ _PIVOT = re.compile(
     r"|suspended|hung\s+from\s+a\s+string|hangs\s+from\s+a\s+string)\b",
     re.IGNORECASE,
 )
-_FORCE = re.compile(rf"(?<![\w.])({NUMBER})\s*(?:N|newtons?)\b", re.IGNORECASE)
+# A force and its unit, case kept: "2 N", "0.1 kN", "50 mN", "3 newtons".
+_FORCE = re.compile(rf"(?<![\w.])({NUMBER})\s*(?:(k|M|m)?N\b|([Kk]ilo|[Mm]illi)?[Nn]ewtons?\b)")
+_PREFIX = {"k": 1e3, "kilo": 1e3, "M": 1e6, "m": 1e-3, "milli": 1e-3}
 _MASS = re.compile(rf"(?<![\w.])({NUMBER})\s*(?:{MASS_UNITS})\b", re.IGNORECASE)
 _BODY = (
     r"(?:metre|meter)\s+(?:rule|ruler|stick)"
@@ -74,23 +81,38 @@ _BODY_WEIGHT_ASKED = re.compile(
     rf"|\bhow\s+(?:heavy|much)\s+(?:is|does)\s+(?:the\s+)?(?:{_BODY})\b",
     re.IGNORECASE,
 )
+# The body's own weight, by words that name it the body's: "a rule weighing 2 N", "a rod of
+# weight 5 N", "the beam, which weighs 40 N", "a 2 N uniform rule", "the weight of the rule
+# is 2 N". Never "a rule carrying (or with) a weight of 0.5 N": that weight is a load.
 _BODY_WEIGHT_GIVEN = re.compile(
-    rf"\b(?:{_BODY})\b[^.?!\d]{{0,30}}?\b(?:weigh(?:s|ing)?|weight(?:\s+(?:of|is))?)\s*({NUMBER})\s*"
-    r"(?:N|newtons?)\b"
-    rf"|\b({NUMBER})\s*(?:N|newtons?)\s+(?:uniform\s+)?(?:{_BODY})\b",
-    re.IGNORECASE,
+    rf"\b(?:{_BODY})(?:\s*,)?(?:\s+(?:which|that))?\s+(?:weigh(?:s|ing)|of\s+weight"
+    rf"|(?:has|having)\s+(?:a\s+)?weight\s+(?:of\s+)?)\s*(?P<a>{NUMBER}\s*\w+)"
+    rf"|(?<![\w.])(?P<b>{NUMBER}\s*(?:k|M|m)?N)\s+(?:uniform\s+)?(?:{_BODY})\b"
+    rf"|\bweight\s+of\s+the\s+(?:uniform\s+)?(?:{_BODY})\s+is\s+(?P<c>{NUMBER}\s*\w+)",
 )
 _WHERE = re.compile(r"\bwhere\b|\bwhich\s+mark\b|\bwhat\s+(?:mark|position|point)\b", re.I)
-# How far a value may sit from what it owns: the same clause, a few words.
-_REACH = 60
+# Where one clause ends and the next starts: a stop (never a decimal point), a comma, a
+# semicolon, or a word that joins two clauses.
+_CLAUSE_END = re.compile(
+    r"[,;:?!]|(?<!\d)\.|\.(?!\d)|\b(?:and|when|while|whereas|but|with|then|so|until)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
 class _Place:
     start: int
     end: int
-    value: float  # in the scale's unit
+    value: float  # in metres from the scale's zero, or from the end it is counted from
     unit: str
+    origin: str  # "zero" for a mark or an x; the end a distance is counted from otherwise
+
+
+@dataclass(frozen=True)
+class _Force:
+    start: int
+    end: int
+    newtons: float
 
 
 def _metres(value: float, unit: str) -> float:
@@ -102,11 +124,21 @@ def _metres(value: float, unit: str) -> float:
     return value
 
 
+def _origin(found: re.Match[str]) -> str:
+    """The end a place is counted from: the zero end for a mark, an x or "at 30 cm"; for "2
+    m from the right end" the right; for "one", "that" or no end named, an end (one end, the
+    same each time it is written so)."""
+    if found.re is not _FROM_END:
+        return "zero"
+    end = (found.group(3) or "").lower()
+    return {"left": "zero", "zero": "zero", "first": "zero", "right": "right"}.get(end, "an end")
+
+
 def _places(text: str) -> tuple[list[_Place], bool]:
     """Every position written on a scale, and whether the scale is the question's own: a
     mark, an x, a place from an end, or the pivot placed "at 30 cm"."""
     marked = [
-        _Place(m.start(), m.end(), _metres(float(m.group(1)), m.group(2)), m.group(2))
+        _Place(m.start(), m.end(), _metres(float(m.group(1)), m.group(2)), m.group(2), _origin(m))
         for pattern in (_MARK, _AT_X, _FROM_END)
         for m in pattern.finditer(text)
     ]
@@ -120,7 +152,7 @@ def _places(text: str) -> tuple[list[_Place], bool]:
         return [], False
     taken = {place.start for place in marked}
     loose = [
-        _Place(m.start(), m.end(), _metres(float(m.group(1)), m.group(2)), m.group(2))
+        _Place(m.start(), m.end(), _metres(float(m.group(1)), m.group(2)), m.group(2), "zero")
         for m in _AT.finditer(text)
         if not any(place.start <= m.start(1) < place.end for place in marked)
         and m.start() not in taken
@@ -129,31 +161,27 @@ def _places(text: str) -> tuple[list[_Place], bool]:
 
 
 def positions_on_a_scale(text: str) -> bool:
-    """The question writes places as positions on a scale (the module docstring): no arm is
-    read from them but by ``scale_moment_intent``."""
+    """The question writes places as positions on a scale (the module docstring)."""
     return _places(text)[1] and _PIVOT.search(text) is not None
+
+
+def marks_a_scale(text: str) -> bool:
+    """A body on a pivot whose places are marks on a scale ("the 30 cm mark", "x = 30 cm"):
+    positions no arm is ever read from but by ``scale_moment_intent``. A distance "from that
+    end" is an arm when the pivot is at that end, so it alone marks no scale."""
+    return _PIVOT.search(text) is not None and any(
+        pattern.search(text) for pattern in (_MARK, _AT_X)
+    )
 
 
 def scale_spans(text: str) -> list[tuple[int, int]]:
     """Where the positions and the body's length are written, when this reader reads the
     question: places it made arms of, never lengths of their own (``accounting``)."""
-    if not positions_on_a_scale(text) or scale_moment_intent(text) is None:
+    if scale_moment_intent(text) is None:
         return []
     places = [(place.start, place.end) for place in _places(text)[0]]
     length = _BODY_LENGTH.search(text)
     return [*places, *([length.span()] if length is not None else [])]
-
-
-def _owner(text: str, place: _Place, values: list[re.Match[str]]) -> re.Match[str] | None:
-    """The value written just before ``place`` in its clause, with no other place between."""
-    before = [
-        value
-        for value in values
-        if value.end() <= place.start
-        and place.start - value.end() <= _REACH
-        and not re.search(r"[.;?!]", text[value.end() : place.start])
-    ]
-    return before[-1] if before else None
 
 
 def _middle(text: str) -> float | None:
@@ -167,12 +195,56 @@ def _middle(text: str) -> float | None:
     return _metres(float(groups[0]), groups[1]) / 2
 
 
+def _newtons(found: re.Match[str]) -> float:
+    prefix = found.group(2) or (found.group(3) or "").lower()
+    return float(found.group(1)) * _PREFIX.get(prefix, 1.0)
+
+
+def _body_weight(text: str) -> tuple[float | None, tuple[int, int] | None, bool]:
+    """The body's own weight in newtons and where its value is written; the flag is False
+    when its words name one this reader cannot read as a force ("weighing 2 kg")."""
+    given = _BODY_WEIGHT_GIVEN.search(text)
+    if given is None:
+        return None, None, True
+    group = next(name for name in ("a", "b", "c") if given.group(name) is not None)
+    force = _FORCE.match(given.group(group))
+    if force is None or force.end() != len(given.group(group).rstrip()):
+        return None, None, False
+    return _newtons(force), given.span(group), True
+
+
+def _clauses(text: str) -> list[tuple[int, int]]:
+    cuts = [0, *(found.start() for found in _CLAUSE_END.finditer(text)), len(text)]
+    return list(itertools.pairwise(cuts))
+
+
+def _owned(
+    text: str, places: list[_Place], pivot: _Place, forces: list[_Force]
+) -> tuple[list[tuple[float, _Place]], list[_Place]] | None:
+    """Each force with the one place in its clause, and the places no force is written by;
+    None when a clause holds a force and no place or more than one, or two forces."""
+    known: list[tuple[float, _Place]] = []
+    unknown: list[_Place] = []
+    for start, end in _clauses(text):
+        here = [place for place in places if place is not pivot and start <= place.start < end]
+        pulls = [force for force in forces if start <= force.start < end]
+        if not pulls:
+            unknown.extend(here)
+        elif len(pulls) == 1 and len(here) == 1:
+            known.append((pulls[0].newtons, here[0]))
+        else:
+            return None  # a force in a clause that places it nowhere, or not one to one
+    return known, unknown
+
+
 def scale_moment_intent(text: str) -> PhysicsIntent | None:
     """The balance of moments read off positions on a scale; None when the question writes
-    none, or one this reader cannot place (the module docstring)."""
+    none, or one this reader cannot place beyond doubt (the module docstring)."""
     places, scaled = _places(text)
-    if not scaled or _MASS.search(text) or _WHERE.search(text):
+    if not scaled or not _PIVOT.search(text) or _MASS.search(text) or _WHERE.search(text):
         return None
+    if len({place.origin for place in places}) != 1:
+        return None  # counted from two ends, or from an end and the zero mark
     pivot = next(
         (
             place
@@ -184,52 +256,58 @@ def scale_moment_intent(text: str) -> PhysicsIntent | None:
     )
     if pivot is None:
         return None
-    forces = list(_FORCE.finditer(text))
-    known: list[tuple[float, float, str]] = []  # (force N, arm m, its unit)
-    unknown: list[float] = []  # arms of a force asked at a place
-    for place in places:
-        if place is pivot:
-            continue
-        owner = _owner(text, place, forces)
-        if owner is None:
-            unknown.append(place.value - pivot.value)
-        else:
-            known.append((float(owner.group(1)), place.value - pivot.value, place.unit))
-    return _balanced(text, places, pivot, known, unknown)
+    weight, weight_at, readable = _body_weight(text)
+    if not readable:
+        return None
+    forces = [
+        _Force(found.start(), found.end(), _newtons(found))
+        for found in _FORCE.finditer(text)
+        if weight_at is None or not weight_at[0] <= found.start() < weight_at[1]
+    ]
+    owned = _owned(text, places, pivot, forces)
+    if owned is None:
+        return None
+    known = [(force, place.value - pivot.value) for force, place in owned[0]]
+    unknown = [place.value - pivot.value for place in owned[1]]
+    return _balanced(text, places, pivot, known, unknown, weight)
 
 
 def _balanced(
     text: str,
     places: list[_Place],
     pivot: _Place,
-    known: list[tuple[float, float, str]],
+    known: list[tuple[float, float]],
     unknown: list[float],
+    weight: float | None,
 ) -> PhysicsIntent | None:
     """The two turning moments, the body's own weight placed at its middle."""
-    uniform = _UNIFORM.search(text) is not None and _LIGHT.search(text) is None
+    light = _LIGHT.search(text) is not None
+    uniform = _UNIFORM.search(text) is not None and not light
     asked_body = _BODY_WEIGHT_ASKED.search(text) is not None
-    given = _BODY_WEIGHT_GIVEN.search(text)
-    if asked_body or given is not None:
+    middle = _middle(text)  # half its length from either end
+    if light:
+        if asked_body or weight is not None:
+            return None  # a light body with a weight: nothing to read
+    elif middle is None:
+        return None  # its weight acts where nothing places
+    elif not math.isclose(middle, pivot.value):
         if not uniform:
-            return None  # its weight acts where nothing says
-        middle = _middle(text)
-        if middle is None:
-            return None
+            return None  # neither light nor uniform: its weight acts where nothing says
         arm = middle - pivot.value
-        if asked_body or given is None:
-            unknown = [arm]
+        if asked_body:
+            if weight is not None:
+                return None
+            unknown = [*unknown, arm]
+        elif weight is not None:
+            known = [*known, (weight, arm)]
         else:
-            weight = float(given.group(1) or given.group(2))
-            known = [k for k in known if not math.isclose(k[0], weight)] + [(weight, arm, "m")]
-    elif uniform and not math.isclose(_middle(text) or -1.0, pivot.value):
-        return None  # its weight turns it too, by an amount nothing states
+            return None  # its weight turns it too, by an amount nothing states
+    elif asked_body or weight is not None:
+        return None  # its weight acts at the pivot: it turns nothing and nothing finds it
     turning = [k for k in known if not math.isclose(k[1], 0.0, abs_tol=1e-12)]
-    unknown = [arm for arm in unknown if not math.isclose(arm, 0.0, abs_tol=1e-12)]
-    stated = {float(m.group(1)) for m in _FORCE.finditer(text)}
-    used = {k[0] for k in known}
-    if len(turning) != 1 or len(unknown) != 1 or not stated <= used:
+    if len(turning) != 1 or len(unknown) != 1 or math.isclose(unknown[0], 0.0, abs_tol=1e-12):
         return None
-    force, arm, _unit = turning[0]
+    force, arm = turning[0]
     if (arm < 0) == (unknown[0] < 0):
         return None  # both turn it the same way: no balance
     # The arms in the scale's own unit when it writes one ("20 cm"), else in metres.
