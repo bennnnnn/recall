@@ -310,13 +310,24 @@ def test_a_pulley_with_a_body_on_each_side_is_a_pair() -> None:
 @pytest.mark.parametrize(
     "question",
     [
-        "A ladder of mass 15 kg rests on rough ground against a smooth wall. Draw the forces "
-        "acting on both ends of the ladder.",
+        "A 2 m rod of mass 4 kg is held horizontal. Draw the forces acting on both ends of the "
+        "rod.",
         "Draw the forces acting on each wheel of a 1200 kg car.",
     ],
 )
 def test_each_or_both_before_a_noun_points_back_to_nothing(question: str) -> None:
     assert force_picture(question) is None
+
+
+def test_both_ends_of_a_ladder_are_the_ladders_own_picture() -> None:
+    """A ladder's forces act at its two ends, so "both ends of the ladder" is its one picture,
+    never a pair of bodies."""
+    picture = force_picture(
+        "A ladder of mass 15 kg rests on rough ground against a smooth wall. Draw the forces "
+        "acting on both ends of the ladder."
+    )
+    assert picture is not None and not picture.spec.bodies
+    assert "N\u2082" in picture.spec.alt
 
 
 # Both coefficients stated: whether the block slides, or a push starts it or keeps it moving,
