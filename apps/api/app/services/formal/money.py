@@ -34,6 +34,18 @@ def currency_mark(unit: str) -> str | None:
     return mark or None
 
 
+# A currency written as a word inflects ("12 dollars", "a 20 dollar bill"; "рубль",
+# "рублей"): its first letters name it. Signs and codes ("$", "ETB") are their whole mark.
+_WORD_STEM = 4
+
+
+def currency_key(mark: str) -> str:
+    """A mark as one currency: "dollar" and "dollars" alike, "$" and "dollar" apart (the
+    question's own mark is the currency; no table names one by another)."""
+    folded = unicodedata.normalize("NFKC", mark).casefold().strip()
+    return folded[:_WORD_STEM] if folded.isalpha() and len(folded) > _WORD_STEM else folded
+
+
 def as_pint(unit: str) -> str:
     """A ``currency:`` unit as pint reads it; any other unit as it is."""
     return UNIT if currency_mark(unit) is not None else unit

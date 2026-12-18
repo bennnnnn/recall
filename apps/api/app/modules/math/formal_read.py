@@ -37,7 +37,9 @@ PROMPT = (
     'that state it, copied exactly, e.g. "$1.20", "3 pencils", "260 ETB"). The unit: a sum '
     'of money is "currency:" followed by the currency exactly as the problem writes it '
     'beside that amount ("currency:$", "currency:€", "currency:ETB", "currency:ብር", '
-    '"currency:₹"), and its quote holds that mark; a measure in standard symbols (cm, m^2, '
+    '"currency:₹"; a currency written as a word stays that word, never its sign: "12 '
+    'dollars" is "currency:dollars", "a 50 dollar meal" "currency:dollar"), and its quote '
+    "holds that mark; a measure in standard symbols (cm, m^2, "
     "kg, L, cup, h, min, year, km/h; an age in year); a rate, dose or concentration in its "
     'whole unit as written (mg/kg, mcg/kg/min, mg/mL, mL/h; "3 mg x kg" is mg/kg); a count '
     'per measure as 1 over that measure (20 drops/mL -> "1/mL", 1,200 units/h -> "1/h"); a '

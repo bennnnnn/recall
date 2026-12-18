@@ -12,6 +12,7 @@ from app.modules.chemistry.extractors.parsing import (
     asked_quantity,
     stated_amounts,
 )
+from app.modules.chemistry.extractors.stoichiometry import states_a_yield
 from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.half_reaction import is_single_redox_change
@@ -134,9 +135,7 @@ def extract_equations(text: str) -> ChemistryIntent | None:
             return ChemistryIntent(
                 kind="equilibrium", chemistry_op=op, equation=equation, species=normalized
             )
-    if _asks_amount(text) and re.search(
-        r"\b(?:how much|how many|moles? of|limiting reagent|stoichiometr)\b", text, re.IGNORECASE
-    ):
+    if _asks_a_ratio(text):
         amounts = stated_amounts(text, "mol")
         target = _target(text, equation)
         balanced = balance_equation(equation)
@@ -170,6 +169,18 @@ def extract_equations(text: str) -> ChemistryIntent | None:
                 species=known,
             )
     return None
+
+
+_RATIO_ASK = re.compile(
+    r"\b(?:how much|how many|moles? of|limiting reagent|stoichiometr)\b", re.IGNORECASE
+)
+
+
+def _asks_a_ratio(text: str) -> bool:
+    """An amount the equation's ratio answers. A stated yield is the mass chain's to take
+    (``extract_mass_chain``): read here, the ratio's theoretical amount was checked, "2 mol of
+    H2 react with a 75% yield" 2.0 mol of H2O for 1.5 (review of #3131)."""
+    return _asks_amount(text) and bool(_RATIO_ASK.search(text)) and not states_a_yield(text)
 
 
 def _moles_of_reactant(

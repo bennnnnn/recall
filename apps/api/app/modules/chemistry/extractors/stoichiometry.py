@@ -17,15 +17,18 @@ from app.modules.chemistry.formula import parse_formula
 from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, FORMULA_END
 from app.modules.chemistry.quantity import to_atm, to_kelvin, to_liters
 from app.modules.chemistry.schemas import ChemistryIntent
-from app.services.text.number_text import NUMBER_WORDS
+from app.services.text.number_text import NUMBER_WORDS, count_word_pattern
 
 _HOW_MUCH = re.compile(r"\bhow\s+(?:many|much)\b", re.IGNORECASE)
 # Units a chain answers in; None is the unit the amount is given in.
 _ANSWERED_UNITS = frozenset({None, "g", "mol", "L", "particles"})
 # A yield the question states ("react with a 75% yield", "the reaction is 80% efficient", "the
-# percent yield is 60", "yield: 0.75"): a chain works out the theoretical amount only, so it
-# declines. "2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2 react with a 75% yield. How many
-# grams of H2O form?" got a checked 36 g, the yield ignored (live chat, 2026-12-07). The number
+# percent yield is 60", "yield: 0.75"): the chain works out the theoretical amount of a product
+# and takes that fraction of it (``stated_yield``); a yield it cannot read, or one on a
+# reactant asked, declines. "2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2 react with a 75%
+# yield. How many grams of H2O form?" got a checked 36 g, the yield ignored (live chat,
+# 2026-12-07); declined, the model answered it alone, and twice in two live checks wrong (54 g
+# for 26.8 g, a 2:1 ratio for 1:1, 2026-12-18). The number
 # belongs to the yield: a percent (digits or a number word, then %, its full-width sign, per
 # cent or pct) right before "yield" or "efficient", or a value after "yield is", "of", "=" or
 # ":" with no amount's unit: "does 4.0 g of H2 yield ... air that is 21% O2" and "the actual
@@ -42,11 +45,45 @@ _STATED_YIELD = re.compile(
 )
 
 
+# The ways a chain takes a stated yield: the product it works out, that fraction of it.
+_YIELDED_OPS = frozenset({"mass_stoichiometry", "limiting_mass"})
+
+
 def extract_mass_chain(text: str) -> ChemistryIntent | None:
+    if not states_a_yield(text):
+        return _mass_chain(text)
+    fraction = stated_yield(text)
+    # "the theoretical yield" asks the amount before the yield is taken: not read here.
+    if fraction is None or _THEORETICAL.search(text):
+        return None
+    intent = _mass_chain(text)
+    if intent is None or intent.chemistry_op not in _YIELDED_OPS or not _makes(intent):
+        return None
+    return intent.model_copy(update={"params": {**intent.params, "yield": fraction}})
+
+
+_THEORETICAL = re.compile(r"\btheoretical\b", re.IGNORECASE)
+
+
+def _makes(intent: ChemistryIntent) -> bool:
+    """A reactant's amount, and a product's asked: a yield is what forms, never what is
+    used, and a product's stated amount already formed at that yield."""
+    from app.modules.chemistry.equations import balance_equation
+
+    balanced = balance_equation(intent.equation or "")
+    return (
+        balanced.balanced
+        and intent.target in balanced.products
+        and bool(intent.species)
+        and all(formula in balanced.reactants for formula in intent.species)
+    )
+
+
+def _mass_chain(text: str) -> ChemistryIntent | None:
     equation = _equation(text)
     limiting = re.search(r"\blimiting\b", text, re.IGNORECASE) is not None
     asked = _amount_ask(text)
-    if equation is None or (asked is None and not limiting) or states_a_yield(text):
+    if equation is None or (asked is None and not limiting):
         return None
     target = _target(text, equation)
     if target is None:
@@ -125,7 +162,90 @@ def extract_mass_chain(text: str) -> ChemistryIntent | None:
 
 def states_a_yield(text: str) -> bool:
     """The question states a percent yield or efficiency for the reaction."""
-    return _STATED_YIELD.search(text) is not None
+    return _STATED_YIELD.search(text) is not None or _YIELD_READ.search(text) is not None
+
+
+_TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
+_UNITS = "one|two|three|four|five|six|seven|eight|nine"
+
+
+def _yield_number(tag: str) -> str:
+    """A stated yield's number, its parts named ``<tag>_…``: "seventy five" and
+    "seventy-five" (the tens and their unit), a number word, digits or a fraction. Digits
+    never continue a formula or a number before them ("H2\nYield: 60%" is 60, not 2)."""
+    words = count_word_pattern(low=0, high=90)
+    return (
+        rf"(?:\b(?P<{tag}_tens>{_TENS})(?:[\s-]++(?P<{tag}_unit>{_UNITS}))?\b"
+        rf"|\b(?P<{tag}_word>{words})\b"
+        rf"|(?<![\w.,\-\u2013\u2014])(?P<{tag}_num>\d++(?:\.\d++)?|\.\d++)"
+        rf"(?:\s*+/\s*+(?P<{tag}_den>\d++))?)"
+    )
+
+
+# A reaction's yield and its number, both read inside one match: "75% yield", "a seventy
+# five percent yield", "the percent yield is 60", "yield = 3/4", "a yield of 1%". The number
+# was read by scanning back from the match, and took a digit before it: "Yield: 60%" on the
+# line after "… excess H2" read 2% (review of the change). An efficiency is the reaction's
+# yield only when the reaction is what is efficient ("the reaction is 85% efficient", "an 85%
+# efficient reaction", "the reaction efficiency is 85%"); a stove's or an engine's ("a 40%
+# efficient stove") is not, and the question declines (``states_a_yield``).
+# A range is no stated yield: "75 to 80%", "between 75 and 80%", "75-80%" (the hyphen and
+# dashes are in ``_yield_number``'s lookbehind; review of #3131).
+_RANGE_ON = r"\s*+(?:to|or|and|-|\u2013|\u2014)\s*+\d"
+_RANGE_BEFORE = re.compile(
+    r"\d\s*+(?:%|percent\b)?\s*+(?:to|or|and|-|\u2013|\u2014)\s*+$", re.IGNORECASE
+)
+_YIELD_READ = re.compile(
+    rf"{_yield_number('a')}[\s-]*+{_PERCENT_SIGN}(?:\s++\w++)?\s++yield"
+    rf"|\breaction\s++(?:is|was)\s++(?:an?\s++)?{_yield_number('c')}[\s-]*+{_PERCENT_SIGN}"
+    r"\s++efficient\b"
+    rf"|{_yield_number('d')}[\s-]*+{_PERCENT_SIGN}\s++efficient\s++reaction\b"
+    rf"|(?:(?P<b_named>{_PERCENT_SIGN})\s*+)?"
+    r"\b(?:yield|reaction\s++efficiency)\s*+(?:is|was|of|=|:)\s*+(?:about\s++)?"
+    rf"{_yield_number('b')}(?P<b_pct>\s*+{_PERCENT_SIGN})?+"
+    rf"(?!\d|\.\d|\s*+/|\s*+{_AMOUNT_UNIT}|{_RANGE_ON})",
+    re.IGNORECASE,
+)
+
+
+_PARTS = ("tens", "word", "num")
+
+
+def stated_yield(text: str) -> float | None:
+    """The yield ``states_a_yield`` finds, as a fraction: "75%", "seventy-five percent",
+    "0.75", "3/4" and "the percent yield is 60" are 0.75 or 0.6. None for two yields, an
+    efficiency, or a value that is no fraction of what could form (0, or more than all of it)."""
+    read = stated_yield_span(text)
+    return None if read is None else read[2]
+
+
+def stated_yield_span(text: str) -> tuple[int, int, float] | None:
+    """Where ``stated_yield``'s words are, and its fraction."""
+    found = list(_YIELD_READ.finditer(text))
+    if len(found) != 1:
+        return None
+    match = found[0]
+    tag = next(t for t in "acdb" if t == "b" or any(match.group(f"{t}_{p}") for p in _PARTS))
+    if match.group(f"{tag}_tens"):
+        value = float(NUMBER_WORDS[match.group(f"{tag}_tens").lower()])
+        if match.group(f"{tag}_unit"):
+            value += NUMBER_WORDS[match.group(f"{tag}_unit").lower()]
+    elif match.group(f"{tag}_word"):
+        value = float(NUMBER_WORDS[match.group(f"{tag}_word").lower()])
+    else:
+        value = float(match.group(f"{tag}_num"))
+        if match.group(f"{tag}_den"):
+            denominator = float(match.group(f"{tag}_den"))
+            value = value / denominator if denominator else 0.0
+    if tag in "ad" and _RANGE_BEFORE.search(text, 0, match.start()):
+        return None
+    named = tag == "b" and match.group("b_named") is not None
+    if named and value <= 1:
+        # "the percent yield is 0.5": half a percent, or a half written as a fraction?
+        return None
+    percent = tag != "b" or named or match.group("b_pct") is not None
+    fraction = value / 100 if percent or value > 1 else value
+    return (match.start(), match.end(), fraction) if 0 < fraction <= 1 else None
 
 
 @lru_cache(maxsize=128)
