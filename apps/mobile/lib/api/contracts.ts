@@ -9,18 +9,6 @@ export type PlanFeature =
   | "speech_tts"
   | "live_talk";
 
-export type UserVoice =
-  | "marin"
-  | "cedar"
-  | "alloy"
-  | "ash"
-  | "ballad"
-  | "coral"
-  | "echo"
-  | "sage"
-  | "shimmer"
-  | "verse";
-
 export type User = {
   id: string;
   email: string;
@@ -50,12 +38,9 @@ export type User = {
    * pushes (an answer that finished after the phone left, a nudge back after a quiet spell). */
   push_reminders_enabled?: boolean;
   push_engagement_enabled?: boolean;
-  /** Live talk's voice; null is the server default. */
-  tts_voice?: UserVoice | null;
   /**
-   * The reply voice the user picked for Listen, one of `replyVoicesFor(locale)`
-   * (features/speech/model/voices.ts); null when they never did or chose "Follow live talk
-   * voice". Saving null follows the live talk voice again.
+   * The voice the user picked for Listen and live talk, one of `replyVoicesFor(locale)`
+   * (features/speech/model/voices.ts); null when they never did (the language's first voice).
    */
   reply_voice?: string | null;
   /** The voice a reply in the app's language really plays in, picked or not (server-made). */

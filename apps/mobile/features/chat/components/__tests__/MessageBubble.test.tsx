@@ -93,7 +93,6 @@ let mockAuthUser: {
   plan: string;
   features: string[];
   locale: string;
-  tts_voice?: string;
   reply_voice?: string | null;
 } | null = null;
 jest.mock("@/contexts/AuthContext", () => ({
@@ -390,14 +389,13 @@ describe("MessageBubble copy feedback timers", () => {
         plan: "pro",
         features: ["all_models", "image_generation", "speech_transcription", "speech_tts"],
         locale: "en",
-        tts_voice: "cedar",
         reply_voice: "am_puck",
       };
       const view = await render(<MessageBubble message={assistantMessage} />);
       await fireEvent.press(view.getByLabelText("chat.read_aloud_a11y"));
       const options = jest.mocked(readReplyAloud).mock.calls.at(-1)?.[3];
       // The reply voice picked keys the clips kept for a reply: one changed since is asked for
-      // anew. The live talk voice plays no part in Listen.
+      // anew.
       expect(options).toEqual({ token: "token", preferCloud: true, voice: "am_puck", onDeviceVoice: expect.any(Function), onPlanRefused: expect.any(Function) });
     });
 

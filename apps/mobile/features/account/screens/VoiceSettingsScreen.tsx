@@ -9,36 +9,24 @@ import {
   useSettingsAction,
 } from "@/features/account/components/settingsUi";
 import { useAuth } from "@/contexts/AuthContext";
-import {
-  getTtsModel,
-  setTtsModel,
-  TTS_DEVICE_MODEL,
-  TTS_QUALITY_MODEL,
-} from "@/features/speech/model/ttsPreference";
-import {
-  liveVoiceHeard,
-  replyVoiceLabel,
-  replyVoicesFor,
-  USER_VOICES,
-  voiceLabel,
-} from "@/features/speech/model/voices";
+import { getTtsModel, setTtsModel, TTS_CLOUD_MODEL, TTS_DEVICE_MODEL } from "@/features/speech/model/ttsPreference";
+import { replyVoiceLabel, replyVoicesFor } from "@/features/speech/model/voices";
 import { useVoicePreview } from "@/features/speech/hooks/useVoicePreview";
 import { UpgradeSheet } from "@/features/billing/components/UpgradeSheet";
 import { hasPlanFeature, type PlanFeature } from "@/lib/plan";
 
 /**
- * Settings → Voice. Two voices are saved on the account: TTS, the one a reply plays in when the
- * user taps Listen (only the voices of the model that plays replies in the app's language, so
- * the voice picked is the voice heard), and live talk's. A pick says "Hi, I'm …" in the voice
- * picked (`useVoicePreview`). The phone's voice is this phone's. Read-aloud plays at normal
- * speed: there is no speed setting (owner, 2026-12-06).
+ * Settings → Voice. One voice is saved on the account: the one a reply plays in when the user
+ * taps Listen, and the one live talk speaks in (only the voices of the engine that reads the
+ * app's language, so the voice picked is the voice heard). A pick says "Hi, I'm …" in the voice
+ * picked (`useVoicePreview`). The phone's voice is this phone's, for Listen only. Read-aloud
+ * plays at normal speed: there is no speed setting (owner, 2026-12-06).
  *
- * The natural reply voices (turning the phone's own voice off asks for them) and the live talk
- * voices are a paid plan's (`speech_tts`, `live_talk`): on a plan without them a pick saves
- * nothing and opens the plans page, where it was saved and said nothing.
+ * The natural voices (turning the phone's own voice off asks for them) are a paid plan's
+ * (`speech_tts`): on a plan without them a pick saves nothing and opens the plans page.
  */
 export default function VoiceSettingsScreen() {
-  const { user, updateUser } = useAuth();
+  const { user } = useAuth();
   const { t } = useTranslation();
   const action = useSettingsAction();
   const preview = useVoicePreview();
@@ -62,18 +50,9 @@ export default function VoiceSettingsScreen() {
     };
   }, []);
 
-  const voiceOptions = useMemo(
-    () => USER_VOICES.map((voice) => ({ key: voice, label: voiceLabel(voice) })),
-    [],
-  );
-  // Never picked: the voice a call opens in, ticked by name (no "Default", owner 2026-12-06).
-  const voice = liveVoiceHeard(user);
-
   return (
     <>
       <SettingsPage>
-        {/* Listen (TTS) and everything that shapes it together, then live talk on its own
-            (owner, 2026-11-27). */}
         <SettingsGroup>
           <ReplyVoiceRow action={action} preview={preview} planAllows={planAllows} />
           <SettingsSwitchRow
@@ -84,25 +63,7 @@ export default function VoiceSettingsScreen() {
               // The phone's own voice is every plan's; turning it off asks for the natural one.
               if (!next && !planAllows("speech_tts")) return;
               setOnDevice(next);
-              void setTtsModel(next ? TTS_DEVICE_MODEL : TTS_QUALITY_MODEL);
-            }}
-          />
-        </SettingsGroup>
-
-        <SettingsGroup>
-          <SettingsMenuRow
-            title={t("settings.voice_live")}
-            value={voiceLabel(voice)}
-            options={voiceOptions}
-            selectedKey={voice}
-            busy={action.busy === "voice"}
-            onSelect={(key) => {
-              if (!planAllows("live_talk")) return;
-              const next = USER_VOICES.find((candidate) => candidate === key);
-              if (!next) return;
-              void action.run("voice", () => updateUser({ tts_voice: next })).then((saved) => {
-                if (saved) preview("live", next);
-              });
+              void setTtsModel(next ? TTS_DEVICE_MODEL : TTS_CLOUD_MODEL);
             }}
           />
         </SettingsGroup>
@@ -113,9 +74,8 @@ export default function VoiceSettingsScreen() {
 }
 
 /**
- * TTS: the voices of the model that plays replies in the app's language. The voice heard is
- * ticked and named (the first voice until one is picked); a pick says it. There is no "Same as
- * live talk": Listen's models lack the live voices, so it played another voice (owner, 2026-11-27).
+ * The voices of the engine that reads replies in the app's language, for Listen and live talk.
+ * The voice heard is ticked and named (the first voice until one is picked); a pick says it.
  */
 function ReplyVoiceRow({
   action,
@@ -149,7 +109,7 @@ function ReplyVoiceRow({
       onSelect={(key) => {
         if (!planAllows("speech_tts")) return;
         void action.run("reply_voice", () => updateUser({ reply_voice: key })).then((saved) => {
-          if (saved) preview("reply", key);
+          if (saved) preview(key);
         });
       }}
     />

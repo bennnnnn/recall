@@ -36,7 +36,6 @@ jest.mock("@/contexts/AuthContext", () => ({
       memory_enabled: true,
       push_notifications_enabled: true,
       sign_in_provider: "google",
-      tts_voice: "cedar",
       reply_voice: null,
       reply_voice_heard: "am_michael",
       plan: mockIsPro ? "pro" : "free",

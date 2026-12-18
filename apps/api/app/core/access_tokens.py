@@ -124,8 +124,14 @@ class AccessCheck:
     user_generation: str
 
 
-async def check_access(redis: Redis, token: str, settings: Settings) -> AccessCheck:
+async def check_access(
+    redis: Redis, token: str, settings: Settings, *, expired_ok: bool = False
+) -> AccessCheck:
     """The token's user once no revocation names it, with the user row's generation.
+
+    ``expired_ok``: a token checked when a long-lived call opened, checked again on each of
+    its later turns for revocation only (live talk: a call cannot change its token, and one
+    opened at minute 50 of its token's hour lost every turn after minute 60).
 
     Every revocation key (this token, its signed-in device, the user's cutoff)
     and the generation are read in one MGET: this runs before every
@@ -134,7 +140,12 @@ async def check_access(redis: Redis, token: str, settings: Settings) -> AccessCh
     fresh one first, one more round trip (``ensure_generation``).
     """
     try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=["HS256"],
+            options={"verify_exp": not expired_ok},
+        )
     except (jwt.PyJWTError, ValueError, KeyError) as exc:
         raise AuthenticationError("Invalid access token") from exc
     try:

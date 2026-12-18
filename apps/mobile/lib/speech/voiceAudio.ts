@@ -22,7 +22,7 @@ const MIME_BY_EXT: Record<string, string> = {
 };
 
 /** Sync require keeps expo-audio in the main bundle (async import() breaks Metro module IDs).
- * Dictation works in Expo Go too; Live Talk's WebRTC is gated separately. */
+ * Dictation and live talk both record with it, in Expo Go too; live dictation's WebRTC is gated separately. */
 export function loadExpoAudio(): ExpoAudioModule | null {
   if (audioModule === null) return null;
   if (audioModule) return audioModule;
@@ -134,9 +134,16 @@ export async function readRecordingBase64(uri: string): Promise<string | null> {
   }
 }
 
+/**
+ * The microphone, asked for only when it is not already allowed. On Android a request opens the
+ * system's permission screen even for a granted permission: it shows for an instant and sends the
+ * app to the background, which hangs up a live talk call (`liveTalkShouldCloseOnAppState`).
+ */
 export async function requestVoicePermission(
   mod: ExpoAudioModule,
 ): Promise<PermissionResponse> {
+  const current = await mod.getRecordingPermissionsAsync();
+  if (current.granted || !current.canAskAgain) return current;
   return mod.requestRecordingPermissionsAsync();
 }
 
@@ -215,6 +222,7 @@ export async function deleteVoiceRecording(uri: string | null | undefined): Prom
   if (!uri) return;
   await deleteAsync(uri, { idempotent: true }).catch(() => undefined);
 }
+
 
 export async function startVoiceRecording(): Promise<VoiceRecorder | null> {
   const mod = loadExpoAudio();

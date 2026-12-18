@@ -31,7 +31,7 @@ import {
   resumePoint,
   type ReadAloudResume,
 } from "@/features/speech/model/ttsClipFetch";
-import { getTtsModel, TTS_DEVICE_MODEL, TTS_FAST_MODEL } from "@/features/speech/model/ttsPreference";
+import { getTtsModel, TTS_DEVICE_MODEL } from "@/features/speech/model/ttsPreference";
 import { loadExpoAudio, preparePlaybackAudioMode } from "@/lib/speech/voiceAudio";
 
 export { readAloudIsCut } from "@/features/speech/model/readAloudLength";
@@ -445,7 +445,7 @@ type SpeakOptions = {
 export async function speakPlainText(
   text: string,
   language = "en-US",
-  options?: SpeakOptions & { preferFast?: boolean },
+  options?: SpeakOptions,
 ): Promise<SpeakResult> {
   markTtsTap();
   logTtsLatency("tap");
@@ -462,8 +462,7 @@ export async function speakPlainText(
   await preparePlaybackAudioMode();
   if (!isCurrentSpeak(generation)) return { ok: true };
   // "Use on-device voice" wins for every plan; `preferCloud` only falls back to the phone.
-  const cloudModel = ttsModel === TTS_DEVICE_MODEL ? ttsModel : options?.preferFast ? TTS_FAST_MODEL : ttsModel;
-  const useCloud = Boolean(token) && cloudModel !== TTS_DEVICE_MODEL;
+  const useCloud = Boolean(token) && ttsModel !== TTS_DEVICE_MODEL;
   if (!useCloud || !token) {
     return beginDeviceSpeech(plain, language, generation);
   }
@@ -471,7 +470,7 @@ export async function speakPlainText(
   const ac = new AbortController();
   ttsAbort = ac;
   try {
-    const state = ensurePrefetchState(plain, { model: cloudModel, voice: options?.voice ?? null, language });
+    const state = ensurePrefetchState(plain, { voice: options?.voice ?? null, language });
     const resume = options?.resume;
     if (resume) restoreReading(state, resume);
     const played = await playChunkPipeline(token, state, resume?.chunk ?? 0, generation, ac.signal);

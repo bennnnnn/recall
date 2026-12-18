@@ -31,7 +31,7 @@ type FakePlayer = {
 };
 
 const mockPlayers: FakePlayer[] = [];
-let mockTtsModel = "speech-tts-model";
+let mockTtsModel = "cloud";
 const mockAppStateHandlers = new Set<(state: string) => void>();
 
 jest.mock("react-native", () => ({
@@ -85,8 +85,7 @@ jest.mock("@/features/speech/model/ttsLead", () => ({
 }));
 jest.mock("@/features/speech/model/ttsPreference", () => ({
   TTS_DEVICE_MODEL: "device",
-  TTS_QUALITY_MODEL: "speech-tts-model",
-  TTS_FAST_MODEL: "speech-tts-fast-model",
+  TTS_CLOUD_MODEL: "cloud",
   getTtsModel: async () => mockTtsModel,
 }));
 
@@ -111,7 +110,7 @@ describe("the read-aloud latency log", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockPlayers.length = 0;
-    mockTtsModel = "speech-tts-model";
+    mockTtsModel = "cloud";
     info = jest.spyOn(console, "info").mockImplementation(() => undefined);
   });
   afterEach(() => {
@@ -149,7 +148,7 @@ describe("cloud read-aloud lifetime", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockPlayers.length = 0;
-    mockTtsModel = "speech-tts-model";
+    mockTtsModel = "cloud";
   });
   afterEach(() => {
     stopSpeaking();
@@ -219,7 +218,7 @@ describe("the on-device voice switch", () => {
   });
   afterEach(() => {
     stopSpeaking();
-    mockTtsModel = "speech-tts-model";
+    mockTtsModel = "cloud";
   });
 
   it("reads with the phone's voice for a paid user who switched it on", async () => {
@@ -246,7 +245,7 @@ describe("the read-aloud player", () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockPlayers.length = 0;
-    mockTtsModel = "speech-tts-model";
+    mockTtsModel = "cloud";
   });
   afterEach(() => {
     stopReadingAloud();
@@ -535,7 +534,7 @@ describe("the read-aloud player", () => {
   it("sends the lead's voice with every later clip, and a backup the server names", async () => {
     const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
     const kokoro = { alias: "speech-tts-kokoro-model", language: "en" };
-    const backup = { alias: "speech-tts-model", language: "en" };
+    const backup = { alias: "speech-tts-gemini-lite-model", language: "en" };
     requestRaw
       .mockImplementationOnce(async () => ok("QUJD", { lead_hash: "h1", reading: kokoro }))
       .mockImplementationOnce(async () => ok("QUJD", { reading: backup }))

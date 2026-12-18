@@ -77,14 +77,18 @@ def test_production_needs_no_openai_key_with_every_openai_voice_switch_off():
     voice_off = dict(
         speech_live_talk_enabled=False,
         speech_live_dictation_enabled=False,
-        speech_tts_enabled=False,
         speech_transcription_enabled=False,
     )
-    validate_production_settings(production_settings(openai_api_key="", **voice_off))
-    # One switch left on names itself.
-    with pytest.raises(RuntimeError, match=r"OPENAI_API_KEY .*\(SPEECH_TTS_ENABLED\)"):
+    # Read-aloud speaks through Kokoro and Gemini: no OpenAI key needed for it.
+    validate_production_settings(
+        production_settings(openai_api_key="", **{**voice_off, "speech_tts_enabled": True})
+    )
+    # One OpenAI switch left on names itself.
+    with pytest.raises(RuntimeError, match=r"OPENAI_API_KEY .*\(SPEECH_TRANSCRIPTION_ENABLED\)"):
         validate_production_settings(
-            production_settings(openai_api_key="", **{**voice_off, "speech_tts_enabled": True})
+            production_settings(
+                openai_api_key="", **{**voice_off, "speech_transcription_enabled": True}
+            )
         )
 
 
@@ -364,6 +368,9 @@ def _env_value(name: str, annotation: object, default: object, index: int) -> tu
         return f'["value-{name}"]', [f"value-{name}"]
     if annotation is float or annotation == float | None:
         return f"{index}.25", float(f"{index}.25")
+    # A table by key (``speech_tts_engine_by_language``): JSON in the env.
+    if annotation == dict[str, str]:
+        return f'{{"xx": "value-{name}"}}', {"xx": f"value-{name}"}
     assert annotation is str, f"{name}: add a case for {annotation!r}"
     return f"value-{name}", f"value-{name}"
 

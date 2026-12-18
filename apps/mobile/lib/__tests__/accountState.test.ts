@@ -214,11 +214,11 @@ const NO_ACCOUNT_DATA = [
   "lib/api/client.ts#validatorFilesLoad",
   "features/home/model/homeOnScreen.ts#homeOnScreen",
   "features/images/components/dotField.ts#compiled",
-  // The calls holding the phone's one audio route, counted so a stale hang-up keeps the live one's.
-  "features/speech/model/callAudio.ts#holders",
   // The realtime mics open now: a closing dictation call leaves the audio session to them.
   "features/speech/model/openMics.ts#open",
   "features/speech/model/liveTalkSfx.ts#cueEpoch",
+  // The live talk face listening for the voice's loudness: listeners, no words or account.
+  "features/speech/model/liveVoiceLevel.ts#listeners",
   "features/speech/model/liveTalkSfx.ts#cuePlayer",
   "features/speech/model/pronunciation.ts#speechModule",
   "features/speech/model/readAloudSession.ts#chunk",

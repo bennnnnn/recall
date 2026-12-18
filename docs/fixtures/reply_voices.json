@@ -1,5 +1,5 @@
 {
-  "about": "The Reply voice picker (Settings -> Voice) by app language: the voices of the model that plays replies in that language. The API's models/voice_catalog.py and the phone's features/speech/model/voices.ts are both held to this file. Kokoro (OpenRouter) plays en, es, fr, hi and pt; tts-1 (OpenAI) the rest. A user who never picked a reply voice hears the language's first voice; the live talk voice plays no part (owner, 2026-11-27). live_voices is the Live talk picker, in order: a user who never picked one hears the first, and the picker shows it ticked by name (no \"Default\" entry, owner, 2026-12-06).",
+  "about": "The voice picker (Settings -> Voice) by app language: the voices of the engine that reads replies aloud in that language, for Listen and live talk alike. The API's models/voice_catalog.py and the phone's features/speech/model/voices.ts are both held to this file. Kokoro (OpenRouter) reads en, es, fr, hi and pt; Gemini 3.8 Flash-Lite TTS the rest (core/settings/media.py, speech_tts_engine_by_language). A user who never picked a voice hears the language's first voice.",
   "languages": {
     "en": [
       {
@@ -87,45 +87,41 @@
         "female": false
       }
     ],
-    "ru": "openai",
-    "tr": "openai",
-    "am": "openai"
+    "ru": "gemini",
+    "tr": "gemini",
+    "am": "gemini"
   },
-  "openai": [
+  "gemini": [
     {
-      "id": "coral",
+      "id": "kore",
       "female": true
     },
     {
-      "id": "alloy",
+      "id": "zephyr",
       "female": true
     },
     {
-      "id": "nova",
+      "id": "leda",
       "female": true
     },
     {
-      "id": "sage",
+      "id": "aoede",
       "female": true
     },
     {
-      "id": "shimmer",
-      "female": true
-    },
-    {
-      "id": "ash",
+      "id": "puck",
       "female": false
     },
     {
-      "id": "echo",
+      "id": "charon",
       "female": false
     },
     {
-      "id": "fable",
+      "id": "fenrir",
       "female": false
     },
     {
-      "id": "onyx",
+      "id": "orus",
       "female": false
     }
   ],
@@ -138,7 +134,7 @@
     {
       "language": "ru",
       "reply_voice": null,
-      "plays": "coral"
+      "plays": "kore"
     },
     {
       "language": "es",
@@ -158,19 +154,7 @@
     {
       "language": "tr",
       "reply_voice": "af_bella",
-      "plays": "coral"
+      "plays": "kore"
     }
-  ],
-  "live_voices": [
-    "marin",
-    "cedar",
-    "alloy",
-    "ash",
-    "ballad",
-    "coral",
-    "echo",
-    "sage",
-    "shimmer",
-    "verse"
   ]
 }

@@ -3,18 +3,6 @@ import { request } from "@/lib/api/client";
 import i18n from "@/lib/i18n";
 import { readRecordingBase64, speechUploadFromUri } from "@/lib/speech/voiceAudio";
 import type { LiveTalkStatus } from "@/features/speech/model/liveTalkLogic";
-import type { Message, SearchSource } from "@/lib/api/types";
-
-/** A minted session; its OpenAI secret stays on the server (connect with `connectRealtimeSession`). */
-type RealtimeSessionCredential = {
-  expires_at: number;
-  call_id: string;
-  model: string;
-  /** The longest this call may run (its cap, or the month's minutes left); hang up here. */
-  max_duration_seconds?: number;
-  /** The lease the server holds now; renewed with `renewRealtimeSession` while the call runs. */
-  lease_seconds?: number;
-};
 
 /** A minted live dictation; its OpenAI secret stays on the server (connect with `connectDictationSession`). */
 export type DictationSessionCredential = {
@@ -27,62 +15,6 @@ export type DictationSessionCredential = {
 
 export const speechApi = {
   liveTalkStatus: (token: string) => request<LiveTalkStatus>("/speech/live", token),
-  createRealtimeSession: (token: string, body: { chatId?: string | null; bargeIn?: boolean }) =>
-    request<RealtimeSessionCredential>(
-      "/speech/live/session",
-      token,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          ...(body.chatId ? { chat_id: body.chatId } : {}),
-          barge_in: body.bargeIn ?? false,
-          tools_enabled: Boolean(body.chatId),
-        }),
-      },
-      true,
-      15_000,
-    ),
-  persistRealtimeLiveTalkTurn: (
-    token: string,
-    body: { chatId: string; callId: string; userText: string; assistantText: string; turnId?: string },
-  ) =>
-    request<{ user_message: Message | null; assistant_message: Message | null } | undefined>("/speech/live/persist", token, {
-      method: "POST",
-      body: JSON.stringify({
-        chat_id: body.chatId,
-        call_id: body.callId,
-        user_text: body.userText,
-        assistant_text: body.assistantText,
-        turn_id: body.turnId,
-        return_messages: true,
-      }),
-    }),
-  /** The WebRTC offer for a minted session: the server opens the OpenAI call and answers with its SDP. */
-  connectRealtimeSession: (
-    token: string,
-    body: { callId: string; sdp: string },
-    timeoutMs: number,
-    signal?: AbortSignal,
-  ) =>
-    request<{ sdp: string }>(
-      "/speech/live/connect",
-      token,
-      { method: "POST", body: JSON.stringify({ call_id: body.callId, sdp: body.sdp }), signal },
-      true,
-      timeoutMs,
-    ),
-  /** The call still runs: the server tops its lease back up (`model/liveTalkLease.ts`). */
-  renewRealtimeSession: (token: string, callId: string) =>
-    request<{ seconds_left: number }>("/speech/live/renew", token, {
-      method: "POST",
-      body: JSON.stringify({ call_id: callId }),
-    }),
-  /** Hung up: the server hangs the OpenAI call up too, charges the time used and gives the rest back. */
-  endRealtimeSession: (token: string, callId: string) =>
-    request<LiveTalkStatus>("/speech/live/end", token, {
-      method: "POST",
-      body: JSON.stringify({ call_id: callId }),
-    }),
   /** Charge one of today's voice inputs for a live dictation and mint its session. */
   createDictationSession: (token: string, body: { language?: string }) =>
     request<DictationSessionCredential>(
@@ -112,21 +44,13 @@ export const speechApi = {
       method: "POST",
       body: JSON.stringify({ call_id: callId, heard }),
     }),
-  realtimeTool: (token: string, body: {
-    chat_id: string; call_id: string; turn_id: string;
-    name: "memory_lookup" | "web_search"; query: string;
-  }) => request<{ content: string; sources?: SearchSource[] }>("/speech/live/tool", token, {
-    method: "POST", body: JSON.stringify(body),
-  }, true, 15_000),
   /** A voice saying its name ("Hi, I'm Heart."), in the app's language, by its own engine. */
-  voicePreview: (token: string, body: { voice: string; kind: VoicePreviewKind }) =>
+  voicePreview: (token: string, voice: string) =>
     request<VoicePreviewClip>("/speech/voice-preview", token, {
-      method: "POST", body: JSON.stringify(body),
+      method: "POST", body: JSON.stringify({ voice, kind: "reply" }),
     }, true, 15_000),
 };
 
-/** "reply": the TTS voice a reply plays in; "live": the live talk voice. */
-export type VoicePreviewKind = "reply" | "live";
 export type VoicePreviewClip = { audio_base64: string; content_type: string };
 
 /**

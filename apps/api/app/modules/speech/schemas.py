@@ -29,7 +29,7 @@ class SpeechTranscriptionIn(BaseModel):
 class ListenReading(BaseModel):
     """The voice one reading (a reply played aloud, in clips) plays in, decided once by its
     lead clip: the catalog alias that played the clip and the language it was read in (None:
-    unclear, the any-language model). Every response carries it; the phone sends it back on
+    unclear, the any-language engine). Every response carries it; the phone sends it back on
     each rest clip, so the whole reading stays in one model and voice. A model that failed
     twice on a clip hands the reading to its backup, and the response names the backup."""
 
@@ -40,7 +40,6 @@ class ListenReading(BaseModel):
 class SpeechTtsIn(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     language: str | None = Field(default=None, max_length=16)
-    model: str | None = Field(default=None, max_length=64)
     # "lead" + one or more "rest" clips are one user tap: reserve quota on lead only.
     part: str | None = Field(default="full", max_length=8)
     # SHA-256 prefix of the lead clip text. Required for unbilled ``rest``.
@@ -52,7 +51,6 @@ class SpeechTtsIn(BaseModel):
 class SpeechTtsOut(BaseModel):
     audio_base64: str
     content_type: str = "audio/mpeg"
-    model: str = "speech-tts-model"
     lead_hash: str | None = None
     # The voice this clip played in: the phone sends it with the reading's next clip.
     reading: ListenReading | None = None
@@ -75,10 +73,10 @@ class SpeechLiveStatusOut(BaseModel):
 
 
 class VoicePreviewIn(BaseModel):
-    # A voice id: Kokoro's ("af_heart") or OpenAI's ("marin"), checked against its engine.
+    # A voice id: Kokoro's ("af_heart") or Gemini's ("kore"), checked against its engine.
     voice: str = Field(min_length=1, max_length=16)
-    # "reply": the TTS (Listen) voice; "live": the live talk voice.
-    kind: Literal["reply", "live"]
+    # The voice picker's kind: one picker now, the reply voice (Listen and live talk).
+    kind: Literal["reply"] = "reply"
 
 
 class VoicePreviewOut(BaseModel):

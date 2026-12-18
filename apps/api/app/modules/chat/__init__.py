@@ -31,6 +31,15 @@ if TYPE_CHECKING:
     from app.modules.chat.titles import (
         needs_generated_title as needs_generated_title,
     )
+    from app.modules.chat.transport.spoken_turn import (
+        SpokenTurn as SpokenTurn,
+    )
+    from app.modules.chat.transport.spoken_turn import (
+        run_spoken_turn as run_spoken_turn,
+    )
+    from app.modules.chat.transport.spoken_turn import (
+        spoken_turn_error as spoken_turn_error,
+    )
     from app.modules.chat.transport.stream_entry import (
         stream_chat_response as stream_chat_response,
     )
@@ -56,6 +65,7 @@ if TYPE_CHECKING:
 _EXPORTS = {
     "ASSISTANT_NAME_RULE": ("prompt_constants", "ASSISTANT_NAME_RULE"),
     "RegenerateBackup": ("turn_prep", "RegenerateBackup"),
+    "SpokenTurn": ("transport.spoken_turn", "SpokenTurn"),
     "StreamContext": ("turn_prep", "StreamContext"),
     "StreamStatusFn": ("transport.stream_status", "StreamStatusFn"),
     "clip_status_detail": ("transport.stream_status", "clip_status_detail"),
@@ -63,6 +73,9 @@ _EXPORTS = {
     "finish_turn": ("post_turn", "finish_turn"),
     "needs_generated_title": ("titles", "needs_generated_title"),
     "present_assistant_markdown": ("presentation", "present_assistant_markdown"),
+    # Live talk's turn: the chat's own, said aloud (``speech.live_turn``).
+    "run_spoken_turn": ("transport.spoken_turn", "run_spoken_turn"),
+    "spoken_turn_error": ("transport.spoken_turn", "spoken_turn_error"),
     "stream_chat_response": ("transport.stream_entry", "stream_chat_response"),
     "stream_regenerate_response": ("transport.stream_entry", "stream_regenerate_response"),
 }
