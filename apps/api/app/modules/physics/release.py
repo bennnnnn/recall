@@ -1,0 +1,103 @@
+"""A body let go under gravity: the one reader the solve's refusals and the drawn drop share.
+
+A fall at g is a body released from rest that gravity alone moves. Anything else acting on
+it, or carrying it as it leaves, makes it another motion, which neither a free-fall law
+answers nor the drop scene draws: drag said to act, a parachute (unless the question sets
+drag aside),
+a slope it moves along, a carrier moving sideways or rising ("dropped from a plane flying
+horizontally", "a balloon rising at 5 m/s"), or a stated acceleration that is not its g.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Iterable
+
+from app.modules.physics.extractors.cues import FROM_REST_RE
+from app.modules.physics.extractors.kinematics import gravity_moves_it
+from app.modules.physics.extractors.surface_gravity import detect_gravity
+from app.modules.physics.force_mentions import air_resistance_set_aside, air_resistance_stated
+from app.modules.physics.givens import scan_givens
+from app.services.stem.latex_markup import without_markup
+from app.services.text.number_text import fold_scientific
+
+# A body let go with no speed of its own: "is dropped from 20 m", "released from a bridge".
+_LET_GO = re.compile(r"\b(?:dropped|released|let\s+go)\b", re.IGNORECASE)
+_VEHICLE = (
+    r"(?:plane|aircraft|aeroplane|airplane|jet|helicopter|train|car|truck|lorry|bus|ship|boat"
+    r"|vehicle|platform|balloon|lift|elevator)"
+)
+# What carries the body as it is let go moves, so it leaves moving: "from a plane flying
+# horizontally", "a moving train", "a balloon rising at 5 m/s".
+_CARRIED = re.compile(
+    r"\b(?:horizontal(?:ly)?|sideways|flying|cruising|in\s+flight)\b"
+    rf"|\b(?:moving|travell?ing|speeding|passing|rising|ascending|descending)\s+(?:\w+\s+)?"
+    rf"{_VEHICLE}\b"
+    rf"|\b{_VEHICLE}\s+(?:that\s+is\s+|which\s+is\s+)?"
+    r"(?:moving|travell?ing|speeding|rising|ascending|descending)\b",
+    re.IGNORECASE,
+)
+# Held up as it falls: a parachute, a skydiver (drag by another name).
+_HELD_UP = re.compile(r"\b(?:parachut\w*|skydiv\w*)\b", re.IGNORECASE)
+# Moving along a slope, never only leaving the top of one ("dropped from the top of a hill").
+_ALONG_A_SLOPE = re.compile(
+    r"\b(?:down|up|along|on|onto)\s+(?:the\s+|a\s+|an\s+)?(?:[\w-]+\s+){0,2}?"
+    r"(?:incline[sd]?|slopes?|ramps?|hills?(?:side)?)\b|\binclined\s+plane\b",
+    re.IGNORECASE,
+)
+_ACCELERATION = "[length]^1 * [time]^-2"
+
+
+def _plain(text: str) -> str:
+    return fold_scientific(without_markup(text))
+
+
+def released_from_rest(text: str) -> bool:
+    """The body starts from rest ("released from rest", "falls from rest") or is let go
+    ("dropped")."""
+    plain = _plain(text)
+    return FROM_REST_RE.search(plain) is not None or _LET_GO.search(plain) is not None
+
+
+def falls_at_g(acceleration: float, text: str, g: float | None = None) -> bool:
+    """``acceleration`` is the fall's own g: ``g`` when a reading took one (a planet's 4 m/s²
+    "a dropped rock accelerates at"), else the one the question states, else its body's."""
+    return math.isclose(abs(acceleration), g or detect_gravity(text), rel_tol=0.01)
+
+
+def _accelerations(text: str) -> list[float]:
+    return [
+        given.si
+        for given in scan_givens(_plain(text))
+        if given.dimension == _ACCELERATION and given.si is not None
+    ]
+
+
+def fall_disturbed(
+    text: str, *, launched: bool = False, moving: bool = True, g: float | None = None
+) -> bool:
+    """Something but gravity acts on the fall, or carries the body as it leaves: drag in the
+    motion, a parachute (unless drag is set aside), a stated acceleration that is not its g (the
+    reading's ``g`` when it took one); and for where and when it gets somewhere (``moving``,
+    never its energy alone), a slope it moves along or a carrier moving sideways or rising,
+    unless the reading ``launched`` it at the carrier's speed."""
+    lower = text.lower()
+    return (
+        air_resistance_stated(lower)
+        or (_HELD_UP.search(lower) is not None and not air_resistance_set_aside(lower))
+        or not all(falls_at_g(acceleration, text, g) for acceleration in _accelerations(text))
+        or (moving and _ALONG_A_SLOPE.search(lower) is not None)
+        or (moving and not launched and _CARRIED.search(lower) is not None)
+    )
+
+
+def is_vertical_release(text: str, accelerations: Iterable[float] = ()) -> bool:
+    """A body released from rest that gravity alone moves straight down, at ``accelerations``
+    too (the reading's own a)."""
+    return (
+        released_from_rest(text)
+        and gravity_moves_it(text.lower())
+        and not fall_disturbed(text)
+        and all(falls_at_g(acceleration, text) for acceleration in accelerations)
+    )

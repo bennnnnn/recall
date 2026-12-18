@@ -14,15 +14,12 @@ is always safe; a picture of the opposite motion never is.
 
 from __future__ import annotations
 
-import math
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 
 from app.modules.physics.catalog import formula_spec
-from app.modules.physics.extractors.kinematics import gravity_moves_it
-from app.modules.physics.extractors.surface_gravity import detect_gravity
-from app.modules.physics.force_mentions import unexcluded_air_resistance
-from app.modules.physics.scene_drawing.values import Stated, released_from_rest
+from app.modules.physics.release import is_vertical_release
+from app.modules.physics.scene_drawing.values import Stated
 from app.services.law_binding.givens import Given
 from app.services.law_binding.spec import variable_for
 from app.services.law_binding.words import implied_value
@@ -86,50 +83,8 @@ def _projectile(stated: Stated, held: Mapping[str, Given]) -> bool:
     return angle is not None and _NOT_ABOVE.search(stated.sentence(angle)) is not None
 
 
-# What carries the body as it is let go moves, so it leaves moving: "from a plane flying
-# horizontally", "a moving train", "a rising balloon"; or it is held up as it falls (a parachute).
-_VEHICLE = (
-    r"(?:plane|aircraft|aeroplane|airplane|jet|helicopter|train|car|truck|lorry|bus|ship|boat"
-    r"|vehicle|platform|balloon|lift|elevator)"
-)
-_CARRIED_OR_HELD = re.compile(
-    r"\b(?:horizontal(?:ly)?|sideways|flying|cruising|in\s+flight|parachut\w*|skydiv\w*)\b"
-    rf"|\b(?:moving|travell?ing|speeding|passing|rising|ascending|descending)\s+(?:\w+\s+)?"
-    rf"{_VEHICLE}\b"
-    rf"|\b{_VEHICLE}\s+(?:that\s+is\s+|which\s+is\s+)?"
-    r"(?:moving|travell?ing|speeding|rising|ascending|descending)\b",
-    re.IGNORECASE,
-)
-_ACCELERATION = "[length]^1 * [time]^-2"
-
-
-def falls_at_g(acceleration: float, text: str) -> bool:
-    """``acceleration`` is the fall's own g: the one the question states, else its body's."""
-    return math.isclose(abs(acceleration), detect_gravity(text), rel_tol=0.01)
-
-
-def is_vertical_release(text: str, accelerations: Iterable[float] = ()) -> bool:
-    """A body released from rest that gravity alone moves straight down: nothing carries it
-    sideways or holds it up (``_CARRIED_OR_HELD``), no drag, no slope, and every acceleration
-    stated is the fall's g."""
-    lower = text.lower()
-    return (
-        released_from_rest(text)
-        and gravity_moves_it(lower)
-        and not unexcluded_air_resistance(lower)
-        and _SLOPED.search(lower) is None
-        and _CARRIED_OR_HELD.search(lower) is None
-        and all(falls_at_g(acceleration, text) for acceleration in accelerations)
-    )
-
-
 def _free_fall(stated: Stated, held: Mapping[str, Given]) -> bool:
-    accelerations = [
-        given.si
-        for given in stated.left
-        if given.dimension == _ACCELERATION and given.si is not None
-    ]
-    return not is_vertical_release(stated.text, accelerations)
+    return not is_vertical_release(stated.text)
 
 
 def _incline(stated: Stated, held: Mapping[str, Given]) -> bool:

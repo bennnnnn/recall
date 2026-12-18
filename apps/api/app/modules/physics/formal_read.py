@@ -11,11 +11,12 @@ compared.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
-from app.modules.physics.ask import asked_dimensions, result_reading
-from app.modules.physics.extractors.stated_change import induction_givens
+from app.modules.physics.ask import asked_dimensions, asked_unit, result_reading
+from app.modules.physics.device_ratings import without_device_ratings
 from app.modules.physics.extractors.surface_gravity import stated_gravity
 from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.problem import FormalProblem
@@ -144,7 +145,7 @@ async def formal_reading(
     question: str, settings: Settings, *, model_alias: str | None = None
 ) -> FormalReading | None:
     """The question written down by the model and solved by the server; None with no read."""
-    question = induction_givens(question)
+    question = without_device_ratings(question)
     setup = await read_physics_setup(settings, question, model_alias=model_alias)
     if setup is None or not _keeps_stated_gravity(setup, question):
         return None
@@ -164,4 +165,33 @@ async def formal_answer(question: str, settings: Settings) -> FormalAnswer | Non
         units = result_reading(answer.values[0].unit)
         if units is not None and units[0] not in dimensions:
             return None
-    return answer
+    return _in_the_asked_unit(answer, question)
+
+
+def _in_the_asked_unit(answer: FormalAnswer, question: str) -> FormalAnswer:
+    """Each value of the asked unit's kind in that unit ("in km/h"), as a solver's card is
+    (``answer_checks._in_the_asked_unit``): the setup's model may have written it in SI."""
+    unit = asked_unit(question)
+    target = result_reading(unit) if unit else None
+    if unit is None or target is None:
+        return answer
+
+    def shown(value: float, reading: tuple[str, float, float]) -> float:
+        return (value * reading[1] + reading[2] - target[2]) / target[1]
+
+    values = []
+    for value in answer.values:
+        reading = result_reading(value.unit)
+        if reading is None or reading[0] != target[0] or value.unit == unit:
+            values.append(value)
+            continue
+        values.append(
+            replace(
+                value,
+                value=shown(value.value, reading),
+                low=shown(value.low, reading),
+                high=shown(value.high, reading),
+                unit=unit,
+            )
+        )
+    return replace(answer, values=tuple(values))

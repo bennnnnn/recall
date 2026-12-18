@@ -65,6 +65,21 @@ def unexcluded_air_resistance(lower: str) -> bool:
     return any(not force_set_aside(lower, mention) for mention in _AIR.finditer(lower))
 
 
+def air_resistance_stated(lower: str) -> bool:
+    """Drag is part of the motion: said to act, or named and not set aside in a sentence that
+    states ("drag acts on it", "a parachute and drag slow it"), never only in one that asks
+    about it ("why does air resistance matter?")."""
+    return air_resistance_acts(lower) or any(
+        not force_set_aside(lower, mention) and not _in_a_question(lower, mention.end())
+        for mention in _AIR.finditer(lower)
+    )
+
+
+def _in_a_question(lower: str, end: int) -> bool:
+    sentence = re.split(r"(?<=[.!?])\s", lower[end:], maxsplit=1)[0]
+    return sentence.rstrip().endswith("?")
+
+
 def force_set_aside(lower: str, mention: re.Match[str]) -> bool:
     """A specific force is explicitly excluded or described as negligible."""
     said = _said_after(lower, mention.end())
