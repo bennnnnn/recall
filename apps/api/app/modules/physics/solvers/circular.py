@@ -26,6 +26,7 @@ def _orbit_scene(
     arrow_labels: dict[str, str] | None = None,
     tether: bool = False,
     alt: str | None = None,
+    clockwise: bool = False,
 ) -> SimulationBlockSpec:
     """One lap, sampled at a constant angular step.
 
@@ -36,13 +37,14 @@ def _orbit_scene(
     angular step is a constant speed, which is what uniform circular motion is.
 
     ``planet`` (radius, name) draws what an orbit goes round, at true scale;
-    ``tether`` the string a ball on a string turns on.
+    ``tether`` the string a ball on a string turns on; ``clockwise`` turns it the other way.
     """
     n_points = 96
+    turn = -1.0 if clockwise else 1.0
     path = [
         [
             r * math.cos(2 * math.pi * i / (n_points - 1)),
-            r * math.sin(2 * math.pi * i / (n_points - 1)),
+            turn * r * math.sin(2 * math.pi * i / (n_points - 1)),
         ]
         for i in range(n_points)
     ]

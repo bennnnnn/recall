@@ -1,0 +1,71 @@
+"""The magnetic field round a long straight wire, as its picture: circles round the wire.
+
+"a long straight wire carries 20 A. magnetic field 10 cm away?" then "show the field lines
+around the wire" drew nothing (physics round, 2026-12-17): the field picture drew only an
+electric field. The textbook's picture is the wire end-on, a dot for a current out of the
+page or a cross for one into it, its field's lines circles round it, farther apart farther
+out (the field weakens as 1/r), each with an arrowhead the right-hand rule turns:
+anticlockwise round a current out of the page, clockwise round one into it.
+"""
+
+from __future__ import annotations
+
+import math
+
+from app.modules.physics.schemas import SimulationBlockSpec
+from app.modules.physics.schemas.field_lines import FieldArrow, FieldSpec, FieldWire
+
+# The circles' radii in the picture's units: wider gaps farther out, as the field weakens.
+_RADII = (0.55, 1.15, 1.9, 2.8)
+# Where each circle's arrowhead sits, so no two line up.
+_ARROW_AT = (45.0, 225.0, 135.0, 315.0)
+_POINTS = 73
+_WIRE = 0.14
+_VIEW = 3.3
+
+
+def _round(value: float) -> float:
+    return round(value, 4)
+
+
+def wire_field_scene(out_of_page: bool, current: str, alt: str) -> SimulationBlockSpec:
+    """The wire's field picture: ``current`` labels the wire ("I = 20 A")."""
+    turn = 1.0 if out_of_page else -1.0
+    lines = [
+        [
+            [
+                _round(r * math.cos(2 * math.pi * i / (_POINTS - 1))),
+                _round(r * math.sin(2 * math.pi * i / (_POINTS - 1))),
+            ]
+            for i in range(_POINTS)
+        ]
+        for r in _RADII
+    ]
+    arrows = []
+    for r, degrees in zip(_RADII, _ARROW_AT, strict=True):
+        angle = math.radians(degrees)
+        arrows.append(
+            FieldArrow(
+                at=[_round(r * math.cos(angle)), _round(r * math.sin(angle))],
+                dx=_round(-turn * math.sin(angle)),
+                dy=_round(turn * math.cos(angle)),
+            )
+        )
+    field = FieldSpec(
+        wires=[
+            FieldWire(at=[0.0, 0.0], current=1 if out_of_page else -1, radius=_WIRE, label=current)
+        ],
+        lines=lines,
+        arrows=arrows,
+    )
+    return SimulationBlockSpec(
+        type="field",
+        title="Magnetic Field",
+        title_key="magnetic_field",
+        x_min=-_VIEW,
+        x_max=_VIEW,
+        y_min=-_VIEW,
+        y_max=_VIEW,
+        field=field,
+        alt=alt,
+    )

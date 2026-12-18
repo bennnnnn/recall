@@ -1,7 +1,9 @@
 /**
- * An electric field diagram: the field lines exactly as the server traced
- * them, one arrowhead on each, the charges or plates they run between, and the
- * neutral points. The phone works out no field (`lib/physics/field.ts`).
+ * A field diagram: the field lines exactly as the server traced them, one
+ * arrowhead on each, the charges or plates they run between (or the wire,
+ * end-on, they circle: a dot for a current out of the page, a cross for one
+ * into it), and the neutral points. The phone works out no field
+ * (`lib/physics/field.ts`).
  */
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +32,9 @@ const PLATE_SIGN = 4;
 const PLATE_SIGN_OFFSET = 10;
 const NEUTRAL_MARK = 5;
 const LABEL_GAP = 4;
+/** A wire's dot and its cross's arms, as a share of its radius. */
+const WIRE_DOT = 0.35;
+const WIRE_CROSS = 0.55;
 
 type Ends = { x1: number; y1: number; x2: number; y2: number };
 
@@ -79,6 +84,25 @@ function scenePaths(scene: FieldScene) {
   };
 }
 
+/** A wire's mark: a dot for a current out of the page, a cross (×) for one into it. */
+function wireMarks(scene: FieldScene) {
+  const dots = Skia.PathBuilder.Make();
+  const crosses: Ends[] = [];
+  for (const wire of scene.wires) {
+    if (wire.current > 0) {
+      dots.addCircle(wire.centre.px, wire.centre.py, wire.r * WIRE_DOT);
+    } else {
+      const arm = wire.r * WIRE_CROSS;
+      const { px, py } = wire.centre;
+      crosses.push({ x1: px - arm, y1: py - arm, x2: px + arm, y2: py + arm });
+      crosses.push({ x1: px - arm, y1: py + arm, x2: px + arm, y2: py - arm });
+    }
+  }
+  const rings = Skia.PathBuilder.Make();
+  for (const wire of scene.wires) rings.addCircle(wire.centre.px, wire.centre.py, wire.r);
+  return { rings: rings.detach(), dots: dots.detach(), crosses: segmentsPath(crosses) };
+}
+
 /** Which way is away from the other plate, on screen: -1 up, 1 down. */
 function outward(scene: FieldScene, plate: FieldScene["plates"][number]): number {
   const others = scene.plates.filter((other) => other !== plate);
@@ -94,6 +118,7 @@ export function FieldDiagram({ spec }: { spec: FieldDiagramSpec }) {
   const title = fieldTitle(useDiagramTitle(spec), spec.field.part);
   const scene = useMemo(() => layoutFieldScene(spec.field, spec.bounds, width, height), [height, spec, width]);
   const paths = useMemo(() => scenePaths(scene), [scene]);
+  const wires = useMemo(() => wireMarks(scene), [scene]);
   const description = spec.alt ?? title;
   const neutralText = t("rich.diagram_mark_neutral");
 
@@ -103,6 +128,7 @@ export function FieldDiagram({ spec }: { spec: FieldDiagramSpec }) {
       ...spec.field.arrows.map(() => "field-arrow"),
       ...spec.field.charges.map((charge) => (charge.sign > 0 ? "field-charge-positive" : "field-charge-negative")),
       ...spec.field.plates.map((plate) => (plate.sign > 0 ? "field-plate-positive" : "field-plate-negative")),
+      ...spec.field.wires.map((wire) => (wire.current > 0 ? "field-wire-out" : "field-wire-in")),
       ...spec.field.neutral.map(() => "field-neutral"),
     ],
     [spec],
@@ -148,6 +174,10 @@ export function FieldDiagram({ spec }: { spec: FieldDiagramSpec }) {
         <Path path={paths.negative} color={negative} style="fill" />
         <Path path={paths.signs} color={theme.bg} style="stroke" strokeWidth={SIGN_STROKE} strokeCap="round" />
         <Path path={paths.neutral} color={theme.text} style="stroke" strokeWidth={1.5} strokeCap="round" />
+        <Path path={wires.rings} color={theme.bg} style="fill" />
+        <Path path={wires.rings} color={theme.text} style="stroke" strokeWidth={SIGN_STROKE} />
+        <Path path={wires.dots} color={theme.text} style="fill" />
+        <Path path={wires.crosses} color={theme.text} style="stroke" strokeWidth={SIGN_STROKE} strokeCap="round" />
       </Group>
       {font ? (
         <>
@@ -158,6 +188,19 @@ export function FieldDiagram({ spec }: { spec: FieldDiagramSpec }) {
                 x={charge.centre.px - measureDiagramText(charge.label) / 2}
                 y={charge.centre.py + charge.r + LABEL_GAP + DIAGRAM_FONT_SIZE}
                 text={charge.label}
+                font={font}
+                color={theme.text}
+                halo={theme.bg}
+              />
+            ) : null,
+          )}
+          {scene.wires.map((wire, index) =>
+            wire.label ? (
+              <HaloText
+                key={`wire-label-${index}`}
+                x={wire.centre.px - measureDiagramText(wire.label) / 2}
+                y={wire.centre.py + wire.r + LABEL_GAP + DIAGRAM_FONT_SIZE}
+                text={wire.label}
                 font={font}
                 color={theme.text}
                 halo={theme.bg}

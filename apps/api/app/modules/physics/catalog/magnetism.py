@@ -2,7 +2,68 @@
 
 from __future__ import annotations
 
+import re
+
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
+
+# A field into or out of the page, and the charge's sign as its words give it.
+_INTO = re.compile(r"\binto\s+(?:the\s+)?(?:page|paper|screen|plane|board|diagram)\b")
+_OUT_OF = re.compile(r"\bout\s+of\s+(?:the\s+)?(?:page|paper|screen|plane|board|diagram)\b")
+# A charge in coulombs, its sign the one written before it: "-2 μc", "2e-6 c", "3 x 10^-6 c"
+# (or with a times sign).
+_COULOMBS = (
+    r"\d[\d.]*(?:\s*(?:[\u00d7x*]\s*10\s*\^?|e)\s*[-+\u2212]?\d+)?\s*(?:[μµunpm]?c|coulombs?)\b"
+)
+_NEGATIVE = re.compile(
+    r"\belectrons?\b|\bnegative(?:ly)?\b|\banti-?protons?\b"
+    rf"|(?<![\w.^])[-\u2212]\s*{_COULOMBS}"
+)
+_POSITIVE = re.compile(
+    r"\bprotons?\b|\balpha\b|\bpositrons?\b|\bpositive(?:ly)?\b"
+    rf"|(?<![\w.\u2212-])(?<![-\u2212]\s){_COULOMBS}"
+)
+
+
+def turning_sense(lower: str) -> float | None:
+    """Which way a charge goes round in a field, as its picture turns: 1.0 anticlockwise,
+    -1.0 clockwise, as the page sees it. A positive charge in a field into the page turns
+    anticlockwise (F = qv cross B); a negative one, or a field out of it, the other way. With
+    no page direction stated, any sense is some field's and the picture turns
+    anticlockwise; a stated direction with a charge of no known sign (or both signs, or
+    both directions) has none."""
+    into, out = _INTO.search(lower) is not None, _OUT_OF.search(lower) is not None
+    if not into and not out:
+        return 1.0
+    negative, positive = _NEGATIVE.search(lower) is not None, _POSITIVE.search(lower) is not None
+    if into == out or negative == positive:
+        return None
+    return 1.0 if into != negative else -1.0
+
+
+_SENTENCE = re.compile(r"[^.?!;]+")
+_CURRENT_WORDS = re.compile(r"\bcurrents?\b|\bflows?\b|\bflowing\b|\bcarr(?:y|ies|ying)\b")
+
+
+def current_sense(lower: str) -> float | None:
+    """Which way a wire's current runs as its picture sees it end-on: 1.0 out of the page,
+    -1.0 into it. A page direction said of the current ("a current flows into the page")
+    sets it; with none stated the picture shows it out of the page, and one said of
+    anything else (a field at a point), or both directions, gives no picture."""
+    senses = set()
+    for sentence in _SENTENCE.findall(lower):
+        into, out = _INTO.search(sentence) is not None, _OUT_OF.search(sentence) is not None
+        if not into and not out:
+            continue
+        if into == out or _CURRENT_WORDS.search(sentence) is None or "field" in sentence:
+            return None
+        senses.add(-1.0 if into else 1.0)
+    if len(senses) > 1:
+        return None
+    return senses.pop() if senses else 1.0
+
+
+# Drawn only, never a value of the law: which way the path's picture turns.
+_TURNING = var("turning", "turning", dimensionless=True, visible=False, implied_by=turning_sense)
 
 SPECS: tuple[FormulaSpec, ...] = (
     formula(
@@ -187,6 +248,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             var("b_field", "B", "tesla"),
             var("m", "m", "kilogram"),
             var("v", "v", "meter / second"),
+            _TURNING,
         ),
     ),
     formula(
@@ -210,6 +272,14 @@ SPECS: tuple[FormulaSpec, ...] = (
         variables=(
             var("I", "I", "ampere"),
             var("r", "r", "meter"),
+            # Drawn only: which way the current runs, end-on (``solvers/wire_field``).
+            var(
+                "current_sense",
+                "sense",
+                dimensionless=True,
+                visible=False,
+                implied_by=current_sense,
+            ),
         ),
     ),
     formula(

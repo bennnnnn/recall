@@ -53,6 +53,19 @@ describe("FieldDiagram", () => {
     expect(getByLabelText(spec.alt).props.accessibilityRole).toBe("image");
   });
 
+  it("draws a wire end-on with its current's mark and its label", async () => {
+    const out = scene("a wire carrying a current out of the page");
+    const { getByTestId, getAllByTestId, getByText } = await render(
+      <PhysicsDiagram content={out.raw} kind="field" />,
+    );
+    expect(getByTestId("field-wire-out", HIDDEN)).toBeTruthy();
+    expect(getAllByTestId("field-line", HIDDEN)).toHaveLength(out.spec.field.lines.length);
+    expect(getByText("Magnetic Field")).toBeTruthy();
+    const into = scene("a wire carrying a current into the page");
+    const drawn = await render(<PhysicsDiagram content={into.raw} kind="field" />);
+    expect(drawn.getByTestId("field-wire-in", HIDDEN)).toBeTruthy();
+  });
+
   it("shows the fallback line for a fence it cannot read", async () => {
     const { spec } = scene("a positive charge");
     const broken = JSON.stringify({ ...spec, field: { ...spec.field, lines: [] } });

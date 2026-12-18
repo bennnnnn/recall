@@ -681,7 +681,18 @@ the samples and never re-derives motion. Two kinds of picture exist:
   - `wave`: frames of displacement over fixed samples, with nodes, antinodes and the ends that
     hold the wave;
   - `field`: electric field lines, each the polyline the server traced, with one arrowhead per
-    line, the charges or plates and the neutral points (below).
+    line, the charges or plates and the neutral points (below); or a current's magnetic
+    field round a long straight wire, drawn by its solve (`solvers/wire_field.py`): the wire
+    end-on, a dot for a current out of the page or a cross for one into it, circles round it
+    farther apart farther out, each turned by the right-hand rule. A current with no page
+    direction is drawn out of the page; a page direction said of the field at a point rather
+    than of the current draws nothing (`catalog.magnetism.current_sense`).
+
+  A charge's radius in a magnetic field is drawn as the circle it goes round (the `orbit`
+  scene, F = qvB toward the centre), turning the way F = qv × B makes it: anticlockwise for a
+  positive charge in a field into the page, the other way for a negative one or a field out of
+  it, anticlockwise when no page direction is stated, and nothing when the direction is stated
+  but the charge's sign is not (`catalog.magnetism.turning_sense`).
 
   A diagram draws only measure lines and carries no moving bodies, and the schema refuses
   either.

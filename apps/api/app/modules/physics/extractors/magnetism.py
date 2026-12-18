@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 
 from app.modules.physics.bodies import named_particle_mass
+from app.modules.physics.catalog.magnetism import current_sense, turning_sense
 from app.modules.physics.constants import ELEMENTARY_CHARGE
 from app.modules.physics.extractors.angles import _stated_angle
 from app.modules.physics.extractors.assignments import strip_param_assignments
@@ -91,7 +92,7 @@ def _magnetism_givens(cleaned: str, lower: str) -> _MagnetismGivens:
     )
     area = find_value_with_specific_unit(cleaned, AREA_PATTERN)
     radius = find_value_with_specific_unit(
-        cleaned, LENGTH_UNIT_PATTERN, ("distance", "from", "radius"), require_keyword=True
+        cleaned, LENGTH_UNIT_PATTERN, ("distance", "from", "radius", "away"), require_keyword=True
     )
 
     if charge is None and re.search(r"\b(?:proton|electron)\b", cleaned, re.IGNORECASE):
@@ -149,11 +150,18 @@ def _extract_magnetism_intent(cleaned: str) -> PhysicsIntent | None:
     ):
         if not any(word in lower for word in ("straight wire", "long wire", "from a wire")):
             return None
+        # Which way the current runs, for its picture (``catalog.magnetism.current_sense``).
+        running = current_sense(lower)
+        sense = {} if running is None else {"current_sense": running}
         return PhysicsIntent(
             kind="magnetism",
             physics_op="magnetic_field_wire",
-            physics_params={"I": current[0], "r": radius[0]},
-            physics_units={"I": current[1] or "A", "r": radius[1] or "m"},
+            physics_params={"I": current[0], "r": radius[0], **sense},
+            physics_units={
+                "I": current[1] or "A",
+                "r": radius[1] or "m",
+                **dict.fromkeys(sense, ""),
+            },
             operation="solve",
         )
 
@@ -171,6 +179,7 @@ def _stated_field_intent(
     current, length, area = givens.current, givens.length, givens.area
     # Radius of a charged particle's circular path in a perpendicular field.
     if "radius" in lower and charge is not None and speed is not None and mass is not None:
+        turning = turning_sense(lower)
         return PhysicsIntent(
             kind="magnetism",
             physics_op="charged_particle_radius",
@@ -179,12 +188,15 @@ def _stated_field_intent(
                 "v": speed[0],
                 "Q": abs(charge[0]),
                 "b_field": field[0],
+                # Which way its picture turns (``catalog.magnetism.turning_sense``).
+                **({} if turning is None else {"turning": turning}),
             },
             physics_units={
                 "m": mass[1] or "kg",
                 "v": speed[1] or "m/s",
                 "Q": charge[1] or "C",
                 "b_field": field[1] or "T",
+                **({} if turning is None else {"turning": ""}),
             },
             operation="solve",
         )
