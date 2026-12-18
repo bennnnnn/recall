@@ -69,11 +69,11 @@ _TEACH = (
     "problem about a physical situation, and so do you: whenever the question describes "
     "a body and the forces on it, a body on a slope or pulled along a floor, displacements, "
     "velocities or forces with their directions (a journey in legs, bodies heading for a "
-    "junction, forces on one point), a projectile, a collision, a pendulum, a bar with "
-    "forces along it or a motion in stages, give the block that shows it. draw is null "
+    "junction, forces on one point), a projectile, a collision, a pendulum, a resistor network, "
+    "a bar with forces along it or a motion in stages, give the block that shows it. draw is null "
     "only for a question with no physical situation (a definition, a law or an idea in "
     "words, a unit conversion, a formula to rearrange) or one no block below can show (a "
-    "circuit, a wave, heat flowing, a fluid in a pipe).\n"
+    "wave, heat flowing, a fluid in a pipe).\n"
 )
 _RULES = (
     'Answer only JSON: {"draw": <one block>}, {"draw": [<a block for each picture asked, '

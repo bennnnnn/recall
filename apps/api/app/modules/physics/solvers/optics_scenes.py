@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from app.modules.physics.display import GIVEN_FIGURES, plain_number
+from app.modules.physics.display import GIVEN_FIGURES, plain_number, plain_quantity
 from app.modules.physics.schemas import (
     OpticsArrow,
     OpticsRay,
@@ -17,6 +17,30 @@ from app.modules.physics.schemas import (
     SimulationBlockSpec,
 )
 from app.modules.physics.solvers.optics_virtual import virtual_lens_scene, virtual_mirror_scene
+
+
+def focal_rays(focal: float, unit: str) -> list[SimulationBlockSpec]:
+    """Parallel paraxial rays reflected through F. No object distance is assumed."""
+    if focal <= 0:
+        return []
+    shown = plain_quantity(focal, unit)
+    rays = [
+        OpticsRay(points=[[-2 * focal, y], [0, y], [-1.5 * focal, -0.5 * y]])
+        for y in (-0.2 * focal, 0.2 * focal)
+    ]
+    return [
+        SimulationBlockSpec(
+            type="rays",
+            title="Ray Diagram",
+            title_key="mirror",
+            optics=OpticsSpec(element="concave_mirror", focal=focal, rays=rays),
+            x_min=-2.2 * focal,
+            x_max=0.25 * focal,
+            y_min=-0.6 * focal,
+            y_max=0.6 * focal,
+            alt=f"Parallel rays meet at the focus, {shown} in front of the mirror.",
+        )
+    ]
 
 
 def lens_scene(u: float, f: float, v: float, unit: str) -> list[SimulationBlockSpec]:

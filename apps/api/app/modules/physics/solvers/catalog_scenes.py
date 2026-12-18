@@ -32,7 +32,7 @@ from app.modules.physics.solvers.friction import _floor_scene, incline_scene
 from app.modules.physics.solvers.line_scenes import LineBody, line_scene
 from app.modules.physics.solvers.momentum import _collision_scene
 from app.modules.physics.solvers.motion_scenes import vertical_scene
-from app.modules.physics.solvers.optics_scenes import interface_scene, lens_scene
+from app.modules.physics.solvers.optics_scenes import focal_rays, interface_scene, lens_scene
 from app.modules.physics.solvers.oscillations import (
     _displacement_samples,
     _pendulum_scene,
@@ -431,6 +431,16 @@ def _magnification(intent: PhysicsIntent, value: float) -> Scenes:
     return lens_scene(u, u * v / (u + v), v, unit)
 
 
+def _focus(intent: PhysicsIntent) -> Scenes:
+    """A concave mirror's focus, half its radius, in the question's own length unit (as
+    ``_magnification`` draws a lens): "30 cm" is labelled 15 cm, whatever unit the card asks."""
+    radius = (intent.physics_params or {}).get("radius_curvature", 0.0)
+    unit = (intent.physics_units or {}).get("radius_curvature", "m")
+    if radius <= 0 or unit not in ("m", "cm", "mm"):
+        return []
+    return focal_rays(radius / 2, unit)
+
+
 def catalog_scene(intent: PhysicsIntent, p: dict[str, float], value: float) -> Scenes:
     """The picture for this solved catalog law, or nothing when it has none.
 
@@ -439,6 +449,8 @@ def catalog_scene(intent: PhysicsIntent, p: dict[str, float], value: float) -> S
     """
     op = intent.physics_op or ""
     try:
+        if op == "mirror_focal_length" and intent.scene_setup == "concave_mirror":
+            return _focus(intent)
         if op == "magnification_distances":
             return _magnification(intent, value)
         moving = _LINE_MOTION.get(op) if intent.shown else None
