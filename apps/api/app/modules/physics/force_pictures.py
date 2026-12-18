@@ -263,8 +263,11 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
             return ForcePicture(first, shows, tuple(rest))
     if several or rig is not None or _TOO_MANY.search(text) is not None:
         return None
-    if FLUID.search(text) is not None:
-        # Held up by the fluid it is in: its weight and the upthrust (``force_floating``).
+    if FLUID.search(text) is not None and _RESTS_ON.search(text) is None:
+        # Held up by the fluid it is in: its weight and the upthrust (``force_floating``). A
+        # body resting on or pressed against something is the surface's picture, whatever
+        # floats near it (review of #3120, round 2: a box in a balloon's basket, on a
+        # floating barge's deck, a balloon on the floor).
         floating = floating_picture(text)
         return ForcePicture(*floating) if floating is not None else None
     # At rest, or sliding at a constant velocity with nothing driving it: a lone friction
@@ -300,6 +303,17 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
             return None
         return _on_surface(text, rubs)
     return None
+
+
+# A body on or against a surface: "sits on the floor of a basket", "at rest on the deck",
+# "a balloon pressed against the ceiling".
+_RESTS_ON = re.compile(
+    r"\b(?:sits?|sitting|rests?|resting|lies|lying|placed|stands?|standing|is|lands?|landed)"
+    r"\s+(?:(?:at\s+rest|still)\s+)?on\b"
+    r"|\bon\s+the\s+(?:\w+\s+)?(?:floor|deck|ground|ceiling|table|bottom|shelf|seat|basket)\b"
+    r"|\b(?:pressed|pushed|stuck|resting)\s+(?:up\s+)?against\b",
+    re.IGNORECASE,
+)
 
 
 def _on_something_else(text: str) -> bool:

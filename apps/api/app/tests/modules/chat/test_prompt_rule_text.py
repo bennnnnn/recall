@@ -292,9 +292,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # Moving physics scenes and short answer instructions update the visible prompt rules.
 # then a physics picture of a cell with its internal resistance, a body's upthrust, a
 # diverging lens and a head-on hit of a body at rest (physics round, 2026-12-17).
+# then the pictures a request names by kind narrowed to physics kinds after "the", "its" or
+# "this" (see_request; review of #3120, round 2).
 _RULES = 293
-_RULE_GRAMS = 22_863
-_RULE_GRAMS_SHA = "bd7bc3062cd2cead"
+_RULE_GRAMS = 22_860
+_RULE_GRAMS_SHA = "6d2055832a97978f"
 
 
 def _rules() -> list[str]:

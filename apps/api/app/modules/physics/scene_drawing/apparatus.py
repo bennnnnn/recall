@@ -150,11 +150,19 @@ def _circuit_voltage(text: str) -> str:
 def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     """The network the readers read in ``text`` with the described resistors, supply and
     wiring: two readings that agree (a pair in parallel in series with a third resistor is
-    ``series_parallel``, never three in series)."""
-    # A claimed result ("my teacher says total is 18 Ω") is no part of the network, and no
-    # reader reads the network beside it.
+    ``series_parallel``, never three in series). Read as written first; then, with a claimed
+    result taken out ("my teacher says total is 18 Ω", which is no part of the network and
+    which no reader reads it beside, T11 #10). Taken out first, a setup after a claim's lead
+    ("My textbook says R1 = 6 Ω and R2 = 3 Ω are in series ...") lost its own values (review
+    of #3120, round 2)."""
+    drawn = _circuit_of(described, text)
+    unclaimed = question_without_claims(text)
+    return drawn or (_circuit_of(described, unclaimed) if unclaimed != text else [])
+
+
+def _circuit_of(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     # The network reader accepts "across 30v". Hold the drawing to the same supply.
-    text = _circuit_voltage(normalize_physics_units(question_without_claims(text)))
+    text = _circuit_voltage(normalize_physics_units(text))
     if described.internal:
         return cell_circuit(described.supply, described.internal, described.resistors, text)
     if len(described.resistors) < 2:

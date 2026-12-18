@@ -26,7 +26,7 @@ FLUID = re.compile(
     re.IGNORECASE,
 )
 _RISES = re.compile(
-    r"\b(?:rises?|rising|ascends?|ascending|lifts?\s+off|floats?\s+(?:up|away|upwards?)"
+    r"\b(?:rises?|rising|rose|ascends?|ascending|lifts?\s+off|floats?\s+(?:up|away|upwards?)"
     r"|net\s+upward|upward\s+net|accelerates?\s+upwards?)\b",
     re.IGNORECASE,
 )
@@ -39,8 +39,26 @@ _BALANCED = re.compile(
     r"|constant\s+(?:velocity|speed))\b",
     re.IGNORECASE,
 )
-_SINKS = re.compile(r"\b(?:sinks?|sinking|sank|net\s+downward)\b", re.IGNORECASE)
-_FLOATS = re.compile(r"\b(?:floats?|floating)\b", re.IGNORECASE)
+_SINKS = re.compile(
+    r"\b(?:sinks?|sinking|sank|sunk|descends?|descending|descended|falls?|falling|fell"
+    r"|drops?|dropping|net\s+downward|accelerates?\s+downwards?)\b",
+    re.IGNORECASE,
+)
+_FLOATS = re.compile(r"\b(?:floats?|floating|floated)\b", re.IGNORECASE)
+# A clause that does not state what the body does: a question, a condition, a negation, an
+# excess ("too dense to float"), a prediction ("will it float?", "determine whether it
+# floats"). A state word in one is no state: the picture is not drawn (review of #3120,
+# round 2: "too dense to float", "determine whether the block floats" and "does not sink; it
+# floats" were drawn floating or sinking).
+_NOT_STATED = re.compile(
+    r"\b(?:if|whether|unless|would|will|could|can|cannot|might|should|does|do|did|is\s+it"
+    r"|determine|decide|predict|explain|show\s+that|too|enough|not|never|no|nor|neither"
+    r"|without|instead|until)\b|n't\b",
+    re.IGNORECASE,
+)
+_CLAUSES = re.compile(r"[^.?!;]+[.?!;]?")
+# Asked about, not stated: "what is the net upward force?" names the force the question asks.
+_ASKED_FORCE = re.compile(r"\bnet\s+(?:upward|downward)\s+force\b", re.IGNORECASE)
 # Another force on it: a rope or a hand, or a push or a pull.
 _OTHER_FORCE = re.compile(
     r"\b(?:rope|string|cable|cord|chain|tether(?:ed)?|anchor(?:ed)?|tied|held|holds?|pushe?[sd]?"
@@ -50,21 +68,50 @@ _OTHER_FORCE = re.compile(
 UPTHRUST = "upthrust"
 
 
+def _states(text: str) -> set[str] | None:
+    """What the words state the body does, clause by clause: "rises", "sinks", "floats" or
+    "still"; None when a state word sits in a clause that does not state it."""
+    states: set[str] = set()
+    for clause in _CLAUSES.findall(text):
+        said = _ASKED_FORCE.sub(" ", clause) if clause.rstrip().endswith("?") else clause
+        found = {
+            state
+            for state, words in (
+                ("rises", _RISES),
+                ("sinks", _SINKS),
+                ("floats", _FLOATS),
+                ("still", _BALANCED),
+            )
+            if words.search(said) is not None
+        }
+        if not found:
+            continue
+        if said.rstrip().endswith("?") or _NOT_STATED.search(said) is not None:
+            return None
+        states |= found
+    return states
+
+
 def floating_picture(text: str) -> tuple[SimulationBlockSpec, str] | None:
     """The body's weight and the fluid's upthrust, sized as the words compare them; None when
-    they say nothing of how they compare, or name another force on it."""
+    they say nothing of how they compare, say it in a question, a condition or a negation,
+    disagree, or name another force on it."""
     if _OTHER_FORCE.search(text) is not None:
         return None
-    rises, sinks = _RISES.search(text) is not None, _SINKS.search(text) is not None
-    if rises and sinks:
+    states = _states(text)
+    if states is None:
         return None
-    if _BALANCED.search(text) is not None:
-        if rises or sinks:
-            return None  # still and moving at once: the words disagree
-    elif not (rises or sinks):
-        if _FLOATS.search(text) is None and _LIGHTER.search(text) is None:
+    # "floats" and "still" both balance; "floats up" is a rise, read by _RISES alone.
+    moving = states & {"rises", "sinks"}
+    if len(moving) > 1 or (moving and "still" in states):
+        return None
+    if "floats" in states and moving and "rises" not in moving:
+        return None
+    if not states:
+        if _LIGHTER.search(text) is None:
             return None
-        rises = _FLOATS.search(text) is None
+        moving = {"rises"}
+    rises, sinks = "rises" in moving, "sinks" in moving
     up = 1.6 if rises else 0.6 if sinks else 1.0
     vectors = [
         SimulationVector(anchor=[0.0, 0.0], dx=0.0, dy=up, label=UPTHRUST, body=0),

@@ -151,6 +151,11 @@ def test_a_diverging_lens_has_its_ray_diagram() -> None:
         ("draw the forces on a 5 kg box", False),
         ("draw a triangle", False),
         ("show me the steps", False),
+        # A picture of its own (review of #3120, round 2): an image or a photo to find.
+        ("draw a beach scene", False),
+        ("draw a sunset scene", False),
+        ("show me cute cat pictures", False),
+        ("show me a funny figure", False),
     ],
 )
 def test_a_request_naming_only_a_kind_of_picture_asks_to_see_the_chats(
@@ -208,15 +213,17 @@ def test_a_balloon_said_to_be_at_rest_has_balanced_forces() -> None:
     assert [vector.dy for vector in drawn[0].vectors] == [1.0, -1.0]
 
 
-def test_a_diverging_lens_with_no_height_is_drawn_from_its_own_reading() -> None:
+@pytest.mark.parametrize("focal", ["15 cm", "-15 cm"])
+def test_a_diverging_lens_with_no_height_is_drawn_from_its_own_reading(focal: str) -> None:
     question = (
-        "An object is 30 cm from a diverging lens of focal length 15 cm. Draw the ray diagram"
+        f"An object is 30 cm from a diverging lens of focal length {focal}. Draw the ray diagram"
     )
-    block = {"kind": "scene", "scene": "lens", "values": {"focal_length": "15 cm",
+    block = {"kind": "scene", "scene": "lens", "values": {"focal_length": focal,
                                                           "object_distance": "30 cm"}}  # fmt: skip
     (spec,) = _drawn(block, question, [])
     assert spec["optics"]["element"] == "diverging_lens"
     assert spec["optics"]["image"]["virtual"] is True
+    assert spec["optics"]["image"]["x"] == pytest.approx(-10)
 
 
 def test_the_internal_resistance_is_the_first_value_after_its_words() -> None:
@@ -257,3 +264,48 @@ def test_a_named_kind_of_picture_takes_only_a_scene_of_that_kind() -> None:
     assert isinstance(block, VerifiedPhysicsBlock)
     assert scene_reply(block, "draw it") is not None
     assert scene_reply(block, "show the forces on the ball") is None
+    # The finished reply too (review of #3120, round 2): the range's card and flight are no
+    # answer to the forces asked for, and neither is appended.
+    from app.modules.physics.fence import validate_physics_fences
+
+    reply = "The forces on the ball in flight: its weight, straight down."
+    finished = validate_physics_fences(
+        reply, verified=block, user_text="show the forces on the ball"
+    )
+    assert "```answer" not in finished and "```simulation" not in finished
+    kept = validate_physics_fences(reply, verified=block, user_text="draw it")
+    assert "```simulation" in kept
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Two cells, drawn as one, with the server's current for one (review of #3120, round 2).
+        "Two cells, each of emf 6 V and internal resistance 0.5 Ω, are connected in series to "
+        "a 2.5 Ω resistor. Draw the circuit",
+        # A terminal voltage is no emf, and the emf asked for is unknown.
+        "A cell with internal resistance 0.5 Ω drives a current through a 2.5 Ω resistor; the "
+        "p.d. across its terminals is 5 V. Find the emf. Draw the circuit",
+    ],
+)
+def test_a_supply_that_is_no_one_cells_emf_draws_no_cell(question: str) -> None:
+    block = {
+        "kind": "circuit",
+        "arrangement": "series",
+        "supply": "6 V" if "Two" in question else "5 V",
+        "internal": "0.5 Ω",
+        "resistors": ["2.5 Ω"],
+    }
+    assert _drawn(block, question, []) == []
+
+
+def test_a_setup_after_a_claim_lead_is_still_the_setup() -> None:
+    """Review of #3120, round 2: "My textbook says" before the setup's own values left none
+    stated, and the circuit base drew was drawn no more. A claimed result (T11 #10) is held
+    out by the circuit reader itself (``apparatus._circuit``)."""
+    question = (
+        "My textbook says R1 = 6 Ω and R2 = 3 Ω are in series with a 12 V battery. Draw the circuit"
+    )
+    block = {"kind": "circuit", "arrangement": "series", "supply": "12 V",
+             "resistors": ["6 Ω", "3 Ω"]}  # fmt: skip
+    assert len(_drawn(block, question, [])) == 1
