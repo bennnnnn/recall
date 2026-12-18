@@ -53,8 +53,9 @@ class VariableSpec:
     # "body_mass" or "body_radius" (of the planet or star the question names),
     # "particle_charge" or "particle_mass" (of the particle it names),
     # "water_specific_heat" or "water_density" (when water is the only
-    # substance named), "sea_level_pressure", or "incident_from_air" (a ray
-    # that strikes a medium and is never said to start inside one).
+    # substance named), "sea_level_pressure", "incident_from_air" (a ray
+    # that strikes a medium and is never said to start inside one), or
+    # "leaves_into_air" (a ray that goes from a named medium into air).
     fallback: str | None = None
     # The value must be named by one of ``words``, before or after it, even
     # when it is the only input of its kind: an object's density is not the

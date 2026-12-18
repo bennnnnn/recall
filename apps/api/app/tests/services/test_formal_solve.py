@@ -740,3 +740,127 @@ def test_a_setup_not_solvable_for_another_reason_answers_nothing() -> None:
 
     setup = {"solvable": False, "givens": [], "equations": [], "asked": []}
     assert answer_of(json.loads(solve_formal(json.dumps(setup), "What is inertia?"))) is None
+
+
+# Live physics round, 2026-12-18: light "into air" refracts by air's index, 1, which no
+# question states. It is a constant only beside light and air or a vacuum: a bare 1 anywhere
+# else (a friction coefficient "ignore air resistance" never gave) is still made up.
+_INTO_AIR = "Light goes from water (n=1.33) into air at 40° to the normal. refraction angle?"
+
+
+def _snell(answer: float | None) -> dict[str, Any]:
+    return {
+        "givens": [
+            {"symbol": "n_1", "value": "1.33", "quote": "n=1.33"},
+            {"symbol": "n_2", "value": "1", "constant": True, "quote": "air"},
+            {"symbol": "theta_1", "value": "40", "unit": "degree", "quote": "40°"},
+        ],
+        "unknowns": [{"symbol": "theta_2", "unit": "degree"}],
+        "asked": [{"symbol": "theta_2", "unit": "degree", "answer": answer}],
+        "equations": ["n_1*sin(theta_1) = n_2*sin(theta_2)"],
+    }
+
+
+def test_air_s_index_is_a_constant_beside_light_in_air() -> None:
+    result = json.loads(solve_formal(json.dumps(_snell(58.75)), _INTO_AIR))
+    assert result["solved"], result
+    assert result["answers"][0]["value"] == pytest.approx(58.75, abs=0.01)
+
+
+_PULLED = (
+    "A 2 kg box is pulled along a rough floor by a light string at 3 m/s; ignore air "
+    "resistance. Find the friction force."
+)
+_MADE_UP_MU = {
+    "givens": [
+        {"symbol": "m", "value": "2", "unit": "kg", "quote": "2 kg"},
+        {"symbol": "mu", "value": "1", "constant": True, "quote": "air"},
+        _g(),
+    ],
+    "unknowns": [{"symbol": "F", "unit": "N"}],
+    "asked": [{"symbol": "F", "unit": "N", "answer": 19.62}],
+    "equations": ["F = mu*m*g"],
+}
+_BOTH_MADE_UP = {
+    "givens": [
+        {"symbol": "n_1", "value": "1", "constant": True, "quote": "air"},
+        {"symbol": "n_2", "value": "1", "constant": True, "quote": "air"},
+        {"symbol": "theta_1", "value": "40", "unit": "degree", "quote": "40°"},
+    ],
+    "unknowns": [{"symbol": "theta_2", "unit": "degree"}],
+    "asked": [{"symbol": "theta_2", "unit": "degree", "answer": 40}],
+    "equations": ["n_1*sin(theta_1) = n_2*sin(theta_2)"],
+}
+
+
+@pytest.mark.parametrize(
+    ("setup", "question", "constant"),
+    [
+        # "Light" and "air" in mechanics words are no refraction (review of #3128).
+        (_MADE_UP_MU, _PULLED, "mu"),
+        # "The normal force" is no refraction (review of #3128).
+        (
+            _MADE_UP_MU,
+            "A 2 kg box slides along a floor; friction is equal to the normal force times the "
+            "coefficient. Ignore air resistance. Find the friction force.",
+            "mu",
+        ),
+        # The medium the light enters is oil, not air.
+        (
+            _snell(58.75)
+            | {
+                "givens": [
+                    *_snell(58.75)["givens"][:1],
+                    {"symbol": "n_2", "value": "1", "constant": True, "quote": "oil"},
+                    *_snell(58.75)["givens"][2:],
+                ]
+            },
+            "Light goes from water (n=1.33) into oil at 40° to the normal. refraction angle?",
+            "n_2",
+        ),
+        # Water's index is never stated: both indices of 1 would answer any angle.
+        (
+            _BOTH_MADE_UP,
+            "Light goes from air into water at 40° to the normal. Find the refraction angle.",
+            "n_2",
+        ),
+    ],
+)
+def test_a_dimensionless_one_is_no_constant_elsewhere(
+    setup: dict[str, Any], question: str, constant: str
+) -> None:
+    result = json.loads(solve_formal(json.dumps(setup), question))
+    assert not result["solved"]
+    assert result["reason"] == f"constant {constant} is no standard value"
+
+
+def test_air_s_index_is_exact_and_beside_a_stated_constant() -> None:
+    # A named index is no table value with a tolerance: a card of 57° or 61.5° is not within
+    # the server's band (review of #3128: ±3% on n = 1 accepted 56.10° to 61.81°).
+    result = json.loads(solve_formal(json.dumps(_snell(58.75)), _INTO_AIR))
+    assert result["solved"]
+    value = result["answers"][0]
+    assert 58.7 < value["low"] <= value["high"] < 58.8
+    # A quoted standard constant (c) beside it is no second named medium.
+    setup = {
+        "givens": [
+            {"symbol": "n_1", "value": "1", "constant": True, "quote": "air"},
+            {"symbol": "theta_1", "value": "30", "unit": "degree", "quote": "30°"},
+            {"symbol": "theta_2", "value": "19", "unit": "degree", "quote": "19°"},
+            {
+                "symbol": "c",
+                "value": "3.0e8",
+                "unit": "m/s",
+                "constant": True,
+                "quote": "c = 3.0 × 10^8 m/s",
+            },
+        ],
+        "unknowns": [{"symbol": "n_2", "unit": ""}, {"symbol": "v", "unit": "m/s"}],
+        "asked": [{"symbol": "v", "unit": "m/s", "answer": 1.95e8}],
+        "equations": ["n_1*sin(theta_1) = n_2*sin(theta_2)", "v = c/n_2"],
+    }
+    question = (
+        "Light passes from air into glass at 30° to the normal and refracts at 19°. Find the "
+        "speed of light in the glass (c = 3.0 × 10^8 m/s)."
+    )
+    assert json.loads(solve_formal(json.dumps(setup), question))["solved"]

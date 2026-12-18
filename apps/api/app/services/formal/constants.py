@@ -2,12 +2,14 @@
 
 A constant the model adds must be one of these, within ``TOLERANCE`` of its value in the same
 kind of unit: g as 9.8 or 9.81 m/s², c, the speed of sound in air, water's density and
-specific heat, and so on. Anything else a question does not state is a number the model
-made up, and the setup is refused.
+specific heat, and so on; or air's (or a vacuum's) refractive index, 1, quoted by its
+medium's name in a refraction question (``is_named_standard``). Anything else a question does
+not state is a number the model made up, and the setup is refused.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 TOLERANCE = 0.03
@@ -43,6 +45,31 @@ CONSTANTS: tuple[tuple[float, str], ...] = (
     (7.35e22, "kg"),  # the Moon's mass
     (1.496e11, "m"),  # one astronomical unit
 )
+
+
+# A constant a question relies on only where it names the medium it belongs to: air's (or a
+# vacuum's) refractive index, 1, in a refraction question ("from water (n=1.33) into air" left
+# the setup refused, and a reply's "sin θ₂ = 0.855 has no solution" stood, live physics round,
+# 2026-12-18). The given quotes that medium from the question; a bare dimensionless 1 anywhere
+# else is a ratio the model made up ("a light string … ignore air resistance" is no
+# refraction, review of #3128).
+_MEDIUM = re.compile(r"\b(?:air|vacuum)\b", re.IGNORECASE)
+# A refraction question by its own words: "to the normal" alone is a mechanics word too ("the
+# normal force", review of #3128).
+_REFRACTION = re.compile(r"\b(?:refract\w*|snell\w*)\b", re.IGNORECASE)
+_INDEX_OF_A_MEDIUM = 1.0
+
+
+def is_named_standard(magnitude: float, units: Any, quote: str, question: str) -> bool:
+    """``magnitude`` is air's or a vacuum's refractive index, quoted by its medium's name
+    from a refraction question."""
+    return (
+        bool(units.dimensionless)
+        and abs(magnitude - _INDEX_OF_A_MEDIUM) <= TOLERANCE * _INDEX_OF_A_MEDIUM
+        and _MEDIUM.search(quote) is not None
+        and quote.strip().casefold() in question.casefold()
+        and _REFRACTION.search(question) is not None
+    )
 
 
 def is_standard(magnitude: float, units: Any, registry: Any) -> bool:
