@@ -199,9 +199,8 @@ def renamed(reply: str) -> frozenset[str]:
     """The names ``reply``'s working writes in more than one unit ("Q = … m³/s", then "Q = …
     L/s"), as written and as plain names: a unit's factor on one of them is a conversion
     (``converts``)."""
-    from app.modules.chat.worked.statement_sides import statement_parts
+    from app.modules.chat.worked.statement_sides import plain_name, statement_parts
     from app.modules.chat.worked.tex_arithmetic import math_statement_spans
-    from app.modules.chat.worked.working_claims import plain_name
     from app.modules.chat.worked.working_units import unit_after
 
     units: dict[str, set[str]] = {}

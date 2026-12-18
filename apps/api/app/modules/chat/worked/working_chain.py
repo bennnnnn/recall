@@ -36,6 +36,7 @@ from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.either_pi import reading_on_both
 from app.modules.chat.worked.new_quantity import converts, counted_numbers, renamed
 from app.modules.chat.worked.question_values import key_of, question_numbers
+from app.modules.chat.worked.statement_sides import plain_name
 from app.modules.chat.worked.tex_arithmetic import (
     FLOAT_EDGE,
     evaluate,
@@ -51,7 +52,6 @@ from app.modules.chat.worked.working_claims import (
     Claim,
     claims_in,
     names_in,
-    plain_name,
     solved_for,
 )
 from app.modules.chat.worked.working_exact import standard_values
