@@ -30,6 +30,7 @@ from dataclasses import dataclass
 
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.either_pi import on_pi_itself
+from app.modules.chat.worked.new_quantity import Steps
 from app.modules.chat.worked.statement_sides import statement_parts, top_relations
 from app.modules.chat.worked.tex_arithmetic import (
     INLINE_MATH,
@@ -142,6 +143,7 @@ def card_slips(text: str, question: str = "") -> list[CardSlip]:
     found: list[CardSlip] = []
     cards = list(answer_cards(text))
     last_card = cards[-1].fence.start if cards else -1
+    steps = Steps.of(question, text)
     for answer in cards:
         fence, start = answer.fence, answer.since_fence
         above = text[start : fence.start]
@@ -171,6 +173,8 @@ def card_slips(text: str, question: str = "") -> list[CardSlip]:
         value = evaluate(expression)
         if shown is None or value is None or counted(value, shown_tex):
             continue
+        if steps.scaled(evaluate(shown) or 0.0, value, " ".join(parts[1:])):
+            continue  # a total or a share of the last line's value (``new_quantity``)
         compare_values = (
             len(parts) == 2 and bool(name) and _plain_number(expression_tex) is not None
         )
