@@ -723,8 +723,12 @@ its setup. Three blocks are the read's own:
 - `forces` (`scene_drawing/forces.py`): the body and the forces on it, one word each. The server
   reads the situation itself (`force_pictures.py`) and draws its free-body diagram only when the
   forces it reads are the ones named: a ball "held on a slope ... let go" reads as held to the
-  server and sliding to the read, and draws nothing. Forces said to act on a thing no body word
-  names (a ladder against a wall) and several diagrams of one body asked at once draw nothing;
+  server and sliding to the read, and draws nothing. A ladder against a wall is its own picture
+  (`force_ladder.py`): the ladder from the ground to the wall at the angle stated to the ground
+  or to the wall (else θ), its weight W at its middle, N₁ up and friction f toward the wall at
+  its foot, N₂ off the wall at its top, and friction f₂ up a rough wall; someone on it or a
+  smooth floor draws nothing. Forces said to act on another thing no body word names, and
+  several diagrams of one body asked at once, draw nothing;
   "a free-body diagram for each mass" of two masses over a pulley is the rig, each mass with
   its tension and weight. `"components": true` (on this block or on the incline scene) adds the
   weight resolved along and into the slope (`scene_drawing/weight_parts.py`): on the incline
@@ -733,8 +737,13 @@ its setup. Three blocks are the read's own:
 - `beam` (`scene_drawing/beam.py`): a bar's marks left to right, each distance a length the
   question states (or the letter of one it asks for), each force a stated force with the
   direction its own clause gives it, or a hung mass (down), or an unknown's letter. Every force
-  and mass the question states is on the bar. It is drawn to scale, with dimension lines, the
-  pivot as a wedge and lettered points.
+  and mass the question states is on the bar; a weight's sentence need give no direction
+  ("a 500 N person stands 1 m from the left end" is down). A support (`"support": true`, on
+  words that rest the bar on something) gets its unknown force up, R₁ and R₂ in order, two of
+  them sized by moments against the known forces; a uniform bar's own weight
+  (`"centre": true`) acts at its middle, only for a bar the words call uniform whose stated
+  length its marks span; a bar supported at its ends has its far support at that length. It
+  is drawn to scale, with dimension lines, the pivot as a wedge and lettered points.
 - arrows by their components (`scene_drawing/components.py`): `{"name":"A","components":"[4
   5]"}`, held to a vector the question writes, number for number, in a unit of the picture's
   quantity or none; every written vector of that kind is drawn.
@@ -839,11 +848,12 @@ nothing. A vehicle is one vocabulary for both readers, one or many (a van, two b
 with its driving force and resistance, or not at all. A round body at rest or moving freely
 (a ball on a smooth table) is weight and normal; one pulled, pushed or rolling on a rough
 surface draws nothing. The body is the noun straight after "on" ("a uniform ladder of mass 20
-kg" is a ladder, which draws nothing). A beam's every force is held to its own mark by the
+kg" is a ladder, its own picture against a wall and nothing on the ground). A beam's every force is held to its own mark by the
 evidence nearest it in its own part of the sentence: a mark's letter, "left end" for the
 first mark and "right end" for the last, and each distance given to the mark on the side it is
-measured to ("a 3 kg mass 1.5 m to the left of the pivot" is the left mark's; a bar's "30 cm
-long" is no mark's). So two forces swapped, a see-saw's masses swapped or two gaps swapped draw
+measured to ("a 3 kg mass 1.5 m to the left of the pivot" is the left mark's; "1 m from the
+left end" is its own mark's, the end being where it is measured from; a bar's "30 cm long" or
+"a 4 m uniform beam" is no mark's). So two forces swapped, a see-saw's masses swapped or two gaps swapped draw
 nothing. A resultant is left off when the question asks for one body's velocity relative to
 another's ("relative to", "with respect to", "as seen by", "the relative velocity of A and
 B") and the other is a drawn arrow, its name matched by its last word ("A" is "Car A"), or the

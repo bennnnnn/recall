@@ -27,6 +27,7 @@ import logging
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -76,6 +77,10 @@ class _Mark(BaseModel):
     gap: str | None = Field(default=None, max_length=30)
     at: str | None = Field(default=None, max_length=30)
     pivot: bool = False
+    # A support the bar rests on: its force up, unknown, drawn by the server (R₁, R₂).
+    support: bool = False
+    # The middle of a uniform bar, where its own weight acts.
+    centre: bool = False
     forces: list[_BeamForce] = Field(default_factory=list, max_length=3)
 
 
@@ -130,11 +135,12 @@ def described_beam(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec]
     if not isinstance(data, dict) or data.get("kind") != "beam":
         return []
     try:
-        described = _Beam.model_validate(data)
+        described = _Beam.model_validate(_unnamed_ends(data))
     except ValidationError as exc:
         logger.info("described beam not read: %s", exc.errors()[0].get("loc"))
         return []
     stated = Stated.of(texts[0] if texts else "")
+    described = _to_the_ends(described, stated)
     laid = _laid_out(described, stated)
     if laid is None:
         return []
@@ -165,6 +171,11 @@ def _laid_out(described: _Beam, stated: Stated) -> _Layout | None:
     places = _places(described.marks[1:], lengths)
     if places is None:
         return _refused("marks out of order")
+    places = _centred(described.marks, places, lengths, stated)
+    if places is None:
+        return _refused("a middle that is not a uniform bar's, or out of order")
+    if any(mark.support for mark in described.marks) and _SUPPORTED.search(stated.text) is None:
+        return _refused("a support the question does not name")
     measures = [
         _Measure(index if mark.at is None else 0, index + 1, length.label)
         for index, (mark, length) in enumerate(zip(described.marks[1:], lengths, strict=True))
@@ -183,6 +194,12 @@ def _laid_out(described: _Beam, stated: Stated) -> _Layout | None:
         return _refused("a stated force or mass left out")
     if not any(loads):
         return _refused("no force")
+    reactions = [
+        index for index, mark in enumerate(described.marks) if mark.support and not loads[index]
+    ]
+    for count, index in enumerate(reactions, start=1):
+        label = "R" if len(reactions) == 1 else f"R{chr(0x2080 + count)}"
+        loads[index].append(_Load(None, label, up=True))
     return places, measures, loads
 
 
@@ -213,6 +230,83 @@ def _places(marks: Sequence[_Mark], lengths: Sequence[_Length]) -> list[float] |
             return None
         places.append(place)
     return places
+
+
+def _unnamed_ends(data: dict[str, object]) -> dict[str, object]:
+    """The block with a mark named by words ("left end") unnamed: a mark's name is a letter
+    the question writes, and a phrase is none (the read named a support "left end")."""
+    marks = data.get("marks")
+    if not isinstance(marks, list):
+        return data
+    plain = [
+        {**mark, "name": None}
+        if isinstance(mark, dict) and isinstance(mark.get("name"), str) and len(mark["name"]) > 3
+        else mark
+        for mark in marks
+    ]
+    return {**data, "marks": plain}
+
+
+# A bar resting on supports at both its ends.
+_AT_ITS_ENDS = re.compile(
+    r"\b(?:at|on)\s+(?:its|both|each|either|the(?:\s+two)?)\s+ends?\b|\bat\s+each\s+end\b",
+    re.IGNORECASE,
+)
+
+
+def _to_the_ends(described: _Beam, stated: Stated) -> _Beam:
+    """The read's marks with a uniform bar's middle at no distance of its own (its place is
+    the middle, whatever the read worked out for it), and a last support with no distance at
+    the far end of a bar the words support at its ends, the bar's stated length away."""
+    ends = _AT_ITS_ENDS.search(stated.text) is not None
+    marks = [
+        mark.model_copy(update={"gap": None, "at": None}) if mark.centre else mark
+        for mark in described.marks
+    ]
+    # An end of a bar supported at its ends, read as a pivot with no force, is a support.
+    for index in (0, len(marks) - 1):
+        if ends and marks[index].pivot and not marks[index].forces:
+            marks[index] = marks[index].model_copy(update={"pivot": False, "support": True})
+    last = marks[-1]
+    if last.support and last.gap is None and last.at is None and ends:
+        whole = next(
+            (
+                stated.text[given.start : given.end] + (f" {given.unit}" if given.unit else "")
+                for given in stated.left
+                if given.dimension == _LENGTH and _WHOLE.match(stated.text, given.end)
+            ),
+            None,
+        )
+        if whole is not None:
+            marks[-1] = last.model_copy(update={"at": whole})
+    return described.model_copy(update={"marks": marks})
+
+
+def _centred(
+    marks: Sequence[_Mark], places: list[float], lengths: Sequence[_Length], stated: Stated
+) -> list[float] | None:
+    """The places with each middle mark at the middle of the bar: only a uniform bar's, whose
+    whole length the question states as the bar's and the marks reach end to end ("a 4 m
+    uniform beam … supported at its ends"); None when a middle is anything else or falls out
+    of order."""
+    middles = [index for index, mark in enumerate(marks) if mark.centre]
+    if not middles:
+        return places
+    if any(marks[index].gap or marks[index].at for index in middles):
+        return None
+    whole = [
+        given.si
+        for given in [*stated.left, *stated.taken]
+        if given.dimension == _LENGTH and given.si and _WHOLE.match(stated.text, given.end)
+    ]
+    if _UNIFORM.search(stated.text) is None or lengths[-1].si is None:
+        return None
+    if not any(abs(places[-1] - length) <= 1e-9 * max(1.0, length) for length in whole):
+        return None
+    centred = list(places)
+    for index in middles:
+        centred[index] = places[-1] / 2
+    return centred if all(b > a for a, b in pairwise(centred)) else None
 
 
 def _refused(why: str) -> _Layout | None:
@@ -255,8 +349,34 @@ _SIDE = re.compile(
     r"^[\w\s]{0,20}?\b(?:to\s+(?:the|its|their)\s+|on\s+the\s+)?(left|right)\b", re.IGNORECASE
 )
 _SIDE_REACH = 30
-# A length that is the whole bar's: "30 cm long", "45 cm in length".
-_WHOLE = re.compile(r"\s*(?:[a-zμ]{1,3}\s+)?(?:long\b|in\s+length\b)", re.IGNORECASE)
+_FROM_AN_END = re.compile(
+    r"\s*(?:\S{1,4}\s+)?from\s+(?:the\s+|its\s+)?(?:left|right)\b", re.IGNORECASE
+)
+# A length that is the whole bar's: "30 cm long", "45 cm in length", "a 4 m uniform beam".
+_BARS = (
+    r"(?:beam|rod|bar|plank|board|pole|see-?saw|bridge|girder|shelf|metre\s+rule"
+    r"|meter\s+rule|rule|ruler|stick)s?"
+)
+_WHOLE = re.compile(
+    r"\s*(?:[a-zμ]{1,3}\s+)?(?:long\b|in\s+length\b"
+    r"|(?:-?\s*long\s+)?(?:(?:uniform|light|heavy|wooden|steel|metal|horizontal|thin)\s+){0,3}"
+    rf"{_BARS}\b)",
+    re.IGNORECASE,
+)
+# The bar's own weight said in a value's part: "a uniform beam weighing 200 N", "the rod's
+# mass is 2 kg", "a plank of weight 150 N".
+_OWN_WEIGHT = re.compile(
+    rf"\b{_BARS}(?:'s)?\b[^.;?!]*?\b(?:weigh\w*|weight|mass)\b"
+    rf"|\b(?:weigh\w*|weight|mass)\s+of\s+(?:the\s+)?(?:\w+\s+)?{_BARS}\b",
+    re.IGNORECASE,
+)
+_UNIFORM = re.compile(r"\buniform\b", re.IGNORECASE)
+# What the bar rests on: "supported at its ends", "rests on two trestles".
+_SUPPORTED = re.compile(
+    r"\bsupport\w*|\brests?\s+on\b|\btrestles?\b|\bprops?\b|\bpillars?\b|\bpiers?\b"
+    r"|\bknife[- ]edges?\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -298,13 +418,17 @@ class _Ties:
     def _measured(self, at: int, after: int) -> int:
         """The mark a distance belongs to: mark ``at`` (whose distance it is), or the mark
         before it when the words say the measured thing is to the left."""
-        side = _SIDE.match(self.text[after : after + _SIDE_REACH])
+        window = self.text[after : after + _SIDE_REACH]
+        # "1 m from the left end": the end is where it is measured from, not its side.
+        side = None if _FROM_AN_END.match(window) else _SIDE.match(window)
         gap = self.marks[at].at is None
         if side is not None and gap and side.group(1).lower() == "left":
             return at - 1
         return at
 
     def hold(self, start: int, end: int) -> bool:
+        if self.marks[self.index].centre:
+            return self._own_weight(start, end)
         # Its own part of the sentence first ("a 6 N force at its left end and a 9 N force at
         # its right end": each between its "and"s), else the clause between commas ("B = 10
         # N downwards and C = 10 N upwards both act at point X").
@@ -324,6 +448,14 @@ class _Ties:
         distance = max(nearest[0] - end, start - nearest[1])
         rivals = {item[2] for item in evidence if max(item[0] - end, start - item[1]) == distance}
         return rivals == {self.index}
+
+    def _own_weight(self, start: int, end: int) -> bool:
+        """A uniform bar's own weight acts at its middle: the value's part of its sentence
+        names the bar's weight or mass ("a 4 m uniform beam weighing 200 N")."""
+        begin = max((m.end() for m in _PART_STOP.finditer(self.text, 0, start)), default=0)
+        stop = _PART_STOP.search(self.text, end)
+        part = self.text[begin : stop.start() if stop else len(self.text)]
+        return _OWN_WEIGHT.search(part) is not None
 
 
 def _letter_spans(text: str, length: _Length) -> list[tuple[int, int]]:
@@ -356,7 +488,7 @@ def _load(stated: Stated, force: _BeamForce, ties: _Ties) -> _Load | None:
         agreeing = [
             given
             for given in candidates
-            if (kind == _MASS or _said_direction(stated.text, given.start, given.end) == up)
+            if (kind == _MASS or _direction(stated.text, given.start, given.end) == up)
             and ties.hold(given.start, given.end)
         ]
         if not agreeing:
@@ -369,6 +501,27 @@ def _load(stated: Stated, force: _BeamForce, ties: _Ties) -> _Load | None:
         newtons = (given.si or given.value) * (_G if kind == _MASS else 1.0)
         return _Load(newtons, _named(force.name, _label(given)), up)
     return None
+
+
+# A weight, down by its nature, said with no direction: "a beam weighing 200 N", "a 500 N
+# person stands 1 m from the left end", "a 300 N load hangs at B".
+_A_WEIGHT = re.compile(
+    r"\bweigh\w*|\bweight\b|\b(?:person|man|woman|boy|girl|child|load|crate|box|block|painter)\b"
+    r"|\b(?:stands?|standing|sits?|sitting|placed|hung|hangs?|hanging)\b",
+    re.IGNORECASE,
+)
+
+
+def _direction(text: str, start: int, end: int) -> bool | None:
+    """Up (True) or down (False) as the value's sentence says it, else down for a weight the
+    value's own part names; None when neither says."""
+    said = _said_direction(text, start, end)
+    if said is not None:
+        return said
+    begin = max((m.end() for m in _PART_STOP.finditer(text, 0, start)), default=0)
+    stop = _PART_STOP.search(text, end)
+    part = text[begin : stop.start() if stop else len(text)]
+    return False if _A_WEIGHT.search(part) else None
 
 
 def _said_direction(text: str, start: int, end: int) -> bool | None:
@@ -399,6 +552,32 @@ def _label(given: Given) -> str:
     return plain_quantity(given.value, given.unit, GIVEN_FIGURES)
 
 
+def _reactions(xs: Sequence[float], loads: Sequence[Sequence[_Load]]) -> dict[int, float]:
+    """Two unknown support forces' sizes, by moments, when every other force is known: the
+    arrows then stand to scale (their labels stay R₁ and R₂, the question's unknowns). A
+    size that comes out negative or any other unknown leaves them at a typical size."""
+    unknown = [
+        (x, load) for x, mark in zip(xs, loads, strict=True) for load in mark if load.si is None
+    ]
+    if len(unknown) != 2 or not all(load.up for _, load in unknown):
+        return {}
+    (x1, first), (x2, second) = unknown
+    if x1 == x2:
+        return {}
+    known = [
+        (x, load.si * (1.0 if load.up else -1.0))
+        for x, mark in zip(xs, loads, strict=True)
+        for load in mark
+        if load.si is not None
+    ]
+    # About the first support: R₂(x₂ - x₁) + Σ F(x - x₁) = 0; then the forces balance.
+    second_size = -sum(force * (x - x1) for x, force in known) / (x2 - x1)
+    first_size = -sum(force for _, force in known) - second_size
+    if first_size <= 0 or second_size <= 0:
+        return {}
+    return {id(first): first_size, id(second): second_size}
+
+
 def _scene(
     described: _Beam,
     places: list[float],
@@ -410,11 +589,12 @@ def _scene(
     xs = [place - mid for place in places]
     known = [load.si for mark in loads for load in mark if load.si is not None]
     typical = sum(known) / len(known) if known else 1.0
+    sizes = _reactions(xs, loads)
     vectors = [
         SimulationVector(
             anchor=[x, 0.0],
             dx=0.0,
-            dy=(load.si or typical) * (1.0 if load.up else -1.0),
+            dy=(load.si or sizes.get(id(load)) or typical) * (1.0 if load.up else -1.0),
             label=load.label,
             role="force",
         )

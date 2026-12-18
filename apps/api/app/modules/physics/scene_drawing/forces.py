@@ -56,6 +56,12 @@ _LABELS: dict[str, Force] = {
     "m₁g": "weight",
     "m₂g": "weight",
     "N": "normal",
+    # A ladder against a wall (``force_ladder``): its weight, the ground's and the wall's
+    # normal forces, and the friction at its foot and, on a rough wall, its top.
+    "W": "weight",
+    "N₁": "normal",
+    "N₂": "normal",
+    "f₂": "friction",
     "f": "friction",
     "T": "tension",
     "F": "push",

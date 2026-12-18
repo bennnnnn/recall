@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from app.modules.physics.extractors.cues import no_friction_acts
 from app.modules.physics.force_floating import FLUID, floating_picture
 from app.modules.physics.force_joined import joined_blocks
+from app.modules.physics.force_ladder import ladder_picture
 from app.modules.physics.force_mentions import air_resistance_set_aside
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
 from app.modules.physics.schemas import (
@@ -234,7 +235,13 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
     """The free-body diagram a request to see the forces on a body asks for, or None.
     ``asked``: the words must ask to see the forces; off, the turn's figure read has said
     the question's picture is its forces (``scene_drawing.forces``)."""
-    if len(text) > 600 or (asked and _ASKS.search(text) is None) or _BODY.search(text) is None:
+    if len(text) > 600 or (asked and _ASKS.search(text) is None):
+        return None
+    # A ladder against a wall is no body on a floor or a slope: its own picture.
+    ladder = ladder_picture(text)
+    if ladder is not None:
+        return ForcePicture(*ladder)
+    if _BODY.search(text) is None:
         return None
     if _on_something_else(text):
         return None
