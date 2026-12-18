@@ -139,17 +139,22 @@ def _stated(given: Given, stated: Stated) -> bool:
     )
 
 
+def _circuit_voltage(text: str) -> str:
+    return re.sub(r"(?<=\d)([ \t]*)v\b(?![/^])", r"\1V", text)
+
+
 def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     """The network the readers read in ``text`` with the described resistors, supply and
     wiring: two readings that agree (a pair in parallel in series with a third resistor is
     ``series_parallel``, never three in series)."""
-    stated = Stated.of(normalize_physics_units(text))
+    # The network reader accepts "across 30v". Hold the drawing to the same supply.
+    stated = Stated.of(_circuit_voltage(normalize_physics_units(text)))
     # A lamp, a meter or a switch beside the resistors is another circuit, on either path:
     # a request-free reading of the setup reads the resistors alone (review of #2898).
     if names_another_part(stated.text):
         return []
     resistors = [_quantity(value, "Ω") for value in described.resistors]
-    supply = _quantity(described.supply, "V") if described.supply else None
+    supply = _quantity(_circuit_voltage(described.supply), "V") if described.supply else None
     if any(r is None for r in resistors):
         return []
     if described.supply and (supply is None or not _stated(supply, stated)):
