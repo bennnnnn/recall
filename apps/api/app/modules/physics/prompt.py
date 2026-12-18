@@ -273,7 +273,7 @@ def _picture_or(
     user_content: str, outcome: PhysicsOutcome
 ) -> tuple[PhysicsOutcome, VerifiedPhysicsBlock | None]:
     """Nothing solved, but the forces it asks to see can still be drawn."""
-    from app.modules.physics.force_pictures import force_picture_block
+    from app.modules.physics.force_drawn import force_picture_block
 
     block = force_picture_block(user_content)
     return ("picture", block) if block is not None else (outcome, None)

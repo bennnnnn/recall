@@ -60,6 +60,9 @@ class SceneKind:
     # setup only by what it asks; read with this question after it, the user's setup is
     # read as its solve would read it (``describe``). "" for a setup no such question reads.
     ask: str = ""
+    # A reading whose op says what the setup's flag would (op, flag): a diverging lens's own
+    # image-distance reading carries no "diverging" flag, its op says it.
+    marks: tuple[tuple[str, str], ...] = ()
 
 
 def _solved(kind: str, op: str) -> Drawn:
@@ -106,6 +109,20 @@ def _concave_mirror(values: Quantities) -> Scenes:
     which an image-height reading leaves out (its guard holds the words to one concave
     mirror)."""
     return _solved("optics", "image_distance")({**values, "mirror": (1.0, "")})
+
+
+def _lens(values: Quantities) -> Scenes:
+    """The lens's image as its solve draws it: a diverging lens's by the reading that holds
+    its flag (``image_place_and_size``), a converging one's by its image distance."""
+    if values.get("diverging", (0.0, ""))[0] == 1.0:
+        # A diverging lens's focal length "whichever sign" it is written with (-15 cm or
+        # 15 cm): the lens type says which way it bends, as the solve's ``abs(f)`` does
+        # (review of #3120, round 2: "-15 cm" drew nothing).
+        focal, unit = values["focal"]
+        return _solved("optics", "image_place_and_size")({**values, "focal": (abs(focal), unit)})
+    return _solved("optics", "image_distance")(
+        {name: value for name, value in values.items() if name != "diverging"}
+    )
 
 
 def _table_pulley(values: Quantities) -> Scenes:
@@ -221,10 +238,11 @@ SCENES: dict[str, SceneKind] = {
             "object_distance": Part("d_obj", _LENGTH),
             "object_height": Part("", _LENGTH, required=False),
         },
-        _solved("optics", "image_distance"),
-        reads=_IMAGED,
+        _lens,
+        reads=_IMAGED | {"diverging_lens_image_distance"},
         ask="Where is the image formed?",
-        setup=("focal", "d_obj"),
+        setup=("focal", "d_obj", "diverging"),
+        marks=(("diverging_lens_image_distance", "diverging"),),
     ),
     "concave_mirror": SceneKind(
         {

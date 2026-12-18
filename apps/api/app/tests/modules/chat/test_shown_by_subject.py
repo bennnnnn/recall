@@ -151,7 +151,7 @@ def test_show_it_is_what_the_read_named() -> None:
         math="graph sin(x)"
     )
     assert resolve_subject_followup("draw it", _history(_PROJECTILE), _PROJECTILE[0]) == (
-        SubjectFollowup(physics=_PROJECTILE[0])
+        SubjectFollowup(physics=f"{_PROJECTILE[0]} draw it")
     )
 
 
@@ -211,3 +211,12 @@ def test_a_line_the_read_says_asks_to_see_it_is_shown_whatever_its_words() -> No
     assert resolve_subject_followup(line, curve, "sin(x)", None, False, True) == SubjectFollowup(
         math="graph sin(x)"
     )
+
+
+def test_a_picture_of_its_own_stays_the_composers() -> None:
+    """Review of #3120, round 2: "draw a beach scene" and "show me cute cat pictures" read as
+    asks to see the chat's picture, and lost the image and the photo lookup."""
+    rows = _rows(_CURVE)
+    assert composer_candidates("draw a beach scene", rows).request is not None
+    assert composer_candidates("draw the beach scene", rows).request is not None
+    assert composer_candidates("show me cute cat pictures", rows).lookup_query is not None

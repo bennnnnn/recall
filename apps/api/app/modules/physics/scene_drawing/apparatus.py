@@ -35,10 +35,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.modules.physics.claims import question_without_claims
 from app.modules.physics.display import GIVEN_FIGURES, plain_number
 from app.modules.physics.extractors.circuits import names_another_part, stated_network
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.numbers import normalize_physics_units
+from app.modules.physics.scene_drawing.cell_circuit import cell_circuit
 from app.modules.physics.scene_drawing.relation_laws import si
 from app.modules.physics.scene_drawing.setup import setup_readings
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
@@ -77,8 +79,10 @@ class _Circuit(BaseModel):
 
     kind: Literal["circuit"]
     arrangement: Literal["series", "parallel", "series_parallel"]
-    resistors: list[str] = Field(min_length=2, max_length=6)
+    # One resistor only beside a cell's internal resistance (``cell_circuit``).
+    resistors: list[str] = Field(min_length=1, max_length=6)
     supply: str | None = None
+    internal: str | None = None
 
 
 class _Mirror(BaseModel):
@@ -146,9 +150,24 @@ def _circuit_voltage(text: str) -> str:
 def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     """The network the readers read in ``text`` with the described resistors, supply and
     wiring: two readings that agree (a pair in parallel in series with a third resistor is
-    ``series_parallel``, never three in series)."""
+    ``series_parallel``, never three in series). Read as written first; then, with a claimed
+    result taken out ("my teacher says total is 18 Ω", which is no part of the network and
+    which no reader reads it beside, T11 #10). Taken out first, a setup after a claim's lead
+    ("My textbook says R1 = 6 Ω and R2 = 3 Ω are in series ...") lost its own values (review
+    of #3120, round 2)."""
+    drawn = _circuit_of(described, text)
+    unclaimed = question_without_claims(text)
+    return drawn or (_circuit_of(described, unclaimed) if unclaimed != text else [])
+
+
+def _circuit_of(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     # The network reader accepts "across 30v". Hold the drawing to the same supply.
-    stated = Stated.of(_circuit_voltage(normalize_physics_units(text)))
+    text = _circuit_voltage(normalize_physics_units(text))
+    if described.internal:
+        return cell_circuit(described.supply, described.internal, described.resistors, text)
+    if len(described.resistors) < 2:
+        return []
+    stated = Stated.of(text)
     # A lamp, a meter or a switch beside the resistors is another circuit, on either path:
     # a request-free reading of the setup reads the resistors alone (review of #2898).
     if names_another_part(stated.text):
