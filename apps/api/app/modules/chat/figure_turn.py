@@ -499,7 +499,9 @@ def topic_lines(users: Sequence[str], problem: str, last: str | None = None) -> 
                 for at, line in enumerate(lines)
                 if last and collapse_ws(line) == collapse_ws(last)
             ]
-            return (lines[: ends[-1] + 1] if ends else lines)[-_TOPIC:]
+            # The first after the start: the same words said again after a new problem are
+            # that problem's line (review of #3120, round 2).
+            return (lines[: ends[0] + 1] if ends else lines)[-_TOPIC:]
     return [problem]
 
 

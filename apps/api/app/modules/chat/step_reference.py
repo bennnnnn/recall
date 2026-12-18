@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from app.services.stem.question_parts import named_label, part_named
+from app.services.stem.question_parts import PART_NAMES, named_label, part_named
 from app.services.text.md_fence_scan import without_fences
 
 # "step 3", "Step 3", "the 3rd step".
@@ -61,9 +61,18 @@ def working_line(text: str, number: int) -> str | None:
     return lines[number - 1] if 0 < number <= len(lines) else None
 
 
+# A part label anywhere beside the step: "part b", "(b)" ("step 2 of part b", "step 2 in (b)").
+_PART_LABEL = re.compile(rf"\bpart\s*\(?({PART_NAMES})\)?(?![a-z])|\(({PART_NAMES})\)", re.I)
+
+
 def _label(part: str) -> str | None:
-    """The labelled part a step is named in ("part b step 2": "b"), or None."""
-    return named_label(_STEP.sub(" ", part).strip(" ,.:?"))
+    """The labelled part a step is named in ("part b step 2", "step 2 of part b", "step 2 in
+    (b)": "b"), or None."""
+    rest = _STEP.sub(" ", part)
+    found = _PART_LABEL.search(rest)
+    if found is not None:
+        return (found.group(1) or found.group(2)).lower()
+    return named_label(rest.strip(" ,.:?"))
 
 
 def held_step(

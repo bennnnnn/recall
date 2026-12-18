@@ -206,7 +206,7 @@ def _after(arrows: Sequence[Arrow]) -> SimulationBlockSpec | None:
         path=[[0.0, 0.0], [0.0, 0.0]], radius=_RADIUS * 1.3, label=together[:32] or None
     )
     ux, uy = vx / speed, vy / speed
-    angles = _off_axis(ux, uy, arrows[0].angle if arrows else None, compass)
+    angles = _off_axis(ux, uy, arrows[0].angle, compass)
     return SimulationBlockSpec(
         type="free_body",
         title="After the Collision",
@@ -240,7 +240,7 @@ def _kg(arrow: Arrow) -> float:
 
 
 # The compass point of each axis, by its angle counter-clockwise from east.
-_POINTS = {0.0: "E", 90.0: "N", 180.0: "W", 270.0: "S", 360.0: "E"}
+_POINTS = {0.0: "E", 90.0: "N", 180.0: "W", 270.0: "S"}
 
 
 def _off_axis(
@@ -262,7 +262,8 @@ def _off_axis(
         return []
     label = f"{_card(abs(off))}°"
     toward = round(axis + (90.0 if off > 0 else -90.0)) % 360
-    if compass and (axis % 360.0) in _POINTS:
+    if compass:
+        # The axis is a multiple of 90°, and so is ``toward``: both name a compass point.
         label = f"{label} {_POINTS[float(toward)]} of {_POINTS[axis % 360.0]}"
     return [
         SimulationAngle(
