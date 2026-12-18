@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 
 from app.modules.physics.motion import read_motion
-from app.modules.physics.scene_drawing.guards import is_vertical_release, names_concave_mirror
+from app.modules.physics.release import is_vertical_release
+from app.modules.physics.scene_drawing.guards import names_concave_mirror
 from app.modules.physics.schemas import PhysicsIntent
 
 # A graph asked is the motion's graph, never its scene in place of it.
