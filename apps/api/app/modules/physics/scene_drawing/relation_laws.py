@@ -141,30 +141,41 @@ def decay(held: dict[str, Given], x: str, span: Span, stated: Stated) -> Curve |
 
 
 # Where an oscillation starts, as the question says it: released from a displacement ("pulled
-# down 4 cm and released", "released from its maximum displacement") is an end of its swing,
-# x = A cos ωt; from the middle ("released from its equilibrium position with a push") or
-# nowhere said, the textbook's x = A sin ωt. A bare "released" says neither (review of #3123:
-# "released from its equilibrium position with a push" was drawn from +A). The negative end
-# starts at -A; a question that names both an end and the middle is no one start: no graph.
+# down 4 cm and released", "released from its maximum displacement", "released 3 cm from
+# equilibrium") is an end of its swing, x = A cos ωt; from the middle ("released from its
+# equilibrium position with a push") or nowhere said, the textbook's x = A sin ωt. A bare
+# "released" says neither (review of #3123: "released from its equilibrium position with a
+# push" was drawn from +A). The negative end starts at -A; a question that names both an end
+# and the middle is no one start: no graph.
 _DISPLACED = (
     r"(?:pull\w*|push\w*|displac\w*|stretch\w*|compress\w*|lift\w*|rais\w*|drawn|moved"
     r"|held|extended)"
 )
+_RELEASED = r"(?:releas\w*|let\s+go)"
+_MIDDLE = (
+    r"(?:the\s+|its\s+)?(?:equilibrium|mean\s+position|rest\s+position|middle|centre|center)\b"
+)
+# One clause: a full stop between two digits is a decimal point ("displaced 0.05 m from
+# equilibrium and released", review of #3123), not the clause's end.
+_CLAUSE = r"(?:[^.?!]|(?<=\d)\.(?=\d))"
+# A length measured from the middle is how far an end is from it: "3 cm from equilibrium".
+_LENGTH_FROM_THE_MIDDLE = rf"\d+(?:\.\d+)?\s*[a-zµμ]{{1,3}}\s+(?:away\s+)?from\s+{_MIDDLE}"
 _FROM_AN_END = re.compile(
-    rf"\b{_DISPLACED}\b[^.?!]{{0,80}}?\b(?:releas\w*|let\s+go)\b"
-    r"|\b(?:releas\w*|let\s+go)\s+from\s+rest\b(?!\s+position)"
-    r"|\b(?:releas\w*|let\s+go|starts?|starting|begins?)\s+(?:from|at)\s+(?:rest\s+at\s+)?"
+    rf"\b{_DISPLACED}\b{_CLAUSE}{{0,80}}?\b{_RELEASED}\b"
+    rf"|\b{_RELEASED}\s+from\s+rest\b(?!\s+position)"
+    rf"|\b(?:{_RELEASED}|start\w*|begin\w*)\s+(?:at\s+)?{_LENGTH_FROM_THE_MIDDLE}"
+    rf"|\b(?:{_RELEASED}|starts?|starting|begins?)\s+(?:from|at)\s+(?:rest\s+at\s+)?"
     r"(?:the\s+|its\s+|a\s+)?(?:(?:positive|negative)\s+)?"
     r"(?:maximum|max|amplitude|extreme|end|top|bottom)\b",
     re.IGNORECASE,
 )
 # The middle as where it starts: "released from its equilibrium position", "passes through
-# the mean position at t = 0", "pushed from the centre"; "displaced 3 cm from equilibrium"
-# measures an end from it.
+# the mean position at t = 0", "pushed from the centre". A length between the verb and the
+# middle ("pushed 3 cm from equilibrium") measures an end from it: no word of the gap may be a
+# number.
 _FROM_THE_MIDDLE = re.compile(
-    r"\b(?:releas\w*|let\s+go|starts?|starting|begins?|beginning|pass\w*|pushed|kicked|struck"
-    r"|hit)\s+(?:\w+\s+){0,2}?(?:from|at|through)\s+(?:the\s+|its\s+)?"
-    r"(?:equilibrium|mean\s+position|rest\s+position|middle|centre|center)\b",
+    rf"\b(?:{_RELEASED}|starts?|starting|begins?|beginning|pass\w*|pushed|kicked|struck"
+    rf"|hit)\s+(?:[^\W\d]\w*\s+){{0,2}}?(?:from|at|through)\s+{_MIDDLE}",
     re.IGNORECASE,
 )
 _NEGATIVE_END = re.compile(
@@ -197,7 +208,9 @@ def shm(
     two oscillations, and so are a pendulum's length and a period it would not swing with:
     no graph."""
     amplitude = si(held["amplitude"])
-    cycle = _cycle(held.get("frequency"), held.get("period"))
+    frequency = held.get("frequency")
+    hertz = _hertz(frequency, stated.text) if frequency is not None else None
+    cycle = _cycle(hertz, held.get("period"))
     low, high = span
     ends = high or held.get("time")
     if cycle is None or y not in SHM_Y or not _swings_with(held.get("length"), cycle, stated):
@@ -262,12 +275,25 @@ def _swings_with(length: Given | None, cycle: float, stated: Stated) -> bool:
     return math.isclose(cycle, 2 * math.pi * math.sqrt(si(length) / gravity), rel_tol=0.03)
 
 
-def _cycle(frequency: Given | None, period: Given | None) -> float | None:
-    """The period in s, from the stated period or frequency; None with neither, or when the
-    two disagree."""
-    if period is not None and frequency is not None:
-        if not math.isclose(si(frequency) * si(period), 1.0, rel_tol=1e-3):
+# An angular frequency has a frequency's kind (rad/s is s⁻¹), so the words tell it apart.
+_ANGULAR = re.compile(r"\bangular\s+(?:frequency|velocity|speed)\b|ω|\bomega\b", re.IGNORECASE)
+
+
+def _hertz(frequency: Given, text: str) -> float:
+    """``frequency`` in Hz. One in rad/s, or in s⁻¹ beside an angular frequency the words name,
+    is ω: f = ω/2π (review of #3123: "angular frequency 10 rad/s" was drawn at 10 Hz). One in
+    hertz is a frequency, whatever else the words name."""
+    unit = frequency.unit.replace(" ", "").lower()
+    angular = "rad" in unit or (not unit.endswith("hz") and _ANGULAR.search(text) is not None)
+    return si(frequency) / (2 * math.pi) if angular else si(frequency)
+
+
+def _cycle(hertz: float | None, period: Given | None) -> float | None:
+    """The period in s, from the stated period or frequency in Hz; None with neither, or when
+    the two disagree."""
+    if period is not None and hertz is not None:
+        if not math.isclose(hertz * si(period), 1.0, rel_tol=1e-3):
             return None
     if period is not None:
         return si(period)
-    return 1 / si(frequency) if frequency is not None else None
+    return 1 / hertz if hertz else None

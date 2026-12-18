@@ -297,3 +297,110 @@ def test_unlabelled_constants_ending_a_sentence_or_in_e_notation(constants: str)
         mass="100 g", start="-10 C", end="20 C", c_solid="2100", fusion=fusion, c_liquid="4200"
     )
     assert _graph(block, "draw the heating curve", [question]) is not None
+
+
+# Review of #3123, round 2.
+
+
+def test_a_boyle_graph_about_boiling_water_still_draws() -> None:
+    """Water's melting and boiling points are the heating curve's parts only: a Boyle block
+    beside "boiling water" raised and lost every picture of the reply."""
+    question = (
+        "Air in a syringe held in boiling water at 100 °C is compressed at constant temperature "
+        "from 50 mL at 100 kPa to 25 mL. Sketch the P-V graph."
+    )
+    block = {
+        "kind": "relation",
+        "law": "boyle",
+        "values": {"pressure": "100 kPa", "volume": "50 mL", "volume2": "25 mL"},
+        "x": "volume",
+    }
+    graph = _graph(block, question)
+    assert graph is not None and graph["title"] == "P–V"
+
+
+@pytest.mark.parametrize(
+    ("question", "amplitude", "first"),
+    [
+        # A decimal amplitude is no clause's end: still an end of the swing, +A.
+        (
+            "A mass on a spring is displaced 0.05 m from equilibrium and released. Its period "
+            "is 0.4 s. Draw the x-t graph.",
+            "0.05 m",
+            0.05,
+        ),
+        ("A spring is pulled down 2.5 cm and released, period 0.4 s. Draw x-t.", "2.5 cm", 2.5),
+        # A length measured from the middle is an end, pushed or released there.
+        (
+            "A spring is pushed 3 cm from its equilibrium position and released, period 0.4 s. "
+            "Draw x-t",
+            "3 cm",
+            3.0,
+        ),
+        (
+            "A mass is released 3 cm from equilibrium and oscillates with period 0.4 s. Draw x-t",
+            "3 cm",
+            3.0,
+        ),
+    ],
+)
+def test_shm_released_from_a_stated_displacement_starts_at_it(
+    question: str, amplitude: str, first: float
+) -> None:
+    graph = _graph(_shm(amplitude=amplitude, period="0.4 s"), question)
+    assert graph is not None and graph["points"][0] == [0.0, first]
+
+
+@pytest.mark.parametrize(
+    "question, frequency",
+    [
+        ("SHM with amplitude 5 cm and angular frequency 10 rad/s. Draw the x-t graph", "10 rad/s"),
+        ("SHM with amplitude 5 cm and ω = 10 s^-1. Draw the x-t graph", "10 s^-1"),
+    ],
+)
+def test_an_angular_frequency_is_omega_not_hertz(question: str, frequency: str) -> None:
+    graph = _graph(_shm(amplitude="5 cm", frequency=frequency), question)
+    # Two periods of 2π/10 s, not of 0.1 s.
+    assert math.isclose(graph["x_max"], 2 * 2 * math.pi / 10, rel_tol=1e-4)
+
+
+def test_a_constant_in_scientific_notation_binds_as_written() -> None:
+    question = (
+        "100 g of ice at -10 C is heated to water at 20 C. total heat? "
+        "c_ice = 2100, L = 3.34 x 10^5, c_water = 4200"
+    )
+    block = _heating(
+        mass="100 g",
+        start="-10 C",
+        end="20 C",
+        c_solid="2100",
+        fusion="3.34 x 10^5",
+        c_liquid="4200",
+    )
+    assert _graph(block, question) is not None
+
+
+def test_a_heating_block_may_name_all_eleven_parts() -> None:
+    question = (
+        "A 2 kW heater turns 1 kg of ice at -20 °C into steam at 110 °C. Ice melts at 0 °C and "
+        "water boils at 100 °C. c ice 2100 J/kg K, Lf 334000 J/kg, c water 4200 J/kg K, "
+        "Lv 2260000 J/kg, c steam 2010 J/kg K. Draw temperature against time."
+    )
+    block = {
+        **_heating(
+            mass="1 kg",
+            start="-20 °C",
+            end="110 °C",
+            c_solid="2100 J/kg K",
+            fusion="334000 J/kg",
+            c_liquid="4200 J/kg K",
+            vaporization="2260000 J/kg",
+            c_gas="2010 J/kg K",
+            melting="0 °C",
+            boiling="100 °C",
+            power="2 kW",
+        ),
+        "x": "time",
+    }
+    assert len(block["values"]) == 11
+    assert _graph(block, question) is not None

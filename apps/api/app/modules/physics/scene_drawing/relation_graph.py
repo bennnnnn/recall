@@ -41,7 +41,7 @@ from app.modules.physics.scene_drawing.relation_laws import (
     shm,
     si,
 )
-from app.modules.physics.scene_drawing.values import Stated, dimension_of
+from app.modules.physics.scene_drawing.values import Stated, dimension_of, plain_text
 from app.services.law_binding.givens import Given
 
 logger = logging.getLogger(__name__)
@@ -51,18 +51,6 @@ _AGAINST = chr(0x2013)  # the en dash of "I-V"
 _MAX_TEXTS = 4
 # "0", "0 V", "0.0 s": the origin, where an axis starts unless the question says otherwise.
 _ZERO = re.compile(r"0+(?:\.0+)?(?:\s*[^\d\s.]\S*)?")
-
-
-class _Relation(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    kind: Literal["relation"]
-    law: Law
-    values: dict[str, str] = Field(default_factory=dict, max_length=10)
-    x: str | None = Field(default=None, max_length=20)
-    y: str | None = Field(default=None, max_length=20)
-    start: str | None = Field(default=None, alias="from", max_length=30)
-    end: str | None = Field(default=None, alias="to", max_length=30)
 
 
 # What the words must name for each law: the setting the law holds in. A lamp's filament,
@@ -130,6 +118,23 @@ _PARTS: dict[Law, dict[str, tuple[tuple[str, ...], bool]]] = {
         "power": (("W",), False),
     },
 }
+# A block may name every part of its law: heating's eleven, each stated (review of #3123:
+# a heater turning ice into steam that states both changes of phase failed at ten).
+_MOST_PARTS = max(len(parts) for parts in _PARTS.values())
+
+
+class _Relation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["relation"]
+    law: Law
+    values: dict[str, str] = Field(default_factory=dict, max_length=_MOST_PARTS)
+    x: str | None = Field(default=None, max_length=20)
+    y: str | None = Field(default=None, max_length=20)
+    start: str | None = Field(default=None, alias="from", max_length=30)
+    end: str | None = Field(default=None, alias="to", max_length=30)
+
+
 _X_OF: dict[Law, tuple[str, ...]] = {
     "ohm": ("voltage", "current"),
     "boyle": ("volume",),
@@ -168,13 +173,16 @@ def _checked(relation: _Relation, text: str) -> Curve | None:
     if _SETTING[law].search(text) is None or (law == "ohm" and _NOT_OHMIC.search(text)):
         return None
     parts = _PARTS[law]
-    if set(relation.values) - set(parts):
+    # Water's own melting and boiling points are heating's parts only: a Boyle question about
+    # air in boiling water has none (review of #3123: it raised and lost every picture).
+    values = waters_own(relation.values, text) if law == "heating" else relation.values
+    if set(values) - set(parts):
         return None
-    if any(needed and name not in relation.values for name, (_, needed) in parts.items()):
+    if any(needed and name not in values for name, (_, needed) in parts.items()):
         return None
     stated = Stated.of(text)
     held: dict[str, Given] = {}
-    for name, written in waters_own(relation.values, text).items():
+    for name, written in values.items():
         given = _take(stated, written, parts[name][0])
         if given is None or si(given) <= 0:
             return None
@@ -294,7 +302,8 @@ _BARE_NUMBER = re.compile(r"\d+(?:\.\d+)?(?:e[+-]?\d+)?", re.IGNORECASE)
 
 def _labelled_constant(stated: Stated, written: str, sample: str) -> Given | None:
     labels = _CONSTANT_LABELS.get(sample)
-    number = _BARE_NUMBER.search(written)
+    # Read as the question's text is: "3.34 x 10^5" is one number (review of #3123).
+    number = _BARE_NUMBER.search(plain_text(written))
     if labels is None or number is None:
         return None
     value = float(number.group())

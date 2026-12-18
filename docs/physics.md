@@ -775,8 +775,9 @@ law takes and the block leaves out (a second state's 300 kPa, an 80 g the curve 
 from) draws nothing, the words name the law's setting, and the server works every point out
 from its own law. An oscillation (`"law":"shm"`: a spring, a pendulum, simple harmonic
 motion) is x = A sin ωt over two periods or the time stated, A cos ωt when it is released from
-an end, or its velocity or acceleration (`"y"`); a frequency and a period that disagree draw
-nothing. A heating or cooling curve (`"law":"heating"`, `scene_drawing/heating_curve.py`) is
+an end (pulled, pushed or displaced and released, even "0.05 m from equilibrium"; −A from the
+negative end), or its velocity or acceleration (`"y"`); an angular frequency (rad/s, or s⁻¹
+beside ω) is ω = 2πf; a frequency and a period that disagree draw nothing. A heating or cooling curve (`"law":"heating"`, `scene_drawing/heating_curve.py`) is
 the temperature, in the question's °C or K, against the heat supplied (or the time at a stated
 power): a straight rise through each phase, Q = mcΔT, and a flat step at each change of phase
 the temperatures pass, Q = mL, water's 0 °C and 100 °C known; a phase on the way with no stated
