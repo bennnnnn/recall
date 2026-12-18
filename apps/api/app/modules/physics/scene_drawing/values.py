@@ -78,6 +78,33 @@ def _numeric_length(match: re.Match[str]) -> str:
     )
 
 
+def own_weight_before(nouns: str) -> re.Pattern[str]:
+    """A thing's own weight or mass just before its value, the words joined to the thing
+    (``nouns``): "a beam weighing 200 N", "the rod's mass is 2 kg", "a plank of weight 150
+    N", "the ladder has a mass of 20 kg", "the weight of the beam is 200 N". Only 's, of, has
+    (a), with (a), that or which come between them: "a rod carrying a mass of 3 kg" is a
+    load's mass, not the rod's (review of #3125)."""
+    return re.compile(
+        rf"(?:\b(?:{nouns})(?:'s\s+|\s+(?:(?:of|has|with)\s+(?:an?\s+)?|(?:that|which)\s+)?)"
+        rf"(?:weigh\w*|weight|mass)|\b(?:weight|mass)\s+of\s+(?:the\s+)?(?:\w+\s+)?(?:{nouns}))"
+        r"\s*(?:is\s+|of\s+|=\s*|:\s*)?$",
+        re.IGNORECASE,
+    )
+
+
+_KINDS_OF_THING = r"uniform|light|heavy|long|wooden|steel|metal|aluminium|aluminum|horizontal|thin"
+
+
+def own_weight_after(nouns: str) -> re.Pattern[str]:
+    """The thing right after a value and its unit, so the value is its own: "a 200 N beam",
+    "a 20 kg uniform ladder", "a 6 m, 20 kg ladder"."""
+    return re.compile(
+        r"\A\s*(?:[a-zA-Zμ]{1,3}\s+)?(?:,\s*)?"
+        rf"(?:(?:\d+(?:\.\d+)?\s*[a-z]{{1,2}}|{_KINDS_OF_THING})\s+){{0,3}}(?:{nouns})\b",
+        re.IGNORECASE,
+    )
+
+
 def dimension_of(sample: str) -> str | None:
     if not sample:
         return None

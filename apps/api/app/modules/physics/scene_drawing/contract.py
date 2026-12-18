@@ -95,8 +95,14 @@ BEAM_VOCABULARY = (
     "value with its unit as stated: a force, or a mass hung there; or the letter of an "
     'unknown force>","direction":"up" or "down"}]}]}. "at" in place of "gap" is a '
     'distance the question measures from the first mark ("50 cm from P"). A distance the '
-    'question asks for is its letter ("x"). Only forces straight up or down: a force at '
-    "another angle, a couple or two bars gets no block."
+    'question asks for is its letter ("x"). A support the bar rests on is a mark with '
+    '"support":true (the app draws its unknown force), its forces only a load at it; a '
+    'uniform bar\'s own weight is a mark with "centre":true and no "gap" or "at", its weight '
+    "its force. A bar supported at its ends has them as its first and last marks, the last "
+    'with "at":"<the bar\'s length as the question states it>", or a distance "from the '
+    'right end" as its "gap". Never a distance you worked out (a gap to the middle or '
+    "to the far end): only the question's own. Only forces "
+    "straight up or down: a force at another angle, a couple or two bars gets no block."
 )
 
 # Beside a physics message asking to see a picture: the question's own arrows, which the
