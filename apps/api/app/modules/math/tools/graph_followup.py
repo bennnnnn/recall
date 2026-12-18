@@ -17,7 +17,7 @@ from app.modules.math.schemas.graph import GraphArea
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.extractors.geometry_request import FIGURE_KINDS
-from app.modules.turn_reading.see_request import see_request_object
+from app.modules.turn_reading.see_request import asks_to_see_moving, see_request_object
 
 if TYPE_CHECKING:
     from app.modules.math.schemas import MathIntent
@@ -48,7 +48,8 @@ def is_graph_followup(text: str) -> bool:
     from app.modules.math.match.scan import prepare
 
     cleaned = prepare(text)
-    if not cleaned:
+    # A graph is still: "animate it" asks for something it cannot show (review of #3117).
+    if not cleaned or asks_to_see_moving(text):
         return False
     return see_request_object(cleaned) in _GRAPH_FOLLOWUP_OBJECTS
 
