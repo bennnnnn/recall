@@ -159,11 +159,14 @@ async def formal_reading(
     return await solved_reading(setup, question, settings, label="physics")
 
 
-async def formal_answer(question: str, settings: Settings) -> FormalAnswer | None:
+async def formal_answer(
+    question: str, settings: Settings, *, model_alias: str | None = None
+) -> FormalAnswer | None:
     """The server's answers to the question, worked out from the model's setup, and the
     checks its values break; None with no read or a setup the server refuses. A part whose
-    setup answer is not the server's is left out: that reading is not to be trusted."""
-    reading = await formal_reading(question, settings)
+    setup answer is not the server's is left out: that reading is not to be trusted.
+    ``model_alias``: the reader, ``ROUTING.physics_setup`` unless named."""
+    reading = await formal_reading(question, settings, model_alias=model_alias)
     answer = None if reading is None else answer_of(reading.result)
     if answer is None or not answer.values:
         return answer

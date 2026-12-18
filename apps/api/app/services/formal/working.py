@@ -9,7 +9,9 @@ from app.services.formal.money import currency_mark, money_latex
 from app.services.formal.problem import FormalProblem
 from app.services.stem.rounding_rule import Precision, number_latex
 
-_WORKING_PRECISION = Precision(figures=8)
+# A value the working carries, to six figures as a solver's working ends ("t = 4.82488 s",
+# owner, 2026-11-23): eight printed float noise ("θ = 0.87266463 rad", 2026-12-17).
+_WORKING_PRECISION = Precision(figures=6)
 
 
 def _value(value: float, unit: str) -> str:

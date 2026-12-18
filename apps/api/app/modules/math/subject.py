@@ -412,6 +412,12 @@ class MathFormal:
 
         return await formal_read.formal_answer(question, settings)
 
+    async def second(self, question: str, settings: Settings) -> FormalAnswer | None:
+        from app.modules.math import formal_read
+        from app.services.formal.second import second_answer
+
+        return await second_answer(formal_read.formal_answer, question, settings)
+
 
 def curve_request(text: str) -> bool:
     """A point of a stated curve asked ("h = 20t - 5t^2, find the maximum height"): maths'
