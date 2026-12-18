@@ -13,7 +13,8 @@ from app.services.stem.column_vector import columns_as_values
 
 # The name a final value is set to: a symbol (``x_1``, ``f_{max}``), a word (``type``) or a
 # command (``\gcd``, ``\operatorname{lcm}``).
-_VALUE_NAME = re.compile(r"[A-Za-z]+(?:_\{?\w+\}?)?|\\[A-Za-z]+(?:\{[A-Za-z]+\})?")
+# A name: a letter with its subscript, a command, or words set upright ("\text{kg reading}").
+_VALUE_NAME = re.compile(r"[A-Za-z]+(?:_\{?\w+\}?)?|\\[A-Za-z]+(?:\{[A-Za-z][A-Za-z ]*\})?")
 # A note in words after a value: "(at x = -3)", "(radius)".
 # From where its blanks open (quadratic from each blank of a long run, the regex scan of
 # 2026-12-14).
