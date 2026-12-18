@@ -161,14 +161,16 @@ def said_missing(text: str, missing: Sequence[str], language: str, asked_unit: s
 
 def _of_kind(unit: str, asked_unit: str) -> bool:
     """Whether ``unit`` measures what ``asked_unit`` does; False when either does not read."""
+    from pint.errors import PintError
+
     from app.services.formal.maths import as_quantity
 
     try:
         return bool(
             as_quantity(1.0, unit).dimensionality == as_quantity(1.0, asked_unit).dimensionality
         )
-    except Exception:  # a unit that does not read is no value's
-        return False
+    except (PintError, AttributeError, TypeError, ValueError, SyntaxError):
+        return False  # a unit that does not read ("/m" from "40/m") is no value's
 
 
 def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | None:
