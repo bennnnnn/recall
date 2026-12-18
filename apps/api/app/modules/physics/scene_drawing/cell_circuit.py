@@ -9,7 +9,8 @@ it as the cell's own resistor r in series with the load R, so the read names it 
     {"kind": "circuit", "arrangement": "series", "supply": "6 V", "internal": "0.5 Ω",
      "resistors": ["2.5 Ω"]}
 
-The supply is the emf. Every value must be one the question states, the internal one
+The supply is the emf, of one cell, never a terminal voltage or a p.d. and never asked
+for. Every value must be one the question states, the internal one
 where the words say "internal resistance", and every resistance and voltage the question
 states one of them; the current is the server's, I = ε / (R + r). A second load, a meter or
 a switch is another circuit, and draws nothing.
@@ -38,6 +39,20 @@ _REACH = 24
 # The cell's own words, which are no other part of the circuit: its emf and its resistance.
 _CELL_WORDS = re.compile(r"\binternal\s+resistance\b|\be\.?m\.?f\.?(?=\W|$)", re.IGNORECASE)
 _KINDS = frozenset(kind for kind in (dimension_of("Ω"), dimension_of("V")) if kind)
+# More than one cell: "two cells", "cells in series", "each of emf 6 V" (review of #3120,
+# round 2: two 6 V cells in series were drawn as one, I = 2 A where 3.43 A is right).
+_SEVERAL_CELLS = re.compile(r"\b(?:cells|batteries)\b|\beach\b", re.IGNORECASE)
+# A voltage that is no emf: across the terminals, a p.d., a voltmeter's reading; or the emf
+# itself asked for ("the p.d. across its terminals is 5 V. Find the emf" drew ε = 5 V).
+_NOT_THE_EMF = re.compile(
+    r"\b(?:terminals?|p\.?\s?d\b|potential\s+difference|voltmeter|across|reads?|drops?)\b",
+    re.IGNORECASE,
+)
+_EMF_ASKED = re.compile(
+    r"\b(?:find|calculate|determine|work\s+out|what\s+is|what's)\s+(?:the\s+|its\s+)?"
+    r"(?:e\.?m\.?f|electromotive)",
+    re.IGNORECASE,
+)
 
 
 def cell_circuit(
@@ -47,11 +62,16 @@ def cell_circuit(
     and no other resistance, voltage or part; none otherwise."""
     if supply is None or len(resistors) != 1 or _INTERNAL.search(text) is None:
         return []
+    if _SEVERAL_CELLS.search(text) is not None or _EMF_ASKED.search(text) is not None:
+        return []
     if names_another_part(_CELL_WORDS.sub(" ", text)):
         return []
     stated = Stated.of(text)
     own = _internal(stated, internal)
     emf = stated.take(supply, "V")
+    # The supply's own clause names no terminal voltage, p.d. or meter reading.
+    if emf is not None and _NOT_THE_EMF.search(text[max(0, emf.start - _REACH) : emf.start]):
+        return []
     load = stated.take(resistors[0], "Ω")
     if own is None or emf is None or load is None or si(own) < 0 or si(load) <= 0:
         return []
