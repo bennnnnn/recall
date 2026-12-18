@@ -62,6 +62,11 @@ class SceneKind:
     # A reading whose op says what the setup's flag would (op, flag): a diverging lens's own
     # image-distance reading carries no "diverging" flag, its op says it.
     marks: tuple[tuple[str, str], ...] = ()
+    # The setup is its stated values alone, so its statement may be read without the
+    # sentences that ask (``describe._setup_sentences``): a word in an asking sentence ("on
+    # Jupiter", "with air drag") changes no such scene. False for a scene a stated world or
+    # condition changes, which is read only as the student wrote it.
+    values_alone: bool = False
 
 
 def _solved(kind: str, op: str, *, shown: bool = False) -> Drawn:
@@ -304,6 +309,7 @@ SCENES: dict[str, SceneKind] = {
         ask="When do they meet?",
         setup=("d", "v1", "v2"),
         unordered=("speed1", "speed2"),
+        values_alone=True,
     ),
     # A mass hanging from a spring, bobbing below its support: "a spring stretches 4 cm when a
     # 200 g mass hangs from it" then "animate it" drew nothing (physics round, 2026-12-17,
