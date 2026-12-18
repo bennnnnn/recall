@@ -19,7 +19,7 @@ from app.modules.physics.solvers.si import params_in_si
 from app.services.solving import SolveServiceError
 
 
-def _orbit_scene(
+def orbit_scene(
     r: float,
     *,
     planet: tuple[float, str | None] | None = None,
@@ -150,7 +150,7 @@ def _circle_scene(r: float, v: float, asked: str, value: str) -> list[Simulation
     if asked:
         labels["centripetal"] = value
     return [
-        _orbit_scene(
+        orbit_scene(
             r,
             arrow_labels=labels,
             alt=f"Something going round a circle of radius {shown_r} m at {shown_v} m/s.",

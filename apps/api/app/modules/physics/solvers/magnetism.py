@@ -11,7 +11,7 @@ from app.modules.physics.display import given_number, latex_given
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
 from app.modules.physics.solvers.arithmetic import latex_num
 from app.modules.physics.solvers.by_operation import OperationSolver, solve_by_operation
-from app.modules.physics.solvers.circular import _orbit_scene
+from app.modules.physics.solvers.circular import orbit_scene
 from app.modules.physics.solvers.field_scenes import charges_scene
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
 from app.modules.physics.solvers.wire_field import wire_field_scene
@@ -114,7 +114,7 @@ def _circling(p: dict[str, float], radius: float) -> list[SimulationBlockSpec]:
     shown = given_number(p["v"])
     field = given_number(p["b_field"])
     return [
-        _orbit_scene(
+        orbit_scene(
             radius,
             arrow_labels={"velocity": f"v = {shown} m/s", "centripetal": "F = qvB"},
             clockwise=turning < 0,
