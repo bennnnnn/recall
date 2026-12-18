@@ -56,7 +56,7 @@ n, n0, k, x, b, fx, theta = symbols("N N_0 k x b F_x theta")
             n,
             n0 * exp(-k * t),
             {n0: 80.0, k: 0.2, t: 10.0},
-            (r"N = 80 \times e^{- 0.2 \times 10}", r"N = 80 \times 0.13533528"),
+            (r"N = 80 \times e^{- 0.2 \times 10}", r"N = 80 \times 0.135335"),
         ),
         (
             x,
