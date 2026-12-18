@@ -723,8 +723,17 @@ its setup. Three blocks are the read's own:
 - `forces` (`scene_drawing/forces.py`): the body and the forces on it, one word each. The server
   reads the situation itself (`force_pictures.py`) and draws its free-body diagram only when the
   forces it reads are the ones named: a ball "held on a slope ... let go" reads as held to the
-  server and sliding to the read, and draws nothing. Forces said to act on a thing no body word
-  names (a ladder against a wall) and several diagrams of one body asked at once draw nothing;
+  server and sliding to the read, and draws nothing. A ladder against a wall is its own picture
+  (`force_ladder.py`): the ladder from the ground to the wall at the angle stated to the ground
+  or to the wall (else θ), its weight W at its middle, N₁ up and friction f toward the wall at
+  its foot, N₂ off the wall at its top, and friction f₂ up a rough wall. It is drawn only when
+  the forces asked are the ladder's, the words set it against the wall, and every statement of
+  friction binds to the surface its words name ("a smooth horizontal floor", "0.5 at the
+  floor", "between the ladder and the wall is 0.3"); an angle's reference must be joined to
+  it ("to the ground", "with the wall"). Anything else on it or acting on it (someone, a load,
+  a rope, a push), a weight not its own or not at its middle, a floor with no friction, or
+  friction it cannot place draws nothing. A ladder's picture never makes a turn physics. Forces said to act on another thing no body word names, and
+  several diagrams of one body asked at once, draw nothing;
   "a free-body diagram for each mass" of two masses over a pulley is the rig, each mass with
   its tension and weight. `"components": true` (on this block or on the incline scene) adds the
   weight resolved along and into the slope (`scene_drawing/weight_parts.py`): on the incline
@@ -733,8 +742,18 @@ its setup. Three blocks are the read's own:
 - `beam` (`scene_drawing/beam.py`): a bar's marks left to right, each distance a length the
   question states (or the letter of one it asks for), each force a stated force with the
   direction its own clause gives it, or a hung mass (down), or an unknown's letter. Every force
-  and mass the question states is on the bar. It is drawn to scale, with dimension lines, the
-  pivot as a wedge and lettered points.
+  and mass the question states is on the bar; a weight's sentence need give no direction
+  ("a 500 N person stands 1 m from the left end" is down), a force someone applies ("a man
+  lifts the right end with 100 N") draws only with its direction written. A distance "from the
+  left end" is the first gap or an "at", one "from the right end" the last mark's gap, and a
+  bar's own weight is the value its words join to it ("a beam weighing 200 N", never "a rod
+  carrying a mass of 3 kg"). A support (`"support": true`, on
+  words that rest the bar on something) gets its unknown force up, a load at it or not, R₁ and
+  R₂ in order, two of them sized by moments against the known forces when every place is one
+  the question states; a uniform bar's own weight
+  (`"centre": true`) acts at its middle, only for a bar the words call uniform whose stated
+  length its marks span; a bar supported at its ends has its far support at that length. It
+  is drawn to scale, with dimension lines, the pivot as a wedge and lettered points.
 - arrows by their components (`scene_drawing/components.py`): `{"name":"A","components":"[4
   5]"}`, held to a vector the question writes, number for number, in a unit of the picture's
   quantity or none; every written vector of that kind is drawn.
@@ -773,9 +792,19 @@ against time, named by its half-life, to the time stated or four half-lives). Ev
 each end of the axis the block names is one the question states, a stated value of a kind the
 law takes and the block leaves out (a second state's 300 kPa, an 80 g the curve does not start
 from) draws nothing, the words name the law's setting, and the server works every point out
-from its own law. A
-heating curve and any other law draw nothing (STEM round, 2026-12-06: the I–V line, the decay
-curve and the P–V curve each got "I couldn't draw this graph").
+from its own law. An oscillation (`"law":"shm"`: a spring, a pendulum, simple harmonic
+motion) is x = A sin ωt over two periods or the time stated, A cos ωt when it is released from
+an end (pulled, pushed or displaced and released, even "0.05 m from equilibrium"; −A from the
+negative end), or its velocity or acceleration (`"y"`); an angular frequency (rad/s, or s⁻¹
+beside ω) is ω = 2πf; a frequency and a period that disagree draw nothing. A heating or cooling curve (`"law":"heating"`, `scene_drawing/heating_curve.py`) is
+the temperature, in the question's °C or K, against the heat supplied (or the time at a stated
+power): a straight rise through each phase, Q = mcΔT, and a flat step at each change of phase
+the temperatures pass, Q = mL, water's 0 °C and 100 °C known; a phase on the way with no stated
+specific heat, a change of phase with no latent heat, a latent heat with no temperature for it
+or a stated constant the curve never reaches draws nothing. A constant listed with no unit after
+its own label ("c_ice 2100, L 334000") stands for its value. Any other law draws nothing (STEM
+round, 2026-12-06: the I–V line, the decay curve and the P–V curve each got "I couldn't draw
+this graph"; physics round, 2026-12-17: the SHM x–t graph and the heating curve).
 
 Beside a picture asked for and drawn, a sentence that only denies or offers it comes off
 (`chat/picture_talk.py`, from the owed-picture pass): one that says the app cannot draw or show
@@ -839,11 +868,12 @@ nothing. A vehicle is one vocabulary for both readers, one or many (a van, two b
 with its driving force and resistance, or not at all. A round body at rest or moving freely
 (a ball on a smooth table) is weight and normal; one pulled, pushed or rolling on a rough
 surface draws nothing. The body is the noun straight after "on" ("a uniform ladder of mass 20
-kg" is a ladder, which draws nothing). A beam's every force is held to its own mark by the
+kg" is a ladder, its own picture against a wall and nothing on the ground). A beam's every force is held to its own mark by the
 evidence nearest it in its own part of the sentence: a mark's letter, "left end" for the
 first mark and "right end" for the last, and each distance given to the mark on the side it is
-measured to ("a 3 kg mass 1.5 m to the left of the pivot" is the left mark's; a bar's "30 cm
-long" is no mark's). So two forces swapped, a see-saw's masses swapped or two gaps swapped draw
+measured to ("a 3 kg mass 1.5 m to the left of the pivot" is the left mark's; "1 m from the
+left end" is its own mark's, the end being where it is measured from; a bar's "30 cm long" or
+"a 4 m uniform beam" is no mark's). So two forces swapped, a see-saw's masses swapped or two gaps swapped draw
 nothing. A resultant is left off when the question asks for one body's velocity relative to
 another's ("relative to", "with respect to", "as seen by", "the relative velocity of A and
 B") and the other is a drawn arrow, its name matched by its last word ("A" is "Car A"), or the
