@@ -14,13 +14,11 @@ import math
 import re
 from collections.abc import Iterable
 
-from app.modules.physics.extractors.cues import FROM_REST_RE
 from app.modules.physics.extractors.kinematics import gravity_moves_it
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.force_mentions import air_resistance_set_aside, air_resistance_stated
 from app.modules.physics.givens import scan_givens
-from app.services.stem.latex_markup import without_markup
-from app.services.text.number_text import fold_scientific
+from app.modules.physics.scene_drawing.values import plain_text, starts_from_rest
 
 # A body let go with no speed of its own: "is dropped from 20 m", "released from a bridge".
 _LET_GO = re.compile(r"\b(?:dropped|released|let\s+go)\b", re.IGNORECASE)
@@ -30,8 +28,12 @@ _VEHICLE = (
 )
 # What carries the body as it is let go moves, so it leaves moving: "from a plane flying
 # horizontally", "a moving train", "a balloon rising at 5 m/s".
+# A sideways motion counts only as a carrier's ("a plane flying horizontally"): a stone
+# thrown horizontally from a cliff, or a ball rolling off a horizontal table, is a launch the
+# reading takes, not a carrier (review of #3114).
 _CARRIED = re.compile(
-    r"\b(?:horizontal(?:ly)?|sideways|flying|cruising|in\s+flight)\b"
+    rf"\b{_VEHICLE}\b[^.?!]{{0,40}}?\b(?:horizontal(?:ly)?|sideways|flying|cruising|in\s+flight)\b"
+    rf"|\b(?:flying|cruising)\s+(?:\w+\s+)?{_VEHICLE}\b"
     rf"|\b(?:moving|travell?ing|speeding|passing|rising|ascending|descending)\s+(?:\w+\s+)?"
     rf"{_VEHICLE}\b"
     rf"|\b{_VEHICLE}\s+(?:that\s+is\s+|which\s+is\s+)?"
@@ -55,15 +57,10 @@ _ALONG_A_SLOPE = re.compile(
 _ACCELERATION = "[length]^1 * [time]^-2"
 
 
-def _plain(text: str) -> str:
-    return fold_scientific(without_markup(text))
-
-
 def released_from_rest(text: str) -> bool:
-    """The body starts from rest ("released from rest", "falls from rest") or is let go
-    ("dropped")."""
-    plain = _plain(text)
-    return FROM_REST_RE.search(plain) is not None or _LET_GO.search(plain) is not None
+    """The body starts from rest ("released from rest", "falls from rest", the scenes'
+    ``starts_from_rest``) or is let go ("dropped")."""
+    return starts_from_rest(text) or _LET_GO.search(plain_text(text)) is not None
 
 
 def falls_at_g(acceleration: float, text: str, g: float | None = None) -> bool:
@@ -75,7 +72,7 @@ def falls_at_g(acceleration: float, text: str, g: float | None = None) -> bool:
 def _accelerations(text: str) -> list[float]:
     return [
         given.si
-        for given in scan_givens(_plain(text))
+        for given in scan_givens(plain_text(text))
         if given.dimension == _ACCELERATION and given.si is not None
     ]
 

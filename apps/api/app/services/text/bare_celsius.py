@@ -60,7 +60,13 @@ _CHARGE_TOPIC = re.compile(
 )
 _TEMPERATURE_TOPIC = re.compile(
     r"\b(?:temp(?:erature)?s?|heat\w*|cool\w*|warm\w*|boil\w*|melt\w*|freez\w*|frozen|"
-    r"thermo\w*|celsius|kelvin|hot|cold|gas(?:es)?|ideal)\b|\bdegrees?\s+(?:celsius|centigrade|C\b)|[°º]\s*[CFK]\b|\d\s*K\b",
+    r"thermo\w*|celsius|kelvin|hot|cold|gas(?:es)?|ideal"
+    # What is warmed or what warming is measured by: water, ice or steam, a kettle, a specific
+    # heat's "c = 4200" (a small c: "C = 4 μF" is a capacitance) or its "J/kg K": "an electric
+    # kettle raises water from 20 C to 100 C" is about temperature, though "electric" names a
+    # charge topic (review of #3114).
+    r"|water|ice|steam|kettles?)\b|(?-i:(?<![\w.])c\s*=)|J\s*/\s*\(?\s*kg"
+    r"|\bdegrees?\s+(?:celsius|centigrade|C\b)|[°º]\s*[CFK]\b|\d\s*K\b",
     re.I,
 )
 _WINDOW = 40

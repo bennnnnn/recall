@@ -17,12 +17,16 @@ from app.modules.physics.extractors.unit_patterns import AMP_PATTERN, NUMBER
 
 _DEVICE = r"(?:fuses?|(?:circuit[\s-]+)?breakers?|mcbs?|rcds?|cut-?outs?)"
 _CURRENT = rf"{NUMBER}\s*(?:[mkµμ]?(?:{AMP_PATTERN}))(?![\w/])"
-# One word may stand between a rating and its device ("a 13 A cartridge fuse"), never one
-# that joins a current to a device it flows through ("2 A through fuse F1", review of #3114).
-_JOINING = r"(?:through|via|in|into|across|to|from|by|with|past|over|and|or|of|for|at|the|a|an)"
+# A word that may stand between a rating and its device names the device's kind ("a 13 A
+# cartridge fuse"); any other word is a current flowing to it ("3 A passes fuse F1", "2 A
+# through fuse F1"), which is no rating (review of #3114).
+_KIND = (
+    r"(?:cartridge|plug|mains|main|glass|ceramic|thermal|miniature|household|wire"
+    r"|(?:slow|fast|quick|anti)[\s-]*(?:blow|acting|surge)|time[\s-]*delay)"
+)
 _RATING = re.compile(
     # "a 13 A fuse", "a 30 A circuit breaker", "a 13 A cartridge fuse"
-    rf"(?<![\w.]){_CURRENT}\s+(?=(?:(?!{_JOINING}\b)[\w-]+\s+)?{_DEVICE}\b)"
+    rf"(?<![\w.]){_CURRENT}\s+(?=(?:{_KIND}\s+)?{_DEVICE}\b)"
     # "a fuse rated at 5 A", "the breaker, rated to 30 A"
     rf"|(?P<rated>\b{_DEVICE}),?\s+(?:(?:is|was|that\s+is|which\s+is)\s+)?"
     rf"(?:rated|set)\s+(?:(?:at|to|for)\s+)?{_CURRENT}"
@@ -38,7 +42,10 @@ _RATING = re.compile(
 _ASKS_OF_IT = re.compile(
     r"\b(?:blows?|blown|melts?|trips?|tripped)\b"
     rf"|\b(?:choose|select|suggest|recommend|pick)\b[^.?!]{{0,40}}\b{_DEVICE}\b"
-    r"|\b(?:maximum|max|greatest|largest|limit|threshold|safe|safely)\b",
+    r"|\b(?:maximum|max|greatest|largest|highest|most|limit|threshold|safe|safely"
+    r"|allow\w*|cuts?\s+out|rated\s+current|at\s+its\s+rating)\b"
+    # "What power can the appliance draw?": the most the device lets through.
+    r"|\bwhat\s+(?:power|current)\s+can\b",
     re.IGNORECASE,
 )
 # A question that asks of the device names it with what it would ask: whether it suits or
@@ -64,8 +71,18 @@ def _asks_of_it(text: str) -> bool:
     )
 
 
+# A current the sentence names as one ("a current of 4 A"): it flows, whatever follows it.
+_NAMED_CURRENT = re.compile(r"\bcurrents?\s+(?:of\s+)?$", re.IGNORECASE)
+
+
 def without_device_ratings(text: str) -> str:
     """``text`` with each fuse or breaker rating set aside, unless the question asks about it."""
     if _asks_of_it(text):
         return text
-    return _RATING.sub(lambda match: match["rated"] or match["fused"] or match["owner"] or "", text)
+
+    def kept(match: re.Match[str]) -> str:
+        if _NAMED_CURRENT.search(text[max(0, match.start() - 20) : match.start()]):
+            return match[0]
+        return match["rated"] or match["fused"] or match["owner"] or ""
+
+    return _RATING.sub(kept, text)

@@ -285,3 +285,115 @@ def test_each_part_is_in_its_own_asked_unit() -> None:
         ("a", 10.0, "m/s"),
         ("b", 72.0, "km/h"),
     ]
+
+
+# Review of #3114, round 2.
+@pytest.mark.parametrize(
+    ("text", "right"),
+    [
+        # A current that flows to or through a fuse is no rating, however the verb puts it.
+        (
+            "A 12 V battery drives 2 A through a lamp and 3 A passes fuse F1 to a heater. What "
+            "is the total power?",
+            "60 W",
+        ),
+        ("A current of 4 A passes fuse F1 for 10 s. What charge flows?", "40 C"),
+    ],
+)
+def test_a_flowing_current_is_never_set_aside(text: str, right: str) -> None:
+    assert without_device_ratings(text) == text
+    assert _answer(text) in {None, right}
+
+
+def test_only_a_fuse_kind_stands_between_a_rating_and_its_fuse() -> None:
+    text = "A 2 H inductor carries 2 A through a 5 A cartridge fuse. What emf if it stops in 0.1 s?"
+    assert "5 A" not in without_device_ratings(text)
+
+
+@pytest.mark.parametrize(
+    "ask",
+    [
+        "What power can the appliance draw?",
+        "What is the highest power appliance it can supply?",
+        "What power can it deliver before it cuts out?",
+        "What power is dissipated in it at its rated current?",
+    ],
+)
+def test_a_limit_asked_in_other_words_keeps_its_rating(ask: str) -> None:
+    text = f"A kettle has a 13 A fuse and runs on 230 V. {ask}"
+    assert without_device_ratings(text) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # A throw or a roll off a table is a launch the reading takes, never a carrier's.
+        (
+            "A stone is thrown horizontally from a 45 m cliff. How long does it take to reach "
+            "the ground?",
+            "3.03 s",
+        ),
+        (
+            "A ball rolls off a horizontal table 1.25 m high and lands 2 m from the table. What "
+            "was its speed as it left the table?",
+            "3.96 m/s",
+        ),
+    ],
+)
+def test_a_horizontal_launch_with_no_carrier_is_answered(text: str, answer: str) -> None:
+    assert _answer(text) == answer
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Drag the question sets, by a condition or by saying it acts, however it ends.
+        "A ball is dropped from a 20 m tower and drag acts on it; how long does it take to land?",
+        "A ball is dropped from a 20 m tower. How long does it take to land if air resistance "
+        "acts?",
+        "A ball is dropped from a 20 m tower. How long does it take to land, taking air "
+        "resistance into account?",
+        # The "free" of "free falls" sets nothing aside.
+        "A ball subject to air resistance free falls from rest for 2 s. How far does it fall?",
+    ],
+)
+def test_drag_the_question_sets_disturbs_the_fall(text: str) -> None:
+    assert _answer(text) is None
+    assert GUARDS["free_fall"](Stated.of(text), {})
+
+
+def test_the_drawn_drop_takes_a_held_g() -> None:
+    from app.services.law_binding.givens import Given
+
+    text = "A ball is dropped from a 20 m tower; it accelerates at 10 m/s^2. How long to land?"
+    held = {"g": Given(0, 0, 10.0, "m/s^2", "[length]^1 * [time]^-2", 10.0)}
+    assert not GUARDS["free_fall"](Stated.of(text), held)
+    assert GUARDS["free_fall"](Stated.of(text), {})
+
+
+def test_a_temperature_change_in_kelvin_stays_a_change() -> None:
+    question = "Water warms from 20 °C to 25 °C. What is the change in temperature in °C?"
+    assert _values(question, _value("", 5, "K")) == [("", 5.0, "°C")]
+
+
+@pytest.mark.parametrize(
+    ("question", "written"),
+    [
+        # A spelling the unit registry does not read keeps the setup's own unit.
+        ("Gas is at 300 K. What is its temperature in degrees Celsius?", ("", 300.0, "K")),
+        # Hz and rpm count a turn differently: 20 Hz is 1200 rpm, never 190.99.
+        ("A wheel turns 20 times per second. What is its rotation rate in rpm?", ("", 20, "Hz")),
+    ],
+)
+def test_a_value_that_cannot_be_converted_surely_stays_as_written(
+    question: str, written: tuple[str, float, str]
+) -> None:
+    assert _values(question, _value(*written)) == [written]
+
+
+def test_a_part_the_question_numbers_otherwise_is_not_converted() -> None:
+    question = "1. Find the initial speed in m/s. 2. Find the final speed in km/h."
+    assert _values(question, _value("a", 10, "m/s"), _value("b", 20, "m/s")) == [
+        ("a", 10.0, "m/s"),
+        ("b", 20.0, "m/s"),
+    ]

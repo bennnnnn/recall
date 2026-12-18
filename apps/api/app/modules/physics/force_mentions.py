@@ -25,7 +25,8 @@ _NEGATION = re.compile(r"\b(?:not|never|cannot)\b|n['\u2019]t\b")
 _NON = re.compile(r"\bnon[-\s]?$")
 _WORDS_AFTER = 6
 # "drag-free motion", "air resistance free": set aside by its own word (review of #3114).
-_FREE = re.compile(r"[-\s]free\b")
+# Never the "free" of "free fall": "subject to air resistance free falls" brings drag in.
+_FREE = re.compile(r"[-\s]free\b(?![\s-]*fall)")
 
 
 def air_resistance_acts(lower: str) -> bool:
@@ -67,7 +68,7 @@ def air_resistance_stated(lower: str) -> bool:
     states ("drag acts on it", "a parachute and drag slow it"), never only in one that asks
     about it ("why does air resistance matter?")."""
     return air_resistance_acts(lower) or any(
-        not force_set_aside(lower, mention) and not _in_a_question(lower, mention.end())
+        not force_set_aside(lower, mention) and not _in_a_question(lower, mention)
         for mention in _AIR.finditer(lower)
     )
 
@@ -77,12 +78,30 @@ def air_resistance_stated(lower: str) -> bool:
 _ASKING_LEAD = re.compile(r"\s*(?:explain|describe|discuss|comment|suggest|state|why|how|what)\b")
 
 
-def _in_a_question(lower: str, end: int) -> bool:
-    sentence = re.split(r"(?<=[.!?])\s", lower[end:], maxsplit=1)[0]
-    if sentence.rstrip().endswith("?"):
+# Drag the question sets rather than asks about: a condition ("if air resistance acts",
+# "taking air resistance into account", "with drag") or drag said to act ("drag acts on it;
+# how long ...?"), however the sentence ends (review of #3114).
+_SET_BEFORE = re.compile(
+    r"\b(?:if|when|whenever|with|taking|assuming|assume|given|where|while|includ\w*"
+    r"|consider\w*|account\w*|allow\w*)\b[^.?!;:,]*$"
+)
+_ACTING_AFTER = re.compile(r"\s*(?:also\s+|still\s+)?(?:acts?|acting|is\s+acting|slows?)\b")
+_SENTENCE_STOP = re.compile(r"[.!?;](?=\s|$)|\n")
+
+
+def _in_a_question(lower: str, mention: re.Match[str]) -> bool:
+    if _ACTING_AFTER.match(lower, mention.end()):
+        return False
+    stops = [stop.end() for stop in _SENTENCE_STOP.finditer(lower, 0, mention.start())]
+    opened = stops[-1] if stops else 0
+    if _SET_BEFORE.search(lower, opened, mention.start()):
+        return False
+    after = _SENTENCE_STOP.search(lower, mention.end())
+    if after is not None and after.group() == "?":
         return True
-    opened = max(lower.rfind(stop, 0, end) for stop in (". ", "! ", "? ", "\n"))
-    return _ASKING_LEAD.match(lower, opened + 1 if opened >= 0 else 0) is not None
+    if after is None and lower.rstrip().endswith("?"):
+        return True
+    return _ASKING_LEAD.match(lower, opened) is not None
 
 
 def force_set_aside(lower: str, mention: re.Match[str]) -> bool:
