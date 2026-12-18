@@ -54,6 +54,11 @@ class WorkedLayout:
     subject_notes: tuple[str, ...] = ()
 
 
+# The unit maths writes for a length when the question gives none ("12 square units"): in
+# physics a ratio's unit field, which carded "0.60 units" for a fraction submerged (physics
+# round, 2026-12-17).
+_PLACEHOLDER_UNITS = frozenset({"unit", "units"})
+
 _UPRIGHT_GROUP = re.compile(r"\\(?:mathrm|text)\s*\{[^{}]*\}")
 
 
@@ -192,6 +197,8 @@ def _answer_line(answer: Answer, layout: WorkedLayout) -> str:
     answer = card_answer(answer, layout.asked)  # rounds once, by the one rule or as asked
     tex = tidy_tex(answer.value)
     unit = "" if in_symbols(tex) or writes_its_unit(tex, answer.unit) else answer.unit
+    if layout.law_heading and unit.strip().lower() in _PLACEHOLDER_UNITS:
+        unit = ""  # physics measures in units; "units" is maths' length with none given
     # A vector's components share its unit: (-16\hat{i} + 20\hat{j}) m/s.
     value = quantity_tex(f"({tex})" if unit and a_sum(tex) else tex, unit)
     # A symbol that only repeats the unit ("cm | 10000 | cm") or is a word names nothing.

@@ -369,7 +369,7 @@ def _answer_values(lines: list[str], start: int) -> tuple[list[tuple[int, str]],
         opened = _opener(lines[index])
         if opened is not None:
             return values, end, fence_lang(opened[2]) in ANSWER_FENCE_LANGS
-        if _ends_section(lines[index]) or (values and not _is_maths(lines[index])):
+        if _ends_section(lines[index]) or (values and not _continues(lines[index], values)):
             break
         if values and _restates_values(lines[index], values):
             # "**x = 3** and **y = 1**" under "$x = 3$" and "$y = 1$" says the values again:
@@ -391,6 +391,17 @@ def _answer_values(lines: list[str], start: int) -> tuple[list[tuple[int, str]],
         end = index
         index += 1
     return values, end, False
+
+
+# A value named by a short label: "Time in the air: $5.08\,\mathrm{s}$".
+_LABELLED = re.compile(r"[A-Za-z][\w ()'-]{0,40}:[ \t]*\$[^$\n]+\$")
+
+
+def _continues(line: str, values: list[tuple[int, str]]) -> bool:
+    """The Answer's next value: maths, or a labelled value under a labelled one ("Time in
+    the air: $5.08 s$" over "Horizontal distance: $207.22 m$"; physics round, 2026-12-17)."""
+    labelled = _LABELLED.fullmatch(_value_line(line)) and _LABELLED.fullmatch(values[-1][1])
+    return _is_maths(line) or labelled is not None
 
 
 # "x = 3", "$y_1 = -1.5$", "**P = 14**": a name and the number it is.

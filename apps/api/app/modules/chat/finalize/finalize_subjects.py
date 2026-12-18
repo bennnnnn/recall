@@ -351,10 +351,37 @@ def card_left_answers(state: FinalizeState) -> str:
         return state.text
     text = state.text
     landed = land_part_answer_cards(text) or land_answer_card(text, None, school=True)
-    # A value in words around its maths ("Vertex: $(2, -9)$" over the intercepts' line) is
-    # no card's: half the answer would sit in it, the rest under it.
+    # A sentence around its maths is no card's; a short label or note beside each value is
+    # ("Time in the air: $5.08 s$", "$J = -2.7 N·s$ away from the wall"; physics round,
+    # 2026-12-17). A card that leaves a value of its Answer under it holds half the answer
+    # ("Vertex: $(2, -9)$" over the intercepts' line): the section stays as written.
     new = _card_bodies(landed) - _card_bodies(text)
-    return text if any("$" in body for body in new) else landed
+    if any(_a_sentence(body) for body in new) or _leaves_a_value(landed, new):
+        return text
+    return landed
+
+
+def _leaves_a_value(text: str, bodies: set[str]) -> bool:
+    """A card of ``bodies`` with a line of maths, not a heading, right under it."""
+    for fence in iter_fences(text):
+        if text[fence.body_start : fence.body_end] not in bodies:
+            continue
+        under = text[fence.end :].lstrip("\n").partition("\n")[0].strip()
+        if "$" in under and not under.startswith(("**", "#", "---")):
+            return True
+    return False
+
+
+# Words outside a card's maths, each value's label or note at most this many.
+_NOTE_WORDS = 6
+
+
+def _a_sentence(body: str) -> bool:
+    """A card body whose words outside its maths are more than a label or note per value."""
+    value = answer_header_and_value(body)[1]
+    spans = value.count("$") // 2
+    words = len(re.sub(r"\$[^$]*\$", " ", value).split()) if spans else 0
+    return spans > 0 and words > _NOTE_WORDS * spans
 
 
 def _card_bodies(text: str) -> set[str]:

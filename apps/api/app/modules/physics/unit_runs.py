@@ -67,7 +67,7 @@ def whole_unit(text: str, end: int) -> tuple[str, str] | None:
     """
     table = unit_at(text, end)
     if table is None:
-        return None
+        return _unlisted(text, end)
     run = unit_run(text, end, table)
     factors = _DIVIDES.split(run) if run is not None else []
     symbols = [symbol for factor in factors if (symbol := _factor_symbol(factor)) is not None]
@@ -77,6 +77,24 @@ def whole_unit(text: str, end: int) -> tuple[str, str] | None:
     if _dimension(shown) is None or _dimension(shown) != _dimension(run):
         return table[0], table[0]
     return run, shown
+
+
+# A unit of factors divided or raised to a power: "cm/s^2", "km/h²", "ft per s^2".
+_COMPOUND = re.compile(rf"/|{_POWERS}|\bper\b")
+
+
+def _unlisted(text: str, end: int) -> tuple[str, str] | None:
+    """A unit the table does not list whole, read factor by factor, each factor one it
+    lists: (as written, as written). The table holds "cm/s" and "m/s^2" but not every prefix
+    with every power, so an acceleration asked "in cm/s^2" was asked in no unit and carded in
+    m/s² (physics round, 2026-12-17)."""
+    run = unit_run(text, end, None)
+    if run is None or _COMPOUND.search(run) is None:
+        return None
+    factors = [_POWER.sub("", factor) for factor in _DIVIDES.split(run)]
+    if not all(_factor_symbol(factor) for factor in factors) or _dimension(run) is None:
+        return None
+    return run, run
 
 
 def _dimension(unit: str) -> tuple[str, float, float] | None:
