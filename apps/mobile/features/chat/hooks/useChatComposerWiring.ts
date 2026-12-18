@@ -13,6 +13,8 @@ type Options = {
   user: User | null;
   routeChatId: string | undefined;
   chatId: string | null;
+  /** The model a typed send goes with (Settings): a spoken turn in live talk is sent with it too. */
+  selectedModel: string;
   send: ReturnType<typeof useChatSend>;
   scroll: Pick<ReturnType<typeof useChatScroll>, "scrollToLatest" | "newMessageCountRef">;
   /** The open chat's id, or a new chat made the open one. */
@@ -31,7 +33,7 @@ type Options = {
  * take. ChatScreen lays them out; this hook wires them (structure ticket ST-08).
  */
 export function useChatComposerWiring({
-  token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline, openUpgrade,
+  token, user, routeChatId, chatId, selectedModel, send, scroll, ensureChatId, editThread, isOffline, openUpgrade,
   onFirstReply, t,
 }: Options) {
   const [mathChromeExtra, setMathChromeExtra] = useState(0);
@@ -62,6 +64,7 @@ export function useChatComposerWiring({
   const liveTalk = useLiveTalk({
     token,
     chatId,
+    model: selectedModel,
     ensureChatId: ensureLiveTalkChatId,
     editThread,
     isOffline,

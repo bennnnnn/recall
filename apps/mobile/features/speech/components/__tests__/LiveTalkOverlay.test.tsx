@@ -58,6 +58,7 @@ describe("LiveTalkOverlay", () => {
     await fireEvent.press(view.getByTestId("live-talk-mute"));
     await fireEvent.press(view.getByTestId("live-talk-orb"));
     expect(call.toggleMute).toHaveBeenCalledTimes(1);
+    // The face interrupts the reply; it never ends the call.
     expect(call.close).not.toHaveBeenCalled();
 
     await fireEvent.press(view.getByTestId("live-talk-close"));
@@ -71,14 +72,15 @@ describe("LiveTalkOverlay", () => {
     dismiss.mockRestore();
   });
 
-  it("does not pause from the orb and has no Listening/Speaking copy", async () => {
+  it("interrupts Raylem from the face, saying so to a screen reader, with no Listening/Speaking copy", async () => {
     const call = makeCall("speaking");
     const { getByTestId, queryByText } = await render(<LiveTalkOverlay {...base} call={call} />);
 
     expect(queryByText("chat.live_talk_speaking")).toBeNull();
     expect(queryByText("chat.live_talk_listening")).toBeNull();
+    expect(getByTestId("live-talk-orb").props.accessibilityHint).toBe("chat.live_talk_interrupt_a11y");
     await fireEvent.press(getByTestId("live-talk-orb"));
-    expect(call.toggle).not.toHaveBeenCalled();
+    expect(call.toggle).toHaveBeenCalledTimes(1);
   });
 
   it("names the orb's mode for listening and speaking, with the eyes on the face", async () => {

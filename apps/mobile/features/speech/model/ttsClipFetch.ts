@@ -57,11 +57,11 @@ type TtsClip = {
 };
 
 /**
- * Everything the server's audio depends on besides the text: the model, the user's voice
- * (the server reads it off the account) and the language. Keyed on the model alone, a reply
- * replayed after the voice changed played the old voice.
+ * Everything the server's audio depends on besides the text: the user's voice (the server reads
+ * it off the account) and the language. Keyed on the text alone, a reply replayed after the
+ * voice changed played the old voice.
  */
-export type ClipVoice = { model: string; voice: string | null; language: string };
+export type ClipVoice = { voice: string | null; language: string };
 
 type PrefetchState = {
   key: string;
@@ -79,15 +79,14 @@ type PrefetchState = {
 
 let prefetch: PrefetchState | null = null;
 
-function prefetchCacheKey(text: string, { model, voice, language }: ClipVoice): string {
-  return [model, voice ?? "", language, text].join("\0");
+function prefetchCacheKey(text: string, { voice, language }: ClipVoice): string {
+  return [voice ?? "", language, text].join("\0");
 }
 
 async function fetchCloudTtsClip(
   token: string,
   text: string,
   language: string,
-  model: string,
   part: "full" | "lead" | "rest",
   signal: AbortSignal,
   leadHash?: string | null,
@@ -98,7 +97,6 @@ async function fetchCloudTtsClip(
   const body: Record<string, string | ListenReading> = {
     text: plain,
     language,
-    model,
     part,
   };
   if (part === "rest" && leadHash) {
@@ -187,7 +185,6 @@ export function ensureChunk(
     token,
     chunk,
     state.voice.language,
-    state.voice.model,
     ttsPartForChunk(index, state.chunks.length),
     signal,
     state.leadHash,

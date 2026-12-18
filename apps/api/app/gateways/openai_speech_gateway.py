@@ -1,11 +1,11 @@
-"""Direct OpenAI Realtime boundary for live talk and live dictation.
+"""Direct OpenAI Realtime boundary for live dictation (the composer mic).
 
-Listen's tts-1 clips and the recorded dictation fallback use speech_gateway (Kokoro's
-Listen clips go through OpenRouter, ``openrouter_speech_gateway``). No OpenAI key reaches the phone: the server mints a short-lived Realtime client
-secret (a live talk session, or a transcription-only one for the composer mic), keeps it,
-and posts the phone's WebRTC offer with it (``create_realtime_call``), so it learns the
-call's id and can end the call itself with the permanent key (``hangup_realtime_call``).
-The audio still flows phone <-> OpenAI.
+The recorded-clip fallback uses ``speech_gateway``. No OpenAI key reaches the phone: the
+server mints a short-lived transcription-only Realtime client secret, keeps it, and posts the
+phone's WebRTC offer with it (``create_realtime_call``), so it learns the call's id and can
+end the call itself with the permanent key (``hangup_realtime_call``). The audio still flows
+phone <-> OpenAI. Live talk no longer uses OpenAI's realtime model (2026-12-15): it runs on
+the server (``modules/speech/live_socket.py``).
 """
 
 from __future__ import annotations
@@ -22,15 +22,13 @@ from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
 from app.gateways.speech_gateway import mark_stt_language_refused, stt_language_hint
-from app.models.model_catalog import openrouter_slug
-from app.models.voice_catalog import DEFAULT_LIVE_VOICE
 
 logger = logging.getLogger(__name__)
 
 _OPENAI_REALTIME_CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/client_secrets"
 _OPENAI_REALTIME_CALLS_URL = "https://api.openai.com/v1/realtime/calls"
 _REALTIME_TIMEOUT_SECONDS = 10.0
-# A hang-up is one short request; /live/end waits for it, so it may not hang. A call whose
+# A hang-up is one short request; /dictation/end waits for it, so it may not hang. A call whose
 # phone already closed its peer answers 404 only after about 5.2 s (measured 2026-11-23):
 # at 5 s every such hang-up timed out as "failed", so the call was never settled.
 _HANGUP_TIMEOUT_SECONDS = 9.0
@@ -38,10 +36,8 @@ _HANGUP_TIMEOUT_SECONDS = 9.0
 # is refused before it becomes part of a URL.
 _CALL_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 _REALTIME_CONNECT_RETRIES = 2
-_LIVE_TALK_ALIAS = "live-talk-model"
-_REALTIME_INPUT_TRANSCRIBE_MODEL = "gpt-live-transcribe"
 # OpenAI refused the session as a bad request: one that named a transcription language is
-# minted again without it, so a code the transcriber does not take never fails live talk
+# minted again without it, so a code the transcriber does not take never fails dictation
 # for everyone in that language.
 _REFUSED_SESSION = frozenset({400, 422})
 # Live dictation's transcription-only sessions. gpt-live-transcribe writes words as they
@@ -87,165 +83,6 @@ _NO_LIVE_CALL = frozenset({404, 410})
 def safety_identifier(user_id: object) -> str:
     """The user as OpenAI's safety identifier: a hash, never the id itself."""
     return hashlib.sha256(f"recall:{user_id}".encode()).hexdigest()
-
-
-def realtime_model(settings: Settings) -> str:
-    """The operator's override, else the catalog's live-talk model (OpenAI's own name)."""
-    override = settings.openai_realtime_model.strip()
-    return override or openrouter_slug(_LIVE_TALK_ALIAS).removeprefix("openai/")
-
-
-def _input_transcription(language: str | None) -> dict[str, str]:
-    """How the user's own words are transcribed. With no language named, a short reply came
-    back in another one ("Gut.", "Sí." for "Good", "Yes"): the app's language is the hint,
-    as dictation's is."""
-    transcription = {
-        "model": _REALTIME_INPUT_TRANSCRIBE_MODEL,
-        "prompt": (
-            "Transcribe only words actually spoken by the user. "
-            "Do not invent speech from silence, background noise, "
-            "music, or assistant speaker playback."
-        ),
-    }
-    code, named = stt_language_hint(language)
-    if code:
-        transcription["language"] = code
-    elif named:
-        transcription["prompt"] = f"{transcription['prompt']} {named}"
-    return transcription
-
-
-def realtime_session_config(
-    settings: Settings,
-    instructions: str,
-    *,
-    barge_in: bool = False,
-    tools_enabled: bool = False,
-    voice: str | None = None,
-    language: str | None = None,
-) -> dict[str, object]:
-    config: dict[str, object] = {
-        "type": "realtime",
-        "model": realtime_model(settings),
-        "output_modalities": ["audio"],
-        "instructions": instructions,
-        "audio": {
-            "input": {
-                # WebRTC manages playback truncation on interruption. Older
-                # clients and the iOS Simulator retain half-duplex behavior.
-                "noise_reduction": {"type": "near_field"},
-                "turn_detection": {
-                    "type": "server_vad",
-                    "threshold": 0.5,
-                    "prefix_padding_ms": 300,
-                    "silence_duration_ms": 500,
-                    "create_response": False,
-                    "interrupt_response": barge_in,
-                },
-                "transcription": _input_transcription(language),
-            },
-            "output": {"voice": voice or DEFAULT_LIVE_VOICE},
-        },
-    }
-    if tools_enabled:
-        config["tools"] = [
-            {
-                "type": "function",
-                "name": name,
-                "description": description,
-                "parameters": {
-                    "type": "object",
-                    "properties": {"query": {"type": "string", "maxLength": 500}},
-                    "required": ["query"],
-                    "additionalProperties": False,
-                },
-            }
-            for name, description in (
-                (
-                    "memory_lookup",
-                    "Look up relevant saved personal preferences or past context when needed. Never dump the user's profile.",
-                ),
-                (
-                    "web_search",
-                    "Check live facts such as news, scores and current prices. Not for greetings or ordinary personal advice. Never search private profile details.",
-                ),
-            )
-        ]
-    return config
-
-
-async def create_realtime_client_secret(
-    settings: Settings,
-    *,
-    instructions: str,
-    safety_identifier: str,
-    barge_in: bool = False,
-    tools_enabled: bool = False,
-    voice: str | None = None,
-    language: str | None = None,
-) -> RealtimeClientSecretResult | None:
-    """Mint a short-lived key that mobile can use for direct WebRTC setup."""
-    key = settings.openai_api_key.strip()
-    if not key or not settings.speech_realtime_voice_enabled:
-        return None
-
-    model = realtime_model(settings)
-    client = get_pooled_client(
-        _REALTIME_TIMEOUT_SECONDS,
-        connect_retries=_REALTIME_CONNECT_RETRIES,
-    )
-    headers = {
-        "Authorization": f"Bearer {key}",
-        "Content-Type": "application/json",
-        "OpenAI-Safety-Identifier": safety_identifier[:128],
-    }
-
-    def session(spoken: str | None) -> dict[str, object]:
-        return realtime_session_config(
-            settings,
-            instructions,
-            barge_in=barge_in,
-            tools_enabled=tools_enabled,
-            voice=voice,
-            language=spoken,
-        )
-
-    try:
-        first = session(language)
-        response = await _post_client_secret(client, headers, first)
-        sent = _sent_language(first)
-        if response.status_code in _REFUSED_SESSION and sent:
-            # The code is never logged: it came from the account's locale.
-            logger.warning(
-                "OpenAI Realtime refused the session's transcription language status=%s; "
-                "minting it without the language",
-                response.status_code,
-            )
-            if "language" in response.text:
-                # Every voice path names this language from now on (``speech_gateway``).
-                mark_stt_language_refused(sent)
-                retry = session(language)
-            else:
-                retry = session(None)
-            response = await _post_client_secret(client, headers, retry)
-        if response.status_code >= 400:
-            logger.warning(
-                "OpenAI Realtime client-secret failed model=%s status=%s body=%s",
-                log_safe(model),
-                response.status_code,
-                response.text[:800],
-            )
-        response.raise_for_status()
-        payload = response.json()
-        value = str(payload.get("value") or "").strip()
-        expires_at = int(payload.get("expires_at") or 0)
-        if not value:
-            logger.warning("OpenAI Realtime client-secret response missing value")
-            return None
-        return RealtimeClientSecretResult(value=value, expires_at=expires_at)
-    except Exception:
-        logger.exception("Could not mint OpenAI Realtime client secret")
-        return None
 
 
 async def _post_client_secret(

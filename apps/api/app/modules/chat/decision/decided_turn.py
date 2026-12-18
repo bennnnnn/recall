@@ -46,21 +46,19 @@ from typing import TYPE_CHECKING, Any
 
 from app.core.aio import settled_result
 from app.core.config import Settings
-from app.modules.billing import plan as plan_service
-from app.modules.billing.entitlements import has_strong_everyday_model
 from app.modules.chat.answer_photo_offer import offers_photo_in, without_answer_photo_hints
 from app.modules.chat.answered_window import answered_window, last_reply
 from app.modules.chat.card_grading import AnsweredCard, answered_cards, asks_which, grading_note
 from app.modules.chat.decision.decider_read import (
     NO_ANSWER,
     READ_SUBJECTS,
-    stem_effort,
 )
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.referent_read import asks_for_a_referent
 from app.modules.chat.decision.regenerate_pace import pace_at_stake, pace_the_regenerate
 from app.modules.chat.decision.self_answer import answer_a_self_question
 from app.modules.chat.decision.turn_decision import TurnDecision, asks_steps, turn_decision_result
+from app.modules.chat.decision.turn_lane import fast_by_the_rules, move_the_lane, routed_by
 from app.modules.chat.drawing_turn import ask_for_a_drawing
 from app.modules.chat.drawn_picture import app_draws, solve_draws
 from app.modules.chat.emoji_repeat import drop_on_school_turn
@@ -70,8 +68,11 @@ from app.modules.chat.json_output import is_json_request
 from app.modules.chat.lesson.lesson_again import lesson_again
 from app.modules.chat.lesson.lesson_answers import answer_contract
 from app.modules.chat.lesson.lesson_layout import no_lesson_for_a_picture
-from app.modules.chat.model_routing.choice import everyday_for_language
-from app.modules.chat.model_routing.decided import Effort, decided_lane, decided_level, lane_backups
+from app.modules.chat.model_routing.decided import (
+    Effort,
+    decided_level,
+    fast_effort,
+)
 from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply, thinks_through_parts
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.ordinary_prompt import is_ordinary
@@ -99,7 +100,7 @@ from app.modules.chat.steps_turn import lay_out_the_steps
 from app.modules.chat.their_answer import note_their_answer
 from app.modules.chat.todos_list import load_the_list
 from app.modules.chat.turn_prep.reading import plan_of
-from app.modules.chat.turn_trace import note_decision, note_prompt_rule, note_route
+from app.modules.chat.turn_trace import note_decision, note_prompt_rule
 from app.modules.chat.worked.worked_turn import (
     states_a_quantity,
     with_layout_contract,
@@ -112,7 +113,6 @@ from app.modules.turn_reading.lesson_flow import (
     outline_awaits_pick,
 )
 from app.modules.turn_reading.school_question import is_school_exercise
-from app.modules.turn_reading.turn import current_turn_reading
 from app.services.stem.picture_copy import DRAWN_PICTURE_NOTE
 from app.services.text.draft_fences import draft_langs
 from app.services.text.md_fence_scan import line_fences
@@ -142,10 +142,6 @@ def _asked_question(reply: str) -> str | None:
     found = [_LEAD.sub("", m.group(0)).strip() for m in _QUESTION.finditer(tail)]
     found = [q for q in found if len(q.split()) >= 2 and len(q) <= _QUESTION_CHARS]
     return found[-1] if found else None
-
-
-# Each registered subject's name as the read says it ("math" is the read's "maths").
-_READ_NAMES: dict[str, str] = {name: said for said, name in READ_SUBJECTS.items()}
 
 
 async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
@@ -185,6 +181,9 @@ async def _apply_the_read(
     if read is None or read.effort is None:
         note_decision("rules")
         pace_the_regenerate(ctx, None, None)
+        if fast_by_the_rules(ctx, settings):
+            ctx.thinking = "off"
+            _follow_the_lane(ctx, settings, "everyday", "none", note="rules.fast.everyday.none")
         return
     note_decision(
         "read",
@@ -194,9 +193,11 @@ async def _apply_the_read(
         follow=read.follow,
         work=None if read.work is None else ("yes" if read.work else "no"),
     )
-    subject, effort = _routed_by(ctx, settings, read)
+    subject, effort = routed_by(ctx, settings, read)
+    effort = fast_effort(subject, effort, fast=settings.spoken_turn)
     ctx.thinking = _level(ctx, read, subject, effort)
-    _follow_the_lane(ctx, settings, subject, effort, by_parts=subject != read.subject)
+    parts = "parts." if subject != read.subject else ""
+    _follow_the_lane(ctx, settings, subject, effort, note=f"read.{parts}{subject}.{effort}")
     pace_the_regenerate(ctx, subject, effort)  # an everyday "Try again" quick, thinking off
     # Each answered card with the server's word on it, keyed to the server's option.
     answered = await answered_cards(_answered(ctx, read), settings, subject=read.subject)
@@ -384,29 +385,6 @@ def _lane_may_move(ctx: StreamContext) -> bool:
     )
 
 
-def _routed_by(
-    ctx: StreamContext, settings: Settings, read: TurnDecision
-) -> tuple[str | None, Effort]:
-    """The subject and effort Auto's lane and the thinking follow: the read's, unless it calls
-    the message no school subject while one of its several requests is a maths, physics or
-    chemistry problem the subject readers claimed (``TurnReading.solve_subject``). Asked
-    about the whole of "A ball is thrown from a 45 m cliff … Also solve x³ - 6x² + 11x - 6 = 0
-    …, and remind me tomorrow at 7 pm", the read answered everyday (0.63 against 0.37 for the
-    three sciences together), and the everyday model slipped on the arithmetic (2026-11-23).
-    That problem is weighed as the read weighs one: its hard odds at the sciences' line."""
-    effort: Effort = read.effort or "none"
-    if read.subject in _READ_NAMES.values() or read.subject == "money":
-        return read.subject, effort
-    content = ctx.user_message_content or ""
-    kept = current_turn_reading()
-    if kept is None or not kept.reads(content, chemistry_enabled=settings.chemistry_enabled):
-        return read.subject, effort
-    subject = _READ_NAMES.get(kept.solve_subject or "")
-    if subject is None:
-        return read.subject, effort
-    return subject, effort if read.hard_odds is None else stem_effort(read.hard_odds)
-
-
 def _level(
     ctx: StreamContext, read: TurnDecision, subject: str | None, effort: Effort
 ) -> bool | str:
@@ -424,35 +402,12 @@ def _level(
 
 
 def _follow_the_lane(
-    ctx: StreamContext, settings: Settings, subject: str | None, effort: Effort, *, by_parts: bool
+    ctx: StreamContext, settings: Settings, subject: str | None, effort: Effort, *, note: str
 ) -> None:
-    """Auto's lane for the subject and effort routing follows (``_routed_by``), where it may
-    move (``_lane_may_move``). ``by_parts``: the subject is a request's, not the read's."""
-    if not _lane_may_move(ctx) or ctx.user is None or subject is None:
-        return
-    pool = plan_service.model_pool(ctx.user, settings)
-    lane = decided_lane(
-        subject,
-        effort,
-        pool,
-        cooling=ctx.cooling_models,
-        strong_everyday=has_strong_everyday_model(ctx.user, settings),
-        math_lane=plan_service.math_lane_for(ctx.user, settings),
-    )
-    if lane is None:
-        return
-    spoken = everyday_for_language(lane, ctx.user_message_content or "", pool, ctx.cooling_models)
-    moved = ".language" if spoken != lane else ""
-    if moved:
-        # The everyday lane's first reply never thinks (HY4 Flash sends none); moved for its
-        # language it stays so (review 2 of #3044).
-        ctx.thinking = "off"
-    lane = spoken
-    note_route(f"read.{'parts.' if by_parts else ''}{subject}.{effort}{moved}")
-    # A lane's own backup first (Haiku), then the rules' model, then the pool's order.
-    own = lane_backups(subject, lane, pool, ctx.cooling_models)
-    backups = [a for a in dict.fromkeys([*own, ctx.model, *ctx.fallback_models]) if a != lane]
-    ctx.model, ctx.fallback_models = lane, backups
+    """Auto's lane for the subject and effort routing follows (``routed_by``), where it may
+    move (``_lane_may_move``); ``note`` names what decided it, for the trace."""
+    if _lane_may_move(ctx) and ctx.user is not None and subject is not None:
+        move_the_lane(ctx, settings, subject, effort, note=note)
 
 
 def _shows_a_picture(ctx: StreamContext) -> bool:

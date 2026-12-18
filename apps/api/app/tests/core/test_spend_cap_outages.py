@@ -3,7 +3,7 @@
 ``global_spend_exceeded`` read a Redis error as the cap reached (fail closed), so an outage
 after sign-in answered as the day's spend cap: pictures and voice "temporarily unavailable,
 try again later", scans "paused", memory edits "paused", and live talk "this month's minutes
-used". The phone took each for the cap and never checked its connection, which it does after
+used" (live talk's turns are gated on its socket now, ``speech.live_socket``). The phone took each for the cap and never checked its connection, which it does after
 a 503. Nothing spends either way. The spend read is what fails here (``spend_musd:<day>``), so
 each route's own gate runs. Chat turns: ``modules/chat/test_turn_quota_reserve.py``.
 """
@@ -39,14 +39,7 @@ _UNAVAILABLE = {
     }
 }
 _CHAT_ID = uuid4()
-_CALL_ID = "issued-session"
 _CAP_USD = 1.0
-_LIVE_TALK = Settings(
-    speech_live_talk_enabled=True,
-    speech_realtime_voice_enabled=True,
-    openai_api_key="sk-test",
-    daily_global_spend_usd=_CAP_USD,
-)
 
 Spend = Literal["down", "capped"]
 
@@ -61,7 +54,7 @@ class _Gate:
     settings: Settings = field(default_factory=lambda: Settings(daily_global_spend_usd=_CAP_USD))
     # Where the route reads its Redis client: given the fake whose spend read fails.
     redis_at: tuple[str, ...] = ()
-    # The route's own reads before its spend gate (a chat, a live talk's history).
+    # The route's own reads before its spend gate (a chat).
     stubs: tuple[tuple[str, Any], ...] = ()
 
 
@@ -89,19 +82,6 @@ GATES: dict[str, _Gate] = {
         plan="pro",
         redis_at=("app.modules.speech.api.get_redis_client",),
     ),
-    "live talk session": _Gate(
-        send=lambda c: c.post("/speech/live/session", headers=_AUTH, json={}),
-        capped=(429, "voice_spend_cap"),
-        plan="pro",
-        settings=_LIVE_TALK,
-        redis_at=("app.modules.speech.realtime.get_redis_client",),
-        stubs=(
-            (
-                "app.modules.speech.realtime.live_talk_service.load_live_talk_session_context",
-                AsyncMock(return_value=MagicMock()),
-            ),
-        ),
-    ),
     "image generation": _Gate(
         send=lambda c: c.post(
             "/images/generate",
@@ -122,15 +102,14 @@ GATES: dict[str, _Gate] = {
 
 
 def _reads(spend: Spend, user_id: Any, read: Callable[[str], Any]) -> Callable[[str], Any]:
-    """Redis reads: the day's spend fails or is over the cap; a live talk's session is open."""
-    session_key = f"live_talk_rt:{user_id}:{_CALL_ID}"
+    """Redis reads: the day's spend fails or is over the cap."""
 
     async def get(key: str) -> Any:
         if key == spend_key():
             if spend == "down":
                 raise RedisConnectionError("Error 111 connecting to redis")
             return str(10**12)
-        return str(_CHAT_ID) if key == session_key else await read(key)
+        return await read(key)
 
     return get
 
@@ -242,7 +221,7 @@ def test_every_spend_gate_is_listed() -> None:
         # A physics question's picture: no read past the cap, no picture, the reply stands.
         # modules/physics/test_scene_teaching_pictures.py.
         "modules/physics/scene_drawing/figure_read.py",
-        "modules/speech/gates.py",  # dictation, read aloud, live talk's session and saves
+        "modules/speech/gates.py",  # dictation, read aloud, each live talk turn
         # A physics or maths setup: no read past the cap or in an outage, the reply stands.
         # services/test_formal_solve.py.
         "services/formal/reader.py",

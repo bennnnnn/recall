@@ -74,6 +74,7 @@ _MAKERS = {
     "perplexity": "Perplexity",
     "black-forest-labs": "Black Forest Labs",
     "hexgrad": "hexgrad",
+    "google": "Google",
 }
 
 
@@ -86,8 +87,17 @@ def _makers_bullet() -> str:
     return next(line for line in lines if line.startswith("- **AI model providers"))
 
 
+# A model called on its maker's own API, not through OpenRouter: the policy's bullet for it.
+_DIRECT = {"gemini": "- **Google, for spoken replies**"}
+
+
 @pytest.mark.parametrize("model", CATALOG, ids=lambda model: model.id)
 def test_privacy_policy_names_the_maker_of_every_model_the_app_calls(model: ChatModel) -> None:
+    if model.provider in _DIRECT:
+        from app.content.privacy_policy import privacy_policy_markdown
+
+        assert _DIRECT[model.provider] in privacy_policy_markdown(_SUPPORT)
+        return
     maker = openrouter_slug(model.id).split("/", 1)[0]
     assert maker in _MAKERS, f"{model.id}: name its maker {maker!r} here and in the policy"
     assert _MAKERS[maker] in _makers_bullet()
@@ -113,7 +123,7 @@ def test_privacy_policy_says_what_the_server_does_with_telemetry_and_routing() -
     # core/settings/worker.py: analytics_event_retention_days, usage_daily_retention_days.
     assert "Product events** are kept for 90 days" in page  # safety phrase: retention
     assert "Daily usage counts** are kept for 400 days" in page  # safety phrase: retention
-    # modules/speech/live_call.py, dictation.py: the server mints the secret and keeps it.
+    # modules/speech/dictation.py: the server mints the secret and keeps it.
     assert (
         "short-lived key that it keeps, so no key reaches your phone" in page
     )  # safety phrase: key

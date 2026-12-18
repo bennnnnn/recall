@@ -7,7 +7,6 @@ export type {
   Feedback,
   SearchSource,
   User,
-  UserVoice,
 } from "@/lib/api/contracts";
 
 /** A page of a list: pass `next_cursor` back as `cursor` for the next; null after the last. */

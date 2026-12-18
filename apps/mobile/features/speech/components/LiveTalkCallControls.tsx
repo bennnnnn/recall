@@ -16,7 +16,8 @@ type Props = {
 
 /**
  * Mute and end, a centred pair where the composer row sits; the composer is not drawn
- * during a call. Red mute means Recall cannot hear you. Only end (✕) ends the call.
+ * during a call. Both are white with a grey border (owner, 2026-12-18); red mute means
+ * Raylem cannot hear you. Only end (✕) ends the call.
  */
 export function LiveTalkCallControls({ muted, onMutePress, onClose }: Props) {
   const { t } = useTranslation();
@@ -40,12 +41,12 @@ export function LiveTalkCallControls({ muted, onMutePress, onClose }: Props) {
       />
       <IconButton
         onPress={onClose}
-        style={[styles.round, { backgroundColor: theme.text }]}
+        style={[styles.round, { backgroundColor: theme.inputBg, borderColor: theme.borderStrong }]}
         accessibilityLabel={t("chat.live_talk_close_a11y")}
         testID="live-talk-close"
         name="close"
         size={IconSize.md}
-        color={theme.onPrimary}
+        color={theme.text}
       />
     </View>
   );

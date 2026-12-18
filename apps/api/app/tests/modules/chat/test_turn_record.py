@@ -3,7 +3,8 @@
 A picture, a photo lookup and a voice turn saved their own rows: the chat stayed where
 it was in the drawer, a chat that began with a picture got no title, and voice kept its
 own job list, without compression, lesson progress or the spend cap, and indexing a
-turn for search with memory off.
+turn for search with memory off. A live talk turn is now the chat's own turn
+(``chat.run_spoken_turn``), saved and followed up as a typed one by the same path.
 """
 
 from __future__ import annotations
@@ -21,11 +22,10 @@ from app.models.orm import Chat
 from app.modules.chat import post_turn
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.conversation import chats_repository as chats_repo
-from app.modules.conversation import history, messages_repository, turn_record
-from app.modules.speech.live_talk import persist_live_talk_turn
+from app.modules.conversation import history, turn_record
 from app.repositories import users as users_repo
 from app.services import quota as quota_service
-from app.tests.fakes import fake_session, make_user, redis_mock
+from app.tests.fakes import make_user
 from app.tests.job_fakes import patch_job_enqueue
 
 _USER = UUID(int=1)
@@ -70,29 +70,6 @@ async def _typed() -> None:
     await post_turn.enqueue_post_turn_jobs(AsyncMock(), _SETTINGS, ctx, _REPLY)
 
 
-async def _voice() -> None:
-    user = MagicMock(id=_USER, memory_enabled=True, timezone="UTC", locale="en")
-    rows = [MagicMock(id=_LINE, content=_SAID), MagicMock(id=_ASSISTANT, content=_REPLY)]
-    session = fake_session()
-    session.__aenter__ = AsyncMock(return_value=session)
-    session.__aexit__ = AsyncMock(return_value=None)
-    with (
-        patch("app.modules.speech.live_talk.SessionLocal", return_value=session),
-        patch.object(chats_repo, "get_by_id", AsyncMock(return_value=MagicMock())),
-        patch.object(messages_repository, "create", AsyncMock(side_effect=rows)),
-        patch.object(messages_repository, "count_for_chat", AsyncMock(return_value=0)),
-    ):
-        await persist_live_talk_turn(
-            user=user,
-            chat_id=_CHAT,
-            user_text=_SAID,
-            assistant_text=_REPLY,
-            untitled=True,
-            settings=_SETTINGS,
-            redis=redis_mock(),
-        )
-
-
 async def _picture() -> None:
     # As images.generation and images.search finish a turn that saved the user's message.
     await post_turn.finish_turn(
@@ -108,7 +85,7 @@ async def _picture() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_voice_turn_and_a_picture_queue_a_typed_turns_jobs() -> None:
+async def test_a_picture_queues_a_typed_turns_jobs() -> None:
     typed = await _queued(_typed)
     assert [name for name, _ in typed] == [
         "memory",
@@ -118,7 +95,6 @@ async def test_a_voice_turn_and_a_picture_queue_a_typed_turns_jobs() -> None:
         "message_index",
     ]
     # Same names and payloads; the compress key is unique per enqueue, not compared.
-    assert await _queued(_voice) == typed
     assert await _queued(_picture) == typed
 
 

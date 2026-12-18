@@ -128,7 +128,7 @@ pulley  # unused variable (app/modules/physics/schemas/simulation.py)
 strobe  # unused variable (app/modules/physics/schemas/simulation.py)
 circuit  # unused variable (app/modules/physics/schemas/simulation.py)
 optics  # unused variable (app/modules/physics/schemas/simulation.py)
-max_duration_seconds  # unused variable (app/modules/speech/realtime.py)
+max_duration_seconds  # unused variable (app/modules/speech/dictation_api.py): the phone reads it
 entitled  # unused variable (app/modules/speech/schemas.py)
 resets_at  # unused variable (app/modules/speech/schemas.py)
 notify_at  # unused variable (app/modules/todos/schemas.py)
@@ -142,3 +142,5 @@ get_nowait  # the slot pool keeps asyncio.Queue's interface (app/core/sympy_slot
 inherit_cache  # SQLAlchemy reads it on a custom element (app/modules/todos/schedule_repository.py)
 _compile_postgres  # @compiles hook SQLAlchemy calls (todos/schedule_repository.py)
 _compile_sqlite  # @compiles hook SQLAlchemy calls (todos/schedule_repository.py)
+limit_seconds  # unused variable (app/modules/speech/schemas.py): a response field the phone reads
+min_session_seconds  # unused variable (modules/speech/schemas.py): a field the phone reads

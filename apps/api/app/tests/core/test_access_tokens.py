@@ -134,3 +134,33 @@ async def test_check_access_starts_a_generation_for_a_user_without_one(fake_redi
     key = user_cache.generation_key(UUID(claims["sub"]))
     assert first.user_generation == second.user_generation == await fake_redis.get(key)
     assert await fake_redis.ttl(key) > 0
+
+
+def _expired_token() -> tuple[str, dict[str, Any]]:
+    expired = Settings(jwt_secret=_SETTINGS.jwt_secret, jwt_expire_minutes=-1)
+    token = access_tokens.create_access_token(uuid4(), expired, session_id="device-1")
+    return token, jwt.decode(
+        token, _SETTINGS.jwt_secret, algorithms=["HS256"], options={"verify_exp": False}
+    )
+
+
+async def test_an_expired_token_passes_only_a_call_s_later_turns(fake_redis) -> None:
+    """A live talk call checks its token's expiry when it opens, and only revocation on each
+    later turn: it cannot change its token mid-call (review of #3111)."""
+    token, claims = _expired_token()
+    await _with_generation(fake_redis, claims)
+    with pytest.raises(AuthenticationError, match="Invalid"):
+        await access_tokens.check_access(fake_redis, token, _SETTINGS)
+    access = await access_tokens.check_access(fake_redis, token, _SETTINGS, expired_ok=True)
+    assert access.user_id == UUID(claims["sub"])
+
+
+@pytest.mark.parametrize("revoke", [_revoke_token, _revoke_device, _revoke_since_now])
+async def test_an_expired_token_s_revocation_still_refuses_a_call_s_turn(
+    fake_redis, revoke: Callable[[Any, dict[str, Any]], Awaitable[None]]
+) -> None:
+    token, claims = _expired_token()
+    await revoke(fake_redis, claims)
+    await _with_generation(fake_redis, claims)
+    with pytest.raises(AuthenticationError, match="revoked"):
+        await access_tokens.check_access(fake_redis, token, _SETTINGS, expired_ok=True)

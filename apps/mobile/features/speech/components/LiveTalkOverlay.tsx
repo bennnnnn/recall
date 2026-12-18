@@ -14,7 +14,6 @@ import { LiveTalkOrb } from "@/features/speech/components/LiveTalkOrb";
 import {
   liveTalkOrbA11yHintKey,
   liveTalkOrbA11yKey,
-  liveTalkOrbAction,
   liveTalkPhaseA11yKey,
   type LiveTalkPhase,
 } from "@/features/speech/model/liveTalkLogic";
@@ -58,7 +57,6 @@ export function LiveTalkOverlay({ visible, call, headerInset, bottomInset }: Pro
   const drawerOpen = useDrawerOpen();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const { phase } = call;
-  const orbAction = liveTalkOrbAction(phase);
   const orbLabel = t(liveTalkOrbA11yKey(phase));
   const orbHint = liveTalkOrbA11yHintKey(phase);
   const [mounted, setMounted] = useState(visible);
@@ -104,21 +102,16 @@ export function LiveTalkOverlay({ visible, call, headerInset, bottomInset }: Pro
       pointerEvents={visible ? "auto" : "none"}
     >
       <View style={s.body}>
-        {orbAction === "none" ? (
-          <View accessible accessibilityLabel={orbLabel} testID="live-talk-orb">
-            {orb}
-          </View>
-        ) : (
-          <Pressable
-            onPress={() => void call.toggle()}
-            accessibilityRole="button"
-            accessibilityLabel={orbLabel}
-            accessibilityHint={orbHint ? t(orbHint) : undefined}
-            testID="live-talk-orb"
-          >
-            {orb}
-          </Pressable>
-        )}
+        {/* Listening, a tap sends what was said; thinking or speaking, it interrupts. */}
+        <Pressable
+          onPress={() => void call.toggle()}
+          accessibilityRole="button"
+          accessibilityLabel={orbLabel}
+          accessibilityHint={orbHint ? t(orbHint) : undefined}
+          testID="live-talk-orb"
+        >
+          {orb}
+        </Pressable>
       </View>
       {drawerOpen ? null : (
         <View style={[s.controls, { paddingBottom: bottomInset + CONTROLS_LIFT }]}>

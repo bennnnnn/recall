@@ -226,3 +226,17 @@ def with_one_header_frame(data: bytes) -> bytes:
         if whole is not None:
             return whole
     return data
+
+
+def mp3_seconds(data: bytes) -> float | None:
+    """How long ``data`` plays: its audio frames' samples over their sample rate (a Layer III
+    frame holds 1152 samples in MPEG-1, 576 in MPEG-2 and 2.5); None if unreadable."""
+    split = _split_frames(data)
+    if split is None or not split[1]:
+        return None
+    seconds = 0.0
+    for frame in split[1]:
+        version = (frame[1] >> 3) & 0x03
+        rate = _SAMPLE_RATES[version][(frame[2] >> 2) & 0x03]
+        seconds += (1152 if version == 3 else 576) / rate
+    return seconds

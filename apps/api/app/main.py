@@ -27,7 +27,7 @@ from app.modules.sharing import api as sharing
 from app.modules.sharing import public_api as sharing_page
 from app.modules.speech import api as speech
 from app.modules.speech import dictation_api as speech_dictation
-from app.modules.speech import realtime as speech_realtime
+from app.modules.speech import live_socket as speech_live_socket
 from app.modules.todos import api as todos
 from app.routers import (
     admin,
@@ -132,7 +132,7 @@ def create_app() -> FastAPI:
     app.include_router(todos.router)
     app.include_router(attachments.router)
     app.include_router(speech.router)
-    app.include_router(speech_realtime.router)
+    app.include_router(speech_live_socket.router)
     app.include_router(speech_dictation.router)
     app.include_router(images.router)
     app.include_router(ws.router)

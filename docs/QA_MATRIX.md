@@ -72,7 +72,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 4.2 | PDF attach + preview | ☐ | ☐ | |
 | 4.3 | Speech → transcription → composer | ☐ | ☐ | Dev build; mic works with typed text too |
 | 4.4 | Cancel voice recording (no upload) | ☐ | ☐ | Dev build |
-| 4.5 | Listen (assistant + vocab): Kokoro in en/es/fr/hi/pt, tts-1 in ru/tr/am; Settings → Voice previews say "Hi, I'm {Name}." | ☐ | ☐ | Dev build; cloud TTS + device fallback |
+| 4.5 | Listen (assistant + vocab): Kokoro in en/es/fr/hi/pt, Gemini 3.8 Flash-Lite TTS in ru/tr/am (both on OpenRouter); Settings → Voice previews say "Hi, I'm {Name}." | ☐ | ☐ | Dev build; cloud TTS + device fallback |
 | 4.6 | Export chat as PDF from the ⋯ menu | ☐ | ☐ | Full thread; headings/lists/code preserved |
 | 4.7 | Export learning topic as PDF | ☐ | ☐ | Vocab words / trivia facts from project screen |
 | 4.8 | Upload limits | ☐ | ☐ | Free: a chat photo or file with none of the day's messages left is refused with the quota line; a profile photo or a picture's reference photo still uploads. Pro: photos have no daily count; the 101st document of the day is refused ("file uploads"). |
@@ -320,19 +320,26 @@ Checks only a release build shows. A dev build carries dev-launcher keys and dif
 
 ---
 
-## 21. Live Talk (Pro, dev build on a physical device)
+## 21. Live Talk (Pro; Expo Go or a build, iPhone Simulator and a physical Android)
 
-FEATURES calls device barge-in a release gate. Simulator Live Talk is half-duplex.
+Live talk is a server voice chain: the phone records each turn and ends it at a short silence,
+the server transcribes it, answers with the chat's own turn and speaks it sentence by
+sentence. Read `live_talk_turn` and `live_talk_heard` in the API log for each turn's timing.
 
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
-| 21.1 | Start | ☐ | ☐ | Pro account: tap the waveform. Start chime, then the orb; say a sentence and Raylem answers aloud. Close: both turns are in the chat as messages. |
+| 21.1 | Start | ☐ | ☐ | Pro account: tap the waveform. Start chime, then the orb; ask "What's the capital of Australia?" and stop talking: within a few seconds Raylem answers aloud. Close: both turns are in the chat as messages, the reply in plain sentences. |
+| 21.1a | First audio | ☐ | ☐ | Ten short questions in English and three in Amharic: note `live_talk_heard` (end of speech to first audio heard) for each. The reply starts after its first sentence, never after the whole reply. |
+| 21.1b | Maths and units | ☐ | ☐ | "A car goes 180 km in 4 hours, what's its speed?": Raylem says "45 kilometres per hour", never "k m slash h", "dollar", "backslash" or a Given/Required layout read aloud. |
 | 21.2 | Mute | ☐ | ☐ | Tap the mic: it turns red and Raylem does not hear you; tap again and it does. |
-| 21.2a | Call screen | ☐ | ☐ | Type a few words, then start Live Talk: the composer is gone (no field, +, calculator or chips), and mute and ✕ sit centred where its row was. The orb is still while connecting and listening and swells softly only while Raylem speaks; the eyes look ahead and blink now and then. Only ✕ ends the call; afterwards the composer is back with the words you typed. With Reduce Motion on, the orb never moves or blinks. |
-| 21.3 | Barge-in | ☐ | ☐ | Talk over Raylem while it speaks: playback stops at once, the cut reply reads "Generation stopped.", and your new turn is answered. |
-| 21.4 | Airplane mode mid-session | ☐ | ☐ | Turn airplane mode on while Raylem talks: an error shows and no audio keeps playing; close Live Talk. Back online: the turns so far are in the chat, and Settings → Account minutes dropped by at most the session's reservation (15 min; a session whose end never reached the server keeps it). |
-| 21.5 | Microphone denied | ☐ | ☐ | Turn Raylem's microphone off in system Settings, start Live Talk: "Microphone access needed" with Open Settings (opens Raylem's settings page), never "needs a dev build"; no minutes are used. |
-| 21.6 | VoiceOver / TalkBack | ☐ | ☐ | The orb reads "Live talk, listening" / "Live talk, thinking" (hint "Cancel waiting") / "Live talk, Raylem is speaking", and each change is announced. There is still no Listening/Speaking text on screen. |
+| 21.2a | Call screen | ☐ | ☐ | Type a few words, then start Live Talk: the composer is gone (no field, +, calculator or chips), and mute and ✕ sit centred where its row was. The orb is still while listening and thinking and swells softly only while Raylem speaks; the eyes look ahead and blink now and then. Only ✕ ends the call; afterwards the composer is back with the words you typed. With Reduce Motion on, the orb never moves or blinks. |
+| 21.3 | Interrupt | ☐ | ☐ | Tap the face while Raylem speaks: the voice stops at once and Raylem listens; the cut reply in the chat ends where it was stopped. Tap only on both platforms (nothing listens while Raylem speaks); talking over Raylem works only on iOS with `LIVE_TALK_LIVE_TRANSCRIPTION_ENABLED` on. |
+| 21.3b | Languages | ☐ | ☐ | Speak one turn each in English, Spanish, Portuguese, Russian and Amharic: the transcript line shows your words in that language and script (Amharic in Ethiopic letters), and Raylem answers in it. The reply starts about 1.5–2 s after you stop. |
+| 21.3a | End of turn | ☐ | ☐ | Pause mid-sentence for under half a second: the turn is not cut. Stop talking: the turn ends after about 0.7 s. Tap the face while talking: the turn ends at once. |
+| 21.4 | Airplane mode mid-session | ☐ | ☐ | Turn airplane mode on while Raylem talks: the call ends with the connection line and no audio keeps playing. Back online: the turns so far are in the chat, and Settings → Account minutes dropped only by the audio of those turns. |
+| 21.5 | Microphone denied | ☐ | ☐ | Turn Raylem's microphone off in system Settings, start Live Talk: "Microphone access needed" with Open Settings; no minutes are used. |
+| 21.6 | VoiceOver / TalkBack | ☐ | ☐ | The orb reads "Live talk, listening" / "Live talk, thinking" / "Live talk, Raylem is speaking", and each change is announced. There is still no Listening/Speaking text on screen. |
+| 21.7 | Amharic, Russian | ☐ | ☐ | App in Amharic: ask a question in Amharic; Raylem answers aloud in Amharic (Gemini voice) at the same loudness as an English reply. Listen on an Amharic reply plays too. |
 
 ---
 

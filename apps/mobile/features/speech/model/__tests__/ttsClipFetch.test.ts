@@ -33,7 +33,7 @@ function freshReading() {
   return ensurePrefetchState(`first ${readings}|second ${readings}`, VOICE);
 }
 
-const VOICE: ClipVoice = { model: "speech-tts-model", voice: null, language: "en-US" };
+const VOICE: ClipVoice = { voice: null, language: "en-US" };
 const clip = (audio: string) => ({ ok: true, json: async () => ({ audio_base64: audio, content_type: "audio/mpeg" }) });
 
 /** The build flag React Native sets; this node project has none until a test sets it. */
@@ -126,7 +126,7 @@ describe("a clip fetched ahead of the reading", () => {
 describe("the clips kept for a reply", () => {
   beforeEach(() => requestRaw.mockReset());
 
-  it("are the reply's while its voice, model and language stay the same", async () => {
+  it("are the reply's while its voice and language stay the same", async () => {
     const text = "kept|reply";
     requestRaw.mockResolvedValueOnce(clip("QUJD"));
     const first = ensurePrefetchState(text, VOICE);
@@ -137,7 +137,6 @@ describe("the clips kept for a reply", () => {
 
   it.each<[string, Partial<ClipVoice>]>([
     ["voice", { voice: "cedar" }],
-    ["model", { model: "speech-tts-fast-model" }],
     ["language", { language: "de-DE" }],
   ])("are asked for again when the %s changes, in that language", async (what, change) => {
     const text = `changed ${what}|reply`;
@@ -148,7 +147,8 @@ describe("the clips kept for a reply", () => {
     expect(after).not.toBe(before);
     await expect(ensureChunk(after, 0, "tok", new AbortController().signal)).resolves.toMatchObject({ audio_base64: "TkVX" });
     const body = JSON.parse(requestRaw.mock.calls[1]?.[2]?.body as string) as Record<string, string>;
-    expect(body).toMatchObject({ language: change.language ?? "en-US", model: change.model ?? "speech-tts-model" });
+    expect(body).toMatchObject({ language: change.language ?? "en-US" });
+    expect(body).not.toHaveProperty("model");
   });
 });
 
@@ -164,7 +164,7 @@ describe("the voice a reading plays in", () => {
 
   it("is the lead's, sent back with every rest clip, and the backup's once the server names it", async () => {
     const lead = { alias: "speech-tts-kokoro-model", language: "es" };
-    const backup = { alias: "speech-tts-model", language: "es" };
+    const backup = { alias: "speech-tts-gemini-lite-model", language: "es" };
     requestRaw
       .mockResolvedValueOnce(answer({ lead_hash: "abc", reading: lead }))
       .mockResolvedValueOnce(answer({ reading: backup }))

@@ -51,9 +51,9 @@ const LAZY_FILES = [
   "features/scanner/components/MathEquationScanner.tsx",
   // The photo viewer: pager, zoom, Download and Share, and the media library.
   "features/attachments/components/AttachmentImageViewer.tsx",
-  // Live Talk: the WebRTC session, its turn state and chimes, and the overlay.
-  "features/speech/model/realtimeVoice.ts",
-  "features/speech/model/realtimeTurnState.ts",
+  // Live Talk: the call (its socket, ear, voice and turn state), its chimes, and the overlay.
+  "features/speech/model/liveTalkCall.ts",
+  "features/speech/model/liveTalkTurnState.ts",
   "features/speech/model/liveTalkSfx.ts",
   "features/speech/components/LiveTalkOverlay.tsx",
   // Live dictation's WebRTC call: it loads on the first mic tap.
