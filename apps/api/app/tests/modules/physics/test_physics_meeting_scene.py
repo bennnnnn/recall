@@ -62,6 +62,21 @@ def test_the_speeds_in_either_order() -> None:
             ],
             _BLOCK,
         ),
+        # A speed the asking sentence changes: steady speeds are the scene's whole setup.
+        (
+            [
+                "two cars start 500 m apart and drive toward each other at 20 m/s and 30 m/s. "
+                "where do they meet if the second one brakes?"
+            ],
+            _BLOCK,
+        ),
+        (
+            [
+                "two cars start 500 m apart and drive toward each other at 20 m/s and 30 m/s. "
+                "when do they meet if the first speeds up?"
+            ],
+            _BLOCK,
+        ),
         # A distance the question does not state.
         (
             [_CARS],

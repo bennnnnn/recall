@@ -146,7 +146,8 @@ def _kind_readings(kind: SceneKind, text: str, asked: bool) -> list[PhysicsInten
     pendulum", "with air drag") is then only ever drawn on the student's own request."""
     readings = setup_readings(text)
     if asked and not readings and kind.ask:
-        for setup in (text if not asks(text) else "", _setup_sentences(text)):
+        alone = _setup_sentences(text) if kind.values_alone else ""
+        for setup in (text if not asks(text) else "", alone):
             readings = setup_readings(f"{setup}\n{kind.ask}") if setup else []
             if readings:
                 break
@@ -161,8 +162,10 @@ def _setup_sentences(text: str) -> str:
     kind's own question in place of the student's. "… toward each other at 20 m/s and
     30 m/s. when and where do they meet?" asked two things the readers read together as
     none, and "draw it" drew nothing (physics round, 2026-12-17, T1 #8). Only on the
-    student's request, and every value of the removed sentences is still the question's: one
-    the scene does not take draws nothing (``_values``). "" when every sentence asks."""
+    student's request, for a scene its values alone set (``SceneKind.values_alone``: the words
+    of a removed sentence, "on Jupiter", would change another), and every value of the removed
+    sentences is still the question's: one the scene does not take draws nothing
+    (``_values``). "" when every sentence asks."""
     sentences = [part for part in _SENTENCES.split(text) if part.strip()]
     kept = [s for s in sentences if not has_ask(s) and not asks_to_see(s)]
     return " ".join(kept) if len(kept) < len(sentences) else ""

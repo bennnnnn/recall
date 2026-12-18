@@ -23,6 +23,7 @@ from app.modules.physics.catalog import formula_spec
 from app.modules.physics.extractors.kinematics import gravity_moves_it
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.force_mentions import unexcluded_air_resistance
+from app.modules.physics.motion import read_motion
 from app.modules.physics.scene_drawing.values import Stated, released_from_rest
 from app.services.law_binding.givens import Given
 from app.services.law_binding.spec import variable_for
@@ -238,10 +239,15 @@ _TOWARD = re.compile(
 
 
 def _meeting(stated: Stated, held: Mapping[str, Given]) -> bool:
-    """Two bodies moving toward each other: a chase (one from behind, the same way) or a
-    pair the words never send toward each other is another motion."""
+    """Two bodies moving toward each other at steady speeds: a chase (one from behind, the
+    same way), a pair the words never send toward each other, or one that speeds up, slows
+    or starts from rest ("where do they meet if the second brakes?") is another motion."""
     text = stated.text
-    return _SAME_WAY.search(text) is not None or _TOWARD.search(text) is None
+    return (
+        _SAME_WAY.search(text) is not None
+        or _TOWARD.search(text) is None
+        or read_motion(text).changes_speed
+    )
 
 
 def _none(stated: Stated, held: Mapping[str, Given]) -> bool:
