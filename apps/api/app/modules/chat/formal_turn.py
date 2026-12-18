@@ -14,6 +14,10 @@ then:
   moments differ, a mechanical advantage above the velocity ratio): the reply opens with
   one plain line per broken relation, its two sides in numbers, and no card changes, as no
   value answers a question that contradicts itself (live, 2026-11-18);
+- the setup lacks a value its one asked quantity needs, or would rest on an assumption the
+  question doubts (``FormalAnswer.missing``), and the reply still states a value of that
+  quantity: it opens with one line naming what the question does not give
+  (``said_missing``); a reply in terms of it stands (physics round, 2026-12-18);
 - a single-part scalar physics reply with an accepted setup and worked rows uses the
   server's givens, equations, substitutions and answer together (``formal_workout``), unless
   the reply's own working reaches its answer card and the setup is no relation the server
@@ -151,6 +155,10 @@ def said_missing(text: str, missing: Sequence[str], language: str, asked_unit: s
     still states a value of the asked quantity: a card of ``asked_unit``'s kind. A reply
     that answers with the formula in terms of it (``a = 40/m``, read as 40 per metre, or
     ``a = g(\\sin\\theta - \\mu\\cos\\theta)``) already says so, and stands."""
+    from app.services.formal.checks import plain_words
+
+    # The model's words as plain text: "the angle \\theta" never shows LaTeX source (review).
+    missing = [words for item in missing if (words := plain_words(item))]
     if not missing or not any(_of_kind(card.unit, asked_unit) for card in reply_cards(text)):
         return text
     template = _MISSING.get(language, _MISSING["en"])

@@ -60,8 +60,8 @@ _WORD_CUE_REASONS = frozenset({"chemistry_question"})
 # stated none at all, so a question no reader claimed got no working (physics round, and
 # Codex's Amharic turns, 2026-12-18).
 _QUANTITY = re.compile(
-    r"(?<![A-Za-z\d.])\d+(?:[.,]\d+)?\s?(?!am\b|pm\b)"
-    r"(?:°[CFK]?(?![^\W\d_])|[^\W\d_]{1,12}(?![^\W\d_]))"
+    r"(?<![^\W\d_]|[\d.])\d+(?:[.,]\d+)?\s?(?!am\b|pm\b)"
+    r"(?:°[CFKcfk]?(?![^\W\d_])|[^\W\d_]{1,12}(?![^\W\d_]))"
 )
 
 

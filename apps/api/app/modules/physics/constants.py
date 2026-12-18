@@ -13,7 +13,7 @@ them, ``solver.solve_physics`` sets them for its solve).
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -42,10 +42,29 @@ COULOMB_K = 1.0 / (4.0 * math.pi * EPSILON_0)  # k_e, N·m²/C²
 _STATED: ContextVar[Mapping[float, float] | None] = ContextVar("stated_constants", default=None)
 
 
+# A constant the table defines by another, by the other's value: Coulomb's k is 1/(4πε₀)
+# and ħ is h/2π. A question stating one states the other: "ε₀ = 8.9 × 10^-12 F/m" beside
+# Coulomb's law (which reads k) was solved with the table's k (review of #3133).
+_PARTNERS: Mapping[float, tuple[float, Callable[[float], float]]] = {
+    COULOMB_K: (EPSILON_0, lambda epsilon: 1.0 / (4.0 * math.pi * epsilon)),
+    EPSILON_0: (COULOMB_K, lambda k: 1.0 / (4.0 * math.pi * k)),
+    HBAR: (PLANCK_H, lambda h: h / (2.0 * math.pi)),
+    PLANCK_H: (HBAR, lambda hbar: hbar * 2.0 * math.pi),
+}
+
+
 def stated(value: float) -> float:
-    """A constant as the question being solved states it, else its own value."""
+    """A constant as the question being solved states it, or as it states the constant's
+    partner (``_PARTNERS``), else its own value."""
     values = _STATED.get()
-    return value if values is None else values.get(value, value)
+    if values is None:
+        return value
+    if value in values:
+        return values[value]
+    partner = _PARTNERS.get(value)
+    if partner is not None and partner[0] in values:
+        return partner[1](values[partner[0]])
+    return value
 
 
 @contextmanager

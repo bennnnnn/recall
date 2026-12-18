@@ -558,7 +558,7 @@ def _answer(
 def solve_formal(problem_json: str, question: str) -> str:
     """The checked solution of the setup, as ``FormalResult`` JSON. Runs in the SymPy pool."""
     problem = FormalProblem.model_validate_json(problem_json)
-    if not problem.solvable and problem.missing and len(problem.asked) <= 1:
+    if not problem.solvable and problem.missing and len(problem.asked) == 1:
         # Said only of a question asking one value: in parts, one part may lack it alone.
         missing = [item.strip() for item in problem.missing if item.strip()]
         return _refused("missing", missing, problem.asked[0].unit if problem.asked else "")

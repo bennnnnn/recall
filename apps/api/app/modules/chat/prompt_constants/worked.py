@@ -86,7 +86,8 @@ WORKED_GIVENS_ONLY = (
     "and a result that holds only under an assumption the question does not make, or "
     "doubts, is never given as its one answer: say what it depends on. A textbook "
     "idealisation left unsaid (no air resistance, a smooth or light part) is no such "
-    "assumption: work with it."
+    "assumption: work with it. In a calculation this wins over assuming a sensible default "
+    "for a missing detail."
 )
 
 WORKED_BLOCK_CONTRACT = (

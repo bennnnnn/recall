@@ -158,7 +158,7 @@ _LOST_POWER = re.compile(
 # constant written with π, read as its value so it is read as μ0 (``expression``). Any other
 # "2π × 50" stays as written: 2π × 50 Hz is an angular frequency, never 314 Hz.
 _WRITTEN_MU_0 = re.compile(
-    r"(?<![\w.])4[ \t]*(?:π|pi\b)[ \t]*[×xX*·][ \t]*(?:0\.0000001|1(?:\.0+)?e-0?7)(?![\d.])"
+    r"(?<![\w.])4[ \t]*(?:π|pi\b)[ \t]*[×xX*·][ \t]*(?:0\.0000001|1(?:\.0+)?e-0?7)(?!\d|\.\d)"
 )
 
 

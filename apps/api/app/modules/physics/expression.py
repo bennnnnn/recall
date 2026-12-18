@@ -186,7 +186,15 @@ def without_law_constants(text: str) -> str:
     spans = law_constant_spans(text)
     if not spans:
         return text
-    for start, end in sorted(spans, reverse=True):
+    merged: list[list[int]] = []
+    for start, end in sorted(spans):
+        # A statement read by its words and by its symbol is one span, cut once: cut twice,
+        # "The speed of light in vacuum c = 3e8 m/s. A photon …" lost its own words (review).
+        if merged and start <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    for start, end in reversed(merged):
         text = text[:start] + text[end:]
     # Until nothing is left to tidy: "(h = …, c = …)" leaves ", " inside its brackets.
     tidied = _EMPTY_CLAUSE.sub("", text)

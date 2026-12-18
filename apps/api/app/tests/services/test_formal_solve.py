@@ -914,3 +914,17 @@ def test_a_check_allows_the_rounding_its_values_are_written_to(
     question = f"A 1 kg ball falls from rest from {height} m and lands at {speed} m/s. Its KE?"
     result = json.loads(solve_formal(json.dumps(_fall(height, speed)), question))
     assert bool(result.get("conflicts")) is breaks
+
+
+@pytest.mark.parametrize(
+    ("height", "speed"),
+    [
+        # A one-digit height is no licence: 81 against 19.6 is a contradiction (review).
+        ("1", "9"),
+        ("2", "15"),
+    ],
+)
+def test_one_given_s_rounding_never_excuses_a_contradiction(height: str, speed: str) -> None:
+    question = f"A 1 kg ball falls from rest from {height} m and lands at {speed} m/s. Its KE?"
+    result = json.loads(solve_formal(json.dumps(_fall(height, speed)), question))
+    assert result.get("conflicts")

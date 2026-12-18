@@ -306,6 +306,9 @@ def test_round_column(tex: str, shown: str | None) -> None:
         ("20°C", True),
         # A bare percent is an answer, not a problem: "100%" as a yes to a practice offer.
         ("yes 100%", False),
+        ("50%off", False),
+        ("How fast is sound at 20°c?", True),
+        ("Сколько атомов в молекуле Н2О?", False),
         ("I got 85% on the quiz", False),
         ("36 cm", True),
         ("at 10am", False),

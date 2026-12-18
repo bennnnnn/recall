@@ -224,3 +224,30 @@ def test_a_constant_that_is_the_question_s_own_quantity_is_still_read(question: 
     """c with no other speed in the question is the wave's: with it set aside no law reads
     the question, so it is read whole, as before (review)."""
     assert extract_physics_intent(question) is not None
+
+
+def test_a_stated_permittivity_is_coulomb_s_constant_too() -> None:
+    """k = 1/(4πε₀): a stated ε₀ beside Coulomb's law (which reads k) is the question's k
+    (review of #3133: 8.99 x 10^9 N with the table's k, for 8.94 x 10^9 N)."""
+    from app.modules.physics.solver import solve_physics
+
+    question = (
+        "Two charges of 1 C each are 1 m apart. Find the force between them. ε0 = 8.9 × 10^-12 F/m"
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    assert solve_physics(intent).quantities[0].value == pytest.approx(8.941e9, rel=1e-3)
+
+
+def test_a_constant_read_by_its_words_and_symbol_is_set_aside_once() -> None:
+    question = (
+        "The speed of light in vacuum c = 300000000 m/s. A photon has a wavelength of 600 nm. "
+        "Find its frequency."
+    )
+    assert "A photon has a wavelength of 600 nm" in without_law_constants(question)
+
+
+def test_mu_0_before_a_full_stop_is_folded() -> None:
+    from app.modules.physics.numbers import fold_written_mu_0
+
+    assert "4π" not in fold_written_mu_0("carrying 10 A? μ0 = 4π × 10^-7.".replace("10^-7", "1e-7"))
