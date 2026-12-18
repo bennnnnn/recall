@@ -13,9 +13,11 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.chat.finalize.finalize_subjects import card_left_answers
-from app.modules.chat.worked.card_numbers import format_card_numbers
+from app.modules.chat.worked.card_numbers import card_numbers, format_card_numbers
 from app.modules.chat.worked.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked.worked_solution import assemble, read_record
+from app.services.stem.answer_fence import land_answer_card
+from app.services.stem.rounding_rule import Precision
 from app.tests.modules.physics.support import build_verified_physics_block, extract_physics_intent
 
 pytestmark = pytest.mark.usefixtures("thread_sympy_executor")
@@ -106,9 +108,13 @@ def test_a_unit_the_table_lists_only_in_parts_is_the_unit_asked(unit: str, card:
     assert verified.display_answer == card
 
 
-def _left(text: str) -> list[str]:
+def _left(text: str, checked: str = "") -> list[str]:
+    verified = SimpleNamespace(display_answer=checked, question_parts=())
     state = SimpleNamespace(
-        text=text, server_text=False, was_cancelled=False, ctx=SimpleNamespace(verified_subject=1)
+        text=text,
+        server_text=False,
+        was_cancelled=False,
+        ctx=SimpleNamespace(verified_subject=verified),
     )
     return _cards(card_left_answers(cast(Any, state)))
 
@@ -137,3 +143,41 @@ def test_a_checked_turn_s_answers_in_parts_each_get_the_card(answer: str, card: 
     """The server checked one of a question's two asks and placed no card; the reply's own
     Answer, labelled, noted or named in words, was left with none (physics round, class I)."""
     assert _left(f"$x = 1$\n\n**Answer**\n\n{answer}\n") == [f"verified: false\n{card}\n"]
+
+
+# Review of #3116, round 1.
+@pytest.mark.parametrize(
+    ("working", "card", "asked", "shown"),
+    [
+        # Asked to 4 places: the working's 2.9997, never the card's 3.00 padded to 3.0000.
+        ("$x = 2.9997$", "x = 3.00", Precision(places=4), "x = 2.9997"),
+        # Unasked, a unitless card under a finer working takes the rule's two places.
+        ("$t = 2.96$", "t = 3.0", Precision(), "t = 2.96"),
+    ],
+)
+def test_a_card_as_written_and_unpadded_both_round_the_working(
+    working: str, card: str, asked: Precision, shown: str
+) -> None:
+    reply = f"{working}\n\n**Answer**\n\n```answer\nverified: false\n{card}\n```"
+    assert _cards(card_numbers(reply, asked)) == [f"verified: false\n{shown}\n"]
+
+
+def test_a_checked_card_keeps_another_quantity_s_labelled_line() -> None:
+    """The kinetic energy is checked; the momentum line under it is the reply's, kept."""
+    text = "$x = 1$\n\n**Answer**\n\nKinetic energy: $300000\\,\\mathrm{J}$  \nMomentum: $30000\\,\\mathrm{kg\\,m/s}$\n"
+    landed = land_answer_card(text, "verified: true\n300000\\,\\mathrm{J}")
+    assert "Momentum: $30000" in landed
+
+
+def test_a_left_answer_beside_a_checked_card_gets_no_second_card() -> None:
+    text = (
+        "**Answer**\n\n```answer\nverified: true\nx = 3\n```\n\nSo, to recap:\n\n"
+        "**Answer:** $x = 3$\n"
+    )
+    assert _left(text, "x = 3") == ["verified: true\nx = 3\n"]
+
+
+def test_a_left_answer_the_checked_value_contradicts_gets_no_card() -> None:
+    """35 m/s beside a checked 350 m/s: the reply keeps its line, no card claims either."""
+    text = "$v = 250 \\times 0.14$\n\n**Answer**\n\n$v = 35\\,\\mathrm{m/s}$\n"
+    assert _left(text, "350\\,\\mathrm{m/s}") == []

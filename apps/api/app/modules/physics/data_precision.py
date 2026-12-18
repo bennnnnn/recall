@@ -18,6 +18,7 @@ import math
 import re
 
 from app.modules.physics.accounting import param_readings
+from app.modules.physics.ask import asked_dimensions
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.givens import Given, scan_givens
 from app.modules.physics.schemas import PhysicsIntent
@@ -63,15 +64,19 @@ def own_card_precision(question: str) -> Precision | None:
 # A gas the question names, and its pressure or volume: a gas law's question.
 _GAS = re.compile(r"\bgas(?:es)?\b|\b(?:boyle|charles|gay-lussac|avogadro)'?s?\s+law\b", re.I)
 _GAS_DIMENSIONS = frozenset({"[length]^3", "[length]^-1 * [mass]^1 * [time]^-2"})
+# What a gas law solves for: a volume, a pressure, a temperature or an amount.
+_GAS_UNKNOWNS = _GAS_DIMENSIONS | {"[temperature]^1", "[substance]^1"}
 
 
 def _gas_figures(question: str) -> int:
     """A gas law's data's figures, graded, when the turn read no law at all: "a gas occupies
     2.5 L at 27 C and 1 atm" was solved by the model alone, and its own card kept 1.67 L, the
     rule's, where the gas law's figures give 1.7 L (STEM live QA, 2026-12-17). 0 for a
-    question of no gas, or one stating no pressure or volume."""
+    question of no gas, one stating no pressure or volume, or one asking what no gas law
+    solves for (a ball's speed through a gas-filled chamber; review of #3116)."""
     text = without_markup(question)
-    if _GAS.search(text) is None:
+    asked = asked_dimensions(text)
+    if _GAS.search(text) is None or not asked or not set(asked) <= _GAS_UNKNOWNS:
         return 0
     givens = [given for given in scan_givens(text) if given.unit and given.si is not None]
     if not any(str(given.dimension) in _GAS_DIMENSIONS for given in givens):

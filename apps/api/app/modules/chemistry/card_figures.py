@@ -249,7 +249,12 @@ def _at_least(value: float, figures: int, places: int | None) -> Precision:
 
 
 # A log the question writes: "pH 3.20", "a pOH of 3.20", "pKa = 4.76".
-_TYPED_LOG = re.compile(rf"\b(?:{LOG_QUANTITY.pattern})\s*(?:=|of|is|:)?\s*(\d+(?:\.\d+)?)")
+# A log the question types ("a pH of 2.77"), never the amount it is of: "pH of 0.0025 M HCl"
+# is a concentration, in a unit or a power of ten (review of #3116).
+_TYPED_LOG = re.compile(
+    rf"\b(?:{LOG_QUANTITY.pattern})\s*(?:=|of|is|:)?\s*(\d+(?:\.\d+)?)(?!\.?\d)"
+    r"(?![ \t]*(?:m?M\b|mol\b|mmol\b|g\b|mg\b|[x×*][ \t]*10|[eE][-+]?\d|\^|%))"
+)
 
 
 def _log_places(question: str) -> Precision | None:

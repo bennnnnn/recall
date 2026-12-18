@@ -404,12 +404,12 @@ async def augment_after_prompt(
     augmented.followup_problem = (
         followup.problem_of(owner) if owner is not None else None
     ) or followup.asked
+    turn = {"lightweight": lightweight, "several_requests": plan.several_requests}
     if augmented.worked is not None or (
-        not (answered or lightweight or plan.several_requests)
-        and asks_its_answer_alone(request.content, subject)
+        not answered and asks_its_answer_alone(request.content, subject, **turn)
     ):
         augmented.prompt_messages = with_layout_contract(
-            augmented.prompt_messages, augmented.worked, request.content, subject
+            augmented.prompt_messages, augmented.worked, request.content, subject, **turn
         )
     elif plan.one_problem and instant_reply is None and augmented.verified_subject is not None:
         augmented.prompt_messages = with_question_in_parts_note(

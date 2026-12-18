@@ -1,4 +1,4 @@
-"""No control character but a newline in a model's reply.
+"""No control character but a newline or a tab in a model's reply.
 
 A lens reply came back with ``\\x0crac{1}{f}`` and ``\\x0crac{10 <tab>imes 15}`` (STEM live
 QA, 2026-12-17): the LaTeX ``\\frac`` and ``\\times`` read as the escapes ``\\f`` (form feed)
@@ -9,9 +9,10 @@ enters (``litellm_gateway``), and a reply is cleaned again before it is saved
 
 One rule: a control character that an escape writes (``\\a \\b \\f \\r \\t \\v``) right before
 the rest of a LaTeX command that starts with its letter ("rac", "imes", "heta", "eta",
-"ho", "ec") is that command's backslash and letter again. Any other control character but
-a newline goes: a carriage return before a newline, the rest of them; a tab becomes four
-spaces, as a code line's indent.
+"ho", "ec") is that command's backslash and letter again, at a line's start too ("$$" over
+"\\x0crac{a}{b}"); a tab opening a line is a code line's indent, never a command. Any other
+control character but a newline and a tab goes (a carriage return before a newline too); a
+tab stays, as a Makefile's recipe needs it (review of #3116).
 """
 
 from __future__ import annotations
@@ -33,15 +34,16 @@ _REST = {
     "v": "vec|varepsilon|varphi|vartheta|varpi|varrho|varsigma|vee|vert|vdots|vphantom",
 }
 _COMMAND = re.compile(
-    # Never a line's indent: a tab opening a line of code ("\ttimes = 3") is code's own.
-    r"(?<=[^\n\t])(?:"
-    + "|".join(
-        f"{re.escape(char)}(?P<{letter}>{'|'.join(name[1:] for name in _REST[letter].split('|'))})"
+    "|".join(
+        # A tab opening a line is code's own indent ("\ttimes = 3"); the other escapes are
+        # never typed, so they are a command wherever they stand.
+        ("(?<=[^\n\t])" if char == "\t" else "")
+        + f"{re.escape(char)}(?P<{letter}>{'|'.join(name[1:] for name in _REST[letter].split('|'))})"
         for char, letter in _ESCAPED.items()
     )
-    + r")(?![A-Za-z])"
+    + r"(?![A-Za-z])"
 )
-_CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 # What may still become a command: a control character and the letters after it, at the
 # end of a piece.
 _OPEN_TAIL = re.compile(r"[\x07\x08\x0b\x0c\r\t][A-Za-z]{0,16}$")
@@ -52,22 +54,18 @@ def _restored(match: re.Match[str]) -> str:
     return f"\\{letter}{match.group(letter)}"
 
 
-def _replaced(match: re.Match[str]) -> str:
-    return "    " if match.group(0) == "\t" else ""
-
-
 def without_control_chars(text: str, before: str = "") -> str:
-    """``text`` with no control character but a newline (the module docstring); ``before``:
+    """``text`` with no control character but a newline or a tab (the module docstring); ``before``:
     the character the text follows, which decides whether a tab opens a line."""
-    if _CONTROL.search(text) is None:
+    if _CONTROL.search(text) is None and "\t" not in text:
         return text
     lead = before[-1:] if before[-1:] not in ("", "\t") else "\n"
     text = _COMMAND.sub(_restored, lead + text)[1:].replace("\r\n", "\n")
-    return _CONTROL.sub(_replaced, text)
+    return _CONTROL.sub("", text)
 
 
 class ControlChars:
-    """The stream's pieces with no control character but a newline: a control character
+    """The stream's pieces with no control character but a newline or a tab: a control character
     and the letters after it at a piece's end wait for the next piece, which may finish
     the command they begin."""
 

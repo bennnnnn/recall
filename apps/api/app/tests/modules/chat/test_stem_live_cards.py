@@ -192,6 +192,9 @@ def test_a_gas_law_s_own_card_takes_the_data_s_figures() -> None:
     question = "a gas occupies 2.5 L at 27 C and 1 atm. what volume at 127 C and 2 atm?"
     assert own_card_precision(question) == Precision(figures=2)
     assert own_card_precision("a car moves 2.5 m in 3 s. speed?") is None
+    # A gas word and a pressure, but no gas law's unknown asked (review of #3116).
+    chamber = "A 0.50 kg ball falls through 12.5 m of gas-filled chamber at 2.0 atm. speed?"
+    assert own_card_precision(chamber) is None
 
 
 # C9: a symbol's own "=", a rounded value's ellipsis, a product over a product.
@@ -225,3 +228,49 @@ def test_a_rounded_value_keeps_no_ellipsis() -> None:
 )
 def test_a_product_over_a_product_is_bracketed(formula: str, tex: str) -> None:
     assert chemistry_tex(formula, law_symbols(formula)) == tex
+
+
+# Review of #3116, round 1.
+def _chemistry_cards(question: str, reply: str) -> list[str]:
+    ctx = SimpleNamespace(
+        user_message_content=question,
+        verified_subject=None,
+        photo_uncertain=None,
+        live_read=_read_as("chemistry"),
+    )
+    return _cards(format_card_numbers(cast(Any, SimpleNamespace(text=reply, ctx=ctx))))
+
+
+def test_a_concentration_is_no_typed_ph() -> None:
+    """ "pH of 0.0025 M HCl": the concentration's two figures make two decimals, 2.60."""
+    reply = "$pH = -\\log(0.0025)$  \n$pH = 2.60206$\n\n**Answer**\n\n```answer\nverified: false\n2.60\n```"
+    assert _chemistry_cards("What is the pH of 0.0025 M HCl?", reply) == ["verified: false\n2.60\n"]
+
+
+def test_a_concentration_card_over_a_ph_check_is_no_ph() -> None:
+    """A closing check "pH = 2.77" under [H+] = 0.0016982 M: the card of 0.0017 is [H+]."""
+    reply = (
+        "$[H^+] = 10^{-2.77}$  \n$[H^+] = 0.0016982\\,\\mathrm{M}$\n\n"
+        "Check: $pH = -\\log(0.0017) = 2.77$\n\n**Answer**\n\n```answer\nverified: false\n0.0017\n```"
+    )
+    question = "A solution has a pH of 2.77. What is the hydrogen ion concentration?"
+    assert _chemistry_cards(question, reply) == ["verified: false\n0.0017\n"]
+
+
+def test_a_tie_at_the_figures_step_is_left_as_written() -> None:
+    """35.00% to one figure: 34.9987% rounded once is 30%, the card rounded again 40%."""
+    card = "```answer\nverified: true\nnotation: chemistry\nN in NH₄NO₃ = 35.00%\n```"
+    assert "35.00%" in card_numbers(card, Precision(figures=1))
+
+
+def test_the_answer_s_own_word_heads_its_card() -> None:
+    landed = land_answer_card("$2x = 6$\n\n**Respuesta:** $x = 3$\n", "verified: true\nx = 3")
+    assert "**Respuesta**" in landed
+    assert "**Answer**" not in landed
+
+
+def test_several_requests_get_no_answer_only_note() -> None:
+    question = "Find the tension in a 1.2 m string whirling a 0.5 kg stone. Just the answer"
+    messages = [{"role": "user", "content": question}]
+    shown = with_layout_contract(messages, None, question, "physics", several_requests=True)
+    assert shown == messages

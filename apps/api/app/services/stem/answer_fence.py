@@ -345,15 +345,15 @@ def _is_maths(line: str) -> bool:
     )
 
 
-def _answer_values(lines: list[str], start: int) -> tuple[list[tuple[int, str]], int, bool]:
+def _answer_values(
+    lines: list[str], start: int, *, labelled: bool = False
+) -> tuple[list[tuple[int, str]], int, bool]:
     """``(first line, value)`` for each value from ``start``, the last line read, and
     whether an answer card already follows the heading.
 
-    After the first value, only lines of maths are values: they run to a fence, a heading
-    or a sentence, and past a blank line only into another line of maths, so a sentence
-    after the answer stays after it. A ``$$`` or ``\\[`` display block is one value
-    however many lines it spans.
-    """
+    After the first value only lines of maths (``_continues``) are values, to a fence, a
+    heading or a sentence, and past a blank line only into another line of maths, so a
+    sentence after the answer stays after it. A ``$$`` or ``\\[`` block is one value."""
     values: list[tuple[int, str]] = []
     index, end = start, start - 1
     while index < len(lines):
@@ -369,7 +369,8 @@ def _answer_values(lines: list[str], start: int) -> tuple[list[tuple[int, str]],
         opened = _opener(lines[index])
         if opened is not None:
             return values, end, fence_lang(opened[2]) in ANSWER_FENCE_LANGS
-        if _ends_section(lines[index]) or (values and not _continues(lines[index], values)):
+        line = lines[index]
+        if _ends_section(line) or (values and not _continues(line, values, labelled)):
             break
         if values and _restates_values(lines[index], values):
             # "**x = 3** and **y = 1**" under "$x = 3$" and "$y = 1$" says the values again:
@@ -397,11 +398,14 @@ def _answer_values(lines: list[str], start: int) -> tuple[list[tuple[int, str]],
 _LABELLED = re.compile(r"[A-Za-z][\w ()'-]{0,40}:[ \t]*\$[^$\n]+\$")
 
 
-def _continues(line: str, values: list[tuple[int, str]]) -> bool:
-    """The Answer's next value: maths, or a labelled value under a labelled one ("Time in
-    the air: $5.08 s$" over "Horizontal distance: $207.22 m$"; physics round, 2026-12-17)."""
-    labelled = _LABELLED.fullmatch(_value_line(line)) and _LABELLED.fullmatch(values[-1][1])
-    return _is_maths(line) or labelled is not None
+def _continues(line: str, values: list[tuple[int, str]], labelled: bool) -> bool:
+    """The Answer's next value: maths, or (``labelled``: a card of the reply's own values) a
+    labelled value under a labelled one ("Time in the air: $5.08 s$" over "Horizontal
+    distance: $207.22 m$"), never a checked card's: it would put out momentum's line."""
+    if _is_maths(line):
+        return True
+    labels = _LABELLED.fullmatch(_value_line(line)) and _LABELLED.fullmatch(values[-1][1])
+    return labelled and labels is not None
 
 
 # "x = 3", "$y_1 = -1.5$", "**P = 14**": a name and the number it is.
@@ -557,8 +561,7 @@ def bold_quantity(sentence: str) -> str | None:
         return number
     if unit == "%":
         return f"{number}\\%"
-    # The bold holds a value and its unit, nothing more: "**5 m/s north**", "**2.03 mm
-    # high**" and "**6.02e23 atoms**" are no unit a card can draw (review of #2604).
+    # A value and its unit, nothing more: "**5 m/s north**" is no unit (review of #2604).
     from app.services.law_binding.units import dimension_of
 
     if dimension_of(unit.replace("·", "*").replace("⋅", "*")) is None:
@@ -574,24 +577,24 @@ def land_answer_card(
     verified: bool = True,
     school: bool = False,
 ) -> str:
-    """Put the reply's final answer in one card under one **Answer** heading.
+    """Put the reply's final answer in one card under one Answer heading, in its own word.
 
-    The reply's last Answer section (``**Answer**``, ``**Answer:** $x = 3$``, ``## Answer``,
-    ``Answer:``) outside code fences becomes ``**Answer**`` and a card: the server's verified
-    card when ``verified_body`` is given, otherwise the section's last line of maths (with the
-    plain values just before it, so both roots stay) in a card marked ``verified: false``.
-    Earlier lines under the heading are working: they stay as prose above it; a sentence after
-    the answer stays below. ``above`` (written working, a correction line) goes directly above
-    the heading. With no Answer section, a verified card is added at the end unless the reply
-    already has one; an unverified reply, or one whose answer is not maths, is left as written.
-    ``verified=False``: the server's value, worked out from a reading no solver checked, in a
-    card marked ``verified: false`` (``chat.formal_turn``).
-    """
+    The reply's last Answer section (``**Answer**``, ``**Answer:** $x = 3$``, ``## Answer``)
+    outside code fences gets a card: the server's verified card when ``verified_body`` is
+    given, else the section's last line of maths (with the plain values just before it, so
+    both roots stay) marked ``verified: false``. Earlier lines under the heading are working,
+    kept above it; a sentence after the answer stays below. ``above`` (a correction line) goes
+    right above the heading. With no Answer section, a verified card is added at the end
+    unless the reply has one; an unverified reply, or one not in maths, is left as written.
+    ``verified=False``: the server's value from a reading no solver checked, marked
+    ``verified: false`` (``chat.formal_turn``)."""
     text = _boxed_as_answer(text)
     lines = text.split("\n")
     written_lines = list(lines)
     fences, inside = _scan(lines)
     heading, same_line = _last_answer_heading(lines, inside)
+    # The heading's own word ("**Respuesta:** $x = 3$"), read before its value takes the line.
+    word = _ANSWER_HEADING.fullmatch(lines[heading].strip()) if heading >= 0 else None
     if same_line:
         written_lines[heading] = _HEADING_ON_LINE.sub("", written_lines[heading], count=1)
     said = ""
@@ -604,7 +607,9 @@ def land_answer_card(
         if same_line:
             # The value on the heading's own line is the section's first line.
             lines[heading] = same_line
-        values, end, landed = _answer_values(lines, heading if same_line else heading + 1)
+        values, end, landed = _answer_values(
+            lines, heading if same_line else heading + 1, labelled=verified_body is None
+        )
         if landed:
             return text
         end = max(end, heading)
@@ -634,8 +639,6 @@ def land_answer_card(
                 value = ", ".join(" ".join(part.split()) for part in parts)
         if value.startswith("\\[") and value.endswith("\\]"):
             value = f"$${value[2:-2]}$$"  # the card reads $$ display maths
-        # A sentence that bolds its one value ("The height is approximately **2.03 mm**.")
-        # answers with that value: it is the card, and the sentence stays under it.
         # A card draws maths; "Paris" under a quiz's Answer, a paragraph or a sentence stays,
         # but a sentence that bolds its one value ("The height is approximately **2.03
         # mm**.") answers with that value: it is the card, and the sentence stays under it.
@@ -657,8 +660,6 @@ def land_answer_card(
     while before and (not before[-1].strip() or answer_heading(before[-1]) == ""):
         before.pop()
     block = [*steps, *([""] if steps else []), *([above, ""] if above else [])]
-    # The heading in the reply's own word ("**Réponse**"), English when none was written.
-    word = _ANSWER_HEADING.fullmatch(lines[heading].strip()) if heading < len(lines) else None
     title = f"**{word.group('word')}**" if word is not None else _HEADING_LINE
     block += [title, "", card, *(["", said] if said else [])]  # what's said, under it
     after = lines[end + 1 :]

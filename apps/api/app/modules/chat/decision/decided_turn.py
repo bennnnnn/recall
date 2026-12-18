@@ -489,16 +489,15 @@ def _worked_layout(ctx: StreamContext, settings: Settings, read: TurnDecision) -
     # away, never adds one the rules would not: a lesson's pick ("2") stays plain.
     if not (states_a_quantity(content) or is_school_exercise(content)):
         return
-    layout = worked_layout(
-        content,
-        subject,
-        settings,
-        answered=False,
-        lightweight=ctx.lightweight_turn,
-        several_requests=plan_of(content, settings).several_requests,
-    )
+    turn = {
+        "lightweight": ctx.lightweight_turn,
+        "several_requests": plan_of(content, settings).several_requests,
+    }
+    layout = worked_layout(content, subject, settings, answered=False, **turn)
     ctx.worked = layout
-    ctx.prompt_messages = with_layout_contract(ctx.prompt_messages, layout, content, subject)
+    ctx.prompt_messages = with_layout_contract(
+        ctx.prompt_messages, layout, content, subject, **turn
+    )
 
 
 def _goes_on_with_the_lesson(

@@ -34,6 +34,7 @@ from app.services.part.answer_cards import (
 from app.services.part.fences import add_part_pictures, keep_part_fences
 from app.services.part.part_cards import land_part_cards, parts_conflict
 from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
+from app.services.stem.answer_check import VerifiedValue, match_values, read_verified_value
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     SERVER_DRAWN_LANGS,
@@ -358,11 +359,19 @@ def card_left_answers(state: FinalizeState) -> str:
     part it did not solve, or an answer it did not place, kept "**Answer**" over a bare
     "$350\\,\\mathrm{m/s}$" with no card (STEM live QA, 2026-12-17: maths, physics and
     chemistry, in English, French and Amharic). The card is the reply's own value, marked
-    not checked: never the server's value over the reply's."""
+    not checked: never the server's value over the reply's.
+
+    A reply that already holds a checked card gets none: its Answer restates the checked
+    value, or answers what the subject's pass placed (review of #3116: "**Answer:** $x = 3$"
+    under the checked x = 3 card). A reply whose own value contradicts a checked one keeps
+    what it wrote with no card claiming either, as a part in conflict does
+    (``_check_part_fences``): 35 m/s carded beside the checked 350 m/s was two answers."""
     ctx = state.ctx
     if state.server_text or state.was_cancelled or ctx.verified_subject is None:
         return state.text
     text = state.text
+    if any(VERIFIED_ANSWER_MARKER in body for body in _card_bodies(text)):
+        return text
     landed = land_part_answer_cards(text) or land_answer_card(text, None, school=True)
     # A sentence around its maths is no card's; a short label or note beside each value is
     # ("Time in the air: $5.08 s$", "$J = -2.7 N·s$ away from the wall"; physics round,
@@ -371,7 +380,38 @@ def card_left_answers(state: FinalizeState) -> str:
     new = _card_bodies(landed) - _card_bodies(text)
     if any(_a_sentence(body) for body in new) or _leaves_a_value(landed, new):
         return text
+    checked = _checked_values(ctx.verified_subject)
+    if any(_contradicts(body, checked) for body in new):
+        return text
     return landed
+
+
+def _checked_values(verified: object) -> list[VerifiedValue]:
+    """Each value the turn's solve checked: its answer and each part's."""
+    answers = [verified, *getattr(verified, "question_parts", ())]
+    bodies = [
+        getattr(answer, "display_answer", None) or getattr(answer, "canonical_answer", None)
+        for answer in answers
+    ]
+    return [read for body in bodies if body and (read := read_verified_value(body)) is not None]
+
+
+def _contradicts(body: str, checked: list[VerifiedValue]) -> bool:
+    """A card with a value every checked value of its kind says otherwise: 35 m/s beside a
+    checked 350 m/s. A number with no unit is held only to checked numbers with none (a
+    friction coefficient is no acceleration)."""
+    read = read_verified_value(answer_header_and_value(body)[1])
+    targets = [number for value in checked for number in value.numbers]
+    for number in read.numbers if read is not None else ():
+        grades = [
+            match_values([number], (target,))
+            for target in targets
+            if bool(number.unit) or not target.unit
+        ]
+        kind = [grade for grade in grades if grade != "incomparable"]
+        if kind and all(grade == "different" for grade in kind):
+            return True
+    return False
 
 
 def _leaves_a_value(text: str, bodies: set[str]) -> bool:

@@ -44,16 +44,25 @@ _BARE = re.compile(r"-?[\d.]+")
 
 
 def log_quantity(value: str, above: str) -> str:
-    """The log-scale quantity (``LOG_QUANTITY``) a card's bare ``value`` is: the one its
-    working's last value line names ("pH = 11.778" over a card of 11.78), "" for any other.
-    A bare 11.78 under a pH working was graded by the data's figures as a concentration and
-    carded 12 (STEM live QA, 2026-12-17)."""
-    if not _BARE.fullmatch(value.strip()):
+    """The log-scale quantity (``LOG_QUANTITY``) a card's bare ``value`` is: the one the
+    working's lowest line naming such a quantity and rounding to the card's value names
+    ("pH = 11.778" over a card of 11.78), "" for any other. A bare 11.78 under a pH
+    working was graded by the data's figures as a concentration and carded 12 (STEM live QA,
+    2026-12-17); a card of [H+] = 0.0017 under a closing check "pH = 2.77" is no pH."""
+    read = read_verified_value(value) if _BARE.fullmatch(value.strip()) else None
+    if read is None or len(read.numbers) != 1 or read.numbers[0].places is None:
         return ""
-    lines = [line for line in _INLINE_MATHS.findall(above) if line_value(line) is not None]
-    named = lines[-1].partition("=")[0].strip() if lines else ""
-    quantity = named.removeprefix("\\mathrm{").removesuffix("}").strip()
-    return quantity if LOG_QUANTITY.fullmatch(quantity) else ""
+    card, places = read.numbers[0], read.numbers[0].places
+    lines: list[str] = _INLINE_MATHS.findall(above)
+    for line in reversed(lines):
+        named = line.partition("=")[0].strip()
+        quantity = named.removeprefix("\\mathrm{").removesuffix("}").strip()
+        worked = line_value(line) if LOG_QUANTITY.fullmatch(quantity) else None
+        if worked is not None and round_places(worked.value, places) == round_places(
+            card.value, places
+        ):
+            return quantity
+    return ""
 
 
 def line_value(line: str) -> Number | None:
@@ -105,7 +114,10 @@ def unrounded(card: Number, above: str) -> Number | None:
     if not card.unit or _figures(shown) < _SCAN_FIGURES:
         return None
     lines = _valued_lines(above)
-    found = next((line for line in reversed(lines) if rounding_of(shown, line)), None)
+    found = next(
+        (line for line in reversed(lines) if rounding_of(card, line) or rounding_of(shown, line)),
+        None,
+    )
     return None if found is None else _signed_as(card, found)
 
 
@@ -157,7 +169,7 @@ def _rounds_to(card: Number, worked: Number) -> bool:
     27.8; physics round, 2026-12-17)."""
     if not worked.unit:
         worked = Number(worked.value, worked.places, card.unit)
-    return rounding_of(_unpadded(card), worked)
+    return rounding_of(card, worked) or rounding_of(_unpadded(card), worked)
 
 
 def _unpadded(card: Number) -> Number:

@@ -5,7 +5,7 @@ rule leaves as written (``card_numbers.plain_numbers``). A precision the questio
 student's, and that card dropped it: "to 3 s.f." still showed 58.50% (STEM live QA,
 2026-12-17). The card's last value, one decimal number after its "=" and before its unit, is
 written to the precision asked; only ever to fewer digits than the card holds (a card of 58.5
-is no 58.50 to 4 s.f.), and never when the digits it drops are half a unit exactly, where a
+is no 58.50 to 4 s.f.), and never when the digits it drops are half its rounding step exactly, where a
 value rounded twice could land on the other side.
 """
 
@@ -36,11 +36,15 @@ def asked_of_chemistry_card(body: str, precision: Precision) -> str | None:
     shown = number_latex(exact, precision)
     if "\\" in shown or len(shown.replace(".", "")) >= len(written.replace(".", "")):
         return None
-    if abs(exact - Fraction(Decimal(shown))) * 2 == Fraction(1, 10 ** _places(shown)):
+    if abs(exact - Fraction(Decimal(shown))) * 2 == _step(Decimal(written), precision):
         return None
     line = f"{value[: match.start(2)]}{shown}{value[match.end(2) :]}"
     return "\n".join([*headers, line]) + ("\n" if body.endswith("\n") else "")
 
 
-def _places(number: str) -> int:
-    return len(number.partition(".")[2])
+def _step(written: Decimal, precision: Precision) -> Fraction:
+    """The step ``precision`` rounds ``written`` to: a hundredth for two places, ten for one
+    figure of 35.00 (a tie there, 35.00 of 34.9987, is no 40%: review of #3116)."""
+    if precision.figures > 0:
+        return Fraction(10) ** (written.adjusted() - precision.figures + 1)
+    return Fraction(1, 10 ** max(precision.places, 0))
