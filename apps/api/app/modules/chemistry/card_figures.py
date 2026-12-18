@@ -44,7 +44,12 @@ from app.modules.chemistry.sig_figs import (
 )
 from app.services.law_binding.givens import scan_givens
 from app.services.law_binding.labels import said_as_a_change
-from app.services.stem.rounding_rule import Precision, graded_figures, kelvin_figures
+from app.services.stem.rounding_rule import (
+    LOG_QUANTITY,
+    Precision,
+    graded_figures,
+    kelvin_figures,
+)
 from app.services.units import CELSIUS_OFFSET_K
 
 # "1.8 × 10^-5", "5.0 x 10^-13", "6.8*10^-4": a constant in powers of ten.
@@ -243,10 +248,37 @@ def _at_least(value: float, figures: int, places: int | None) -> Precision:
     return Precision(places=places) if places > by_figures else Precision(figures=figures)
 
 
+# A log the question writes: "pH 3.20", "a pOH of 3.20", "pKa = 4.76".
+# A log the question types: "a pH of 2.77", "pKw = 14". Only a number nothing measures: one
+# a unit, a letter or a power of ten follows ("pH of 500 mL of 0.0025 M HCl") is an amount
+# the log is of (review of #3116).
+_TYPED_LOG = re.compile(
+    rf"\b(?:{LOG_QUANTITY.pattern})\s*(?:=|of|is|:)?\s*(\d+(?:\.\d+)?)(?!\.?\d)"
+    r"(?![ \t]*(?:[A-Za-zµ%×*^]|\\times))"
+)
+
+
+def _log_places(question: str) -> Precision | None:
+    """A log-scale card's precision (``unit`` a pH, a pOH, a pK): decimal places, as many as
+    a log the question writes with a decimal point has, or as many as its other data's
+    significant figures (the rule a chemistry class writes: [OH-] = 6.0 x 10^-3 gives pH
+    11.78, never 12); None when the question writes no data. A whole log ("pKw = 14", "pH +
+    pOH = 14") is a constant, no reading: it sets no places, and is no data."""
+    typed = [found.group(1) for found in _TYPED_LOG.finditer(question)]
+    logs = {float(found) for found in typed}
+    places = [len(found.partition(".")[2]) for found in typed if "." in found]
+    figures = [given.figures for given in stated_values(question) if given.value not in logs]
+    if figures:
+        places.append(graded_figures(min(figures)))
+    return Precision(places=min(places)) if places else None
+
+
 def card_precision(question: str, value: float, places: int, unit: str = "") -> Precision | None:
     """The precision a model's card of ``value`` (written to ``places`` decimal places, in
     ``unit``) takes on a chemistry turn asking ``question``; None when the question measured
     nothing."""
+    if LOG_QUANTITY.fullmatch(unit):
+        return _log_places(question)
     stated = stated_values(question)
     if not stated or unit == _CELSIUS:
         # A temperature in Celsius is a reading moved by a change (a boiling point raised
