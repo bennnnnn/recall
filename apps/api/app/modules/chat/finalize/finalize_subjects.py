@@ -27,7 +27,7 @@ from app.modules.chat.worked.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import reply_writes_decimal_comma as writes_comma
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.part.answer_cards import one_answer_heading, own_line_part_answers
-from app.services.part.fences import keep_part_fences
+from app.services.part.fences import add_part_pictures, keep_part_fences
 from app.services.part.part_cards import land_part_cards, parts_conflict
 from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
 from app.services.stem.answer_fence import (
@@ -45,6 +45,7 @@ from app.services.stem.answer_fence import (
     strip_forged_verified_markers,
 )
 from app.services.stem.card_value import final_answer_only
+from app.services.stem.question_form import asks_answer_only
 from app.services.stem.question_parts import labelled_parts
 from app.services.stem.structure_captions import STRUCTURE_LANGS, without_structure_captions
 from app.services.subjects.registry import (
@@ -170,7 +171,8 @@ def _check_part_fences(state: FinalizeState) -> str | None:
     parts = verified.question_parts if verified is not None else ()
     if len(parts) < 2:
         return None
-    cards = [card for part in parts for card in subject_adapter(part.subject).fence.cards(part)]
+    by_part = [subject_adapter(part.subject).fence.cards(part) for part in parts]
+    cards = [card for group in by_part for card in group]
     kept = keep_part_fences(state.text, cards)
     if state.server_text:
         return kept
@@ -178,15 +180,26 @@ def _check_part_fences(state: FinalizeState) -> str | None:
     # The part's own card is the server's: one the model wrote goes, its value a line of the
     # part's answer, so a part that answers another value (the perimeter under the area's
     # heading) is held to it and gets no card claiming either.
-    written = own_line_part_answers(_cards_as_lines(state.text))
-    if not all(answers) or parts_conflict(written, answers):
-        return kept
-    landed = land_part_cards(written, answers, stated=True)
-    if landed is not None:
+    written = own_line_part_answers(keep_part_fences(_cards_as_lines(state.text), cards))
+    landed = kept
+    if all(answers) and not parts_conflict(written, answers):
+        part_cards = land_part_cards(written, answers, stated=True)
+        if part_cards is not None:
+            landed = part_cards
+        elif no_answer_card(kept):
+            landed = land_answer_card(kept, ",\\quad ".join(answers))
+    # A reply cut off (a Stop, a dropped stream, the server's stop) gets no pictures under its
+    # half-written text, as no other picture pass gives one.
+    if state.was_cancelled or asks_answer_only(state.ctx.user_message_content or ""):
         return landed
-    # The reply did not answer part by part: every part's checked value in one card, as the
-    # whole problem's solve would have carded it.
-    return land_answer_card(kept, ",\\quad ".join(answers)) if no_answer_card(kept) else kept
+    pictures = [
+        (letter, card)
+        for letter, part, group in zip("abcdefgh", parts, by_part, strict=False)
+        if part.subject == "physics"
+        for card in group
+        if card.startswith(("```simulation\n", "```graph\n"))
+    ]
+    return add_part_pictures(landed, pictures)
 
 
 def _cards_as_lines(text: str) -> str:

@@ -114,6 +114,19 @@ def test_a_line_in_the_language_the_chat_named_last_is_held_to_it(earlier: str) 
 
 
 @pytest.mark.parametrize(
+    "query",
+    [
+        "I have English class tomorrow, can you help me prepare for it?",
+        "What are some English words that come from Spanish?",
+    ],
+)
+def test_a_language_named_as_a_subject_leaves_the_standing_choice(query: str) -> None:
+    """Review of #3106: after "Reply in Spanish from now on", these got an English note."""
+    prior = [("user", "Reply in Spanish from now on."), ("assistant", "¡Claro!")]
+    assert reply_language_hint(query, prior, "en", None) is None
+
+
+@pytest.mark.parametrize(
     "instructions",
     ["Always answer in Amharic.", "Responde siempre en inglés.", "Antworte immer auf Englisch."],
 )

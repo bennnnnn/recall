@@ -15,6 +15,7 @@ import math
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.modules.physics.ask import asked_dimensions, result_reading
+from app.modules.physics.extractors.stated_change import induction_givens
 from app.modules.physics.extractors.surface_gravity import stated_gravity
 from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.problem import FormalProblem
@@ -34,7 +35,9 @@ PROMPT = (
     'positive", "with east positive") signs every vector along it: a value stated the '
     "other way gets a minus in the equations (4 m/s west, east positive: p = m*(-v)), and so "
     "does gravity when up is positive. Apply absolute value to a requested magnitude after "
-    "computing the signed quantity.\n"
+    "computing the signed quantity. With no axis stated for horizontal "
+    "forces, take right/east as positive and left/west as negative in the net force and "
+    "acceleration.\n"
     "\n"
     "givens: each value the question states, one entry each: symbol, value (the number "
     "exactly as the question writes it, digits only), unit (in standard symbols even when "
@@ -141,6 +144,7 @@ async def formal_reading(
     question: str, settings: Settings, *, model_alias: str | None = None
 ) -> FormalReading | None:
     """The question written down by the model and solved by the server; None with no read."""
+    question = induction_givens(question)
     setup = await read_physics_setup(settings, question, model_alias=model_alias)
     if setup is None or not _keeps_stated_gravity(setup, question):
         return None

@@ -8,6 +8,7 @@ time the work.
 from __future__ import annotations
 
 from app.modules.physics.motion import ROLLING_BODY_MARKER
+from app.modules.physics.vertical_work import signed_height_change
 from app.modules.physics.work_direction import direction_angle
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
 
@@ -65,16 +66,33 @@ SPECS: tuple[FormulaSpec, ...] = (
         "E_p",
         base_latex="E_p = m g h",
         expression="m*g*h",
+        # Its signed change for a body that ends lower is negative (QA, 2026-12-17: "rolls off
+        # a 1.5 m table … the change in its GPE" was a checked +29.43 J).
+        variants=(
+            FormulaVariant(
+                equals=(("height_change", -1.0),),
+                latex=r"\Delta E_p = -m g h",
+                expression="-m*g*h",
+                result_symbol=r"\Delta E_p",
+            ),
+        ),
         variables=(
             var("g", "g", "meter / second ** 2", fallback="gravity"),
             var("h", "h", "meter"),
             var("m", "m", "kilogram"),
+            var(
+                "height_change",
+                "height_change",
+                dimensionless=True,
+                visible=False,
+                implied_by=signed_height_change,
+            ),
         ),
         binding=Binding(
             asks=("gravitational potential energy", "potential energy"),
             result=("joule",),
             # g is the planet's when not stated (``fallback``): the arithmetic has it.
-            inputs=(frozenset({"m", "g", "h"}),),
+            inputs=(frozenset({"m", "g", "h"}), frozenset({"m", "g", "h", "height_change"})),
             # mgh holds near a surface: no orbit, and a height under 1% of Earth's radius. An
             # elastic energy is a spring's, never mgh's (review of #2678: "dropped from 0.5 m
             # onto a spring ... the maximum elastic potential energy" was a checked mgh), and

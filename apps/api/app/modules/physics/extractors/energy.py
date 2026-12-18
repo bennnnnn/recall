@@ -23,6 +23,7 @@ from app.modules.physics.extractors.unit_patterns import (
 from app.modules.physics.givens import unit_dimension, unit_expression
 from app.modules.physics.motion import rolling_body
 from app.modules.physics.schemas import PhysicsIntent
+from app.modules.physics.vertical_work import signed_height_change
 from app.modules.physics.work_direction import conflicting_work_direction, work_angle
 from app.services.text.text_match import has_equation
 
@@ -323,4 +324,8 @@ def _energy_params(
     if op == "potential_energy":
         params["g"] = detect_gravity(cleaned)
         units["g"] = "m/s^2"
+        # Its signed change for a body that ends lower: the law's negative variant.
+        if signed_height_change(cleaned) is not None:
+            params["height_change"] = -1.0
+            units["height_change"] = ""
     return params, units

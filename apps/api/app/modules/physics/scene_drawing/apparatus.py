@@ -143,13 +143,18 @@ def _stated(given: Given, stated: Stated) -> bool:
     )
 
 
+def _circuit_voltage(text: str) -> str:
+    return re.sub(r"(?<=\d)([ \t]*)v\b(?![/^])", r"\1V", text)
+
+
 def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     """The network the readers read in ``text`` with the described resistors, supply and
     wiring: two readings that agree (a pair in parallel in series with a third resistor is
     ``series_parallel``, never three in series)."""
     # A claimed result ("my teacher says total is 18 Ω") is no part of the network, and no
     # reader reads the network beside it.
-    text = normalize_physics_units(question_without_claims(text))
+    # The network reader accepts "across 30v". Hold the drawing to the same supply.
+    text = _circuit_voltage(normalize_physics_units(question_without_claims(text)))
     if described.internal:
         return cell_circuit(described.supply, described.internal, described.resistors, text)
     if len(described.resistors) < 2:
@@ -160,7 +165,7 @@ def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     if names_another_part(stated.text):
         return []
     resistors = [_quantity(value, "Ω") for value in described.resistors]
-    supply = _quantity(described.supply, "V") if described.supply else None
+    supply = _quantity(_circuit_voltage(described.supply), "V") if described.supply else None
     if any(r is None for r in resistors):
         return []
     if described.supply and (supply is None or not _stated(supply, stated)):
