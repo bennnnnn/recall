@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 
 # A result in a prefixed unit the working did not use (7200 m = 7.2 km, 4.52e6 J = 4.5 MJ)
@@ -46,3 +47,22 @@ def _unit_kinds(tex: str) -> dict[str, frozenset[str]]:
             if unit in units:
                 found.setdefault(kind, set()).add(unit)
     return {kind: frozenset(units) for kind, units in found.items()}
+
+
+# A unit's factor other than a power of ten: minutes, hours, days and years in seconds or one
+# another, m/s and km/h, a kilowatt-hour, calories, miles, inches and feet.
+_UNIT_FACTORS = (60.0, 3600.0, 3.6, 3.6e6, 24.0, 365.0, 4.184, 1.609344, 2.54, 0.3048)
+
+
+def unit_factor(factor: float) -> bool:
+    """``factor`` turns a value into another unit: a power of ten (a prefix, m³ in litres) or
+    one of the factors above, either way up."""
+    if factor <= 0:
+        return False
+    power = math.log10(factor)
+    if round(power) != 0 and math.isclose(power, round(power), abs_tol=1e-9):
+        return True
+    return any(
+        math.isclose(factor, known, rel_tol=1e-4) or math.isclose(factor, 1 / known, rel_tol=1e-4)
+        for known in _UNIT_FACTORS
+    )

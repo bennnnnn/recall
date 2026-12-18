@@ -535,14 +535,21 @@ def solve_formal(problem_json: str, question: str) -> str:
     except _Refused as refused:
         return _refused(str(refused))
     answers, reasons = [], []
-    matching: list[dict[Any, Any]] = []
+    matching: list[dict[Any, Any]] | None = None
     for asked in problem.asked:
         resolved = _answer(setup, asked, system, solutions)
         if isinstance(resolved, str):
             reasons.append(resolved)
         else:
-            answer, matching = resolved
+            answer, supports = resolved
             answers.append(answer)
+            # One solution must support every answer: "15 m high at t = 3, and how fast then"
+            # took t from one branch and the speed from the other (review of #3119).
+            matching = (
+                supports
+                if matching is None
+                else [one for one in matching if any(one is two for two in supports)]
+            )
     if problem.relations and len(answers) != len(problem.asked):
         return _refused("the named relations did not answer every requested quantity")
     conflicts = broken_checks(problem.checks, setup, solutions, answers)
@@ -551,9 +558,13 @@ def solve_formal(problem_json: str, question: str) -> str:
     working = (
         solved_working(setup, problem, matching, answers)
         if not conflicts
+        and matching
         and (
             problem.relations
-            or (len(problem.asked) == len(answers) == 1 and answers[0].agrees is True)
+            or (
+                len(problem.asked) == len(answers)
+                and all(answer.agrees is True for answer in answers)
+            )
         )
         else None
     )
