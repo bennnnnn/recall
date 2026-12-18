@@ -71,6 +71,12 @@ def test_a_block_that_slides_is_drawn_sliding(degrees: int, slides: bool) -> Non
             False,
         ),
         (["Q. draw the field lines around the wire carrying 2 A"], False),
+        # In another app language (review of #3121, round 2): the charge need not be named in
+        # English, and a wire is a wire in any.
+        (["Dibuja las líneas de campo eléctrico de una carga positiva"], True),
+        (["Нарисуйте линии электрического поля положительного заряда"], True),
+        (["Dibuja las líneas de campo alrededor de un cable que lleva 2 A"], False),
+        (["draw the magnetic field lines of a bar magnet"], False),
     ],
 )
 def test_a_charges_field_is_drawn_for_a_charge_the_chat_names(

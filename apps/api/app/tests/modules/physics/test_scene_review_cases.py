@@ -987,7 +987,9 @@ _CASES: list[tuple[str, dict[str, Any], bool]] = [
     (
         "An object is placed 15 cm from a lens of focal length -10 cm. Find the image distance.",
         {"scene": "lens", "values": {"focal_length": "-10 cm", "object_distance": "15 cm"}},
-        False,
+        # A diverging lens by its sign: drawn as its solve draws it, the image at -6 cm
+        # (review of #3120, round 2: whichever sign its focal length is written with).
+        True,
     ),
     (
         "A 2 kg cart moving at 3 m/s hits a 1 kg cart at rest. They do not stick together. Find the speed of the 1 kg cart if the 2 kg cart moves at 1 m/s afterwards.",
