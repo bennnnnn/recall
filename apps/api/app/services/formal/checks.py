@@ -95,7 +95,7 @@ def _broken(check: Check, setup: Setup, values: dict[Any, float]) -> StatedConfl
         return None  # a symbol the setup never declared
     left, right = (float(side.subs(values).evalf()) for side in sides)
     relation = relations[0]
-    if not _breaks(left, right, relation):
+    if not _breaks(left, right, relation, _slack(sides, setup)):
         return None
     return StatedConflict(
         meaning=_meaning(check.meaning),
@@ -116,16 +116,25 @@ def _relation_latex(sides: list[Any], relation: str) -> str:
     return f"{left} {_HOLDS[relation]} {right}"
 
 
-def _breaks(left: float, right: float, relation: str) -> bool:
+def _slack(sides: list[Any], setup: Setup) -> float:
+    """How far a check may be off and still hold: ``SLACK``, or twice the loosest precision
+    of a given it uses (a check may square it), whichever is more. "Dropped from 12 m, it
+    lands at 15 m/s" is 15.3 m/s written to two figures, never a contradiction (review)."""
+    used = set().union(*(side.free_symbols for side in sides))
+    loosest = max((setup.precision.get(symbol, 0.0) for symbol in used), default=0.0)
+    return max(SLACK, 2 * loosest)
+
+
+def _breaks(left: float, right: float, relation: str, slack: float = SLACK) -> bool:
     size = max(abs(left), abs(right))
     if size == 0:
         return False
     gap = (left - right) / size
     if relation in {"=", "=="}:
-        return abs(gap) > SLACK
+        return abs(gap) > slack
     if relation in {"<=", "<"}:
-        return gap > SLACK
-    return -gap > SLACK
+        return gap > slack
+    return -gap > slack
 
 
 def _side(expression: Any, text: str, value: float, setup: Setup) -> str:

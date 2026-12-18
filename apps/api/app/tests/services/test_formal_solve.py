@@ -864,3 +864,52 @@ def test_air_s_index_is_exact_and_beside_a_stated_constant() -> None:
         "speed of light in the glass (c = 3.0 × 10^8 m/s)."
     )
     assert json.loads(solve_formal(json.dumps(setup), question))["solved"]
+
+
+@pytest.mark.parametrize(
+    ("text", "number", "precision"),
+    [
+        ("15", 15.0, 0.5 / 15),
+        ("9.80", 9.8, 0.005 / 9.8),
+        ("3 × 10^8", 3e8, 0.5 / 3),
+        ("2,5", 2.5, 0.0),
+    ],
+)
+def test_a_given_s_precision_is_half_its_last_written_place(
+    text: str, number: float, precision: float
+) -> None:
+    from app.services.formal.solve import written_precision
+
+    assert written_precision(text, number) == pytest.approx(precision)
+
+
+def _fall(height: str, speed: str) -> dict[str, Any]:
+    return {
+        "givens": [
+            {"symbol": "h", "value": height, "unit": "m", "quote": f"{height} m"},
+            {"symbol": "v", "value": speed, "unit": "m/s", "quote": f"{speed} m/s"},
+            {"symbol": "m", "value": "1", "unit": "kg", "quote": "1 kg"},
+            _g("9.8"),
+        ],
+        "unknowns": [{"symbol": "K", "unit": "J"}],
+        "equations": ["K = m*v**2/2"],
+        "asked": [{"part": "", "symbol": "K", "unit": "J", "answer": float(speed) ** 2 / 2}],
+        "checks": [{"relation": "v**2 = 2*g*h", "meaning": "a free fall from rest"}],
+    }
+
+
+@pytest.mark.parametrize(
+    ("height", "speed", "breaks"),
+    [
+        # 15 m/s written to two figures for 15.3: rounding, never a contradiction (review).
+        ("12", "15", False),
+        # A 5 m fall lands at 9.9 m/s, never 15: the values contradict (physics round).
+        ("5", "15", True),
+    ],
+)
+def test_a_check_allows_the_rounding_its_values_are_written_to(
+    height: str, speed: str, breaks: bool
+) -> None:
+    question = f"A 1 kg ball falls from rest from {height} m and lands at {speed} m/s. Its KE?"
+    result = json.loads(solve_formal(json.dumps(_fall(height, speed)), question))
+    assert bool(result.get("conflicts")) is breaks

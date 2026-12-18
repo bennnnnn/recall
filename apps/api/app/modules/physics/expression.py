@@ -148,11 +148,16 @@ def stated_constant_spans(text: str, keys: frozenset[str]) -> list[tuple[int, in
 
 # A verb that sets a constant's value, right before its statement: "Use μ0 = …", "taking h as".
 _SETTING_LEAD = re.compile(
-    r"\b(?:take|taking|use|using|assume|assuming)\s+(?:that\s+|the\s+)?$", re.IGNORECASE
+    r"\b(?:take|taking|use|using|assume|assuming)\s+(?:that\s+)?(?:the\s+)?"
+    r"(?:values?\s+(?:of\s+)?)?$",
+    re.IGNORECASE,
 )
 # What a set-aside statement leaves: "()", a comma or a full stop with nothing before it, and
 # a comma before the sentence's end ("…inside? .", "(  )", "…500 nm? , .").
-_EMPTY_CLAUSE = re.compile(r"\(\s*\)|(?<=[.?!,;(])\s*[.,;]+|^\s*[,;]+|\s*,\s*(?=[.?!]|$)")
+_EMPTY_CLAUSE = re.compile(
+    r"\(\s*\)|(?<=[.?!,;(])\s*[.,;]+|^\s*[,;]+|\s*,\s*(?=[.?!)]|$)"
+    r"|\s*\band\b\s*(?=[,.;?!)]|$)|(?<=\()\s*\band\b\s*|\s+(?=[,.;?!)](?!\d))"
+)
 # A particle's own charge and mass are values the question gives that particle ("e = 1.6e-19
 # C" is the electron's charge): the binder reads them (``binding_values``), never set aside.
 _PARTICLE_SETTINGS = frozenset({"e_charge", "m_e"})
@@ -179,9 +184,15 @@ def without_law_constants(text: str) -> str:
     """``text`` with each statement of a law's own constant set aside (``law_constant_spans``):
     the extractors read the question's quantities only."""
     spans = law_constant_spans(text)
+    if not spans:
+        return text
     for start, end in sorted(spans, reverse=True):
         text = text[:start] + text[end:]
-    return _EMPTY_CLAUSE.sub("", text).strip() if spans else text
+    # Until nothing is left to tidy: "(h = …, c = …)" leaves ", " inside its brackets.
+    tidied = _EMPTY_CLAUSE.sub("", text)
+    while tidied != text:
+        text, tidied = tidied, _EMPTY_CLAUSE.sub("", tidied)
+    return text.strip()
 
 
 def _statements(text: str) -> Iterator[tuple[str, float, tuple[int, int], bool]]:

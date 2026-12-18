@@ -203,7 +203,24 @@ def test_a_constant_stated_at_another_value_still_declines() -> None:
         # A particle's own charge stays: the binder reads it as that particle's.
         ("An electron through 100 V. e = 1.6e-19 C.", "An electron through 100 V. e = 1.6e-19 C."),
         ("a 2.5 m rod", "a 2.5 m rod"),
+        ("Find E (h = 6.63e-34 J s, c = 300000000 m/s).", "Find E."),
+        ("Using the value h = 6.63e-34 J s, find E.", "find E."),
+        ("Using h = 6.63e-34 J s and c = 300000000 m/s, find E.", "find E."),
     ],
 )
 def test_without_law_constants_leaves_the_question(text: str, left: str) -> None:
     assert without_law_constants(text) == left
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Find the frequency of light with wavelength 600 nm (c = 3 × 10^8 m/s).",
+        "What is the wavelength of a 5 × 10^14 Hz wave if c = 3 × 10^8 m/s?",
+        "Light from a star takes 4 years to reach us. How far is the star? (c = 3 × 10^8 m/s)",
+    ],
+)
+def test_a_constant_that_is_the_question_s_own_quantity_is_still_read(question: str) -> None:
+    """c with no other speed in the question is the wave's: with it set aside no law reads
+    the question, so it is read whole, as before (review)."""
+    assert extract_physics_intent(question) is not None

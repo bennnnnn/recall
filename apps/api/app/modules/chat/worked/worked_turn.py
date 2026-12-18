@@ -53,12 +53,15 @@ from app.services.stem.student_claim import only_checks_stated_results
 _STEM_SUBJECTS: frozenset[str] = frozenset(get_args(SubjectName))
 # Subject-order steps that read a subject from a word, not from a problem's shape.
 _WORD_CUE_REASONS = frozenset({"chemistry_question"})
-# A number with a unit after it ("100 meters", "4 g", "30°", "25%"); a digit inside a formula
-# (CO2) or a time (10am) is none. The unit ends where no letter or digit goes on: a "\b" after
-# "°" or "%" never matched, so "at 30° to the normal" stated nothing and a refraction question
-# was answered with no working (physics round, 2026-12-18).
+# A number with a unit after it ("100 meters", "4 g", "30°", "5 кг", "5 किलो"); a digit
+# inside a formula (CO2) or a time (10am) is none, nor a bare percent ("100% yes" is an
+# answer, not a problem). The unit is "°" or a run of letters in any script: "30°" stated
+# nothing (its "\b" never matched after "°"), and a Russian, Amharic or Hindi question
+# stated none at all, so a question no reader claimed got no working (physics round, and
+# Codex's Amharic turns, 2026-12-18).
 _QUANTITY = re.compile(
-    r"(?<![A-Za-z\d.])\d+(?:[.,]\d+)?\s?(?!am\b|pm\b)(?:[a-zA-Zµ°Ω%]{1,12})(?!\w)"
+    r"(?<![A-Za-z\d.])\d+(?:[.,]\d+)?\s?(?!am\b|pm\b)"
+    r"(?:°[CFK]?(?![^\W\d_])|[^\W\d_]{1,12}(?![^\W\d_]))"
 )
 
 

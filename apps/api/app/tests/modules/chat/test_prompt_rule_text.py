@@ -301,11 +301,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the hanging spring scene, a mass bobbing on one spring (SCENE_VOCABULARY; physics
 # round, 2026-12-17).
 # then live talk's voice note in a spoken turn's line (VOICE_TURN_NOTE; owner, 2026-12-15).
-# then the givens-only rule (WORKED_GIVENS_ONLY), signs along a stated axis (PHYSICS_SIGNS;
+# then the givens-only rule with its idealisations (WORKED_GIVENS_ONLY), signs along a stated axis (PHYSICS_SIGNS;
 # physics round, 2026-12-18).
 _RULES = 296
-_RULE_GRAMS = 23_293
-_RULE_GRAMS_SHA = "27b9b7873704021e"
+_RULE_GRAMS = 23_313
+_RULE_GRAMS_SHA = "fe2e9d1d013f9ad6"
 
 
 def _rules() -> list[str]:

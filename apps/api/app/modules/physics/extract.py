@@ -317,8 +317,21 @@ def _read_physics_intent(text: str) -> PhysicsIntent | None:
 
     # A law's own constant the question states ("μ0 = 4π x 10^-7 T m/A") is no quantity of
     # the question's: the extractors and the binder read without it, and the solve takes its
-    # value (``complete_physics_intent`` reads the whole request).
+    # value (``complete_physics_intent`` reads the whole request). Where that leaves no law,
+    # the constant is the question's own quantity: "the frequency of light of wavelength 600
+    # nm (c = 3 x 10^8 m/s)" is f = c/λ with c read as the wave's speed (review).
     quantities = without_law_constants(request.text)
+    found = _read_quantities(quantities, request, text)
+    if found is None and quantities != request.text:
+        found = _read_quantities(request.text, request, text)
+    return found
+
+
+def _read_quantities(quantities: str, request: PhysicsRequest, text: str) -> PhysicsIntent | None:
+    """The intent the extractors, then the binder, read in ``quantities``, completed against
+    the whole ``request``; None when none fits."""
+    from app.modules.physics.request import complete_physics_intent
+
     for extractor in PHYSICS_EXTRACTORS:
         intent = extractor(quantities)
         if intent is not None:

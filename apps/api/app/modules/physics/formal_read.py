@@ -106,14 +106,17 @@ PROMPT = (
     "meaning: why it must hold, in a few words in the question's language. [] when there "
     "is none. Never write an equation the answers need as a check.\n"
     "solvable: false when the message asks no value (a concept, an explanation), asks "
-    "values of unrelated setups, or lacks a value the answer needs. A question whose values "
+    "values of unrelated setups, lacks a value the answer needs, or would rest on an "
+    "assumption the question does not make or doubts. A question whose values "
     "contradict each other is still solvable: write its equations and the check they "
     "break.\n"
     "missing: only when solvable is false because the question lacks a value the answer "
     "needs, or the answer would rest on an assumption the question does not make or says "
     "may not hold: each such value or assumption in a few words in the question's "
     'language ("the coefficient of friction", "the launch angle", "whether the '
-    'acceleration was constant"); else []. A standard constant (g, c) is never missing.\n'
+    'acceleration was constant"); else []. A standard constant (g, c) is never missing, '
+    "nor a textbook idealisation the question leaves unsaid (no air resistance, a smooth "
+    "or light part, a constant acceleration its wording implies).\n"
     "\n"
     'Example: "A car speeds up from 10 m/s to 30 m/s in 4 s. How far does it go?" -> '
     '{"solvable": true, "givens": [{"symbol": "u", "value": "10", "unit": "m/s", "quote": '
