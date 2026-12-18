@@ -42,6 +42,11 @@ class Part:
     # A value the picture shows that no reading reads (how far a hanging mass is pulled down):
     # held to the question's words alone, and drawn from them (``describe._agreed``).
     words_only: bool = False
+    # The words a stated length must be labelled by, as the readers label one ("stretches",
+    # "pulled down"): described, it must be the length those words name; undescribed, a
+    # reading's value for it is not drawn, since a reader takes any length for it ("pulled
+    # down 4 cm" read as the weight's stretch; review of #3127, round 2).
+    labels: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -187,6 +192,9 @@ def _table_pulley(values: Quantities) -> Scenes:
 
 _SPEED, _ANGLE, _LENGTH, _MASS = "m/s", "°", "m", "kg"
 _G = Part("g", "m/s^2", required=False)
+# How far a hanging mass's weight stretches its spring, and how far it is pulled to swing.
+_STRETCH_WORDS = ("stretch", "extend", "extension", "elongat")
+_SWING_WORDS = ("amplitude", "pull", "displace", "push", "lift", "raise")
 # The readings of a lens's or a concave mirror's image: where it is, and how tall. Each
 # carries the focal length and the object's distance the picture is drawn from (a mirror's
 # image height without the reader's mirror flag, which its scene sets itself).
@@ -337,9 +345,11 @@ SCENES: dict[str, SceneKind] = {
     "hanging_spring": SceneKind(
         {
             "mass": Part("m", _MASS),
-            "stretch": Part("x", _LENGTH, required=False),
+            "stretch": Part("x", _LENGTH, required=False, labels=_STRETCH_WORDS),
             "spring_constant": Part("k", "N/m", required=False),
-            "amplitude": Part("amplitude", _LENGTH, required=False, words_only=True),
+            "amplitude": Part(
+                "amplitude", _LENGTH, required=False, words_only=True, labels=_SWING_WORDS
+            ),
             "g": _G,
         },
         _hanging_spring,

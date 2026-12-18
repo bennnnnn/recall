@@ -198,7 +198,7 @@ def _motion(
     ]
 
 
-def _shm_max_speed(p: dict[str, float]) -> PhysicsResult:
+def _shm_max_speed(p: dict[str, float], *, hanging: bool = False) -> PhysicsResult:
     """v_max = Aω, from ω itself, the period (2πA/T) or the frequency (2πAf)."""
     amplitude = p["amplitude"]
     if "period" in p:
@@ -220,7 +220,7 @@ def _shm_max_speed(p: dict[str, float]) -> PhysicsResult:
     graph = _oscillation_curve(period, amplitude)
     # The curve is any simple harmonic motion's; the spring only one said to be on a spring.
     scene = (
-        [_spring_scene(graph.points, amplitude, stated=True, period=period)]
+        [_spring_scene(graph.points, amplitude, stated=True, period=period, hanging=hanging)]
         if p.get("on_spring")
         else []
     )
@@ -244,11 +244,12 @@ def solve_spring(intent: PhysicsIntent) -> PhysicsResult:
         return _pendulum_period(p)
     # Like the pendulum above, these need no spring constant, so they are
     # answered before the k lookup rather than after it.
+    hanging = intent.scene_setup == "hanging_spring"
     if op == "shm_frequency":
-        return _shm_frequency(p, hanging=intent.scene_setup == "hanging_spring")
+        return _shm_frequency(p, hanging=hanging)
 
     if op == "shm_max_speed":
-        return _shm_max_speed(p)
+        return _shm_max_speed(p, hanging=hanging)
 
     k = p["k"]
     if k <= 0:
@@ -274,9 +275,7 @@ def solve_spring(intent: PhysicsIntent) -> PhysicsResult:
             rf"\approx {t_period:.2f} \text{{ s}}"
         )
 
-        graph, scene = _motion(
-            t_period, p.get("amplitude"), hanging=intent.scene_setup == "hanging_spring"
-        )
+        graph, scene = _motion(t_period, p.get("amplitude"), hanging=hanging)
         return PhysicsResult(
             answer=answer,
             formulas=(r"T = 2\pi\sqrt{\frac{m}{k}}",),
@@ -341,8 +340,9 @@ def _shm_frequency(p: dict[str, float], *, hanging: bool = False) -> PhysicsResu
             rf"\approx {freq:.2f} \text{{ Hz}}"
         )
     # A period alone is any oscillation's (a pendulum's, a wave's source): only a mass on a
-    # spring, by its stiffness, is drawn on one.
-    graph, scene = _motion(t_period, p.get("x"), hanging=hanging, spring="period" not in p)
+    # spring, by its stiffness or by the words (``on_spring``), is drawn on one.
+    on_spring = "period" not in p or bool(p.get("on_spring"))
+    graph, scene = _motion(t_period, p.get("x"), hanging=hanging, spring=on_spring)
     return PhysicsResult(
         answer=shown,
         formulas=(formula,),

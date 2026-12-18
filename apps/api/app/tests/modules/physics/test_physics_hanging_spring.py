@@ -210,3 +210,86 @@ def test_a_stiffness_alone_animates() -> None:
     }
     scene = _scene("Animate a 0.5 kg mass hanging from a spring with k = 200 N/m", [], block)
     assert scene is not None and _hangs(scene)
+
+
+# Review of #3127, round 2.
+
+_PULLED = "A 200 g mass hangs from a spring. It is pulled down 4 cm and released."
+
+
+@pytest.mark.parametrize(
+    "earlier, values",
+    [
+        # A pull with no stiffness and no stretch: the reader took the pull for the stretch.
+        ([_PULLED], {"mass": "200 g", "amplitude": "4 cm"}),
+        ([_PULLED], {"mass": "200 g", "stretch": "4 cm"}),
+        # The weight's stretch is no swing, nor a spring's length.
+        (
+            ["a spring stretches 4 cm when a 200 g mass hangs from it"],
+            {"mass": "200 g", "amplitude": "4 cm"},
+        ),
+        (
+            ["A 200 g mass hangs from a spring with k = 50 N/m. The spring is 20 cm long."],
+            {"mass": "200 g", "spring_constant": "50 N/m", "amplitude": "20 cm"},
+        ),
+    ],
+)
+def test_a_length_no_word_names_draws_nothing(earlier: list[str], values: dict[str, str]) -> None:
+    block = {"kind": "scene", "scene": "hanging_spring", "values": values}
+    assert _scene("animate it", earlier, block) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A 0.5 kg mass hangs from a spring with k = 200 N/m attached to a horizontal ceiling. "
+        "Find the period.",
+        "A 0.5 kg mass on a vertical spring with k = 200 N/m oscillates. Find the period.",
+    ],
+)
+def test_a_ceiling_or_a_vertical_spring_hangs(question: str) -> None:
+    """A surface the mass is not on ("a horizontal ceiling") leaves it hanging."""
+    assert solve_physics(extract_physics_intent(question)).simulation_specs[0].ground is False
+    block = {
+        "kind": "scene",
+        "scene": "hanging_spring",
+        "values": {"mass": "0.5 kg", "spring_constant": "200 N/m"},
+    }
+    scene = _scene("animate it", [question], block)
+    assert scene is not None and _hangs(scene)
+
+
+def test_a_hanging_mass_over_a_pulley_hangs_no_spring() -> None:
+    """A hang word beside a rig the spring's mass is on: the rig wins."""
+    question = (
+        "A 2 kg block on a spring with k = 200 N/m is tied over a pulley to a hanging mass. "
+        "Find the period."
+    )
+    block = {
+        "kind": "scene",
+        "scene": "hanging_spring",
+        "values": {"mass": "2 kg", "spring_constant": "200 N/m"},
+    }
+    assert _scene("animate it", [question], block) is None
+
+
+@pytest.mark.parametrize(
+    "question, ground",
+    [
+        ("A mass on a spring oscillates with a period of 0.5 s. What is its frequency?", True),
+        (
+            "A mass hanging from a spring oscillates with a period of 0.5 s. What is its "
+            "frequency?",
+            False,
+        ),
+        (
+            "A mass hanging from a spring oscillates with an amplitude of 0.1 m and a period of "
+            "2 s. What is its maximum speed?",
+            False,
+        ),
+    ],
+)
+def test_a_period_on_a_spring_draws_its_spring(question: str, ground: bool) -> None:
+    """A period said of a spring draws it, as on main, hanging when the words hang it."""
+    (scene,) = solve_physics(extract_physics_intent(question)).simulation_specs
+    assert scene.type == "spring" and scene.ground is ground

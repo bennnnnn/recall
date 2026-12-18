@@ -26,8 +26,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.modules.physics.ask import asks, has_ask
 from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.catalog import formula_spec
+from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
+from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
 from app.modules.physics.scene_drawing.guards import GUARDS
-from app.modules.physics.scene_drawing.kinds import SCENES, Quantities, SceneKind
+from app.modules.physics.scene_drawing.kinds import SCENES, Part, Quantities, SceneKind
 from app.modules.physics.scene_drawing.setup import fall_window_question, setup_readings
 from app.modules.physics.scene_drawing.values import Stated, stated_texts
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
@@ -224,8 +226,9 @@ def _values(kind: SceneKind, described: _Scene, stated: Stated) -> dict[str, Giv
         return None
     held: dict[str, Given] = {}
     for name, written in described.values.items():
-        given = stated.take(written, kind.parts[name].sample)
-        if given is None:
+        part = kind.parts[name]
+        given = stated.take(written, part.sample)
+        if given is None or not _labelled(stated, given, part):
             return None
         held[name] = given
     if described.scene == "refraction" and "index_from" not in held:
@@ -235,6 +238,18 @@ def _values(kind: SceneKind, described: _Scene, stated: Stated) -> dict[str, Giv
         if gravity is not None:
             held["g"] = gravity
     return None if stated.leaves_out(kind.tolerates) else held
+
+
+def _labelled(stated: Stated, given: Given, part: Part) -> bool:
+    """A length the part's words must name is the one they name, by the readers' own rule
+    (the length nearest the word): "pulled down 4 cm" is no stretch, and "the spring is
+    20 cm long" no swing."""
+    if not part.labels:
+        return True
+    named = find_value_with_specific_unit(
+        stated.text, LENGTH_UNIT_PATTERN, part.labels, require_keyword=True
+    )
+    return named is not None and _same(given, named[0], named[1], part.param)
 
 
 def _same(given: Given, value: float, unit: str, param: str) -> bool:
@@ -286,8 +301,14 @@ def _agreed(
     if not _claims_agree(described, held, params, units):
         return None
     flags = {flag: (1.0, "") for op, flag in kind.marks if op == reading.physics_op}
+    # A labelled part the description did not name is not the reading's to draw.
+    unnamed = {part.param for name, part in kind.parts.items() if part.labels and name not in held}
     return (
-        {param: (params[param], units.get(param, "")) for param in kind.setup if param in params}
+        {
+            param: (params[param], units.get(param, ""))
+            for param in kind.setup
+            if param in params and param not in unnamed
+        }
         | words
         | flags
     )

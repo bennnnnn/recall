@@ -37,6 +37,10 @@ def _with_suvat_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
     )
 
 
+# The oscillations a mass on a spring answers, each drawn on its spring.
+_SPRING_OPS = frozenset({"shm_period", "shm_frequency", "shm_max_speed"})
+
+
 def with_request_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
     intent = _with_suvat_context(intent, text)
     params = intent.physics_params or {}
@@ -56,6 +60,6 @@ def with_request_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
         return intent.model_copy(update={"scene_setup": "vertical_drop"})
     # Its picture only: a mass the words hang from the spring bobs below its support
     # (``solvers/oscillations``); the law's values are the same either way.
-    if intent.physics_op in {"shm_period", "shm_frequency"} and hangs_from_a_spring(text):
+    if intent.physics_op in _SPRING_OPS and hangs_from_a_spring(text):
         return intent.model_copy(update={"scene_setup": "hanging_spring"})
     return intent

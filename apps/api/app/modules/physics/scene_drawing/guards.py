@@ -65,13 +65,18 @@ _INTO = re.compile(r"\b(?:into|enters?|to)\b", re.IGNORECASE)
 _HANGING = re.compile(r"\b(?:hang|hangs|hanging|hung|vertical|vertically|suspended)\b", re.I)
 _HUNG = re.compile(r"\b(?:hang|hangs|hanging|hung|suspended)\b", re.I)
 _VERTICAL_SPRING = re.compile(
-    r"\boscillat\w*\s+vertically\b|\bvertical(?:ly)?\s+(?:oscillat|bob)\w*|\bbob\w*\s+up\s+and\s+down\b",
+    r"\boscillat\w*\s+vertically\b|\bvertical(?:ly)?\s+(?:oscillat|bob)\w*|\bbob\w*\s+up\s+and\s+down\b"
+    r"|\bvertical\s+spring\b",
     re.I,
 )
 # A surface or rig the mass is on instead: a block on a table tied to a spring on a wall, a
-# hanging mass over a pulley (review of #3127).
+# hanging mass over a pulley (review of #3127). Only a surface the mass is on: "a horizontal
+# ceiling", "near the Earth's surface" or "above the floor" hang it still (round 2).
 _NOT_HUNG = re.compile(
-    r"\b(?:table|floor|horizontal|surface|pulley|incline|slope|ramp|ground)\b", re.I
+    r"\b(?:on|along|across|up|down)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,2}?"
+    r"(?:table|floor|surface|incline|slope|ramp|ground|track|bench)\b"
+    r"|\bpulley|\bhorizontal\s+spring\b|\b(?:lies|lying|laid)\s+flat\b",
+    re.I,
 )
 _SPRINGS = re.compile(r"\b(?:springs|two\s+springs?|in\s+(?:series|parallel))\b", re.I)
 _MIRROR = re.compile(r"\bmirrors?\b", re.IGNORECASE)
