@@ -773,9 +773,19 @@ against time, named by its half-life, to the time stated or four half-lives). Ev
 each end of the axis the block names is one the question states, a stated value of a kind the
 law takes and the block leaves out (a second state's 300 kPa, an 80 g the curve does not start
 from) draws nothing, the words name the law's setting, and the server works every point out
-from its own law. A
-heating curve and any other law draw nothing (STEM round, 2026-12-06: the I–V line, the decay
-curve and the P–V curve each got "I couldn't draw this graph").
+from its own law. An oscillation (`"law":"shm"`: a spring, a pendulum, simple harmonic
+motion) is x = A sin ωt over two periods or the time stated, A cos ωt when it is released from
+an end (pulled, pushed or displaced and released, even "0.05 m from equilibrium"; −A from the
+negative end), or its velocity or acceleration (`"y"`); an angular frequency (rad/s, or s⁻¹
+beside ω) is ω = 2πf; a frequency and a period that disagree draw nothing. A heating or cooling curve (`"law":"heating"`, `scene_drawing/heating_curve.py`) is
+the temperature, in the question's °C or K, against the heat supplied (or the time at a stated
+power): a straight rise through each phase, Q = mcΔT, and a flat step at each change of phase
+the temperatures pass, Q = mL, water's 0 °C and 100 °C known; a phase on the way with no stated
+specific heat, a change of phase with no latent heat, a latent heat with no temperature for it
+or a stated constant the curve never reaches draws nothing. A constant listed with no unit after
+its own label ("c_ice 2100, L 334000") stands for its value. Any other law draws nothing (STEM
+round, 2026-12-06: the I–V line, the decay curve and the P–V curve each got "I couldn't draw
+this graph"; physics round, 2026-12-17: the SHM x–t graph and the heating curve).
 
 Beside a picture asked for and drawn, a sentence that only denies or offers it comes off
 (`chat/picture_talk.py`, from the owed-picture pass): one that says the app cannot draw or show
