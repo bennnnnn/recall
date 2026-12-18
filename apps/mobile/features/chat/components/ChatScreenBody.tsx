@@ -31,10 +31,8 @@ import type { IconName } from "@/ui/icons/names";
 import type { Theme } from "@/lib/theme/colors";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { SheetCover } from "@/ui/overlay/Sheet";
+import type { OfflineFoot } from "@/features/chat/hooks/useOfflineRetry";
 import { useThreadFeet } from "@/features/chat/components/ChatQuotaReply";
-import { ChatConnectionNotice } from "@/features/chat/components/ChatConnectionNotice";
-import { useNetwork } from "@/contexts/NetworkContext";
-import { connectionLineKey } from "@/lib/network/connectionLine";
 import type { ComposerKeyboard } from "@/features/chat/hooks/useKeyboardInset";
 
 export interface ChatScreenLayoutProps {
@@ -42,9 +40,9 @@ export interface ChatScreenLayoutProps {
   theme: Theme;
   /** Clearance above the composer with the keyboard down; chrome above it rides `keyboardLift`. */
   restingComposerClearance: number;
-  /** The header's bottom edge, where the connection line sits. */
+  /** The header's bottom edge. */
   headerInset: number;
-  /** Where the list starts: under the header and, while it shows, the connection line. */
+  /** Where the list starts: under the header. */
   listTopInset: number;
   /** The list's bottom pad with the keyboard down; a spacer under the list adds `keyboardLift`. */
   restingListBottomPad: number;
@@ -140,6 +138,8 @@ export interface ChatScreenChromeProps {
   onRetryChatError: () => void;
   onChangeModel: () => void;
   onDismissChatError: () => void;
+  /** A message waiting to send, or a stopped tap: said in the thread (`ChatOfflineFoot`). */
+  offlineFoot?: OfflineFoot | null;
 }
 
 export interface ChatScreenSheetsProps {
@@ -285,7 +285,7 @@ type ChatChromeProps = {
   quotaUpgradeLabel: string;
 };
 
-type BannerKind = "nudge" | "error" | "offline";
+type BannerKind = "nudge" | "error";
 type BannerMeasure = { kind: BannerKind | null; height: number };
 
 function measured(previous: BannerMeasure, kind: BannerKind, layoutHeight: number): BannerMeasure {
@@ -301,12 +301,11 @@ function useBannerHeight(showing: BannerKind | null) {
   const [measure, setMeasure] = useState<BannerMeasure>({ kind: null, height: 0 });
   const onNudgeHeight = useCallback((height: number) => setMeasure((p) => measured(p, "nudge", height)), []);
   const onErrorHeight = useCallback((height: number) => setMeasure((p) => measured(p, "error", height)), []);
-  const onOfflineHeight = useCallback((height: number) => setMeasure((p) => measured(p, "offline", height)), []);
   const height = showing !== null && measure.kind === showing ? measure.height : 0;
-  return { height, onNudgeHeight, onErrorHeight, onOfflineHeight };
+  return { height, onNudgeHeight, onErrorHeight };
 }
 
-/** What floats over the chat: read-aloud, jump to latest, the quota nudge, the connection line, an error. */
+/** What floats over the chat: read-aloud, jump to latest, the quota nudge, an error. */
 const ChatChrome = memo(function ChatChrome({
   layout,
   drawerOpen,
@@ -317,11 +316,8 @@ const ChatChrome = memo(function ChatChrome({
   const { styles, theme, restingComposerClearance, keyboardLift, onBannerExtraChange } = layout;
   const composerClearance = useComposerClearance(restingComposerClearance);
   const onQuotaUpgrade = chrome.onQuotaUpgrade;
-  // One line over the composer at a time: an error, then a lost connection, then the nudge.
-  const { status } = useNetwork();
-  const lineKey = chrome.chatError ? undefined : connectionLineKey(status);
-  const nudgeShows = chrome.quotaNudgeVisible && !chrome.chatError && !lineKey && onQuotaUpgrade !== undefined;
-  const banner = useBannerHeight(chrome.chatError ? "error" : lineKey ? "offline" : nudgeShows ? "nudge" : null);
+  const nudgeShows = chrome.quotaNudgeVisible && !chrome.chatError && onQuotaUpgrade !== undefined;
+  const banner = useBannerHeight(chrome.chatError ? "error" : nudgeShows ? "nudge" : null);
   // The list clears the read-aloud player whether or not a banner rides above it.
   const bannerExtra = chatBannerClearance(banner.height, composerClearance - restingComposerClearance);
   useEffect(() => {
@@ -346,15 +342,6 @@ const ChatChrome = memo(function ChatChrome({
         scrollAwayCount={chrome.scrollAwayCount}
         onPress={chrome.onScrollToLatest}
       />
-
-      {lineKey ? (
-        <ChatConnectionNotice
-          lineKey={lineKey}
-          bottomOffset={bannerOffset}
-          lift={keyboardLift}
-          onHeightChange={banner.onOfflineHeight}
-        />
-      ) : null}
 
       {nudgeShows ? (
         <ChatQuotaNudge

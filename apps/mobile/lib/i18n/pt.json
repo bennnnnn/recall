@@ -1214,5 +1214,8 @@
   "upgrade.benefit_live": "Chat de voz",
   "upgrade.tool_calculator": "Calculadora matemática",
   "upgrade.tool_scanner": "Escaneie suas perguntas",
-  "upgrade.benefit_speed": "Respostas mais rápidas"
+  "upgrade.benefit_speed": "Respostas mais rápidas",
+  "chat.offline_waiting": "Aguardando envio",
+  "chat.offline_card": "Parece que você está offline. Reconecte-se para enviar mensagens.",
+  "chat.unreachable_card": "Não foi possível acessar o Raylem agora. Sua mensagem será enviada quando ele voltar."
 }

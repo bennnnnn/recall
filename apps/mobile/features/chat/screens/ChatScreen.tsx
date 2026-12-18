@@ -115,7 +115,7 @@ function ChatScreen() {
   const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
   const { isOffline } = useNetwork(), upgrade = useUpgradeSheet();
   const reportUploadFailure = useUploadFailureReport({ isPaid, onChatError: errors.handleChatError, openUpgrade: upgrade.open });
-  const { notifyOfflineBlocked, notifyOfflineTap } = useOfflineRetry(chatId);
+  const { notifyOfflineBlocked, notifyOfflineTap, queueOfflineSend, offlineFoot } = useOfflineRetry(chatId);
   const ensureChatId = useEnsureChatId({
     chatId, selectedModel, draft, setChatId, setChatTitle: metadata.setChatTitle, router,
   });
@@ -146,7 +146,7 @@ function ChatScreen() {
     // A reply that is only saving (after `stream_end`) does not hold the next send.
     streaming: (streaming && !finalizing) || imageGen.generating,
     sendMessage: chat.sendMessage, sendStart: chat.sendStart, editThread, messages, selectedModel, updateUser,
-    locationSwitch, t, onStreamBusy: errors.handleStreamBusy, onOfflineBlocked: notifyOfflineBlocked, isOffline, quotaBlocked: quotaNudge.outOfMessages,
+    locationSwitch, t, onStreamBusy: errors.handleStreamBusy, onOfflineBlocked: notifyOfflineBlocked, onOfflineQueued: queueOfflineSend, isOffline, quotaBlocked: quotaNudge.outOfMessages,
     // A send shows the newest message, scrolled up or not; from an old highlighted message's window, the newest page first.
     beforeSend: newerPage ? () => jumpToLatest().then(scroll.scrollToLatest) : async () => scroll.scrollToLatest(),
     imageGenerating: imageGen.generating,
@@ -206,7 +206,7 @@ function ChatScreen() {
     messages, chatTitle: metadata.chatTitle, titleGenerating: title.titleGenerating,
     routeLoader, messageList, chatActions, menuOverlayOpen, menuAnchorRef,
     handleSend: send.handleSend, wiring: composerWiring, quotaNudge, errors, retryChatError, upgrade, isPaid,
-    isOffline, onOfflineBlocked: notifyOfflineTap, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
+    isOffline, onOfflineBlocked: notifyOfflineTap, offlineFoot, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
     sendStatus: sendStatusLine(sendPhase, upload, t), stopGeneration: stopTurn,
     liveTalkActive: liveTalk.visible,
   });

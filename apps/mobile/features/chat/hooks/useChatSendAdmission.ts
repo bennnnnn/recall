@@ -9,6 +9,7 @@ import { queryNeedsClientGeo } from "@/features/chat/model/resolveClientGeoForQu
 import { getSessionGeneration } from "@/lib/auth/session";
 import { notifyWarning, tap } from "@/lib/haptics";
 import { notifyOfflineSendBlocked } from "@/lib/offlineSendFeedback";
+import type { OfflineQueued } from "@/features/chat/hooks/useOfflineRetry";
 import { reportFailure } from "@/lib/sentry";
 
 type SendLineOptions = {
@@ -35,6 +36,9 @@ type Options = {
   streaming: boolean;
   onStreamBusy?: () => void;
   onOfflineBlocked?: (retry?: () => void) => void;
+  /** A message sent offline waits in the thread (`useOfflineRetry`) instead of the composer. */
+  onOfflineQueued?: (queued: OfflineQueued) => void;
+  setInput: (text: string) => void;
   beforeSend?: () => Promise<void>;
   clearComposer: ReturnType<typeof usePaintUserTurn>["clearComposer"];
   paintUserTurn: ReturnType<typeof usePaintUserTurn>["paintUserTurn"];
@@ -82,7 +86,7 @@ async function prepareAdmittedSend(turn: SendTurn, tappedAt: number, version: nu
 export function useChatSendAdmission({
   session, viewRef, mounted, inputRef, getThreadKey, pendingAttachmentRef, sendInFlightRef,
   creatingRef, attachPickInFlightRef, token, chatId, routeChatId, chatLoading, isOffline,
-  quotaBlocked, streaming, onStreamBusy, onOfflineBlocked, beforeSend, clearComposer,
+  quotaBlocked, streaming, onStreamBusy, onOfflineBlocked, onOfflineQueued, setInput, beforeSend, clearComposer,
   paintUserTurn, routeSend, restoreFailedSend, setSendPhase,
 }: Options) {
   const sendAttemptRef = useRef(0);
@@ -100,6 +104,21 @@ export function useChatSendAdmission({
       streaming, text, hasAttachment: Boolean(attachment), token, creating: creatingRef.current,
       attachPicking: attachPickInFlightRef.current,
     });
+    // The composer's words wait in the thread and go out by itself once the connection is back;
+    // refused then for another reason, they return to an empty composer (the owner, 2026-12-18).
+    // A tapped line (a card's button) stays unsent, so its button stays live.
+    if (verdict === "offline" && text && !attachment && !leavesComposer && onOfflineQueued) {
+      notifyWarning();
+      clearComposer();
+      onOfflineQueued({
+        text,
+        send: (line) => retrySend.current(line, { leaveComposer: true }),
+        restore: (line) => {
+          if (!inputRef.current.trim()) setInput(line);
+        },
+      });
+      return false;
+    }
     // Retry uses the latest handler, and only sends the same untouched draft or the tapped line.
     if (verdict === "offline") notifyOfflineSendBlocked({
       warn: notifyWarning,
@@ -124,7 +143,7 @@ export function useChatSendAdmission({
     });
   }, [
     session, inputRef, chatLoading, chatId, routeChatId, isOffline, quotaBlocked, streaming, pendingAttachmentRef,
-    token, creatingRef, attachPickInFlightRef, onOfflineBlocked, onStreamBusy, getThreadKey, paintUserTurn, routeSend,
+    token, creatingRef, attachPickInFlightRef, onOfflineBlocked, onOfflineQueued, setInput, onStreamBusy, getThreadKey, paintUserTurn, routeSend,
     beforeSend, clearComposer, restoreFailedSend, viewRef, mounted, sendInFlightRef, setSendPhase,
   ]);
   useLayoutEffect(() => { retrySend.current = handleSend; });

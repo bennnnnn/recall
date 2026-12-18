@@ -150,3 +150,89 @@ it("drops a retry whose check answers after the screen saw the connection back",
   await hook.rerender({ chatId: "chat-1" });
   expect(retry).not.toHaveBeenCalled();
 });
+
+// The owner, 2026-12-18, after ChatGPT: a message sent offline waits in the thread and goes out
+// by itself once the connection is back.
+describe("a message sent offline", () => {
+  function queued(send: (text: string) => Promise<boolean>) {
+    return { text: "Hi", send: jest.fn(send), restore: jest.fn() };
+  }
+
+  it("waits in the thread with the card, and sends once the connection is back", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const { hook } = await setup();
+    const message = queued(async () => true);
+    await act(async () => hook.result.current.queueOfflineSend(message));
+    expect(hook.result.current.offlineFoot).toMatchObject({ text: "Hi", lineKey: "common.no_internet" });
+    expect(message.send).not.toHaveBeenCalled();
+
+    mockNetwork.isOffline = false;
+    mockNetwork.status = "online";
+    await act(async () => hook.rerender({ chatId: "chat-1" }));
+    expect(message.send).toHaveBeenCalledTimes(1);
+    expect(message.send).toHaveBeenCalledWith("Hi");
+    expect(hook.result.current.offlineFoot).toBeNull();
+    expect(message.restore).not.toHaveBeenCalled();
+  });
+
+  it("returns to the composer when the send is then refused for another reason", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const { hook } = await setup();
+    const message = queued(async () => false);
+    await act(async () => hook.result.current.queueOfflineSend(message));
+    mockNetwork.isOffline = false;
+    mockNetwork.status = "online";
+    await act(async () => hook.rerender({ chatId: "chat-1" }));
+    expect(message.restore).toHaveBeenCalledWith("Hi");
+  });
+
+  it("belongs to its chat: another chat shows nothing, and coming back shows it again", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const { hook } = await setup();
+    await act(async () => hook.result.current.queueOfflineSend(queued(async () => true)));
+    await act(async () => hook.rerender({ chatId: "chat-2" }));
+    expect(hook.result.current.offlineFoot).toBeNull();
+    await act(async () => hook.rerender({ chatId: "chat-1" }));
+    expect(hook.result.current.offlineFoot?.text).toBe("Hi");
+  });
+
+  it("checks the connection again on Retry", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const { hook } = await setup();
+    await act(async () => hook.result.current.queueOfflineSend(queued(async () => true)));
+    mockNetwork.recheck.mockClear();
+    await act(async () => hook.result.current.offlineFoot?.onRetry());
+    expect(mockNetwork.recheck).toHaveBeenCalledTimes(1);
+  });
+});
+
+it("shows the card for a stopped tap only while offline, with no waiting message", async () => {
+  mockNetwork.recheck.mockResolvedValue("no_internet");
+  const { hook } = await setup();
+  expect(hook.result.current.offlineFoot).toBeNull();
+  await act(async () => hook.result.current.notifyOfflineTap());
+  expect(hook.result.current.offlineFoot).toMatchObject({ lineKey: "common.no_internet" });
+  expect(hook.result.current.offlineFoot?.text).toBeUndefined();
+  mockNetwork.isOffline = false;
+  mockNetwork.status = "online";
+  await act(async () => hook.rerender({ chatId: "chat-1" }));
+  expect(hook.result.current.offlineFoot).toBeNull();
+});
+
+// A load, upload or dictation that got no answer with the connection down says it on the card.
+it("shows the card for a failure the connection caused", async () => {
+  mockNetwork.recheck.mockResolvedValue("no_internet");
+  const { registerConnectionCheck, sayUnlessConnectionDown } = jest.requireActual<
+    typeof import("@/lib/network/connectionLine")
+  >("@/lib/network/connectionLine");
+  const unregister = registerConnectionCheck(async () => "no_internet");
+  try {
+    const { hook } = await setup();
+    const say = jest.fn();
+    await act(async () => sayUnlessConnectionDown(say));
+    expect(say).not.toHaveBeenCalled();
+    expect(hook.result.current.offlineFoot).toMatchObject({ lineKey: "common.no_internet" });
+  } finally {
+    unregister();
+  }
+});

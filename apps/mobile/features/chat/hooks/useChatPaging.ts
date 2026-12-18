@@ -38,7 +38,7 @@ type Options = {
 
 /** A page that could not be read: Sentry hears of it, and the view that asked, still open (after
  * the connection check too), says so, unless it got no answer with the connection down (the
- * chat body's connection line says that). */
+ * chat's offline card says that, `useOfflineRetry`). */
 function pageReadFailed(
   error: unknown, read: Pick<LatestRead, "isCurrent" | "inView">, { showActionBanner, t }: Pick<Options, "showActionBanner" | "t">, chatId: string,
 ) {

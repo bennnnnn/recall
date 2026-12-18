@@ -316,6 +316,8 @@ const NO_ACCOUNT_DATA = [
   "ui/overlay/dialogs.ts#host",
   // The mounted NetworkProvider's connection check: the phone's connection, not an account's.
   "lib/network/connectionLine.ts#check",
+  // The mounted chat's offline card: says the phone's connection, not an account's.
+  "lib/network/connectionLine.ts#sayDown",
 ];
 
 function productionFiles(): string[] {

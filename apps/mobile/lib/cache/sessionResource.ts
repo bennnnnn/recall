@@ -41,8 +41,8 @@ export function asError(caught: unknown): Error {
 }
 
 /**
- * Failures the user already hears about elsewhere: offline or timed out (the chat
- * chat body's connection line, `ChatConnectionNotice`), and a sign-in that
+ * Failures the user already hears about elsewhere: offline or timed out (the chat's
+ * offline card, `ChatOfflineFoot`), and a sign-in that
  * ended or changed (the app signs out).
  */
 export function isExpectedReadFailure(error: Error): boolean {

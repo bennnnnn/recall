@@ -155,7 +155,9 @@ function Probe({
   locationSwitch,
   beforeSend,
   reportUploadFailure,
+  onOfflineQueued,
 }: {
+  onOfflineQueued?: jest.Mock;
   offline?: boolean;
   chatLoading?: boolean;
   chatId?: string | null;
@@ -205,6 +207,7 @@ function Probe({
     onStreamBusy,
     isOffline: offline,
     onOfflineBlocked,
+    onOfflineQueued,
     onGenerateImage,
     imageGenerating,
     beforeSend,
@@ -231,6 +234,46 @@ describe("useChatSend", () => {
     await act(async () => {
       await current.handleSend();
     });
+    expect(onOfflineBlocked).toHaveBeenCalledTimes(1);
+  });
+
+  // The owner, 2026-12-18, after ChatGPT: the words leave the composer and wait in the thread.
+  it("moves a composer send offline into the thread, sent as it was once back", async () => {
+    const sendMessage = sent();
+    const onOfflineQueued = jest.fn();
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    await act(async () => {
+      view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} onOfflineQueued={onOfflineQueued} />);
+    });
+    let went: boolean | undefined;
+    await act(async () => {
+      went = await current.handleSend();
+    });
+    expect(went).toBe(false);
+    expect(onOfflineBlocked).not.toHaveBeenCalled();
+    const queued = onOfflineQueued.mock.calls[0][0] as { text: string; send: (text: string) => Promise<boolean> };
+    expect(queued.text).toBe("hello");
+    expect(mockSetInput).toHaveBeenCalledWith("");
+    inputRef.current = "typed since";
+    await act(async () => {
+      await view?.rerender(<Probe chatId="chat-1" sendMessage={sendMessage} onOfflineQueued={onOfflineQueued} />);
+    });
+    await act(async () => {
+      await queued.send(queued.text);
+    });
+    expect(JSON.stringify(sendMessage.mock.calls[0])).toContain("hello");
+    expect(JSON.stringify(sendMessage.mock.calls[0])).not.toContain("typed since");
+  });
+
+  it("keeps a tapped line unsent offline, its card's button live", async () => {
+    const onOfflineQueued = jest.fn();
+    await act(async () => {
+      render(<Probe offline chatId="chat-1" onOfflineQueued={onOfflineQueued} />);
+    });
+    await act(async () => {
+      await current.handleSend("Main priority: Safety.", { leaveComposer: true });
+    });
+    expect(onOfflineQueued).not.toHaveBeenCalled();
     expect(onOfflineBlocked).toHaveBeenCalledTimes(1);
   });
 

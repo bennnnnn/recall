@@ -3,9 +3,8 @@ import { UNAVAILABLE_STATUSES } from "@/lib/api/errorBody";
 import type { ConnectivityStatus } from "@/lib/network/probe";
 
 /**
- * The quiet line a screen shows while the connection is down (the chat's body, the login
- * screen), and none online. It goes by itself when the connection comes back: a lost
- * connection is never a popup (owner, 2026-12-07).
+ * Why the connection is down, for the login screen's quiet line and the chat's offline card
+ * (`ChatOfflineFoot`), and nothing online: a lost connection is never a popup (owner, 2026-12-07).
  */
 export function connectionLineKey(status: ConnectivityStatus): string | undefined {
   if (status === "no_internet") return "common.no_internet";
@@ -16,6 +15,7 @@ export function connectionLineKey(status: ConnectivityStatus): string | undefine
 type ConnectionCheck = () => Promise<ConnectivityStatus>;
 
 let check: ConnectionCheck | null = null;
+let sayDown: (() => void) | null = null;
 
 /** `NetworkProvider` registers its check here (`useNetworkStatus`'s `check`: the next probe's
  * answer, one probe for a burst), the one the connection line reads; the last mounted wins. */
@@ -23,6 +23,15 @@ export function registerConnectionCheck(next: ConnectionCheck): () => void {
   check = next;
   return () => {
     if (check === next) check = null;
+  };
+}
+
+/** The chat registers its offline card here (`useOfflineRetry`): a failure the connection
+ * caused is said there, where the user tried, and not as a popup; the last mounted wins. */
+export function registerConnectionDownNotice(next: () => void): () => void {
+  sayDown = next;
+  return () => {
+    if (sayDown === next) sayDown = null;
   };
 }
 
@@ -46,8 +55,9 @@ export function sayUnlessOffline(error: unknown, say: () => void): void {
 }
 
 /**
- * A failure that got no answer: the connection is checked first. Found down, the screen's
- * connection line says so and nothing pops up; found up (or no check mounted), it is said.
+ * A failure that got no answer: the connection is checked first. Found down, the chat's offline
+ * card says so (the login screen's line, there) and nothing pops up; found up (or no check
+ * mounted), it is said.
  */
 export function sayUnlessConnectionDown(say: () => void): void {
   const run = check;
@@ -57,5 +67,6 @@ export function sayUnlessConnectionDown(say: () => void): void {
   }
   void run().then((status) => {
     if (status === "online") say();
+    else sayDown?.();
   }, say);
 }

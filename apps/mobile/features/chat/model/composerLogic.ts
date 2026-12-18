@@ -256,9 +256,9 @@ export function shouldReserveComposerActionGap(lastMessageId?: string): boolean 
 
 type ChatLayoutMetrics = {
   headerMinimumHeight: number;
-  /** The header's bottom edge: what sits under the header (the connection line) starts here. */
+  /** The header's bottom edge. */
   headerInset: number;
-  /** Where the list starts: under the header and, while it shows, the connection line. */
+  /** Where the list starts: under the header. */
   listTopInset: number;
   composerLift: number;
   composerBottomPad: number;

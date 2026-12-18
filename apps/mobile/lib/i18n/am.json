@@ -1194,5 +1194,8 @@
   "upgrade.benefit_live": "የድምፅ ውይይት",
   "upgrade.tool_calculator": "የሂሳብ ካልኩሌተር",
   "upgrade.tool_scanner": "ጥያቄዎችዎን ይቃኙ",
-  "upgrade.benefit_speed": "በጣም ፈጣን መልሶች"
+  "upgrade.benefit_speed": "በጣም ፈጣን መልሶች",
+  "chat.offline_waiting": "ለመላክ በመጠበቅ ላይ",
+  "chat.offline_card": "ከመስመር ውጭ ይመስላሉ። መልዕክት ለመላክ እንደገና ይገናኙ።",
+  "chat.unreachable_card": "አሁን Raylemን ማግኘት አልተቻለም። ግንኙነቱ ሲመለስ መልዕክትዎ ይላካል።"
 }

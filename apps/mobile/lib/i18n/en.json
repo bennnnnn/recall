@@ -1194,5 +1194,8 @@
   "upgrade.benefit_live": "Voice chat",
   "upgrade.tool_calculator": "Math calculator",
   "upgrade.tool_scanner": "Scan your questions",
-  "upgrade.benefit_speed": "Fastest answers"
+  "upgrade.benefit_speed": "Fastest answers",
+  "chat.offline_waiting": "Waiting to send",
+  "chat.offline_card": "Looks like you're offline. Reconnect to send messages.",
+  "chat.unreachable_card": "Can't reach Raylem right now. Your message will send when it's back."
 }
