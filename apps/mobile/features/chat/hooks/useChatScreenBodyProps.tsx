@@ -43,7 +43,7 @@ type Params = {
   routeChatId?: string;
   insetsTop: number;
   router: Pick<ReturnType<typeof useRouter>, "push">;
-  layout: Pick<ReturnType<typeof useChatLayoutMetrics>, "headerMinimumHeight" | "headerInset" | "listTopInset" |
+  layout: Pick<ReturnType<typeof useChatLayoutMetrics>, "headerMinimumHeight" | "listTopInset" |
     "onHeaderHeightChange" | "emptyHeight" | "listBottomPad" | "restingComposerClearance" | "restingListBottomPad" |
     "onBannerExtraChange">;
   keyboard: { keyboardLift: SharedValue<number>; composerKeyboard?: ComposerKeyboard };
@@ -213,7 +213,7 @@ export function useChatScreenBodyProps(p: Params): ChatScreenBodyProps {
   const { styles, theme, upgrade } = p;
   const { keyboardLift } = p.keyboard;
   const {
-    restingComposerClearance, headerInset, listTopInset, restingListBottomPad, emptyHeight, listBottomPad, onBannerExtraChange,
+    restingComposerClearance, listTopInset, restingListBottomPad, emptyHeight, listBottomPad, onBannerExtraChange,
   } = p.layout;
   const { listBottomPadRef } = p.scroll;
   useLayoutEffect(() => {
@@ -222,10 +222,10 @@ export function useChatScreenBodyProps(p: Params): ChatScreenBodyProps {
 
   const layout = useMemo(
     (): ChatScreenLayoutProps => ({
-      styles, theme, restingComposerClearance, headerInset, listTopInset, restingListBottomPad, keyboardLift,
+      styles, theme, restingComposerClearance, listTopInset, restingListBottomPad, keyboardLift,
       emptyHeight, onBannerExtraChange,
     }),
-    [styles, theme, restingComposerClearance, headerInset, listTopInset, restingListBottomPad, keyboardLift,
+    [styles, theme, restingComposerClearance, listTopInset, restingListBottomPad, keyboardLift,
       emptyHeight, onBannerExtraChange],
   );
   const header = useHeader(p);

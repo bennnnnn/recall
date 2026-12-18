@@ -22,6 +22,9 @@ export type SendTurn = {
   /** Sent as a tapped line, but the composer's words (a message that waited offline): refused,
    * they come back as a composer send's do. */
   returnsToComposer?: boolean;
+  /** Words that exist nowhere else (a message that waited offline): another chat's newer draft
+   * keeps them too, joined to it, never dropped (`stashFailedSendDraft`). */
+  joinsDraft?: boolean;
 };
 
 type Options = {
@@ -65,7 +68,8 @@ export function useRestoreFailedSend({
       }
       // The attachment travels with the text: uploaded, it keeps its id for the next send.
       const stash = () => {
-        stashFailedDraftForThread(turn.threadKey, turn.composerText);
+        if (turn.joinsDraft) stashFailedDraftForThread(turn.threadKey, turn.composerText, true);
+        else stashFailedDraftForThread(turn.threadKey, turn.composerText);
         stashAttachmentForThread(turn.threadKey, getThreadKey(), attached);
       };
       if (turn.isCurrentView()) {

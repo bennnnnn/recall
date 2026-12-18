@@ -31,7 +31,8 @@ type ComposerDraftApi = {
   inputRef: MutableRefObject<string>;
   switchThread: (nextKey: string) => void;
   adoptComposerThread: (nextKey: string) => void;
-  stashFailedDraftForThread: (key: string, failedText: string) => void;
+  /** `join`: newer text in the slot keeps the failed words too (`stashFailedSendDraft`). */
+  stashFailedDraftForThread: (key: string, failedText: string, join?: boolean) => void;
   resetForNewSession: () => void;
   getThreadKey: () => string;
   /** This account's saved drafts are read: a draft from the last run is in its thread. */
@@ -122,9 +123,9 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
         noteEdited(nextKey);
         saveDraftsSoon();
       },
-      stashFailedDraftForThread: (key: string, failedText: string) => {
+      stashFailedDraftForThread: (key: string, failedText: string, join?: boolean) => {
         if (threadKeyRef.current === key) return;
-        stashFailedSendDraft(draftsRef.current, key, failedText);
+        stashFailedSendDraft(draftsRef.current, key, failedText, join);
         noteEdited(key);
         saveDraftsSoon();
       },

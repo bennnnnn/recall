@@ -15,10 +15,10 @@ export function connectionLineKey(status: ConnectivityStatus): string | undefine
 type ConnectionCheck = () => Promise<ConnectivityStatus>;
 
 let check: ConnectionCheck | null = null;
-let sayDown: (() => void) | null = null;
+let sayDown: ((found: ConnectivityStatus) => void) | null = null;
 
 /** `NetworkProvider` registers its check here (`useNetworkStatus`'s `check`: the next probe's
- * answer, one probe for a burst), the one the connection line reads; the last mounted wins. */
+ * answer, one probe for a burst), the one `sayUnlessConnectionDown` asks; the last mounted wins. */
 export function registerConnectionCheck(next: ConnectionCheck): () => void {
   check = next;
   return () => {
@@ -27,8 +27,9 @@ export function registerConnectionCheck(next: ConnectionCheck): () => void {
 }
 
 /** The chat registers its offline card here (`useOfflineRetry`): a failure the connection
- * caused is said there, where the user tried, and not as a popup; the last mounted wins. */
-export function registerConnectionDownNotice(next: () => void): () => void {
+ * caused is said there, where the user tried, and not as a popup; the last mounted wins. It is
+ * handed what the check found, which the screen has not read yet. */
+export function registerConnectionDownNotice(next: (found: ConnectivityStatus) => void): () => void {
   sayDown = next;
   return () => {
     if (sayDown === next) sayDown = null;
@@ -67,6 +68,6 @@ export function sayUnlessConnectionDown(say: () => void): void {
   }
   void run().then((status) => {
     if (status === "online") say();
-    else sayDown?.();
+    else sayDown?.(status);
   }, say);
 }

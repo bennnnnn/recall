@@ -3,7 +3,7 @@ import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import type { Message } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth/session";
 import React, { useLayoutEffect } from "react";
-import { Text } from "react-native";
+import { Keyboard, Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
@@ -263,6 +263,79 @@ describe("useChatSend", () => {
     });
     expect(JSON.stringify(sendMessage.mock.calls[0])).toContain("hello");
     expect(JSON.stringify(sendMessage.mock.calls[0])).not.toContain("typed since");
+  });
+
+  type Queued = { text: string; send: (text: string, onBusy?: () => void) => Promise<boolean> };
+
+  // Review 1 of #3132: scrolled up, the waiting message and its card appeared out of sight.
+  it("shows the newest message when a send waits, as a send does", async () => {
+    const beforeSend = jest.fn(async () => {});
+    await act(async () => {
+      render(<Probe offline chatId="chat-1" onOfflineQueued={jest.fn(() => true)} beforeSend={beforeSend} />);
+    });
+    await act(async () => {
+      await current.handleSend();
+    });
+    expect(beforeSend).toHaveBeenCalledTimes(1);
+  });
+
+  // Review 1 of #3132: a send under way refused the waiting message, and its words were dropped.
+  it("reports a waited message the chat cannot take yet as busy, and does nothing else", async () => {
+    const sendMessage = sent();
+    const setMessages = jest.fn();
+    const onOfflineQueued = jest.fn(() => true);
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    await act(async () => {
+      view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} onOfflineQueued={onOfflineQueued} />);
+    });
+    await act(async () => {
+      await current.handleSend();
+    });
+    const queued = (onOfflineQueued.mock.calls as unknown as [Queued][])[0][0];
+    await act(async () => {
+      await view?.rerender(
+        <Probe chatLoading chatId="chat-1" sendMessage={sendMessage} setMessages={setMessages} onOfflineQueued={onOfflineQueued} />,
+      );
+    });
+    const onBusy = jest.fn();
+    let went: boolean | undefined;
+    await act(async () => {
+      went = await queued.send(queued.text, onBusy);
+    });
+    expect(went).toBe(false);
+    expect(onBusy).toHaveBeenCalledTimes(1);
+    expect(setMessages).not.toHaveBeenCalled();
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(mockFeedbackError).not.toHaveBeenCalled();
+  });
+
+  // Review 1 of #3132: the waiting message went out while the next one was being typed, and its
+  // paint put that keyboard down.
+  it("sends a waited message without putting the keyboard down", async () => {
+    const dismiss = jest.spyOn(Keyboard, "dismiss");
+    try {
+      const sendMessage = sent();
+      const onOfflineQueued = jest.fn(() => true);
+      let view: Awaited<ReturnType<typeof render>> | undefined;
+      await act(async () => {
+        view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} onOfflineQueued={onOfflineQueued} />);
+      });
+      await act(async () => {
+        await current.handleSend();
+      });
+      const queued = (onOfflineQueued.mock.calls as unknown as [Queued][])[0][0];
+      await act(async () => {
+        await view?.rerender(<Probe chatId="chat-1" sendMessage={sendMessage} onOfflineQueued={onOfflineQueued} />);
+      });
+      dismiss.mockClear();
+      await act(async () => {
+        await queued.send(queued.text, jest.fn());
+      });
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      expect(dismiss).not.toHaveBeenCalled();
+    } finally {
+      dismiss.mockRestore();
+    }
   });
 
   it("keeps a tapped line unsent offline, its card's button live", async () => {

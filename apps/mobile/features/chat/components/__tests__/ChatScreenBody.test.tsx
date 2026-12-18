@@ -98,6 +98,11 @@ jest.mock("@/features/scanner/components/MathEquationScanner", () => ({
 }));
 jest.mock("@/features/billing/components/UpgradeSheet", () => ({ UpgradeSheet: () => null }));
 jest.mock("@/features/chat/components/HomeFoot", () => ({ HomeFoot: () => null }));
+// The waiting message's bubble is the sent message's own body (`UserMessageContent`'s tests).
+jest.mock("@/features/chat/components/UserMessageContent", () => {
+  const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  return { UserMessageContent: ({ message }: { message: { content: string } }) => <Text>{message.content}</Text> };
+});
 jest.mock("@/features/chat/components/ChatInlineError", () => ({
   ChatInlineError: (props: unknown) => {
     mockInlineError(props);
@@ -146,7 +151,6 @@ const baseProps: ChatScreenBodyProps = {
     styles: { container: {} } as never,
     theme: lightTheme,
     restingComposerClearance: 96,
-    headerInset: 72,
     listTopInset: 72,
     restingListBottomPad: 104,
     keyboardLift,
@@ -296,10 +300,21 @@ describe("ChatScreenBody", () => {
     await render(<ChatScreenBody {...baseProps} chrome={{ ...baseProps.chrome, offlineFoot }} />);
     const { footer } = mockChatMessageList.mock.lastCall?.[0] ?? {};
     const foot = await render(<>{footer}</>);
-    expect(foot.getByTestId("chat-offline-waiting-text").props.children).toBe("Hi");
+    // Drawn as the sent message will be (its body and column), "Waiting to send" under it.
+    expect(foot.getByTestId("chat-offline-waiting-text")).toHaveTextContent(/Hi/);
+    expect(foot.getByText("chat.offline_waiting")).toBeTruthy();
     expect(foot.getByTestId("chat-offline-card").props.children).toBe("chat.offline_card");
     fireEvent.press(foot.getByTestId("chat-offline-retry"));
     expect(onRetry).toHaveBeenCalled();
+  });
+
+  it("shows a message that only waits for the chat with no card", async () => {
+    const offlineFoot = { text: "Hi", cardKey: null, checking: false, onRetry: jest.fn() };
+    await render(<ChatScreenBody {...baseProps} chrome={{ ...baseProps.chrome, offlineFoot }} />);
+    const { footer } = mockChatMessageList.mock.lastCall?.[0] ?? {};
+    const foot = await render(<>{footer}</>);
+    expect(foot.getByTestId("chat-offline-waiting-text")).toBeTruthy();
+    expect(foot.queryByTestId("chat-offline-card")).toBeNull();
   });
 
   it("says it on an empty chat as its reply, and says nothing online", async () => {
@@ -475,7 +490,6 @@ function LaidOutChat({ nudge, fontScale = 1, out = false, isPaid = false }: { nu
   });
   const layout = useMemo(() => ({
     ...baseProps.layout,
-    headerInset: metrics.headerInset,
     listTopInset: metrics.listTopInset,
     restingComposerClearance: metrics.restingComposerClearance,
     restingListBottomPad: metrics.restingListBottomPad,

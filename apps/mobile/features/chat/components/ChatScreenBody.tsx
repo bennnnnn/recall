@@ -40,8 +40,6 @@ export interface ChatScreenLayoutProps {
   theme: Theme;
   /** Clearance above the composer with the keyboard down; chrome above it rides `keyboardLift`. */
   restingComposerClearance: number;
-  /** The header's bottom edge. */
-  headerInset: number;
   /** Where the list starts: under the header. */
   listTopInset: number;
   /** The list's bottom pad with the keyboard down; a spacer under the list adds `keyboardLift`. */

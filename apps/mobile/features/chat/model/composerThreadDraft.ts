@@ -57,15 +57,22 @@ export function shouldRestoreFailedSend(
   return current.length === 0 || current === failedText.trim();
 }
 
-/** Stash a failed send onto another thread unless that slot already has newer text. */
+/**
+ * Stash a failed send onto another thread unless that slot already has newer text. With `join`
+ * (a message that waited offline, its words nowhere else), newer text keeps them too: the
+ * failed words first, then the newer ones.
+ */
 export function stashFailedSendDraft(
   drafts: Map<string, string>,
   key: string,
   failedText: string,
+  join = false,
 ): void {
   const stored = drafts.get(key) ?? "";
   if (shouldRestoreFailedSend(stored, failedText)) {
     writeDraft(drafts, key, failedText);
+  } else if (join && !stored.includes(failedText.trim())) {
+    writeDraft(drafts, key, `${failedText.trim()}\n\n${stored.trim()}`);
   }
 }
 

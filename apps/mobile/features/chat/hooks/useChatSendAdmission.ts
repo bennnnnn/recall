@@ -4,7 +4,7 @@ import type { PendingAttachment } from "@/features/attachments/model/attachments
 import type { useChatSendRoute } from "@/features/chat/hooks/useChatSendRoute";
 import type { usePaintUserTurn } from "@/features/chat/hooks/usePaintUserTurn";
 import type { SendTurn, useRestoreFailedSend } from "@/features/chat/hooks/useRestoreFailedSend";
-import { canSend } from "@/features/chat/model/sendGuards";
+import { canSend, refusalPasses } from "@/features/chat/model/sendGuards";
 import { queryNeedsClientGeo } from "@/features/chat/model/resolveClientGeoForQuery";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { notifyWarning, tap } from "@/lib/haptics";
@@ -17,6 +17,8 @@ type SendLineOptions = {
   leaveComposer?: boolean;
   /** The words were the composer's (a message that waited offline): refused, they go back. */
   returnsToComposer?: boolean;
+  /** Called, and nothing else done, when the refusal passes by itself (`refusalPasses`). */
+  onBusy?: () => void;
 };
 
 type Options = {
@@ -77,17 +79,24 @@ async function prepareAdmittedSend(turn: SendTurn, tappedAt: number, version: nu
   p.sendInFlightRef.current = true;
   p.setSendPhase(queryNeedsClientGeo(turn.text) ? "locating" : turn.attachment ? "uploading" : "preparing");
   const painted = p.paintUserTurn(
-    turn.text, turn.attachment, tappedAt, turn.leavesComposer ? "leave" : clearedAtTap ? "cleared" : "clear",
+    turn.text, turn.attachment, tappedAt, composerOnPaint(turn, clearedAtTap),
   );
   await p.routeSend({ ...turn, ...painted, version });
   return true;
+}
+
+/** What painting does to the composer. A message that waited offline goes out by itself, maybe
+ * while the next one is being typed: it never puts that keyboard down. */
+function composerOnPaint(turn: SendTurn, clearedAtTap: boolean): "leave" | "cleared" | "clear" {
+  if (turn.leavesComposer) return turn.returnsToComposer ? "cleared" : "leave";
+  return clearedAtTap ? "cleared" : "clear";
 }
 
 /** A message that waited offline, as a failed send: its words go back to its own chat's draft,
  * and no bubble, count or busy state of a send is touched. */
 function waitedTurn(text: string, threadKey: string, isCurrentSession: () => boolean): SendTurn {
   return {
-    text, composerText: text, attachment: null, threadKey, isCurrentSession,
+    text, composerText: text, attachment: null, threadKey, isCurrentSession, joinsDraft: true,
     isCurrentView: () => false, isCurrentSend: () => false,
   };
 }
@@ -109,11 +118,16 @@ export function useChatSendAdmission({
     const text = composerText.trim();
     const leavesComposer = overrideText !== undefined && options?.leaveComposer === true;
     const attachment = leavesComposer ? null : pendingAttachmentRef.current;
-    const verdict = canSend({
+    const guard = {
       sendInFlight: sendInFlightRef.current, chatLoading, chatId, routeChatId, isOffline, quotaBlocked,
       streaming, text, hasAttachment: Boolean(attachment), token, creating: creatingRef.current,
       attachPicking: attachPickInFlightRef.current,
-    });
+    };
+    const verdict = canSend(guard);
+    if (verdict !== "send" && options?.onBusy && refusalPasses(guard)) {
+      options.onBusy();
+      return false;
+    }
     // The composer's words wait in the thread and go out by themselves once the connection is
     // back (the owner, 2026-12-18); refused then, they return to their chat's draft. A tapped line
     // (a card's button) stays unsent, so its button stays live; so do words while others wait.
@@ -121,12 +135,14 @@ export function useChatSendAdmission({
       const back = waitedTurn(text, getThreadKey(), () => session === getSessionGeneration());
       const queued = onOfflineQueued({
         text,
-        send: (line) => retrySend.current(line, { leaveComposer: true, returnsToComposer: true }),
+        send: (line, onBusy) => retrySend.current(line, { leaveComposer: true, returnsToComposer: true, onBusy }),
         restore: () => restoreFailedSend(back, `local-${tappedAt}`, null),
       });
       if (queued) {
         notifyWarning();
         clearComposer();
+        // It shows where a send's bubble would: the newest message, scrolled up or not.
+        void beforeSend?.().catch((error: unknown) => reportFailure("chat_page", error));
         return false;
       }
     }

@@ -204,7 +204,7 @@ export function useLiveTalk({
       visibleRef.current = false;
       setVisible(false);
       setPhase("idle");
-      // Down: the composer's line says it. Up: said, unless another call has started since.
+      // Down: the chat's offline card says it. Up: said, unless another call has started since.
       sayUnlessOffline(error, () => { if (sessionGenRef.current === gen) alertForGate(gate); });
     };
     try {

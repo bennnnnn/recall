@@ -1191,5 +1191,6 @@
   "upgrade.benefit_speed": "Fastest answers",
   "chat.offline_waiting": "Waiting to send",
   "chat.offline_card": "Looks like you're offline. Reconnect to send messages.",
-  "chat.unreachable_card": "Can't reach Raylem right now. Your message will send when it's back."
+  "chat.unreachable_card": "Can't reach Raylem right now. Your message will send when it's back.",
+  "chat.unreachable_card_plain": "Can't reach Raylem right now. Try again in a moment."
 }

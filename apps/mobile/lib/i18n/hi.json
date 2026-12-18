@@ -1191,5 +1191,6 @@
   "upgrade.benefit_speed": "सबसे तेज़ जवाब",
   "chat.offline_waiting": "भेजने की प्रतीक्षा में",
   "chat.offline_card": "लगता है आप ऑफ़लाइन हैं। संदेश भेजने के लिए फिर से कनेक्ट करें।",
-  "chat.unreachable_card": "अभी Raylem तक नहीं पहुँच पा रहे। कनेक्शन लौटते ही आपका संदेश चला जाएगा।"
+  "chat.unreachable_card": "अभी Raylem तक नहीं पहुँच पा रहे। कनेक्शन लौटते ही आपका संदेश चला जाएगा।",
+  "chat.unreachable_card_plain": "अभी Raylem तक नहीं पहुँच पा रहे। थोड़ी देर में फिर से कोशिश करें।"
 }

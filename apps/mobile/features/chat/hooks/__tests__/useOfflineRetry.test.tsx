@@ -1,4 +1,4 @@
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, Platform } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useOfflineRetry, useSendWaiting, type OfflineQueued } from "@/features/chat/hooks/useOfflineRetry";
@@ -159,7 +159,9 @@ it("drops a retry whose check answers after the screen saw the connection back",
 // The owner, 2026-12-18, after ChatGPT: a message sent offline waits in the thread and goes out
 // by itself once the connection is back and the chat can take it.
 describe("a message sent offline", () => {
-  function queued(send: (text: string) => Promise<boolean>, text = "Hi"): OfflineQueued & { restore: jest.Mock } {
+  function queued(
+    send: (text: string, onBusy: () => void) => Promise<boolean>, text = "Hi",
+  ): OfflineQueued & { restore: jest.Mock } {
     return { text, send: jest.fn(send), restore: jest.fn() };
   }
 
@@ -191,7 +193,7 @@ describe("a message sent offline", () => {
     goOnline();
     await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
     expect(message.send).toHaveBeenCalledTimes(1);
-    expect(message.send).toHaveBeenCalledWith("Hi");
+    expect(message.send).toHaveBeenCalledWith("Hi", expect.any(Function));
     expect(hook.result.current.offlineFoot).toBeNull();
     expect(message.restore).not.toHaveBeenCalled();
   });
@@ -230,20 +232,62 @@ describe("a message sent offline", () => {
     expect(message.restore).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a message that met the outage again waiting, its words not also returned", async () => {
+  // Review 1 of #3132: a tapped line went out first and the waiting message's words were dropped.
+  it("keeps waiting through a send under way, and goes out once the chat takes it", async () => {
     mockNetwork.recheck.mockResolvedValue("no_internet");
     const hook = await withSender();
-    const sentAgain = jest.fn(async () => true);
-    const message = queued(async () => {
-      hook.result.current.queueOfflineSend({ ...message, send: sentAgain });
+    let busyOnce = true;
+    // As the real send does, a passing refusal is reported before anything is awaited.
+    const message = queued(async (_text, onBusy) => {
+      if (!busyOnce) return true;
+      busyOnce = false;
+      onBusy();
       return false;
     });
     await act(async () => { hook.result.current.queueOfflineSend(message); });
     goOnline();
     await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
-    // It waited anew and went out once the chat took it; its words never also came back.
-    expect(sentAgain).toHaveBeenCalledTimes(1);
+    expect(message.send).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.offlineFoot?.text).toBe("Hi");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(message.send).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.offlineFoot).toBeNull();
     expect(message.restore).not.toHaveBeenCalled();
+  });
+
+  // Review 1 of #3132: a waiting message went out unseen under Settings, closing its keyboard.
+  it("sends only while the chat is the screen on top", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const hook = await withSender();
+    const message = queued(async () => true);
+    await act(async () => { hook.result.current.queueOfflineSend(message); });
+    goOnline();
+    mockFocused = false;
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
+    expect(message.send).not.toHaveBeenCalled();
+    mockFocused = true;
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
+    expect(message.send).toHaveBeenCalledTimes(1);
+  });
+
+  // Review 1 of #3132: "Can't reach Raylem" showed on a working connection while a reply streamed.
+  it("shows no card while the connection is up and the message only waits for the chat", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const hook = await withSender(false);
+    await act(async () => { hook.result.current.queueOfflineSend(queued(async () => true)); });
+    goOnline();
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: false }));
+    expect(hook.result.current.offlineFoot).toMatchObject({ text: "Hi", cardKey: null });
+  });
+
+  it("says the message will send when Raylem is back only when one waits", async () => {
+    mockNetwork.recheck.mockResolvedValue("api_unreachable");
+    mockNetwork.status = "api_unreachable";
+    const hook = await withSender();
+    await act(async () => hook.result.current.notifyOfflineTap());
+    expect(hook.result.current.offlineFoot?.cardKey).toBe("chat.unreachable_card_plain");
+    await act(async () => { hook.result.current.queueOfflineSend(queued(async () => true)); });
+    expect(hook.result.current.offlineFoot?.cardKey).toBe("chat.unreachable_card");
   });
 
   // Review of #3132: a new chat's waiting message sent itself into a later new chat.
@@ -283,6 +327,22 @@ it("shows the card for a stopped tap only while offline, with no waiting message
   expect(hook.result.current.offlineFoot).toBeNull();
 });
 
+it("leaves the announcement to TalkBack's live region on Android", async () => {
+  const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+  announce.mockClear();
+  const os = Platform.OS;
+  Platform.OS = "android";
+  try {
+    const { hook } = await setup();
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    await act(async () => hook.result.current.notifyOfflineTap());
+    expect(announce).not.toHaveBeenCalled();
+  } finally {
+    Platform.OS = os;
+    announce.mockRestore();
+  }
+});
+
 // A load, upload or dictation that got no answer with the connection down says it on the card,
 // only while the chat is the screen on top, and without a second connection check.
 describe("a failure the connection caused", () => {
@@ -303,6 +363,23 @@ describe("a failure the connection caused", () => {
       expect(mockNetwork.recheck).not.toHaveBeenCalled();
     } finally {
       unregister();
+    }
+  });
+
+  // Review 1 of #3132: VoiceOver read the status the screen still showed, not the one found.
+  it("announces what the check found, not the status the screen still shows", async () => {
+    const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+    announce.mockClear();
+    mockNetwork.isOffline = false;
+    mockNetwork.status = "online";
+    const unregister = registerConnectionCheck(jest.fn(async () => "no_internet" as ConnectivityStatus));
+    try {
+      await setup();
+      await act(async () => sayUnlessConnectionDown(jest.fn()));
+      expect(announce).toHaveBeenCalledWith("chat.offline_card");
+    } finally {
+      unregister();
+      announce.mockRestore();
     }
   });
 });

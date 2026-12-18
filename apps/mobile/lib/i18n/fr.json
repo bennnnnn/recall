@@ -1211,5 +1211,6 @@
   "upgrade.benefit_speed": "Réponses les plus rapides",
   "chat.offline_waiting": "En attente d'envoi",
   "chat.offline_card": "Vous semblez hors ligne. Reconnectez-vous pour envoyer des messages.",
-  "chat.unreachable_card": "Impossible de joindre Raylem pour le moment. Votre message partira dès son retour."
+  "chat.unreachable_card": "Impossible de joindre Raylem pour le moment. Votre message partira dès son retour.",
+  "chat.unreachable_card_plain": "Impossible de joindre Raylem pour le moment. Réessayez dans un instant."
 }

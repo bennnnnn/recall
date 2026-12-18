@@ -88,7 +88,6 @@ function useHarness(
     router,
     layout: {
       headerMinimumHeight: 72,
-      headerInset: 72,
       listTopInset: 100,
       onHeaderHeightChange: handleHeaderHeightChange,
       onBannerExtraChange: handleBannerExtraChange,
@@ -325,7 +324,6 @@ describe("useChatScreenBodyProps", () => {
     await view.rerender(<DrawerProvider isOpen>{header}</DrawerProvider>);
     expect(mockChatHeader).toHaveBeenCalledTimes(1);
     expect(result.current.bodyProps.list.header).toBe(header);
-    expect(result.current.bodyProps.layout.headerInset).toBe(72);
     // The list's start passes through as the layout metrics gave it.
     expect(result.current.bodyProps.layout.listTopInset).toBe(100);
     // The banner's height reaches the layout metrics through here (#2954 review).
