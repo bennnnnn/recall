@@ -25,6 +25,7 @@ from app.services.law_binding.ask import ASK_VERBS
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.stem.latex_markup import without_markup
+from app.services.text.bare_celsius import with_celsius_marked
 from app.services.text.number_text import count_word_pattern, fold_scientific, number_word_value
 
 # Where a sentence ends: a full stop not inside a number ("1.5").
@@ -44,9 +45,16 @@ _ASSIGNED = re.compile(r"(?<![\w.])[^\W\d_]{1,3}(?:_?[\w\u2080-\u209c]{1,2})?\s*
 _GRAVITY = (9.8, 9.81, 9.807, 9.80665, 10.0)
 
 
+# A minus sign (U+2212) before a number: "ice at \u221220 °C" was read as 20 °C, a value of
+# the other sign (physics round, 2026-12-18). An en dash stays: "20\u201330 °C" is a range.
+_MINUS_SIGN = re.compile("\u2212(?=\\s?[\\d.])")
+
+
 def _plain(text: str) -> str:
-    """The text as the physics readers read it: markup off, "5.97 x 10^24" one number."""
-    return fold_scientific(without_markup(text))
+    """The text as the physics readers read it: markup off, a minus sign a minus, "5.97 x
+    10^24" one number, and a bare C that reads as a temperature °C (``bare_celsius``, the
+    owner's rule, as the solvers read it)."""
+    return fold_scientific(with_celsius_marked(_MINUS_SIGN.sub("-", without_markup(text))))
 
 
 # Only a complete positive length assignment. The general solver still declines

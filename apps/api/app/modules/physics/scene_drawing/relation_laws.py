@@ -9,6 +9,7 @@ its two axes in the question's own units, or None when the values make no curve.
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -18,22 +19,28 @@ from app.services.law_binding.givens import Given
 
 @dataclass(frozen=True)
 class Axis:
-    """One quantity on an axis: its symbol, the unit it is drawn in and that unit's size in SI."""
+    """One quantity on an axis: its symbol, the unit it is drawn in, that unit's size in SI and
+    its zero in SI (°C: 273.15 K)."""
 
     symbol: str
     unit: str
     scale: float
+    offset: float = 0.0
 
 
 @dataclass(frozen=True)
 class Curve:
-    """The law's curve: y of x, both in SI, over [low, high] in SI, and the two axes."""
+    """The law's curve: y of x, both in SI, over [low, high] in SI, and the two axes; the x of
+    each corner a piecewise curve turns at, drawn as a point of its own, and how many points a
+    curve that turns often needs."""
 
     y_of: Callable[[float], float]
     low: float
     high: float
     x: Axis
     y: Axis
+    corners: tuple[float, ...] = ()
+    samples: int = 48
 
 
 # The quantity along the x axis each law draws against, and its kind; ohm's either way.
@@ -42,6 +49,7 @@ X_KIND: dict[str, tuple[str, ...]] = {
     "current": ("A",),
     "volume": ("m^3",),
     "time": ("s",),
+    "heat": ("J",),
 }
 Span = tuple[Given | None, Given | None]
 
@@ -131,4 +139,83 @@ def decay(held: dict[str, Given], x: str, span: Span, stated: Stated) -> Curve |
     return Curve(lambda t: n0 * 0.5 ** (t / half), start, stop, time, quantity)
 
 
-LAWS = {"ohm": ohm, "boyle": boyle, "decay": decay}
+# Where an oscillation starts: at an end of its swing when it is released from there ("pulled
+# down and released", "displaced 5 cm and let go"), else at its middle, the textbook's
+# x = A sin ωt.
+_FROM_AN_END = re.compile(
+    r"\b(?:releas(?:e|ed|ing)|let\s+go|pulled|displaced|stretched|compressed)\b"
+    r"|\bstarts?\s+(?:at|from)\s+(?:the\s+|its\s+)?(?:maximum|max|amplitude|extreme|end)",
+    re.IGNORECASE,
+)
+# The quantity of an oscillation a graph shows, by the block's "y".
+SHM_Y = ("displacement", "velocity", "acceleration")
+_PERIODS = 2
+
+
+def shm(
+    held: dict[str, Given], x: str, span: Span, stated: Stated, y: str = "displacement"
+) -> Curve | None:
+    """x = A sin ωt (or A cos ωt, released from an end), or its velocity or acceleration, over
+    two periods or the time the question states. A frequency and a period that disagree are
+    two oscillations: no graph."""
+    amplitude = si(held["amplitude"])
+    cycle = _cycle(held.get("frequency"), held.get("period"))
+    low, high = span
+    ends = high or held.get("time")
+    if cycle is None or y not in SHM_Y:
+        return None
+    start = si(low) if low is not None else 0.0
+    stop = si(ends) if ends is not None else _PERIODS * cycle
+    if stop <= start or (stop - start) / cycle > _MOST_PERIODS:
+        return None
+    omega = 2 * math.pi / cycle
+    phase = math.pi / 2 if _FROM_AN_END.search(stated.text) else 0.0
+    shown = held.get("period") or ends
+    time = axis("t", shown, "s") if shown is not None else Axis("t", "s", 1.0)
+    if cycle < 0.1 and time.unit == "s":
+        time = Axis("t", "ms", 1e-3)
+    length = axis("x", held["amplitude"], "m")
+    samples = _SAMPLES_PER_PERIOD * math.ceil((stop - start) / cycle)
+    if y == "velocity":
+        speed = Axis("v", f"{length.unit}/s", length.scale)
+        return Curve(
+            lambda t: amplitude * omega * math.cos(omega * t + phase),
+            start,
+            stop,
+            time,
+            speed,
+            samples=samples,
+        )
+    if y == "acceleration":
+        rate = Axis("a", f"{length.unit}/s²", length.scale)
+        return Curve(
+            lambda t: -amplitude * omega**2 * math.sin(omega * t + phase),
+            start,
+            stop,
+            time,
+            rate,
+            samples=samples,
+        )
+    return Curve(
+        lambda t: amplitude * math.sin(omega * t + phase),
+        start,
+        stop,
+        time,
+        length,
+        samples=samples,
+    )
+
+
+_MOST_PERIODS = 10
+_SAMPLES_PER_PERIOD = 32
+
+
+def _cycle(frequency: Given | None, period: Given | None) -> float | None:
+    """The period in s, from the stated period or frequency; None with neither, or when the
+    two disagree."""
+    if period is not None and frequency is not None:
+        if not math.isclose(si(frequency) * si(period), 1.0, rel_tol=1e-3):
+            return None
+    if period is not None:
+        return si(period)
+    return 1 / si(frequency) if frequency is not None else None

@@ -147,15 +147,23 @@ MOTION_DRAW_CONTRACT = (
 RELATION_VOCABULARY = (
     "Graph of one law between two quantities, not against a motion's time: "
     '{"kind":"relation","law":"ohm" (current against voltage for a resistor), "boyle" '
-    '(pressure against volume at constant temperature) or "decay" (the amount left against '
-    'time for a half-life),"values":{"<part>":"<value with its unit, as the question states '
-    'it>"},"x":"<the quantity along the horizontal axis>","from":"<where that axis starts, '
-    'only as the question states it>","to":"<where it ends, only as stated>"}. Parts (* the '
-    'law needs it): ohm: resistance*, x "voltage" or "current"; boyle: pressure*, '
-    'volume* (one state of the gas), pressure2, volume2 (the other state), x "volume"; '
-    "decay: amount* (the starting mass or activity), half_life*, time (the "
-    'span the question states), x "time". A filament lamp, a diode, a gas at any other '
-    "condition, a heating or cooling curve and any other law get no relation block.\n"
+    '(pressure against volume at constant temperature), "decay" (the amount left against '
+    'time for a half-life), "shm" (an oscillation against time: a spring, a pendulum, simple '
+    'harmonic motion) or "heating" (a heating or cooling curve: temperature against the heat '
+    'supplied or against time),"values":{"<part>":"<value with its unit, as the question '
+    'states it>"},"x":"<the quantity along the horizontal axis>","y":"<shm only: '
+    'displacement, velocity or acceleration; left out for displacement>","from":"<where '
+    'that axis starts, only as the question states it>","to":"<where it ends, only as '
+    'stated>"}. Parts (* the law needs it): ohm: resistance*, x "voltage" or "current"; '
+    "boyle: pressure*, volume* (one state of the gas), pressure2, volume2 (the other state), "
+    'x "volume"; decay: amount* (the starting mass or activity), half_life*, time (the span '
+    'the question states), x "time"; shm: amplitude*, frequency or period (one of them), '
+    'time (the span stated), x "time"; heating: mass*, start* and end* (the temperatures), '
+    "c_solid, c_liquid, c_gas (each phase's specific heat), fusion and vaporization (the "
+    "latent heats), melting and boiling (the temperatures of the changes; water's need not "
+    'be stated), power (a heater\'s, for x "time"), x "heat" or "time", every value as the '
+    "question states it. A filament lamp, a diode, a gas at any other condition and any "
+    "other law get no relation block.\n"
 )
 
 # A transverse wave by the values the question states (``illustration.described_wave``).
