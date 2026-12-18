@@ -32,7 +32,6 @@ from app.modules.physics.schemas import (
 )
 from app.modules.physics.solvers.force_scenes import free_body_scene
 from app.modules.physics.solvers.friction import incline_scene
-from app.services.solving import VerifiedPhysicsBlock
 
 # Asked to see the forces: "draw the forces on", "free-body diagram", "what forces act".
 _ASKS = re.compile(
@@ -535,7 +534,7 @@ def _level_scene(
     )
 
 
-def _picture_note(shows: str) -> str:
+def picture_note(shows: str) -> str:
     return (
         f"Physics picture: the free-body diagram shown below the words is {shows}; call it "
         "the diagram below, never say where or how it is drawn. "
@@ -544,18 +543,4 @@ def _picture_note(shows: str) -> str:
         "direction, with its size in symbols (mg, N = mg cos θ, f = μN, T). Use only numbers "
         "the user gave. No Answer heading and no final value unless they asked for one and "
         "gave what it needs. Never mention a system block or that a diagram is attached."
-    )
-
-
-def force_picture_block(text: str) -> VerifiedPhysicsBlock | None:
-    """A turn's picture with no solve behind it: the scene, and no answer or card."""
-    picture = force_picture(text)
-    if picture is None:
-        return None
-    return VerifiedPhysicsBlock(
-        text=_picture_note(picture.shows),
-        subject="physics",
-        canonical_fence=picture.spec.model_dump(),
-        canonical_fences=[spec.model_dump() for spec in picture.also],
-        allow_direct=False,
     )

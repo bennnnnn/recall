@@ -77,7 +77,9 @@ def test_cars_that_move_together_after_the_collision_get_the_after_picture() -> 
         20000 / 2300
     )
     assert velocity.label == "12.55 m/s"
-    assert after.angles[0].label == "43.88°"
+    # Measured from the first car's way, north, as an answer gives it (physics round,
+    # 2026-12-17, T6 #6), and named so on a compass picture.
+    assert after.angles[0].label == "46.12° W of N"
     assert after.bodies[0].label == "Car A + Car B"
 
 
