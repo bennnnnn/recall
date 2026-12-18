@@ -1,6 +1,6 @@
 import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
 import { Space } from "@/lib/theme/space";
-import { DYNAMIC_TYPE_MAX, Type } from "@/lib/theme/type";
+import { Type } from "@/lib/theme/type";
 
 const CHAT_HEADER_BAR_HEIGHT = 52;
 const CHAT_HEADER_TITLE_LINE_HEIGHT_RATIO = 1.3;
@@ -302,17 +302,6 @@ export function computeChatHeaderMinimumHeight(insetsTop: number, fontScale = 1)
   return insetsTop + headerBarMinimumHeight;
 }
 
-/**
- * The room the chat's connection line ("No internet") takes under the header, at the reader's
- * text size: the gap above it, its one line (it grows with the text size up to
- * `DYNAMIC_TYPE_MAX`, where it stops), its pill's padding and the gap under it. The list starts
- * that much lower while the line shows, so nothing at its top sits under it.
- */
-export function connectionNoticeSpace(fontScale = 1): number {
-  const scale = Math.min(Math.max(fontScale, 1), DYNAMIC_TYPE_MAX);
-  return Space.sm + Math.ceil(Type.meta.lineHeight * scale) + 2 * Space.xxs + Space.xs;
-}
-
 export function computeChatLayoutMetrics(options: {
   insetsTop: number;
   insetsBottom: number;
@@ -328,16 +317,13 @@ export function computeChatLayoutMetrics(options: {
   lastMessageId?: string;
   measuredHeaderHeight?: number;
   fontScale?: number;
-  /** The connection line shows under the header (`connectionNoticeSpace`). */
-  connectionNotice?: boolean;
 }): ChatLayoutMetrics {
   const headerMinimumHeight = computeChatHeaderMinimumHeight(
     options.insetsTop,
     options.fontScale,
   );
   const headerInset = Math.max(headerMinimumHeight, options.measuredHeaderHeight ?? 0);
-  const listTopInset =
-    headerInset + (options.connectionNotice ? connectionNoticeSpace(options.fontScale) : 0);
+  const listTopInset = headerInset;
   const composerLift =
     options.keyboardHeight > 0
       ? options.keyboardHeight + CHAT_KEYBOARD_LIFT_EXTRA

@@ -33,6 +33,8 @@ import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { SheetCover } from "@/ui/overlay/Sheet";
 import { useThreadFeet } from "@/features/chat/components/ChatQuotaReply";
 import { ChatConnectionNotice } from "@/features/chat/components/ChatConnectionNotice";
+import { useNetwork } from "@/contexts/NetworkContext";
+import { connectionLineKey } from "@/lib/network/connectionLine";
 import type { ComposerKeyboard } from "@/features/chat/hooks/useKeyboardInset";
 
 export interface ChatScreenLayoutProps {
@@ -218,8 +220,6 @@ export const ChatScreenBody = memo(function ChatScreenBody({
           />
         </StreamingDraftProvider>
 
-        <ChatConnectionNotice top={layout.headerInset} />
-
         <ChatComposer
           visible={!drawerOpen}
           animatedContainerStyle={composer.keyboard?.style}
@@ -285,7 +285,7 @@ type ChatChromeProps = {
   quotaUpgradeLabel: string;
 };
 
-type BannerKind = "nudge" | "error";
+type BannerKind = "nudge" | "error" | "offline";
 type BannerMeasure = { kind: BannerKind | null; height: number };
 
 function measured(previous: BannerMeasure, kind: BannerKind, layoutHeight: number): BannerMeasure {
@@ -301,11 +301,12 @@ function useBannerHeight(showing: BannerKind | null) {
   const [measure, setMeasure] = useState<BannerMeasure>({ kind: null, height: 0 });
   const onNudgeHeight = useCallback((height: number) => setMeasure((p) => measured(p, "nudge", height)), []);
   const onErrorHeight = useCallback((height: number) => setMeasure((p) => measured(p, "error", height)), []);
+  const onOfflineHeight = useCallback((height: number) => setMeasure((p) => measured(p, "offline", height)), []);
   const height = showing !== null && measure.kind === showing ? measure.height : 0;
-  return { height, onNudgeHeight, onErrorHeight };
+  return { height, onNudgeHeight, onErrorHeight, onOfflineHeight };
 }
 
-/** What floats over the chat: read-aloud, jump to latest, the quota nudge, an error. */
+/** What floats over the chat: read-aloud, jump to latest, the quota nudge, the connection line, an error. */
 const ChatChrome = memo(function ChatChrome({
   layout,
   drawerOpen,
@@ -316,8 +317,11 @@ const ChatChrome = memo(function ChatChrome({
   const { styles, theme, restingComposerClearance, keyboardLift, onBannerExtraChange } = layout;
   const composerClearance = useComposerClearance(restingComposerClearance);
   const onQuotaUpgrade = chrome.onQuotaUpgrade;
-  const nudgeShows = chrome.quotaNudgeVisible && !chrome.chatError && onQuotaUpgrade !== undefined;
-  const banner = useBannerHeight(chrome.chatError ? "error" : nudgeShows ? "nudge" : null);
+  // One line over the composer at a time: an error, then a lost connection, then the nudge.
+  const { status } = useNetwork();
+  const lineKey = chrome.chatError ? undefined : connectionLineKey(status);
+  const nudgeShows = chrome.quotaNudgeVisible && !chrome.chatError && !lineKey && onQuotaUpgrade !== undefined;
+  const banner = useBannerHeight(chrome.chatError ? "error" : lineKey ? "offline" : nudgeShows ? "nudge" : null);
   // The list clears the read-aloud player whether or not a banner rides above it.
   const bannerExtra = chatBannerClearance(banner.height, composerClearance - restingComposerClearance);
   useEffect(() => {
@@ -342,6 +346,15 @@ const ChatChrome = memo(function ChatChrome({
         scrollAwayCount={chrome.scrollAwayCount}
         onPress={chrome.onScrollToLatest}
       />
+
+      {lineKey ? (
+        <ChatConnectionNotice
+          lineKey={lineKey}
+          bottomOffset={bannerOffset}
+          lift={keyboardLift}
+          onHeightChange={banner.onOfflineHeight}
+        />
+      ) : null}
 
       {nudgeShows ? (
         <ChatQuotaNudge

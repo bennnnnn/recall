@@ -10,7 +10,7 @@ import {
   type ChatScreenBodyProps,
 } from "@/features/chat/components/ChatScreenBody";
 import { useChatLayoutMetrics } from "@/features/chat/hooks/useChatLayoutMetrics";
-import { CHAT_FLOAT_GAP, connectionNoticeSpace } from "@/features/chat/model/composerLogic";
+import { CHAT_FLOAT_GAP } from "@/features/chat/model/composerLogic";
 import type { Message } from "@/lib/api";
 import { lightTheme } from "@/lib/theme/colors";
 
@@ -288,20 +288,34 @@ describe("ChatScreenBody", () => {
     expect((await render(<>{footer}</>)).queryByTestId("chat-quota-reply")).toBeNull();
   });
 
-  // The owner, 2026-12-14: a lost connection is said in the chat's body, never in the
-  // composer; the list moves down so nothing at its top sits under the line.
-  it("says a lost connection in the chat's body and makes room for it", async () => {
+  // The owner, 2026-12-18: a lost connection is one plain line just above the composer, where
+  // the eye is when sending (under the header it was "the wrong place"); the list's top stays.
+  it("says a lost connection just above the composer, and the list's top stays put", async () => {
     mockNetworkStatus = "no_internet";
     try {
-      const space = connectionNoticeSpace();
-      const layout = { ...baseProps.layout, listTopInset: 72 + space };
       const { getByTestId } = await render(
-        <ChatScreenBody {...baseProps} layout={layout} composer={{ ...baseProps.composer, isOffline: true }} />,
+        <ChatScreenBody {...baseProps} composer={{ ...baseProps.composer, isOffline: true }} />,
       );
-      expect(getByTestId("chat-connection-notice")).toBeTruthy();
+      const line = getByTestId("chat-connection-notice");
+      expect(line).toBeTruthy();
       expect(mockChatMessageList).toHaveBeenLastCalledWith(
-        expect.objectContaining({ headerInset: 72 + space }),
+        expect.objectContaining({ headerInset: baseProps.layout.listTopInset }),
       );
+    } finally {
+      mockNetworkStatus = "online";
+    }
+  });
+
+  it("shows an error over the connection line, and the line over the quota nudge", async () => {
+    mockNetworkStatus = "no_internet";
+    try {
+      const nudge = { ...baseProps.chrome, quotaNudgeVisible: true, onQuotaUpgrade: jest.fn() };
+      const view = await render(<ChatScreenBody {...baseProps} chrome={nudge} />);
+      expect(view.getByTestId("chat-connection-notice")).toBeTruthy();
+      expect(mockQuotaNudge).not.toHaveBeenCalled();
+      const failed = { ...nudge, chatError: { message: "Couldn't send" } } as typeof nudge;
+      await view.rerender(<ChatScreenBody {...baseProps} chrome={failed} />);
+      expect(view.queryByTestId("chat-connection-notice")).toBeNull();
     } finally {
       mockNetworkStatus = "online";
     }
@@ -464,7 +478,7 @@ async function layOut(mock: jest.Mock, height: number) {
 function LaidOutChat({ nudge, offline = false, fontScale = 1, out = false, isPaid = false }: { nudge: boolean; offline?: boolean; fontScale?: number; out?: boolean; isPaid?: boolean }) {
   const metrics = useChatLayoutMetrics({
     insetsTop: 62, insetsBottom: 34, windowHeight: 956, fontScale, keyboardHeight: 0, composerHeight: 64,
-    attachmentExtra: 0, messagesLength: 1, streaming: false, lastMessageId: "message-1", connectionNotice: offline,
+    attachmentExtra: 0, messagesLength: 1, streaming: false, lastMessageId: "message-1",
   });
   const layout = useMemo(() => ({
     ...baseProps.layout,
@@ -557,22 +571,19 @@ describe("ChatScreenBody: the banner over the composer", () => {
     expect(resting.emptyHeight).toBe(list.emptyHeight + 44 + CHAT_FLOAT_GAP);
   });
 
-  // Offline, the connection line under the header moved the list down while the home kept its
-  // height: the home ran past the window and its last-chat card slid behind the composer.
-  it.each([1, 3])("keeps the home's foot clear while the connection line shows (text size %s)", async (fontScale) => {
+  // Offline, the connection line takes the strip over the composer: the list's newest row
+  // and the home's foot stay clear of it, at any text size.
+  it.each([1, 3])("keeps the home's foot clear of the connection line (text size %s)", async (fontScale) => {
     mockNetworkStatus = "no_internet";
     try {
-      const view = await render(<LaidOutChat nudge offline fontScale={fontScale} />);
-      await layOut(mockQuotaNudge, 44);
-      const bannerTop = mockQuotaNudge.mock.calls.at(-1)?.[0].bottomOffset + 44;
-      const list = mockChatMessageList.mock.calls.at(-1)?.[0];
-      expect(list.headerInset + list.emptyHeight).toBeLessThanOrEqual(956 - bannerTop);
-
-      await view.rerender(<LaidOutChat nudge offline={false} fontScale={fontScale} />);
+      const view = await render(<LaidOutChat nudge={false} offline fontScale={fontScale} />);
       const online = mockChatMessageList.mock.calls.at(-1)?.[0];
-      const space = connectionNoticeSpace(fontScale);
-      expect(online.headerInset).toBe(list.headerInset - space);
-      expect(online.emptyHeight).toBe(list.emptyHeight + space);
+      await act(async () => {
+        view.getByTestId("chat-connection-notice").parent?.parent?.props.onLayout?.({ nativeEvent: { layout: { height: 30 } } });
+      });
+      const list = mockChatMessageList.mock.calls.at(-1)?.[0];
+      expect(list.headerInset).toBe(online.headerInset);
+      expect(list.listBottomPad).toBeGreaterThanOrEqual(online.listBottomPad);
     } finally {
       mockNetworkStatus = "online";
     }
