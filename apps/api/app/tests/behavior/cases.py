@@ -629,6 +629,66 @@ CASES: tuple[Case, ...] = (
         ),
         referent="A ball is thrown at 20 m/s at 30 degrees. How far does it go?",
     ),
+    # The live STEM round (2026-12-17): "animate it" and "draw it" after a solved problem got
+    # "I couldn't draw this diagram." The problem is asked again with the line, as the same
+    # words asked together are, and its own scene is the reply.
+    *(
+        Case(
+            f"physics-{slug}",
+            "physics",
+            line,
+            Expect(solved=True, instant="solver", drawn="simulation", search="no"),
+            "The earlier problem's own scene: its motion, its rays, its spring.",
+            history=(("user", problem), ("assistant", reply)),
+            referent=problem,
+        )
+        for slug, line, problem, reply in (
+            (
+                "animate-it-car",
+                "animate it",
+                "A car accelerates uniformly from 36 km/h to 72 km/h in 5 seconds. Find its "
+                "acceleration and the distance it covers during that time.",
+                "a = 2 m/s², s = 75 m.",
+            ),
+            (
+                "draw-it-refraction",
+                "draw it",
+                "light goes from air into glass with n = 1.5 at an angle of incidence of 40°. "
+                "find the angle of refraction to the nearest degree",
+                "About 25°.",
+            ),
+            (
+                "animate-it-spring",
+                "animate it",
+                "a cart of mass 2 kg moving at 4 m/s on a frictionless track compresses a "
+                "spring of k = 800 N/m. maximum compression?",
+                "x = 0.20 m.",
+            ),
+        )
+    ),
+    # The same asked together: a closing "animate it" hides no ask, and a motion asked in
+    # parts is shown once.
+    *(
+        Case(
+            f"physics-asked-with-{slug}",
+            "physics",
+            prompt,
+            Expect(subject="physics", solved=True, drawn="simulation", search="no"),
+            "The answer worked, with its scene.",
+        )
+        for slug, prompt in (
+            (
+                "animate-it-car",
+                "A car accelerates uniformly from 36 km/h to 72 km/h in 5 seconds. Find its "
+                "acceleration and the distance it covers during that time. Animate it.",
+            ),
+            (
+                "animate-it-spring",
+                "a cart of mass 2 kg moving at 4 m/s on a frictionless track compresses a spring "
+                "of k = 800 N/m. maximum compression? animate it",
+            ),
+        )
+    ),
     *(
         Case(
             f"physics-posed-{slug}",
