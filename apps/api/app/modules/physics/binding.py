@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from functools import lru_cache
 
 from app.modules.physics.ask import (
@@ -29,7 +30,12 @@ from app.modules.physics.ask import (
     told_ask,
     told_second_ask,
 )
-from app.modules.physics.binding_values import fallback_value, light_starts_inside, si_unit
+from app.modules.physics.binding_values import (
+    fallback_value,
+    light_starts_inside,
+    particle_setting_spans,
+    si_unit,
+)
 from app.modules.physics.bodies import names_only_water
 from app.modules.physics.catalog import CATALOG, WATER_ONLY
 from app.modules.physics.catalog.projectile import AT_AN_ANGLE
@@ -189,6 +195,7 @@ def bind_physics_intent(text: str) -> PhysicsIntent | None:
     )
     if question is None:
         return None
+    question = _particle_settings_aside(question)
     strongest = only_strongest_fit(named, question, PHYSICS_SUBJECT)
     if strongest is None:
         return None
@@ -201,6 +208,18 @@ def bind_physics_intent(text: str) -> PhysicsIntent | None:
     ):
         return None
     return intent
+
+
+def _particle_settings_aside(question: Question) -> Question:
+    """The question without the e or mₑ it states for a particle it names: the particle's
+    fallback works its charge or mass from them (``binding_values.particle_setting_spans``)."""
+    spans = particle_setting_spans(question.text)
+    if not spans:
+        return question
+    givens = tuple(
+        given for given in question.givens if not any(a <= given.start < b for a, b in spans)
+    )
+    return replace(question, givens=givens)
 
 
 def _intent(spec: FormulaSpec, chosen: Fit) -> PhysicsIntent | None:
@@ -235,6 +254,7 @@ def bind_solved_for(text: str) -> PhysicsIntent | None:
     question = read_question(text, clause, PHYSICS_UNITS, max_givens=_MAX_GIVENS, asked=asked)
     if question is None:
         return None
+    question = _particle_settings_aside(question)
     end = asked_end(text, clause)
     stating = _laws_stating_their_result(text, question)
     others = _admitted(text) if stating else ()

@@ -29,12 +29,14 @@ from app.services.text.number_text import count_word_pattern, fold_scientific, n
 # A clause that sets a condition ("if the second starts 2 s later"), and a delay after a time.
 # The clause must still be open at the time: "If it is dropped, how fast is it after 3 s?" asks.
 _CONDITION_BEFORE = re.compile(
-    r"\b(?:if|suppose|supposing|assum\w*|given\s+that|unless)\b[^,;:]*$", re.IGNORECASE
+    r"\b(?:if|suppose|supposing|assum\w*|given|unless)\b[^,;:]*$", re.IGNORECASE
 )
 # Where the ask begins inside such a clause: "If we ignore air resistance where is it after
 # 2 s?" asks about 2 s; the condition ended at "where" (review of #3124).
 _ASK_STARTS = re.compile(r"\b(?:where|when|how|what|which|who)\b", re.IGNORECASE)
-_CONDITION_AFTER = re.compile(r"\s*(?:later|earlier|before\b|ahead\b|head[- ]start|delay)", re.I)
+# A time before or ahead of another's, after its unit: "leaves 2 s before the first". A delay
+# said in words ("later", "a head start") is the meeting guard's, with or without a number.
+_CONDITION_AFTER = re.compile(r"\s*(?:before|ahead)\b", re.I)
 # Where a sentence ends: a full stop not inside a number ("1.5").
 _SENTENCE_END = re.compile(r"[.;?!](?!\d)")
 # "the 5 kg mass": the noun after a value written straight after "the".
@@ -162,7 +164,7 @@ class Stated:
                 continue
             if self._listed_again(given) or self._at_rest(given):
                 continue
-            if given.dimension == time and self._asks(given) and not self._condition(given):
+            if given.dimension == time and self._asks(given):
                 continue
             if given.dimension in spare:
                 spare.remove(given.dimension)
@@ -231,17 +233,19 @@ class Stated:
         asked = end_match is not None and end_match.group() == "?"
         return asked or ASK_VERBS.search(self.text[start : given.start]) is not None
 
-    def _condition(self, given: Given) -> bool:
+    def sets_condition(self, given: Given) -> bool:
         """``given`` sets a condition of the asked situation rather than a time asked about:
-        "where do they meet if the second starts 2 s later?" is a delay the scene must take,
-        and a picture without it is another motion."""
+        "where do they meet if the second starts 2 s later?" is a delay. Only a scene a
+        stated time can change asks it (the meeting's guard): for one body, "Where is it 2 s
+        later?" or "If it has flown for 2 s, how high is it?" asks about its time (review of
+        #3124, round 2)."""
         sentence_start = max(
             (m.end() for m in _SENTENCE_END.finditer(self.text, 0, given.start)), default=0
         )
         before = self.text[sentence_start : given.start]
         clause = _CONDITION_BEFORE.search(before)
         opened = clause is not None and _ASK_STARTS.search(clause.group()) is None
-        # The delay follows the unit: "2 s later" (review of #3124).
+        # A time before another's follows the unit: "2 s before" (review of #3124).
         return opened or _CONDITION_AFTER.match(self.text, self.after_at(given)) is not None
 
     def sentence(self, given: Given) -> str:
