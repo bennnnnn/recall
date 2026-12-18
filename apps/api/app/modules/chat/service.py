@@ -472,8 +472,10 @@ async def set_message_feedback(
 ) -> Message:
     """Rate a reply; ``reasons`` (``MessageFeedbackReason`` codes) and ``note`` (the user's
     words) are kept only with a thumbs down, and any other rating clears them. A plain down
-    keeps those saved. The note is never counted or logged: analytics gets the codes."""
-    await get_chat(session, user, chat_id)
+    keeps those saved. The note is never counted or logged: analytics gets the codes. The
+    rollback before a wait expires the user's row: their id is read before it."""
+    user_id = user.id
+    await _owned_chat(session, user_id, chat_id)
     rated = await conversation_service.set_feedback(
         session, message_id, chat_id, feedback, reasons, note
     )
@@ -498,7 +500,7 @@ async def set_message_feedback(
     try:
         await analytics_service.record_reply_rating(
             session,
-            user.id,
+            user_id,
             rating=feedback,
             model=message.model,
             content=message.content,
