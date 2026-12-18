@@ -395,6 +395,12 @@ class SubjectFormal(Protocol):
 
     async def answer(self, question: str, settings: Settings) -> FormalAnswer | None: ...
 
+    async def second(self, question: str, settings: Settings) -> FormalAnswer | None:
+        """The same, read by a second reader independent of the first (another company's
+        model, ``services.formal.second``), within ``formal_wait_seconds``; None with none
+        in time. Asked only when the first reading and a worked reply disagree."""
+        ...
+
 
 class SubjectAdapter(Protocol):
     """One subject, as the dispatcher and chat ask it."""

@@ -48,7 +48,7 @@ def _reynolds(f: FluidReading) -> PhysicsIntent | None:
             "viscosity": f.viscosity[0],
         },
         physics_units={
-            "rho": f.density[1] if f.density is not None else "kg/m^3",
+            "rho": "kg/m^3",  # fluid_density is in SI
             "v": f.speed[0][1] or "m/s",
             "L": f.characteristic_length[1] or "m",
             "viscosity": f.viscosity[1] or "Pa*s",
@@ -114,7 +114,7 @@ def _mass_flow(f: FluidReading) -> PhysicsIntent | None:
         physics_op="mass_flow_rate",
         physics_params={"rho": rho, "area": f.area[0], "v": f.speed[0][0]},
         physics_units={
-            "rho": f.density[1] if f.density is not None else "kg/m^3",
+            "rho": "kg/m^3",  # fluid_density is in SI
             "area": f.area[1] or "m^2",
             "v": f.speed[0][1] or "m/s",
         },
@@ -256,7 +256,7 @@ def _bernoulli(f: FluidReading) -> PhysicsIntent | None:
             },
             physics_units={
                 "pres1": pressure[1] or "Pa",
-                "rho": f.density[1] if f.density is not None else "kg/m^3",
+                "rho": "kg/m^3",  # fluid_density is in SI
                 "v1": f.speed[0][1] or "m/s",
                 "v2": f.speed[1][1] or "m/s",
                 "h1": initial_height[1] or "m",
@@ -280,7 +280,7 @@ def _bernoulli(f: FluidReading) -> PhysicsIntent | None:
         },
         physics_units={
             "pres1": pressure[1] or "Pa",
-            "rho": f.density[1] if f.density is not None else "kg/m^3",
+            "rho": "kg/m^3",  # fluid_density is in SI
             "v1": f.speed[0][1] or "m/s",
             "v2": f.speed[1][1] or "m/s",
         },
