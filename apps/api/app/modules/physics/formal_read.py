@@ -23,7 +23,7 @@ from app.models.routing_lanes import ROUTING
 from app.modules.physics.ask import ask_clause, asked_dimensions, asked_unit, result_reading
 from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.device_ratings import without_device_ratings
-from app.modules.physics.extractors.surface_gravity import stated_gravity
+from app.modules.physics.extractors.surface_gravity import names_a_gravity, stated_gravity
 from app.services.formal.answer import FormalAnswer, FormalValue, answer_of
 from app.services.formal.maths import as_quantity, unit_registry
 from app.services.formal.problem import FormalProblem
@@ -152,11 +152,6 @@ def _keeps_stated_gravity(setup: FormalProblem, question: str) -> bool:
 # Earth's g as a setup writes it unstated, and only these: a range took Venus's 8.87 and
 # Saturn's 10.4 for Earth's (review of the change).
 _EARTH_G_WRITTEN = frozenset({9.8, 9.81, 9.807, 9.8067, 9.80665, 10.0})
-# A world other than Earth: its g is its own, never the house's.
-_ANOTHER_WORLD = re.compile(
-    r"\b(?:moon|mars|jupiter|sun|venus|mercury|saturn|uranus|neptune|pluto|planet|asteroid)s?\b",
-    re.IGNORECASE,
-)
 
 
 def _school_gravity(setup: FormalProblem, question: str) -> FormalProblem:
@@ -164,7 +159,8 @@ def _school_gravity(setup: FormalProblem, question: str) -> FormalProblem:
     (``reply_policy``): the setup wrote 9.8 for a skier's potential energy, so its working
     differed from the reply's "g = 9.81", the rebuild was refused (``rebuild_fits``), and the
     reply's 3600 J stood against the server's 11 760 J (live STEM check, 2026-12-18)."""
-    if stated_gravity(question) is not None or _ANOTHER_WORLD.search(question):
+    # A g it states, or a world of its own (the Moon, Mars, another planet): its g is its own.
+    if stated_gravity(question) is not None or names_a_gravity(question):
         return setup
     acceleration = result_reading("m/s^2")
     givens = []

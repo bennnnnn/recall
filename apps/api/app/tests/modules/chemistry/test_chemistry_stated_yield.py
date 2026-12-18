@@ -65,3 +65,65 @@ def test_a_yield_on_its_own_line_is_applied() -> None:
 )
 def test_a_yield_that_means_something_else_declines(question: str) -> None:
     assert extract_chemistry_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "a 62,5% yield",  # a decimal comma: "5%" was read, 1.8 g for 22 g
+        "a 75-80% yield",
+        "a 75 to 80% yield",
+        "a 75%\u201380% yield",
+        "a yield of 75 to 80 percent",
+    ],
+)
+def test_a_yield_the_reader_cannot_take_whole_declines(words: str) -> None:
+    """Review of #3131: part of a number or a range was read as the yield and checked."""
+    assert stated_yield(_H2.format(words)) is None
+    assert extract_chemistry_intent(_H2.format(words)) is None
+
+
+@pytest.mark.parametrize("value", ["1", "0.5"])
+def test_a_percent_yield_of_one_or_less_declines(value: str) -> None:
+    """ "the percent yield is 0.5": half a percent, or a half? Read as the half, it checked 18 g."""
+    question = f"2H2 + O2 -> 2H2O. 4.0 g of H2 reacts. The percent yield is {value}. How many grams of H2O form?"
+    assert extract_chemistry_intent(question) is None
+
+
+def _verified(question: str) -> str | None:
+    intent = extract_chemistry_intent(question)
+    verified = None if intent is None else build_verified_chemistry(intent)
+    return None if verified is None else verified.result.answer
+
+
+def test_moles_at_a_yield_take_the_yield() -> None:
+    """The ratio reader took "2 mol of H2 react with a 75% yield" and checked 2.0 mol of H2O."""
+    question = "2H2 + O2 -> 2H2O. 2 mol of H2 react with a 75% yield. How many moles of H2O?"
+    assert _verified(question) == "n(H2O) = 1.5 mol"
+
+
+_SPELLED = (
+    "2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2 react. The yield is seventy five percent. "
+)
+
+
+def test_a_spelled_yield_is_taken_by_the_product_and_declined_by_the_leftover() -> None:
+    """One reading says a yield is stated, for both readers: the leftover was checked at 75%,
+    the product at 100% (review of #3131). 35.744 g x 0.75 = 26.8 g."""
+    assert _verified(_SPELLED + "How many grams of H2O form?") == "Limiting reagent = H2; 27 g H2O"
+    assert extract_chemistry_intent(_SPELLED + "How much O2 is left over?") is None
+
+
+def test_a_yield_states_no_leftover() -> None:
+    """A percent yield is the product recovered, not the reactant used (Codex review of
+    #3131): the leftover declines, and the product's working names none."""
+    question = (
+        "N2 + 3H2 -> 2NH3. 42.0 g of N2 and 9.0 g of H2 react with a 80% yield. "
+        "How much N2 is left over?"
+    )
+    assert extract_chemistry_intent(question) is None
+    asked = question.replace("How much N2 is left over?", "How many grams of NH3 form?")
+    intent = extract_chemistry_intent(asked)
+    verified = None if intent is None else build_verified_chemistry(intent)
+    assert verified is not None
+    assert not any("excess" in step or "left" in step for step in verified.result.substitution)

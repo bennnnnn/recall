@@ -87,7 +87,10 @@ def test_a_card_named_by_a_formula_in_the_servers_symbol_is_left_alone() -> None
     ("label", "symbol", "another"),
     [
         ("n+2", "n", True),
-        ("2n", "n", True),
+        # A digit before a letter is a subscript, never a product: "v_{2f}" reaches here as
+        # "v2f" and names v_2's value (review of #3131); "2n" is no card label.
+        ("v2f", "v_2", False),
+        ("T1a", "T_1", False),
         ("n^2", "n", True),
         ("2\\cdot n", "n", True),
         ("\\frac{n}{2}", "n", True),
@@ -104,6 +107,7 @@ def test_a_card_named_by_a_formula_in_the_servers_symbol_is_left_alone() -> None
         ("P(A)", "P", False),
         ("f(2)", "f", False),
         ("x-coordinate", "x", False),
+        ("Total(A+B)", "total", False),
     ],
 )
 def test_names_another_reads_a_formula_in_the_symbol(

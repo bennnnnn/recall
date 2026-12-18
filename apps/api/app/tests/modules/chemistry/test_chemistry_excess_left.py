@@ -166,6 +166,11 @@ def test_the_excess_reactant_works_out_what_reacts_and_what_is_left() -> None:
             None,
         ),
         (
+            "N2 + 3H2 -> 2NH3. 42.0 g of N2 and 9.0 g of H2 react with a 80% yield. "
+            "How much N2 is left over?",
+            None,
+        ),
+        (
             f"{_WATER} The reaction stops when 1.0 mol of H2O has formed. How much O2 is left over?",
             None,
         ),
@@ -381,23 +386,3 @@ def test_a_product_named_without_an_amount_is_setup() -> None:
         "left over?"
     )
     assert _answer(question) == ("excess_left", "Limiting reagent = H2; m(N2 left) = 0.3 g")
-
-
-@pytest.mark.parametrize(
-    ("asked", "answer"),
-    [
-        # 0.8 x 1.48810 mol of N2 reacts = 33.350 g; 42.0 - 33.350 = 8.65 g (corpus xl-20), to the
-        # data's one decimal place.
-        ("N2", "Limiting reagent = H2; m(N2 left) = 8.7 g"),
-        # At a yield the limiting reagent is not used up: (4.4643 - 3.5714) mol x 2.016.
-        ("H2", "Limiting reagent = H2; m(H2 left) = 1.8 g"),
-    ],
-)
-def test_a_stated_yield_leaves_what_did_not_react(asked: str, answer: str) -> None:
-    """Declined, the model answered "how much N2 is left at an 80% yield" alone, and called N2
-    the limiting reagent: 8.4 g for 8.65 g (live STEM check, 2026-12-18)."""
-    question = (
-        "N2 + 3H2 -> 2NH3. 42.0 g of N2 and 9.0 g of H2 react with a 80% yield. "
-        f"How much {asked} is left over?"
-    )
-    assert _answer(question) == ("excess_left", answer)

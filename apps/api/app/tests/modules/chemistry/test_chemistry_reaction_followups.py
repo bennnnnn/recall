@@ -193,3 +193,12 @@ def test_a_follow_up_keeps_the_stated_yield() -> None:
     problem = chemistry_followup_problem("what if it was 8.0 g of H2", _recent(first))
     assert problem is not None and "75% yield" in problem
     assert "54 g" in (_answer(problem) or "")
+
+
+def test_a_follow_up_rebuilt_from_the_reaction_keeps_the_stated_yield() -> None:
+    """The reaction's own rebuild, not the rewrite of the first line: 16 g of O2 limits, 1.0 mol
+    of H2O x 18.015 g/mol x 0.75 = 13.5 g (review of #3131)."""
+    first = "2H2 + O2 -> 2H2O. 4.0 g of H2 reacts with a 75% yield. How many grams of H2O form?"
+    problem = chemistry_followup_problem("what if i only had 16g of o2", _recent(first))
+    assert problem is not None and "react with a 75% yield" in problem
+    assert "14 g H2O" in (_answer(problem) or "")

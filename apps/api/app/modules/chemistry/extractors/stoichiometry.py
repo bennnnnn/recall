@@ -162,7 +162,7 @@ def _mass_chain(text: str) -> ChemistryIntent | None:
 
 def states_a_yield(text: str) -> bool:
     """The question states a percent yield or efficiency for the reaction."""
-    return _STATED_YIELD.search(text) is not None
+    return _STATED_YIELD.search(text) is not None or _YIELD_READ.search(text) is not None
 
 
 _TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
@@ -177,7 +177,7 @@ def _yield_number(tag: str) -> str:
     return (
         rf"(?:\b(?P<{tag}_tens>{_TENS})(?:[\s-]++(?P<{tag}_unit>{_UNITS}))?\b"
         rf"|\b(?P<{tag}_word>{words})\b"
-        rf"|(?<![\w.])(?P<{tag}_num>\d++(?:\.\d++)?|\.\d++)"
+        rf"|(?<![\w.,\-\u2013\u2014])(?P<{tag}_num>\d++(?:\.\d++)?|\.\d++)"
         rf"(?:\s*+/\s*+(?P<{tag}_den>\d++))?)"
     )
 
@@ -189,14 +189,21 @@ def _yield_number(tag: str) -> str:
 # yield only when the reaction is what is efficient ("the reaction is 85% efficient", "an 85%
 # efficient reaction", "the reaction efficiency is 85%"); a stove's or an engine's ("a 40%
 # efficient stove") is not, and the question declines (``states_a_yield``).
+# A range is no stated yield: "75 to 80%", "between 75 and 80%", "75-80%" (the hyphen and
+# dashes are in ``_yield_number``'s lookbehind; review of #3131).
+_RANGE_ON = r"\s*+(?:to|or|and|-|\u2013|\u2014)\s*+\d"
+_RANGE_BEFORE = re.compile(
+    r"\d\s*+(?:%|percent\b)?\s*+(?:to|or|and|-|\u2013|\u2014)\s*+$", re.IGNORECASE
+)
 _YIELD_READ = re.compile(
     rf"{_yield_number('a')}[\s-]*+{_PERCENT_SIGN}(?:\s++\w++)?\s++yield"
     rf"|\breaction\s++(?:is|was)\s++(?:an?\s++)?{_yield_number('c')}[\s-]*+{_PERCENT_SIGN}"
     r"\s++efficient\b"
     rf"|{_yield_number('d')}[\s-]*+{_PERCENT_SIGN}\s++efficient\s++reaction\b"
-    r"|\b(?:yield|reaction\s++efficiency)\s*+(?:is|was|of|=|:)\s*+(?:about\s++)?"
+    rf"|(?:(?P<b_named>{_PERCENT_SIGN})\s*+)?"
+    r"\b(?:yield|reaction\s++efficiency)\s*+(?:is|was|of|=|:)\s*+(?:about\s++)?"
     rf"{_yield_number('b')}(?P<b_pct>\s*+{_PERCENT_SIGN})?+"
-    rf"(?!\d|\.\d|\s*+/|\s*+{_AMOUNT_UNIT})",
+    rf"(?!\d|\.\d|\s*+/|\s*+{_AMOUNT_UNIT}|{_RANGE_ON})",
     re.IGNORECASE,
 )
 
@@ -230,7 +237,13 @@ def stated_yield_span(text: str) -> tuple[int, int, float] | None:
         if match.group(f"{tag}_den"):
             denominator = float(match.group(f"{tag}_den"))
             value = value / denominator if denominator else 0.0
-    percent = tag != "b" or match.group("b_pct") is not None
+    if tag in "ad" and _RANGE_BEFORE.search(text, 0, match.start()):
+        return None
+    named = tag == "b" and match.group("b_named") is not None
+    if named and value <= 1:
+        # "the percent yield is 0.5": half a percent, or a half written as a fraction?
+        return None
+    percent = tag != "b" or named or match.group("b_pct") is not None
     fraction = value / 100 if percent or value > 1 else value
     return (match.start(), match.end(), fraction) if 0 < fraction <= 1 else None
 

@@ -90,13 +90,14 @@ def plain_label(text: str) -> str:
     return re.sub(r"[\s{}_\\]", "", spelled).lower()
 
 
-# What makes a card's name a formula: an operation, a bracket, a fraction or root, or a
-# number times a letter ("2n", "2\\cdot n").
+# What makes a card's name a formula: an operation, a fraction or root, or a product
+# ("2\\cdot n"). A digit before a letter is a subscript ("v_{2f}" reaches here as "v2f"), never
+# a product: "2n" is no card label (``read_verified_value``; review of #3131).
 # An operator: brackets and a hyphen between letters are a label's own ("v(max)", "P(A)",
 # "x-coordinate" name the asked value, review of the change); "n-2" and "x - y" are sums.
 _FORMULA = re.compile(
     r"[+*/^\u00b7\u00d7\u2212]|(?<![A-Za-z])-|-(?=\s*[\d\\])"
-    r"|\\(?:cdot|times|frac|sqrt)\b|\d\s*[A-Za-z]"
+    r"|\\(?:cdot|times|frac|sqrt)\b"
 )
 # LaTeX that only lays a formula out: a break between names, never a name of its own.
 _LAYOUT = re.compile(r"\\(?:frac|dfrac|sqrt|cdot|times|left|right|mathrm|text)\b|[{}()\\]")
@@ -108,7 +109,11 @@ def names_another(card_label: str, symbol: str) -> bool:
     count alone, its 25 was "corrected" to 23 under the n+2 label (live STEM check,
     2026-12-18)."""
     own = plain_label(symbol)
-    if not own or plain_label(card_label) == own or not _FORMULA.search(card_label):
+    label = plain_label(card_label)
+    if not own or label == own or not _FORMULA.search(card_label):
+        return False
+    # The symbol with a gloss in brackets names it: "Total (A+B)" is the total.
+    if label.startswith(f"{own}("):
         return False
     # Each name the formula writes, its commands read as breaks: "\\frac{n}{2}" writes n.
     spelled = _LAYOUT.sub(" ", card_label)
