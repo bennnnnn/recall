@@ -60,11 +60,6 @@ def air_resistance_set_aside(lower: str) -> bool:
     return any(force_set_aside(lower, found) for found in _AIR.finditer(lower))
 
 
-def unexcluded_air_resistance(lower: str) -> bool:
-    """A mention of drag that the question has not explicitly set aside."""
-    return any(not force_set_aside(lower, mention) for mention in _AIR.finditer(lower))
-
-
 def air_resistance_stated(lower: str) -> bool:
     """Drag is part of the motion: said to act, or named and not set aside in a sentence that
     states ("drag acts on it", "a parachute and drag slow it"), never only in one that asks
