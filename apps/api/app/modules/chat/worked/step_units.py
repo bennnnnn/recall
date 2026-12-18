@@ -50,20 +50,8 @@ def _unit_kinds(tex: str) -> dict[str, frozenset[str]]:
 
 
 # A unit's factor other than a power of ten: minutes, hours, days and years in seconds or one
-# another, m/s and km/h, a kilowatt-hour, calories, miles, inches, feet, an electronvolt.
-_UNIT_FACTORS = (
-    60.0,
-    3600.0,
-    3.6,
-    3.6e6,
-    24.0,
-    365.0,
-    4.184,
-    1.609344,
-    2.54,
-    0.3048,
-    1.602176634e-19,
-)
+# another, m/s and km/h, a kilowatt-hour, calories, miles, inches and feet.
+_UNIT_FACTORS = (60.0, 3600.0, 3.6, 3.6e6, 24.0, 365.0, 4.184, 1.609344, 2.54, 0.3048)
 
 
 def unit_factor(factor: float) -> bool:
