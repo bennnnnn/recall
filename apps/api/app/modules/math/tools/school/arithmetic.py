@@ -177,7 +177,10 @@ _ARITHMETIC_BLOCKS: dict[str, _OpBlock] = {
     "percent_increase": _OpBlock(_rate_and_base, _block_percent_change),
     "percent_decrease": _OpBlock(_rate_and_base, _block_percent_change),
     "percent_is": _OpBlock(_rate_and_base, _block_percent_is),
-    "percent_change_from": _OpBlock(_rate_and_base, _block_percent_change_from),
+    **dict.fromkeys(
+        ("percent_change_from", "percent_increase_from", "percent_decrease_from"),
+        _OpBlock(_rate_and_base, _block_percent_change_from),
+    ),
     **dict.fromkeys(
         ROUNDING_OPS,
         _OpBlock(lambda i: i.percent_base is not None and i.combo_n is not None, rounding_block),

@@ -233,6 +233,32 @@ _ORDER_WORDS = re.compile(
     r"president|captain|gold|silver|bronze)\b",
     re.IGNORECASE,
 )
+# Places or posts some of the group fills: arranged within a selection, never the whole
+# group's order. "12 members pick a president, a vice-president and a secretary" is P(12, 3);
+# with no count of places in digits the reader does not know k (round 2026-12-18: 12!).
+_PLACE_WORDS = re.compile(
+    r"\b(?:first|second|third|1st|2nd|3rd|president|vice[\s-]?president|secretary|treasurer|"
+    r"captain|vice[\s-]?captain|chair(?:man|person|woman)?|gold|silver|bronze|prizes?|"
+    r"positions?|posts?|offices?|roles?|places?)\b",
+    re.IGNORECASE,
+)
+_SELECTS = re.compile(
+    r"\b(?:pick(?:s|ed)?|choose[sn]?|chosen|chose|select(?:s|ed)?|elect(?:s|ed)?|appoint(?:s|ed)?|"
+    r"fill(?:s|ed)?|award(?:s|ed)?|give[sn]?|gave)\b",
+    re.IGNORECASE,
+)
+# Around a circle only the order around counts, (n - 1)! ways (and a necklace turned over
+# is the same again): a row's n! is wrong there (round 2026-12-18: 5 at a round table, 120).
+_CIRCULAR = re.compile(
+    r"\b(?:round|circular|oval)\s+table\b|\bcircles?\b|\bcircular\b|\bin\s+a\s+ring\b|"
+    r"\baround\s+(?:a|the)\s+(?:table|circle|campfire|fire)\b|\bnecklaces?\b|\bbracelets?\b|"
+    r"\bkey\s*rings?\b",
+    re.IGNORECASE,
+)
+# A notation token joined to more arithmetic ("8C3 + 6P2", "5C2 x 2"): the token alone is
+# not the question (round 2026-12-18: 8C3 + 6P2 answered 56).
+_JOINED = re.compile(r"[)\d!]\s*[-+\u2212\u00d7x*/\u00f7^]\s*(?:[(\d]|[CcPp]\s*\()")
+
 # "3 of 7 runners", "2 of the 9 books".
 _K_OF_N = re.compile(r"\b(\d+)\s+of\s+(?:the\s+|these\s+)?(\d+)\b", re.IGNORECASE)
 _FROM_GROUP = re.compile(
@@ -283,7 +309,7 @@ def counting_word_signal(text: str) -> tuple[CombinatoricsOp, int, int | None] |
     word = word_arrangement_signal(text)
     if word is not None:
         return word
-    if len(text) > 300 or not _COUNTING_QUESTION.search(text):
+    if len(text) > 300 or not _COUNTING_QUESTION.search(text) or _CIRCULAR.search(text):
         return None
     numbers = [int(run) for run in re.findall(r"[\d.]+", text) if run.isdecimal()]
     ordered = _ORDER_WORDS.search(text) is not None
@@ -300,7 +326,8 @@ def counting_word_signal(text: str) -> tuple[CombinatoricsOp, int, int | None] |
         if not 0 <= k <= n <= 1000:
             return None
         return ("permutations" if ordered else "combinations"), n, k
-    if group is None and len(numbers) == 1 and ordered and 1 <= numbers[0] <= 20:
+    whole_group = not _PLACE_WORDS.search(text) and not _SELECTS.search(text)
+    if group is None and len(numbers) == 1 and ordered and whole_group and 1 <= numbers[0] <= 20:
         return "factorial", numbers[0], None
     return None
 
@@ -312,6 +339,8 @@ def combinatorics_signal(text: str) -> tuple[CombinatoricsOp, int, int | None] |
     words = counting_word_signal(text)
     if words is not None:
         return words
+    if _JOINED.search(text):
+        return None
     n = _factorial_signal(text)
     if n is not None:
         return "factorial", n, None

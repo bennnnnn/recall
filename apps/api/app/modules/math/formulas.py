@@ -48,6 +48,13 @@ def percent_change_from(start: float, end: float) -> str:
     return _format_school_number((end - start) / start * 100.0)
 
 
+def percent_decrease_from(start: float, end: float) -> str:
+    """The size of a fall from ``start`` to ``end``, in percent of ``start``."""
+    if not math.isfinite(start) or not math.isfinite(end) or start == 0:
+        raise SolveServiceError("percent change needs a nonzero start")
+    return _format_school_number((start - end) / start * 100.0)
+
+
 def round_decimal_places(value: float, places: int) -> str:
     if not math.isfinite(value) or places < 0 or places > 12:
         raise SolveServiceError("rounding needs a finite value and 0-12 places")
