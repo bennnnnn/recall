@@ -31,6 +31,7 @@ import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
 import { useLatestRef } from "@/lib/latestRef";
 import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
+import { reportFailure } from "@/lib/sentry";
 import { loadExpoAudio, requestVoicePermission } from "@/lib/speech/voiceAudio";
 import { offerSettings } from "@/ui/overlay/dialogs";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
@@ -95,11 +96,20 @@ function showLiveTalkGate(
 }
 
 /** The microphone, asked for before the call connects: no minutes go to a call that cannot hear. */
+/**
+ * The microphone, checked before the call's face shows: the OS prompt sends the app to the
+ * background (Android), which closes an open call screen (`liveTalkShouldCloseOnAppState`).
+ */
 async function micGate(): Promise<LiveTalkGate> {
   const mod = loadExpoAudio();
   if (!mod) return "unavailable";
-  const permission = await requestVoicePermission(mod);
-  return permission.granted ? "ok" : "mic_permission";
+  try {
+    const permission = await requestVoicePermission(mod);
+    return permission.granted ? "ok" : "mic_permission";
+  } catch (error) {
+    reportFailure("live_talk", error);
+    return "unavailable";
+  }
 }
 
 export function useLiveTalk({
@@ -176,6 +186,9 @@ export function useLiveTalk({
     const gen = sessionGenRef.current + 1;
     sessionGenRef.current = gen;
     const current = () => liveTalkShouldAttachSession(gen, sessionGenRef.current);
+    const mic = await micGate();
+    if (!current()) return;
+    if (mic !== "ok") return alertForGate(mic);
     // The face shows on the tap, connecting; the checks and the connect run behind it.
     turnChatIdRef.current = chatId;
     // A reply still read aloud stops as the call takes over the audio.
@@ -195,9 +208,6 @@ export function useLiveTalk({
       sayUnlessOffline(error, () => { if (sessionGenRef.current === gen) alertForGate(gate); });
     };
     try {
-      const mic = await micGate();
-      if (!current()) return;
-      if (mic !== "ok") return leave(mic);
       const status = await api.liveTalkStatus(token);
       if (!current()) return;
       const gate = liveTalkGate(status);

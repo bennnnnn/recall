@@ -1,7 +1,7 @@
 /**
  * Live talk's transcriber ear (`liveListenEar.ts`): the VAD reads the call's mic level, the
  * turn's end commits its audio and hands up the session's final words; speech over Raylem's
- * voice is a barge-in on every phone; a turn with no words is none; and a session that fails
+ * voice is a barge-in where it listens over that voice (not on Android); a turn with no words is none; and a session that fails
  * mid-call says so, so the call can fall back to the clip ear.
  */
 import { listenLevel, openListenEar } from "@/features/speech/model/liveListenEar";
@@ -20,6 +20,8 @@ const peer = {
   offerSdp: "",
 };
 const track = { enabled: true };
+
+jest.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 
 jest.mock("@/lib/speech/voiceAudio", () => ({
   // Loud (over -10 dBFS) or quiet, on the 0 to 1 scale the VAD reads.

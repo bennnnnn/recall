@@ -14,7 +14,7 @@ const READING_MS = 60;
 /** A reading at or over this is speech while listening. */
 const SPEECH_LEVEL = 0.35;
 /**
- * Over Raylem's own voice (Android's echo-cancelled mic, `bargeInHeard`): louder and longer,
+ * Over Raylem's own voice (the call's echo-cancelled mic, `hearsOverReply`): louder and longer,
  * so what is left of the reply in the mic is never taken for the user.
  */
 const BARGE_IN_LEVEL = 0.6;
@@ -41,6 +41,17 @@ export type VadState = {
 };
 
 export type VadSettings = { level: number; readings: number };
+
+/**
+ * Whether the call's transcriber ear listens while Raylem's voice plays, so the user can cut it
+ * off by speaking. Not on Android (owner, 2026-12-18): Raylem's voice plays through expo-audio,
+ * which the call's WebRTC echo canceller does not hear, so on the S23 the mic took Raylem's own
+ * words for the user's and the call answered itself turn after turn. There a tap on the face
+ * interrupts, as it does for the recorded-clip ear (`liveEar.ts`) on every phone.
+ */
+export function hearsOverReply(os: string): boolean {
+  return os !== "android";
+}
 
 export const LISTENING: VadSettings = { level: SPEECH_LEVEL, readings: SPEECH_START_READINGS };
 export const OVER_PLAYBACK: VadSettings = { level: BARGE_IN_LEVEL, readings: BARGE_IN_READINGS };

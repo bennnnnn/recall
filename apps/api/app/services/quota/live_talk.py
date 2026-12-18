@@ -124,3 +124,21 @@ async def charge_live_talk_seconds(
         logger.warning("Live talk charge failed; Redis unavailable user=%s", user_id)
         raise RedisUnavailableError() from exc
     return max(0, cycle.allowance_seconds - total)
+
+
+async def refund_live_talk_seconds(
+    redis: Redis, user_id: UUID, cycle: LiveTalkCycle, seconds: float
+) -> None:
+    """Give back reply voice a turn charged that never played (the user cut the reply off
+    after it was charged). Whole seconds, rounded down, never below nothing used; best-effort,
+    so an interrupt never fails on it."""
+    back = math.floor(max(0.0, seconds))
+    if back <= 0:
+        return
+    key = live_talk_cycle_key(user_id, cycle.id)
+    try:
+        total = await redis.decrby(key, back)
+        if total < 0:
+            await redis.incrby(key, -total)
+    except RedisError:
+        logger.warning("Live talk refund failed; Redis unavailable user=%s", user_id)

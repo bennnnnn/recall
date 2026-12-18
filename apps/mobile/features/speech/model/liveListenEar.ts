@@ -7,11 +7,14 @@
  * about half a second, and hands up that text in place of a clip. gpt-live-transcribe takes no
  * server VAD: the phone's commit ends each turn.
  *
- * The echo canceller lets the user be heard over Raylem's own voice on iOS too, so speaking over
- * a reply interrupts it there as on Android. A session that fails mid-call says so (`onFailed`)
+ * On iOS the call's voice-processing mic lets the user be heard over Raylem's own voice, so
+ * speaking over a reply interrupts it; on Android it does not listen while Raylem speaks
+ * (`hearsOverReply`), and a tap interrupts. A session that fails mid-call says so (`onFailed`)
  * and the call goes on with the recorded-clip ear (`liveEar.ts`); Expo Go, which has no WebRTC,
  * only ever has that one.
  */
+import { Platform } from "react-native";
+
 import {
   applyTranscriptEvent,
   EMPTY_TRANSCRIPT,
@@ -22,6 +25,7 @@ import {
 } from "@/features/speech/model/dictationTranscript";
 import type { EarHandlers, LiveEar } from "@/features/speech/model/liveEar";
 import {
+  hearsOverReply,
   LISTENING,
   OVER_PLAYBACK,
   onEarLevel,
@@ -208,7 +212,7 @@ export async function openListenEar(options: {
   };
 
   return {
-    hearsOverPlayback: true,
+    hearsOverPlayback: hearsOverReply(Platform.OS),
     listen: async (mode) => {
       if (closed) return;
       words.fresh(peer);

@@ -27,14 +27,21 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
    (`speech/speech_queue.py`). Text-to-speech is Listen's one seam (`speech.service`), the
    engine per language a setting (`SPEECH_TTS_ENGINE_BY_LANGUAGE`): Kokoro for en/es/fr/hi/pt,
    Gemini 3.8 Flash-Lite TTS for ru/tr/am, backups Kokoro → Gemini Flash-Lite → Gemini Flash.
-5. **Interrupt.** `interrupt` (a tap, or speech over the reply: on every phone with the
-   call's transcriber, whose WebRTC mic cancels the phone's own voice, and on Android with the
-   clip ear's `voice_communication` mic) cancels every clip still being made, sends nothing
-   more, and stops the reply as a typed Stop does (what was written is saved). A turn sent
+5. **Interrupt.** `interrupt` (a tap, or, on iOS with the call's transcriber, speech over
+   the reply: its voice-processing mic cancels the phone's own voice) cancels every clip still
+   being made, sends nothing more, and stops the reply as a typed Stop does (what was written
+   is saved). Android does not listen while Raylem speaks (owner, 2026-12-18): its WebRTC echo
+   canceller does not hear expo-audio's playback, so on the S23 the mic took Raylem's own words
+   for the user's and the call answered itself (`liveVad.hearsOverReply`); there, and with the
+   recorded-clip ear on every phone, a tap interrupts. A turn sent
    over a reply waits for that reply to stop and save before it starts.
 
 Minutes are the call's audio: each turn charges the user's speech and the reply spoken
-(`services/quota/live_talk.charge_live_talk_seconds`), whether the turn finishes or fails. A
+(`services/quota/live_talk.charge_live_talk_seconds`), whether the turn finishes or fails. The
+server sends clips far ahead of the phone, so an interrupted reply charges no more of its voice
+than has played since its first clip went out (`SpokenReply.spoken_seconds`); a reply already
+sent and charged whole gets the rest back when the user cuts it off
+(`quota.refund_live_talk_seconds`). A reply the minutes stopped plays out, and is charged, whole. A
 reply never runs past the month's minutes: the clip that would pass them is not sent and the
 reply stops there, as a typed Stop, and the call ends once its voice has played. A turn whose
 speech alone uses the rest is refused (`live_talk_minutes_used`). A clip's speech is the

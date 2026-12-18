@@ -20,6 +20,7 @@ import binascii
 import contextlib
 import logging
 import time
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -220,7 +221,7 @@ class _Call:
         """Stop the turn now answered: its voice at once, its reply as a typed Stop."""
         self.stop.set()
         if self.reply is not None:
-            await self.reply.queue.cancel()
+            await self.reply.cut()
 
     async def take_turn(self, ask: TurnAsk) -> None:
         if ask.text is not None and self.listener is None:
@@ -294,8 +295,11 @@ class _Call:
         try:
             turn = await answer(call, ask, words, reply, stop)
         finally:
-            # What was said and spoken is charged, the turn finished or failed.
-            remaining = await _charge(call, user, min(left, speech + reply.seconds))
+            # What was said and spoken is charged, the turn finished or failed; a cut after
+            # this gives back the voice that never played (``SpokenReply.cut``).
+            voice = min(left - speech, reply.spoken_seconds)
+            remaining = await _charge(call, user, speech + voice)
+            reply.charged(voice, partial(_refund, call, user))
         log_timing(
             ask,
             transcribed_at=transcribed_at,
@@ -382,6 +386,12 @@ async def _charge(call: LiveCall, user: User, seconds: float) -> int:
     """Charge the turn's audio to the month's minutes; the seconds left."""
     cycle = quota_service.live_talk_cycle(user, call.settings)
     return await quota_service.charge_live_talk_seconds(call.redis, user.id, cycle, seconds)
+
+
+async def _refund(call: LiveCall, user: User, seconds: float) -> None:
+    """Give back reply voice charged that never played."""
+    cycle = quota_service.live_talk_cycle(user, call.settings)
+    await quota_service.refund_live_talk_seconds(call.redis, user.id, cycle, seconds)
 
 
 async def _authenticate(

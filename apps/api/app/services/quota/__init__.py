@@ -31,6 +31,7 @@ from app.services.quota.live_talk import (
     live_talk_seconds_left,
     live_talk_used_seconds,
     next_month_start,
+    refund_live_talk_seconds,
     utc_month,
 )
 from app.services.quota.messages import (
@@ -129,6 +130,7 @@ __all__ = [
     "read_carried_usage",
     "record_global_spend",
     "record_voice_spend",
+    "refund_live_talk_seconds",
     "refund_message",
     "refund_usage",
     "reserve_message",

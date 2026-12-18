@@ -2,14 +2,11 @@
  * Live talk's recorded-clip ear: one recording at a time on the phone's recorder
  * (`startVoiceRecording`), its level read by the VAD (`liveVad.ts`). The call uses it where the
  * call's transcriber (`liveListenEar.ts`) is not open: Expo Go, or a session that failed. It says when the user finished an utterance (with the
- * clip's file), when it heard nothing worth sending, and, while Raylem speaks on a phone that can
- * hear the user over it (`bargeInHeard`), when the user spoke over the reply.
+ * clip's file) and when it heard nothing worth sending. It never listens while Raylem speaks: the
+ * recorder's mic would hear the speaker, so a tap on the face interrupts.
  */
-import { Platform } from "react-native";
-
 import {
   LISTENING,
-  OVER_PLAYBACK,
   onEarLevel,
   startVad,
   vadTap,
@@ -19,17 +16,6 @@ import {
 } from "@/features/speech/model/liveVad";
 import { reportFailure } from "@/lib/sentry";
 import { deleteVoiceRecording, startVoiceRecording, type VoiceRecorder } from "@/lib/speech/voiceAudio";
-
-/**
- * Whether the user can be heard over Raylem's own voice, to cut it off by speaking. Android's
- * `voice_communication` microphone cancels the phone's echo where the phone has a canceller, so
- * the ear listens on while the reply plays, at a raised level (`BARGE_IN_LEVEL`). expo-audio has
- * no voice-processing mode on iOS (its session never takes the `voiceChat` mode), so the mic
- * would hear the speaker and cut every reply off itself: there, a tap on the face interrupts.
- */
-export function bargeInHeard(os: string = Platform.OS): boolean {
-  return os === "android";
-}
 
 type EarMode = "listening" | "over_playback";
 
@@ -117,15 +103,15 @@ export function createLiveEar(handlers: EarHandlers, now: () => number = Date.no
     await drop(current);
   };
   return {
-    hearsOverPlayback: bargeInHeard(),
-    listen: async (mode) => {
+    hearsOverPlayback: false,
+    listen: async () => {
       generation += 1;
       const mine = generation;
       const previous = take;
       take = null;
       await drop(previous);
       try {
-        const recorder = await startVoiceRecording(mode === "over_playback" ? { androidSource: "voice_communication" } : {});
+        const recorder = await startVoiceRecording();
         if (!recorder) throw new Error("microphone_unavailable");
         if (mine !== generation) {
           await deleteVoiceRecording(await stopRecorder(recorder));
@@ -134,7 +120,7 @@ export function createLiveEar(handlers: EarHandlers, now: () => number = Date.no
         const current: Take = {
           recorder,
           vad: startVad(now()),
-          settings: mode === "over_playback" ? OVER_PLAYBACK : LISTENING,
+          settings: LISTENING,
           unsubscribe: () => undefined,
           done: false,
         };

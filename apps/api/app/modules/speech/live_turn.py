@@ -155,6 +155,42 @@ class SpokenReply:
         )
         self.seconds = 0.0
         self.usd = 0.0
+        # When the user cut the reply off (``cut``); None while it plays on.
+        self._cut_at: float | None = None
+        # The reply voice the turn charged, and how to give back what a later cut never played.
+        self._charged = 0.0
+        self._refund: Callable[[float], Awaitable[None]] | None = None
+
+    def charged(self, seconds: float, refund: Callable[[float], Awaitable[None]]) -> None:
+        """The turn charged ``seconds`` of this reply's voice. Every clip is usually sent, and
+        charged, long before the phone has played it: a cut after this gives back the rest."""
+        self._charged = seconds
+        self._refund = refund
+
+    async def cut(self) -> None:
+        """The user interrupted (a tap, a hang-up, a new turn): no more clips, the voice the
+        phone held stops here, and voice already charged that never played is given back.
+        A reply the minutes already stopped (``over``) plays out every clip it sent: a cut
+        then changes nothing it charges."""
+        if self._cut_at is None and not self.over:
+            self._cut_at = time.monotonic()
+        await self.queue.cancel()
+        refund, self._refund = self._refund, None
+        if refund is not None and self._charged > self.spoken_seconds:
+            await refund(self._charged - self.spoken_seconds)
+
+    @property
+    def spoken_seconds(self) -> float:
+        """The reply audio to charge: every clip sent, or, once the user cut it off, no more than
+        has played since the first clip went out. The server sends clips far ahead of the phone,
+        which plays them in real time: on the S23 an interrupted story had sent 83 s of audio
+        when 4 s had played."""
+        first = self.queue.first_sent_at
+        if self._cut_at is None:
+            return self.seconds
+        if first is None:
+            return 0.0
+        return min(self.seconds, max(0.0, self._cut_at - first))
 
     def _add(self, piece: str) -> None:
         if self._reading is None:
@@ -296,7 +332,7 @@ def log_timing(
         return "-" if start is None or end is None else str(round((end - start) * 1000))
 
     queue = reply.queue
-    reply_audio_s, tts_usd = reply.seconds, reply.usd
+    reply_audio_s, tts_usd = reply.spoken_seconds, reply.usd
     logger.info(
         "live_talk_turn turn=%s stt=%s speech_to_transcript_ms=%s transcript_to_first_token_ms=%s "
         "first_token_to_first_sentence_ms=%s first_sentence_to_first_audio_ms=%s "

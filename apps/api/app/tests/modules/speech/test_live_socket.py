@@ -174,6 +174,64 @@ def test_live_talk_interrupt_stops_the_voice_and_the_reply() -> None:
     assert stopped == {"stop": True}
 
 
+def test_live_talk_interrupt_charges_only_the_voice_that_can_have_played() -> None:
+    """The server sends clips far ahead of the phone: a reply cut off just after its first clip
+    went out charges the speech, not the ten seconds of voice already sent."""
+    user = _pro_user()
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        for n in range(10):
+            await kw["on_token"](f"Sentence number {n} of the story. ")
+        await asyncio.wait_for(kw["stop"].wait(), 5)
+        return SpokenTurn(message_id="a", stopped=True, first_token_at=0.0)
+
+    with _call(user=user, reply=AsyncMock(side_effect=reply)):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json(_turn_frame())
+            _until(socket, "audio")
+            socket.send_json({"type": "interrupt"})
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+
+    end = frames[-1]
+    assert end["interrupted"] is True
+    # 2 s of speech, and at most the moment between the first clip and the tap.
+    assert end["remaining_seconds"] >= 3600 - 3
+
+
+def test_live_talk_cut_after_the_charge_gives_back_the_voice_never_played() -> None:
+    """Text to speech outruns the phone: a reply is usually sent, and charged, whole while the
+    phone is still playing its first clips. A tap after that gives back what never played."""
+    user = _pro_user()
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        for n in range(10):
+            await kw["on_token"](f"Sentence number {n} of the story. ")
+        return SpokenTurn(message_id="a", stopped=False, first_token_at=0.0)
+
+    with _call(user=user, reply=AsyncMock(side_effect=reply)):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json(_turn_frame())
+            charged = _until(socket, "turn_end")[-1]
+            socket.send_json({"type": "interrupt"})
+            socket.send_json({"type": "end"})
+            status = _until(socket, "status")[-1]
+        finally:
+            ws.__exit__(None, None, None)
+
+    # Charged whole first: 2 s of speech and 10 s of voice.
+    assert charged["remaining_seconds"] == 3600 - 12
+    # The tap came a moment after the first clip went out: the rest comes back.
+    assert status["remaining_seconds"] >= 3600 - 3
+
+
 def test_live_talk_clip_with_no_words_is_no_turn() -> None:
     with _call(user=_pro_user(), reply=AsyncMock(), words="  ") as seen:
         client = TestClient(create_app())

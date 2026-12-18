@@ -1,4 +1,5 @@
 import {
+  hearsOverReply,
   LISTENING,
   OVER_PLAYBACK,
   startVad,
@@ -84,4 +85,9 @@ describe("liveVad", () => {
     const user = Array<number>(OVER_PLAYBACK.readings).fill(0.8);
     expect(feed(user, 0, startVad(0), OVER_PLAYBACK).outcomes.map((o) => o.type)).toEqual(["speech_started"]);
   });
+});
+
+it("listens over Raylem's voice everywhere but Android, whose mic took the reply for the user", () => {
+  expect(hearsOverReply("ios")).toBe(true);
+  expect(hearsOverReply("android")).toBe(false);
 });

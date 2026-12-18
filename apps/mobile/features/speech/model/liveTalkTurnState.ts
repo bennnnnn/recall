@@ -7,8 +7,9 @@
  * A turn is the user's utterance and the reply to it. The phone ends the utterance (the ear's
  * quiet, or a tap), sends it, and the server answers with the transcript, the reply's voice a
  * sentence at a time, and `turn_end` with the saved rows. A tap while Raylem speaks or thinks
- * interrupts: the voice stops, the server stops the reply, and the ear listens again. On a phone
- * that hears the user over its own voice (`bargeInHeard`), speaking over Raylem does the same.
+ * interrupts: the voice stops, the server stops the reply, and the ear listens again. Where the
+ * ear hears the user over Raylem's voice (`hearsOverPlayback`: the call's transcriber, not on
+ * Android, `hearsOverReply`), speaking over Raylem does the same.
  */
 import type { LiveTalkSpeakEvent } from "@/features/speech/model/liveTalkEvents";
 import { liveTalkCodeGate, type LiveTalkGate, type LiveTalkPhase } from "@/features/speech/model/liveTalkLogic";
@@ -47,7 +48,7 @@ export type LiveCallEvent =
   | { type: "clip_started"; turnId: string; first: boolean; at: number }
   | { type: "drained"; turnId: string }
   | { type: "tap" }
-  /** Speech over Raylem's voice (`bargeInHeard` phones only). */
+  /** Speech over Raylem's voice (an ear that `hearsOverPlayback` only). */
   | { type: "barge_in" }
   | { type: "mute"; muted: boolean }
   /** The socket closed without a hang-up. */

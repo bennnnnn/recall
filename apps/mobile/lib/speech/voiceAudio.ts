@@ -134,9 +134,16 @@ export async function readRecordingBase64(uri: string): Promise<string | null> {
   }
 }
 
+/**
+ * The microphone, asked for only when it is not already allowed. On Android a request opens the
+ * system's permission screen even for a granted permission: it shows for an instant and sends the
+ * app to the background, which hangs up a live talk call (`liveTalkShouldCloseOnAppState`).
+ */
 export async function requestVoicePermission(
   mod: ExpoAudioModule,
 ): Promise<PermissionResponse> {
+  const current = await mod.getRecordingPermissionsAsync();
+  if (current.granted || !current.canAskAgain) return current;
   return mod.requestRecordingPermissionsAsync();
 }
 
@@ -216,22 +223,8 @@ export async function deleteVoiceRecording(uri: string | null | undefined): Prom
   await deleteAsync(uri, { idempotent: true }).catch(() => undefined);
 }
 
-type RecordingStart = {
-  /**
-   * Android's microphone source. `voice_communication` turns on the phone's echo
-   * cancellation where it has one: live talk listens through it while its own voice plays.
-   */
-  androidSource?: "voice_communication";
-};
 
-/** The preset a recording starts with: metered, and on Android from `androidSource` when given. */
-function recordingPreset(highQuality: RecordingPreset, start: RecordingStart = {}): RecordingPreset {
-  const preset = meteredRecordingOptions(highQuality);
-  if (!start.androidSource) return preset;
-  return { ...preset, android: { ...preset.android, audioSource: start.androidSource } };
-}
-
-export async function startVoiceRecording(start: RecordingStart = {}): Promise<VoiceRecorder | null> {
+export async function startVoiceRecording(): Promise<VoiceRecorder | null> {
   const mod = loadExpoAudio();
   if (!mod) return null;
 
@@ -240,7 +233,7 @@ export async function startVoiceRecording(start: RecordingStart = {}): Promise<V
     playsInSilentMode: true,
   });
 
-  const preset = recordingPreset(mod.RecordingPresets.HIGH_QUALITY, start);
+  const preset = meteredRecordingOptions(mod.RecordingPresets.HIGH_QUALITY);
   const recorder = new mod.AudioModule.AudioRecorder(
     nativeRecorderOptions(preset, Platform.OS) as ConstructorParameters<typeof mod.AudioModule.AudioRecorder>[0],
   );

@@ -439,9 +439,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   is the reply voice, through Listen's engines; a checked answer's card is said.
   **Interrupt:** a tap on the face while Raylem speaks stops the voice (clips still being made
   are cancelled) and the reply (saved as far as it got, as a typed Stop) and listens again.
-  Speaking over it does the same on every phone with the call's transcriber (its WebRTC mic
-  cancels the phone's own voice), and on Android with the recorded clip too (`voice_communication`);
-  in Expo Go on iOS it is tap only. A turn said over a reply starts once that reply has stopped
+  Speaking over it does the same on iOS with the call's transcriber (its voice-processing mic
+  cancels the phone's own voice). Android does not listen while Raylem speaks, so it never takes
+  Raylem's own voice for the user (owner, 2026-12-18): there, and with the recorded clip, it is
+  tap only. An interrupted reply charges only the voice that has played. A turn said over a reply starts once that reply has stopped
   and saved. Free opens the plans. Pro: **60 minutes per billing month** (from the day the paid
   period started; a free trial gets 10 minutes in all), counted from the call's **audio**:
   your speech and the reply spoken (`quota.charge_live_talk_seconds`), finished or failed; a
