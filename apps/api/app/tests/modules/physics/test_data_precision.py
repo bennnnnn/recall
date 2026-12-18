@@ -144,19 +144,19 @@ def test_one_degree_celsius_is_a_reading_that_limits() -> None:
 
 
 def test_the_model_s_own_card_takes_the_figures_the_turn_read() -> None:
-    """A gas law read this turn grades the model's own card; outside a turn, or with another
-    law read, the card keeps the rule."""
+    """A gas law read this turn grades the model's own card, and a gas question with no law
+    read is graded by its words (STEM live QA, 2026-12-17); another law read keeps the rule."""
     import contextvars
 
     from app.core.readings import begin_turn
     from app.modules.physics.data_precision import own_card_precision
     from app.services.stem.rounding_rule import Precision
 
-    assert own_card_precision(_CHARLES) is None  # outside a turn: nothing kept, nothing read
+    assert own_card_precision(_CHARLES) == Precision(figures=3)  # no law read: its words
 
     def turn() -> None:
         begin_turn()
-        assert own_card_precision(_CHARLES) is None  # the turn has not read it: never read here
+        assert own_card_precision(_CHARLES) == Precision(figures=3)  # not read: its words
         extract_physics_intent(_CHARLES)
         assert own_card_precision(_CHARLES) == Precision(figures=3)
         extract_physics_intent(_TROLLEY)
