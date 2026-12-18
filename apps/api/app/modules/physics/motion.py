@@ -1,5 +1,5 @@
 """What a question says about how a body's speed behaves: at rest at the start or the end,
-changing on the way, or brought to rest by braking.
+changing on the way, brought to rest by braking, or turned round.
 
 One reader for every law that depends on it. Three readers each kept their own words for
 "it stops" before (2026-11-07): the constant-speed extractor knew "to a stop" and "brake",
@@ -68,6 +68,14 @@ _TURNS_BACK = re.compile(
     r"\bvertically\b|\b(?:incline|slope|ramp|hill)s?\b",
     re.IGNORECASE,
 )
+# It turns round on its way: "turns around", "reverses", "makes a U-turn", "doubles back".
+# Its velocity changes sign, so a picture of one steady direction is another motion.
+_TURNS_ROUND = re.compile(
+    r"\bturn(?:s|ed|ing)?\s+(?:back|around|round)\b|\brevers(?:e|es|ed|ing|als?)\b"
+    r"|\bu[\s-]?turns?\b|\bdoubl(?:e|es|ed|ing)\s+back\b"
+    r"|\b(?:go|goes|went|head|heads|headed|come|comes|came)\s+back\b",
+    re.IGNORECASE,
+)
 _G_SIZED = re.compile(r"(?<![\d.])9\.8\d?\s*(?:m\s*/\s*s|m\s*s|ms)", re.IGNORECASE)
 
 # The marker the binder's excludes read for a speed that changes (``binding._with_markers``).
@@ -105,6 +113,8 @@ class Motion:
     brakes: bool
     # Brought to rest and kept there: brakes or friction, never gravity.
     halts: bool
+    # Turned round on the way ("turns around", "reverses", "makes a U-turn").
+    turns_round: bool
 
 
 def _stops(text: str) -> bool:
@@ -134,4 +144,5 @@ def read_motion(text: str) -> Motion:
         changes_speed=starts or ends or _CHANGES_SPEED.search(text) is not None,
         brakes=(brakes := _BRAKES.search(text) is not None),
         halts=brakes and _TURNS_BACK.search(text) is None and _G_SIZED.search(text) is None,
+        turns_round=_TURNS_ROUND.search(text) is not None,
     )

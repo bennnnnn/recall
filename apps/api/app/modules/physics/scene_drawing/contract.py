@@ -38,6 +38,11 @@ SCENE_VOCABULARY = (
     "- lens (one converging or diverging lens): focal_length*, object_distance*, "
     "object_height;\n"
     "- concave_mirror (one concave mirror): focal_length*, object_distance*, object_height;\n"
+    "- meeting (two bodies a stated distance apart moving toward each other on one line, "
+    "each at a steady speed, until they meet): distance*, speed1*, speed2*;\n"
+    "- hanging_spring (a mass hanging from one spring, bobbing up and down): mass*, stretch "
+    "(how far its weight stretches the spring), spring_constant, amplitude (how far it is "
+    "pulled down or swings), g;\n"
     "- banked_curve (a car on a banked road, seen from behind): angle* (of the bank);\n"
     "- table_pulley (a block on a smooth level table pulled over a pulley at its edge by a "
     "hanging mass): mass1* (of the block on the table), mass2* (of the hanging mass).\n"
@@ -54,8 +59,9 @@ SCENE_VOCABULARY = (
     "or a motion with a Mermaid flowchart or boxes and arrows.\n"
     "Any other situation (two lenses, a projectile landing on a slope or launched "
     "downward, a block pushed or sliding up, a block at rest, a pulley on a slope or with "
-    "its own mass, two moving bodies colliding head-on, a 2-D collision, a spring, a wave, "
-    "a loop, a conical pendulum, a charge in a magnetic field) gets no scene block."
+    "its own mass, two moving bodies colliding head-on, a 2-D collision, a spring lying "
+    "flat or two springs, a wave, a loop, a conical pendulum, a charge in a magnetic field) "
+    "gets no scene block."
 )
 
 SCENE_DRAW_CONTRACT = (
@@ -109,7 +115,9 @@ BEAM_VOCABULARY = (
 # server checks one by one and lays out (``vectors``).
 VECTORS_DRAW_CONTRACT = (
     "Arrows of the question's own values, when no scene above draws its setup (two bodies "
-    "heading for one point or for each other before they collide, forces on one point, a "
+    "heading for one point or for each other before they collide, never two a stated "
+    "distance apart asked when or where they meet, which is the meeting scene; forces on "
+    "one point, a "
     "journey in legs, a boat or plane and the current or wind): one ```draw block, "
     '{"kind":"vectors","layout":"bodies" (each body with its arrow, as before a collision) '
     'or "tail" (every arrow from one point) or "chain" (head to tail, legs of a journey),'

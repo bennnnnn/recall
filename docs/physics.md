@@ -681,7 +681,29 @@ the samples and never re-derives motion. Two kinds of picture exist:
   - `wave`: frames of displacement over fixed samples, with nodes, antinodes and the ends that
     hold the wave;
   - `field`: electric field lines, each the polyline the server traced, with one arrowhead per
-    line, the charges or plates and the neutral points (below).
+    line, the charges or plates and the neutral points (below); or a current's magnetic
+    field round a long straight wire, drawn by its solve (`solvers/wire_field.py`): the wire
+    end-on, a dot for a current out of the page or a cross for one into it, circles round it
+    farther apart farther out, each turned by the right-hand rule. A current with no page
+    direction is drawn out of the page; a page direction (toward or away from the viewer, ±z
+    too) is the current's when the nearest word before it is the current's, and one tied to
+    the field, said in a clause whose subject is the field ("the magnetic field … is into the
+    page"), or tied to nothing, draws nothing, as does a current said to run in the page ("along
+    the page", "north") or one of zero or below (`page_sense.running`). The first circle leaves
+    the wire's label room under it; a label wider than that is left off.
+
+  A charge's radius in a magnetic field is drawn as the circle it goes round (the `orbit`
+  scene, F = qvB toward the centre), turning the way F = qv × B makes it: anticlockwise for a
+  positive charge in a field into the page, the other way for a negative one or a field out of
+  it, anticlockwise when no direction of the field is stated, and nothing when the direction is
+  one it does not read, one said of the charge's motion or force ("moves into the page"), or
+  the charge's sign is unknown: a named particle decides over an unsigned size, and a sign word
+  counts only in the charge's own phrase, never "the negative x direction" (an en dash before a
+  charge is its minus; `field_lines/stated.py`). A sense the question states ("moves in a
+  clockwise circle") is the picture's, and one its field and charge contradict draws nothing
+  (`page_sense.turning`). Both senses ride on the intent's `scene_setup`, never
+  as a value of the law, and a picture never costs the checked answer: a label too long is
+  left off, a charge at rest draws no circle.
 
   A diagram draws only measure lines and carries no moving bodies, and the schema refuses
   either.
@@ -966,11 +988,28 @@ concave-mirror words hold, with no lens, convex or plane mirror beside it (an im
 read with no mirror flag; the scene sets it). An object inside F gets the virtual image
 (`solvers/optics_virtual.py`): the rays spread from the lens or mirror and are traced back,
 dashed, to the upright image on the object's side of a lens or behind a mirror, a solve's
-picture too. A spring and a standing wave are not scenes: no reader says whether a spring hangs
-or lies flat, or tells a string from a pipe (a standing wave asked to be seen is the read's own
-block, above). A solve's own scene wins; a question gets one picture of its setup. A block on
+picture too. A mass hanging from one spring (`hanging_spring`) is a scene: it bobs below a
+ceiling, released from its lowest point, at the period of its stated stiffness or of the one its
+weight's stretch gives (k = mg/x); a spring the words never hang, or two springs, is another
+oscillator. The stretch and the swing are lengths the words label ("stretches 4 cm", "pulled
+down 3 cm"), each the one its word names; a pull is never read as the stretch, nor a spring's
+length as its swing, and a stretch the reply does not describe is not drawn. A hanging mass's
+own solve draws it hanging too (`scene_setup` "hanging_spring", set by `request_context` from
+the one hang rule, `guards.hangs_from_a_spring`, for its period, frequency and maximum speed); a
+mass on a table, a floor or a slope, or a rig with a pulley, slides on the floor, and a period
+said of no spring (a pendulum's, a wave's) draws no spring. A standing wave is not a scene: no reader tells a string from a pipe (a standing wave
+asked to be seen is the read's own block, above). A solve's own scene wins; a question gets one picture of its setup. A block on
 a level table pulled over a pulley by a hanging mass
-(`table_pulley`) is drawn from the reader's two masses with the rig `force_rigs.py` draws.
+(`table_pulley`) is drawn from the reader's two masses with the rig `force_rigs.py` draws. Two bodies a
+stated distance apart moving toward each other (`meeting`) are walked by the meeting solve's
+line scene to where they meet; a chase, a pair the words never send toward each other, a body
+that changes speed or turns round, or one that starts after the other ("2 s later", "a head
+start", "waits"), is another motion, and only this scene reads a time in a condition as no time
+asked about (for one body, "Where is it 2 s later?" asks). A question that asks something the
+readers decline ("when and where do they meet?") is read, on the student's request to see it,
+as its setup sentences with the kind's own question; an asking sentence that sets a condition
+or compares ("what if the first were twice as fast?") draws nothing, and the request itself
+may say how to show it ("draw it with labels").
 
 A circuit block's wiring is the reader's: a pair in parallel in series with a third resistor is
 `"arrangement": "series_parallel"`, never three in series, and a circuit is drawn only when

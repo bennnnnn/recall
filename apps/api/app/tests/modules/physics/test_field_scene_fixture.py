@@ -15,7 +15,10 @@ import os
 from pathlib import Path
 from typing import Any
 
+from app.modules.physics.extract import extract_physics_intent
+from app.modules.physics.fence import scene_fence
 from app.modules.physics.field_lines.build import field_fences
+from app.modules.physics.solver import solve_physics
 
 _REPO = Path(__file__).resolve().parents[6]
 FIXTURE = _REPO / "docs" / "fixtures" / "field_scenes.json"
@@ -49,10 +52,37 @@ _CASES: list[tuple[str, dict[str, Any]]] = [
 ]
 
 
+# A current's field round a wire, drawn by its solve (``solvers/wire_field.py``).
+_WIRES: list[tuple[str, str]] = [
+    (
+        "a wire carrying a current out of the page",
+        "What is the magnetic field 10 cm from a long straight wire carrying 20 A?",
+    ),
+    (
+        "a wire carrying a current into the page",
+        "A current of 5 A flows into the page through a long straight wire. Find the magnetic "
+        "field 2 cm from it.",
+    ),
+    # The widest label a wire keeps, under it inside the first circle (review of #3126).
+    (
+        "a wire carrying a small current",
+        "What is the magnetic field 2 cm from a long straight wire carrying 1.25 mA?",
+    ),
+]
+
+
 def _scenes() -> list[dict[str, str]]:
     scenes = []
     for question, description in _CASES:
         (fence,) = field_fences([json.dumps(description)], [f"Draw the field around {question}."])
+        scenes.append({"question": question, "fence": fence})
+    for question, text in _WIRES:
+        intent = extract_physics_intent(text)
+        assert intent is not None
+        result = solve_physics(intent)
+        assert result is not None
+        (spec,) = result.simulation_specs
+        fence = scene_fence(spec.model_dump(mode="json", exclude_none=True))
         scenes.append({"question": question, "fence": fence})
     return scenes
 

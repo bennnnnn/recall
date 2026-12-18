@@ -296,9 +296,13 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # "this" (see_request; review of #3120, round 2).
 # Then the note for a calculation asked for its answer alone (ANSWER_ONLY_NOTE, STEM live QA,
 # 2026-12-17).
+# then the meeting scene: two bodies a stated distance apart moving toward each other
+# (SCENE_VOCABULARY, VECTORS_DRAW_CONTRACT; physics round, 2026-12-17).
+# then the hanging spring scene, a mass bobbing on one spring (SCENE_VOCABULARY; physics
+# round, 2026-12-17).
 _RULES = 294
-_RULE_GRAMS = 22_885
-_RULE_GRAMS_SHA = "098a7aab81a7fd07"
+_RULE_GRAMS = 22_964
+_RULE_GRAMS_SHA = "d2c177002e2fa3c3"
 
 
 def _rules() -> list[str]:

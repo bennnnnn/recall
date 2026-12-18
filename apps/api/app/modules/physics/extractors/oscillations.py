@@ -159,11 +159,16 @@ def _extract_shm_intent(cleaned: str) -> PhysicsIntent | None:
     )
     if period is None:
         return None
+    params = {"period": period[0]}
+    units = {"period": period[1] or "s"}
+    if "spring" in lower:
+        # A period alone is any oscillation's: drawn on a spring only when it is on one.
+        params["on_spring"], units["on_spring"] = 1.0, ""
     return PhysicsIntent(
         kind="spring",
         physics_op="shm_frequency",
-        physics_params={"period": period[0]},
-        physics_units={"period": period[1] or "s"},
+        physics_params=params,
+        physics_units=units,
         operation="solve",
     )
 

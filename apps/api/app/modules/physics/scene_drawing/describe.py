@@ -17,20 +17,25 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.modules.physics.ask import asks
+from app.modules.physics.ask import asks, has_ask
 from app.modules.physics.bodies import SCHOOL_GRAVITY
+from app.modules.physics.catalog import formula_spec
+from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
+from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
 from app.modules.physics.scene_drawing.guards import GUARDS
-from app.modules.physics.scene_drawing.kinds import SCENES, Quantities, SceneKind
+from app.modules.physics.scene_drawing.kinds import SCENES, Part, Quantities, SceneKind
 from app.modules.physics.scene_drawing.setup import fall_window_question, setup_readings
 from app.modules.physics.scene_drawing.values import Stated, stated_texts
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
 from app.modules.physics.solvers.si import to_si
+from app.modules.turn_reading.see_request import asks_for_a_drawing, asks_to_see
 from app.services.law_binding.givens import Given
 
 logger = logging.getLogger(__name__)
@@ -143,9 +148,66 @@ def _kind_readings(kind: SceneKind, text: str, asked: bool) -> list[PhysicsInten
     not ask to see is never read so: a setup the readers misread with a question ("a double
     pendulum", "with air drag") is then only ever drawn on the student's own request."""
     readings = setup_readings(text)
-    if asked and not readings and kind.ask and not asks(text):
-        readings = setup_readings(f"{text}\n{kind.ask}")
+    if asked and not readings and kind.ask:
+        alone = _setup_sentences(text) if kind.values_alone else ""
+        setups = [setup for setup in (text if not asks(text) else "", alone) if setup]
+        for setup, question in ((s, q) for s in setups for q in kind.ask.splitlines()):
+            readings = [
+                reading
+                for reading in setup_readings(f"{setup}\n{question}")
+                if reading.physics_op in kind.reads
+            ]
+            if readings:
+                break
     return [reading for reading in readings if reading.physics_op in kind.reads]
+
+
+_SENTENCES = re.compile(r"(?<=[.?!])\s+|\n+")
+
+
+def _setup_sentences(text: str) -> str:
+    """``text`` without the sentences that ask: the setup a question states, read with the
+    kind's own question in place of the student's. "… toward each other at 20 m/s and
+    30 m/s. when and where do they meet?" asked two things the readers read together as
+    none, and "draw it" drew nothing (physics round, 2026-12-17, T1 #8). Only on the
+    student's request, for a scene its values alone set (``SceneKind.values_alone``: the words
+    of a removed sentence, "on Jupiter", would change another), and every value of the removed
+    sentences is still the question's: one the scene does not take draws nothing
+    (``_values``). "" when every sentence asks."""
+    sentences = [part for part in _SENTENCES.split(text) if part.strip()]
+    kept = [s for s in sentences if not has_ask(s) and not _asks_for_the_picture(s)]
+    dropped = [s for s in sentences if s not in kept]
+    # A dropped sentence must ask and change nothing: "what if the first car were twice as
+    # fast?" or "if instead they drive away from each other?" is another motion, and its
+    # words, with no value in them, would never reach the checks (review of #3124). A
+    # request to see it is held only to the words that set a condition or compare: "draw
+    # it with labels" or "draw it, but bigger" asks how to show the setup, never another one
+    # (review of #3124, round 2).
+    if any(_changes_the_setup(sentence) for sentence in dropped):
+        return ""
+    return " ".join(kept) if dropped else ""
+
+
+# A condition or a comparison, in an asking sentence or a request to see.
+_CONDITION_OR_COMPARISON = re.compile(
+    r"\b(?:if|unless|suppos\w*|assum\w*|given|instead|rather|twice|half|double\w*|tripl\w*"
+    r"|times|faster|slower|quicker|than)\b",
+    re.IGNORECASE,
+)
+# A clause that may set a condition in an asking sentence: "when do they meet with ...".
+_CLAUSE = re.compile(r"\b(?:with|without|while|after|before|once|but|except)\b", re.IGNORECASE)
+
+
+def _changes_the_setup(sentence: str) -> bool:
+    if _CONDITION_OR_COMPARISON.search(sentence) is not None:
+        return True
+    return not _asks_for_the_picture(sentence) and _CLAUSE.search(sentence) is not None
+
+
+def _asks_for_the_picture(sentence: str) -> bool:
+    """The student's request to see the setup, however it says how to show it: "draw it",
+    "draw it with labels", "animate it with the cars"."""
+    return asks_to_see(sentence) or asks_for_a_drawing(sentence)
 
 
 def _si(drawn: Quantities, param: str) -> float | None:
@@ -164,8 +226,9 @@ def _values(kind: SceneKind, described: _Scene, stated: Stated) -> dict[str, Giv
         return None
     held: dict[str, Given] = {}
     for name, written in described.values.items():
-        given = stated.take(written, kind.parts[name].sample)
-        if given is None:
+        part = kind.parts[name]
+        given = stated.take(written, part.sample)
+        if given is None or not _labelled(stated, given, part):
             return None
         held[name] = given
     if described.scene == "refraction" and "index_from" not in held:
@@ -175,6 +238,18 @@ def _values(kind: SceneKind, described: _Scene, stated: Stated) -> dict[str, Giv
         if gravity is not None:
             held["g"] = gravity
     return None if stated.leaves_out(kind.tolerates) else held
+
+
+def _labelled(stated: Stated, given: Given, part: Part) -> bool:
+    """A length the part's words must name is the one they name, by the readers' own rule
+    (the length nearest the word): "pulled down 4 cm" is no stretch, and "the spring is
+    20 cm long" no swing."""
+    if not part.labels:
+        return True
+    named = find_value_with_specific_unit(
+        stated.text, LENGTH_UNIT_PATTERN, part.labels, require_keyword=True
+    )
+    return named is not None and _same(given, named[0], named[1], part.param)
 
 
 def _same(given: Given, value: float, unit: str, param: str) -> bool:
@@ -197,9 +272,24 @@ def _agreed(
     # A reading that names no g takes Earth's school g, the one its solve uses.
     with_g = {"g": SCHOOL_GRAVITY["earth"], **params}
     g_units = {"g": "m/s^2", **units}
+    # A reading whose law takes no g is held to none: a period never depends on it, and a
+    # stated "Take g = 9.8" is no other value (review of #3127).
+    spec = formula_spec(reading.physics_op or "")
+    gravity_free = (
+        spec is not None
+        and "g" not in params
+        and not any(variable.name == "g" for variable in spec.variables)
+    )
+    words = {
+        kind.parts[name].param: (given.value, given.unit)
+        for name, given in held.items()
+        if kind.parts[name].words_only
+    }
     for name, given in held.items():
         param = kind.parts[name].param
-        if not param or name in kind.unordered:
+        if not param or name in kind.unordered or kind.parts[name].words_only:
+            continue
+        if param == "g" and gravity_free:
             continue
         if param not in with_g or not _same(given, with_g[param], g_units.get(param, ""), param):
             return None
@@ -211,9 +301,17 @@ def _agreed(
     if not _claims_agree(described, held, params, units):
         return None
     flags = {flag: (1.0, "") for op, flag in kind.marks if op == reading.physics_op}
-    return {
-        param: (params[param], units.get(param, "")) for param in kind.setup if param in params
-    } | flags
+    # A labelled part the description did not name is not the reading's to draw.
+    unnamed = {part.param for name, part in kind.parts.items() if part.labels and name not in held}
+    return (
+        {
+            param: (params[param], units.get(param, ""))
+            for param in kind.setup
+            if param in params and param not in unnamed
+        }
+        | words
+        | flags
+    )
 
 
 def _same_bodies(written: list[Given], read: list[tuple[float | None, str, str]]) -> bool:
