@@ -105,7 +105,9 @@ BEAM_VOCABULARY = (
 # server checks one by one and lays out (``vectors``).
 VECTORS_DRAW_CONTRACT = (
     "Arrows of the question's own values, when no scene above draws its setup (two bodies "
-    "heading for one point or for each other before they collide, forces on one point, a "
+    "heading for one point or for each other before they collide, never two a stated "
+    "distance apart asked when or where they meet, which is the meeting scene; forces on "
+    "one point, a "
     "journey in legs, a boat or plane and the current or wind): one ```draw block, "
     '{"kind":"vectors","layout":"bodies" (each body with its arrow, as before a collision) '
     'or "tail" (every arrow from one point) or "chain" (head to tail, legs of a journey),'
