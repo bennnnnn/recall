@@ -57,6 +57,7 @@ _CONDITION = (
 # "using 340 m/s as the speed of sound", "(10 N/kg for g)". "walks toward it at 2 m/s as the
 # speed of sound is 340 m/s" is the walker's speed (review of #3118).
 _SETS = r"(?:\b(?:take|taking|use|using|assume|assuming)\s+(?:a\s+value\s+of\s+)?|\(\s*)"
+_SETTING_WORD = re.compile(_SETS, re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -290,7 +291,10 @@ def stated_spans(text: str, setting: Setting) -> list[tuple[int, int]]:
     spans: dict[int, tuple[int, int]] = {}
     for match, unit in statements(text, setting):
         unit_end = text.find(unit, match.end(1)) + len(unit) if unit else match.end()
-        spans.setdefault(match.start(1), (match.start(), max(match.end(), unit_end)))
+        # A value written first ("Use 10 m/s^2 for g") is stated from its number on.
+        setting_word = _SETTING_WORD.fullmatch(text, match.start(), match.start(1))
+        start = match.start(1) if setting_word else match.start()
+        spans.setdefault(match.start(1), (start, max(match.end(), unit_end)))
     return list(spans.values())
 
 
