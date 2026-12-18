@@ -102,14 +102,8 @@ async def _use_quota(redis: Any, user_id: UUID) -> None:
     # Read-aloud's characters, and the day's dollars on the user's own counter.
     assert await counters.reserve("speech_tts", redis, user, _pro_caps(2000), amount=1200)
     await quota.record_global_spend(redis, 0.25, user_id=user_id)
-    granted = await quota.reserve_live_talk_seconds(
-        redis,
-        user_id,
-        allowance_seconds=3600,
-        max_session_seconds=300,
-        min_session_seconds=1,
-    )
-    assert granted == 300
+    cycle = quota.LiveTalkCycle(quota.utc_month(), 3600, None)
+    assert await quota.charge_live_talk_seconds(redis, user_id, cycle, 300) == 3300
 
 
 _USED = {

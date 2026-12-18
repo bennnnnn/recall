@@ -85,7 +85,7 @@ describe("cachedUser", () => {
         plan: "pro",
         enabled_models: ["smart-chat"],
         memory_enabled: false,
-        tts_voice: "verse",
+        reply_voice: "bm_george",
       }),
     );
     await expect(readCachedUser()).resolves.toMatchObject({
@@ -96,7 +96,7 @@ describe("cachedUser", () => {
       locale: "",
       enabled_models: ["smart-chat"],
       memory_enabled: false,
-      tts_voice: "verse",
+      reply_voice: "bm_george",
     });
   });
 
@@ -117,10 +117,10 @@ describe("cachedUser", () => {
   it("reads a setting of the wrong kind as unset, never as the bad value", async () => {
     (getInfoAsync as jest.Mock).mockResolvedValue({ exists: true });
     (readAsStringAsync as jest.Mock).mockResolvedValue(
-      JSON.stringify({ v: 2, id: "u1", plan: "gold", enabled_models: "smart-chat", memory_enabled: "yes", tts_voice: 3 }),
+      JSON.stringify({ v: 2, id: "u1", plan: "gold", enabled_models: "smart-chat", memory_enabled: "yes", reply_voice: 3 }),
     );
     await expect(readCachedUser()).resolves.toMatchObject({
-      plan: "free", enabled_models: null, memory_enabled: true, tts_voice: null,
+      plan: "free", enabled_models: null, memory_enabled: true, reply_voice: null,
     });
   });
 
@@ -239,7 +239,7 @@ describe("cachedUser", () => {
   });
 
   it("mergeCachedUser keeps the cached plan and settings and defaults the rest", async () => {
-    await writeCachedUser({ ...user, plan: "pro", enabled_models: ["smart-chat"], tts_voice: "verse" });
+    await writeCachedUser({ ...user, plan: "pro", enabled_models: ["smart-chat"], reply_voice: "bm_george" });
     const written = (writeAsStringAsync as jest.Mock).mock.calls[0][1] as string;
     (getInfoAsync as jest.Mock).mockResolvedValue({ exists: true });
     (readAsStringAsync as jest.Mock).mockResolvedValue(written);
@@ -250,7 +250,7 @@ describe("cachedUser", () => {
     expect(merged.plan).toBe("pro");
     expect(merged.enabled_models).toEqual(["smart-chat"]);
     expect(merged.memory_enabled).toBe(true);
-    expect(merged.tts_voice).toBe("verse");
+    expect(merged.reply_voice).toBe("bm_george");
     // PII and switches are defaulted (empty/false/null) — replaced by api.me() on launch.
     expect(merged.email).toBe("");
     expect(merged.push_notifications_enabled).toBe(false);

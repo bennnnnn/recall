@@ -34,13 +34,17 @@ def can_transcribe_with(model: str) -> bool:
     return model.strip() in _WHISPER_MODELS
 
 
-def _payload(model: str, audio_bytes: bytes, audio_format: str) -> dict[str, object]:
+def _payload(
+    model: str, audio_bytes: bytes, audio_format: str, *, with_language: bool
+) -> dict[str, object]:
     # No ``language``: Whisper writes the clip in the language it is told, so a code that is
     # not the one spoken translates it. Russian told "en" came back as English, and a Spanish
     # reply's audio too; told nothing, Whisper wrote Spanish, Russian, Turkish, Hindi and
     # one-word English ("Good.", "Yes.") as spoken (2026-12-01). The app's language only
-    # chooses Whisper for the clip (``speech.service.STT_ROUTES``).
-    return {
+    # chooses Whisper for the clip (``speech.service.STT_ROUTES``). Gemini 3.5 Transcribe
+    # never translated, but told "en" wrote an Amharic clip in Latin letters; told nothing it
+    # wrote all seven app languages as spoken (2026-12-18), so it is told nothing either.
+    payload: dict[str, object] = {
         "model": model,
         "input_audio": {
             "data": base64.b64encode(audio_bytes).decode("ascii"),
@@ -48,6 +52,18 @@ def _payload(model: str, audio_bytes: bytes, audio_format: str) -> dict[str, obj
         },
         "provider": provider_preferences(),
     }
+    if with_language:
+        # Whisper's verbose answer adds the language it heard (``language``, a code).
+        payload["response_format"] = "verbose_json"
+    return payload
+
+
+def _heard_elsewhere(data: dict[str, object], heard_in: frozenset[str] | None) -> str | None:
+    """The language Whisper says it heard, when it is not one of ``heard_in``; else None."""
+    heard = str(data.get("language") or "").strip().lower()
+    if heard_in is None or not heard or heard in heard_in:
+        return None
+    return heard
 
 
 async def transcribe_via_openrouter(
@@ -56,9 +72,15 @@ async def transcribe_via_openrouter(
     *,
     filename: str,
     model: str,
+    heard_in: frozenset[str] | None = None,
 ) -> str | None:
     """The clip's transcript, in the language spoken ("" for silence), or None when the
-    provider failed. Whisper detects the language itself (``_payload``)."""
+    provider failed. Whisper and Gemini detect the language themselves (``_payload``).
+
+    ``heard_in``, for a Whisper model: the languages it writes right. A clip it says is in
+    another is None, a failure, so the next route reads it: an Amharic sentence, said with the
+    app in English, came back in Latin letters labelled Swahili (S23, 2026-12-18)."""
+    heard_in = heard_in if can_transcribe_with(model) else None
     audio_format = audio_format_from_filename(filename)
     try:
         client = get_pooled_client(_TRANSCRIBE_TIMEOUT)
@@ -69,7 +91,7 @@ async def transcribe_via_openrouter(
                 "Authorization": f"Bearer {settings.openrouter_api_key}",
                 "Content-Type": "application/json",
             },
-            json=_payload(model, audio_bytes, audio_format),
+            json=_payload(model, audio_bytes, audio_format, with_language=heard_in is not None),
         )
         if response.status_code >= 400:
             logger.warning(
@@ -83,6 +105,14 @@ async def transcribe_via_openrouter(
         response.raise_for_status()
         data = response.json()
         text = str(data.get("text") or "").strip()
+        elsewhere = _heard_elsewhere(data, heard_in) if text else None
+        if elsewhere is not None:
+            logger.info(
+                "OpenRouter transcription heard a language it does not read model=%s language=%s",
+                log_safe(model),
+                log_safe(elsewhere),
+            )
+            return None
         if not text:
             logger.info(
                 "OpenRouter transcription heard no speech model=%s format=%s size=%s",

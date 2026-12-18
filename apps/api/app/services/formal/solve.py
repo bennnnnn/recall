@@ -348,15 +348,19 @@ def _held_currency(problem: FormalProblem) -> None:
     """Each sum of money is in the currency the question writes beside it, one for the
     whole setup, and every value in money (an unknown, an answer) is in that one
     (``formal.money``)."""
-    from app.services.formal.money import currency_mark
+    from app.services.formal.money import currency_key, currency_mark
 
-    given = {currency_mark(g.unit) for g in problem.givens if not g.constant} - {None}
+    def key(unit: str) -> str | None:
+        mark = currency_mark(unit)
+        return None if mark is None else currency_key(mark)
+
+    given = {key(g.unit) for g in problem.givens if not g.constant} - {None}
     for g in problem.givens:
         mark = currency_mark(g.unit)
         if mark is not None and _folded(mark) not in _folded(g.quote):
             raise _Refused(f"currency of {g.symbol} is not in its words")
-    used = given | {currency_mark(u.unit) for u in problem.unknowns}
-    used |= {currency_mark(a.unit) for a in problem.asked}
+    used = given | {key(u.unit) for u in problem.unknowns}
+    used |= {key(a.unit) for a in problem.asked}
     if len(given) > 1 or not (used - {None}) <= given:
         raise _Refused("currency")
 

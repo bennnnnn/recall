@@ -266,9 +266,9 @@ def test_speech_runtime_code_has_one_owner() -> None:
     module_root = APP_ROOT / "modules" / "speech"
     expected = {
         "api.py",
+        "live_socket.py",
         "live_talk.py",
-        "live_talk_tools.py",
-        "realtime.py",
+        "live_turn.py",
         "schemas.py",
         "service.py",
     }

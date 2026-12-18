@@ -540,9 +540,8 @@ async def test_counter_refund_only_lowers_a_live_counter(
         lambda r, uid: counters.refund("speech_transcription", r, uid),
         lambda r, uid: counters.refund("image_upload", r, uid),
         lambda r, uid: quota_service.refund_usage(r, str(uid), 50),
-        lambda r, uid: quota_service.release_live_talk_seconds(r, uid, seconds=60),
     ],
-    ids=["daily counter", "upload counter", "token budget", "live talk month"],
+    ids=["daily counter", "upload counter", "token budget"],
 )
 @pytest.mark.asyncio
 async def test_no_refund_creates_a_counter(fake_redis, refund):
@@ -629,124 +628,46 @@ def test_live_talk_allowance_is_monthly_minutes_per_plan():
     assert quota_service.live_talk_cycle(_pro_user(), settings).allowance_seconds == 60 * 60
 
 
-async def _reserve(redis, user_id, *, allowance=1000, max_session=600, min_session=60) -> int:
-    return await quota_service.reserve_live_talk_seconds(
-        redis,
-        user_id,
-        allowance_seconds=allowance,
-        max_session_seconds=max_session,
-        min_session_seconds=min_session,
-    )
+def _cycle(allowance=1000, cycle="2026-12"):
+    return quota_service.LiveTalkCycle(cycle, allowance, None)
 
 
 @pytest.mark.asyncio
-async def test_live_talk_reserve_caps_a_session_and_stops_at_the_allowance(fake_redis):
-    from uuid import uuid4
-
+async def test_live_talk_charges_a_turns_audio_rounded_up(fake_redis):
     user_id = uuid4()
-    assert await _reserve(fake_redis, user_id) == 600
-    assert await _reserve(fake_redis, user_id) == 400
-    assert await _reserve(fake_redis, user_id) == 0
-    assert await quota_service.live_talk_used_seconds(fake_redis, user_id) == 1000
+    cycle = _cycle()
+    assert await quota_service.live_talk_seconds_left(fake_redis, user_id, cycle) == 1000
+    assert await quota_service.charge_live_talk_seconds(fake_redis, user_id, cycle, 12.2) == 987
+    assert await quota_service.live_talk_used_seconds(fake_redis, user_id, cycle="2026-12") == 13
+    assert await quota_service.live_talk_seconds_left(fake_redis, user_id, cycle) == 987
 
 
 @pytest.mark.asyncio
-async def test_live_talk_reserve_refuses_less_than_the_minimum_session(fake_redis):
-    from uuid import uuid4
-
+async def test_live_talk_charge_stops_at_the_allowance(fake_redis):
+    """The turn that crosses the line is charged only up to it."""
     user_id = uuid4()
-    assert await _reserve(fake_redis, user_id, allowance=650) == 600
-    assert await _reserve(fake_redis, user_id, allowance=650) == 0
-    assert await quota_service.live_talk_used_seconds(fake_redis, user_id) == 600
+    cycle = _cycle(allowance=100)
+    assert await quota_service.charge_live_talk_seconds(fake_redis, user_id, cycle, 80) == 20
+    assert await quota_service.charge_live_talk_seconds(fake_redis, user_id, cycle, 45) == 0
+    assert await quota_service.live_talk_used_seconds(fake_redis, user_id, cycle="2026-12") == 100
+    assert await quota_service.live_talk_seconds_left(fake_redis, user_id, cycle) == 0
 
 
 @pytest.mark.asyncio
-async def test_live_talk_reserve_without_minutes_takes_nothing(fake_redis):
-    from uuid import uuid4
-
+async def test_live_talk_charge_of_nothing_only_reads_what_is_left(fake_redis):
     user_id = uuid4()
-    assert await _reserve(fake_redis, user_id, allowance=0) == 0
-    assert await quota_service.live_talk_used_seconds(fake_redis, user_id) == 0
+    cycle = _cycle()
+    await quota_service.charge_live_talk_seconds(fake_redis, user_id, cycle, 30)
+    assert await quota_service.charge_live_talk_seconds(fake_redis, user_id, cycle, 0) == 970
+    assert await quota_service.charge_live_talk_seconds(fake_redis, user_id, cycle, -5) == 970
 
 
 @pytest.mark.asyncio
-async def test_parallel_live_talk_reserves_never_pass_the_allowance(fake_redis):
-    """Two mints read the same balance; the one that lands past it gives back."""
-    from uuid import uuid4
-
+async def test_live_talk_charges_the_cycle_it_is_told(fake_redis):
     user_id = uuid4()
-    assert await _reserve(fake_redis, user_id) == 600
-
-    class _StaleRead:
-        """Answers GET with the balance before the first mint landed."""
-
-        def __getattr__(self, name):
-            return getattr(fake_redis, name)
-
-        async def get(self, _key):
-            return "0"
-
-    assert await _reserve(_StaleRead(), user_id) == 400
-    assert await _reserve(_StaleRead(), user_id) == 0
-    assert await quota_service.live_talk_used_seconds(fake_redis, user_id) == 1000
-
-
-async def _reserve_started(redis, user_id, session_id, *, reserved, seconds_ago, cycle=None):
-    from datetime import UTC, datetime
-
-    started_ms = int(datetime.now(UTC).timestamp() * 1000) - seconds_ago * 1000
-    cycle = cycle or quota_service.utc_month()
-    await redis.incrby(f"livetalk_sec:{user_id}:{cycle}", reserved)
-    await redis.set(f"livetalk_res:{user_id}:{session_id}", f"{reserved}:{started_ms}:{cycle}")
-
-
-@pytest.mark.asyncio
-async def test_live_talk_settle_charges_the_time_that_passed(fake_redis):
-    from uuid import uuid4
-
-    user_id = uuid4()
-    await _reserve_started(fake_redis, user_id, "call-1", reserved=600, seconds_ago=90)
-    charged = await quota_service.settle_live_talk_session(fake_redis, user_id, "call-1")
-    assert charged is not None and 90 <= charged <= 92
-    assert await quota_service.live_talk_used_seconds(fake_redis, user_id) == charged
-
-
-@pytest.mark.asyncio
-async def test_live_talk_settle_never_refunds_past_the_reservation(fake_redis):
-    from uuid import uuid4
-
-    user_id = uuid4()
-    await _reserve_started(fake_redis, user_id, "call-1", reserved=600, seconds_ago=5_000)
-    assert await quota_service.settle_live_talk_session(fake_redis, user_id, "call-1") == 600
-    assert await quota_service.live_talk_used_seconds(fake_redis, user_id) == 600
-
-
-@pytest.mark.asyncio
-async def test_live_talk_settles_once_and_unreported_sessions_stay_charged(fake_redis):
-    from uuid import uuid4
-
-    user_id = uuid4()
-    await _reserve_started(fake_redis, user_id, "call-1", reserved=600, seconds_ago=30)
-    await _reserve_started(fake_redis, user_id, "call-2", reserved=300, seconds_ago=10)
-    first = await quota_service.settle_live_talk_session(fake_redis, user_id, "call-1")
-    assert first is not None
-    assert await quota_service.settle_live_talk_session(fake_redis, user_id, "call-1") is None
-    assert await quota_service.settle_live_talk_session(fake_redis, user_id, "unknown") is None
-    # call-2 never reported its end: the full 300 seconds stay charged.
-    assert await quota_service.live_talk_used_seconds(fake_redis, user_id) == first + 300
-
-
-@pytest.mark.asyncio
-async def test_live_talk_settle_refunds_the_month_it_was_reserved_in(fake_redis):
-    from uuid import uuid4
-
-    user_id = uuid4()
-    await _reserve_started(
-        fake_redis, user_id, "call-1", reserved=600, seconds_ago=60, cycle="2026-09"
-    )
-    await quota_service.settle_live_talk_session(fake_redis, user_id, "call-1")
-    september = await quota_service.live_talk_used_seconds(fake_redis, user_id, cycle="2026-09")
-    assert 60 <= september <= 62
+    await quota_service.charge_live_talk_seconds(fake_redis, user_id, _cycle(cycle="p1"), 60)
+    assert await quota_service.live_talk_used_seconds(fake_redis, user_id, cycle="p1") == 60
+    assert await quota_service.live_talk_used_seconds(fake_redis, user_id, cycle="p2") == 0
 
 
 def test_live_talk_minutes_renew_on_the_first_of_the_month():
@@ -834,7 +755,6 @@ def _down_redis():
         (lambda r: quota_service.reserve_usage_up_to(r, "u1", 10, daily_limit=0), 0),
         (lambda r: quota_service.refund_usage(r, "u1", 0), None),
         (lambda r: quota_service.heal_usage_drift(r, "u1", 0), None),
-        (lambda r: quota_service.release_live_talk_seconds(r, uuid4(), seconds=0), None),
     ],
 )
 @pytest.mark.asyncio
@@ -862,9 +782,7 @@ async def test_bookkeeping_survives_a_redis_outage(call, expected):
     "call",
     [
         lambda r: quota_service.reserve_usage_up_to(r, "u1", 10, daily_limit=100),
-        lambda r: quota_service.reserve_live_talk_seconds(
-            r, uuid4(), allowance_seconds=600, max_session_seconds=60, min_session_seconds=1
-        ),
+        lambda r: quota_service.charge_live_talk_seconds(r, uuid4(), _cycle(), 30),
     ],
 )
 @pytest.mark.asyncio
@@ -897,15 +815,6 @@ async def test_reset_daily_counters_clears_every_daily_counter(fake_redis):
     assert await quota_service.has_daily_usage_key(fake_redis, str(user_id)) is False
     for prefix in DAILY_COUNTER_PREFIXES:
         assert await fake_redis.get(counters.daily_key(prefix, user_id)) is None
-
-
-@pytest.mark.parametrize("raw", ["garbage", "600:abc:2026-03", "600:123"])
-@pytest.mark.asyncio
-async def test_live_talk_settle_ignores_a_malformed_reservation(fake_redis, raw):
-    user_id = uuid4()
-    await fake_redis.set(f"livetalk_res:{user_id}:call-1", raw)
-    assert await quota_service.settle_live_talk_session(fake_redis, user_id, "call-1") is None
-    assert await fake_redis.get(f"livetalk_res:{user_id}:call-1") is None
 
 
 @pytest.mark.parametrize("usd", [0, -1.0])

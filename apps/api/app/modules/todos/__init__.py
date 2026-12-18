@@ -63,9 +63,6 @@ if TYPE_CHECKING:
         build_todos_system_section as build_todos_system_section,
     )
     from app.modules.todos.prompt_context import (
-        format_todos_voice_block as format_todos_voice_block,
-    )
-    from app.modules.todos.prompt_context import (
         select_todos_for_prompt as select_todos_for_prompt,
     )
     from app.modules.todos.prompt_hint import (
@@ -108,7 +105,6 @@ _EXPORTS = {
     "asks_in_english": ("write_asks_english", "asks_in_english"),
     "asks_to_read_reminders": ("read_asks", "asks_to_read_reminders"),
     "build_todos_system_section": ("prompt_context", "build_todos_system_section"),
-    "format_todos_voice_block": ("prompt_context", "format_todos_voice_block"),
     "is_only_a_when": ("spoken_when", "is_only_a_when"),
     "language_evidence": ("chat_language", "language_evidence"),
     "message_language": ("chat_language", "message_language"),

@@ -5,6 +5,7 @@ import {
   meteringLevel,
   nativeRecorderOptions,
   normalizeRecordingUri,
+  requestVoicePermission,
   speechUploadFromUri,
 } from "@/lib/speech/voiceAudio";
 
@@ -110,5 +111,29 @@ describe("the dictation waveform's level", () => {
       expect(levels).toEqual([...levels].sort((a, b) => a - b));
       expect(levels[3] - levels[0]).toBeGreaterThan(0.45);
     }
+  });
+});
+
+describe("the microphone permission", () => {
+  type Mod = Parameters<typeof requestVoicePermission>[0];
+  const mod = (current: { granted: boolean; canAskAgain: boolean }) => {
+    const request = jest.fn(async () => ({ granted: true, canAskAgain: true }));
+    const fake = { getRecordingPermissionsAsync: jest.fn(async () => current), requestRecordingPermissionsAsync: request };
+    return { fake: fake as unknown as Mod, request };
+  };
+
+  it("asks nothing when it is already allowed: Android's prompt would background the app", async () => {
+    const { fake, request } = mod({ granted: true, canAskAgain: true });
+    await expect(requestVoicePermission(fake)).resolves.toMatchObject({ granted: true });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("asks when it can, and not once the user said never", async () => {
+    const asked = mod({ granted: false, canAskAgain: true });
+    await expect(requestVoicePermission(asked.fake)).resolves.toMatchObject({ granted: true });
+    expect(asked.request).toHaveBeenCalledTimes(1);
+    const refused = mod({ granted: false, canAskAgain: false });
+    await expect(requestVoicePermission(refused.fake)).resolves.toMatchObject({ granted: false });
+    expect(refused.request).not.toHaveBeenCalled();
   });
 });

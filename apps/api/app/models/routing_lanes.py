@@ -33,7 +33,10 @@ class RoutingLanes:
     # 639-1 code, ``speech.text_language``): a language the everyday model writes badly. In
     # Amharic HY4 Flash was judged 4.9 of 10 on 21 messages, with Burmese and Chinese letters
     # in its Ge'ez and 20 s replies; Claude Haiku 5.5 7.6, the cleanest script, at about a
-    # sixth of Gemini 3.8 Flash's cost (the owner's pick, 2026-12-14).
+    # sixth of Gemini 3.8 Flash's cost (the owner's pick, 2026-12-14). Russian and Turkish
+    # followed (2026-12-18): of 6 Russian replies HY4 Flash broke 2 with English fragments
+    # mid-sentence ("наблюдать за biologistlife"), and its Turkish misspelt words; Claude
+    # Haiku 5.5's 12 held their language.
     everyday_by_language: Mapping[str, str]
     # The everyday lane's first backup when its model fails, from another company: Claude
     # Haiku 5.5 behind HY4 Flash (owner, 2026-12-10). Ordered by tier and price alone, HY4's
@@ -142,17 +145,19 @@ class RoutingLanes:
     # Flash, the everyday model on every plan since 2026-12-10, sends no reasoning. STEM nothing
     # verified goes to the maths lane, hard or not (the owner's call, 2026-11-11).
     decided: Mapping[str, tuple[str, str, str]]
-    # Listen, in order: a text goes to the first model that speaks its language
-    # (``ChatModel.speaks_languages``) and, when that one fails, to the next that does. The
-    # last reads any language, so a text whose language is unclear always has one.
-    read_aloud: tuple[str, ...]
+    # The voice model that reads a clip when another fails it (Listen and live talk): the
+    # first choice by language is a setting (``speech_tts_engine_by_language``); a clip its
+    # engine fails goes down this chain, to models that speak its language.
+    read_aloud_backups: Mapping[str, str]
 
 
 ROUTING = RoutingLanes(
     everyday="hy4-flash",
     everyday_strong="free-chat",
     everyday_backup="free-chat",
-    everyday_by_language=MappingProxyType({"am": "free-chat"}),
+    everyday_by_language=MappingProxyType(
+        {"am": "free-chat", "ru": "free-chat", "tr": "free-chat"}
+    ),
     hard="smart-chat",
     regenerate_everyday="free-chat",
     math="smart-chat",
@@ -184,7 +189,12 @@ ROUTING = RoutingLanes(
             "chemistry": ("math", "math", "math"),
         }
     ),
-    read_aloud=("speech-tts-kokoro-model", "speech-tts-model"),
+    read_aloud_backups=MappingProxyType(
+        {
+            "speech-tts-kokoro-model": "speech-tts-gemini-lite-model",
+            "speech-tts-gemini-lite-model": "speech-tts-gemini-model",
+        }
+    ),
 )
 
 

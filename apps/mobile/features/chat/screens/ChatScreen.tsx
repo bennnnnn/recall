@@ -156,7 +156,7 @@ function ChatScreen() {
   useReturnedDraft({ slot: draftReturn, chatId, settled: !streamActive && sendPhase === "idle", typing: composerActive, composer: send });
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
-    token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline,
+    token, user, routeChatId, chatId, selectedModel, send, scroll, ensureChatId, editThread, isOffline,
     openUpgrade: upgrade.open, t,
     onFirstReply: (id) => void title.handleFirstReply({
       chatId: id ?? chatId, firstUserText: firstUserText(messages), titleOnStream: false,

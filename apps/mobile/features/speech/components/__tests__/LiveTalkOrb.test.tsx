@@ -2,6 +2,7 @@ import { StyleSheet } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { LiveTalkOrb } from "@/features/speech/components/LiveTalkOrb";
+import { sayLiveVoiceLevel } from "@/features/speech/model/liveVoiceLevel";
 import type { LiveTalkPhase } from "@/features/speech/model/liveTalkLogic";
 import { lightTheme } from "@/lib/theme/colors";
 
@@ -62,19 +63,46 @@ describe("LiveTalkOrb", () => {
     },
   );
 
-  it("swells only while the voice plays, and settles back to rest after", async () => {
+  it("follows the voice's loudness while it plays, rests in its pauses, and settles after", async () => {
     const { view, element } = await orb("speaking", false);
     // The words can arrive before the audio: no voice yet, no motion.
     expect(faceScale(view)).toBe(1);
 
     await view.rerender(element("speaking", true));
+    await act(async () => sayLiveVoiceLevel(1));
+    await view.rerender(element("speaking", true));
+    const loud = faceScale(view);
+    expect(loud).toBeGreaterThan(1.05);
+    expect(loud).toBeLessThanOrEqual(1.08);
+
+    await act(async () => sayLiveVoiceLevel(0.25));
+    await view.rerender(element("speaking", true));
+    expect(faceScale(view)).toBeGreaterThan(1);
+    expect(faceScale(view)).toBeLessThan(loud);
+
+    // A pause in the voice: the face rests, and stays at rest past the even swell's wait.
+    await act(async () => sayLiveVoiceLevel(0));
+    await act(async () => {
+      jest.advanceTimersByTime(2_000);
+    });
+    await view.rerender(element("speaking", true));
+    expect(faceScale(view)).toBe(1);
+
+    await view.rerender(element("recording", false));
+    await act(async () => sayLiveVoiceLevel(1));
+    await view.rerender(element("recording", false));
+    expect(faceScale(view)).toBe(1);
+  });
+
+  it("swells at an even pace when the player reports no loudness", async () => {
+    const { view, element } = await orb("speaking", true);
+    expect(faceScale(view)).toBe(1);
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
     await view.rerender(element("speaking", true));
     expect(faceScale(view)).toBeGreaterThan(1);
     expect(faceScale(view)).toBeLessThanOrEqual(1.06);
-
-    await view.rerender(element("recording", false));
-    await view.rerender(element("recording", false));
-    expect(faceScale(view)).toBe(1);
   });
 
   it("keeps the eyes centred, with no gaze offset", async () => {

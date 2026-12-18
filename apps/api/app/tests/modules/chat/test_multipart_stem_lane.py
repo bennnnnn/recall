@@ -1,5 +1,5 @@
 """A message that holds maths, physics or chemistry work among other requests routes to the
-maths lane (``decided_turn._routed_by``, ``TurnReading.solve_subject``).
+maths lane (``turn_lane.routed_by``, ``TurnReading.solve_subject``).
 
 "A ball is thrown from the top of a 45 m cliff … Also solve x³ - 6x² + 11x - 6 = 0 and graph
 it, draw the structure of aspirin and give its molar mass, and remind me tomorrow at 7 pm to

@@ -68,9 +68,9 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
       platform,
     );
   }
-  // Metro still extracts require("react-native-webrtc") from speech/realtimeVoice.ts
+  // Metro still extracts require("react-native-webrtc") from speech/realtimePeer.ts
   // at bundle time. Without a fallback, a missing install red-screens the
-  // whole chat screen — not just Live Talk.
+  // whole chat screen, not just live dictation.
   if (moduleName === "react-native-webrtc" && !webrtcInstalled) {
     return { type: "sourceFile", filePath: webrtcStub };
   }

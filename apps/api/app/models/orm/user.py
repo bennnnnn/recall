@@ -130,10 +130,8 @@ class User(Base):
     )
     nudge_chat_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     nudge_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    # Live talk's voice; None keeps the server default.
-    tts_voice: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    # The voice a reply plays in (Listen), from ``models/voice_catalog.py``; None follows
-    # the live talk voice.
+    # The voice replies are spoken in (Listen and live talk), from ``models/voice_catalog.py``;
+    # None: the app language's first voice.
     reply_voice: Mapped[str | None] = mapped_column(String(16), nullable=True)
     reminder_lead_minutes: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
     quiet_hours_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")

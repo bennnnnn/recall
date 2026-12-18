@@ -202,17 +202,16 @@ async def test_a_mint_racing_another_still_retries_without_the_refused_language(
 
 
 def test_every_voice_path_names_a_language_one_of_them_saw_refused():
-    """One memory: the recorded clip's refusal reaches live dictation and live talk, which
-    name it in their prompt; the recorded clip itself sends neither code nor name."""
+    """One memory: the recorded clip's refusal reaches live dictation, which names it in its
+    prompt; the recorded clip itself sends neither code nor name."""
     speech_gateway.mark_stt_language_refused("am")
 
     dictation = _input(
         openai_speech_gateway.transcription_session_config("gpt-live-transcribe", "am")
     )
-    live_talk = openai_speech_gateway.realtime_session_config(Settings(), "Recall", language="am")
     recorded = speech_gateway._transcription_payload("gpt-4o-mini-transcribe", "am")
 
-    for transcription in (dictation["transcription"], _input(live_talk)["transcription"]):
-        assert "language" not in transcription and "languages" not in transcription
-        assert "Amharic" in transcription["prompt"]
+    transcription = dictation["transcription"]
+    assert "language" not in transcription and "languages" not in transcription
+    assert "Amharic" in transcription["prompt"]
     assert "language" not in recorded and "prompt" not in recorded

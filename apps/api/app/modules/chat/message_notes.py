@@ -57,7 +57,7 @@ def message_notes(
     if play:
         recap = NO_RECAP_NOTE if any(role == "assistant" for role, _ in pairs) else None
         emoji = emoji_note(user.emoji_use, memory_block)
-        language = reply_language_hint(query, pairs, user.locale, user.custom_instructions)
+        language = reply_language_hint(query, pairs, user.custom_instructions)
         return [note for note in (PLAY_HINT, recap, DISTRESS_RULE, emoji, language) if note]
     lesson = _in_lesson(exchange)
     # A lesson, an outline awaiting a pick, or the turn after a clarify card.
@@ -67,7 +67,7 @@ def message_notes(
     teaching = teaching_of(query)
     lesson_like = own_way or teaching
     emoji = None if lesson_like else emoji_note(user.emoji_use, memory_block)
-    language = reply_language_hint(query, pairs, user.locale, user.custom_instructions)
+    language = reply_language_hint(query, pairs, user.custom_instructions)
     # A lesson teaches its own way; a school exercise asked in it is still the lesson's.
     # Any other question gets a school exercise's note or a factual question's.
     school = None if lesson_like else question_hint(query)

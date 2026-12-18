@@ -13,7 +13,6 @@ from app.core.redis import get_redis_client
 from app.core.request_limits import reject_oversized
 from app.core.validation import normalize_locale_code
 from app.models.orm import User
-from app.modules.billing.entitlements import Feature
 from app.modules.speech import dictation, voice_preview
 from app.modules.speech import live_talk as live_talk_service
 from app.modules.speech import service as speech_service
@@ -61,7 +60,7 @@ def _transcription_off() -> SpeechRefusedError:
 def _provider_failed(message: str) -> SpeechRefusedError:
     """The speech provider gave nothing back. A codeless 502 is named ``unavailable``
     (``core/domain_errors``), which the phone says as Recall being down; this one is
-    ``upstream_failed``, as live talk's and dictation's provider failures are."""
+    ``upstream_failed``, as dictation's provider failures are."""
     return SpeechRefusedError(message, status_code=status.HTTP_502_BAD_GATEWAY)
 
 
@@ -125,12 +124,10 @@ async def synthesize_speech(
 
     played: list[speech_service.ListenClip] = []
     async with charged as refund:
-        alias = speech_service.normalize_tts_alias(body.model)
         result = await speech_service.synthesize_speech(
             settings,
             body.text,
             language=body.language,
-            model_alias=alias,
             reply_voice=user.reply_voice,
             # A rest clip plays in the voice its reading's lead chose (``ListenReading``).
             reading=body.reading if part == "rest" else None,
@@ -148,7 +145,6 @@ async def synthesize_speech(
         return SpeechTtsOut(
             audio_base64=base64.b64encode(audio_bytes).decode("ascii"),
             content_type=content_type,
-            model=alias,
             lead_hash=tts_lead_hash(body.text) if part == "lead" else None,
             # What played, not what was asked: a backup that took over keeps the reading.
             reading=played[-1].reading if played else None,
@@ -163,8 +159,7 @@ async def preview_voice(
 ) -> VoicePreviewOut:
     """The voice picked in Settings saying its name (``voice_preview``). No Listen tokens;
     a per-minute rate limit, and a made clip counts toward the day's provider spend."""
-    feature: Feature = "speech_tts" if body.kind == "reply" else "live_talk"
-    require_plan_feature(user, settings, feature, quota_service.SPEECH_TTS_NOT_IN_PLAN_MESSAGE)
+    require_plan_feature(user, settings, "speech_tts", quota_service.SPEECH_TTS_NOT_IN_PLAN_MESSAGE)
     redis = get_redis_client()
     await require_voice_spend_ok(redis, settings)
     await require_speech_rate(
@@ -304,6 +299,6 @@ async def live_talk_status(
     user: User = Depends(get_current_user),
     settings: Settings = Depends(get_settings_dep),
 ) -> SpeechLiveStatusOut:
-    if not settings.speech_live_talk_enabled:
+    if not live_talk_service.live_talk_available(settings):
         return SpeechLiveStatusOut(enabled=False, entitled=False, remaining=0, limit=0)
     return await live_talk_service.live_talk_status(get_redis_client(), user, settings)

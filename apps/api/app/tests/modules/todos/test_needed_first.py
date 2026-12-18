@@ -7,7 +7,6 @@ nothing to complete.
 """
 
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
@@ -68,24 +67,6 @@ async def test_the_prompt_snapshot_keeps_the_overdue_reminder(db_session):
     )
 
     assert block is not None and "Zumba class" in block
-
-
-@pytest.mark.asyncio
-async def test_live_talk_reads_the_needed_rows() -> None:
-    """Live talk's schedule snapshot is the same cut as the typed prompt's."""
-    from unittest.mock import AsyncMock, MagicMock
-
-    from app.core.config import Settings
-    from app.modules.speech import live_talk
-
-    read = AsyncMock(return_value=[])
-    with patch.object(live_talk, "list_owned_todos", read):
-        await live_talk._schedule_block_best_effort(
-            MagicMock(id=uuid4(), timezone="UTC"), Settings(todo_inject_limit=2)
-        )
-
-    assert read.await_args is not None
-    assert read.await_args.kwargs == {"limit": 2, "needed_first": True}
 
 
 async def _new_user(session):

@@ -1,6 +1,6 @@
 /**
  * A live call that drops (or is hung up) before `connect` awaits the connection raised
- * "Uncaught (in promise) Error: Realtime voice connection failed" over the call screen on
+ * "Uncaught (in promise) Error: Realtime voice connection failed" (its old wording) over the call screen on
  * the S23 (2026-11-07). The failure still reaches `onPeerFailed`; nothing goes unhandled.
  */
 import { createRealtimePeer } from "@/features/speech/model/realtimePeer";
@@ -15,9 +15,6 @@ jest.mock("react-native", () => ({
 jest.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => ({ isDevice: true }) }));
 jest.mock("expo-constants", () => ({}));
 jest.mock("@/lib/speech/voiceAudio", () => ({ yieldMicToWebRtc: jest.fn(async () => undefined) }));
-jest.mock("@/features/speech/api", () => ({
-  speechApi: { createRealtimeSession: jest.fn(), connectRealtimeSession: jest.fn(), realtimeTool: jest.fn() },
-}));
 jest.mock("react-native-webrtc", () => ({}));
 
 type Handler = (() => void) | null;
@@ -59,7 +56,7 @@ it("lets a peer that fails before anyone awaits it fail quietly, still telling i
     // Let the rejection reach the runtime's unhandled check.
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     await new Promise<void>((resolve) => setImmediate(() => resolve()));
-    expect(onPeerFailed).toHaveBeenCalledWith("Realtime voice connection failed");
+    expect(onPeerFailed).toHaveBeenCalledWith("WebRTC transcription connection failed");
     expect(unhandled).not.toHaveBeenCalled();
   } finally {
     process.off("unhandledRejection", unhandled);

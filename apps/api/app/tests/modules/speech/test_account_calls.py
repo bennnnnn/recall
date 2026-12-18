@@ -22,15 +22,14 @@ from app.modules.speech.account_calls import hang_up_account_calls
 from app.tests.fakes import FakeSessionCM, fake_session
 
 _SETTINGS = Settings(openai_api_key="sk-test")
-_GATEWAY = "app.modules.speech.live_call.openai_speech_gateway.hangup_realtime_call"
+_GATEWAY = "app.modules.speech.dictation.openai_speech_gateway.hangup_realtime_call"
 
 
 async def _open_calls(redis: Any, user_id: Any, other: Any) -> None:
-    await redis.set(f"livetalk_call:{user_id}:sess-a", "rtc_talk")
-    await redis.set(f"livetalk_secret:{user_id}:sess-b", "ek_unused")
     await redis.set(f"dictation_call:{user_id}:take-1", "rtc_take")
+    await redis.set(f"dictation_call:{user_id}:take-2", "rtc_take2")
     # Another account's call is never touched.
-    await redis.set(f"livetalk_call:{other}:sess-z", "rtc_other")
+    await redis.set(f"dictation_call:{other}:take-z", "rtc_other")
 
 
 @pytest.mark.asyncio
@@ -41,25 +40,25 @@ async def test_every_open_call_of_the_account_is_hung_up() -> None:
     hang_up = AsyncMock(return_value="ended")
     with patch(_GATEWAY, hang_up):
         await hang_up_account_calls(redis, _SETTINGS, user_id)
-    assert sorted(call.args[1] for call in hang_up.await_args_list) == ["rtc_take", "rtc_talk"]
-    assert await redis.get(f"livetalk_call:{user_id}:sess-a") is None
+    assert sorted(call.args[1] for call in hang_up.await_args_list) == ["rtc_take", "rtc_take2"]
     assert await redis.get(f"dictation_call:{user_id}:take-1") is None
-    assert await redis.get(f"livetalk_call:{other}:sess-z") == "rtc_other"
+    assert await redis.get(f"dictation_call:{user_id}:take-2") is None
+    assert await redis.get(f"dictation_call:{other}:take-z") == "rtc_other"
 
 
 @pytest.mark.asyncio
 async def test_an_unconfirmed_hang_up_raises_and_keeps_the_call_for_the_retry() -> None:
     redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     user_id = uuid4()
-    await redis.set(f"livetalk_call:{user_id}:sess-a", "rtc_talk")
+    await redis.set(f"dictation_call:{user_id}:take-1", "rtc_take")
     with (
         patch(_GATEWAY, AsyncMock(return_value="failed")),
         pytest.raises(OpenCallsUnconfirmedError) as unconfirmed,
     ):
         await hang_up_account_calls(redis, _SETTINGS, user_id)
-    assert await redis.get(f"livetalk_call:{user_id}:sess-a") == "rtc_talk"
-    assert unconfirmed.value.keys == (f"livetalk_call:{user_id}:sess-a",)
-    assert unconfirmed.value.job_types == {"live_talk_hangup", "dictation_hangup"}
+    assert await redis.get(f"dictation_call:{user_id}:take-1") == "rtc_take"
+    assert unconfirmed.value.keys == (f"dictation_call:{user_id}:take-1",)
+    assert unconfirmed.value.job_types == {"dictation_hangup"}
 
 
 @pytest.mark.asyncio
@@ -101,11 +100,11 @@ async def test_a_sweep_whose_hang_up_is_unconfirmed_still_purges_and_keeps_the_c
     session = fake_session()
     user_id = uuid4()
     redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
-    call_key = f"livetalk_call:{user_id}:sess-a"
-    await redis.set(call_key, "rtc_talk")
+    call_key = f"dictation_call:{user_id}:take-1"
+    await redis.set(call_key, "rtc_take")
     await redis.set(f"memory_block:{user_id}", "secret facts")
     jobs = AsyncMock()
-    unconfirmed = OpenCallsUnconfirmedError((call_key,), frozenset({"live_talk_hangup"}))
+    unconfirmed = OpenCallsUnconfirmedError((call_key,), frozenset({"dictation_hangup"}))
     with (
         patch.object(lifecycle, "SessionLocal", lambda: FakeSessionCM(session)),
         patch.object(lifecycle.users_repo, "get_by_id", AsyncMock(return_value=None)),
@@ -117,10 +116,10 @@ async def test_a_sweep_whose_hang_up_is_unconfirmed_still_purges_and_keeps_the_c
         await lifecycle.sweep_deleted_account(
             _SETTINGS, redis, user_id, [], hang_up_calls=AsyncMock(side_effect=unconfirmed)
         )
-    assert await redis.get(call_key) == "rtc_talk"
+    assert await redis.get(call_key) == "rtc_take"
     assert await redis.get(f"memory_block:{user_id}") is None
     assert jobs.await_args is not None
-    assert "live_talk_hangup" in jobs.await_args.kwargs["keep_types"]
+    assert "dictation_hangup" in jobs.await_args.kwargs["keep_types"]
     files.assert_awaited_once()
 
 

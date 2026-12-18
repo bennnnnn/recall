@@ -81,9 +81,14 @@ class _Reaction:
     unit: str
     target: str
     find: str
+    # The yield the problem stated, as a fraction: a follow-up's problem keeps it. Dropped, "what
+    # if it was 8.0 g of H2" after a 75% yield problem got a checked 71.5 g for 53.6 g.
+    stated_yield: float | None = None
 
     def problem(self, amounts: dict[str, str], unit: str, target: str, find: str) -> str:
         given = " and ".join(f"{typed} {unit} of {formula}" for formula, typed in amounts.items())
+        if self.stated_yield is not None:
+            given += f" react with a {self.stated_yield * 100:g}% yield"
         return f"{self.equation}. {given}. How many {_UNIT_WORDS[find]} of {target}?"
 
     def with_amount(self, formula: str, typed: str, unit: str) -> str | None:
@@ -139,6 +144,7 @@ def _reaction(problem: str) -> _Reaction | None:
         unit,
         intent.target,
         find,
+        intent.params.get("yield"),
     )
 
 

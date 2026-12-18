@@ -118,11 +118,12 @@ def _stoichiometry_ratio_hint(content: str) -> str | None:
     if not result.balanced:
         return None
     balanced = format_balanced(result)
-    # A stated yield declines the chain (``stoichiometry.states_a_yield``): the amounts are
-    # there, and the reply applies the yield (review of #2957).
+    # A stated yield the chain could not take (``stoichiometry.extract_mass_chain``): the
+    # amounts are there, and the reply applies the yield (review of #2957). "Multiply by it"
+    # was wrong for a reactant needed, which the yield divides.
     why = (
-        "The question states a yield: work out the theoretical amount from these ratios, "
-        "then multiply it by the stated yield."
+        "The question states a yield: the fraction of the theoretical amount of product "
+        "that actually forms."
         if states_a_yield(content)
         else "No numerical yield is verified because the question does not supply a "
         "complete amount and target pair."

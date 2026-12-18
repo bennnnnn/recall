@@ -40,9 +40,9 @@ jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async
 jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async () => undefined) }));
 jest.mock("@/lib/auth/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined), watchPendingLogouts: jest.fn(() => () => {}) }));
 
-const userA = { id: "account-a", name: "Alice", locale: "en", tts_voice: "alloy" } as unknown as User;
+const userA = { id: "account-a", name: "Alice", locale: "en", reply_voice: "alloy" } as unknown as User;
 /** The same account after another device picked a voice. */
-const elsewhere = { ...userA, tts_voice: "verse" } as User;
+const elsewhere = { ...userA, reply_voice: "verse" } as User;
 
 let auth: ReturnType<typeof useAuth>;
 let reread: RereadProfile;
@@ -106,7 +106,7 @@ it("reads the user again on a return to the foreground, so a change made elsewhe
   await flush();
   expect(api.me).toHaveBeenCalledTimes(1);
   expect(api.me).toHaveBeenCalledWith("access-a");
-  expect((auth.user as unknown as { tts_voice: string }).tts_voice).toBe("verse");
+  expect((auth.user as unknown as { reply_voice: string }).reply_voice).toBe("verse");
   expect(writeCachedUser).toHaveBeenLastCalledWith(elsewhere);
 });
 
@@ -177,13 +177,13 @@ it("does not read while a save waits: the save's answer is the newer read", asyn
   const save = deferred<User>();
   (api.updateMe as jest.Mock).mockReturnValue(save.promise);
   let pending!: Promise<void>;
-  await act(async () => { pending = auth.updateUser({ tts_voice: "ash" } as Partial<User>); });
+  await act(async () => { pending = auth.updateUser({ reply_voice: "ash" } as Partial<User>); });
   now += 60_000;
   await act(async () => { reread(SETTINGS_PROFILE_STALE_MS); });
   await flush();
   expect(api.me).not.toHaveBeenCalled();
-  await act(async () => { save.resolve({ ...userA, tts_voice: "ash" } as User); await pending; });
-  expect((auth.user as unknown as { tts_voice: string }).tts_voice).toBe("ash");
+  await act(async () => { save.resolve({ ...userA, reply_voice: "ash" } as User); await pending; });
+  expect((auth.user as unknown as { reply_voice: string }).reply_voice).toBe("ash");
 });
 
 it("keeps a save made while a read was in flight, whichever answers last", async () => {
@@ -194,13 +194,13 @@ it("keeps a save made while a read was in flight, whichever answers last", async
   await act(async () => { reread(SETTINGS_PROFILE_STALE_MS); });
   await flush();
   expect(api.me).toHaveBeenCalledTimes(1);
-  const saved = { ...userA, tts_voice: "ash" } as User;
+  const saved = { ...userA, reply_voice: "ash" } as User;
   (api.updateMe as jest.Mock).mockResolvedValue(saved);
-  await act(async () => { await auth.updateUser({ tts_voice: "ash" } as Partial<User>); });
+  await act(async () => { await auth.updateUser({ reply_voice: "ash" } as Partial<User>); });
   // The read the server answered before the save: the old voice.
   await act(async () => { read.resolve(userA); });
   await flush();
-  expect((auth.user as unknown as { tts_voice: string }).tts_voice).toBe("ash");
+  expect((auth.user as unknown as { reply_voice: string }).reply_voice).toBe("ash");
   expect(writeCachedUser).toHaveBeenLastCalledWith(saved);
 });
 
@@ -215,7 +215,7 @@ it("drops a read that lands after a local merge", async () => {
   await act(async () => { read.resolve(elsewhere); });
   await flush();
   expect(auth.user?.name).toBe("Merged");
-  expect((auth.user as unknown as { tts_voice: string }).tts_voice).toBe("alloy");
+  expect((auth.user as unknown as { reply_voice: string }).reply_voice).toBe("alloy");
 });
 
 it("waits for the zone report in flight, so the read never carries the old zone", async () => {
@@ -270,7 +270,7 @@ describe("back after an outage", () => {
     await reconnect();
     expect(api.me).toHaveBeenCalledTimes(1);
     expect(auth.profileValidated).toBe(true);
-    expect((auth.user as unknown as { tts_voice: string }).tts_voice).toBe("verse");
+    expect((auth.user as unknown as { reply_voice: string }).reply_voice).toBe("verse");
   });
 
   it("reads nothing again for a profile the server confirmed this run", async () => {

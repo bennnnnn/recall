@@ -151,6 +151,23 @@ def _ratio(intent: ChemistryIntent) -> tuple[str, str, int, int, str]:
     return known, target, coefficients[known], coefficients[target], equation
 
 
+def _yielded(intent: ChemistryIntent, symbol: str, amount: float, unit: str) -> tuple[float, str]:
+    """The stated yield's fraction of the theoretical amount, and the step that takes it:
+    "actual m(H2O) = 35.74 g × 0.75 = 26.81 g" (``stoichiometry.stated_yield``)."""
+    fraction = intent.params["yield"]
+    actual = amount * fraction
+    return actual, (
+        f"actual {symbol} = {carried(amount)} {unit} × {inp(fraction)} = {num(actual)} {unit}"
+    )
+
+
+def _yield_given(intent: ChemistryIntent) -> tuple[str, ...]:
+    """The stated yield among the givens, as the question's fraction."""
+    if "yield" not in intent.params:
+        return ()
+    return (f"yield = {inp(intent.params['yield'] * 100)}%",)
+
+
 def solve_mass_stoichiometry(intent: ChemistryIntent) -> ChemistryResult:
     known, target, reactant_coeff, product_coeff, equation = _ratio(intent)
     known_unit = intent.units.get("known", "g")
@@ -169,11 +186,16 @@ def solve_mass_stoichiometry(intent: ChemistryIntent) -> ChemistryResult:
     ]
     if find_working:
         steps.append(f"{_symbol(find_unit, target)} = {find_working} = {value}")
+    if "yield" in intent.params:
+        value_num, step = _yielded(intent, _symbol(find_unit, target), value_num, unit)
+        steps.append(step)
+        value = f"{num(value_num)} {unit}"
     result = verified(
         "Verified stoichiometry chain",
         (
             f"Balanced equation: {balanced_text(equation)}",
             *_known_lines(known, amount, known_unit, intent.params),
+            *_yield_given(intent),
         ),
         _required(find_unit, target),
         stated(intent.chemistry_op)[0],
@@ -198,7 +220,11 @@ def solve_mass_stoichiometry(intent: ChemistryIntent) -> ChemistryResult:
                     value=f"{carried(moles)} mol × ({product_coeff} / {reactant_coeff}) "
                     f"= {carried(product_moles)} mol",
                 ),
-                StoichStep(label=_symbol(find_unit, target), value=value),
+                StoichStep(
+                    label=f"{'actual ' if 'yield' in intent.params else ''}"
+                    f"{_symbol(find_unit, target)}",
+                    value=value,
+                ),
             ],
         ),
     )
@@ -316,18 +342,25 @@ def solve_limiting_amounts(intent: ChemistryIntent, *, unit: str) -> ChemistryRe
         f"m({target}) = {carried(product_moles)} mol × {molar_mass_working(product_molar)} "
         f"g/mol = {num(product_mass)} g",
     ]
+    made = "theoretical yield"
+    if "yield" in intent.params:
+        product_mass, step = _yielded(intent, f"m({target})", product_mass, "g")
+        steps.append(step)
+        made = "mass formed"
     for formula in compared.moles:
-        if formula not in compared.limiting:
+        # A percent yield is the product recovered, not the reactant used: at one, what is
+        # left of each reactant is not known, and no line says it (review of #3131).
+        if formula not in compared.limiting and "yield" not in intent.params:
             line = _excess(compared, formula, "g" if unit == "g" else "mol")[1]
             if line is not None:
                 steps.append(line)
     value = f"{num(product_mass)} g {target}"
     return verified(
         "Verified limiting reagent",
-        compared.given,
+        (*compared.given, *_yield_given(intent)),
         # What the card answers: the leftover is a step of working, never part of the
         # answer, so Required promised an excess no reply gave (live chat, 2026-12-09).
-        f"Limiting reagent and theoretical yield of {target}",
+        f"Limiting reagent and {made} of {target}",
         *stated(intent.chemistry_op),
         steps,
         f"Limiting reagent = {' and '.join(compared.limiting)}; {value}",

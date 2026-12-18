@@ -30,7 +30,7 @@ _SHARED_MODULE = re.compile(
 )
 # What is left; lower these when a change removes some.
 _CHAT_PATCHES = 379
-_PRIVATE_PATCHES = 89
+_PRIVATE_PATCHES = 88
 
 
 def patch_targets(*, setattr_objects: bool = False) -> Iterator[tuple[str, str]]:

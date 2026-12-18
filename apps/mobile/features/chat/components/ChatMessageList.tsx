@@ -52,7 +52,9 @@ type Props = {
   footer?: ReactElement | null;
   /**
    * Live talk's call is drawn over the thread, under the header: a screen reader skips the
-   * messages it covers, as it skips a page under a sheet.
+   * messages it covers, as it skips a page under a sheet, and the thread is not drawn, since
+   * the header strip is see-through and the call's turns scrolled up behind it (owner,
+   * 2026-12-18). It stays mounted, so it is where it was when the call ends.
    */
   covered?: boolean;
   /** What sits under the home's greeting: the screen's `HomeFoot`. */
@@ -126,7 +128,7 @@ function ChatMessageListComponent({
         ref={listRef}
         data={messages}
         // An opened chat is drawn once it sits at its end, never top-then-jump.
-        style={scroll?.hidden ? s.listHidden : s.list}
+        style={scroll?.hidden || covered ? s.listHidden : s.list}
         {...LIST_WINDOW}
         maintainVisibleContentPosition={maintainVisibleContentPosition}
         keyExtractor={messageListKey}

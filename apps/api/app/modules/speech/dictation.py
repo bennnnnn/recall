@@ -2,11 +2,11 @@
 
 The recorded dictation waited for the whole clip: the phone recorded, uploaded it when
 the user stopped, and the words came back only then. Now the phone streams the mic to an
-OpenAI Realtime transcription session over WebRTC, as live talk does, and the whole take
+OpenAI Realtime transcription session over WebRTC, and the whole take
 lands in the draft at the stop, about half a second after it.
 No model answers in that session; it only transcribes.
 
-As with live talk, the client secret never leaves the server. A mint (``open_session``)
+The client secret never leaves the server. A mint (``open_session``)
 takes one of the day's ``speech_transcription`` slots and keeps the secret; the phone's
 offer comes here (``connect``), which opens the call, keeps its id and schedules its
 hang-up for ``speech_dictation_max_seconds`` (45 s) + 15 s later, so a mic left open
@@ -39,7 +39,6 @@ from app.core.config import Settings
 from app.core.redis import get_redis_client, redis_text
 from app.gateways import openai_speech_gateway
 from app.models.model_catalog import openrouter_slug
-from app.modules.speech import live_call
 from app.modules.speech.gates import SpeechRefusedError
 from app.services import quota as quota_service
 from app.services.quota import counters
@@ -237,6 +236,27 @@ async def end(
         await _give_slot_back(redis, user_id, session_id, capped=refund_capped and bool(opened))
 
 
+async def hold_call(
+    redis: Redis,
+    settings: Settings,
+    user_id: UUID,
+    session_id: str,
+    call_id: str,
+    *,
+    hang_up_after: float,
+) -> None:
+    """Keep a call another feature opened (live talk's transcriber, ``speech.live_listen``)
+    as a take's call: ``end`` and the ``dictation_hangup`` job hang it up, the job
+    ``hang_up_after`` seconds from now whatever the phone does. No slot is held for it.
+    Raises when the job cannot be scheduled: the caller hangs the call up itself."""
+    hold = int(hang_up_after + jobs.retry_span_s() + _TAIL_SECONDS) + 1
+    await redis.set(_call_key(user_id, session_id), call_id, ex=max(hold, _hold_seconds(settings)))
+    await redis.set(_opened_key(user_id, session_id), "1", ex=max(hold, _hold_seconds(settings)))
+    await jobs.schedule_job(
+        redis, HANGUP_JOB, _hangup_payload(user_id, session_id), delay_s=hang_up_after
+    )
+
+
 @dataclass(frozen=True)
 class ClaimedSlot:
     """A take's slot its clip took: the day it was charged to, and whether the take's call
@@ -275,12 +295,18 @@ async def give_back_unopened(redis: Redis, user_id: UUID, session_id: str) -> No
 
 
 async def _hang_up(redis: Redis, settings: Settings, user_id: UUID, session_id: str) -> bool:
-    return await live_call.hang_up_kept_call(
-        redis,
-        settings,
-        secret_key=_secret_key(user_id, session_id),
-        call_key=_call_key(user_id, session_id),
-    )
+    """Hang up the take's call, whose secret and id the server keeps. True when nothing of
+    it can still run: no call was opened (none can be now), or OpenAI confirmed it is over."""
+    # A connect still to come finds no secret and opens nothing.
+    await redis.delete(_secret_key(user_id, session_id))
+    raw = await redis.get(_call_key(user_id, session_id))
+    if raw is None:
+        return True
+    outcome = await openai_speech_gateway.hangup_realtime_call(settings, redis_text(raw))
+    if outcome == "failed":
+        return False
+    await redis.delete(_call_key(user_id, session_id))
+    return True
 
 
 async def _give_slot_back(

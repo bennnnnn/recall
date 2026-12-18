@@ -9,8 +9,7 @@ outside the chat module (``turn_deps``); the transports pass ``default_deps()``.
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Callable
 from uuid import UUID
 
 from redis.asyncio import Redis
@@ -25,17 +24,22 @@ from app.modules.account import profile as profile_service
 from app.modules.attachments.markers import image_attachment_ids_from_text
 from app.modules.billing import plan as plan_service
 from app.modules.chat import shown_pictures
-from app.modules.chat.chart_turn import start_chart, stop_chart
+from app.modules.chat.chart_turn import start_chart
 from app.modules.chat.decision import turn_decision
 from app.modules.chat.decision.forget_read import start_forget_read
 from app.modules.chat.decision.posed_read import start_posed_read, stop_posed_read
 from app.modules.chat.decision.self_read import start_self_read
-from app.modules.chat.decision.turn_decision import TurnDecision, drop_read, stop_query_read
-from app.modules.chat.figure_turn import start_figure, stop_figure
-from app.modules.chat.formal_turn import start_formal, stop_formal
+from app.modules.chat.decision.turn_decision import TurnDecision
+from app.modules.chat.figure_turn import start_figure
+from app.modules.chat.formal_turn import start_formal
 from app.modules.chat.model_routing.thinking import thinking_level
 from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
+from app.modules.chat.transport.turn_stops import (
+    end_new_turn,
+    reads_stopped_on_error,
+    stop_pictures,
+)
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_intercepts import (
     intercept_new_turn,
@@ -49,7 +53,6 @@ from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import (
     StreamContext,
     TurnRequest,
-    await_user_message_persist,
     build_stream_prompt_context,
     count_images,
     load_attachment_rows,
@@ -118,7 +121,10 @@ def _attach_reads(
 ) -> None:
     """The turn's read, its one search budget and what the intercepts missed, on the
     context; the picture a maths question asks to see starts here, beside the reply
-    (``chat.figure_turn``)."""
+    (``chat.figure_turn``). A spoken turn (``spoken_turn``) gets no steps card: a voice
+    cannot say one (its voice note rides in each call's user line, ``stream_paths``)."""
+    if settings.spoken_turn:
+        ctx.steps_open = False
     ctx.search_budget = search_budget
     ctx.live_read = live_read
     ctx.photo_missed = "photo" in misses
@@ -191,39 +197,6 @@ async def _reserve_regenerate(
         vision_extra=vision_reserve_tokens(settings, len(current_image_ids)),
     )
     return current_image_ids, model
-
-
-@contextmanager
-def _reads_stopped_on_error(live_read: asyncio.Task[TurnDecision | None] | None) -> Iterator[None]:
-    """A turn that fails before its reply streams (a quota refusal, a prepare or an
-    intercept error) stops the reads it started: nothing will ask them any more, and each
-    call would run, billed, to its own timeout."""
-    try:
-        yield
-    except BaseException:
-        stop_posed_read()
-        drop_read(live_read)
-        raise
-
-
-def _stop_pictures(ctx: StreamContext) -> None:
-    """A turn that ends before its reply saved draws nothing, and reads nothing more."""
-    stop_posed_read()
-    stop_query_read(ctx.live_read)
-    if ctx.reply_picture is not None:
-        ctx.reply_picture.cancel()
-    stop_figure(ctx)
-    stop_chart(ctx)
-    stop_formal(ctx)
-
-
-async def _end_new_turn(ctx: StreamContext, chat_id: UUID) -> None:
-    """A turn that failed before its reply saved draws nothing; the user's row still lands."""
-    _stop_pictures(ctx)
-    try:
-        await await_user_message_persist(ctx)
-    except Exception:
-        logger.exception("User message persist failed chat_id=%s", chat_id)
 
 
 def _regenerate_images(
@@ -356,7 +329,7 @@ async def stream_chat_response(
         attached = bool(attachment_ids)
         settings, live_read = _turn_settings(settings, turn, client_timezone, content, attached)
         misses: set[str] = set()
-        with _reads_stopped_on_error(live_read):
+        with reads_stopped_on_error(live_read):
             if not attachment_ids and await _new_turn_intercepted(
                 deps, settings, turn, chat_id, content, outcome, misses, status, live_read, res
             ):
@@ -403,7 +376,7 @@ async def stream_chat_response(
             ):
                 yield token
         finally:
-            await _end_new_turn(ctx, chat_id)
+            await end_new_turn(ctx, chat_id)
 
 
 async def _new_turn_context(
@@ -499,7 +472,7 @@ async def _top_up(
 ) -> None:
     """The reservation topped up to the prompt's size: refused, the turn's reads stop (the
     caller's ``finally`` stops what began beside the reply)."""
-    with _reads_stopped_on_error(live_read):
+    with reads_stopped_on_error(live_read):
         await top_up_reserve_for_prompt(res, settings=settings, ctx=ctx, daily_limit=daily_limit)
 
 
@@ -653,7 +626,7 @@ async def stream_regenerate_response(
         await _refuse_a_spent_regenerate(deps, settings, res, turn)
         settings, live_read = _turn_settings(settings, turn, client_timezone)
         misses: set[str] = set()
-        with _reads_stopped_on_error(live_read):
+        with reads_stopped_on_error(live_read):
             if await _regenerate_intercepted(
                 deps, settings, turn, chat_id, outcome, misses=misses, status=status, read=live_read
             ):
@@ -697,4 +670,4 @@ async def stream_regenerate_response(
             ):
                 yield token
         finally:
-            _stop_pictures(ctx)
+            stop_pictures(ctx)

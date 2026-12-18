@@ -1,6 +1,5 @@
 import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 
-import { liveTalkDataChannelText } from "@/features/speech/model/liveTalkLogic";
 import { exchangeRealtimeSdp, type SdpExchange } from "@/features/speech/model/realtimeSdp";
 import { isPhysicalDevice } from "@/lib/expoRuntime";
 import { yieldMicToWebRtc } from "@/lib/speech/voiceAudio";
@@ -99,15 +98,15 @@ type RealtimePeer = {
   createOffer: () => Promise<string>;
   /**
    * Exchanges SDP through Recall's API for the minted session and waits for the data channel.
-   * `signal` (the hang-up) cancels the exchange's request. `exchange` is the route that
-   * opens the call: live talk's, unless given (live dictation has its own).
+   * `signal` (the hang-up) cancels the exchange's request; `exchange` is the route that opens
+   * the call (live dictation's).
    */
   connect: (
     token: string,
     sessionId: string,
     offerSdp: string,
-    signal?: AbortSignal,
-    exchange?: SdpExchange,
+    signal: AbortSignal | undefined,
+    exchange: SdpExchange,
   ) => Promise<void>;
   /** The mic's level, 0 to 1, from the call's statistics; null where the build reports none. */
   micLevel: () => Promise<number | null>;
@@ -116,9 +115,16 @@ type RealtimePeer = {
   close: () => void;
 };
 
+/** react-native-webrtc may deliver data-channel payloads as a string or bytes. */
+function dataChannelText(data: unknown): string | null {
+  if (typeof data === "string") return data;
+  if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) return new TextDecoder().decode(data);
+  return null;
+}
+
 const ICE_GATHER_TIMEOUT_MS = 2_500;
 const CONNECTION_TIMEOUT_MS = 10_000;
-const DEBUG_PREFIX = "[LiveTalk/WebRTC]";
+const DEBUG_PREFIX = "[Dictation/WebRTC]";
 
 /**
  * VoiceProcessing IO can deadlock CoreAudio on the iOS Simulator when
@@ -292,7 +298,7 @@ function watchConnection(
     rejectConnected = reject;
   });
   // The call can fail or be hung up before `connect` awaits this; its rejection then had no
-  // reader and surfaced as "Uncaught (in promise) Realtime voice connection failed". The
+  // reader and surfaced as "Uncaught (in promise) WebRTC transcription connection failed". The
   // failure still reaches `handlers.onPeerFailed` and any later await. This reader logs it.
   connectedPromise.catch((error: Error) => debugRealtime("connection-failed", error.message));
   const failConnection = (message: string) => {
@@ -307,12 +313,12 @@ function watchConnection(
   pc.onconnectionstatechange = () => {
     debugRealtime("peer-state", pc.connectionState);
     if (pc.connectionState === "failed" || pc.connectionState === "closed") {
-      failPeer("Realtime voice connection failed");
+      failPeer("WebRTC transcription connection failed");
     }
   };
   pc.oniceconnectionstatechange = () => {
     debugRealtime("ice-state", pc.iceConnectionState);
-    if (pc.iceConnectionState === "failed") failPeer("Realtime voice ICE connection failed");
+    if (pc.iceConnectionState === "failed") failPeer("WebRTC transcription ICE connection failed");
   };
   dataChannel.onopen = () => {
     if (connectionSettled) return;
@@ -325,8 +331,8 @@ function watchConnection(
     handlers.onOpen();
   };
   dataChannel.onerror = () => {
-    failConnection("Realtime voice data channel failed");
-    handlers.onChannelFailed("Realtime voice data channel failed");
+    failConnection("WebRTC transcription data channel failed");
+    handlers.onChannelFailed("WebRTC transcription data channel failed");
   };
   return connectedPromise;
 }
@@ -338,7 +344,7 @@ async function waitForConnection(connected: Promise<void>): Promise<void> {
       connected,
       new Promise<never>((_, reject) => {
         connectDeadline = setTimeout(
-          () => reject(new Error("Realtime voice connection timed out")),
+          () => reject(new Error("WebRTC transcription connection timed out")),
           CONNECTION_TIMEOUT_MS,
         );
       }),
@@ -424,7 +430,7 @@ function buildRealtimePeer(
   };
   dataChannel.onclose = () => debugRealtime("data-channel-close");
   dataChannel.onmessage = (message: { data?: unknown }) => {
-    const raw = liveTalkDataChannelText(message.data);
+    const raw = dataChannelText(message.data);
     if (raw == null) return;
     let event: Record<string, unknown>;
     try {
