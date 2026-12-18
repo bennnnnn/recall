@@ -43,7 +43,12 @@ from app.modules.chat.turn_trace import begin_turn_trace
 from app.tests.fakes import isolated_settings
 from app.tests.modules.chat.test_decided_turn import _card_read, _turn
 
-_SETTINGS = isolated_settings()
+# A verdict is worked in the SymPy pool within the grading's wait; on a loaded CI runner 2 s
+# ran out and "differentiates to …" was left off a line (#3112's run). These tests judge what
+# a verdict says, not how fast it comes, so they wait as long as a solve may take.
+_SETTINGS = isolated_settings().model_copy(
+    update={"quiz_check_wait_seconds": 60.0, "card_grading_wait_seconds": 60.0}
+)
 
 # kebede#20: keyed D, right.
 _ALUMINIUM = PracticeCard(
