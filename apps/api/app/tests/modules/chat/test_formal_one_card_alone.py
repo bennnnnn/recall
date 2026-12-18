@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 from app.modules.chat.worked.formal_cards import held_to_server
+from app.modules.chat.worked.formal_pairs import names_another
 from app.services.formal.answer import FormalValue
 
 _REPLY = """**(a) Mean of the scores**
@@ -65,3 +68,39 @@ def test_a_card_left_after_the_lettered_ones_is_still_held() -> None:
     ]
     out = held_to_server(reply, values, _LINE, check=True)
     assert "21" not in out.split("**Total fruit**")[1] and "22" in out.split("**Total fruit**")[1]
+
+
+def test_a_card_named_by_a_formula_in_the_servers_symbol_is_left_alone() -> None:
+    """Three consecutive integers summing to 72: the server solved n = 23, and the reply's one
+    card, "n+2 = 25", the largest, was "corrected" to "n+2 = 23" (live STEM check,
+    2026-12-18). A card named by a formula in the value's symbol answers another quantity."""
+    reply = (
+        "$3n + 3 = 72$  \n$n = 23$  \n$n+1 = 24$\n\n**Answer**\n\n"
+        "```answer\nverified: false\nn+2 = 25\n```\n"
+    )
+    value = FormalValue(part="", symbol="n", value=23.0, unit="", low=23.0, high=23.0, uses=(72.0,))
+    out = held_to_server(reply, [value], _LINE, check=True)
+    assert out == reply
+
+
+@pytest.mark.parametrize(
+    ("label", "symbol", "another"),
+    [
+        ("n+2", "n", True),
+        ("2n", "n", True),
+        ("n^2", "n", True),
+        ("2\\cdot n", "n", True),
+        ("\\frac{n}{2}", "n", True),
+        ("\\theta+1", "\\theta", True),
+        ("v_0+2", "v_0", True),
+        ("n", "n", False),
+        ("T_2", "T", False),
+        ("A", "x", False),
+        ("x+y", "n", False),
+        ("n+1", "n_1", False),
+    ],
+)
+def test_names_another_reads_a_formula_in_the_symbol(
+    label: str, symbol: str, another: bool
+) -> None:
+    assert names_another(label, symbol) is another

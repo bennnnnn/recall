@@ -90,6 +90,32 @@ def plain_label(text: str) -> str:
     return re.sub(r"[\s{}_\\]", "", spelled).lower()
 
 
+# What makes a card's name a formula: an operation, a bracket, a fraction or root, or a
+# number times a letter ("2n", "2\\cdot n").
+_FORMULA = re.compile(r"[-+*/^()\u00b7\u00d7\u2212]|\\(?:cdot|times|frac|sqrt)\b|\d\s*[A-Za-z]")
+# LaTeX that only lays a formula out: a break between names, never a name of its own.
+_LAYOUT = re.compile(r"\\(?:frac|dfrac|sqrt|cdot|times|left|right|mathrm|text)\b|[{}()\\]")
+
+
+def names_another(card_label: str, symbol: str) -> bool:
+    """A card named by a formula in the value's symbol answers another quantity: with the
+    server's n = 23, "n+2 = 25" is the third of three consecutive integers, not n. Paired by
+    count alone, its 25 was "corrected" to 23 under the n+2 label (live STEM check,
+    2026-12-18)."""
+    own = plain_label(symbol)
+    if not own or plain_label(card_label) == own or not _FORMULA.search(card_label):
+        return False
+    # Each name the formula writes, its commands read as breaks: "\\frac{n}{2}" writes n.
+    spelled = _LAYOUT.sub(" ", card_label)
+    words = re.findall(r"[^\W\d]+\d*", plain_label_keep_spaces(spelled))
+    return own in words
+
+
+def plain_label_keep_spaces(text: str) -> str:
+    """``plain_label``, but a space still parts two names."""
+    return " ".join(plain_label(part) for part in text.split())
+
+
 def _by_label(
     cards: list[ReplyCard], values: list[FormalValue]
 ) -> list[tuple[ReplyCard, FormalValue]]:
