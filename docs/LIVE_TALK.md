@@ -57,9 +57,13 @@ before it (and two minutes).
 ## The call's transcriber
 
 Off by default (owner, 2026-12-18): `ready` carries `live_listen: false`, the phone opens no
-WebRTC mic, and each utterance goes up as a clip (`audio_base64`), read by Gemini 3.5
-Transcribe on OpenRouter first, then the language's recorded-clip routes
-(`speech.service.live_talk_routes`). The streamed session below cost $0.017 a minute of call,
+WebRTC mic, and each utterance goes up as a clip (`audio_base64`), read on OpenRouter by
+Whisper Large v3 Turbo first in English, Spanish, French, Portuguese, Russian and Turkish
+(fastest and cheapest), then Gemini 3.5 Transcribe; by Gemini 3.5 Transcribe first in every
+other language, Amharic and Hindi included, which Whisper writes wrong; then the language's
+recorded-clip routes (`speech.service.live_talk_routes`). Whisper names the language it heard,
+and a clip in one outside its six goes on to Gemini, so Amharic said with the app in English
+is still written in Ethiopic (`transcription_gateway.transcribe_via_openrouter`, `heard_in`). The streamed session below cost $0.017 a minute of call,
 silence included, and wrote Portuguese and Amharic wrong; a clip bills only the speech and
 reads all seven app languages, about a second slower to the reply. With the session off, iOS
 interrupts by tap, as Android does.

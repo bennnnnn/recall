@@ -419,10 +419,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   opens a socket (`/ws/live-talk/{chat_id}`, `modules/speech/live_socket.py`; protocol in
   `docs/LIVE_TALK.md`). **Listen:** the phone ends a turn after about 700 ms of quiet (its
   VAD), or at a tap. Each utterance is recorded with `expo-audio` and goes up the socket as a
-  clip, read by **Gemini 3.5 Transcribe** on OpenRouter first, then the language's
-  recorded-clip transcribers (`speech.service.live_talk_routes`; owner, 2026-12-18). Of seven
-  transcribers only Gemini wrote an Amharic clip right and in Ethiopic, and a clip bills only
-  what was said (about $0.005 a minute of speech); it answers in about 1.5 to 2 s. The call's
+  clip, read on OpenRouter (`speech.service.live_talk_routes`; owner, 2026-12-18): in English,
+  Spanish, French, Portuguese, Russian and Turkish by **Whisper Large v3 Turbo** first (0.4 to
+  1.1 s a sentence, about $0.0005 a minute of speech), then Gemini; in every other language,
+  Amharic and Hindi included, which Whisper writes wrong, by **Gemini 3.5 Transcribe** first
+  (1.4 to 2.3 s, about $0.005 a minute; of seven transcribers only it wrote Amharic right and in
+  Ethiopic); then the language's recorded-clip transcribers. A clip Whisper says is in a
+  language it misreads (Amharic said with the app in English came back in Latin letters,
+  labelled Swahili) goes on to Gemini. A clip bills only what was said. The call's
   streamed transcriber (`gpt-live-transcribe`, words as you speak, $0.017 a minute of call
   silence included, and wrong on Portuguese and Amharic; `modules/speech/live_listen.py`) is
   behind `LIVE_TALK_LIVE_TRANSCRIPTION_ENABLED` (off); the server's `ready` says which, and
@@ -1925,7 +1929,7 @@ magic-byte validation, daily caps). Blobs never live in Postgres.
 | PDF inline preview (pdf.js WebView, dev build) | ✅ Shipped |
 | Open with Raylem (a PDF shared or opened from Files, Mail, WhatsApp… lands attached in New chat; iOS `CFBundleDocumentTypes`, Android VIEW/SEND filters + `modules/opened-document`; held through sign-in, fenced per account) | ✅ iOS verified on the Simulator (share sheet, cold, warm); Android built and unit-tested, device check pending. Needs a native build |
 | Audio in (Whisper STT → composer) | ✅ Shipped (dev build) |
-| Live talk (voice chain, Pro, 60 min/month) | ✅ Server chain: a recorded clip per utterance (phone VAD) → Gemini 3.5 Transcribe first → the chat's own turn → TTS sentence by sentence; a tap interrupts the reply (speaking over it does only with the streamed transcriber, off since 2026-12-18, and on iOS); device validation pending |
+| Live talk (voice chain, Pro, 60 min/month) | ✅ Server chain: a recorded clip per utterance (phone VAD) → Whisper Turbo first (Gemini 3.5 Transcribe for Amharic, Hindi and the rest) → the chat's own turn → TTS sentence by sentence; a tap interrupts the reply (speaking over it does only with the streamed transcriber, off since 2026-12-18, and on iOS); device validation pending |
 | Audio out (Listen) | ✅ Cloud TTS + device `expo-speech` fallback (no mic required; 502 ≠ API down) |
 | Music generation (composer send + compact inline player) | 🔜 Later (Pro + daily cap; not TTS) |
 | pgvector RAG over **this chat’s** attachments | ✅ Shipped (`attachment_rag`; flag on by default; not a user-wide corpus) |

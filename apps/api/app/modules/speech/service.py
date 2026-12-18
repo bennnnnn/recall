@@ -103,14 +103,15 @@ _GEMINI_ROUTE = SttRoute(
     # Clips of 5 to 7 s took 1.4 to 2.3 s (2026-12-18): a hang leaves the routes after it time.
     try_seconds=8.0,
 )
+_WHISPER_ROUTE = SttRoute(
+    _STT_ALIAS,
+    frozenset({"en", "es", "fr", "pt", "ru", "tr"}),
+    quota_spend.STT_WHISPER_SPEND_USD,
+    # A 43 s clip took at most 3.2 s (2026-11-24): a hanging host leaves OpenAI 12 s.
+    try_seconds=8.0,
+)
 STT_ROUTES: tuple[SttRoute, ...] = (
-    SttRoute(
-        _STT_ALIAS,
-        frozenset({"en", "es", "fr", "pt", "ru", "tr"}),
-        quota_spend.STT_WHISPER_SPEND_USD,
-        # A 43 s clip took at most 3.2 s (2026-11-24): a hanging host leaves OpenAI 12 s.
-        try_seconds=8.0,
-    ),
+    _WHISPER_ROUTE,
     _GEMINI_ROUTE,
     SttRoute(
         _STT_OPENAI_LARGE_ALIAS,
@@ -134,10 +135,15 @@ def stt_routes_for(language: str | None) -> tuple[SttRoute, ...]:
 
 
 def live_talk_routes(language: str | None) -> tuple[SttRoute, ...]:
-    """A live talk utterance's routes: Gemini first in every language, then the clip's own.
+    """A live talk utterance's routes (owner, 2026-12-18): Whisper first in its languages,
+    0.4 to 1.1 s a sentence at about $0.0005 a minute of speech, then Gemini; Gemini first in
+    every other, Amharic and Hindi included, which Whisper writes wrong; then the clip's own.
     The call listened through gpt-live-transcribe, $0.017 a minute of the call silent or not,
-    which wrote Portuguese and Amharic wrong (2026-12-18); a clip bills only what was said."""
-    return (_GEMINI_ROUTE, *(r for r in stt_routes_for(language) if r is not _GEMINI_ROUTE))
+    which wrote Portuguese and Amharic wrong; a clip bills only what was said."""
+    rest = [route for route in stt_routes_for(language) if route is not _GEMINI_ROUTE]
+    if rest and rest[0] is _WHISPER_ROUTE:
+        return (_WHISPER_ROUTE, _GEMINI_ROUTE, *rest[1:])
+    return (_GEMINI_ROUTE, *rest)
 
 
 def resolve_stt_model(settings: Settings, alias: str = _STT_ALIAS) -> str:
@@ -162,7 +168,7 @@ async def _transcribe_with(
     # The catalog entry's key names the provider, and so the gateway that calls it.
     if model_catalog.get(route.alias).api_key_field == model_catalog.OPENROUTER_KEY:
         return await transcription_gateway.transcribe_via_openrouter(
-            settings, audio_bytes, filename=filename, model=model
+            settings, audio_bytes, filename=filename, model=model, heard_in=route.languages
         )
     return await speech_gateway.transcribe_via_openai(
         settings, audio_bytes, filename=filename, model=model, language=language

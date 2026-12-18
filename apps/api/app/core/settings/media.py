@@ -49,7 +49,7 @@ class MediaSettings(BaseModel):
     live_talk_tts_parallel: int = 3
     # On, live talk transcribes as the user speaks: one OpenAI session for the whole call, on
     # the dictation model (``speech.live_listen``). Off (owner, 2026-12-18), each utterance is
-    # recorded and transcribed whole, Gemini first (``speech.service.live_talk_routes``): the
+    # recorded and transcribed whole, Whisper or Gemini (``speech.service.live_talk_routes``): the
     # session cost $0.017 a minute of the call, silence included, and wrote Portuguese and
     # Amharic wrong; a clip bills only what was said, about a second later. On iOS the session
     # also heard the user over Raylem's voice; with clips a tap interrupts, as on Android.
