@@ -108,7 +108,9 @@ def _solve_requested_quantities(intent: PhysicsIntent) -> PhysicsResult:
         substitutions=tuple(row for result in results for row in result.substitutions),
         joiner="projectile",
         graph_specs=[] if suvat else first.graph_specs,
-        simulation_specs=[] if suvat else first.simulation_specs,
+        # A line motion asked to be seen ("… animate it") is one motion, whichever part found
+        # it: shown once, as one asked alone is (live STEM round, 2026-12-17).
+        simulation_specs=first.simulation_specs if not suvat or intent.shown else [],
         parts=tuple(
             PartResult(op, quantity, part)
             for op, quantity, part in zip(intent.requested_ops, labeled, results, strict=True)

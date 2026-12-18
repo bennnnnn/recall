@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from app.modules.physics.force_pictures import force_picture_block
+from app.modules.physics.force_drawn import force_picture_block
 from app.modules.physics.scene_drawing.contract import RELATION_VOCABULARY
 from app.modules.physics.scene_drawing.figure_read import _prompt, problem_fences
 from app.modules.physics.scene_drawing.setup import without_picture_requests

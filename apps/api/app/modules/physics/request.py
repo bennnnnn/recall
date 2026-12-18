@@ -478,9 +478,9 @@ def _projectile_parts(text: str) -> tuple[ProjectileQuantity, ...] | None:
 
 def prepare_physics_request(text: str) -> PhysicsRequest:
     """Preflight at the dispatch boundary so refusals cannot fall into algebra."""
-    from app.modules.physics.extractors.stated_change import induction_givens
+    from app.modules.physics.device_ratings import without_device_ratings
 
-    unit_normalized = normalize_physics_units(induction_givens(text))
+    unit_normalized = normalize_physics_units(without_device_ratings(text))
     if logged(unread_in_request(unit_normalized), None):
         # "dropped from ten metres onto a 1 m table", ""4 x 100 m"": a part no reader
         # reads (``unread``).

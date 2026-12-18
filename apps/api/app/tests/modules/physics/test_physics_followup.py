@@ -49,8 +49,9 @@ def test_another_quantity_keeps_the_givens_and_changes_the_ask() -> None:
 
 
 def test_draw_it_is_the_physics_problem_read_as_it_again_for_its_scene() -> None:
-    assert shown_physics_problem("draw it", _LAUNCH) == _LAUNCH
-    assert shown_physics_problem("can I see it?", _LAUNCH) == _LAUNCH
+    # The line comes with it, as if asked together (live STEM round, 2026-12-17).
+    assert shown_physics_problem("draw it", _LAUNCH) == f"{_LAUNCH} draw it"
+    assert shown_physics_problem("can I see it?", _LAUNCH) == f"{_LAUNCH} can I see it?"
     # No read, a read of something else, or a line that asks to see nothing.
     assert shown_physics_problem("draw it", None) is None
     assert shown_physics_problem("draw it", "What's the capital of France?") is None

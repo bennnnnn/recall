@@ -46,15 +46,20 @@ _USER_CHARS = 300
 _REPLY_CHARS = 200
 
 _SYSTEM = (
-    "The user's last message asks to see something from this conversation drawn, graphed "
-    'or shown as a picture ("draw it", "graph it", "show it", "a picture of it"). Which '
-    "numbered user message states that thing itself: the function or equation, the shape "
-    "and its sizes, the problem, the data, or the person, place or object? Pick the message "
-    'that states it, never a later question or remark about it ("what is the domain?", '
-    '"wow"); when it was given in pieces, the message that started it. Answer null when '
-    "they want the working, the steps or an explanation rather than a picture, or when no "
-    "message states it. Reply with JSON only: "
-    '{"message": 3} or {"message": null}.'
+    "The user's last message asks to see something from this conversation drawn, graphed, "
+    'animated or shown as a picture ("draw it", "graph it", "animate it", "show it", "a '
+    'picture of it"). Which numbered user message states that thing itself: the function '
+    "or equation, the shape and its sizes, the problem, the data, or the person, place or "
+    "object? Pick the message that states it, never a later question or remark about it "
+    '("what is the domain?", "wow"); when it was given in pieces, the message that started '
+    "it. A problem is still the thing after the assistant solved it: animating or drawing "
+    "a worked problem asks for a picture of it. When several problems could be drawn and "
+    "the last message names none of them, pick the newest. Answer null when they want the "
+    "working, the steps or an explanation rather than a picture, or when no message states "
+    "it. last is the number of the latest numbered user message that still belongs to "
+    "that problem: the message itself, or a later follow-up that changes it or asks more "
+    "of it; never one that starts another problem. Reply with JSON only: "
+    '{"message": 3, "last": 4} or {"message": null}.'
 )
 
 
@@ -83,13 +88,18 @@ class ContinuationPick(BaseModel):
 
 class ReferentPick(BaseModel):
     message: int | None = None
+    last: int | None = None
 
 
 @dataclass(frozen=True)
 class Referent:
-    """What the read found: the problem "it" is, whole, or None when it named none."""
+    """What the read found: the problem "it" is, whole, or None when it named none; and the
+    latest user message of it (``last``), before the chat moved on to another problem: "draw
+    the decay curve for that 80 g sample" read the sample with two new problems after it,
+    whose values the curve could not use (physics round, 2026-12-17, T16 #8)."""
 
     problem: str | None
+    last: str | None = None
 
 
 def asks_for_a_referent(line: str) -> bool:
@@ -138,7 +148,7 @@ async def ask_read[T: BaseModel](
     conversation: str,
     schema: type[T],
     *,
-    max_tokens: int = 30,
+    max_tokens: int = 40,
     line_chars: int = 300,
 ) -> T | None:
     """One small structured read of the chat on the fast lane; None when there is none. The
@@ -223,7 +233,9 @@ async def read_referent(
         return Referent(None)
     if not 1 <= read.message <= len(numbered):
         return None
-    return Referent(problem_at(exchanges, numbered[read.message - 1]).setup)
+    last = read.last if read.last is not None and read.message <= read.last else None
+    through = exchanges[numbered[last - 1]][1] if last and last <= len(numbered) else None
+    return Referent(problem_at(exchanges, numbered[read.message - 1]).setup, through)
 
 
 _KEPT_CONTINUATION = "continuation"

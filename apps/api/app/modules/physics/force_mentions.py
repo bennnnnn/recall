@@ -24,6 +24,9 @@ _NEGATION = re.compile(r"\b(?:not|never|cannot)\b|n['\u2019]t\b")
 # one on another word ("the non-spherical ball is negligible") does not.
 _NON = re.compile(r"\bnon[-\s]?$")
 _WORDS_AFTER = 6
+# "drag-free motion", "air resistance free": set aside by its own word (review of #3114).
+# Never the "free" of "free fall": "subject to air resistance free falls" brings drag in.
+_FREE = re.compile(r"[-\s]free\b(?![\s-]*fall)")
 
 
 def air_resistance_acts(lower: str) -> bool:
@@ -60,13 +63,51 @@ def air_resistance_set_aside(lower: str) -> bool:
     return any(force_set_aside(lower, found) for found in _AIR.finditer(lower))
 
 
-def unexcluded_air_resistance(lower: str) -> bool:
-    """A mention of drag that the question has not explicitly set aside."""
-    return any(not force_set_aside(lower, mention) for mention in _AIR.finditer(lower))
+def air_resistance_stated(lower: str) -> bool:
+    """Drag is part of the motion: said to act, or named and not set aside in a sentence that
+    states ("drag acts on it", "a parachute and drag slow it"), never only in one that asks
+    about it ("why does air resistance matter?")."""
+    return air_resistance_acts(lower) or any(
+        not force_set_aside(lower, mention) and not _in_a_question(lower, mention)
+        for mention in _AIR.finditer(lower)
+    )
+
+
+# A sentence that asks about drag rather than states it: "Explain the effect of air
+# resistance.", "Discuss why drag matters." (review of #3114).
+_ASKING_LEAD = re.compile(r"\s*(?:explain|describe|discuss|comment|suggest|state|why|how|what)\b")
+
+
+# Drag the question sets rather than asks about: a condition ("if air resistance acts",
+# "taking air resistance into account", "with drag") or drag said to act ("drag acts on it;
+# how long ...?"), however the sentence ends (review of #3114).
+_SET_BEFORE = re.compile(
+    r"\b(?:if|when|whenever|with|taking|assuming|assume|given|where|while|includ\w*"
+    r"|consider\w*|account\w*|allow\w*)\b[^.?!;:,]*$"
+)
+_ACTING_AFTER = re.compile(r"\s*(?:also\s+|still\s+)?(?:acts?|acting|is\s+acting|slows?)\b")
+_SENTENCE_STOP = re.compile(r"[.!?;](?=\s|$)|\n")
+
+
+def _in_a_question(lower: str, mention: re.Match[str]) -> bool:
+    if _ACTING_AFTER.match(lower, mention.end()):
+        return False
+    stops = [stop.end() for stop in _SENTENCE_STOP.finditer(lower, 0, mention.start())]
+    opened = stops[-1] if stops else 0
+    if _SET_BEFORE.search(lower, opened, mention.start()):
+        return False
+    after = _SENTENCE_STOP.search(lower, mention.end())
+    if after is not None and after.group() == "?":
+        return True
+    if after is None and lower.rstrip().endswith("?"):
+        return True
+    return _ASKING_LEAD.match(lower, opened) is not None
 
 
 def force_set_aside(lower: str, mention: re.Match[str]) -> bool:
-    """A specific force is explicitly excluded or described as negligible."""
+    """A specific force is explicitly excluded or described as negligible ("drag-free")."""
+    if _FREE.match(lower, mention.end()):
+        return True
     said = _said_after(lower, mention.end())
     if said is not None:
         return said == "aside"

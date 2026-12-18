@@ -10,8 +10,9 @@ line naming a subject.
 So the posed read (``posed_read``), begun as the turn loads, names the message a short line
 follows, the assistant's or the user's, and the labelled part or step it names. The server
 holds it to the chat: the message is one the read was shown, and a part label is one that
-message (or the question it answered) labels, whose own words it quotes; a step or an item
-is kept in the line's words. Two things use it:
+message (or the question it answered) labels, whose own words it quotes; an item is kept in
+the line's words. A numbered step is held to a reply that has it (``step_reference``): the
+last reply's when the named one numbers no such step, quoting its line of working. Two things use it:
 
 - the reply, told beside the line which message, and which part of it, the line follows
   (``note_the_follow_up``), whatever the subject;
@@ -39,6 +40,7 @@ from app.modules.chat.follow_up_thread import Followed
 from app.modules.chat.practice_shown import shows_the_practice
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt_constants.follow_up import follow_up_note
+from app.modules.chat.step_reference import held_step
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.lesson_flow import active_lesson_step, outline_awaits_pick
 from app.services.stem.question_parts import named_label, part_named
@@ -64,7 +66,8 @@ class FollowUp:
     asked: str | None
     # The problem as the read copied it, when the message holds the copy word for word.
     posed: str | None
-    # The part or step the line names ("b", "step 2"), and a labelled part's own words.
+    # The part or step the line names ("b", "step 2"), and a labelled part's own words or
+    # the line of working a numbered step means (``held_step``).
     part: str | None = None
     part_text: str | None = None
 
@@ -95,16 +98,23 @@ def _part(said: str | None, texts: Sequence[str | None]) -> tuple[str | None, st
 
 
 def follow_up_from(pick: PosedPick | None, exchanges: Sequence[tuple[str, str]]) -> FollowUp | None:
-    """The message ``pick`` names, checked against the chat it read; None when it names none."""
+    """The message ``pick`` names, checked against the chat it read, or the reply that has
+    the step it names (``held_step``); None when it names none."""
     if pick is None or pick.kind not in _FOLLOWS or pick.message is None:
         return None
     if not 1 <= pick.message <= len(exchanges):
         return None
     index = pick.message - 1
+    # "Explain step 3" of a reply that numbers no step 3 is the last reply's (``step_reference``).
+    held = held_step(exchanges, index, pick.part)
+    if held is not None:
+        index = held[0]
     role, text = exchanges[index]
     before = exchanges[index - 1] if index > 0 else None
     asked = before[1] if role == "assistant" and before and before[0] == "user" else None
     part, words = _part(pick.part, (text, asked))
+    if held is not None and held[1] is not None:
+        words = held[1]
     posed = stated_problem(role, text, pick.problem)
     return FollowUp(
         pick.kind, role, text, asked, posed if role == "assistant" else None, part, words
