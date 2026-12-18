@@ -28,6 +28,7 @@ import re
 
 from app.modules.chemistry.equations import balance_equation
 from app.modules.chemistry.extractors.parsing import LEFT_OVER, amount_matches, sentences
+from app.modules.chemistry.extractors.stoichiometry import stated_yield_span, states_a_yield
 from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
 from app.modules.chemistry.schemas import ChemistryIntent
 
@@ -111,7 +112,12 @@ def extract_excess_left(text: str) -> ChemistryIntent | None:
     if len(asks) != 1 or asks[0]["species"] not in balanced.reactants:
         return None
     ask = asks[0]
-    if not _only_setup(outside, ask, matches, frozenset(balanced.products)):
+    # A stated yield ("react with an 80% yield"): what reacts is that fraction of what could.
+    stated = stated_yield_span(outside)
+    if states_a_yield(outside) and stated is None:
+        return None
+    known_spans = [] if stated is None else [stated[:2]]
+    if not _only_setup(outside, ask, matches, frozenset(balanced.products), known_spans):
         return None
     for known, found in matches.items():
         reactants = {
@@ -134,6 +140,7 @@ def extract_excess_left(text: str) -> ChemistryIntent | None:
             target=ask["species"],
             species=reactants,
             units={"known": known, "find": find or known},
+            params={} if stated is None else {"yield": stated[2]},
         )
     return None
 
@@ -143,10 +150,11 @@ def _only_setup(
     ask: re.Match[str],
     matches: dict[str, list[re.Match[str]]],
     products: frozenset[str],
+    known: list[tuple[int, int]],
 ) -> bool:
-    """Every word of ``text`` but its reactants' amounts, its ask and what the answer names
-    is a setup word, and no product's amount is stated."""
-    spans: list[tuple[int, int]] = []
+    """Every word of ``text`` but its reactants' amounts, its ask, what the answer names and
+    the ``known`` spans (a stated yield) is a setup word, and no product's amount is stated."""
+    spans: list[tuple[int, int]] = list(known)
     for found in matches.values():
         for match in found:
             if match.group("formula") in products:

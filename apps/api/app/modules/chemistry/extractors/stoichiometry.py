@@ -23,9 +23,12 @@ _HOW_MUCH = re.compile(r"\bhow\s+(?:many|much)\b", re.IGNORECASE)
 # Units a chain answers in; None is the unit the amount is given in.
 _ANSWERED_UNITS = frozenset({None, "g", "mol", "L", "particles"})
 # A yield the question states ("react with a 75% yield", "the reaction is 80% efficient", "the
-# percent yield is 60", "yield: 0.75"): a chain works out the theoretical amount only, so it
-# declines. "2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2 react with a 75% yield. How many
-# grams of H2O form?" got a checked 36 g, the yield ignored (live chat, 2026-12-07). The number
+# percent yield is 60", "yield: 0.75"): the chain works out the theoretical amount of a product
+# and takes that fraction of it (``stated_yield``); a yield it cannot read, or one on a
+# reactant asked, declines. "2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2 react with a 75%
+# yield. How many grams of H2O form?" got a checked 36 g, the yield ignored (live chat,
+# 2026-12-07); declined, the model answered it alone, and twice in two live checks wrong (54 g
+# for 26.8 g, a 2:1 ratio for 1:1, 2026-12-18). The number
 # belongs to the yield: a percent (digits or a number word, then %, its full-width sign, per
 # cent or pct) right before "yield" or "efficient", or a value after "yield is", "of", "=" or
 # ":" with no amount's unit: "does 4.0 g of H2 yield ... air that is 21% O2" and "the actual
@@ -42,11 +45,33 @@ _STATED_YIELD = re.compile(
 )
 
 
+# The ways a chain takes a stated yield: the product it works out, that fraction of it.
+_YIELDED_OPS = frozenset({"mass_stoichiometry", "limiting_mass"})
+
+
 def extract_mass_chain(text: str) -> ChemistryIntent | None:
+    if not states_a_yield(text):
+        return _mass_chain(text)
+    fraction = stated_yield(text)
+    intent = None if fraction is None else _mass_chain(text)
+    if intent is None or intent.chemistry_op not in _YIELDED_OPS or not _makes(intent):
+        return None
+    return intent.model_copy(update={"params": {**intent.params, "yield": fraction}})
+
+
+def _makes(intent: ChemistryIntent) -> bool:
+    """The amount asked is a product's: a yield is what forms, never what is used."""
+    from app.modules.chemistry.equations import balance_equation
+
+    balanced = balance_equation(intent.equation or "")
+    return balanced.balanced and intent.target in balanced.products
+
+
+def _mass_chain(text: str) -> ChemistryIntent | None:
     equation = _equation(text)
     limiting = re.search(r"\blimiting\b", text, re.IGNORECASE) is not None
     asked = _amount_ask(text)
-    if equation is None or (asked is None and not limiting) or states_a_yield(text):
+    if equation is None or (asked is None and not limiting):
         return None
     target = _target(text, equation)
     if target is None:
@@ -126,6 +151,50 @@ def extract_mass_chain(text: str) -> ChemistryIntent | None:
 def states_a_yield(text: str) -> bool:
     """The question states a percent yield or efficiency for the reaction."""
     return _STATED_YIELD.search(text) is not None
+
+
+_TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
+_STATED_NUMBER = re.compile(
+    rf"\b(?P<tens>{_TENS})(?:[\s-]++(?P<unit>one|two|three|four|five|six|seven|eight|nine))?\b"
+    rf"|\b(?P<word>{'|'.join(NUMBER_WORDS)})\b"
+    r"|(?P<num>\d++(?:\.\d++)?|\.\d++)(?:\s*+/\s*+(?P<den>\d++))?",
+    re.IGNORECASE,
+)
+
+
+def stated_yield(text: str) -> float | None:
+    """The yield ``states_a_yield`` finds, as a fraction: "75%", "seventy-five percent",
+    "0.75", "3/4" and "the percent yield is 60" are 0.75 or 0.6. None for two yields, or a
+    value that is no fraction of what could form (0, or more than all of it)."""
+    read = stated_yield_span(text)
+    return None if read is None else read[2]
+
+
+def stated_yield_span(text: str) -> tuple[int, int, float] | None:
+    """Where ``stated_yield``'s words are, and its fraction."""
+    found = list(_STATED_YIELD.finditer(text))
+    if len(found) != 1:
+        return None
+    match = found[0]
+    # A number word's tens ("seventy-" of "seventy-five") sits before the match.
+    start = text.rfind(" ", 0, match.start()) + 1 if match.group(0)[0].isalpha() else match.start()
+    number = _STATED_NUMBER.search(text, start, match.end())
+    if number is None:
+        return None
+    if number.group("tens"):
+        value = float(NUMBER_WORDS[number.group("tens").lower()])
+        if number.group("unit"):
+            value += NUMBER_WORDS[number.group("unit").lower()]
+    elif number.group("word"):
+        value = float(NUMBER_WORDS[number.group("word").lower()])
+    else:
+        value = float(number.group("num"))
+        if number.group("den"):
+            denominator = float(number.group("den"))
+            value = value / denominator if denominator else 0.0
+    percent = re.search(_PERCENT_SIGN, match.group(0), re.IGNORECASE) is not None
+    fraction = value / 100 if percent or value > 1 else value
+    return (start, match.end(), fraction) if 0 < fraction <= 1 else None
 
 
 @lru_cache(maxsize=128)
