@@ -4,7 +4,9 @@ swapped, stood under the server's 81.8 N)."""
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 from dataclasses import replace
 from typing import Any
 
@@ -17,7 +19,7 @@ from app.modules.math import formal_read as math_reader
 from app.modules.physics import formal_read as physics_reader
 from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.solve import solve_formal
-from app.tests.modules.chat.test_formal_turn import _card, _finalized, _read
+from app.tests.modules.chat.test_formal_turn import _card, _finalized, _read, _settings
 from app.tests.modules.chat.test_formal_turn import _ctx as _turn_ctx
 
 _LINE = SERVER_VALUE_LINES["en"]
@@ -593,6 +595,7 @@ def test_a_constant_is_found_by_its_plain_name(setup_row: str, reply_line: str, 
     assert rebuild_fits(replace(answer, working=working), question, reply) is fits
 
 
+@pytest.mark.wall_clock
 @pytest.mark.parametrize(
     ("first_takes", "settings", "most"),
     [
@@ -609,11 +612,6 @@ async def test_both_readings_are_held_within_the_turn_s_wait(
     past ``formal_wait_seconds`` from the stream's end, nor past its own
     ``formal_tiebreak_wait_seconds`` (review of #3129). A second reading not in by then
     settles nothing, and the reply stands."""
-    import asyncio
-    import time
-
-    from app.tests.modules.chat.test_formal_turn import _settings
-
     right = _reading(_CROWBAR, _CROWBAR_SETUP)
     asked: list[str | None] = []
 
