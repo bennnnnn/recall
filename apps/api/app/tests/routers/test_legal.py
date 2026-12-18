@@ -74,6 +74,7 @@ _MAKERS = {
     "perplexity": "Perplexity",
     "black-forest-labs": "Black Forest Labs",
     "hexgrad": "hexgrad",
+    "google": "Google",
 }
 
 
