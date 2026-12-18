@@ -114,21 +114,47 @@ def _shown_object(line: str) -> str | None:
 # (``test_graph_area_followup``). Named with what it is of ("the ray diagram", "the heating
 # curve"), or by a thing only a picture of the chat's shows ("the circuit", "the forces on
 # the block"), it asks by its words.
-_GENERIC_KIND = r"(?:diagrams?|graphs?|curves?|plots?|pictures?|figures?|sketch)"
+# Only kinds a worked problem's picture has, and only after "the", "its", "this": "draw a
+# beach scene" and "show me cute cat pictures" are pictures of their own (review of #3120,
+# round 2: they lost the image and the photo they asked for).
+_GENERIC_KIND = r"(?:diagrams?|graphs?|curves?|plots?|sketch)"
 _SPECIFIC_KIND = (
-    r"(?:circuits?|forces|paths?|trajector(?:y|ies)|field(?:\s+lines)?|setup|scene|situation"
+    r"(?:circuits?|forces|paths?|trajector(?:y|ies)|field(?:\s+lines)?|setup|situation"
     r"|motion|animation|simulation|collision|rays)"
 )
 _OF_IT = (
     r"(?:\s+(?:on|of|for|around|in|acting\s+on|through)\s+(?:the|that|this|it|its|them)"
     r"(?:\s+[a-z]+){0,2})?"
 )
-_DETERMINER = r"(?:the|its|their|a|an|this|that)"
-_WORD = rf"(?!{_DETERMINER}\b)[a-z][\w-]*\s+"
+_DETERMINER = r"(?:the|its|their|this|that)"
+_WORD = rf"(?!{_DETERMINER}\b|an?\b)[a-z][\w-]*\s+"
 _NAMES_A_PICTURE = re.compile(
-    rf"(?:{_DETERMINER}\s+)?(?:(?:{_WORD}){{1,2}}{_GENERIC_KIND}"
+    rf"{_DETERMINER}\s+(?:(?:{_WORD}){{1,2}}{_GENERIC_KIND}"
     rf"|(?:{_WORD}){{0,2}}{_SPECIFIC_KIND}){_OF_IT}"
 )
+
+
+# A request to see it move: a still graph or shape is no answer to it (review of #3117:
+# "animate it" after "graph y = sin(x)" got the same still graph, with no reply). The verb
+# ("animate it") or the picture it names ("show me an animation of it").
+_MOVING_VERBS = ("animate", "simulate")
+_MOVING_PICTURE = re.compile(r"\b(?:animat\w*|simulat\w*)\b")
+
+
+def asks_to_see_moving(line: str) -> bool:
+    """A request to see something move: "animate it", "simulate it", "show me an animation
+    of it". A still picture (a maths graph, a circuit) answers none of them."""
+    lower = _without_politeness(collapse_ws(line).lower().rstrip(".!?"))
+    return lower.startswith(_MOVING_VERBS) or (
+        _shown_object(line) is not None and _MOVING_PICTURE.search(lower) is not None
+    )
+
+
+def asks_to_see_it(line: str) -> bool:
+    """ "Draw it", "show me that", "a picture of it": a request to see what the chat named,
+    by a pronoun alone. A picture named by its kind ("draw the circuit") is no such request
+    here: the image and photo intents read "draw the scene" as a picture of its own."""
+    return _shown_object(line) in _PRONOUN_OBJECTS
 
 
 def asks_to_see(line: str) -> bool:
@@ -143,13 +169,7 @@ def asks_to_see(line: str) -> bool:
     )
 
 
-# A request to see it move: a still graph or shape is no answer to it (review of #3117:
-# "animate it" after "graph y = sin(x)" got the same still graph, with no reply).
-_MOVING_VERBS = ("animate", "simulate")
-
-
 def asks_to_see_still(line: str) -> bool:
     """``asks_to_see``, but never "animate it" or "simulate it": a request a still picture
     answers (a maths graph or shape)."""
-    lower = _without_politeness(collapse_ws(line).lower())
-    return asks_to_see(line) and not lower.startswith(_MOVING_VERBS)
+    return asks_to_see(line) and not asks_to_see_moving(line)
