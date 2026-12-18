@@ -95,6 +95,9 @@ class StemSettings(BaseModel):
     # read (its second thoughts, its arithmetic).
     quiz_check_enabled: bool = True
     quiz_check_wait_seconds: float = 3.0
+    # An answer to a shown card waits at most this long for the server's solves before the
+    # reply begins (``chat.card_grading``); then the card's note grades by its key.
+    card_grading_wait_seconds: float = 2.0
     # A physics turn a solver did answer is read the same way, and the solver's answer is
     # held to that reading: one that differs leaves the question to the model, unverified,
     # never the solver's value checked (``physics.cross_check``). The turn waits at most
