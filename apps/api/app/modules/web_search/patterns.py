@@ -80,8 +80,42 @@ def _find_word(haystack: str, word: str, start: int = 0) -> int:
         i = after
 
 
+# A value rounded "to the nearest" something: "the angle of refraction to the nearest degree"
+# got "I don't have your location yet" (physics round, 2026-12-17). What rounds is the target,
+# not the words around it: a place value, a unit or a number right after "nearest", and the
+# phrase ends there ("to the nearest tenth.", "nearest 0.5", "nearest degree and explain").
+# A target that names a thing ("nearest 24 hour pharmacy", "nearest dollar store", "nearest
+# Days Inn", "nearest 2 ATMs") or anything else after "nearest" ("navigate to the nearest gas
+# station", "a round of golf closest to me") stays a place: two rounds of verb lists missed
+# new ways to go somewhere (review of #3122). The phone reads the same rule.
+_ROUNDING_TARGET = (
+    r"(?:\d+(?:\.\d+)?\s*)?(?:whole(?:\s+numbers?)?|integers?|units?|ones|tens?|hundreds?"
+    r"|thousands?|millions?|tenths?|hundredths?|thousandths?|halves|half|quarters?"
+    r"|(?:\w+\s+)?decimal(?:\s+places?)?|(?:\w+\s+)?significant\s+(?:figures?|digits?)"
+    r"|percent(?:age\s+points?)?|%|cents?|penny|pennies|dollars?|pounds?|euros?|birr|rupees?"
+    r"|degrees?(?:\s+(?:celsius|fahrenheit))?|°\s*[cf]?|radians?|seconds?|minutes?|hours?|days?"
+    r"|weeks?|months?|years?|(?:milli|centi|kilo)?met(?:er|re)s?|[mck]?m|inch(?:es)?|foot|feet"
+    r"|yards?|miles?|(?:milli|kilo)?grams?|k?g|ounces?|oz|lbs?|(?:milli)?lit(?:er|re)s?|m?l"
+    r"|newtons?|joules?|watts?|volts?|amps?|ohms?|pascals?|kelvin|hertz|hz)"
+    r"|\d+(?:\.\d+)?"
+)
+_ROUNDS_TO = re.compile(
+    rf"\b(?:nearest|closest)\s+(?:{_ROUNDING_TARGET})(?![\w-])"
+    r"(?=\s*(?:$|[.,;:!?)]|\b(?:and|or|please|if|then|so|but|when|using|with|as|for|in|of)\b))",
+    re.IGNORECASE,
+)
+
+
+def rounds_to_nearest(text: str) -> bool:
+    """The message rounds a value "to the nearest" something rather than asking for a place."""
+    return _ROUNDS_TO.search(text) is not None
+
+
 def non_geographic_nearest(text: str) -> bool:
-    """True for 'nearest prime' / 'closest friend' — not venue search."""
+    """True for 'nearest prime' / 'closest friend' / 'to the nearest degree' — not venue
+    search."""
+    if rounds_to_nearest(text):
+        return True
     low = text.lower()
     for anchor in ("nearest", "closest"):
         start = 0
