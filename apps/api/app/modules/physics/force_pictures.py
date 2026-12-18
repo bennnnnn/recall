@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from app.modules.physics.extractors.cues import no_friction_acts
 from app.modules.physics.force_floating import FLUID, floating_picture
 from app.modules.physics.force_joined import joined_blocks
+from app.modules.physics.force_ladder import LADDER, ladder_picture
 from app.modules.physics.force_mentions import air_resistance_set_aside
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
 from app.modules.physics.schemas import (
@@ -63,8 +64,8 @@ _ROLLING = re.compile(r"\broll(?:s|ed|ing)?\b", re.I)
 # Several free-body diagrams asked for ("at the start, during and at the end of its fall"):
 # this file draws one, which would say only part of it.
 _SEVERAL = re.compile(r"\b(?:free[\s-]?body|force)\s+diagrams\b|\bfbds\b", re.IGNORECASE)
-# What "forces ... on" names when it is no body this file draws: a ladder against a wall, a
-# beam, a bridge. A pronoun points back to the body named before it, and so do "each" and
+# What "forces ... on" names when it is no body this file draws: a beam, a bridge, a crane's
+# jib. A pronoun points back to the body named before it, and so do "each" and
 # "both" standing alone ("the forces on each and graph ..."), never before a noun ("both ends
 # of the ladder", "each wheel").
 _POINTS_BACK = re.compile(
@@ -230,11 +231,19 @@ class ForcePicture:
     also: tuple[SimulationBlockSpec, ...] = ()
 
 
-def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
+def force_picture(text: str, *, asked: bool = True, ladders: bool = True) -> ForcePicture | None:
     """The free-body diagram a request to see the forces on a body asks for, or None.
     ``asked``: the words must ask to see the forces; off, the turn's figure read has said
-    the question's picture is its forces (``scene_drawing.forces``)."""
-    if len(text) > 600 or (asked and _ASKS.search(text) is None) or _BODY.search(text) is None:
+    the question's picture is its forces (``scene_drawing.forces``). ``ladders`` off: no
+    ladder's picture (``extract.needs_physics``, whose routing a ladder does not change)."""
+    if len(text) > 600 or (asked and _ASKS.search(text) is None):
+        return None
+    # A ladder against a wall is no body on a floor or a slope: its own picture, when the
+    # forces asked are the ladder's.
+    ladder = ladder_picture(text) if ladders and _asks_the_ladder(text) else None
+    if ladder is not None:
+        return ForcePicture(*ladder)
+    if _BODY.search(text) is None:
         return None
     if _on_something_else(text):
         return None
@@ -309,10 +318,39 @@ _RESTS_ON = re.compile(
 )
 
 
+# A body's own weight or mass, which names no body of its own: "a ladder of mass 20 kg".
+_ITS_WEIGHT = frozenset({"mass", "masses", "weight", "weights"})
+# A part of the ladder the forces act at: "on both ends of the ladder", "on the top of it".
+_A_PART = re.compile(r"\b(?:ends?|tops?|foot|feet|base)$", re.IGNORECASE)
+_OF_THE_LADDER = re.compile(
+    r"\s+of\s+(?:the\s+|this\s+|its\s+)?(?:\w+\s+)?ladders?\b", re.IGNORECASE
+)
+
+
+def _asks_the_ladder(text: str) -> bool:
+    """The forces asked are a ladder's, in one diagram: named straight after "on" ("the
+    forces on the ladder"), or pointed back to ("on it") or named on nothing ("show the
+    forces", "a free-body diagram of the ladder") in a question whose only body is the
+    ladder. "Draw the forces on the car" beside a ladder asks the car's (review of #3125)."""
+    if LADDER.search(text) is None or _SEVERAL.search(text) is not None:
+        return False
+    asked = _FORCES_ON.search(text)
+    if asked is not None and _POINTS_BACK.match(text, asked.end()) is None:
+        named = _NOUN_PHRASE.match(text, asked.end())
+        if named is None:
+            return False
+        return LADDER.search(named.group(0)) is not None or (
+            _A_PART.search(named.group(0)) is not None
+            and _OF_THE_LADDER.match(text, named.end()) is not None
+        )
+    return all(body.group(0).lower() in _ITS_WEIGHT for body in _BODY.finditer(text))
+
+
 def _on_something_else(text: str) -> bool:
     """ "the forces that act on the ladder": the forces are named on a thing that is no body
     this file draws, so a box drawn for the ladder's "mass" would be another picture (a
-    ladder against a wall was drawn as a box on level ground, textbook round 2026-11-25)."""
+    ladder against a wall was drawn as a box on level ground, textbook round 2026-11-25; a
+    ladder its own picture refuses, ``force_ladder``, still draws nothing)."""
     asked = _FORCES_ON.search(text)
     if asked is None or _POINTS_BACK.match(text, asked.end()) is not None:
         return False

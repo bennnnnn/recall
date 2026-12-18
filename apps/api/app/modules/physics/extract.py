@@ -126,8 +126,9 @@ def needs_physics(text: str) -> bool:
         return False
     from app.modules.physics.force_pictures import force_picture
 
-    # "Draw the forces on a hanging mass" has no number and is physics all the same.
-    if force_picture(text) is not None:
+    # "Draw the forces on a hanging mass" has no number and is physics all the same. A
+    # ladder's picture is drawn on a turn read as physics, and makes none (review of #3125).
+    if force_picture(text, ladders=False) is not None:
         return True
     if _named_symbol_request(text) is not None:
         return True

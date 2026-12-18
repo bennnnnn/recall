@@ -25,7 +25,7 @@ from app.modules.physics.schemas import (
     SimulationBlockSpec,
     SimulationVector,
 )
-from app.modules.physics.solvers.circular import _orbit_scene
+from app.modules.physics.solvers.circular import orbit_scene
 from app.modules.physics.solvers.energy import height_scene
 from app.modules.physics.solvers.force_scenes import free_body_scene
 from app.modules.physics.solvers.friction import _floor_scene, incline_scene
@@ -175,7 +175,7 @@ def _fall_after(p: dict[str, float], value: float) -> Scenes:
 def _circle_string(p: dict[str, float], value: float) -> Scenes:
     m, v, r = p["m"], p["v"], p["r"]
     return [
-        _orbit_scene(
+        orbit_scene(
             r,
             tether=True,
             arrow_labels={
@@ -196,7 +196,7 @@ def _kepler_altitude(p: dict[str, float], value: float) -> Scenes:
     speed = 2 * math.pi * r / value
     name = body_name(p["M"], radius)
     return [
-        _orbit_scene(
+        orbit_scene(
             r,
             planet=(radius, name),
             # The pull is labelled so the arrow toward the planet's centre is

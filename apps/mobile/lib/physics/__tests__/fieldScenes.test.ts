@@ -77,6 +77,31 @@ describe("server-written field diagrams", () => {
     expect(laid.plates[0].marks.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("circles a wire with its field, turning by the right-hand rule", () => {
+    for (const [question, current] of [
+      ["a wire carrying a current out of the page", 1],
+      ["a wire carrying a current into the page", -1],
+    ] as const) {
+      const spec = read(scenes.find((scene) => scene.question === question)!.fence);
+      expect(spec.field.wires).toHaveLength(1);
+      expect(spec.field.wires[0].current).toBe(current);
+      // Laid out at the middle of the picture, at the wire's own size.
+      const height = worldViewportHeight(spec.bounds, WIDTH);
+      const t = worldTransform(spec.bounds, WIDTH, height);
+      const laid = layoutFieldScene(spec.field, spec.bounds, WIDTH, height);
+      expect(laid.wires).toHaveLength(1);
+      expect(laid.wires[0].current).toBe(current);
+      expect(laid.wires[0].centre.px).toBeCloseTo(WIDTH / 2, 1);
+      expect(laid.wires[0].centre.py).toBeCloseTo(height / 2, 1);
+      expect(laid.wires[0].r).toBeCloseTo(spec.field.wires[0].radius * t.scale, 6);
+      for (const arrow of spec.field.arrows) {
+        // Anticlockwise round a current out of the page: the turn (at × direction) is positive.
+        const turn = arrow.at.x * arrow.dy - arrow.at.y * arrow.dx;
+        expect(Math.sign(turn)).toBe(current);
+      }
+    }
+  });
+
   it("titles a part's picture with its letter", () => {
     expect(fieldTitle("Electric Field", "a")).toBe("(a) Electric Field");
     expect(fieldTitle("Electric Field", undefined)).toBe("Electric Field");
@@ -101,6 +126,9 @@ describe("parseFieldSpec refuses what the server never writes", () => {
     ["a part that is no letter", { charges: [charge], lines: [line], part: "ab" }],
     ["four charges", { charges: [charge, charge, charge, charge], lines: [line] }],
     ["a plate of no length", { plates: [{ start: [0, 0], end: [0, 0], sign: 1 }], lines: [line] }],
+    ["a wire and a charge", { wires: [{ at: [0, 0], current: 1, radius: 0.14 }], charges: [charge], lines: [line] }],
+    ["a current of no direction", { wires: [{ at: [0, 0], current: 0, radius: 0.14 }], lines: [line] }],
+    ["two wires", { wires: [{ at: [0, 0], current: 1, radius: 0.14 }, { at: [1, 0], current: -1, radius: 0.14 }], lines: [line] }],
   ])("%s", (_name, raw) => {
     expect(parseFieldSpec(raw)).toBeNull();
   });
@@ -109,6 +137,7 @@ describe("parseFieldSpec refuses what the server never writes", () => {
     expect(parseFieldSpec({ charges: [charge], lines: [line] })).toEqual({
       charges: [{ at: { x: 0, y: 0 }, sign: 1, radius: 0.16, label: undefined }],
       plates: [],
+      wires: [],
       lines: [
         [
           { x: 0, y: 0 },

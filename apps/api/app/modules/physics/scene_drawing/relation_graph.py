@@ -29,29 +29,28 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.graph_labels import axis_label
-from app.modules.physics.scene_drawing.relation_laws import LAWS, X_KIND, Curve, Span, si
-from app.modules.physics.scene_drawing.values import Stated, dimension_of
+from app.modules.physics.scene_drawing.heating_curve import heating, waters_own
+from app.modules.physics.scene_drawing.relation_laws import (
+    SHM_Y,
+    X_KIND,
+    Curve,
+    Span,
+    boyle,
+    decay,
+    ohm,
+    shm,
+    si,
+)
+from app.modules.physics.scene_drawing.values import Stated, dimension_of, plain_text
 from app.services.law_binding.givens import Given
 
 logger = logging.getLogger(__name__)
 
-Law = Literal["ohm", "boyle", "decay"]
-_SAMPLES = 48
+Law = Literal["ohm", "boyle", "decay", "shm", "heating"]
 _AGAINST = chr(0x2013)  # the en dash of "I-V"
 _MAX_TEXTS = 4
 # "0", "0 V", "0.0 s": the origin, where an axis starts unless the question says otherwise.
 _ZERO = re.compile(r"0+(?:\.0+)?(?:\s*[^\d\s.]\S*)?")
-
-
-class _Relation(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    kind: Literal["relation"]
-    law: Law
-    values: dict[str, str] = Field(default_factory=dict, max_length=4)
-    x: str | None = Field(default=None, max_length=20)
-    start: str | None = Field(default=None, alias="from", max_length=30)
-    end: str | None = Field(default=None, alias="to", max_length=30)
 
 
 # What the words must name for each law: the setting the law holds in. A lamp's filament,
@@ -64,6 +63,14 @@ _SETTING: dict[Law, re.Pattern[str]] = {
         re.IGNORECASE,
     ),
     "decay": re.compile(r"\bhalf[\s-]?li(?:fe|ves)\b", re.IGNORECASE),
+    "shm": re.compile(
+        r"\bS\.?H\.?M\b|\bsimple\s+harmonic|\boscillat\w*|\bvibrat\w*|\bsprings?\b|\bpendulums?\b",
+        re.IGNORECASE,
+    ),
+    "heating": re.compile(
+        r"\b(?:heat\w*|cool\w*|warm\w*|melt\w*|boil\w*|freez\w*|condens\w*|ice|steam)\b",
+        re.IGNORECASE,
+    ),
 }
 # A cell's own line falls (V = E - Ir): its internal resistance, emf or terminal voltage is
 # no resistor's I-V line (review of #2898).
@@ -88,12 +95,54 @@ _PARTS: dict[Law, dict[str, tuple[tuple[str, ...], bool]]] = {
         "half_life": (("s",), True),
         "time": (("s",), False),
     },
+    "shm": {
+        "amplitude": (("m",), True),
+        "frequency": (("Hz",), False),
+        "period": (("s",), False),
+        "time": (("s",), False),
+        # A pendulum's length sets no point of the curve; taken, it is no value left out
+        # (review of #3123: "a pendulum of length 1.0 m … amplitude 5 cm" drew nothing).
+        "length": (("m",), False),
+    },
+    "heating": {
+        "mass": (("kg",), True),
+        "start": (("K",), True),
+        "end": (("K",), True),
+        "c_solid": (("J/kg/K",), False),
+        "c_liquid": (("J/kg/K",), False),
+        "c_gas": (("J/kg/K",), False),
+        "fusion": (("J/kg",), False),
+        "vaporization": (("J/kg",), False),
+        "melting": (("K",), False),
+        "boiling": (("K",), False),
+        "power": (("W",), False),
+    },
 }
+# A block may name every part of its law: heating's eleven, each stated (review of #3123:
+# a heater turning ice into steam that states both changes of phase failed at ten).
+_MOST_PARTS = max(len(parts) for parts in _PARTS.values())
+
+
+class _Relation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["relation"]
+    law: Law
+    values: dict[str, str] = Field(default_factory=dict, max_length=_MOST_PARTS)
+    x: str | None = Field(default=None, max_length=20)
+    y: str | None = Field(default=None, max_length=20)
+    start: str | None = Field(default=None, alias="from", max_length=30)
+    end: str | None = Field(default=None, alias="to", max_length=30)
+
+
 _X_OF: dict[Law, tuple[str, ...]] = {
     "ohm": ("voltage", "current"),
     "boyle": ("volume",),
     "decay": ("time",),
+    "shm": ("time",),
+    "heating": ("heat", "time"),
 }
+LAWS = {"ohm": ohm, "boyle": boyle, "decay": decay, "heating": heating}
 
 
 def described_relation(body: str, texts: Sequence[str]) -> list[GraphBlockSpec]:
@@ -124,13 +173,16 @@ def _checked(relation: _Relation, text: str) -> Curve | None:
     if _SETTING[law].search(text) is None or (law == "ohm" and _NOT_OHMIC.search(text)):
         return None
     parts = _PARTS[law]
-    if set(relation.values) - set(parts):
+    # Water's own melting and boiling points are heating's parts only: a Boyle question about
+    # air in boiling water has none (review of #3123: it raised and lost every picture).
+    values = waters_own(relation.values, text) if law == "heating" else relation.values
+    if set(values) - set(parts):
         return None
-    if any(needed and name not in relation.values for name, (_, needed) in parts.items()):
+    if any(needed and name not in values for name, (_, needed) in parts.items()):
         return None
     stated = Stated.of(text)
     held: dict[str, Given] = {}
-    for name, written in relation.values.items():
+    for name, written in values.items():
         given = _take(stated, written, parts[name][0])
         if given is None or si(given) <= 0:
             return None
@@ -141,7 +193,9 @@ def _checked(relation: _Relation, text: str) -> Curve | None:
     span = _span(relation, stated, X_KIND[x])
     if span is False or _leaves_out(stated, law):
         return None
-    return LAWS[law](held, x, span, stated)
+    if law == "shm":
+        return shm(held, x, span, stated, relation.y or SHM_Y[0])
+    return None if relation.y is not None else LAWS[law](held, x, span, stated)
 
 
 def _leaves_out(stated: Stated, law: Law) -> bool:
@@ -214,10 +268,15 @@ def _span(relation: _Relation, stated: Stated, samples: tuple[str, ...]) -> Span
     return low, high
 
 
+_BARE_C = re.compile(r"(?<=\d)\s*C$")
+
+
 def _take(stated: Stated, written: str, samples: tuple[str, ...]) -> Given | None:
     """The stated quantity ``written`` names, of one of ``samples``' kinds. A value said once
     may stand for two parts (an end of the axis that is also a state: "compressed to
-    0.5 L", drawn down to 0.5 L)."""
+    0.5 L", drawn down to 0.5 L). A temperature part's bare C is Celsius ("-10 C")."""
+    if "K" in samples:
+        written = _BARE_C.sub(" °C", written)
     for pool in (stated.left, stated.taken):
         for sample in samples:
             found = Stated(stated.text, list(pool)).equal_to(written, sample)
@@ -227,16 +286,63 @@ def _take(stated: Stated, written: str, samples: tuple[str, ...]) -> Given | Non
                     stated.left.remove(given)
                     stated.taken.append(given)
                 return given
+    return _labelled_constant(stated, written, samples[0])
+
+
+# A heat constant written with no unit after its label, as a chat question lists them:
+# "c_ice 2100, L 334000, c_water 4200" (physics round, 2026-12-17, T13 #11). Only a number
+# right after its own label stands for it; any other bare number is no quantity.
+_CONSTANT_LABELS = {
+    "J/kg/K": r"\bc(?:_?[a-z]{1,8})?|\bspecific\s+heat(?:\s+capacity)?(?:\s+of\s+[a-z]+)?",
+    "J/kg": r"\bL(?:_?[a-z]{1,12})?|\blatent\s+heat(?:\s+of\s+[a-z]+)?",
+}
+_LABEL_LINK = r"\s*(?:=|:|is|of)?\s*"
+_BARE_NUMBER = re.compile(r"\d+(?:\.\d+)?(?:e[+-]?\d+)?", re.IGNORECASE)
+
+
+def _labelled_constant(stated: Stated, written: str, sample: str) -> Given | None:
+    labels = _CONSTANT_LABELS.get(sample)
+    # Read as the question's text is: "3.34 x 10^5" is one number (review of #3123).
+    number = _BARE_NUMBER.search(plain_text(written))
+    if labels is None or number is None:
+        return None
+    value = float(number.group())
+    kind = dimension_of(sample)
+    # A full stop that ends the sentence is no decimal point: "c_water 4200." (review of #3123).
+    pattern = re.compile(
+        rf"(?:{labels}){_LABEL_LINK}(?P<n>{_BARE_NUMBER.pattern})(?![\d%]|\.\d)",
+        re.IGNORECASE,
+    )
+    for found in pattern.finditer(stated.text):
+        start, end = found.span("n")
+        if not math.isclose(float(found.group("n")), value):
+            continue
+        # A bare number the reader kept with no unit ("L 3.34e5") is this constant's own;
+        # one already taken, or read as another kind, is not (review of #3123).
+        same = [given for given in [*stated.left, *stated.taken] if given.start == start]
+        if any(given in stated.taken or given.dimension is not None for given in same):
+            continue
+        for given in same:
+            stated.left.remove(given)
+        given = Given(start, end, value, sample, kind, value)
+        stated.taken.append(given)
+        return given
     return None
 
 
 def _graph(law: Law, curve: Curve) -> GraphBlockSpec:
-    step = (curve.high - curve.low) / _SAMPLES
-    points = []
-    for i in range(_SAMPLES + 1):
-        at = curve.low + step * i
-        points.append([round(at / curve.x.scale, 6), round(curve.y_of(at) / curve.y.scale, 6)])
+    step = (curve.high - curve.low) / curve.samples
+    along = {curve.low + step * i for i in range(curve.samples + 1)}
+    along.update(at for at in curve.corners if curve.low <= at <= curve.high)
     x, y = curve.x, curve.y
+    points = [
+        # + 0.0: a zero worked out from a negative side is drawn 0, never "-0".
+        [
+            round((at - x.offset) / x.scale, 6) + 0.0,
+            round((curve.y_of(at) - y.offset) / y.scale, 6) + 0.0,
+        ]
+        for at in sorted(along)
+    ]
     return GraphBlockSpec(
         type="trajectory",
         expr=f"{y.symbol}({x.symbol})",

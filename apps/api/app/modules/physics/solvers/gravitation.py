@@ -9,7 +9,7 @@ from app.modules.physics.constants import BIG_G, stated
 from app.modules.physics.display import plain_number
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.arithmetic import latex_num
-from app.modules.physics.solvers.circular import _orbit_scene
+from app.modules.physics.solvers.circular import orbit_scene
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
 from app.modules.physics.solvers.si import params_in_si
 from app.services.solving import SolveServiceError
@@ -54,7 +54,7 @@ def solve_gravitation(intent: PhysicsIntent) -> PhysicsResult:
             ),
             quantities=(QuantityResult("", v_val, "m/s"),),
             simulation_specs=[
-                _orbit_scene(
+                orbit_scene(
                     r,
                     planet=(p["radius_body"], body_name(p["M"], p["radius_body"])),
                     arrow_labels={

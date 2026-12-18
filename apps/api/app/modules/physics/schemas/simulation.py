@@ -31,6 +31,8 @@ from app.modules.physics.schemas.scene_titles import TitleKey
 # Matches GraphBlockSpec.points: the solver never legitimately needs more
 # samples than the canonical solve produced.
 MAX_PATH_POINTS = 500
+# An arrow's label, "v = 2.0 m/s": the scene refuses a longer one.
+ARROW_LABEL_MAX = 24
 
 
 class SimulationBody(BaseModel):
@@ -555,8 +557,8 @@ class SimulationBlockSpec(BaseModel):
             raise ValueError("a central body sits at the scene's centre, so it needs one")
         if set(self.arrow_labels) - set(self.arrows):
             raise ValueError("an arrow label names an arrow the scene does not draw")
-        if any(len(label) > 24 for label in self.arrow_labels.values()):
-            raise ValueError("an arrow label is at most 24 characters")
+        if any(len(label) > ARROW_LABEL_MAX for label in self.arrow_labels.values()):
+            raise ValueError(f"an arrow label is at most {ARROW_LABEL_MAX} characters")
         if self.x_max <= self.x_min or self.y_max <= self.y_min:
             raise ValueError("simulation requires ordered bounds")
         if not all(math.isfinite(v) for v in (self.x_min, self.x_max, self.y_min, self.y_max)):
