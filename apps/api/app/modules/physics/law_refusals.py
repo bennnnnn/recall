@@ -50,7 +50,6 @@ from app.modules.physics.release import fall_disturbed, falls_at_g
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.si import params_in_si
 from app.modules.physics.vertical_work import (
-    downward_displacement,
     travels_vertically,
     vertical_work_unread,
 )
@@ -91,18 +90,22 @@ _HOLDS_ITS_SPEED = re.compile(
 # acceleration was constant", "the acceleration is not necessarily uniform", "a varying
 # acceleration", "not uniformly accelerated". "Assuming the acceleration is constant" keeps it.
 # "\b" first: a contraction is read from its word's start, never from each of its letters.
-_DOUBT = r"(?:\b[\w']*n't|\bnot|\bnever|\bno\s+longer|\bwhether|\bunsure|\bunknown|\buncertain)"
+# Only a denial doubts constancy ("not constant", "never uniform", "no longer steady"): a value
+# not known ("its acceleration is unknown but constant") is still constant.
+_DOUBT = r"(?:\b[\w']*n't|\bnot|\bnever|\bno\s+longer)"
 # A word between a doubt and the acceleration it doubts: never a clause break or another
-# quantity's word ("its velocity is not constant but its acceleration is constant").
+# quantity's word ("its velocity is not constant but its acceleration is constant"), and never
+# "and", which starts another statement ("friction is not present and the acceleration is
+# constant").
 _DOUBTED_GAP = (
-    r"(?:(?!(?:but|because|while|whereas|although|though|yet|so|velocity|speed|constant"
+    r"(?:(?!(?:and|but|because|while|whereas|although|though|yet|so|velocity|speed|constant"
     r"|uniform|steady)\b)[\w']+\s+)"
 )
 _STEADY_WORD = r"(?:constant|uniform|steady)\b"
 _ACCELERATION_IN_DOUBT = re.compile(
     r"\b(?:non[-\s]?(?:uniform|constant|steady)|varying|variable|changing|uneven|irregular)"
     r"\s+acceleration\b"
-    rf"|\bacceleration\s+(?:[\w']+\s+){{0,3}}?{_DOUBT}\s+(?:[\w']+\s+){{0,2}}?{_STEADY_WORD}"
+    rf"|\bacceleration\s+(?:[\w']+\s+){{0,3}}?{_DOUBT}\s+{_DOUBTED_GAP}{{0,2}}?{_STEADY_WORD}"
     rf"|{_DOUBT}\s+{_DOUBTED_GAP}{{0,4}}?acceleration\s+(?:[\w']+\s+){{0,2}}?{_STEADY_WORD}"
     r"|\b(?:not|never)\s+(?:[\w']+\s+)?(?:uniformly|steadily|constantly)\s+accelerat"
     r"|\baccelerat\w*\s+non[-\s]?uniformly\b"
@@ -115,22 +118,17 @@ _HEIGHT_CHANGE_LAWS = frozenset({"potential_energy", "work_against_gravity"})
 _ASKS_A_CHANGE = re.compile(
     r"\b(?:chang\w*|gain\w*|los(?:e|es|t|ing)|increas\w*|decreas\w*)\b|Δ|\\Delta"
 )
-# A signed change: "the change in", "ΔU". "Gains" and "loses" name their sign in words.
-_ASKS_A_SIGNED_CHANGE = re.compile(r"\bchang\w*\b|Δ|\\Delta")
 
 
 def _no_height_change(spec: FormulaSpec, text: str) -> bool:
     """The height energy's change is not mgh as stated: the body is moved only along the
     level, and the ask is a change (the work against or by gravity always is one, a potential
-    energy when asked as a change); or a potential energy's signed change for a body that
-    goes down, which mgh gives positive (a 2 kg box falling 4 m changes it by -78.48 J)."""
-    ask = ask_clause(text) or ""
-    if moves_along_the_level(text) and not travels_vertically(text):
-        return spec.id != "potential_energy" or _ASKS_A_CHANGE.search(ask) is not None
+    energy when asked as a change). A signed change for a body that ends lower is the law's
+    own negative variant (``vertical_work.signed_height_change``)."""
+    if not moves_along_the_level(text) or travels_vertically(text):
+        return False
     return (
-        spec.id == "potential_energy"
-        and _ASKS_A_SIGNED_CHANGE.search(ask) is not None
-        and downward_displacement(text, 0, 0)
+        spec.id != "potential_energy" or _ASKS_A_CHANGE.search(ask_clause(text) or "") is not None
     )
 
 

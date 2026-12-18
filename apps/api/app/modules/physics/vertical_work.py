@@ -103,13 +103,27 @@ def _moves(pattern: re.Pattern[str], text: str) -> bool:
     return pattern.search(text) is not None or (pattern is _DOWN and _lowers(text))
 
 
-# Leaving a height or landing: "thrown horizontally from a 20 m cliff", "rolls off the table",
-# "by the time it hits the ground". A level launch from a height still falls that height.
-_LEAVES_A_HEIGHT = re.compile(
+# Leaving a height: "thrown horizontally from a 20 m cliff", "rolls off the table". A level
+# launch from a height still falls that height. Landing ("by the time it hits the ground") moves
+# it vertically too, but says nothing of where it started: a ball kicked from the ground lands
+# where it left.
+_FROM_A_HEIGHT = re.compile(
     r"\bfrom\s+(?:the\s+top\s+of\s+)?(?:a|an|the)\s+(?:[\w.-]+\s+){0,3}?"
     r"(?:cliff|ledge|table|roof|tower|building|bridge|window|balcony|platform|wall)\b"
-    r"|\brolls?\s+off\b|\b(?:hits?|reach(?:es)?|strikes?)\s+the\s+(?:ground|floor|water)\b"
-    r"|\blands?\b",
+    r"|\brolls?\s+off\b",
+    re.I,
+)
+_LANDS = re.compile(
+    r"\b(?:hits?|reach(?:es)?|strikes?)\s+the\s+(?:ground|floor|water)\b|\blands?\b", re.I
+)
+
+
+# A rise is upward travel, the height it states a change of height: "pulled aside until it
+# rises 0.2 m", "the bob rose 5 cm", "it gains 3 m of height". Read for vertical travel only,
+# never as a direction of the work (``_UP``): "the temperature rises" moves nothing.
+_RISES = re.compile(
+    r"\b(?:rise|rises|rose|risen|rising|climb|climbs|climbed|climbing)\b"
+    r"|\b(?:gain|gains|gained|gaining)\s+(?:[\w.]+\s+){0,3}?(?:height|altitude|elevation)\b",
     re.I,
 )
 
@@ -117,12 +131,42 @@ _LEAVES_A_HEIGHT = re.compile(
 def travels_vertically(text: str) -> bool:
     """The words move the body up or down: "lowers", "falls", "climbs", "up the stairs", or it
     leaves a height ("thrown horizontally from a cliff") or lands."""
-    return _moves(_DOWN, text) or _moves(_UP, text) or _LEAVES_A_HEIGHT.search(text) is not None
+    return (
+        _moves(_DOWN, text)
+        or _moves(_UP, text)
+        or _FROM_A_HEIGHT.search(text) is not None
+        or _LANDS.search(text) is not None
+        or _RISES.search(text) is not None
+    )
 
 
 def downward_displacement(text: str, _start: int, _end: int) -> bool:
     """The body moves down, and nothing says it moves up (both: `vertical_work_unread`)."""
     return _moves(_DOWN, text) and not _moves(_UP, text)
+
+
+def ends_lower(text: str) -> bool:
+    """The body ends below where it started: it moves down or leaves a height ("rolls off a
+    1.5 m table", "thrown horizontally from a 20 m cliff"), and nothing moves it up."""
+    return (
+        (_moves(_DOWN, text) or _FROM_A_HEIGHT.search(text) is not None)
+        and not _moves(_UP, text)
+        and _RISES.search(text) is None
+    )
+
+
+# A signed change: "the change in", "ΔU". "Gains" and "loses" name their sign in words, and a
+# "magnitude" asks for the size.
+_ASKS_A_SIGNED_CHANGE = re.compile(r"\bchang\w*\b|Δ|\\Delta")
+_MAGNITUDE = re.compile(r"\bmagnitudes?\b|\bsize\b|\bhow\s+much\b", re.I)
+
+
+def signed_height_change(text: str) -> float | None:
+    """-1 when the ask is the height energy's signed change and the body ends lower: a 2 kg
+    ball rolling off a 1.5 m table changes it by -29.43 J, which mgh gives positive."""
+    ask = ask_clause(text) or ""
+    signed = _ASKS_A_SIGNED_CHANGE.search(ask) is not None and _MAGNITUDE.search(ask) is None
+    return -1.0 if signed and ends_lower(text) else None
 
 
 def vertical_work_unread(text: str) -> bool:

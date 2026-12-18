@@ -269,3 +269,23 @@ _QUANTITIES: dict[str, str] = {
     "value": _UNKNOWN,
     "answer": _UNKNOWN,
 }
+
+# The asked quantities of ``_QUANTITIES`` that are signed along an axis: a stated positive
+# direction gives their sign. Every other one (a time, an energy, a height, a distance, a speed,
+# a named force's size) is the same whatever the axis.
+SIGNED_QUANTITIES = frozenset(
+    {
+        "velocity",
+        "velocities",
+        "displacement",
+        "position",
+        "acceleration",
+        "momentum",
+        "impulse",
+        "force",
+        "forces",
+        "center of mass",
+        "centre of mass",
+        "transformed coordinate",
+    }
+)

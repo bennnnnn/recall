@@ -86,19 +86,23 @@ def _bare_question(text: str) -> str | None:
     return ask
 
 
-# Asking by telling: "and tell me its final speed", "give us the time", "predict their final
-# velocities", "and show how far she goes". An ask only when a quantity follows the verb: "give
-# me the formula too", "tell me the steps" and "tell me why" ask none.
+# Asking by telling, an order only (anchored as ``_IMPERATIVE`` is): "Tell me its final speed",
+# "and give us the time", "Can you predict their final velocities?", "then show how far she
+# goes". Never after a subject or a modal: "the slope will give the acceleration" tells nothing.
+# An ask only when a quantity follows the verb: "give me the formula too", "tell me the steps"
+# and "tell me why" ask none.
 _TOLD = re.compile(
-    r"\b(?:(?:tell|give|show)(?:\s+(?:me|us))?|predict|let\s+(?:me|us)\s+know)\b",
+    r"(?:^|[.?!;:]\s+|\n[^\S\n]*|,\s*|\b(?:and|then|also)\s+)"
+    r"(?:(?:please|now|also|so)\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?"
+    r"(?:(?:tell|give|show)(?:\s+(?:me|us))?|predict|let\s+(?:me|us)\s+know)\b",
     re.IGNORECASE,
 )
 _GENERIC = frozenset({"answer", "value"})
 _TOLD_END = re.compile(r"[?!]|\.(?:\s|$)")
 
 
-def _told_from(text: str, start: int) -> str | None:
-    """The clause a telling verb ending at ``start`` asks, when it names a quantity."""
+def _told_quantity(text: str, start: int) -> re.Match[str] | None:
+    """The quantity the clause from ``start`` opens with, when it asks one."""
     end = _TOLD_END.search(text, start)
     clause = text[start : end.start() if end else len(text)]
     words = re.sub(r"^\s*(?:me|us)\b", "", clause, flags=re.IGNORECASE)
@@ -110,21 +114,34 @@ def _told_from(text: str, start: int) -> str | None:
     # a quantity of its own.
     if named is None or named.group(0).lower() in _GENERIC or _STATES.search(clause):
         return None
-    return clause
+    return named
 
 
 def told_ask(text: str, start: int) -> bool:
     """The telling verb ending at ``start`` asks a quantity: what follows it opens with one."""
-    return _told_from(text, start) is not None
+    return _told_quantity(text, start) is not None
 
 
-def _told_clause(text: str) -> tuple[int, str] | None:
-    """The last telling verb that asks a quantity, and where it starts."""
+def _told(text: str) -> tuple[str, str] | None:
+    """The last order that asks a quantity: its clause and the quantity it names."""
     for told in reversed(list(_TOLD.finditer(text))):
-        clause = _told_from(text, told.end())
-        if clause is not None:
-            return told.start(), clause
+        named = _told_quantity(text, told.end())
+        if named is not None:
+            end = _TOLD_END.search(text, told.end())
+            return text[told.end() : end.start() if end else len(text)], named.group(0)
     return None
+
+
+def told_second_ask(text: str) -> bool:
+    """An order asking a quantity the question's own clause does not: "How long does it take
+    to fall? Give me its final speed too" asks two things, never one."""
+    told = _told(text)
+    clause = _verb_ask_clause(text)
+    return (
+        told is not None
+        and clause is not None
+        and re.search(rf"\b{re.escape(told[1])}\b", clause, re.IGNORECASE) is None
+    )
 
 
 def ask_clause(text: str) -> str | None:
@@ -137,9 +154,12 @@ def ask_clause(text: str) -> str | None:
     names no verb and no "?" either, and was answered with the fall's time.
     """
     clause = _verb_ask_clause(text)
-    told = _told_clause(text)
-    if told is not None and (clause is None or told[0] > text.rfind(clause)):
-        clause = told[1]
+    # A direct question beats an order; an order names the ask only when nothing else asks
+    # ("Animate the cart and tell me its final speed"). One naming another quantity beside a
+    # question is a second ask (``told_second_ask``).
+    told = _told(text) if clause is None else None
+    if told is not None:
+        clause = told[0]
     state = last_state_ask(text)
     if state is not None and (clause is None or state.end() > text.rfind(clause)):
         # "To which level does it fall?" names no verb the shared reader knows, and "What

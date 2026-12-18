@@ -75,6 +75,7 @@ from app.services.stem.rounding_rule import (
     PLACES,
     RULE,
     SMALL_BELOW,
+    UNASKED,
     Precision,
     asked_precision,
     data_precision,
@@ -121,7 +122,6 @@ def writes_a_decimal_comma(body: str, comma_language: bool) -> bool:
 # How the model's own card of a value (its decimal places, its unit) rounds on the turn's
 # subject; None for the rule's.
 OwnPrecision = Callable[[float, int, str], Precision | None]
-_UNASKED = (RULE, Precision(data=True))
 
 
 def _subject_precision(
@@ -132,7 +132,7 @@ def _subject_precision(
     # "To the correct number of significant figures" asks for the data's figures, which the
     # subject reads as when nothing is asked (review of #2706).
     # One asked of a unit ("to the nearest degree") leaves the other cards to it (``for_card``).
-    if not asked.unit and without_form(asked) not in _UNASKED:
+    if not asked.unit and without_form(asked) not in UNASKED:
         return None
     verified = state.ctx.verified_subject
     live = getattr(state.ctx, "live_read", None)
@@ -221,7 +221,7 @@ def card_numbers(
         if writes_a_decimal_comma(body, comma):
             continue
         precision = for_card(asked, answer_header_and_value(body)[1])
-        mine = own if without_form(precision) in _UNASKED else None
+        mine = own if without_form(precision) in UNASKED else None
         decimals = with_asked_decimals(body, precision)
         if decimals != body:
             # An exact value keeps its form and gains the decimal asked (``card_decimals``).
@@ -341,10 +341,9 @@ def _solver_card(body: str, solver_numbers: frozenset[str]) -> bool:
 
 
 def cards_again(text: str, precision: Precision) -> list[tuple[str, str]] | None:
-    """Every answer card of ``text`` again, its numbers in ``precision``, each with the Answer
-    heading above it ("**Answer (b)**", "" for none): a precision-only follow-up ("1 digit")
-    shows the cards of the reply before it once more, rounded as asked.
-
+    """Every answer card of ``text`` again, its numbers in ``precision`` (of that card:
+    ``for_card``), each with the Answer heading above it ("**Answer (b)**", "" for none): a
+    precision-only follow-up ("1 digit") shows the cards of the reply before it once more.
     None when a card cannot show it honestly: a number known to fewer places or figures than
     asked (a card of 3.13 with no working above it is no 3.130), one the precision would show
     as no figure at all (0.0456 A to one place is no 0.0 A), or one the rule leaves as
@@ -354,8 +353,9 @@ def cards_again(text: str, precision: Precision) -> list[tuple[str, str]] | None
     for card in answer_cards(text):
         fence = card.fence
         above, body = text[card.since_card : fence.start], card.body(text)
-        shown = _shown(body, above, precision)
-        if shown is None or not _known_to(body, above, precision):
+        held = for_card(precision, answer_header_and_value(body)[1])
+        shown = _shown(body, above, held)
+        if shown is None or not _known_to(body, above, held):
             return None
         whole = text[fence.start : fence.body_start] + shown + text[fence.body_end : fence.end]
         cards.append((_heading_above(above), whole.strip()))

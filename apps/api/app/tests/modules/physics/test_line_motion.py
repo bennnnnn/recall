@@ -254,7 +254,7 @@ def test_questions_draw_the_motion_they_describe(
             "long does each take to land?",
             ("1500 kg", "2000 kg"),
         ),
-        # A label too long to show is left off, never a failed reading.
+        # A label is the mass at the given figures, however long the question writes it.
         (
             "A 1.2500000000001 kilograms ball and a 3 kg ball are dropped together from 5 m. How "
             "long does each take to land?",

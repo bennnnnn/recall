@@ -26,7 +26,6 @@ _TOGETHER = re.compile(
     r"|\bsimultaneously\b|\bat\s+the\s+same\s+(?:time|instant|moment)\b",
     re.IGNORECASE,
 )
-_LABEL_LENGTH = 24
 _DROPPED = re.compile(r"\b(?:dropped|released)\b", re.IGNORECASE)
 # "One is dropped", "the other ball is released": a second body dropped beside the launch.
 _ONE_DROPPED = re.compile(
@@ -50,9 +49,7 @@ def side_by_side(
         masses = _masses(folded())
         if len(masses) != 2:
             return ()
-        return tuple(
-            SideBody(label=label if len(label) <= _LABEL_LENGTH else None) for label in masses
-        )
+        return tuple(SideBody(label=label) for label in masses)
     if intent.kind == "projectile" and p.get("angle") == 0 and _ONE_DROPPED.search(text):
         return (SideBody(), SideBody(launched=True))
     return ()

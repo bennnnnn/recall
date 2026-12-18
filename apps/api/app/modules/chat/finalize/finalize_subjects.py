@@ -188,7 +188,9 @@ def _check_part_fences(state: FinalizeState) -> str | None:
             landed = part_cards
         elif no_answer_card(kept):
             landed = land_answer_card(kept, ",\\quad ".join(answers))
-    if asks_answer_only(state.ctx.user_message_content or ""):
+    # A reply cut off (a Stop, a dropped stream, the server's stop) gets no pictures under its
+    # half-written text, as no other picture pass gives one.
+    if state.was_cancelled or asks_answer_only(state.ctx.user_message_content or ""):
         return landed
     pictures = [
         (letter, card)

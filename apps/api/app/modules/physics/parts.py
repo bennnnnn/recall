@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from app.modules.physics.ask import QUANTITY, SENTENCE, ask_clause, asks
+from app.modules.physics.ask import QUANTITY, SENTENCE, ask_clause, asks, told_second_ask
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.sentence_asks import asks_something
 from app.services.stem.question_parts import labelled_parts
@@ -84,7 +84,8 @@ def asks_count(text: str) -> int:
         _joined_quantities(text),
         _joined_asks(text),
         len(asks(text)),
-        1,
+        # An order asking another quantity beside the question: "… Give me its speed too".
+        2 if told_second_ask(text) else 1,
     )
 
 

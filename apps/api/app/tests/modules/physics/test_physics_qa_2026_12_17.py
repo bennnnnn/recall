@@ -91,11 +91,10 @@ def test_unread_in_reading_a_kept_positive_direction_answers(text: str, answer: 
         "The deck is 5 m below the bridge. What is the change in gravitational potential energy?",
         "A 2 kg box is pushed horizontally across the floor 4 m. How much work is done against "
         "gravity?",
-        # mgh is positive; a body that falls changes its potential energy by -78.48 J.
-        "A 2 kg box falls 4 m. What is the change in its gravitational potential energy?",
     ],
 )
 def test_refuses_a_height_energy_change_the_height_does_not_give(text: str) -> None:
+    # A body that falls is answered with its sign (-78.48 J, test_review_3106_r2).
     assert _answer(text) is None
 
 

@@ -16,10 +16,9 @@ that does not hold: the reply is saved as it is. Nothing here raises into a turn
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Literal
 
 from app.core.aio import settled_result
@@ -32,7 +31,7 @@ from app.modules.chat.answered_window import answered_window
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.figure_values import contradicts_the_reply
+from app.modules.chat.figure_values import contradicts_the_reply, fence_labels, fence_spec
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.picture_section import into_its_section
 from app.modules.chat.posed_answer import poses_a_question
@@ -60,7 +59,6 @@ _MOLECULE = "molecule"
 # How many earlier user messages "draw it" may point back to, with no read to name them.
 _EARLIER = 3
 _DIGIT = re.compile(r"\d")
-_LABEL_KEYS = frozenset({"label", "labels"})
 # The most messages of one problem the figure reads: the problem and its follow-ups.
 _TOPIC = 6
 # Every subject the read names gets its own figure (``READ_SUBJECTS``). A chemistry question that asks to see a
@@ -197,6 +195,7 @@ def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | N
         reworked=_reworked(ctx),
         asked_back=_asked_back(ctx),
         rewritten=getattr(ctx, "followup_problem", None),
+        drawn_from=ctx.figure_lines,
     )
     return asyncio.create_task(task)
 
@@ -308,6 +307,7 @@ async def _draw(
     reworked: bool = False,
     asked_back: bool = False,
     rewritten: str | None = None,
+    drawn_from: list[str] | None = None,
 ) -> str | None:
     # Waited on, never awaited: the reply may cancel the read when it stops waiting for it.
     await asyncio.wait([read])
@@ -345,6 +345,8 @@ async def _draw(
             return None
         line, recent = rewritten, []
     topic = await _topic(settings, read, line, recent)
+    if drawn_from is not None:
+        drawn_from[:] = [line, *topic]
     fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")
     # A picture no one asked for teaches only what it names: "What is the formula for the
     # area of a circle?" got a bare circle, nothing on it (live, 2026-11-21). Nor does one of
@@ -508,17 +510,9 @@ def _kind(fence: str) -> str:
     return lang
 
 
-def _spec(fence: str) -> Any:
-    body = fence.split("\n", 1)[1] if "\n" in fence else ""
-    try:
-        return json.loads(body.rsplit("```", 1)[0])
-    except ValueError:
-        return None
-
-
 def _shows_a_value(fence: str) -> bool:
     """Whether a picture labels any number: a side's "8 cm", an angle's "35°"."""
-    return any(_DIGIT.search(label) for label in _labels(_spec(fence)))
+    return any(_DIGIT.search(label) for label in fence_labels(fence_spec(fence)))
 
 
 def names_nothing(fence: str, texts: Sequence[str] | None = None) -> bool:
@@ -533,24 +527,11 @@ def names_nothing(fence: str, texts: Sequence[str] | None = None) -> bool:
 def _names_anything(fence: str) -> bool:
     """Whether a picture labels or letters anything: a value, a letter ("x", "r"), a
     point's name drawn beside it ("O", "A": ``show``); a vertex kept unlettered is none."""
-    spec = _spec(fence)
-    if any(label.strip() for label in _labels(spec)):
+    spec = fence_spec(fence)
+    if any(label.strip() for label in fence_labels(spec)):
         return True
     points = spec.get("points", []) if isinstance(spec, dict) else []
     return any(isinstance(point, dict) and point.get("show") is True for point in points)
-
-
-def _labels(value: Any, *, inside: bool = False) -> Iterator[str]:
-    """Every label's text: a part's "label", and the strings of a "labels" table."""
-    if isinstance(value, str):
-        if inside:
-            yield value
-    elif isinstance(value, dict):
-        for key, item in value.items():
-            yield from _labels(item, inside=inside or key in _LABEL_KEYS)
-    elif isinstance(value, list):
-        for item in value:
-            yield from _labels(item, inside=inside)
 
 
 def _kinds(fences: Sequence[str]) -> set[str]:
@@ -655,7 +636,10 @@ async def attach_figure(state: FinalizeState) -> str:
         if not figure.adds_to(_without(reply, drawn), fence):
             logger.info("figure left out: the reply already shows it")
             continue
-        if contradicts_the_reply(fence, reply, ctx.user_message_content or ""):
+        # Judged against the lines it was drawn from with the reply: "Find the diagonal"
+        # after "A rectangle is 4 cm by 5 cm" draws the rectangle's own 4 and 5 cm.
+        question = "\n".join(ctx.figure_lines) or ctx.user_message_content or ""
+        if contradicts_the_reply(fence, reply, question):
             logger.info("figure left out: its values are not the reply's")
             continue
         kept.append(fence)
