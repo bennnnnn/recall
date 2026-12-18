@@ -43,7 +43,7 @@ _ASSIGNED = re.compile(r"(?<![\w.])[^\W\d_]{1,3}(?:_?[\w\u2080-\u209c]{1,2})?\s*
 _GRAVITY = (9.8, 9.81, 9.807, 9.80665, 10.0)
 
 
-def _plain(text: str) -> str:
+def plain_text(text: str) -> str:
     """The text as the physics readers read it: markup off, "5.97 x 10^24" one number."""
     return fold_scientific(without_markup(text))
 
@@ -87,7 +87,7 @@ class Stated:
 
     @classmethod
     def of(cls, text: str) -> Stated:
-        plain = _STATED_LENGTH.sub(_numeric_length, _plain(text))
+        plain = _STATED_LENGTH.sub(_numeric_length, plain_text(text))
         quantities = [
             given
             for given in read_givens(plain, PHYSICS_UNITS)
@@ -107,7 +107,7 @@ class Stated:
     def equal_to(self, written: str, sample: str) -> list[Given]:
         """Every stated quantity not yet taken that ``written`` names, of ``sample``'s kind, in
         the question's order: "20 m/s" twice when two cars travel at 20 m/s."""
-        plain = _plain(written)
+        plain = plain_text(written)
         if (named := _NAMED_LENGTH.fullmatch(plain)) is not None:
             plain = _numeric_length(named)
         read = list(read_givens(plain, PHYSICS_UNITS))
@@ -210,6 +210,10 @@ class Stated:
         at = self.text.find(given.unit, given.end) if given.unit else -1
         return given.end if at < 0 or at > given.end + 2 else at + len(given.unit)
 
+    def asks(self, given: Given) -> bool:
+        """``given`` is in a sentence that asks about it (``_asks``)."""
+        return self._asks(given)
+
     def _asks(self, given: Given) -> bool:
         """``given`` is in a sentence that asks ("How fast is it after 3 s?"): a time the
         question asks about, never one it states ("it lands 4 s later")."""
@@ -228,17 +232,7 @@ class Stated:
 def starts_from_rest(text: str) -> bool:
     """The words start the body from rest ("released from rest", "Both masses start from
     rest")."""
-    return FROM_REST_RE.search(_plain(text)) is not None
-
-
-# A body let go with no speed of its own: "is dropped from 20 m", "released from a bridge".
-_LET_GO = re.compile(r"\b(?:dropped|released|let\s+go)\b", re.IGNORECASE)
-
-
-def released_from_rest(text: str) -> bool:
-    """The body starts from rest (``starts_from_rest``) or is let go ("dropped"): the one
-    reader of a release, for the drawn drop and the solve's drop alike."""
-    return starts_from_rest(text) or _LET_GO.search(_plain(text)) is not None
+    return FROM_REST_RE.search(plain_text(text)) is not None
 
 
 def _one_noun(word: str, name: str) -> bool:

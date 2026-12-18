@@ -206,7 +206,7 @@ def _after(arrows: Sequence[Arrow]) -> SimulationBlockSpec | None:
         path=[[0.0, 0.0], [0.0, 0.0]], radius=_RADIUS * 1.3, label=together[:32] or None
     )
     ux, uy = vx / speed, vy / speed
-    angles = _off_axis(ux, uy)
+    angles = _off_axis(ux, uy, arrows[0].angle, compass)
     return SimulationBlockSpec(
         type="free_body",
         title="After the Collision",
@@ -239,19 +239,38 @@ def _kg(arrow: Arrow) -> float:
     return mass.si if mass.si is not None else mass.value
 
 
-def _off_axis(ux: float, uy: float) -> list[SimulationAngle]:
-    """The arc from the nearest axis to a velocity that lies along none."""
+# The compass point of each axis, by its angle counter-clockwise from east.
+_POINTS = {0.0: "E", 90.0: "N", 180.0: "W", 270.0: "S"}
+
+
+def _off_axis(
+    ux: float, uy: float, first: float | None = None, compass: bool = False
+) -> list[SimulationAngle]:
+    """The arc to a velocity that lies along no axis, from the first body's direction when
+    it is less than a right angle from it, as an answer gives it ("48.4° north of east" for a
+    car going east and one going north), else from the nearest axis. A compass picture
+    names it so: "48.37° N of E". The arc was drawn from the nearest axis, 41.63° from
+    north, beside an answer of 48.4° north of east (physics round, 2026-12-17, T6 #6)."""
     direction = math.degrees(math.atan2(uy, ux)) % 360.0
     axis = round(direction / 90.0) * 90.0
+    if first is not None and first % 90.0 == 0.0:
+        sweep = (direction - first + 180.0) % 360.0 - 180.0
+        if abs(sweep) < 90.0:
+            axis, direction = first, first + sweep
     off = direction - axis
     if abs(off) < 0.5:
         return []
+    label = f"{_card(abs(off))}°"
+    toward = round(axis + (90.0 if off > 0 else -90.0)) % 360
+    if compass:
+        # The axis is a multiple of 90°, and so is ``toward``: both name a compass point.
+        label = f"{label} {_POINTS[float(toward)]} of {_POINTS[axis % 360.0]}"
     return [
         SimulationAngle(
             vertex=[0.0, 0.0],
             start_deg=min(axis, direction),
             end_deg=max(axis, direction),
-            label=f"{_card(abs(off))}°",
+            label=label,
             role="result",
         )
     ]

@@ -31,7 +31,7 @@ from app.modules.math.tools.prompt import NOTHING_TO_GRAPH, build_math_augmentat
 # two readers below.
 from app.modules.math.tools.prompt import needs_symbolic_math as needs_symbolic_math
 from app.modules.turn_reading.continued_problem import adds_to_problem
-from app.modules.turn_reading.see_request import asks_to_see
+from app.modules.turn_reading.see_request import asks_to_see_still
 from app.services.solving import PhotoReading, SubjectAugmentation, VerifiedMathBlock
 from app.services.stem.graph_facts import GraphFactReader
 from app.services.subject_hints import SubjectHints
@@ -141,7 +141,7 @@ class MathFollowups:
         return borrows_earlier_lines(line)
 
     def asks_to_see(self, line: str, recent: Sequence[Any] | None = None) -> bool:
-        return asks_to_see(line) and (recent is None or any(recent))
+        return asks_to_see_still(line) and (recent is None or any(recent))
 
     def shown_problem(
         self, line: str, recent: Sequence[Any], referent: str | None = None, *, asked: bool = False
@@ -149,7 +149,7 @@ class MathFollowups:
         # The curve or the shape of the message read as "it": never a photo of "it".
         from app.modules.math.tools.graph_followup import drawing_of
 
-        return drawing_of(referent) if referent and (asked or asks_to_see(line)) else None
+        return drawing_of(referent) if referent and (asked or asks_to_see_still(line)) else None
 
 
 @dataclass(frozen=True)
