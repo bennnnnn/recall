@@ -109,15 +109,25 @@ def _shown_object(line: str) -> str | None:
 # field lines around the wire", "draw the heating curve". Each, after a worked problem, got
 # "I couldn't draw this diagram." (physics round, 2026-12-17): only "it" named the chat's
 # problem. A value of its own ("the forces on a 5 kg box") is a subject of its own.
-_PICTURE_KIND = (
-    r"(?:diagrams?|graphs?|curves?|plots?|pictures?|figures?|sketch|circuits?|forces|paths?"
-    r"|trajector(?:y|ies)|field(?:\s+lines)?|setup|scene|situation|motion|animation"
-    r"|simulation|collision|rays)"
+# A picture named by its kind alone ("the graph", "the diagram") is the turn's read's to
+# take as the chat's: "show me the graph" asks to see it by the read, never by its words
+# (``test_graph_area_followup``). Named with what it is of ("the ray diagram", "the heating
+# curve"), or by a thing only a picture of the chat's shows ("the circuit", "the forces on
+# the block"), it asks by its words.
+_GENERIC_KIND = r"(?:diagrams?|graphs?|curves?|plots?|pictures?|figures?|sketch)"
+_SPECIFIC_KIND = (
+    r"(?:circuits?|forces|paths?|trajector(?:y|ies)|field(?:\s+lines)?|setup|scene|situation"
+    r"|motion|animation|simulation|collision|rays)"
 )
-_NAMES_A_PICTURE = re.compile(
-    rf"(?:(?:the|its|their|a|an|this|that)\s+)?(?:[a-z][\w-]*\s+){{0,2}}{_PICTURE_KIND}"
+_OF_IT = (
     r"(?:\s+(?:on|of|for|around|in|acting\s+on|through)\s+(?:the|that|this|it|its|them)"
     r"(?:\s+[a-z]+){0,2})?"
+)
+_DETERMINER = r"(?:the|its|their|a|an|this|that)"
+_WORD = rf"(?!{_DETERMINER}\b)[a-z][\w-]*\s+"
+_NAMES_A_PICTURE = re.compile(
+    rf"(?:{_DETERMINER}\s+)?(?:(?:{_WORD}){{1,2}}{_GENERIC_KIND}"
+    rf"|(?:{_WORD}){{0,2}}{_SPECIFIC_KIND}){_OF_IT}"
 )
 
 
