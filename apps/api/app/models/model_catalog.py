@@ -346,8 +346,18 @@ CATALOG: tuple[ChatModel, ...] = (
         api_key_field="openai_api_key",
         selectable=False,
     ),
-    # The recorded clip in Amharic: gpt-4o-mini-transcribe wrote it in Latin letters, this
-    # one in Ethiopic script (2026-11-24). About twice mini's price.
+    # The recorded clip in Amharic, and every live talk utterance: the one transcriber of
+    # seven that wrote an Amharic clip in Ethiopic script and right (the rest in Latin
+    # letters), and right in en/es/fr/hi/ru (2026-12-18). It answers in 1.4-2.3 s, Whisper in
+    # under 1 s. $2/M audio in, $12/M text out: a 7 s clip cost $0.0005.
+    _or(
+        id="speech-stt-gemini-model",
+        label="Speech transcription (Gemini)",
+        model="google/gemini-3.5-transcribe",
+        selectable=False,
+    ),
+    # The recorded clip in Amharic when Gemini fails: gpt-4o-mini-transcribe wrote it in
+    # Latin letters, this one in Ethiopic script (2026-11-24). About twice mini's price.
     ChatModel(
         id="speech-stt-openai-large-model",
         label="Speech transcription (OpenAI, large)",

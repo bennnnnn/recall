@@ -120,7 +120,13 @@ def test_live_talk_turn_is_transcribed_answered_spoken_in_order_and_charged() ->
         ws, socket = _open(client, chat_id)
         try:
             ready = socket.receive_json()
-            assert ready == {"type": "ready", "remaining_seconds": 3600, "limit_seconds": 3600}
+            # No streamed transcriber by default: the phone records clips (owner, 2026-12-18).
+            assert ready == {
+                "type": "ready",
+                "remaining_seconds": 3600,
+                "limit_seconds": 3600,
+                "live_listen": False,
+            }
             socket.send_json(_turn_frame())
             frames = _until(socket, "turn_end")
         finally:

@@ -35,6 +35,7 @@ _MOCK_MP3_BYTES = b"\xff\xfb\x90\x00" + b"\x00" * 64
 _STT_ALIAS = "speech-stt-model"
 _STT_OPENAI_ALIAS = "speech-stt-openai-model"
 _STT_OPENAI_LARGE_ALIAS = "speech-stt-openai-large-model"
+_STT_GEMINI_ALIAS = "speech-stt-gemini-model"
 
 
 @dataclass(frozen=True)
@@ -80,10 +81,17 @@ STT_DEADLINE_SECONDS = 20.0
 
 # Tried in order; a clip goes to every route that takes its language until one answers.
 # Whisper read English and Spanish right and Amharic as garbage, and misspelt Hindi
-# (2026-11-24): it takes only the languages below. gpt-4o-mini-transcribe wrote Amharic in
-# Latin letters and gpt-4o-transcribe in Ethiopic, so Amharic goes to the larger one.
-# gpt-4o-mini-transcribe takes the rest, a clip with no language, and any clip the routes
-# before it failed.
+# (2026-11-24): it takes only the languages below. Amharic goes to Gemini 3.5 Transcribe, the
+# one of seven that wrote it right and in Ethiopic (2026-12-18), then to gpt-4o-transcribe,
+# which writes Ethiopic too (mini writes Latin letters). gpt-4o-mini-transcribe takes the
+# rest, a clip with no language, and any clip the routes before it failed.
+_GEMINI_ROUTE = SttRoute(
+    _STT_GEMINI_ALIAS,
+    frozenset({"am"}),
+    quota_spend.STT_GEMINI_SPEND_USD,
+    # Clips of 5 to 7 s took 1.4 to 2.3 s (2026-12-18): a hang leaves the routes after it time.
+    try_seconds=8.0,
+)
 STT_ROUTES: tuple[SttRoute, ...] = (
     SttRoute(
         _STT_ALIAS,
@@ -92,6 +100,7 @@ STT_ROUTES: tuple[SttRoute, ...] = (
         # A 43 s clip took at most 3.2 s (2026-11-24): a hanging host leaves OpenAI 12 s.
         try_seconds=8.0,
     ),
+    _GEMINI_ROUTE,
     SttRoute(
         _STT_OPENAI_LARGE_ALIAS,
         frozenset({"am"}),
@@ -111,6 +120,13 @@ def stt_routes_for(language: str | None) -> tuple[SttRoute, ...]:
     return tuple(
         route for route in STT_ROUTES if route.languages is None or code in route.languages
     )
+
+
+def live_talk_routes(language: str | None) -> tuple[SttRoute, ...]:
+    """A live talk utterance's routes: Gemini first in every language, then the clip's own.
+    The call listened through gpt-live-transcribe, $0.017 a minute of the call silent or not,
+    which wrote Portuguese and Amharic wrong (2026-12-18); a clip bills only what was said."""
+    return (_GEMINI_ROUTE, *(r for r in stt_routes_for(language) if r is not _GEMINI_ROUTE))
 
 
 def resolve_stt_model(settings: Settings, alias: str = _STT_ALIAS) -> str:
@@ -150,10 +166,12 @@ async def transcribe_audio(
     language: str | None = None,
     on_call: Callable[[], None] | None = None,
     on_spend: Callable[[float], None] | None = None,
+    routes: tuple[SttRoute, ...] | None = None,
 ) -> str | None:
     """The transcript, or None on a failure. ``on_call`` runs just before the provider
     is first asked (the mock counts as one): from then on the call may be billed.
-    ``on_spend`` gets each asked transcriber's estimated cost (``STT_ROUTES``)."""
+    ``on_spend`` gets each asked transcriber's estimated cost (``STT_ROUTES``); ``routes``
+    replaces the language's own (``live_talk_routes``)."""
     if not settings.speech_transcription_enabled:
         return None
     if not audio_bytes or len(audio_bytes) > SPEECH_MAX_AUDIO_BYTES:
@@ -170,7 +188,7 @@ async def transcribe_audio(
     loop = asyncio.get_running_loop()
     deadline = loop.time() + STT_DEADLINE_SECONDS
     asked = False
-    for route in stt_routes_for(language):
+    for route in routes if routes is not None else stt_routes_for(language):
         if not model_health.is_available(model_catalog.get(route.alias), settings):
             continue
         left = deadline - loop.time()

@@ -56,7 +56,15 @@ before it (and two minutes).
 
 ## The call's transcriber
 
-One OpenAI transcription session (`gpt-live-transcribe`, the dictation model) for the whole
+Off by default (owner, 2026-12-18): `ready` carries `live_listen: false`, the phone opens no
+WebRTC mic, and each utterance goes up as a clip (`audio_base64`), read by Gemini 3.5
+Transcribe on OpenRouter first, then the language's recorded-clip routes
+(`speech.service.live_talk_routes`). The streamed session below cost $0.017 a minute of call,
+silence included, and wrote Portuguese and Amharic wrong; a clip bills only the speech and
+reads all seven app languages, about a second slower to the reply. With the session off, iOS
+interrupts by tap, as Android does.
+
+With `LIVE_TALK_LIVE_TRANSCRIPTION_ENABLED` on: one OpenAI transcription session (`gpt-live-transcribe`, the dictation model) for the whole
 call, opened like live dictation's (`modules/speech/live_listen.py`): the phone makes a WebRTC
 offer and sends it up the socket (`listen_offer`); the server mints the session's short-lived
 secret, which it keeps, opens the call with the offer and sends OpenAI's answer back
@@ -70,7 +78,7 @@ The server hangs the session up when the call's socket closes, and the `dictatio
 hangs it up after an hour and 30 s whatever the phone does (by wall time: the call's pauses
 cost no minutes, so the minutes left would cut it off early). It takes none of the day's voice inputs. Its cost, about $0.017 a
 minute of call, is logged per call (`live_talk_listen seconds= usd=`) and counted toward the
-voice spend; switch: `LIVE_TALK_LIVE_TRANSCRIPTION_ENABLED` (on).
+voice spend; switch: `LIVE_TALK_LIVE_TRANSCRIPTION_ENABLED` (off).
 
 ## Socket protocol
 

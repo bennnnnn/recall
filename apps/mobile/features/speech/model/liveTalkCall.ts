@@ -232,7 +232,7 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
   // An hour-old token is refreshed first, as the chat socket's is (NET-12): sent as it was, the
   // server refused the call with "unauthorized" and the phone said it couldn't connect.
   const token = (await freshAccessToken(options.token)) ?? options.token;
-  const { connection } = await connectLiveTalk({
+  const { connection, ready } = await connectLiveTalk({
     chatId: options.chatId,
     token,
     clientTimezone: options.clientTimezone,
@@ -243,7 +243,8 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
     onDropped: () => dispatch({ type: "dropped" }),
   });
   parts.connection = connection;
-  const listenEar = await openTranscriber(connection, earHandlers, () => {
+  // A server that streams no call to a transcriber: the clip ear, no WebRTC mic opened.
+  const listenEar = ready.live_listen === false ? null : await openTranscriber(connection, earHandlers, () => {
     // The transcriber failed mid-call: the clip ear takes over, listening if the call was.
     parts.ear = createLiveEar(earHandlers);
     dispatch({ type: "no_speech" });

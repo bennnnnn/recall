@@ -47,11 +47,13 @@ class MediaSettings(BaseModel):
     live_talk_min_session_seconds: int = 60
     # Sentences spoken at once: the clips of one reply made side by side, played in order.
     live_talk_tts_parallel: int = 3
-    # Live talk transcribes as the user speaks: one OpenAI transcription session for the
-    # whole call, on the dictation model, opened by the server (``speech.live_listen``;
-    # owner, 2026-12-17). Off, or where the phone has no WebRTC, each turn is recorded and
-    # transcribed whole.
-    live_talk_live_transcription_enabled: bool = True
+    # On, live talk transcribes as the user speaks: one OpenAI session for the whole call, on
+    # the dictation model (``speech.live_listen``). Off (owner, 2026-12-18), each utterance is
+    # recorded and transcribed whole, Gemini first (``speech.service.live_talk_routes``): the
+    # session cost $0.017 a minute of the call, silence included, and wrote Portuguese and
+    # Amharic wrong; a clip bills only what was said, about a second later. On iOS the session
+    # also heard the user over Raylem's voice; with clips a tap interrupts, as on Android.
+    live_talk_live_transcription_enabled: bool = False
 
     image_generation_enabled: bool = True
     # Operator override (raw OpenRouter slug); empty → catalog alias

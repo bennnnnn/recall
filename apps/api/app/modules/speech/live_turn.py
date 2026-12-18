@@ -272,6 +272,7 @@ async def transcribe(call: LiveCall, ask: TurnAsk) -> tuple[str | None, float]:
         filename=ask.filename,
         language=call.language,
         on_spend=spent.append,
+        routes=speech_service.live_talk_routes(call.language),
     )
     if spent:
         await quota_service.record_voice_spend(call.redis, sum(spent))

@@ -418,15 +418,15 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   much cheaper than OpenAI's realtime model, which it replaced). The waveform on the composer
   opens a socket (`/ws/live-talk/{chat_id}`, `modules/speech/live_socket.py`; protocol in
   `docs/LIVE_TALK.md`). **Listen:** the phone ends a turn after about 700 ms of quiet (its
-  VAD), or at a tap. In a dev build the words are written **as you speak** (owner,
-  2026-12-17): one OpenAI transcription session for the whole call (`gpt-live-transcribe`,
-  about $0.017 a minute; `modules/speech/live_listen.py`), opened by the server with the
-  phone's WebRTC offer, its secret kept on the server, hung up when the call ends; at the
-  turn's end the phone commits it and sends the final words, so the turn starts with no clip
-  to transcribe. It takes none of the day's voice inputs. In Expo Go, on the iOS Simulator,
-  or when that session cannot open or fails, the phone records with `expo-audio` and the clip
-  goes up the socket for the server's recorded-clip transcribers (Whisper turbo;
-  gpt-4o-mini-transcribe for Hindi; gpt-4o-transcribe for Amharic). **Think:** the words run as the chat's **own turn** (`chat.run_spoken_turn`): the
+  VAD), or at a tap. Each utterance is recorded with `expo-audio` and goes up the socket as a
+  clip, read by **Gemini 3.5 Transcribe** on OpenRouter first, then the language's
+  recorded-clip transcribers (`speech.service.live_talk_routes`; owner, 2026-12-18). Of seven
+  transcribers only Gemini wrote an Amharic clip right and in Ethiopic, and a clip bills only
+  what was said (about $0.005 a minute of speech); it answers in about 1.5 to 2 s. The call's
+  streamed transcriber (`gpt-live-transcribe`, words as you speak, $0.017 a minute of call
+  silence included, and wrong on Portuguese and Amharic; `modules/speech/live_listen.py`) is
+  behind `LIVE_TALK_LIVE_TRANSCRIPTION_ENABLED` (off); the server's `ready` says which, and
+  with it off the phone opens no WebRTC mic. Clips take none of the day's voice inputs. **Think:** the words run as the chat's **own turn** (`chat.run_spoken_turn`): the
   same model choice, memory, history, checked answers, quota, spend limits and save as a typed
   message, with one voice note in the user's line of each model call (`prompt_constants/voice.py`:
   short spoken sentences, no markdown, maths and units in words, the user's language; a system
@@ -1925,7 +1925,7 @@ magic-byte validation, daily caps). Blobs never live in Postgres.
 | PDF inline preview (pdf.js WebView, dev build) | ✅ Shipped |
 | Open with Raylem (a PDF shared or opened from Files, Mail, WhatsApp… lands attached in New chat; iOS `CFBundleDocumentTypes`, Android VIEW/SEND filters + `modules/opened-document`; held through sign-in, fenced per account) | ✅ iOS verified on the Simulator (share sheet, cold, warm); Android built and unit-tested, device check pending. Needs a native build |
 | Audio in (Whisper STT → composer) | ✅ Shipped (dev build) |
-| Live talk (voice chain, Pro, 60 min/month) | ✅ Server chain: the call's transcriber (or a recorded clip, phone VAD) → STT → the chat's own turn → TTS sentence by sentence; speaking over the reply interrupts it on iOS (with the call's transcriber), a tap on Android, where nothing listens while Raylem speaks; device validation pending |
+| Live talk (voice chain, Pro, 60 min/month) | ✅ Server chain: a recorded clip per utterance (phone VAD) → Gemini 3.5 Transcribe first → the chat's own turn → TTS sentence by sentence; a tap interrupts the reply (speaking over it does only with the streamed transcriber, off since 2026-12-18, and on iOS); device validation pending |
 | Audio out (Listen) | ✅ Cloud TTS + device `expo-speech` fallback (no mic required; 502 ≠ API down) |
 | Music generation (composer send + compact inline player) | 🔜 Later (Pro + daily cap; not TTS) |
 | pgvector RAG over **this chat’s** attachments | ✅ Shipped (`attachment_rag`; flag on by default; not a user-wide corpus) |

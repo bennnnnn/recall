@@ -25,7 +25,8 @@ const LIVE_TALK_CONNECT_TIMEOUT_MS = 10_000;
  */
 const LIVE_TALK_END_WAIT_MS = 45_000;
 
-type LiveTalkReady = { type: "ready"; remaining_seconds: number; limit_seconds: number };
+/** `live_listen`: whether the call streams to a transcriber (an older server sends none). */
+type LiveTalkReady = { type: "ready"; remaining_seconds: number; limit_seconds: number; live_listen?: boolean };
 
 export type LiveTalkFrame =
   | LiveTalkReady

@@ -448,7 +448,14 @@ async def _authenticate(
     )
     cycle = quota_service.live_talk_cycle(user, settings)
     await send(
-        {"type": "ready", "remaining_seconds": left, "limit_seconds": cycle.allowance_seconds}
+        {
+            "type": "ready",
+            "remaining_seconds": left,
+            "limit_seconds": cycle.allowance_seconds,
+            # Whether the call streams to a transcriber (``listen_offer``); off, the phone
+            # records each utterance as a clip and opens no WebRTC mic at all.
+            "live_listen": listen_available(settings),
+        }
     )
     return call, token
 

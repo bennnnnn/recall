@@ -39,7 +39,9 @@ def _payload(model: str, audio_bytes: bytes, audio_format: str) -> dict[str, obj
     # not the one spoken translates it. Russian told "en" came back as English, and a Spanish
     # reply's audio too; told nothing, Whisper wrote Spanish, Russian, Turkish, Hindi and
     # one-word English ("Good.", "Yes.") as spoken (2026-12-01). The app's language only
-    # chooses Whisper for the clip (``speech.service.STT_ROUTES``).
+    # chooses Whisper for the clip (``speech.service.STT_ROUTES``). Gemini 3.5 Transcribe
+    # never translated, but told "en" wrote an Amharic clip in Latin letters; told nothing it
+    # wrote all seven app languages as spoken (2026-12-18), so it is told nothing either.
     return {
         "model": model,
         "input_audio": {
@@ -58,7 +60,7 @@ async def transcribe_via_openrouter(
     model: str,
 ) -> str | None:
     """The clip's transcript, in the language spoken ("" for silence), or None when the
-    provider failed. Whisper detects the language itself (``_payload``)."""
+    provider failed. Whisper and Gemini detect the language themselves (``_payload``)."""
     audio_format = audio_format_from_filename(filename)
     try:
         client = get_pooled_client(_TRANSCRIBE_TIMEOUT)

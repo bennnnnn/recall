@@ -49,6 +49,7 @@ __all__ = [
     "IMAGE_GEN_SPEND_USD",
     "IMAGE_SEARCH_SPEND_USD",
     "MATHPIX_READ_SPEND_USD",
+    "STT_GEMINI_SPEND_USD",
     "STT_OPENAI_LARGE_SPEND_USD",
     "STT_OPENAI_SPEND_USD",
     "STT_WHISPER_SPEND_USD",
@@ -89,6 +90,9 @@ STT_OPENAI_SPEND_USD = 0.03
 # 11 s Amharic clip read 112 audio tokens and wrote 129 Ethiopic ones, about $0.002
 # (2026-11-24), so 310 s of speech is about $0.055.
 STT_OPENAI_LARGE_SPEND_USD = 0.06
+# Gemini 3.5 Transcribe on OpenRouter ($2/M audio in, $12/M text out): a 7.4 s clip was billed
+# $0.000514 (2026-12-18), so 310 s is about $0.022.
+STT_GEMINI_SPEND_USD = 0.025
 
 
 # Why paid work stops: everyone's spend at the plan's cap, or the user's at their ceiling.

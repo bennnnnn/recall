@@ -27,11 +27,16 @@ def _settings(**kw: Any) -> Settings:
 
 
 def test_live_listen_needs_its_switch_and_openais_key() -> None:
-    assert live_listen.listen_available(_settings()) is True
+    # Off by default (owner, 2026-12-18): each utterance is a clip Gemini reads.
+    assert live_listen.listen_available(_settings()) is False
+    on = _settings(live_talk_live_transcription_enabled=True)
+    assert live_listen.listen_available(on) is True
     assert (
-        live_listen.listen_available(_settings(live_talk_live_transcription_enabled=False)) is False
+        live_listen.listen_available(
+            Settings(openai_api_key="", live_talk_live_transcription_enabled=True)
+        )
+        is False
     )
-    assert live_listen.listen_available(Settings(openai_api_key="")) is False
 
 
 @pytest.mark.asyncio

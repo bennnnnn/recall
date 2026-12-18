@@ -76,8 +76,14 @@ def _client(*responses: MagicMock) -> MagicMock:
         ("pt_BR", ["speech-stt-model", "speech-stt-openai-model"]),
         ("ru", ["speech-stt-model", "speech-stt-openai-model"]),
         ("tr", ["speech-stt-model", "speech-stt-openai-model"]),
-        ("am", ["speech-stt-openai-large-model", "speech-stt-openai-model"]),
-        ("am-ET", ["speech-stt-openai-large-model", "speech-stt-openai-model"]),
+        (
+            "am",
+            ["speech-stt-gemini-model", "speech-stt-openai-large-model", "speech-stt-openai-model"],
+        ),
+        (
+            "am-ET",
+            ["speech-stt-gemini-model", "speech-stt-openai-large-model", "speech-stt-openai-model"],
+        ),
         ("hi-IN", ["speech-stt-openai-model"]),
         ("de", ["speech-stt-openai-model"]),
         (None, ["speech-stt-openai-model"]),
@@ -151,7 +157,8 @@ async def test_amharic_goes_to_gpt_4o_transcribe_and_its_refused_code_is_sent_as
     )
     spent: list[float] = []
 
-    with patch(_WHISPER_CLIENT, return_value=_client()), patch(_OPENAI_CLIENT, return_value=openai):
+    gemini = _client(_response(502, text="down"))
+    with patch(_WHISPER_CLIENT, return_value=gemini), patch(_OPENAI_CLIENT, return_value=openai):
         text = await transcribe_audio(
             _settings(), b"audio-bytes", language="am-ET", on_spend=spent.append
         )
@@ -161,7 +168,7 @@ async def test_amharic_goes_to_gpt_4o_transcribe_and_its_refused_code_is_sent_as
     assert first["model"] == second["model"] == "gpt-4o-transcribe"
     assert first["language"] == "am"
     assert "language" not in second and "prompt" not in second
-    assert spent == [spend.STT_OPENAI_LARGE_SPEND_USD]
+    assert spent == [spend.STT_GEMINI_SPEND_USD, spend.STT_OPENAI_LARGE_SPEND_USD]
 
 
 @pytest.mark.asyncio
@@ -181,9 +188,10 @@ async def test_a_code_openai_refused_before_is_sent_as_nothing_and_never_as_a_pr
 @pytest.mark.asyncio
 async def test_a_gpt_4o_transcribe_failure_is_asked_of_mini():
     openai = _client(_response(500, text="down"), _response(200, {"text": "ሰላም"}))
+    gemini = _client(_response(502, text="down"))
     spent: list[float] = []
 
-    with patch(_WHISPER_CLIENT, return_value=_client()), patch(_OPENAI_CLIENT, return_value=openai):
+    with patch(_WHISPER_CLIENT, return_value=gemini), patch(_OPENAI_CLIENT, return_value=openai):
         text = await transcribe_audio(
             _settings(), b"audio-bytes", language="am", on_spend=spent.append
         )
@@ -191,7 +199,11 @@ async def test_a_gpt_4o_transcribe_failure_is_asked_of_mini():
     assert text == "ሰላም"
     models = [call.kwargs["data"]["model"] for call in openai.post.call_args_list]
     assert models == ["gpt-4o-transcribe", "gpt-4o-mini-transcribe"]
-    assert spent == [spend.STT_OPENAI_LARGE_SPEND_USD, spend.STT_OPENAI_SPEND_USD]
+    assert spent == [
+        spend.STT_GEMINI_SPEND_USD,
+        spend.STT_OPENAI_LARGE_SPEND_USD,
+        spend.STT_OPENAI_SPEND_USD,
+    ]
 
 
 @pytest.mark.asyncio
@@ -448,3 +460,33 @@ def test_every_route_names_a_catalog_alias_and_the_last_takes_any_language():
     for route in speech_service.STT_ROUTES:
         assert speech_service.model_catalog.get(route.alias)
     assert speech_service.STT_ROUTES[-1].languages is None
+
+
+@pytest.mark.asyncio
+async def test_amharic_is_read_by_gemini_through_openrouter_told_no_language():
+    """Gemini 3.5 Transcribe wrote an Amharic clip right and in Ethiopic, the only one of
+    seven; told "en" it wrote Latin letters, so it is told nothing (2026-12-18)."""
+    gemini = _client(_response(200, {"text": "ሰላም አዲስ አበባ", "usage": {"seconds": 2.0}}))
+    openai = _client()
+    spent: list[float] = []
+
+    with patch(_WHISPER_CLIENT, return_value=gemini), patch(_OPENAI_CLIENT, return_value=openai):
+        text = await transcribe_audio(
+            _settings(), b"audio-bytes", language="am", on_spend=spent.append
+        )
+
+    assert text == "ሰላም አዲስ አበባ"
+    body = gemini.post.call_args.kwargs["json"]
+    assert body["model"] == "google/gemini-3.5-transcribe"
+    assert "language" not in body
+    openai.post.assert_not_called()
+    assert spent == [spend.STT_GEMINI_SPEND_USD]
+
+
+@pytest.mark.parametrize("language", ["en", "pt", "am", "hi", None])
+def test_a_live_talk_utterance_goes_to_gemini_first_then_its_languages_routes(language):
+    routes = [route.alias for route in speech_service.live_talk_routes(language)]
+    assert routes[0] == "speech-stt-gemini-model"
+    assert routes[1:] == [
+        r.alias for r in stt_routes_for(language) if r.alias != "speech-stt-gemini-model"
+    ]
