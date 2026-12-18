@@ -114,6 +114,9 @@ def _plugged_rows(
         return (plugged,)
     if all(arg.is_Atom for arg in rhs.args):
         return (plugged,)
+    if any(r"^{\circ}" in names.get(symbol, "") for symbol in rhs.free_symbols):
+        # The parts are worked out in radians, which a row of degrees cannot show.
+        return (plugged,)
     try:
         middle = _middle(rhs, numeric)
     except (TypeError, ValueError):

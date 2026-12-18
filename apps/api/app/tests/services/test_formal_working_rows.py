@@ -113,3 +113,43 @@ def test_a_rise_in_price_shows_the_values_before_the_answer() -> None:
     rows = answer.working.substitutions
     assert any("40" in row and "0.15" in row for row in rows), rows
     assert rows[-1].endswith(r"\$46.00"), rows
+
+
+@pytest.mark.parametrize(
+    ("question", "givens", "equation", "unknown", "shown"),
+    [
+        (
+            "A 10 N force acts at 30° to the ground. Find its horizontal part.",
+            [("F", "10", "N", "10 N"), ("theta", "30", "degree", "30°")],
+            "F_x = F*cos(theta)",
+            ("F_x", "N", 8.66),
+            r"\cos{\left(30^{\circ} \right)}",
+        ),
+        (
+            "The angles of a triangle add up to 180°. Two are 50° and 60°. Find the third.",
+            [
+                ("A", "50", "degree", "50°"),
+                ("B", "60", "degree", "60°"),
+                ("S", "180", "degree", "180°"),
+            ],
+            "C = S - A - B",
+            ("C", "degree", 70),
+            r"50^{\circ}",
+        ),
+    ],
+)
+def test_an_angle_in_degrees_is_written_in_degrees(
+    question, givens, equation, unknown, shown
+) -> None:
+    problem = FormalProblem(
+        givens=[Given(symbol=s, value=v, unit=u, quote=q) for s, v, u, q in givens],
+        unknowns=[Unknown(symbol=unknown[0], unit=unknown[1])],
+        asked=[Asked(symbol=unknown[0], unit=unknown[1], answer=unknown[2])],
+        equations=[equation],
+    )
+    answer = answer_of(json.loads(solve_formal(problem.model_dump_json(), question)))
+    assert answer is not None and answer.working is not None
+    rows = answer.working.substitutions
+    assert any(shown in row for row in rows), rows
+    # No row works a degree out in radians.
+    assert not any("0.52359878" in row or "0.87266463" in row for row in rows), rows
