@@ -11,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { liveTalkOrbMode, type LiveTalkPhase } from "@/features/speech/model/liveTalkLogic";
+import { onLiveVoiceLevel } from "@/features/speech/model/liveVoiceLevel";
 import {
   BLINK_CLOSE_MS,
   BLINK_OPEN_MS,
@@ -25,7 +26,13 @@ import { Radius } from "@/lib/theme/radius";
 /** Room around the face, so its swell while speaking never touches anything. */
 const STAGE = 236;
 const CORE = 128;
-/** The face's gentle swell while the reply's voice plays: 1.00 to 1.05 and back. */
+/** The face's swell at the voice's loudest; in its pauses it rests at 1. */
+const VOICE_SWELL = 0.08;
+/** How fast the face follows the voice: Android reports its level ten times a second. */
+const LEVEL_FOLLOW_MS = 110;
+/** A player that reports no level this soon gets the even swell instead. */
+const LEVEL_WAIT_MS = 450;
+/** The even swell, for a player with no levels: 1.00 to 1.05 and back. */
 const SPEAK_SCALE = 1.05;
 const SPEAK_BREATH_MS = 620;
 /** How long the face takes to settle back to rest when the voice stops. */
@@ -41,8 +48,8 @@ type Props = {
 
 /**
  * The live talk face: a still orb with two eyes that look straight ahead and blink now
- * and then. It swells softly only while Recall's voice is playing; there is no halo or
- * ring. With reduce motion on, nothing moves and the eyes do not blink.
+ * and then. It moves only while Raylem's voice is playing, swelling with how loud it is
+ * and resting in its pauses (`liveVoiceLevel.ts`); there is no halo or ring. With reduce motion on, nothing moves and the eyes do not blink.
  */
 export function LiveTalkOrb({ theme, phase, speaking, reduceMotion }: Props) {
   const s = useMemo(() => makeOrbStyles(theme), [theme]);
@@ -50,24 +57,35 @@ export function LiveTalkOrb({ theme, phase, speaking, reduceMotion }: Props) {
   const scale = useSharedValue(1);
   const blink = useSharedValue(1);
 
-  // Each change starts from where the face is, so speech starts and stops without a jump.
+  // While the voice plays the face follows its loudness and rests in its pauses; each change
+  // starts from where the face is, so speech starts and stops without a jump.
   useEffect(() => {
     cancelAnimation(scale);
-    if (reduceMotion) {
-      scale.value = 1;
+    const ease = Motion.easing.inOut;
+    if (reduceMotion || !speaking) {
+      scale.value = reduceMotion ? 1 : withTiming(1, { duration: SPEAK_SETTLE_MS, easing: ease });
       return;
     }
-    const ease = Motion.easing.inOut;
-    scale.value = speaking
-      ? withRepeat(
-          withSequence(
-            withTiming(SPEAK_SCALE, { duration: SPEAK_BREATH_MS, easing: ease }),
-            withTiming(1, { duration: SPEAK_BREATH_MS, easing: ease }),
-          ),
-          -1,
-          false,
-        )
-      : withTiming(1, { duration: SPEAK_SETTLE_MS, easing: ease });
+    let heard = false;
+    const stop = onLiveVoiceLevel((level) => {
+      heard = true;
+      scale.value = withTiming(1 + VOICE_SWELL * level, { duration: LEVEL_FOLLOW_MS, easing: ease });
+    });
+    const even = setTimeout(() => {
+      if (heard) return;
+      scale.value = withRepeat(
+        withSequence(
+          withTiming(SPEAK_SCALE, { duration: SPEAK_BREATH_MS, easing: ease }),
+          withTiming(1, { duration: SPEAK_BREATH_MS, easing: ease }),
+        ),
+        -1,
+        false,
+      );
+    }, LEVEL_WAIT_MS);
+    return () => {
+      stop();
+      clearTimeout(even);
+    };
   }, [reduceMotion, scale, speaking]);
 
   useEffect(() => {

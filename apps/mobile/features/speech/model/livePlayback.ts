@@ -12,6 +12,7 @@ import { newAccountFile } from "@/lib/accountFiles";
 import { reportFailure } from "@/lib/sentry";
 import { loadExpoAudio } from "@/lib/speech/voiceAudio";
 import { PLAYBACK_POLL_MS, PLAYBACK_STATUS_MS, playbackStatusFinished } from "@/features/speech/model/cloudPlayback";
+import { sayLiveVoiceLevel, voiceLevelOf } from "@/features/speech/model/liveVoiceLevel";
 
 /** Writes and plays clips; the queue's only contact with the audio system. */
 type ClipPlayer = {
@@ -144,6 +145,25 @@ const START_DEADLINE_MS = 4_000;
 /** The backstop for a clip that never reports its end: no sentence runs this long. */
 const CLIP_MAX_MS = 60_000;
 
+/**
+ * The clip's loudness as it plays, said to the face (`liveVoiceLevel.ts`); null where the
+ * player cannot sample (the face then swells at an even pace).
+ */
+function listenToLevels(player: Player): { remove: () => void } | null {
+  if (!player.setAudioSamplingEnabled) return null;
+  try {
+    player.setAudioSamplingEnabled(true);
+    return player.addListener("audioSampleUpdate", (sample) => {
+      sayLiveVoiceLevel(voiceLevelOf(sample.channels[0]?.frames ?? []));
+    });
+  } catch (error) {
+    reportFailure("live_talk", error);
+    return null;
+  }
+}
+
+type PlayerStatus = { didJustFinish?: boolean; currentTime?: number; duration?: number; playing?: boolean };
+
 type Player = {
   play: () => void;
   pause: () => void;
@@ -151,10 +171,15 @@ type Player = {
   currentTime?: number;
   duration?: number;
   playing?: boolean;
-  addListener: (
-    event: "playbackStatusUpdate",
-    listener: (status: { didJustFinish?: boolean; currentTime?: number; duration?: number; playing?: boolean }) => void,
-  ) => { remove: () => void };
+  /** Sampling reads what plays (Android asks the microphone permission, which a call has). */
+  setAudioSamplingEnabled?: (enabled: boolean) => void;
+  addListener: {
+    (event: "playbackStatusUpdate", listener: (status: PlayerStatus) => void): { remove: () => void };
+    (
+      event: "audioSampleUpdate",
+      listener: (sample: { channels: { frames: number[] }[] }) => void,
+    ): { remove: () => void };
+  };
 };
 
 /** The phone's player: expo-audio, each clip from a file in the account's cache. */
@@ -185,7 +210,10 @@ function expoClipPlayer(): ClipPlayer {
           clearInterval(poll);
           clearTimeout(backstop);
           sub.remove();
+          levels?.remove();
+          sayLiveVoiceLevel(0);
           try {
+            player.setAudioSamplingEnabled?.(false);
             player.pause();
             player.remove();
           } catch (error) {
@@ -212,6 +240,7 @@ function expoClipPlayer(): ClipPlayer {
           if (playbackStatusFinished(status)) finish(true);
         }, PLAYBACK_POLL_MS);
         const backstop = setTimeout(() => finish(true), CLIP_MAX_MS);
+        const levels = listenToLevels(player);
         player.play();
       });
     },
