@@ -212,7 +212,8 @@ def test_a_read_that_names_only_the_forces_along_the_motion_still_agrees() -> No
     [
         (_PULLED, ("weight", "normal", "tension"), "crate"),  # friction left out
         (_PULLED, ("weight", "normal", "tension", "friction"), "box"),  # no such body
-        (_LADDER, ("weight", "normal", "friction"), "ladder"),  # a body the server lacks
+        # A ladder's forces named without its friction: the server draws friction at its foot.
+        (_LADDER, ("weight", "normal"), "ladder"),
         (
             "Draw free-body diagrams for a ball at the start, the middle and the end of "
             "its fall through air.",

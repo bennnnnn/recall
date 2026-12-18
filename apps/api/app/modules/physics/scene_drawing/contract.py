@@ -97,8 +97,14 @@ BEAM_VOCABULARY = (
     "value with its unit as stated: a force, or a mass hung there; or the letter of an "
     'unknown force>","direction":"up" or "down"}]}]}. "at" in place of "gap" is a '
     'distance the question measures from the first mark ("50 cm from P"). A distance the '
-    'question asks for is its letter ("x"). Only forces straight up or down: a force at '
-    "another angle, a couple or two bars gets no block."
+    'question asks for is its letter ("x"). A support the bar rests on is a mark with '
+    '"support":true (the app draws its unknown force), its forces only a load at it; a '
+    'uniform bar\'s own weight is a mark with "centre":true and no "gap" or "at", its weight '
+    "its force. A bar supported at its ends has them as its first and last marks, the last "
+    'with "at":"<the bar\'s length as the question states it>", or a distance "from the '
+    'right end" as its "gap". Never a distance you worked out (a gap to the middle or '
+    "to the far end): only the question's own. Only forces "
+    "straight up or down: a force at another angle, a couple or two bars gets no block."
 )
 
 # Beside a physics message asking to see a picture: the question's own arrows, which the
@@ -151,15 +157,24 @@ MOTION_DRAW_CONTRACT = (
 RELATION_VOCABULARY = (
     "Graph of one law between two quantities, not against a motion's time: "
     '{"kind":"relation","law":"ohm" (current against voltage for a resistor), "boyle" '
-    '(pressure against volume at constant temperature) or "decay" (the amount left against '
-    'time for a half-life),"values":{"<part>":"<value with its unit, as the question states '
-    'it>"},"x":"<the quantity along the horizontal axis>","from":"<where that axis starts, '
-    'only as the question states it>","to":"<where it ends, only as stated>"}. Parts (* the '
-    'law needs it): ohm: resistance*, x "voltage" or "current"; boyle: pressure*, '
-    'volume* (one state of the gas), pressure2, volume2 (the other state), x "volume"; '
-    "decay: amount* (the starting mass or activity), half_life*, time (the "
-    'span the question states), x "time". A filament lamp, a diode, a gas at any other '
-    "condition, a heating or cooling curve and any other law get no relation block.\n"
+    '(pressure against volume at constant temperature), "decay" (the amount left against '
+    'time for a half-life), "shm" (an oscillation against time: a spring, a pendulum, simple '
+    'harmonic motion) or "heating" (a heating or cooling curve: temperature against the heat '
+    'supplied or against time),"values":{"<part>":"<value with its unit, as the question '
+    'states it>"},"x":"<the quantity along the horizontal axis>","y":"<shm only: '
+    'displacement, velocity or acceleration; left out for displacement>","from":"<where '
+    'that axis starts, only as the question states it>","to":"<where it ends, only as '
+    'stated>"}. Parts (* the law needs it): ohm: resistance*, x "voltage" or "current"; '
+    "boyle: pressure*, volume* (one state of the gas), pressure2, volume2 (the other state), "
+    'x "volume"; decay: amount* (the starting mass or activity), half_life*, time (the span '
+    'the question states), x "time"; shm: amplitude*, frequency or period (one of them), '
+    'time (the span stated), length (a pendulum\'s), x "time"; heating: mass*, start* and '
+    "end* (the temperatures), c_solid, c_liquid, c_gas (each phase's specific heat), fusion "
+    "and vaporization (the "
+    "latent heats), melting and boiling (the temperatures of the changes; water's need not "
+    'be stated), power (a heater\'s, for x "time"), x "heat" or "time", every value as the '
+    "question states it. A filament lamp, a diode, a gas at any other condition and any "
+    "other law get no relation block.\n"
 )
 
 # A transverse wave by the values the question states (``illustration.described_wave``).

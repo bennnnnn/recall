@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from app.modules.physics.motion import read_motion
+from app.modules.physics.page_sense import Running, Turning, running, turning
 from app.modules.physics.release import is_vertical_release
 from app.modules.physics.scene_drawing.guards import names_concave_mirror
 from app.modules.physics.schemas import PhysicsIntent
@@ -37,8 +38,20 @@ def _with_suvat_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
     )
 
 
+def _with_page_sense(intent: PhysicsIntent, text: str) -> PhysicsIntent:
+    """Which way a magnetic picture turns, as the words set it (``page_sense``)."""
+    setup: Turning | Running | None
+    if intent.physics_op == "charged_particle_radius":
+        setup = turning(text)
+    elif intent.physics_op == "magnetic_field_wire":
+        setup = running(text)
+    else:
+        return intent
+    return intent if setup is None else intent.model_copy(update={"scene_setup": setup})
+
+
 def with_request_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
-    intent = _with_suvat_context(intent, text)
+    intent = _with_page_sense(_with_suvat_context(intent, text), text)
     params = intent.physics_params or {}
     if (
         intent.physics_op == "mirror_focal_length"
