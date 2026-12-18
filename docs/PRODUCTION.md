@@ -280,9 +280,8 @@ exact production web origin and only the headers used by presigned uploads.
 | `REDIS_URL` | yes | `rediss://`; not localhost |
 | `GOOGLE_CLIENT_ID` | yes | Google Sign-In (ID-token audience) |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | yes (App Review 5.1.1(v)) | A Sign in with Apple key (Apple Developer → Keys); `APPLE_PRIVATE_KEY` is the `.p8` contents. Account delete revokes the user's Apple grant with it. Production boot refuses to start without all three |
-| `OPENROUTER_API_KEY` | yes | Chat + the recorded voice clip's STT in en/es/fr/pt/ru/tr (`openai/whisper-large-v3-turbo`) |
+| `OPENROUTER_API_KEY` | yes | Chat + the recorded voice clip's STT in en/es/fr/pt/ru/tr (`openai/whisper-large-v3-turbo`), and every spoken reply: Kokoro, and Gemini TTS in Russian, Turkish, Amharic and as the backup (`gateways/gemini_speech_gateway.py`; no Google key since 2026-12-18) |
 | `OPENAI_API_KEY` | yes, while voice is on | Live dictation and live talk's transcriber (WebRTC transcription sessions, `gpt-live-transcribe`; OpenRouter has none), and the recorded clip (voice input that cannot stream, and each live talk turn) in other languages or when Whisper fails (`gpt-4o-transcribe` for Amharic, `gpt-4o-mini-transcribe` otherwise). Production boot refuses to start without it while any of `SPEECH_LIVE_TALK_ENABLED`, `SPEECH_LIVE_DICTATION_ENABLED`, `SPEECH_TTS_ENABLED`, `SPEECH_TRANSCRIPTION_ENABLED` is on (all are by default) |
-| `GEMINI_API_KEY` | yes, while spoken replies are on | Gemini TTS: Listen and live talk replies in Russian, Turkish, Amharic or an unclear language, and every voice engine's backup (`gateways/gemini_speech_gateway.py`). A paid tier (the free tier's 10 TTS requests a minute is one live talk reply). Production boot refuses to start without it while `SPEECH_TTS_ENABLED` or `SPEECH_LIVE_TALK_ENABLED` is on |
 | `SENTRY_DSN` | yes | Server errors (§8). Production boot refuses to start without it |
 | `SUPPORT_EMAIL` | yes | The contact on the legal pages (§7). Production boot refuses to start without it |
 | `CORS_ORIGINS` | yes | Explicit origins, never `*` |
@@ -532,9 +531,8 @@ turn (its own token accounting), and each spoken clip by its characters at its e
 Measured 2026-12-15 on the branch API (12 English and 4 Amharic turns): about $0.004-0.007 a
 minute of conversation in English and $0.016 in Amharic, against gpt-realtime-2.1's audio
 rates ($32 per 1M input audio tokens, $64 per 1M output, at 10 and 20 tokens a second: about
-$0.07 a minute for the same conversation before its context re-reads). `GEMINI_API_KEY` must be
-on a paid tier: the free tier allows 10 TTS requests a minute per model, which one live talk
-reply in Russian, Turkish or Amharic can use up.
+$0.07 a minute for the same conversation before its context re-reads). Gemini TTS is read
+through OpenRouter on its account, so it needs no Google key or Google tier.
 
 Live dictation (the composer mic in a dev build) uses the same pattern for an OpenAI
 transcription-only session (`gpt-live-transcribe`, about $0.017 a minute against the

@@ -5,8 +5,9 @@ off, a request naming it is Auto, and startup refuses lanes that still name it.
 
 Chat, image and recorded-clip transcription models route through **OpenRouter** using
 ``OPENROUTER_API_KEY``, and so does Listen in the languages Kokoro reads
-(``speech-tts-kokoro-model``). Listen in other languages, and its backup, is Gemini TTS
-with ``GEMINI_API_KEY``. Live dictation and the OpenAI transcribers use ``OPENAI_API_KEY``.
+(``speech-tts-kokoro-model``) and in the others, and its backup: Gemini TTS, read through
+OpenRouter's speech endpoint (``gemini_speech_gateway``). Live dictation and the OpenAI
+transcribers use ``OPENAI_API_KEY``.
 
 Prices are USD per 1M tokens (approximate OpenRouter rates — update as needed).
 A model is "available" when its configured key is set (or mock mode is on).
@@ -385,16 +386,17 @@ CATALOG: tuple[ChatModel, ...] = (
     ),
     # Gemini 3.8 Flash-Lite TTS (GA) reads every app language, Amharic included: Russian,
     # Turkish and Amharic, a text in no clear language, and any clip Kokoro fails. First
-    # audio 0.35-0.40 s, made about 7x faster than real time (measured 2026-12-15). Billed
+    # audio 0.35-0.40 s from Google, 0.46-0.52 s through OpenRouter, which serves it here
+    # (measured 2026-12-15 and 2026-12-18). Billed
     # $6 per 1M audio tokens at 25 tokens a second of audio, about $0.009 a minute of
     # speech, or some 840 characters: $11 per 1M characters. Google's price doubles on
     # 2027-01-01 ($12 per 1M audio tokens): raise this to 22 then.
     ChatModel(
         id="speech-tts-gemini-lite-model",
         label="Gemini TTS",
-        model="gemini-3.8-flash-lite-tts",
+        model="google/gemini-3.8-flash-lite-tts",
         provider="gemini",
-        api_key_field="gemini_api_key",
+        api_key_field="openrouter_api_key",
         selectable=False,
         description="Listen and live talk in any language.",
         usd_per_m_chars=11.0,
@@ -405,9 +407,9 @@ CATALOG: tuple[ChatModel, ...] = (
     ChatModel(
         id="speech-tts-gemini-model",
         label="Gemini TTS (Flash)",
-        model="gemini-3.8-flash-tts",
+        model="google/gemini-3.8-flash-tts",
         provider="gemini",
-        api_key_field="gemini_api_key",
+        api_key_field="openrouter_api_key",
         selectable=False,
         description="The backup voice when Gemini Flash-Lite TTS fails.",
         usd_per_m_chars=16.5,

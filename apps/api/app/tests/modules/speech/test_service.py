@@ -207,7 +207,9 @@ async def test_synthesize_empty_returns_none():
 @pytest.mark.asyncio
 async def test_synthesize_uses_gemini_when_mock_llm_but_key_present():
     """Mock chat never fakes a voice whose key is set: a stub clip fails playback."""
-    settings = Settings(mock_llm_enabled=True, gemini_api_key="gm-test", speech_tts_enabled=True)
+    settings = Settings(
+        mock_llm_enabled=True, openrouter_api_key="or-test", speech_tts_enabled=True
+    )
     gemini = AsyncMock(return_value=(b"RIFFreal", "audio/wav"))
     with (
         patch("app.modules.speech.service.mock_llm.should_mock_llm", return_value=True),
@@ -221,17 +223,19 @@ async def test_synthesize_uses_gemini_when_mock_llm_but_key_present():
 
 @pytest.mark.asyncio
 async def test_voice_never_uses_another_providers_key():
-    # "Hello" is no clear language, so only Gemini may read it: the OpenRouter key never
-    # stands in for Google's, nor for OpenAI's transcription.
-    settings = Settings(
-        mock_llm_enabled=False, openai_api_key="", gemini_api_key="", openrouter_api_key="router"
-    )
+    # The OpenRouter key never stands in for OpenAI's transcription, nor OpenAI's for the
+    # voices OpenRouter reads.
+    settings = Settings(mock_llm_enabled=False, openai_api_key="", openrouter_api_key="router")
     with (
         patch("app.modules.speech.service.mock_llm.should_mock_llm", return_value=False),
         patch("app.gateways.speech_gateway.get_pooled_client") as client,
-        patch("app.modules.speech.service.gemini_speech_gateway.synthesize_via_gemini") as gemini,
     ):
         assert await transcribe_audio(settings, b"audio") is None
-        assert await synthesize_speech(settings, "Hello") is None
         client.assert_not_called()
+    voices = Settings(mock_llm_enabled=False, openai_api_key="sk-openai", openrouter_api_key="")
+    with (
+        patch("app.modules.speech.service.mock_llm.should_mock_llm", return_value=False),
+        patch("app.modules.speech.service.gemini_speech_gateway.synthesize_via_gemini") as gemini,
+    ):
+        assert await synthesize_speech(voices, "Hello") is None
         gemini.assert_not_called()

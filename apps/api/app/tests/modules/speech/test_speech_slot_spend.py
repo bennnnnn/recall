@@ -103,10 +103,10 @@ async def test_transcribe_audio_says_it_asks_the_provider_only_when_it_does(
 @pytest.mark.parametrize(
     "settings, text, asked",
     [
-        ({"gemini_api_key": "k"}, "hello", True),
-        ({"gemini_api_key": "", "mock_llm_enabled": True}, "hello", True),
-        ({"gemini_api_key": "", "mock_llm_enabled": False}, "hello", False),
-        ({"gemini_api_key": "k"}, "   ", False),
+        ({"openrouter_api_key": "k"}, "hello", True),
+        ({"openrouter_api_key": "", "mock_llm_enabled": True}, "hello", True),
+        ({"openrouter_api_key": "", "mock_llm_enabled": False}, "hello", False),
+        ({"openrouter_api_key": "k"}, "   ", False),
     ],
 )
 async def test_synthesize_speech_says_it_asks_the_provider_only_when_it_does(
@@ -122,5 +122,5 @@ async def test_synthesize_speech_says_it_asks_the_provider_only_when_it_does(
         await speech_service.synthesize_speech(
             Settings(**settings), text, on_call=lambda: order.append("on_call")
         )
-    gateway_called = asked and bool(settings.get("gemini_api_key"))
+    gateway_called = asked and bool(settings.get("openrouter_api_key"))
     assert order == (["on_call"] if asked else []) + (["provider"] if gateway_called else [])

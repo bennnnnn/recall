@@ -151,10 +151,10 @@ def test_a_clip_with_no_reading_it_can_keep_decides_by_its_text(
     assert listen_plan(_keys(), SPANISH, "en-US", reading) == ("es", [KOKORO, LITE, FLASH])
 
 
-def test_a_kokoro_reading_without_an_openrouter_key_goes_to_gemini() -> None:
+def test_without_an_openrouter_key_no_voice_engine_is_planned() -> None:
+    """Kokoro and Gemini both read through OpenRouter: without its key nothing can."""
     reading = ListenReading(alias=KOKORO, language="en")
-    plan = listen_plan(_keys(openrouter_api_key=""), ENGLISH, "en", reading)
-    assert plan == ("en", [LITE, FLASH])
+    assert listen_plan(_keys(openrouter_api_key=""), ENGLISH, "en", reading)[1] == []
 
 
 @pytest.mark.parametrize(
@@ -262,9 +262,11 @@ def test_kokoro_reads_its_five_app_languages_and_gemini_the_rest() -> None:
     kokoro = model_catalog.get(KOKORO)
     assert (kokoro.provider, kokoro.api_key_field) == ("openrouter", "openrouter_api_key")
     assert model_catalog.openrouter_slug(KOKORO) == "hexgrad/kokoro-82m"
-    for alias, model in ((LITE, "gemini-3.8-flash-lite-tts"), (FLASH, "gemini-3.8-flash-tts")):
+    lite, flash = "google/gemini-3.8-flash-lite-tts", "google/gemini-3.8-flash-tts"
+    for alias, model in ((LITE, lite), (FLASH, flash)):
         gemini = model_catalog.get(alias)
-        assert (gemini.provider, gemini.api_key_field) == ("gemini", "gemini_api_key")
+        # Gemini's voices are read through OpenRouter too: no Google key (2026-12-18).
+        assert (gemini.provider, gemini.api_key_field) == ("gemini", "openrouter_api_key")
         assert model_catalog.openrouter_slug(alias) == model
 
 
@@ -329,9 +331,7 @@ def _client(response: MagicMock) -> AsyncMock:
 
 
 def _keys(openrouter_api_key: str = "or-test") -> Settings:
-    return Settings(
-        gemini_api_key="gm-test", openrouter_api_key=openrouter_api_key, mock_llm_enabled=False
-    )
+    return Settings(openrouter_api_key=openrouter_api_key, mock_llm_enabled=False)
 
 
 @pytest.mark.asyncio
@@ -376,7 +376,7 @@ async def test_other_languages_and_unclear_text_play_through_gemini(text: str) -
     openrouter.post.assert_not_called()
     kwargs = gemini.call_args.kwargs
     # Never picked: the first voice.
-    assert (kwargs["model"], kwargs["voice"]) == ("gemini-3.8-flash-lite-tts", "kore")
+    assert (kwargs["model"], kwargs["voice"]) == ("google/gemini-3.8-flash-lite-tts", "kore")
     (clip,) = played
     assert clip.usd == pytest.approx(len(text) * 11.0 / 1_000_000)
     assert clip.reading.alias == LITE  # the rest of the reply stays on Gemini
@@ -487,9 +487,9 @@ async def test_a_reading_that_fell_back_stays_on_gemini_and_its_backup_is_gemini
     openrouter.post.assert_not_called()
     assert gemini.await_count == 2
     assert [call.kwargs["model"] for call in failing.await_args_list] == [
-        "gemini-3.8-flash-lite-tts",
-        "gemini-3.8-flash-lite-tts",
-        "gemini-3.8-flash-tts",
+        "google/gemini-3.8-flash-lite-tts",
+        "google/gemini-3.8-flash-lite-tts",
+        "google/gemini-3.8-flash-tts",
     ]
     assert [clip.reading for clip in played] == [ListenReading(alias=FLASH, language="en")]
 
@@ -531,12 +531,13 @@ async def test_a_hanging_provider_gets_no_try_past_the_clips_deadline() -> None:
 
 
 @pytest.mark.asyncio
-async def test_without_an_openrouter_key_kokoro_languages_play_through_gemini() -> None:
+async def test_without_an_openrouter_key_nothing_is_read_aloud() -> None:
     openrouter = _client(_response(b"ID3kokoro", "audio/mpeg"))
-    settings = _keys(openrouter_api_key="")
-    with patch(_OPENROUTER, return_value=openrouter), patch(_GEMINI, _gemini()):
-        assert await synthesize_speech(settings, SPANISH) == WAV
+    gemini = _gemini()
+    with patch(_OPENROUTER, return_value=openrouter), patch(_GEMINI, gemini):
+        assert await synthesize_speech(_keys(openrouter_api_key=""), SPANISH) is None
     openrouter.post.assert_not_called()
+    gemini.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -576,7 +577,7 @@ async def test_a_clip_of_emoji_alone_asks_no_voice() -> None:
 
 @pytest.mark.asyncio
 async def test_without_any_key_kokoro_languages_get_no_audio() -> None:
-    settings = Settings(gemini_api_key="", openrouter_api_key="", mock_llm_enabled=False)
+    settings = Settings(openrouter_api_key="", mock_llm_enabled=False)
     with patch(_OPENROUTER) as openrouter, patch(_GEMINI) as gemini:
         assert await synthesize_speech(settings, SPANISH) is None
     openrouter.assert_not_called()

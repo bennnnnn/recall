@@ -28,9 +28,7 @@ def _last(mock: AsyncMock) -> Any:
 
 
 def _settings(**kw: Any) -> Settings:
-    return Settings(
-        gemini_api_key="gm-test", openrouter_api_key="or-test", mock_llm_enabled=False, **kw
-    )
+    return Settings(openrouter_api_key="or-test", mock_llm_enabled=False, **kw)
 
 
 @pytest.mark.parametrize(
@@ -111,7 +109,7 @@ async def test_a_gemini_voice_is_spoken_by_gemini_in_the_app_language() -> None:
     assert clip == (b"RIFFkore", "audio/wav")
     kokoro.assert_not_awaited()
     assert _last(gemini).args[1] == "Привет, я Kore."
-    assert _last(gemini).kwargs == {"model": "gemini-3.8-flash-lite-tts", "voice": "kore"}
+    assert _last(gemini).kwargs == {"model": "google/gemini-3.8-flash-lite-tts", "voice": "kore"}
 
 
 @pytest.mark.asyncio

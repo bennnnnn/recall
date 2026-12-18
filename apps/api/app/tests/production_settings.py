@@ -22,7 +22,6 @@ PRODUCTION_VALUES: dict[str, Any] = dict(
     cors_origins="https://app.recall.app",
     openrouter_api_key="sk-or-xxx",
     openai_api_key="sk-openai-xxx",
-    gemini_api_key="gm-xxx",
     revenuecat_webhook_auth="whsec-xxx",
     revenuecat_secret_key="sk_rc_xxx",
     storage_backend="r2",

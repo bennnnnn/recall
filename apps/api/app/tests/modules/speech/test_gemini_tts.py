@@ -1,9 +1,9 @@
-"""Gemini TTS: its streamed PCM joined into one WAV clip, at Kokoro's loudness; and which
-engine reads each language (one setting per language), with its backups."""
+"""Gemini TTS, read through OpenRouter: its streamed PCM joined into one WAV clip, at
+Kokoro's loudness; and which engine reads each language (one setting per language), with its
+backups."""
 
 from __future__ import annotations
 
-import base64
 import io
 import json
 import wave
@@ -23,32 +23,27 @@ _LITE = "speech-tts-gemini-lite-model"
 _FLASH = "speech-tts-gemini-model"
 
 
-def _event(pcm: bytes) -> str:
-    part = {
-        "inlineData": {"mimeType": "audio/l16; rate=24000", "data": base64.b64encode(pcm).decode()}
-    }
-    return "data: " + json.dumps({"candidates": [{"content": {"parts": [part]}}]})
-
-
 def _client(handler: Any) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
-async def test_gemini_joins_streamed_pcm_into_a_quieter_wav() -> None:
+async def test_gemini_joins_openrouters_streamed_pcm_into_a_quieter_wav() -> None:
     loud = np.full(240, 16000, dtype="<i2").tobytes()
     seen: dict[str, Any] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen["url"] = str(request.url)
-        seen["key"] = request.headers.get("x-goog-api-key")
+        seen["auth"] = request.headers.get("authorization")
         seen["body"] = json.loads(request.content)
-        body = "\n\n".join([_event(loud[:240]), _event(loud[240:]), "data: {}"])
-        return httpx.Response(200, text=body)
+        # Streamed in pieces, one of them splitting a sample.
+        return httpx.Response(
+            200, stream=httpx.ByteStream(loud), headers={"content-type": "audio/pcm"}
+        )
 
-    settings = Settings(gemini_api_key="k")
+    settings = Settings(openrouter_api_key="k")
     with patch.object(gemini, "get_pooled_client", lambda _t: _client(handler)):
         result = await gemini.synthesize_via_gemini(
-            settings, "Hello.", model="gemini-3.8-flash-lite-tts", voice="kore"
+            settings, "Hello.", model="google/gemini-3.8-flash-lite-tts", voice="kore"
         )
     assert result is not None
     audio, content_type = result
@@ -59,11 +54,17 @@ async def test_gemini_joins_streamed_pcm_into_a_quieter_wav() -> None:
     assert len(samples) == 240
     # Turned down 12 dB: a quarter of the amplitude.
     assert int(samples[0]) == pytest.approx(16000 * 10 ** (-12 / 20), abs=1)
-    # The key goes in a header, never the URL; the voice by its Gemini name.
-    assert "k" not in seen["url"].split("?")[1] and seen["key"] == "k"
-    assert ":streamGenerateContent" in seen["url"] and "alt=sse" in seen["url"]
-    voice = seen["body"]["generationConfig"]["speechConfig"]["voiceConfig"]
-    assert voice["prebuiltVoiceConfig"]["voiceName"] == "Kore"
+    # OpenRouter's speech request: the key in a header, never the URL; raw PCM, which it
+    # streams (its WAV waits for the whole clip); the voice by its Gemini name.
+    assert seen["url"] == "https://openrouter.ai/api/v1/audio/speech"
+    assert seen["auth"] == "Bearer k"
+    body = seen["body"]
+    assert (body["model"], body["voice"], body["response_format"]) == (
+        "google/gemini-3.8-flash-lite-tts",
+        "Kore",
+        "pcm",
+    )
+    assert body["provider"]["data_collection"] == "deny"
 
 
 @pytest.mark.parametrize("status", [400, 429, 500])
@@ -73,7 +74,18 @@ async def test_gemini_failure_is_none(status: int) -> None:
 
     with patch.object(gemini, "get_pooled_client", lambda _t: _client(handler)):
         result = await gemini.synthesize_via_gemini(
-            Settings(gemini_api_key="k"), "Hi.", model="m", voice="kore"
+            Settings(openrouter_api_key="k"), "Hi.", model="m", voice="kore"
+        )
+    assert result is None
+
+
+async def test_gemini_with_no_audio_is_none() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"")
+
+    with patch.object(gemini, "get_pooled_client", lambda _t: _client(handler)):
+        result = await gemini.synthesize_via_gemini(
+            Settings(openrouter_api_key="k"), "Hi.", model="m", voice="kore"
         )
     assert result is None
 
@@ -83,7 +95,10 @@ async def test_gemini_without_a_key_asks_nothing() -> None:
         raise AssertionError("no request without a key")
 
     with patch.object(gemini, "get_pooled_client", lambda _t: _client(handler)):
-        assert await gemini.synthesize_via_gemini(Settings(), "Hi.", model="m", voice="k") is None
+        result = await gemini.synthesize_via_gemini(
+            Settings(openrouter_api_key=""), "Hi.", model="m", voice="k"
+        )
+        assert result is None
 
 
 def test_gain_clips_to_the_sample_range() -> None:

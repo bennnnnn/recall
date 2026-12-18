@@ -466,9 +466,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   setting (`speech_tts_engine_by_language`, `core/settings/media.py`): **Kokoro 82M** on
   OpenRouter (`hexgrad/kokoro-82m`, $0.99 per 1M characters at DeepInfra, asked first; $4 at
   Together, its fallback; first audio 0.43-0.55 s) for English, Spanish, French, Hindi and
-  Portuguese, and **Gemini 3.8 Flash-Lite TTS** (`gemini-3.8-flash-lite-tts`, GA, through
-  `gateways/gemini_speech_gateway.py` with `GEMINI_API_KEY`: streamed 24 kHz PCM made into a
-  WAV; first audio 0.35-0.40 s; about $0.009 a minute, doubling on 2027-01-01) for Russian,
+  Portuguese, and **Gemini 3.8 Flash-Lite TTS** (`google/gemini-3.8-flash-lite-tts`, GA, on
+  OpenRouter too, so no Google key (2026-12-18), through `gateways/gemini_speech_gateway.py`:
+  streamed 24 kHz PCM made into a WAV; first audio 0.46-0.52 s; about $0.009 a minute, doubling on 2027-01-01) for Russian,
   Turkish, Amharic and any text that is mixed or unclear (measured 2026-12-15). tts-1 is gone:
   its first byte took 1.2-3.1 s and its Amharic was unintelligible, so **Listen in Amharic
   works now**. Gemini's clips are turned down 12 dB to Kokoro's loudness, so a change of
@@ -2022,7 +2022,7 @@ drawer FTS search (removed 2026-12-05: users scan titles).
 | Shipped | Not done |
 |---------|----------|
 | Live dictation: recorded from the tap, then WebRTC → OpenAI Realtime transcription (`gpt-live-transcribe`) once the call is up, the recording's words first; server-minted secret, one daily slot a take, server hang-up at 45 s + 15 s. Fallback: record → Whisper Large V3 Turbo on OpenRouter for en/es/fr/pt/ru/tr, `gpt-4o-transcribe` for Amharic, `gpt-4o-mini-transcribe` for Hindi, no language and failures (app-language hint, no-speech gate) | Real-phone check of the live path (dev build); Amharic quality on real speech |
-| Live talk voice chain (Pro, 60 min/month of audio): phone VAD → server STT → the chat's own turn → sentence-by-sentence TTS (Kokoro / Gemini Flash-Lite), ordered clips, interrupt cancels in-flight TTS. Needs `GEMINI_API_KEY` for ru/tr/am and the backups. | First audio ~3.9 s median (en, 2026-12-15) against a 2 s target: the chat turn's first token dominates; device checks of VAD and Android barge-in |
+| Live talk voice chain (Pro, 60 min/month of audio): phone VAD → server STT → the chat's own turn → sentence-by-sentence TTS (Kokoro / Gemini Flash-Lite), ordered clips, interrupt cancels in-flight TTS. Every voice is on OpenRouter (Gemini too since 2026-12-18): no Google key. | First audio ~3.9 s median (en, 2026-12-15) against a 2 s target: the chat turn's first token dominates; device checks of VAD and Android barge-in |
 | Device TTS + cloud TTS (`POST /speech/tts` lead/rest JSON; each clip counted by its characters against the day's read-aloud allowance, `daily_speech_tts`) | — |
 
 ### Cost guards (recent)

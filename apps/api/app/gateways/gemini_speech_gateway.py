@@ -1,25 +1,23 @@
 """Gemini text-to-speech HTTP calls (provider boundary): Listen and live talk in Russian,
 Turkish and Amharic, and the backup voice when Kokoro fails.
 
-``POST /v1beta/models/{model}:streamGenerateContent?alt=sse`` with ``responseModalities:
-["AUDIO"]`` answers with server-sent events whose parts carry raw 16-bit PCM, 24 kHz mono
-(``audio/l16; rate=24000; channels=1``), base64-encoded. The first chunk came about 0.35 s
-after the ask and the audio was made about 7x faster than real time (measured 2026-12-15).
-The chunks are joined into one WAV clip, the form the phone plays.
+Gemini's voices are read through OpenRouter (``POST /api/v1/audio/speech``, the speech request
+Kokoro uses too), with ``OPENROUTER_API_KEY``: no Google key (owner, 2026-12-18). Asked for
+``pcm``, OpenRouter streams raw 16-bit PCM, 24 kHz mono, as it is made: the first audio came
+0.46-0.52 s after the ask and a 6 s Amharic sentence was whole in 1.3-1.4 s; asked for ``wav``
+it answered only once the clip was done, after 2.6 s (measured 2026-12-18; Google directly
+was 0.35 s to first audio on 2026-12-15). MP3 it does not offer for Gemini. The PCM is made
+into one WAV clip, the form the phone plays.
 
 Gemini's clips ran about 12 dB louder than Kokoro's (RMS -14.6 against -26.3 dBFS on the
 same sentence, 2026-12-15), so they are turned down by that much: a reply whose clips
-switch engine, or a language switch, keeps one loudness. The key (``GEMINI_API_KEY``)
-stays on the server and goes in a header, never in the URL.
+switch engine, or a language switch, keeps one loudness. The key stays on the server.
 """
 
 from __future__ import annotations
 
 import asyncio
-import base64
-import binascii
 import io
-import json
 import logging
 import wave
 
@@ -28,20 +26,21 @@ import numpy as np
 from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
+from app.gateways.openrouter_privacy import provider_preferences
 
 logger = logging.getLogger(__name__)
 
-_GEMINI_URL = (
-    "https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent"
-)
+_OPENROUTER_SPEECH_URL = "https://openrouter.ai/api/v1/audio/speech"
 # A live talk sentence or a Listen clip (about 150 characters, some 10 s of audio) took
-# 1-1.5 s whole; a try is cut off here and the backup reads the clip.
+# 1.3-2 s whole; a try is cut off here and the backup reads the clip.
 _TTS_TIMEOUT = 12.0
 _SAMPLE_RATE = 24_000
 _SAMPLE_WIDTH = 2
 # Turned down to Kokoro's loudness (module docstring): -12 dB.
 GAIN_DB = -12.0
 _GAIN = 10 ** (GAIN_DB / 20)
+# Only Google serves Gemini's voices; no data collection, as for every OpenRouter call.
+_PROVIDER = provider_preferences()
 
 
 def pcm_to_wav(pcm: bytes, *, sample_rate: int = _SAMPLE_RATE) -> bytes:
@@ -67,35 +66,14 @@ def voice_name(voice: str) -> str:
     return voice[:1].upper() + voice[1:].lower()
 
 
-def _payload(text: str, voice: str) -> dict[str, object]:
+def _payload(text: str, *, model: str, voice: str) -> dict[str, object]:
     return {
-        "contents": [{"parts": [{"text": text}]}],
-        "generationConfig": {
-            "responseModalities": ["AUDIO"],
-            "speechConfig": {
-                "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice_name(voice)}}
-            },
-        },
+        "model": model,
+        "input": text,
+        "voice": voice_name(voice),
+        "response_format": "pcm",
+        "provider": _PROVIDER,
     }
-
-
-def pcm_of_event(data: str) -> bytes:
-    """The audio one server-sent event carries (``data:`` already stripped); b"" for none."""
-    try:
-        event = json.loads(data)
-    except ValueError:
-        return b""
-    pcm = bytearray()
-    for candidate in event.get("candidates", []) if isinstance(event, dict) else []:
-        for part in (candidate.get("content") or {}).get("parts", []):
-            inline = part.get("inlineData") if isinstance(part, dict) else None
-            if not isinstance(inline, dict):
-                continue
-            try:
-                pcm += base64.b64decode(inline.get("data") or "", validate=True)
-            except (binascii.Error, ValueError):
-                continue
-    return bytes(pcm)
 
 
 async def _stream_pcm(settings: Settings, text: str, *, model: str, voice: str) -> bytes | None:
@@ -103,10 +81,12 @@ async def _stream_pcm(settings: Settings, text: str, *, model: str, voice: str) 
     pcm = bytearray()
     async with client.stream(
         "POST",
-        _GEMINI_URL.format(model=model),
-        params={"alt": "sse"},
-        headers={"x-goog-api-key": settings.gemini_api_key, "Content-Type": "application/json"},
-        json=_payload(text, voice),
+        _OPENROUTER_SPEECH_URL,
+        headers={
+            "Authorization": f"Bearer {settings.openrouter_api_key}",
+            "Content-Type": "application/json",
+        },
+        json=_payload(text, model=model, voice=voice),
     ) as response:
         if response.status_code >= 400:
             body = (await response.aread())[:500]
@@ -117,9 +97,8 @@ async def _stream_pcm(settings: Settings, text: str, *, model: str, voice: str) 
                 log_safe(body.decode("utf-8", "replace")),
             )
             return None
-        async for line in response.aiter_lines():
-            if line.startswith("data:"):
-                pcm += pcm_of_event(line[5:].strip())
+        async for chunk in response.aiter_bytes():
+            pcm += chunk
     return bytes(pcm)
 
 
@@ -128,7 +107,7 @@ async def synthesize_via_gemini(
 ) -> tuple[bytes, str] | None:
     """WAV audio of ``text`` read by ``model`` in the prebuilt ``voice``, at Kokoro's
     loudness; None on any failure."""
-    if not settings.gemini_api_key:
+    if not settings.openrouter_api_key:
         return None
     try:
         async with asyncio.timeout(_TTS_TIMEOUT):
