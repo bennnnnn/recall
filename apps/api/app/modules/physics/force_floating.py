@@ -26,8 +26,17 @@ FLUID = re.compile(
     re.IGNORECASE,
 )
 _RISES = re.compile(
-    r"\b(?:rises?|rising|ascends?|ascending|lifts?\s+off|helium|hot[\s-]air"
+    r"\b(?:rises?|rising|ascends?|ascending|lifts?\s+off|floats?\s+(?:up|away|upwards?)"
     r"|net\s+upward|upward\s+net|accelerates?\s+upwards?)\b",
+    re.IGNORECASE,
+)
+# A body that rises unless the words say otherwise: a helium or hot-air balloon.
+_LIGHTER = re.compile(r"\b(?:helium|hot[\s-]air)\b", re.IGNORECASE)
+# Said to be still: the forces balance, whatever the body ("a helium balloon floats at rest",
+# review of #3120).
+_BALANCED = re.compile(
+    r"\b(?:at\s+rest|stationary|motionless|hover(?:s|ing)?|(?:in\s+)?equilibrium|steady"
+    r"|constant\s+(?:velocity|speed))\b",
     re.IGNORECASE,
 )
 _SINKS = re.compile(r"\b(?:sinks?|sinking|sank|net\s+downward)\b", re.IGNORECASE)
@@ -47,10 +56,15 @@ def floating_picture(text: str) -> tuple[SimulationBlockSpec, str] | None:
     if _OTHER_FORCE.search(text) is not None:
         return None
     rises, sinks = _RISES.search(text) is not None, _SINKS.search(text) is not None
-    if rises == sinks and _FLOATS.search(text) is None:
-        return None
     if rises and sinks:
         return None
+    if _BALANCED.search(text) is not None:
+        if rises or sinks:
+            return None  # still and moving at once: the words disagree
+    elif not (rises or sinks):
+        if _FLOATS.search(text) is None and _LIGHTER.search(text) is None:
+            return None
+        rises = _FLOATS.search(text) is None
     up = 1.6 if rises else 0.6 if sinks else 1.0
     vectors = [
         SimulationVector(anchor=[0.0, 0.0], dx=0.0, dy=up, label=UPTHRUST, body=0),

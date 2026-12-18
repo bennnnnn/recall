@@ -161,7 +161,15 @@ def _leaves_out(stated: Stated, law: Law) -> bool:
     return Stated(stated.text, own, stated.taken).leaves_out(())
 
 
+# Words that point back to a value said before: "that 80 g sample", "the same 80 g". A value
+# equal to another with none ("2 L at 100 kPa to 1 L at 100 kPa") is a second measurement,
+# a point the curve must hold (review of #3120).
+_BACK = re.compile(r"\b(?:that|this|the|same|those|these)\s+$", re.IGNORECASE)
+
+
 def _said_again(given: Given, stated: Stated) -> bool:
+    if _BACK.search(stated.text[max(0, given.start - 12) : given.start]) is None:
+        return False
     return any(
         used.dimension == given.dimension and math.isclose(si(used), si(given), rel_tol=1e-9)
         for used in stated.taken

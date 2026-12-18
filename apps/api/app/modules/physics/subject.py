@@ -538,7 +538,7 @@ class PhysicsSubject:
         if asks_to_see(user_text):
             from app.modules.physics.fence import scene_reply
 
-            return scene_reply(verified)
+            return scene_reply(verified, user_text)
         from app.modules.physics.direct import maybe_direct_physics_reply
 
         return maybe_direct_physics_reply(

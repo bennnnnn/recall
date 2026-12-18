@@ -90,8 +90,29 @@ def scene_fence(spec: dict[str, object]) -> str:
     return f"```{language}\n{json.dumps(compact(spec), separators=(',', ':'))}\n```"
 
 
-def scene_reply(verified: VerifiedPhysicsBlock) -> str | None:
-    """ "Draw it" after a physics problem: the solver's pictures alone, or None with none."""
+# The pictures a request names by kind ("show the forces on the ball", "draw the ray
+# diagram"): the solver's scene answers it only when it is one. Its range's flight is no
+# picture of the ball's forces (review of #3120). A request naming no such kind ("draw it",
+# "draw the setup") takes whatever the solver drew.
+_NAMED_KINDS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = (
+    (
+        re.compile(r"\bforces?\b|\bfree[\s-]?body\b|\bfbd\b", re.IGNORECASE),
+        frozenset({"free_body", "incline", "lever", "vector_sum"}),
+    ),
+    (re.compile(r"\bcircuit", re.IGNORECASE), frozenset({"circuit"})),
+    (re.compile(r"\bray", re.IGNORECASE), frozenset({"rays"})),
+    (re.compile(r"\bfield", re.IGNORECASE), frozenset({"field"})),
+    (re.compile(r"\bwaves?\b", re.IGNORECASE), frozenset({"wave"})),
+)
+
+
+def scene_reply(verified: VerifiedPhysicsBlock, line: str = "") -> str | None:
+    """ "Draw it" after a physics problem: the solver's pictures alone, or None with none,
+    or with none of the kind ``line`` names."""
+    types = {spec.get("type") for spec in solver_specs(verified)}
+    for named, kinds in _NAMED_KINDS:
+        if named.search(line) and not types & kinds:
+            return None
     fences = _scene_fences(verified)
     return "\n\n".join(fences) + "\n" if fences else None
 

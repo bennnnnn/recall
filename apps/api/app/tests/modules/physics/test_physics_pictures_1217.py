@@ -197,3 +197,63 @@ async def test_the_referent_read_names_the_problems_last_message() -> None:
         referent = await read_referent(Settings(), "draw it", rows)
     assert referent == Referent(_DECAY[0], _DECAY[1])
     assert '"last"' in referent_read._SYSTEM and "newest" in referent_read._SYSTEM
+
+
+# Review of #3120.
+def test_a_balloon_said_to_be_at_rest_has_balanced_forces() -> None:
+    from app.modules.physics.force_floating import floating_picture
+
+    drawn = floating_picture("A helium balloon floats at rest in air. Draw the forces on it")
+    assert drawn is not None
+    assert [vector.dy for vector in drawn[0].vectors] == [1.0, -1.0]
+
+
+def test_a_diverging_lens_with_no_height_is_drawn_from_its_own_reading() -> None:
+    question = (
+        "An object is 30 cm from a diverging lens of focal length 15 cm. Draw the ray diagram"
+    )
+    block = {"kind": "scene", "scene": "lens", "values": {"focal_length": "15 cm",
+                                                          "object_distance": "30 cm"}}  # fmt: skip
+    (spec,) = _drawn(block, question, [])
+    assert spec["optics"]["element"] == "diverging_lens"
+    assert spec["optics"]["image"]["virtual"] is True
+
+
+def test_the_internal_resistance_is_the_first_value_after_its_words() -> None:
+    question = "A 6 V cell: internal resistance 0.5 Ω, load 2.5 Ω. Draw the circuit"
+    swapped: dict[str, Any] = {
+        "kind": "circuit",
+        "arrangement": "series",
+        "supply": "6 V",
+        "internal": "2.5 Ω",
+        "resistors": ["0.5 Ω"],
+    }
+    assert _drawn(swapped, question, []) == []
+    right = {**swapped, "internal": "0.5 Ω", "resistors": ["2.5 Ω"]}
+    assert len(_drawn(right, question, [])) == 1
+
+
+def test_a_second_measurement_equal_to_the_first_is_a_point_the_curve_holds() -> None:
+    question = (
+        "At constant temperature a gas goes from 2 L at 100 kPa to 1 L at 100 kPa. Draw its "
+        "P-V curve"
+    )
+    block = {
+        "kind": "relation",
+        "law": "boyle",
+        "values": {"pressure": "100 kPa", "volume": "2 L", "volume2": "1 L"},
+    }
+    assert _drawn(block, question, []) == []
+
+
+def test_a_named_kind_of_picture_takes_only_a_scene_of_that_kind() -> None:
+    from app.modules.physics import build_verified_physics_block
+    from app.modules.physics.fence import scene_reply
+    from app.services.solving import VerifiedPhysicsBlock
+
+    intent = extract_physics_intent("A ball is thrown at 20 m/s at 30 degrees. How far does it go?")
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert isinstance(block, VerifiedPhysicsBlock)
+    assert scene_reply(block, "draw it") is not None
+    assert scene_reply(block, "show the forces on the ball") is None

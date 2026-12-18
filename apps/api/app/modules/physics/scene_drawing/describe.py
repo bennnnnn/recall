@@ -210,7 +210,10 @@ def _agreed(
             return None
     if not _claims_agree(described, held, params, units):
         return None
-    return {param: (params[param], units.get(param, "")) for param in kind.setup if param in params}
+    flags = {flag: (1.0, "") for op, flag in kind.marks if op == reading.physics_op}
+    return {
+        param: (params[param], units.get(param, "")) for param in kind.setup if param in params
+    } | flags
 
 
 def _same_bodies(written: list[Given], read: list[tuple[float | None, str, str]]) -> bool:
