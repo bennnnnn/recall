@@ -54,3 +54,26 @@ def test_geo_intent_contract(entry: tuple[str, dict[str, Any]]) -> None:
     _group, case = entry
     reads = [name for name, reader in READERS.items() if reader(case["text"])]
     assert reads == case["reads"]
+
+
+@pytest.mark.parametrize(
+    ("text", "nearby"),
+    [
+        # A rounding target is no place (physics round, 2026-12-17).
+        ("find the angle of refraction to the nearest degree", False),
+        ("round it to the nearest degree", False),
+        ("what is 298 K to the nearest degree?", False),
+        ("give the answer to the nearest tenth", False),
+        ("to the nearest whole number", False),
+        ("give it to the nearest cent", False),
+        # Places stay places.
+        ("where is the nearest 24-hour pharmacy", True),
+        ("nearest hospital", True),
+        ("how far is the nearest gas station in km", True),
+        ("nearest 7-eleven", True),
+    ],
+)
+def test_a_rounding_target_after_nearest_is_no_place(text: str, nearby: bool) -> None:
+    from app.modules.web_search.geo_intent import is_proximity_query
+
+    assert is_proximity_query(text) is nearby

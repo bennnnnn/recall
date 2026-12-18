@@ -80,8 +80,27 @@ def _find_word(haystack: str, word: str, start: int = 0) -> int:
         i = after
 
 
+# A rounding target straight after "nearest": "to the nearest degree", "nearest tenth",
+# "the nearest whole number", "nearest 10". A unit or a place value is what a value is rounded
+# to, never a place to go: "angle of refraction to the nearest degree" got "I don't have your
+# location yet" (physics round, 2026-12-17). "the nearest 24-hour pharmacy" stays a place.
+_ROUNDED_TO = re.compile(
+    r"\b(?:nearest|closest)\s+(?:whole\s+)?(?:"
+    r"\d+(?![\w-])|tenths?|hundredths?|thousandths?|tens|hundreds?|thousands?|units?"
+    r"|integers?|decimal|significant|degrees?|°|kelvins?|percent(?:age)?|per\s+cent|%"
+    r"|cents?|dollars?|penn(?:y|ies)|pounds?|euros?|birr|rupees?"
+    r"|(?:milli|centi|kilo)?met(?:re|er)s?|mm|cm|km|seconds?|minutes?|hours?|days?|years?"
+    r"|(?:milli|kilo)?grams?|kg|joules?|newtons?|watts?|volts?|amps?|ohms?|pascals?"
+    r")(?![\w-])",
+    re.IGNORECASE,
+)
+
+
 def non_geographic_nearest(text: str) -> bool:
-    """True for 'nearest prime' / 'closest friend' — not venue search."""
+    """True for 'nearest prime' / 'closest friend' / 'to the nearest degree' — not venue
+    search."""
+    if _ROUNDED_TO.search(text):
+        return True
     low = text.lower()
     for anchor in ("nearest", "closest"):
         start = 0
