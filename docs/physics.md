@@ -1148,8 +1148,13 @@ pipeline refuses:
 - a law outside its `requires`: a pull that lifts the block, a motor more than 100%
   efficient, an electron accelerated past 2% of its rest energy;
 - a count of photons over a stated time;
-- what `law_refusals.py` rules out from the question's own words: air resistance said to act
-  on a motion under gravity, a speed said to be constant answered by a law of a changing
+- what `law_refusals.py` rules out from the question's own words: a fall at g that something
+  else acts on or carries (`release.fall_disturbed`, the reader the drawn drop shares): drag
+  named in a statement or a condition ("if air resistance acts", "taking air resistance into
+  account"; never one that only asks about it, nor "drag-free"), a parachute or a skydiver,
+  for a law of the body's speed or place, never its energy at a height (mgh); a slope it moves
+  along; a carrier moving sideways or rising (a vehicle's: a stone thrown horizontally from a
+  cliff is a launch); a stated acceleration that is not its g; then a speed said to be constant answered by a law of a changing
   speed ("a constant 20 m/s for 5 s covers 200 m"), and a height the body reaches read as
   where it starts ("how long to first reach 15 m" was a launch from 15 m);
 - a school g when the question names two bodies whose g differ ("weighs 50 N on Earth: its

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.modules.physics.extractors.unit_patterns import AMP_PATTERN, NUMBER
+from app.modules.physics.extractors.unit_patterns import NUMBER
 
 # A value the words call the change itself: "increases by 3 A", "a change of 2 A".
 _CHANGE_BEFORE = re.compile(r"\b(?:by|change\s+(?:in\s+(?:the\s+)?\w+\s+)?of)\s*\Z", re.I)
@@ -104,25 +104,3 @@ def stated_change(text: str, values: list[tuple[int, float, str]]) -> float | No
     if len(values) == 2 and change_ends(text, values[0][0], values[1][0]):
         return abs(values[1][1] - values[0][1])
     return None
-
-
-_FUSE_RATING = re.compile(
-    rf"(?<![\w.]){NUMBER}\s*(?:[mµμk]?(?:{AMP_PATTERN}))\s+(?=fuse\b)"
-    rf"|(?<=fuse)\s+rated\s+(?:(?:at|to)\s+)?{NUMBER}\s*(?:[mµμk]?(?:{AMP_PATTERN}))\b",
-    re.I,
-)
-
-
-def induction_givens(text: str) -> str:
-    """Drop an incidental fuse rating when an emf question states the operating current stops."""
-    if "fuse" not in text.lower() or re.search(
-        r"\b(?:threshold|trip|blow|maximum|limit|at (?:its|the) rating)\b", text, re.I
-    ):
-        return text
-    if not re.search(r"\b(?:the|its) current (?:is|was) (?:switched|turned) off\b", text, re.I):
-        return text
-    if not re.search(
-        r"(?:[?.!]\s*|^)what (?:emf|electromotive force) is induced\s*\??\s*$", text, re.I
-    ):
-        return text
-    return _FUSE_RATING.sub("", text)
