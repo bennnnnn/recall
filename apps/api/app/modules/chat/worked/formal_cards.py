@@ -38,7 +38,7 @@ from app.services.stem.answer_fence import (
     UNCHECKED_ANSWER_MARKER,
     answer_fence_value,
 )
-from app.services.stem.rounding_rule import RULE, Precision
+from app.services.stem.rounding_rule import RULE, Precision, for_card
 from app.services.text.md_fence_scan import iter_fences
 
 logger = logging.getLogger(__name__)
@@ -125,6 +125,23 @@ _SIDES = re.compile(r"=|\\approx(?![A-Za-z])|≈")
 _ONE_NUMBER = re.compile(r"\(*[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[-+]?\d+)?\)*")
 # A decimal the arithmetic puts in, which may be an earlier value rounded too soon.
 _DECIMAL = re.compile(r"(?<![\d.])\d+\.\d+(?![\d.])")
+
+
+def working_reaches_its_answer(text: str, values: Sequence[FormalValue]) -> bool:
+    """The reply's answer, its last card, is one its own working works out
+    (``ReplyCard.worked``): a worked answer, which the owner's rule keeps over any server value.
+    A worked step carded earlier says nothing of a slip after it, and a last card that holds no
+    one value (``100 m = 0.1 km``, a sentence) is no worked answer either. ``values``: the
+    server's, whose currencies a card's sum of money is read in, as ``held_to_server`` reads it."""
+    every = list(answer_cards(text))
+    if not every:
+        return False
+    last = every[-1]
+    from app.services.formal.money import currency_mark
+
+    marks = [mark for value in values if (mark := currency_mark(value.unit)) is not None]
+    cards = reply_cards(text, marks)
+    return bool(cards) and cards[-1].body_start == last.fence.body_start and cards[-1].worked
 
 
 def _arithmetic(line: str) -> list[tuple[str, float]]:
@@ -375,7 +392,8 @@ def _card_label(body: str) -> str:
 
 
 def _asked_slack(card: ReplyCard, asked: Precision) -> float:
-    """The rounding the question asked of the card's value."""
+    """The rounding the question asked of the card's value (one of a unit, its cards')."""
+    asked = for_card(asked, card.unit)
     if asked.places >= 0:
         return half_last_place(asked.places)
     if asked.figures > 0 and card.value:

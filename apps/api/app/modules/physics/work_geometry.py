@@ -109,3 +109,9 @@ def angle_from_another_line(text: str) -> bool:
         if moves.search(rest) is not None:
             return True
     return False
+
+
+def moves_along_the_level(text: str) -> bool:
+    """The question moves its body along the level ("horizontally", "across the floor") and
+    never up or down by the lifting words (``_VERTICAL_MOTION``)."""
+    return _LEVEL_MOTION.search(text) is not None and _VERTICAL_MOTION.search(text) is None

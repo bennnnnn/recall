@@ -11,7 +11,7 @@
  * decimals. A branch that is its value's own fraction (`-\frac{1}{3}`) gets its decimal.
  */
 import type { LiveResult, LiveValue } from "@/lib/math/live/evaluate";
-import { parseDecimal, terminatingDecimal, toNumber, type Rational } from "@/lib/math/live/rational";
+import { terminatingDecimal, toNumber, type Rational } from "@/lib/math/live/rational";
 import type { LiveBranch } from "@/lib/math/live/signs";
 import { spacedDraftMath } from "@/lib/math/keyboard/draftText";
 import { spokenFormula } from "@/lib/math/spokenFormula";
@@ -97,28 +97,21 @@ function approxAnswer(x: number): Shown {
   };
 }
 
-/** Expand the displayed approximation into an ordinary decimal the calculator can edit. */
-function decimalInput(x: number): string | null {
-  const [mantissa, exponent] = decimal(Math.abs(x)).plain.split("e");
-  if (!mantissa) return null;
-  const [whole, fraction = ""] = mantissa.split(".") as [string, string?];
-  const places = whole.length + Number(exponent ?? 0);
-  const digits = whole + fraction;
-  const input = places <= 0
-    ? `0.${"0".repeat(-places)}${digits}`
-    : places >= digits.length
-      ? digits.padEnd(places, "0")
-      : `${digits.slice(0, places)}.${digits.slice(places)}`;
-  return parseDecimal(input) ? (x < 0 ? `-${input}` : input) : null;
-}
+/** The longest value "Use result" writes into the draft: a value it would write longer (`100!`,
+ * a fraction of 18-digit terms) is not offered. */
+const MAX_REUSE_LENGTH = 24;
 
-/** Keep exact values exact, and reuse the shown digits of approximate values. */
+/**
+ * An exact value, written short enough to keep editing: "Use result" carries it on exactly. A
+ * rounded value is never carried on: `√2` reused as its ten shown digits, then squared, showed
+ * 1.999999999.
+ */
 export function reusableValue(result: LiveResult): string | null {
-  if (result.kind === "undefined") return null;
-  const value = result.kind === "approx" ? decimalInput(result.x) :
-    terminatingDecimal(result.r, DIGITS) ?? `\\frac{${result.r.n}}{${result.r.d}}`;
+  if (result.kind !== "exact") return null;
+  const value = terminatingDecimal(result.r, DIGITS) ?? `\\frac{${result.r.n}}{${result.r.d}}`;
   // Group a leading minus so the next power or factorial applies to the entire value.
-  return value?.startsWith("-") ? `(${value})` : value;
+  const reuse = value.startsWith("-") ? `(${value})` : value;
+  return reuse.length > MAX_REUSE_LENGTH ? null : reuse;
 }
 
 function wholeAnswer(n: bigint): Shown {

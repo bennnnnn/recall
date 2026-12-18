@@ -269,3 +269,126 @@ def test_current_and_unit_only_survive_finalization_without_a_circuit(instructio
     assert reply == f"```answer\n{block.display_answer}\n```"
     final = validate_physics_fences(reply, verified=block, user_text=question)
     assert final.strip() == f"**Answer**\n\n```answer\nverified: true\n{block.display_answer}\n```"
+
+
+# The direction of travel comes from the words that move the body: "lower" is a motion only as a
+# verb with an object, so "the lower deck" or "the lower camp" is a place (a climb up from it was
+# read as a descent and verified with the wrong sign, 2026-12-17), and "falls", "drops", "walks
+# down", "climbs", "ascends" and "rises" are read, while "slows down" or "speeds up" are not.
+@pytest.mark.parametrize(
+    ("question", "down"),
+    [
+        ("A man carries the 2.5 kg box down 4 m. How much work does gravity do?", True),
+        ("A 5 kg bucket is let down 5 m into a well. How much work does gravity do?", True),
+        ("She goes to class. Write it down: how much work lifts 2 kg by 3 m?", False),
+        ("A 5 kg box is lifted 2 m. Round down: how much work does gravity do?", False),
+    ],
+)
+def test_vertical_work_down_counts_only_after_a_motion_verb(question: str, down: bool) -> None:
+    from app.modules.physics.vertical_work import downward_displacement
+
+    assert downward_displacement(question, 0, len(question)) is down
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        (
+            "A 50 kg student climbs 3 m of stairs from the lower deck. How much work does she do against gravity?",
+            1471.5,
+        ),
+        (
+            "A 5 kg box is carried up the stairs from the lower floor, a height of 3 m. How much work is done against gravity?",
+            147.15,
+        ),
+        (
+            "A 80 kg hiker climbs 150 m from the lower camp to the summit. How much work does gravity do on the hiker?",
+            -117720,
+        ),
+        (
+            "A 10 kg box is lifted 2 m from the lower shelf. How much work is done against gravity?",
+            196.2,
+        ),
+        (
+            "A 60 kg student walks down the stairs, a drop of 4 m. How much work does gravity do on her?",
+            2354.4,
+        ),
+        ("A 5 kg crate is dropped 2 m onto the lower deck. How much work does gravity do?", 98.1),
+        (
+            "A worker lowers a 15 kg box 1.2 m to the floor at constant speed. How much work does gravity do on the box?",
+            176.58,
+        ),
+        (
+            "An elevator of mass 800 kg slows down as it rises 10 m. How much work does gravity do on it?",
+            -78480,
+        ),
+        ("A 70 kg climber ascends 300 m. How much work does she do against gravity?", 206010),
+        # "Lower" is the verb wherever no place word comes before it.
+        (
+            "Workers lower 15 kg through 2 m at constant speed. Find the work done by gravity.",
+            294.3,
+        ),
+        (
+            "A crane is used to lower 500 kg of steel 10 m. How much work does gravity do on the steel?",
+            49050,
+        ),
+        ("You lower your 5 kg backpack 2 m. How much work does gravity do on it?", 98.1),
+        # Down on a rope, a depth and an instruction are no travel of the body.
+        (
+            "A worker pulls down on a rope to hoist a 20 kg bucket 5 m. How much work is done against gravity?",
+            981,
+        ),
+        (
+            "A 10 kg box is lifted 2 m. How much work is done against gravity? Round down to the nearest joule.",
+            196.2,
+        ),
+        # A bare "down" moves no body: only a motion verb's does (review of #3108, round 2).
+        (
+            "A 60 kg student takes the stairs to the third floor, 9 m. Break it down step by "
+            "step: how much work did she do against gravity?",
+            5297.4,
+        ),
+        (
+            "A 60 kg student climbs the stairs, 9 m. Write it down: how much work did she do "
+            "against gravity?",
+            5297.4,
+        ),
+        ("A 70 kg climber climbs back down 20 m. How much work does gravity do on him?", 13734),
+    ],
+)
+def test_vertical_work_reads_the_direction_of_travel(question: str, expected: float) -> None:
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(_env_file=None))  # type: ignore[call-arg]
+    assert block is not None
+    assert block.answer_values[0] == pytest.approx(expected, rel=1e-3)
+
+
+# Up and down together, or a pull out after a fall, leave the sign unread: no checked answer.
+# The same question without the clause that moves it the other way is answered.
+@pytest.mark.parametrize(
+    ("question", "one_way", "expected"),
+    [
+        (
+            "A 10 kg sack is raised 4 m by a pulley while the rope is pulled down. How much work is done against gravity?",
+            "A 10 kg sack is raised 4 m by a pulley. How much work is done against gravity?",
+            392.4,
+        ),
+        (
+            "A 70 kg climber falls 8 m into a crevasse and is pulled out by a rope. How much work does gravity do on him?",
+            "A 70 kg climber falls 8 m into a crevasse. How much work does gravity do on him?",
+            5493.6,
+        ),
+    ],
+)
+def test_vertical_work_with_both_directions_is_not_checked(
+    question: str, one_way: str, expected: float
+) -> None:
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    answered = extract_physics_intent(one_way)
+    assert answered is not None
+    block = build_verified_physics_block(answered, settings)
+    assert block is not None
+    assert block.answer_values[0] == pytest.approx(expected, rel=1e-3)
+    intent = extract_physics_intent(question)
+    assert intent is None or build_verified_physics_block(intent, settings) is None

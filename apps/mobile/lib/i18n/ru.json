@@ -829,6 +829,7 @@
   "rich.scene_title_circular_motion": "Движение по окружности",
   "rich.scene_title_collision": "Столкновение",
   "rich.scene_title_recoil": "Отдача",
+  "rich.scene_title_straight_line": "Прямолинейное движение",
   "rich.scene_title_incline": "Наклонная плоскость",
   "rich.scene_title_moments": "Моменты сил",
   "rich.scene_title_free_body": "Схема сил",

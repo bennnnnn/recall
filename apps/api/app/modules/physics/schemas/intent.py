@@ -27,6 +27,14 @@ SuvatQuantity = Literal[
 RequestedQuantity = ProjectileQuantity | SuvatQuantity
 
 
+class SideBody(BaseModel):
+    """One of two bodies leaving one height together (``physics.side_by_side``): dropped, or
+    ``launched`` level at the question's speed."""
+
+    launched: bool = False
+    label: str | None = Field(default=None, max_length=24)
+
+
 class PhysicsIntent(BaseModel):
     kind: Literal[
         "kinematics",
@@ -78,6 +86,11 @@ class PhysicsIntent(BaseModel):
     # A constant's value as the question states it ("h = 6.63e-34"), by the name a law's
     # expression uses ("h_planck"): the law is worked with it (``expression.stated_constants``).
     stated_constants: dict[str, float] = Field(default_factory=dict, max_length=8)
+    # The question asks to see a level motion ("animate the cart", "a simulation"), never one
+    # up or down: a law of straight-line motion then draws it moving (``solvers/line_scenes``).
+    shown: bool = False
+    # Two bodies leaving one height together, drawn side by side: empty for one body.
+    beside: tuple[SideBody, ...] = Field(default=(), max_length=2)
 
     @model_validator(mode="after")
     def coherent_requested_ops(self) -> PhysicsIntent:

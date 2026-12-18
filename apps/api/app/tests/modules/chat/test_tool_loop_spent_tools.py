@@ -276,6 +276,7 @@ async def test_the_turn_tells_its_tool_loop_the_photo_was_not_found() -> None:
         recent_messages=[],
         verified_subject=None,
         chat_id=uuid4(),
+        figure_lines=[],
     )
     streamed: list[Any] = []
 

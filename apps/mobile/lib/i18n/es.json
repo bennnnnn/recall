@@ -819,6 +819,7 @@
   "rich.scene_title_circular_motion": "Movimiento circular",
   "rich.scene_title_collision": "Choque",
   "rich.scene_title_recoil": "Retroceso",
+  "rich.scene_title_straight_line": "Movimiento rectilíneo",
   "rich.scene_title_incline": "Plano inclinado",
   "rich.scene_title_moments": "Momentos",
   "rich.scene_title_free_body": "Diagrama de cuerpo libre",

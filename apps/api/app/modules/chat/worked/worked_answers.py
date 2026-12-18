@@ -25,6 +25,7 @@ from app.modules.turn_reading.routing import is_short_reply
 from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER
 from app.services.stem.column_vector import without_matrix_markup
 from app.services.stem.final_value import UNIT_VECTOR
+from app.services.stem.rounding_rule import RULE, Precision
 from app.services.stem.workout import Workout, math_line, render_workout
 
 _HARD_BREAK = "  \n"
@@ -39,9 +40,9 @@ class WorkedLayout:
     its symbol."""
 
     law_heading: bool = False
-    # The precision the question asks its answer to (significant figures, decimal places,
-    # as ``school_rounding.asked_rounding`` reads them): the card keeps to it.
-    asked: tuple[int, int] = (0, -1)
+    # The rounding the question asks its answer to (``rounding_rule.rounding_asked``): each
+    # card keeps to what it asks of that card (``worked_figures.card_answer``).
+    asked: Precision = RULE
     # The question's own lettered parts, each one's words ("The altitude.", "The lengths of
     # both legs."), as ``services.stem.question_parts`` reads them: the layout's parts are these
     # (``worked_asks``), none when the question has no labels.

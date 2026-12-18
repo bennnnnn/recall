@@ -293,6 +293,41 @@ def evaluate(expression: str, *, natural_log: bool = False) -> float | None:
     return value if value is not None and math.isfinite(value) else None
 
 
+# Float arithmetic's error, as a part of the size of the terms it works with.
+FLOAT_EDGE = 1e-12
+_BOUNDED = frozenset({"sind", "cosd", "rsin", "rcos"})
+
+
+def magnitude(expression: str) -> float | None:
+    """The size of the terms ``expression`` works with: what ``evaluate``'s float error is a
+    tiny part of. A sum is as large as its terms together, and a sine or cosine as 1, so
+    300 cos 90° is of size 300 though worth 1.8e-14, float's residue of 0 (QA, 2026-12-17:
+    "W_g = 300(0)" was called a slip of 300 cos 90°)."""
+    try:
+        tree = ast.parse(expression, mode="eval")
+        size = _size(tree.body)
+    except (SyntaxError, ArithmeticError, ValueError):
+        return None
+    return size if size is not None and math.isfinite(size) else None
+
+
+def _size(node: ast.AST) -> float | None:
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
+        return _size(node.operand)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add | ast.Sub | ast.Mult):
+        left, right = _size(node.left), _size(node.right)
+        if left is None or right is None:
+            return None
+        return left * right if isinstance(node.op, ast.Mult) else left + right
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        left, right = _size(node.left), _walk(node.right)
+        return None if left is None or not right else left / abs(right)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _BOUNDED:
+        return 1.0
+    value = _walk(node)
+    return None if value is None else abs(value)
+
+
 def log_readings(expression: str) -> list[float]:
     """The values ``expression`` may mean: a log with no base is base 10 in school working
     (pH, decibels) and e in calculus, so it has both; anything else has one."""

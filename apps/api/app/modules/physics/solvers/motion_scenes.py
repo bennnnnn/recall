@@ -11,6 +11,7 @@ speed also gets its v-t line, a different view of it (`fall_speed_pictures`).
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.display import given_number as _given
@@ -23,6 +24,7 @@ from app.modules.physics.schemas import (
     SimulationSolid,
     SimulationVector,
 )
+from app.modules.physics.schemas.intent import SideBody
 from app.modules.physics.schemas.scene_titles import TitleKey
 from app.modules.physics.schemas.simulation import ArrowKind
 
@@ -145,15 +147,44 @@ _VERTICAL_TITLES: dict[int, tuple[str, TitleKey]] = {
 }
 
 
+def _vertical_alt(
+    h0: float, v0: float, t_end: float, top: float, last: float, shown_h: str, together: int
+) -> str:
+    """What a vertical scene shows, in words: a throw up or down, a landing drop, a fall from
+    rest, or ``together`` balls leaving one height at once."""
+    if together:
+        return (
+            f"{together} balls leave {shown_h} m together and land together after "
+            f"{plain_number(t_end)} s: each falls the same, whatever its mass or sideways speed."
+        )
+    if v0 > 0:
+        return f"A ball thrown straight up at {_given(v0)} m/s rises {plain_number(top - h0)} m."
+    if v0 < 0:
+        return f"A ball thrown straight down at {_given(-v0)} m/s for {plain_number(t_end)} s."
+    if h0 > 0 and last <= 1e-9 * h0:
+        # Solved to land, it lands: 125 - 4.905 * 5.048² leaves 1e-14, not 0.
+        return f"A ball dropped from {shown_h} m reaches the ground after {plain_number(t_end)} s."
+    return f"A ball falling from rest for {_given(t_end)} s, speeding up as it goes."
+
+
 def vertical_scene(
-    h0: float, v0: float, g: float, t_end: float, *, ground: bool, height_given: bool = True
+    h0: float,
+    v0: float,
+    g: float,
+    t_end: float,
+    *,
+    ground: bool,
+    height_given: bool = True,
+    beside: Sequence[tuple[float, str | None]] = (),
 ) -> SimulationBlockSpec | None:
     """A drop or an upward throw on one vertical line, to the instant asked about.
 
     ``ground`` is known when the question gives the height or the motion ends
     on it; a fall from an unstated height ("its speed after 4 s") has none.
     ``height_given`` is False when the height is the answer, so it is written
-    to the answer's figures rather than as stated.
+    to the answer's figures rather than as stated. ``beside``: two bodies leaving
+    together, each its horizontal speed and label (a 1 kg and a 3 kg ball dropped
+    together; one ball dropped as another is launched level): each falls the same.
     """
     shown_h = _given(h0) if height_given else plain_number(h0)
     if t_end <= 0 or g <= 0:
@@ -171,7 +202,16 @@ def vertical_scene(
     size = top - base
     radius = size * 0.04
     gap = size * 0.08
-    path = [[0.0, height - base + radius] for height in heights]
+    times = _times(t_end)
+    starts = _starts(beside, radius)
+    paths = [
+        [
+            [round(x0 + speed * t, 6), height - base + radius]
+            for t, height in zip(times, heights, strict=True)
+        ]
+        for x0, speed in (starts or [(0.0, 0.0)])
+    ]
+    labels = [label for _, label in beside] or [None]
     solids: list[SimulationSolid] = []
     vectors: list[SimulationVector] = []
     x_min = -size * 0.3
@@ -202,24 +242,22 @@ def vertical_scene(
             )
         )
     title, title_key = _VERTICAL_TITLES[(v0 > 0) - (v0 < 0)]
-    if v0 > 0:
-        alt = f"A ball thrown straight up at {_given(v0)} m/s rises {plain_number(top - h0)} m."
-    elif v0 < 0:
-        alt = f"A ball thrown straight down at {_given(-v0)} m/s for {plain_number(t_end)} s."
-    elif h0 > 0 and heights[-1] <= 1e-9 * h0:
-        # Solved to land, it lands: 125 - 4.905 * 5.048² leaves 1e-14, not 0.
-        alt = f"A ball dropped from {shown_h} m reaches the ground after {plain_number(t_end)} s."
-    else:
-        alt = f"A ball falling from rest for {_given(t_end)} s, speeding up as it goes."
+    if any(speed for speed, _ in beside):
+        # One of them is launched level: a projectile beside the drop, no free fall alone.
+        title, title_key = "Projectile", "projectile"
+    alt = _vertical_alt(h0, v0, t_end, top, heights[-1], shown_h, len(beside))
     return SimulationBlockSpec(
         type="projectile_motion",
         title=title,
         title_key=title_key,
-        bodies=[SimulationBody(path=path, radius=radius)],
+        bodies=[
+            SimulationBody(path=path, radius=radius, label=label)
+            for path, label in zip(paths, labels, strict=True)
+        ],
         solids=solids,
         vectors=vectors,
         x_min=x_min,
-        x_max=size * 0.45,
+        x_max=max(size * 0.45, max(point[0] for path in paths for point in path) + 3 * radius),
         y_min=-gap if ground else 0.0,
         y_max=size * 1.1 + 2 * radius,
         arrows=["velocity", "gravity"],
@@ -228,6 +266,30 @@ def vertical_scene(
         ground=ground,
         alt=alt,
     )
+
+
+def _starts(beside: Sequence[tuple[float, str | None]], radius: float) -> list[tuple[float, float]]:
+    """Where each body leaving together starts, with its level speed. One launched level
+    leaves from the ledge, where a lone throw does, so its landing stands at the distance it
+    travels; each dropped one falls three radii further out, so two never start as one."""
+    launched = any(speed for speed, _ in beside)
+    drops = iter(range(1 if launched else 0, len(beside) + 1))
+    return [(0.0 if speed else next(drops) * 3 * radius, speed) for speed, _ in beside]
+
+
+def side_by_side_scene(
+    bodies: Sequence[SideBody], p: dict[str, float]
+) -> SimulationBlockSpec | None:
+    """Bodies leaving one height together: each dropped, or launched level at ``v0``."""
+    h0, g = p.get("h0", 0.0), p.get("g", 9.81)
+    if h0 <= 0 or g <= 0:
+        return None
+    beside = [(p.get("v0", 0.0) if body.launched else 0.0, body.label) for body in bodies]
+    landing = math.sqrt(2 * h0 / g)
+    # To the instant asked about ("after 2 s"), as a lone fall is drawn; else to landing.
+    asked = p.get("t", 0.0)
+    end = min(asked, landing) if asked > 0 else landing
+    return vertical_scene(h0, 0.0, g, end, ground=True, beside=beside)
 
 
 def fall_scenes(

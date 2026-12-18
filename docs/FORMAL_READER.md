@@ -122,7 +122,9 @@ answer disagreed with the server's: that is why finalize requires them to agree.
     ("These values can't all be right: a balanced lever has equal moments on each side,
     but here 2400 N·m ≠ 240 N·m."), and no card changes;
   - a single-part scalar physics reply with an accepted setup and worked rows uses the
-    server's givens, equations, substitutions and answer. Closed app pictures already
+    server's givens, equations, substitutions and answer, unless its own working reaches its
+    answer card and the setup is no relation the server checked against the question
+    (`from_relations`): a worked answer stands (the owner's rule). Closed app pictures already
     attached to the reply stay. For an answer-only request, the working is omitted.
   - for other replies, each card is held to the server's value for its part, card to card, in any
     unit of its kind (100 cm² is 0.01 m², 50 Ω a resistance), paired by the part's letter or,

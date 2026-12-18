@@ -22,6 +22,7 @@ from app.services.stem.symbolic_text import (
     _MAX_SUBJECT_TEXT,
     normalize_symbolic_request,
 )
+from app.services.text.bare_celsius import with_celsius_marked
 from app.services.text.number_text import fold_scientific
 from app.services.text.text_normalize import cap_text_head_tail
 
@@ -231,7 +232,8 @@ def read_physics_request(text: str) -> PhysicsRequest | None:
     from app.modules.physics.claims import question_without_claims
     from app.modules.physics.request import prepare_physics_request
 
-    text = without_markup(text)
+    # A bare C that reads as a temperature is °C (``bare_celsius``, the owner's rule).
+    text = with_celsius_marked(without_markup(text))
     named = _named_symbol_request(text)
     if named is not None:
         text = named
@@ -250,6 +252,28 @@ def read_physics_request(text: str) -> PhysicsRequest | None:
 @reading(declined=None)
 @lru_cache(maxsize=_CACHE_SIZE)
 def _extract_physics_intent(text: str) -> PhysicsIntent | None:
+    """The question's intent, marked ``shown`` when it asks to see the motion, with the
+    bodies it sends off together (``side_by_side``)."""
+    from app.modules.physics.side_by_side import side_by_side
+    from app.modules.physics.solvers.line_scenes import SEES_MOTION
+    from app.modules.physics.vertical_work import travels_vertically
+
+    intent = _read_physics_intent(text)
+    if intent is None:
+        return None
+    # Shown on a level line only: a drop or a lift moves up or down (``vertical_scene``).
+    level = SEES_MOTION.search(text) is not None and not travels_vertically(text)
+    seen = {"shown": level, "beside": side_by_side(intent, text, lambda: _folded(text))}
+    return intent.model_copy(update=seen) if any(seen.values()) else intent
+
+
+def _folded(text: str) -> str:
+    """``text`` as the physics readers fold it, or as written when they refuse it."""
+    request = read_physics_request(text)
+    return request.text if request is not None else text
+
+
+def _read_physics_intent(text: str) -> PhysicsIntent | None:
     from app.modules.physics.ask import asked_phrases, has_ask
     from app.modules.physics.request import complete_physics_intent
 

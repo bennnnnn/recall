@@ -86,7 +86,7 @@ def _answer(text: str) -> str | None:
 
 
 @pytest.mark.parametrize(("formula", "expected"), [("HCl", 3.0), ("NaOH", 11.0)])
-@pytest.mark.parametrize("temperature", ["25 C", "25 °C", "298.15 K"])
+@pytest.mark.parametrize("temperature", ["25 °C", "298.15 K"])
 def test_an_acid_base_calculation_accounts_for_the_stated_standard_temperature(
     formula: str, expected: float, temperature: str
 ) -> None:
@@ -98,6 +98,23 @@ def test_an_acid_base_calculation_accounts_for_the_stated_standard_temperature(
 @pytest.mark.parametrize("temperature", ["40 C", "40 °C", "25 C and 40 °C"])
 def test_a_strong_base_calculation_declines_a_nonstandard_temperature(temperature: str) -> None:
     assert _answer(f"Calculate the pH of the strong base 0.001 M NaOH at {temperature}.") is None
+
+
+# A bare C in a temperature's place is °C (the owner, 2026-12-17): "at 25 C" is answered as
+# "at 25 °C" is, and "at 40 C" declines as "at 40 °C" does.
+@pytest.mark.parametrize(
+    ("bare", "degrees"), [("25 C", "25 °C"), ("40 C", "40 °C"), ("40C", "40 °C")]
+)
+@pytest.mark.parametrize("formula", ["HCl", "NaOH"])
+def test_a_bare_c_reads_as_celsius(formula: str, bare: str, degrees: str) -> None:
+    question = f"Calculate the pH of 0.001 M {formula} at {{}}."
+    assert _answer(question.format(bare)) == _answer(question.format(degrees))
+    assert (_answer(question.format(bare)) is None) is (bare != "25 C")
+
+
+def test_a_bare_c_reads_as_celsius_in_the_nernst_equation() -> None:
+    bare = "E° = 0.10 V, n = 1, Q = 1.0e-10 at 80 C. Use the Nernst equation to find E."
+    assert _volts(_answer(bare)) == pytest.approx(_nernst(0.10, 1, 1.0e-10, 353.15), abs=0.01)
 
 
 def _volts(answer: str | None) -> float:
