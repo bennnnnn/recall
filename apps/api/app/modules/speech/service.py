@@ -57,7 +57,7 @@ class ListenClip:
 _TRIES_PER_MODEL = 2
 # Every try of a clip ends within this, from the clip's first ask: the phone gives up on a clip
 # at 60 s (``TTS_JSON_TIMEOUT_MS``) and asks again, so work past it is paid for and unheard.
-# A provider that hangs (tts-1's own timeout is 60 s) gets no second try past it either.
+# A provider that hangs gets no second try past it either.
 LISTEN_CLIP_DEADLINE_SECONDS = 50.0
 
 

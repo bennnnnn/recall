@@ -166,3 +166,26 @@ it("reads the call's linear level on the recorder's scale", () => {
   expect(listenLevel(0.9)).toBe(0.9);
   expect(listenLevel(0.01)).toBe(0.05);
 });
+
+it("sends the words it heard as the turn when its session fails while it waits for the final text", async () => {
+  const { ear, on } = await open();
+  await ear.listen("listening");
+  await speak(0.9, 600);
+  await speak(0.001, 1_000);
+  peer.handlers?.onMessage({ type: "conversation.item.input_audio_transcription.delta", item_id: "i1", delta: "ok thanks bye" });
+  peer.handlers?.onPeerFailed("WebRTC transcription connection failed");
+  await jest.advanceTimersByTimeAsync(0);
+  expect(on.onUtterance).toHaveBeenCalledTimes(1);
+  expect(on.onUtterance.mock.calls[0][0]).toEqual({ text: "ok thanks bye" });
+  expect(on.onFailed).toHaveBeenCalledTimes(1);
+  await ear.close();
+});
+
+it("sends nothing when its session fails before the user said a word", async () => {
+  const { ear, on } = await open();
+  await ear.listen("listening");
+  peer.handlers?.onPeerFailed("WebRTC transcription connection failed");
+  expect(on.onUtterance).not.toHaveBeenCalled();
+  expect(on.onFailed).toHaveBeenCalledTimes(1);
+  await ear.close();
+});

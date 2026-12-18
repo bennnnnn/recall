@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 _OPENAI_REALTIME_CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/client_secrets"
 _OPENAI_REALTIME_CALLS_URL = "https://api.openai.com/v1/realtime/calls"
 _REALTIME_TIMEOUT_SECONDS = 10.0
-# A hang-up is one short request; /live/end waits for it, so it may not hang. A call whose
+# A hang-up is one short request; /dictation/end waits for it, so it may not hang. A call whose
 # phone already closed its peer answers 404 only after about 5.2 s (measured 2026-11-23):
 # at 5 s every such hang-up timed out as "failed", so the call was never settled.
 _HANGUP_TIMEOUT_SECONDS = 9.0

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import re
 
+from app.services.stem.answer_fence import ANSWER_FENCE_LANGS, ANSWER_HEADER_LINES
 from app.services.text.md_fence_scan import FenceMarker, read_fence_marker
 
 FIRST_CLAUSE_WORDS = 6
@@ -38,8 +39,13 @@ _ABBREVIATIONS = frozenset(
 _WORD_BEFORE = re.compile(r"([^\W\d_]+(?:\.[^\W\d_]+)*)\.$")
 _LIST_NUMBER = re.compile(r"^\s*\d+\.$")
 _TABLE_ROW = re.compile(r"^\s*\|")
-# An answer card's own lines that are no value: whether the server checked it.
+# An answer card's own lines that are no value: whether the server checked it, and every
+# header the card reader knows ("notation: chemistry" was said aloud, review of #3111).
 _CARD_FIELD = re.compile(r"^\s*verified\s*:", re.IGNORECASE)
+
+
+def _card_header(line: str) -> bool:
+    return bool(_CARD_FIELD.match(line)) or line.strip().casefold() in ANSWER_HEADER_LINES
 
 
 def _is_stop(text: str, at: int) -> bool:
@@ -111,7 +117,7 @@ class SentenceSplitter:
                 self._opener = fence if self._opener is None else None
                 self._fence = fence.lang if self._opener is not None else None
                 continue
-            if self._fence == "answer" and line.strip() and not _CARD_FIELD.match(line):
+            if self._fence in ANSWER_FENCE_LANGS and line.strip() and not _card_header(line):
                 # The card's value is maths as LaTeX: said as maths (``spoken_reply``).
                 kept.append(f"\\({line.strip()}\\).")
                 continue

@@ -105,6 +105,21 @@ async def test_live_listen_close_hangs_up_and_counts_its_cost(
     assert "live_talk_listen seconds=120." in caplog.text
 
 
+@pytest.mark.asyncio
+async def test_live_listen_close_never_bills_past_the_sessions_own_limit(fake_redis: Any) -> None:
+    """A socket left open three hours outlives the session OpenAI ends at its limit: only
+    that limit is billed (review of #3111)."""
+    listener = live_listen.Listener(session_id="live-x", opened_at=time.monotonic() - 3 * 3600)
+    spend = AsyncMock()
+    with (
+        patch("app.modules.speech.live_listen.dictation.end", AsyncMock()),
+        patch("app.modules.speech.live_listen.quota_service.record_voice_spend", spend),
+    ):
+        await live_listen.close_listener(fake_redis, _settings(), uuid4(), listener)
+    most = (live_listen._SESSION_MAX_SECONDS + live_listen._HANGUP_GRACE_SECONDS) / 60
+    assert spend.call_args.args[1] == pytest.approx(most * live_listen.USD_PER_MINUTE)
+
+
 def _session(last_user: Any) -> Any:
     @asynccontextmanager
     async def session() -> Any:

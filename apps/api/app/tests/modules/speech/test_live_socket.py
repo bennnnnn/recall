@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 
 from app.core import spend_counter
 from app.core.config import Settings
+from app.exceptions import AuthenticationError
 from app.main import create_app
 from app.modules.chat.transport.spoken_turn import SpokenTurn
 from app.modules.speech.live_listen import Listener
@@ -598,3 +599,46 @@ def test_live_talk_is_not_available_without_one_of_its_switches(switch: str) -> 
         finally:
             ws.__exit__(None, None, None)
     assert refused["type"] == "error" and refused["code"] == "not_available"
+
+
+def test_a_call_with_no_turn_for_ten_minutes_ends() -> None:
+    """A sign-out is remembered for one token lifetime, so a call silent past it took turns
+    again, and its transcriber billed the silence (Claude on #3111): a quiet call ends."""
+    with (
+        _call(user=_pro_user(), reply=AsyncMock()),
+        patch(f"{_SOCKET}._IDLE_SECONDS", 0.2),
+    ):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            assert socket.receive_json()["type"] == "ready"
+            ended = socket.receive_json()
+            status = socket.receive_json()
+        finally:
+            ws.__exit__(None, None, None)
+    assert ended["type"] == "error" and ended["code"] == "idle" and ended["ends_call"] is True
+    assert status["type"] == "status"
+
+
+def test_a_call_signed_out_on_another_device_ends_at_its_next_turn() -> None:
+    """Each turn asks whether a sign-out revoked the call's token (expiry was checked at the
+    open): a revoked token ends the call, unanswered (review of #3111)."""
+    reply = AsyncMock()
+    with (
+        _call(user=_pro_user(), reply=reply),
+        patch(
+            f"{_SOCKET}.access_tokens.check_access",
+            AsyncMock(side_effect=AuthenticationError("Token revoked")),
+        ) as check,
+    ):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            assert socket.receive_json()["type"] == "ready"
+            socket.send_json(_turn_frame())
+            frames = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert frames[-1]["code"] == "unauthorized" and frames[-1]["ends_call"] is True
+    assert check.call_args.kwargs == {"expired_ok": True}
+    reply.assert_not_called()

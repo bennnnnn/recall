@@ -161,11 +161,16 @@ class SpokenReply:
         self._charged = 0.0
         self._refund: Callable[[float], Awaitable[None]] | None = None
 
-    def charged(self, seconds: float, refund: Callable[[float], Awaitable[None]]) -> None:
+    async def charged(self, seconds: float, refund: Callable[[float], Awaitable[None]]) -> None:
         """The turn charged ``seconds`` of this reply's voice. Every clip is usually sent, and
-        charged, long before the phone has played it: a cut after this gives back the rest."""
+        charged, long before the phone has played it: a cut after this gives back the rest,
+        and a cut made while the charge was being written gives it back now (review of #3111)."""
         self._charged = seconds
         self._refund = refund
+        if self._cut_at is not None:
+            self._refund = None
+            if seconds > self.spoken_seconds:
+                await refund(seconds - self.spoken_seconds)
 
     async def cut(self) -> None:
         """The user interrupted (a tap, a hang-up, a new turn): no more clips, the voice the

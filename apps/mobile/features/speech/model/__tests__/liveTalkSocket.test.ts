@@ -141,6 +141,23 @@ describe("liveTalkSocket", () => {
     expect(socket.closed).toBe(true);
   });
 
+  it("never calls a refusal before ready a dropped call", async () => {
+    const { pending, socket, onDropped } = connect();
+    socket.open();
+    socket.receive({ type: "error", code: "consent_required", message: "consent", ends_call: true });
+    await expect(pending).rejects.toMatchObject({ code: "consent_required" });
+    socket.onclose?.();
+    expect(onDropped).not.toHaveBeenCalled();
+  });
+
+  it("stops at once on a hang-up made before it connects", async () => {
+    const hangUp = new AbortController();
+    hangUp.abort();
+    const { pending, socket } = connect({ signal: hangUp.signal });
+    await expect(pending).rejects.toMatchObject({ code: "aborted" });
+    expect(socket.closed).toBe(true);
+  });
+
   it("gives up on a socket that never says ready", async () => {
     jest.useFakeTimers();
     const { pending, socket } = connect();

@@ -163,7 +163,8 @@ function onFrame(state: LiveCallState, frame: LiveTalkFrame): LiveCallStep {
     case "turn_end":
       return onTurnEnd(state, frame);
     case "error":
-      if (frame.ends_call) return closed(state, liveTalkCodeGate(frame.code));
+      // A call nobody spoke in for ten minutes ends quietly, as a hang-up does.
+      if (frame.ends_call) return closed(state, frame.code === "idle" ? null : liveTalkCodeGate(frame.code));
       if (frame.turn_id && frame.turn_id === state.turnId) {
         return listening(state, [{ type: "stop_playback" }, { type: "say", key: "chat.live_talk_turn_failed" }]);
       }
@@ -184,7 +185,13 @@ function onTap(state: LiveCallState): LiveCallStep {
 
 export function liveCallReduce(state: LiveCallState, event: LiveCallEvent): LiveCallStep {
   if (state.phase === "closed") {
-    // A turn still saving at hang-up: its saved rows still take its lines' place.
+    // A turn still saving at hang-up: its saved rows still take its lines' place, and its
+    // user line still comes first. "ok thanks, bye", then ✕ before the transcript: the
+    // saved rows had no line to replace, and both were missing until a reload (review of #3111).
+    if (event.type === "frame" && event.frame.type === "transcript") {
+      const { turn_id: turnId, text } = event.frame;
+      return { state, commands: [{ type: "thread", turnId, event: { type: "user", text } }] };
+    }
     if (event.type === "frame" && event.frame.type === "turn_end") {
       const { turn_id: turnId, user_message: user, assistant_message: assistant } = event.frame;
       return { state, commands: [{ type: "thread", turnId, event: { type: "done", user_message: user, assistant_message: assistant } }] };

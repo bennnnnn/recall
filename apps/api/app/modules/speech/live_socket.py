@@ -87,8 +87,14 @@ _ENDS_CALL = frozenset(
         "not_available",
         # The call's token expired or was signed out: no later turn could pass.
         "unauthorized",
+        # Nobody spoke for ``_IDLE_SECONDS``: the phone closes it quietly, as a hang-up.
+        "idle",
     }
 )
+# A call with no turn this long ends. A sign-out is remembered for one token lifetime (an
+# hour), so a call silent past it would take turns again (Claude on #3111), and the call's
+# transcriber bills by the minute while it listens to nothing.
+_IDLE_SECONDS = 600.0
 # A turn still saving when the socket closes gets this long to finish.
 _CLOSE_WAIT_SECONDS = 20.0
 # A barge-in's turn waits this long at most for the stopped turn before it to save.
@@ -304,7 +310,7 @@ class _Call:
             # this gives back the voice that never played (``SpokenReply.cut``).
             voice = min(left - speech, reply.spoken_seconds)
             remaining = await _charge(call, user, speech + voice)
-            reply.charged(voice, partial(_refund, call, user))
+            await reply.charged(voice, partial(_refund, call, user))
         log_timing(
             ask,
             transcribed_at=transcribed_at,
@@ -451,7 +457,12 @@ async def _serve(conn: _Call) -> None:
     """Frames until the phone ends the call or leaves."""
     while not conn.ended:
         try:
-            frame = await conn.websocket.receive_json()
+            frame = await asyncio.wait_for(conn.websocket.receive_json(), _IDLE_SECONDS)
+        except TimeoutError:
+            if conn.turn is not None and not conn.turn.done():
+                continue  # a reply still being made or spoken is no silence
+            await conn.call.send(_error("idle", "The call ended after ten quiet minutes."))
+            return
         except (WebSocketDisconnect, RuntimeError):
             return
         except ValueError:

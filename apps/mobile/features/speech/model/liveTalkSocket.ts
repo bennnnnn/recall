@@ -18,10 +18,14 @@ import { reportFailure } from "@/lib/sentry";
 const WS_OPEN = 1;
 /** The socket and its `ready` both come within this, or the call does not start. */
 const LIVE_TALK_CONNECT_TIMEOUT_MS = 10_000;
-/** After `end`: the server's two 20 s waits (the transcriber, then a turn still saving), and a margin. */
+/**
+ * After `end`: the server's two 20 s waits (the transcriber, then a turn still saving), and a
+ * margin. The server sends that turn's `turn_end`, then `status`, then closes; closed a second
+ * after `end`, the phone lost that `turn_end` and kept the turn's placeholders until a reload.
+ */
 const LIVE_TALK_END_WAIT_MS = 45_000;
 
-export type LiveTalkReady = { type: "ready"; remaining_seconds: number; limit_seconds: number };
+type LiveTalkReady = { type: "ready"; remaining_seconds: number; limit_seconds: number };
 
 export type LiveTalkFrame =
   | LiveTalkReady
@@ -118,6 +122,8 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
   let endedByUser = false;
   let settled = false;
   let endTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The server said `ready`: a close before it is the refusal's, never a dropped call. */
+  let connected = false;
   /** Waits for the server's answer to the transcriber's offer (null: it could not open one). */
   let listenAnswer: ((sdp: string | null) => void) | null = null;
   const answerListen = (sdp: string | null) => {
@@ -138,6 +144,7 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
     const onAbort = () => fail(new LiveTalkConnectError("aborted"));
     const timer = setTimeout(() => fail(new LiveTalkConnectError("connect_timeout")), LIVE_TALK_CONNECT_TIMEOUT_MS);
     options.signal?.addEventListener("abort", onAbort);
+    if (options.signal?.aborted) onAbort(); // hung up while the token refreshed
     const connection: LiveTalkConnection = {
       sendTurn: (turn) => sendJson(socket, {
         type: "turn",
@@ -159,10 +166,6 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
       end: () => {
         endedByUser = true;
         sendJson(socket, { type: "end" });
-        // The server lets a turn still saving finish (`_CLOSE_WAIT_SECONDS`, after the
-        // transcriber's own close) and sends its `turn_end`, then `status`, then closes. Closed
-        // a second after `end`, the phone lost that `turn_end` and kept the turn's placeholders
-        // until a reload; a socket that hangs on past both waits is closed here.
         endTimer = setTimeout(() => socket.close(), LIVE_TALK_END_WAIT_MS);
       },
     };
@@ -183,6 +186,7 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
       if (!settled) {
         if (frame.type === "ready") {
           settled = true;
+          connected = true;
           clearTimeout(timer);
           options.signal?.removeEventListener("abort", onAbort);
           resolve({ connection, ready: frame });
@@ -207,7 +211,8 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
         return;
       }
       answerListen(null);
-      if (!endedByUser) options.onDropped();
+      // A refusal before `ready` already said its own line: never "couldn't connect" over it.
+      if (!endedByUser && connected) options.onDropped();
     };
   });
 }

@@ -18,7 +18,6 @@ import {
   LiveTalkConnectError,
   type LiveTalkConnection,
   type LiveTalkFrame,
-  type LiveTalkReady,
 } from "@/features/speech/model/liveTalkSocket";
 import {
   liveCallFacePhase,
@@ -32,7 +31,7 @@ import { freshAccessToken } from "@/lib/api/client";
 import { reportFailure } from "@/lib/sentry";
 import { deleteVoiceRecording, readRecordingBase64 } from "@/lib/speech/voiceAudio";
 
-export type LiveCallView = { phase: LiveTalkPhase; voicePlaying: boolean; muted: boolean };
+export type LiveCallView = { phase: LiveTalkPhase; voicePlaying: boolean };
 
 type CallOptions = {
   chatId: string;
@@ -51,7 +50,6 @@ type CallOptions = {
 };
 
 export type LiveTalkCall = {
-  ready: LiveTalkReady;
   tap: () => void;
   setMuted: (muted: boolean) => void;
   hangUp: () => void;
@@ -194,7 +192,7 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
   let state: LiveCallState = liveCallStart(String(Date.now()));
   let voicePlaying = false;
   const pending: Pending = { utterance: null };
-  const view = () => options.onView({ phase: liveCallFacePhase(state), voicePlaying, muted: state.muted });
+  const view = () => options.onView({ phase: liveCallFacePhase(state), voicePlaying });
   // Bound below: the parts call back into the dispatch that runs their commands.
   let run: (command: LiveCallCommand) => void = () => undefined;
   const dispatch = (event: LiveCallEvent) => {
@@ -234,7 +232,7 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
   // An hour-old token is refreshed first, as the chat socket's is (NET-12): sent as it was, the
   // server refused the call with "unauthorized" and the phone said it couldn't connect.
   const token = (await freshAccessToken(options.token)) ?? options.token;
-  const { connection, ready } = await connectLiveTalk({
+  const { connection } = await connectLiveTalk({
     chatId: options.chatId,
     token,
     clientTimezone: options.clientTimezone,
@@ -266,7 +264,6 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
   if (options.mutedAtStart?.()) dispatch({ type: "mute", muted: true });
   dispatch({ type: "ready" });
   return {
-    ready,
     tap: () => dispatch({ type: "tap" }),
     setMuted: (muted) => dispatch({ type: "mute", muted }),
     hangUp: () => dispatch({ type: "hang_up" }),

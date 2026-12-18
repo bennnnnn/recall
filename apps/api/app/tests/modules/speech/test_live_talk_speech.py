@@ -5,9 +5,12 @@ said in, and the clips made side by side and sent in order (``sentences``,
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
+from app.modules.speech.live_turn import SpokenReply
 from app.modules.speech.sentences import SentenceSplitter
 from app.modules.speech.speech_queue import Clip, SpeechQueue
 from app.modules.speech.spoken_reply import spoken
@@ -218,3 +221,33 @@ async def test_speech_queue_makes_at_most_parallel_clips_at_once() -> None:
     await queue.finish()
     assert peak == 2
     assert queue.sent == 6
+
+
+@pytest.mark.parametrize("lang", ["answer", "result", "final"])
+def test_a_cards_header_lines_are_not_said(lang: str) -> None:
+    """A chemistry card's "notation: chemistry" was read aloud, and a result or final card
+    was dropped as code (review of #3111)."""
+    text = f"Here it is:\n\n```{lang}\nverified: true\nnotation: chemistry\nNaCl\n```\nDone."
+    assert _split(text) == ["Here it is:", "\\(NaCl\\).", "Done."]
+
+
+async def test_a_cut_made_while_the_voice_was_being_charged_is_given_back() -> None:
+    """The interrupt landed during the charge's Redis write, found no refund yet, and the
+    whole reply's voice stayed charged (review of #3111)."""
+    reply = object.__new__(SpokenReply)
+    reply.over = False
+    reply.seconds = 30.0
+    reply._cut_at = None
+    reply._charged = 0.0
+    reply._refund = None
+    reply.queue = SimpleNamespace(first_sent_at=100.0, cancel=AsyncMock())  # type: ignore[assignment]
+    reply._cut_at = 104.0  # the cut, before ``charged`` ran
+    given: list[float] = []
+
+    async def refund(seconds: float) -> None:
+        given.append(seconds)
+
+    await reply.charged(30.0, refund)
+    assert given == [pytest.approx(26.0)]
+    await reply.cut()
+    assert given == [pytest.approx(26.0)]  # never twice

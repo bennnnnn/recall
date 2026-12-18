@@ -104,6 +104,8 @@ function turnWords() {
       settle = null;
       return transcriptText(transcript);
     },
+    /** The words heard so far, final or not. */
+    text: () => transcriptText(transcript),
     /** The call closed: a wait for the final text ends now. */
     release: () => settle?.(),
   };
@@ -157,6 +159,8 @@ export async function openListenEar(options: {
   const words = turnWords();
   let take: Take | null = null;
   let closed = false;
+  /** A take that ended and waits for its final text: a failure meanwhile still sends it. */
+  let ending: (VadOutcome & { type: "turn_ended" }) | null = null;
   let fail: (error: Error) => void = () => undefined;
   const { peer, setMic } = await connectSession(
     options.exchange,
@@ -171,10 +175,12 @@ export async function openListenEar(options: {
     current.done = true;
     if (take === current) take = null;
     if (outcome.type === "no_speech") return handlers.onNoSpeech();
+    ending = outcome;
     await new Promise((resolve) => setTimeout(resolve, STOP_TAIL_MS));
     if (closed) return;
     setMic(false);
     const text = await words.commit(peer);
+    ending = null;
     if (closed) return;
     if (text) handlers.onUtterance({ text }, outcome.endedAt, outcome.speechMs);
     else handlers.onNoSpeech();
@@ -207,7 +213,13 @@ export async function openListenEar(options: {
   };
   fail = (error) => {
     if (closed) return;
+    // Words already heard are the turn, not lost with the session: the take that ended and
+    // waits for its final text, or the one the user is still speaking (review of #3111).
+    const current = take && !take.done ? vadTap(take.vad, now()) : null;
+    const heard = ending ?? (current?.type === "turn_ended" ? current : null);
+    const text = heard ? words.text() : "";
     void close();
+    if (heard && text) handlers.onUtterance({ text }, heard.endedAt, heard.speechMs);
     handlers.onFailed(error);
   };
 

@@ -74,7 +74,7 @@ function Harness({ chatId = "chat-1" }: { chatId?: string }) {
 }
 
 function fakeCall() {
-  return { ready: { type: "ready", remaining_seconds: 1800, limit_seconds: 3600 }, tap: jest.fn(), setMuted: jest.fn(), hangUp: jest.fn() };
+  return { tap: jest.fn(), setMuted: jest.fn(), hangUp: jest.fn() };
 }
 
 beforeEach(() => {
@@ -101,7 +101,7 @@ describe("useLiveTalk", () => {
     const options = mockStart.mock.calls[0]?.[0] as CallOptions & { chatId: string };
     expect(options).toMatchObject({ chatId: "chat-1", model: "hy4-flash", language: "en" });
     // The call's view drives the face.
-    await act(async () => options.onView({ phase: "speaking", voicePlaying: true, muted: false }));
+    await act(async () => options.onView({ phase: "speaking", voicePlaying: true }));
     expect(live.phase).toBe("speaking");
     expect(live.voicePlaying).toBe(true);
   });

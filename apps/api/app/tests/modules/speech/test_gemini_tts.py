@@ -79,6 +79,21 @@ async def test_gemini_failure_is_none(status: int) -> None:
     assert result is None
 
 
+@pytest.mark.parametrize("content_type", ["application/json", "text/plain; charset=utf-8"])
+async def test_gemini_error_sent_with_a_200_is_none(content_type: str) -> None:
+    """An error body played as PCM was noise, and no backup engine was tried (#3111)."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = b'{"error": {"message": "overloaded"}}'
+        return httpx.Response(200, content=body, headers={"content-type": content_type})
+
+    with patch.object(gemini, "get_pooled_client", lambda _t: _client(handler)):
+        result = await gemini.synthesize_via_gemini(
+            Settings(openrouter_api_key="k"), "Hi.", model="m", voice="kore"
+        )
+    assert result is None
+
+
 async def test_gemini_with_no_audio_is_none() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=b"")

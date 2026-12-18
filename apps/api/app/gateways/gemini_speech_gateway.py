@@ -97,6 +97,12 @@ async def _stream_pcm(settings: Settings, text: str, *, model: str, voice: str) 
                 log_safe(body.decode("utf-8", "replace")),
             )
             return None
+        content_type = (response.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if content_type == "application/json" or content_type.startswith("text/"):
+            # An error sent with a 200: played as PCM it was noise, and no backup was tried
+            # (review of #3111). The raw PCM's own type is not certain, so only these go.
+            logger.warning("Gemini TTS answered %s model=%s", content_type, log_safe(model))
+            return None
         async for chunk in response.aiter_bytes():
             pcm += chunk
     return bytes(pcm)

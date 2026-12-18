@@ -125,6 +125,18 @@ describe("liveTalkTurnState", () => {
     expect(run([{ type: "tap" }], state).commands).toEqual([]);
   });
 
+  it("still writes a turn's user line that arrives after the hang-up", () => {
+    const closedCall = run([...SAID, { type: "hang_up" }]).state;
+    const { commands } = run([frame({ type: "transcript", turn_id: "c-1", text: "ok thanks, bye" })], closedCall);
+    expect(commands).toEqual([{ type: "thread", turnId: "c-1", event: { type: "user", text: "ok thanks, bye" } }]);
+  });
+
+  it("closes a call the server ended for ten quiet minutes as a hang-up, with no error", () => {
+    const { state, commands } = run([...SAID, frame({ type: "error", code: "idle", ends_call: true })]);
+    expect(commands.at(-1)).toEqual({ type: "close", gate: null });
+    expect(state.phase).toBe("closed");
+  });
+
   it("lets the last reply finish when the month's minutes ran out with it, then hangs up", () => {
     const spoken = run([...SAID, audio(0, "Bye."), { type: "clip_started", turnId: "c-1", first: true, at: 1_500 }]).state;
     const { commands } = run([turnEnd("c-1", 0), { type: "drained", turnId: "c-1" }], spoken);

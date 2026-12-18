@@ -104,7 +104,12 @@ async def close_listener(
     """Hang the transcriber up (the job retries a hang-up OpenAI did not confirm), and log
     and count what it cost."""
     await dictation.end(redis, settings, user_id, listener.session_id, heard=True)
-    seconds = max(0.0, time.monotonic() - listener.opened_at)
+    # OpenAI hangs a session up at its own limit (the hang-up job at the latest): a socket
+    # left open past it is not billed (review of #3111).
+    seconds = min(
+        max(0.0, time.monotonic() - listener.opened_at),
+        _SESSION_MAX_SECONDS + _HANGUP_GRACE_SECONDS,
+    )
     usd = seconds / 60 * USD_PER_MINUTE
     await quota_service.record_voice_spend(redis, usd)
     logger.info("live_talk_listen seconds=%.1f usd=%.5f", seconds, usd)
