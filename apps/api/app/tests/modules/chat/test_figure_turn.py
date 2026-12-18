@@ -1150,3 +1150,13 @@ async def test_a_figure_is_held_to_the_lines_it_was_drawn_from(
     reply = "$d = \\sqrt{4^2 + 5^2} \\approx 6.40$ cm"
     text = await figure_turn.attach_figure(_state(ctx, reply))
     assert figure.fence in text
+
+
+def test_a_follow_up_said_again_after_a_new_problem_ends_the_first_problem() -> None:
+    """Review of #3120, round 2: the same follow-up after a new problem took that problem's
+    lines into the first one's."""
+    decay = "a radioactive sample of 80 g has a half-life of 8 days"
+    ask = "how much is left after 24 days?"
+    ball = "a ball is thrown up at 20 m/s"
+    users = [decay, ask, ball, ask]
+    assert figure_turn.topic_lines(users, decay, last=ask) == [decay, ask]

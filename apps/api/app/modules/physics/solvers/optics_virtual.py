@@ -118,3 +118,56 @@ def virtual_mirror_scene(u: float, f: float, v: float, unit: str) -> list[Simula
             ),
         )
     ]
+
+
+def diverging_lens_scene(u: float, f: float, v: float, unit: str) -> list[SimulationBlockSpec]:
+    """A diverging lens: the ray parallel to the axis leaves as if from the near focal point,
+    the ray aimed at the far focal point leaves parallel to the axis, and the ray through
+    the centre goes straight on; traced back, dashed, they meet at the upright, smaller,
+    virtual image on the object's side. "draw the ray diagram" after a diverging lens's
+    image was worked out got "I couldn't draw this diagram." (physics round, 2026-12-17,
+    T10 #7): only a converging lens was drawn. ``f`` is the focal length's size."""
+    if not (u > 0 and f > 0):
+        return []
+    far = u * f / (u + f)
+    if not math.isclose(abs(v), far, rel_tol=1e-3):
+        return []
+    h = 0.35 * u
+    hi = h * far / u
+    reach_x = f * 1.2
+    rays = [
+        # Parallel to the axis, then away from the near focal point.
+        OpticsRay(points=[[-u, h], [0.0, h], [reach_x, h * (1 + reach_x / f)]]),
+        OpticsRay(points=[[0.0, h], [-far, hi]], virtual=True),
+        # Straight through the centre: the image's tip is on it.
+        OpticsRay(points=[[-u, h], [0.0, 0.0], [reach_x, -h * reach_x / u]]),
+        # Aimed at the far focal point, then parallel to the axis.
+        OpticsRay(points=[[-u, h], [0.0, hi], [reach_x, hi]]),
+        OpticsRay(points=[[0.0, hi], [-far, hi]], virtual=True),
+    ]
+    shown_u, shown_v = _labels(u, far, unit)
+    top = h * (1 + reach_x / f) * 1.1
+    bottom = max(h * reach_x / u, 0.3 * h) * 1.2
+    return [
+        SimulationBlockSpec(
+            type="rays",
+            title="Ray Diagram",
+            title_key="lens",
+            optics=OpticsSpec(
+                element="diverging_lens",
+                focal=f,
+                object=OpticsArrow(x=-u, height=h, label=f"dₒ = {shown_u}"),
+                image=OpticsArrow(x=-far, height=hi, label=f"dᵢ = {shown_v}", virtual=True),
+                rays=rays,
+            ),
+            x_min=-max(u, f) * 1.15,
+            x_max=reach_x,
+            y_min=-bottom,
+            y_max=top,
+            alt=(
+                f"An object {shown_u} from a diverging lens of focal length "
+                f"{plain_number(f, GIVEN_FIGURES)} {unit} makes a virtual, upright, smaller "
+                f"image {shown_v} from the lens on the object's side."
+            ),
+        )
+    ]

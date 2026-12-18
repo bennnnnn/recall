@@ -881,9 +881,14 @@ A setup whose asks the readers decline ("Find the current and the voltage across
 resistor", a pendulum "released from 10°" asked its period) is not read again without its
 asks: the readers leave out conditions they do not read (a pendulum in water, a damped one, a
 capacitor or an open switch in the circuit), so a statement read alone drew a swing on the
-ground or a steady current (review of #2782). Such a picture draws nothing. A floating body's
-forces have no block either: read from words, they drew "floats at rest" for a body that
-sinks.
+ground or a steady current (review of #2782). Such a picture draws nothing. A body in a
+fluid (`force_floating.py`) is drawn only from what its words state, clause by clause: one
+that floats or is at rest has the upthrust equal to its weight, one that rises (a helium
+balloon unless told otherwise) the larger, one that sinks, falls or descends the smaller. A
+state word in a question, a condition, a negation or an excess ("will it float?", "determine
+whether it floats", "does not sink", "too dense to float"), two states that disagree, a rope
+or a hand on it, or a body resting on or against something (a box on a floating barge's deck)
+draws no fluid picture.
 
 A request to see the forces on a body ("draw the forces on a box sliding down a 30°
 incline with friction", "show the forces on a hanging mass") needs no number: when nothing
@@ -947,8 +952,10 @@ a list, "2, 3 and 5 ohm") is the circuit reader's own reading of the setup
 (`extractors/circuits.stated_network`): all in series or all in parallel, its resistors the
 block's, its supply the one voltage stated. On either path every resistance and voltage the
 question states is the block's, and a lamp, a bulb or another device the question gives no
-resistance, a meter, a switch or an internal resistance beside the resistors makes it another
-circuit (`extractors/circuits.names_another_part`; "a 6 Ω lamp" is one of the resistors). The
+resistance, a meter or a switch beside the resistors makes it another circuit; one cell's
+internal resistance beside one load is drawn as its own resistor r (`scene_drawing/
+cell_circuit.py`), its emf held to one cell and never a terminal voltage, a p.d. or an emf
+asked for (`extractors/circuits.names_another_part`; "a 6 Ω lamp" is one of the resistors). The
 circuit reader's own reading is never taken for a question that changes the circuit ("if the
 voltage is doubled", "the 5 Ω resistor is removed"). A question that also asks to draw ("Find the
 angle of refraction and draw the ray.") is read for its setup without that request

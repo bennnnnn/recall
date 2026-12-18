@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass
 
 from app.modules.physics.extractors.cues import no_friction_acts
+from app.modules.physics.force_floating import FLUID, floating_picture
 from app.modules.physics.force_joined import joined_blocks
 from app.modules.physics.force_mentions import air_resistance_set_aside
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
@@ -53,7 +54,7 @@ _BODY = re.compile(
     r"\b(?:box|block|crate|mass|object|cart|sled|sledge|ball|book|brick|skier|person|"
     r"man|woman|child|kid|load|weight|package|parcel|trolley|wagon|cylinder|(?<!free\s)"
     r"(?<!free-)body|bob|lamp|sign|picture|chandelier|bucket|stone|rock|apple|puck|suitcase|"
-    rf"chair|bag|toy|{_VEHICLE_WORDS}){_PLURAL}\b",
+    rf"chair|bag|toy|balloon|{_VEHICLE_WORDS}){_PLURAL}\b",
     re.IGNORECASE,
 )
 # A body that rolls on a surface rather than slides.
@@ -256,6 +257,13 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
             return ForcePicture(first, shows, tuple(rest))
     if several or rig is not None or _TOO_MANY.search(text) is not None:
         return None
+    if FLUID.search(text) is not None and _RESTS_ON.search(text) is None:
+        # Held up by the fluid it is in: its weight and the upthrust (``force_floating``). A
+        # body resting on or pressed against something is the surface's picture, whatever
+        # floats near it (review of #3120, round 2: a box in a balloon's basket, on a
+        # floating barge's deck, a balloon on the floor).
+        floating = floating_picture(text)
+        return ForcePicture(*floating) if floating is not None else None
     # At rest, or sliding at a constant velocity with nothing driving it: a lone friction
     # arrow would leave the picture's forces unbalanced.
     still = _AT_REST.search(text) is not None or _STEADY.search(text) is not None
@@ -289,6 +297,17 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
             return None
         return _on_surface(text, rubs)
     return None
+
+
+# A body on or against a surface: "sits on the floor of a basket", "at rest on the deck",
+# "a balloon pressed against the ceiling".
+_RESTS_ON = re.compile(
+    r"\b(?:sits?|sitting|rests?|resting|lies|lying|placed|stands?|standing|is|lands?|landed)"
+    r"\s+(?:(?:at\s+rest|still)\s+)?on\b"
+    r"|\bon\s+the\s+(?:\w+\s+)?(?:floor|deck|ground|ceiling|table|bottom|shelf|seat|basket)\b"
+    r"|\b(?:pressed|pushed|stuck|resting)\s+(?:up\s+)?against\b",
+    re.IGNORECASE,
+)
 
 
 def _on_something_else(text: str) -> bool:

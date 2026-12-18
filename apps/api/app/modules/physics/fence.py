@@ -21,6 +21,7 @@ from app.modules.physics.notation import solved_formula
 from app.modules.physics.scene_numbers import compact
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
 from app.modules.physics.sketches import without_model_drawings
+from app.modules.turn_reading.see_request import asks_to_see
 from app.services.part.answer_cards import land_part_answer_cards, own_line_part_answers
 from app.services.part.part_cards import (
     land_one_part_card,
@@ -90,8 +91,36 @@ def scene_fence(spec: dict[str, object]) -> str:
     return f"```{language}\n{json.dumps(compact(spec), separators=(',', ':'))}\n```"
 
 
-def scene_reply(verified: VerifiedPhysicsBlock) -> str | None:
-    """ "Draw it" after a physics problem: the solver's pictures alone, or None with none."""
+# The pictures a request names by kind ("show the forces on the ball", "draw the ray
+# diagram"): the solver's scene answers it only when it is one. Its range's flight is no
+# picture of the ball's forces (review of #3120). A request naming no such kind ("draw it",
+# "draw the setup") takes whatever the solver drew.
+_NAMED_KINDS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = (
+    (
+        re.compile(r"\bforces?\b|\bfree[\s-]?body\b|\bfbd\b", re.IGNORECASE),
+        frozenset({"free_body", "incline", "lever", "vector_sum"}),
+    ),
+    (re.compile(r"\bcircuit", re.IGNORECASE), frozenset({"circuit"})),
+    (re.compile(r"\bray", re.IGNORECASE), frozenset({"rays"})),
+    (re.compile(r"\bfield", re.IGNORECASE), frozenset({"field"})),
+    (re.compile(r"\bwaves?\b", re.IGNORECASE), frozenset({"wave"})),
+)
+
+
+def names_another_kind(verified: VerifiedPhysicsBlock, line: str) -> bool:
+    """``line`` asks to see a kind of picture ("show the forces on the ball") the solver drew
+    none of: the solve does not answer it, neither its pictures nor its card."""
+    if not asks_to_see(line):
+        return False
+    types = {spec.get("type") for spec in solver_specs(verified)}
+    return any(named.search(line) and not types & kinds for named, kinds in _NAMED_KINDS)
+
+
+def scene_reply(verified: VerifiedPhysicsBlock, line: str = "") -> str | None:
+    """ "Draw it" after a physics problem: the solver's pictures alone, or None with none,
+    or with none of the kind ``line`` names."""
+    if names_another_kind(verified, line):
+        return None
     fences = _scene_fences(verified)
     return "\n\n".join(fences) + "\n" if fences else None
 
@@ -136,9 +165,12 @@ def validate_physics_fences(
     # The model's card goes, and the sentence it closed on would be read as the answer: kept.
     summary = closing_summary(content)
     cleaned = own_line_part_answers(_without_model_result_fences(content))
-    if verified is None:
+    if verified is None or names_another_kind(verified, user_text):
         # A reply that was only a picture of the model's own is left empty: chat's
-        # ``owed_picture`` says, in the reply's language, that no picture was drawn.
+        # ``owed_picture`` says, in the reply's language, that no picture was drawn. So is
+        # one asking a picture the solve did not draw: its card and scene answer something
+        # else ("show the forces on the ball" after a range got the range's card and flight,
+        # review of #3120, round 2).
         return cleaned
     answer = (verified.display_answer or verified.canonical_answer or "").strip()
     # A question in parts: each part's card under its own Answer heading. A reply whose

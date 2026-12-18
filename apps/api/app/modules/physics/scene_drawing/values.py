@@ -210,6 +210,10 @@ class Stated:
         at = self.text.find(given.unit, given.end) if given.unit else -1
         return given.end if at < 0 or at > given.end + 2 else at + len(given.unit)
 
+    def asks(self, given: Given) -> bool:
+        """``given`` is in a sentence that asks about it (``_asks``)."""
+        return self._asks(given)
+
     def _asks(self, given: Given) -> bool:
         """``given`` is in a sentence that asks ("How fast is it after 3 s?"): a time the
         question asks about, never one it states ("it lands 4 s later")."""

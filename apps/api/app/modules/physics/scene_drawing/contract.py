@@ -35,7 +35,8 @@ SCENE_VOCABULARY = (
     "planet_radius;\n"
     "- refraction (light entering a material): angle* (of incidence), index* (of the "
     "material it enters), index_from (of the material it comes from, when not air);\n"
-    "- lens (one converging lens): focal_length*, object_distance*, object_height;\n"
+    "- lens (one converging or diverging lens): focal_length*, object_distance*, "
+    "object_height;\n"
     "- concave_mirror (one concave mirror): focal_length*, object_distance*, object_height;\n"
     "- banked_curve (a car on a banked road, seen from behind): angle* (of the bank);\n"
     "- table_pulley (a block on a smooth level table pulled over a pulley at its edge by a "
@@ -44,15 +45,17 @@ SCENE_VOCABULARY = (
     '{"kind":"circuit","arrangement":"series", "parallel" or "series_parallel" (one '
     'resistor in series with a parallel group),"supply":"<the voltage>",'
     '"resistors":["<each resistance, one entry per resistor, every resistor in the '
-    "circuit>\"]}. A plane mirror's image is "
+    'circuit>"]}; a cell with an internal resistance driving one resistor is "series" with '
+    '"supply" its emf, "internal":"<the internal resistance>" and that one resistor. A plane '
+    "mirror's image is "
     '{"kind":"plane_mirror","object_distance":"<only when the question states it>"}. On a '
     'follow-up ("draw it", "draw the circuit for this") the values are the earlier '
     "problem's, as it states them. Never answer a request to draw, show or animate a thing "
     "or a motion with a Mermaid flowchart or boxes and arrows.\n"
-    "Any other situation (two lenses, a diverging lens, a projectile landing on a slope or "
-    "launched downward, a block pushed or sliding up, a block at rest, a pulley on a slope "
-    "or with its own mass, a head-on or 2-D collision, a spring, a wave, a loop, a conical "
-    "pendulum, a charge in a magnetic field) gets no scene block."
+    "Any other situation (two lenses, a projectile landing on a slope or launched "
+    "downward, a block pushed or sliding up, a block at rest, a pulley on a slope or with "
+    "its own mass, two moving bodies colliding head-on, a 2-D collision, a spring, a wave, "
+    "a loop, a conical pendulum, a charge in a magnetic field) gets no scene block."
 )
 
 SCENE_DRAW_CONTRACT = (
@@ -70,10 +73,11 @@ SCENE_DRAW_CONTRACT = (
 FORCES_VOCABULARY = (
     "The forces on one body (a free-body diagram), when no scene above draws its setup: "
     '{"kind":"forces","body":"<the body, one word as the question names it: box, block, '
-    'car, ball, crate, lorry>","forces":["<each force acting on that body, one word each: '
-    'weight, normal, friction, tension, push, drag>"]}. A pull by a rope or a string is '
-    "tension; an applied push, a driving force or a thrust is push; air resistance is "
-    "drag. Only the forces acting at the moment the question describes, none it does not "
+    'car, ball, crate, lorry, balloon>","forces":["<each force acting on that body, one '
+    'word each: weight, normal, friction, tension, push, drag, buoyancy>"]}. A pull by a rope '
+    "or a string is tension; an applied push, a driving force or a thrust is push; air "
+    "resistance is drag; a fluid's upward push on a body in it (the buoyant force, upthrust) "
+    "is buoyancy. Only the forces acting at the moment the question describes, none it does not "
     "state or imply: no friction on a smooth or frictionless surface, no drag unless air "
     'resistance acts. Add "components": true for a body on a slope when the question asks '
     "for its weight's components along and perpendicular to the slope. Two masses over one "
