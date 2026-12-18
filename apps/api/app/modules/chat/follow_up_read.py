@@ -39,6 +39,7 @@ from app.modules.chat.follow_up_thread import Followed
 from app.modules.chat.practice_shown import shows_the_practice
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt_constants.follow_up import follow_up_note
+from app.modules.chat.step_reference import held_step
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.lesson_flow import active_lesson_step, outline_awaits_pick
 from app.services.stem.question_parts import named_label, part_named
@@ -101,10 +102,16 @@ def follow_up_from(pick: PosedPick | None, exchanges: Sequence[tuple[str, str]])
     if not 1 <= pick.message <= len(exchanges):
         return None
     index = pick.message - 1
+    # "Explain step 3" of a reply that numbers no step 3 is the last reply's (``step_reference``).
+    held = held_step(exchanges, index, pick.part)
+    if held is not None:
+        index = held[0]
     role, text = exchanges[index]
     before = exchanges[index - 1] if index > 0 else None
     asked = before[1] if role == "assistant" and before and before[0] == "user" else None
     part, words = _part(pick.part, (text, asked))
+    if held is not None and held[1] is not None:
+        words = held[1]
     posed = stated_problem(role, text, pick.problem)
     return FollowUp(
         pick.kind, role, text, asked, posed if role == "assistant" else None, part, words

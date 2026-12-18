@@ -18,6 +18,7 @@ from app.modules.physics.ask_numbers import PURE_NUMBER, STATE_ASK, last_state_a
 from app.modules.physics.ask_words import _DIMENSIONLESS, _MONEY, _QUANTITIES, _UNKNOWN
 from app.modules.physics.givens import ANGLE, scan_givens, unit_at, unit_dimension, unit_readings
 from app.modules.physics.unit_runs import whole_unit
+from app.modules.turn_reading.see_request import asks_to_see
 from app.services.law_binding.ask import ASK_VERBS, SELF_NAMING
 from app.services.law_binding.ask import ask_clause as _verb_ask_clause
 from app.services.law_binding.ask import ask_clauses as _verb_ask_clauses
@@ -153,6 +154,7 @@ def ask_clause(text: str) -> str | None:
     "A rock falls from a 15 m cliff, ignore air. speed just before it hits the ground"
     names no verb and no "?" either, and was answered with the fall's time.
     """
+    text = _without_a_closing_look(text)
     clause = _verb_ask_clause(text)
     # A direct question beats an order; an order names the ask only when nothing else asks
     # ("Animate the cart and tell me its final speed"). One naming another quantity beside a
@@ -173,6 +175,20 @@ def ask_clause(text: str) -> str | None:
         end = re.search(r"[?!]|\.(?:\s|$)", text[where.start() :])
         return text[where.start() : where.start() + end.start() if end else len(text)]
     return _bare_question(text) or _closing_quantity(text)
+
+
+# The message's last sentence, after its last stop: "… maximum compression? draw it".
+_LAST_SENTENCE = re.compile(r"(?:^|(?<=[.?!])\s+)(?P<last>[^.?!]*[.?!]?)\s*$")
+
+
+def _without_a_closing_look(text: str) -> str:
+    """``text`` without a closing request to see what it asks of ("draw it", "animate it"):
+    it asks no quantity, and read as the last question it hid the one before it ("… maximum
+    compression? animate it" asked nothing, live STEM round 2026-12-17)."""
+    last = _LAST_SENTENCE.search(text)
+    if last is None or last.start("last") == 0 or not asks_to_see(last["last"]):
+        return text
+    return text[: last.start("last")].rstrip()
 
 
 # The last phrase of the message, after its last stop or comma: "..., ignore air. speed

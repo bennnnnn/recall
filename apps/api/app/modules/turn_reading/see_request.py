@@ -12,8 +12,22 @@ import re
 
 from app.services.text.text_normalize import collapse_ws
 
-# "Draw it", "graph this", "can you plot that please": a request to see the subject.
-_SEE_VERBS = ("graph", "plot", "sketch", "draw", "visualize", "visualise", "chart")
+# "Draw it", "graph this", "can you plot that please", "animate it": a request to see the
+# subject. A motion is seen moving ("animate it", "simulate it", live STEM round 2026-12-17:
+# "animate it" after a solved problem was no request to see it, and got "I couldn't draw this
+# diagram").
+_SEE_VERBS = (
+    "graph",
+    "plot",
+    "sketch",
+    "draw",
+    "visualize",
+    "visualise",
+    "chart",
+    "illustrate",
+    "animate",
+    "simulate",
+)
 _POLITE_PREFIXES = ("please ", "can you ", "could you ")
 # The objects that name nothing: the subject is one the chat named.
 _PRONOUN_OBJECTS = frozenset({"", "it", "this", "that"})
@@ -31,7 +45,8 @@ _SHOW_LEADS = (
     "i want to see ",
 )
 _PICTURE_OF = re.compile(
-    r"(?:(?:a|an|the) )?(?:picture|photo|image|pic|drawing|diagram|sketch|graph|plot) of "
+    r"(?:(?:a|an|the) )?(?:picture|photo|image|pic|drawing|diagram|sketch|graph|plot|animation"
+    r"|simulation) of "
 )
 
 
