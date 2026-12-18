@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 from app.modules.chat import service
+from app.modules.chat.finalize import finalize_registry
 from app.modules.conversation.messages_repository import RatedMessage
 
 
@@ -32,10 +33,7 @@ async def test_a_rating_that_waited_for_its_reply_is_still_counted_for_the_user(
     with (
         patch("app.modules.conversation.history.get_chat", AsyncMock(return_value=MagicMock())),
         patch("app.modules.conversation.service.set_feedback", rated),
-        patch(
-            "app.modules.chat.finalize.finalize_registry.wait_for_pending_finalize",
-            AsyncMock(return_value=None),
-        ),
+        patch.object(finalize_registry, "wait_for_pending_finalize", AsyncMock(return_value=None)),
         patch("app.modules.analytics.service.record_reply_rating", record),
     ):
         message = await service.set_message_feedback(
