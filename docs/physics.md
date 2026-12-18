@@ -687,14 +687,21 @@ the samples and never re-derives motion. Two kinds of picture exist:
     farther apart farther out, each turned by the right-hand rule. A current with no page
     direction is drawn out of the page; a page direction (toward or away from the viewer, ±z
     too) is the current's when the nearest word before it is the current's, and one tied to
-    the field, or to nothing, draws nothing (`page_sense.running`).
+    the field, said in a clause whose subject is the field ("the magnetic field … is into the
+    page"), or tied to nothing, draws nothing, as does a current said to run in the page ("along
+    the page", "north") or one of zero or below (`page_sense.running`). The first circle leaves
+    the wire's label room under it; a label wider than that is left off.
 
   A charge's radius in a magnetic field is drawn as the circle it goes round (the `orbit`
   scene, F = qvB toward the centre), turning the way F = qv × B makes it: anticlockwise for a
   positive charge in a field into the page, the other way for a negative one or a field out of
   it, anticlockwise when no direction of the field is stated, and nothing when the direction is
-  one it does not read or the charge's sign is unknown: a named particle decides over an
-  unsigned size (`page_sense.turning`). Both senses ride on the intent's `scene_setup`, never
+  one it does not read, one said of the charge's motion or force ("moves into the page"), or
+  the charge's sign is unknown: a named particle decides over an unsigned size, and a sign word
+  counts only in the charge's own phrase, never "the negative x direction" (an en dash before a
+  charge is its minus; `field_lines/stated.py`). A sense the question states ("moves in a
+  clockwise circle") is the picture's, and one its field and charge contradict draws nothing
+  (`page_sense.turning`). Both senses ride on the intent's `scene_setup`, never
   as a value of the law, and a picture never costs the checked answer: a label too long is
   left off, a charge at rest draws no circle.
 

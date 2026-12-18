@@ -58,8 +58,8 @@ def test_a_charge_goes_round_its_circle(text: str, anticlockwise: bool) -> None:
     "text, sense",
     [
         ("an electron in a 1 t field", "turns_anticlockwise"),
-        ("a charge of 3 × 10^-6 c in a field into the page", "turns_anticlockwise"),
-        ("a charge of -3 × 10^-6 c in a field into the page", "turns_clockwise"),
+        ("a charge of 3 × 10^-6 C in a field into the page", "turns_anticlockwise"),
+        ("a charge of -3 × 10^-6 C in a field into the page", "turns_clockwise"),
         # A stated direction with no sign, or both signs, turns no known way.
         ("an ion moves in a field into the page", None),
         ("a proton and an electron in a field into the page", None),
@@ -78,6 +78,50 @@ def test_a_charge_goes_round_its_circle(text: str, anticlockwise: bool) -> None:
         ),
         # A field direction it does not read gives no sense.
         ("A proton moves at 2e6 m/s in a 0.5 T field pointing north. radius?", None),
+        # Review of #3126, round 2: a page direction of the charge's motion is no field's.
+        (
+            "An electron moves into the page at 3e6 m/s in a 0.2 T magnetic field pointing to "
+            "the right. What is the radius of its path?",
+            None,
+        ),
+        (
+            "A proton moves out of the page at 2e5 m/s in a 0.5 T magnetic field. What is the "
+            "radius of its path?",
+            None,
+        ),
+        # "The negative x direction" is no charge's sign: an unsigned charge is positive.
+        (
+            "A particle of charge 2e-6 C and mass 1e-9 kg moves at 300 m/s in the negative x "
+            "direction in a 0.5 T field into the page. radius of its path?",
+            "turns_anticlockwise",
+        ),
+        # An en dash, or a minus sign, before a charge is its minus.
+        (
+            "A particle of charge \u20132e-6 C and mass 1e-9 kg moves at 300 m/s in a 0.5 T "
+            "field into the page. radius of its path?",
+            "turns_clockwise",
+        ),
+        (
+            "A particle of charge \u22122e-6 C and mass 1e-9 kg moves at 300 m/s in a 0.5 T "
+            "field into the page. radius of its path?",
+            "turns_clockwise",
+        ),
+        # A sense the question states is the picture's; one its field contradicts, none.
+        (
+            "A proton moves in a clockwise circle at 2e5 m/s in a 0.5 T magnetic field. What "
+            "is the radius of its path?",
+            "turns_clockwise",
+        ),
+        (
+            "An electron circles clockwise at 3e6 m/s in a uniform 0.2 T magnetic field. What "
+            "is the radius of its path?",
+            "turns_clockwise",
+        ),
+        ("A proton moves clockwise in a 0.5 T magnetic field directed into the page.", None),
+        (
+            "A proton moves anticlockwise in a 0.5 T magnetic field directed into the page.",
+            "turns_anticlockwise",
+        ),
     ],
 )
 def test_turning(text: str, sense: str | None) -> None:
@@ -136,6 +180,25 @@ def test_a_wire_is_circled_by_its_field(text: str, current: int) -> None:
             "page. Find the current's field.",
             None,
         ),
+        # Review of #3126, round 2: a clause whose subject is the field gives no current.
+        (
+            "A long straight wire carries 20 A. The magnetic field goes into the page at a point "
+            "10 cm from the wire. What is its size?",
+            None,
+        ),
+        (
+            "The magnetic field at P, 4 cm from a long straight wire carrying 10 A, is into the "
+            "page. What is its size?",
+            None,
+        ),
+        ("A long wire carries 20 A, and the magnetic field there goes into the page.", None),
+        # A current running in the page is never seen end-on.
+        (
+            "A long straight wire carrying 10 A runs along the page from left to right. Find "
+            "the magnetic field 5 cm from the wire.",
+            None,
+        ),
+        ("A wire carries 10 A north. Find the magnetic field 5 cm from it.", None),
     ],
 )
 def test_running(text: str, sense: str | None) -> None:
@@ -181,3 +244,29 @@ def test_no_direction_rides_as_a_value_of_the_law() -> None:
     )
     assert intent is not None and intent.scene_setup == "turns_anticlockwise"
     assert set(intent.physics_params or {}) == {"m", "v", "Q", "b_field"}
+
+
+@pytest.mark.parametrize("current", ["0 A", "-3 A"])
+def test_no_current_or_a_negative_one_keeps_its_field_and_draws_nothing(current: str) -> None:
+    """Review of #3126, round 2: no current has no circles, and a negative one runs the
+    other way from the sense its words give."""
+    intent = extract_physics_intent(
+        f"What is the magnetic field 10 cm from a long straight wire carrying {current}?"
+    )
+    assert intent is not None
+    result = solve_physics(intent)
+    assert result is not None
+    assert list(result.simulation_specs) == []
+
+
+def test_the_first_circle_leaves_the_label_room() -> None:
+    """Review of #3126, round 2: "I = 20 A" and "I = 0.00125 A" sit inside the first circle
+    at the phone's smallest scale, so the circle never runs through them."""
+    from app.modules.physics.solvers import wire_field
+
+    assert wire_field._fits("I = 20 A") and wire_field._fits("I = 0.00125 A")
+    assert not wire_field._fits("I = 1234.5678 mA")
+    (spec,) = _pictures("What is the magnetic field 2 cm from a long straight wire carrying 20 A?")
+    assert spec.field is not None and spec.field.wires[0].label == "I = 20 A"
+    first = spec.field.lines[0][0]
+    assert first[0] * wire_field._PX_PER_UNIT > wire_field._LABEL_BOTTOM_PX + 15

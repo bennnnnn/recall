@@ -63,6 +63,11 @@ _WIRES: list[tuple[str, str]] = [
         "A current of 5 A flows into the page through a long straight wire. Find the magnetic "
         "field 2 cm from it.",
     ),
+    # The widest label a wire keeps, under it inside the first circle (review of #3126).
+    (
+        "a wire carrying a small current",
+        "What is the magnetic field 2 cm from a long straight wire carrying 1.25 mA?",
+    ),
 ]
 
 

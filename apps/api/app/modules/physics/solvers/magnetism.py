@@ -9,7 +9,6 @@ import math
 from app.modules.physics.constants import COULOMB_K, MU_0, stated
 from app.modules.physics.display import given_number, latex_given
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
-from app.modules.physics.schemas.field_lines import FIELD_LABEL_MAX
 from app.modules.physics.schemas.simulation import ARROW_LABEL_MAX
 from app.modules.physics.solvers.arithmetic import latex_num
 from app.modules.physics.solvers.by_operation import OperationSolver, solve_by_operation
@@ -164,15 +163,18 @@ def _magnetic_field_wire(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsR
             rf"B = \frac{{{stated(MU_0):.7g} \cdot {p['I']:g}}}{{2\pi \cdot {p['r']:g}}}",
         ),
         quantities=(QuantityResult("", value, "T"),),
-        simulation_specs=_round_the_wire(intent, value),
+        simulation_specs=_round_the_wire(intent, p, value),
     )
 
 
-def _round_the_wire(intent: PhysicsIntent, field: float) -> list[SimulationBlockSpec]:
+def _round_the_wire(
+    intent: PhysicsIntent, p: dict[str, float], field: float
+) -> list[SimulationBlockSpec]:
     """The wire's field picture, its current the way the question runs it
-    (``page_sense.running``); none when that is unclear. A current too long to label the
-    wire leaves it unlabelled: a picture never costs the checked field (review of #3126)."""
-    if intent.scene_setup not in {"current_out_of_page", "current_into_page"}:
+    (``page_sense.running``); none when that is unclear, nor for no current or a negative
+    one, whose sense its sign turns round: a picture never costs the checked field (review
+    of #3126)."""
+    if intent.scene_setup not in {"current_out_of_page", "current_into_page"} or p["I"] <= 0:
         return []
     out_of_page = intent.scene_setup == "current_out_of_page"
     given = intent.physics_params or {}
@@ -185,7 +187,7 @@ def _round_the_wire(intent: PhysicsIntent, field: float) -> list[SimulationBlock
     return [
         wire_field_scene(
             out_of_page,
-            label if len(label) <= FIELD_LABEL_MAX else None,
+            label,
             (
                 f"The magnetic field round a wire carrying {current} {way}: circles round the "
                 f"wire, turning {turns} by the right-hand rule, farther apart farther out; "
