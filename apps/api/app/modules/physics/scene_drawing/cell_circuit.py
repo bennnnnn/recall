@@ -61,11 +61,22 @@ def cell_circuit(
 
 
 def _internal(stated: Stated, written: str) -> Given | None:
-    """The stated resistance ``written`` names, where the words say it is the internal one."""
+    """The stated resistance ``written`` names, where the words say it is the internal one:
+    the first resistance after "internal resistance", never one past it ("internal
+    resistance 0.5 Ω, load 2.5 Ω": the load's is no internal one, review of #3120)."""
+    ohms = dimension_of("Ω")
     for given in stated.equal_to(written, "Ω"):
-        before = stated.text[max(0, given.start - _REACH - 20) : given.start]
-        found = list(_INTERNAL.finditer(before))
-        if found and len(before) - found[-1].end() <= _REACH:
+        start = max(0, given.start - _REACH - 20)
+        found = list(_INTERNAL.finditer(stated.text[start : given.start]))
+        if not found or given.start - (start + found[-1].end()) > _REACH:
+            continue
+        opened = start + found[-1].end()
+        between = [
+            other
+            for other in [*stated.taken, *stated.left]
+            if other.dimension == ohms and opened <= other.start < given.start
+        ]
+        if not between:
             stated.left.remove(given)
             stated.taken.append(given)
             return given

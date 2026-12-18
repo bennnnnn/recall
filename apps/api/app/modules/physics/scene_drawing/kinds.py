@@ -60,6 +60,9 @@ class SceneKind:
     # setup only by what it asks; read with this question after it, the user's setup is
     # read as its solve would read it (``describe``). "" for a setup no such question reads.
     ask: str = ""
+    # A reading whose op says what the setup's flag would (op, flag): a diverging lens's own
+    # image-distance reading carries no "diverging" flag, its op says it.
+    marks: tuple[tuple[str, str], ...] = ()
 
 
 def _solved(kind: str, op: str) -> Drawn:
@@ -232,9 +235,10 @@ SCENES: dict[str, SceneKind] = {
             "object_height": Part("", _LENGTH, required=False),
         },
         _lens,
-        reads=_IMAGED,
+        reads=_IMAGED | {"diverging_lens_image_distance"},
         ask="Where is the image formed?",
         setup=("focal", "d_obj", "diverging"),
+        marks=(("diverging_lens_image_distance", "diverging"),),
     ),
     "concave_mirror": SceneKind(
         {
