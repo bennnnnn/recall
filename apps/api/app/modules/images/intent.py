@@ -41,7 +41,7 @@ from app.modules.images.gen_intent_words import (
     VERBS_IMAGE,
 )
 from app.modules.images.lookup_intent import extract_image_lookup_query, is_reference_subject
-from app.modules.turn_reading.see_request import asks_to_see
+from app.modules.turn_reading.see_request import asks_to_see_it
 from app.services.text.text_normalize import fold_token
 
 if TYPE_CHECKING:
@@ -275,7 +275,7 @@ def composer_candidates(
     """
     subject = stem_subject(text, chemistry_enabled=chemistry_enabled)
     request: ImageGenRequest | None
-    if not image_attached and can_generate and asks_to_see(text):
+    if not image_attached and can_generate and asks_to_see_it(text):
         return ComposerImageIntent(subject)
     query: str | None = None
     if image_attached:

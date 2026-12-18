@@ -103,7 +103,7 @@ from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.chat.turn_trace import note_decision, note_prompt_rule
 from app.modules.chat.worked.worked_turn import (
     states_a_quantity,
-    with_worked_contract,
+    with_layout_contract,
     without_worked_contract,
     worked_layout,
 )
@@ -444,17 +444,15 @@ def _worked_layout(ctx: StreamContext, settings: Settings, read: TurnDecision) -
     # away, never adds one the rules would not: a lesson's pick ("2") stays plain.
     if not (states_a_quantity(content) or is_school_exercise(content)):
         return
-    layout = worked_layout(
-        content,
-        subject,
-        settings,
-        answered=False,
-        lightweight=ctx.lightweight_turn,
-        several_requests=plan_of(content, settings).several_requests,
+    turn = {
+        "lightweight": ctx.lightweight_turn,
+        "several_requests": plan_of(content, settings).several_requests,
+    }
+    layout = worked_layout(content, subject, settings, answered=False, **turn)
+    ctx.worked = layout
+    ctx.prompt_messages = with_layout_contract(
+        ctx.prompt_messages, layout, content, subject, **turn
     )
-    if layout is not None:
-        ctx.worked = layout
-        ctx.prompt_messages = with_worked_contract(ctx.prompt_messages, layout)
 
 
 def _goes_on_with_the_lesson(
@@ -553,11 +551,13 @@ def _without_worked_layout(ctx: StreamContext) -> None:
     """No ```worked contract: the read says the message asks for no result worked out. With
     one, "Translate the algebraic expression 7x in different word phrases" was answered
     under a Given and a Required, "phrases" set as a symbol (phone, 2026-11-13)."""
-    if ctx.worked is None:
-        return
+    # The answer-only note goes too, laid out or not: "$500 at 4% for 2 years, interest? just
+    # the answer" read as money (review of #3116).
+    had = ctx.worked is not None
     ctx.worked = None
     ctx.prompt_messages = without_worked_contract(ctx.prompt_messages)
-    note_prompt_rule("read.not_worked")
+    if had:
+        note_prompt_rule("read.not_worked")
 
 
 # The kinds that reply to the last reply's question or offer, which their note names.

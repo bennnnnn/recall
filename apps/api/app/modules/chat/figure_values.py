@@ -37,6 +37,7 @@ from typing import Any
 
 from app.services.text.md_fence_scan import iter_fences
 
+# The keys whose strings label a picture (``figure_turn`` reads them too).
 _LABEL_KEYS = frozenset({"label", "labels"})
 # A value and its unit, as a label or a reply writes it once its TeX is plain: "3 cm",
 # "R = 6 × 1 = 6 m", "d_o = 30 cm", "10.10 m". A name, when written, is the one before the
@@ -53,6 +54,10 @@ _NAME = r"[A-Za-z](?:_\{?\w+\}?|[\u2080-\u209c\u1d62-\u1d6a])?"
 _NAME_EQUALS = re.compile(rf"(?<![A-Za-z])(?P<name>{_NAME})[ \t]*=")
 _VALUE_HERE = re.compile(rf"[ \t]*(?P<value>{_NUMBER})[ \t]*(?P<unit>{_UNIT})(?![\w])")
 _CHAIN_END = re.compile(r"[\n$]")
+# A name that opens another statement, not a term of this chain's working: one written after
+# words or a comma ("… with F_1 = 3 N"), never after an operator or a bracket ("= F_1 + F_2 =
+# 5 N" is still R's chain).
+_OPERATORS = frozenset("-+−×*/^·√=([{")
 # TeX made plain: "\mathrm{cm}" is "cm", "\," a space, "\times" a times; "$" dropped.
 _TEX_WORD = re.compile(r"\\(?:mathrm|text|operatorname|textrm)\s*\{([^{}]*)\}")
 _TEX_SPACE = re.compile(r"\\[,;:! ]|~")
@@ -82,7 +87,9 @@ Value = tuple[float, float, str]  # the value, half its last place, its unit
 
 def contradicts_the_reply(fence: str, reply: str, line: str) -> bool:
     """The figure ``fence`` labels values the reply works without (the module docstring)."""
-    labels = [value for label in _labels(_spec(fence)) for value in _label_values(_plain(label))]
+    labels = [
+        value for label in fence_labels(fence_spec(fence)) for value in _label_values(_plain(label))
+    ]
     if not labels:
         return False
     said = _plain(_words(reply))
@@ -115,12 +122,13 @@ def _number(text: str) -> tuple[float, float]:
 
 def _statements(text: str) -> Iterator[tuple[str, float, float, str]]:
     """Each "name = … = value unit" chain: its name and the first number with a unit that
-    opens one of its "=" on the line. A line is read once: a chain with no such value ends
-    its line, since every later name on it opens a part of the same chain."""
+    opens one of its "=" before the chain ends, at its line's end or at the next statement's
+    name (``_next_statement``): "R = √(F_1² + F_2²) with F_1 = 3 N" gives R no value, never
+    F_1's 3 N."""
     at = 0
     while (start := _NAME_EQUALS.search(text, at)) is not None:
         stop = _CHAIN_END.search(text, start.end())
-        end = stop.start() if stop else len(text)
+        end = _next_statement(text, start.end(), stop.start() if stop else len(text))
         here = start.end()
         found = None
         while found is None:
@@ -135,6 +143,15 @@ def _statements(text: str) -> Iterator[tuple[str, float, float, str]]:
         value, place = _number(found["value"])
         yield _key(start["name"]), value, place, found["unit"]
         at = found.end()
+
+
+def _next_statement(text: str, at: int, end: int) -> int:
+    """Where the next statement's "name =" starts before ``end``, else ``end``."""
+    for name in _NAME_EQUALS.finditer(text, at, end):
+        before = text[max(at, name.start() - 16) : name.start()].rstrip(" \t")
+        if before and before[-1] not in _OPERATORS:
+            return name.start()
+    return end
 
 
 def _label_values(label: str) -> Iterator[tuple[str, float, float, str]]:
@@ -179,7 +196,8 @@ def _words(reply: str) -> str:
     return reply
 
 
-def _spec(fence: str) -> Any:
+def fence_spec(fence: str) -> Any:
+    """A picture fence's JSON body, or None when it is not JSON."""
     body = fence.split("\n", 1)[1] if "\n" in fence else ""
     try:
         return json.loads(body.rsplit("```", 1)[0])
@@ -187,14 +205,14 @@ def _spec(fence: str) -> Any:
         return None
 
 
-def _labels(value: Any, *, inside: bool = False) -> Iterator[str]:
+def fence_labels(value: Any, *, inside: bool = False) -> Iterator[str]:
     """Every label's text: a part's "label", and the strings of a "labels" table."""
     if isinstance(value, str):
         if inside:
             yield value
     elif isinstance(value, dict):
         for key, item in value.items():
-            yield from _labels(item, inside=inside or key in _LABEL_KEYS)
+            yield from fence_labels(item, inside=inside or key in _LABEL_KEYS)
     elif isinstance(value, Sequence):
         for item in value:
-            yield from _labels(item, inside=inside)
+            yield from fence_labels(item, inside=inside)

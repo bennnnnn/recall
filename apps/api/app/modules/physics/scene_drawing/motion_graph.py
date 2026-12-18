@@ -32,6 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.modules.math.schemas import GraphBlockSpec
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.graph_labels import SPOKEN, SYMBOLS, TIME, axis_label, graph_title
+from app.modules.physics.motion import read_motion
 from app.modules.physics.numbers import normalize_physics_units
 from app.modules.physics.scene_drawing.values import Stated
 from app.services.law_binding.fit import read_givens
@@ -75,7 +76,7 @@ _NEAR_REST = re.compile(
 )
 _OPPOSITE = (("north", "south"), ("east", "west"), ("left", "right"), ("up", "down"))
 _KM_PER_HOUR = re.compile(r"(?<=\d)(\s*)km\s*/\s*hrs?\b", re.IGNORECASE)
-_REVERSES = re.compile(r"\bopposite\s+direction|\brevers|\bturns?\s+(?:back|around)\b", re.I)
+_OPPOSITE_DIRECTION = re.compile(r"\bopposite\s+direction", re.I)
 
 
 class _Stage(BaseModel):
@@ -277,8 +278,10 @@ def _carried_over(written: str, carried: float | None) -> _Velocity | None:
 
 def _two_ways(text: str) -> bool:
     words = {w.lower() for w in re.findall(r"[a-z]+", text, re.I)}
-    return _REVERSES.search(text) is not None or any(
-        a in words and b in words for a, b in _OPPOSITE
+    return (
+        _OPPOSITE_DIRECTION.search(text) is not None
+        or read_motion(text).turns_round
+        or any(a in words and b in words for a, b in _OPPOSITE)
     )
 
 

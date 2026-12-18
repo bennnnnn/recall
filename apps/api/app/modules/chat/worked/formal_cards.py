@@ -5,15 +5,16 @@ Each ```answer card the reply ends a part on is read as a quantity (its number a
 in any unit of its kind: 0.01 m² and 100 cm² are one area, 50 Ω is a resistance) and paired
 with the server's value for the part it answers: by the part's letter when both have one,
 otherwise within each kind: the one card of a kind, or each card by the name it gives its
-value. Cards of one kind with no names are never paired by order, so never corrected. A card stands when the server's value, in the card's
-unit and size, is within the card's rounding of it, anywhere in the range the standard
+value (``formal_pairs``). Cards of one kind with no names are never paired by order, so never
+corrected. A card stands when the server's value, in the card's unit and size, is within the card's rounding of it, anywhere in the range the standard
 constants allow (g as 9.8 or 10: the book's g is an assumption, not an error), and when
 the reply never wrote one of the question's numbers the server's value is worked from, it
 read the question another way and is not held to that reading. A card its own working
 reaches (the working above it ends on the card's value) stands too: the reply worked the
 question out its own way, and the server never stamps its value over a worked answer it
 contradicts (owner's rule; a rocket's 40.2 m/s², thrust less weight over mass, was carded
-the formal reading's 10 N / 0.2 kg = 50 m/s², textbook round 2026-11-26). Any other card,
+the formal reading's 10 N / 0.2 kg = 50 m/s², textbook round 2026-11-26); the disagreement is
+named (``judged``: CONTESTED) for a second reading to settle (``formal_tiebreak``). Any other card,
 one no working reaches, is the server's: its value replaces the card's, with one line
 saying where it comes from. No card is ever added: a part the reply did not card keeps
 what it wrote.
@@ -30,6 +31,7 @@ from typing import Any
 
 from app.modules.chat.worked.bracket_form import other_form
 from app.modules.chat.worked.card_walk import answer_cards, is_card
+from app.modules.chat.worked.formal_pairs import pairs, plain_label, unit_kind
 from app.modules.chat.worked.working_numbers import half_last_place
 from app.services.formal.answer import FormalValue
 from app.services.part.answer_cards import PART_ANSWER_HEADING
@@ -38,6 +40,7 @@ from app.services.stem.answer_fence import (
     UNCHECKED_ANSWER_MARKER,
     answer_fence_value,
 )
+from app.services.stem.latex_markup import without_markup
 from app.services.stem.rounding_rule import RULE, Precision, for_card
 from app.services.text.md_fence_scan import iter_fences
 
@@ -77,6 +80,12 @@ class ReplyCard:
     label: str = ""
     # The working above the card ends on the card's value: the reply worked it out.
     worked: bool = False
+
+    def shown_quantity(self, text: str) -> str:
+        """The digits and unit as displayed, without a label or directional note."""
+        body = _plain_value(_one_form(text[self.body_start : self.body_end]))
+        shown = without_markup(answer_fence_value(body))
+        return _SIDES.split(shown)[-1].strip()
 
 
 def reply_cards(text: str, marks: Sequence[str] = ()) -> list[ReplyCard]:
@@ -356,16 +365,6 @@ def _read_it_so(value: FormalValue, numbers: Sequence[float]) -> bool:
     )
 
 
-def _kind(unit: str) -> Any | None:
-    from app.services.formal.maths import as_quantity
-
-    try:
-        return as_quantity(1.0, unit).dimensionality
-    except Exception as exc:  # pint: a unit it cannot read, so no kind to pair by
-        logger.info("formal answer: a card's unit not read (%s)", type(exc).__name__)
-        return None
-
-
 def _in_card_unit(server: float, value: FormalValue, card: ReplyCard) -> list[float]:
     """The server's ``server`` (in its asked unit) as the card would write it: in the
     card's unit, or, for a card with no unit, both the bare number and the pure number."""
@@ -447,9 +446,9 @@ def _signed_by_definition(value: FormalValue, card: ReplyCard) -> bool:
     that names another quantity ("Q_{lost} = 7700 J", "E_{photon} = 1.89 eV" for a setup's
     ΔE) states a size, and a positive setup value may have named the heat released, so
     both compare sizes."""
-    if value.value >= 0 or _kind(value.unit) != _kind("J"):
+    if value.value >= 0 or unit_kind(value.unit) != unit_kind("J"):
         return False
-    return not card.label or _plain_label(card.label) == _plain_label(value.symbol)
+    return not card.label or plain_label(card.label) == plain_label(value.symbol)
 
 
 def agrees(
@@ -474,99 +473,6 @@ def agrees(
     return False
 
 
-def _pairs(
-    cards: list[ReplyCard], values: Sequence[FormalValue], *, every_card: int | None = None
-) -> list[tuple[ReplyCard, FormalValue]]:
-    """Each server value with the card that answers its part: by letter when both name
-    parts and every lettered pair is of one kind, then the values no letter paired among
-    the cards left, by kind, when they are as many: one with one, several by the cards' own
-    names. A reply that letters its parts its own way (a part asked in words left out, so
-    (b) is the resistance the setup calls (c)) pairs that part by kind (Claude on #2501)."""
-    lettered = _by_letter(cards, values) or []
-    paired_cards = {id(card) for card, _ in lettered}
-    paired_values = {id(value) for _, value in lettered}
-    rest = [value for value in values if id(value) not in paired_values]
-    if not rest:
-        return lettered
-    left = [card for card in cards if id(card) not in paired_cards]
-    # The cards a letter paired are no longer in play: what is left is counted alone.
-    unpaired = None if every_card is None else every_card - len(paired_cards)
-    return lettered + _by_kind(left, rest, every_card=unpaired)
-
-
-def _by_kind(
-    cards: list[ReplyCard], values: Sequence[FormalValue], *, every_card: int | None = None
-) -> list[tuple[ReplyCard, FormalValue]]:
-    """The cards and values of each kind, when they are as many: one with one, several by
-    the cards' own names (``_by_label``). ``every_card``: the reply's answer cards, those
-    no card reader parsed included; one card is the answer alone only when it is the only
-    one."""
-    pairs: list[tuple[ReplyCard, FormalValue]] = []
-    kinds = {str(_kind(value.unit)) for value in values}
-    # A mean and a median carded (a) and (b), the mean's "\bar{x} = 79.80" no card the
-    # reader parsed: the median's card was taken for the only one, and the server's mean
-    # written into it, "M = 79.80" under working that reaches 85 (QA chat, 2026-12-12).
-    only = len(cards) == 1 and (every_card is None or every_card <= 1)
-    for kind in kinds:
-        own = [value for value in values if str(_kind(value.unit)) == kind]
-        of_kind = [card for card in cards if card.unit and str(_kind(card.unit)) == kind]
-        alone = len(own) == 1 and only
-        if not of_kind and alone and (not cards[0].unit or _kind(cards[0].unit) is None):
-            # The card left its unit off, or names what it counts ("10 pencils").
-            of_kind = cards
-        if len(of_kind) == len(own) == 1:
-            pairs.append((of_kind[0], own[0]))
-        elif len(of_kind) == len(own):
-            pairs += _by_label(of_kind, own)
-    return pairs
-
-
-# A Greek letter a card writes, by the name a setup's symbol spells it with.
-_GREEK_NAMES = {
-    "\u0394": "Delta", "\u03b1": "alpha", "\u03b2": "beta", "\u03b3": "gamma",
-    "\u03b8": "theta", "\u03bb": "lambda", "\u03bc": "mu", "\u03c1": "rho",
-    "\u03c3": "sigma", "\u03c4": "tau", "\u03b7": "eta", "\u03c9": "omega",
-    "\u03c6": "phi", "\u03b5": "epsilon",
-}  # fmt: skip
-
-
-def _plain_label(text: str) -> str:
-    """A name as one key: "\\tau_{cw}", "τcw" and "tau_cw" alike."""
-    spelled = "".join(_GREEK_NAMES.get(char, char) for char in text)
-    return re.sub(r"[\s{}_\\]", "", spelled).lower()
-
-
-def _by_label(
-    cards: list[ReplyCard], values: list[FormalValue]
-) -> list[tuple[ReplyCard, FormalValue]]:
-    """Several values of one kind (two tensions): each card with the value its own label
-    names, never by order: "T_2 = 30 N" written first is not the first asked (review)."""
-    named = {_plain_label(value.symbol): value for value in values}
-    return [
-        (card, named[_plain_label(card.label)])
-        for card in cards
-        if card.label and _plain_label(card.label) in named
-    ]
-
-
-def _by_letter(
-    cards: list[ReplyCard], values: Sequence[FormalValue]
-) -> list[tuple[ReplyCard, FormalValue]] | None:
-    if not (all(value.part for value in values) and any(card.letter for card in cards)):
-        return None
-    by_letter: dict[str, list[ReplyCard]] = {}
-    for card in cards:
-        by_letter.setdefault(card.letter, []).append(card)
-    pairs = [
-        (by_letter[value.part][0], value)
-        for value in values
-        if len(by_letter.get(value.part, [])) == 1
-    ]
-    if any(_kind(card.unit) != _kind(value.unit) for card, value in pairs if card.unit):
-        return None
-    return pairs
-
-
 def held_to_server(
     text: str,
     values: Sequence[FormalValue],
@@ -580,42 +486,11 @@ def held_to_server(
     question asked rounded (``asked``) is held to that rounding: "to 1 d.p." makes 0.3 A
     the server's 0.2727 A, not a slip. ``check``: a card that agrees with the server's
     value stays unverified, with monetary values formatted in the source currency."""
-    from app.services.formal.money import currency_mark
-
-    numbers = written_numbers(text)
-    marks = [mark for value in values if (mark := currency_mark(value.unit)) is not None]
-    cards = reply_cards(text, marks)
-    every_card = sum(1 for _ in answer_cards(text))
-    pairs = _pairs(cards, values, every_card=every_card)
-    if check and not pairs and len(values) == len(cards) == every_card == 1 and _in_words(cards[0]):
-        # One value asked, one card that names what it counts or measures in words of its
-        # own ("24 years", "7.50 cups", "4 dollars"): it answers it. A card in a unit of
-        # another kind ("60 km" for a speed) answers something else.
-        pairs = [(cards[0], values[0])]
-    elif check and not pairs and len(values) == 1:
-        # Several cards (a step's value carded, then the answer): only the one card that
-        # states the value exactly is checked; no card is replaced by order.
-        stating = [card for card in cards if _in_words(card) and _exactly(card, values[0], asked)]
-        pairs = [(stating[0], values[0])] if len(stating) == 1 else []
-    changes: list[tuple[ReplyCard, FormalValue, bool]] = []
-    for card, value in pairs:
-        if not _read_it_so(value, numbers):
-            logger.info("formal answer: the reply read a part another way")
-            continue
-        # A maths answer's sign is its own, never a direction (-5 is no 5).
-        verdict = agrees(card, value, asked, signed=check)
-        if verdict is None and check and _in_words(card):
-            verdict = _same_number(card, value, asked, exact=False)
-        # Format a matching maths value within its stated rounding and sign.
-        # Physics tolerances can still let a small difference stand.
-        exact = check and _exactly(card, value, asked)
-        logger.info("formal answer: a card agrees=%s exactly=%s", verdict is True, exact)
-        if exact:
-            changes.append((card, value, True))
-        elif card.worked:
-            logger.info("formal answer: the reply's working reaches its card, which stands")
-        elif verdict is False:
-            changes.append((card, value, False))
+    changes = [
+        (card, value, held == EXACT)
+        for card, value, held in judged(text, values, asked, check=check)
+        if held in (EXACT, REPLACED)
+    ]
     for card, value, agreed in sorted(changes, key=lambda change: -change[0].body_start):
         written = text[card.body_start : card.body_end]
         if agreed:
@@ -629,9 +504,75 @@ def held_to_server(
     return text
 
 
+# How a card stands against the server's value (``judged``).
+EXACT, REPLACED, CONTESTED, STANDS = "exact", "replaced", "contested", "stands"
+
+
+def card_pairs(
+    text: str, values: Sequence[FormalValue]
+) -> tuple[list[ReplyCard], list[tuple[ReplyCard, FormalValue]], int]:
+    """The reply's cards, each paired with the server value it answers, and how many answer
+    cards the reply ends on: a card no value pairs with answers something the server's
+    working does not (``formal_tiebreak``)."""
+    from app.services.formal.money import currency_mark
+
+    marks = [mark for value in values if (mark := currency_mark(value.unit)) is not None]
+    cards = reply_cards(text, marks)
+    every_card = sum(1 for _ in answer_cards(text))
+    return cards, pairs(cards, values, every_card=every_card), every_card
+
+
+def judged(
+    text: str, values: Sequence[FormalValue], asked: Precision = RULE, *, check: bool = False
+) -> list[tuple[ReplyCard, FormalValue, str]]:
+    """Each card paired with a server value, and how it stands: EXACT, the server's value
+    to the card's places (a maths card, ``check``); REPLACED, a card the server's value
+    contradicts and no working reaches; CONTESTED, one its own working reaches, which the
+    server never stamps over (``formal_tiebreak`` asks a second reading); STANDS, any other."""
+
+    numbers = written_numbers(text)
+    cards, paired, every_card = card_pairs(text, values)
+    if (
+        check
+        and not paired
+        and len(values) == len(cards) == every_card == 1
+        and _in_words(cards[0])
+    ):
+        # One value asked, one card that names what it counts or measures in words of its
+        # own ("24 years", "7.50 cups", "4 dollars"): it answers it. A card in a unit of
+        # another kind ("60 km" for a speed) answers something else.
+        paired = [(cards[0], values[0])]
+    elif check and not paired and len(values) == 1:
+        # Several cards (a step's value carded, then the answer): only the one card that
+        # states the value exactly is checked; no card is replaced by order.
+        stating = [card for card in cards if _in_words(card) and _exactly(card, values[0], asked)]
+        paired = [(stating[0], values[0])] if len(stating) == 1 else []
+    found: list[tuple[ReplyCard, FormalValue, str]] = []
+    for card, value in paired:
+        if not _read_it_so(value, numbers):
+            logger.info("formal answer: the reply read a part another way")
+            continue
+        # A maths answer's sign is its own, never a direction (-5 is no 5).
+        verdict = agrees(card, value, asked, signed=check)
+        if verdict is None and check and _in_words(card):
+            verdict = _same_number(card, value, asked, exact=False)
+        # Format a matching maths value within its stated rounding and sign.
+        # Physics tolerances can still let a small difference stand.
+        exact = check and _exactly(card, value, asked)
+        logger.info("formal answer: a card agrees=%s exactly=%s", verdict is True, exact)
+        if exact:
+            found.append((card, value, EXACT))
+        elif card.worked:
+            logger.info("formal answer: the reply's working reaches its card, which stands")
+            found.append((card, value, CONTESTED if verdict is False else STANDS))
+        else:
+            found.append((card, value, REPLACED if verdict is False else STANDS))
+    return found
+
+
 def _in_words(card: ReplyCard) -> bool:
     """The card names its unit in words pint does not read ("pencils", "dollars"), or none."""
-    return not card.unit or _kind(card.unit) is None
+    return not card.unit or unit_kind(card.unit) is None
 
 
 def _exact_slack(card: ReplyCard, asked: Precision) -> float:

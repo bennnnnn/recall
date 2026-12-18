@@ -92,3 +92,9 @@ def names_a_value(head: str, name: re.Pattern[str]) -> bool:
     return name.fullmatch(head) is not None or (
         re.fullmatch(rf"(?:{name.pattern})\((?=[^()]*[A-Za-z=<>])[^()]*\)", head) is not None
     )
+
+
+def plain_name(tex: str) -> str:
+    """A name without its spacing, braces and upright wrapper: "K_{\\text{rot}}" is K_rot."""
+    compact = re.sub(r"\\(?:text|mathrm)\{([^{}]*)\}", r"\1", tex.replace(" ", ""))
+    return compact.replace("{", "").replace("}", "")

@@ -35,8 +35,14 @@ SCENE_VOCABULARY = (
     "planet_radius;\n"
     "- refraction (light entering a material): angle* (of incidence), index* (of the "
     "material it enters), index_from (of the material it comes from, when not air);\n"
-    "- lens (one converging lens): focal_length*, object_distance*, object_height;\n"
+    "- lens (one converging or diverging lens): focal_length*, object_distance*, "
+    "object_height;\n"
     "- concave_mirror (one concave mirror): focal_length*, object_distance*, object_height;\n"
+    "- meeting (two bodies a stated distance apart moving toward each other on one line, "
+    "each at a steady speed, until they meet): distance*, speed1*, speed2*;\n"
+    "- hanging_spring (a mass hanging from one spring, bobbing up and down): mass*, stretch "
+    "(how far its weight stretches the spring), spring_constant, amplitude (how far it is "
+    "pulled down or swings), g;\n"
     "- banked_curve (a car on a banked road, seen from behind): angle* (of the bank);\n"
     "- table_pulley (a block on a smooth level table pulled over a pulley at its edge by a "
     "hanging mass): mass1* (of the block on the table), mass2* (of the hanging mass).\n"
@@ -44,15 +50,18 @@ SCENE_VOCABULARY = (
     '{"kind":"circuit","arrangement":"series", "parallel" or "series_parallel" (one '
     'resistor in series with a parallel group),"supply":"<the voltage>",'
     '"resistors":["<each resistance, one entry per resistor, every resistor in the '
-    "circuit>\"]}. A plane mirror's image is "
+    'circuit>"]}; a cell with an internal resistance driving one resistor is "series" with '
+    '"supply" its emf, "internal":"<the internal resistance>" and that one resistor. A plane '
+    "mirror's image is "
     '{"kind":"plane_mirror","object_distance":"<only when the question states it>"}. On a '
     'follow-up ("draw it", "draw the circuit for this") the values are the earlier '
     "problem's, as it states them. Never answer a request to draw, show or animate a thing "
     "or a motion with a Mermaid flowchart or boxes and arrows.\n"
-    "Any other situation (two lenses, a diverging lens, a projectile landing on a slope or "
-    "launched downward, a block pushed or sliding up, a block at rest, a pulley on a slope "
-    "or with its own mass, a head-on or 2-D collision, a spring, a wave, a loop, a conical "
-    "pendulum, a charge in a magnetic field) gets no scene block."
+    "Any other situation (two lenses, a projectile landing on a slope or launched "
+    "downward, a block pushed or sliding up, a block at rest, a pulley on a slope or with "
+    "its own mass, two moving bodies colliding head-on, a 2-D collision, a spring lying "
+    "flat or two springs, a wave, a loop, a conical pendulum, a charge in a magnetic field) "
+    "gets no scene block."
 )
 
 SCENE_DRAW_CONTRACT = (
@@ -70,10 +79,11 @@ SCENE_DRAW_CONTRACT = (
 FORCES_VOCABULARY = (
     "The forces on one body (a free-body diagram), when no scene above draws its setup: "
     '{"kind":"forces","body":"<the body, one word as the question names it: box, block, '
-    'car, ball, crate, lorry>","forces":["<each force acting on that body, one word each: '
-    'weight, normal, friction, tension, push, drag>"]}. A pull by a rope or a string is '
-    "tension; an applied push, a driving force or a thrust is push; air resistance is "
-    "drag. Only the forces acting at the moment the question describes, none it does not "
+    'car, ball, crate, lorry, balloon>","forces":["<each force acting on that body, one '
+    'word each: weight, normal, friction, tension, push, drag, buoyancy>"]}. A pull by a rope '
+    "or a string is tension; an applied push, a driving force or a thrust is push; air "
+    "resistance is drag; a fluid's upward push on a body in it (the buoyant force, upthrust) "
+    "is buoyancy. Only the forces acting at the moment the question describes, none it does not "
     "state or imply: no friction on a smooth or frictionless surface, no drag unless air "
     'resistance acts. Add "components": true for a body on a slope when the question asks '
     "for its weight's components along and perpendicular to the slope. Two masses over one "
@@ -91,15 +101,23 @@ BEAM_VOCABULARY = (
     "value with its unit as stated: a force, or a mass hung there; or the letter of an "
     'unknown force>","direction":"up" or "down"}]}]}. "at" in place of "gap" is a '
     'distance the question measures from the first mark ("50 cm from P"). A distance the '
-    'question asks for is its letter ("x"). Only forces straight up or down: a force at '
-    "another angle, a couple or two bars gets no block."
+    'question asks for is its letter ("x"). A support the bar rests on is a mark with '
+    '"support":true (the app draws its unknown force), its forces only a load at it; a '
+    'uniform bar\'s own weight is a mark with "centre":true and no "gap" or "at", its weight '
+    "its force. A bar supported at its ends has them as its first and last marks, the last "
+    'with "at":"<the bar\'s length as the question states it>", or a distance "from the '
+    'right end" as its "gap". Never a distance you worked out (a gap to the middle or '
+    "to the far end): only the question's own. Only forces "
+    "straight up or down: a force at another angle, a couple or two bars gets no block."
 )
 
 # Beside a physics message asking to see a picture: the question's own arrows, which the
 # server checks one by one and lays out (``vectors``).
 VECTORS_DRAW_CONTRACT = (
     "Arrows of the question's own values, when no scene above draws its setup (two bodies "
-    "heading for one point or for each other before they collide, forces on one point, a "
+    "heading for one point or for each other before they collide, never two a stated "
+    "distance apart asked when or where they meet, which is the meeting scene; forces on "
+    "one point, a "
     "journey in legs, a boat or plane and the current or wind): one ```draw block, "
     '{"kind":"vectors","layout":"bodies" (each body with its arrow, as before a collision) '
     'or "tail" (every arrow from one point) or "chain" (head to tail, legs of a journey),'
@@ -143,15 +161,24 @@ MOTION_DRAW_CONTRACT = (
 RELATION_VOCABULARY = (
     "Graph of one law between two quantities, not against a motion's time: "
     '{"kind":"relation","law":"ohm" (current against voltage for a resistor), "boyle" '
-    '(pressure against volume at constant temperature) or "decay" (the amount left against '
-    'time for a half-life),"values":{"<part>":"<value with its unit, as the question states '
-    'it>"},"x":"<the quantity along the horizontal axis>","from":"<where that axis starts, '
-    'only as the question states it>","to":"<where it ends, only as stated>"}. Parts (* the '
-    'law needs it): ohm: resistance*, x "voltage" or "current"; boyle: pressure*, '
-    'volume* (one state of the gas), pressure2, volume2 (the other state), x "volume"; '
-    "decay: amount* (the starting mass or activity), half_life*, time (the "
-    'span the question states), x "time". A filament lamp, a diode, a gas at any other '
-    "condition, a heating or cooling curve and any other law get no relation block.\n"
+    '(pressure against volume at constant temperature), "decay" (the amount left against '
+    'time for a half-life), "shm" (an oscillation against time: a spring, a pendulum, simple '
+    'harmonic motion) or "heating" (a heating or cooling curve: temperature against the heat '
+    'supplied or against time),"values":{"<part>":"<value with its unit, as the question '
+    'states it>"},"x":"<the quantity along the horizontal axis>","y":"<shm only: '
+    'displacement, velocity or acceleration; left out for displacement>","from":"<where '
+    'that axis starts, only as the question states it>","to":"<where it ends, only as '
+    'stated>"}. Parts (* the law needs it): ohm: resistance*, x "voltage" or "current"; '
+    "boyle: pressure*, volume* (one state of the gas), pressure2, volume2 (the other state), "
+    'x "volume"; decay: amount* (the starting mass or activity), half_life*, time (the span '
+    'the question states), x "time"; shm: amplitude*, frequency or period (one of them), '
+    'time (the span stated), length (a pendulum\'s), x "time"; heating: mass*, start* and '
+    "end* (the temperatures), c_solid, c_liquid, c_gas (each phase's specific heat), fusion "
+    "and vaporization (the "
+    "latent heats), melting and boiling (the temperatures of the changes; water's need not "
+    'be stated), power (a heater\'s, for x "time"), x "heat" or "time", every value as the '
+    "question states it. A filament lamp, a diode, a gas at any other condition and any "
+    "other law get no relation block.\n"
 )
 
 # A transverse wave by the values the question states (``illustration.described_wave``).

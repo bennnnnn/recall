@@ -193,3 +193,9 @@ def test_a_motion_s_graph_is_drawn_only_when_a_picture_is_asked() -> None:
     body = _motion(["velocity"], [{"from": "0", "to": "20 m/s", "time": "5 s"}])
     assert len(physics_fences([body], [_BRAKES])) == 1
     assert physics_fences([body], [_BRAKES], asked=False) == []
+
+
+def test_lowercase_supply_matches_the_network_reader() -> None:
+    text = "A 6Ω resistor and a 4Ω resistor are connected in series across 30v. Find the current."
+    assert described_apparatus(_circuit(resistors=["6 Ω", "4 Ω"], supply="30v"), [text])
+    assert not described_apparatus(_circuit(resistors=["6 Ω", "4 Ω"], supply="3v"), [text])

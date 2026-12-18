@@ -28,7 +28,6 @@ from app.modules.physics.extractors.unit_patterns import (
     NUMBER,
     VELOCITY_UNIT_PATTERN,
 )
-from app.modules.physics.motion import read_motion
 from app.modules.physics.numbers import (
     normalize_physics_numbers,
     normalize_physics_units,
@@ -479,7 +478,9 @@ def _projectile_parts(text: str) -> tuple[ProjectileQuantity, ...] | None:
 
 def prepare_physics_request(text: str) -> PhysicsRequest:
     """Preflight at the dispatch boundary so refusals cannot fall into algebra."""
-    unit_normalized = normalize_physics_units(text)
+    from app.modules.physics.device_ratings import without_device_ratings
+
+    unit_normalized = normalize_physics_units(without_device_ratings(text))
     if logged(unread_in_request(unit_normalized), None):
         # "dropped from ten metres onto a 1 m table", ""4 x 100 m"": a part no reader
         # reads (``unread``).
@@ -543,45 +544,26 @@ def _taking_stated_constants(
     complete: Callable[..., PhysicsIntent | None],
 ) -> Callable[..., PhysicsIntent | None]:
     """A completed intent carries the constants its question states ("h = 6.63e-34"), which
-    its solve works with (``expression.stated_constants``)."""
+    its solve works with (``expression.stated_constants``), and one that fills a default the
+    question states another value for is declined (``stated_defaults.fills_a_default``)."""
 
     @wraps(complete)
     def completed(
         intent: PhysicsIntent, request: PhysicsRequest, **options: Any
     ) -> PhysicsIntent | None:
         from app.modules.physics.expression import stated_constants
+        from app.modules.physics.stated_defaults import fills_a_default
 
         found = complete(intent, request, **options)
+        if found is not None and fills_a_default(found, request.text):
+            # "speed of sound 340" solved at 343 m/s: a stated value always beats a default.
+            return None
         stated = stated_constants(request.text)
         if found is None or not stated:
             return found
         return found.model_copy(update={"stated_constants": stated})
 
     return completed
-
-
-def _with_suvat_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
-    """Whether constant-acceleration motion asks path length, and stops at rest."""
-    from app.modules.physics.ask import asked_phrases
-
-    if intent.kind != "suvat":
-        return intent
-    phrases = asked_phrases(text)
-    displacement = (
-        bool(phrases and phrases[0] == "displacement")
-        if intent.physics_op == "suvat_distance"
-        else "displacement" in text.lower()
-    )
-    flags = {"distance_path": not displacement, "halts": read_motion(text).halts}
-    return intent.model_copy(
-        update={
-            "physics_params": {
-                **(intent.physics_params or {}),
-                **{name: float(on) for name, on in flags.items()},
-            },
-            "physics_units": {**(intent.physics_units or {}), **dict.fromkeys(flags, "")},
-        }
-    )
 
 
 @_taking_stated_constants
@@ -610,10 +592,11 @@ def complete_physics_intent(
     from app.modules.physics.counted import accounts_for_counted_items, unclear_part_or_count
     from app.modules.physics.extractors.surface_gravity import gravity_unit_unread
     from app.modules.physics.law_refusals import refuses
+    from app.modules.physics.request_context import with_request_context
     from app.modules.physics.set_aside import uses_set_aside_part
     from app.modules.physics.unread import unread_in_reading
 
-    intent = _with_suvat_context(intent, request.text)
+    intent = with_request_context(intent, request.text)
     params = intent.physics_params or {}
     spec = formula_spec(intent.physics_op or "")
     if spec is not None and refuses(spec, intent, request.text, chained=step_of is not None):

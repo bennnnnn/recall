@@ -133,6 +133,8 @@ export const SCENE_TITLE_KEYS = [
   "standing_wave",
   "buoyancy",
   "charges",
+  "electric_field",
+  "magnetic_field",
   "velocities",
   "displacements",
   "momentum",

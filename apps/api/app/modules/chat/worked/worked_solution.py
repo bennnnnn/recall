@@ -301,13 +301,25 @@ def _worked_out(left: str, field: str) -> bool:
     return len(_WORD.findall(re.sub(r"\\[A-Za-z]+", " ", field))) < 2
 
 
+def _top_equals(text: str) -> int:
+    """Where the "=" that splits a symbol from its value is, -1 for none: one inside the
+    symbol's braces is the symbol's own, "E_{O=O} = 498" the bond's (STEM live QA,
+    2026-12-17: its Given read "E_{O} = 498")."""
+    depth = 0
+    for at, char in enumerate(text):
+        depth += (char == "{") - (char == "}")
+        if char == "=" and depth <= 0:
+            return at
+    return -1
+
+
 def _fields(key: str, rest: str) -> dict[str, str]:
     names = _FIELDS[key]
     if key == "substitution":
         rest = _one_state(rest)
     values = split_fields(rest, len(names))
-    if key in _SYMBOL_AND_VALUE and "=" in values[0]:
-        symbol, _, value = values[0].partition("=")
+    if key in _SYMBOL_AND_VALUE and (equals := _top_equals(values[0])) >= 0:
+        symbol, value = values[0][:equals], values[0][equals + 1 :]
         cuts = separators(rest)
         tail = rest[cuts[0] + 1 :] if cuts else ""
         after = split_fields(tail, len(names) - 1) if tail.strip() else []

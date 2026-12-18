@@ -311,6 +311,12 @@ class PhysicsFormal:
 
         return await formal_read.formal_answer(question, settings)
 
+    async def second(self, question: str, settings: Settings) -> FormalAnswer | None:
+        from app.modules.physics import formal_read
+        from app.services.formal.second import second_answer
+
+        return await second_answer(formal_read.formal_answer, question, settings)
+
 
 def _read_graph_facts(text: str) -> GraphFacts:
     """Physics' reading of a question's words for maths' plot: its motion's v(t) and s(t)
@@ -538,7 +544,7 @@ class PhysicsSubject:
         if asks_to_see(user_text):
             from app.modules.physics.fence import scene_reply
 
-            return scene_reply(verified)
+            return scene_reply(verified, user_text)
         from app.modules.physics.direct import maybe_direct_physics_reply
 
         return maybe_direct_physics_reply(

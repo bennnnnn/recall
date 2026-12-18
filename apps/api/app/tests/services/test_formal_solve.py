@@ -683,3 +683,32 @@ def test_a_time_of_day_quoted_without_its_words() -> None:
     assert not _a_time_of_day("2 saat", "60 km/saat 2 saat boyunca gider")
     # A long part of the day before the hour (review of #3032).
     assert _a_time_of_day("3 ሰዓት", "አንድ ባቡር ከሰዓት በኋላ 3 ሰዓት ላይ ይነሳል")
+
+
+def test_a_working_needs_one_solution_behind_every_answer() -> None:
+    """Review of #3119: t = 3 from one branch and v = +10 from the other made a working whose
+    rows contradict each other (g·t = 30); with no one solution behind both, no working."""
+    question = (
+        "A ball is thrown up at 20 m/s, g = 10. When is it 15 m high, and how fast is it moving "
+        "then?"
+    )
+    setup: dict[str, Any] = {
+        "givens": [
+            {"symbol": "u", "value": "20", "unit": "m/s", "quote": "20 m/s"},
+            {"symbol": "g", "value": "10", "unit": "m/s^2", "quote": "g = 10"},
+            {"symbol": "h", "value": "15", "unit": "m", "quote": "15 m"},
+        ],
+        "unknowns": [{"symbol": "t", "unit": "s"}, {"symbol": "v", "unit": "m/s"}],
+        "equations": ["h = u*t - g*t**2/2", "v = u - g*t"],
+        "asked": [
+            {"symbol": "t", "unit": "s", "answer": 3},
+            {"symbol": "v", "unit": "m/s", "answer": 10},
+        ],
+    }
+    result = json.loads(solve_formal(json.dumps(setup), question))
+    assert [answer["value"] for answer in result["answers"]] == [3.0, 10.0]
+    assert result["working"] is None
+    # One branch behind both (t = 1, v = 10): its working is built.
+    setup["asked"][0]["answer"] = 1
+    result = json.loads(solve_formal(json.dumps(setup), question))
+    assert result["working"] is not None

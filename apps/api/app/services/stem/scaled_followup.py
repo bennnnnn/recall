@@ -197,14 +197,14 @@ def _reading(
     owner: str | None = None,
     thrown: str | None = None,
 ) -> Scaling | None:
-    factor = _factor(written.lower())
+    factor = scale_factor(written.lower())
     if factor is None or factor == 1.0 or not 0.0 < factor <= _LARGEST:
         return None
     noun = None if noun is None else " ".join(noun.lower().split())
     return Scaling(factor, noun, adjective, owner, thrown)
 
 
-def _factor(written: str) -> float | None:
+def scale_factor(written: str) -> float | None:
     """The factor a scaling says: "3 times" → 3, "halved" → 0.5, "divided by 4" → 0.25."""
     if "half" in written or written.startswith("halv"):
         return 0.5

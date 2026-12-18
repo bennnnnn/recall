@@ -104,9 +104,10 @@ class RoutingLanes:
     # It also reads which picture a physics question is taught from
     # (``physics.scene_drawing.figure_read``), beside the reply.
     physics_setup: str
-    # The second reader of a checked physics answer (``physics.cross_check``), from another
-    # company, asked only when the server could not solve the first reading and its model's own
-    # arithmetic disagrees (5 of 279 checked answers, 2026-11-23).
+    # The second reader, from another company: of a checked physics answer
+    # (``physics.cross_check``) when the server could not solve the first reading and its
+    # model's own arithmetic disagrees (5 of 279 checked answers, 2026-11-23), and of a worked
+    # maths or physics card the first reading contests (``chat.formal_tiebreak``).
     physics_setup_second: str
     # The one compound a chemistry question is about, read beside the reply when no one asked
     # to see it (``chemistry.figure``): a name only, held to the user's words, its structure

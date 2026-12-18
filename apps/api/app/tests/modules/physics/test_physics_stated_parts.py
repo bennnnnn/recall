@@ -406,3 +406,14 @@ def test_a_frictionless_incline_beside_a_rough_floor_draws_no_friction() -> None
     )
     picture = force_picture(text)
     assert picture is None or "friction" not in str(picture).lower()
+
+
+@pytest.mark.parametrize("fuse", ["a 5 A fuse", "a fuse rated to 5000 mA", "a fuse rated at 5 A"])
+def test_opening_the_circuit_uses_the_operating_current(fuse: str) -> None:
+    from app.modules.physics.extract import extract_physics_intent
+    from app.modules.physics.solver import solve_physics
+
+    question = f"A 2 H inductor carries 2 A through {fuse}. The current is switched off in 0.1 s. What emf is induced?"
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    assert solve_physics(intent).quantities[0].value == pytest.approx(40)

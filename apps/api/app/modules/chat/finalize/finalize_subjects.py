@@ -15,6 +15,7 @@ import re
 import time
 from collections.abc import Callable
 from concurrent.futures.process import BrokenProcessPool
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from app.core import sympy_executor
@@ -26,10 +27,20 @@ from app.modules.chat.worked.working_check import is_worked_solution
 from app.modules.chat.worked.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import reply_writes_decimal_comma as writes_comma
 from app.modules.turn_reading.turn import current_turn_reading
-from app.services.part.answer_cards import one_answer_heading, own_line_part_answers
-from app.services.part.fences import keep_part_fences
+from app.services.part.answer_cards import (
+    land_part_answer_cards,
+    one_answer_heading,
+    own_line_part_answers,
+)
+from app.services.part.fences import add_part_pictures, keep_part_fences
 from app.services.part.part_cards import land_part_cards, parts_conflict
 from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
+from app.services.stem.answer_check import (
+    Number,
+    VerifiedValue,
+    match_values,
+    read_verified_value,
+)
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     SERVER_DRAWN_LANGS,
@@ -45,6 +56,7 @@ from app.services.stem.answer_fence import (
     strip_forged_verified_markers,
 )
 from app.services.stem.card_value import final_answer_only
+from app.services.stem.question_form import asks_answer_only
 from app.services.stem.question_parts import labelled_parts
 from app.services.stem.structure_captions import STRUCTURE_LANGS, without_structure_captions
 from app.services.subjects.registry import (
@@ -170,7 +182,8 @@ def _check_part_fences(state: FinalizeState) -> str | None:
     parts = verified.question_parts if verified is not None else ()
     if len(parts) < 2:
         return None
-    cards = [card for part in parts for card in subject_adapter(part.subject).fence.cards(part)]
+    by_part = [subject_adapter(part.subject).fence.cards(part) for part in parts]
+    cards = [card for group in by_part for card in group]
     kept = keep_part_fences(state.text, cards)
     if state.server_text:
         return kept
@@ -178,15 +191,26 @@ def _check_part_fences(state: FinalizeState) -> str | None:
     # The part's own card is the server's: one the model wrote goes, its value a line of the
     # part's answer, so a part that answers another value (the perimeter under the area's
     # heading) is held to it and gets no card claiming either.
-    written = own_line_part_answers(_cards_as_lines(state.text))
-    if not all(answers) or parts_conflict(written, answers):
-        return kept
-    landed = land_part_cards(written, answers, stated=True)
-    if landed is not None:
+    written = own_line_part_answers(keep_part_fences(_cards_as_lines(state.text), cards))
+    landed = kept
+    if all(answers) and not parts_conflict(written, answers):
+        part_cards = land_part_cards(written, answers, stated=True)
+        if part_cards is not None:
+            landed = part_cards
+        elif no_answer_card(kept):
+            landed = land_answer_card(kept, ",\\quad ".join(answers))
+    # A reply cut off (a Stop, a dropped stream, the server's stop) gets no pictures under its
+    # half-written text, as no other picture pass gives one.
+    if state.was_cancelled or asks_answer_only(state.ctx.user_message_content or ""):
         return landed
-    # The reply did not answer part by part: every part's checked value in one card, as the
-    # whole problem's solve would have carded it.
-    return land_answer_card(kept, ",\\quad ".join(answers)) if no_answer_card(kept) else kept
+    pictures = [
+        (letter, card)
+        for letter, part, group in zip("abcdefgh", parts, by_part, strict=False)
+        if part.subject == "physics"
+        for card in group
+        if card.startswith(("```simulation\n", "```graph\n"))
+    ]
+    return add_part_pictures(landed, pictures)
 
 
 def _cards_as_lines(text: str) -> str:
@@ -333,6 +357,109 @@ def mark_server_cards(state: FinalizeState) -> str:
     certifies nothing (``uncheck_cards``)."""
     text = mark_server_answer_fences(state.text) if state.server_text else state.text
     return uncheck_cards(text) if state.ctx.photo_uncertain is True else text
+
+
+def card_left_answers(state: FinalizeState) -> str:
+    """A checked turn's Answer left as a plain line of maths gets its card, as an unchecked
+    reply's does (``working_pass``): the subject's pass cards only what it checked, so a
+    part it did not solve, or an answer it did not place, kept "**Answer**" over a bare
+    "$350\\,\\mathrm{m/s}$" with no card (STEM live QA, 2026-12-17: maths, physics and
+    chemistry, in English, French and Amharic). The card is the reply's own value, marked
+    not checked: never the server's value over the reply's.
+
+    A reply that already holds a checked card gets none: its Answer restates the checked
+    value, or answers what the subject's pass placed (review of #3116: "**Answer:** $x = 3$"
+    under the checked x = 3 card). A reply whose own value contradicts a checked one keeps
+    what it wrote with no card claiming either, as a part in conflict does
+    (``_check_part_fences``): 35 m/s carded beside the checked 350 m/s was two answers."""
+    ctx = state.ctx
+    if state.server_text or state.was_cancelled or ctx.verified_subject is None:
+        return state.text
+    text = state.text
+    if any(VERIFIED_ANSWER_MARKER in body for body in _card_bodies(text)):
+        return text
+    landed = land_part_answer_cards(text) or land_answer_card(text, None, school=True)
+    # A sentence around its maths is no card's; a short label or note beside each value is
+    # ("Time in the air: $5.08 s$", "$J = -2.7 N·s$ away from the wall"; physics round,
+    # 2026-12-17). A card that leaves a value of its Answer under it holds half the answer
+    # ("Vertex: $(2, -9)$" over the intercepts' line): the section stays as written.
+    new = _card_bodies(landed) - _card_bodies(text)
+    if any(_a_sentence(body) for body in new) or _leaves_a_value(landed, new):
+        return text
+    checked = _checked_values(ctx.verified_subject)
+    if any(_contradicts(body, checked) for body in new):
+        return text
+    return landed
+
+
+def _checked_values(verified: object) -> list[VerifiedValue]:
+    """Each value the turn's solve checked: its answer and each part's."""
+    answers = [verified, *getattr(verified, "question_parts", ())]
+    bodies = [
+        getattr(answer, "display_answer", None) or getattr(answer, "canonical_answer", None)
+        for answer in answers
+    ]
+    return [read for body in bodies if body and (read := read_verified_value(body)) is not None]
+
+
+def _contradicts(body: str, checked: list[VerifiedValue]) -> bool:
+    """A card the checks may not stand beside: one with a value every checked value it can
+    be compared with says otherwise (35 m/s beside a checked 350 m/s), or one whose values
+    cannot be read to compare. A number with no unit is held to every checked number, as
+    ``stated_verdict`` holds one: "T = 0.005" beside a checked 0.004 s (review of #3116)."""
+    numbers = _card_values(answer_header_and_value(body)[1])
+    if not numbers:
+        return True
+    targets = [number for value in checked for number in value.numbers]
+    for number in numbers:
+        # A number with no unit is read in each checked number's unit.
+        grades = [
+            match_values([number if number.unit else replace(number, unit=target.unit)], (target,))
+            for target in targets
+        ]
+        kind = [grade for grade in grades if grade != "incomparable"]
+        if kind and all(grade == "different" for grade in kind):
+            return True
+    return False
+
+
+def _card_values(value: str) -> list[Number]:
+    """The numbers a card's value holds: its maths whole, or each piece of maths beside a
+    label or a note ("Time in the air: $5.08 s$, Horizontal distance: $207.22 m$")."""
+    pieces = re.findall(r"\$([^$]+)\$", value) if "$" in value else [value]
+    reads = [read_verified_value(piece) for piece in pieces]
+    return [number for read in reads if read is not None for number in read.numbers]
+
+
+def _leaves_a_value(text: str, bodies: set[str]) -> bool:
+    """A card of ``bodies`` with a line of maths, not a heading, right under it."""
+    for fence in iter_fences(text):
+        if text[fence.body_start : fence.body_end] not in bodies:
+            continue
+        under = text[fence.end :].lstrip("\n").partition("\n")[0].strip()
+        if "$" in under and not under.startswith(("**", "#", "---")):
+            return True
+    return False
+
+
+# Words outside a card's maths, each value's label or note at most this many.
+_NOTE_WORDS = 6
+
+
+def _a_sentence(body: str) -> bool:
+    """A card body whose words outside its maths are more than a label or note per value."""
+    value = answer_header_and_value(body)[1]
+    spans = value.count("$") // 2
+    words = len(re.sub(r"\$[^$]*\$", " ", value).split()) if spans else 0
+    return spans > 0 and words > _NOTE_WORDS * spans
+
+
+def _card_bodies(text: str) -> set[str]:
+    return {
+        text[fence.body_start : fence.body_end]
+        for fence in iter_fences(text)
+        if fence.lang in ANSWER_FENCE_LANGS
+    }
 
 
 # The scenes a solver samples: drawn from what may be a misread problem, they are no

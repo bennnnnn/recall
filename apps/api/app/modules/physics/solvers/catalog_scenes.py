@@ -25,14 +25,14 @@ from app.modules.physics.schemas import (
     SimulationBlockSpec,
     SimulationVector,
 )
-from app.modules.physics.solvers.circular import _orbit_scene
+from app.modules.physics.solvers.circular import orbit_scene
 from app.modules.physics.solvers.energy import height_scene
 from app.modules.physics.solvers.force_scenes import free_body_scene
 from app.modules.physics.solvers.friction import _floor_scene, incline_scene
 from app.modules.physics.solvers.line_scenes import LineBody, line_scene
 from app.modules.physics.solvers.momentum import _collision_scene
 from app.modules.physics.solvers.motion_scenes import vertical_scene
-from app.modules.physics.solvers.optics_scenes import interface_scene, lens_scene
+from app.modules.physics.solvers.optics_scenes import focal_rays, interface_scene, lens_scene
 from app.modules.physics.solvers.oscillations import (
     _displacement_samples,
     _pendulum_scene,
@@ -175,7 +175,7 @@ def _fall_after(p: dict[str, float], value: float) -> Scenes:
 def _circle_string(p: dict[str, float], value: float) -> Scenes:
     m, v, r = p["m"], p["v"], p["r"]
     return [
-        _orbit_scene(
+        orbit_scene(
             r,
             tether=True,
             arrow_labels={
@@ -196,7 +196,7 @@ def _kepler_altitude(p: dict[str, float], value: float) -> Scenes:
     speed = 2 * math.pi * r / value
     name = body_name(p["M"], radius)
     return [
-        _orbit_scene(
+        orbit_scene(
             r,
             planet=(radius, name),
             # The pull is labelled so the arrow toward the planet's centre is
@@ -431,6 +431,16 @@ def _magnification(intent: PhysicsIntent, value: float) -> Scenes:
     return lens_scene(u, u * v / (u + v), v, unit)
 
 
+def _focus(intent: PhysicsIntent) -> Scenes:
+    """A concave mirror's focus, half its radius, in the question's own length unit (as
+    ``_magnification`` draws a lens): "30 cm" is labelled 15 cm, whatever unit the card asks."""
+    radius = (intent.physics_params or {}).get("radius_curvature", 0.0)
+    unit = (intent.physics_units or {}).get("radius_curvature", "m")
+    if radius <= 0 or unit not in ("m", "cm", "mm"):
+        return []
+    return focal_rays(radius / 2, unit)
+
+
 def catalog_scene(intent: PhysicsIntent, p: dict[str, float], value: float) -> Scenes:
     """The picture for this solved catalog law, or nothing when it has none.
 
@@ -439,6 +449,8 @@ def catalog_scene(intent: PhysicsIntent, p: dict[str, float], value: float) -> S
     """
     op = intent.physics_op or ""
     try:
+        if op == "mirror_focal_length" and intent.scene_setup == "concave_mirror":
+            return _focus(intent)
         if op == "magnification_distances":
             return _magnification(intent, value)
         moving = _LINE_MOTION.get(op) if intent.shown else None

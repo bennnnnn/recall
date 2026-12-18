@@ -8,7 +8,8 @@ above the horizontal, two bodies on a line moving the same way, a converging len
 description cannot say otherwise, so when the question's words state a
 direction, an angle's reference or an apparatus the scene does not draw, beside its values
 ("8 m/s up a 30° incline", "30° below the horizontal", "60° to the vertical", "30° with the
-surface", "a diverging lens", "head-on"), nothing is drawn. A refusal
+surface"), nothing is drawn; a diverging lens is the lens scene's own flag, and a head-on
+collision the collision scene's (``kinds``). A refusal
 is always safe; a picture of the opposite motion never is.
 """
 
@@ -18,9 +19,9 @@ import re
 from collections.abc import Callable, Mapping
 
 from app.modules.physics.catalog import formula_spec
-from app.modules.physics.extractors.kinematics import gravity_moves_it
-from app.modules.physics.force_mentions import unexcluded_air_resistance
-from app.modules.physics.scene_drawing.values import Stated, starts_from_rest
+from app.modules.physics.motion import read_motion
+from app.modules.physics.release import is_vertical_release
+from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.services.law_binding.givens import Given
 from app.services.law_binding.spec import variable_for
 from app.services.law_binding.words import implied_value
@@ -49,7 +50,8 @@ _FROM_MEDIUM = re.compile(
 )
 # Two moving bodies the words put on one line, the same way.
 _SAME_WAY = re.compile(
-    r"\bsame\s+direction\b|\bfrom\s+behind\b|\bcatch(?:es)?\s+up\b|\bovertak|\brear-?ends?\b",
+    r"\bsame\s+(?:direction|way)\b|\bfrom\s+behind\b|\bcatch(?:es)?\s+up\b|\bovertak"
+    r"|\brear-?ends?\b",
     re.IGNORECASE,
 )
 _HEAD_ON = re.compile(
@@ -57,9 +59,26 @@ _HEAD_ON = re.compile(
 )
 _SIDES = re.compile(r"\b(east|west|north|south|left|right)\b", re.IGNORECASE)
 _DIVERGING = re.compile(r"\b(?:diverging|concave)\b", re.IGNORECASE)
+_CONVERGING = re.compile(r"\b(?:converging|convex)\b", re.IGNORECASE)
 _FROM = re.compile(r"\bfrom\b", re.IGNORECASE)
 _INTO = re.compile(r"\b(?:into|enters?|to)\b", re.IGNORECASE)
 _HANGING = re.compile(r"\b(?:hang|hangs|hanging|hung|vertical|vertically|suspended)\b", re.I)
+_HUNG = re.compile(r"\b(?:hang|hangs|hanging|hung|suspended)\b", re.I)
+_VERTICAL_SPRING = re.compile(
+    r"\boscillat\w*\s+vertically\b|\bvertical(?:ly)?\s+(?:oscillat|bob)\w*|\bbob\w*\s+up\s+and\s+down\b"
+    r"|\bvertical\s+spring\b",
+    re.I,
+)
+# A surface or rig the mass is on instead: a block on a table tied to a spring on a wall, a
+# hanging mass over a pulley (review of #3127). Only a surface the mass is on: "a horizontal
+# ceiling", "near the Earth's surface" or "above the floor" hang it still (round 2).
+_NOT_HUNG = re.compile(
+    r"\b(?:on|along|across|up|down)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,2}?"
+    r"(?:table|floor|surface|incline|slope|ramp|ground|track|bench)\b"
+    r"|\bpulley|\bhorizontal\s+spring\b|\b(?:lies|lying|laid)\s+flat\b",
+    re.I,
+)
+_SPRINGS = re.compile(r"\b(?:springs|two\s+springs?|in\s+(?:series|parallel))\b", re.I)
 _MIRROR = re.compile(r"\bmirrors?\b", re.IGNORECASE)
 _CONCAVE_MIRROR = re.compile(
     r"\bconcave\s+(?:\w+\s+){0,2}?mirrors?\b|\bconverging\s+mirrors?\b", re.IGNORECASE
@@ -85,10 +104,9 @@ def _projectile(stated: Stated, held: Mapping[str, Given]) -> bool:
 
 
 def _free_fall(stated: Stated, held: Mapping[str, Given]) -> bool:
-    lower = stated.text.lower()
-    return not (starts_from_rest(lower) and gravity_moves_it(lower)) or unexcluded_air_resistance(
-        lower
-    )
+    g = held.get("g")
+    taken = () if g is None or g.si is None else (g.si,)
+    return not is_vertical_release(stated.text, taken)
 
 
 def _incline(stated: Stated, held: Mapping[str, Given]) -> bool:
@@ -100,12 +118,17 @@ def _incline(stated: Stated, held: Mapping[str, Given]) -> bool:
 
 def _collision(stated: Stated, held: Mapping[str, Given]) -> bool:
     """Both on one line, the same way, the first catching the second: never head-on, never
-    named opposite sides, never a second body running away from the first."""
-    if _HEAD_ON.search(stated.text) is not None or _HANGING.search(stated.text) is not None:
-        return True  # head-on, or a block hanging on a string that swings up (a pendulum)
+    named opposite sides, never a second body running away from the first. A body at rest
+    goes no way: "2 kg at 5 m/s hits 3 kg at rest head-on" is the first catching the second
+    (physics round, 2026-12-17, T6 #3)."""
+    if _HANGING.search(stated.text) is not None:
+        return True  # a block hanging on a string that swings up (a pendulum)
+    first, second = held.get("speed1"), held.get("speed2")
+    at_rest = second is None or second.value == 0
+    if not at_rest and _HEAD_ON.search(stated.text) is not None:
+        return True
     if len({side.lower() for side in _SIDES.findall(stated.text)}) > 1:
         return True
-    first, second = held.get("speed1"), held.get("speed2")
     if first is None or second is None or second.value == 0:
         return False
     # Both moving: the words must say they go the same way, the first the faster.
@@ -144,14 +167,21 @@ def _refraction(stated: Stated, held: Mapping[str, Given]) -> bool:
 
 
 def _lens(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """One lens, converging or diverging as the reading reads it: a mirror, or a converging
+    and a diverging lens named together (two lenses), is another picture."""
     text = stated.text
-    return _DIVERGING.search(text) is not None or _MIRROR.search(text) is not None
+    both = _DIVERGING.search(text) is not None and _CONVERGING.search(text) is not None
+    return both or _MIRROR.search(text) is not None
 
 
 def _concave_mirror(stated: Stated, held: Mapping[str, Given]) -> bool:
     """One concave mirror: a lens, a convex or a plane mirror is another picture."""
     text = stated.text
-    return _CONCAVE_MIRROR.search(text) is None or _OTHER_OPTICS.search(text) is not None
+    return not names_concave_mirror(text)
+
+
+def names_concave_mirror(text: str) -> bool:
+    return _CONCAVE_MIRROR.search(text) is not None and _OTHER_OPTICS.search(text) is None
 
 
 def _pendulum(stated: Stated, held: Mapping[str, Given]) -> bool:
@@ -174,6 +204,65 @@ def _table_pulley(stated: Stated, held: Mapping[str, Given]) -> bool:
     return any(pattern.search(text) is not None for pattern in (_MASSIVE_PULLEY, _SLOPED, _RUBS))
 
 
+# Two bodies the words send toward each other.
+_TOWARD = re.compile(
+    r"\btowards?\s+(?:each\s+other|one\s+another)\b|\bhead[- ]on\b|\bapproach\w*\b"
+    r"|\bopposite\s+directions?\b",
+    re.IGNORECASE,
+)
+
+
+# Two bodies the words send apart: they never meet. "Separated by 500 m" is a distance.
+_APART = re.compile(
+    r"\baway\s+from\s+(?:each\s+other|one\s+another)\b|\b(?:mov|driv|walk|run|travel)\w*\s+apart\b"
+    r"|\bseparat(?:es?|ing)\b|\brecede\w*|\bdiverg\w*",
+    re.IGNORECASE,
+)
+
+
+# One body starting after the other: "leaves a minute later", "a 2 s head start", "the
+# second waits 2 s".
+_DELAYED = re.compile(
+    r"\b(?:later|earlier|sooner|delay\w*|head[- ]start|wait(?:s|ed|ing)?)\b", re.IGNORECASE
+)
+
+
+def _meeting(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """Two bodies moving toward each other at steady speeds, both from the start: a chase
+    (one from behind, the same way), a pair the words never send toward each other or send
+    apart, one that speeds up, slows, starts from rest or turns round ("where do they meet
+    if the second brakes?", "when the first turns around?"), or one that starts later, or a
+    time that sets a condition ("if they have driven for 2 s"), is another motion."""
+    text = stated.text
+    motion = read_motion(text)
+    time = dimension_of("s")
+    return (
+        _SAME_WAY.search(text) is not None
+        or _TOWARD.search(text) is None
+        or _APART.search(text) is not None
+        or motion.changes_speed
+        or motion.turns_round
+        or _DELAYED.search(text) is not None
+        or any(given.dimension == time and stated.sets_condition(given) for given in stated.left)
+    )
+
+
+def hangs_from_a_spring(text: str) -> bool:
+    """The words hang a mass from a spring ("hangs from", "suspended", "oscillates
+    vertically"), on no table, floor, slope or pulley. The one hang rule: the guard below and
+    the solve's picture (``request_context``) both ask it."""
+    return (
+        _HUNG.search(text) is not None or _VERTICAL_SPRING.search(text) is not None
+    ) and _NOT_HUNG.search(text) is None
+
+
+def _hanging_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """One mass hanging from one spring: a spring the words never hang, or two springs
+    (in series, in parallel), is another oscillator."""
+    text = stated.text
+    return not hangs_from_a_spring(text) or _SPRINGS.search(text) is not None
+
+
 def _none(stated: Stated, held: Mapping[str, Given]) -> bool:
     return False
 
@@ -189,6 +278,8 @@ GUARDS: dict[str, Guard] = {
     "pendulum": _pendulum,
     "atwood": _atwood,
     "orbit": _none,
+    "meeting": _meeting,
+    "hanging_spring": _hanging_spring,
     "banked_curve": _none,
     "table_pulley": _table_pulley,
 }

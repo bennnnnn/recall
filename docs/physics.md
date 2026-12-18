@@ -681,7 +681,29 @@ the samples and never re-derives motion. Two kinds of picture exist:
   - `wave`: frames of displacement over fixed samples, with nodes, antinodes and the ends that
     hold the wave;
   - `field`: electric field lines, each the polyline the server traced, with one arrowhead per
-    line, the charges or plates and the neutral points (below).
+    line, the charges or plates and the neutral points (below); or a current's magnetic
+    field round a long straight wire, drawn by its solve (`solvers/wire_field.py`): the wire
+    end-on, a dot for a current out of the page or a cross for one into it, circles round it
+    farther apart farther out, each turned by the right-hand rule. A current with no page
+    direction is drawn out of the page; a page direction (toward or away from the viewer, ±z
+    too) is the current's when the nearest word before it is the current's, and one tied to
+    the field, said in a clause whose subject is the field ("the magnetic field … is into the
+    page"), or tied to nothing, draws nothing, as does a current said to run in the page ("along
+    the page", "north") or one of zero or below (`page_sense.running`). The first circle leaves
+    the wire's label room under it; a label wider than that is left off.
+
+  A charge's radius in a magnetic field is drawn as the circle it goes round (the `orbit`
+  scene, F = qvB toward the centre), turning the way F = qv × B makes it: anticlockwise for a
+  positive charge in a field into the page, the other way for a negative one or a field out of
+  it, anticlockwise when no direction of the field is stated, and nothing when the direction is
+  one it does not read, one said of the charge's motion or force ("moves into the page"), or
+  the charge's sign is unknown: a named particle decides over an unsigned size, and a sign word
+  counts only in the charge's own phrase, never "the negative x direction" (an en dash before a
+  charge is its minus; `field_lines/stated.py`). A sense the question states ("moves in a
+  clockwise circle") is the picture's, and one its field and charge contradict draws nothing
+  (`page_sense.turning`). Both senses ride on the intent's `scene_setup`, never
+  as a value of the law, and a picture never costs the checked answer: a label too long is
+  left off, a charge at rest draws no circle.
 
   A diagram draws only measure lines and carries no moving bodies, and the schema refuses
   either.
@@ -723,8 +745,17 @@ its setup. Three blocks are the read's own:
 - `forces` (`scene_drawing/forces.py`): the body and the forces on it, one word each. The server
   reads the situation itself (`force_pictures.py`) and draws its free-body diagram only when the
   forces it reads are the ones named: a ball "held on a slope ... let go" reads as held to the
-  server and sliding to the read, and draws nothing. Forces said to act on a thing no body word
-  names (a ladder against a wall) and several diagrams of one body asked at once draw nothing;
+  server and sliding to the read, and draws nothing. A ladder against a wall is its own picture
+  (`force_ladder.py`): the ladder from the ground to the wall at the angle stated to the ground
+  or to the wall (else θ), its weight W at its middle, N₁ up and friction f toward the wall at
+  its foot, N₂ off the wall at its top, and friction f₂ up a rough wall. It is drawn only when
+  the forces asked are the ladder's, the words set it against the wall, and every statement of
+  friction binds to the surface its words name ("a smooth horizontal floor", "0.5 at the
+  floor", "between the ladder and the wall is 0.3"); an angle's reference must be joined to
+  it ("to the ground", "with the wall"). Anything else on it or acting on it (someone, a load,
+  a rope, a push), a weight not its own or not at its middle, a floor with no friction, or
+  friction it cannot place draws nothing. A ladder's picture never makes a turn physics. Forces said to act on another thing no body word names, and
+  several diagrams of one body asked at once, draw nothing;
   "a free-body diagram for each mass" of two masses over a pulley is the rig, each mass with
   its tension and weight. `"components": true` (on this block or on the incline scene) adds the
   weight resolved along and into the slope (`scene_drawing/weight_parts.py`): on the incline
@@ -733,8 +764,18 @@ its setup. Three blocks are the read's own:
 - `beam` (`scene_drawing/beam.py`): a bar's marks left to right, each distance a length the
   question states (or the letter of one it asks for), each force a stated force with the
   direction its own clause gives it, or a hung mass (down), or an unknown's letter. Every force
-  and mass the question states is on the bar. It is drawn to scale, with dimension lines, the
-  pivot as a wedge and lettered points.
+  and mass the question states is on the bar; a weight's sentence need give no direction
+  ("a 500 N person stands 1 m from the left end" is down), a force someone applies ("a man
+  lifts the right end with 100 N") draws only with its direction written. A distance "from the
+  left end" is the first gap or an "at", one "from the right end" the last mark's gap, and a
+  bar's own weight is the value its words join to it ("a beam weighing 200 N", never "a rod
+  carrying a mass of 3 kg"). A support (`"support": true`, on
+  words that rest the bar on something) gets its unknown force up, a load at it or not, R₁ and
+  R₂ in order, two of them sized by moments against the known forces when every place is one
+  the question states; a uniform bar's own weight
+  (`"centre": true`) acts at its middle, only for a bar the words call uniform whose stated
+  length its marks span; a bar supported at its ends has its far support at that length. It
+  is drawn to scale, with dimension lines, the pivot as a wedge and lettered points.
 - arrows by their components (`scene_drawing/components.py`): `{"name":"A","components":"[4
   5]"}`, held to a vector the question writes, number for number, in a unit of the picture's
   quantity or none; every written vector of that kind is drawn.
@@ -773,9 +814,19 @@ against time, named by its half-life, to the time stated or four half-lives). Ev
 each end of the axis the block names is one the question states, a stated value of a kind the
 law takes and the block leaves out (a second state's 300 kPa, an 80 g the curve does not start
 from) draws nothing, the words name the law's setting, and the server works every point out
-from its own law. A
-heating curve and any other law draw nothing (STEM round, 2026-12-06: the I–V line, the decay
-curve and the P–V curve each got "I couldn't draw this graph").
+from its own law. An oscillation (`"law":"shm"`: a spring, a pendulum, simple harmonic
+motion) is x = A sin ωt over two periods or the time stated, A cos ωt when it is released from
+an end (pulled, pushed or displaced and released, even "0.05 m from equilibrium"; −A from the
+negative end), or its velocity or acceleration (`"y"`); an angular frequency (rad/s, or s⁻¹
+beside ω) is ω = 2πf; a frequency and a period that disagree draw nothing. A heating or cooling curve (`"law":"heating"`, `scene_drawing/heating_curve.py`) is
+the temperature, in the question's °C or K, against the heat supplied (or the time at a stated
+power): a straight rise through each phase, Q = mcΔT, and a flat step at each change of phase
+the temperatures pass, Q = mL, water's 0 °C and 100 °C known; a phase on the way with no stated
+specific heat, a change of phase with no latent heat, a latent heat with no temperature for it
+or a stated constant the curve never reaches draws nothing. A constant listed with no unit after
+its own label ("c_ice 2100, L 334000") stands for its value. Any other law draws nothing (STEM
+round, 2026-12-06: the I–V line, the decay curve and the P–V curve each got "I couldn't draw
+this graph"; physics round, 2026-12-17: the SHM x–t graph and the heating curve).
 
 Beside a picture asked for and drawn, a sentence that only denies or offers it comes off
 (`chat/picture_talk.py`, from the owed-picture pass): one that says the app cannot draw or show
@@ -839,11 +890,12 @@ nothing. A vehicle is one vocabulary for both readers, one or many (a van, two b
 with its driving force and resistance, or not at all. A round body at rest or moving freely
 (a ball on a smooth table) is weight and normal; one pulled, pushed or rolling on a rough
 surface draws nothing. The body is the noun straight after "on" ("a uniform ladder of mass 20
-kg" is a ladder, which draws nothing). A beam's every force is held to its own mark by the
+kg" is a ladder, its own picture against a wall and nothing on the ground). A beam's every force is held to its own mark by the
 evidence nearest it in its own part of the sentence: a mark's letter, "left end" for the
 first mark and "right end" for the last, and each distance given to the mark on the side it is
-measured to ("a 3 kg mass 1.5 m to the left of the pivot" is the left mark's; a bar's "30 cm
-long" is no mark's). So two forces swapped, a see-saw's masses swapped or two gaps swapped draw
+measured to ("a 3 kg mass 1.5 m to the left of the pivot" is the left mark's; "1 m from the
+left end" is its own mark's, the end being where it is measured from; a bar's "30 cm long" or
+"a 4 m uniform beam" is no mark's). So two forces swapped, a see-saw's masses swapped or two gaps swapped draw
 nothing. A resultant is left off when the question asks for one body's velocity relative to
 another's ("relative to", "with respect to", "as seen by", "the relative velocity of A and
 B") and the other is a drawn arrow, its name matched by its last word ("A" is "Car A"), or the
@@ -881,9 +933,14 @@ A setup whose asks the readers decline ("Find the current and the voltage across
 resistor", a pendulum "released from 10°" asked its period) is not read again without its
 asks: the readers leave out conditions they do not read (a pendulum in water, a damped one, a
 capacitor or an open switch in the circuit), so a statement read alone drew a swing on the
-ground or a steady current (review of #2782). Such a picture draws nothing. A floating body's
-forces have no block either: read from words, they drew "floats at rest" for a body that
-sinks.
+ground or a steady current (review of #2782). Such a picture draws nothing. A body in a
+fluid (`force_floating.py`) is drawn only from what its words state, clause by clause: one
+that floats or is at rest has the upthrust equal to its weight, one that rises (a helium
+balloon unless told otherwise) the larger, one that sinks, falls or descends the smaller. A
+state word in a question, a condition, a negation or an excess ("will it float?", "determine
+whether it floats", "does not sink", "too dense to float"), two states that disagree, a rope
+or a hand on it, or a body resting on or against something (a box on a floating barge's deck)
+draws no fluid picture.
 
 A request to see the forces on a body ("draw the forces on a box sliding down a 30°
 incline with friction", "show the forces on a hanging mass") needs no number: when nothing
@@ -931,11 +988,28 @@ concave-mirror words hold, with no lens, convex or plane mirror beside it (an im
 read with no mirror flag; the scene sets it). An object inside F gets the virtual image
 (`solvers/optics_virtual.py`): the rays spread from the lens or mirror and are traced back,
 dashed, to the upright image on the object's side of a lens or behind a mirror, a solve's
-picture too. A spring and a standing wave are not scenes: no reader says whether a spring hangs
-or lies flat, or tells a string from a pipe (a standing wave asked to be seen is the read's own
-block, above). A solve's own scene wins; a question gets one picture of its setup. A block on
+picture too. A mass hanging from one spring (`hanging_spring`) is a scene: it bobs below a
+ceiling, released from its lowest point, at the period of its stated stiffness or of the one its
+weight's stretch gives (k = mg/x); a spring the words never hang, or two springs, is another
+oscillator. The stretch and the swing are lengths the words label ("stretches 4 cm", "pulled
+down 3 cm"), each the one its word names; a pull is never read as the stretch, nor a spring's
+length as its swing, and a stretch the reply does not describe is not drawn. A hanging mass's
+own solve draws it hanging too (`scene_setup` "hanging_spring", set by `request_context` from
+the one hang rule, `guards.hangs_from_a_spring`, for its period, frequency and maximum speed); a
+mass on a table, a floor or a slope, or a rig with a pulley, slides on the floor, and a period
+said of no spring (a pendulum's, a wave's) draws no spring. A standing wave is not a scene: no reader tells a string from a pipe (a standing wave
+asked to be seen is the read's own block, above). A solve's own scene wins; a question gets one picture of its setup. A block on
 a level table pulled over a pulley by a hanging mass
-(`table_pulley`) is drawn from the reader's two masses with the rig `force_rigs.py` draws.
+(`table_pulley`) is drawn from the reader's two masses with the rig `force_rigs.py` draws. Two bodies a
+stated distance apart moving toward each other (`meeting`) are walked by the meeting solve's
+line scene to where they meet; a chase, a pair the words never send toward each other, a body
+that changes speed or turns round, or one that starts after the other ("2 s later", "a head
+start", "waits"), is another motion, and only this scene reads a time in a condition as no time
+asked about (for one body, "Where is it 2 s later?" asks). A question that asks something the
+readers decline ("when and where do they meet?") is read, on the student's request to see it,
+as its setup sentences with the kind's own question; an asking sentence that sets a condition
+or compares ("what if the first were twice as fast?") draws nothing, and the request itself
+may say how to show it ("draw it with labels").
 
 A circuit block's wiring is the reader's: a pair in parallel in series with a third resistor is
 `"arrangement": "series_parallel"`, never three in series, and a circuit is drawn only when
@@ -947,8 +1021,10 @@ a list, "2, 3 and 5 ohm") is the circuit reader's own reading of the setup
 (`extractors/circuits.stated_network`): all in series or all in parallel, its resistors the
 block's, its supply the one voltage stated. On either path every resistance and voltage the
 question states is the block's, and a lamp, a bulb or another device the question gives no
-resistance, a meter, a switch or an internal resistance beside the resistors makes it another
-circuit (`extractors/circuits.names_another_part`; "a 6 Ω lamp" is one of the resistors). The
+resistance, a meter or a switch beside the resistors makes it another circuit; one cell's
+internal resistance beside one load is drawn as its own resistor r (`scene_drawing/
+cell_circuit.py`), its emf held to one cell and never a terminal voltage, a p.d. or an emf
+asked for (`extractors/circuits.names_another_part`; "a 6 Ω lamp" is one of the resistors). The
 circuit reader's own reading is never taken for a question that changes the circuit ("if the
 voltage is doubled", "the 5 Ω resistor is removed"). A question that also asks to draw ("Find the
 angle of refraction and draw the ray.") is read for its setup without that request
@@ -1132,8 +1208,13 @@ pipeline refuses:
 - a law outside its `requires`: a pull that lifts the block, a motor more than 100%
   efficient, an electron accelerated past 2% of its rest energy;
 - a count of photons over a stated time;
-- what `law_refusals.py` rules out from the question's own words: air resistance said to act
-  on a motion under gravity, a speed said to be constant answered by a law of a changing
+- what `law_refusals.py` rules out from the question's own words: a fall at g that something
+  else acts on or carries (`release.fall_disturbed`, the reader the drawn drop shares): drag
+  named in a statement or a condition ("if air resistance acts", "taking air resistance into
+  account"; never one that only asks about it, nor "drag-free"), a parachute or a skydiver,
+  for a law of the body's speed or place, never its energy at a height (mgh); a slope it moves
+  along; a carrier moving sideways or rising (a vehicle's: a stone thrown horizontally from a
+  cliff is a launch); a stated acceleration that is not its g; then a speed said to be constant answered by a law of a changing
   speed ("a constant 20 m/s for 5 s covers 200 m"), and a height the body reaches read as
   where it starts ("how long to first reach 15 m" was a launch from 15 m);
 - a school g when the question names two bodies whose g differ ("weighs 50 N on Earth: its
@@ -1163,3 +1244,5 @@ pipeline refuses:
   (`turn_reading/readable.py`; chat drops the result whole, `chat/whole_question.py`);
 - every refusal listed under Physics in `FEATURES.md` (an unstated collision type, a
   convex mirror's image asked alone, an absolute temperature written as bare "degrees", and the rest).
+
+A multipart reply can draw each checked physics diagram under the part it explains, even when the model supplies only prose. A concave mirror with a known focal length can show parallel rays meeting at the focus without assuming an object distance.

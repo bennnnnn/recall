@@ -124,10 +124,14 @@ def solve_expression(intent: PhysicsIntent) -> PhysicsResult:
     )
 
 
+_ANGLE_UNITS = frozenset({"°", "deg", "degree", "degrees"})
+
+
 def drawn_values(
     intent: PhysicsIntent, params: dict[str, float], value: float, unit: str
 ) -> tuple[dict[str, float], float]:
-    """The law's inputs and its result, in SI, as its picture draws them.
+    """The law's inputs and its result, in SI, as its picture draws them: a card of 0.5 h is
+    a scene of 1800 s, never of 0.5 s (review of #3106).
 
     A law solved for one of its inputs is drawn as it is when its result is asked: the
     answer is that input, and the stated result is the law's value.
@@ -139,7 +143,8 @@ def drawn_values(
     unknown = solved_input(spec, params) if spec is not None else None
     stated = result_variable(spec) if spec is not None else None
     if unknown is None or stated is None:
-        return params, value
+        # An angle is drawn in the degrees its card states (a refraction's 19.47°).
+        return params, value if unit.lower() in _ANGLE_UNITS else to_si(value, unit)
     try:
         answer = to_si(value, unit, expected_key=unknown.name)
     except SolveServiceError:

@@ -55,13 +55,13 @@ def test_draw_it_shows_the_problem_as_last_changed(referent: str) -> None:
     recent = _chat(_DROP, "and how fast", "what if it was 40m")
     assert (
         shown_physics_problem("draw it", referent, asked=True, recent=recent)
-        == "ball dropped from 40 m. Find the speed."
+        == "ball dropped from 40 m. Find the speed. draw it"
     )
 
 
 def test_draw_it_with_no_follow_up_shows_the_problem_itself() -> None:
     recent = _chat(_DROP, "thanks")
-    assert shown_physics_problem("draw it", _DROP, asked=True, recent=recent) == _DROP
+    assert shown_physics_problem("draw it", _DROP, asked=True, recent=recent) == f"{_DROP}. draw it"
 
 
 def test_a_follow_up_worded_as_a_problem_is_replayed_and_a_long_chain_followed() -> None:
@@ -75,5 +75,5 @@ def test_a_follow_up_worded_as_a_problem_is_replayed_and_a_long_chain_followed()
         _DROP, "and how fast", "what if it was 40m", "and how long", "what if it was 60m"
     )
     assert shown_physics_problem("draw it", _DROP, asked=True, recent=recent) == (
-        "ball dropped from 60 m. Find the time."
+        "ball dropped from 60 m. Find the time. draw it"
     )

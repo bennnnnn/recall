@@ -20,7 +20,9 @@ import re
 from dataclasses import dataclass
 
 from app.modules.physics.extractors.cues import no_friction_acts
+from app.modules.physics.force_floating import FLUID, floating_picture
 from app.modules.physics.force_joined import joined_blocks
+from app.modules.physics.force_ladder import LADDER, ladder_picture
 from app.modules.physics.force_mentions import air_resistance_set_aside
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
 from app.modules.physics.schemas import (
@@ -31,7 +33,6 @@ from app.modules.physics.schemas import (
 )
 from app.modules.physics.solvers.force_scenes import free_body_scene
 from app.modules.physics.solvers.friction import incline_scene
-from app.services.solving import VerifiedPhysicsBlock
 
 # Asked to see the forces: "draw the forces on", "free-body diagram", "what forces act".
 _ASKS = re.compile(
@@ -53,7 +54,7 @@ _BODY = re.compile(
     r"\b(?:box|block|crate|mass|object|cart|sled|sledge|ball|book|brick|skier|person|"
     r"man|woman|child|kid|load|weight|package|parcel|trolley|wagon|cylinder|(?<!free\s)"
     r"(?<!free-)body|bob|lamp|sign|picture|chandelier|bucket|stone|rock|apple|puck|suitcase|"
-    rf"chair|bag|toy|{_VEHICLE_WORDS}){_PLURAL}\b",
+    rf"chair|bag|toy|balloon|{_VEHICLE_WORDS}){_PLURAL}\b",
     re.IGNORECASE,
 )
 # A body that rolls on a surface rather than slides.
@@ -63,8 +64,8 @@ _ROLLING = re.compile(r"\broll(?:s|ed|ing)?\b", re.I)
 # Several free-body diagrams asked for ("at the start, during and at the end of its fall"):
 # this file draws one, which would say only part of it.
 _SEVERAL = re.compile(r"\b(?:free[\s-]?body|force)\s+diagrams\b|\bfbds\b", re.IGNORECASE)
-# What "forces ... on" names when it is no body this file draws: a ladder against a wall, a
-# beam, a bridge. A pronoun points back to the body named before it, and so do "each" and
+# What "forces ... on" names when it is no body this file draws: a beam, a bridge, a crane's
+# jib. A pronoun points back to the body named before it, and so do "each" and
 # "both" standing alone ("the forces on each and graph ..."), never before a noun ("both ends
 # of the ladder", "each wheel").
 _POINTS_BACK = re.compile(
@@ -230,11 +231,19 @@ class ForcePicture:
     also: tuple[SimulationBlockSpec, ...] = ()
 
 
-def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
+def force_picture(text: str, *, asked: bool = True, ladders: bool = True) -> ForcePicture | None:
     """The free-body diagram a request to see the forces on a body asks for, or None.
     ``asked``: the words must ask to see the forces; off, the turn's figure read has said
-    the question's picture is its forces (``scene_drawing.forces``)."""
-    if len(text) > 600 or (asked and _ASKS.search(text) is None) or _BODY.search(text) is None:
+    the question's picture is its forces (``scene_drawing.forces``). ``ladders`` off: no
+    ladder's picture (``extract.needs_physics``, whose routing a ladder does not change)."""
+    if len(text) > 600 or (asked and _ASKS.search(text) is None):
+        return None
+    # A ladder against a wall is no body on a floor or a slope: its own picture, when the
+    # forces asked are the ladder's.
+    ladder = ladder_picture(text) if ladders and _asks_the_ladder(text) else None
+    if ladder is not None:
+        return ForcePicture(*ladder)
+    if _BODY.search(text) is None:
         return None
     if _on_something_else(text):
         return None
@@ -256,6 +265,13 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
             return ForcePicture(first, shows, tuple(rest))
     if several or rig is not None or _TOO_MANY.search(text) is not None:
         return None
+    if FLUID.search(text) is not None and _RESTS_ON.search(text) is None:
+        # Held up by the fluid it is in: its weight and the upthrust (``force_floating``). A
+        # body resting on or pressed against something is the surface's picture, whatever
+        # floats near it (review of #3120, round 2: a box in a balloon's basket, on a
+        # floating barge's deck, a balloon on the floor).
+        floating = floating_picture(text)
+        return ForcePicture(*floating) if floating is not None else None
     # At rest, or sliding at a constant velocity with nothing driving it: a lone friction
     # arrow would leave the picture's forces unbalanced.
     still = _AT_REST.search(text) is not None or _STEADY.search(text) is not None
@@ -291,10 +307,50 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
     return None
 
 
+# A body on or against a surface: "sits on the floor of a basket", "at rest on the deck",
+# "a balloon pressed against the ceiling".
+_RESTS_ON = re.compile(
+    r"\b(?:sits?|sitting|rests?|resting|lies|lying|placed|stands?|standing|is|lands?|landed)"
+    r"\s+(?:(?:at\s+rest|still)\s+)?on\b"
+    r"|\bon\s+the\s+(?:\w+\s+)?(?:floor|deck|ground|ceiling|table|bottom|shelf|seat|basket)\b"
+    r"|\b(?:pressed|pushed|stuck|resting)\s+(?:up\s+)?against\b",
+    re.IGNORECASE,
+)
+
+
+# A body's own weight or mass, which names no body of its own: "a ladder of mass 20 kg".
+_ITS_WEIGHT = frozenset({"mass", "masses", "weight", "weights"})
+# A part of the ladder the forces act at: "on both ends of the ladder", "on the top of it".
+_A_PART = re.compile(r"\b(?:ends?|tops?|foot|feet|base)$", re.IGNORECASE)
+_OF_THE_LADDER = re.compile(
+    r"\s+of\s+(?:the\s+|this\s+|its\s+)?(?:\w+\s+)?ladders?\b", re.IGNORECASE
+)
+
+
+def _asks_the_ladder(text: str) -> bool:
+    """The forces asked are a ladder's, in one diagram: named straight after "on" ("the
+    forces on the ladder"), or pointed back to ("on it") or named on nothing ("show the
+    forces", "a free-body diagram of the ladder") in a question whose only body is the
+    ladder. "Draw the forces on the car" beside a ladder asks the car's (review of #3125)."""
+    if LADDER.search(text) is None or _SEVERAL.search(text) is not None:
+        return False
+    asked = _FORCES_ON.search(text)
+    if asked is not None and _POINTS_BACK.match(text, asked.end()) is None:
+        named = _NOUN_PHRASE.match(text, asked.end())
+        if named is None:
+            return False
+        return LADDER.search(named.group(0)) is not None or (
+            _A_PART.search(named.group(0)) is not None
+            and _OF_THE_LADDER.match(text, named.end()) is not None
+        )
+    return all(body.group(0).lower() in _ITS_WEIGHT for body in _BODY.finditer(text))
+
+
 def _on_something_else(text: str) -> bool:
     """ "the forces that act on the ladder": the forces are named on a thing that is no body
     this file draws, so a box drawn for the ladder's "mass" would be another picture (a
-    ladder against a wall was drawn as a box on level ground, textbook round 2026-11-25)."""
+    ladder against a wall was drawn as a box on level ground, textbook round 2026-11-25; a
+    ladder its own picture refuses, ``force_ladder``, still draws nothing)."""
     asked = _FORCES_ON.search(text)
     if asked is None or _POINTS_BACK.match(text, asked.end()) is not None:
         return False
@@ -516,7 +572,7 @@ def _level_scene(
     )
 
 
-def _picture_note(shows: str) -> str:
+def picture_note(shows: str) -> str:
     return (
         f"Physics picture: the free-body diagram shown below the words is {shows}; call it "
         "the diagram below, never say where or how it is drawn. "
@@ -525,18 +581,4 @@ def _picture_note(shows: str) -> str:
         "direction, with its size in symbols (mg, N = mg cos θ, f = μN, T). Use only numbers "
         "the user gave. No Answer heading and no final value unless they asked for one and "
         "gave what it needs. Never mention a system block or that a diagram is attached."
-    )
-
-
-def force_picture_block(text: str) -> VerifiedPhysicsBlock | None:
-    """A turn's picture with no solve behind it: the scene, and no answer or card."""
-    picture = force_picture(text)
-    if picture is None:
-        return None
-    return VerifiedPhysicsBlock(
-        text=_picture_note(picture.shows),
-        subject="physics",
-        canonical_fence=picture.spec.model_dump(),
-        canonical_fences=[spec.model_dump() for spec in picture.also],
-        allow_direct=False,
     )

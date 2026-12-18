@@ -16,10 +16,9 @@ that does not hold: the reply is saved as it is. Nothing here raises into a turn
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Literal
 
 from app.core.aio import settled_result
@@ -32,7 +31,7 @@ from app.modules.chat.answered_window import answered_window
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.figure_values import contradicts_the_reply
+from app.modules.chat.figure_values import contradicts_the_reply, fence_labels, fence_spec
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.picture_section import into_its_section
 from app.modules.chat.posed_answer import poses_a_question
@@ -60,7 +59,6 @@ _MOLECULE = "molecule"
 # How many earlier user messages "draw it" may point back to, with no read to name them.
 _EARLIER = 3
 _DIGIT = re.compile(r"\d")
-_LABEL_KEYS = frozenset({"label", "labels"})
 # The most messages of one problem the figure reads: the problem and its follow-ups.
 _TOPIC = 6
 # Every subject the read names gets its own figure (``READ_SUBJECTS``). A chemistry question that asks to see a
@@ -469,29 +467,41 @@ async def _topic(
     if decision is not None and decision.follow == "none":
         return []
     problem: str | None = None
+    last: str | None = None
     if shows_it(decision) or asks_for_a_referent(line):
         referent = await referent_for_turn(settings, line, recent, asked=shows_it(decision))
         problem = referent.problem if referent is not None else None
+        last = referent.last if referent is not None else None
     elif adds_to_problem(line):
         problem = await continuation_for_turn(settings, line, recent)
     # A named problem is looked for further back than the plain window: "Draw it" after the
     # problem and three follow-ups found no start in the last three and lost the follow-ups
     # (a review, 2026-11-21); ``topic_lines`` keeps the problem and at most ``_TOPIC`` lines.
     users = list(reversed(earlier_user_lines(recent, line, _TOPIC if problem else _EARLIER)))
-    return topic_lines(users, problem) if problem else users
+    return topic_lines(users, problem, last) if problem else users
 
 
-def topic_lines(users: Sequence[str], problem: str) -> list[str]:
+def topic_lines(users: Sequence[str], problem: str, last: str | None = None) -> list[str]:
     """The user's messages from the one that set ``problem`` to the latest, oldest first:
-    the problem and every follow-up since ("Find the diagonal", then "Draw it"). A problem
-    that names no message of these is given whole."""
+    the problem and every follow-up since ("Find the diagonal", then "Draw it"), up to
+    ``last``, the latest message the referent read keeps in it, when it names one: a new
+    problem after it is none of its lines. A problem that names no message of these is
+    given whole."""
     whole = collapse_ws(problem)
     # The problem's text begins with the message that set it (later pieces are added after):
     # the latest message it begins with, so a short "5" inside it is never taken for its start.
     for index in range(len(users) - 1, -1, -1):
         text = collapse_ws(users[index])
         if text and whole.startswith(text):
-            return list(users[index:])[-_TOPIC:]
+            lines = list(users[index:])
+            ends = [
+                at
+                for at, line in enumerate(lines)
+                if last and collapse_ws(line) == collapse_ws(last)
+            ]
+            # The first after the start: the same words said again after a new problem are
+            # that problem's line (review of #3120, round 2).
+            return (lines[: ends[0] + 1] if ends else lines)[-_TOPIC:]
     return [problem]
 
 
@@ -512,17 +522,9 @@ def _kind(fence: str) -> str:
     return lang
 
 
-def _spec(fence: str) -> Any:
-    body = fence.split("\n", 1)[1] if "\n" in fence else ""
-    try:
-        return json.loads(body.rsplit("```", 1)[0])
-    except ValueError:
-        return None
-
-
 def _shows_a_value(fence: str) -> bool:
     """Whether a picture labels any number: a side's "8 cm", an angle's "35°"."""
-    return any(_DIGIT.search(label) for label in _labels(_spec(fence)))
+    return any(_DIGIT.search(label) for label in fence_labels(fence_spec(fence)))
 
 
 def names_nothing(fence: str, texts: Sequence[str] | None = None) -> bool:
@@ -537,24 +539,11 @@ def names_nothing(fence: str, texts: Sequence[str] | None = None) -> bool:
 def _names_anything(fence: str) -> bool:
     """Whether a picture labels or letters anything: a value, a letter ("x", "r"), a
     point's name drawn beside it ("O", "A": ``show``); a vertex kept unlettered is none."""
-    spec = _spec(fence)
-    if any(label.strip() for label in _labels(spec)):
+    spec = fence_spec(fence)
+    if any(label.strip() for label in fence_labels(spec)):
         return True
     points = spec.get("points", []) if isinstance(spec, dict) else []
     return any(isinstance(point, dict) and point.get("show") is True for point in points)
-
-
-def _labels(value: Any, *, inside: bool = False) -> Iterator[str]:
-    """Every label's text: a part's "label", and the strings of a "labels" table."""
-    if isinstance(value, str):
-        if inside:
-            yield value
-    elif isinstance(value, dict):
-        for key, item in value.items():
-            yield from _labels(item, inside=inside or key in _LABEL_KEYS)
-    elif isinstance(value, list):
-        for item in value:
-            yield from _labels(item, inside=inside)
 
 
 def _kinds(fences: Sequence[str]) -> set[str]:

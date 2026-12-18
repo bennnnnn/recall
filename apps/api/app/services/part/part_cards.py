@@ -154,7 +154,14 @@ def _answer_regions(
 def _states(
     lines: list[str], region: tuple[int, int], card: str, states: States = stated_verdict
 ) -> str:
-    return states("\n".join(lines[region[0] : region[1]]), card)
+    said = "\n".join(lines[region[0] : region[1]])
+    verdict = states(said, card)
+    if verdict == "absent" and region[0] > 0 and _PART_ANSWER.match(lines[region[0] - 1]):
+        # The lines under a part's own Answer heading are its answer: a bare value there
+        # ("**Answer (a)**", "$350\\,\\mathrm{m/s}$") states it, as under one **Answer**
+        # (STEM live QA, 2026-12-17: the wave's checked speed found no part to land under).
+        return states(f"**Answer**\n\n{said}", card)
+    return verdict
 
 
 def _last_written(lines: list[str], heading: int) -> int | None:

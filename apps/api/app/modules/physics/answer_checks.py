@@ -9,7 +9,7 @@ from dataclasses import replace
 from app.modules.physics.ask import result_dimension, result_reading
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.display import plain_number
-from app.modules.physics.givens import unit_dimension, unit_expression
+from app.modules.physics.givens import unit_dimension, unit_expression, unit_readings
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solver import PhysicsResult
 from app.modules.physics.solvers.results import QuantityResult
@@ -17,7 +17,7 @@ from app.modules.physics.solvers.results import QuantityResult
 
 def _in_the_asked_unit(intent: PhysicsIntent, result: PhysicsResult) -> PhysicsResult:
     """Each result of the asked unit's kind, shown in that unit ("in kWh")."""
-    expression = unit_expression(intent.asked_unit) if intent.asked_unit else None
+    expression = _asked_expression(intent.asked_unit) if intent.asked_unit else None
     target = unit_dimension(expression) if expression else None
     if target is None or intent.asked_unit is None:
         return result
@@ -59,6 +59,13 @@ def _in_the_asked_unit(intent: PhysicsIntent, result: PhysicsResult) -> PhysicsR
             quantities.append(shown)
             solved_in.append(item.unit)
     return replace(result, quantities=tuple(quantities))
+
+
+def _asked_expression(unit: str) -> str | None:
+    """The Pint expression of an asked unit: the table's spelling, else its factors read one
+    by one ("cm/s^2", which the table lists only as "cm/s" and "m/s^2", ``unit_runs``)."""
+    readings = unit_readings(unit)
+    return unit_expression(unit) or (readings[-1] if len(readings) > 1 else None)
 
 
 # A gas stated in litres or atmospheres is a chemistry class's question, and its answer reads

@@ -290,10 +290,20 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a practice problem's working, asked for, laid out as the chat first worked a problem
 # (SHOW_PRACTICE_WORKING, its layout shared with WORK_AS_BEFORE; owner, 2026-12-15).
 # Moving physics scenes and short answer instructions update the visible prompt rules.
-# Then live talk's voice note beside a spoken turn's line (VOICE_TURN_NOTE; owner, 2026-12-15).
-_RULES = 290
-_RULE_GRAMS = 22_925
-_RULE_GRAMS_SHA = "6345a0978a5b4b94"
+# then a physics picture of a cell with its internal resistance, a body's upthrust, a
+# diverging lens and a head-on hit of a body at rest (physics round, 2026-12-17).
+# then the pictures a request names by kind narrowed to physics kinds after "the", "its" or
+# "this" (see_request; review of #3120, round 2).
+# Then the note for a calculation asked for its answer alone (ANSWER_ONLY_NOTE, STEM live QA,
+# 2026-12-17).
+# then the meeting scene: two bodies a stated distance apart moving toward each other
+# (SCENE_VOCABULARY, VECTORS_DRAW_CONTRACT; physics round, 2026-12-17).
+# then the hanging spring scene, a mass bobbing on one spring (SCENE_VOCABULARY; physics
+# round, 2026-12-17).
+# then live talk's voice note beside a spoken turn's line (VOICE_TURN_NOTE; owner, 2026-12-15).
+_RULES = 295
+_RULE_GRAMS = 23_097
+_RULE_GRAMS_SHA = "b974286992a65271"
 
 
 def _rules() -> list[str]:

@@ -43,14 +43,14 @@ import re
 from app.modules.physics.ask import ask_clause
 from app.modules.physics.catalog.lens import DIVERGING_LENS_LAWS
 from app.modules.physics.decay_share import ASKED_GONE_MARKER, asked_share
-from app.modules.physics.force_mentions import air_resistance_acts
+from app.modules.physics.extractors.kinematics import gravity_moves_it
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.motion import read_motion
 from app.modules.physics.place_laws import names_another_place
+from app.modules.physics.release import fall_disturbed, falls_at_g
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.si import params_in_si
 from app.modules.physics.vertical_work import (
-    downward_displacement,
     travels_vertically,
     vertical_work_unread,
 )
@@ -95,9 +95,11 @@ _HOLDS_ITS_SPEED = re.compile(
 # not known ("its acceleration is unknown but constant") is still constant.
 _DOUBT = r"(?:\b[\w']*n't|\bnot|\bnever|\bno\s+longer)"
 # A word between a doubt and the acceleration it doubts: never a clause break or another
-# quantity's word ("its velocity is not constant but its acceleration is constant").
+# quantity's word ("its velocity is not constant but its acceleration is constant"), and never
+# "and", which starts another statement ("friction is not present and the acceleration is
+# constant").
 _DOUBTED_GAP = (
-    r"(?:(?!(?:but|because|while|whereas|although|though|yet|so|velocity|speed|constant"
+    r"(?:(?!(?:and|but|because|while|whereas|although|though|yet|so|velocity|speed|constant"
     r"|uniform|steady)\b)[\w']+\s+)"
 )
 _STEADY_WORD = r"(?:constant|uniform|steady)\b"
@@ -117,22 +119,17 @@ _HEIGHT_CHANGE_LAWS = frozenset({"potential_energy", "work_against_gravity"})
 _ASKS_A_CHANGE = re.compile(
     r"\b(?:chang\w*|gain\w*|los(?:e|es|t|ing)|increas\w*|decreas\w*)\b|Δ|\\Delta"
 )
-# A signed change: "the change in", "ΔU". "Gains" and "loses" name their sign in words.
-_ASKS_A_SIGNED_CHANGE = re.compile(r"\bchang\w*\b|Δ|\\Delta")
 
 
 def _no_height_change(spec: FormulaSpec, text: str) -> bool:
     """The height energy's change is not mgh as stated: the body is moved only along the
     level, and the ask is a change (the work against or by gravity always is one, a potential
-    energy when asked as a change); or a potential energy's signed change for a body that
-    goes down, which mgh gives positive (a 2 kg box falling 4 m changes it by -78.48 J)."""
-    ask = ask_clause(text) or ""
-    if moves_along_the_level(text) and not travels_vertically(text):
-        return spec.id != "potential_energy" or _ASKS_A_CHANGE.search(ask) is not None
+    energy when asked as a change). A signed change for a body that ends lower is the law's
+    own negative variant (``vertical_work.signed_height_change``)."""
+    if not moves_along_the_level(text) or travels_vertically(text):
+        return False
     return (
-        spec.id == "potential_energy"
-        and _ASKS_A_SIGNED_CHANGE.search(ask) is not None
-        and downward_displacement(text, 0, 0)
+        spec.id != "potential_energy" or _ASKS_A_CHANGE.search(ask_clause(text) or "") is not None
     )
 
 
@@ -160,7 +157,7 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
         or (spec.id in {"average_speed", "rate_speed"} and _needs_signed_displacement(text))
         or (not chained and _names_another_quantity(spec, intent, text))
         or _starts_where_it_gets_to(spec, intent, text)
-        or (spec.kind in _MOTION_KINDS and _uses_gravity(spec) and air_resistance_acts(lower))
+        or _disturbed_fall(spec, intent, text)
         or (spec.kind == "suvat" and holds_its_speed(lower))
         or (spec.kind == "suvat" and _ACCELERATION_IN_DOUBT.search(lower) is not None)
         or (spec.id in _HEIGHT_CHANGE_LAWS and _no_height_change(spec, text))
@@ -313,6 +310,46 @@ def _starts_where_it_gets_to(spec: FormulaSpec, intent: PhysicsIntent, text: str
             return True
         previous = value_end(lower, given)
     return False
+
+
+# The laws that place a body in space and time (a fall's time, a height reached, a distance):
+# a slope it moves along, or a carrier it leaves, changes them; its energy alone (mgh) never.
+_WHERE_AND_WHEN = frozenset({"kinematics", "projectile", "suvat"})
+
+
+def _disturbed_fall(spec: FormulaSpec, intent: PhysicsIntent, text: str) -> bool:
+    """A law of a fall at g, when something but gravity acts on it or carries the body as it
+    leaves (``release.fall_disturbed``, the reader the drawn drop shares): "a skydiver with a
+    parachute" fell 44.1 m freely. A reading that launched the body at its carrier's speed
+    ("a balloon rising at 5 m/s", "a plane flying horizontally at 200 m/s") read the carrier."""
+    params = intent.physics_params or {}
+    acceleration = params.get("a")
+    # A suvat reading at about 9.8 m/s² is a fall only when gravity moves the body: "a car
+    # accelerates at 9.8 m/s² along a horizontal track" falls nowhere (review of #3114).
+    at_g = (spec.kind in _MOTION_KINDS and _uses_gravity(spec)) or (
+        spec.kind == "suvat"
+        and acceleration is not None
+        and falls_at_g(acceleration, text)
+        and gravity_moves_it(text.lower())
+    )
+    if not at_g:
+        return False
+    launched = any(params.get(name) for name in ("v0", "u", "angle"))
+    moving = spec.kind in _WHERE_AND_WHEN
+    return fall_disturbed(
+        text,
+        launched=launched,
+        moving=moving,
+        speeds=moving
+        or spec.result_symbol in _SPEEDS
+        or any(variable.name in _SPEEDS for variable in spec.variables),
+        g=params.get("g") or (abs(acceleration) if acceleration else None),
+    )
+
+
+# The result or variables of a law of a falling body's speed (drop_speed, a pendulum's),
+# which drag changes; a law of its energy at a height (mgh, lifting power) has none.
+_SPEEDS = frozenset({"v", "v1", "v2", "u", "v0"})
 
 
 def _uses_gravity(spec: FormulaSpec) -> bool:

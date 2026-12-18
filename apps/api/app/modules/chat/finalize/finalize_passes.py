@@ -42,6 +42,7 @@ from app.core.loop_budget import (
     run_bounded,
 )
 from app.core.timezone import local_today
+from app.gateways.control_chars import without_control_chars
 from app.modules.chat.chart_turn import attach_chart
 from app.modules.chat.claim_check import cut_unsupported_claims
 from app.modules.chat.control_tokens import drop_control_tokens, strip_control_tokens
@@ -71,6 +72,7 @@ from app.modules.chat.finalize.finalize_parts import (
 )
 from app.modules.chat.finalize.finalize_subjects import (
     CHEMISTRY_ENRICH,
+    card_left_answers,
     check_math_fences,
     check_working,
     draw_formula_charts,
@@ -139,6 +141,7 @@ from app.modules.chat.worked.run_left_side import give_runs_their_left_side
 from app.modules.chat.worked.worked_again import drop_working_again_pass
 from app.modules.chat.worked.worked_language import localize_working_pass
 from app.modules.chat.worked.worked_lead import drop_guessed_lead, sent_a_picture
+from app.modules.chat.worked.working_comparisons import check_result_comparison
 from app.services.subjects.registry import FENCE_FALLBACK, SUBJECTS
 
 logger = logging.getLogger(__name__)
@@ -250,6 +253,13 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         closed=drop_control_tokens,
         kind=TEXT,
         before=EVERY_OTHER,
+    ),
+    # No control character but a newline is saved: "\x0crac" is "\frac" (``control_chars``).
+    FinalizePass(
+        "control_chars",
+        lambda s: without_control_chars(s.text),
+        closed=without_control_chars,
+        kind=TEXT,
     ),
     # Model text before any server card is added to it.
     FinalizePass(
@@ -363,6 +373,9 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
             ("data_chart", attach_chart, frozenset({"figure"})),
         )
     ),
+    # After every subject's cards: a checked turn's Answer its subject left uncarded. Before
+    # an uncertain photo's cards lose their check, which marks the one the subject placed.
+    FinalizePass("left_answers", card_left_answers, kind=TEXT),
     FinalizePass("server_answer_cards", mark_server_cards, kind=TEXT),
     FinalizePass("unverified_notes", tidy_and_drop_unverified_notes, kind=TEXT),
     # A section of working that opens on a bare "=" gets the left side it continues, before
@@ -445,6 +458,9 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     # gets the row that reaches the card's value ("v_a = \\sqrt{784}", then "v_a = 28 m/s").
     FinalizePass("evaluated_end", end_on_values, kind=TEXT, after=frozenset({"card_numbers"})),
     FinalizePass("rounded_end", round_working_ends, kind=TEXT, after=frozenset({"evaluated_end"})),
+    FinalizePass(
+        "result_comparison", check_result_comparison, kind=TEXT, after=frozenset({"rounded_end"})
+    ),
     # Once every picture pass is done and every fence closed (a molecule's enrichment too):
     # what was asked and not drawn is said in one line, never stood in for (``owed_picture``).
     FinalizePass(
