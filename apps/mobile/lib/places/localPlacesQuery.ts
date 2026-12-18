@@ -68,8 +68,36 @@ function wordFollows(
   }
 }
 
+/**
+ * Server `rounds_to_nearest`: a value rounded "to the nearest degree" is no place. What rounds
+ * is the target right after "nearest": a place value, a unit or a number, the phrase ending
+ * there. A target that names a thing ("nearest 24 hour pharmacy", "nearest dollar store") or
+ * anything else ("navigate to the nearest gas station") stays a place.
+ */
+const ROUNDING_TARGET = [
+  String.raw`(?:\d+(?:\.\d+)?\s*)?(?:whole(?:\s+numbers?)?|integers?|units?|ones|tens?|hundreds?`,
+  String.raw`|thousands?|millions?|tenths?|hundredths?|thousandths?|halves|half|quarters?`,
+  String.raw`|(?:\w+\s+)?decimal(?:\s+places?)?|(?:\w+\s+)?significant\s+(?:figures?|digits?)`,
+  String.raw`|percent(?:age\s+points?)?|%|cents?|penny|pennies|dollars?|pounds?|euros?|birr|rupees?`,
+  String.raw`|degrees?(?:\s+(?:celsius|fahrenheit))?|°\s*[cf]?|radians?|seconds?|minutes?|hours?|days?`,
+  String.raw`|weeks?|months?|years?|(?:milli|centi|kilo)?met(?:er|re)s?|[mck]?m|inch(?:es)?|foot|feet`,
+  String.raw`|yards?|miles?|(?:milli|kilo)?grams?|k?g|ounces?|oz|lbs?|(?:milli)?lit(?:er|re)s?|m?l`,
+  String.raw`|newtons?|joules?|watts?|volts?|amps?|ohms?|pascals?|kelvin|hertz|hz)`,
+  String.raw`|\d+(?:\.\d+)?`,
+].join("");
+const ROUNDS_TO = new RegExp(
+  String.raw`\b(?:nearest|closest)\s+(?:${ROUNDING_TARGET})(?![\w-])` +
+    String.raw`(?=\s*(?:$|[.,;:!?)]|\b(?:and|or|please|if|then|so|but|when|using|with|as|for|in|of)\b))`,
+  "i",
+);
+
+function roundsToNearest(text: string): boolean {
+  return ROUNDS_TO.test(text);
+}
+
 function nonGeographicNearest(text: string): boolean {
   return (
+    roundsToNearest(text) ||
     wordFollows(text, "nearest", NON_GEOGRAPHIC_NEAREST_WORDS) ||
     wordFollows(text, "closest", NON_GEOGRAPHIC_NEAREST_WORDS)
   );

@@ -79,7 +79,8 @@ class StemSettings(BaseModel):
     draw_descriptions_enabled: bool = True
     # A physics turn the solvers did not answer: a model writes the question down as maths
     # beside the reply, the server solves it (``physics.formal_read``, ``services.formal``),
-    # and finalize waits at most ``formal_wait_seconds`` for it. A reply whose final value
+    # and finalize waits at most ``formal_wait_seconds`` for it, twice that on a worked card
+    # it contests, for a second reader (``chat.formal_tiebreak``). A reply whose final value
     # differs gets the server's (docs/FORMAL_READER.md). Off: the reply stands as written.
     formal_reader_enabled: bool = True
     # A maths word problem (prices, proportions, rates, percents of an amount, ages): the

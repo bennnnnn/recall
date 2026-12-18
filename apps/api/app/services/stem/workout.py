@@ -52,6 +52,9 @@ FORMULA = "Formula"
 SUBSTITUTION = "Substitution"
 STEPS = "Steps"
 ANSWER = "Answer"
+# The Answer heading in each app language, as a reply written in it heads its answer
+# (``chat.worked.worked_language.WORKED_WORDS``, held to it by its test).
+ANSWER_WORDS = ("Answer", "Respuesta", "Réponse", "Resposta", "Ответ", "Yanıt", "መልስ", "उत्तर")  # noqa: RUF001
 
 _NOTE_SEPARATOR = " — "
 _HARD_BREAK = "  \n"

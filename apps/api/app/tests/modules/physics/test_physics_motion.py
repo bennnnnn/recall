@@ -124,3 +124,22 @@ def test_constant_speed_laws_hold_for_an_average(text: str, hold: bool) -> None:
 )
 def test_only_brakes_keep_a_body_stopped(text: str, halts: bool) -> None:
     assert read_motion(text).halts is halts
+
+
+@pytest.mark.parametrize(
+    "text, turns_round",
+    [
+        ("When do they meet when the first car turns around?", True),
+        ("The second car reverses.", True),
+        ("The cyclist makes a U-turn after 10 s.", True),
+        ("The runner doubles back to the start.", True),
+        ("The car heads back home at 20 m/s.", True),
+        # Look-alikes: a turn that keeps the line, a reversible process, a car's back.
+        ("The car turns left at 20 m/s.", False),
+        ("A reversible adiabatic expansion.", False),
+        ("A car drives toward a wall at 20 m/s.", False),
+    ],
+)
+def test_it_turns_round(text: str, turns_round: bool) -> None:
+    """Review of #3124, round 2: a body that turns round on its way is no steady motion."""
+    assert read_motion(text).turns_round is turns_round

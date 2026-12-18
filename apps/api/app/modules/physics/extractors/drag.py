@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from app.modules.physics.bodies import WATER_DENSITY
+from app.modules.physics.extractors.stated_constant import WATER_DENSITY, value_or_default
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.extractors.unit_patterns import (
@@ -306,7 +306,10 @@ def _stokes_terminal(text: str) -> PhysicsIntent | None:
     if body is None:
         return None
     if fluid is None and "water" in lower:
-        fluid_value, fluid_unit = WATER_DENSITY, "kg/m^3"
+        water = value_or_default(text, WATER_DENSITY)
+        if water is None:
+            return None
+        fluid_value, fluid_unit = water, "kg/m^3"
     elif fluid is None:
         return None
     else:

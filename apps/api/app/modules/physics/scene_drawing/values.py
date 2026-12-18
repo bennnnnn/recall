@@ -24,8 +24,20 @@ from app.services.law_binding.ask import ASK_VERBS
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.stem.latex_markup import without_markup
+from app.services.text.bare_celsius import with_celsius_marked
 from app.services.text.number_text import count_word_pattern, fold_scientific, number_word_value
 
+# A clause that sets a condition ("if the second starts 2 s later"), and a delay after a time.
+# The clause must still be open at the time: "If it is dropped, how fast is it after 3 s?" asks.
+_CONDITION_BEFORE = re.compile(
+    r"\b(?:if|suppose|supposing|assum\w*|given|unless)\b[^,;:]*$", re.IGNORECASE
+)
+# Where the ask begins inside such a clause: "If we ignore air resistance where is it after
+# 2 s?" asks about 2 s; the condition ended at "where" (review of #3124).
+_ASK_STARTS = re.compile(r"\b(?:where|when|how|what|which|who)\b", re.IGNORECASE)
+# A time before or ahead of another's, after its unit: "leaves 2 s before the first". A delay
+# said in words ("later", "a head start") is the meeting guard's, with or without a number.
+_CONDITION_AFTER = re.compile(r"\s*(?:before|ahead)\b", re.I)
 # Where a sentence ends: a full stop not inside a number ("1.5").
 _SENTENCE_END = re.compile(r"[.;?!](?!\d)")
 # "the 5 kg mass": the noun after a value written straight after "the".
@@ -43,9 +55,16 @@ _ASSIGNED = re.compile(r"(?<![\w.])[^\W\d_]{1,3}(?:_?[\w\u2080-\u209c]{1,2})?\s*
 _GRAVITY = (9.8, 9.81, 9.807, 9.80665, 10.0)
 
 
-def _plain(text: str) -> str:
-    """The text as the physics readers read it: markup off, "5.97 x 10^24" one number."""
-    return fold_scientific(without_markup(text))
+# A minus sign (U+2212) before a number: "ice at \u221220 °C" was read as 20 °C, a value of
+# the other sign (physics round, 2026-12-18). An en dash stays: "20\u201330 °C" is a range.
+_MINUS_SIGN = re.compile("\u2212(?=\\s?[\\d.])")
+
+
+def plain_text(text: str) -> str:
+    """The text as the physics readers read it: markup off, a minus sign a minus, "5.97 x
+    10^24" one number, and a bare C that reads as a temperature °C (``bare_celsius``, the
+    owner's rule, as the solvers read it)."""
+    return fold_scientific(with_celsius_marked(_MINUS_SIGN.sub("-", without_markup(text))))
 
 
 # Only a complete positive length assignment. The general solver still declines
@@ -70,6 +89,33 @@ def _numeric_length(match: re.Match[str]) -> str:
     )
 
 
+def own_weight_before(nouns: str) -> re.Pattern[str]:
+    """A thing's own weight or mass just before its value, the words joined to the thing
+    (``nouns``): "a beam weighing 200 N", "the rod's mass is 2 kg", "a plank of weight 150
+    N", "the ladder has a mass of 20 kg", "the weight of the beam is 200 N". Only 's, of, has
+    (a), with (a), that or which come between them: "a rod carrying a mass of 3 kg" is a
+    load's mass, not the rod's (review of #3125)."""
+    return re.compile(
+        rf"(?:\b(?:{nouns})(?:'s\s+|\s+(?:(?:of|has|with)\s+(?:an?\s+)?|(?:that|which)\s+)?)"
+        rf"(?:weigh\w*|weight|mass)|\b(?:weight|mass)\s+of\s+(?:the\s+)?(?:\w+\s+)?(?:{nouns}))"
+        r"\s*(?:is\s+|of\s+|=\s*|:\s*)?$",
+        re.IGNORECASE,
+    )
+
+
+_KINDS_OF_THING = r"uniform|light|heavy|long|wooden|steel|metal|aluminium|aluminum|horizontal|thin"
+
+
+def own_weight_after(nouns: str) -> re.Pattern[str]:
+    """The thing right after a value and its unit, so the value is its own: "a 200 N beam",
+    "a 20 kg uniform ladder", "a 6 m, 20 kg ladder"."""
+    return re.compile(
+        r"\A\s*(?:[a-zA-Zμ]{1,3}\s+)?(?:,\s*)?"
+        rf"(?:(?:\d+(?:\.\d+)?\s*[a-z]{{1,2}}|{_KINDS_OF_THING})\s+){{0,3}}(?:{nouns})\b",
+        re.IGNORECASE,
+    )
+
+
 def dimension_of(sample: str) -> str | None:
     if not sample:
         return None
@@ -87,7 +133,7 @@ class Stated:
 
     @classmethod
     def of(cls, text: str) -> Stated:
-        plain = _STATED_LENGTH.sub(_numeric_length, _plain(text))
+        plain = _STATED_LENGTH.sub(_numeric_length, plain_text(text))
         quantities = [
             given
             for given in read_givens(plain, PHYSICS_UNITS)
@@ -107,7 +153,7 @@ class Stated:
     def equal_to(self, written: str, sample: str) -> list[Given]:
         """Every stated quantity not yet taken that ``written`` names, of ``sample``'s kind, in
         the question's order: "20 m/s" twice when two cars travel at 20 m/s."""
-        plain = _plain(written)
+        plain = plain_text(written)
         if (named := _NAMED_LENGTH.fullmatch(plain)) is not None:
             plain = _numeric_length(named)
         read = list(read_givens(plain, PHYSICS_UNITS))
@@ -210,6 +256,10 @@ class Stated:
         at = self.text.find(given.unit, given.end) if given.unit else -1
         return given.end if at < 0 or at > given.end + 2 else at + len(given.unit)
 
+    def asks(self, given: Given) -> bool:
+        """``given`` is in a sentence that asks about it (``_asks``)."""
+        return self._asks(given)
+
     def _asks(self, given: Given) -> bool:
         """``given`` is in a sentence that asks ("How fast is it after 3 s?"): a time the
         question asks about, never one it states ("it lands 4 s later")."""
@@ -217,6 +267,21 @@ class Stated:
         end_match = _SENTENCE_END.search(self.text, given.end)
         asked = end_match is not None and end_match.group() == "?"
         return asked or ASK_VERBS.search(self.text[start : given.start]) is not None
+
+    def sets_condition(self, given: Given) -> bool:
+        """``given`` sets a condition of the asked situation rather than a time asked about:
+        "where do they meet if the second starts 2 s later?" is a delay. Only a scene a
+        stated time can change asks it (the meeting's guard): for one body, "Where is it 2 s
+        later?" or "If it has flown for 2 s, how high is it?" asks about its time (review of
+        #3124, round 2)."""
+        sentence_start = max(
+            (m.end() for m in _SENTENCE_END.finditer(self.text, 0, given.start)), default=0
+        )
+        before = self.text[sentence_start : given.start]
+        clause = _CONDITION_BEFORE.search(before)
+        opened = clause is not None and _ASK_STARTS.search(clause.group()) is None
+        # A time before another's follows the unit: "2 s before" (review of #3124).
+        return opened or _CONDITION_AFTER.match(self.text, self.after_at(given)) is not None
 
     def sentence(self, given: Given) -> str:
         """The sentence ``given`` is written in."""
@@ -228,17 +293,7 @@ class Stated:
 def starts_from_rest(text: str) -> bool:
     """The words start the body from rest ("released from rest", "Both masses start from
     rest")."""
-    return FROM_REST_RE.search(_plain(text)) is not None
-
-
-# A body let go with no speed of its own: "is dropped from 20 m", "released from a bridge".
-_LET_GO = re.compile(r"\b(?:dropped|released|let\s+go)\b", re.IGNORECASE)
-
-
-def released_from_rest(text: str) -> bool:
-    """The body starts from rest (``starts_from_rest``) or is let go ("dropped"): the one
-    reader of a release, for the drawn drop and the solve's drop alike."""
-    return starts_from_rest(text) or _LET_GO.search(_plain(text)) is not None
+    return FROM_REST_RE.search(plain_text(text)) is not None
 
 
 def _one_noun(word: str, name: str) -> bool:

@@ -79,10 +79,19 @@ def test_a_copy_past_its_cap_is_none_and_the_read_stands() -> None:
 @pytest.mark.parametrize(
     ("pick", "expected"),
     [
-        # "explain step 2": the answer just above, its step in the line's words.
+        # "explain step 2": the answer just above, which numbers no step: its second line of
+        # working is the step (``step_reference``).
         (
             PosedPick(kind="explain", message=4, part="step 2"),
-            FollowUp("explain", "assistant", _WATER_REPLY, _WATER, None, "step 2", None),
+            FollowUp(
+                "explain",
+                "assistant",
+                _WATER_REPLY,
+                _WATER,
+                None,
+                "step 2",
+                "**Substitution** P = 1000 × 10 × 0.05",
+            ),
         ),
         # A part the message labels: its own words are quoted.
         (
@@ -186,7 +195,8 @@ async def test_the_reply_is_told_which_message_and_step_the_line_follows() -> No
     note = ctx.prompt_messages[-2]
     assert note["role"] == "system"
     assert note["content"].startswith('Answer this message about your reply to "A rectangular')
-    assert '"step 2"' in note["content"]
+    # The reply numbers no step 2: its second line of working is the step (``step_reference``).
+    assert 'its part step 2: "**Substitution** P = 1000 × 10 × 0.05"' in note["content"]
     assert ctx.prompt_messages[-1] == {"role": "user", "content": "explain step 2"}
     assert "follow_up.explain" in trace.prompt_rules
 

@@ -866,8 +866,9 @@ async def test_a_worked_reply_is_never_rebuilt_from_a_model_written_equation(
     misread = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
     assert misread is not None and not misread.from_relations
 
-    async def read(*_args: object, **_kwargs: object) -> object:
-        return misread
+    async def read(*_args: object, model_alias: str | None = None) -> object:
+        # The first reader misreads; the second, another company's, has no reading in time.
+        return misread if model_alias is None else None
 
     monkeypatch.setattr(physics_reader, "formal_answer", read)
     reply = (

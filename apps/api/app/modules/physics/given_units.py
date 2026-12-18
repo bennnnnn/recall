@@ -90,6 +90,9 @@ _LISTED_SYMBOLS: dict[str, str] = {
     "GHz": "gigahertz",
     "kJ": "kilojoule",
     "MJ": "megajoule",
+    # A latent heat of vaporization as a textbook states it: "2.26 MJ/kg", read as a bare
+    # number. In its own case: "mJ/kg" would be a millijoule's.
+    "MJ/kg": "megajoule / kilogram",
     "kW": "kilowatt",
     "kN": "kilonewton",
     "eV": "electron_volt",

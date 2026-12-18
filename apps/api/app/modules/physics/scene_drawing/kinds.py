@@ -60,11 +60,21 @@ class SceneKind:
     # setup only by what it asks; read with this question after it, the user's setup is
     # read as its solve would read it (``describe``). "" for a setup no such question reads.
     ask: str = ""
+    # A reading whose op says what the setup's flag would (op, flag): a diverging lens's own
+    # image-distance reading carries no "diverging" flag, its op says it.
+    marks: tuple[tuple[str, str], ...] = ()
+    # The setup is its stated values alone, so its statement may be read without the
+    # sentences that ask (``describe._setup_sentences``): a word in an asking sentence ("on
+    # Jupiter", "with air drag") changes no such scene. False for a scene a stated world or
+    # condition changes, which is read only as the student wrote it.
+    values_alone: bool = False
 
 
-def _solved(kind: str, op: str) -> Drawn:
+def _solved(kind: str, op: str, *, shown: bool = False) -> Drawn:
     """The scene the solver for ``op`` draws from the reader's values, or none when it
-    draws none (a value it cannot use, a situation it does not take)."""
+    draws none (a value it cannot use, a situation it does not take). ``shown``: a solve
+    that draws its motion only when the question asks to see it (a body moving along a line)
+    is asked."""
 
     def draw(values: Quantities) -> Scenes:
         try:
@@ -75,6 +85,7 @@ def _solved(kind: str, op: str) -> Drawn:
                     "physics_op": op,
                     "physics_params": {name: value for name, (value, _unit) in values.items()},
                     "physics_units": {name: unit for name, (_value, unit) in values.items()},
+                    "shown": shown,
                 }
             )
             return list(solve_physics(intent).simulation_specs)
@@ -106,6 +117,20 @@ def _concave_mirror(values: Quantities) -> Scenes:
     which an image-height reading leaves out (its guard holds the words to one concave
     mirror)."""
     return _solved("optics", "image_distance")({**values, "mirror": (1.0, "")})
+
+
+def _lens(values: Quantities) -> Scenes:
+    """The lens's image as its solve draws it: a diverging lens's by the reading that holds
+    its flag (``image_place_and_size``), a converging one's by its image distance."""
+    if values.get("diverging", (0.0, ""))[0] == 1.0:
+        # A diverging lens's focal length "whichever sign" it is written with (-15 cm or
+        # 15 cm): the lens type says which way it bends, as the solve's ``abs(f)`` does
+        # (review of #3120, round 2: "-15 cm" drew nothing).
+        focal, unit = values["focal"]
+        return _solved("optics", "image_place_and_size")({**values, "focal": (abs(focal), unit)})
+    return _solved("optics", "image_distance")(
+        {name: value for name, value in values.items() if name != "diverging"}
+    )
 
 
 def _table_pulley(values: Quantities) -> Scenes:
@@ -221,10 +246,11 @@ SCENES: dict[str, SceneKind] = {
             "object_distance": Part("d_obj", _LENGTH),
             "object_height": Part("", _LENGTH, required=False),
         },
-        _solved("optics", "image_distance"),
-        reads=_IMAGED,
+        _lens,
+        reads=_IMAGED | {"diverging_lens_image_distance"},
         ask="Where is the image formed?",
-        setup=("focal", "d_obj"),
+        setup=("focal", "d_obj", "diverging"),
+        marks=(("diverging_lens_image_distance", "diverging"),),
     ),
     "concave_mirror": SceneKind(
         {
@@ -245,6 +271,23 @@ SCENES: dict[str, SceneKind] = {
         ask="What is the acceleration of the blocks?",
         setup=("m1", "m2"),
         tolerates=(_LENGTH,),
+    ),
+    # Two bodies a stated distance apart moving toward each other on one line, each at a
+    # steady speed, walked to where they meet: "two cars start 500 m apart and drive toward
+    # each other at 20 m/s and 30 m/s" then "draw it" drew nothing (physics round,
+    # 2026-12-17, T1 #8). The meeting solve's own line scene.
+    "meeting": SceneKind(
+        {
+            "distance": Part("d", _LENGTH),
+            "speed1": Part("v1", _SPEED),
+            "speed2": Part("v2", _SPEED),
+        },
+        _solved("kinematics", "meeting_time", shown=True),
+        reads=frozenset({"meeting_time"}),
+        ask="When do they meet?",
+        setup=("d", "v1", "v2"),
+        unordered=("speed1", "speed2"),
+        values_alone=True,
     ),
     "banked_curve": SceneKind(
         {"angle": Part("angle", _ANGLE), "g": _G},

@@ -7,7 +7,8 @@ writes the question down as maths beside the reply, in any wording and any langu
 givens, what each part asks, the equations, and the relations the values must keep. The
 server solves it (``physics.formal_read``); a part whose setup answer is not the server's
 is left out. Finalize waits at most ``formal_wait_seconds`` for it, once the reply's own
-answers are its cards, and then:
+answers are its cards (twice that on a worked card it contests, for the second reader), and
+then:
 
 - the question's values break a relation they must keep (a lever said to balance whose
   moments differ, a mechanical advantage above the velocity ratio): the reply opens with
@@ -16,7 +17,13 @@ answers are its cards, and then:
 - a single-part scalar physics reply with an accepted setup and worked rows uses the
   server's givens, equations, substitutions and answer together (``formal_workout``), unless
   the reply's own working reaches its answer card and the setup is no relation the server
-  checked against the question (``from_relations``): a worked answer stands.
+  checked against the question (``from_relations``): a worked answer stands; nor when the
+  question asks a verdict a number does not state, or the setup's constant is not the one the
+  reply wrote (``formal_workout.rebuild_fits``).
+- a worked card the server's value contradicts is never passed over in silence: a second,
+  independent reading settles it (``formal_tiebreak``). Sided with the server, the server's
+  working takes the reply's place under one line saying so; otherwise the reply stands,
+  unchecked.
   Closed app pictures already attached to the reply are preserved.
 - for other replies, each card is held to the server's value for its part, card to card,
   in any unit of its kind (``formal_cards``). A card within its rounding of the server's value,
@@ -61,6 +68,7 @@ from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
+from app.modules.chat.formal_tiebreak import settled
 from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_prep.clauses import (
@@ -69,8 +77,13 @@ from app.modules.chat.turn_prep.clauses import (
     is_request,
     request_body,
 )
-from app.modules.chat.worked.formal_cards import held_to_server, working_reaches_its_answer
-from app.modules.chat.worked.formal_workout import formal_workout
+from app.modules.chat.worked.formal_cards import (
+    held_to_server,
+    judged,
+    working_reaches_its_answer,
+)
+from app.modules.chat.worked.formal_workout import formal_workout, rebuild_fits
+from app.modules.turn_reading.answer_form import orders_the_answer
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
@@ -273,6 +286,8 @@ def _request_count(text: str) -> int | None:
         return None
     count = 0
     for segment, cut in segments:
+        if orders_the_answer(segment.strip()):
+            continue  # "Show your working.": how the answer is given, what a rebuild gives
         _, _, span = asked_rounding(segment)
         if span is not None:
             rest = (segment[: span[0]] + segment[span[1] :]).strip(" .?!").casefold()
@@ -312,6 +327,32 @@ def _covers_requests(question: str, answer: FormalAnswer, reply: str) -> bool:
     )
 
 
+def _answers_every_ask(question: str, answer: FormalAnswer) -> bool:
+    """The server's values answer every request the question makes: each labelled part, or
+    each ask written one after another ("effort needed? mechanical advantage?"). An "Explain
+    why …" beside the asked value is a request no working of the server's answers, and a
+    rebuild would delete the reply's answer to it (review of #3119)."""
+    parts = part_labels(question, inline=True)
+    if parts and any(value.part for value in answer.values):
+        return [part.name for part in parts] == [value.part for value in answer.values]
+    asks = max(_request_count(question) or 0, question.count("?") + question.count("؟"))
+    return asks <= len(answer.values)
+
+
+def _rebuildable(
+    answer: FormalAnswer, layout: WorkedLayout | None, question: str, reply: str
+) -> bool:
+    """The one test both rebuilds pass, the direct one and the second reading's
+    (``formal_tiebreak``): a working, not in column vectors, in the chat's terms
+    (``rebuild_fits``), answering every request the question makes."""
+    return (
+        answer.working is not None
+        and not (layout is not None and layout.column_vectors)
+        and rebuild_fits(answer, question, reply)
+        and _answers_every_ask(question, answer)
+    )
+
+
 def _can_rebuild(
     subject: SubjectName,
     answer: FormalAnswer,
@@ -319,7 +360,9 @@ def _can_rebuild(
     question: str,
     reply: str,
 ) -> bool:
-    if answer.working is None or (layout is not None and layout.column_vectors):
+    """A rebuild with no second reading: relations the server checked against the question,
+    or one physics value set out in a worked layout."""
+    if not _rebuildable(answer, layout, question, reply):
         return False
     if answer.from_relations:
         return _covers_requests(question, answer, reply)
@@ -368,21 +411,36 @@ async def attach_formal(state: FinalizeState) -> str:
         worked_kept = (
             working_reaches_its_answer(state.text, answer.values) and not answer.from_relations
         )
-        if not worked_kept and _can_rebuild(
-            subject, answer, layout, ctx.user_message_content or "", state.text
-        ):
-            workout = formal_workout(
+        question = ctx.user_message_content or ""
+        check = subject == "math"
+        rebuilt: str | None = None
+        # One test for both rebuilds: what the question asks, its parts, the chat's terms.
+        answer_only = asks_answer_only(question)
+        formal = subject_adapter(subject).formal
+        if not worked_kept and _can_rebuild(subject, answer, layout, question, state.text):
+            rebuilt = formal_workout(answer, asked, answer_only=answer_only)
+        elif formal is not None and _rebuildable(answer, layout, question, state.text):
+            # A worked card the server's value contradicts: a second reading settles it.
+            rebuilt = await settled(
+                formal,
                 answer,
-                asked,
-                answer_only=asks_answer_only(ctx.user_message_content or ""),
+                judged(state.text, answer.values, asked, check=check),
+                question=question,
+                reply=state.text,
+                settings=state.settings,
+                asked=asked,
+                line=line,
+                signed=check,
+                answer_only=answer_only,
             )
+        if rebuilt is not None:
             # The drawing passes have already attached their pictures.
             pictures = [
                 state.text[fence.start : fence.end].strip()
                 for fence in iter_fences(state.text)
                 if fence.closed and fence.lang in APP_PICTURES
             ]
-            text = "\n\n".join([workout, *pictures])
+            text = "\n\n".join([rebuilt, *pictures])
         else:
             certify = _certifies(answer, ctx.model)
             reader, doubts = answer.reader or "?", len(answer.doubts)
@@ -399,7 +457,7 @@ async def attach_formal(state: FinalizeState) -> str:
                 answer.values,
                 line,
                 asked,
-                check=subject == "math",
+                check=check,
                 solved=answer.solved if certify else (),
             )
     if text != state.text:

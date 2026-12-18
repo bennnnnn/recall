@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.modules.physics.bodies import WATER_DENSITY
+from app.modules.physics.extractors.stated_constant import WATER_DENSITY as WATER_DENSITY_SETTING
+from app.modules.physics.extractors.stated_constant import value_or_default
 from app.modules.physics.extractors.stated_values import (
     find_value_with_specific_unit,
     ordered_values,
@@ -16,6 +17,7 @@ from app.modules.physics.extractors.unit_patterns import (
     NUMBER,
     VELOCITY_UNIT_PATTERN,
 )
+from app.services.solving import SolveServiceError
 
 AREA_PATTERN = r"m\^?2|cm\^?2|mm\^?2|square\s+met(?:er|re)s?"
 
@@ -24,9 +26,6 @@ _VOLUME_PATTERN = r"m\^?3|cm\^?3|litres?|liters?|ml"
 _DENSITY_PATTERN = r"kg/m\^?3|g/cm\^?3|kg\s+per\s+cubic\s+met(?:er|re)"
 
 _PRESSURE_PATTERN = r"Pa|pascals?|kPa|kilopascals?|MPa|megapascals?"
-
-
-_WATER_DENSITY = WATER_DENSITY
 
 
 Reading = tuple[float, str] | None
@@ -52,11 +51,19 @@ class FluidReading:
     areas: list[tuple[float, str]]
 
     def fluid_density(self) -> float | None:
-        """The stated density, or water's when the question names water."""
+        """The stated density in kg/m³, or water's when the question names water: "1 g/cm³"
+        is 1000 kg/m³, never 1 (review of #3118: 98.1 Pa for 98100 Pa)."""
         if self.density is not None:
-            return self.density[0]
+            from app.modules.physics.solvers.si import to_si
+
+            value, unit = self.density
+            try:
+                return float(f"{to_si(value, unit, expected_key='rho'):.12g}") if unit else value
+            except SolveServiceError:
+                return None
         if "water" in self.lower:
-            return _WATER_DENSITY
+            # Water's own, as the question states it ("density of water 998"), else 1000.
+            return value_or_default(self.cleaned, WATER_DENSITY_SETTING)
         return None
 
 

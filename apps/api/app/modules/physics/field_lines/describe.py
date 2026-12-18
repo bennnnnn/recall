@@ -12,6 +12,7 @@ place.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -30,6 +31,31 @@ from app.modules.physics.field_lines.stated import (
 
 # The most one charge may be of another and still be drawn with a line count that says so.
 _MOST_RATIO = 6.0
+# A current in a wire, or a magnet: its field is magnetic, never a point charge's, unless a
+# charged body is named beside it ("a wire carries 5 A ... how much charge flows?", review of
+# #3121). In the app's languages, so a field asked in another is held the same way; a charge
+# need not be named in English words (review of #3121, round 2: "Dibuja las líneas de campo
+# eléctrico de una carga positiva" lost the picture it had).
+_CURRENT = re.compile(
+    r"\b(?:wires?|solenoids?|coils?|currents?|magnet\w*"
+    r"|cables?|alambres?|corrientes?|bobinas?|solenoides?|fils?|courants?|fios?|correntes?"
+    r"|провод\w*|ток\w*|катушк\w*|соленоид\w*|tel(?:ler)?|ak\u0131m\w*|bobin\w*)\b"
+    r"|तार|धारा|ሽቦ|ጅረት",
+    re.IGNORECASE,
+)
+_CHARGED_BODY = re.compile(
+    r"\bpoint\s+charges?\b|\bcharged\s+\w+|\b(?:protons?|electrons?|positrons?|ions?"
+    r"|dipoles?)\b",
+    re.IGNORECASE,
+)
+
+
+def _a_currents_field(texts: Sequence[str]) -> bool:
+    """The chat's question is about a current's (or a magnet's) field, with no charged body
+    named beside it: a point charge's field lines are no picture of it."""
+    if not any(_CURRENT.search(text) for text in texts):
+        return False
+    return not any(_CHARGED_BODY.search(text) for text in texts)
 
 
 class _Charge(BaseModel):
@@ -104,6 +130,11 @@ def _charges(
     stated = stated_charges(texts, part)
     if not stated:
         if any(charge.amount is not None for charge in charges):
+            return None
+        if _a_currents_field(texts):
+            # "show the field lines around the wire" after a current's field was drawn as a
+            # point charge's, titled "Electric Field" (physics round, 2026-12-17, T12 #13):
+            # a charge the question never names is no picture of it.
             return None
         if not _signs_named(signs, texts, part):
             return None

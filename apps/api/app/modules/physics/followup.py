@@ -197,13 +197,27 @@ def shown_physics_problem(
     if not referent or not (asked or asks_to_see(line)):
         return None
     chain = _chain(recent)
+    problem: str | None
     if needs_physics(referent):
         # The problem the chat's latest follow-ups changed, when they start from it: "draw it"
         # after "and how fast", "what if it was 40m" shows the 40 m drop.
-        return chain[0] if chain is not None and chain[1] == referent else referent
-    said = [index for index, message in enumerate(recent)
-            if message_role_content(message) == ("user", referent)]  # fmt: skip
-    return physics_followup_problem(referent, recent[: said[-1]]) if said else None
+        problem = chain[0] if chain is not None and chain[1] == referent else referent
+    else:
+        said = [index for index, message in enumerate(recent)
+                if message_role_content(message) == ("user", referent)]  # fmt: skip
+        problem = physics_followup_problem(referent, recent[: said[-1]]) if said else None
+    return None if problem is None else _with_the_ask(problem, line)
+
+
+def _with_the_ask(problem: str, line: str) -> str:
+    """The problem asked as if the line had come with it: "animate it" after a car's
+    acceleration is the problem with "animate it", which draws it moving, as the same words
+    asked together do (live STEM round, 2026-12-17). Only a line that names nothing of its
+    own ("draw it", "animate it") is added: its words change no reading of the problem."""
+    if not asks_to_see(line):
+        return problem
+    ending = "" if problem.rstrip().endswith((".", "?", "!")) else "."
+    return f"{problem.rstrip()}{ending} {line.strip()}"
 
 
 # A result that is a property of the object or its medium, not of what is done to it:
