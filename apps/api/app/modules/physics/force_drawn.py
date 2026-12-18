@@ -1,4 +1,6 @@
-"""Whether a block on a slope the question asks about slides, as the server's own solve says.
+"""A force picture as it is drawn: a block that slides on a slope drawn sliding.
+
+Whether it slides is the server's own solve's to say.
 
 "a 20 kg box sits on a 25° ramp. μs = 0.4. does it slide?" was answered "Yes, it starts
 sliding." beside a picture of the box standing still on the slope (physics round,
@@ -15,10 +17,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from app.modules.physics.force_pictures import ForcePicture
+from app.modules.physics.force_pictures import ForcePicture, force_picture, picture_note
+from app.services.solving import VerifiedPhysicsBlock
 
 _G = 9.81
 
@@ -59,3 +60,18 @@ def sliding(picture: ForcePicture, text: str) -> ForcePicture:
     body = spec.bodies[0].model_copy(update={"path": slid[0].bodies[0].path})
     moved = spec.model_copy(update={"bodies": [body, *spec.bodies[1:]]})
     return replace(picture, spec=moved)
+
+
+def force_picture_block(text: str) -> VerifiedPhysicsBlock | None:
+    """A turn's picture with no solve behind it: the scene, and no answer or card."""
+    picture = force_picture(text)
+    if picture is None:
+        return None
+    picture = sliding(picture, text)
+    return VerifiedPhysicsBlock(
+        text=picture_note(picture.shows),
+        subject="physics",
+        canonical_fence=picture.spec.model_dump(),
+        canonical_fences=[spec.model_dump() for spec in picture.also],
+        allow_direct=False,
+    )

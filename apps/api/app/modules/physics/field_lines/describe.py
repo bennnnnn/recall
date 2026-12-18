@@ -35,7 +35,7 @@ _MOST_RATIO = 6.0
 # carries one, or a charge's letter.
 _NAMES_A_CHARGE = re.compile(
     r"\bcharges?\b|\bcharged\b|\bprotons?\b|\belectrons?\b|\bions?\b|\bdipoles?\b"
-    r"|\bcoulombs?\b|(?<![A-Za-z])[+-]?\d*\s*q\b",
+    r"|\bcoulombs?\b|(?<![\w.])[+-]?(?:\d+\s*)?q\b",
     re.IGNORECASE,
 )
 

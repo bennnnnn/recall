@@ -25,10 +25,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.modules.physics.force_drawn import sliding
 from app.modules.physics.force_floating import UPTHRUST
 from app.modules.physics.force_joined import THE_PULL
 from app.modules.physics.force_pictures import force_picture
-from app.modules.physics.force_slide import sliding
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import SimulationBlockSpec
 
