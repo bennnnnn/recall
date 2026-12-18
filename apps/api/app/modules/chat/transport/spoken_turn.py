@@ -73,11 +73,10 @@ def spoken_settings(settings: Settings) -> Settings:
 @dataclass(frozen=True)
 class SpokenTurn:
     """What the turn left: the saved reply's id (None when nothing saved or the save did not
-    land in time), whether the user stopped it, when its first token came
-    (``time.monotonic``; None with no token), and whether the user's line saved."""
+    land in time), when its first token came (``time.monotonic``; None with no token), and
+    whether the user's line saved. Whether the user stopped it is the caller's ``stop``."""
 
     message_id: str | None
-    stopped: bool
     first_token_at: float | None
     user_saved: bool = False
 
@@ -151,7 +150,6 @@ async def run_spoken_turn(
     message_id = outcome.message_id if commit == "committed" else None
     return SpokenTurn(
         message_id=message_id,
-        stopped=stop.is_set(),
         first_token_at=first[0] if first else None,
         user_saved=outcome.user_message_saved,
     )

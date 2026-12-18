@@ -127,21 +127,27 @@ class SentenceSplitter:
         text = self._buffer
         words = 0
         in_maths = False
+        # Display maths ("$$" or "\\[" … "\\]"), which may run over lines.
+        in_display = False
         i = 0
         while i < len(text):
             char = text[i]
             if text.startswith("$$", i):
                 # Display maths' "$$" is one mark: toggled twice, it protected nothing, and
                 # "$$a = 1. B$$" was cut at its full stop.
-                in_maths = not in_maths
+                in_maths = in_display = not in_display
                 i += 2
                 continue
             if char == "$" and (in_maths or not text[i + 1 : i + 2].isdigit()):
                 # "$5" is money, not maths: a "$" before a digit opens nothing.
                 in_maths = not in_maths
-            elif text.startswith("\\(", i) or text.startswith("\\)", i):
+            elif text.startswith(("\\(", "\\)"), i):
                 in_maths = text[i + 1] == "("
-            elif char == "\n":
+            elif text.startswith(("\\[", "\\]"), i):
+                in_maths = in_display = text[i + 1] == "["
+            elif char == "\n" and not in_display:
+                # A newline inside display maths ("$$" or "\\[" on its own line) is no
+                # piece's end: cut there, "$$" and "\\frac{1}{2}" were said raw.
                 if text[:i].strip():
                     return i + 1
             elif not in_maths and self._fence is None and char in _STOPS | _CLAUSES:

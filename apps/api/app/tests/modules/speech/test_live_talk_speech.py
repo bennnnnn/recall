@@ -44,6 +44,10 @@ def _split(text: str, step: int = 3) -> list[str]:
         ("Solve $x = 4.5$ now. It costs $5. Ok.", ["Solve $x = 4.5$ now.", "It costs $5.", "Ok."]),
         # Display maths' "$$" is one mark: a full stop inside it cuts nothing.
         ("So $$a = 1. b = 2$$ fine. Next.", ["So $$a = 1. b = 2$$ fine.", "Next."]),
+        # Display maths on its own lines stays one piece: cut at its newlines, the voice
+        # said "$$" and "\\frac{1}{2}" raw.
+        ("It is:\n$$\nx = 1\n$$\nDone.", ["It is:", "$$ x = 1 $$", "Done."]),
+        ("It is:\n\\[\ny = 3\n\\]\nDone.", ["It is:", "\\[ y = 3 \\]", "Done."]),
         # Ethiopic and Devanagari stops.
         ("ሰላም። እንዴት ነህ? ठीक है।", ["ሰላም።", "እንዴት ነህ?", "ठीक है।"]),
     ],
@@ -112,6 +116,10 @@ def test_sentence_splitter_keeps_an_unfinished_sentence_until_the_end() -> None:
         ("\\(v = 20\\ \\text{m/s}\\)", "en", "v equals 20 metres per second"),
         ("$x \\to \\infty$", "en", "x to infinity"),
         ("$30^\\circ$", "es", "30°"),
+        # A slash between numbers is a fraction, never a date's nor "24/7".
+        ("Open 24/7.", "en", "Open twenty-four seven."),
+        ("Due 12/25/2026.", "en", "Due 12/25/2026."),
+        ("Take 3/4 cup.", "en", "Take 3 over 4 cup."),
     ],
 )
 def test_spoken_says_maths_and_units_as_words(piece: str, language: str, said: str) -> None:

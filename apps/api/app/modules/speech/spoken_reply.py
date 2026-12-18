@@ -154,7 +154,22 @@ _ENGLISH_SIGNS = (
     ("−", " minus "),
 )
 _MINUS_BETWEEN_NUMBERS = re.compile(r"(?<=\d)\s+-\s+(?=\d)")
+# A slash between numbers is a fraction ("3/4"), never a date's (12/25/2026) nor "24/7".
 _SLASH_BETWEEN_NUMBERS = re.compile(r"(?<=[\d)])\s*/\s*(?=[\w(])")
+_DATE = re.compile(r"\b\d{1,4}/\d{1,2}/\d{1,4}\b")
+_AROUND_THE_CLOCK = re.compile(r"\b24/7\b")
+
+
+def _over(text: str) -> str:
+    """Each fraction's slash said "over"; a date's slashes left for the voice to read."""
+    dates = [match.span() for match in _DATE.finditer(text)]
+
+    def said(match: re.Match[str]) -> str:
+        if any(start <= match.start() < end for start, end in dates):
+            return match.group(0)
+        return " over "
+
+    return _SLASH_BETWEEN_NUMBERS.sub(said, text)
 
 
 def _fraction(match: re.Match[str]) -> str:
@@ -198,7 +213,8 @@ def _english_words(text: str) -> str:
     text = _SUBSCRIPT.sub(r" \1", text)
     text = _MINUS_BETWEEN_NUMBERS.sub(" minus ", text)
     text = text.replace("+", " plus ")
-    text = _SLASH_BETWEEN_NUMBERS.sub(" over ", text)
+    text = _AROUND_THE_CLOCK.sub("twenty-four seven", text)
+    text = _over(text)
     for sign, words in _ENGLISH_SIGNS:
         text = text.replace(sign, words)
     return text

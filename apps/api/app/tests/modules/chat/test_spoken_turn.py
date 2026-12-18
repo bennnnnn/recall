@@ -51,7 +51,7 @@ async def test_spoken_turn_runs_the_chat_turn_aloud_without_what_a_voice_cannot_
 
     turn, called, said = await _run(stream)
     assert said == ["Light ", "scatters."]
-    assert turn.message_id == "m1" and turn.stopped is False and turn.first_token_at is not None
+    assert turn.message_id == "m1" and turn.first_token_at is not None
     kwargs = called.call_args.kwargs
     assert kwargs["content"] == "Why is the sky blue?"
     settings = called.call_args.args[2]
@@ -79,7 +79,7 @@ async def test_spoken_turn_stop_ends_the_reply_and_keeps_what_was_said() -> None
 
     turn, _called, said = await _run(stream, stop)
     assert said == ["One."]
-    assert turn.stopped is True
+    assert stop.is_set() and turn.first_token_at is not None
     # The stream was run to its end, so its partial reply saves.
     assert finished == [True]
 

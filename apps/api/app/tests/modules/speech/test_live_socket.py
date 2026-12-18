@@ -112,7 +112,7 @@ def test_live_talk_turn_is_transcribed_answered_spoken_in_order_and_charged() ->
     async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
         for token in ["The capital ", "is Canberra.", " It was chosen", " in 1908."]:
             await kw["on_token"](token)
-        return SpokenTurn(message_id="a", stopped=False, first_token_at=0.0)
+        return SpokenTurn(message_id="a", first_token_at=0.0)
 
     with _call(user=user, reply=AsyncMock(side_effect=reply)) as seen:
         client = TestClient(create_app())
@@ -153,7 +153,7 @@ def test_live_talk_keeps_the_backup_voice_once_a_clip_s_engine_failed() -> None:
         for token in ["The capital is Canberra. ", "It was chosen in 1908. ", "It is inland."]:
             await kw["on_token"](token)
             await asyncio.sleep(0.05)
-        return SpokenTurn(message_id="a", stopped=False, first_token_at=0.0)
+        return SpokenTurn(message_id="a", first_token_at=0.0)
 
     async def synthesize(settings: Settings, text: str, **kw: Any) -> tuple[bytes, str]:
         reading = kw["reading"]
@@ -185,7 +185,7 @@ def test_live_talk_interrupt_stops_the_voice_and_the_reply() -> None:
         await kw["on_token"]("Second one")
         await asyncio.wait_for(kw["stop"].wait(), 5)
         stopped["stop"] = True
-        return SpokenTurn(message_id="a", stopped=True, first_token_at=0.0)
+        return SpokenTurn(message_id="a", first_token_at=0.0)
 
     async def slow_synthesize(settings: Settings, text: str, **kw: Any) -> tuple[bytes, str]:
         await asyncio.sleep(30)
@@ -217,7 +217,7 @@ def test_live_talk_interrupt_charges_only_the_voice_that_can_have_played() -> No
         for n in range(10):
             await kw["on_token"](f"Sentence number {n} of the story. ")
         await asyncio.wait_for(kw["stop"].wait(), 5)
-        return SpokenTurn(message_id="a", stopped=True, first_token_at=0.0)
+        return SpokenTurn(message_id="a", first_token_at=0.0)
 
     with _call(user=user, reply=AsyncMock(side_effect=reply)):
         client = TestClient(create_app())
@@ -245,7 +245,7 @@ def test_live_talk_cut_after_the_charge_gives_back_the_voice_never_played() -> N
     async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
         for n in range(10):
             await kw["on_token"](f"Sentence number {n} of the story. ")
-        return SpokenTurn(message_id="a", stopped=False, first_token_at=0.0)
+        return SpokenTurn(message_id="a", first_token_at=0.0)
 
     with _call(user=user, reply=AsyncMock(side_effect=reply)):
         client = TestClient(create_app())
@@ -356,7 +356,7 @@ def _text_frame(
 
 async def _one_clip_reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
     await kw["on_token"]("The capital is Canberra. ")
-    return SpokenTurn(message_id="a", stopped=False, first_token_at=0.0, user_saved=True)
+    return SpokenTurn(message_id="a", first_token_at=0.0, user_saved=True)
 
 
 def test_live_talk_text_turn_needs_the_calls_own_transcriber() -> None:
@@ -426,7 +426,7 @@ def test_live_talk_reply_stops_where_the_minutes_do() -> None:
     async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
         for token in ["One sentence here. ", "Another sentence. ", "A third one."]:
             await kw["on_token"](token)
-        return SpokenTurn(message_id="a", stopped=True, first_token_at=0.0, user_saved=True)
+        return SpokenTurn(message_id="a", first_token_at=0.0, user_saved=True)
 
     charge = AsyncMock(return_value=0)
     with (
@@ -478,9 +478,9 @@ def test_live_talk_barge_in_waits_for_the_stopped_turn() -> None:
             await asyncio.wait_for(kw["stop"].wait(), 5)
             await asyncio.sleep(0.2)
             order.append("first saved")
-            return SpokenTurn(message_id="a", stopped=True, first_token_at=None, user_saved=True)
+            return SpokenTurn(message_id="a", first_token_at=None, user_saved=True)
         order.append("second started")
-        return SpokenTurn(message_id="b", stopped=False, first_token_at=None, user_saved=True)
+        return SpokenTurn(message_id="b", first_token_at=None, user_saved=True)
 
     with _call(user=_pro_user(), reply=AsyncMock(side_effect=reply)), _listening():
         client = TestClient(create_app())
@@ -528,7 +528,7 @@ def test_live_talk_interrupt_while_the_last_clips_are_made_still_ends_the_turn()
     async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
         if kw["content"] == "first":
             await kw["on_token"]("A sentence the voice is still making. ")
-        return SpokenTurn(message_id="a", stopped=False, first_token_at=0.0, user_saved=True)
+        return SpokenTurn(message_id="a", first_token_at=0.0, user_saved=True)
 
     async def slow_synthesize(settings: Settings, text: str, **kw: Any) -> tuple[bytes, str]:
         await asyncio.sleep(30)

@@ -1925,7 +1925,7 @@ magic-byte validation, daily caps). Blobs never live in Postgres.
 | PDF inline preview (pdf.js WebView, dev build) | ✅ Shipped |
 | Open with Raylem (a PDF shared or opened from Files, Mail, WhatsApp… lands attached in New chat; iOS `CFBundleDocumentTypes`, Android VIEW/SEND filters + `modules/opened-document`; held through sign-in, fenced per account) | ✅ iOS verified on the Simulator (share sheet, cold, warm); Android built and unit-tested, device check pending. Needs a native build |
 | Audio in (Whisper STT → composer) | ✅ Shipped (dev build) |
-| Live talk (voice chain, Pro, 60 min/month) | ✅ Server chain: recorded turn (phone VAD) → STT → the chat's own turn → TTS sentence by sentence; speaking over the reply interrupts it on iOS (with the call's transcriber), a tap on Android, where nothing listens while Raylem speaks; device validation pending |
+| Live talk (voice chain, Pro, 60 min/month) | ✅ Server chain: the call's transcriber (or a recorded clip, phone VAD) → STT → the chat's own turn → TTS sentence by sentence; speaking over the reply interrupts it on iOS (with the call's transcriber), a tap on Android, where nothing listens while Raylem speaks; device validation pending |
 | Audio out (Listen) | ✅ Cloud TTS + device `expo-speech` fallback (no mic required; 502 ≠ API down) |
 | Music generation (composer send + compact inline player) | 🔜 Later (Pro + daily cap; not TTS) |
 | pgvector RAG over **this chat’s** attachments | ✅ Shipped (`attachment_rag`; flag on by default; not a user-wide corpus) |
