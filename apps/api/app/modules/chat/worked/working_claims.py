@@ -25,7 +25,7 @@ from typing import Any
 
 from pint.errors import PintError
 
-from app.modules.chat.worked.statement_sides import names_a_value, statement_parts
+from app.modules.chat.worked.statement_sides import names_a_value, plain_name, statement_parts
 from app.modules.chat.worked.tex_arithmetic import math_statement_spans, plain_arithmetic
 from app.modules.chat.worked.working_check import NAME
 from app.modules.chat.worked.working_numbers import shown_number
@@ -176,9 +176,3 @@ def _without(tex: str, names: list[re.Match[str]]) -> str:
     for match in reversed(names):
         tex = f"{tex[: match.start()]} {tex[match.end() :]}"
     return tex
-
-
-def plain_name(tex: str) -> str:
-    """A name without its spacing, braces and upright wrapper: "K_{\\text{rot}}" is K_rot."""
-    compact = re.sub(r"\\(?:text|mathrm)\{([^{}]*)\}", r"\1", tex.replace(" ", ""))
-    return compact.replace("{", "").replace("}", "")

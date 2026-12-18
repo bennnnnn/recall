@@ -1,6 +1,7 @@
 """Await several coroutines as one: if any fails, the rest are cancelled. Or run one save
 to its end though its caller is cancelled (``finish_despite_cancel``). Or read a task's
-result only once it has one (``settled``, ``settled_result``).
+result only once it has one (``settled``, ``settled_result``), or once it has one in time
+(``result_in_time``).
 
 ``asyncio.gather`` leaves the siblings of a failed branch running: a paid model
 call, a search or a download keeps going after its turn already failed, and its
@@ -106,3 +107,17 @@ def settled_result[T](task: asyncio.Future[T] | None) -> T | None:
     if task is None or not settled(task):
         return None
     return task.result()
+
+
+async def result_in_time[T](task: asyncio.Task[T], seconds: float) -> T | None:
+    """``task``'s result once it has one within ``seconds``; None for a task still out then,
+    failed or stopped. A task still out is stopped, and an error it raises while it stops is
+    read here, so asyncio never reports it as unretrieved (review, #2533)."""
+    try:
+        # Waited on, never awaited: a task still out when the wait ends has no result.
+        await asyncio.wait([task], timeout=seconds)
+    finally:
+        if not task.done():  # out of time, or the caller itself was stopped
+            task.cancel()
+            task.add_done_callback(lambda done: done.cancelled() or done.exception())
+    return settled_result(task)

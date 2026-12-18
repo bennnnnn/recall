@@ -42,7 +42,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from app.core.aio import settled_result
+from app.core.aio import result_in_time
 from app.core.config import Settings
 from app.services.solving import VerifiedPhysicsBlock
 
@@ -269,16 +269,7 @@ async def _reading_in_time(
     from app.modules.physics.formal_read import formal_reading
 
     task = under_way or asyncio.create_task(formal_reading(question, settings, model_alias=alias))
-    try:
-        # Waited on, never awaited: a reading still out when the wait ends is no reading.
-        await asyncio.wait([task], timeout=settings.formal_wait_seconds)
-    finally:
-        if not task.done():  # out of time, or the turn itself was stopped
-            task.cancel()
-            # A reading that fails while it is being stopped is no reading either; its
-            # error is read here so asyncio never reports it as unretrieved (review, #2533).
-            task.add_done_callback(lambda done: done.cancelled() or done.exception())
-    return settled_result(task)  # None for a reading still out, failed or stopped
+    return await result_in_time(task, settings.formal_wait_seconds)
 
 
 def _solved_verdict(answers: list[tuple[float, str]], reading: Any, question: str) -> Verdict:
