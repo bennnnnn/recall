@@ -50,6 +50,7 @@ from app.modules.chemistry.species_facts import (
     is_formula,
     longest_first,
 )
+from app.modules.chemistry.species_words import STOCK_NUMERAL
 from app.modules.chemistry.stoichiometry import molar_mass
 from app.modules.chemistry.temperature import (
     stated_temperature,
@@ -85,7 +86,10 @@ _SECOND_REQUEST = re.compile(
 # "the mass of oxygen in", "moles of hydrogen", "atoms of carbon": an element the question asks
 # about, and the word after it ("carbon dioxide" names a compound, not the carbon).
 _ELEMENT_ASKED = re.compile(
-    r"\b(?:mass|grams?|moles?|amount|atoms?)\s+of\s+(?P<word>[A-Za-z]+)(?:\s+(?P<next>[A-Za-z]+))?",
+    r"\b(?:mass|grams?|moles?|amount|atoms?)\s+of\s+(?P<word>[A-Za-z]+)"
+    # A Stock name's charge sits between the element and the word that names the compound:
+    # "copper(II) sulfate" is the salt, never the copper (review of #3129).
+    rf"{STOCK_NUMERAL}(?:\s+(?P<next>[A-Za-z]+))?",
     re.IGNORECASE,
 )
 # "sodium chloride", "calcium carbonate", "sodium nitrite": the element word starts a salt's name.
