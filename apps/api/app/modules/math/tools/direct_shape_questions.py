@@ -12,7 +12,7 @@ import re
 
 from app.modules.math.tools.direct_fences import solver_fences
 from app.modules.math.tools.direct_graph import can_direct_graph
-from app.modules.turn_reading.see_request import asks_for_a_drawing, asks_to_see
+from app.modules.turn_reading.see_request import asks_for_a_drawing, asks_to_see_still
 from app.services.solving import VerifiedMathBlock
 from app.services.text.number_text import DECIMAL
 
@@ -207,7 +207,7 @@ def _drawn_figure(verified: VerifiedMathBlock, user_text: str) -> str | None:
     and a shape is drawn alone only when the line asks for a drawing: "Show me that"
     after a solved triangle is its working (review, 2026-11-10)."""
     fences = solver_fences(verified)
-    if len(fences) != 1 or not asks_to_see(user_text):
+    if len(fences) != 1 or not asks_to_see_still(user_text):
         return None
     kind = fences[0].get("type")
     if kind in _GEOMETRY_SHAPE_ALIASES and asks_for_a_drawing(user_text):

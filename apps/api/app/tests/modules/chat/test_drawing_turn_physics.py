@@ -427,7 +427,7 @@ async def test_a_shown_problem_is_read_for_its_quantities_in_the_pool(
     shown = await read_off_loop(
         subject_adapter("physics").followups.shown_problem, "draw it", [], problem, timeout=5.0
     )
-    assert shown == problem
+    assert shown == f"{problem} draw it"
     assert kept_reading(states_quantities, shown) is True
 
 

@@ -75,3 +75,36 @@ def test_a_drawing_is_asked_for_in_drawing_words(line: str, drawing: bool) -> No
     """ "Show me that" after a solve asks for the working; only drawing words ask for the
     figure alone (review, 2026-11-10)."""
     assert asks_for_a_drawing(line) is drawing
+
+
+@pytest.mark.parametrize(
+    ("line", "still"),
+    [
+        ("draw it", True),
+        ("graph it", True),
+        ("animate it", False),
+        ("please simulate it", False),
+        # The moving picture named, not only the verb (review of #3117, round 2).
+        ("show me an animation of it", False),
+        ("a simulation of it", False),
+    ],
+)
+def test_a_still_picture_answers_no_request_to_see_it_move(line: str, still: bool) -> None:
+    """Review of #3117: "animate it" after "graph y = sin(x)" got the same still graph."""
+    from app.modules.turn_reading.see_request import asks_to_see, asks_to_see_still
+
+    assert asks_to_see(line)
+    assert asks_to_see_still(line) is still
+
+
+@pytest.mark.parametrize(
+    "line", ["animate it", "simulate it", "show me an animation of it", "can you animate this"]
+)
+def test_a_request_to_see_it_move_is_no_graph_follow_up(line: str) -> None:
+    """Review of #3117, round 2: "animate it" after "graph y = sin(x)" read as a graph
+    follow-up ("graph sin(x)"), and the still graph came back as an instant reply."""
+    from app.modules.math.tools.graph_followup import is_graph_followup, resolve_graph_followup
+
+    assert not is_graph_followup(line)
+    content, _ = resolve_graph_followup(line, ["graph y = sin(x)"])
+    assert not content.startswith("graph ")

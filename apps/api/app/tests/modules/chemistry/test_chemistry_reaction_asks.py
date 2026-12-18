@@ -57,6 +57,16 @@ def _answer(question: str) -> str | None:
         "how much CO from burning 12 g of carbon",
         # An amount of something no table names.
         "how much water forms when 4 g of h2 burns in 100 g of air",
+        # In any case (review of #3117): "100 G" is as much an amount as "100 g".
+        "how much water do i get if i burn 4 g of h2 in 100 G of air",
+        "how much water forms when 4 g of H2 burns in 1 Gram of air",
+        "how much water forms when 4 g of H2 burns with 2 l of air",
+        # A second reactant's amount as a concentration or a density (review of #3117,
+        # round 2): HCl limits, and so does the oxygen; a solve from the first alone is wrong.
+        "Mg + 2HCl -> MgCl2 + H2. 2.4 g of magnesium reacts with 50 mL of HCl of "
+        "concentration 1.0 mol/L. How many grams of H2 form?",
+        "C + O2 -> CO2. 12 g of carbon burns in 10 L of oxygen at 1.43 g/L. How many grams of "
+        "CO2 form?",
         # A unit no chain answers in.
         "how much water in ml do i get if i burn 4 g of h2",
         "how much water in kg if i burn 4000 g of h2",
@@ -92,6 +102,8 @@ def test_a_reaction_question_it_cannot_read_whole_declines(question: str) -> Non
         # Known asks and the substances they ask.
         ("how much oxygen do i need to burn 16 g methane", "m(O2) = 64 g"),
         ("OK so how much water do i get if i burn 4 g of h2", "m(H2O) = 36 g"),
+        ("how much water forms when 4 G of H2 burns completely", "m(H2O) = 36 g"),
+        ("how much water forms when 2 Moles of H2 burn completely", "n(H2O) = 2.0 mol"),
         ("how much water vapour forms when 1 mol of methane burns", "n(H2O) = 2.0 mol"),
     ],
 )

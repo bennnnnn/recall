@@ -151,7 +151,7 @@ def test_show_it_is_what_the_read_named() -> None:
         math="graph sin(x)"
     )
     assert resolve_subject_followup("draw it", _history(_PROJECTILE), _PROJECTILE[0]) == (
-        SubjectFollowup(physics=_PROJECTILE[0])
+        SubjectFollowup(physics=f"{_PROJECTILE[0]} draw it")
     )
 
 
