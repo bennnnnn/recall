@@ -726,8 +726,13 @@ its setup. Three blocks are the read's own:
   server and sliding to the read, and draws nothing. A ladder against a wall is its own picture
   (`force_ladder.py`): the ladder from the ground to the wall at the angle stated to the ground
   or to the wall (else θ), its weight W at its middle, N₁ up and friction f toward the wall at
-  its foot, N₂ off the wall at its top, and friction f₂ up a rough wall; someone on it or a
-  smooth floor draws nothing. Forces said to act on another thing no body word names, and
+  its foot, N₂ off the wall at its top, and friction f₂ up a rough wall. It is drawn only when
+  the forces asked are the ladder's, the words set it against the wall, and every statement of
+  friction binds to the surface its words name ("a smooth horizontal floor", "0.5 at the
+  floor", "between the ladder and the wall is 0.3"); an angle's reference must be joined to
+  it ("to the ground", "with the wall"). Anything else on it or acting on it (someone, a load,
+  a rope, a push), a weight not its own or not at its middle, a floor with no friction, or
+  friction it cannot place draws nothing. A ladder's picture never makes a turn physics. Forces said to act on another thing no body word names, and
   several diagrams of one body asked at once, draw nothing;
   "a free-body diagram for each mass" of two masses over a pulley is the rig, each mass with
   its tension and weight. `"components": true` (on this block or on the incline scene) adds the
@@ -738,9 +743,14 @@ its setup. Three blocks are the read's own:
   question states (or the letter of one it asks for), each force a stated force with the
   direction its own clause gives it, or a hung mass (down), or an unknown's letter. Every force
   and mass the question states is on the bar; a weight's sentence need give no direction
-  ("a 500 N person stands 1 m from the left end" is down). A support (`"support": true`, on
-  words that rest the bar on something) gets its unknown force up, R₁ and R₂ in order, two of
-  them sized by moments against the known forces; a uniform bar's own weight
+  ("a 500 N person stands 1 m from the left end" is down), a force someone applies ("a man
+  lifts the right end with 100 N") draws only with its direction written. A distance "from the
+  left end" is the first gap or an "at", one "from the right end" the last mark's gap, and a
+  bar's own weight is the value its words join to it ("a beam weighing 200 N", never "a rod
+  carrying a mass of 3 kg"). A support (`"support": true`, on
+  words that rest the bar on something) gets its unknown force up, a load at it or not, R₁ and
+  R₂ in order, two of them sized by moments against the known forces when every place is one
+  the question states; a uniform bar's own weight
   (`"centre": true`) acts at its middle, only for a bar the words call uniform whose stated
   length its marks span; a bar supported at its ends has its far support at that length. It
   is drawn to scale, with dimension lines, the pivot as a wedge and lettered points.

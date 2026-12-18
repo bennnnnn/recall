@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from app.modules.physics.extract import needs_physics
 from app.modules.physics.force_pictures import force_picture
 from app.modules.physics.scene_drawing.figure_read import problem_fences
 
@@ -275,3 +276,194 @@ def test_a_ladders_wall_friction_as_the_words_say(text: str, labels: set[str]) -
 )
 def test_a_ladder_its_picture_would_misdraw_draws_nothing(text: str) -> None:
     assert force_picture(text) is None
+
+
+# Review of #3125, round 2: draw only the setup the server accounts for whole.
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Show me how special forces breach a wall with a ladder.",
+        "A car is parked by a wall beside a ladder. Draw the forces on the car.",
+    ],
+)
+def test_a_ladder_beside_another_ask_is_not_drawn(text: str) -> None:
+    picture = force_picture(text)
+    assert picture is None or not picture.spec.beam
+    # A ladder's picture never makes a turn physics that was not (``needs_physics``).
+    assert needs_physics(text) is (picture is not None)
+
+
+def test_a_ladders_own_picture_routes_no_turn() -> None:
+    text = "A ladder leans against a smooth wall at 60° to the ground. Draw the forces on it."
+    assert force_picture(text) is not None and not needs_physics(text)
+
+
+@pytest.mark.parametrize(
+    "text, angle",
+    [
+        # An angle with no reference joined to it is θ, never the wall's after "against".
+        (
+            "A 5 m ladder inclined at 60° leans against a smooth wall. Draw the forces on the "
+            "ladder.",
+            "θ",
+        ),
+        (
+            "A ladder leans against a smooth wall at an angle of 60° between the ladder and the "
+            "ground. Draw the forces on the ladder.",
+            "60°",
+        ),
+    ],
+)
+def test_a_ladders_angle_needs_its_reference(text: str, angle: str) -> None:
+    picture = force_picture(text)
+    assert picture is not None and picture.spec.angles[0].label == angle
+
+
+@pytest.mark.parametrize(
+    "text, labels",
+    [
+        (
+            "A ladder leans against a wall. The coefficient of friction between the ladder and "
+            "the ground is 0.4, and between the ladder and the wall is 0.3. Draw the forces on "
+            "the ladder.",
+            {"W", "N₁", "f", "N₂", "f₂"},
+        ),
+        (
+            "A ladder leans against a smooth wall with a coefficient of static friction of 0.5 "
+            "at the floor. Draw the forces on the ladder.",
+            {"W", "N₁", "f", "N₂"},
+        ),
+        (
+            "A ladder leans against a rough vertical wall on rough ground. Draw the forces on "
+            "the ladder.",
+            {"W", "N₁", "f", "N₂", "f₂"},
+        ),
+        (
+            "A ladder leans against a wall. The wall's coefficient is 0.3 and the ground's is "
+            "0.4. Draw the forces on the ladder.",
+            {"W", "N₁", "f", "N₂", "f₂"},
+        ),
+        (
+            "The ladder stands against the wall. Draw the forces on the ladder.",
+            {"W", "N₁", "f", "N₂"},
+        ),
+    ],
+)
+def test_each_friction_statement_binds_to_its_surface(text: str, labels: set[str]) -> None:
+    picture = force_picture(text)
+    assert picture is not None
+    assert {vector.label for vector in picture.spec.vectors} == labels
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A ladder rests on a smooth horizontal floor against a smooth wall. Draw the forces on "
+        "the ladder.",
+        "A ladder leans against a smooth wall. There is no friction between the ladder and the "
+        "floor. Draw the forces on the ladder.",
+        "A student stands on a ladder leaning against a smooth wall. Draw the forces on the "
+        "ladder.",
+        "A ladder leans against a smooth wall and its foot is tied to the wall by a rope. Draw "
+        "the forces on the ladder.",
+        "A ladder carrying a mass of 10 kg leans against a smooth wall. Draw the forces on the "
+        "ladder.",
+        "A ladder leans against a smooth wall. Its weight acts at a point 2 m from its foot. "
+        "Draw the forces on the ladder.",
+        # Friction no surface takes, or values matched by their order.
+        "A ladder leans against a wall with μ = 0.4. Draw the forces on the ladder.",
+        "A ladder leans against a smooth wall. The coefficients of friction at the ground and "
+        "the wall are 0.4 and 0.3 respectively. Draw the forces on the ladder.",
+        "A ladder leans against a wall. Draw the free-body diagrams of the ladder.",
+    ],
+)
+def test_a_ladder_the_server_cannot_account_for_draws_nothing(text: str) -> None:
+    assert force_picture(text) is None
+
+
+def _beam(marks: list[dict[str, Any]], question: str) -> dict[str, tuple[float, float]] | None:
+    scene = _drawn({"kind": "beam", "marks": marks}, "draw it", [question])
+    return None if scene is None else _forces(scene)
+
+
+def _down(size: str, **mark: Any) -> dict[str, Any]:
+    return {**mark, "forces": [{"size": size, "direction": "down"}]}
+
+
+def test_a_distance_from_the_right_end_is_the_last_gap() -> None:
+    question = (
+        "A 6 m uniform beam weighing 200 N is supported at its ends. A 500 N person stands 1 m "
+        "from the right end."
+    )
+    middle = _down("200 N", centre=True)
+    wrong = [{"support": True}, middle, _down("500 N", gap="1 m"), {"support": True}]
+    assert _beam(wrong, question) is None
+    right = [{"support": True}, middle, _down("500 N"), {"gap": "1 m", "support": True}]
+    forces = _beam(right, question)
+    assert forces is not None and forces["500 N"] == (2.0, -500.0)
+    # Moments about the left end: R₂·6 = 200·3 + 500·5.
+    assert forces["R₂"][1] == pytest.approx(3100 / 6, abs=1e-3)
+    assert forces["R₁"][1] == pytest.approx(700 - 3100 / 6, abs=1e-3)
+
+
+@pytest.mark.parametrize("way", ["down", "up"])
+def test_an_applied_force_needs_its_direction_written(way: str) -> None:
+    question = (
+        "A light 4 m plank is hinged at its left end. A 200 N box rests 2 m from the left end. "
+        "A man lifts the right end with a force of 100 N."
+    )
+    lift = {"at": "4 m", "forces": [{"size": "100 N", "direction": way}]}
+    assert _beam([{"pivot": True}, _down("200 N", gap="2 m"), lift], question) is None
+
+
+def test_a_loaded_support_still_pushes_up() -> None:
+    question = (
+        "A uniform 4 m beam weighing 200 N is supported at its ends. A 300 N load hangs at the "
+        "right end and a 500 N person stands 1 m from the left end."
+    )
+    marks = [
+        {"support": True},
+        _down("500 N", gap="1 m"),
+        _down("200 N", centre=True),
+        _down("300 N", support=True),
+    ]
+    forces = _beam(marks, question)
+    assert forces is not None and forces["300 N"] == (2.0, -300.0)
+    # R₂·4 = 500·1 + 200·2 + 300·4.
+    assert forces["R₂"] == (2.0, 525.0) and forces["R₁"] == (-2.0, 475.0)
+
+
+def test_a_load_the_bar_carries_is_not_its_weight() -> None:
+    question = (
+        "A uniform 4 m rod carrying a mass of 3 kg at its right end is supported at its ends."
+    )
+    marks = [{"support": True}, _down("3 kg", centre=True), {"support": True}]
+    assert _beam(marks, question) is None
+
+
+def test_supports_are_not_sized_for_a_place_never_stated() -> None:
+    question = (
+        "A 4 m uniform beam weighing 200 N is supported at its ends. A 500 N person stands at a "
+        "distance x from the left end. Find x if the supports carry equal force."
+    )
+    marks = [
+        {"support": True},
+        _down("500 N", gap="x"),
+        _down("200 N", centre=True),
+        {"support": True},
+    ]
+    forces = _beam(marks, question)
+    assert forces is not None and forces["R₁"][1] == forces["R₂"][1]
+
+
+def test_a_crowbar_with_no_effort_stated_draws_nothing() -> None:
+    """ "I push 1.35 m from it" gives the effort no size and no letter, and neither distance
+    from the fulcrum says its side: nothing in the words places the effort's arrow."""
+    question = (
+        "crowbar: the load of 1200 N is 0.15 m from the fulcrum and I push 1.35 m from it. "
+        "effort needed and mechanical advantage?"
+    )
+    marks = [_down("1200 N"), {"pivot": True, "gap": "0.15 m"}, _down("E", gap="1.35 m")]
+    assert _beam(marks, question) is None
