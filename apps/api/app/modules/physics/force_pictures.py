@@ -24,6 +24,7 @@ from app.modules.physics.force_floating import FLUID, floating_picture
 from app.modules.physics.force_joined import joined_blocks
 from app.modules.physics.force_mentions import air_resistance_set_aside
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
+from app.modules.physics.force_slide import slide_acceleration
 from app.modules.physics.schemas import (
     SimulationAngle,
     SimulationBlockSpec,
@@ -337,7 +338,8 @@ def _on_incline(text: str, friction: bool) -> ForcePicture | None:
     rope = not push and (_PULLED.search(text) is not None or _ROPE.search(text) is not None)
     if push or rope or _UPHILL.search(text) is not None:
         return _driven_on_incline(text, deg, friction, held=held, push=push, rope=rope)
-    specs = incline_scene(deg or 30.0, mu=1.0 if friction else 0.0, held=held)
+    accel = None if held else slide_acceleration(text)
+    specs = incline_scene(deg or 30.0, mu=1.0 if friction else 0.0, held=held, accel=accel)
     if not specs:
         return None
     shown = f"{deg:g}°" if deg else "θ"

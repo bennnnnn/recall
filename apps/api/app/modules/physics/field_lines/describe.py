@@ -12,6 +12,7 @@ place.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -30,6 +31,13 @@ from app.modules.physics.field_lines.stated import (
 
 # The most one charge may be of another and still be drawn with a line count that says so.
 _MOST_RATIO = 6.0
+# A question about point charges names one: a charge, a charged body, a particle that
+# carries one, or a charge's letter.
+_NAMES_A_CHARGE = re.compile(
+    r"\bcharges?\b|\bcharged\b|\bprotons?\b|\belectrons?\b|\bions?\b|\bdipoles?\b"
+    r"|\bcoulombs?\b|(?<![A-Za-z])[+-]?\d*\s*q\b",
+    re.IGNORECASE,
+)
 
 
 class _Charge(BaseModel):
@@ -104,6 +112,11 @@ def _charges(
     stated = stated_charges(texts, part)
     if not stated:
         if any(charge.amount is not None for charge in charges):
+            return None
+        if _NAMES_A_CHARGE.search(texts[0] if texts else "") is None:
+            # "show the field lines around the wire" after a current's field was drawn as a
+            # point charge's, titled "Electric Field" (physics round, 2026-12-17, T12 #13):
+            # a charge the question never names is no picture of it.
             return None
         if not _signs_named(signs, texts, part):
             return None
