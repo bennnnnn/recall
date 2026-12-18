@@ -16,6 +16,11 @@ from app.services.text.bare_celsius import with_celsius_marked
         ("A current of 2 A heats a wire from 20 C to 60 C.", "from 20 °C to 60 °C"),
         ("T = 25 C, P = 1 atm, n = 2 mol. Find V.", "T = 25 °C"),
         ("T1 = 20 C and T2 = 50 C", "T2 = 50 °C"),
+        # "electric" names a charge topic; the water it warms makes the range a temperature's.
+        (
+            "A 2 kW electric kettle raises 1 kg of water from 20 C to 100 C. How long?",
+            "from 20 °C to 100 °C",
+        ),
     ],
 )
 def test_a_bare_c_in_a_temperature_s_place_is_celsius(question: str, marked: str) -> None:
@@ -47,6 +52,9 @@ def test_a_bare_c_in_a_temperature_s_place_is_celsius(question: str, marked: str
         "E°cell = 1.10 V. Find the work done when 2 C moves through the cell.",
         "Heat 2 kg of water from 20 °C to 30 °C? A. 20 B. 84 C. 100 D. 200",
         "Which is right?\nB) 84\nC) 100",
+        # A range of charges in a question about charge, with no temperature in view.
+        "A capacitor's charge changes from 2 C to 6 C in 2 s. What is the current?",
+        "A capacitor (C = 4 μF) has its charge go from 2 C to 6 C in 2 s. Current?",
     ],
 )
 def test_a_bare_c_of_charge_or_carbon_stays(question: str) -> None:
