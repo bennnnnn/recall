@@ -327,7 +327,7 @@ def test_both_ends_of_a_ladder_are_the_ladders_own_picture() -> None:
         "acting on both ends of the ladder."
     )
     assert picture is not None and not picture.spec.bodies
-    assert "N\u2082" in picture.spec.alt
+    assert "N\u2082" in (picture.spec.alt or "")
 
 
 # Both coefficients stated: whether the block slides, or a push starts it or keeps it moving,
