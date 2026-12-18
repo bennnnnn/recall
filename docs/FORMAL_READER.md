@@ -115,7 +115,7 @@ answer disagreed with the server's: that is why finalize requires them to agree.
   each with a few words saying why. A part whose setup answer is not the server's is left
   out.
 - **At finalize** (`formal_answer` pass, after `working_check` has made the reply's answers
-  cards), waiting at most `formal_wait_seconds` (2 s), one authority for the answer
+  cards), waiting at most `formal_wait_seconds` (4 s since 2026-12-18, owner; 2 s before), one authority for the answer
   (`chat/worked/formal_cards.py`, G8 round 2026-11-18):
   - the question's values break a check (a lever "used to balance" 1200 N by 80 N at 2 m
     and 3 m): the reply opens with one line per broken relation in the reply's language
@@ -233,7 +233,7 @@ reader's reading of the same question (`modules/physics/cross_check.py`):
 
 - **When:** a physics turn a solver answered with numbers (`PhysicsSubject.solve`), before
   the reply is written. The setup read starts once the solve verifies (the solve takes
-  milliseconds) and the turn waits at most `formal_wait_seconds` (2 s) for it, and as long
+  milliseconds) and the turn waits at most `cross_check_wait_seconds` (2 s) for it, and as long
   again for the second reader on the rare turn it is asked (below). Each
   separate question of a message is read on its own, one after another, as it is solved
   (the SymPy pool runs one solve per user at a time).

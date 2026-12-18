@@ -719,7 +719,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   by a model beside the reply: its given values with units and its own words for them, the
   unknowns and the equations. The server solves it: every value must be in the question, the
   units of each equation must agree, SymPy solves, and the answer is put back. Finalize waits at
-  most 2 s; a reply whose final value differs gets the server's card (in 36 measured
+  most 4 s; a reply whose final value differs gets the server's card (in 36 measured
   disagreements the server was right every time), with a line in the reply's language and the
   card marked "not checked", unless the reply's own arithmetic works its card out: the server
   never stamps its value over a worked answer (owner's rule, 2026-11-26). On 120 translated questions, Free's replies go from 86% to 98%

@@ -210,7 +210,7 @@ async def test_no_reading_in_time_leaves_the_check_standing(failure: str) -> Non
             await asyncio.sleep(5)
         return None
 
-    settings = _SETTINGS.model_copy(update={"formal_wait_seconds": 0.05})
+    settings = _SETTINGS.model_copy(update={"cross_check_wait_seconds": 0.05})
     with patch("app.modules.physics.formal_read.formal_reading", read):
         assert await cc.cross_check(block, SPEED_UP, settings) == "unread"
 

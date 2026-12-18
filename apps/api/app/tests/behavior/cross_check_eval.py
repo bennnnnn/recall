@@ -263,7 +263,7 @@ async def _read(row: Row, settings: Any, cache: dict[str, Any], alias: str) -> N
     doubt = verdict(
         row.answers, reading_asks(setup, kept["result"], guesses=True, question=question)
     )
-    if row.seconds[alias] > settings.formal_wait_seconds:
+    if row.seconds[alias] > settings.cross_check_wait_seconds:
         found = doubt = "unread"  # the turn stopped waiting: the check stands
     row.verdicts[alias] = found
     row.doubts[alias] = doubt

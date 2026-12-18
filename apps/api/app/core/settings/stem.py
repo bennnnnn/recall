@@ -87,7 +87,9 @@ class StemSettings(BaseModel):
     # words. Agreement can normalize a card's format. Off means the reply stands.
     math_formal_reader_enabled: bool = True
     formal_read_timeout_seconds: float = 6.0
-    formal_wait_seconds: float = 2.0
+    # Beside the reply, so the wait only holds its final card: 4 s since 2026-12-18 (owner),
+    # as the second reader, of another company, was often out at 2 s and its check lost.
+    formal_wait_seconds: float = 4.0
     # A practice card's question is solved by the checked solvers (``chat.quiz_check``): a
     # card none of whose options is the server's answer goes, and a key on another option
     # moves only when the card's own working reaches the server's. Finalize waits at most
@@ -101,9 +103,11 @@ class StemSettings(BaseModel):
     # A physics turn a solver did answer is read the same way, and the solver's answer is
     # held to that reading: one that differs leaves the question to the model, unverified,
     # never the solver's value checked (``physics.cross_check``). The turn waits at most
-    # ``formal_wait_seconds`` for it, twice that on the rare turn a second reader is asked;
-    # with no reading in time the check stands. Off: every solver answer is checked, as before.
+    # ``cross_check_wait_seconds`` for it, twice that on the rare turn a second reader is
+    # asked; with no reading in time the check stands. Off: every solver answer is checked,
+    # as before. Its own wait: it holds the reply's start, not only its final card.
     physics_cross_check_enabled: bool = True
+    cross_check_wait_seconds: float = 2.0
     # A chart of numbers the user wrote (bar, pie, line, histogram) is drawn by the server
     # from those numbers (``modules/charts``), only when every label and value is the user's,
     # in place of the model's own chart, which no check read. Beside the reply, which waits at
