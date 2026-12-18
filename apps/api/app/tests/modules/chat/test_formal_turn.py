@@ -930,3 +930,39 @@ async def test_a_worked_step_card_does_not_keep_a_slipped_answer(
     text = await _finalized(ctx, reply)
     assert "50" in text.split("```answer")[-1]
     assert "= 100" not in text
+
+
+# Physics round, 2026-12-18: "a rough 25° incline" worked with a friction coefficient of 0.20
+# the reply made up, and "thrown at 15 m/s" at a 45° it assumed, each said as the answer.
+_NO_FRICTION = FormalAnswer(missing=("the coefficient of friction",))
+
+
+async def test_a_number_the_question_cannot_give_is_said_to_rest_on_an_assumption(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _answered(monkeypatch, _NO_FRICTION)
+    line = "A 3 kg box slides down a rough 25° incline. What is its acceleration?"
+    reply = "$a = 9.81(\\sin 25° - 0.2\\cos 25°)$\n\n" + _card("2.37\\,\\mathrm{m/s^2}")
+    text = await _finalized(_ctx(line, live_read=_read()), reply)
+    assert text == (
+        "The question doesn't state the coefficient of friction, so the number below rests "
+        "on an assumption.\n\n" + reply
+    )
+
+
+async def test_an_answer_in_terms_of_what_is_missing_stands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _answered(monkeypatch, _NO_FRICTION)
+    line = "A 3 kg box slides down a rough 25° incline. What is its acceleration?"
+    reply = "No coefficient is given.\n\n" + _card("9.81(0.4226 - 0.9063\\mu)\\,\\mathrm{m/s^2}")
+    assert await _finalized(_ctx(line, live_read=_read()), reply) == reply
+
+
+async def test_the_missing_line_is_in_the_reply_s_language(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _answered(monkeypatch, FormalAnswer(missing=("el ángulo de lanzamiento",)))
+    line = "Se lanza una piedra a 15 m/s desde suelo plano. ¿Cuál es su alcance?"
+    text = await _finalized(_ctx(line, locale="es", live_read=_read()), _card("22.96 m"))
+    assert text.startswith("La pregunta no indica el ángulo de lanzamiento, así que")

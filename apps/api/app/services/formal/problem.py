@@ -128,6 +128,11 @@ class FormalProblem(BaseModel):
     # False when the message asks no value from one setup (a concept, an explanation,
     # unrelated questions, data missing).
     solvable: bool = True
+    # Why a setup is not solvable, when it lacks a value the answer needs or would rest on
+    # an assumption the question does not make or doubts: each such value or assumption in
+    # a few words in the question's language ("the coefficient of friction"). Said to the
+    # student above a reply that still gives a number (``chat.formal_turn``).
+    missing: list[Annotated[str, Field(max_length=80)]] = Field(default_factory=list, max_length=3)
     givens: list[Given] = Field(default_factory=list, max_length=MAX_SYMBOLS)
     unknowns: list[Unknown] = Field(default_factory=list, max_length=MAX_SYMBOLS)
     # "lhs = rhs" in the symbols above: Python/SymPy syntax (*, /, **, sqrt, sin, cos, tan,

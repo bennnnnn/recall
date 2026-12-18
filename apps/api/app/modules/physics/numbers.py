@@ -154,6 +154,19 @@ _LOST_POWER = re.compile(
 )
 
 
+# μ0 as textbooks write it, 4π × 10^-7 (folded to 4π × 0.0000001 or 4π × 1e-7): the one
+# constant written with π, read as its value so it is read as μ0 (``expression``). Any other
+# "2π × 50" stays as written: 2π × 50 Hz is an angular frequency, never 314 Hz.
+_WRITTEN_MU_0 = re.compile(
+    r"(?<![\w.])4[ \t]*(?:π|pi\b)[ \t]*[×xX*·][ \t]*(?:0\.0000001|1(?:\.0+)?e-0?7)(?![\d.])"
+)
+
+
+def fold_written_mu_0(text: str) -> str:
+    """μ0 written 4π × 10^-7, as one number."""
+    return _WRITTEN_MU_0.sub(repr(4e-7 * math.pi), text)
+
+
 def fold_lost_powers(text: str) -> str:
     """Every ``a × 10n`` whose superscript was lost, as one number: "2 × 103 N" is 2e3 N."""
     return _LOST_POWER.sub(

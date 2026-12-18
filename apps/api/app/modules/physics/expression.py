@@ -31,7 +31,7 @@ from app.modules.physics.constants import (
     stating,
 )
 from app.modules.physics.display import latex_given
-from app.modules.physics.stated_units import is_its_own_kind
+from app.modules.physics.stated_units import is_its_own_kind, own_unit_length
 from app.services.law_binding import expression as _shared
 from app.services.law_binding.expression import ExpressionError, Notation, parse
 
@@ -144,6 +144,44 @@ def stated_constant_spans(text: str, keys: frozenset[str]) -> list[tuple[int, in
         for key, _value, span, by_symbol in _statements(text)
         if key in keys and not (by_symbol and text[span[0]] in "mkK" and text[span[0] + 1] in " =≈")
     ]
+
+
+# A verb that sets a constant's value, right before its statement: "Use μ0 = …", "taking h as".
+_SETTING_LEAD = re.compile(
+    r"\b(?:take|taking|use|using|assume|assuming)\s+(?:that\s+|the\s+)?$", re.IGNORECASE
+)
+# What a set-aside statement leaves: "()", a comma or a full stop with nothing before it, and
+# a comma before the sentence's end ("…inside? .", "(  )", "…500 nm? , .").
+_EMPTY_CLAUSE = re.compile(r"\(\s*\)|(?<=[.?!,;(])\s*[.,;]+|^\s*[,;]+|\s*,\s*(?=[.?!]|$)")
+# A particle's own charge and mass are values the question gives that particle ("e = 1.6e-19
+# C" is the electron's charge): the binder reads them (``binding_values``), never set aside.
+_PARTICLE_SETTINGS = frozenset({"e_charge", "m_e"})
+
+
+def law_constant_spans(text: str) -> list[tuple[int, int]]:
+    """Where ``text`` states a law's own constant, its value and its unit ("μ0 = 4π x 10^-7 T
+    m/A", "h = 6.63e-34 J s"): a setting the solve takes (``stated_constants``), never one of
+    the question's quantities. "Magnetic field 5 cm from a long straight wire carrying 10 A? μ0
+    = 4πx10^-7 T m/A" read 10^-7 T as a stated field and the wire's law declined, so the model
+    answered 20 μT for 40 μT (physics round, 2026-12-18); h's 6.63e-34 J beside a photon's
+    wavelength was a second energy the law left unused."""
+    spans: list[tuple[int, int]] = []
+    for key, _value, (start, end), _by_symbol in _statements(text):
+        unit = own_unit_length(text[end:], _STATED_NAMES[key][2])
+        if key not in _PARTICLE_SETTINGS and unit is not None:
+            # The verb that sets it goes with it: "Use μ0 = …" leaves no "Use" asking nothing.
+            lead = _SETTING_LEAD.search(text, 0, start)
+            spans.append((start if lead is None else lead.start(), end + unit))
+    return spans
+
+
+def without_law_constants(text: str) -> str:
+    """``text`` with each statement of a law's own constant set aside (``law_constant_spans``):
+    the extractors read the question's quantities only."""
+    spans = law_constant_spans(text)
+    for start, end in sorted(spans, reverse=True):
+        text = text[:start] + text[end:]
+    return _EMPTY_CLAUSE.sub("", text).strip() if spans else text
 
 
 def _statements(text: str) -> Iterator[tuple[str, float, tuple[int, int], bool]]:

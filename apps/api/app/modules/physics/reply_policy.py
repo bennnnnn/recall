@@ -44,10 +44,15 @@ PHYSICS_SHORT_HINT = (
 # saw a working end at Q = -7700 J under a card of 7700 J (2026-11-20).
 PHYSICS_SIGNS = (
     "A change is final minus initial ($\\Delta T = T_2 - T_1$), so heat a body gives out "
-    "comes out negative from $Q = mc\\Delta T$. Keep the sign a result's formula gives on "
+    "comes out negative from $Q = mc\\Delta T$, and a change between two equal states is "
+    "zero (a body moved along one level keeps its potential energy, whatever its height). "
+    "Keep the sign a result's formula gives on "
     "the Answer, with a word for what it means ($Q = -7700\\,\\mathrm{J}$, released); never "
     "reorder a formula to make a result positive. A quantity named for its direction (a "
-    "deceleration, how far a body falls) is still a size."
+    "deceleration, how far a body falls) is still a size. Along a direction the question "
+    "takes as positive, every vector is signed by its own direction, and an acceleration "
+    "said as speeding up has the velocity's sign, one slowing it down the opposite sign "
+    "(west at 8 m/s, speeding up at 0.5 m/s², east positive: $v_i = -8$, $a = -0.5$)."
 )
 
 PHYSICS_REPLY_POLICY = (

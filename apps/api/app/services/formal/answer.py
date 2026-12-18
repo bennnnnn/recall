@@ -75,6 +75,9 @@ class FormalAnswer:
     conflicts: tuple[StatedConflict, ...] = ()
     working: FormalWorking | None = None
     from_relations: bool = False
+    # What the question does not give that its answer needs, read where the setup was not
+    # solvable: no value then, only these (``FormalProblem.missing``).
+    missing: tuple[str, ...] = ()
 
 
 def card_maths_of(value: float, unit: str) -> str:
@@ -116,9 +119,11 @@ def unit_latex(unit: str) -> str:
 
 
 def answer_of(result: dict[str, Any]) -> FormalAnswer | None:
-    """A solved setup's ``FormalResult`` JSON as the answer a reply is held to."""
+    """A solved setup's ``FormalResult`` JSON as the answer a reply is held to; for one the
+    setup could not solve for want of a value, only what is missing."""
     if not result.get("solved"):
-        return None
+        missing = tuple(str(item) for item in result.get("missing") or [] if str(item).strip())
+        return FormalAnswer(missing=missing) if missing else None
     from_relations = result.get("from_relations") is True
     values = tuple(
         FormalValue(**{**value, "uses": tuple(value.get("uses") or ())})

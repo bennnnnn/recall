@@ -712,3 +712,31 @@ def test_a_working_needs_one_solution_behind_every_answer() -> None:
     setup["asked"][0]["answer"] = 1
     result = json.loads(solve_formal(json.dumps(setup), question))
     assert result["working"] is not None
+
+
+def test_a_setup_missing_a_value_says_what_is_missing() -> None:
+    """Not solvable for want of a value: the server solves nothing and passes on what the
+    setup says is missing (``FormalProblem.missing``), which the reply is told."""
+    from app.services.formal.answer import answer_of
+
+    setup = {
+        "solvable": False,
+        "missing": ["the launch angle", " "],
+        "givens": [{"symbol": "v", "value": "15", "unit": "m/s", "quote": "15 m/s"}],
+        "equations": ["R = v**2*sin(2*theta)/g"],
+        "asked": [{"part": "", "symbol": "R", "unit": "m", "answer": None}],
+    }
+    result = json.loads(solve_formal(json.dumps(setup), "A stone is thrown at 15 m/s. Range?"))
+    assert result["solved"] is False
+    assert result["missing"] == ["the launch angle"]
+    answer = answer_of(result)
+    assert answer is not None
+    assert answer.missing == ("the launch angle",)
+    assert answer.values == ()
+
+
+def test_a_setup_not_solvable_for_another_reason_answers_nothing() -> None:
+    from app.services.formal.answer import answer_of
+
+    setup = {"solvable": False, "givens": [], "equations": [], "asked": []}
+    assert answer_of(json.loads(solve_formal(json.dumps(setup), "What is inertia?"))) is None

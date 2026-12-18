@@ -7,6 +7,7 @@ constant's own dimension (review of #2896). Pure: text in, a verdict out.
 
 from __future__ import annotations
 
+import re
 from tokenize import TokenError
 from typing import Any
 
@@ -26,20 +27,31 @@ _TOKENS_AFTER = 4
 
 def is_its_own_kind(after: str, unit: str) -> bool:
     """The text after a value writes no unit, or one of ``unit``'s dimension."""
+    return own_unit_length(after, unit) is not None
+
+
+def own_unit_length(after: str, unit: str) -> int | None:
+    """How many characters of ``after`` write the value's unit when it is ``unit``'s kind (0
+    for none written), or None when they write a unit of another kind."""
     tokens: list[str] = []
-    for token in after.split()[:_TOKENS_AFTER]:
+    ends: list[int] = []
+    for found in re.finditer(r"\S+", after):
+        if len(tokens) == _TOKENS_AFTER:
+            break
+        token = found.group()
         word = token.rstrip(".,;:)")
         if not word or word.lower() in _PROSE:
             break
         tokens.append(word.translate(_WRITTEN).replace("⁻¹", "**-1"))
+        ends.append(found.start() + len(word))
         if word != token:
             break
     own = _dimension(unit)
     for size in range(len(tokens), 0, -1):
         written = [_dimension(form) for form in _forms(tokens[:size])]
         if any(found is not None for found in written):
-            return own in written
-    return True
+            return ends[size - 1] if own in written else None
+    return 0
 
 
 def _forms(tokens: list[str]) -> tuple[str, ...]:

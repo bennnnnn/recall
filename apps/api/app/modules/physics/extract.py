@@ -7,7 +7,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from app.core.readings import reading
-from app.modules.physics.numbers import fold_lost_powers
+from app.modules.physics.numbers import fold_lost_powers, fold_written_mu_0
 from app.modules.physics.question_split import reads_in_parts
 from app.modules.physics.registry import (
     PHYSICS_CUE_RES,
@@ -239,7 +239,7 @@ def read_physics_request(text: str) -> PhysicsRequest | None:
     if named is not None:
         text = named
     cleaned = normalize_symbolic_request(
-        fold_lost_powers(fold_scientific(text)), limit=_MAX_PHYSICS_REQUEST
+        fold_written_mu_0(fold_lost_powers(fold_scientific(text))), limit=_MAX_PHYSICS_REQUEST
     )
     if not cleaned:
         return None
@@ -313,8 +313,14 @@ def _read_physics_intent(text: str) -> PhysicsIntent | None:
         # answers it. One interval's law answered the first stage alone.
         two_stage = extract_two_stage_intent(request.text)
         return None if two_stage is None else complete_physics_intent(two_stage, request)
+    from app.modules.physics.expression import without_law_constants
+
+    # A law's own constant the question states ("μ0 = 4π x 10^-7 T m/A") is no quantity of
+    # the question's: the extractors and the binder read without it, and the solve takes its
+    # value (``complete_physics_intent`` reads the whole request).
+    quantities = without_law_constants(request.text)
     for extractor in PHYSICS_EXTRACTORS:
-        intent = extractor(request.text)
+        intent = extractor(quantities)
         if intent is not None:
             completed = complete_physics_intent(intent, request)
             if completed is not None and not _answers_another_kind(completed):
@@ -333,12 +339,12 @@ def _read_physics_intent(text: str) -> PhysicsIntent | None:
         return None
     from app.modules.physics.binding import bind_physics_intent, bind_solved_for
 
-    bound = bind_physics_intent(request.text)
+    bound = bind_physics_intent(quantities)
     completed = None if bound is None else complete_physics_intent(bound, request)
     if completed is not None:
         return completed
     # A law whose result the question states, solved for the quantity it asks: "400 J of
     # work with a force of 80 N. How far?" is W = Fs solved for s. So is one whose forward
     # reading was refused: "the pair has 5 D; one lens is 3 D: the other?" asks P₂ = P - P₁.
-    solved = bind_solved_for(request.text)
+    solved = bind_solved_for(quantities)
     return None if solved is None else complete_physics_intent(solved, request)

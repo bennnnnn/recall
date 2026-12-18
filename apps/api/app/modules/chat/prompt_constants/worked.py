@@ -71,6 +71,22 @@ CHILD_HOMEWORK_NO_BLOCK = (
     "about the block and its records, here and in the notes after it"
 )
 
+# Physics round, 2026-12-18: a ramp "that has friction" was worked with a μ of 0.20 the
+# reply made up, a kick with no angle at 45°, and "I don't know whether the acceleration was
+# constant" still got one distance on its card; a 5 m drop said to land at 15 m/s (it lands
+# at 9.9) was answered from 15 m/s with no word that the two disagree.
+WORKED_GIVENS_ONLY = (
+    "Work only from the values the question gives, and a standard constant it leaves out "
+    "(g, the speed of light, water's specific heat, a molar mass from the periodic table); "
+    "never make up another (a friction "
+    "coefficient, an angle, an acceleration, a length). When the answer needs a value the "
+    "question does not give, the answer is its formula in terms of that quantity, with a "
+    "`say` record naming what is missing, and no number made up for it; when the givens "
+    "contradict each other, a `say` record says which disagree and why before the answer; "
+    "and a result that holds only under an assumption the question does not make, or "
+    "doubts, is never given as its one answer: say what it depends on."
+)
+
 WORKED_BLOCK_CONTRACT = (
     "Worked calculation: this question asks for a value and no server check stands behind "
     "it, so the app lays your working out itself, the same way as every checked answer "
@@ -85,6 +101,8 @@ WORKED_BLOCK_CONTRACT = (
     + ", and "
     + CHILD_HOMEWORK_NO_BLOCK
     + ". A graph, chart or diagram it asks for comes after the block. "
+    + WORKED_GIVENS_ONLY
+    + " "
     'Inside the block, one record per line, its fields split by " | ", maths in LaTeX '
     "without $, units as plain text (m/s, km/h, kg, °C), one symbol for each quantity in "
     "every record (a letter, with a subscript when it needs one: A, r, h_1, never a word "

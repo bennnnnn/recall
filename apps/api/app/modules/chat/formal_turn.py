@@ -70,6 +70,7 @@ from app.modules.chat.turn_prep.clauses import (
 from app.modules.chat.worked.formal_cards import (
     held_to_server,
     judged,
+    reply_cards,
     working_reaches_its_answer,
 )
 from app.modules.chat.worked.formal_workout import formal_workout, rebuild_fits
@@ -115,6 +116,31 @@ _CONFLICTS_BARE = {
     "am": "እነዚህ እሴቶች ሁሉም ትክክል ሊሆኑ አይችሉም፦ {relation} መሆን አለበት፣ ግን እዚህ {sides}።",
     "hi": "ये सभी मान एक साथ सही नहीं हो सकते: {relation} होना चाहिए, पर यहाँ {sides}।",
 }
+
+
+# A question the setup found a value missing from ({missing} in the setup's words), above a
+# reply that still gives a number: "a rough incline" worked with a friction coefficient of
+# 0.20 the reply made up, a kick at a 45° it assumed (physics round, 2026-12-18).
+_MISSING = {
+    "en": "The question doesn't state {missing}, so the number below rests on an assumption.",
+    "es": "La pregunta no indica {missing}, así que el número de abajo depende de una suposición.",
+    "fr": "La question n'indique pas {missing}, donc le nombre ci-dessous repose sur une hypothèse.",
+    "pt": "A pergunta não informa {missing}, então o número abaixo depende de uma suposição.",
+    "ru": "В вопросе не указано {missing}, поэтому число ниже основано на допущении.",
+    "tr": "Soru {missing} bilgisini vermiyor, bu yüzden aşağıdaki sayı bir varsayıma dayanıyor.",
+    "am": "ጥያቄው {missing} አይገልጽም፣ ስለዚህ ከታች ያለው ቁጥር በግምት ላይ የተመሰረተ ነው።",
+    "hi": "प्रश्न में {missing} नहीं दिया गया है, इसलिए नीचे की संख्या एक मान्यता पर आधारित है।",
+}
+
+
+def said_missing(text: str, missing: Sequence[str], language: str) -> str:
+    """The reply opened by one line naming what the question does not give, when its answer
+    still states a number (``reply_cards``); a reply that answers with the formula in terms
+    of it (``a = g(\\sin\\theta - \\mu\\cos\\theta)``) already says so, and stands."""
+    if not missing or not reply_cards(text):
+        return text
+    template = _MISSING.get(language, _MISSING["en"])
+    return f"{template.format(missing=', '.join(missing))}\n\n{text}"
 
 
 def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | None:
@@ -344,7 +370,11 @@ async def attach_formal(state: FinalizeState) -> str:
         return state.text
     locale = ctx.user.locale if ctx.user is not None else None
     language = line_language(ctx.user_message_content or "", locale, state.text)
-    if answer.conflicts:
+    if answer.missing and not answer.values:
+        # The question lacks a value its answer needs: no value is the answer, no card changes.
+        logger.info("formal answer: %d values missing", len(answer.missing))
+        text = said_missing(state.text, answer.missing, language)
+    elif answer.conflicts:
         # The question's values cannot all hold: no value is the answer, so no card changes.
         logger.info("formal answer: %d stated values conflict", len(answer.conflicts))
         text = stated_conflicts(state.text, answer.conflicts, language)

@@ -13,7 +13,12 @@ import math
 import pytest
 
 from app.modules.physics import constants
-from app.modules.physics.expression import evaluate, stated_constants, taking_stated
+from app.modules.physics.expression import (
+    evaluate,
+    stated_constants,
+    taking_stated,
+    without_law_constants,
+)
 from app.modules.physics.extract import extract_physics_intent
 from app.modules.physics.solver import solve_physics
 
@@ -140,3 +145,65 @@ def test_a_stated_constant_s_row_gets_its_unit() -> None:
     assert intent is not None and intent.stated_constants == {"k_e": 9.0e9}
     known = row_units(intent, [], []).known
     assert any(math.isclose(value, 9.0e9) for values in known.values() for value, _ in values)
+
+
+# Physics round, 2026-12-18: a law's own constant stated beside the question was read as one
+# of its quantities. "μ0 = 4πx10^-7 T m/A" read 10^-7 T as a stated field and the wire's law
+# declined (the model answered 20 μT for 40 μT); h's 6.63e-34 J beside a photon's wavelength
+# was a second energy the law left unused.
+@pytest.mark.parametrize(
+    ("question", "value"),
+    [
+        (
+            "Magnetic field 5 cm from a long straight wire carrying 10 A? "
+            "μ0 = 4π×10^-7 T m/A. Answer in μT.",
+            4e-5,
+        ),
+        (
+            "Magnetic field 5 cm from a long straight wire carrying 10 A? "
+            "The permeability of free space is 4π × 10⁻⁷ T m/A.",
+            4e-5,
+        ),
+        (
+            "A solenoid 0.5 m long has 1000 turns and carries 2 A. Magnetic field inside? "
+            "Use μ0 = 1.257×10^-6 T m/A.",
+            1.257e-6 * 1000 * 2 / 0.5,
+        ),
+        (
+            "What is the energy of a photon of wavelength 500 nm? "
+            "h = 6.63×10^-34 J s, c = 3×10^8 m/s.",
+            6.63e-34 * 3e8 / 500e-9,
+        ),
+        (
+            "Find the de Broglie wavelength of an electron moving at 2×10^6 m/s. "
+            "m = 9.11×10^-31 kg, h = 6.63×10^-34 J s.",
+            6.63e-34 / (9.11e-31 * 2e6),
+        ),
+    ],
+)
+def test_a_stated_law_constant_is_no_quantity_of_the_question(question: str, value: float) -> None:
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    assert math.isclose(solve_physics(intent).quantities[0].value, value, rel_tol=1e-3)
+
+
+def test_a_constant_stated_at_another_value_still_declines() -> None:
+    """μ0 written as 2 x 10^-7 is no rounding of μ0: a given of its own, never set aside."""
+    question = "A wire carries 5 A. What is the magnetic field 10 cm away? μ0 = 2×10^-7 T m/A"
+    assert extract_physics_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "left"),
+    [
+        ("Find B. Use μ0 = 0.000001257 T m/A.", "Find B."),
+        ("Taking h = 6.63e-34 J s, find E.", "find E."),
+        ("E of 500 nm? h = 6.63e-34 J s, c = 300000000 m/s.", "E of 500 nm?"),
+        ("Force between them? (k = 9000000000 N·m²/C²)", "Force between them?"),
+        # A particle's own charge stays: the binder reads it as that particle's.
+        ("An electron through 100 V. e = 1.6e-19 C.", "An electron through 100 V. e = 1.6e-19 C."),
+        ("a 2.5 m rod", "a 2.5 m rod"),
+    ],
+)
+def test_without_law_constants_leaves_the_question(text: str, left: str) -> None:
+    assert without_law_constants(text) == left

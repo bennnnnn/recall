@@ -135,10 +135,12 @@ class FormalResult:
     conflicts: list[StatedConflict] = field(default_factory=list)
     working: FormalWorking | None = None
     from_relations: bool = False
+    # What the question does not give that the answer needs (``FormalProblem.missing``).
+    missing: list[str] = field(default_factory=list)
 
 
-def _refused(reason: str) -> str:
-    return json.dumps(asdict(FormalResult(solved=False, reason=reason)))
+def _refused(reason: str, missing: list[str] | None = None) -> str:
+    return json.dumps(asdict(FormalResult(solved=False, reason=reason, missing=missing or [])))
 
 
 def parse_number(text: str) -> float | None:
@@ -525,6 +527,8 @@ def _answer(
 def solve_formal(problem_json: str, question: str) -> str:
     """The checked solution of the setup, as ``FormalResult`` JSON. Runs in the SymPy pool."""
     problem = FormalProblem.model_validate_json(problem_json)
+    if not problem.solvable and problem.missing:
+        return _refused("missing", [item.strip() for item in problem.missing if item.strip()])
     if not problem.solvable or not (problem.equations or problem.relations) or not problem.asked:
         return _refused("no setup")
     problem = _cleaned(problem)

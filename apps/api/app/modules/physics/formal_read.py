@@ -43,7 +43,10 @@ PROMPT = (
     'a rising body: W = -F*d). A direction the question takes as positive ("take up as '
     'positive", "with east positive") signs every vector along it: a value stated the '
     "other way gets a minus in the equations (4 m/s west, east positive: p = m*(-v)), and so "
-    "does gravity when up is positive. Apply absolute value to a requested magnitude after "
+    "does gravity when up is positive. An acceleration said as speeding up has the "
+    "velocity's sign, one slowing it down (braking, decelerating) the opposite sign: west "
+    "at 8 m/s speeding up at 0.5 m/s^2, east positive, is v0 = -8 and a = -0.5. Apply "
+    "absolute value to a requested magnitude after "
     "computing the signed quantity. With no axis stated for horizontal "
     "forces, take right/east as positive and left/west as negative in the net force and "
     "acceleration.\n"
@@ -93,13 +96,22 @@ PROMPT = (
     "asked.answer. For any other setup use relations: [] and write equations as usual.\n"
     "checks: each relation the question's values must keep that no equation already "
     "uses: a balance, an equilibrium or a constant speed the question states (a lever "
-    "said to balance: load times its arm = effort times its arm), or a bound a law sets on "
+    "said to balance: load times its arm = effort times its arm), a law its stated "
+    "conditions impose between stated values (a fall from rest with no air resistance "
+    "from h, said to land at v: v**2 = 2*g*h), or a bound a law sets on "
     "a value the question asks or gives (a machine's mechanical advantage at most its "
     'velocity ratio). Each is relation ("lhs = rhs", or with <=, >=) in the symbols, and '
     "meaning: why it must hold, in a few words in the question's language. [] when there "
     "is none. Never write an equation the answers need as a check.\n"
     "solvable: false when the message asks no value (a concept, an explanation), asks "
-    "values of unrelated setups, or lacks a value the answer needs.\n"
+    "values of unrelated setups, or lacks a value the answer needs. A question whose values "
+    "contradict each other is still solvable: write its equations and the check they "
+    "break.\n"
+    "missing: only when solvable is false because the question lacks a value the answer "
+    "needs, or the answer would rest on an assumption the question does not make or says "
+    "may not hold: each such value or assumption in a few words in the question's "
+    'language ("the coefficient of friction", "the launch angle", "whether the '
+    'acceleration was constant"); else []. A standard constant (g, c) is never missing.\n'
     "\n"
     'Example: "A car speeds up from 10 m/s to 30 m/s in 4 s. How far does it go?" -> '
     '{"solvable": true, "givens": [{"symbol": "u", "value": "10", "unit": "m/s", "quote": '
