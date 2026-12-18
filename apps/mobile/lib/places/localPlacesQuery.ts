@@ -69,39 +69,30 @@ function wordFollows(
 }
 
 /**
- * Server `rounds_to_nearest`: "to the nearest degree" rounds a value, never a place. Only
- * "to the nearest" (or "round … nearest") rounds, in a sentence that says so (round, correct,
- * accurate, answer) or a comma sets it apart, or one that goes nowhere ("directions to the
- * nearest pharmacy" goes somewhere); a bare "nearest X" and near me stay places.
+ * Server `rounds_to_nearest`: a value rounded "to the nearest degree" is no place. What rounds
+ * is the target right after "nearest": a place value, a unit or a number, the phrase ending
+ * there. A target that names a thing ("nearest 24 hour pharmacy", "nearest dollar store") or
+ * anything else ("navigate to the nearest gas station") stays a place.
  */
-const TO_THE_NEAREST = /\bto\s+the\s+(?:nearest|closest)\b/gi;
-const ROUND_NEAREST = /\bround(?:ed|ing|s)?\b[^.?!\n]{0,120}?\b(?:nearest|closest)\b/i;
-const ROUNDING_CUE =
-  /\b(?:round\w*|correct\w*|accurate\w*|answers?|express\w*|approximat\w*|estimat\w*|precis\w*)\b|,\s*$/i;
-const GOING = new RegExp(
-  [
-    String.raw`\b(?:get|gets|getting|got|go|goes|going|went|walk\w*|driv\w*|drove|head\w*|ride|rides`,
-    String.raw`|riding|rode|travel\w*|run|runs|running|ran|way|route|directions?|distance|far|trip`,
-    String.raw`|commute|take|takes|taking|took|bus|train|taxi|cab|uber|close|near|next|nearby|move`,
-    String.raw`|moving|bring|send|map|how\s+(?:many|long))\b`,
-  ].join(""),
+const ROUNDING_TARGET = [
+  String.raw`(?:\d+(?:\.\d+)?\s*)?(?:whole(?:\s+numbers?)?|integers?|units?|ones|tens?|hundreds?`,
+  String.raw`|thousands?|millions?|tenths?|hundredths?|thousandths?|halves|half|quarters?`,
+  String.raw`|(?:\w+\s+)?decimal(?:\s+places?)?|(?:\w+\s+)?significant\s+(?:figures?|digits?)`,
+  String.raw`|percent(?:age\s+points?)?|%|cents?|penny|pennies|dollars?|pounds?|euros?|birr|rupees?`,
+  String.raw`|degrees?(?:\s+(?:celsius|fahrenheit))?|°\s*[cf]?|radians?|seconds?|minutes?|hours?|days?`,
+  String.raw`|weeks?|months?|years?|(?:milli|centi|kilo)?met(?:er|re)s?|[mck]?m|inch(?:es)?|foot|feet`,
+  String.raw`|yards?|miles?|(?:milli|kilo)?grams?|k?g|ounces?|oz|lbs?|(?:milli)?lit(?:er|re)s?|m?l`,
+  String.raw`|newtons?|joules?|watts?|volts?|amps?|ohms?|pascals?|kelvin|hertz|hz)`,
+  String.raw`|\d+(?:\.\d+)?`,
+].join("");
+const ROUNDS_TO = new RegExp(
+  String.raw`\b(?:nearest|closest)\s+(?:${ROUNDING_TARGET})(?![\w-])` +
+    String.raw`(?=\s*(?:$|[.,;:!?)]|\b(?:and|or|please|if|then|so|but|when|using|with|as|for|in|of)\b))`,
   "i",
 );
-const NEAR_THE_USER = /\bnear\s+(?:me|here|us)\b|\bnearby\b|\baround\s+here\b/i;
-const SENTENCE_END = /[.?!\n](?!\d)/g;
 
 function roundsToNearest(text: string): boolean {
-  if (NEAR_THE_USER.test(text)) return false;
-  if (ROUND_NEAREST.test(text)) return true;
-  for (const match of text.matchAll(TO_THE_NEAREST)) {
-    let start = 0;
-    for (const end of text.slice(0, match.index).matchAll(SENTENCE_END)) {
-      start = end.index + end[0].length;
-    }
-    const before = text.slice(start, match.index);
-    if (ROUNDING_CUE.test(before) || !GOING.test(before)) return true;
-  }
-  return false;
+  return ROUNDS_TO.test(text);
 }
 
 function nonGeographicNearest(text: string): boolean {

@@ -80,44 +80,35 @@ def _find_word(haystack: str, word: str, start: int = 0) -> int:
         i = after
 
 
-# "To the nearest" a value is rounded to: "the angle of refraction to the nearest degree" got
-# "I don't have your location yet" (physics round, 2026-12-17). A rounding target always
-# comes as "to the nearest" (or "round … nearest"), so the target itself, a degree, a tenth,
-# a mile or a half, needs no list; a bare "nearest X" ("the nearest 2 ATMs", "nearest Dollar
-# General") stays a place. "To the nearest" is also the way somewhere ("directions to the
-# nearest pharmacy", "how far is it to the nearest town"): it rounds only in a sentence that
-# says so (round, correct, accurate, answer) or a comma sets it apart, or one that goes
-# nowhere. Near me, nearby or around here always asks about places.
-_TO_THE_NEAREST = re.compile(r"\bto\s+the\s+(?:nearest|closest)\b", re.IGNORECASE)
-_ROUND_NEAREST = re.compile(r"\bround(?:ed|ing|s)?\b[^.?!\n]{0,120}?\b(?:nearest|closest)\b", re.I)
-_ROUNDING_CUE = re.compile(
-    r"\b(?:round\w*|correct\w*|accurate\w*|answers?|express\w*|approximat\w*|estimat\w*"
-    r"|precis\w*)\b|,\s*$",
+# A value rounded "to the nearest" something: "the angle of refraction to the nearest degree"
+# got "I don't have your location yet" (physics round, 2026-12-17). What rounds is the target,
+# not the words around it: a place value, a unit or a number right after "nearest", and the
+# phrase ends there ("to the nearest tenth.", "nearest 0.5", "nearest degree and explain").
+# A target that names a thing ("nearest 24 hour pharmacy", "nearest dollar store", "nearest
+# Days Inn", "nearest 2 ATMs") or anything else after "nearest" ("navigate to the nearest gas
+# station", "a round of golf closest to me") stays a place: two rounds of verb lists missed
+# new ways to go somewhere (review of #3122). The phone reads the same rule.
+_ROUNDING_TARGET = (
+    r"(?:\d+(?:\.\d+)?\s*)?(?:whole(?:\s+numbers?)?|integers?|units?|ones|tens?|hundreds?"
+    r"|thousands?|millions?|tenths?|hundredths?|thousandths?|halves|half|quarters?"
+    r"|(?:\w+\s+)?decimal(?:\s+places?)?|(?:\w+\s+)?significant\s+(?:figures?|digits?)"
+    r"|percent(?:age\s+points?)?|%|cents?|penny|pennies|dollars?|pounds?|euros?|birr|rupees?"
+    r"|degrees?(?:\s+(?:celsius|fahrenheit))?|°\s*[cf]?|radians?|seconds?|minutes?|hours?|days?"
+    r"|weeks?|months?|years?|(?:milli|centi|kilo)?met(?:er|re)s?|[mck]?m|inch(?:es)?|foot|feet"
+    r"|yards?|miles?|(?:milli|kilo)?grams?|k?g|ounces?|oz|lbs?|(?:milli)?lit(?:er|re)s?|m?l"
+    r"|newtons?|joules?|watts?|volts?|amps?|ohms?|pascals?|kelvin|hertz|hz)"
+    r"|\d+(?:\.\d+)?"
+)
+_ROUNDS_TO = re.compile(
+    rf"\b(?:nearest|closest)\s+(?:{_ROUNDING_TARGET})(?![\w-])"
+    r"(?=\s*(?:$|[.,;:!?)]|\b(?:and|or|please|if|then|so|but|when|using|with|as|for|in|of)\b))",
     re.IGNORECASE,
 )
-_GOING = re.compile(
-    r"\b(?:get|gets|getting|got|go|goes|going|went|walk\w*|driv\w*|drove|head\w*|ride|rides"
-    r"|riding|rode|travel\w*|run|runs|running|ran|way|route|directions?|distance|far|trip"
-    r"|commute|take|takes|taking|took|bus|train|taxi|cab|uber|close|near|next|nearby|move"
-    r"|moving|bring|send|map|how\s+(?:many|long))\b",
-    re.IGNORECASE,
-)
-_NEAR_THE_USER = re.compile(r"\bnear\s+(?:me|here|us)\b|\bnearby\b|\baround\s+here\b", re.I)
-_SENTENCE_END = re.compile(r"[.?!\n](?!\d)")
 
 
 def rounds_to_nearest(text: str) -> bool:
     """The message rounds a value "to the nearest" something rather than asking for a place."""
-    if _NEAR_THE_USER.search(text):
-        return False
-    if _ROUND_NEAREST.search(text):
-        return True
-    for match in _TO_THE_NEAREST.finditer(text):
-        start = max((m.end() for m in _SENTENCE_END.finditer(text, 0, match.start())), default=0)
-        before = text[start : match.start()]
-        if _ROUNDING_CUE.search(before) or not _GOING.search(before):
-            return True
-    return False
+    return _ROUNDS_TO.search(text) is not None
 
 
 def non_geographic_nearest(text: str) -> bool:
