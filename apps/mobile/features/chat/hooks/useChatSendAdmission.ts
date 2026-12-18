@@ -15,8 +15,9 @@ import { reportFailure } from "@/lib/sentry";
 type SendLineOptions = {
   /** A tapped line sends itself; the composer's half-written text and file stay put. */
   leaveComposer?: boolean;
-  /** The words were the composer's (a message that waited offline): refused, they go back. */
-  returnsToComposer?: boolean;
+  /** A message that waited offline (`SendTurn.waited`): it leaves the composer as a tapped line
+   * does, and its words come back as a composer send's do. */
+  waited?: boolean;
   /** Called, and nothing else done, when the refusal passes by itself (`refusalPasses`). */
   onBusy?: () => void;
 };
@@ -58,7 +59,7 @@ type Preparation = Pick<Options,
 /** A frozen send waits for its page, then paints once before turn routing starts. */
 async function prepareAdmittedSend(turn: SendTurn, tappedAt: number, version: number, p: Preparation): Promise<boolean> {
   // Clear at the tap, so anything typed while the page loads is the next draft.
-  const clearedAtTap = Boolean(p.beforeSend) && !turn.leavesComposer;
+  const clearedAtTap = Boolean(p.beforeSend) && !turn.leavesComposer && !turn.waited;
   if (p.beforeSend) {
     if (clearedAtTap) p.clearComposer();
     p.sendInFlightRef.current = true;
@@ -88,15 +89,15 @@ async function prepareAdmittedSend(turn: SendTurn, tappedAt: number, version: nu
 /** What painting does to the composer. A message that waited offline goes out by itself, maybe
  * while the next one is being typed: it never puts that keyboard down. */
 function composerOnPaint(turn: SendTurn, clearedAtTap: boolean): "leave" | "cleared" | "clear" {
-  if (turn.leavesComposer) return turn.returnsToComposer ? "cleared" : "leave";
-  return clearedAtTap ? "cleared" : "clear";
+  if (turn.leavesComposer) return "leave";
+  return clearedAtTap || turn.waited ? "cleared" : "clear";
 }
 
-/** A message that waited offline, as a failed send: its words go back to its own chat's draft,
- * and no bubble, count or busy state of a send is touched. */
+/** A message that waited offline, refused before it showed: its words go back to its own chat's
+ * draft, and no bubble, count or busy state of a send is touched. */
 function waitedTurn(text: string, threadKey: string, isCurrentSession: () => boolean): SendTurn {
   return {
-    text, composerText: text, attachment: null, threadKey, isCurrentSession, joinsDraft: true,
+    text, composerText: text, attachment: null, threadKey, isCurrentSession, waited: true,
     isCurrentView: () => false, isCurrentSend: () => false,
   };
 }
@@ -116,7 +117,9 @@ export function useChatSendAdmission({
     const version = viewRef.current.version;
     const composerText = overrideText ?? inputRef.current;
     const text = composerText.trim();
-    const leavesComposer = overrideText !== undefined && options?.leaveComposer === true;
+    const waited = overrideText !== undefined && options?.waited === true;
+    // A tapped line, or a message that waited: the composer's draft and file are the next message.
+    const leavesComposer = overrideText !== undefined && (options?.leaveComposer === true || waited);
     const attachment = leavesComposer ? null : pendingAttachmentRef.current;
     const guard = {
       sendInFlight: sendInFlightRef.current, chatLoading, chatId, routeChatId, isOffline, quotaBlocked,
@@ -128,14 +131,23 @@ export function useChatSendAdmission({
       options.onBusy();
       return false;
     }
+    const isCurrentSession = () => session === getSessionGeneration();
+    if (verdict !== "send" && waited) {
+      // Refused for good before it showed (the day's messages used up): its words come back.
+      restoreFailedSend(waitedTurn(text, getThreadKey(), isCurrentSession), `local-${tappedAt}`, null);
+      return false;
+    }
     // The composer's words wait in the thread and go out by themselves once the connection is
     // back (the owner, 2026-12-18); refused then, they return to their chat's draft. A tapped line
-    // (a card's button) stays unsent, so its button stays live; so do words while others wait.
+    // (a card's button) stays unsent, so its button stays live; so do words while others wait,
+    // and neither goes later ahead of the waiting one (`useOfflineRetry`).
     if (verdict === "offline" && text && !attachment && !leavesComposer && onOfflineQueued) {
-      const back = waitedTurn(text, getThreadKey(), () => session === getSessionGeneration());
+      const threadKey = getThreadKey();
+      const back = waitedTurn(text, threadKey, isCurrentSession);
       const queued = onOfflineQueued({
         text,
-        send: (line, onBusy) => retrySend.current(line, { leaveComposer: true, returnsToComposer: true, onBusy }),
+        threadKey,
+        send: async (line, onBusy) => { await retrySend.current(line, { waited: true, onBusy }); },
         restore: () => restoreFailedSend(back, `local-${tappedAt}`, null),
       });
       if (queued) {
@@ -159,10 +171,10 @@ export function useChatSendAdmission({
     if (verdict !== "send") return false;
     const attempt = ++sendAttemptRef.current;
     tap();
-    const isCurrentSession = () => session === getSessionGeneration();
     const turn: SendTurn = {
-      text, composerText, attachment, threadKey: getThreadKey(), leavesComposer, isCurrentSession,
-      returnsToComposer: options?.returnsToComposer,
+      text, composerText, attachment, threadKey: getThreadKey(), isCurrentSession,
+      // A waited message's words were the composer's: refused anywhere on, they come back.
+      leavesComposer: leavesComposer && !waited, ...(waited ? { waited } : {}),
       isCurrentView: () => isCurrentSession() && viewRef.current.version === version,
       isCurrentSend: () => mounted() && sendAttemptRef.current === attempt,
     };

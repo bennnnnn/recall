@@ -13,9 +13,13 @@ export function connectionLineKey(status: ConnectivityStatus): string | undefine
 }
 
 type ConnectionCheck = () => Promise<ConnectivityStatus>;
+/** `inPlace`: the failure was a read the reader started where they are (an older page), so
+ * saying it moves nothing; anything else is brought into view. */
+type SayWhere = { inPlace: boolean };
+type SayDown = (found: ConnectivityStatus, where: SayWhere) => void;
 
 let check: ConnectionCheck | null = null;
-let sayDown: ((found: ConnectivityStatus) => void) | null = null;
+let sayDown: SayDown | null = null;
 
 /** `NetworkProvider` registers its check here (`useNetworkStatus`'s `check`: the next probe's
  * answer, one probe for a burst), the one `sayUnlessConnectionDown` asks; the last mounted wins. */
@@ -29,7 +33,7 @@ export function registerConnectionCheck(next: ConnectionCheck): () => void {
 /** The chat registers its offline card here (`useOfflineRetry`): a failure the connection
  * caused is said there, where the user tried, and not as a popup; the last mounted wins. It is
  * handed what the check found, which the screen has not read yet. */
-export function registerConnectionDownNotice(next: (found: ConnectivityStatus) => void): () => void {
+export function registerConnectionDownNotice(next: SayDown): () => void {
   sayDown = next;
   return () => {
     if (sayDown === next) sayDown = null;
@@ -50,8 +54,8 @@ export function gotNoAnswer(error: unknown): boolean {
  * Says a failure, unless the connection caused it. A request that got no answer checks the
  * connection first (`sayUnlessConnectionDown`); any other failure is said at once.
  */
-export function sayUnlessOffline(error: unknown, say: () => void): void {
-  if (gotNoAnswer(error)) sayUnlessConnectionDown(say);
+export function sayUnlessOffline(error: unknown, say: () => void, where: SayWhere = { inPlace: false }): void {
+  if (gotNoAnswer(error)) sayUnlessConnectionDown(say, where);
   else say();
 }
 
@@ -60,7 +64,7 @@ export function sayUnlessOffline(error: unknown, say: () => void): void {
  * card says so (the login screen's line, there) and nothing pops up; found up (or no check
  * mounted), it is said.
  */
-export function sayUnlessConnectionDown(say: () => void): void {
+export function sayUnlessConnectionDown(say: () => void, where: SayWhere = { inPlace: false }): void {
   const run = check;
   if (!run) {
     say();
@@ -68,6 +72,6 @@ export function sayUnlessConnectionDown(say: () => void): void {
   }
   void run().then((status) => {
     if (status === "online") say();
-    else sayDown?.(status);
+    else sayDown?.(status, where);
   }, say);
 }

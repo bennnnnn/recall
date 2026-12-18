@@ -156,8 +156,10 @@ function Probe({
   beforeSend,
   reportUploadFailure,
   onOfflineQueued,
+  quotaBlocked,
 }: {
   onOfflineQueued?: jest.Mock;
+  quotaBlocked?: boolean;
   offline?: boolean;
   chatLoading?: boolean;
   chatId?: string | null;
@@ -208,6 +210,7 @@ function Probe({
     isOffline: offline,
     onOfflineBlocked,
     onOfflineQueued,
+    quotaBlocked,
     onGenerateImage,
     imageGenerating,
     beforeSend,
@@ -251,7 +254,7 @@ describe("useChatSend", () => {
     });
     expect(went).toBe(false);
     expect(onOfflineBlocked).not.toHaveBeenCalled();
-    const queued = (onOfflineQueued.mock.calls as unknown as [{ text: string; send: (text: string) => Promise<boolean> }][])[0][0];
+    const queued = (onOfflineQueued.mock.calls as unknown as [{ text: string; send: (text: string, onBusy: () => void) => Promise<void> }][])[0][0];
     expect(queued.text).toBe("hello");
     expect(mockSetInput).toHaveBeenCalledWith("");
     inputRef.current = "typed since";
@@ -259,13 +262,77 @@ describe("useChatSend", () => {
       await view?.rerender(<Probe chatId="chat-1" sendMessage={sendMessage} onOfflineQueued={onOfflineQueued} />);
     });
     await act(async () => {
-      await queued.send(queued.text);
+      await queued.send(queued.text, jest.fn());
     });
     expect(JSON.stringify(sendMessage.mock.calls[0])).toContain("hello");
     expect(JSON.stringify(sendMessage.mock.calls[0])).not.toContain("typed since");
   });
 
-  type Queued = { text: string; send: (text: string, onBusy?: () => void) => Promise<boolean> };
+  type Queued = { text: string; threadKey: string; send: (text: string, onBusy?: () => void) => Promise<void> };
+
+  /** A message sent offline in chat-1, its queued entry, and the screen back online. */
+  async function waitedInChat1(props: Partial<React.ComponentProps<typeof Probe>> = {}) {
+    const onOfflineQueued = jest.fn(() => true);
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    await act(async () => {
+      view = await render(<Probe offline chatId="chat-1" onOfflineQueued={onOfflineQueued} {...props} />);
+    });
+    await act(async () => {
+      await current.handleSend();
+    });
+    const queued = (onOfflineQueued.mock.calls as unknown as [Queued][])[0][0];
+    await act(async () => {
+      await view?.rerender(<Probe chatId="chat-1" onOfflineQueued={onOfflineQueued} {...props} />);
+    });
+    return queued;
+  }
+
+  // Review 2 of #3132: a waited message the server refused unsaved (the day's limit used on
+  // another phone) went as a tapped line, so its bubble went and its words with it.
+  it("sends a waited message as the composer's words, so a refusal returns them", async () => {
+    mockThreadKey = "chat-1";
+    const sendMessage = sent();
+    const queued = await waitedInChat1({ sendMessage });
+    expect(queued.threadKey).toBe("chat-1");
+    inputRef.current = "";
+    await act(async () => {
+      await queued.send(queued.text, jest.fn());
+    });
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    const options = (sendMessage.mock.calls as unknown as [string, Record<string, unknown>][])[0][1];
+    expect(options.leavesComposer).toBeUndefined();
+    expect(options.composerDraft).toEqual({ text: "hello", attachment: null });
+  });
+
+  // Review 2 of #3132: refused for good before it showed, the waited words come back once.
+  it("returns a waited message's words when the chat refuses it for good", async () => {
+    mockThreadKey = "chat-1";
+    const sendMessage = sent();
+    const queued = await waitedInChat1({ sendMessage, quotaBlocked: true });
+    inputRef.current = "";
+    mockSetInput.mockClear();
+    const onBusy = jest.fn();
+    await act(async () => {
+      await queued.send(queued.text, onBusy);
+    });
+    expect(onBusy).not.toHaveBeenCalled();
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(mockSetInput).toHaveBeenCalledTimes(1);
+    expect(mockSetInput).toHaveBeenCalledWith("hello");
+  });
+
+  // Review 2 of #3132: the next message typed meanwhile, a refused waited one was dropped with a toast.
+  it("puts a refused waited message's words before what was typed since", async () => {
+    mockThreadKey = "chat-1";
+    const queued = await waitedInChat1({ quotaBlocked: true });
+    inputRef.current = "and the hotel?";
+    mockSetInput.mockClear();
+    await act(async () => {
+      await queued.send(queued.text, jest.fn());
+    });
+    expect(mockSetInput).toHaveBeenCalledWith("hello\n\nand the hotel?");
+    expect(mockFeedbackError).not.toHaveBeenCalled();
+  });
 
   // Review 1 of #3132: scrolled up, the waiting message and its card appeared out of sight.
   it("shows the newest message when a send waits, as a send does", async () => {
@@ -298,11 +365,9 @@ describe("useChatSend", () => {
       );
     });
     const onBusy = jest.fn();
-    let went: boolean | undefined;
     await act(async () => {
-      went = await queued.send(queued.text, onBusy);
+      await queued.send(queued.text, onBusy);
     });
-    expect(went).toBe(false);
     expect(onBusy).toHaveBeenCalledTimes(1);
     expect(setMessages).not.toHaveBeenCalled();
     expect(sendMessage).not.toHaveBeenCalled();
@@ -707,14 +772,14 @@ describe("useChatSend", () => {
     await act(async () => {
       await current.handleSend();
     });
-    const queued = (onOfflineQueued.mock.calls as unknown as [{ text: string; send: (text: string) => Promise<boolean> }][])[0][0];
+    const queued = (onOfflineQueued.mock.calls as unknown as [{ text: string; send: (text: string, onBusy: () => void) => Promise<void> }][])[0][0];
     inputRef.current = "";
     mockSetInput.mockClear();
     await act(async () => {
       await view?.rerender(<Probe prepareDraftChat={prepareDraftChat} onOfflineQueued={onOfflineQueued} />);
     });
     await act(async () => {
-      await queued.send(queued.text);
+      await queued.send(queued.text, jest.fn());
     });
     expect(mockSetInput).toHaveBeenCalledWith("hello");
     expect(mockFeedbackError).toHaveBeenCalledWith("chat.not_sent");

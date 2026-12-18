@@ -1,8 +1,21 @@
+import React, { type ReactNode } from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
 
+import { AccountSessionContext } from "@/contexts/accountSession";
+import { ComposerDraftProvider } from "@/features/chat/context/ComposerDraftContext";
 import { useOfflineRetry, useSendWaiting, type OfflineQueued } from "@/features/chat/hooks/useOfflineRetry";
 import type { ConnectivityStatus } from "@/lib/network/probe";
+
+// The account's drafts file, in memory (thread key -> text), for the words kept on disk.
+const mockStoredDrafts = new Map<string, string>();
+jest.mock("@/features/chat/model/composerDraftFile", () => ({
+  readComposerDrafts: jest.fn(async () => new Map(mockStoredDrafts)),
+  writeComposerDrafts: jest.fn(async (_owner: string, drafts: Map<string, string>) => {
+    mockStoredDrafts.clear();
+    drafts.forEach((text, key) => { if (text.trim()) mockStoredDrafts.set(key, text); });
+  }),
+}));
 
 const mockNetwork = {
   isOffline: true,
@@ -160,9 +173,9 @@ it("drops a retry whose check answers after the screen saw the connection back",
 // by itself once the connection is back and the chat can take it.
 describe("a message sent offline", () => {
   function queued(
-    send: (text: string, onBusy: () => void) => Promise<boolean>, text = "Hi",
-  ): OfflineQueued & { restore: jest.Mock } {
-    return { text, send: jest.fn(send), restore: jest.fn() };
+    send: (text: string, onBusy: () => void) => Promise<unknown>, text = "Hi",
+  ): OfflineQueued & { restore: jest.Mock; send: jest.Mock } {
+    return { text, threadKey: "chat-1", send: jest.fn(async (line: string, onBusy: () => void) => { await send(line, onBusy); }), restore: jest.fn() };
   }
 
   async function withSender(ready = true) {
@@ -222,14 +235,33 @@ describe("a message sent offline", () => {
     expect(message.send).toHaveBeenCalledTimes(1);
   });
 
-  it("returns the words when the send is refused for another reason", async () => {
+  // Review 2 of #3132: the send gave the words back itself, then this gave them back again,
+  // telling the user twice that a draft could not come back.
+  it("leaves a refused message's words to the send, which gives them back once itself", async () => {
     mockNetwork.recheck.mockResolvedValue("no_internet");
     const hook = await withSender();
     const message = queued(async () => false);
     await act(async () => { hook.result.current.queueOfflineSend(message); });
     goOnline();
     await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
-    expect(message.restore).toHaveBeenCalledTimes(1);
+    expect(message.send).toHaveBeenCalledTimes(1);
+    expect(message.restore).not.toHaveBeenCalled();
+    expect(hook.result.current.offlineFoot).toBeNull();
+  });
+
+  // Review 2 of #3132: a second send tapped while one waited armed its own retry, which went first.
+  it("arms no retry for a stopped send while a message waits: the waiting one goes first", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const hook = await withSender();
+    const message = queued(async () => true);
+    await act(async () => { hook.result.current.queueOfflineSend(message); });
+    const second = jest.fn();
+    mockNetwork.recheck.mockResolvedValue("online");
+    await act(async () => hook.result.current.notifyOfflineBlocked(second));
+    goOnline();
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
+    expect(message.send).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
   });
 
   // Review 1 of #3132: a tapped line went out first and the waiting message's words were dropped.
@@ -381,5 +413,80 @@ describe("a failure the connection caused", () => {
       unregister();
       announce.mockRestore();
     }
+  });
+});
+
+it("brings the card into view on a stopped tap, and on a failure not read where the reader is", async () => {
+  const { registerConnectionCheck, sayUnlessConnectionDown } = jest.requireActual<
+    typeof import("@/lib/network/connectionLine")
+  >("@/lib/network/connectionLine");
+  mockNetwork.recheck.mockResolvedValue("no_internet");
+  const onShow = jest.fn();
+  const unregister = registerConnectionCheck(jest.fn(async () => "no_internet" as ConnectivityStatus));
+  try {
+    const hook = await renderHook(() => useOfflineRetry("chat-1", { onShow }));
+    await act(async () => hook.result.current.notifyOfflineTap());
+    expect(onShow).toHaveBeenCalledTimes(1);
+    await act(async () => sayUnlessConnectionDown(jest.fn(), { inPlace: true }));
+    expect(onShow).toHaveBeenCalledTimes(1);
+    await act(async () => sayUnlessConnectionDown(jest.fn()));
+    expect(onShow).toHaveBeenCalledTimes(2);
+  } finally {
+    unregister();
+  }
+});
+
+// Review 2 of #3132: the composer emptied at the tap, the words lived only in memory, and the
+// phone closing the app while they waited lost them.
+describe("words waiting to send, on disk", () => {
+  function Account({ children }: { children: ReactNode }) {
+    const session = React.useMemo(() => ({ account: "user-1:1", getToken: () => "h.eyJzdWIiOiJ1c2VyLTEifQ.s" }), []);
+    return (
+      <AccountSessionContext.Provider value={session}>
+        <ComposerDraftProvider>{children}</ComposerDraftProvider>
+      </AccountSessionContext.Provider>
+    );
+  }
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  beforeEach(() => mockStoredDrafts.clear());
+
+  it("keeps them in their chat's saved draft until they are sent", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const hook = await renderHook(
+      ({ ready }: { ready: boolean }) => {
+        const offline = useOfflineRetry("chat-1");
+        useSendWaiting({ ...offline, isOffline: mockNetwork.isOffline, ready });
+        return offline;
+      },
+      { initialProps: { ready: true }, wrapper: Account },
+    );
+    await settle();
+    const send = jest.fn(async () => {});
+    await act(async () => {
+      hook.result.current.queueOfflineSend({ text: "Plan a weekend in Rome", threadKey: "new", send, restore: jest.fn() });
+    });
+    await settle();
+    expect(mockStoredDrafts.get("new")).toBe("Plan a weekend in Rome");
+
+    mockNetwork.isOffline = false;
+    mockNetwork.status = "online";
+    await act(async () => hook.rerender({ ready: true }));
+    await settle();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(mockStoredDrafts.has("new")).toBe(false);
+  });
+
+  // The draft api changes once the file is read: no new message, and no chat left.
+  it("keeps the message waiting when the saved drafts finish loading", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const hook = await renderHook(() => useOfflineRetry("chat-1"), { wrapper: Account });
+    const restore = jest.fn();
+    await act(async () => {
+      hook.result.current.queueOfflineSend({ text: "Hi", threadKey: "new", send: jest.fn(async () => {}), restore });
+    });
+    await settle();
+    expect(restore).not.toHaveBeenCalled();
+    expect(hook.result.current.offlineFoot?.text).toBe("Hi");
   });
 });

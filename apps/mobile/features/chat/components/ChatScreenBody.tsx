@@ -40,8 +40,8 @@ export interface ChatScreenLayoutProps {
   theme: Theme;
   /** Clearance above the composer with the keyboard down; chrome above it rides `keyboardLift`. */
   restingComposerClearance: number;
-  /** Where the list starts: under the header. */
-  listTopInset: number;
+  /** The header's bottom edge, where the list starts. */
+  headerInset: number;
   /** The list's bottom pad with the keyboard down; a spacer under the list adds `keyboardLift`. */
   restingListBottomPad: number;
   /** How far the keyboard lifts the composer, frame by frame on the UI thread. */
@@ -184,7 +184,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
     if (drawerOpen && mathScannerOpen) onCloseMathScanner();
   }, [drawerOpen, mathScannerOpen, onCloseMathScanner]);
   // The maths pad's height is the attach sheet's lift: open, the home has no room for starters.
-  const { listFooter, homeFoot, emptyReply } = useThreadFeet({
+  const { listFooter, homeFoot, emptyReply, emptyHasMessage } = useThreadFeet({
     lift: keyboardLift, chrome, hasMessages: messages.length > 0,
     onOpenScanner: composer.onOpenMathScanner, padOpen: (sheets.attachSheetLift ?? 0) > 0,
   });
@@ -197,7 +197,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
           <ChatMessageList
             listRef={list.listRef}
             messages={messages}
-            headerInset={layout.listTopInset}
+            headerInset={layout.headerInset}
             listBottomPad={layout.restingListBottomPad}
             hasMoreOlder={list.hasMoreOlder}
             loadingOlder={list.loadingOlder}
@@ -215,6 +215,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
             covered={composer.liveTalkActive}
             homeFoot={homeFoot}
             emptyReply={emptyReply}
+            emptyHasMessage={emptyHasMessage}
           />
         </StreamingDraftProvider>
 

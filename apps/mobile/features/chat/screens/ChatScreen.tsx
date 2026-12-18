@@ -115,7 +115,7 @@ function ChatScreen() {
   const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
   const { isOffline } = useNetwork(), upgrade = useUpgradeSheet();
   const reportUploadFailure = useUploadFailureReport({ isPaid, onChatError: errors.handleChatError, openUpgrade: upgrade.open });
-  const offline = useOfflineRetry(chatId);
+  const offline = useOfflineRetry(chatId, { onShow: scroll.scrollToLatest });
   const ensureChatId = useEnsureChatId({
     chatId, selectedModel, draft, setChatId, setChatTitle: metadata.setChatTitle, router,
   });

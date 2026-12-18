@@ -75,5 +75,7 @@ export function useThreadFeet({ lift, chrome, hasMessages, onOpenScanner, padOpe
     [line, hasMessages, spacer],
   );
   const homeFoot = useMemo(() => <HomeFoot onOpenScanner={onOpenScanner} padOpen={padOpen} />, [onOpenScanner, padOpen]);
-  return { listFooter, homeFoot, emptyReply: line };
+  // A message waiting to send is the chat's first message: the home's greeting and starters go,
+  // as they do once one is sent.
+  return { listFooter, homeFoot, emptyReply: line, emptyHasMessage: Boolean(offlineFoot?.text) };
 }

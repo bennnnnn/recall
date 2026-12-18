@@ -4,6 +4,7 @@ import { useIsFocused } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { useNetwork } from "@/contexts/NetworkContext";
+import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDraftContext";
 import { notifyWarning } from "@/lib/haptics";
 import { useLatestRef } from "@/lib/latestRef";
 import { connectionLineKey, registerConnectionDownNotice } from "@/lib/network/connectionLine";
@@ -18,13 +19,15 @@ const BUSY_RETRY_MS = 500;
 /** A message sent while the connection was down: shown in the thread as waiting to send. */
 export type OfflineQueued = {
   text: string;
-  /** Sends the line; false when refused before it showed (`restore` is then the caller's). A
-   * refusal that passes by itself (a send under way, a page loading) calls `onBusy` at once and
-   * does nothing else: the message keeps waiting. A refusal after it showed returns its words
-   * itself (`useRestoreFailedSend`). */
-  send: (text: string, onBusy: () => void) => Promise<boolean>;
-  /** Its words back to its chat's draft: an empty composer takes them, a typed draft stays
-   * and the user is told (`useRestoreFailedSend`). */
+  /** The composer thread it was typed in: its draft on disk keeps the words while they wait. */
+  threadKey: string;
+  /** Sends the line. A refusal that passes by itself (a send under way, a page loading) calls
+   * `onBusy` at once and does nothing else: the message keeps waiting. Any other refusal, before
+   * it showed or after, gives its words back itself (`useRestoreFailedSend`, the returned draft).
+   * Settles once the send is handed over or refused. */
+  send: (text: string, onBusy: () => void) => Promise<void>;
+  /** Its words back to its chat's draft, joined to anything typed there since
+   * (`useRestoreFailedSend`): another chat opened while it waited. */
   restore: () => void;
 };
 
@@ -56,9 +59,11 @@ function cardKeyFor(status: ConnectivityStatus, waits: boolean): string | null {
  * second send keeps its words in the composer, and leaving the chat returns the waiting words
  * to its draft, so nothing ever sends unseen later. A stopped tap (the mic, Live talk, a
  * picture, a send with a file) shows the card while offline, keeps its draft, and runs again
- * if a check finds the connection back within the retry window.
+ * if a check finds the connection back within the retry window, unless a message waits: that
+ * one goes first, and the tap is the user's to make again. `onShow` brings the thread's end,
+ * where the card is, into view on a tap, as a send does.
  */
-export function useOfflineRetry(chatId: string | null) {
+export function useOfflineRetry(chatId: string | null, { onShow }: { onShow?: () => void } = {}) {
   const { isOffline, status, recheck } = useNetwork();
   const { t } = useTranslation();
   const focused = useIsFocused();
@@ -107,29 +112,33 @@ export function useOfflineRetry(chatId: string | null) {
     if (key) AccessibilityInfo.announceForAccessibility(t(key));
   }, [statusRef, t]);
 
+  const { waiting, waits, queueOfflineSend, takeWaiting, putBack } = useWaitingMessage(chatId, announce, check);
+
   const notifyOfflineBlocked = useCallback((retry?: () => void) => {
     announce(false);
     setStopped(true);
-    const mine = { retry };
+    onShow?.();
+    // Run later, it would go before the message already waiting.
+    const mine = { retry: waits() ? undefined : retry };
     pending.current = mine;
     void check().then((next) => {
       if (pending.current !== mine) return; // Another chat opened, or a newer tap, meanwhile.
       if (next === "online" && offlineNow.current) setRetryAt(Date.now());
       else pending.current = null;
     });
-  }, [announce, check, offlineNow]);
+  }, [announce, check, offlineNow, onShow, waits]);
 
   // While the chat is the screen on top: a load, upload, dictation or Live talk that got no
-  // answer offline is said here. The check that found the connection down already ran.
+  // answer offline is said here, in view unless it was an older page read where the reader is.
+  // The check that found the connection down already ran.
   useEffect(() => {
     if (!focused) return undefined;
-    return registerConnectionDownNotice((found) => {
+    return registerConnectionDownNotice((found, { inPlace }) => {
       announce(false, found);
       setStopped(true);
+      if (!inPlace) onShow?.();
     });
-  }, [focused, announce]);
-
-  const { waiting, queueOfflineSend, takeWaiting, putBack } = useWaitingMessage(chatId, announce, check);
+  }, [focused, announce, onShow]);
 
   /** The mic or Live talk tapped offline: the warning a stopped send gives, and the check. */
   const notifyOfflineTap = useCallback(() => {
@@ -157,10 +166,15 @@ export function useOfflineRetry(chatId: string | null) {
 function useWaitingMessage(chatId: string | null, announce: (waits: boolean) => void, check: () => Promise<unknown>) {
   const [waiting, setWaitingState] = useState<OfflineQueued | null>(null);
   const waitingRef = useRef<OfflineQueued | null>(null);
+  // Read through a ref: a new draft api (its file read) is no new message, nor a chat left.
+  const holdRef = useLatestRef(useComposerDraftApiOptional()?.holdWaitingWords);
+  // While it waits, its words are in its thread's draft on disk: the app closed, they come back.
   const setWaiting = useCallback((next: OfflineQueued | null) => {
     waitingRef.current = next;
     setWaitingState(next);
-  }, []);
+    holdRef.current?.(next ? { key: next.threadKey, text: next.text } : null);
+  }, [holdRef]);
+  const waits = useCallback(() => waitingRef.current !== null, []);
 
   useEffect(() => () => {
     const left = waitingRef.current;
@@ -189,14 +203,14 @@ function useWaitingMessage(chatId: string | null, announce: (waits: boolean) => 
     if (!waitingRef.current) setWaiting(message);
   }, [setWaiting]);
 
-  return { waiting, queueOfflineSend, takeWaiting, putBack };
+  return { waiting, waits, queueOfflineSend, takeWaiting, putBack };
 }
 
 /**
  * Sends the waiting message once the connection is back and the chat can take it: on screen,
  * its page read, no reply streaming, no send under way. One the chat cannot take yet (a tapped
- * line went first) keeps waiting and tries again shortly; refused for good before it showed, its
- * words go back to its draft; refused after, the failed send returns them itself.
+ * line went first) keeps waiting and tries again shortly; refused for good, the send gives its
+ * words back itself.
  */
 export function useSendWaiting({ waiting, takeWaiting, putBack, isOffline, ready }: {
   waiting: OfflineQueued | null;
@@ -212,15 +226,10 @@ export function useSendWaiting({ waiting, takeWaiting, putBack, isOffline, ready
     const taken = takeWaiting();
     if (!taken) return undefined;
     let busy = false;
-    const sending = taken.send(taken.text, () => { busy = true; });
-    if (busy) {
-      putBack(taken);
-      const timer = setTimeout(() => setTries((n) => n + 1), BUSY_RETRY_MS);
-      return () => clearTimeout(timer);
-    }
-    void sending.then((sent) => {
-      if (!sent) taken.restore();
-    });
-    return undefined;
+    void taken.send(taken.text, () => { busy = true; });
+    if (!busy) return undefined;
+    putBack(taken);
+    const timer = setTimeout(() => setTries((n) => n + 1), BUSY_RETRY_MS);
+    return () => clearTimeout(timer);
   }, [waiting, takeWaiting, putBack, isOffline, ready, focused, tries]);
 }

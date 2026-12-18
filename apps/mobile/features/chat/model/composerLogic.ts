@@ -256,10 +256,8 @@ export function shouldReserveComposerActionGap(lastMessageId?: string): boolean 
 
 type ChatLayoutMetrics = {
   headerMinimumHeight: number;
-  /** The header's bottom edge. */
+  /** The header's bottom edge, where the list starts. */
   headerInset: number;
-  /** Where the list starts: under the header. */
-  listTopInset: number;
   composerLift: number;
   composerBottomPad: number;
   composerBlockHeight: number;
@@ -323,7 +321,6 @@ export function computeChatLayoutMetrics(options: {
     options.fontScale,
   );
   const headerInset = Math.max(headerMinimumHeight, options.measuredHeaderHeight ?? 0);
-  const listTopInset = headerInset;
   const composerLift =
     options.keyboardHeight > 0
       ? options.keyboardHeight + CHAT_KEYBOARD_LIFT_EXTRA
@@ -347,13 +344,12 @@ export function computeChatLayoutMetrics(options: {
   const listBottomPad = composerClearance + actionGap + bannerExtra;
   const emptyHeight = Math.max(
     CHAT_EMPTY_MIN_HEIGHT,
-    options.windowHeight - listTopInset - composerClearance - bannerExtra,
+    options.windowHeight - headerInset - composerClearance - bannerExtra,
   );
 
   return {
     headerMinimumHeight,
     headerInset,
-    listTopInset,
     composerLift,
     composerBottomPad,
     composerBlockHeight,

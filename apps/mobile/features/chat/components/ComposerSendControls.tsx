@@ -87,8 +87,9 @@ export function ComposerSendControls({
   // Busy only for a Send: a take the time limit ended lands unsent, its Send just waits.
   const busy = sendBusy || voiceSending;
   const held = isOffline || quotaBlocked || tooLong;
-  // Offline, Send looks dimmed but still takes the tap: the send says why, with Retry. A take's
-  // Send always ends it: when the send cannot go, the words stay in the draft and it says why.
+  // Offline, Send looks dimmed but still takes the tap: the words leave the composer and wait in
+  // the thread with the offline card (`useOfflineRetry`), or, with a file or another message
+  // already waiting, stay in the draft and the card says why. A take's Send always ends it.
   const sendDisabled = busy || voiceTranscribing || (!voiceRecording && (attachBusy || quotaBlocked || tooLong));
   const ask = askMath && !voiceActive;
   const label = t(ask ? "chat.math_converter_ask" : "chat.send_a11y");

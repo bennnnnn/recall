@@ -151,7 +151,7 @@ const baseProps: ChatScreenBodyProps = {
     styles: { container: {} } as never,
     theme: lightTheme,
     restingComposerClearance: 96,
-    listTopInset: 72,
+    headerInset: 72,
     restingListBottomPad: 104,
     keyboardLift,
     emptyHeight: 500,
@@ -490,7 +490,7 @@ function LaidOutChat({ nudge, fontScale = 1, out = false, isPaid = false }: { nu
   });
   const layout = useMemo(() => ({
     ...baseProps.layout,
-    listTopInset: metrics.listTopInset,
+    headerInset: metrics.headerInset,
     restingComposerClearance: metrics.restingComposerClearance,
     restingListBottomPad: metrics.restingListBottomPad,
     emptyHeight: metrics.emptyHeight,
