@@ -130,7 +130,11 @@ async def list_archived_chats(
 
 
 async def get_chat(session: AsyncSession, user: User, chat_id: UUID) -> Chat:
-    chat = await conversation_history.get_chat(session, chat_id, user.id)
+    return await _owned_chat(session, user.id, chat_id)
+
+
+async def _owned_chat(session: AsyncSession, user_id: UUID, chat_id: UUID) -> Chat:
+    chat = await conversation_history.get_chat(session, chat_id, user_id)
     if chat is None:
         raise ChatsError("Chat not found", status_code=404)
     return chat
@@ -141,15 +145,18 @@ async def get_chat_awaiting_title(
 ) -> ChatOut:
     """The chat, with the title the topic job is writing for it waited for (a few seconds,
     ``title_event``): one request where the phone polled. The wait holds no database
-    connection."""
-    chat = ChatOut.model_validate(await get_chat(session, user, chat_id))
+    connection. The rollback expires every row the session holds, the user's too, and reading
+    an expired row's field is a query the async session cannot run: the user's id is read
+    before it."""
+    user_id = user.id
+    chat = ChatOut.model_validate(await _owned_chat(session, user_id, chat_id))
     if chat.title:
         return chat
     await session.rollback()
     title = await await_title(redis, chat_id)
     if title is None:
         # Written but never announced (the job's Redis write failed): the row has it.
-        return ChatOut.model_validate(await get_chat(session, user, chat_id))
+        return ChatOut.model_validate(await _owned_chat(session, user_id, chat_id))
     return ChatOut.model_validate({**chat.model_dump(), "title": title})
 
 
@@ -465,8 +472,10 @@ async def set_message_feedback(
 ) -> Message:
     """Rate a reply; ``reasons`` (``MessageFeedbackReason`` codes) and ``note`` (the user's
     words) are kept only with a thumbs down, and any other rating clears them. A plain down
-    keeps those saved. The note is never counted or logged: analytics gets the codes."""
-    await get_chat(session, user, chat_id)
+    keeps those saved. The note is never counted or logged: analytics gets the codes. The
+    rollback before a wait expires the user's row: their id is read before it."""
+    user_id = user.id
+    await _owned_chat(session, user_id, chat_id)
     rated = await conversation_service.set_feedback(
         session, message_id, chat_id, feedback, reasons, note
     )
@@ -491,7 +500,7 @@ async def set_message_feedback(
     try:
         await analytics_service.record_reply_rating(
             session,
-            user.id,
+            user_id,
             rating=feedback,
             model=message.model,
             content=message.content,
