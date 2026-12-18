@@ -685,14 +685,18 @@ the samples and never re-derives motion. Two kinds of picture exist:
     field round a long straight wire, drawn by its solve (`solvers/wire_field.py`): the wire
     end-on, a dot for a current out of the page or a cross for one into it, circles round it
     farther apart farther out, each turned by the right-hand rule. A current with no page
-    direction is drawn out of the page; a page direction said of the field at a point rather
-    than of the current draws nothing (`catalog.magnetism.current_sense`).
+    direction is drawn out of the page; a page direction (toward or away from the viewer, ±z
+    too) is the current's when the nearest word before it is the current's, and one tied to
+    the field, or to nothing, draws nothing (`page_sense.running`).
 
   A charge's radius in a magnetic field is drawn as the circle it goes round (the `orbit`
   scene, F = qvB toward the centre), turning the way F = qv × B makes it: anticlockwise for a
   positive charge in a field into the page, the other way for a negative one or a field out of
-  it, anticlockwise when no page direction is stated, and nothing when the direction is stated
-  but the charge's sign is not (`catalog.magnetism.turning_sense`).
+  it, anticlockwise when no direction of the field is stated, and nothing when the direction is
+  one it does not read or the charge's sign is unknown: a named particle decides over an
+  unsigned size (`page_sense.turning`). Both senses ride on the intent's `scene_setup`, never
+  as a value of the law, and a picture never costs the checked answer: a label too long is
+  left off, a charge at rest draws no circle.
 
   A diagram draws only measure lines and carries no moving bodies, and the schema refuses
   either.

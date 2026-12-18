@@ -85,6 +85,15 @@ describe("server-written field diagrams", () => {
       const spec = read(scenes.find((scene) => scene.question === question)!.fence);
       expect(spec.field.wires).toHaveLength(1);
       expect(spec.field.wires[0].current).toBe(current);
+      // Laid out at the middle of the picture, at the wire's own size.
+      const height = worldViewportHeight(spec.bounds, WIDTH);
+      const t = worldTransform(spec.bounds, WIDTH, height);
+      const laid = layoutFieldScene(spec.field, spec.bounds, WIDTH, height);
+      expect(laid.wires).toHaveLength(1);
+      expect(laid.wires[0].current).toBe(current);
+      expect(laid.wires[0].centre.px).toBeCloseTo(WIDTH / 2, 1);
+      expect(laid.wires[0].centre.py).toBeCloseTo(height / 2, 1);
+      expect(laid.wires[0].r).toBeCloseTo(spec.field.wires[0].radius * t.scale, 6);
       for (const arrow of spec.field.arrows) {
         // Anticlockwise round a current out of the page: the turn (at × direction) is positive.
         const turn = arrow.at.x * arrow.dy - arrow.at.y * arrow.dx;

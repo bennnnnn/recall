@@ -9,6 +9,8 @@ import math
 from app.modules.physics.constants import COULOMB_K, MU_0, stated
 from app.modules.physics.display import given_number, latex_given
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
+from app.modules.physics.schemas.field_lines import FIELD_LABEL_MAX
+from app.modules.physics.schemas.simulation import ARROW_LABEL_MAX
 from app.modules.physics.solvers.arithmetic import latex_num
 from app.modules.physics.solvers.by_operation import OperationSolver, solve_by_operation
 from app.modules.physics.solvers.circular import orbit_scene
@@ -100,24 +102,30 @@ def _charged_particle_radius(intent: PhysicsIntent, p: dict[str, float]) -> Phys
             rf"{p['b_field']:g}}}",
         ),
         quantities=(QuantityResult("", value, "m"),),
-        simulation_specs=_circling(p, value),
+        simulation_specs=_circling(intent, p, value),
     )
 
 
-def _circling(p: dict[str, float], radius: float) -> list[SimulationBlockSpec]:
+def _circling(
+    intent: PhysicsIntent, p: dict[str, float], radius: float
+) -> list[SimulationBlockSpec]:
     """The charge going round its circle, turning the way the field and its sign make it
-    (``catalog.magnetism.turning_sense``); the field pulls it toward the centre. A field
-    whose page direction is stated with a charge of no known sign draws nothing."""
-    turning = p.get("turning")
-    if turning is None:
+    (``page_sense.turning``); the field pulls it toward the centre. None when the words give
+    no sense, or a charge at rest has no circle: a picture never costs the checked radius
+    (review of #3126)."""
+    if intent.scene_setup not in {"turns_clockwise", "turns_anticlockwise"} or radius <= 0:
         return []
     shown = given_number(p["v"])
     field = given_number(p["b_field"])
+    speed = f"v = {shown} m/s"
     return [
         orbit_scene(
             radius,
-            arrow_labels={"velocity": f"v = {shown} m/s", "centripetal": "F = qvB"},
-            clockwise=turning < 0,
+            arrow_labels={
+                **({"velocity": speed} if len(speed) <= ARROW_LABEL_MAX else {}),
+                "centripetal": "F = qvB",
+            },
+            clockwise=intent.scene_setup == "turns_clockwise",
             alt=(
                 f"A charge at {shown} m/s in a {field} T field goes round a circle of radius "
                 f"{given_number(radius)} m, the magnetic force pulling it toward the centre."
@@ -162,23 +170,26 @@ def _magnetic_field_wire(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsR
 
 def _round_the_wire(intent: PhysicsIntent, field: float) -> list[SimulationBlockSpec]:
     """The wire's field picture, its current the way the question runs it
-    (``catalog.magnetism.current_sense``); none when that is unclear."""
+    (``page_sense.running``); none when that is unclear. A current too long to label the
+    wire leaves it unlabelled: a picture never costs the checked field (review of #3126)."""
+    if intent.scene_setup not in {"current_out_of_page", "current_into_page"}:
+        return []
+    out_of_page = intent.scene_setup == "current_out_of_page"
     given = intent.physics_params or {}
     units = intent.physics_units or {}
-    sense = given.get("current_sense")
-    if sense is None:
-        return []
     current = f"{given_number(given['I'])} {units.get('I') or 'A'}"
     distance = f"{given_number(given['r'])} {units.get('r') or 'm'}"
-    way = "out of the page, anticlockwise" if sense > 0 else "into the page, clockwise"
+    label = f"I = {current}"
+    way = "out of the page" if out_of_page else "into the page"
+    turns = "anticlockwise" if out_of_page else "clockwise"
     return [
         wire_field_scene(
-            sense > 0,
-            f"I = {current}",
+            out_of_page,
+            label if len(label) <= FIELD_LABEL_MAX else None,
             (
-                f"The magnetic field round a wire carrying {current} {way.split(',')[0]}: "
-                f"circles round the wire, turning {way.split(', ')[1]} by the right-hand rule, "
-                f"farther apart farther out; {distance} away it is {given_number(field)} T."
+                f"The magnetic field round a wire carrying {current} {way}: circles round the "
+                f"wire, turning {turns} by the right-hand rule, farther apart farther out; "
+                f"{distance} away it is {given_number(field)} T."
             ),
         )
     ]

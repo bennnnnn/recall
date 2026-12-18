@@ -15,8 +15,9 @@ import math
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.modules.physics.schemas.field_lines import FieldArrow, FieldSpec, FieldWire
 
-# The circles' radii in the picture's units: wider gaps farther out, as the field weakens.
-_RADII = (0.55, 1.15, 1.9, 2.8)
+# The circles' radii in the picture's units: wider gaps farther out, as the field weakens;
+# the first clear of the wire's label under it (review of #3126).
+_RADII = (0.9, 1.5, 2.2, 3.0)
 # Where each circle's arrowhead sits, so no two line up.
 _ARROW_AT = (45.0, 225.0, 135.0, 315.0)
 _POINTS = 73
@@ -28,8 +29,8 @@ def _round(value: float) -> float:
     return round(value, 4)
 
 
-def wire_field_scene(out_of_page: bool, current: str, alt: str) -> SimulationBlockSpec:
-    """The wire's field picture: ``current`` labels the wire ("I = 20 A")."""
+def wire_field_scene(out_of_page: bool, current: str | None, alt: str) -> SimulationBlockSpec:
+    """The wire's field picture: ``current`` labels the wire ("I = 20 A"), when given."""
     turn = 1.0 if out_of_page else -1.0
     lines = [
         [

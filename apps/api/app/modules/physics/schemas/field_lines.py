@@ -4,7 +4,8 @@ electric field's round charges or between plates, or a current's magnetic field 
 The phone computes no field. It gets the charges (where each sits, its sign, its label),
 the plates, every line as a polyline in the picture's units, one arrowhead per line (a
 point and the field's direction there) and the neutral points, all worked out by
-``physics.field_lines``.
+``physics.field_lines``; or a wire end-on (its current out of or into the page, its label)
+with its field's circles and arrowheads, worked out by ``physics.solvers.wire_field``.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ MAX_FIELD_LINES = 64
 MAX_LINE_POINTS = 160
 MAX_FIELD_POINTS = 2400
 MAX_NEUTRAL_POINTS = 4
+# A charge's or a wire's label under it ("I = 20 A").
+FIELD_LABEL_MAX = 16
 
 
 def _finite_pair(point: list[float], name: str) -> None:
@@ -32,7 +35,7 @@ class FieldCharge(BaseModel):
     sign: Literal[1, -1]
     # The circle's radius in the picture's units: the lines start and end on it.
     radius: float = Field(gt=0, le=1)
-    label: str | None = Field(default=None, max_length=16)
+    label: str | None = Field(default=None, max_length=FIELD_LABEL_MAX)
 
     @model_validator(mode="after")
     def finite(self) -> FieldCharge:
@@ -70,7 +73,7 @@ class FieldWire(BaseModel):
     at: list[float]
     current: Literal[1, -1]
     radius: float = Field(gt=0, le=1)
-    label: str | None = Field(default=None, max_length=16)
+    label: str | None = Field(default=None, max_length=FIELD_LABEL_MAX)
 
     @model_validator(mode="after")
     def finite(self) -> FieldWire:
