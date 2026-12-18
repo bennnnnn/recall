@@ -34,6 +34,77 @@ def _given_row(setup: Setup, symbol: Any, written_unit: str) -> str:
     return row
 
 
+def _number(value: float) -> str:
+    """A value as the substitution row writes it; a negative one in brackets."""
+    shown = number_latex(value, _WORKING_PRECISION, pad=False)
+    return rf"\left({shown}\right)" if value < 0 else shown
+
+
+def _side(expr: Any, names: dict[Any, str]) -> str:
+    """``expr`` printed with each named symbol written as its value, the formula's own shape
+    kept: ``subs`` works it out on the way in (p_0 (r + 1) came out 46.0, not 40 (0.15 + 1))."""
+    from sympy import latex
+
+    return latex(expr, symbol_names=names, mul_symbol="times") if names else latex(expr)
+
+
+def _worked_part(part: Any, numeric: dict[Any, float]) -> str:
+    value = float(part.subs(numeric))
+    return _number(value)
+
+
+def _middle(rhs: Any, numeric: dict[Any, float]) -> str | None:
+    """The right side with each part of its top operation worked out, in the order the formula
+    prints: a fraction as its top over its bottom, a sum term by term, a product factor by
+    factor, a root of its worked radicand. None when there is no such step to show."""
+    from sympy import Rational, fraction
+
+    top, bottom = fraction(rhs)
+    if bottom != 1:
+        return rf"\frac{{{_worked_part(top, numeric)}}}{{{_worked_part(bottom, numeric)}}}"
+    if rhs.is_Add:
+        shown = ""
+        for term in rhs.as_ordered_terms():
+            value = float(term.subs(numeric))
+            number = number_latex(abs(value), _WORKING_PRECISION, pad=False)
+            sign = "-" if value < 0 else "+"
+            shown = (
+                f"-{number}"
+                if not shown and value < 0
+                else (number if not shown else f"{shown} {sign} {number}")
+            )
+        return shown
+    if rhs.is_Mul:
+        return r" \times ".join(
+            _worked_part(factor, numeric) for factor in rhs.as_ordered_factors()
+        )
+    if rhs.is_Pow and rhs.exp == Rational(1, 2):
+        return rf"\sqrt{{{_worked_part(rhs.base, numeric)}}}"
+    if rhs.is_Pow:
+        return f"{{{_worked_part(rhs.base, numeric)}}}^{{{_worked_part(rhs.exp, numeric)}}}"
+    return None
+
+
+def _plugged_rows(lhs: Any, rhs: Any, numeric: dict[Any, float]) -> tuple[str, ...]:
+    """The equation with the givens written in, then, when every value of the right side is
+    known and a part of it is more than one number, its top operation over each part worked
+    out (40 (0.15 + 1), then 40 by 1.15): the rows between a formula and its result, so no
+    working jumps from one to the other (a 15% rise showed p_1 = p_0 (r + 1), then 46.0)."""
+    names = {symbol: _number(float(value)) for symbol, value in numeric.items()}
+    left = _side(lhs, names)
+    plugged = f"{left} = {_side(rhs, names)}"
+    known = numeric.keys()
+    if not rhs.args or not rhs.free_symbols or not rhs.free_symbols <= known:
+        return (plugged,)
+    if all(arg.is_Atom for arg in rhs.args):
+        return (plugged,)
+    try:
+        middle = _middle(rhs, numeric)
+    except (TypeError, ValueError):
+        return (plugged,)
+    return (plugged,) if middle is None else (plugged, f"{left} = {middle}")
+
+
 def solved_working(
     setup: Setup,
     problem: FormalProblem,
@@ -56,7 +127,7 @@ def solved_working(
     equations = tuple(f"{latex(lhs)} = {latex(rhs)}" for lhs, rhs in setup.equations)
     numeric = setup.values
     substituted = tuple(
-        f"{latex(lhs.subs(numeric))} = {latex(rhs.subs(numeric))}" for lhs, rhs in setup.equations
+        row for lhs, rhs in setup.equations for row in _plugged_rows(lhs, rhs, numeric)
     )
     currency_units = {u.symbol: u.unit for u in problem.unknowns if currency_mark(u.unit)}
     try:
