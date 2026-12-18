@@ -18,12 +18,12 @@ from itertools import pairwise
 from app.modules.physics.scene_drawing.relation_laws import Axis, Curve, Span, si
 from app.modules.physics.scene_drawing.values import Stated
 from app.services.law_binding.givens import Given
+from app.services.units import CELSIUS_OFFSET_K
 
-_KELVIN = 273.15
 # Water's own changes of phase, which a question about ice, water or steam need not state.
 _WATER = re.compile(r"\b(?:ice|water|steam)\b", re.IGNORECASE)
-_WATER_MELTS = _KELVIN
-_WATER_BOILS = _KELVIN + 100.0
+_WATER_MELTS = CELSIUS_OFFSET_K
+_WATER_BOILS = CELSIUS_OFFSET_K + 100.0
 # The phases in order and the change between each two: the part holding its temperature and
 # the part holding its latent heat.
 _PHASES = ("c_solid", "c_liquid", "c_gas")
@@ -140,7 +140,7 @@ def _temperature_axis(start: Given) -> Axis | None:
     if unit in {"K", "kelvin", "kelvins"}:
         return Axis("T", "K", 1.0)
     if unit.endswith("C") or "celsius" in unit.lower():
-        return Axis("T", "°C", 1.0, _KELVIN)
+        return Axis("T", "°C", 1.0, CELSIUS_OFFSET_K)
     return None
 
 
