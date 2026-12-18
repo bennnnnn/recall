@@ -247,7 +247,7 @@ def _off_axis(
     ux: float, uy: float, first: float | None = None, compass: bool = False
 ) -> list[SimulationAngle]:
     """The arc to a velocity that lies along no axis, from the first body's direction when
-    it is within a right angle of it, as an answer gives it ("48.4° north of east" for a
+    it is less than a right angle from it, as an answer gives it ("48.4° north of east" for a
     car going east and one going north), else from the nearest axis. A compass picture
     names it so: "48.37° N of E". The arc was drawn from the nearest axis, 41.63° from
     north, beside an answer of 48.4° north of east (physics round, 2026-12-17, T6 #6)."""
@@ -255,7 +255,7 @@ def _off_axis(
     axis = round(direction / 90.0) * 90.0
     if first is not None and first % 90.0 == 0.0:
         sweep = (direction - first + 180.0) % 360.0 - 180.0
-        if abs(sweep) <= 90.0:
+        if abs(sweep) < 90.0:
             axis, direction = first, first + sweep
     off = direction - axis
     if abs(off) < 0.5:

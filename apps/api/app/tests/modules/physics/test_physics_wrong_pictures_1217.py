@@ -55,3 +55,36 @@ def test_a_block_that_slides_is_drawn_sliding(degrees: int, slides: bool) -> Non
     assert (path[0] != path[-1]) is slides
     held = force_picture("a box is held at rest on a 25° ramp. draw the forces on the box")
     assert held is not None and held.spec.bodies[0].path[0] == held.spec.bodies[0].path[-1]
+
+
+# Review of #3121.
+@pytest.mark.parametrize(
+    ("texts", "drawn"),
+    [
+        (["draw the electric field lines around a positron"], True),
+        (["draw it", "what does the electric field of an isolated point charge look like?"], True),
+        (
+            [
+                "a wire carries 5 A for 10 s. how much charge flows through it? draw the field "
+                "lines around the wire"
+            ],
+            False,
+        ),
+        (["Q. draw the field lines around the wire carrying 2 A"], False),
+    ],
+)
+def test_a_charges_field_is_drawn_for_a_charge_the_chat_names(
+    texts: list[str], drawn: bool
+) -> None:
+    body = json.dumps({"kind": "field", "charges": [{"sign": "+"}]})
+    assert bool(field_fences([body], texts)) is drawn
+
+
+def test_a_wreck_along_an_axis_gets_no_arc() -> None:
+    """Cars going east, west and north that lock together move due north: no arc, never
+    "90° N of E"."""
+    from app.modules.physics.scene_drawing.vector_layout import _off_axis
+
+    assert _off_axis(0.0, 1.0, 0.0, compass=True) == []
+    (arc,) = _off_axis(0.6, 0.8, 0.0, compass=True)
+    assert arc.label == "53.13° N of E"

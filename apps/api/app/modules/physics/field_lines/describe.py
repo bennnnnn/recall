@@ -34,10 +34,29 @@ _MOST_RATIO = 6.0
 # A question about point charges names one: a charge, a charged body, a particle that
 # carries one, or a charge's letter.
 _NAMES_A_CHARGE = re.compile(
-    r"\bcharges?\b|\bcharged\b|\bprotons?\b|\belectrons?\b|\bions?\b|\bdipoles?\b"
-    r"|\bcoulombs?\b|(?<![\w.])[+-]?(?:\d+\s*)?q\b",
+    r"\bcharges?\b(?!\s+(?:flows?|pass(?:es)?|moves?|through))|\bcharged\b"
+    r"|\b(?:protons?|electrons?|positrons?|ions?|dipoles?|alpha\s+particles?|coulombs?)\b"
+    r"|(?<![\w.])[+-]?(?:\d+\s*)?q\b(?![.:])",
     re.IGNORECASE,
 )
+# A current in a wire: its field is magnetic, never a point charge's, unless a charged body
+# is named beside it ("a wire carries 5 A ... how much charge flows?", review of #3121).
+_CURRENT = re.compile(r"\b(?:wires?|solenoids?|coils?|currents?)\b", re.IGNORECASE)
+_CHARGED_BODY = re.compile(
+    r"\bpoint\s+charges?\b|\bcharged\s+\w+|\b(?:protons?|electrons?|positrons?|ions?"
+    r"|dipoles?)\b",
+    re.IGNORECASE,
+)
+
+
+def _names_a_charge(texts: Sequence[str]) -> bool:
+    """The chat's question names a charge the field is of (any of its messages: "draw it"
+    names none of its own), and no current that would make it a wire's."""
+    if not any(_NAMES_A_CHARGE.search(text) for text in texts):
+        return False
+    if any(_CURRENT.search(text) for text in texts):
+        return any(_CHARGED_BODY.search(text) for text in texts)
+    return True
 
 
 class _Charge(BaseModel):
@@ -113,7 +132,7 @@ def _charges(
     if not stated:
         if any(charge.amount is not None for charge in charges):
             return None
-        if _NAMES_A_CHARGE.search(texts[0] if texts else "") is None:
+        if not _names_a_charge(texts):
             # "show the field lines around the wire" after a current's field was drawn as a
             # point charge's, titled "Electric Field" (physics round, 2026-12-17, T12 #13):
             # a charge the question never names is no picture of it.
