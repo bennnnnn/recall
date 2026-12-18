@@ -935,7 +935,13 @@ picture too. A spring and a standing wave are not scenes: no reader says whether
 or lies flat, or tells a string from a pipe (a standing wave asked to be seen is the read's own
 block, above). A solve's own scene wins; a question gets one picture of its setup. A block on
 a level table pulled over a pulley by a hanging mass
-(`table_pulley`) is drawn from the reader's two masses with the rig `force_rigs.py` draws.
+(`table_pulley`) is drawn from the reader's two masses with the rig `force_rigs.py` draws. Two bodies a
+stated distance apart moving toward each other (`meeting`) are walked by the meeting solve's
+line scene to where they meet; a chase, or a pair the words never send toward each other, is
+another motion. A question that asks something the readers decline ("when and where do they
+meet?") is read, on the student's request to see it, as its setup sentences with the kind's own
+question; a value in the dropped sentences the scene does not take ("if the second starts 2 s
+later") still draws nothing, a time that sets a condition being no time asked about.
 
 A circuit block's wiring is the reader's: a pair in parallel in series with a third resistor is
 `"arrangement": "series_parallel"`, never three in series, and a circuit is drawn only when

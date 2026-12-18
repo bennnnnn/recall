@@ -65,9 +65,11 @@ class SceneKind:
     marks: tuple[tuple[str, str], ...] = ()
 
 
-def _solved(kind: str, op: str) -> Drawn:
+def _solved(kind: str, op: str, *, shown: bool = False) -> Drawn:
     """The scene the solver for ``op`` draws from the reader's values, or none when it
-    draws none (a value it cannot use, a situation it does not take)."""
+    draws none (a value it cannot use, a situation it does not take). ``shown``: a solve
+    that draws its motion only when the question asks to see it (a body moving along a line)
+    is asked."""
 
     def draw(values: Quantities) -> Scenes:
         try:
@@ -78,6 +80,7 @@ def _solved(kind: str, op: str) -> Drawn:
                     "physics_op": op,
                     "physics_params": {name: value for name, (value, _unit) in values.items()},
                     "physics_units": {name: unit for name, (_value, unit) in values.items()},
+                    "shown": shown,
                 }
             )
             return list(solve_physics(intent).simulation_specs)
@@ -259,6 +262,22 @@ SCENES: dict[str, SceneKind] = {
         ask="What is the acceleration of the blocks?",
         setup=("m1", "m2"),
         tolerates=(_LENGTH,),
+    ),
+    # Two bodies a stated distance apart moving toward each other on one line, each at a
+    # steady speed, walked to where they meet: "two cars start 500 m apart and drive toward
+    # each other at 20 m/s and 30 m/s" then "draw it" drew nothing (physics round,
+    # 2026-12-17, T1 #8). The meeting solve's own line scene.
+    "meeting": SceneKind(
+        {
+            "distance": Part("d", _LENGTH),
+            "speed1": Part("v1", _SPEED),
+            "speed2": Part("v2", _SPEED),
+        },
+        _solved("kinematics", "meeting_time", shown=True),
+        reads=frozenset({"meeting_time"}),
+        ask="When do they meet?",
+        setup=("d", "v1", "v2"),
+        unordered=("speed1", "speed2"),
     ),
     "banked_curve": SceneKind(
         {"angle": Part("angle", _ANGLE), "g": _G},

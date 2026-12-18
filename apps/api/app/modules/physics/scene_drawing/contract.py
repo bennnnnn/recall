@@ -38,6 +38,8 @@ SCENE_VOCABULARY = (
     "- lens (one converging or diverging lens): focal_length*, object_distance*, "
     "object_height;\n"
     "- concave_mirror (one concave mirror): focal_length*, object_distance*, object_height;\n"
+    "- meeting (two bodies a stated distance apart moving toward each other on one line, "
+    "each at a steady speed, until they meet): distance*, speed1*, speed2*;\n"
     "- banked_curve (a car on a banked road, seen from behind): angle* (of the bank);\n"
     "- table_pulley (a block on a smooth level table pulled over a pulley at its edge by a "
     "hanging mass): mass1* (of the block on the table), mass2* (of the hanging mass).\n"

@@ -27,6 +27,12 @@ from app.services.law_binding.givens import Given
 from app.services.stem.latex_markup import without_markup
 from app.services.text.number_text import count_word_pattern, fold_scientific, number_word_value
 
+# A clause that sets a condition ("if the second starts 2 s later"), and a delay after a time.
+# The clause must still be open at the time: "If it is dropped, how fast is it after 3 s?" asks.
+_CONDITION_BEFORE = re.compile(
+    r"\b(?:if|suppose|supposing|assum\w*|given\s+that|unless)\b[^,;:]*$", re.IGNORECASE
+)
+_CONDITION_AFTER = re.compile(r"\s*(?:later|earlier|before\b|ahead\b|head[- ]start|delay)", re.I)
 # Where a sentence ends: a full stop not inside a number ("1.5").
 _SENTENCE_END = re.compile(r"[.;?!](?!\d)")
 # "the 5 kg mass": the noun after a value written straight after "the".
@@ -161,7 +167,7 @@ class Stated:
                 continue
             if self._listed_again(given) or self._at_rest(given):
                 continue
-            if given.dimension == time and self._asks(given):
+            if given.dimension == time and self._asks(given) and not self._condition(given):
                 continue
             if given.dimension in spare:
                 spare.remove(given.dimension)
@@ -229,6 +235,19 @@ class Stated:
         end_match = _SENTENCE_END.search(self.text, given.end)
         asked = end_match is not None and end_match.group() == "?"
         return asked or ASK_VERBS.search(self.text[start : given.start]) is not None
+
+    def _condition(self, given: Given) -> bool:
+        """``given`` sets a condition of the asked situation rather than a time asked about:
+        "where do they meet if the second starts 2 s later?" is a delay the scene must take,
+        and a picture without it is another motion."""
+        sentence_start = max(
+            (m.end() for m in _SENTENCE_END.finditer(self.text, 0, given.start)), default=0
+        )
+        before = self.text[sentence_start : given.start]
+        return (
+            _CONDITION_BEFORE.search(before) is not None
+            or _CONDITION_AFTER.match(self.text, given.end) is not None
+        )
 
     def sentence(self, given: Given) -> str:
         """The sentence ``given`` is written in."""

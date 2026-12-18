@@ -228,6 +228,21 @@ def _table_pulley(stated: Stated, held: Mapping[str, Given]) -> bool:
     return any(pattern.search(text) is not None for pattern in (_MASSIVE_PULLEY, _SLOPED, _RUBS))
 
 
+# Two bodies the words send toward each other.
+_TOWARD = re.compile(
+    r"\btowards?\s+(?:each\s+other|one\s+another)\b|\bhead[- ]on\b|\bapproach\w*\b"
+    r"|\bopposite\s+directions?\b",
+    re.IGNORECASE,
+)
+
+
+def _meeting(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """Two bodies moving toward each other: a chase (one from behind, the same way) or a
+    pair the words never send toward each other is another motion."""
+    text = stated.text
+    return _SAME_WAY.search(text) is not None or _TOWARD.search(text) is None
+
+
 def _none(stated: Stated, held: Mapping[str, Given]) -> bool:
     return False
 
@@ -243,6 +258,7 @@ GUARDS: dict[str, Guard] = {
     "pendulum": _pendulum,
     "atwood": _atwood,
     "orbit": _none,
+    "meeting": _meeting,
     "banked_curve": _none,
     "table_pulley": _table_pulley,
 }
