@@ -52,6 +52,8 @@ def fallback_value(variable: VariableSpec, text: str, lower: str) -> float | Non
         return value_or_default(text, ATMOSPHERE)
     if fallback == "incident_from_air":
         return AIR_INDEX if light_enters_from_air(lower) else None
+    if fallback == "leaves_into_air":
+        return AIR_INDEX if light_leaves_into_air(lower) else None
     return None
 
 
@@ -121,6 +123,34 @@ _PASSES_FROM_INSIDE_RE = re.compile(
 def light_enters_from_air(lower: str) -> bool:
     """A ray that strikes a medium and is never said to start inside one."""
     return _ENTERS_RE.search(lower) is not None and _STARTS_INSIDE_RE.search(lower) is None
+
+
+# Light that passes from a named medium into air or a vacuum, in one sentence ("from water
+# (n=1.33) into air", "from glass of refractive index 1.5 into the air"). A decimal point
+# stays inside the sentence.
+_FROM_A_MEDIUM_INTO_AIR_RE = re.compile(
+    rf"\bfrom\s+(?!{_NOT_A_MEDIUM})(?:a\s+|an\s+|the\s+)?[a-z]+(?:[^.;?!]|\.(?=\d)){{0,80}}?"
+    r"\binto\s+(?:the\s+)?(?:air|a\s+vacuum|vacuum)\b"
+)
+# Something sent back into air ("part of it reflects back into the air"), or air's own index
+# written beside it ("into air (n = 1)"): the light's way into air is not the asked one, or
+# its index is stated and read as written.
+_NOT_THE_WAY_OUT_RE = re.compile(
+    r"\breflect\w*|\b(?:air|vacuum)\s*[,(]?\s*(?:n\b|n\s*=|index|refractive)"
+    r"|\bindex\s+of\s+(?:the\s+)?(?:air|vacuum)\b"
+)
+
+
+def light_leaves_into_air(lower: str) -> bool:
+    """Light goes from a named medium into air: the medium it enters is air, as a ray that
+    strikes a medium came from air (``light_enters_from_air``). Never light said to start in
+    air, a reflection back into it, or air's index the question writes itself (review of
+    #3128: "a laser in air strikes glass; part reflects back into the air" took n₂ = 1)."""
+    return (
+        _FROM_A_MEDIUM_INTO_AIR_RE.search(lower) is not None
+        and _NOT_THE_WAY_OUT_RE.search(lower) is None
+        and not light_enters_from_air(lower)
+    )
 
 
 def light_starts_inside(text: str) -> bool:

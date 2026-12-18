@@ -370,10 +370,11 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
         if base is None or number is None:
             raise _Refused(f"value of {given.symbol}")
         if given.constant:
-            if not (
-                is_standard(base.magnitude, base.units, registry)
-                or is_named_standard(base.magnitude, base.units, question)
-            ):
+            named = not is_standard(base.magnitude, base.units, registry)
+            if named and not is_named_standard(base.magnitude, base.units, given.quote, question):
+                raise _Refused(f"constant {given.symbol} is no standard value")
+            if named and any(g.constant and g is not given and g.quote for g in problem.givens):
+                # One medium named per setup: two made-up indices of 1 answered any angle.
                 raise _Refused(f"constant {given.symbol} is no standard value")
             setup.constants.add(symbol)
         elif problem.relations and not _structured_grounded(number, given.quote):

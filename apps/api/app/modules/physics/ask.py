@@ -76,11 +76,18 @@ _BARE_QUESTION = re.compile(
 )
 
 
-# A quantity named by its head noun last, after a word or two that say which: "refraction
-# angle?", "escape velocity?", "orbital period?", "image distance?" (live physics round,
-# 2026-12-18: "… at 40° to the normal. refraction angle?" asked nothing, and the reply's own
-# "no solution" stood unchecked).
-_HEADED = re.compile(rf"(?:[a-z][\w-]*\s+){{1,2}}(?:{QUANTITY.pattern})\s*", re.IGNORECASE)
+# A quantity asked by a compound name, its head noun last: "refraction angle?", "orbital
+# period?", "image distance?", "escape velocity?" (live physics round, 2026-12-18: "… at 40°
+# to the normal. refraction angle?" asked nothing, and the reply's own "no solution" stood
+# unchecked). The words before it modify it: a function word makes the quantity part of a
+# phrase about something else ("units of force?", "with double mass?", review of #3128).
+_FUNCTION_WORD = (
+    r"of|for|in|on|at|to|by|with|without|from|into|per|about|as|than|over|under|between"
+    r"|the|a|an|its|their|his|her|my|your|our|this|that|these|those|each|every|any|some"
+    r"|and|or|but|if|so|then|is|are|was|were|be|it|what|which|how|why|when|where"
+)
+_MODIFIER = rf"(?!(?:{_FUNCTION_WORD})\b)[a-z][a-z-]*"
+_HEADED = re.compile(rf"(?:{_MODIFIER}\s+){{1,2}}(?:{QUANTITY.pattern})\s*", re.IGNORECASE)
 
 
 def _bare_question(text: str) -> str | None:

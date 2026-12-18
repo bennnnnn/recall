@@ -724,7 +724,7 @@ def _snell(answer: float | None) -> dict[str, Any]:
     return {
         "givens": [
             {"symbol": "n_1", "value": "1.33", "quote": "n=1.33"},
-            {"symbol": "n_2", "value": "1", "constant": True},
+            {"symbol": "n_2", "value": "1", "constant": True, "quote": "air"},
             {"symbol": "theta_1", "value": "40", "unit": "degree", "quote": "40°"},
         ],
         "unknowns": [{"symbol": "theta_2", "unit": "degree"}],
@@ -739,27 +739,55 @@ def test_air_s_index_is_a_constant_beside_light_in_air() -> None:
     assert result["answers"][0]["value"] == pytest.approx(58.75, abs=0.01)
 
 
-_PUSHED = "A 2 kg box is pushed along a floor at 3 m/s; ignore air resistance. Find the force."
+_PULLED = (
+    "A 2 kg box is pulled along a rough floor by a light string at 3 m/s; ignore air "
+    "resistance. Find the friction force."
+)
 _MADE_UP_MU = {
     "givens": [
         {"symbol": "m", "value": "2", "unit": "kg", "quote": "2 kg"},
-        {"symbol": "mu", "value": "1", "constant": True},
+        {"symbol": "mu", "value": "1", "constant": True, "quote": "air"},
         _g(),
     ],
     "unknowns": [{"symbol": "F", "unit": "N"}],
     "asked": [{"symbol": "F", "unit": "N", "answer": 19.62}],
     "equations": ["F = mu*m*g"],
 }
+_BOTH_MADE_UP = {
+    "givens": [
+        {"symbol": "n_1", "value": "1", "constant": True, "quote": "air"},
+        {"symbol": "n_2", "value": "1", "constant": True, "quote": "air"},
+        {"symbol": "theta_1", "value": "40", "unit": "degree", "quote": "40°"},
+    ],
+    "unknowns": [{"symbol": "theta_2", "unit": "degree"}],
+    "asked": [{"symbol": "theta_2", "unit": "degree", "answer": 40}],
+    "equations": ["n_1*sin(theta_1) = n_2*sin(theta_2)"],
+}
 
 
 @pytest.mark.parametrize(
     ("setup", "question", "constant"),
     [
-        (_MADE_UP_MU, _PUSHED, "mu"),
+        # "Light" and "air" in mechanics words are no refraction (review of #3128).
+        (_MADE_UP_MU, _PULLED, "mu"),
+        # The medium the light enters is oil, not air.
         (
-            _snell(58.75),
+            _snell(58.75)
+            | {
+                "givens": [
+                    *_snell(58.75)["givens"][:1],
+                    {"symbol": "n_2", "value": "1", "constant": True, "quote": "oil"},
+                    *_snell(58.75)["givens"][2:],
+                ]
+            },
             "Light goes from water (n=1.33) into oil at 40° to the normal. refraction angle?",
             "n_2",
+        ),
+        # Water's index is never stated: both indices of 1 would answer any angle.
+        (
+            _BOTH_MADE_UP,
+            "Light goes from air into water at 40° to the normal. Find the refraction angle.",
+            "n_1",
         ),
     ],
 )

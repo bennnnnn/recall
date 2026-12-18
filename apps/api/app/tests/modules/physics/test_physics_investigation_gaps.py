@@ -108,6 +108,22 @@ def test_snell_refraction_angle_declines_light_that_starts_in_a_medium(text: str
             48.59,
             "°",
         ),
+        # Air's index written beside it binds as written.
+        (
+            "Light goes from glass (n=1.5) into air (n=1) at 30° to the normal. Find the "
+            "angle of refraction.",
+            "snell_refraction_angle",
+            48.59,
+            "°",
+        ),
+        # Light into glass that later comes back out into air: the asked angle is the first.
+        (
+            "Light goes from air into glass (n = 1.5) at 30° to the normal, then back out "
+            "into air. Find the angle of refraction.",
+            "snell_refraction_angle",
+            19.47,
+            "°",
+        ),
         (
             "Light goes from air into water (n=1.33) at 40° to the normal. refracted angle?",
             "snell_refraction_angle",
@@ -144,6 +160,29 @@ def test_light_that_cannot_leave_into_air_gets_no_angle() -> None:
         )
         is None
     )
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Light in air that strikes glass; "back into the air" is a reflection (review of
+        # #3128: these took air's index for the medium entered and answered 74.62°, 41.68°).
+        "A laser beam in air at 40° to the normal strikes a glass block (n = 1.5); part of "
+        "it reflects back into the air. Find the angle of refraction.",
+        "Light in air hits water (n = 1.33) at 30° to the normal; some is reflected back "
+        "into air. Find the angle of refraction.",
+        "Light strikes a glass block (n = 1.5) at 30° to the normal and later emerges into "
+        "air. Find the angle of refraction.",
+        # A whole quantity's name only: never "units of force?" read as a force.
+        "A 1000 kg car goes from 10 m/s to 20 m/s in 5 s. units of force?",
+        "A 1000 kg car goes from 10 m/s to 20 m/s in 5 s. with double mass?",
+        "A 1000 kg car goes from 10 m/s to 20 m/s in 5 s. percentage of energy?",
+        "A 2 ohm and a 4 ohm resistor are in series across 12 V. share of voltage?",
+        "A 1000 kg car moves at 20 m/s. at double speed?",
+    ],
+)
+def test_air_named_elsewhere_and_words_before_a_quantity_ask_nothing(question: str) -> None:
+    assert _answer(question) is None
 
 
 @pytest.mark.parametrize(
