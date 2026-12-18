@@ -24,6 +24,8 @@ _NEGATION = re.compile(r"\b(?:not|never|cannot)\b|n['\u2019]t\b")
 # one on another word ("the non-spherical ball is negligible") does not.
 _NON = re.compile(r"\bnon[-\s]?$")
 _WORDS_AFTER = 6
+# "drag-free motion", "air resistance free": set aside by its own word (review of #3114).
+_FREE = re.compile(r"[-\s]free\b")
 
 
 def air_resistance_acts(lower: str) -> bool:
@@ -70,13 +72,23 @@ def air_resistance_stated(lower: str) -> bool:
     )
 
 
+# A sentence that asks about drag rather than states it: "Explain the effect of air
+# resistance.", "Discuss why drag matters." (review of #3114).
+_ASKING_LEAD = re.compile(r"\s*(?:explain|describe|discuss|comment|suggest|state|why|how|what)\b")
+
+
 def _in_a_question(lower: str, end: int) -> bool:
     sentence = re.split(r"(?<=[.!?])\s", lower[end:], maxsplit=1)[0]
-    return sentence.rstrip().endswith("?")
+    if sentence.rstrip().endswith("?"):
+        return True
+    opened = max(lower.rfind(stop, 0, end) for stop in (". ", "! ", "? ", "\n"))
+    return _ASKING_LEAD.match(lower, opened + 1 if opened >= 0 else 0) is not None
 
 
 def force_set_aside(lower: str, mention: re.Match[str]) -> bool:
-    """A specific force is explicitly excluded or described as negligible."""
+    """A specific force is explicitly excluded or described as negligible ("drag-free")."""
+    if _FREE.match(lower, mention.end()):
+        return True
     said = _said_after(lower, mention.end())
     if said is not None:
         return said == "aside"

@@ -84,7 +84,9 @@ def _projectile(stated: Stated, held: Mapping[str, Given]) -> bool:
 
 
 def _free_fall(stated: Stated, held: Mapping[str, Given]) -> bool:
-    return not is_vertical_release(stated.text)
+    g = held.get("g")
+    taken = () if g is None or g.si is None else (g.si,)
+    return not is_vertical_release(stated.text, taken)
 
 
 def _incline(stated: Stated, held: Mapping[str, Given]) -> bool:

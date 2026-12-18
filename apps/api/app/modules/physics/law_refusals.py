@@ -43,6 +43,7 @@ import re
 from app.modules.physics.ask import ask_clause
 from app.modules.physics.catalog.lens import DIVERGING_LENS_LAWS
 from app.modules.physics.decay_share import ASKED_GONE_MARKER, asked_share
+from app.modules.physics.extractors.kinematics import gravity_moves_it
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.motion import read_motion
 from app.modules.physics.place_laws import names_another_place
@@ -323,18 +324,32 @@ def _disturbed_fall(spec: FormulaSpec, intent: PhysicsIntent, text: str) -> bool
     ("a balloon rising at 5 m/s", "a plane flying horizontally at 200 m/s") read the carrier."""
     params = intent.physics_params or {}
     acceleration = params.get("a")
+    # A suvat reading at about 9.8 m/s² is a fall only when gravity moves the body: "a car
+    # accelerates at 9.8 m/s² along a horizontal track" falls nowhere (review of #3114).
     at_g = (spec.kind in _MOTION_KINDS and _uses_gravity(spec)) or (
-        spec.kind == "suvat" and acceleration is not None and falls_at_g(acceleration, text)
+        spec.kind == "suvat"
+        and acceleration is not None
+        and falls_at_g(acceleration, text)
+        and gravity_moves_it(text.lower())
     )
     if not at_g:
         return False
     launched = any(params.get(name) for name in ("v0", "u", "angle"))
+    moving = spec.kind in _WHERE_AND_WHEN
     return fall_disturbed(
         text,
         launched=launched,
-        moving=spec.kind in _WHERE_AND_WHEN,
+        moving=moving,
+        speeds=moving
+        or spec.result_symbol in _SPEEDS
+        or any(variable.name in _SPEEDS for variable in spec.variables),
         g=params.get("g") or (abs(acceleration) if acceleration else None),
     )
+
+
+# The result or variables of a law of a falling body's speed (drop_speed, a pendulum's),
+# which drag changes; a law of its energy at a height (mgh, lifting power) has none.
+_SPEEDS = frozenset({"v", "v1", "v2", "u", "v0"})
 
 
 def _uses_gravity(spec: FormulaSpec) -> bool:

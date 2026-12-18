@@ -41,9 +41,15 @@ _CARRIED = re.compile(
 # Held up as it falls: a parachute, a skydiver (drag by another name).
 _HELD_UP = re.compile(r"\b(?:parachut\w*|skydiv\w*)\b", re.IGNORECASE)
 # Moving along a slope, never only leaving the top of one ("dropped from the top of a hill").
+# A slope it only stands on ("a cliff on the hillside", "a climber on a slope drops a rock")
+# is no path: "on" counts only after a verb of moving along it (review of #3114).
+_SLOPE = (
+    r"(?:the\s+|a\s+|an\s+)?(?:[\w-]+\s+){0,2}?(?:incline[sd]?|slopes?|ramps?|hills?(?:side)?)\b"
+)
 _ALONG_A_SLOPE = re.compile(
-    r"\b(?:down|up|along|on|onto)\s+(?:the\s+|a\s+|an\s+)?(?:[\w-]+\s+){0,2}?"
-    r"(?:incline[sd]?|slopes?|ramps?|hills?(?:side)?)\b|\binclined\s+plane\b",
+    rf"\b(?:down|up|along)\s+{_SLOPE}"
+    rf"|\b(?:slid\w*|slides?|roll\w*|mov\w*|glid\w*|travel\w*|skid\w*)\s+(?:on|onto)\s+{_SLOPE}"
+    r"|\binclined\s+plane\b",
     re.IGNORECASE,
 )
 _ACCELERATION = "[length]^1 * [time]^-2"
@@ -75,17 +81,24 @@ def _accelerations(text: str) -> list[float]:
 
 
 def fall_disturbed(
-    text: str, *, launched: bool = False, moving: bool = True, g: float | None = None
+    text: str,
+    *,
+    launched: bool = False,
+    moving: bool = True,
+    speeds: bool = True,
+    g: float | None = None,
 ) -> bool:
-    """Something but gravity acts on the fall, or carries the body as it leaves: drag in the
-    motion, a parachute (unless drag is set aside), a stated acceleration that is not its g (the
-    reading's ``g`` when it took one); and for where and when it gets somewhere (``moving``,
-    never its energy alone), a slope it moves along or a carrier moving sideways or rising,
-    unless the reading ``launched`` it at the carrier's speed."""
+    """Something but gravity acts on the fall, or carries the body as it leaves: for a law
+    of its speed or its place (``speeds``), drag in the motion or a parachute (unless drag is
+    set aside), never for its energy at a height alone (a skydiver's mgh in the plane, review
+    of #3114); a stated acceleration that is not its g (the reading's ``g`` when it took
+    one); and for where and when it gets somewhere (``moving``), a slope it moves along or a
+    carrier moving sideways or rising, unless the reading ``launched`` it at the carrier's
+    speed."""
     lower = text.lower()
+    held_up = _HELD_UP.search(lower) is not None and not air_resistance_set_aside(lower)
     return (
-        air_resistance_stated(lower)
-        or (_HELD_UP.search(lower) is not None and not air_resistance_set_aside(lower))
+        (speeds and (air_resistance_stated(lower) or held_up))
         or not all(falls_at_g(acceleration, text, g) for acceleration in _accelerations(text))
         or (moving and _ALONG_A_SLOPE.search(lower) is not None)
         or (moving and not launched and _CARRIED.search(lower) is not None)
@@ -94,10 +107,13 @@ def fall_disturbed(
 
 def is_vertical_release(text: str, accelerations: Iterable[float] = ()) -> bool:
     """A body released from rest that gravity alone moves straight down, at ``accelerations``
-    too (the reading's own a)."""
+    too (the reading's own a, which is the fall's g: "it accelerates at 10 m/s²" is solved
+    and drawn at 10, review of #3114)."""
+    taken = [abs(acceleration) for acceleration in accelerations]
+    g = taken[0] if taken else None
     return (
         released_from_rest(text)
         and gravity_moves_it(text.lower())
-        and not fall_disturbed(text)
-        and all(falls_at_g(acceleration, text) for acceleration in accelerations)
+        and not fall_disturbed(text, g=g)
+        and all(falls_at_g(acceleration, text, g) for acceleration in taken)
     )

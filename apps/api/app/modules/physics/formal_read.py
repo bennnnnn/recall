@@ -21,6 +21,7 @@ from app.modules.physics.extractors.surface_gravity import stated_gravity
 from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.problem import FormalProblem
 from app.services.formal.reader import FormalReading, read_setup, solved_reading
+from app.services.stem.question_parts import part_named, statement_before_parts
 
 _MAX_TOKENS = 1400
 
@@ -170,28 +171,61 @@ async def formal_answer(question: str, settings: Settings) -> FormalAnswer | Non
 
 def _in_the_asked_unit(answer: FormalAnswer, question: str) -> FormalAnswer:
     """Each value of the asked unit's kind in that unit ("in km/h"), as a solver's card is
-    (``answer_checks._in_the_asked_unit``): the setup's model may have written it in SI."""
-    unit = asked_unit(question)
-    target = result_reading(unit) if unit else None
-    if unit is None or target is None:
-        return answer
-
-    def shown(value: float, reading: tuple[str, float, float]) -> float:
-        return (value * reading[1] + reading[2] - target[2]) / target[1]
-
+    (``answer_checks._in_the_asked_unit``): the setup's model may have written it in SI. A
+    part's unit is the one its own words ask, else the one the question asks before its parts
+    ("(a) … in m/s (b) … in km/h" are two units, review of #3114). A temperature change stays
+    a change (a 0.5 °C rise is never -272.65 °C), and a percentage stays the number it is."""
     values = []
     for value in answer.values:
+        unit = _asked_for(question, value.part)
+        target = result_reading(unit) if unit else None
         reading = result_reading(value.unit)
-        if reading is None or reading[0] != target[0] or value.unit == unit:
+        if (
+            unit is None
+            or target is None
+            or reading is None
+            or reading[0] != target[0]
+            or value.unit == unit
+        ):
             values.append(value)
             continue
+        change = _a_change(value.unit)
+        scale, to = _scale(value.unit, reading), _scale(unit, target)
+        offset = 0.0 if change else reading[2] - target[2]
         values.append(
             replace(
                 value,
-                value=shown(value.value, reading),
-                low=shown(value.low, reading),
-                high=shown(value.high, reading),
+                value=(value.value * scale + offset) / to,
+                low=(value.low * scale + offset) / to,
+                high=(value.high * scale + offset) / to,
                 unit=unit,
             )
         )
     return replace(answer, values=tuple(values))
+
+
+def _asked_for(question: str, part: str) -> str | None:
+    """The unit the question asks ``part`` in: its own words' unit, else the one asked
+    before its parts; the whole question's when the value is of no part."""
+    if not part:
+        return asked_unit(question)
+    words = part_named(question, part)
+    if words is None:
+        return asked_unit(question)
+    stem = statement_before_parts(question) or ""
+    return asked_unit(words) or asked_unit(stem)
+
+
+# A percentage is hundredths, whatever ``result_reading`` makes of "%" for comparing cards.
+_PERCENT = frozenset({"%", "percent", "per cent", "pct"})
+
+
+def _scale(unit: str, reading: tuple[str, float, float]) -> float:
+    return 0.01 if unit.strip().lower() in _PERCENT else reading[1]
+
+
+def _a_change(unit: str) -> bool:
+    """The value is a temperature difference, written in a difference unit (``delta_degC``,
+    as the setup is told to write one): it converts with no offset. A change asked of an
+    absolute unit ("rises to 350 K; in °C?") is a temperature, and converts as one."""
+    return "delta" in unit.lower()
