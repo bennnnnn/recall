@@ -223,4 +223,11 @@ def _with_number(side: str, shown: str) -> str | None:
     number = WRITTEN_NUMBER.search(side)
     if number is None or not _SIGN.fullmatch(side[lead : number.start()]):
         return None
-    return f"{side[: number.start()]}{shown}{side[number.end() :]}"
+    # A rounded value is no value that goes on: "75.3982..." rounds to 75.4, never "75.4..."
+    # (STEM live QA, 2026-12-17).
+    rest = _GOES_ON.sub("", side[number.end() :], count=1)
+    return f"{side[: number.start()]}{shown}{rest}"
+
+
+# An ellipsis right after a number: its digits go on.
+_GOES_ON = re.compile(r"^\s*(?:\.{3}|…|\\[lc]?dots(?![A-Za-z]))")
