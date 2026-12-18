@@ -31,17 +31,18 @@ from app.modules.physics.field_lines.stated import (
 
 # The most one charge may be of another and still be drawn with a line count that says so.
 _MOST_RATIO = 6.0
-# A question about point charges names one: a charge, a charged body, a particle that
-# carries one, or a charge's letter.
-_NAMES_A_CHARGE = re.compile(
-    r"\bcharges?\b(?!\s+(?:flows?|pass(?:es)?|moves?|through))|\bcharged\b"
-    r"|\b(?:protons?|electrons?|positrons?|ions?|dipoles?|alpha\s+particles?|coulombs?)\b"
-    r"|(?<![\w.])[+-]?(?:\d+\s*)?q\b(?![.:])",
+# A current in a wire, or a magnet: its field is magnetic, never a point charge's, unless a
+# charged body is named beside it ("a wire carries 5 A ... how much charge flows?", review of
+# #3121). In the app's languages, so a field asked in another is held the same way; a charge
+# need not be named in English words (review of #3121, round 2: "Dibuja las líneas de campo
+# eléctrico de una carga positiva" lost the picture it had).
+_CURRENT = re.compile(
+    r"\b(?:wires?|solenoids?|coils?|currents?|magnet\w*"
+    r"|cables?|alambres?|corrientes?|bobinas?|solenoides?|fils?|courants?|fios?|correntes?"
+    r"|провод\w*|ток\w*|катушк\w*|соленоид\w*|tel(?:ler)?|ak\u0131m\w*|bobin\w*)\b"
+    r"|तार|धारा|ሽቦ|ጅረት",
     re.IGNORECASE,
 )
-# A current in a wire: its field is magnetic, never a point charge's, unless a charged body
-# is named beside it ("a wire carries 5 A ... how much charge flows?", review of #3121).
-_CURRENT = re.compile(r"\b(?:wires?|solenoids?|coils?|currents?)\b", re.IGNORECASE)
 _CHARGED_BODY = re.compile(
     r"\bpoint\s+charges?\b|\bcharged\s+\w+|\b(?:protons?|electrons?|positrons?|ions?"
     r"|dipoles?)\b",
@@ -49,14 +50,12 @@ _CHARGED_BODY = re.compile(
 )
 
 
-def _names_a_charge(texts: Sequence[str]) -> bool:
-    """The chat's question names a charge the field is of (any of its messages: "draw it"
-    names none of its own), and no current that would make it a wire's."""
-    if not any(_NAMES_A_CHARGE.search(text) for text in texts):
+def _a_currents_field(texts: Sequence[str]) -> bool:
+    """The chat's question is about a current's (or a magnet's) field, with no charged body
+    named beside it: a point charge's field lines are no picture of it."""
+    if not any(_CURRENT.search(text) for text in texts):
         return False
-    if any(_CURRENT.search(text) for text in texts):
-        return any(_CHARGED_BODY.search(text) for text in texts)
-    return True
+    return not any(_CHARGED_BODY.search(text) for text in texts)
 
 
 class _Charge(BaseModel):
@@ -132,7 +131,7 @@ def _charges(
     if not stated:
         if any(charge.amount is not None for charge in charges):
             return None
-        if not _names_a_charge(texts):
+        if _a_currents_field(texts):
             # "show the field lines around the wire" after a current's field was drawn as a
             # point charge's, titled "Electric Field" (physics round, 2026-12-17, T12 #13):
             # a charge the question never names is no picture of it.
