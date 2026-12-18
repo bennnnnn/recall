@@ -168,7 +168,21 @@ def _setup_sentences(text: str) -> str:
     (``_values``). "" when every sentence asks."""
     sentences = [part for part in _SENTENCES.split(text) if part.strip()]
     kept = [s for s in sentences if not has_ask(s) and not asks_to_see(s)]
-    return " ".join(kept) if len(kept) < len(sentences) else ""
+    dropped = [s for s in sentences if s not in kept]
+    # A dropped sentence must ask and change nothing: "what if the first car were twice as
+    # fast?" or "if instead they drive away from each other?" is another motion, and its
+    # words, with no value in them, would never reach the checks (review of #3124).
+    if any(_CHANGES_THE_SETUP.search(sentence) for sentence in dropped):
+        return ""
+    return " ".join(kept) if dropped else ""
+
+
+# A clause that sets a condition, or a comparison, in an asking sentence.
+_CHANGES_THE_SETUP = re.compile(
+    r"\b(?:if|unless|suppos\w*|assum\w*|given|instead|with|without|while|after|before|once"
+    r"|but|except|twice|half|double\w*|tripl\w*|times|faster|slower|than|rather)\b",
+    re.IGNORECASE,
+)
 
 
 def _si(drawn: Quantities, param: str) -> float | None:

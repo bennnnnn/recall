@@ -31,6 +31,9 @@ from app.services.text.number_text import count_word_pattern, fold_scientific, n
 _CONDITION_BEFORE = re.compile(
     r"\b(?:if|suppose|supposing|assum\w*|given\s+that|unless)\b[^,;:]*$", re.IGNORECASE
 )
+# Where the ask begins inside such a clause: "If we ignore air resistance where is it after
+# 2 s?" asks about 2 s; the condition ended at "where" (review of #3124).
+_ASK_STARTS = re.compile(r"\b(?:where|when|how|what|which|who)\b", re.IGNORECASE)
 _CONDITION_AFTER = re.compile(r"\s*(?:later|earlier|before\b|ahead\b|head[- ]start|delay)", re.I)
 # Where a sentence ends: a full stop not inside a number ("1.5").
 _SENTENCE_END = re.compile(r"[.;?!](?!\d)")
@@ -236,10 +239,10 @@ class Stated:
             (m.end() for m in _SENTENCE_END.finditer(self.text, 0, given.start)), default=0
         )
         before = self.text[sentence_start : given.start]
-        return (
-            _CONDITION_BEFORE.search(before) is not None
-            or _CONDITION_AFTER.match(self.text, given.end) is not None
-        )
+        clause = _CONDITION_BEFORE.search(before)
+        opened = clause is not None and _ASK_STARTS.search(clause.group()) is None
+        # The delay follows the unit: "2 s later" (review of #3124).
+        return opened or _CONDITION_AFTER.match(self.text, self.after_at(given)) is not None
 
     def sentence(self, given: Given) -> str:
         """The sentence ``given`` is written in."""

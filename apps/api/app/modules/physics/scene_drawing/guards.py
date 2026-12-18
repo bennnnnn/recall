@@ -195,14 +195,24 @@ _TOWARD = re.compile(
 )
 
 
+# Two bodies the words send apart: they never meet.
+_APART = re.compile(
+    r"\baway\s+from\s+(?:each\s+other|one\s+another)\b|\b(?:mov|driv|walk|run|travel)\w*\s+apart\b"
+    r"|\bseparat\w*|\brecede\w*|\bdiverg\w*",
+    re.IGNORECASE,
+)
+
+
 def _meeting(stated: Stated, held: Mapping[str, Given]) -> bool:
     """Two bodies moving toward each other at steady speeds: a chase (one from behind, the
-    same way), a pair the words never send toward each other, or one that speeds up, slows
-    or starts from rest ("where do they meet if the second brakes?") is another motion."""
+    same way), a pair the words never send toward each other or send apart, or one that
+    speeds up, slows or starts from rest ("where do they meet if the second brakes?") is
+    another motion."""
     text = stated.text
     return (
         _SAME_WAY.search(text) is not None
         or _TOWARD.search(text) is None
+        or _APART.search(text) is not None
         or read_motion(text).changes_speed
     )
 

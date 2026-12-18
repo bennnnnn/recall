@@ -77,6 +77,25 @@ def test_the_speeds_in_either_order() -> None:
             ],
             _BLOCK,
         ),
+        # A delay written with its unit, in an asking sentence (review of #3124).
+        (
+            [
+                f"{_CARS[: _CARS.index(' when')]} When do they meet when the second leaves 2 s later?"
+            ],
+            _BLOCK,
+        ),
+        ([f"{_CARS[: _CARS.index(' when')]} Where do they meet given a 2 s head start?"], _BLOCK),
+        # Words that change the setup in an asking sentence, with no value in them.
+        ([_CARS, "what if the first car were twice as fast?"], _BLOCK),
+        (
+            [
+                f"{_CARS[: _CARS.index(' when')]} When and where do they meet if instead they "
+                "travel away from each other?"
+            ],
+            _BLOCK,
+        ),
+        # A pair the words never send toward each other.
+        (["two cars are 500 m apart, at 20 m/s and 30 m/s. when and where do they meet?"], _BLOCK),
         # A distance the question does not state.
         (
             [_CARS],
@@ -90,3 +109,20 @@ def test_other_motions_draw_nothing(earlier: list[str], block: dict[str, Any]) -
 
 def test_a_question_not_asking_to_see_reads_no_setup_of_its_own() -> None:
     assert _scene(_CARS, [], asked=False) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A ball is thrown at 20 m/s at 30 degrees above the horizontal. If we ignore air "
+        "resistance where is it after 2 s?",
+        "A ball is thrown at 20 m/s at 30 degrees above the horizontal. Assuming no air "
+        "resistance where is it after 2 s?",
+    ],
+)
+def test_a_condition_that_ends_before_the_ask_leaves_the_asked_time(question: str) -> None:
+    """Review of #3124: the time an ask names after an "if" clause is asked about, not a
+    condition of the setup, so the projectile is still drawn."""
+    block = {"kind": "scene", "scene": "projectile", "values": {"speed": "20 m/s", "angle": "30°"}}
+    scene = _scene("draw it", [question], block)
+    assert scene is not None and scene["type"] == "projectile_motion"
