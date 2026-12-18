@@ -75,6 +75,7 @@ from app.services.stem.rounding_rule import (
     PLACES,
     RULE,
     SMALL_BELOW,
+    UNASKED,
     Precision,
     asked_precision,
     data_precision,
@@ -121,7 +122,6 @@ def writes_a_decimal_comma(body: str, comma_language: bool) -> bool:
 # How the model's own card of a value (its decimal places, its unit) rounds on the turn's
 # subject; None for the rule's.
 OwnPrecision = Callable[[float, int, str], Precision | None]
-_UNASKED = (RULE, Precision(data=True))
 
 
 def _subject_precision(
@@ -132,7 +132,7 @@ def _subject_precision(
     # "To the correct number of significant figures" asks for the data's figures, which the
     # subject reads as when nothing is asked (review of #2706).
     # One asked of a unit ("to the nearest degree") leaves the other cards to it (``for_card``).
-    if not asked.unit and without_form(asked) not in _UNASKED:
+    if not asked.unit and without_form(asked) not in UNASKED:
         return None
     verified = state.ctx.verified_subject
     live = getattr(state.ctx, "live_read", None)
@@ -221,7 +221,7 @@ def card_numbers(
         if writes_a_decimal_comma(body, comma):
             continue
         precision = for_card(asked, answer_header_and_value(body)[1])
-        mine = own if without_form(precision) in _UNASKED else None
+        mine = own if without_form(precision) in UNASKED else None
         decimals = with_asked_decimals(body, precision)
         if decimals != body:
             # An exact value keeps its form and gains the decimal asked (``card_decimals``).

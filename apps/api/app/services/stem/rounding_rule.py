@@ -81,6 +81,8 @@ class Precision:
 
 
 RULE = Precision()
+# What a question that asks no precision reads as: the rule, or the data's own figures.
+UNASKED = (RULE, Precision(data=True))
 
 
 # A card's value in each unit a nearest names: "24.85\,^\circ\mathrm{C}", "298\,\mathrm{K}".

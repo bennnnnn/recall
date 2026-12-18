@@ -140,6 +140,9 @@ class AskedQuantity:
 
     unit: str | None
     species: str | None
+    # The ask names something with no formula: "moles of oxygen atoms", "moles of the
+    # oxidizer". It is none of the equation's species, never its sole product.
+    other: bool = False
 
 
 _UNIT_WORDS = {
@@ -168,6 +171,9 @@ _UNIT_AFTER = (
     r"milli(?:liters?|litres?)|mL|kilograms?|kg|milligrams?|mg|cups?|ounces?|oz|pounds?|lbs?)"
     r"(?![A-Za-z]))?"
 )
+# "of" and a word that is no formula after an asked unit ("moles of oxygen atoms"); the
+# product named as such ("grams of the product") is the sole product's.
+_OF_A_NAME = re.compile(r"\s+of\s+(?:the\s+|an?\s+)?+(?!products?\b)[A-Za-z]", re.IGNORECASE)
 _ASKED = re.compile(
     r"\b(?:how\s+(?:many|much)|what(?:\s+is)?(?:\s+the)?|find|calculate|determine)\s+"
     r"(?:the\s+)?"
@@ -193,6 +199,8 @@ def asked_quantity(text: str) -> AskedQuantity | None:
         if unit_word is None and species is None:
             continue
         unit = _UNIT_WORDS[unit_word.lower()] if unit_word else None
+        if species is None and unit_word is not None and _OF_A_NAME.match(text, match.end("unit")):
+            return AskedQuantity(unit, None, other=True)
         after = match.group("after")
         if after is not None:
             written = _UNIT_WORDS.get(after.lower(), after.lower())
@@ -316,6 +324,10 @@ def _target(text: str, equation: str) -> str | None:
     # gas" asks O2. Read as no species, the sole product (H2O) was answered (QA, 2026-12-17).
     mentions = substance_mentions(text)
     asked = asked_quantity(text if mentions is None else with_formulas(text, mentions))
+    if asked is not None and asked.other:
+        # "How many moles of oxygen atoms are needed": no species, so no sole product either
+        # (n(H2O) = 0.600 mol was a checked answer; review of #3106).
+        return None
     if asked is not None and asked.species is not None:
         product = as_written(asked.species, balanced.products)
         if product is not None:
@@ -332,11 +344,15 @@ def _target(text: str, equation: str) -> str | None:
     ]
     if len(mentioned) == 1:
         return mentioned[0]
-    if len(balanced.products) == 1:
+    if len(balanced.products) == 1 and not _NEEDED.search(outside):
+        # "How many moles are needed to react with 0.600 mol H2?" asks a reactant it does
+        # not name: never the sole product.
         return next(iter(balanced.products))
     return None
 
 
+# An amount needed or required is a reactant's.
+_NEEDED = re.compile(r"\b(?:needed|required|necessary)\b", re.IGNORECASE)
 _PRESSURE_UNIT = r"(?:kPa|Pa|mmHg|torr|atm|bar)"
 # A bare "C" is no unit here (carbon, the coulomb); one that reads as a temperature was already
 # written °C (``services/text/bare_celsius``).
