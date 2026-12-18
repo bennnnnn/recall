@@ -14,6 +14,8 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
+from app.services.text.md_fence_scan import without_fences
+
 # "step 3", "Step 3", "the 3rd step".
 _STEP = re.compile(r"\bstep\s*(\d{1,2})\b|\b(\d{1,2})(?:st|nd|rd|th)\s+step\b", re.IGNORECASE)
 # A heading the working starts under: "**Solution**", "## Working".
@@ -46,11 +48,8 @@ def working_line(text: str, number: int) -> str | None:
     """The ``number``-th line of working (a line with "="), counted from the working's heading
     when the reply has one, or None when it has fewer."""
     heading = _WORKING_HEADING.search(text)
-    lines = [
-        line.strip()
-        for line in text[heading.end() if heading else 0 :].splitlines()
-        if "=" in line and not line.lstrip().startswith("```")
-    ]
+    working = without_fences(text[heading.end() if heading else 0 :])
+    lines = [line.strip() for line in working.splitlines() if "=" in line]
     return lines[number - 1] if 0 < number <= len(lines) else None
 
 
