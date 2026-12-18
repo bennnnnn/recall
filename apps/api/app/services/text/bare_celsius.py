@@ -8,7 +8,8 @@ and carbon, so a C counts as Celsius only where it reads as a temperature:
 - never one a charge is said of: a charge word or a ``Q =``/``q =`` label just before it, or
   "of charge", "flows" or "passes" just after it;
 - in a question about charge (current, electrolysis, a capacitor, electrons, coulombs), only a
-  C that a temperature's own words hold: "at 80 C", "from 20 C to 80 C", "T = 25 C";
+  C that a temperature's own words hold: "at 80 C", "T = 25 C", or "from 20 C to 80 C" beside
+  a temperature word;
 - elsewhere, a spaced C ("25 C") in a question with a temperature word (temperature, heat,
   cool, boil, melt, a gas, degrees Celsius, a kelvin value); a C written
   against its number ("12C") only where a temperature's own words hold it, since "12C" is also
@@ -59,7 +60,13 @@ _CHARGE_TOPIC = re.compile(
 )
 _TEMPERATURE_TOPIC = re.compile(
     r"\b(?:temp(?:erature)?s?|heat\w*|cool\w*|warm\w*|boil\w*|melt\w*|freez\w*|frozen|"
-    r"thermo\w*|celsius|kelvin|hot|cold|gas(?:es)?|ideal)\b|\bdegrees?\s+(?:celsius|centigrade|C\b)|[°º]\s*[CFK]\b|\d\s*K\b",
+    r"thermo\w*|celsius|kelvin|hot|cold|gas(?:es)?|ideal"
+    # What is warmed or what warming is measured by: water, ice or steam, a kettle, a specific
+    # heat's "c = 4200" (a small c: "C = 4 μF" is a capacitance) or its "J/kg K": "an electric
+    # kettle raises water from 20 C to 100 C" is about temperature, though "electric" names a
+    # charge topic (review of #3114).
+    r"|water|ice|steam|kettles?)\b|(?-i:(?<![\w.])c\s*=)|J\s*/\s*\(?\s*kg"
+    r"|\bdegrees?\s+(?:celsius|centigrade|C\b)|[°º]\s*[CFK]\b|\d\s*K\b",
     re.I,
 )
 _WINDOW = 40
@@ -70,8 +77,13 @@ def _is_temperature(text: str, match: re.Match[str], charge_topic: bool, warm: b
     if _CHARGE_BEFORE.search(before) or _CHARGE_AFTER.match(text[match.end() :]):
         return False
     if charge_topic:
-        held = _HELD_IN_CHARGE.search(before) or _RANGE_END.search(before)
-        if held or (_RANGE_START.search(before) and _TO_A_C.match(text[match.end() :])):
+        # A range of C in a question about charge is a temperature's only beside a
+        # temperature word: "a capacitor's charge changes from 2 C to 6 C" is two charges
+        # (review of #3114).
+        ranged = _RANGE_END.search(before) or (
+            _RANGE_START.search(before) and _TO_A_C.match(text[match.end() :])
+        )
+        if _HELD_IN_CHARGE.search(before) or (ranged and warm):
             return True
     elif _HELD_BEFORE.search(before):
         return True

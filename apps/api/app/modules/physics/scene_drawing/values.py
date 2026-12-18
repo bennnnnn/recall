@@ -31,6 +31,9 @@ from app.services.text.number_text import count_word_pattern, fold_scientific, n
 _CONDITION_BEFORE = re.compile(
     r"\b(?:if|suppose|supposing|assum\w*|given\s+that|unless)\b[^,;:]*$", re.IGNORECASE
 )
+# Where the ask begins inside such a clause: "If we ignore air resistance where is it after
+# 2 s?" asks about 2 s; the condition ended at "where" (review of #3124).
+_ASK_STARTS = re.compile(r"\b(?:where|when|how|what|which|who)\b", re.IGNORECASE)
 _CONDITION_AFTER = re.compile(r"\s*(?:later|earlier|before\b|ahead\b|head[- ]start|delay)", re.I)
 # Where a sentence ends: a full stop not inside a number ("1.5").
 _SENTENCE_END = re.compile(r"[.;?!](?!\d)")
@@ -49,7 +52,7 @@ _ASSIGNED = re.compile(r"(?<![\w.])[^\W\d_]{1,3}(?:_?[\w\u2080-\u209c]{1,2})?\s*
 _GRAVITY = (9.8, 9.81, 9.807, 9.80665, 10.0)
 
 
-def _plain(text: str) -> str:
+def plain_text(text: str) -> str:
     """The text as the physics readers read it: markup off, "5.97 x 10^24" one number."""
     return fold_scientific(without_markup(text))
 
@@ -93,7 +96,7 @@ class Stated:
 
     @classmethod
     def of(cls, text: str) -> Stated:
-        plain = _STATED_LENGTH.sub(_numeric_length, _plain(text))
+        plain = _STATED_LENGTH.sub(_numeric_length, plain_text(text))
         quantities = [
             given
             for given in read_givens(plain, PHYSICS_UNITS)
@@ -113,7 +116,7 @@ class Stated:
     def equal_to(self, written: str, sample: str) -> list[Given]:
         """Every stated quantity not yet taken that ``written`` names, of ``sample``'s kind, in
         the question's order: "20 m/s" twice when two cars travel at 20 m/s."""
-        plain = _plain(written)
+        plain = plain_text(written)
         if (named := _NAMED_LENGTH.fullmatch(plain)) is not None:
             plain = _numeric_length(named)
         read = list(read_givens(plain, PHYSICS_UNITS))
@@ -236,10 +239,10 @@ class Stated:
             (m.end() for m in _SENTENCE_END.finditer(self.text, 0, given.start)), default=0
         )
         before = self.text[sentence_start : given.start]
-        return (
-            _CONDITION_BEFORE.search(before) is not None
-            or _CONDITION_AFTER.match(self.text, given.end) is not None
-        )
+        clause = _CONDITION_BEFORE.search(before)
+        opened = clause is not None and _ASK_STARTS.search(clause.group()) is None
+        # The delay follows the unit: "2 s later" (review of #3124).
+        return opened or _CONDITION_AFTER.match(self.text, self.after_at(given)) is not None
 
     def sentence(self, given: Given) -> str:
         """The sentence ``given`` is written in."""
@@ -251,17 +254,7 @@ class Stated:
 def starts_from_rest(text: str) -> bool:
     """The words start the body from rest ("released from rest", "Both masses start from
     rest")."""
-    return FROM_REST_RE.search(_plain(text)) is not None
-
-
-# A body let go with no speed of its own: "is dropped from 20 m", "released from a bridge".
-_LET_GO = re.compile(r"\b(?:dropped|released|let\s+go)\b", re.IGNORECASE)
-
-
-def released_from_rest(text: str) -> bool:
-    """The body starts from rest (``starts_from_rest``) or is let go ("dropped"): the one
-    reader of a release, for the drawn drop and the solve's drop alike."""
-    return starts_from_rest(text) or _LET_GO.search(_plain(text)) is not None
+    return FROM_REST_RE.search(plain_text(text)) is not None
 
 
 def _one_noun(word: str, name: str) -> bool:

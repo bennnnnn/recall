@@ -43,10 +43,11 @@ import re
 from app.modules.physics.ask import ask_clause
 from app.modules.physics.catalog.lens import DIVERGING_LENS_LAWS
 from app.modules.physics.decay_share import ASKED_GONE_MARKER, asked_share
-from app.modules.physics.force_mentions import air_resistance_acts
+from app.modules.physics.extractors.kinematics import gravity_moves_it
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.motion import read_motion
 from app.modules.physics.place_laws import names_another_place
+from app.modules.physics.release import fall_disturbed, falls_at_g
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.si import params_in_si
 from app.modules.physics.vertical_work import (
@@ -156,7 +157,7 @@ def refuses(spec: FormulaSpec, intent: PhysicsIntent, text: str, *, chained: boo
         or (spec.id in {"average_speed", "rate_speed"} and _needs_signed_displacement(text))
         or (not chained and _names_another_quantity(spec, intent, text))
         or _starts_where_it_gets_to(spec, intent, text)
-        or (spec.kind in _MOTION_KINDS and _uses_gravity(spec) and air_resistance_acts(lower))
+        or _disturbed_fall(spec, intent, text)
         or (spec.kind == "suvat" and holds_its_speed(lower))
         or (spec.kind == "suvat" and _ACCELERATION_IN_DOUBT.search(lower) is not None)
         or (spec.id in _HEIGHT_CHANGE_LAWS and _no_height_change(spec, text))
@@ -309,6 +310,46 @@ def _starts_where_it_gets_to(spec: FormulaSpec, intent: PhysicsIntent, text: str
             return True
         previous = value_end(lower, given)
     return False
+
+
+# The laws that place a body in space and time (a fall's time, a height reached, a distance):
+# a slope it moves along, or a carrier it leaves, changes them; its energy alone (mgh) never.
+_WHERE_AND_WHEN = frozenset({"kinematics", "projectile", "suvat"})
+
+
+def _disturbed_fall(spec: FormulaSpec, intent: PhysicsIntent, text: str) -> bool:
+    """A law of a fall at g, when something but gravity acts on it or carries the body as it
+    leaves (``release.fall_disturbed``, the reader the drawn drop shares): "a skydiver with a
+    parachute" fell 44.1 m freely. A reading that launched the body at its carrier's speed
+    ("a balloon rising at 5 m/s", "a plane flying horizontally at 200 m/s") read the carrier."""
+    params = intent.physics_params or {}
+    acceleration = params.get("a")
+    # A suvat reading at about 9.8 m/s² is a fall only when gravity moves the body: "a car
+    # accelerates at 9.8 m/s² along a horizontal track" falls nowhere (review of #3114).
+    at_g = (spec.kind in _MOTION_KINDS and _uses_gravity(spec)) or (
+        spec.kind == "suvat"
+        and acceleration is not None
+        and falls_at_g(acceleration, text)
+        and gravity_moves_it(text.lower())
+    )
+    if not at_g:
+        return False
+    launched = any(params.get(name) for name in ("v0", "u", "angle"))
+    moving = spec.kind in _WHERE_AND_WHEN
+    return fall_disturbed(
+        text,
+        launched=launched,
+        moving=moving,
+        speeds=moving
+        or spec.result_symbol in _SPEEDS
+        or any(variable.name in _SPEEDS for variable in spec.variables),
+        g=params.get("g") or (abs(acceleration) if acceleration else None),
+    )
+
+
+# The result or variables of a law of a falling body's speed (drop_speed, a pendulum's),
+# which drag changes; a law of its energy at a height (mgh, lifting power) has none.
+_SPEEDS = frozenset({"v", "v1", "v2", "u", "v0"})
 
 
 def _uses_gravity(spec: FormulaSpec) -> bool:

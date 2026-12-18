@@ -11,15 +11,23 @@ compared.
 from __future__ import annotations
 
 import math
+import re
+from collections.abc import Callable
+from dataclasses import replace
+from typing import Any
+
+from pint.errors import PintError
 
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
-from app.modules.physics.ask import asked_dimensions, result_reading
-from app.modules.physics.extractors.stated_change import induction_givens
+from app.modules.physics.ask import ask_clause, asked_dimensions, asked_unit, result_reading
+from app.modules.physics.device_ratings import without_device_ratings
 from app.modules.physics.extractors.surface_gravity import stated_gravity
-from app.services.formal.answer import FormalAnswer, answer_of
+from app.services.formal.answer import FormalAnswer, FormalValue, answer_of
+from app.services.formal.maths import as_quantity, unit_registry
 from app.services.formal.problem import FormalProblem
 from app.services.formal.reader import FormalReading, read_setup, solved_reading
+from app.services.stem.question_parts import part_named, statement_before_parts
 
 _MAX_TOKENS = 1400
 
@@ -144,7 +152,7 @@ async def formal_reading(
     question: str, settings: Settings, *, model_alias: str | None = None
 ) -> FormalReading | None:
     """The question written down by the model and solved by the server; None with no read."""
-    question = induction_givens(question)
+    question = without_device_ratings(question)
     setup = await read_physics_setup(settings, question, model_alias=model_alias)
     if setup is None or not _keeps_stated_gravity(setup, question):
         return None
@@ -164,4 +172,97 @@ async def formal_answer(question: str, settings: Settings) -> FormalAnswer | Non
         units = result_reading(answer.values[0].unit)
         if units is not None and units[0] not in dimensions:
             return None
-    return answer
+    return _in_the_asked_unit(answer, question)
+
+
+def _in_the_asked_unit(answer: FormalAnswer, question: str) -> FormalAnswer:
+    """Each value of the asked unit's kind in that unit ("in km/h"), as a solver's card is
+    (``answer_checks._in_the_asked_unit``): the setup's model may have written it in SI. A
+    part's unit is the one its own words ask, else the one the question asks before its parts
+    ("(a) … in m/s (b) … in km/h" are two units, review of #3114). Every conversion is the
+    unit registry's own, on spellings it reads; a value it cannot convert surely stays as the
+    setup wrote it (``_converted``)."""
+    values = []
+    for value in answer.values:
+        unit = _asked_for(question, value.part)
+        shown = None if unit is None else _converted(value, unit, question)
+        values.append(value if shown is None else shown)
+    return replace(answer, values=tuple(values))
+
+
+def _converted(value: FormalValue, unit: str, question: str) -> FormalValue | None:
+    """``value`` in ``unit``, or None to keep it as written: a spelling the registry does not
+    read ("degrees Celsius", "kmh"), another kind, a rate of turning or cycling (Hz, rpm, rev/s
+    and rad/s count one turn differently: 20 Hz is 1200 rpm, never 190.99), or a temperature
+    that may be a change. A change converts with no offset (a 5 K rise is 5 °C, never
+    -268.15 °C): written in a difference unit, or asked as one ("the change in temperature")."""
+    if value.unit == unit:
+        return None
+    target, reading = result_reading(unit), result_reading(value.unit)
+    if target is None or reading is None or reading[0] != target[0] or reading[0] in _TURNING:
+        return None
+    try:
+        written, wanted = as_quantity(1.0, value.unit).units, as_quantity(1.0, unit).units
+        if reading[0] == _TEMPERATURE:
+            change = _a_change(value.unit, question, value.part)
+            if change is None:
+                return None
+            if change:
+                written, wanted = _difference(written), _difference(wanted)
+        convert = _registry_conversion(written, wanted)
+        numbers = [convert(number) for number in (value.value, value.low, value.high)]
+    except (PintError, ValueError, ArithmeticError):  # a unit pint cannot read or convert
+        return None
+    if not all(math.isfinite(number) for number in numbers):
+        return None
+    return replace(value, value=numbers[0], low=numbers[1], high=numbers[2], unit=unit)
+
+
+def _registry_conversion(written: Any, wanted: Any) -> Callable[[float], float]:
+    registry = unit_registry()
+    return lambda number: float(registry.Quantity(number, written).to(wanted).magnitude)
+
+
+_TEMPERATURE = "[temperature]^1"
+# A rate of turning or of cycles: pint counts a turn as 2π radians, so Hz and rpm disagree.
+_TURNING = frozenset({"[time]^-1"})
+_OFFSET = {"degree_Celsius": "delta_degC", "degree_Fahrenheit": "delta_degF"}
+
+
+def _difference(units: Any) -> Any:
+    name = _OFFSET.get(str(units))
+    return units if name is None else unit_registry().Unit(name)
+
+
+# The asked words say a difference: "the change in temperature", "by how much does it rise".
+_CHANGE_WORDS = re.compile(
+    r"\b(?:chang\w*|ris\w*|rose|drop\w*|fall\w*|fell|increas\w*|decreas\w*|differen\w*"
+    r"|by\s+how\s+much|how\s+much\s+(?:hotter|warmer|cooler|colder))\b|\u0394",
+    re.IGNORECASE,
+)
+
+
+def _a_change(unit: str, question: str, part: str) -> bool | None:
+    """Whether a temperature is a difference: True for a difference unit or a change asked,
+    False for a temperature asked ("its temperature in °C?"), None when what is asked is not
+    found, and so not known."""
+    if "delta" in unit.lower():
+        return True
+    words = part_named(question, part) if part else None
+    clause = ask_clause(words or question)
+    if clause is None:
+        return None
+    return _CHANGE_WORDS.search(clause) is not None
+
+
+def _asked_for(question: str, part: str) -> str | None:
+    """The unit the question asks ``part`` in: its own words' unit, else the one asked
+    before its parts; the whole question's when the value is of no part. A part the
+    question does not label as the setup did ("1." for "a") takes the stem's unit, if any."""
+    if not part:
+        return asked_unit(question)
+    stem = statement_before_parts(question) or ""
+    words = part_named(question, part)
+    if words is None:
+        return asked_unit(stem) if stem else None
+    return asked_unit(words) or asked_unit(stem)
