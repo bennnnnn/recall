@@ -261,9 +261,10 @@ def _extract_physics_intent(text: str) -> PhysicsIntent | None:
 
     intent = _read_physics_intent(text)
     if intent is None:
-        # A closing request to see it ("… image position, height, nature? draw the ray
-        # diagram") asks no quantity of its own: the question is read without it, and every
-        # reader then reads the question it closes (physics round, 2026-12-17, T10 #7).
+        # A closing request to see it ("… find (a) the max height (b) the range. draw it")
+        # asks no quantity of its own: the question is read without it, and every reader
+        # then reads the question it closes; the request still shows it (live STEM round,
+        # 2026-12-17, and review of #3117).
         question = without_a_closing_look(text)
         intent = _read_physics_intent(question) if question != text else None
     if intent is None:
