@@ -19,8 +19,9 @@ import re
 from collections.abc import Callable, Mapping
 
 from app.modules.physics.catalog import formula_spec
+from app.modules.physics.motion import read_motion
 from app.modules.physics.release import is_vertical_release
-from app.modules.physics.scene_drawing.values import Stated
+from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.services.law_binding.givens import Given
 from app.services.law_binding.spec import variable_for
 from app.services.law_binding.words import implied_value
@@ -49,7 +50,8 @@ _FROM_MEDIUM = re.compile(
 )
 # Two moving bodies the words put on one line, the same way.
 _SAME_WAY = re.compile(
-    r"\bsame\s+direction\b|\bfrom\s+behind\b|\bcatch(?:es)?\s+up\b|\bovertak|\brear-?ends?\b",
+    r"\bsame\s+(?:direction|way)\b|\bfrom\s+behind\b|\bcatch(?:es)?\s+up\b|\bovertak"
+    r"|\brear-?ends?\b",
     re.IGNORECASE,
 )
 _HEAD_ON = re.compile(
@@ -186,6 +188,49 @@ def _table_pulley(stated: Stated, held: Mapping[str, Given]) -> bool:
     return any(pattern.search(text) is not None for pattern in (_MASSIVE_PULLEY, _SLOPED, _RUBS))
 
 
+# Two bodies the words send toward each other.
+_TOWARD = re.compile(
+    r"\btowards?\s+(?:each\s+other|one\s+another)\b|\bhead[- ]on\b|\bapproach\w*\b"
+    r"|\bopposite\s+directions?\b",
+    re.IGNORECASE,
+)
+
+
+# Two bodies the words send apart: they never meet. "Separated by 500 m" is a distance.
+_APART = re.compile(
+    r"\baway\s+from\s+(?:each\s+other|one\s+another)\b|\b(?:mov|driv|walk|run|travel)\w*\s+apart\b"
+    r"|\bseparat(?:es?|ing)\b|\brecede\w*|\bdiverg\w*",
+    re.IGNORECASE,
+)
+
+
+# One body starting after the other: "leaves a minute later", "a 2 s head start", "the
+# second waits 2 s".
+_DELAYED = re.compile(
+    r"\b(?:later|earlier|sooner|delay\w*|head[- ]start|wait(?:s|ed|ing)?)\b", re.IGNORECASE
+)
+
+
+def _meeting(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """Two bodies moving toward each other at steady speeds, both from the start: a chase
+    (one from behind, the same way), a pair the words never send toward each other or send
+    apart, one that speeds up, slows, starts from rest or turns round ("where do they meet
+    if the second brakes?", "when the first turns around?"), or one that starts later, or a
+    time that sets a condition ("if they have driven for 2 s"), is another motion."""
+    text = stated.text
+    motion = read_motion(text)
+    time = dimension_of("s")
+    return (
+        _SAME_WAY.search(text) is not None
+        or _TOWARD.search(text) is None
+        or _APART.search(text) is not None
+        or motion.changes_speed
+        or motion.turns_round
+        or _DELAYED.search(text) is not None
+        or any(given.dimension == time and stated.sets_condition(given) for given in stated.left)
+    )
+
+
 def _none(stated: Stated, held: Mapping[str, Given]) -> bool:
     return False
 
@@ -201,6 +246,7 @@ GUARDS: dict[str, Guard] = {
     "pendulum": _pendulum,
     "atwood": _atwood,
     "orbit": _none,
+    "meeting": _meeting,
     "banked_curve": _none,
     "table_pulley": _table_pulley,
 }

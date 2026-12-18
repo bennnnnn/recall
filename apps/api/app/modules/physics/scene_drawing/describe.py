@@ -17,12 +17,13 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 from collections.abc import Sequence
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.modules.physics.ask import asks
+from app.modules.physics.ask import asks, has_ask
 from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.scene_drawing.guards import GUARDS
 from app.modules.physics.scene_drawing.kinds import SCENES, Quantities, SceneKind
@@ -31,6 +32,7 @@ from app.modules.physics.scene_drawing.values import Stated, stated_texts
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
 from app.modules.physics.solvers.si import to_si
+from app.modules.turn_reading.see_request import asks_for_a_drawing, asks_to_see
 from app.services.law_binding.givens import Given
 
 logger = logging.getLogger(__name__)
@@ -143,9 +145,61 @@ def _kind_readings(kind: SceneKind, text: str, asked: bool) -> list[PhysicsInten
     not ask to see is never read so: a setup the readers misread with a question ("a double
     pendulum", "with air drag") is then only ever drawn on the student's own request."""
     readings = setup_readings(text)
-    if asked and not readings and kind.ask and not asks(text):
-        readings = setup_readings(f"{text}\n{kind.ask}")
+    if asked and not readings and kind.ask:
+        alone = _setup_sentences(text) if kind.values_alone else ""
+        for setup in (text if not asks(text) else "", alone):
+            readings = setup_readings(f"{setup}\n{kind.ask}") if setup else []
+            if readings:
+                break
     return [reading for reading in readings if reading.physics_op in kind.reads]
+
+
+_SENTENCES = re.compile(r"(?<=[.?!])\s+|\n+")
+
+
+def _setup_sentences(text: str) -> str:
+    """``text`` without the sentences that ask: the setup a question states, read with the
+    kind's own question in place of the student's. "… toward each other at 20 m/s and
+    30 m/s. when and where do they meet?" asked two things the readers read together as
+    none, and "draw it" drew nothing (physics round, 2026-12-17, T1 #8). Only on the
+    student's request, for a scene its values alone set (``SceneKind.values_alone``: the words
+    of a removed sentence, "on Jupiter", would change another), and every value of the removed
+    sentences is still the question's: one the scene does not take draws nothing
+    (``_values``). "" when every sentence asks."""
+    sentences = [part for part in _SENTENCES.split(text) if part.strip()]
+    kept = [s for s in sentences if not has_ask(s) and not _asks_for_the_picture(s)]
+    dropped = [s for s in sentences if s not in kept]
+    # A dropped sentence must ask and change nothing: "what if the first car were twice as
+    # fast?" or "if instead they drive away from each other?" is another motion, and its
+    # words, with no value in them, would never reach the checks (review of #3124). A
+    # request to see it is held only to the words that set a condition or compare: "draw
+    # it with labels" or "draw it, but bigger" asks how to show the setup, never another one
+    # (review of #3124, round 2).
+    if any(_changes_the_setup(sentence) for sentence in dropped):
+        return ""
+    return " ".join(kept) if dropped else ""
+
+
+# A condition or a comparison, in an asking sentence or a request to see.
+_CONDITION_OR_COMPARISON = re.compile(
+    r"\b(?:if|unless|suppos\w*|assum\w*|given|instead|rather|twice|half|double\w*|tripl\w*"
+    r"|times|faster|slower|quicker|than)\b",
+    re.IGNORECASE,
+)
+# A clause that may set a condition in an asking sentence: "when do they meet with ...".
+_CLAUSE = re.compile(r"\b(?:with|without|while|after|before|once|but|except)\b", re.IGNORECASE)
+
+
+def _changes_the_setup(sentence: str) -> bool:
+    if _CONDITION_OR_COMPARISON.search(sentence) is not None:
+        return True
+    return not _asks_for_the_picture(sentence) and _CLAUSE.search(sentence) is not None
+
+
+def _asks_for_the_picture(sentence: str) -> bool:
+    """The student's request to see the setup, however it says how to show it: "draw it",
+    "draw it with labels", "animate it with the cars"."""
+    return asks_to_see(sentence) or asks_for_a_drawing(sentence)
 
 
 def _si(drawn: Quantities, param: str) -> float | None:

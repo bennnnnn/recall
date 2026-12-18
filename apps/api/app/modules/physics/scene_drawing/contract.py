@@ -38,6 +38,8 @@ SCENE_VOCABULARY = (
     "- lens (one converging or diverging lens): focal_length*, object_distance*, "
     "object_height;\n"
     "- concave_mirror (one concave mirror): focal_length*, object_distance*, object_height;\n"
+    "- meeting (two bodies a stated distance apart moving toward each other on one line, "
+    "each at a steady speed, until they meet): distance*, speed1*, speed2*;\n"
     "- banked_curve (a car on a banked road, seen from behind): angle* (of the bank);\n"
     "- table_pulley (a block on a smooth level table pulled over a pulley at its edge by a "
     "hanging mass): mass1* (of the block on the table), mass2* (of the hanging mass).\n"
@@ -109,7 +111,9 @@ BEAM_VOCABULARY = (
 # server checks one by one and lays out (``vectors``).
 VECTORS_DRAW_CONTRACT = (
     "Arrows of the question's own values, when no scene above draws its setup (two bodies "
-    "heading for one point or for each other before they collide, forces on one point, a "
+    "heading for one point or for each other before they collide, never two a stated "
+    "distance apart asked when or where they meet, which is the meeting scene; forces on "
+    "one point, a "
     "journey in legs, a boat or plane and the current or wind): one ```draw block, "
     '{"kind":"vectors","layout":"bodies" (each body with its arrow, as before a collision) '
     'or "tail" (every arrow from one point) or "chain" (head to tail, legs of a journey),'
