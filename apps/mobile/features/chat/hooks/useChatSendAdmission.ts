@@ -15,6 +15,8 @@ import { reportFailure } from "@/lib/sentry";
 type SendLineOptions = {
   /** A tapped line sends itself; the composer's half-written text and file stay put. */
   leaveComposer?: boolean;
+  /** The words were the composer's (a message that waited offline): refused, they go back. */
+  returnsToComposer?: boolean;
 };
 
 type Options = {
@@ -37,8 +39,7 @@ type Options = {
   onStreamBusy?: () => void;
   onOfflineBlocked?: (retry?: () => void) => void;
   /** A message sent offline waits in the thread (`useOfflineRetry`) instead of the composer. */
-  onOfflineQueued?: (queued: OfflineQueued) => void;
-  setInput: (text: string) => void;
+  onOfflineQueued?: (queued: OfflineQueued) => boolean;
   beforeSend?: () => Promise<void>;
   clearComposer: ReturnType<typeof usePaintUserTurn>["clearComposer"];
   paintUserTurn: ReturnType<typeof usePaintUserTurn>["paintUserTurn"];
@@ -82,11 +83,20 @@ async function prepareAdmittedSend(turn: SendTurn, tappedAt: number, version: nu
   return true;
 }
 
+/** A message that waited offline, as a failed send: its words go back to its own chat's draft,
+ * and no bubble, count or busy state of a send is touched. */
+function waitedTurn(text: string, threadKey: string, isCurrentSession: () => boolean): SendTurn {
+  return {
+    text, composerText: text, attachment: null, threadKey, isCurrentSession,
+    isCurrentView: () => false, isCurrentSend: () => false,
+  };
+}
+
 /** Owns tap admission, the frozen draft, send-attempt ownership and offline retry. */
 export function useChatSendAdmission({
   session, viewRef, mounted, inputRef, getThreadKey, pendingAttachmentRef, sendInFlightRef,
   creatingRef, attachPickInFlightRef, token, chatId, routeChatId, chatLoading, isOffline,
-  quotaBlocked, streaming, onStreamBusy, onOfflineBlocked, onOfflineQueued, setInput, beforeSend, clearComposer,
+  quotaBlocked, streaming, onStreamBusy, onOfflineBlocked, onOfflineQueued, beforeSend, clearComposer,
   paintUserTurn, routeSend, restoreFailedSend, setSendPhase,
 }: Options) {
   const sendAttemptRef = useRef(0);
@@ -104,20 +114,21 @@ export function useChatSendAdmission({
       streaming, text, hasAttachment: Boolean(attachment), token, creating: creatingRef.current,
       attachPicking: attachPickInFlightRef.current,
     });
-    // The composer's words wait in the thread and go out by itself once the connection is back;
-    // refused then for another reason, they return to an empty composer (the owner, 2026-12-18).
-    // A tapped line (a card's button) stays unsent, so its button stays live.
+    // The composer's words wait in the thread and go out by themselves once the connection is
+    // back (the owner, 2026-12-18); refused then, they return to their chat's draft. A tapped line
+    // (a card's button) stays unsent, so its button stays live; so do words while others wait.
     if (verdict === "offline" && text && !attachment && !leavesComposer && onOfflineQueued) {
-      notifyWarning();
-      clearComposer();
-      onOfflineQueued({
+      const back = waitedTurn(text, getThreadKey(), () => session === getSessionGeneration());
+      const queued = onOfflineQueued({
         text,
-        send: (line) => retrySend.current(line, { leaveComposer: true }),
-        restore: (line) => {
-          if (!inputRef.current.trim()) setInput(line);
-        },
+        send: (line) => retrySend.current(line, { leaveComposer: true, returnsToComposer: true }),
+        restore: () => restoreFailedSend(back, `local-${tappedAt}`, null),
       });
-      return false;
+      if (queued) {
+        notifyWarning();
+        clearComposer();
+        return false;
+      }
     }
     // Retry uses the latest handler, and only sends the same untouched draft or the tapped line.
     if (verdict === "offline") notifyOfflineSendBlocked({
@@ -135,6 +146,7 @@ export function useChatSendAdmission({
     const isCurrentSession = () => session === getSessionGeneration();
     const turn: SendTurn = {
       text, composerText, attachment, threadKey: getThreadKey(), leavesComposer, isCurrentSession,
+      returnsToComposer: options?.returnsToComposer,
       isCurrentView: () => isCurrentSession() && viewRef.current.version === version,
       isCurrentSend: () => mounted() && sendAttemptRef.current === attempt,
     };
@@ -143,7 +155,7 @@ export function useChatSendAdmission({
     });
   }, [
     session, inputRef, chatLoading, chatId, routeChatId, isOffline, quotaBlocked, streaming, pendingAttachmentRef,
-    token, creatingRef, attachPickInFlightRef, onOfflineBlocked, onOfflineQueued, setInput, onStreamBusy, getThreadKey, paintUserTurn, routeSend,
+    token, creatingRef, attachPickInFlightRef, onOfflineBlocked, onOfflineQueued, onStreamBusy, getThreadKey, paintUserTurn, routeSend,
     beforeSend, clearComposer, restoreFailedSend, viewRef, mounted, sendInFlightRef, setSendPhase,
   ]);
   useLayoutEffect(() => { retrySend.current = handleSend; });

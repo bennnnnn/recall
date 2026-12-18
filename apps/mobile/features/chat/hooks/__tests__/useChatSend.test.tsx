@@ -240,7 +240,7 @@ describe("useChatSend", () => {
   // The owner, 2026-12-18, after ChatGPT: the words leave the composer and wait in the thread.
   it("moves a composer send offline into the thread, sent as it was once back", async () => {
     const sendMessage = sent();
-    const onOfflineQueued = jest.fn();
+    const onOfflineQueued = jest.fn(() => true);
     let view: Awaited<ReturnType<typeof render>> | undefined;
     await act(async () => {
       view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} onOfflineQueued={onOfflineQueued} />);
@@ -251,7 +251,7 @@ describe("useChatSend", () => {
     });
     expect(went).toBe(false);
     expect(onOfflineBlocked).not.toHaveBeenCalled();
-    const queued = onOfflineQueued.mock.calls[0][0] as { text: string; send: (text: string) => Promise<boolean> };
+    const queued = (onOfflineQueued.mock.calls as unknown as [{ text: string; send: (text: string) => Promise<boolean> }][])[0][0];
     expect(queued.text).toBe("hello");
     expect(mockSetInput).toHaveBeenCalledWith("");
     inputRef.current = "typed since";
@@ -620,6 +620,31 @@ describe("useChatSend", () => {
     expect(mockSetInput).toHaveBeenCalledWith("hello");
     expect(mockFeedbackError).toHaveBeenCalledWith("chat.not_sent");
     expect(current.sendPhase).toBe("idle");
+  });
+
+  // Review of #3132: a message that waited offline went as a tapped line, so a failure after its
+  // bubble showed took the bubble away and gave nothing back.
+  it("gives a waited message's words back to an empty composer when its send then fails", async () => {
+    const prepareDraftChat = jest.fn().mockRejectedValue(new Error("failed"));
+    const onOfflineQueued = jest.fn(() => true);
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    await act(async () => {
+      view = await render(<Probe offline prepareDraftChat={prepareDraftChat} onOfflineQueued={onOfflineQueued} />);
+    });
+    await act(async () => {
+      await current.handleSend();
+    });
+    const queued = (onOfflineQueued.mock.calls as unknown as [{ text: string; send: (text: string) => Promise<boolean> }][])[0][0];
+    inputRef.current = "";
+    mockSetInput.mockClear();
+    await act(async () => {
+      await view?.rerender(<Probe prepareDraftChat={prepareDraftChat} onOfflineQueued={onOfflineQueued} />);
+    });
+    await act(async () => {
+      await queued.send(queued.text);
+    });
+    expect(mockSetInput).toHaveBeenCalledWith("hello");
+    expect(mockFeedbackError).toHaveBeenCalledWith("chat.not_sent");
   });
 
   it("paints the user bubble before geo resolves, and sends once it has", async () => {

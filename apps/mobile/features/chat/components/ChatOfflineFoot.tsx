@@ -8,19 +8,18 @@ import { Space } from "@/lib/theme/space";
 import { Type } from "@/lib/theme/type";
 import { IconButton } from "@/ui/controls/IconButton";
 import { Icon } from "@/ui/icons/Icon";
-import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
 /**
  * What the connection stopped, said in the thread where the reply would appear (the owner,
  * 2026-12-18, after ChatGPT): the message waiting to send, "Waiting to send" under it, and a
  * card saying why ("Looks like you're offline…", or Raylem not answering) with Retry. Nothing
  * shows until the user tries; it goes once the message is sent or the connection is back.
+ * VoiceOver hears it on the tap (`useOfflineRetry`), once; TalkBack reads the live region.
  */
 export function ChatOfflineFoot({ foot }: { foot: OfflineFoot }) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const why = t(foot.lineKey === "common.no_internet" ? "chat.offline_card" : "chat.unreachable_card");
-  useLiveAnnouncement(why);
+  const why = t(foot.cardKey);
   return (
     <View style={styles.foot} testID="chat-offline-foot">
       {foot.text ? (

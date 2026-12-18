@@ -1,7 +1,7 @@
 import { AccessibilityInfo } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
 
-import { useOfflineRetry } from "@/features/chat/hooks/useOfflineRetry";
+import { useOfflineRetry, useSendWaiting, type OfflineQueued } from "@/features/chat/hooks/useOfflineRetry";
 import type { ConnectivityStatus } from "@/lib/network/probe";
 
 const mockNetwork = {
@@ -12,8 +12,11 @@ const mockNetwork = {
 jest.mock("@/contexts/NetworkContext", () => ({ useNetwork: () => mockNetwork }));
 const mockWarn = jest.fn();
 jest.mock("@/lib/haptics", () => ({ notifyWarning: () => mockWarn() }));
+let mockFocused = true;
+jest.mock("expo-router", () => ({ useIsFocused: () => mockFocused }));
 
 beforeEach(() => {
+  mockFocused = true;
   mockNetwork.isOffline = true;
   mockNetwork.status = "no_internet";
   mockNetwork.recheck.mockReset();
@@ -51,14 +54,16 @@ it("runs the stopped action once the screen sees the connection back", async () 
   expect(retry).toHaveBeenCalledTimes(1);
 });
 
-// VoiceOver and TalkBack do not hear a line that did not change: the tap says it.
+// VoiceOver hears the card once, on the tap; TalkBack reads its live region.
 it("announces the connection line on the tap, and the mic's tap buzzes", async () => {
   const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+  announce.mockClear(); // React Native's own mock keeps earlier tests' calls.
   try {
     const { hook } = await setup();
     mockNetwork.recheck.mockResolvedValue("no_internet");
     await act(async () => hook.result.current.notifyOfflineTap());
-    expect(announce).toHaveBeenCalledWith("common.no_internet");
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith("chat.offline_card");
     expect(mockWarn).toHaveBeenCalledTimes(1);
     expect(mockNetwork.recheck).toHaveBeenCalledTimes(1);
   } finally {
@@ -152,54 +157,113 @@ it("drops a retry whose check answers after the screen saw the connection back",
 });
 
 // The owner, 2026-12-18, after ChatGPT: a message sent offline waits in the thread and goes out
-// by itself once the connection is back.
+// by itself once the connection is back and the chat can take it.
 describe("a message sent offline", () => {
-  function queued(send: (text: string) => Promise<boolean>) {
-    return { text: "Hi", send: jest.fn(send), restore: jest.fn() };
+  function queued(send: (text: string) => Promise<boolean>, text = "Hi"): OfflineQueued & { restore: jest.Mock } {
+    return { text, send: jest.fn(send), restore: jest.fn() };
+  }
+
+  async function withSender(ready = true) {
+    const hook = await renderHook(
+      ({ chatId, ready: r }: { chatId: string | null; ready: boolean }) => {
+        const offline = useOfflineRetry(chatId);
+        useSendWaiting({ ...offline, isOffline: mockNetwork.isOffline, ready: r });
+        return offline;
+      },
+      { initialProps: { chatId: "chat-1" as string | null, ready } },
+    );
+    return hook;
+  }
+
+  function goOnline() {
+    mockNetwork.isOffline = false;
+    mockNetwork.status = "online";
   }
 
   it("waits in the thread with the card, and sends once the connection is back", async () => {
     mockNetwork.recheck.mockResolvedValue("no_internet");
-    const { hook } = await setup();
+    const hook = await withSender();
     const message = queued(async () => true);
-    await act(async () => hook.result.current.queueOfflineSend(message));
-    expect(hook.result.current.offlineFoot).toMatchObject({ text: "Hi", lineKey: "common.no_internet" });
+    await act(async () => { hook.result.current.queueOfflineSend(message); });
+    expect(hook.result.current.offlineFoot).toMatchObject({ text: "Hi", cardKey: "chat.offline_card" });
     expect(message.send).not.toHaveBeenCalled();
 
-    mockNetwork.isOffline = false;
-    mockNetwork.status = "online";
-    await act(async () => hook.rerender({ chatId: "chat-1" }));
+    goOnline();
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
     expect(message.send).toHaveBeenCalledTimes(1);
     expect(message.send).toHaveBeenCalledWith("Hi");
     expect(hook.result.current.offlineFoot).toBeNull();
     expect(message.restore).not.toHaveBeenCalled();
   });
 
-  it("returns to the composer when the send is then refused for another reason", async () => {
+  // Review of #3132: a second send replaced the first, which was lost.
+  it("keeps one message waiting: a second send is turned away, its words left in the composer", async () => {
     mockNetwork.recheck.mockResolvedValue("no_internet");
-    const { hook } = await setup();
-    const message = queued(async () => false);
-    await act(async () => hook.result.current.queueOfflineSend(message));
-    mockNetwork.isOffline = false;
-    mockNetwork.status = "online";
-    await act(async () => hook.rerender({ chatId: "chat-1" }));
-    expect(message.restore).toHaveBeenCalledWith("Hi");
+    const hook = await withSender();
+    let second: boolean | undefined;
+    await act(async () => { hook.result.current.queueOfflineSend(queued(async () => true, "A")); });
+    await act(async () => { second = hook.result.current.queueOfflineSend(queued(async () => true, "B")); });
+    expect(second).toBe(false);
+    expect(hook.result.current.offlineFoot?.text).toBe("A");
   });
 
-  it("belongs to its chat: another chat shows nothing, and coming back shows it again", async () => {
+  // Review of #3132: a chat still loading refused the send, and its words were dropped.
+  it("waits for the chat to be ready before sending", async () => {
     mockNetwork.recheck.mockResolvedValue("no_internet");
-    const { hook } = await setup();
-    await act(async () => hook.result.current.queueOfflineSend(queued(async () => true)));
-    await act(async () => hook.rerender({ chatId: "chat-2" }));
+    const hook = await withSender(false);
+    const message = queued(async () => true);
+    await act(async () => { hook.result.current.queueOfflineSend(message); });
+    goOnline();
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: false }));
+    expect(message.send).not.toHaveBeenCalled();
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
+    expect(message.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns the words when the send is refused for another reason", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const hook = await withSender();
+    const message = queued(async () => false);
+    await act(async () => { hook.result.current.queueOfflineSend(message); });
+    goOnline();
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
+    expect(message.restore).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a message that met the outage again waiting, its words not also returned", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const hook = await withSender();
+    const sentAgain = jest.fn(async () => true);
+    const message = queued(async () => {
+      hook.result.current.queueOfflineSend({ ...message, send: sentAgain });
+      return false;
+    });
+    await act(async () => { hook.result.current.queueOfflineSend(message); });
+    goOnline();
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
+    // It waited anew and went out once the chat took it; its words never also came back.
+    expect(sentAgain).toHaveBeenCalledTimes(1);
+    expect(message.restore).not.toHaveBeenCalled();
+  });
+
+  // Review of #3132: a new chat's waiting message sent itself into a later new chat.
+  it("returns the waiting words to their chat's draft when another chat opens, and never sends them", async () => {
+    mockNetwork.recheck.mockResolvedValue("no_internet");
+    const hook = await withSender();
+    const message = queued(async () => true);
+    await act(async () => { hook.result.current.queueOfflineSend(message); });
+    await act(async () => hook.rerender({ chatId: "chat-2", ready: true }));
+    expect(message.restore).toHaveBeenCalledTimes(1);
     expect(hook.result.current.offlineFoot).toBeNull();
-    await act(async () => hook.rerender({ chatId: "chat-1" }));
-    expect(hook.result.current.offlineFoot?.text).toBe("Hi");
+    goOnline();
+    await act(async () => hook.rerender({ chatId: "chat-1", ready: true }));
+    expect(message.send).not.toHaveBeenCalled();
   });
 
   it("checks the connection again on Retry", async () => {
     mockNetwork.recheck.mockResolvedValue("no_internet");
-    const { hook } = await setup();
-    await act(async () => hook.result.current.queueOfflineSend(queued(async () => true)));
+    const hook = await withSender();
+    await act(async () => { hook.result.current.queueOfflineSend(queued(async () => true)); });
     mockNetwork.recheck.mockClear();
     await act(async () => hook.result.current.offlineFoot?.onRetry());
     expect(mockNetwork.recheck).toHaveBeenCalledTimes(1);
@@ -211,7 +275,7 @@ it("shows the card for a stopped tap only while offline, with no waiting message
   const { hook } = await setup();
   expect(hook.result.current.offlineFoot).toBeNull();
   await act(async () => hook.result.current.notifyOfflineTap());
-  expect(hook.result.current.offlineFoot).toMatchObject({ lineKey: "common.no_internet" });
+  expect(hook.result.current.offlineFoot).toMatchObject({ cardKey: "chat.offline_card" });
   expect(hook.result.current.offlineFoot?.text).toBeUndefined();
   mockNetwork.isOffline = false;
   mockNetwork.status = "online";
@@ -219,20 +283,26 @@ it("shows the card for a stopped tap only while offline, with no waiting message
   expect(hook.result.current.offlineFoot).toBeNull();
 });
 
-// A load, upload or dictation that got no answer with the connection down says it on the card.
-it("shows the card for a failure the connection caused", async () => {
-  mockNetwork.recheck.mockResolvedValue("no_internet");
+// A load, upload or dictation that got no answer with the connection down says it on the card,
+// only while the chat is the screen on top, and without a second connection check.
+describe("a failure the connection caused", () => {
   const { registerConnectionCheck, sayUnlessConnectionDown } = jest.requireActual<
     typeof import("@/lib/network/connectionLine")
   >("@/lib/network/connectionLine");
-  const unregister = registerConnectionCheck(async () => "no_internet");
-  try {
-    const { hook } = await setup();
-    const say = jest.fn();
-    await act(async () => sayUnlessConnectionDown(say));
-    expect(say).not.toHaveBeenCalled();
-    expect(hook.result.current.offlineFoot).toMatchObject({ lineKey: "common.no_internet" });
-  } finally {
-    unregister();
-  }
+
+  it.each([[true, true], [false, false]])("shows the card when the chat is on top (%s)", async (focused, shown) => {
+    mockFocused = focused;
+    const probe = jest.fn(async () => "no_internet" as ConnectivityStatus);
+    const unregister = registerConnectionCheck(probe);
+    try {
+      const { hook } = await setup();
+      const say = jest.fn();
+      await act(async () => sayUnlessConnectionDown(say));
+      expect(say).not.toHaveBeenCalled();
+      expect(Boolean(hook.result.current.offlineFoot)).toBe(shown);
+      expect(mockNetwork.recheck).not.toHaveBeenCalled();
+    } finally {
+      unregister();
+    }
+  });
 });

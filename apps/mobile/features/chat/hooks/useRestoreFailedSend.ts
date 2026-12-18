@@ -19,6 +19,9 @@ export type SendTurn = {
   isCurrentSend: () => boolean;
   /** A tapped line (a follow-up, a card's answer): the composer's draft and file never went with it. */
   leavesComposer?: boolean;
+  /** Sent as a tapped line, but the composer's words (a message that waited offline): refused,
+   * they come back as a composer send's do. */
+  returnsToComposer?: boolean;
 };
 
 type Options = {
@@ -69,7 +72,7 @@ export function useRestoreFailedSend({
         editThread((prev) => prev.filter((m) => m.id !== optimisticId), "failed_send_withdrawn");
         newMessageCountRef.current = Math.max(0, newMessageCountRef.current - 1);
       }
-      if (turn.leavesComposer) {
+      if (turn.leavesComposer && !turn.returnsToComposer) {
         // Nothing of the composer's went: only the bubble comes back.
       } else if (getThreadKey() !== turn.threadKey) {
         stash();

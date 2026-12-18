@@ -71,7 +71,7 @@ type Options = {
   /** Says why a send stopped offline; `retry` sends it again once the connection is back. */
   onOfflineBlocked?: (retry?: () => void) => void;
   /** A message sent offline waits in the thread (`useOfflineRetry`). */
-  onOfflineQueued?: (queued: OfflineQueued) => void;
+  onOfflineQueued?: (queued: OfflineQueued) => boolean;
   isOffline: boolean;
   /** The day's limit is reached (any plan by a refusal, Free by its count): no send leaves (the banner says why). */
   quotaBlocked?: boolean;
@@ -237,7 +237,7 @@ export function useChatSend({
   const { handleSend, sendTappedLine } = useChatSendAdmission({
     session, viewRef, mounted, inputRef, getThreadKey, pendingAttachmentRef, sendInFlightRef,
     creatingRef, attachPickInFlightRef, token, chatId, routeChatId, chatLoading, isOffline,
-    quotaBlocked, streaming, onStreamBusy, onOfflineBlocked, onOfflineQueued, setInput, beforeSend, clearComposer,
+    quotaBlocked, streaming, onStreamBusy, onOfflineBlocked, onOfflineQueued, beforeSend, clearComposer,
     paintUserTurn, routeSend, restoreFailedSend, setSendPhase,
   });
 

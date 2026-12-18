@@ -292,7 +292,7 @@ describe("ChatScreenBody", () => {
   // waits at the thread's end with "Waiting to send" and a card saying why, with Retry.
   it("says a message waiting for the connection at the thread's end", async () => {
     const onRetry = jest.fn();
-    const offlineFoot = { text: "Hi", lineKey: "common.no_internet", checking: false, onRetry };
+    const offlineFoot = { text: "Hi", cardKey: "chat.offline_card", checking: false, onRetry };
     await render(<ChatScreenBody {...baseProps} chrome={{ ...baseProps.chrome, offlineFoot }} />);
     const { footer } = mockChatMessageList.mock.lastCall?.[0] ?? {};
     const foot = await render(<>{footer}</>);
@@ -303,7 +303,7 @@ describe("ChatScreenBody", () => {
   });
 
   it("says it on an empty chat as its reply, and says nothing online", async () => {
-    const offlineFoot = { lineKey: "common.api_unreachable", checking: false, onRetry: jest.fn() };
+    const offlineFoot = { cardKey: "chat.unreachable_card", checking: false, onRetry: jest.fn() };
     await render(
       <ChatScreenBody {...baseProps} list={{ ...baseProps.list, messages: [] }} chrome={{ ...baseProps.chrome, offlineFoot }} />,
     );
