@@ -24,6 +24,7 @@ import {
 } from "@/lib/physics/simulation";
 import { DIAGRAM_KINDS } from "@/lib/physics/diagramKind";
 import { SCENE_KINDS } from "@/lib/physics/simulation/parse";
+import { supportGeometry } from "@/lib/physics/simulation/parts";
 import { Motion } from "@/lib/theme/motion";
 import { useTheme } from "@/lib/theme/colors";
 import { makeFigureFrameStyles } from "@/components/rich/diagrams/DiagramFrame";
@@ -153,13 +154,19 @@ export function sceneAnchors(
     spec.type === "spring" && spec.anchor
       ? worldToScreen(spec.anchor.x, spec.anchor.y, transform)
       : null;
-  // A mass hanging below its spring's support: every point of its path under the anchor.
+  // A mass hanging below its spring's support, every point of its path under the anchor,
+  // hangs from a hatched ceiling as a pendulum does (``supportGeometry``).
   const support = spec.type === "spring" ? spec.anchor : undefined;
-  const hanging =
+  const first = spec.bodies[0]?.path[0];
+  const hangs =
     support !== undefined && (spec.bodies[0]?.path.every(([, y]) => y < support.y) ?? false);
+  const ceiling =
+    anchor && first && hangs
+      ? supportGeometry(anchor, worldToScreen(first[0], first[1], transform))
+      : null;
   const wheel = layout.pulley
     ? { cx: layout.pulley.centre.px, cy: layout.pulley.centre.py, radius: layout.pulley.radius }
     : null;
-  return { centre, groundY, surface, wedge, slope, beam, pivot, anchor, hanging, wheel };
+  return { centre, groundY, surface, wedge, slope, beam, pivot, anchor, ceiling, wheel };
 }
 

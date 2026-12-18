@@ -6,8 +6,6 @@ import {
 } from "@/lib/physics/simulation";
 import { sceneAnchors } from "@/components/rich/simulation/useSimulationScene";
 
-jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-
 function anchorsOf(raw: object) {
   const spec = parseSimulationSpec(JSON.stringify(raw)) as SimulationSpec;
   const transform = simulationTransform(spec, 300, 220, 12);
@@ -30,7 +28,9 @@ describe("a spring scene's support", () => {
       anchor: [0, 0],
     });
     expect(anchors.anchor).not.toBeNull();
-    expect(anchors.hanging).toBe(true);
+    // A level hatched bar across the anchor, as a pendulum's ceiling.
+    expect(anchors.ceiling?.bar.y1).toBe(anchors.anchor?.py);
+    expect(anchors.ceiling?.bar.y2).toBe(anchors.anchor?.py);
   });
 
   it("keeps the wall of a spring lying flat on the ground", () => {
@@ -44,6 +44,6 @@ describe("a spring scene's support", () => {
       ground: true,
       anchor: [-2, 0.16],
     });
-    expect(anchors.hanging).toBe(false);
+    expect(anchors.ceiling).toBeNull();
   });
 });

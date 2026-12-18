@@ -24,15 +24,6 @@ _AMPLITUDE = var(
     ),
     needs_words=True,
 )
-# A mass the words hang from the spring: its picture bobs below a fixed support rather than
-# sliding on a floor (``solvers/oscillations``). Never a value of the law.
-_HANGING = var(
-    "hanging",
-    "hanging",
-    dimensionless=True,
-    visible=False,
-    implied=(("hang", 1.0), ("hangs", 1.0), ("hanging", 1.0), ("hung", 1.0), ("suspended", 1.0)),
-)
 # Pendulums the simple pendulum's laws do not give: a body swinging on its own shape, one
 # going round, one twisting on a wire, two joined (review of #2677: "a double pendulum with
 # 1 m arms" got a checked 2.01 s, and its picture a simple pendulum).
@@ -192,7 +183,6 @@ SPECS: tuple[FormulaSpec, ...] = (
             var("m", "m", "kilogram"),
             # The size of the swing its graph draws, never a stretch.
             _AMPLITUDE,
-            _HANGING,
         ),
     ),
     formula(
@@ -215,7 +205,6 @@ SPECS: tuple[FormulaSpec, ...] = (
             var("period", "T", "second"),
             var("k", "k", "newton / meter"),
             var("m", "m", "kilogram"),
-            _HANGING,
         ),
     ),
     # Any body in simple harmonic motion passes its centre at Aω, with ω = 2π/T = 2πf.

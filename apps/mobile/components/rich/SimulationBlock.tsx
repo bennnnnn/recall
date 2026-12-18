@@ -60,7 +60,7 @@ export function SimulationBlock({ content }: Props) {
   }
 
   const { tracks, closed, maxSpeed, floorY, obstacles } = layout;
-  const { centre, groundY, surface, wedge, slope, beam, pivot, anchor, hanging, wheel } =
+  const { centre, groundY, surface, wedge, slope, beam, pivot, anchor, ceiling, wheel } =
     sceneAnchors(spec, transform, layout);
   const bodyColor = (role: "primary" | "secondary") =>
     role === "primary" ? theme.primary : theme.graphSeries[1];
@@ -146,9 +146,10 @@ export function SimulationBlock({ content }: Props) {
             />
           ) : null}
           {pivot ? <Path path={pivotPath(pivot)} color={theme.textSecondary} /> : null}
-          {anchor ? (
+          {ceiling ? <Support layout={ceiling} theme={theme} /> : null}
+          {anchor && !ceiling ? (
             <Path
-              path={wallPath(anchor, spec.ground ? groundY : null, hanging)}
+              path={wallPath(anchor, spec.ground ? groundY : null)}
               color={theme.textSecondary}
               style="stroke"
               strokeWidth={2}
@@ -249,6 +250,7 @@ export function SimulationBlock({ content }: Props) {
             beam={beam !== null}
             pivot={pivot !== null}
             spring={anchor !== null}
+            ceiling={ceiling !== null}
             reduceMotion={reduceMotion === true}
             stages={stages}
           />

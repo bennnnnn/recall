@@ -78,10 +78,27 @@ def test_a_stated_stiffness_and_amplitude() -> None:
             ["two springs in series hold a 200 g mass that hangs 4 cm lower. spring constant?"],
             _BLOCK,
         ),
-        # A spring the words never hang.
+        # A spring the words never hang: its stiffness stated, so only the guard refuses it
+        # (review of #3127).
         (
-            ["a 200 g mass on a smooth table is attached to a spring stretched 4 cm. period?"],
-            _BLOCK,
+            ["a 0.5 kg mass on a smooth table is attached to a spring of k = 200 N/m. period?"],
+            {
+                "kind": "scene",
+                "scene": "hanging_spring",
+                "values": {"mass": "0.5 kg", "spring_constant": "200 N/m"},
+            },
+        ),
+        # "Vertical" said of a wall, and a hanging mass over a pulley, hang no spring.
+        (
+            [
+                "A 0.5 kg block on a smooth horizontal table is attached to a spring of k = 200 "
+                "N/m fixed to a vertical wall. period?"
+            ],
+            {
+                "kind": "scene",
+                "scene": "hanging_spring",
+                "values": {"mass": "0.5 kg", "spring_constant": "200 N/m"},
+            },
         ),
         # A mass the question does not state.
         (_ROUND, {**_BLOCK, "values": {"mass": "300 g", "stretch": "4 cm"}}),
@@ -113,3 +130,83 @@ def test_a_period_alone_draws_no_spring() -> None:
         extract_physics_intent("a pendulum has a period of 2 s. what is its frequency?")
     )
     assert result.simulation_specs == [] and result.graph_specs
+
+
+# Review of #3127, round 1.
+
+
+@pytest.mark.parametrize("count", ["10 oscillations", "3 oscillations", "1 oscillation"])
+def test_a_counted_swing_keeps_the_checked_period(count: str) -> None:
+    """A hidden "hanging" value took a count's place: the solve was declined, a checked 0.40 s
+    on main."""
+    intent = extract_physics_intent(
+        f"A 200 g mass hangs from a spring with k = 50 N/m and makes {count}. Find the period."
+    )
+    result = solve_physics(intent)
+    assert math.isclose(result.quantities[0].value, 2 * math.pi * math.sqrt(0.2 / 50), rel_tol=1e-3)
+
+
+def test_a_wall_spring_stays_on_the_floor() -> None:
+    result = solve_physics(
+        extract_physics_intent(
+            "A 0.5 kg block on a smooth horizontal table is attached to a spring of k = 200 N/m "
+            "fixed to a vertical wall. What is the period?"
+        )
+    )
+    assert result.simulation_specs[0].ground is True
+
+
+def test_a_hanging_frequency_solve_draws_it_hanging() -> None:
+    result = solve_physics(
+        extract_physics_intent(
+            "a 0.5 kg mass hangs from a spring of k = 200 N/m. what is its frequency?"
+        )
+    )
+    assert result.simulation_specs[0].ground is False
+
+
+def test_a_small_swing_never_rises_to_its_support() -> None:
+    result = solve_physics(
+        extract_physics_intent(
+            "a 0.5 kg mass hangs from a spring of k = 200 N/m. it is pulled down 5 mm and "
+            "released. period?"
+        )
+    )
+    scene = result.simulation_specs[0].model_dump()
+    body = scene["bodies"][0]
+    top = max(y for _, y in body["path"]) + body["radius"]
+    assert top < scene["anchor"][1] and top < scene["y_max"]
+
+
+def test_a_pull_down_beside_a_stretch_is_drawn() -> None:
+    earlier = [
+        "a spring stretches 4 cm when a 200 g mass hangs from it. spring constant?",
+        "if the mass is pulled down 2 cm and released, what is the period of oscillation?",
+    ]
+    block = {**_BLOCK, "values": {"mass": "200 g", "stretch": "4 cm", "amplitude": "2 cm"}}
+    scene = _scene("animate it", earlier, block)
+    assert scene is not None and _hangs(scene)
+    path = scene["bodies"][0]["path"]
+    assert math.isclose(max(y for _, y in path) - min(y for _, y in path), 0.04, abs_tol=1e-3)
+
+
+def test_a_stated_g_holds_no_period() -> None:
+    question = (
+        "a 0.5 kg mass hangs from a spring of k = 200 N/m. Take g = 9.8 m/s^2. What is its period?"
+    )
+    block = {
+        "kind": "scene",
+        "scene": "hanging_spring",
+        "values": {"mass": "0.5 kg", "spring_constant": "200 N/m"},
+    }
+    assert _scene("animate it", [question], block) is not None
+
+
+def test_a_stiffness_alone_animates() -> None:
+    block = {
+        "kind": "scene",
+        "scene": "hanging_spring",
+        "values": {"mass": "0.5 kg", "spring_constant": "200 N/m"},
+    }
+    scene = _scene("Animate a 0.5 kg mass hanging from a spring with k = 200 N/m", [], block)
+    assert scene is not None and _hangs(scene)

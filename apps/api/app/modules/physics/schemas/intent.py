@@ -68,7 +68,7 @@ class PhysicsIntent(BaseModel):
     # below refuses an id it does not declare, so no second list is kept here.
     physics_op: str | None = Field(default=None, max_length=64)
     # A physical setup the question names but the equation alone cannot distinguish.
-    scene_setup: Literal["vertical_drop", "concave_mirror"] | None = None
+    scene_setup: Literal["vertical_drop", "concave_mirror", "hanging_spring"] | None = None
     # Initial conditions / knowns: {"h0": 20.0, "v0": 0.0, "g": 9.81, ...}.
     # Keys are the canonical variable names the solver expects.
     physics_params: dict[str, float] | None = None

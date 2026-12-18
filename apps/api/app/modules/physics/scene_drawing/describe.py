@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.modules.physics.ask import asks, has_ask
 from app.modules.physics.bodies import SCHOOL_GRAVITY
+from app.modules.physics.catalog import formula_spec
 from app.modules.physics.scene_drawing.guards import GUARDS
 from app.modules.physics.scene_drawing.kinds import SCENES, Quantities, SceneKind
 from app.modules.physics.scene_drawing.setup import fall_window_question, setup_readings
@@ -147,8 +148,13 @@ def _kind_readings(kind: SceneKind, text: str, asked: bool) -> list[PhysicsInten
     readings = setup_readings(text)
     if asked and not readings and kind.ask:
         alone = _setup_sentences(text) if kind.values_alone else ""
-        for setup in (text if not asks(text) else "", alone):
-            readings = setup_readings(f"{setup}\n{kind.ask}") if setup else []
+        setups = [setup for setup in (text if not asks(text) else "", alone) if setup]
+        for setup, question in ((s, q) for s in setups for q in kind.ask.splitlines()):
+            readings = [
+                reading
+                for reading in setup_readings(f"{setup}\n{question}")
+                if reading.physics_op in kind.reads
+            ]
             if readings:
                 break
     return [reading for reading in readings if reading.physics_op in kind.reads]
@@ -234,9 +240,24 @@ def _agreed(
     # A reading that names no g takes Earth's school g, the one its solve uses.
     with_g = {"g": SCHOOL_GRAVITY["earth"], **params}
     g_units = {"g": "m/s^2", **units}
+    # A reading whose law takes no g is held to none: a period never depends on it, and a
+    # stated "Take g = 9.8" is no other value (review of #3127).
+    spec = formula_spec(reading.physics_op or "")
+    gravity_free = (
+        spec is not None
+        and "g" not in params
+        and not any(variable.name == "g" for variable in spec.variables)
+    )
+    words = {
+        kind.parts[name].param: (given.value, given.unit)
+        for name, given in held.items()
+        if kind.parts[name].words_only
+    }
     for name, given in held.items():
         param = kind.parts[name].param
-        if not param or name in kind.unordered:
+        if not param or name in kind.unordered or kind.parts[name].words_only:
+            continue
+        if param == "g" and gravity_free:
             continue
         if param not in with_g or not _same(given, with_g[param], g_units.get(param, ""), param):
             return None
@@ -248,9 +269,11 @@ def _agreed(
     if not _claims_agree(described, held, params, units):
         return None
     flags = {flag: (1.0, "") for op, flag in kind.marks if op == reading.physics_op}
-    return {
-        param: (params[param], units.get(param, "")) for param in kind.setup if param in params
-    } | flags
+    return (
+        {param: (params[param], units.get(param, "")) for param in kind.setup if param in params}
+        | words
+        | flags
+    )
 
 
 def _same_bodies(written: list[Given], read: list[tuple[float | None, str, str]]) -> bool:

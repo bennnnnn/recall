@@ -39,6 +39,9 @@ class Part:
     param: str
     sample: str
     required: bool = True
+    # A value the picture shows that no reading reads (how far a hanging mass is pulled down):
+    # held to the question's words alone, and drawn from them (``describe._agreed``).
+    words_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -54,10 +57,11 @@ class SceneKind:
     tolerates: tuple[str, ...] = ()
     # Parts that name the same bodies in either order (an Atwood machine's two masses).
     unordered: tuple[str, ...] = ()
-    # The question a picture of this setup answers. A request to see a setup asks for no
-    # quantity ("Animate a projectile launched at 25 m/s at 60°"), and the readers read a
-    # setup only by what it asks; read with this question after it, the user's setup is
-    # read as its solve would read it (``describe``). "" for a setup no such question reads.
+    # The question a picture of this setup answers (or several, one per line, tried in turn).
+    # A request to see a setup asks for no quantity ("Animate a projectile launched at
+    # 25 m/s at 60°"), and the readers read a setup only by what it asks; read with this
+    # question after it, the user's setup is read as its solve would read it (``describe``).
+    # "" for a setup no such question reads.
     ask: str = ""
     # A reading whose op says what the setup's flag would (op, flag): a diverging lens's own
     # image-distance reading carries no "diverging" flag, its op says it.
@@ -69,7 +73,7 @@ class SceneKind:
     values_alone: bool = False
 
 
-def _solved(kind: str, op: str, *, shown: bool = False) -> Drawn:
+def _solved(kind: str, op: str, *, shown: bool = False, setup: str | None = None) -> Drawn:
     """The scene the solver for ``op`` draws from the reader's values, or none when it
     draws none (a value it cannot use, a situation it does not take). ``shown``: a solve
     that draws its motion only when the question asks to see it (a body moving along a line)
@@ -85,6 +89,7 @@ def _solved(kind: str, op: str, *, shown: bool = False) -> Drawn:
                     "physics_params": {name: value for name, (value, _unit) in values.items()},
                     "physics_units": {name: unit for name, (_value, unit) in values.items()},
                     "shown": shown,
+                    "scene_setup": setup,
                 }
             )
             return list(solve_physics(intent).simulation_specs)
@@ -134,25 +139,40 @@ def _lens(values: Quantities) -> Scenes:
 
 def _hanging_spring(values: Quantities) -> Scenes:
     """A mass bobbing on a spring it hangs from, by the oscillation's solve: the stiffness
-    stated, or the one its weight's stretch gives, k = mg/x."""
-    si = {
-        name: to_si(value, unit, expected_key=name) if unit else value
-        for name, (value, unit) in values.items()
+    stated, or the one its weight's stretch gives by the catalog's own law (k = mg/x)."""
+    drawn = dict(values)
+    if "k" not in drawn:
+        law = {name: values[name] for name in ("m", "g", "x") if name in values}
+        stiffness = _law_value("spring", "spring_constant_hanging", law)
+        if stiffness is None:
+            return []
+        drawn["k"] = (stiffness, "N/m")
+    period: dict[str, tuple[float, str]] = {
+        name: drawn[name] for name in ("m", "k", "amplitude") if name in drawn
     }
-    mass = si.get("m")
-    stiffness = si.get("k")
-    if stiffness is None and mass is not None and si.get("x"):
-        stiffness = mass * si.get("g", 9.81) / si["x"]
-    if mass is None or stiffness is None:
+    if "m" not in period:
         return []
-    drawn: dict[str, tuple[float, str]] = {
-        "m": (mass, "kg"),
-        "k": (stiffness, "N/m"),
-        "hanging": (1.0, ""),
-    }
-    if "amplitude" in si:
-        drawn["amplitude"] = (si["amplitude"], "m")
-    return _solved("spring", "shm_period")(drawn)
+    return _solved("spring", "shm_period", setup="hanging_spring")(period)
+
+
+def _law_value(kind: str, op: str, values: Quantities) -> float | None:
+    """The value ``op``'s own solve works out from ``values``, in SI; None when it works out
+    none."""
+    try:
+        intent = PhysicsIntent.model_validate(
+            {
+                "kind": kind,
+                "operation": "solve",
+                "physics_op": op,
+                "physics_params": {name: value for name, (value, _unit) in values.items()},
+                "physics_units": {name: unit for name, (_value, unit) in values.items()},
+            }
+        )
+        quantities = solve_physics(intent).quantities
+    except Exception as exc:  # A value that cannot be worked out is no picture.
+        logger.info("described scene: %s not worked out (%s)", op, type(exc).__name__)
+        return None
+    return quantities[0].value if quantities else None
 
 
 def _table_pulley(values: Quantities) -> Scenes:
@@ -319,12 +339,13 @@ SCENES: dict[str, SceneKind] = {
             "mass": Part("m", _MASS),
             "stretch": Part("x", _LENGTH, required=False),
             "spring_constant": Part("k", "N/m", required=False),
-            "amplitude": Part("amplitude", _LENGTH, required=False),
+            "amplitude": Part("amplitude", _LENGTH, required=False, words_only=True),
             "g": _G,
         },
         _hanging_spring,
         reads=frozenset({"spring_constant_hanging", "shm_period", "shm_frequency"}),
-        ask="What is the spring constant?",
+        # By its stretch, or by the stiffness stated (review of #3127).
+        ask="What is the spring constant?\nWhat is the period?",
         setup=("m", "x", "k", "amplitude", "g"),
     ),
     "banked_curve": SceneKind(

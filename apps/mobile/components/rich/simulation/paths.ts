@@ -7,17 +7,8 @@ const WALL_HALF_HEIGHT = 16;
 
 export type Rect = { x: number; y: number; width: number; height: number };
 
-/**
- * The support a spring is fixed to: a wall standing at its anchor, or, for a spring hanging
- * below it, a ceiling across it.
- */
-export function wallPath(point: ScreenPoint, floorY: number | null, ceiling = false) {
+export function wallPath(point: ScreenPoint, floorY: number | null) {
   const path = Skia.PathBuilder.Make();
-  if (ceiling) {
-    path.moveTo(point.px - WALL_HALF_HEIGHT, point.py);
-    path.lineTo(point.px + WALL_HALF_HEIGHT, point.py);
-    return path.detach();
-  }
   path.moveTo(point.px, point.py - WALL_HALF_HEIGHT);
   // A wall standing on the ground stops at it rather than poking through.
   const bottom = point.py + WALL_HALF_HEIGHT;

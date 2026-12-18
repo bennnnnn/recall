@@ -93,8 +93,9 @@ def _hanging_scene(
     stretches 4 cm when a 200 g mass hangs from it … pulled down and released" was drawn
     sliding on a floor, or not at all (physics round, 2026-12-17, T8 #3). The spring's
     length at rest is a display size, as an unstated amplitude is."""
+    # Every size is the swing's, so the box never rises to its support (review of #3127).
     rest = amplitude * 3
-    radius = max(amplitude * 0.3, 0.02)
+    radius = amplitude * 0.3
     path = [[0.0, round(-(rest + x), 4)] for x in xs]
     lowest = min(y for _, y in path)
     swing = (
@@ -244,7 +245,7 @@ def solve_spring(intent: PhysicsIntent) -> PhysicsResult:
     # Like the pendulum above, these need no spring constant, so they are
     # answered before the k lookup rather than after it.
     if op == "shm_frequency":
-        return _shm_frequency(p)
+        return _shm_frequency(p, hanging=intent.scene_setup == "hanging_spring")
 
     if op == "shm_max_speed":
         return _shm_max_speed(p)
@@ -273,7 +274,9 @@ def solve_spring(intent: PhysicsIntent) -> PhysicsResult:
             rf"\approx {t_period:.2f} \text{{ s}}"
         )
 
-        graph, scene = _motion(t_period, p.get("amplitude"), hanging=bool(p.get("hanging")))
+        graph, scene = _motion(
+            t_period, p.get("amplitude"), hanging=intent.scene_setup == "hanging_spring"
+        )
         return PhysicsResult(
             answer=answer,
             formulas=(r"T = 2\pi\sqrt{\frac{m}{k}}",),
@@ -310,7 +313,7 @@ def _pendulum_period(p: dict[str, float]) -> PhysicsResult:
     )
 
 
-def _shm_frequency(p: dict[str, float]) -> PhysicsResult:
+def _shm_frequency(p: dict[str, float], *, hanging: bool = False) -> PhysicsResult:
     """An oscillation's frequency, f = 1/T from a stated period, else f = √(k/m)/2π."""
     if "period" in p:
         t_period = p["period"]
@@ -339,9 +342,7 @@ def _shm_frequency(p: dict[str, float]) -> PhysicsResult:
         )
     # A period alone is any oscillation's (a pendulum's, a wave's source): only a mass on a
     # spring, by its stiffness, is drawn on one.
-    graph, scene = _motion(
-        t_period, p.get("x"), hanging=bool(p.get("hanging")), spring="period" not in p
-    )
+    graph, scene = _motion(t_period, p.get("x"), hanging=hanging, spring="period" not in p)
     return PhysicsResult(
         answer=shown,
         formulas=(formula,),
