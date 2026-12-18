@@ -12,10 +12,12 @@ from typing import Any, cast
 import pytest
 
 from app.core.config import Settings
+from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
 from app.modules.chat.finalize.finalize_subjects import card_left_answers
 from app.modules.chat.worked.card_numbers import card_numbers, format_card_numbers
 from app.modules.chat.worked.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked.worked_solution import assemble, read_record
+from app.modules.physics.ask import asked_unit
 from app.services.stem.answer_fence import land_answer_card
 from app.services.stem.rounding_rule import Precision
 from app.tests.modules.physics.support import build_verified_physics_block, extract_physics_intent
@@ -181,3 +183,48 @@ def test_a_left_answer_the_checked_value_contradicts_gets_no_card() -> None:
     """35 m/s beside a checked 350 m/s: the reply keeps its line, no card claims either."""
     text = "$v = 250 \\times 0.14$\n\n**Answer**\n\n$v = 35\\,\\mathrm{m/s}$\n"
     assert _left(text, "350\\,\\mathrm{m/s}") == []
+
+
+# Review of #3116, round 2.
+@pytest.mark.parametrize(
+    ("answer", "card"),
+    [
+        (
+            "Speed: $5\\,\\mathrm{m/s}$  \nCheck: $5 \\times 2 = 10$",
+            "Speed: $5\\,\\mathrm{m/s}$",
+        ),
+        (
+            "Area: $12\\,\\mathrm{cm^2}$  \nPerimeter: $2(3+4) = 14\\,\\mathrm{cm}$",
+            "Area: $12\\,\\mathrm{cm}^{2}$",
+        ),
+    ],
+)
+def test_a_labelled_check_or_sum_is_no_value_of_the_card(answer: str, card: str) -> None:
+    text = f"$x = 1$\n\n**Answer**\n\n{answer}\n"
+    assert _cards(land_answer_card(text, None)) == [f"verified: false\n{card}\n"]
+
+
+def test_a_unitless_value_a_check_contradicts_gets_no_card() -> None:
+    """Part (b)'s "T = 0.005" beside the checked period 0.004 s."""
+    text = "$T = 1/250$\n\n**Answer**\n\n$T = 0.005$\n"
+    verified = SimpleNamespace(
+        display_answer="350\\,\\mathrm{m/s}",
+        question_parts=(SimpleNamespace(display_answer="0.004\\,\\mathrm{s}"),),
+    )
+    state = SimpleNamespace(
+        text=text,
+        server_text=False,
+        was_cancelled=False,
+        ctx=SimpleNamespace(verified_subject=verified),
+    )
+    assert _cards(card_left_answers(cast(Any, state))) == []
+
+
+def test_left_answers_reads_the_check_before_an_uncertain_photo_unchecks_it() -> None:
+    names = [finalize_pass.name for finalize_pass in FINALIZE_PASSES]
+    assert names.index("left_answers") < names.index("server_answer_cards")
+
+
+@pytest.mark.parametrize("question", ["What is the bond energy in H2?", "and in N2O?"])
+def test_a_formula_is_no_unit_asked(question: str) -> None:
+    assert asked_unit(question) is None

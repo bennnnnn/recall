@@ -214,6 +214,7 @@ RESULT_CHECK_CONTRACT = (
 # out" gave a physics and a chemistry one a whole Given/Required working (STEM live QA,
 # 2026-12-17), as maths' answer-only reply never does.
 ANSWER_ONLY_NOTE = (
-    "Give the final answer alone, in one ```answer block with its unit, and nothing else: "
-    "no Given, no working, no steps, no ```worked block."
+    "Give the final answer alone: a bold **Answer** heading, then its value with its unit "
+    "in $…$ on the next line, and nothing else: no Given, no working, no steps, no "
+    "```worked block."
 )

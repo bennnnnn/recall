@@ -77,7 +77,7 @@ def worked_layout(
         return None
     if not _calculation(content, subject) or only_checks_stated_results(content):
         return None
-    if asks_answer_only(content):
+    if asks_answer_only(content) and subject in _ANSWER_ALONE:
         return None  # the answer alone (``with_layout_contract``)
     _stem, parts = labelled_part_texts(content)
     return WorkedLayout(
@@ -169,6 +169,11 @@ def with_worked_contract(
     return messages
 
 
+# The subjects whose "just the answer" drops the worked block (STEM live QA, 2026-12-17);
+# maths keeps its own.
+_ANSWER_ALONE = frozenset({"physics", "chemistry"})
+
+
 def asks_its_answer_alone(
     content: str, subject: str | None, *, lightweight: bool = False, several_requests: bool = False
 ) -> bool:
@@ -177,6 +182,7 @@ def asks_its_answer_alone(
     lays out none either (review of #3116)."""
     return (
         not (lightweight or several_requests)
+        and subject in _ANSWER_ALONE
         and asks_answer_only(content)
         and _calculation(content, subject)
         and not only_checks_stated_results(content)
@@ -222,9 +228,14 @@ def with_result_check_contract(messages: list[dict[str, str]]) -> list[dict[str,
 
 
 def without_worked_contract(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The prompt without it (and its notes): a tool verified the turn after it was
-    built."""
-    notes = {WORKED_BLOCK_CONTRACT, WORKED_COLUMN_VECTORS_NOTE, *_all_subject_notes()}
+    """The prompt without it (and its notes, the answer-only note among them): a tool
+    verified the turn after it was built, or the read asks for no result worked out."""
+    notes = {
+        WORKED_BLOCK_CONTRACT,
+        WORKED_COLUMN_VECTORS_NOTE,
+        ANSWER_ONLY_NOTE,
+        *_all_subject_notes(),
+    }
 
     def contract(content: Any) -> bool:
         # A note is a string; a message with a photo holds a list of parts, which a set

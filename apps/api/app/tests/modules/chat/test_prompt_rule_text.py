@@ -293,8 +293,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # Then the note for a calculation asked for its answer alone (ANSWER_ONLY_NOTE, STEM live QA,
 # 2026-12-17).
 _RULES = 290
-_RULE_GRAMS = 22_812
-_RULE_GRAMS_SHA = "d1041f906dc0e20c"
+_RULE_GRAMS = 22_817
+_RULE_GRAMS_SHA = "8c2b905e8261dd70"
 
 
 def _rules() -> list[str]:

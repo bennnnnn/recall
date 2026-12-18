@@ -15,6 +15,7 @@ import re
 import time
 from collections.abc import Callable
 from concurrent.futures.process import BrokenProcessPool
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from app.core import sympy_executor
@@ -34,7 +35,12 @@ from app.services.part.answer_cards import (
 from app.services.part.fences import add_part_pictures, keep_part_fences
 from app.services.part.part_cards import land_part_cards, parts_conflict
 from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
-from app.services.stem.answer_check import VerifiedValue, match_values, read_verified_value
+from app.services.stem.answer_check import (
+    Number,
+    VerifiedValue,
+    match_values,
+    read_verified_value,
+)
 from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     SERVER_DRAWN_LANGS,
@@ -397,21 +403,32 @@ def _checked_values(verified: object) -> list[VerifiedValue]:
 
 
 def _contradicts(body: str, checked: list[VerifiedValue]) -> bool:
-    """A card with a value every checked value of its kind says otherwise: 35 m/s beside a
-    checked 350 m/s. A number with no unit is held only to checked numbers with none (a
-    friction coefficient is no acceleration)."""
-    read = read_verified_value(answer_header_and_value(body)[1])
+    """A card the checks may not stand beside: one with a value every checked value it can
+    be compared with says otherwise (35 m/s beside a checked 350 m/s), or one whose values
+    cannot be read to compare. A number with no unit is held to every checked number, as
+    ``stated_verdict`` holds one: "T = 0.005" beside a checked 0.004 s (review of #3116)."""
+    numbers = _card_values(answer_header_and_value(body)[1])
+    if not numbers:
+        return True
     targets = [number for value in checked for number in value.numbers]
-    for number in read.numbers if read is not None else ():
+    for number in numbers:
+        # A number with no unit is read in each checked number's unit.
         grades = [
-            match_values([number], (target,))
+            match_values([number if number.unit else replace(number, unit=target.unit)], (target,))
             for target in targets
-            if bool(number.unit) or not target.unit
         ]
         kind = [grade for grade in grades if grade != "incomparable"]
         if kind and all(grade == "different" for grade in kind):
             return True
     return False
+
+
+def _card_values(value: str) -> list[Number]:
+    """The numbers a card's value holds: its maths whole, or each piece of maths beside a
+    label or a note ("Time in the air: $5.08 s$, Horizontal distance: $207.22 m$")."""
+    pieces = re.findall(r"\$([^$]+)\$", value) if "$" in value else [value]
+    reads = [read_verified_value(piece) for piece in pieces]
+    return [number for read in reads if read is not None for number in read.numbers]
 
 
 def _leaves_a_value(text: str, bodies: set[str]) -> bool:

@@ -249,22 +249,24 @@ def _at_least(value: float, figures: int, places: int | None) -> Precision:
 
 
 # A log the question writes: "pH 3.20", "a pOH of 3.20", "pKa = 4.76".
-# A log the question types ("a pH of 2.77"), never the amount it is of: "pH of 0.0025 M HCl"
-# is a concentration, in a unit or a power of ten (review of #3116).
+# A log the question types: "a pH of 2.77", "pKw = 14". Only a number nothing measures: one
+# a unit, a letter or a power of ten follows ("pH of 500 mL of 0.0025 M HCl") is an amount
+# the log is of (review of #3116).
 _TYPED_LOG = re.compile(
     rf"\b(?:{LOG_QUANTITY.pattern})\s*(?:=|of|is|:)?\s*(\d+(?:\.\d+)?)(?!\.?\d)"
-    r"(?![ \t]*(?:m?M\b|mol\b|mmol\b|g\b|mg\b|[x×*][ \t]*10|[eE][-+]?\d|\^|%))"
+    r"(?![ \t]*(?:[A-Za-zµ%×*^]|\\times))"
 )
 
 
 def _log_places(question: str) -> Precision | None:
     """A log-scale card's precision (``unit`` a pH, a pOH, a pK): decimal places, as many as
-    a log the question writes has, or as many as its other data's significant figures (the
-    rule a chemistry class writes: [OH-] = 6.0 x 10^-3 gives pH 11.78, never 12); None when
-    the question writes no data."""
-    typed = list(_TYPED_LOG.finditer(question))
-    logs = {float(found.group(1)) for found in typed}
-    places = [len(found.group(1).partition(".")[2]) for found in typed]
+    a log the question writes with a decimal point has, or as many as its other data's
+    significant figures (the rule a chemistry class writes: [OH-] = 6.0 x 10^-3 gives pH
+    11.78, never 12); None when the question writes no data. A whole log ("pKw = 14", "pH +
+    pOH = 14") is a constant, no reading: it sets no places, and is no data."""
+    typed = [found.group(1) for found in _TYPED_LOG.finditer(question)]
+    logs = {float(found) for found in typed}
+    places = [len(found.partition(".")[2]) for found in typed if "." in found]
     figures = [given.figures for given in stated_values(question) if given.value not in logs]
     if figures:
         places.append(graded_figures(min(figures)))

@@ -79,8 +79,9 @@ def whole_unit(text: str, end: int) -> tuple[str, str] | None:
     return run, shown
 
 
-# A unit of factors divided or raised to a power: "cm/s^2", "km/h²", "ft per s^2".
-_COMPOUND = re.compile(rf"/|{_POWERS}|\bper\b")
+# A unit of factors divided or raised to a power: "cm/s^2", "km/h²", "ft per s^2". A bare
+# digit is no power: "H2" and "N2O" are formulas (review of #3116).
+_COMPOUND = re.compile(r"/|\^|[¹²³⁻]|\bper\b")
 
 
 def _unlisted(text: str, end: int) -> tuple[str, str] | None:

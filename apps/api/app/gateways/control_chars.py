@@ -45,8 +45,8 @@ _COMMAND = re.compile(
 )
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 # What may still become a command: a control character and the letters after it, at the
-# end of a piece.
-_OPEN_TAIL = re.compile(r"[\x07\x08\x0b\x0c\r\t][A-Za-z]{0,16}$")
+# very end of a piece (``\Z``: "$" also ends before a last newline, which a held tail lost).
+_OPEN_TAIL = re.compile(r"[\x07\x08\x0b\x0c\r\t][A-Za-z]{0,16}\Z")
 
 
 def _restored(match: re.Match[str]) -> str:

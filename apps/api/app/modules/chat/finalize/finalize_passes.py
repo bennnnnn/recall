@@ -373,9 +373,10 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
             ("data_chart", attach_chart, frozenset({"figure"})),
         )
     ),
-    FinalizePass("server_answer_cards", mark_server_cards, kind=TEXT),
-    # After every subject's cards: a checked turn's Answer its subject left uncarded.
+    # After every subject's cards: a checked turn's Answer its subject left uncarded. Before
+    # an uncertain photo's cards lose their check, which marks the one the subject placed.
     FinalizePass("left_answers", card_left_answers, kind=TEXT),
+    FinalizePass("server_answer_cards", mark_server_cards, kind=TEXT),
     FinalizePass("unverified_notes", tidy_and_drop_unverified_notes, kind=TEXT),
     # A section of working that opens on a bare "=" gets the left side it continues, before
     # the check reads its chains: "= (3^2 + 3) - (1^2 + 1)" under **Substitution** (owner,

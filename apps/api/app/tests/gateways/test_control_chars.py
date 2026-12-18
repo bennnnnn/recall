@@ -69,6 +69,21 @@ def test_no_control_character_but_a_newline_is_kept(text: str, kept: str) -> Non
     assert without_control_chars(text) == kept
 
 
+@pytest.mark.parametrize(
+    ("pieces", "shown"),
+    [
+        (["\t\t", "return", "\n", "\t}"], "\t\treturn\n\t}"),
+        (["a\tb", "\n", "c\td\n"], "a\tb\nc\td\n"),
+        (["line one\r", "\n", "line two"], "line one\nline two"),
+        (["line one\r\n", "line two"], "line one\nline two"),
+    ],
+)
+def test_a_newline_after_held_text_is_kept(pieces: list[str], shown: str) -> None:
+    """Code and a table's rows keep their line breaks through the stream (review of #3116)."""
+    controls = ControlChars()
+    assert "".join(controls.feed(piece) for piece in pieces) + controls.flush() == shown
+
+
 def test_a_command_split_across_stream_pieces_is_restored() -> None:
     controls = ControlChars()
     pieces = ["$d = \x0c", "rac{1}{2} ", "\t", "imes 3$\n", "\t", "times = 1"]

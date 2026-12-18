@@ -596,11 +596,13 @@ def _without_worked_layout(ctx: StreamContext) -> None:
     """No ```worked contract: the read says the message asks for no result worked out. With
     one, "Translate the algebraic expression 7x in different word phrases" was answered
     under a Given and a Required, "phrases" set as a symbol (phone, 2026-11-13)."""
-    if ctx.worked is None:
-        return
+    # The answer-only note goes too, laid out or not: "$500 at 4% for 2 years, interest? just
+    # the answer" read as money (review of #3116).
+    had = ctx.worked is not None
     ctx.worked = None
     ctx.prompt_messages = without_worked_contract(ctx.prompt_messages)
-    note_prompt_rule("read.not_worked")
+    if had:
+        note_prompt_rule("read.not_worked")
 
 
 # The kinds that reply to the last reply's question or offer, which their note names.

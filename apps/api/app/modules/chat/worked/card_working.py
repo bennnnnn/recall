@@ -39,8 +39,10 @@ def worked_value(above: str) -> Number | None:
     return line_value(lines[-1]) if lines else None
 
 
-# What a line of maths names before its first "=": "pH" of "pH = 11.778", set upright or not.
+# A card of one bare number: "11.78".
 _BARE = re.compile(r"-?[\d.]+")
+# A name set upright: "\mathrm{pH}", "\text{pH}", "\operatorname{pK_a}" (review of #3116).
+_UPRIGHT = re.compile(r"\\(?:mathrm|text|textrm|operatorname|rm)[ \t]*\{([^{}]*)\}")
 
 
 def log_quantity(value: str, above: str) -> str:
@@ -56,7 +58,7 @@ def log_quantity(value: str, above: str) -> str:
     lines: list[str] = _INLINE_MATHS.findall(above)
     for line in reversed(lines):
         named = line.partition("=")[0].strip()
-        quantity = named.removeprefix("\\mathrm{").removesuffix("}").strip()
+        quantity = _UPRIGHT.sub(r"\1", named).replace(" ", "")
         worked = line_value(line) if LOG_QUANTITY.fullmatch(quantity) else None
         if worked is not None and round_places(worked.value, places) == round_places(
             card.value, places

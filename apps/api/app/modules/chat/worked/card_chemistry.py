@@ -29,7 +29,10 @@ def asked_of_chemistry_card(body: str, precision: Precision) -> str | None:
     if CHEMISTRY_NOTATION_LINE not in headers or "\n" in value:
         return None
     match = _LAST_VALUE.search(value)
-    if match is None or precision.unit or precision.power:
+    # Only figures or places asked round it: "give the exact value" or "don't round" never
+    # takes the significant zeros of 35.00% (review of #3116).
+    asked = precision.figures > 0 or precision.places >= 0
+    if match is None or not asked or precision.unit or precision.power:
         return None
     written = match.group(2)
     exact = Fraction(Decimal(written))

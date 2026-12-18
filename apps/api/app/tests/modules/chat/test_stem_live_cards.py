@@ -18,7 +18,12 @@ from app.modules.chat.rounded_end import rounded_ends
 from app.modules.chat.worked.card_numbers import card_numbers, format_card_numbers
 from app.modules.chat.worked.worked_language import WORKED_WORDS
 from app.modules.chat.worked.worked_solution import _fields
-from app.modules.chat.worked.worked_turn import with_layout_contract, worked_layout
+from app.modules.chat.worked.worked_turn import (
+    asks_its_answer_alone,
+    with_layout_contract,
+    without_worked_contract,
+    worked_layout,
+)
 from app.modules.chat.worked.working_check import is_worked_solution
 from app.modules.chemistry.tex import chemistry_tex, law_symbols
 from app.modules.physics.data_precision import own_card_precision
@@ -120,7 +125,8 @@ def replace_text(state: SimpleNamespace, text: str) -> SimpleNamespace:
     ],
 )
 def test_an_answer_in_any_app_language_gets_its_card(heading: str, value: str) -> None:
-    reply = f"**Substitution**  \n$m = 2 \\times 44.01$\n\n{heading}\n\n{value}\n"
+    # Only the heading in its language makes it a worked solution (review of #3116).
+    reply = f"$m = 2 \\times 44.01$\n\n{heading}\n\n{value}\n"
     assert is_worked_solution(reply)
     landed = land_answer_card(reply, None, school=True)
     assert f"{heading}\n\n```answer\nverified: false\n{value.strip('$')}\n```" in landed
@@ -274,3 +280,60 @@ def test_several_requests_get_no_answer_only_note() -> None:
     messages = [{"role": "user", "content": question}]
     shown = with_layout_contract(messages, None, question, "physics", several_requests=True)
     assert shown == messages
+
+
+# Review of #3116, round 2.
+@pytest.mark.parametrize(
+    ("question", "reply"),
+    [
+        ("What is the pH of 500 mL of 0.0025 M HCl?", "$pH = 2.60206$"),
+        ("A solution has a pOH of 4.20. What is its pH? (pH + pOH = 14)", "$pH = 9.80$"),
+        ("Given pKw = 14, a solution has a pOH of 3.25. What is its pH?", "$pH = 10.75$"),
+        ("What is the pH of 0.0025 M HCl?", "$\\text{pH} = 2.60206$"),
+    ],
+)
+def test_a_typed_log_with_a_decimal_point_alone_sets_places(question: str, reply: str) -> None:
+    """A whole log (pKw = 14) and an amount the log is of (500 mL) set no places."""
+    value = reply.rsplit("= ", 1)[1].rstrip("$")
+    card = f"{float(value):.2f}"
+    text = f"{reply}\n\n**Answer**\n\n```answer\nverified: false\n{card}\n```"
+    assert _chemistry_cards(question, text) == [f"verified: false\n{card}\n"]
+
+
+def test_a_text_ph_under_its_working_keeps_its_decimals() -> None:
+    reply = _PH_WORKING.replace("$pH = 11.778$", "$\\text{pH} = 11.778$")
+    text = reply + "```answer\nverified: false\n11.78\n```"
+    question = "what is the pH of a solution with [OH-] = 6.0 x 10^-3 M"
+    assert _chemistry_cards(question, text) == ["verified: false\n11.78\n"]
+
+
+def test_an_exact_ask_keeps_a_chemistry_card_s_digits() -> None:
+    card = "```answer\nverified: true\nnotation: chemistry\nN in NH₄NO₃ = 35.00%\n```"
+    assert "35.00%" in card_numbers(card, Precision(unrounded=True))
+
+
+@pytest.mark.parametrize(
+    "heading",
+    ["**ANSWER**\n\n$x = 3$", "answer: $x = 3$", "**Réponse :** $x = 3$", "Réponse : $x = 3$"],
+)
+def test_the_heading_is_written_in_its_word_s_spelling(heading: str) -> None:
+    landed = land_answer_card(f"$2x = 6$\n\n{heading}\n", "verified: true\nx = 3")
+    word = "Réponse" if "ponse" in heading else "Answer"
+    assert f"**{word}**\n\n```answer" in landed
+
+
+def test_maths_just_the_answer_keeps_its_layout() -> None:
+    """The answer-only change is physics' and chemistry's; maths lays out as it did."""
+    question = "solve 2x + 3 = 9, just the answer"
+    settings = battery_settings()
+    layout = worked_layout(
+        question, "math", settings, answered=False, lightweight=False, several_requests=False
+    )
+    assert layout is not None
+    assert not asks_its_answer_alone(question, "math")
+
+
+def test_the_answer_only_note_asks_for_no_card_and_goes_with_the_layout() -> None:
+    assert "```answer" not in ANSWER_ONLY_NOTE
+    messages = [{"role": "system", "content": ANSWER_ONLY_NOTE}, {"role": "user", "content": "x"}]
+    assert without_worked_contract(messages) == messages[1:]

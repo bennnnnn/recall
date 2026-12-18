@@ -264,15 +264,15 @@ def demote_answer_fences(text: str) -> str:
 
 _HEADING_LINE = "**Answer**"
 # **Answer**, **Answer:**, **Answer**:, ## Answer, Answer: — the value may follow on the
-# line. One anchored match per line; "Answer the question" has no colon, so it is prose.
-# The word in any app language: "**Réponse**" heads a French reply's answer (STEM live QA,
-# 2026-12-17: chem #16 kept its value as a plain line, no card).
+# line; "Answer the question" has no colon, so it is prose. The word in any app language,
+# French's space before its colon too ("**Réponse** :"; STEM live QA, 2026-12-17).
 _ANSWER_HEADING = re.compile(
     r"(?P<atx>#{1,4}[ \t]+)?(?P<bold>\*\*)?(?P<word>"
     + "|".join(ANSWER_WORDS)
-    + r")(?P<inner>:)?(?(bold)\*\*)(?P<outer>:)?(?P<rest>.*)",
+    + r")(?P<inner>[ \t\u00a0]*:)?(?(bold)\*\*)(?P<outer>[ \t\u00a0]*:)?(?P<rest>.*)",
     re.IGNORECASE,
 )
+_SPELLED = {word.casefold(): word for word in ANSWER_WORDS}  # "ANSWER" is "**Answer**"
 _LIST_MARKER = re.compile(r"(?:[-*+•]|\d{1,3}[.)])[ \t]+")
 
 
@@ -395,17 +395,18 @@ def _answer_values(
 
 
 # A value named by a short label: "Time in the air: $5.08\,\mathrm{s}$".
-_LABELLED = re.compile(r"[A-Za-z][\w ()'-]{0,40}:[ \t]*\$[^$\n]+\$")
+_LABELLED = re.compile(r"[A-Za-z][\w ()'-]{0,40}:[ \t]*\$([^$\n]+)\$")
 
 
 def _continues(line: str, values: list[tuple[int, str]], labelled: bool) -> bool:
     """The Answer's next value: maths, or (``labelled``: a card of the reply's own values) a
-    labelled value under a labelled one ("Time in the air: $5.08 s$" over "Horizontal
-    distance: $207.22 m$"), never a checked card's: it would put out momentum's line."""
+    labelled final value under one ("Time in the air: $5.08 s$" over "Horizontal distance:
+    $207.22 m$"), never a check's sum or a checked card's: it would put out momentum's line."""
     if _is_maths(line):
         return True
-    labels = _LABELLED.fullmatch(_value_line(line)) and _LABELLED.fullmatch(values[-1][1])
-    return labelled and labels is not None
+    pair = [_LABELLED.fullmatch(text) for text in (_value_line(line), values[-1][1])]
+    final = all(match and is_final_value(approx_as_equals(match.group(1))) for match in pair)
+    return labelled and final
 
 
 # "x = 3", "$y_1 = -1.5$", "**P = 14**": a name and the number it is.
@@ -660,7 +661,7 @@ def land_answer_card(
     while before and (not before[-1].strip() or answer_heading(before[-1]) == ""):
         before.pop()
     block = [*steps, *([""] if steps else []), *([above, ""] if above else [])]
-    title = f"**{word.group('word')}**" if word is not None else _HEADING_LINE
+    title = _HEADING_LINE if word is None else f"**{_SPELLED[word.group('word').casefold()]}**"
     block += [title, "", card, *(["", said] if said else [])]  # what's said, under it
     after = lines[end + 1 :]
     if after and after[0].strip():
