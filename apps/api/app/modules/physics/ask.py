@@ -86,6 +86,64 @@ def _bare_question(text: str) -> str | None:
     return ask
 
 
+# Asking by telling, an order only (anchored as ``_IMPERATIVE`` is): "Tell me its final speed",
+# "and give us the time", "Can you predict their final velocities?", "then show how far she
+# goes". Never after a subject or a modal: "the slope will give the acceleration" tells nothing.
+# An ask only when a quantity follows the verb: "give me the formula too", "tell me the steps"
+# and "tell me why" ask none.
+_TOLD = re.compile(
+    r"(?:^|[.?!;:]\s+|\n[^\S\n]*|,\s*|\b(?:and|then|also)\s+)"
+    r"(?:(?:please|now|also|so)\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?"
+    r"(?:(?:tell|give|show)(?:\s+(?:me|us))?|predict|let\s+(?:me|us)\s+know)\b",
+    re.IGNORECASE,
+)
+_GENERIC = frozenset({"answer", "value"})
+_TOLD_END = re.compile(r"[?!]|\.(?:\s|$)")
+
+
+def _told_quantity(text: str, start: int) -> re.Match[str] | None:
+    """The quantity the clause from ``start`` opens with, when it asks one."""
+    end = _TOLD_END.search(text, start)
+    clause = text[start : end.start() if end else len(text)]
+    words = re.sub(r"^\s*(?:me|us)\b", "", clause, flags=re.IGNORECASE)
+    words = re.sub(
+        rf"^\s*(?:(?:the|its|their|what)\s+)?(?:(?:{_ADJECTIVES})\s+)*", "", words, flags=re.I
+    )
+    named = QUANTITY.match(words)
+    # "Give the answer to 3 s.f.", "give its value in km/h": the question already asked, never
+    # a quantity of its own.
+    if named is None or named.group(0).lower() in _GENERIC or _STATES.search(clause):
+        return None
+    return named
+
+
+def told_ask(text: str, start: int) -> bool:
+    """The telling verb ending at ``start`` asks a quantity: what follows it opens with one."""
+    return _told_quantity(text, start) is not None
+
+
+def _told(text: str) -> tuple[str, str] | None:
+    """The last order that asks a quantity: its clause and the quantity it names."""
+    for told in reversed(list(_TOLD.finditer(text))):
+        named = _told_quantity(text, told.end())
+        if named is not None:
+            end = _TOLD_END.search(text, told.end())
+            return text[told.end() : end.start() if end else len(text)], named.group(0)
+    return None
+
+
+def told_second_ask(text: str) -> bool:
+    """An order asking a quantity the question's own clause does not: "How long does it take
+    to fall? Give me its final speed too" asks two things, never one."""
+    told = _told(text)
+    clause = _verb_ask_clause(text)
+    return (
+        told is not None
+        and clause is not None
+        and re.search(rf"\b{re.escape(told[1])}\b", clause, re.IGNORECASE) is None
+    )
+
+
 def ask_clause(text: str) -> str | None:
     """The last question's asked part; a bare quantity with a "?" asks too, and so does
     a closing phrase that is its quantity.
@@ -96,6 +154,12 @@ def ask_clause(text: str) -> str | None:
     names no verb and no "?" either, and was answered with the fall's time.
     """
     clause = _verb_ask_clause(text)
+    # A direct question beats an order; an order names the ask only when nothing else asks
+    # ("Animate the cart and tell me its final speed"). One naming another quantity beside a
+    # question is a second ask (``told_second_ask``).
+    told = _told(text) if clause is None else None
+    if told is not None:
+        clause = told[0]
     state = last_state_ask(text)
     if state is not None and (clause is None or state.end() > text.rfind(clause)):
         # "To which level does it fall?" names no verb the shared reader knows, and "What
@@ -161,7 +225,9 @@ _PHYSICS_SELF_NAMING = (
 # for ...", "Faraday's law for 100 turns ...", "resolve a 10 N force".
 _IMPERATIVE = re.compile(
     r"(?:^\s*|[.?!;:]\s+|\n[^\S\n]*)(?:please\s+|now\s+)?"
-    r"(?:solve|resolve|use|apply|convert|give|state|express|show|list|tell|derive|obtain|"
+    # "Tell me why it speeds up" asks a reason, never a quantity to pick for the student.
+    r"(?:solve|resolve|use|apply|convert|state|express|list|derive|obtain|"
+    r"(?:give|show|tell)(?!\s+(?:me|us)\s+(?:why|whether|if|about)\b)|"
     r"predict|plot|graph|draw|get|balance|i\s+need|i\s+want)\b",
     re.IGNORECASE,
 )

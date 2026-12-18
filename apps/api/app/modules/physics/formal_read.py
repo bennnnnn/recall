@@ -27,8 +27,14 @@ PROMPT = (
     "language and any wording; read what it means.\n"
     "Distinguish average velocity (signed displacement divided by elapsed time) from "
     "average speed (path length divided by elapsed time). A return to the start has zero "
-    "displacement. Keep the sign of work and the named force doing it. Apply absolute "
-    "value to a requested magnitude after computing the signed quantity.\n"
+    "displacement. Keep the sign of work and the named force doing it: W = F*d*cos(theta), "
+    "theta the angle between that force and the displacement, so a force against the motion "
+    "does negative work (a rope holding a load that is lowered, friction, a brake, gravity on "
+    'a rising body: W = -F*d). A direction the question takes as positive ("take up as '
+    'positive", "with east positive") signs every vector along it: a value stated the '
+    "other way gets a minus in the equations (4 m/s west, east positive: p = m*(-v)), and so "
+    "does gravity when up is positive. Apply absolute value to a requested magnitude after "
+    "computing the signed quantity.\n"
     "\n"
     "givens: each value the question states, one entry each: symbol, value (the number "
     "exactly as the question writes it, digits only), unit (in standard symbols even when "

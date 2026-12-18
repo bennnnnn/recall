@@ -7,6 +7,7 @@ import math
 from app.modules.physics.display import latex_given, latex_number, latex_unit, plain_number
 from app.modules.physics.extractors.relative_motion import COMPASS_NAMES
 from app.modules.physics.schemas import PhysicsIntent
+from app.modules.physics.solvers.line_scenes import LineBody, line_scene
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
 from app.modules.physics.solvers.si import params_in_si
 from app.services.solving import SolveServiceError
@@ -25,11 +26,29 @@ def _catch_up_time(intent: PhysicsIntent) -> PhysicsResult:
         rf"t = \frac{{{latex_given(p['d'])}}}{{{latex_given(p['v_chaser'])} - "
         rf"{latex_given(p['v_target'])}}} = {latex_number(value)}"
     )
+    chase = (
+        line_scene(
+            [
+                LineBody(p["v_chaser"]),
+                LineBody(p["v_target"], x0=p["d"]),
+            ],
+            # A little past the meeting, so the chaser is seen to draw level and pass.
+            value * 1.25,
+            alt=(
+                f"A body at {plain_number(p['v_chaser'])} m/s closes a {plain_number(p['d'])} m "
+                f"gap on one at {plain_number(p['v_target'])} m/s and draws level after "
+                f"{plain_number(value)} s."
+            ),
+        )
+        if intent.shown
+        else None
+    )
     return PhysicsResult(
         answer=substitution,
         formulas=(r"t = \frac{d}{v_1 - v_2}",),
         substitutions=(substitution,),
         quantities=(QuantityResult("", value, "s"),),
+        simulation_specs=[chase] if chase is not None else [],
     )
 
 

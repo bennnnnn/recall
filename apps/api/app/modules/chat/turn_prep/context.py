@@ -190,6 +190,9 @@ class StreamContext:
     live_read: asyncio.Task[TurnDecision | None] | None = None
     reply_requires: str | None = None
     figure: asyncio.Task[str | None] | None = None
+    # The question's lines the figure was drawn from (the line and its topic, or the rewrite):
+    # its labels are judged against these with the reply's (``figure_values``).
+    figure_lines: list[str] = field(default_factory=list)
     chart: asyncio.Task[str | None] | None = None
     drawing: ReplyDrawing | None = None
     formal: asyncio.Task[Any] | None = None

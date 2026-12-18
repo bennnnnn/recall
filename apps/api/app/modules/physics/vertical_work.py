@@ -9,10 +9,15 @@ from app.modules.physics.motion import read_motion
 _WORK = re.compile(r"\bwork\b", re.IGNORECASE)
 _NET = re.compile(r"\bnet\s+work\b|\bwork\b[^.?!]{0,35}\bby all forces\b", re.I)
 _TOTAL = re.compile(r"\btotal\s+work\b", re.I)
+# Gravity's own work, however the ask names its doer: "by gravity", "does gravity do", the
+# possessive "gravity's work" and "the work gravity does". Unread, "find gravity's work" for a
+# lift was the lift's +60 J, verified, for -60 J (QA, 2026-12-17).
 _GRAVITY = re.compile(
     r"\b(?:by|of|due to|does)\s+(?:the\s+)?(?:force of\s+)?"
     r"(?:gravity|weight|gravitational\s+force)\b"
-    r"|\bgravitational\s+work\b",
+    r"|\bgravitational\s+work\b"
+    r"|\b(?:gravity|weight)(?:'s|\u2019s)\s+(?:own\s+)?work\b"
+    r"|\b(?:gravity|weight)\s+(?:does|did|do|has\s+done)\b",
     re.I,
 )
 _ACTOR = re.compile(r"\b(?:by|does|did)\s+(?!it\b|this\b)[a-z]", re.I)
@@ -96,6 +101,38 @@ def _lowers(text: str) -> bool:
 
 def _moves(pattern: re.Pattern[str], text: str) -> bool:
     return pattern.search(text) is not None or (pattern is _DOWN and _lowers(text))
+
+
+# Leaving a height or landing: "thrown horizontally from a 20 m cliff", "rolls off the table",
+# "by the time it hits the ground". A level launch from a height still falls that height.
+_LEAVES_A_HEIGHT = re.compile(
+    r"\bfrom\s+(?:the\s+top\s+of\s+)?(?:a|an|the)\s+(?:[\w.-]+\s+){0,3}?"
+    r"(?:cliff|ledge|table|roof|tower|building|bridge|window|balcony|platform|wall)\b"
+    r"|\brolls?\s+off\b|\b(?:hits?|reach(?:es)?|strikes?)\s+the\s+(?:ground|floor|water)\b"
+    r"|\blands?\b",
+    re.I,
+)
+
+
+# A rise is upward travel, the height it states a change of height: "pulled aside until it
+# rises 0.2 m", "the bob rose 5 cm", "it gains 3 m of height". Read for vertical travel only,
+# never as a direction of the work (``_UP``): "the temperature rises" moves nothing.
+_RISES = re.compile(
+    r"\b(?:rise|rises|rose|risen|rising|climb|climbs|climbed|climbing)\b"
+    r"|\b(?:gain|gains|gained|gaining)\s+(?:[\w.]+\s+){0,3}?(?:height|altitude|elevation)\b",
+    re.I,
+)
+
+
+def travels_vertically(text: str) -> bool:
+    """The words move the body up or down: "lowers", "falls", "climbs", "up the stairs", or it
+    leaves a height ("thrown horizontally from a cliff") or lands."""
+    return (
+        _moves(_DOWN, text)
+        or _moves(_UP, text)
+        or _LEAVES_A_HEIGHT.search(text) is not None
+        or _RISES.search(text) is not None
+    )
 
 
 def downward_displacement(text: str, _start: int, _end: int) -> bool:

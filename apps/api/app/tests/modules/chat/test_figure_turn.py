@@ -1101,3 +1101,52 @@ async def test_a_pick_of_a_listed_problem_keeps_its_teaching_figure(figure: _Fig
     ctx.figure = figure_turn.start_figure(_settings(), ctx)
     text = await figure_turn.attach_figure(_state(ctx, "Reply."))
     assert _FENCE in text
+
+
+async def test_figure_turn_a_change_draws_only_the_rewritten_problem(figure: _Figure) -> None:
+    """A line that changes the problem ("double the horizontal speed") read with the earlier
+    lines drew the old values (QA, 2026-12-17): only the server's rewrite is drawn."""
+    line = "If I double just the horizontal speed?"
+    change = {"subject": "physics", "picture": "none", "follow": "change"}
+    ctx = _ctx(line, live_read=_read(**change))
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    assert await figure_turn.attach_figure(_state(ctx, "Reply.")) == "Reply."
+    assert figure.asked == []
+    rewritten = "A ball rolls off a 5 m table at 6 m/s. How far does it land?"
+    ctx = _ctx(line, live_read=_read(**change), followup_problem=rewritten)
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    await figure_turn.attach_figure(_state(ctx, "Reply."))
+    assert figure.asked == [(rewritten, [])]
+
+
+async def test_figure_turn_a_figure_of_values_the_reply_does_not_use_is_left_out(
+    figure: _Figure,
+) -> None:
+    ctx = _ctx(
+        "Could we check that with Pythagoras anyway?",
+        live_read=_read(subject="maths", picture="diagram"),
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    reply = "$c^2 = 6^2 + 8^2$  \n$c = 10\\,\\mathrm{cm}$ for legs of 6 cm and 8 cm."
+    assert await figure_turn.attach_figure(_state(ctx, reply)) == reply
+
+
+async def test_a_figure_is_held_to_the_lines_it_was_drawn_from(
+    figure: _Figure, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review of #3109: "Find the diagonal" after "A rectangle is 4 cm by 5 cm" draws the
+    rectangle's own 4 and 5 cm, which the reply's 6.40 cm diagonal never says again."""
+    figure.fence = (
+        '```geometry\n{"type":"figure","shape":"rectangle","segments":'
+        '[{"a":"A","b":"B","label":"4 cm"},{"a":"B","b":"C","label":"5 cm"}]}\n```'
+    )
+
+    async def topic(*_: Any) -> list[str]:
+        return ["A rectangle is 4 cm by 5 cm."]
+
+    monkeypatch.setattr(figure_turn, "_topic", topic)
+    ctx = _ctx("Find the diagonal", live_read=_read(subject="maths", picture="diagram"))
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    reply = "$d = \\sqrt{4^2 + 5^2} \\approx 6.40$ cm"
+    text = await figure_turn.attach_figure(_state(ctx, reply))
+    assert figure.fence in text

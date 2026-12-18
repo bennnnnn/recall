@@ -13,6 +13,7 @@ from functools import lru_cache
 
 from app.core.readings import reading
 from app.modules.chemistry.binding import bind_chemistry_intent
+from app.modules.chemistry.comparison_ask import answers_the_comparison
 from app.modules.chemistry.input_text import read_chemistry_text
 from app.modules.chemistry.registry import (
     CHEMISTRY_EXTRACTORS,
@@ -59,8 +60,13 @@ def _extract_chemistry_intent(text: str) -> ChemistryIntent | None:
     text = fold_scientific(read_chemistry_text(with_celsius_marked(text)))
     intent = _first_reading(text, readers)
     # A law read at a temperature other than the one the question states, or a solver that
-    # holds water at 25 °C asked about another temperature, is no answer to it.
-    if intent is None or not holds_stated_temperature(text, intent):
+    # holds water at 25 °C asked about another temperature, is no answer to it. Nor is one
+    # value an answer to "by what factor" or "how many times": the comparison is asked.
+    if (
+        intent is None
+        or not holds_stated_temperature(text, intent)
+        or not answers_the_comparison(text, intent)
+    ):
         return None
     return intent
 

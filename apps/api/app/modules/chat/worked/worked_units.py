@@ -156,3 +156,105 @@ def units_upright(tex: str, units: Sequence[str]) -> str:
         lambda maths: pattern.sub(lambda match: match["number"] + unit_tex(match["unit"]), maths),
         lambda opened, text: f"{opened.group(0)}{text}}}",
     )
+
+
+# A product sign in a unit, with its blanks: from where they open, or right at the sign a
+# match's own blanks led to (quadratic from each blank of a long run, the regex scan of
+# 2026-12-14).
+_PRODUCT_SIGN = re.compile(r"(?:(?<!\s)\s*|(?<=\s)(?!\s))(?:\\cdot|\*)\s*")
+
+# Unit fields that name no unit: a model wrote "(unitless)", "coord" or "label" where the
+# value has none, and the card drew it as one, "25\,\mathrm{(unitless)}" (2026-11-21), or
+# "vector" for a vector's (2026-11-26).
+_NO_UNIT_FIELD = frozenset(
+    {
+        "unitless",
+        "dimensionless",
+        "none",
+        "no unit",
+        "n/a",
+        "na",
+        "-",
+        "—",
+        "label",
+        "coord",
+        "coords",
+        "coordinates",
+        "number",
+        "count",
+        "ratio",
+        "pure number",
+        "integer",
+        "vector",
+        "scalar",
+    }
+)
+
+
+# Words a unit is written in: "square units", "km per hour", "cubic metres".
+_UNIT_WORDS = frozenset(
+    {
+        "units",
+        "unit",
+        "per",
+        "square",
+        "cubic",
+        "hour",
+        "hours",
+        "second",
+        "seconds",
+        "minute",
+        "minutes",
+        "degrees",
+        "degree",
+        "metres",
+        "meters",
+        "litres",
+        "liters",
+        "years",
+        "days",
+    }
+)
+
+
+def real_unit(unit: str) -> str:
+    """The unit field's unit: none for words that name no unit; a product's dot as the dot a
+    unit is written with ("kg\\cdot m^2" drew "kg \\times m^2"); and no words after it
+    that say what the value is ("cm^2 lateral surface area" drew them in the card, 2026-11-21)."""
+    bare = unit.strip().strip("()[]").strip()
+    if bare.lower() in _NO_UNIT_FIELD:
+        return ""
+    unit = _PRODUCT_SIGN.sub("·", unit)
+    first, _, rest = unit.strip().partition(" ")
+    words = rest.split()
+    if (
+        words
+        and not _two_word_unit(first, words)
+        and all(
+            word.isalpha() and len(word) >= 4 and word.lower() not in _UNIT_WORDS for word in words
+        )
+    ):
+        return first
+    return unit
+
+
+# A unit named in two words, as the units table knows it: "light years", "square feet". No
+# other two words are one unit: "newtons downward", "joules total" and "metres east" are a
+# unit and words that say what the value is (review of #3109, round 2).
+_LENGTHS = (
+    "metre|meter|centimetre|centimeter|millimetre|millimeter|kilometre|kilometer|foot|feet"
+    "|inch|inches|yard|mile"
+)
+_TWO_WORD_UNIT = re.compile(
+    rf"(?:square|cubic)\s+(?:{_LENGTHS})s?|percentage\s+points?|light\s+years?"
+    r"|electron\s+volts?|nautical\s+miles?|kilowatt\s+hours?|watt\s+hours?"
+    r"|newton\s+(?:metres?|meters?)|degrees?\s+(?:celsius|fahrenheit)|metric\s+tonn?es?"
+    r"|fluid\s+ounces?|astronomical\s+units?",
+    re.IGNORECASE,
+)
+
+
+def _two_word_unit(first: str, words: list[str]) -> bool:
+    """A unit named in two words the units table knows (``_TWO_WORD_UNIT``): cut, "15
+    percentage points" read "15 percentage" (QA, 2026-12-17)."""
+    return len(words) == 1 and _TWO_WORD_UNIT.fullmatch(f"{first} {words[0]}") is not None

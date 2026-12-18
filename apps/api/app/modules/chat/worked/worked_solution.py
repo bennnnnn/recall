@@ -45,6 +45,7 @@ from app.modules.chat.worked.worked_fields import (
     separators,
     split_fields,
 )
+from app.modules.chat.worked.worked_units import real_unit
 
 
 def _drawn(tex: str) -> str:
@@ -68,79 +69,8 @@ Symbol = Annotated[
 ]
 Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
 
-# Unit fields that name no unit: a model wrote "(unitless)", "coord" or "label" where the
-# value has none, and the card drew it as one, "25\,\mathrm{(unitless)}" (2026-11-21), or
-# "vector" for a vector's (2026-11-26).
-_NO_UNIT = frozenset(
-    {
-        "unitless",
-        "dimensionless",
-        "none",
-        "no unit",
-        "n/a",
-        "na",
-        "-",
-        "—",
-        "label",
-        "coord",
-        "coords",
-        "coordinates",
-        "number",
-        "count",
-        "ratio",
-        "pure number",
-        "integer",
-        "vector",
-        "scalar",
-    }
-)
-
-
-# Words a unit is written in: "square units", "km per hour", "cubic metres".
-_UNIT_WORDS = frozenset(
-    {
-        "units",
-        "unit",
-        "per",
-        "square",
-        "cubic",
-        "hour",
-        "hours",
-        "second",
-        "seconds",
-        "minute",
-        "minutes",
-        "degrees",
-        "degree",
-        "metres",
-        "meters",
-        "litres",
-        "liters",
-        "years",
-        "days",
-    }
-)
-
-
-def _real_unit(unit: str) -> str:
-    """The unit field's unit: none for words that name no unit; a product's dot as the dot a
-    unit is written with ("kg\\cdot m^2" drew "kg \\times m^2"); and no words after it
-    that say what the value is ("cm^2 lateral surface area" drew them in the card, 2026-11-21)."""
-    bare = unit.strip().strip("()[]").strip()
-    if bare.lower() in _NO_UNIT:
-        return ""
-    unit = _PRODUCT_SIGN.sub("·", unit)
-    first, _, rest = unit.strip().partition(" ")
-    words = rest.split()
-    if words and all(
-        word.isalpha() and len(word) >= 4 and word.lower() not in _UNIT_WORDS for word in words
-    ):
-        return first
-    return unit
-
-
 Unit = Annotated[
-    str, StringConstraints(strip_whitespace=True, max_length=40), AfterValidator(_real_unit)
+    str, StringConstraints(strip_whitespace=True, max_length=40), AfterValidator(real_unit)
 ]
 # A symbol a record may leave out ("answer: | 12 | m"), drawn as maths when it is there.
 OptionalSymbol = Annotated[
@@ -166,10 +96,6 @@ _FIELDS: dict[str, tuple[str, ...]] = {
 _SYMBOL_AND_VALUE = frozenset({"given", "answer"})
 # Fields that hold maths: a model's $ … $ or \( … \) around them is dropped.
 _TEX_FIELDS = frozenset({"symbol", "value", "tex", "converted"})
-# A product sign in a unit, with its blanks: from where they open, or right at the sign a
-# match's own blanks led to (quadratic from each blank of a long run, the regex scan of
-# 2026-12-14).
-_PRODUCT_SIGN = re.compile(r"(?:(?<!\s)\s*|(?<=\s)(?!\s))(?:\\cdot|\*)\s*")
 _RECORD = re.compile(
     r"^\s*(?:[-*]\s+)?(?P<key>[A-Za-z][A-Za-z_ ]{2,13}?)\s*"
     r"(?:\(\s*(?P<part>[A-Ha-h])\s*\)\s*)?:\s*(?P<rest>.*)$"

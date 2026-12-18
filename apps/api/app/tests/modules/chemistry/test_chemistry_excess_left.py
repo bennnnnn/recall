@@ -210,7 +210,8 @@ def test_the_excess_reactant_works_out_what_reacts_and_what_is_left() -> None:
         (f"{_WATER} How many mL of O2 are left over?", None),
         (f"{_WATER} How many kg of O2 remain?", None),
         # A product asked in the same sentence: the leftover alone is not the answer.
-        (f"{_WATER} How much water forms and how much O2 remains?", None),
+        # "water" is read as H2O (QA, 2026-12-17): the same reading as the formula's.
+        (f"{_WATER} How much water forms and how much O2 remains?", "limiting_mass"),
         (f"{_WATER} How much H2O forms and how much O2 remains?", "limiting_mass"),
         # A reactant stated twice: which amount is taken is not read.
         (

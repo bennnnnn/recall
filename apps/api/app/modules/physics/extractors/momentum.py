@@ -27,6 +27,14 @@ _MOMENTUM_CUES = (
     "sticks together",
 )
 
+# Two bodies meeting told by a contact verb: "sticks to", "joins", "couples with", "latches
+# onto". A collision only beside a speed: "a magnet sticks to a door" moves nothing. Read by
+# the collision reader alone (``collision_words``), never as a cue for the other readers.
+CONTACT_WORDS = (
+    r"\b(?:sticks?|stuck|sticking)\s+(?:to|onto)\b|\bjoin(?:s|ed)?\b"
+    r"|\bcoupl(?:es?|ed|ing)\s+(?:with|to|onto)\b|\blatch(?:es|ed)?\s+onto\b"
+)
+
 # "The stock has momentum, up 12 percent" and "a three-car collision" are
 # English. These words mean mechanics beside a mass, a velocity or a force.
 _MOMENTUM_CUE_RES: tuple[re.Pattern[str], ...] = (

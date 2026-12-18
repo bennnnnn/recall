@@ -1,0 +1,224 @@
+"""An operation answers a chemistry question only when what it finds is what is asked.
+
+QA, 2026-12-17: "A solution changes from pH 5 to pH 3. By what factor does its [H+] change?"
+got a verified [H+] = 1.0e-5 mol/L (one value, not the factor of 100), and "For the
+balanced equation 2 H2 + O2 -> 2 H2O, how many moles of oxygen gas are required for 0.600 mol
+H2?" got the equation balanced again (it asks 0.300 mol O2).
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.modules.chemistry.comparison_ask import asks_a_comparison
+from app.modules.chemistry.extract import extract_chemistry_intent
+from app.modules.chemistry.solvers.solver import solve_chemistry
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "A solution changes from pH 5 to pH 3. By what factor does its hydrogen ion "
+        "concentration change?",
+        "The pH drops from 6 to 4. By how many times does [H+] increase?",
+        "The pH of a solution falls from pH 6 to pH 4. What happens to [H+]?",
+        "Solution A has pH 2 and solution B has pH 4. Which has the higher [H+] and what is it?",
+        "A solution has [H+] = 1e-3 M and another has [H+] = 1e-5 M. What is the pH of each?",
+        "What is the ratio of [H+] in a solution of pH 3 to [H+] at pH 5?",
+        "How many-fold does the hydrogen ion concentration rise when pH 7 becomes pH 4?",
+    ],
+)
+def test_a_comparison_of_two_values_is_never_one_value(question: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is None or intent.chemistry_op not in {"h_from_ph", "ph_from_h"}
+
+
+@pytest.mark.parametrize(
+    ("question", "operation"),
+    [
+        ("What is [H+] of a solution with pH 5?", "h_from_ph"),
+        ("The pH is 4. What is [H+]?", "h_from_ph"),
+        ("What is the hydrogen ion concentration at pH 4 and 25 °C?", "h_from_ph"),
+        ("What is the pH if [H+] = 1e-3 M?", "ph_from_h"),
+        ("If the pOH = 3, what is the pH?", "ph_from_poh"),
+        # A ratio asked of an operation whose answer is a ratio.
+        ("How many times faster does H2 effuse than O2?", "graham_ratio"),
+        ("What is the ratio of the effusion rates of He and CH4?", "graham_ratio"),
+        # A ratio used, not asked.
+        (
+            "Using the mole ratio, how many moles of H2O form from 4.0 mol H2 in 2H2 + O2 -> 2H2O?",
+            "stoichiometry",
+        ),
+    ],
+)
+def test_one_value_asked_is_still_answered(question: str, operation: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op == operation
+
+
+@pytest.mark.parametrize(
+    ("text", "compares"),
+    [
+        ("By what factor does the rate change?", True),
+        ("How many times larger is [H+]?", True),
+        ("What is the ratio of the two rates?", True),
+        ("Find the rate ratio of He to Ne.", True),
+        ("Using the mole ratio, how many moles of water form?", False),
+        ("What is the van 't Hoff factor of NaCl?", False),
+        ("What is [H+] at pH 5?", False),
+    ],
+)
+def test_asks_a_comparison(text: str, compares: bool) -> None:
+    assert asks_a_comparison(text) is compares
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        (
+            "For the balanced equation 2 H₂ + O₂ → 2 H₂O, how many moles of oxygen gas are "
+            "required for 0.600 mol H₂? Give three significant figures.",
+            "n(O2) = 0.300 mol",
+        ),
+        (
+            "Given the balanced equation 2 H2 + O2 -> 2 H2O, how many moles of O2 react with "
+            "0.600 mol H2?",
+            "n(O2) = 0.300 mol",
+        ),
+        # The asked unit as its symbol ("how many mol O2"): O2 asked, not the sole product.
+        (
+            "For 2 H₂ + O₂ → 2 H₂O, how many mol O₂ are needed to react with 0.600 mol H₂?",
+            "n(O2) = 0.300 mol",
+        ),
+        (
+            "How many g of H2O form from 2.0 mol H2 in 2H2 + O2 -> 2H2O?",
+            "m(H2O) = 36 g",
+        ),
+        # The asked substance named in words, not as a formula: not the sole product.
+        (
+            "How many moles of oxygen are needed to react with 0.600 mol H2? 2H2 + O2 -> 2H2O",
+            "n(O2) = 0.300 mol",
+        ),
+        (
+            "How many moles of nitrogen gas react with 6.0 mol H2 in N2 + 3H2 -> 2NH3?",
+            "n(N2) = 2.0 mol",
+        ),
+        (
+            "How many moles of water form from 0.600 mol H2 in 2 H2 + O2 -> 2 H2O?",
+            "n(H2O) = 0.600 mol H2O",
+        ),
+    ],
+)
+def test_a_balanced_equation_used_answers_the_amount_asked(question: str, answer: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op != "balance"
+    assert solve_chemistry(intent).answer == answer
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Balance H2 + O2 -> H2O",
+        "What is the balanced equation for H2 + O2 -> H2O?",
+        "Balance the equation Fe + O2 -> Fe2O3 and give the coefficients",
+        "Write the balanced equation: Al + O2 -> Al2O3",
+        "balancing Na + Cl2 -> NaCl please",
+    ],
+)
+def test_a_balance_asked_still_balances(question: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op == "balance"
+
+
+# Review of #3109.
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # The solution changed after its pH: the asked [H+] is the new solution's.
+        "A solution has pH 3. It is diluted 100-fold. What is the new [H+]?",
+        "A solution of pH 3 is diluted 100-fold. What is the new [H+]?",
+        "A solution has pH 2. Water is added until its volume doubles. What is [H+] now?",
+        "A solution has [H+] = 1e-3 M. It is diluted tenfold. What is the pH after dilution?",
+        "A solution has pH 4. After mixing it with an equal volume of water, what is [H+]?",
+        "A solution has pH 3. It is neutralised with NaOH. What is the final pH?",
+    ],
+)
+def test_a_solution_changed_after_its_ph_is_no_conversion(question: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is None or intent.chemistry_op not in {
+        "h_from_ph",
+        "ph_from_h",
+        "poh_from_oh",
+        "ph_from_poh",
+    }
+
+
+@pytest.mark.parametrize(
+    ("question", "operation", "answer"),
+    [
+        # A pH stated as a fact of the scale is no second value of this solution.
+        (
+            "What is [H+] at pH 3? Remember pH 7 is neutral.",
+            "h_from_ph",
+            "[H+] = 0.0010 mol/L",
+        ),
+        ("A neutral solution has pH 7. What is [H+]?", "h_from_ph", "[H+] = 1.0 × 10^-7 mol/L"),
+        # Its pH stated after the change is the one asked about.
+        (
+            "After dilution the pH is 4. What is [H+]?",
+            "h_from_ph",
+            "[H+] = 1.0 × 10^-4 mol/L",
+        ),
+        # The balanced equation asked for: a balance, its amounts a given.
+        (
+            "Give the balanced equation for burning 2 moles of methane: CH4 + O2 -> CO2 + H2O",
+            "balance",
+            None,
+        ),
+        (
+            "Write the balanced equation for 3.0 g of Mg burning: Mg + O2 -> MgO",
+            "balance",
+            None,
+        ),
+        # An operation's own ratio, asked by its name.
+        (
+            "What is the Rf ratio if the spot travels 3.0 cm and the solvent front 6.0 cm?",
+            "chromatography_rf",
+            None,
+        ),
+        # The asked substance named in words, the equation writing its state.
+        (
+            "How many grams of water form from 2.0 mol H2? 2H2(g) + O2(g) -> 2H2O(l)",
+            "mass_stoichiometry",
+            "m(H2O(l)) = 36 g",
+        ),
+    ],
+)
+def test_review_look_alikes_are_answered(question: str, operation: str, answer: str | None) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op == operation
+    if answer is not None:
+        assert solve_chemistry(intent).answer == answer
+
+
+# Review of #3109, round 2: "then" and "final" change no solution, and a unit in capitals is
+# no second value.
+
+
+@pytest.mark.parametrize(
+    ("question", "operation"),
+    [
+        ("If the pH is 4, then what is [H+]?", "h_from_ph"),
+        ("If [H+] = 1e-3 M, then what is the pH?", "ph_from_h"),
+        ("What is the pH if [H+] = 1e-3 M? Show the steps, then box the answer.", "ph_from_h"),
+        ("[H+] = 1e-3 M. Find the pH, then the pOH.", "ph_from_h"),
+        ("What is [H+] at pH 3? Give the final answer to 2 s.f.", "h_from_ph"),
+        ("What is [H+] at pH 4.5 to 2 SF?", "h_from_ph"),
+        ("What is [H+] at pH 4 and 25 C?", "h_from_ph"),
+    ],
+)
+def test_one_value_converted_is_answered(question: str, operation: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op == operation

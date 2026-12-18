@@ -16,7 +16,13 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from app.services.stem.column_vector import round_column
-from app.services.stem.rounding_rule import WORKING_FIGURES, Precision, number_latex
+from app.services.stem.rounding_rule import (
+    RULE,
+    WORKING_FIGURES,
+    Precision,
+    for_card,
+    number_latex,
+)
 from app.services.stem.school_rounding import MOST_DIGITS, round_figures, trim_zeros
 
 if TYPE_CHECKING:
@@ -33,18 +39,18 @@ _PRECISION_NOTE = re.compile(
 )
 
 
-def card_answer(answer: Answer, asked: tuple[int, int] = (0, -1)) -> Answer:
-    """``answer`` with its value by the rule, or to the precision the question asks
-    (``asked``: significant figures, decimal places, as ``school_rounding.asked_rounding``
-    reads them; 0 and -1 for none). A note that only named a precision the question did not
-    ask goes: the card shows the rule's."""
+def card_answer(answer: Answer, asked: Precision = RULE) -> Answer:
+    """``answer`` with its value by the rule, or to the precision the question asks of it
+    (``asked``, ``rounding_rule.rounding_asked``, held to this card by ``for_card``: "to the
+    nearest degree" rounds an angle, never the height beside it). A note that only named a
+    precision the question did not ask goes: the card shows the rule's."""
     shown = answer.value.strip()
     if _kept_as_written(answer):
         return answer
-    figures, places = asked
+    precision = for_card(asked, f"{shown} {answer.unit or ''}")
+    figures, places = precision.figures, precision.places
     if figures > MOST_DIGITS or places > MOST_DIGITS:
         return answer  # "to 30 d.p.": no precision a card keeps, the value as written
-    precision = Precision(figures=figures, places=places)
     if _NUMBER.fullmatch(shown):
         value = number_latex(float(shown), precision)
     else:
