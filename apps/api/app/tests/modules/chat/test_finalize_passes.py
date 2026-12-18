@@ -129,6 +129,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "card_numbers",
         "evaluated_end",
         "rounded_end",
+        "result_comparison",
         "owed_picture",
         "clarify_card",
         "new_practice",

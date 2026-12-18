@@ -23,7 +23,7 @@ _BASIC = re.compile(r"\b(?:basic|alkaline|in base|an?\s+base)\b", re.IGNORECASE)
 # coefficients. "Tell me your coefficients" asks it as "balance it" does: the gate and the
 # reader below took the singular alone, and a lesson's "Try Fe + O2 -> Fe2O3 and tell me your
 # coefficients" got no key, so a right "4 3 2?" was answered "No" (live chat, 2026-12-09).
-_BALANCE = re.compile(r"\bbal+[ae]nce[ds]?\b", re.IGNORECASE)
+_BALANCE = re.compile(r"\bbal+[ae]nc(?:e[ds]?|ing)\b", re.IGNORECASE)
 _COEFFICIENTS = r"coefficients?"
 BALANCE_ASK = re.compile(rf"\b(?:bal+[ae]nce[ds]?|{_COEFFICIENTS})\b", re.IGNORECASE)
 _BALANCE_REQUEST = re.compile(
@@ -50,12 +50,13 @@ _COORDINATED_SPECIES = re.compile(
 )
 
 
-# "Balance it", "balances", "balancing": the verb, an ask on its own. So is the balanced
-# equation asked for ("give the balanced equation for burning 2 moles of methane", review of
-# #3109). Anywhere else "the balanced equation" describes the equation given: an ask only when
-# nothing else is (below).
+# "Balance it", "balances": the verb, an ask on its own. So is the balanced equation asked for
+# ("give the balanced equation for burning 2 moles of methane", review of #3109). Anywhere else
+# "balancing" and "the balanced equation" say how the equation is used: an ask only when
+# nothing else is ("After balancing H2 + O2 -> H2O, how many moles of O2…" asks the moles;
+# review of #3106).
 _BALANCE_VERB = re.compile(
-    r"\bbal+[ae]nc(?:e|es|ing)\b"
+    r"\bbal+[ae]nc(?:e|es)\b"
     r"|\b(?:give|write|what\s+is|what's|whats|find|state|show|provide|tell\s+me)\s+"
     r"(?:me\s+|us\s+)?(?:the\s+|a\s+)?(?:fully\s+)?bal+[ae]nced\b",
     re.IGNORECASE,

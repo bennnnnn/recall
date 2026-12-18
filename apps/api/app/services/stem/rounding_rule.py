@@ -85,6 +85,9 @@ RULE = Precision()
 # decimal places, as many as its data's significant figures (``chemistry.card_figures``).
 LOG_QUANTITY = re.compile(r"p(?:H|OH|K(?:_?\{?[abw]\d?\}?)?)")
 
+# What a question that asks no precision reads as: the rule, or the data's own figures.
+UNASKED = (RULE, Precision(data=True))
+
 
 # A card's value in each unit a nearest names: "24.85\,^\circ\mathrm{C}", "298\,\mathrm{K}".
 _CARD_UNITS = {

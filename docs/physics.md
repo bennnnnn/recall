@@ -1163,3 +1163,5 @@ pipeline refuses:
   (`turn_reading/readable.py`; chat drops the result whole, `chat/whole_question.py`);
 - every refusal listed under Physics in `FEATURES.md` (an unstated collision type, a
   convex mirror's image asked alone, an absolute temperature written as bare "degrees", and the rest).
+
+A multipart reply can draw each checked physics diagram under the part it explains, even when the model supplies only prose. A concave mirror with a known focal length can show parallel rays meeting at the focus without assuming an object distance.

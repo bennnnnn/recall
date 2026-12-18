@@ -85,6 +85,16 @@ def test_contradicts_the_reply_a_stale_figure(
             "",
         ),
         (("1000 m",), "The track is 1,000 m long.", ""),
+        # A formula with no value ends at the next statement's name: R never takes F₁'s 3 N
+        # (review of #3106).
+        (
+            ("R = 5 N", "3 N", "4 N"),
+            "The resultant is $R = \\sqrt{F_1^2 + F_2^2}$ with $F_1 = 3\\,\\mathrm{N}$ and "
+            "$F_2 = 4\\,\\mathrm{N}$, which gives 5 N.",
+            "Two forces of 3 N and 4 N act at right angles. Find the resultant.",
+        ),
+        # An operator before a name keeps it in the chain: R's value is the chain's 5 N.
+        (("R = 5 N",), "$R = F_1 + F_2 = 5\\,\\mathrm{N}$", ""),
     ],
 )
 def test_contradicts_the_reply_keeps_a_figure_of_the_replys_values(
