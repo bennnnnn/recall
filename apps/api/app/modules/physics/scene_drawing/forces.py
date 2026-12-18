@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.modules.physics.force_floating import UPTHRUST
 from app.modules.physics.force_joined import THE_PULL
 from app.modules.physics.force_pictures import force_picture
+from app.modules.physics.force_slide import sliding
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import SimulationBlockSpec
 
@@ -112,6 +113,7 @@ def described_forces(body: str, texts: Sequence[str]) -> list[SimulationBlockSpe
     if picture is None:
         logger.info("described forces not drawn: no situation the server draws")
         return []
+    picture = sliding(picture, question)
     specs = [picture.spec, *picture.also]
     drawn: set[Force] | None = set()
     for spec in specs:

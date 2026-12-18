@@ -6,11 +6,19 @@ sliding." beside a picture of the box standing still on the slope (physics round
 against μs, as the answer does. A block that slides is drawn sliding; its pace comes from
 the static coefficient, the least it can speed up by (the kinetic one, never stated in
 such a question, is no larger), and the slide stops half-way down as every incline's does.
+
+Applied to a picture being drawn, never in ``force_picture`` itself: the physics reader asks
+that whether a line is physics, and this asks the reader.
 """
 
 from __future__ import annotations
 
 import math
+from dataclasses import replace
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.modules.physics.force_pictures import ForcePicture
 
 _G = 9.81
 
@@ -30,3 +38,24 @@ def slide_acceleration(text: str) -> float | None:
     theta = math.radians(angle)
     accel = params.get("g", _G) * (math.sin(theta) - mu_s * math.cos(theta))
     return accel if accel > 1e-9 else None
+
+
+def sliding(picture: ForcePicture, text: str) -> ForcePicture:
+    """``picture`` with its block sliding down the slope when the question's block slides;
+    as it was otherwise (a held block, a level surface, no such ask)."""
+    from app.modules.physics.solvers.friction import incline_scene
+
+    spec = picture.spec
+    if spec.type != "incline" or spec.incline_deg is None or not spec.bodies:
+        return picture
+    if spec.bodies[0].path[0] != spec.bodies[0].path[-1]:
+        return picture
+    accel = slide_acceleration(text)
+    if accel is None:
+        return picture
+    slid = incline_scene(spec.incline_deg, mu=0.0, accel=accel)
+    if not slid:
+        return picture
+    body = spec.bodies[0].model_copy(update={"path": slid[0].bodies[0].path})
+    moved = spec.model_copy(update={"bodies": [body, *spec.bodies[1:]]})
+    return replace(picture, spec=moved)
