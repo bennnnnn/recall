@@ -22,7 +22,10 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
    and finalize use, holds only the user's words), on Auto's everyday lane with thinking off unless the
    read calls it maths, physics or chemistry (owner, 2026-12-17: `spoken_turn`,
    `model_routing.decided.fast_effort`), and without the features a voice cannot say (the
-   worked layout, figures, charts, a lesson's card: `spoken_turn.spoken_settings`).
+   worked layout, figures, charts, a lesson's card, a painted picture or looked-up photo in
+   place of the reply: `spoken_turn.spoken_settings`), nor the finalize passes that would
+   rewrite words already said (a formal reading's value, a cut claim, a practice key): the
+   saved reply is what was heard. What is checked before it speaks stays.
 4. **Speak** (server). The streamed reply is cut into sentences (`speech/sentences.py`), each
    said as words (`speech/spoken_reply.py`) and sent to text-to-speech at once, up to
    `LIVE_TALK_TTS_PARALLEL` (3) side by side, the clips sent back in order
@@ -78,13 +81,12 @@ frame is JSON text.
 
 | Frame | Fields | Meaning |
 |---|---|---|
-| `auth` (first, within `WS_AUTH_TIMEOUT_SECONDS`) | `token`, `client_timezone`, `language` (app locale), `model` (the alias a typed send would use; null = Auto) | Opens the call; answered `ready` or `error` |
+| `auth` (first, within `WS_AUTH_TIMEOUT_SECONDS`) | `token`, `client_timezone`, `language` (app locale), `model` (the alias a typed send would use; null = Auto) | Opens the call; answered `ready` or `error`. The token's expiry is checked here; each later turn checks only that no sign-out or deletion revoked it, so a call outlives its token's hour. The phone refreshes an hour-old token before it connects |
 | `listen_offer` | `sdp` | The phone's WebRTC offer for the call's transcriber; answered `listen_answer` or `listen_failed`. One a call |
 | `turn` | `turn_id` (1-64 chars), `text` (the transcriber's words; only once it is open) or `audio_base64` + `filename` (a recorded clip), `speech_ms`, `ended_ms_ago` (VAD end of speech to send) | One utterance. A `turn` while a reply plays is a barge-in: the old turn is interrupted first, and the new one waits for it to save |
 | `interrupt` | | Stop the reply's voice now and the reply itself |
 | `heard` | `turn_id`, `first_audio_ms` | The phone's end of speech to first audio played, logged as `live_talk_heard` |
-| `ping` | | Answered `pong` |
-| `end` | | Hang up: a final `status`, then the socket closes |
+| `end` | | Hang up: a turn still saving gets its `turn_end`, then a final `status`, then the server closes the socket. The phone keeps it open until that `status` (at most 45 s), so the turn's saved rows replace its lines |
 
 ### Server → phone
 

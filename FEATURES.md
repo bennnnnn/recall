@@ -1925,7 +1925,7 @@ magic-byte validation, daily caps). Blobs never live in Postgres.
 | PDF inline preview (pdf.js WebView, dev build) | ✅ Shipped |
 | Open with Raylem (a PDF shared or opened from Files, Mail, WhatsApp… lands attached in New chat; iOS `CFBundleDocumentTypes`, Android VIEW/SEND filters + `modules/opened-document`; held through sign-in, fenced per account) | ✅ iOS verified on the Simulator (share sheet, cold, warm); Android built and unit-tested, device check pending. Needs a native build |
 | Audio in (Whisper STT → composer) | ✅ Shipped (dev build) |
-| Live talk (voice chain, Pro, 60 min/month) | ✅ Server chain: recorded turn (phone VAD) → STT → the chat's own turn → TTS sentence by sentence; tap to interrupt (Android also barge-in); device validation pending |
+| Live talk (voice chain, Pro, 60 min/month) | ✅ Server chain: recorded turn (phone VAD) → STT → the chat's own turn → TTS sentence by sentence; speaking over the reply interrupts it on iOS (with the call's transcriber), a tap on Android, where nothing listens while Raylem speaks; device validation pending |
 | Audio out (Listen) | ✅ Cloud TTS + device `expo-speech` fallback (no mic required; 502 ≠ API down) |
 | Music generation (composer send + compact inline player) | 🔜 Later (Pro + daily cap; not TTS) |
 | pgvector RAG over **this chat’s** attachments | ✅ Shipped (`attachment_rag`; flag on by default; not a user-wide corpus) |
@@ -2026,7 +2026,7 @@ drawer FTS search (removed 2026-12-05: users scan titles).
 | Shipped | Not done |
 |---------|----------|
 | Live dictation: recorded from the tap, then WebRTC → OpenAI Realtime transcription (`gpt-live-transcribe`) once the call is up, the recording's words first; server-minted secret, one daily slot a take, server hang-up at 45 s + 15 s. Fallback: record → Whisper Large V3 Turbo on OpenRouter for en/es/fr/pt/ru/tr, `gpt-4o-transcribe` for Amharic, `gpt-4o-mini-transcribe` for Hindi, no language and failures (app-language hint, no-speech gate) | Real-phone check of the live path (dev build); Amharic quality on real speech |
-| Live talk voice chain (Pro, 60 min/month of audio): phone VAD → server STT → the chat's own turn → sentence-by-sentence TTS (Kokoro / Gemini Flash-Lite), ordered clips, interrupt cancels in-flight TTS. Every voice is on OpenRouter (Gemini too since 2026-12-18): no Google key. | First audio ~3.9 s median (en, 2026-12-15) against a 2 s target: the chat turn's first token dominates; device checks of VAD and Android barge-in |
+| Live talk voice chain (Pro, 60 min/month of audio): phone VAD → server STT → the chat's own turn → sentence-by-sentence TTS (Kokoro / Gemini Flash-Lite), ordered clips, interrupt cancels in-flight TTS. Every voice is on OpenRouter (Gemini too since 2026-12-18): no Google key. | First audio ~3.9 s median (en, 2026-12-15) against a 2 s target: the chat turn's first token dominates; device checks of VAD and iOS barge-in |
 | Device TTS + cloud TTS (`POST /speech/tts` lead/rest JSON; each clip counted by its characters against the day's read-aloud allowance, `daily_speech_tts`) | — |
 
 ### Cost guards (recent)

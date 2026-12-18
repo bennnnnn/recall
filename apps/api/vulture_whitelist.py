@@ -128,7 +128,7 @@ pulley  # unused variable (app/modules/physics/schemas/simulation.py)
 strobe  # unused variable (app/modules/physics/schemas/simulation.py)
 circuit  # unused variable (app/modules/physics/schemas/simulation.py)
 optics  # unused variable (app/modules/physics/schemas/simulation.py)
-max_duration_seconds  # unused variable (app/modules/speech/realtime.py)
+max_duration_seconds  # unused variable (app/modules/speech/dictation_api.py): the phone reads it
 entitled  # unused variable (app/modules/speech/schemas.py)
 resets_at  # unused variable (app/modules/speech/schemas.py)
 notify_at  # unused variable (app/modules/todos/schemas.py)

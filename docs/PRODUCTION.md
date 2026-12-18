@@ -19,9 +19,8 @@ or alert on every usage-billed account.
 | Upstash | Redis (jobs, quota, rate limits, sign-out) | Pay as you go | `us-east-1` | No production database yet; local dev uses Homebrew Redis. |
 | Fly.io | API and worker machines | Pay as you go (card on file) | `iad` | The app is `recall-learn-api` (`https://recall-learn-api.fly.dev`; `recall-api` belongs to someone else). `fly.toml`'s `app =` line is the one place the name is set; the phone's `EXPO_PUBLIC_API_URL` (EAS environment variable) points at it (§4). Every deploy script and the Deploy workflow refuse to run while it is a `change-me-` placeholder. |
 | Cloudflare R2 | Attachments | Pay as you go | Location hint: Eastern North America | Not created. |
-| OpenRouter | Chat models; Listen (Kokoro) in English, Spanish, French, Hindi, Portuguese | Prepaid credits with auto top-up | — | Dev key in `apps/api/.env`. |
+| OpenRouter | Chat models; every spoken reply (Listen and live talk): Kokoro in English, Spanish, French, Hindi, Portuguese, Gemini 3.8 Flash-Lite TTS in Russian, Turkish, Amharic and when Kokoro fails | Prepaid credits with auto top-up | — | Dev key in `apps/api/.env`. |
 | OpenAI | Speech to text: live dictation, live talk's transcriber, and the recorded clip in Hindi, Amharic and when Whisper fails | Pay as you go with a monthly limit | — | |
-| Google (Gemini API) | Listen and live talk's spoken replies in Russian, Turkish, Amharic and when Kokoro fails (Gemini 3.8 Flash-Lite TTS) | Paid tier | — | |
 | Tavily | Web search, reference photos | A plan sized to search volume | — | |
 | Resend | Transactional email | Free tier until volume needs more; verify the sending domain | — | |
 | RevenueCat | Pro subscription (monthly and yearly) | Free until its revenue threshold | — | |
