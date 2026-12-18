@@ -112,9 +112,10 @@ PROMPT = (
     "break.\n"
     "missing: only when solvable is false because the question lacks a value the answer "
     "needs, or the answer would rest on an assumption the question does not make or says "
-    "may not hold: each such value or assumption in a few words in the question's "
-    'language ("the coefficient of friction", "the launch angle", "whether the '
-    'acceleration was constant"); else []. A standard constant (g, c) is never missing, '
+    "may not hold: each such value or assumption as a short noun phrase in the question's "
+    'language, never a sentence ("the coefficient of friction", "the launch angle", "whether '
+    'the acceleration was constant"), and never one the question states; else []. '
+    "A standard constant (g, c) is never missing, "
     "nor a textbook idealisation the question leaves unsaid (no air resistance, a smooth "
     "or light part, a constant acceleration its wording implies).\n"
     "\n"

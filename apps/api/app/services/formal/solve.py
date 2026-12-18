@@ -143,10 +143,14 @@ class FormalResult:
     from_relations: bool = False
     # What the question does not give that the answer needs (``FormalProblem.missing``).
     missing: list[str] = field(default_factory=list)
+    # The asked quantity's unit beside ``missing``: a reply's card of that kind states a value
+    # of it, one of another kind ("a = 40/m" read as 40 per metre) is a formula.
+    asked_unit: str = ""
 
 
-def _refused(reason: str, missing: list[str] | None = None) -> str:
-    return json.dumps(asdict(FormalResult(solved=False, reason=reason, missing=missing or [])))
+def _refused(reason: str, missing: list[str] | None = None, asked_unit: str = "") -> str:
+    result = FormalResult(solved=False, reason=reason, missing=missing or [], asked_unit=asked_unit)
+    return json.dumps(asdict(result))
 
 
 def written_precision(text: str, number: float) -> float:
@@ -556,7 +560,8 @@ def solve_formal(problem_json: str, question: str) -> str:
     problem = FormalProblem.model_validate_json(problem_json)
     if not problem.solvable and problem.missing and len(problem.asked) <= 1:
         # Said only of a question asking one value: in parts, one part may lack it alone.
-        return _refused("missing", [item.strip() for item in problem.missing if item.strip()])
+        missing = [item.strip() for item in problem.missing if item.strip()]
+        return _refused("missing", missing, problem.asked[0].unit if problem.asked else "")
     if not problem.solvable or not (problem.equations or problem.relations) or not problem.asked:
         return _refused("no setup")
     problem = _cleaned(problem)

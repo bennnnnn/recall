@@ -732,6 +732,7 @@ def test_a_setup_missing_a_value_says_what_is_missing() -> None:
     answer = answer_of(result)
     assert answer is not None
     assert answer.missing == ("the launch angle",)
+    assert answer.asked_unit == "m"
     assert answer.values == ()
 
 

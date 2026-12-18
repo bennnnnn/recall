@@ -78,6 +78,8 @@ class FormalAnswer:
     # What the question does not give that its answer needs, read where the setup was not
     # solvable: no value then, only these (``FormalProblem.missing``).
     missing: tuple[str, ...] = ()
+    # The unit of the value the question asks for, beside ``missing``.
+    asked_unit: str = ""
 
 
 def card_maths_of(value: float, unit: str) -> str:
@@ -123,7 +125,8 @@ def answer_of(result: dict[str, Any]) -> FormalAnswer | None:
     setup could not solve for want of a value, only what is missing."""
     if not result.get("solved"):
         missing = tuple(str(item) for item in result.get("missing") or [] if str(item).strip())
-        return FormalAnswer(missing=missing) if missing else None
+        unit = str(result.get("asked_unit") or "")
+        return FormalAnswer(missing=missing, asked_unit=unit) if missing else None
     from_relations = result.get("from_relations") is True
     values = tuple(
         FormalValue(**{**value, "uses": tuple(value.get("uses") or ())})

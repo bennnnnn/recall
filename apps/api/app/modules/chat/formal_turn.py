@@ -133,14 +133,42 @@ _MISSING = {
 }
 
 
-def said_missing(text: str, missing: Sequence[str], language: str) -> str:
+# The word joining two things the question does not give, after its negation.
+_NOR = {
+    "en": "or",
+    "es": "ni",
+    "fr": "ni",
+    "pt": "nem",
+    "ru": "и",
+    "tr": "ve",
+    "am": "እና",
+    "hi": "या",
+}
+
+
+def said_missing(text: str, missing: Sequence[str], language: str, asked_unit: str) -> str:
     """The reply opened by one line naming what the question does not give, when its answer
-    still states a number (``reply_cards``); a reply that answers with the formula in terms
-    of it (``a = g(\\sin\\theta - \\mu\\cos\\theta)``) already says so, and stands."""
-    if not missing or not reply_cards(text):
+    still states a value of the asked quantity: a card of ``asked_unit``'s kind. A reply
+    that answers with the formula in terms of it (``a = 40/m``, read as 40 per metre, or
+    ``a = g(\\sin\\theta - \\mu\\cos\\theta)``) already says so, and stands."""
+    if not missing or not any(_of_kind(card.unit, asked_unit) for card in reply_cards(text)):
         return text
     template = _MISSING.get(language, _MISSING["en"])
-    return f"{template.format(missing=', '.join(missing))}\n\n{text}"
+    nor = _NOR.get(language, _NOR["en"])
+    named = ", ".join(missing[:-1]) + f" {nor} {missing[-1]}" if len(missing) > 1 else missing[0]
+    return f"{template.format(missing=named)}\n\n{text}"
+
+
+def _of_kind(unit: str, asked_unit: str) -> bool:
+    """Whether ``unit`` measures what ``asked_unit`` does; False when either does not read."""
+    from app.services.formal.maths import as_quantity
+
+    try:
+        return bool(
+            as_quantity(1.0, unit).dimensionality == as_quantity(1.0, asked_unit).dimensionality
+        )
+    except Exception:  # a unit that does not read is no value's
+        return False
 
 
 def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | None:
@@ -373,7 +401,7 @@ async def attach_formal(state: FinalizeState) -> str:
     if answer.missing and not answer.values:
         # The question lacks a value its answer needs: no value is the answer, no card changes.
         logger.info("formal answer: %d values missing", len(answer.missing))
-        text = said_missing(state.text, answer.missing, language)
+        text = said_missing(state.text, answer.missing, language, answer.asked_unit)
     elif answer.conflicts:
         # The question's values cannot all hold: no value is the answer, so no card changes.
         logger.info("formal answer: %d stated values conflict", len(answer.conflicts))

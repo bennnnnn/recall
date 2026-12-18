@@ -934,7 +934,7 @@ async def test_a_worked_step_card_does_not_keep_a_slipped_answer(
 
 # Physics round, 2026-12-18: "a rough 25° incline" worked with a friction coefficient of 0.20
 # the reply made up, and "thrown at 15 m/s" at a 45° it assumed, each said as the answer.
-_NO_FRICTION = FormalAnswer(missing=("the coefficient of friction",))
+_NO_FRICTION = FormalAnswer(missing=("the coefficient of friction",), asked_unit="m/s**2")
 
 
 async def test_a_number_the_question_cannot_give_is_said_to_rest_on_an_assumption(
@@ -962,7 +962,33 @@ async def test_an_answer_in_terms_of_what_is_missing_stands(
 async def test_the_missing_line_is_in_the_reply_s_language(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _answered(monkeypatch, FormalAnswer(missing=("el ángulo de lanzamiento",)))
+    _answered(monkeypatch, FormalAnswer(missing=("el ángulo de lanzamiento",), asked_unit="m"))
     line = "Se lanza una piedra a 15 m/s desde suelo plano. ¿Cuál es su alcance?"
     text = await _finalized(_ctx(line, locale="es", live_read=_read()), _card("22.96 m"))
     assert text.startswith("La pregunta no indica el ángulo de lanzamiento, así que")
+
+
+async def test_a_formula_card_read_as_a_value_of_another_kind_stands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ "a = 40/m" reads as 40 per metre: no acceleration, so no value of the asked quantity,
+    and the line that the number rests on an assumption is false above it (live, 2026-12-18)."""
+    _answered(
+        monkeypatch,
+        FormalAnswer(missing=("the mass of the sled",), asked_unit="m/s**2"),
+    )
+    line = "A sled is pushed across snow with a force of 40 N. Find its acceleration."
+    reply = "The mass is not given.\n\n" + _card("a = \\frac{40}{m}")
+    assert await _finalized(_ctx(line, live_read=_read()), reply) == reply
+
+
+async def test_two_missing_values_are_named_together(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _answered(
+        monkeypatch,
+        FormalAnswer(missing=("the launch angle", "the launch height"), asked_unit="m"),
+    )
+    line = "A ball is kicked at 20 m/s. How far does it go?"
+    text = await _finalized(_ctx(line, live_read=_read()), _card("40.77\\,\\mathrm{m}"))
+    assert text.startswith("The question doesn't state the launch angle or the launch height,")
