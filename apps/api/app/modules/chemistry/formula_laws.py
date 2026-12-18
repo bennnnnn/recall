@@ -11,14 +11,15 @@ answers every row, so a new law of this kind is one entry.
 
 from __future__ import annotations
 
-from app.modules.chemistry.formula_record import FormulaLaw, _law
+from app.modules.chemistry.element_laws import ELEMENT_LAWS
+from app.modules.chemistry.formula_record import FormulaLaw, law
 from app.modules.chemistry.gas_density_laws import GAS_DENSITY_LAWS
 from app.modules.chemistry.stated_laws import STATED_LAWS
 
 _BUILT_IN: dict[str, FormulaLaw] = {
-    law.op: law
-    for law in (
-        _law(
+    row.op: row
+    for row in (
+        law(
             "solution_mass",
             "solutions",
             "Mass from molarity",
@@ -33,7 +34,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             ),
             "m = ({concentration})({volume_l})({molar_mass})",
         ),
-        _law(
+        law(
             "molality_from_mass",
             "solutions",
             "Molality",
@@ -48,7 +49,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             ),
             "b = ({solute_mass} / {molar_mass}) / {solvent_kg}",
         ),
-        _law(
+        law(
             "mass_percent_solvent",
             "solutions",
             "Mass percent",
@@ -59,7 +60,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             (("solute_mass", "solute mass", "g"), ("solvent_mass", "solvent mass", "g")),
             "mass % = {solute_mass} / ({solute_mass} + {solvent_mass}) × 100",
         ),
-        _law(
+        law(
             "parts_per_million",
             "solutions",
             "Parts per million",
@@ -72,7 +73,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             non_negative=frozenset({"solute_mass"}),
             not_above=(("solute_mass", "solution_mass"),),
         ),
-        _law(
+        law(
             "parts_per_billion",
             "solutions",
             "Parts per billion",
@@ -86,7 +87,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             not_above=(("solute_mass", "solution_mass"),),
         ),
         # "How many grams of NaCl are needed to make 500 g of a 5.0% by mass solution?"
-        _law(
+        law(
             "solute_mass_from_percent",
             "solutions",
             "Mass-percent concentration",
@@ -97,7 +98,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             (("percent", "mass %", "%"), ("solution_mass", "m(solution)", "g")),
             "m(solute) = ({percent.value} / 100)({solution_mass})",
         ),
-        _law(
+        law(
             "volume_percent",
             "solutions",
             "Volume percent",
@@ -108,7 +109,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             (("solute_volume", "V(solute)", "mL"), ("solution_volume", "V(solution)", "mL")),
             "volume % = {solute_volume} / {solution_volume} × 100",
         ),
-        _law(
+        law(
             "mass_volume_percent",
             "solutions",
             "Mass/volume percent",
@@ -119,7 +120,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             (("solute_mass", "m(solute)", "g"), ("solution_volume", "V(solution)", "mL")),
             "mass/volume % = {solute_mass} / {solution_volume} × 100",
         ),
-        _law(
+        law(
             "particles_to_mass",
             "amounts",
             "Avogadro relation",
@@ -130,7 +131,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             (("particles", "N", ""), ("molar_mass", "M({formula})", "g/mol")),
             "m = [{particles} / ({N_A})]({molar_mass})",
         ),
-        _law(
+        law(
             "mole_fraction",
             "solutions",
             "Mole fraction",
@@ -142,7 +143,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "χA = {moles_a} / ({moles_a} + {moles_b})",
         ),
         # "the mole fraction of ethanol in 46 g ethanol and 54 g water": moles from masses.
-        _law(
+        law(
             "mole_fraction_mass",
             "solutions",
             "Mole fraction",
@@ -159,7 +160,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "χ({formula}) = ({mass_a} / {molar_mass_a})"
             " / [({mass_a} / {molar_mass_a}) + ({mass_b} / {molar_mass_b})]",
         ),
-        _law(
+        law(
             "binary_vapor_pressure",
             "solutions",
             "Ideal binary vapor pressure",
@@ -178,7 +179,8 @@ _BUILT_IN: dict[str, FormulaLaw] = {
         ),
         # A gas's density is physics' law, in chemistry's names (``gas_density_laws``).
         *GAS_DENSITY_LAWS,
-        _law(
+        *ELEMENT_LAWS,
+        law(
             "percent_ionization",
             "acid_base",
             "Percent ionization",
@@ -191,7 +193,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "x = [−{ka.value} + √(({ka.value})^2 + 4({ka.value})({concentration.value}))] / 2",
             "% ionization = x / {concentration} × 100",
         ),
-        _law(
+        law(
             "reaction_heat",
             "thermochemistry",
             "Enthalpy of a reaction amount",
@@ -205,7 +207,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
         ),
         # "How much heat is released when 32.0 g of CH4 burns? ΔH = -890 kJ/mol": the moles
         # come from the mass of the substance the enthalpy is per mole of.
-        _law(
+        law(
             "reaction_heat_mass",
             "thermochemistry",
             "Enthalpy of a reaction amount",
@@ -221,7 +223,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "q = ({mass} / {molar_mass})({enthalpy})",
             signed=frozenset({"enthalpy"}),
         ),
-        _law(
+        law(
             "electrolysis_time",
             "electrochemistry",
             "Faraday's law of electrolysis",
@@ -237,7 +239,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             ),
             "t = ({mass})({electrons})({F}) / [({current})({molar_mass})]",
         ),
-        _law(
+        law(
             "titration_concentration",
             "acid_base",
             "Neutralization",
@@ -254,7 +256,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "c₂ = ({known_concentration})({known_volume})({ratio}) / {unknown_volume}",
         ),
         # "What volume of 0.250 M H2SO4 is needed to neutralize 50.0 mL of 0.100 M NaOH?"
-        _law(
+        law(
             "titration_volume",
             "acid_base",
             "Neutralization",
@@ -271,7 +273,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "V₂ = ({known_concentration})({known_volume})({ratio}) / {unknown_concentration}"
             " × (1000 mL/L)",
         ),
-        _law(
+        law(
             "graham_ratio",
             "gases",
             "Graham's law",
@@ -285,47 +287,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             ),
             "rate({formula}) / rate({target}) = √({molar_mass_b} / {molar_mass_a})",
         ),
-        _law(
-            "element_mass",
-            "amounts",
-            "Mass of an element in a sample",
-            "m(X) = m × nA(X) / M",
-            "Mass of the element",
-            ("m({target})", "g"),
-            "sample_mass*count*atomic_mass/molar_mass",
-            (
-                ("sample_mass", "m({formula})", "g"),
-                ("count", "atoms of {target} in {formula}", ""),
-                ("atomic_mass", "A({target})", "g/mol"),
-                ("molar_mass", "M({formula})", "g/mol"),
-            ),
-            "m({target}) = ({sample_mass})({count})({atomic_mass}) / {molar_mass}",
-        ),
-        # "How many oxygen atoms are in 2.0 mol of CO2?" counts the oxygen, not every atom.
-        _law(
-            "element_atoms",
-            "amounts",
-            "Avogadro relation",
-            "N(X) = n × (X atoms per formula unit) × Nₐ",
-            "Number of atoms of the element, N",
-            ("N({target})", "atoms"),
-            "moles*count*N_A",
-            (("moles", "n({formula})", "mol"), ("count", "{target} atoms per {formula}", "")),
-            "N({target}) = ({moles}) × ({count.value} {target} atoms per {formula}) × ({N_A})",
-        ),
-        # "How many moles of oxygen atoms are in 2.0 mol of H2SO4?" is an amount, 8.0 mol.
-        _law(
-            "element_moles",
-            "amounts",
-            "Moles of an element in a compound",
-            "n(X) = n × (X atoms per formula unit)",
-            "Amount of the element, n",
-            ("n({target})", "mol"),
-            "moles*count",
-            (("moles", "n({formula})", "mol"), ("count", "{target} atoms per {formula}", "")),
-            "n({target}) = ({moles}) × ({count.value} {target} atoms per {formula})",
-        ),
-        _law(
+        law(
             "vant_hoff_constant",
             "equilibrium",
             "van 't Hoff equation",
@@ -343,7 +305,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             " × (1/{t2.value} − 1/{t1.value})]",
             signed=frozenset({"enthalpy"}),
         ),
-        _law(
+        law(
             "vant_hoff_enthalpy",
             "equilibrium",
             "van 't Hoff equation",
@@ -359,7 +321,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             ),
             "ΔH° = [−({R_J}) ln({k2.value}/{k1.value}) / (1/{t2.value} − 1/{t1.value})] / 1000",
         ),
-        _law(
+        law(
             "gibbs_from_equilibrium",
             "equilibrium",
             "Standard Gibbs energy and the equilibrium constant",
@@ -370,7 +332,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             (("k", "K", ""), ("temperature", "T", "K")),
             "ΔG° = −({R_J})({temperature.value}) ln({k.value}) / 1000",
         ),
-        _law(
+        law(
             "equilibrium_from_gibbs",
             "equilibrium",
             "Standard Gibbs energy and the equilibrium constant",
@@ -382,7 +344,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "K = exp[−({gibbs.value} × 10^3)/(({R_J})({temperature.value}))]",
             signed=frozenset({"gibbs"}),
         ),
-        _law(
+        law(
             "ionic_strength",
             "solutions",
             "Ionic strength",
@@ -399,7 +361,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "I = ½ [({concentration_1})({charge_1})^2 + ({concentration_2})({charge_2})^2]",
             signed=frozenset({"charge_1", "charge_2"}),
         ),
-        _law(
+        law(
             "absorbance_transmittance",
             "spectroscopy",
             "Absorbance from transmittance",
@@ -410,7 +372,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             (("transmittance", "T", ""),),
             "A = −log10({transmittance.value})",
         ),
-        _law(
+        law(
             "absorbance_percent_transmittance",
             "spectroscopy",
             "Absorbance from percent transmittance",
@@ -421,7 +383,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             (("percent_transmittance", "%T", "%"),),
             "A = 2 − log10({percent_transmittance.value})",
         ),
-        _law(
+        law(
             "kirchhoff",
             "thermochemistry",
             "Kirchhoff's law",
@@ -438,7 +400,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "ΔH(T2) = {enthalpy.value} + ({heat_capacity.value})({t2.value} − {t1.value})",
             signed=frozenset({"enthalpy", "heat_capacity"}),
         ),
-        _law(
+        law(
             "optical_purity",
             "organic",
             "Optical purity",
@@ -453,7 +415,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "optical purity = |{observed.value}| / |{pure.value}| × 100",
             signed=frozenset({"observed", "pure"}),
         ),
-        _law(
+        law(
             "partition_coefficient",
             "solutions",
             "Partition coefficient",
@@ -467,7 +429,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             ),
             "KD = {organic} / {aqueous}",
         ),
-        _law(
+        law(
             "vant_hoff_factor",
             "solutions",
             "van 't Hoff factor",
@@ -482,7 +444,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             ),
             "i = {delta_t.value} / [({constant.value})({molality.value})]",
         ),
-        _law(
+        law(
             "hydrogen_deficiency",
             "organic",
             "Index of hydrogen deficiency",
@@ -500,7 +462,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             " − {hydrogen.value} − {halogen.value}) / 2",
             non_negative=frozenset({"hydrogen", "nitrogen", "halogen"}),
         ),
-        _law(
+        law(
             "specific_rotation",
             "organic",
             "Specific rotation",
@@ -516,7 +478,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "[α] = {observed.value} / [({path_length.value})({concentration.value})]",
             signed=frozenset({"observed"}),
         ),
-        _law(
+        law(
             "enantiomeric_excess",
             "organic",
             "Enantiomeric excess",
@@ -528,7 +490,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "ee = |{major.value} − {minor.value}| / ({major.value} + {minor.value}) × 100",
             non_negative=frozenset({"minor"}),
         ),
-        _law(
+        law(
             "gibbs_reaction",
             "thermochemistry",
             "Gibbs energy at a reaction quotient",
@@ -545,7 +507,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             " ln({quotient.value}) / 1000",
             signed=frozenset({"gibbs_standard"}),
         ),
-        _law(
+        law(
             "van_der_waals_pressure",
             "gases",
             "van der Waals pressure",
@@ -564,7 +526,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             " − ({a.value})({n.value})² / ({volume.value})²",
             non_negative=frozenset({"a", "b"}),
         ),
-        _law(
+        law(
             "compressibility",
             "gases",
             "Compressibility factor",
@@ -580,7 +542,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             ),
             "Z = ({pressure.value})({volume.value}) / [({n.value})R({temperature.value})]",
         ),
-        _law(
+        law(
             "phase_rule",
             "thermochemistry",
             "Gibbs phase rule",
@@ -591,7 +553,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             (("components", "C", ""), ("phases", "P", "")),
             "F = {components.value} − {phases.value} + 2",
         ),
-        _law(
+        law(
             "mixture_concentration",
             "solutions",
             "Concentration after mixing",
@@ -609,7 +571,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             " + {concentration_2.value}×{volume_2.value}) / ({volume_1.value} + {volume_2.value})",
             non_negative=frozenset({"concentration_1", "concentration_2"}),
         ),
-        _law(
+        law(
             "entropy_volume",
             "thermochemistry",
             "Entropy change of an isothermal volume change",
@@ -624,7 +586,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             ),
             "ΔS = ({n.value})R ln({volume_2.value}/{volume_1.value})",
         ),
-        _law(
+        law(
             "entropy_temperature",
             "thermochemistry",
             "Entropy change at constant pressure",
@@ -640,7 +602,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             ),
             "ΔS = ({n.value})({heat_capacity.value}) ln({t2.value}/{t1.value})",
         ),
-        _law(
+        law(
             "clapeyron",
             "thermochemistry",
             "Clapeyron equation",
@@ -658,7 +620,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             " / [({delta_t.value})(1000)]",
             signed=frozenset({"delta_v", "delta_p", "delta_t"}),
         ),
-        _law(
+        law(
             "langmuir",
             "analytical",
             "Langmuir isotherm",
@@ -672,7 +634,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             ),
             "θ = ({affinity.value})({pressure.value}) / [1 + ({affinity.value})({pressure.value})]",
         ),
-        _law(
+        law(
             "eyring",
             "kinetics",
             "Eyring equation",
@@ -689,7 +651,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             " exp(−{delta_h.value}/(R {temperature.value}))",
             signed=frozenset({"delta_h", "delta_s"}),
         ),
-        _law(
+        law(
             "crystal_field_stabilization",
             "inorganic",
             "Crystal-field stabilization energy",
@@ -705,7 +667,7 @@ _BUILT_IN: dict[str, FormulaLaw] = {
             "CFSE = (−0.4({n_t2g.value}) + 0.6({n_eg.value}))({delta_o.value})",
             non_negative=frozenset({"n_t2g", "n_eg"}),
         ),
-        _law(
+        law(
             "molar_conductivity",
             "analytical",
             "Molar conductivity",

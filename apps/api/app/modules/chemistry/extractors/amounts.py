@@ -438,17 +438,20 @@ def _percents(text: str) -> dict[str, float]:
 _SPECIES = rf"(?:{'|'.join(re.escape(name) for name in NAMED_COMPOUNDS)}|{CHEMICAL_FORMULA})"
 
 
+# The sample in grams ("in 10 g of H2O") or in moles ("in 1 mol of water").
 _ELEMENT_IN = re.compile(
-    r"\b(?:how\s+many\s+grams\s+of|(?:what|find|calculate|determine)\s+(?:is\s+)?the\s+mass\s+of)"
+    r"\b(?:how\s+many\s+grams\s+of|what\s+mass\s+of|"
+    r"(?:what|find|calculate|determine)\s+(?:is\s+)?the\s+mass\s+of)"
     r"\s+(?P<element>[A-Za-z]+)\s+(?:(?:is|are)\s+)?(?:there\s+)?(?:present\s+|contained\s+)?"
-    rf"in\s+(?:an?\s+)?(?P<mass>{_N})\s*(?:g|grams?)\s+(?:sample\s+)?of\s+(?:the\s+)?"
-    rf"(?P<species>{_SPECIES})(?![A-Za-z0-9])",
+    rf"in\s+(?:an?\s+)?(?:(?P<mass>{_N})\s*(?:g|grams?)|(?P<moles>{_N})\s*mol(?:e|es)?)\s+"
+    rf"(?:sample\s+)?of\s+(?:the\s+)?(?P<species>{_SPECIES})(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
 
 
 def _extract_element_mass(text: str) -> ChemistryIntent | None:
-    """ "How many grams of oxygen are in 10 g of H2O?": m(O) = m × nA(O) / M(H2O)."""
+    """ "How many grams of oxygen are in 10 g of H2O?": m(O) = m × nA(O) / M(H2O); "in 1 mol
+    of water": m(O) = n × nA(O) × A(O)."""
     match = _ELEMENT_IN.search(text)
     if match is None:
         return None
@@ -460,6 +463,19 @@ def _extract_element_mass(text: str) -> ChemistryIntent | None:
     count = parse_formula(formula).get(element, 0)
     if count == 0:
         return None
+    if match.group("moles") is not None:
+        return ChemistryIntent(
+            kind="amounts",
+            chemistry_op="element_mass_moles",
+            formula=formula,
+            target=element,
+            params={
+                "moles": float(match.group("moles")),
+                "count": float(count),
+                "atomic_mass": BY_SYMBOL[element].mass,
+            },
+            units={"moles": "mol"},
+        )
     return ChemistryIntent(
         kind="amounts",
         chemistry_op="element_mass",

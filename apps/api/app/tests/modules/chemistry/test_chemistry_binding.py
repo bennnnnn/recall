@@ -592,3 +592,29 @@ def test_every_law_promises_inputs_its_solver_answers(law: object) -> None:
         formula=formula,
     )
     assert solve_chemistry(intent).answer
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Live QA, 2026-12-18: bound to the water's m = nM, a checked 18 g for the oxygen's 16 g.
+        "What mass of oxygen is in 1 mol of water?",
+        "How much oxygen is in 1 mol of water?",
+        "What is the mass of hydrogen in 2 mol of H2O?",
+    ],
+)
+def test_the_element_a_question_asks_about_is_not_its_compound(question: str) -> None:
+    assert bind_chemistry_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "formula"),
+    [
+        ("What is the mass of 2 mol of carbon dioxide?", "CO2"),
+        ("What is the mass of 0.5 mol of sodium chloride?", "NaCl"),
+        ("Find the mass of 3 mol of water.", "H2O"),
+    ],
+)
+def test_a_compound_named_from_its_elements_still_binds(question: str, formula: str) -> None:
+    intent = _bound(question)
+    assert (intent.chemistry_op, intent.formula) == ("moles_to_mass", formula)
