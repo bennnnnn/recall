@@ -132,7 +132,10 @@ SPECS: tuple[FormulaSpec, ...] = (
         "Faraday's law",
         r"|\mathcal{E}|",
         base_latex=r"|\mathcal{E}| = N\frac{|\Delta\Phi|}{\Delta t}",
-        assumptions=("magnitude; the minus sign is direction",),
+        assumptions=(
+            "magnitude; the minus sign is direction",
+            "the average emf over the time the flux changes",
+        ),
         variables=(
             var("area", "A", "meter ** 2"),
             var("b1", "B_1", "tesla"),

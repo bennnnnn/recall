@@ -175,6 +175,9 @@ SPECS: tuple[FormulaSpec, ...] = (
                     "incident on",
                     "falls on",
                 ),
+                # Light that goes from a stated medium into air enters air's index, as light
+                # that strikes a medium leaves it (live physics round, 2026-12-18).
+                fallback="leaves_into_air",
             ),
         ),
         binding=Binding(

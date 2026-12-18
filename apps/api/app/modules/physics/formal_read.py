@@ -55,7 +55,9 @@ PROMPT = (
     'state it, copied exactly, in the question\'s language, e.g. "100 km/h"). A count '
     'written in words is a given too ("two resistors" -> value 2). A standard constant the '
     "question does not state (g, c, G, the speed of sound, water's density or specific "
-    "heat) is a given with its standard value, constant true and no quote. Never invent "
+    "heat) is a given with its standard value, constant true and no quote; air's or a "
+    "vacuum's refractive index in a refraction question is value 1, constant true, quoted "
+    'by the medium\'s name as the question writes it ("air"). Never invent '
     "any other value; when a value the answer needs is missing, solvable is false.\n"
     "Respect the interval over which a law applies. Braking ends at rest unless the body "
     "is driven in reverse. Use the stopped state for the remaining time. Equipment ratings "
