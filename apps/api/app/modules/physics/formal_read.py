@@ -21,6 +21,7 @@ from pint.errors import PintError
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.modules.physics.ask import ask_clause, asked_dimensions, asked_unit, result_reading
+from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.device_ratings import without_device_ratings
 from app.modules.physics.extractors.surface_gravity import stated_gravity
 from app.services.formal.answer import FormalAnswer, FormalValue, answer_of
@@ -148,6 +149,38 @@ def _keeps_stated_gravity(setup: FormalProblem, question: str) -> bool:
     return True
 
 
+# Earth's g as a setup may write it unstated: 9.8, 9.81, 10 and between.
+_NEAR_EARTH_G = (8.5, 10.5)
+
+
+def _school_gravity(setup: FormalProblem, question: str) -> FormalProblem:
+    """g the question does not state is the one every reply takes, 9.81 m/s²
+    (``reply_policy``): the setup wrote 9.8 for a skier's potential energy, so its working
+    differed from the reply's "g = 9.81", the rebuild was refused (``rebuild_fits``), and the
+    reply's 3600 J stood against the server's 11 760 J (live STEM check, 2026-12-18)."""
+    if stated_gravity(question) is not None:
+        return setup
+    acceleration = result_reading("m/s^2")
+    givens = []
+    for given in setup.givens:
+        kind = result_reading(given.unit)
+        value = stated_gravity(f"g = {given.value} {given.unit}")
+        earth = (
+            given.constant
+            and kind is not None
+            and acceleration is not None
+            and kind[0] == acceleration[0]
+            and value is not None
+            and _NEAR_EARTH_G[0] <= value <= _NEAR_EARTH_G[1]
+        )
+        givens.append(
+            given.model_copy(update={"value": str(SCHOOL_GRAVITY["earth"]), "unit": "m/s^2"})
+            if earth
+            else given
+        )
+    return setup.model_copy(update={"givens": givens})
+
+
 async def formal_reading(
     question: str, settings: Settings, *, model_alias: str | None = None
 ) -> FormalReading | None:
@@ -156,7 +189,9 @@ async def formal_reading(
     setup = await read_physics_setup(settings, question, model_alias=model_alias)
     if setup is None or not _keeps_stated_gravity(setup, question):
         return None
-    return await solved_reading(setup, question, settings, label="physics")
+    return await solved_reading(
+        _school_gravity(setup, question), question, settings, label="physics"
+    )
 
 
 async def formal_answer(
