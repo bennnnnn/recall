@@ -102,6 +102,22 @@ _STATED_NAMES: Mapping[str, tuple[float, frozenset[str], str]] = {
     "sigma": (STEFAN_BOLTZMANN, frozenset({"σ", "sigma"}), "W/(m**2*K**4)"),  # noqa: RUF001 -- sigma is its own Greek name
     "b_wien": (WIEN_B, frozenset({"b"}), "m*K"),
 }
+# The words each constant goes by, a value after them its own: "the speed of light is 3e8",
+# "Planck's constant = 6.63e-34", "take the gas constant as 8.3" (``stated_constant``).
+_STATED_WORDS: Mapping[str, str] = {
+    "c_light": r"speed\s+of\s+light",
+    "h_planck": r"planck(?:['\u2019]s)?\s+constant",
+    "G_grav": r"(?:universal\s+)?gravitational\s+constant",
+    "R_gas": r"(?:universal\s+|molar\s+|ideal\s+)?gas\s+constant",
+    "e_charge": r"elementary\s+charge|charge\s+(?:of|on)\s+(?:an?\s+|the\s+)?electron"
+    r"|electron(?:['\u2019]s)?\s+charge",
+    "m_e": r"mass\s+of\s+(?:an?\s+|the\s+)?electron|electron(?:['\u2019]s)?\s+mass",
+    "k_B": r"boltzmann(?:['\u2019]s)?\s+constant",
+    "k_e": r"coulomb(?:['\u2019]s)?\s+constant",
+    "epsilon_0": r"permittivity\s+of\s+(?:free\s+space|(?:a\s+|the\s+)?vacuum)",
+    "mu_0": r"permeability\s+of\s+(?:free\s+space|(?:a\s+|the\s+)?vacuum)",
+    "sigma": r"stefan[-\s]boltzmann\s+constant",
+}
 
 
 def stated_constants(text: str) -> dict[str, float]:
@@ -117,7 +133,26 @@ def stated_constants(text: str) -> dict[str, float]:
             near = name in names and abs(value - constant) <= _STATED_REACH * constant
             if near and is_its_own_kind(text[match.end() :], unit):
                 found[key] = value
+    # By its name in words too, the same reach and kind held (``_STATED_WORDS``).
+    from app.modules.physics.extractors.stated_constant import named_value
+
+    for key, words in _STATED_WORDS.items():
+        constant, _names, unit = _STATED_NAMES[key]
+        for match in named_value(words).finditer(text):
+            value = abs(float(match.group(1)))
+            near = abs(value - constant) <= _STATED_REACH * constant
+            if near and is_its_own_kind(text[match.end() :], unit):
+                found.setdefault(key, value)
     return found
+
+
+def stated_constant_values(text: str) -> list[tuple[float, float, str]]:
+    """Each constant ``text`` states its own value of, as (its own value, the stated one, its
+    unit): what a filled law is held to (``stated_constant.fills_a_default``)."""
+    return [
+        (_STATED_NAMES[key][0], value, _STATED_NAMES[key][2])
+        for key, value in stated_constants(text).items()
+    ]
 
 
 @contextmanager

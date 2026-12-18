@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.modules.physics.bodies import WATER_DENSITY
+from app.modules.physics.extractors.stated_constant import WATER_DENSITY as WATER_DENSITY_SETTING
+from app.modules.physics.extractors.stated_constant import value_or_default
 from app.modules.physics.extractors.stated_values import (
     find_value_with_specific_unit,
     ordered_values,
@@ -24,9 +25,6 @@ _VOLUME_PATTERN = r"m\^?3|cm\^?3|litres?|liters?|ml"
 _DENSITY_PATTERN = r"kg/m\^?3|g/cm\^?3|kg\s+per\s+cubic\s+met(?:er|re)"
 
 _PRESSURE_PATTERN = r"Pa|pascals?|kPa|kilopascals?|MPa|megapascals?"
-
-
-_WATER_DENSITY = WATER_DENSITY
 
 
 Reading = tuple[float, str] | None
@@ -56,7 +54,8 @@ class FluidReading:
         if self.density is not None:
             return self.density[0]
         if "water" in self.lower:
-            return _WATER_DENSITY
+            # Water's own, as the question states it ("density of water 998"), else 1000.
+            return value_or_default(self.cleaned, WATER_DENSITY_SETTING)
         return None
 
 

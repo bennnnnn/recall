@@ -37,6 +37,10 @@ from itertools import product
 
 from app.modules.physics.ask_words import SIGNED_QUANTITIES
 from app.modules.physics.catalog import formula_spec
+from app.modules.physics.extractors.scale_moments import (
+    positions_on_a_scale,
+    scale_moment_intent,
+)
 from app.modules.physics.givens import Given, scan_givens
 from app.modules.physics.numbers import quantity_unit_at
 from app.modules.physics.schemas import PhysicsIntent
@@ -88,7 +92,16 @@ def unread_in_reading(intent: PhysicsIntent, text: str) -> str | None:
         return "two directions read as one"
     if _against_the_stated_axis(intent, specs, text):
         return "a stated positive direction"
+    if positions_on_a_scale(text) and intent.physics_params != _scale_params(text):
+        # "pivoted at the 30 cm mark, 0.5 N at the 10 cm mark": positions, read as arms
+        # only by the scale's own reader (physics round, 2026-12-17: 0.17 N for 0.5 N).
+        return "positions on a scale"
     return None
+
+
+def _scale_params(text: str) -> dict[str, float] | None:
+    found = scale_moment_intent(text)
+    return None if found is None else found.physics_params
 
 
 def logged(unread: str | None, op: str | None) -> bool:

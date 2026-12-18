@@ -544,15 +544,20 @@ def _taking_stated_constants(
     complete: Callable[..., PhysicsIntent | None],
 ) -> Callable[..., PhysicsIntent | None]:
     """A completed intent carries the constants its question states ("h = 6.63e-34"), which
-    its solve works with (``expression.stated_constants``)."""
+    its solve works with (``expression.stated_constants``), and one that fills a default the
+    question states another value for is declined (``stated_constant.fills_a_default``)."""
 
     @wraps(complete)
     def completed(
         intent: PhysicsIntent, request: PhysicsRequest, **options: Any
     ) -> PhysicsIntent | None:
         from app.modules.physics.expression import stated_constants
+        from app.modules.physics.extractors.stated_constant import fills_a_default
 
         found = complete(intent, request, **options)
+        if found is not None and fills_a_default(found, request.text):
+            # "speed of sound 340" solved at 343 m/s: a stated value always beats a default.
+            return None
         stated = stated_constants(request.text)
         if found is None or not stated:
             return found

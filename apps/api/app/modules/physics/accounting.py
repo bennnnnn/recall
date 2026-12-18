@@ -25,6 +25,8 @@ from itertools import combinations, product
 
 from app.modules.physics.bodies import orbiting_body_masses
 from app.modules.physics.extractors.cues import FROM_REST_RE
+from app.modules.physics.extractors.scale_moments import scale_spans
+from app.modules.physics.extractors.stated_constant import setting_spans
 from app.modules.physics.extractors.unit_patterns import NUMBER
 from app.modules.physics.givens import ANGLE, Given, scan_givens, unit_dimension, unit_expression
 from app.modules.physics.net_force import friction_coefficients, states_net_force
@@ -37,11 +39,6 @@ from app.services.text.number_text import count_word_pattern, number_word_value
 
 logger = logging.getLogger(__name__)
 
-# A stated g is a setting for whichever law needs it, not a competing given.
-_GRAVITY_SETTING = re.compile(
-    rf"\b(?:g\s*=|gravity\s*(?:of|is|=)?)\s*{NUMBER}(?:\s*m/s\^?2)?",
-    re.IGNORECASE,
-)
 # Laws about a central body alone, whose results no orbiting or standing body's mass changes.
 _CENTRAL_ONLY = frozenset(
     {"orbital_velocity", "escape_velocity", "surface_gravity", "gravitational_potential"}
@@ -316,7 +313,10 @@ def competing_given_of(intents: Sequence[PhysicsIntent], text: str) -> Given | N
         return friction
     params = [param for intent in intents for param in _params(intent)]
     op = ", ".join(intent.physics_op or "" for intent in intents)
-    settings = [match.span() for match in _GRAVITY_SETTING.finditer(text)]
+    # A stated g, speed of sound or water's density is a setting for whichever law needs it
+    # (``stated_constant``), and a place on a scale the scale's reader placed is no length
+    # of its own (``scale_moments``): neither is a competing given.
+    settings = [*setting_spans(text), *scale_spans(text)]
     givens = [
         given
         for given in scan_givens(text)
