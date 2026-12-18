@@ -9,6 +9,7 @@ from app.modules.physics.extractors.cues import (
     has_cue,
 )
 from app.modules.physics.extractors.school_extensions import blocks_thermal
+from app.modules.physics.extractors.stated_constant import WATER_HEAT, value_or_default
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
 from app.modules.physics.extractors.temperature_fall import falls_by
 from app.modules.physics.extractors.thermal_laws import NAMED_THERMAL_LAWS
@@ -17,7 +18,6 @@ from app.modules.physics.extractors.thermal_readings import (
     _KELVIN_PATTERN,
     _SPECIFIC_HEAT_UNIT,
     _TEMPERATURE_SPAN,
-    _WATER_SPECIFIC_HEAT,
     _temperature_change,
     _temperature_value,
     reading_scale,
@@ -174,7 +174,10 @@ def _heat_energy(cleaned: str) -> PhysicsIntent | None:
         # silently replace the stated number.
         return None
     elif "water" in lower:
-        c_value, c_unit = _WATER_SPECIFIC_HEAT, "J/kg/K"
+        water = value_or_default(cleaned, WATER_HEAT)
+        if water is None:
+            return None
+        c_value, c_unit = water, "J/kg/K"
     else:
         # No capacity and no named substance: the answer would be a guess.
         return None

@@ -37,11 +37,6 @@ from app.services.text.number_text import count_word_pattern, number_word_value
 
 logger = logging.getLogger(__name__)
 
-# A stated g is a setting for whichever law needs it, not a competing given.
-_GRAVITY_SETTING = re.compile(
-    rf"\b(?:g\s*=|gravity\s*(?:of|is|=)?)\s*{NUMBER}(?:\s*m/s\^?2)?",
-    re.IGNORECASE,
-)
 # Laws about a central body alone, whose results no orbiting or standing body's mass changes.
 _CENTRAL_ONLY = frozenset(
     {"orbital_velocity", "escape_velocity", "surface_gravity", "gravitational_potential"}
@@ -316,7 +311,11 @@ def competing_given_of(intents: Sequence[PhysicsIntent], text: str) -> Given | N
         return friction
     params = [param for intent in intents for param in _params(intent)]
     op = ", ".join(intent.physics_op or "" for intent in intents)
-    settings = [match.span() for match in _GRAVITY_SETTING.finditer(text)]
+    # A stated g, speed of sound or water's density the law takes as stated is a setting
+    # (``stated_defaults.held_setting_spans``), not a competing given.
+    from app.modules.physics.stated_defaults import held_setting_spans
+
+    settings = held_setting_spans(intents, text)
     givens = [
         given
         for given in scan_givens(text)

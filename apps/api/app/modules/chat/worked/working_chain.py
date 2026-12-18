@@ -19,11 +19,10 @@ its own line, or the form before it, wrote but not at full precision is drift ("
 chain that uses the wrong number, or a wrong form of it ("\\frac{3.27}{\\pi}"), gets the right
 one: the reply's own method with the arithmetic redone, never another law.
 
-Units are never converted: a chain that goes on in another unit ends there, and a part that
-names a unit the chain has not ("375 kJ" after "½ × 1200 × 25²") is held only when within a
-slip's reach of its value or it follows the part before it. Nothing after an end is held.
-
-Nothing is eval-ed (``tex_arithmetic.evaluate``). Pure: no IO.
+Units are never converted: a chain that goes on in another unit ends there, so does one a step
+turns into another quantity (``new_quantity``), and a part that names a unit the chain has not
+("375 kJ" after "½ × 1200 × 25²") is held only when within a slip's reach of its value or it
+follows the part before it. Nothing after an end is held. Nothing is eval-ed. Pure: no IO.
 """
 
 from __future__ import annotations
@@ -35,7 +34,9 @@ from dataclasses import dataclass, field
 from app.modules.chat.formula_inputs import aligned_names
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.either_pi import reading_on_both
+from app.modules.chat.worked.new_quantity import Steps
 from app.modules.chat.worked.question_values import key_of, question_numbers
+from app.modules.chat.worked.statement_sides import plain_name
 from app.modules.chat.worked.tex_arithmetic import (
     FLOAT_EDGE,
     evaluate,
@@ -51,7 +52,6 @@ from app.modules.chat.worked.working_claims import (
     Claim,
     claims_in,
     names_in,
-    plain_name,
     solved_for,
 )
 from app.modules.chat.worked.working_exact import standard_values
@@ -150,6 +150,7 @@ class _Env:
 
     question: frozenset[str]
     standard: dict[str, float]
+    steps: Steps = field(default_factory=Steps)  # another quantity (``new_quantity``)
     # A carried number's value and the figures it was written to.
     numbers: dict[str, tuple[float, int]] = field(default_factory=dict)
     clashed: set[str] = field(default_factory=set)
@@ -228,6 +229,7 @@ def read_chains(reply: str, question: str = "") -> Reading:
 
 def _read_chains(reply: str, question: str) -> Reading:
     env = _Env(question_numbers(question), standard_values(reply, question))
+    env.steps = Steps.of(question, reply)
     unknowns = solved_for(reply)
     reading = Reading([], [], [])
     cards = _cards(reply)
@@ -298,7 +300,7 @@ def _statement(
     for index in range(1, len(parts)):
         part = parts[index].strip()
         if chain is not None:
-            _hold(chain, part, units[index], env)
+            _hold(chain, part, units[index], env, starts[index])
             chain.end = starts[index] + len(part)
             continue
         formula = walk.formulas.get(name, "")
@@ -505,7 +507,7 @@ def _named_inputs(formula: str, method: str, env: _Env) -> tuple[dict[str, float
     return found, misput
 
 
-def _hold(chain: Chain, part: str, unit: str, env: _Env) -> None:
+def _hold(chain: Chain, part: str, unit: str, env: _Env, at: int) -> None:
     """Hold one more form or number of ``chain`` to its value (the module docstring)."""
     sides = _resolved(part, env)
     if sides is None:
@@ -536,6 +538,11 @@ def _hold(chain: Chain, part: str, unit: str, env: _Env) -> None:
     # Float's residue of the terms worked with is no slip: 300(0) holds 300 cos 90°.
     residue = FLOAT_EDGE * max(chain.size, magnitude(whole) or 0.0, abs(chain.value))
     if abs(value - chain.value) <= (reach + chain.reach) * (1 + 1e-9) + residue:
+        return
+    if env.steps.converts(value, chain.value, written, name=chain.name, at=at, used=chain.method):
+        # "Q = 1.005 × 10⁻² × 1000" (m³/s in L/s), "E = 10 × 30" (30 days): another
+        # quantity under the same name (``new_quantity``), so nothing after it is held.
+        chain.broken = True
         return
     pattern = _form_pattern(part)
     if pattern is not None:

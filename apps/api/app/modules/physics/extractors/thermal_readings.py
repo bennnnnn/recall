@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 
-from app.modules.physics.bodies import WATER_SPECIFIC_HEAT
 from app.modules.physics.extractors.stated_values import (
     find_value_with_specific_unit,
     positioned_values,
@@ -17,7 +16,6 @@ _KELVIN_PATTERN = r"K|kelvins?"
 
 _CELSIUS_PATTERN = r"°C|degrees?\s+c(?:elsius)?|celsius|C(?![A-Za-z])"
 
-_WATER_SPECIFIC_HEAT = WATER_SPECIFIC_HEAT
 
 # Every way a specific heat capacity is written: J/kg/K, J/(kg·K), J/kg°C,
 # J kg^-1 K^-1, and the same in kJ.

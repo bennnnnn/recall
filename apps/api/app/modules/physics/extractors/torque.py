@@ -9,6 +9,7 @@ from app.modules.physics.extractors.assignments import strip_param_assignments
 from app.modules.physics.extractors.cues import (
     has_cue,
 )
+from app.modules.physics.extractors.scale_places import placed_off_the_pivot
 from app.modules.physics.extractors.stated_values import positioned_values
 from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN, MASS_UNITS, NUMBER
 from app.modules.physics.schemas import PhysicsIntent
@@ -59,6 +60,8 @@ def _extract_torque_intent(cleaned: str) -> PhysicsIntent | None:
         return None
     if has_equation(strip_param_assignments(cleaned)):
         return None
+    if placed_off_the_pivot(cleaned):
+        return None  # positions, never arms (``scale_places``)
 
     torque_values = [
         (match.start(), float(match.group(1))) for match in _TORQUE_VALUE_RE.finditer(cleaned)
