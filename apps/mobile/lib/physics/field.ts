@@ -1,10 +1,11 @@
 /**
- * Parsing and layout for the electric field diagram (`simulation` fence, type
- * `field`).
+ * Parsing and layout for the field diagram (`simulation` fence, type `field`):
+ * an electric field round charges or between plates, or a current's magnetic
+ * field round a wire seen end-on.
  *
- * The server traces every field line from the charges and sends each as the
- * polyline it follows, with one arrowhead per line (a point and the field's
- * direction there), the charges, the plates and the neutral points. Nothing
+ * The server traces every field line and sends each as the polyline it
+ * follows, with one arrowhead per line (a point and the field's direction
+ * there), the charges, the plates, the wire and the neutral points. Nothing
  * here works out a field: this file reads the spec as strictly as the server
  * wrote it and maps it onto the canvas with the ray diagram's world frame.
  */
@@ -25,10 +26,13 @@ type WorldPoint = { x: number; y: number };
 type FieldCharge = { at: WorldPoint; sign: 1 | -1; radius: number; label?: string };
 type FieldPlate = { start: WorldPoint; end: WorldPoint; sign: 1 | -1 };
 type FieldArrow = { at: WorldPoint; dx: number; dy: number };
+/** A wire end-on: its current out of the page (1, a dot) or into it (-1, a cross). */
+type FieldWire = { at: WorldPoint; current: 1 | -1; radius: number; label?: string };
 
 export type FieldSpec = {
   charges: FieldCharge[];
   plates: FieldPlate[];
+  wires: FieldWire[];
   lines: WorldPoint[][];
   arrows: FieldArrow[];
   neutral: WorldPoint[];
@@ -39,6 +43,7 @@ export type FieldSpec = {
 // The server's limits (`schemas/field_lines.py`).
 const MAX_CHARGES = 3;
 const MAX_PLATES = 2;
+const MAX_WIRES = 1;
 const MAX_LINES = 64;
 const LINE_POINTS = [2, 160] as const;
 const MAX_POINTS = 2400;
@@ -63,6 +68,18 @@ function parseCharge(raw: unknown): FieldCharge {
   };
 }
 
+function parseWire(raw: unknown): FieldWire {
+  const row = requireRecord(raw);
+  const radius = requireNumber(row.radius);
+  if (!(radius > 0 && radius <= 1)) refuse();
+  return {
+    at: requirePoint(row.at),
+    current: sign(row.current),
+    radius,
+    label: optionalText(row.label, MAX_LABEL),
+  };
+}
+
 function parsePlate(raw: unknown): FieldPlate {
   const row = requireRecord(raw);
   const start = requirePoint(row.start);
@@ -81,7 +98,7 @@ function parseArrow(raw: unknown): FieldArrow {
 
 /**
  * Read the `field` object of a fence, or null when it is malformed — as the
- * server model would: both charges and plates or neither, a line of one point,
+ * server model would: not exactly one of charges, plates and a wire, a line of one point,
  * too many points to draw, a direction of nothing.
  */
 export function parseFieldSpec(raw: unknown): FieldSpec | null {
@@ -89,7 +106,8 @@ export function parseFieldSpec(raw: unknown): FieldSpec | null {
     const row = requireRecord(raw);
     const charges = optionalList(row.charges, MAX_CHARGES).map(parseCharge);
     const plates = optionalList(row.plates, MAX_PLATES).map(parsePlate);
-    if ((charges.length > 0) === (plates.length > 0)) refuse();
+    const wires = optionalList(row.wires, MAX_WIRES).map(parseWire);
+    if ([charges, plates, wires].filter((sources) => sources.length > 0).length !== 1) refuse();
     if (!Array.isArray(row.lines) || row.lines.length < 1 || row.lines.length > MAX_LINES) refuse();
     let total = 0;
     const lines = row.lines.map((line) => {
@@ -105,7 +123,7 @@ export function parseFieldSpec(raw: unknown): FieldSpec | null {
       if (typeof row.part !== "string" || !PART.test(row.part)) refuse();
       part = row.part;
     }
-    return { charges, plates, lines, arrows, neutral, part };
+    return { charges, plates, wires, lines, arrows, neutral, part };
   });
 }
 
@@ -116,6 +134,7 @@ export type FieldScene = {
   arrows: { tip: ScreenPoint; ux: number; uy: number }[];
   charges: { centre: ScreenPoint; r: number; sign: 1 | -1; label?: string }[];
   plates: { from: ScreenPoint; to: ScreenPoint; sign: 1 | -1; marks: ScreenPoint[] }[];
+  wires: { centre: ScreenPoint; r: number; current: 1 | -1; label?: string }[];
   neutral: ScreenPoint[];
 };
 
@@ -163,6 +182,12 @@ export function layoutFieldScene(
       });
       return { from, to, sign: plate.sign, marks };
     }),
+    wires: field.wires.map((wire) => ({
+      centre: screen(wire.at),
+      r: wire.radius * t.scale,
+      current: wire.current,
+      label: wire.label,
+    })),
     neutral: field.neutral.map(screen),
   };
 }

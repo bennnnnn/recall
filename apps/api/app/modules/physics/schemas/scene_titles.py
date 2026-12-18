@@ -36,6 +36,8 @@ TitleKey = Literal[
     "buoyancy",
     "charges",
     "electric_field",
+    # A current's field round a straight wire (``solvers/wire_field.py``).
+    "magnetic_field",
     # A vector picture a reply describes (``scene_drawing.vectors``).
     "velocities",
     "displacements",
