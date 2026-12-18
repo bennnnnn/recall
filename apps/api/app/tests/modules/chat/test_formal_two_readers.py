@@ -149,7 +149,12 @@ async def test_a_card_rounded_past_the_server_s_value_stays_unchecked(
     [
         ("A stone falls from 45 m. g = 10 m/s^2. Find the time to 2 decimal places.", [45, 10], ()),
         ("Q2. 5.0 g of H2O warms by 10 °C. Round to 3 s.f.", [5.0, 10], ()),
-        ("A block on a 37° slope (sin 37° = 0.6, cos 37° = 0.8) slides 5 m.", [37, 5], ()),
+        # A setup that takes sin 37° itself leaves the question's 0.6 and 0.8 out.
+        (
+            "A block on a 37° slope (sin 37° = 0.6, cos 37° = 0.8) slides 5 m.",
+            [37, 5],
+            ("0.6", "0.8"),
+        ),
         ("A block on a 37° slope (sin 37° = 0.6, cos 37° = 0.8) slides 5 m.", [0.6, 0.8, 5], ()),
         ("A car moving east at 4 m/s, west positive.", [-4], ()),
         ("A jacket costs $80, then $40 more is paid.", [80], ("40",)),

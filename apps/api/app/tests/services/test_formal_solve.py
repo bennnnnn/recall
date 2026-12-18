@@ -763,3 +763,123 @@ def test_a_180_that_converts_no_degree_is_still_refused(equation: str, angle_uni
     setup = _cliff(*_CONVERTS[:4], equation, angle_unit=angle_unit)
     result = json.loads(solve_formal(json.dumps(setup), _CLIFF))
     assert not result["solved"]
+
+
+_RAMP = (
+    "A 2 kg block is released from rest at the top of a ramp 5 m long, inclined at 37° to the"
+    " horizontal. The coefficient of kinetic friction between the block and every surface is"
+    " 0.25. At the bottom of the ramp the block slides 3 m along a rough horizontal table top"
+    " and then leaves the edge of the table, which is 1.25 m above the floor. Take g = 10 m/s²,"
+    " sin 37° = 0.6 and cos 37° = 0.8. Find (a) the block's speed at the bottom of the ramp,"
+    " (b) its speed as it leaves the table and (c) how far from the foot of the table it lands."
+)
+
+
+@pytest.mark.parametrize(
+    ("quote", "held"),
+    [
+        ("table top, which is 1.25 m above the floor", "which is 1.25 m above the floor"),
+        ("a ramp 5 m long", "a ramp 5 m long"),  # whole in the question
+        ("from rest", "from rest"),  # no digits: whole, or nothing
+        ("a ramp 7 m long", "a ramp 7 m long"),  # no run with its digit is in the question
+    ],
+)
+def test_a_quote_is_held_to_the_question_s_words(quote: str, held: str) -> None:
+    from app.services.formal.quotes import held_quote
+
+    assert held_quote(quote, _RAMP) == held
+
+
+def _ramp_setup(height_quote: str) -> dict[str, Any]:
+    given = [
+        ("m", "2", "kg", "A 2 kg block"),
+        ("L", "5", "m", "a ramp 5 m long"),
+        ("mu", "0.25", "", "every surface is 0.25"),
+        ("d", "3", "m", "slides 3 m"),
+        ("h", "1.25", "m", height_quote),
+        ("g", "10", "m/s^2", "g = 10 m/s²"),
+        ("s", "0.6", "", "sin 37° = 0.6"),
+        ("c", "0.8", "", "cos 37° = 0.8"),
+    ]
+    return {
+        "givens": [
+            {"symbol": sym, "value": value, "unit": unit, "quote": quote}
+            for sym, value, unit, quote in given
+        ],
+        "unknowns": [
+            {"symbol": "v1", "unit": "m/s"},
+            {"symbol": "v2", "unit": "m/s"},
+            {"symbol": "x", "unit": "m"},
+        ],
+        "equations": [
+            "v1**2 = 2*g*L*(s - mu*c)",
+            "v2**2 = v1**2 - 2*mu*g*d",
+            "x = v2*sqrt(2*h/g)",
+        ],
+        "asked": [
+            {"part": "a", "symbol": "v1", "unit": "m/s", "answer": 6.32},
+            {"part": "b", "symbol": "v2", "unit": "m/s", "answer": 5},
+            {"part": "c", "symbol": "x", "unit": "m", "answer": 2.5},
+        ],
+    }
+
+
+def test_a_quote_with_a_stitched_word_still_grounds_its_number() -> None:
+    """Haiku quoted "table top, which is 1.25 m above the floor" (the question says "the
+    table, which is …"), and the whole ramp reading was refused (2026-12-18)."""
+    setup = _ramp_setup("table top, which is 1.25 m above the floor")
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert result["solved"], result["reason"]
+    assert [round(a["value"], 4) for a in result["answers"]] == [6.3246, 5.0, 2.5]
+
+
+def test_a_quote_whose_number_is_not_in_the_question_is_still_refused() -> None:
+    setup = _ramp_setup("table top, which is 1.25 m above the floor")
+    setup["givens"][4] |= {"value": "1.5", "quote": "table top, which is 1.5 m above the floor"}
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert not result["solved"]
+
+
+@pytest.mark.parametrize(
+    "fall, landing",
+    [
+        # Haiku and DeepSeek named the fall time without declaring it (2026-12-18).
+        (["h = 1/2*g*t**2", "x = v2*t"], "t"),
+        (["h = g*t_fall**2/2", "x = v2*t_fall"], "t_fall"),
+    ],
+)
+def test_an_undeclared_symbol_takes_its_kind_from_the_equation_solved_for_it(
+    fall: list[str], landing: str
+) -> None:
+    setup = _ramp_setup("1.25 m above the floor")
+    setup["equations"] = [*setup["equations"][:2], *fall]
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert result["solved"], result["reason"]
+    assert [round(a["value"], 4) for a in result["answers"]] == [6.3246, 5.0, 2.5]
+
+
+def test_an_undeclared_symbol_inside_a_force_balance_takes_an_acceleration() -> None:
+    setup = _ramp_setup("1.25 m above the floor")
+    setup["equations"] = [
+        "m*g*s - mu*m*g*c = m*a",
+        "v1**2 = 2*a*L",
+        *setup["equations"][1:],
+    ]
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert result["solved"], result["reason"]
+    assert round(result["answers"][0]["value"], 4) == 6.3246
+
+
+def test_an_undeclared_symbol_still_refuses_when_its_kind_mixes() -> None:
+    setup = _ramp_setup("1.25 m above the floor")
+    setup["equations"] = [*setup["equations"][:2], "h = g*t**2/2 + t", "x = v2*t"]
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert not result["solved"]
+
+
+def test_two_undeclared_symbols_in_one_equation_give_neither_a_kind() -> None:
+    setup = _ramp_setup("1.25 m above the floor")
+    setup["equations"] = [*setup["equations"], "h = k*t**2"]
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert not result["solved"]
+    assert result["reason"] == "a symbol no equation gives the kind of"

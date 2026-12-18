@@ -46,6 +46,7 @@ from app.services.formal.maths import (
     Setup,
     as_quantity,
     in_unit,
+    infer_units,
     kind_of,
     sympy_tree,
     unit_registry,
@@ -57,6 +58,7 @@ from app.services.formal.problem import (
     FormalRelation,
     PercentageChange,
 )
+from app.services.formal.quotes import with_held_quotes
 from app.services.formal.relations import relation_equations, solutions_in_domain
 from app.services.formal.spoken_values import spoken_numbers
 from app.services.formal.working import solved_working
@@ -249,26 +251,6 @@ def _dimensions_agree(sides: tuple[Any, Any], units: dict[Any, Any]) -> bool:
     return left is None or right is None or bool(left.dimensionality == right.dimensionality)
 
 
-def _infer_units(equations: list[tuple[Any, Any]], units: dict[Any, Any], extra: set[Any]) -> bool:
-    """A symbol the setup uses without declaring (``v_y = v*sin(theta)``) takes the kind of
-    what it equals. False when one is left whose kind no equation gives."""
-    left_to_find = set(extra)
-    progress = True
-    while left_to_find and progress:
-        progress = False
-        for sides in equations:
-            for alone, other in (sides, sides[::-1]):
-                if alone in left_to_find and not (other.free_symbols & left_to_find):
-                    try:
-                        units[alone] = kind_of(other, units).to_base_units().units
-                    except Exception as exc:  # pint, as above
-                        logger.info("formal setup: no kind for a symbol (%s)", type(exc).__name__)
-                        return False
-                    left_to_find.discard(alone)
-                    progress = True
-    return not left_to_find
-
-
 def _target_values(
     solutions: list[dict[Any, Any]], target: Any, unknowns: list[Any]
 ) -> list[float]:
@@ -442,7 +424,7 @@ def _read_setup(problem: FormalProblem, question: str) -> Setup:
         logger.info("formal setup: equation refused (%s)", type(exc).__name__)
         raise _Refused(f"equation: {str(exc)[:60]}") from exc
     extra = set(symbols.values()) - declared
-    if not _infer_units(setup.equations, setup.units, extra):
+    if not infer_units(setup.equations, setup.units, extra):
         raise _Refused("a symbol no equation gives the kind of")
     setup.unknowns = [symbols[u.symbol] for u in problem.unknowns] + sorted(extra, key=str)
     setup.written_units |= {symbol: setup.units[symbol] for symbol in extra}
@@ -556,7 +538,7 @@ def solve_formal(problem_json: str, question: str) -> str:
     problem = FormalProblem.model_validate_json(problem_json)
     if not problem.solvable or not (problem.equations or problem.relations) or not problem.asked:
         return _refused("no setup")
-    problem = _cleaned(problem)
+    problem = with_held_quotes(_cleaned(problem), question)
     try:
         setup = _read_setup(problem, question)
         system, solutions = _solutions(setup, setup.values)

@@ -338,8 +338,10 @@ maths alike (`chat/formal_turn.py`):
 - **No doubt of the reading** (`services/formal/solve.py` `_doubts`, `FormalAnswer.doubts`):
   every number the question writes is one an answer is worked out from, a standard constant
   it states included (`services/formal/left_out.py`: an item's number, a unit's power, a
-  digit in a name such as H2O, the precision asked and a sine, cosine or tangent written for
-  an angle the setup used are no values), and no percentage given is written into a bare
+  digit in a name such as H2O and the precision asked are no values; an angle is excused by
+  the sine, cosine or tangent the question states for it, but a stated ratio is a value of its
+  own: Haiku read "sin 37° = 0.6" and used the exact sine, and every ramp value moved from the
+  book's, 6.34 for 6.32 m/s, live 2026-12-18; the physics prompt asks for the stated ratio), and no percentage given is written into a bare
   equation instead of the server's named relation: two models read "$80 after a 20%
   discount" as 80 × 1.2 alike (`test_matching_model_equations_cannot_verify_a_wrong_answer`),
   and no value the question gives breaks a relation the setup states.
@@ -357,6 +359,15 @@ maths alike (`chat/formal_turn.py`):
   other 180 is still a value an equation may not write. The physics prompt asks for no
   conversion. Haiku wrote `pi/180` on the cliff question and every reading was refused (live,
   2026-12-18).
+- **Quotes and in-between symbols:** a quote whose words are stitched ("table top, which is
+  1.25 m" where the question says "the table, which is …") is held to its longest run of the
+  question's own words that holds its number (`services/formal/quotes.py`), so the number is
+  still grounded and a number the question lacks is still refused. A symbol the setup uses
+  without declaring takes its kind from an equation it is alone in, or from solving the one
+  equation where it is the only symbol without one (`t` in `h = g*t**2/2`;
+  `maths.infer_units`). Live on the ramp question, 2 of 8 Haiku readings were refused on a
+  stitched quote and 3 of 10 readings on an undeclared fall time or acceleration
+  (2026-12-18); those saved readings all solve now.
 - **What it cannot catch:** a misreading that uses every number and that both models make
   (a "from rest" read as a constant speed, d = vt, by both). Agreement of two companies makes
   it rarer; it does not make it impossible.

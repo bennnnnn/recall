@@ -7,8 +7,10 @@ from is the plainest sign of that. A reading is trusted as a second, independent
 
 Not a value of the problem, so never left out: an item's number ("Question 2"), a unit's
 power ("m/s^2"), a digit inside a name ("H2O", "v0"), the precision an answer is asked to
-("to 2 decimal places"), and a trigonometric value the question gives for an angle the
-setup used ("sin 37° = 0.6"), or the reverse.
+("to 2 decimal places"), and an angle whose sine, cosine or tangent the question gives and
+the setup used ("37" in "sin 37° = 0.6" when the setup uses 0.6). Never the reverse: a
+setup that takes sin 37° itself for the question's 0.6 works another value (a ramp's 6.34
+m/s for the book's 6.32; Haiku, 2026-12-18).
 """
 
 from __future__ import annotations
@@ -61,7 +63,8 @@ def _inside_a_name(text: str, start: int) -> bool:
 def _read(number: float, used: list[float]) -> bool:
     if any(math.isclose(number, value, rel_tol=1e-9, abs_tol=1e-12) for value in used):
         return True
-    return any(_trig_pair(number, value) or _trig_pair(value, number) for value in used)
+    # Only an angle is excused by its stated ratio; a stated ratio is a value of its own.
+    return any(_trig_pair(number, value) for value in used)
 
 
 def _trig_pair(angle: float, ratio: float) -> bool:
