@@ -118,7 +118,17 @@ def _read(text: str, symbols: frozenset[str]) -> str | None:
     except _NotMaths:
         return None
     # A sign after a relation, a bracket or a product is the number's own: "= -40".
-    return _UNARY_MINUS.sub(_signed, re.sub(r"\s+", " ", tex)).strip() or None
+    tex = _UNARY_MINUS.sub(_signed, re.sub(r"\s+", " ", tex)).strip()
+    # A product divided by a product, inline: "M I t / n F" reads as (MIt/n)·F; the divisor
+    # is bracketed, "M I t / (n F)" (STEM live QA, 2026-12-17: Faraday's law).
+    return _PRODUCT_DIVISOR.sub(r"/ (\1)", tex) or None
+
+
+# A divisor of two symbols or more, set apart by spaces, to the end or the next relation.
+_SYMBOL_TEX = r"[A-Za-z](?:_\{[^{}]*\})?"
+_PRODUCT_DIVISOR = re.compile(
+    rf"/ ({_SYMBOL_TEX}(?: {_SYMBOL_TEX})+)(?=\s*(?:$|[=+,;]| -|\\times|\\approx))"
+)
 
 
 def _signed(match: re.Match[str]) -> str:

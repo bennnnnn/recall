@@ -53,6 +53,7 @@ from app.modules.chat.worked.working_numbers import (
 from app.modules.chat.worked.working_systems import unheld_equations
 from app.modules.chat.worked.working_units import conversions
 from app.services.part.answer_cards import ANSWER_BOLD
+from app.services.stem.workout import ANSWER_WORDS
 
 OPERATOR = re.compile(r"[-+*/]|sqrt|abs|pi|sind|cosd|tand|rsin|rcos|rtan|ln|lg|lbin|exp|euler")
 # Models round as they go: a step within 1% of its value is not called a slip.
@@ -646,8 +647,10 @@ def _restates(earlier: str, later: str) -> bool:
 # A worked solution: its equalities are claims, not a quiz ("is 3 * 4 = 13?"). The
 # indent is ``[^\S\n]*``, not ``\s*``: from each line start ``\s*`` ran over every blank
 # line below it, quadratic in a run of them, and found no heading the next start misses.
+# The Answer heading in any app language ("**መልስ**", ``workout.ANSWER_WORDS``).
 _WORKOUT_HEADING = re.compile(
-    r"^[^\S\n]*\*\*(?:Substitution|Steps|Answer|Working|\d+\.[^*\n]+)\*\*", re.MULTILINE
+    rf"^[^\S\n]*\*\*(?:Substitution|Steps|{'|'.join(ANSWER_WORDS)}|Working|\d+\.[^*\n]+)\*\*",
+    re.MULTILINE,
 )
 # "**Answer:**", its colon inside the bold: a worked solution's heading only on a school
 # question (textbook round, 2026-11-26: a capillary rise worked to 2.03 mm under it had no
