@@ -19,13 +19,13 @@ from app.modules.physics.extractors.stated_constant import (
     SOUND_SPEED,
     WATER_DENSITY,
     WATER_HEAT,
-    fills_a_default,
     stated_value,
     unread,
     value_or_default,
 )
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solver import solve_physics
+from app.modules.physics.stated_defaults import fills_a_default
 
 _SIREN = "A siren of 700 Hz approaches you at 30 m/s. What frequency do you hear?"
 

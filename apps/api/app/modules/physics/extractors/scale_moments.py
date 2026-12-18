@@ -23,7 +23,7 @@ import math
 import re
 from dataclasses import dataclass
 
-from app.modules.physics.extractors.unit_patterns import NUMBER
+from app.modules.physics.extractors.unit_patterns import MASS_UNITS, NUMBER
 from app.modules.physics.schemas import PhysicsIntent
 
 _LENGTH = r"cm|mm|m(?![a-z/])|centimet(?:re|er)s?|millimet(?:re|er)s?|met(?:re|er)s?"
@@ -51,7 +51,7 @@ _PIVOT = re.compile(
     re.IGNORECASE,
 )
 _FORCE = re.compile(rf"(?<![\w.])({NUMBER})\s*(?:N|newtons?)\b", re.IGNORECASE)
-_MASS = re.compile(rf"(?<![\w.])({NUMBER})\s*(?:kg|g|grams?|kilograms?)\b", re.IGNORECASE)
+_MASS = re.compile(rf"(?<![\w.])({NUMBER})\s*(?:{MASS_UNITS})\b", re.IGNORECASE)
 _BODY = (
     r"(?:metre|meter)\s+(?:rule|ruler|stick)"
     r"|rule|ruler|stick|rod|beam|plank|bar|pole|see-?saw|lever|board"

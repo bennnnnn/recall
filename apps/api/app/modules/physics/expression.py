@@ -148,7 +148,7 @@ def stated_constants(text: str) -> dict[str, float]:
 
 def stated_constant_values(text: str) -> list[tuple[float, float, str]]:
     """Each constant ``text`` states its own value of, as (its own value, the stated one, its
-    unit): what a filled law is held to (``stated_constant.fills_a_default``)."""
+    unit): what a filled law is held to (``stated_defaults.fills_a_default``)."""
     return [
         (_STATED_NAMES[key][0], value, _STATED_NAMES[key][2])
         for key, value in stated_constants(text).items()
