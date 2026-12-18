@@ -21,6 +21,9 @@ from typing import TypedDict
 from app.models.routing_lanes import ROUTING
 
 OPENROUTER_KEY = "openrouter_api_key"
+# The router every OpenRouter entry is served through: a host, not the company that made a
+# model, so an entry that names only it has no company (``company``).
+ROUTER = "openrouter"
 
 
 def litellm_openrouter_model(openrouter_slug: str) -> str:
@@ -81,7 +84,7 @@ def _or(
     id: str,
     label: str,
     model: str,
-    provider: str = "openrouter",
+    provider: str,
     input_price_per_m: float | None = None,
     output_price_per_m: float | None = None,
     description: str = "",
@@ -321,7 +324,7 @@ CATALOG: tuple[ChatModel, ...] = (
         id="image-gen-model",
         label="Image generation",
         model="black-forest-labs/flux.2-klein-4b",
-        provider="openrouter",
+        provider=ROUTER,
         selectable=False,
     ),
     # The recorded clip (the mic where live dictation cannot run), for the languages
@@ -333,6 +336,7 @@ CATALOG: tuple[ChatModel, ...] = (
         id="speech-stt-model",
         label="Speech transcription",
         model="openai/whisper-large-v3-turbo",
+        provider=ROUTER,
         selectable=False,
     ),
     # The recorded clip in every other language (Whisper wrote Amharic as garbage and
@@ -375,7 +379,7 @@ CATALOG: tuple[ChatModel, ...] = (
         id="speech-tts-kokoro-model",
         label="Kokoro TTS",
         model="hexgrad/kokoro-82m",
-        provider="openrouter",
+        provider=ROUTER,
         api_key_field=OPENROUTER_KEY,
         selectable=False,
         description="Listen in English, Spanish, French, Hindi and Portuguese.",
@@ -457,6 +461,17 @@ def openrouter_slug(model_id: str) -> str:
 
 def known_ids() -> frozenset[str]:
     return frozenset(_BY_ID.keys())
+
+
+def company(model_id: str | None) -> str | None:
+    """The company that made the model behind ``model_id`` (each entry names it as its
+    ``provider``); None for an unknown alias or one served only by the router. Two
+    readings are independent only between two companies, so an alias with none never
+    counts as another company's (``services.formal.readers``)."""
+    if not model_id or model_id not in _BY_ID:
+        return None
+    provider = _BY_ID[model_id].provider
+    return None if provider == ROUTER else provider
 
 
 def auto_fast_alias() -> str:

@@ -5,17 +5,20 @@ swapped, stood under the server's 81.8 N)."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
+from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.math import formal_read as math_reader
 from app.modules.physics import formal_read as physics_reader
 from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.solve import solve_formal
-from app.tests.modules.chat.test_formal_turn import _card, _ctx, _finalized, _read
+from app.tests.modules.chat.test_formal_turn import _card, _finalized, _read
+from app.tests.modules.chat.test_formal_turn import _ctx as _turn_ctx
 
 _LINE = SERVER_VALUE_LINES["en"]
 
@@ -30,6 +33,12 @@ def _reading(question: str, setup: dict[str, Any]) -> FormalAnswer:
     return answer
 
 
+def _ctx(*args: Any, **fields: Any) -> StreamContext:
+    """A turn whose reply a Free maths model wrote (qwen-4): the first reader is smart-chat's
+    company and the second free-chat's, a third (``formal.readers``)."""
+    return _turn_ctx(*args, **{"model": "qwen-4", **fields})
+
+
 def _readers(
     monkeypatch: pytest.MonkeyPatch,
     first: FormalAnswer | None,
@@ -41,7 +50,9 @@ def _readers(
 
     async def read(_question: str, _settings: Any, *, model_alias: str | None = None) -> Any:
         asked.append(model_alias)
-        return first if model_alias is None else second
+        answer = first if len(asked) == 1 else second
+        # As each subject's reader does, the answer names the model that read it.
+        return None if answer is None else replace(answer, reader=model_alias or "")
 
     monkeypatch.setattr(physics_reader, "formal_answer", read)
     monkeypatch.setattr(math_reader, "formal_answer", read)
@@ -214,7 +225,19 @@ async def test_the_live_crowbar_is_worked_again_when_a_second_reading_agrees(
     assert text.startswith(_LINE)
     assert "9900" not in text and "81.82" in text
     assert "verified: true" not in text
-    assert asked[0] is None and asked[1] is not None  # the second is another reader
+    assert asked == ["smart-chat", "free-chat"]  # three companies: qwen, deepseek, anthropic
+
+
+async def test_no_third_company_no_tiebreak(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A smart-chat reply (Pro's maths lane) is read first by free-chat: the lanes hold no
+    third company, so no second reading is asked and the server never replaces the reply's
+    working on a reading one of the two companies made twice (review of #3129)."""
+    right = _reading(_CROWBAR, _CROWBAR_SETUP)
+    asked = _readers(monkeypatch, right, right)
+    ctx = _ctx(_CROWBAR, live_read=_read(), model="smart-chat")
+    text = await _finalized(ctx, _CROWBAR_REPLY)
+    assert asked == ["free-chat"]
+    assert text == _CROWBAR_REPLY
 
 
 @pytest.mark.parametrize(("question", "setup", "reply"), _WRONG_WORKINGS)
@@ -458,7 +481,6 @@ async def test_a_second_reading_whose_values_conflict_settles_nothing(
     is no confirmation of the first."""
     question, setup, reply = _WRONG_WORKINGS[0]
     right = _reading(question, setup)
-    from dataclasses import replace
 
     from app.services.formal.answer import StatedConflict
 
@@ -499,7 +521,6 @@ async def test_just_the_answer_is_rebuilt_as_just_the_answer(
     ],
 )
 def test_a_constant_is_compared_whole(setup_row: str, reply_line: str, fits: bool) -> None:
-    from dataclasses import replace
 
     from app.modules.chat.worked.formal_workout import rebuild_fits
 
@@ -561,7 +582,6 @@ def test_contested_cards_the_second_reading_splits_are_undecided() -> None:
     ],
 )
 def test_a_constant_is_found_by_its_plain_name(setup_row: str, reply_line: str, fits: bool) -> None:
-    from dataclasses import replace
 
     from app.modules.chat.worked.formal_workout import rebuild_fits
 
@@ -571,3 +591,42 @@ def test_a_constant_is_found_by_its_plain_name(setup_row: str, reply_line: str, 
     working = replace(answer.working, givens=(setup_row,))
     reply = f"**Given**  \n{reply_line}\n\n**Answer**\n\n" + _card("1")
     assert rebuild_fits(replace(answer, working=working), question, reply) is fits
+
+
+@pytest.mark.parametrize(
+    ("first_takes", "settings", "most"),
+    [
+        # The second reader's own wait (2 s by default), whatever is left of the turn's.
+        (0.0, {"formal_wait_seconds": 4.0, "formal_tiebreak_wait_seconds": 0.1}, 0.4),
+        # What the first reading left of the turn's wait, whatever the second's own is.
+        (0.3, {"formal_wait_seconds": 0.4, "formal_tiebreak_wait_seconds": 2.0}, 0.6),
+    ],
+)
+async def test_both_readings_are_held_within_the_turn_s_wait(
+    monkeypatch: pytest.MonkeyPatch, first_takes: float, settings: dict[str, float], most: float
+) -> None:
+    """A worked reply's text is held whole until finalize: the second reading never holds it
+    past ``formal_wait_seconds`` from the stream's end, nor past its own
+    ``formal_tiebreak_wait_seconds`` (review of #3129). A second reading not in by then
+    settles nothing, and the reply stands."""
+    import asyncio
+    import time
+
+    from app.tests.modules.chat.test_formal_turn import _settings
+
+    right = _reading(_CROWBAR, _CROWBAR_SETUP)
+    asked: list[str | None] = []
+
+    async def read(_question: str, _settings: Any, *, model_alias: str | None = None) -> Any:
+        asked.append(model_alias)
+        await asyncio.sleep(first_takes if len(asked) == 1 else 5.0)
+        return replace(right, reader=model_alias or "")
+
+    monkeypatch.setattr(physics_reader, "formal_answer", read)
+    started = time.monotonic()
+    text = await _finalized(
+        _ctx(_CROWBAR, live_read=_read()), _CROWBAR_REPLY, _settings(**settings)
+    )
+    assert time.monotonic() - started < most
+    assert asked == ["smart-chat", "free-chat"]
+    assert text == _CROWBAR_REPLY

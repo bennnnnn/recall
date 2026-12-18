@@ -4,8 +4,9 @@ The owner's rule keeps a worked answer over a server value its working contradic
 reading can be the wrong one (a rocket's weight left out, 2026-11-26). Alone, the rule hid a
 wrong reply behind a right reading: a crowbar's 9900 N, its arms swapped, stood under the
 server's 81.8 N, and nothing said so (physics round, 2026-12-17). So a disagreement is never
-silent. A second reader, independent of the first and of the reply's model (another
-company's, ``services.formal.second``), reads the question, and the server solves it:
+silent. A second reader, independent of the first and of the reply's model (a third
+company's, ``services.formal.readers``), reads the question, and the server solves it; with
+no such model on the lanes there is no second reading, and the reply stands, unchecked:
 
 - it sides with the server on every contested card: the reply's working goes and the
   server's takes its place (``formal_workout``), under one line saying it was worked out again
@@ -101,6 +102,8 @@ async def settled(
     question: str,
     reply: str,
     settings: Settings,
+    reader: str,
+    wait: float,
     asked: Precision,
     line: str,
     signed: bool = False,
@@ -108,15 +111,18 @@ async def settled(
 ) -> str | None:
     """The reply rebuilt from the server's working when a second reading sides with the
     server on its contested cards (``cards``, as ``formal_cards.judged`` judged them) and
-    every card pairs with a server value; None when the reply stands. The caller asks only
-    for a reply it may rebuild (``formal_turn``)."""
+    every card pairs with a server value; None when the reply stands. ``reader``: the second
+    reader, of a company neither the reply's nor the first reader's
+    (``formal.readers.tiebreak_reader``), given ``wait`` seconds. The caller asks only for a
+    reply it may rebuild (``formal_turn``)."""
     contested = [(card, value) for card, value, held in cards if held == CONTESTED]
     if not contested:
         return None
     if not _answers_every_card(reply, answer.values):
         logger.info("formal answer: a worked card disagrees; a card the server does not answer")
         return None
-    side = side_of(await formal.second(question, settings), contested, asked, signed=signed)
+    second = await formal.second(question, settings, model_alias=reader, wait=wait)
+    side = side_of(second, contested, asked, signed=signed)
     logger.info("formal answer: a worked card disagrees; the second reading: %s", side)
     if side != "server":
         return None

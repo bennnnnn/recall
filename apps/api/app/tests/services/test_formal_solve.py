@@ -790,6 +790,42 @@ def test_a_quote_is_held_to_the_question_s_words(quote: str, held: str) -> None:
     assert held_quote(quote, _RAMP) == held
 
 
+_TWO_CARS = "Car A moves at 20 m/s and car B moves at 30 m/s. How far apart are they after 4 s?"
+
+
+@pytest.mark.parametrize(
+    ("quote", "held"),
+    [
+        # "B" is the question's name for the other car: the quote names car A's 20 as B's,
+        # and is kept whole, so the reading is refused (review of #3129).
+        ("car B moves at 20 m/s", "car B moves at 20 m/s"),
+        ("the car A moves at 30 m/s", "the car A moves at 30 m/s"),
+        # A word the question writes beside the run, or one it never writes, points nowhere.
+        ("the car A moves at 20 m/s", "car A moves at 20 m/s"),
+        ("red car B moves at 30 m/s", "car B moves at 30 m/s"),
+    ],
+)
+def test_a_left_out_word_never_names_another_value(quote: str, held: str) -> None:
+    from app.services.formal.quotes import held_quote
+
+    assert held_quote(quote, _TWO_CARS) == held
+
+
+def test_a_quote_that_names_another_value_refuses_the_reading() -> None:
+    setup = {
+        "givens": [
+            {"symbol": "vA", "value": "30", "unit": "m/s", "quote": "car A moves at 30 m/s"},
+            {"symbol": "vB", "value": "20", "unit": "m/s", "quote": "car B moves at 20 m/s"},
+            {"symbol": "t", "value": "4", "unit": "s", "quote": "after 4 s"},
+        ],
+        "unknowns": [{"symbol": "d", "unit": "m"}],
+        "equations": ["d = (vA - vB)*t"],
+        "asked": [{"symbol": "d", "unit": "m", "answer": 40}],
+    }
+    result = json.loads(solve_formal(json.dumps(setup), _TWO_CARS))
+    assert not result["solved"]
+
+
 def _ramp_setup(height_quote: str) -> dict[str, Any]:
     given = [
         ("m", "2", "kg", "A 2 kg block"),

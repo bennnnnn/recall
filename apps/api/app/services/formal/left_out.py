@@ -3,12 +3,15 @@
 A reading that agrees with the reply can still be the same misreading (both took the
 question to be a simpler one): a number the question states and no answer is worked out
 from is the plainest sign of that. A reading is trusted as a second, independent one
-(``chat.formal_turn``, the owner's rule of 2026-12-18) only when it leaves none out.
+(``chat.formal_turn``, the owner's rule of 2026-12-18) only when it leaves none out. Each
+place counts: a number the question writes twice is two values, and a setup that used one
+given of it left the other out ("10 km at 20 km/h and back at 10 km/h", review of #3129).
 
 Not a value of the problem, so never left out: an item's number ("Question 2"), a unit's
 power ("m/s^2"), a digit inside a name ("H2O", "v0"), the precision an answer is asked to
-("to 2 decimal places"), and an angle whose sine, cosine or tangent the question gives and
-the setup used ("37" in "sin 37° = 0.6" when the setup uses 0.6). Never the reverse: a
+("to 2 decimal places"), the angle a stated ratio names ("37" in "sin 37° = 0.6"), and an
+angle whose sine, cosine or tangent the question gives and the setup used (the slope's
+"37°" when the setup uses 0.6). Never the reverse: a
 setup that takes sin 37° itself for the question's 0.6 works another value (a ramp's 6.34
 m/s for the book's 6.32; Haiku, 2026-12-18).
 """
@@ -16,6 +19,7 @@ m/s for the book's 6.32; Haiku, 2026-12-18).
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Iterable
 
 from app.services.formal.evidence import fold_evidence, number_tokens, parse_number
@@ -30,16 +34,24 @@ _MOST_ROUNDINGS = 4
 
 def numbers_left_out(question: str, used: Iterable[float]) -> tuple[str, ...]:
     """Each number ``question`` writes that is none of ``used`` (the setup's values, as the
-    question writes them), as the question writes it; a number it cannot read is left out."""
+    question writes them, one for each given), as the question writes it; a number it cannot
+    read is left out. Each value used reads one place the question writes it: a number
+    written twice is two values ("10 km at 20 km/h, back at 10 km/h"), and a setup that uses
+    it once left the other out."""
     sizes = [abs(value) for value in used]
+    unread = list(sizes)
     text = _without_roundings(fold_evidence(question))
     left: list[str] = []
     for token in number_tokens(text):
         start, end = token.span()
-        if item_number(text, start, end) or _inside_a_name(text, start):
+        if (
+            item_number(text, start, end)
+            or _inside_a_name(text, start)
+            or _named_ratio(text, start)
+        ):
             continue
         number = parse_number(token.group())
-        if number is None or not _read(abs(number), sizes):
+        if number is None or not _read(abs(number), unread, sizes):
             left.append(token.group())
     return tuple(left)
 
@@ -54,15 +66,29 @@ def _without_roundings(text: str) -> str:
     return text
 
 
+# "sin 37°", "cos(37°)", "sen 37°": the angle names the ratio stated beside it.
+_RATIO_NAME = re.compile(r"\b(?:sin|sen|cos|tan|tg)\s*\(?\s*$")
+
+
+def _named_ratio(text: str, start: int) -> bool:
+    """The number is the angle of a sine, cosine or tangent the question writes: part of
+    the ratio's name, as the angle itself is read where the question first gives it."""
+    return _RATIO_NAME.search(text, max(0, start - 8), start) is not None
+
+
 def _inside_a_name(text: str, start: int) -> bool:
     """A digit written onto a letter: a formula's count (H2O), a symbol's index (v0, t_1)."""
     before = text[start - 1 : start]
     return bool(before) and (before.isalpha() or before == "_")
 
 
-def _read(number: float, used: list[float]) -> bool:
-    if any(math.isclose(number, value, rel_tol=1e-9, abs_tol=1e-12) for value in used):
-        return True
+def _read(number: float, unread: list[float], used: list[float]) -> bool:
+    """``number`` is a value of ``unread``, which it then takes out, or an angle whose stated
+    ratio is one of ``used`` (that ratio still reads its own place)."""
+    for at, value in enumerate(unread):
+        if math.isclose(number, value, rel_tol=1e-9, abs_tol=1e-12):
+            del unread[at]
+            return True
     # Only an angle is excused by its stated ratio; a stated ratio is a value of its own.
     return any(_trig_pair(number, value) for value in used)
 

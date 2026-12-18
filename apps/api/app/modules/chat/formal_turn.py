@@ -62,8 +62,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.core.aio import settled_result
 from app.core.config import Settings
-from app.models import model_catalog
-from app.models.routing_lanes import ROUTING
+from app.models.model_catalog import company
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
@@ -86,6 +85,7 @@ from app.modules.chat.worked.formal_workout import formal_workout, rebuild_fits
 from app.modules.turn_reading.answer_form import orders_the_answer
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.formal.answer import FormalAnswer, StatedConflict
+from app.services.formal.readers import first_reader, tiebreak_reader
 from app.services.solving import SubjectName
 from app.services.stem.question_form import asks_answer_only, asks_for_hint
 from app.services.stem.question_parts import part_labels
@@ -203,36 +203,21 @@ async def _work_out(
     if formal is None:
         return None
     # The read has set the reply's lane by now; a later fallback only costs the check.
-    return await formal.answer(line, settings, model_alias=_reader_for(reply()))
+    return await formal.answer(line, settings, model_alias=first_reader(reply()))
 
 
-def _provider(alias: str | None) -> str | None:
-    if not alias or alias not in model_catalog.known_ids():
-        return None
-    return model_catalog.get(alias).provider
-
-
-def _reader_for(reply: str | None) -> str:
-    """The model that writes the question down: the setup lane, or its second when the
-    setup lane's company wrote the reply, so the two readings are independent."""
-    first, second = ROUTING.physics_setup, ROUTING.physics_setup_second
-    company = _provider(reply)
-    if company is not None and _provider(first) == company and _provider(second) != company:
-        return second
-    return first
-
-
-def _certifies(answer: FormalAnswer, reply: str | None) -> bool:
+def _certifies(answer: FormalAnswer, reply: str | None, settings: Settings) -> bool:
     """Two models of different companies read the question alike, as the module docstring
-    says: the reader is named and not the reply's company, the server solved its setup and
+    says: the reader is of a company and not the reply's, the server solved its setup and
     has no doubt of the reading (``FormalAnswer.doubts``). The reader's own numbers are not
     asked: two readers wrote a ramp's right equations and guessed 7.07 and 6.15 m/s for
     6.32 and 5 (2026-12-18)."""
-    reader, company = _provider(answer.reader), _provider(reply)
+    reader, replied = company(answer.reader), company(reply)
     return (
-        reader is not None
-        and company is not None
-        and reader != company
+        settings.formal_two_reader_check_enabled
+        and reader is not None
+        and replied is not None
+        and reader != replied
         and not answer.doubts
         and not answer.conflicts
         and bool(answer.solved)
@@ -386,6 +371,7 @@ async def attach_formal(state: FinalizeState) -> str:
     if state.was_cancelled or subject is None:
         stop_formal(ctx)
         return state.text
+    held_since = time.monotonic()
     answer = await _waited(state)
     if answer is None:
         return state.text
@@ -419,8 +405,14 @@ async def attach_formal(state: FinalizeState) -> str:
         formal = subject_adapter(subject).formal
         if not worked_kept and _can_rebuild(subject, answer, layout, question, state.text):
             rebuilt = formal_workout(answer, asked, answer_only=answer_only)
-        elif formal is not None and _rebuildable(answer, layout, question, state.text):
-            # A worked card the server's value contradicts: a second reading settles it.
+        elif (
+            formal is not None
+            and (second := tiebreak_reader(ctx.model, answer.reader)) is not None
+            and _rebuildable(answer, layout, question, state.text)
+        ):
+            # A worked card the server's value contradicts: a second reading, by a third
+            # company's model, settles it, within what is left of the turn's wait.
+            left = state.settings.formal_wait_seconds - (time.monotonic() - held_since)
             rebuilt = await settled(
                 formal,
                 answer,
@@ -428,6 +420,8 @@ async def attach_formal(state: FinalizeState) -> str:
                 question=question,
                 reply=state.text,
                 settings=state.settings,
+                reader=second,
+                wait=min(state.settings.formal_tiebreak_wait_seconds, left),
                 asked=asked,
                 line=line,
                 signed=check,
@@ -442,7 +436,7 @@ async def attach_formal(state: FinalizeState) -> str:
             ]
             text = "\n\n".join([rebuilt, *pictures])
         else:
-            certify = _certifies(answer, ctx.model)
+            certify = _certifies(answer, ctx.model, state.settings)
             reader, doubts = answer.reader or "?", len(answer.doubts)
             logger.info(
                 "formal answer: read by %s for a reply by %s, %d doubts, certify=%s",

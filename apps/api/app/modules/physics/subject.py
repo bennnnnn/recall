@@ -313,11 +313,15 @@ class PhysicsFormal:
 
         return await formal_read.formal_answer(question, settings, model_alias=model_alias)
 
-    async def second(self, question: str, settings: Settings) -> FormalAnswer | None:
+    async def second(
+        self, question: str, settings: Settings, *, model_alias: str, wait: float
+    ) -> FormalAnswer | None:
         from app.modules.physics import formal_read
         from app.services.formal.second import second_answer
 
-        return await second_answer(formal_read.formal_answer, question, settings)
+        return await second_answer(
+            formal_read.formal_answer, question, settings, model_alias=model_alias, wait=wait
+        )
 
 
 def _read_graph_facts(text: str) -> GraphFacts:

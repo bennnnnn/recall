@@ -173,16 +173,17 @@ async def formal_answer(
     reader = model_alias or ROUTING.physics_setup
     reading = await formal_reading(question, settings, model_alias=reader)
     answer = None if reading is None else answer_of(reading.result)
-    if answer is not None:
-        answer = replace(answer, reader=reader)
-    if answer is None or not answer.values:
-        return answer
+    if answer is None:
+        return None
+    answer = replace(answer, reader=reader)
     dimensions = set(asked_dimensions(question))
-    if dimensions and len(answer.values) == 1:
-        units = result_reading(answer.values[0].unit)
+    # A reading whose one value is of a kind the question does not ask read another question:
+    # held to that for the values it may replace a card with and those it may check one by.
+    for values in (answer.values, answer.solved):
+        units = result_reading(values[0].unit) if dimensions and len(values) == 1 else None
         if units is not None and units[0] not in dimensions:
             return None
-    return _in_the_asked_unit(answer, question)
+    return _in_the_asked_unit(answer, question) if answer.values else answer
 
 
 def _in_the_asked_unit(answer: FormalAnswer, question: str) -> FormalAnswer:
