@@ -370,12 +370,13 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
         if base is None or number is None:
             raise _Refused(f"value of {given.symbol}")
         if given.constant:
-            named = not is_standard(base.magnitude, base.units, registry)
-            if named and not is_named_standard(base.magnitude, base.units, given.quote, question):
-                raise _Refused(f"constant {given.symbol} is no standard value")
-            if named and any(g.constant and g is not given and g.quote for g in problem.givens):
-                # One medium named per setup: two made-up indices of 1 answered any angle.
-                raise _Refused(f"constant {given.symbol} is no standard value")
+            if not is_standard(base.magnitude, base.units, registry):
+                if not is_named_standard(base.magnitude, base.units, given.quote, question) or (
+                    # One medium named per setup: two made-up indices of 1 answered any angle.
+                    setup.named_constants
+                ):
+                    raise _Refused(f"constant {given.symbol} is no standard value")
+                setup.named_constants.add(symbol)
             setup.constants.add(symbol)
         elif problem.relations and not _structured_grounded(number, given.quote):
             raise _Refused(f"{given.symbol} does not match its source value")
@@ -474,7 +475,7 @@ def _band(setup: Setup, target: Any, unit: str, value: float, uses: set[Any]) ->
     """The asked value with each standard constant it uses at either end of its tolerance:
     g as 9.8 or 10 gives a value just as right as 9.81's (an assumption, not an error)."""
     found = [value]
-    for constant in sorted(uses & setup.constants, key=str):
+    for constant in sorted(uses & (setup.constants - setup.named_constants), key=str):
         for factor in (1 - TOLERANCE, 1 + TOLERANCE):
             changed = setup.values | {constant: setup.values[constant] * factor}
             try:

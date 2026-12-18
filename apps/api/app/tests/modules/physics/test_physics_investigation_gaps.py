@@ -154,10 +154,7 @@ def test_light_into_air_and_a_quantity_named_alone(
 def test_light_that_cannot_leave_into_air_gets_no_angle() -> None:
     # 1.5 sin 50° is 1.15: the ray is reflected inside the glass, and no angle is the answer.
     assert (
-        _answer(
-            "A ray in glass (n = 1.5) meets the surface into air at 50° to the normal. "
-            "refracted angle?"
-        )
+        _answer("A ray goes from glass (n = 1.5) into air at 50° to the normal. refracted angle?")
         is None
     )
 
@@ -173,6 +170,19 @@ def test_light_that_cannot_leave_into_air_gets_no_angle() -> None:
         "into air. Find the angle of refraction.",
         "Light strikes a glass block (n = 1.5) at 30° to the normal and later emerges into "
         "air. Find the angle of refraction.",
+        # Another medium between: glass into water first (review of #3128: 48.59° for 34.33°).
+        "Light goes from glass (n = 1.5) into water and then into air at 30° to the normal. "
+        "Find the angle of refraction.",
+        "Light goes from glass (n = 1.5) into an unknown liquid, and then into air at 30° to "
+        "the normal. Find the angle of refraction.",
+        "A ray from glass (n = 1.5) hits the surface at 30° to the normal; part reflects and "
+        "part goes into air. Find the angle of refraction.",
+        # A compound name no law is asked by: never its head noun alone (25 m for 1 m).
+        "A 1000 kg car accelerates from rest at 2 m/s^2 for 5 s. first-second distance?",
+        "A 1000 kg car accelerates from rest at 2 m/s^2 for 5 s. halfway distance?",
+        # A mean is an average: never v = u + at's end speed (10 m/s for 5).
+        "A 1000 kg car accelerates from rest at 2 m/s^2 for 5 s. mean speed?",
+        "A 1000 kg car accelerates from rest at 2 m/s^2 for 5 s. What is its mean speed?",
         # A whole quantity's name only: never "units of force?" read as a force.
         "A 1000 kg car goes from 10 m/s to 20 m/s in 5 s. units of force?",
         "A 1000 kg car goes from 10 m/s to 20 m/s in 5 s. with double mass?",

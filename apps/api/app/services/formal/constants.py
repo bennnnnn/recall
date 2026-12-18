@@ -2,8 +2,9 @@
 
 A constant the model adds must be one of these, within ``TOLERANCE`` of its value in the same
 kind of unit: g as 9.8 or 9.81 m/s², c, the speed of sound in air, water's density and
-specific heat, and so on. Anything else a question does not state is a number the model
-made up, and the setup is refused.
+specific heat, and so on; or air's (or a vacuum's) refractive index, 1, quoted by its
+medium's name in a refraction question (``is_named_standard``). Anything else a question does
+not state is a number the model made up, and the setup is refused.
 """
 
 from __future__ import annotations
@@ -53,10 +54,9 @@ CONSTANTS: tuple[tuple[float, str], ...] = (
 # else is a ratio the model made up ("a light string … ignore air resistance" is no
 # refraction, review of #3128).
 _MEDIUM = re.compile(r"\b(?:air|vacuum)\b", re.IGNORECASE)
-_REFRACTION = re.compile(
-    r"\b(?:refract\w*|snell\w*|index\s+of\s+refraction)\b|\bto\s+the\s+normal\b",
-    re.IGNORECASE,
-)
+# A refraction question by its own words: "to the normal" alone is a mechanics word too ("the
+# normal force", review of #3128).
+_REFRACTION = re.compile(r"\b(?:refract\w*|snell\w*)\b", re.IGNORECASE)
 _INDEX_OF_A_MEDIUM = 1.0
 
 

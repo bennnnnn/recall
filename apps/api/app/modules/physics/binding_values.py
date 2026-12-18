@@ -125,11 +125,14 @@ def light_enters_from_air(lower: str) -> bool:
     return _ENTERS_RE.search(lower) is not None and _STARTS_INSIDE_RE.search(lower) is None
 
 
-# Light that passes from a named medium into air or a vacuum, in one sentence ("from water
-# (n=1.33) into air", "from glass of refractive index 1.5 into the air"). A decimal point
-# stays inside the sentence.
+# Light that passes from a named medium straight into air or a vacuum, in one sentence ("from
+# water (n=1.33) into air", "from glass of refractive index 1.5 into the air"). A decimal point
+# stays inside the sentence; no other medium comes between ("from glass into water and then
+# into air" enters water first, review of #3128).
+_PASSES_ON = r"\b(?:into|enters?|entering|through|passes|passing|then)\b"
 _FROM_A_MEDIUM_INTO_AIR_RE = re.compile(
-    rf"\bfrom\s+(?!{_NOT_A_MEDIUM})(?:a\s+|an\s+|the\s+)?[a-z]+(?:[^.;?!]|\.(?=\d)){{0,80}}?"
+    rf"\bfrom\s+(?!{_NOT_A_MEDIUM})(?:a\s+|an\s+|the\s+)?[a-z]+"
+    rf"(?:(?!{_PASSES_ON})(?:[^.;?!]|\.(?=\d))){{0,80}}?"
     r"\binto\s+(?:the\s+)?(?:air|a\s+vacuum|vacuum)\b"
 )
 # Something sent back into air ("part of it reflects back into the air"), or air's own index
@@ -149,7 +152,6 @@ def light_leaves_into_air(lower: str) -> bool:
     return (
         _FROM_A_MEDIUM_INTO_AIR_RE.search(lower) is not None
         and _NOT_THE_WAY_OUT_RE.search(lower) is None
-        and not light_enters_from_air(lower)
     )
 
 

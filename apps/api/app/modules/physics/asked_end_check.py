@@ -17,9 +17,7 @@ chained law that answers one asked part is held to that part (``chain_solve``).
 
 from __future__ import annotations
 
-import re
-
-from app.modules.physics.ask import asked_end, asks_for_a_part, averaged_asks
+from app.modules.physics.ask import AVERAGE, asked_end, asks_for_a_part, averaged_asks
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.law_nouns import result_name
 from app.modules.physics.schemas import PhysicsIntent
@@ -27,8 +25,6 @@ from app.services.law_binding.inverse import same_part, solved_input
 from app.services.law_binding.roles import binds_the_asked, contradicts
 from app.services.law_binding.spec import FormulaSpec
 from app.services.law_binding.units import dimension_of
-
-_AVERAGE = re.compile(r"\baverage\b")
 
 
 def asks_a_part_of(intent: PhysicsIntent, text: str) -> bool:
@@ -89,4 +85,4 @@ def _names_an_average(spec: FormulaSpec) -> bool:
         result_name(spec) or "",
         *spec.assumptions,
     )
-    return any(_AVERAGE.search(name) for name in names)
+    return any(AVERAGE.search(name) for name in names)

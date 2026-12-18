@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from app.modules.physics.ask import name_compound_asks
 from app.modules.physics.catalog.astrophysics import SPECS as ASTROPHYSICS
 from app.modules.physics.catalog.buoyancy import SPECS as BUOYANCY
 from app.modules.physics.catalog.capacitors import SPECS as CAPACITORS
@@ -134,6 +135,11 @@ CATALOG: dict[str, FormulaSpec] = _register(
     PARTICLES,
     CONDENSED_MATTER,
     ASTROPHYSICS,
+)
+
+
+name_compound_asks(
+    ask for spec in CATALOG.values() if spec.binding is not None for ask in spec.binding.asks
 )
 
 

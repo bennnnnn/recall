@@ -770,6 +770,13 @@ _BOTH_MADE_UP = {
     [
         # "Light" and "air" in mechanics words are no refraction (review of #3128).
         (_MADE_UP_MU, _PULLED, "mu"),
+        # "The normal force" is no refraction (review of #3128).
+        (
+            _MADE_UP_MU,
+            "A 2 kg box slides along a floor; friction is equal to the normal force times the "
+            "coefficient. Ignore air resistance. Find the friction force.",
+            "mu",
+        ),
         # The medium the light enters is oil, not air.
         (
             _snell(58.75)
@@ -787,7 +794,7 @@ _BOTH_MADE_UP = {
         (
             _BOTH_MADE_UP,
             "Light goes from air into water at 40° to the normal. Find the refraction angle.",
-            "n_1",
+            "n_2",
         ),
     ],
 )
@@ -797,3 +804,35 @@ def test_a_dimensionless_one_is_no_constant_elsewhere(
     result = json.loads(solve_formal(json.dumps(setup), question))
     assert not result["solved"]
     assert result["reason"] == f"constant {constant} is no standard value"
+
+
+def test_air_s_index_is_exact_and_beside_a_stated_constant() -> None:
+    # A named index is no table value with a tolerance: a card of 57° or 61.5° is not within
+    # the server's band (review of #3128: ±3% on n = 1 accepted 56.10° to 61.81°).
+    result = json.loads(solve_formal(json.dumps(_snell(58.75)), _INTO_AIR))
+    assert result["solved"]
+    value = result["answers"][0]
+    assert 58.7 < value["low"] <= value["high"] < 58.8
+    # A quoted standard constant (c) beside it is no second named medium.
+    setup = {
+        "givens": [
+            {"symbol": "n_1", "value": "1", "constant": True, "quote": "air"},
+            {"symbol": "theta_1", "value": "30", "unit": "degree", "quote": "30°"},
+            {"symbol": "theta_2", "value": "19", "unit": "degree", "quote": "19°"},
+            {
+                "symbol": "c",
+                "value": "3.0e8",
+                "unit": "m/s",
+                "constant": True,
+                "quote": "c = 3.0 × 10^8 m/s",
+            },
+        ],
+        "unknowns": [{"symbol": "n_2", "unit": ""}, {"symbol": "v", "unit": "m/s"}],
+        "asked": [{"symbol": "v", "unit": "m/s", "answer": 1.95e8}],
+        "equations": ["n_1*sin(theta_1) = n_2*sin(theta_2)", "v = c/n_2"],
+    }
+    question = (
+        "Light passes from air into glass at 30° to the normal and refracts at 19°. Find the "
+        "speed of light in the glass (c = 3.0 × 10^8 m/s)."
+    )
+    assert json.loads(solve_formal(json.dumps(setup), question))["solved"]

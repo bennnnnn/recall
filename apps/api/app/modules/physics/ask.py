@@ -12,6 +12,7 @@ names an ambiguous quantity ("field strength", "components"), gets no guard.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.modules.physics.ask_numbers import PURE_NUMBER, STATE_ASK, last_state_ask, pure_number_ask
@@ -26,6 +27,7 @@ from app.services.law_binding.roles import Role, asked_role
 from app.services.stem.question_parts import PART_NAMES
 
 __all__ = [
+    "AVERAGE",
     "Ask",
     "AskedEnd",
     "ask_clause",
@@ -77,17 +79,17 @@ _BARE_QUESTION = re.compile(
 
 
 # A quantity asked by a compound name, its head noun last: "refraction angle?", "orbital
-# period?", "image distance?", "escape velocity?" (live physics round, 2026-12-18: "… at 40°
-# to the normal. refraction angle?" asked nothing, and the reply's own "no solution" stood
-# unchecked). The words before it modify it: a function word makes the quantity part of a
-# phrase about something else ("units of force?", "with double mass?", review of #3128).
-_FUNCTION_WORD = (
-    r"of|for|in|on|at|to|by|with|without|from|into|per|about|as|than|over|under|between"
-    r"|the|a|an|its|their|his|her|my|your|our|this|that|these|those|each|every|any|some"
-    r"|and|or|but|if|so|then|is|are|was|were|be|it|what|which|how|why|when|where"
-)
-_MODIFIER = rf"(?!(?:{_FUNCTION_WORD})\b)[a-z][a-z-]*"
-_HEADED = re.compile(rf"(?:{_MODIFIER}\s+){{1,2}}(?:{QUANTITY.pattern})\s*", re.IGNORECASE)
+# period?", "escape velocity?" (live physics round, 2026-12-18: "… at 40° to the normal.
+# refraction angle?" asked nothing, and the reply's own "no solution" stood unchecked). Only a
+# name a law is asked by: the readers after this one see the head noun, so any modifier read
+# "mean speed?" or "first-second distance?" as a plain speed or distance (review of #3128).
+# The catalog names them when it is built (``name_compound_asks``); this module sits below it.
+_COMPOUND_ASKS: set[str] = set()
+
+
+def name_compound_asks(names: Iterable[str]) -> None:
+    """The laws' own compound names (``Binding.asks``) a question may ask by alone."""
+    _COMPOUND_ASKS.update(name.casefold() for name in names if " " in name)
 
 
 def _bare_question(text: str) -> str | None:
@@ -96,7 +98,9 @@ def _bare_question(text: str) -> str | None:
         return None
     ask = match.group("ask")
     words = re.sub(rf"^(?:(?:the|its|their)\s+)?(?:(?:{_ADJECTIVES})\s+)*", "", ask, flags=re.I)
-    if len(ask.split()) > 8 or (QUANTITY.match(words) is None and _HEADED.fullmatch(words) is None):
+    if len(ask.split()) > 8 or (
+        QUANTITY.match(words) is None and words.strip().casefold() not in _COMPOUND_ASKS
+    ):
         return None
     return ask
 
@@ -518,7 +522,9 @@ def asked_dimensions(text: str) -> tuple[str, ...]:
 
 
 # An asked quantity over the whole change, not at one moment of it: "its average velocity".
-_AVERAGE = re.compile(r"\baverage\b", re.IGNORECASE)
+# "Mean" is an average too ("its mean speed" of v = u + at answered the end speed, review of
+# #3128); a root mean square is not.
+AVERAGE = re.compile(r"\b(?:average|(?<!root[ -])mean)\b", re.IGNORECASE)
 # The asked noun's adjectives: the words just before it ("the average braking force").
 _ADJECTIVE_REACH = 3
 
@@ -535,7 +541,7 @@ def averaged_asks(text: str, clause: str | None = None) -> tuple[str | None, ...
     return tuple(
         _dimension(phrase, text)
         for phrase, noun in _asked_nouns(clause, text)
-        if _AVERAGE.search(" ".join(clause[: noun.start()].split()[-_ADJECTIVE_REACH:]))
+        if AVERAGE.search(" ".join(clause[: noun.start()].split()[-_ADJECTIVE_REACH:]))
     )
 
 
