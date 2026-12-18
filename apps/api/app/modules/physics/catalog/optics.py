@@ -175,6 +175,9 @@ SPECS: tuple[FormulaSpec, ...] = (
                     "incident on",
                     "falls on",
                 ),
+                # Light leaving glass or water "into air" enters air's index, as light "from
+                # air" leaves it (live physics round, 2026-12-18).
+                implied=(("into air", 1.0), ("into the air", 1.0), ("into a vacuum", 1.0)),
             ),
         ),
         binding=Binding(

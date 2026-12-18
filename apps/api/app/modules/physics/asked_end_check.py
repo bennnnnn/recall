@@ -80,11 +80,13 @@ def _answers_a_moment(spec: FormulaSpec, averaged: tuple[str | None, ...]) -> bo
 
 
 def _names_an_average(spec: FormulaSpec) -> bool:
-    """The catalog names this law's result an average: in its operation, its asks or its
-    result's noun."""
+    """The catalog names this law's result an average: in its operation, its asks, its
+    result's noun or its assumptions (Faraday's emf is the average over the flux's change:
+    "average induced emf?" was refused, 2026-12-18)."""
     names = (
         spec.id.replace("_", " "),
         *(spec.binding.asks if spec.binding is not None else ()),
         result_name(spec) or "",
+        *spec.assumptions,
     )
     return any(_AVERAGE.search(name) for name in names)

@@ -83,6 +83,69 @@ def test_snell_refraction_angle_declines_light_that_starts_in_a_medium(text: str
     assert _answer(text) is None
 
 
+# Live physics round, 2026-12-18: light leaving water or glass "into air" takes air's index,
+# and a quantity asked by its name alone, its head noun last ("refraction angle?"), is asked.
+@pytest.mark.parametrize(
+    ("text", "operation", "value", "unit"),
+    [
+        (
+            "Light goes from water (n=1.33) into air at 40° to the normal. refraction angle?",
+            "snell_refraction_angle",
+            58.75,
+            "°",
+        ),
+        (
+            "Light passes from water, n = 1.33, into air. The angle of incidence is 40°. "
+            "Find the angle of refraction.",
+            "snell_refraction_angle",
+            58.75,
+            "°",
+        ),
+        (
+            "Light travels from glass of refractive index 1.5 into the air at an angle of "
+            "incidence of 30 degrees. Find the angle of refraction.",
+            "snell_refraction_angle",
+            48.59,
+            "°",
+        ),
+        (
+            "Light goes from air into water (n=1.33) at 40° to the normal. refracted angle?",
+            "snell_refraction_angle",
+            28.90,
+            "°",
+        ),
+        (
+            "a coil of 200 turns, area 0.01 m^2, is in a field that drops from 0.5 T to 0 in "
+            "0.1 s. What is the average induced emf?",
+            "faraday_emf",
+            10.0,
+            "V",
+        ),
+        (
+            "A planet has mass 6e24 kg and radius 6.4e6 m. escape velocity?",
+            "escape_velocity",
+            11186.6,
+            "m/s",
+        ),
+    ],
+)
+def test_light_into_air_and_a_quantity_named_alone(
+    text: str, operation: str, value: float, unit: str
+) -> None:
+    _assert_answer(text, operation, value, unit)
+
+
+def test_light_that_cannot_leave_into_air_gets_no_angle() -> None:
+    # 1.5 sin 50° is 1.15: the ray is reflected inside the glass, and no angle is the answer.
+    assert (
+        _answer(
+            "A ray in glass (n = 1.5) meets the surface into air at 50° to the normal. "
+            "refracted angle?"
+        )
+        is None
+    )
+
+
 @pytest.mark.parametrize(
     ("lower", "from_air"),
     [

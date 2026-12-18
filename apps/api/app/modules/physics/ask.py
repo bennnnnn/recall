@@ -76,13 +76,20 @@ _BARE_QUESTION = re.compile(
 )
 
 
+# A quantity named by its head noun last, after a word or two that say which: "refraction
+# angle?", "escape velocity?", "orbital period?", "image distance?" (live physics round,
+# 2026-12-18: "… at 40° to the normal. refraction angle?" asked nothing, and the reply's own
+# "no solution" stood unchecked).
+_HEADED = re.compile(rf"(?:[a-z][\w-]*\s+){{1,2}}(?:{QUANTITY.pattern})\s*", re.IGNORECASE)
+
+
 def _bare_question(text: str) -> str | None:
     match = _BARE_QUESTION.search(text)
     if match is None:
         return None
     ask = match.group("ask")
     words = re.sub(rf"^(?:(?:the|its|their)\s+)?(?:(?:{_ADJECTIVES})\s+)*", "", ask, flags=re.I)
-    if len(ask.split()) > 8 or QUANTITY.match(words) is None:
+    if len(ask.split()) > 8 or (QUANTITY.match(words) is None and _HEADED.fullmatch(words) is None):
         return None
     return ask
 

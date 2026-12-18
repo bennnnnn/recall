@@ -1,6 +1,7 @@
 """Build display rows from the same checked algebra used for the answer."""
 
 from collections.abc import Sequence
+from math import isclose
 from typing import Any
 
 from app.services.formal.answer import FormalValue, FormalWorking, unit_latex
@@ -31,7 +32,12 @@ def _given_row(setup: Setup, symbol: Any, written_unit: str) -> str:
     from sympy import latex
 
     row = _equates(latex(symbol), _value(setup.written[symbol], written_unit))
-    if setup.written_units[symbol] != setup.units[symbol]:
+    # A conversion is shown only when it changes the number (10 cm = 0.1 m, 20 °C = 293.15 K):
+    # a unit named again in base units, the same number ("900 Hz = 900 1/s", "5 N = 5 kg m/s²"),
+    # teaches nothing (live physics round, 2026-12-18).
+    if setup.written_units[symbol] != setup.units[symbol] and not isclose(
+        setup.written[symbol], setup.values[symbol], rel_tol=1e-12, abs_tol=0.0
+    ):
         row += f" = {_value(setup.values[symbol], format(setup.units[symbol], '~'))}"
     return row
 
