@@ -143,8 +143,10 @@ def test_a_reply_with_no_working_in_between_takes_no_step() -> None:
 def test_a_step_in_a_named_part_is_that_parts_line() -> None:
     reply = "(a)\n$u = 0$\n$a = 2$\n\n(b)\n$v = u + at$\n$v = 0 + 2(5) = 10$"
     chat = [("user", "(a) the start (b) the speed after 5 s"), ("assistant", reply)]
-    follow = follow_up_from(PosedPick(kind="explain", message=2, part="part b step 2"), chat)
-    assert follow is not None and follow.part_text == "$v = 0 + 2(5) = 10$"
+    # The label after the step, too (review of #3117, round 2: part (a)'s line was quoted).
+    for named in ("part b step 2", "step 2 of part b", "step 2 in (b)", "step 2 for part (b)"):
+        follow = follow_up_from(PosedPick(kind="explain", message=2, part=named), chat)
+        assert follow is not None and follow.part_text == "$v = 0 + 2(5) = 10$"
     for part in ("part b step 3", "part a step 3"):
         none = follow_up_from(PosedPick(kind="explain", message=2, part=part), chat)
         assert none is not None and none.part_text is None

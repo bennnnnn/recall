@@ -115,7 +115,11 @@ def _lens(values: Quantities) -> Scenes:
     """The lens's image as its solve draws it: a diverging lens's by the reading that holds
     its flag (``image_place_and_size``), a converging one's by its image distance."""
     if values.get("diverging", (0.0, ""))[0] == 1.0:
-        return _solved("optics", "image_place_and_size")(values)
+        # A diverging lens's focal length "whichever sign" it is written with (-15 cm or
+        # 15 cm): the lens type says which way it bends, as the solve's ``abs(f)`` does
+        # (review of #3120, round 2: "-15 cm" drew nothing).
+        focal, unit = values["focal"]
+        return _solved("optics", "image_place_and_size")({**values, "focal": (abs(focal), unit)})
     return _solved("optics", "image_distance")(
         {name: value for name, value in values.items() if name != "diverging"}
     )

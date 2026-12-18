@@ -8,7 +8,8 @@ above the horizontal, two bodies on a line moving the same way, a converging len
 description cannot say otherwise, so when the question's words state a
 direction, an angle's reference or an apparatus the scene does not draw, beside its values
 ("8 m/s up a 30° incline", "30° below the horizontal", "60° to the vertical", "30° with the
-surface", "a diverging lens", "head-on"), nothing is drawn. A refusal
+surface"), nothing is drawn; a diverging lens is the lens scene's own flag, and a head-on
+collision the collision scene's (``kinds``). A refusal
 is always safe; a picture of the opposite motion never is.
 """
 
