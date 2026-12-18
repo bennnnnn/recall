@@ -16,7 +16,7 @@ import re
 from itertools import pairwise
 
 from app.modules.physics.scene_drawing.relation_laws import Axis, Curve, Span, si
-from app.modules.physics.scene_drawing.values import Stated
+from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.services.law_binding.givens import Given
 from app.services.units import CELSIUS_OFFSET_K
 
@@ -32,19 +32,22 @@ _CHANGES = (("melting", "fusion", _WATER_MELTS), ("boiling", "vaporization", _WA
 
 def heating(held: dict[str, Given], x: str, span: Span, stated: Stated) -> Curve | None:
     """T against Q (or against t at a stated power), heating or cooling, from ``start`` to
-    ``end``; None when a phase on the way has no stated specific heat or a change of phase no
-    stated latent heat, or a stated constant has no place on it."""
+    ``end``, a flat step alone when they are one change of phase's temperature (ice at 0 °C
+    melted to water at 0 °C); None when a phase on the way has no stated specific heat or a
+    change of phase no stated latent heat, or a stated constant has no place on it."""
     if span != (None, None) or (x == "time" and "power" not in held):
         return None
     mass, first, last = si(held["mass"]), si(held["start"]), si(held["end"])
     temperature = _temperature_axis(held["start"])
     changes = _changes(held, stated.text)
-    if mass <= 0 or first == last or temperature is None or changes is None:
+    if mass <= 0 or temperature is None or changes is None:
         return None
     walk = _walk(held, mass, first, last, changes)
     if walk is None:
         return None
     corners, used = walk
+    if corners[-1][0] <= 0:
+        return None  # no heat on the way: one temperature with no change of phase at it
     if set(held) - _SETTING_PARTS - used:
         return None  # a stated specific or latent heat the curve has no place for
     if x == "time":
@@ -76,17 +79,32 @@ def _changes(held: dict[str, Given], text: str) -> list[tuple[float, str]] | Non
 
 
 def waters_own(values: dict[str, str], text: str) -> dict[str, str]:
-    """The block's values without a melting or boiling point that is water's own in a question
-    about water, which the question need not state: the read wrote "melting": "0 C" for ice
-    the question never gave a melting point for."""
+    """The block's melting and boiling points, held to what a question about water states.
+    Water's own point the question never states goes: the read wrote "melting": "0 C" for
+    ice the question never gave a melting point for, which no stated value would take. One
+    the question states ("ice melts at 0 °C") is kept, and added when the block left it out,
+    so the curve takes it rather than leaving a stated temperature it would contradict
+    (review of #3123)."""
     if _WATER.search(text) is None:
         return values
     out = dict(values)
+    stated = Stated.of(text).left
     for place, _, water in _CHANGES:
+        said = next((given for given in stated if _is_kelvin(given, water)), None)
         read = Stated.of(f"at {out.get(place, '')}").left if place in out else []
-        if len(read) == 1 and read[0].si is not None and abs(read[0].si - water) < 0.01:
+        if said is not None and place not in out:
+            out[place] = f"{said.value:g} {said.unit}"
+        elif said is None and len(read) == 1 and _is_kelvin(read[0], water):
             del out[place]
     return out
+
+
+def _is_kelvin(given: Given, kelvin: float) -> bool:
+    return (
+        given.si is not None
+        and given.dimension == dimension_of("K")
+        and abs(given.si - kelvin) < 0.01
+    )
 
 
 def _walk(

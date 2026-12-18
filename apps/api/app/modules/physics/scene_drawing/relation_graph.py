@@ -112,6 +112,9 @@ _PARTS: dict[Law, dict[str, tuple[tuple[str, ...], bool]]] = {
         "frequency": (("Hz",), False),
         "period": (("s",), False),
         "time": (("s",), False),
+        # A pendulum's length sets no point of the curve; taken, it is no value left out
+        # (review of #3123: "a pendulum of length 1.0 m … amplitude 5 cm" drew nothing).
+        "length": (("m",), False),
     },
     "heating": {
         "mass": (("kg",), True),
@@ -296,15 +299,22 @@ def _labelled_constant(stated: Stated, written: str, sample: str) -> Given | Non
         return None
     value = float(number.group())
     kind = dimension_of(sample)
+    # A full stop that ends the sentence is no decimal point: "c_water 4200." (review of #3123).
     pattern = re.compile(
-        rf"(?:{labels}){_LABEL_LINK}(?P<n>{_BARE_NUMBER.pattern})(?![\d.%])",
+        rf"(?:{labels}){_LABEL_LINK}(?P<n>{_BARE_NUMBER.pattern})(?![\d%]|\.\d)",
         re.IGNORECASE,
     )
-    held = {(given.start, given.end) for given in [*stated.left, *stated.taken]}
     for found in pattern.finditer(stated.text):
         start, end = found.span("n")
-        if (start, end) in held or not math.isclose(float(found.group("n")), value):
+        if not math.isclose(float(found.group("n")), value):
             continue
+        # A bare number the reader kept with no unit ("L 3.34e5") is this constant's own;
+        # one already taken, or read as another kind, is not (review of #3123).
+        same = [given for given in [*stated.left, *stated.taken] if given.start == start]
+        if any(given in stated.taken or given.dimension is not None for given in same):
+            continue
+        for given in same:
+            stated.left.remove(given)
         given = Given(start, end, value, sample, kind, value)
         stated.taken.append(given)
         return given

@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.services.law_binding.givens import Given
 
@@ -139,14 +140,50 @@ def decay(held: dict[str, Given], x: str, span: Span, stated: Stated) -> Curve |
     return Curve(lambda t: n0 * 0.5 ** (t / half), start, stop, time, quantity)
 
 
-# Where an oscillation starts: at an end of its swing when it is released from there ("pulled
-# down and released", "displaced 5 cm and let go"), else at its middle, the textbook's
-# x = A sin ωt.
+# Where an oscillation starts, as the question says it: released from a displacement ("pulled
+# down 4 cm and released", "released from its maximum displacement") is an end of its swing,
+# x = A cos ωt; from the middle ("released from its equilibrium position with a push") or
+# nowhere said, the textbook's x = A sin ωt. A bare "released" says neither (review of #3123:
+# "released from its equilibrium position with a push" was drawn from +A). The negative end
+# starts at -A; a question that names both an end and the middle is no one start: no graph.
+_DISPLACED = (
+    r"(?:pull\w*|push\w*|displac\w*|stretch\w*|compress\w*|lift\w*|rais\w*|drawn|moved"
+    r"|held|extended)"
+)
 _FROM_AN_END = re.compile(
-    r"\b(?:releas(?:e|ed|ing)|let\s+go|pulled|displaced|stretched|compressed)\b"
-    r"|\bstarts?\s+(?:at|from)\s+(?:the\s+|its\s+)?(?:maximum|max|amplitude|extreme|end)",
+    rf"\b{_DISPLACED}\b[^.?!]{{0,80}}?\b(?:releas\w*|let\s+go)\b"
+    r"|\b(?:releas\w*|let\s+go)\s+from\s+rest\b(?!\s+position)"
+    r"|\b(?:releas\w*|let\s+go|starts?|starting|begins?)\s+(?:from|at)\s+(?:rest\s+at\s+)?"
+    r"(?:the\s+|its\s+|a\s+)?(?:(?:positive|negative)\s+)?"
+    r"(?:maximum|max|amplitude|extreme|end|top|bottom)\b",
     re.IGNORECASE,
 )
+# The middle as where it starts: "released from its equilibrium position", "passes through
+# the mean position at t = 0", "pushed from the centre"; "displaced 3 cm from equilibrium"
+# measures an end from it.
+_FROM_THE_MIDDLE = re.compile(
+    r"\b(?:releas\w*|let\s+go|starts?|starting|begins?|beginning|pass\w*|pushed|kicked|struck"
+    r"|hit)\s+(?:\w+\s+){0,2}?(?:from|at|through)\s+(?:the\s+|its\s+)?"
+    r"(?:equilibrium|mean\s+position|rest\s+position|middle|centre|center)\b",
+    re.IGNORECASE,
+)
+_NEGATIVE_END = re.compile(
+    r"\bnegative\s+(?:maximum|max|amplitude|extreme|end|displacement)\b|\bx\s*=\s*-\s*A\b",
+    re.IGNORECASE,
+)
+
+
+def start_phase(text: str) -> float | None:
+    """The phase of x = A sin(ωt + φ) at t = 0, from where the question says it starts; None
+    when it names an end and the middle both."""
+    from_an_end = _FROM_AN_END.search(text) is not None
+    if from_an_end and _FROM_THE_MIDDLE.search(text) is not None:
+        return None
+    if not from_an_end:
+        return 0.0
+    return -math.pi / 2 if _NEGATIVE_END.search(text) else math.pi / 2
+
+
 # The quantity of an oscillation a graph shows, by the block's "y".
 SHM_Y = ("displacement", "velocity", "acceleration")
 _PERIODS = 2
@@ -155,21 +192,24 @@ _PERIODS = 2
 def shm(
     held: dict[str, Given], x: str, span: Span, stated: Stated, y: str = "displacement"
 ) -> Curve | None:
-    """x = A sin ωt (or A cos ωt, released from an end), or its velocity or acceleration, over
+    """x = A sin ωt (or ±A cos ωt, released from an end), or its velocity or acceleration, over
     two periods or the time the question states. A frequency and a period that disagree are
-    two oscillations: no graph."""
+    two oscillations, and so are a pendulum's length and a period it would not swing with:
+    no graph."""
     amplitude = si(held["amplitude"])
     cycle = _cycle(held.get("frequency"), held.get("period"))
     low, high = span
     ends = high or held.get("time")
-    if cycle is None or y not in SHM_Y:
+    if cycle is None or y not in SHM_Y or not _swings_with(held.get("length"), cycle, stated):
         return None
     start = si(low) if low is not None else 0.0
     stop = si(ends) if ends is not None else _PERIODS * cycle
     if stop <= start or (stop - start) / cycle > _MOST_PERIODS:
         return None
     omega = 2 * math.pi / cycle
-    phase = math.pi / 2 if _FROM_AN_END.search(stated.text) else 0.0
+    phase = start_phase(stated.text)
+    if phase is None:
+        return None
     shown = held.get("period") or ends
     time = axis("t", shown, "s") if shown is not None else Axis("t", "s", 1.0)
     if cycle < 0.1 and time.unit == "s":
@@ -208,6 +248,18 @@ def shm(
 
 _MOST_PERIODS = 10
 _SAMPLES_PER_PERIOD = 32
+
+
+_PENDULUM = re.compile(r"\bpendulums?\b", re.IGNORECASE)
+
+
+def _swings_with(length: Given | None, cycle: float, stated: Stated) -> bool:
+    """A pendulum of ``length`` swings with period ``cycle`` (T = 2π√(L/g), within 3%); any
+    other length (a spring's) sets no period."""
+    if length is None or _PENDULUM.search(stated.text) is None:
+        return True
+    gravity = detect_gravity(stated.text)
+    return math.isclose(cycle, 2 * math.pi * math.sqrt(si(length) / gravity), rel_tol=0.03)
 
 
 def _cycle(frequency: Given | None, period: Given | None) -> float | None:

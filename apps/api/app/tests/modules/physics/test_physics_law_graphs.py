@@ -207,3 +207,93 @@ def test_a_latent_heat_of_no_known_temperature_draws_nothing() -> None:
 def test_stated_values_keep_the_sign_and_read_mj_per_kg(text: str, value: float, unit: str) -> None:
     first = Stated.of(text).left[0]
     assert (first.value, first.unit) == (value, unit)
+
+
+# Review of #3123, round 1.
+
+
+@pytest.mark.parametrize(
+    ("question", "first"),
+    [
+        # Released from the middle with a push: it starts at 0, never at +A.
+        (
+            "A mass on a spring is released from its equilibrium position with a push so it "
+            "oscillates with amplitude 4 cm and period 0.5 s. Draw the x-t graph.",
+            0.0,
+        ),
+        # The negative end starts at -A.
+        (
+            "A spring oscillates with amplitude 4 cm and period 0.5 s, released from the "
+            "negative extreme; draw its displacement-time graph",
+            -4.0,
+        ),
+        # A bare "released" says no end: the textbook's start at the middle.
+        ("A body is released and oscillates with amplitude 4 cm and period 0.5 s. Draw x-t.", 0.0),
+    ],
+)
+def test_shm_starts_where_the_question_says(question: str, first: float) -> None:
+    graph = _graph(_shm(amplitude="4 cm", period="0.5 s"), question)
+    assert graph["points"][0] == [0.0, first]
+
+
+def test_shm_with_an_end_and_the_middle_both_draws_nothing() -> None:
+    question = (
+        "A spring is pulled down 4 cm and released; it passes through equilibrium at t = 0 with "
+        "period 0.5 s. Draw x-t."
+    )
+    assert _graph(_shm(amplitude="4 cm", period="0.5 s"), question) is None
+
+
+def test_a_pendulums_length_is_no_point_of_its_graph() -> None:
+    question = (
+        "A simple pendulum of length 1.0 m oscillates with amplitude 5 cm and period 2.0 s. "
+        "Draw its displacement-time graph."
+    )
+    block = _shm(amplitude="5 cm", period="2.0 s", length="1.0 m")
+    assert _graph(block, question) is not None
+    # A period the length would not swing with is another pendulum.
+    other = question.replace("2.0 s", "5.0 s")
+    assert _graph(_shm(amplitude="5 cm", period="5.0 s", length="1.0 m"), other) is None
+
+
+@pytest.mark.parametrize("melting", ["0 °C", None])
+def test_a_stated_melting_point_of_water_is_taken(melting: str | None) -> None:
+    question = (
+        "500 g of ice at -10 °C is heated to water at 40 °C. Ice melts at 0 °C. "
+        "c_ice = 2100 J/kg K, L = 334000 J/kg, c_water = 4200 J/kg K. Draw the heating curve."
+    )
+    values = {
+        "mass": "500 g",
+        "start": "-10 °C",
+        "end": "40 °C",
+        "c_solid": "2100 J/kg K",
+        "fusion": "334000 J/kg",
+        "c_liquid": "4200 J/kg K",
+    }
+    if melting is not None:
+        values["melting"] = melting
+    graph = _graph(_heating(**values), question)
+    assert graph is not None and graph["points"][0] == [0.0, -10.0]
+
+
+def test_melting_alone_is_a_flat_step() -> None:
+    question = (
+        "Melt 1 kg of ice at 0 °C into water at 0 °C; latent heat of fusion is 334000 J/kg; "
+        "draw temperature against heat"
+    )
+    block = _heating(mass="1 kg", start="0 °C", end="0 °C", fusion="334000 J/kg")
+    graph = _graph(block, question)
+    assert graph["points"][0] == [0.0, 0.0] and graph["points"][-1] == [334.0, 0.0]
+
+
+@pytest.mark.parametrize(
+    "constants",
+    ["c_ice 2100, L 334000, c_water 4200.", "c_ice 2100, L 3.34e5, c_water 4200"],
+)
+def test_unlabelled_constants_ending_a_sentence_or_in_e_notation(constants: str) -> None:
+    question = f"100 g of ice at -10 C is heated to water at 20 C. total heat? {constants}"
+    fusion = "3.34e5" if "e5" in constants else "334000"
+    block = _heating(
+        mass="100 g", start="-10 C", end="20 C", c_solid="2100", fusion=fusion, c_liquid="4200"
+    )
+    assert _graph(block, "draw the heating curve", [question]) is not None

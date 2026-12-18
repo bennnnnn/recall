@@ -158,8 +158,9 @@ RELATION_VOCABULARY = (
     "boyle: pressure*, volume* (one state of the gas), pressure2, volume2 (the other state), "
     'x "volume"; decay: amount* (the starting mass or activity), half_life*, time (the span '
     'the question states), x "time"; shm: amplitude*, frequency or period (one of them), '
-    'time (the span stated), x "time"; heating: mass*, start* and end* (the temperatures), '
-    "c_solid, c_liquid, c_gas (each phase's specific heat), fusion and vaporization (the "
+    'time (the span stated), length (a pendulum\'s), x "time"; heating: mass*, start* and '
+    "end* (the temperatures), c_solid, c_liquid, c_gas (each phase's specific heat), fusion "
+    "and vaporization (the "
     "latent heats), melting and boiling (the temperatures of the changes; water's need not "
     'be stated), power (a heater\'s, for x "time"), x "heat" or "time", every value as the '
     "question states it. A filament lamp, a diode, a gas at any other condition and any "
