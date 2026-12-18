@@ -73,6 +73,7 @@ from app.modules.chat.worked.formal_cards import (
     working_reaches_its_answer,
 )
 from app.modules.chat.worked.formal_workout import formal_workout, rebuild_fits
+from app.modules.turn_reading.answer_form import orders_the_answer
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
@@ -238,6 +239,8 @@ def _request_count(text: str) -> int | None:
         return None
     count = 0
     for segment, cut in segments:
+        if orders_the_answer(segment.strip()):
+            continue  # "Show your working.": how the answer is given, what a rebuild gives
         _, _, span = asked_rounding(segment)
         if span is not None:
             rest = (segment[: span[0]] + segment[span[1] :]).strip(" .?!").casefold()

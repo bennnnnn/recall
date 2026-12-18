@@ -78,46 +78,56 @@ def asks_for_hint(text: str) -> bool:
     return False
 
 
-# A verdict asked: a choice between two ("constructive or destructive?", in the app's
-# languages' "or"), a yes or no, "whether", "which is larger" opening its clause, or a question
-# opening on its verb ("Does the 0.5 kg block float?", "Is the ladder safe?"); never a request
-# ("Can you find"), a relative "which" ("a cliff which is 20 m higher"), or a choice of units
-# ("in amps or milliamps?") (review of #3119).
+# A verdict is read from the question's form, never its topic: an either/or ("constructive
+# or destructive?", in the app's languages' "or"), a yes or no (a clause opening on its verb
+# and ending on "?": "Does the 0.5 kg block float?", "…placed in water: does it float?"),
+# "whether" or "determine if", or a "which of" ("which hits the ground first?", "which of
+# them is heavier?") opening its clause. Never a request ("Can you find"), a relative "which"
+# ("a cliff which is 20 m higher"), nor a choice of units or of numbers ("in amps or
+# milliamps?", "in degrees or radians?", "after 2 or 3 seconds?") (review of #3119).
 _CHOICE = re.compile(
-    r"\b(\w+)\s+(?:or|o|ou|или|या|ወይስ)\s+(?:\w+\s+){0,2}(\w+)\s*[?؟]", re.IGNORECASE
+    r"\b(\w+)\s+(?:or|o|ou|или|या|ወይስ)\s+(\w+)(?:\s+\w+){0,2}\s*[?؟]", re.IGNORECASE
 )
 # A run of a sentence: a full stop between two digits is a decimal point, never its end.
 _RUN = r"(?:[^.?!\n]|(?<=\d)\.(?=\d))"
+_CLAUSE = r"(?:^|[.?!\n,;:]\s*)"
 _VERDICT = re.compile(
     r"\byes\s*(?:or|/)\s*no\b|\bwhether\b"
-    rf"|(?:^|[.?!\n,;:]\s*)which\b{_RUN}{{0,40}}\b(?:larger|greater|bigger|smaller|less|more"
+    r"|\b(?:determine|decide|check|state|say|find\s+out|tell\s+(?:me|us))\s+if\b"
+    rf"|{_CLAUSE}which\s+(?:of\b|one\b){_RUN}{{0,120}}\?"
+    rf"|{_CLAUSE}which\b{_RUN}{{0,40}}\b(?:larger|greater|bigger|smaller|less|more"
     r"|faster|slower|heavier|lighter|higher|lower|longer|shorter|stronger|weaker|first|safer"
     rf"|better)\b{_RUN}{{0,80}}\?"
-    r"|(?:^|[.?!\n]\s*)(?:is|are|was|were|does|do|did|will|would|can|could|should|has|have)"
+    rf"|{_CLAUSE}(?:is|are|was|were|does|do|did|will|would|can|could|should|has|have)"
     rf"\b(?!\s+(?:you|u|we|someone|anyone)\b){_RUN}{{0,120}}\?",
     re.IGNORECASE,
 )
 
 
 def _a_unit(word: str) -> bool:
+    """``word`` is a unit Pint reads, angles included ("degrees", "radians")."""
     from tokenize import TokenError
 
     from pint.errors import PintError
 
     from app.services.units import get_unit_registry
 
+    registry = get_unit_registry()
     try:
-        return not get_unit_registry().parse_units(word).dimensionless
+        return registry.parse_units(word) != registry.dimensionless
     except (PintError, ValueError, TypeError, AttributeError, TokenError):
         return False  # a word pint cannot read is no unit
+
+
+def _no_verdict(first: str, second: str) -> bool:
+    """A choice of units or of numbers asks for a value, never a verdict."""
+    numbers = first.replace(".", "", 1).isdigit() and second.replace(".", "", 1).isdigit()
+    return numbers or (_a_unit(first) and _a_unit(second))
 
 
 def asks_a_verdict(text: str) -> bool:
     """The question asks a verdict a number alone does not state: which of two, yes or no,
     whether, which is larger (``chat.worked.formal_workout``: a rebuilt working states only
     numbers, so it never replaces a reply that answers one)."""
-    choice = any(
-        not (_a_unit(found.group(1)) and _a_unit(found.group(2)))
-        for found in _CHOICE.finditer(text)
-    )
+    choice = any(not _no_verdict(found[1], found[2]) for found in _CHOICE.finditer(text))
     return choice or _VERDICT.search(text) is not None

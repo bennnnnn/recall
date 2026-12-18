@@ -390,6 +390,13 @@ def test_the_working_carries_six_figures() -> None:
         ("A stone falls from a cliff which is 20 m higher than the ground. Find the time.", False),
         ("Find the speed of the ball which leaves the table first at 2.5 m/s after 0.4 s.", False),
         ("What is the current in amps or milliamps?", False),
+        # Review of #3119, round 2.
+        ("A 0.5 kg block of density 800 kg/m^3 is placed in water: does it float?", True),
+        ("A 0.5 kg block of density 800 kg/m^3 is placed in water. Determine if it floats.", True),
+        ("Two balls are dropped. Which of them lands first?", True),
+        ("Find its speed to 2 or 3 significant figures?", False),
+        ("What is its speed after 2 or 3 seconds?", False),
+        ("Find the angle in degrees or radians?", False),
         ("Give the distance in metres or kilometres?", False),
     ],
 )
@@ -492,6 +499,68 @@ async def test_just_the_answer_is_rebuilt_as_just_the_answer(
     ],
 )
 def test_a_constant_is_compared_whole(setup_row: str, reply_line: str, fits: bool) -> None:
+    from dataclasses import replace
+
+    from app.modules.chat.worked.formal_workout import rebuild_fits
+
+    question, setup, _reply = _WRONG_WORKINGS[0]
+    answer = _reading(question, setup)
+    assert answer.working is not None
+    working = replace(answer.working, givens=(setup_row,))
+    reply = f"**Given**  \n{reply_line}\n\n**Answer**\n\n" + _card("1")
+    assert rebuild_fits(replace(answer, working=working), question, reply) is fits
+
+
+async def test_show_your_working_is_no_request_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review of #3119, round 2: "Show your working." counted as a second ask kept both
+    rebuilds from a wrong worked card."""
+    from app.modules.chat.formal_turn import _can_rebuild
+
+    question, setup, reply = _WRONG_WORKINGS[0]
+    question += " Show your working."
+    right = _reading(question, setup)
+    layout = WorkedLayout(law_heading=True)
+    assert _can_rebuild("physics", right, layout, question, reply)
+    _readers(monkeypatch, right, right)
+    text = await _finalized(_ctx(question, live_read=_read(), worked=layout), reply)
+    assert text.startswith(_LINE) and "2500" not in text
+
+
+def test_contested_cards_the_second_reading_splits_are_undecided() -> None:
+    """One contested card sided with the server, the other with the reply: undecided."""
+    from app.modules.chat.formal_tiebreak import side_of
+    from app.modules.chat.worked.formal_cards import ReplyCard
+    from app.services.stem.rounding_rule import RULE
+
+    first = _reading(_CROWBAR, _CROWBAR_SETUP)
+    split = {
+        **_CROWBAR_SETUP,
+        "equations": ["d_e = L - d_l", "F_e*d_e = F_l*d_l", "MA = F_e/F_l"],
+        "asked": [
+            {"symbol": "F_e", "unit": "N", "answer": 81.8},
+            {"symbol": "MA", "unit": "", "answer": 0.0909},
+        ],
+    }
+    effort, advantage = first.values
+    contested = [
+        (ReplyCard("", 0, 0, 9900.0, "N", None), effort),
+        (ReplyCard("", 0, 0, 0.0909, "", None), advantage),
+    ]
+    assert side_of(_reading(_CROWBAR, split), contested, RULE) == "undecided"
+    assert side_of(first, contested, RULE) == "server"
+
+
+@pytest.mark.parametrize(
+    ("setup_row", "reply_line", "fits"),
+    [
+        # The setup's SymPy subscript is the reply's plain one (review of #3119, round 2).
+        ("v_{s} = 340\\, \\mathrm{m/s}", "$v_s = 343\\,\\mathrm{m/s}$", False),
+        ("v_{s} = 343\\, \\mathrm{m/s}", "$v_s = 343\\,\\mathrm{m/s}$", True),
+        # A value that ends a sentence is still read.
+        ("g = 9.8\\, \\mathrm{m/s^{2}}", "we take $g = 9.81$.", False),
+    ],
+)
+def test_a_constant_is_found_by_its_plain_name(setup_row: str, reply_line: str, fits: bool) -> None:
     from dataclasses import replace
 
     from app.modules.chat.worked.formal_workout import rebuild_fits

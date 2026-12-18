@@ -9,11 +9,7 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chat.worked.chain_cards import held_to_chains
-from app.modules.chat.worked.new_quantity import (
-    converts,
-    counted_numbers,
-    scaled_by_the_question,
-)
+from app.modules.chat.worked.new_quantity import Steps, counted_numbers
 from app.modules.chat.worked.working_check import working_note, wrong_steps
 from app.modules.chat.worked.working_pass import checked_working
 
@@ -224,35 +220,57 @@ def test_a_real_slip_is_still_corrected() -> None:
     assert notes.corrected is not None and "slips at" in notes.corrected
 
 
+def _units(name: str, before: str, after: str) -> tuple[str, int]:
+    """A reply writing ``name`` in ``before``, then a step, then in ``after``; the step's place."""
+    head = f"${name} = 1\\,\\text{{{before}}}$  \n" if before else ""
+    reply = f"{head}${name} = STEP$  \n${name} = 1\\,\\text{{{after}}}$"
+    return reply, reply.index("STEP")
+
+
 @pytest.mark.parametrize(
-    ("value", "before", "plain", "question", "renamed", "expected"),
+    ("value", "before", "plain", "question", "units", "expected"),
     [
-        (10.0531, 0.0100531, "1.00531e-2*1000", "", True, True),
-        (36.0, 10.0, "10*3.6", "", True, True),
-        (1.25, 75.0, "75/60", "", True, True),
-        (300.0, 10.0, "10*30", "for 30 days", False, True),
-        (300.0, 10.0, "10*30", "", True, False),  # 30 is no unit's factor and not stated
-        (12.0, 10.0, "10*1.2", "", True, False),
-        (10.0, 10.0, "10*1000", "", True, False),
+        (10.0531, 0.0100531, "1.00531e-2*1000", "", ("m^3/s", "L/s"), True),
+        (36.0, 10.0, "10*3.6", "", ("m/s", "km/h"), True),
+        (1.25, 75.0, "75/60", "", ("min", "h"), True),
+        (300.0, 10.0, "10*30", "for 30 days", None, True),
+        (300.0, 10.0, "10*30", "", ("m", "km"), False),  # 30 is no unit's factor, not stated
+        (12.0, 10.0, "10*1.2", "", ("m", "km"), False),
         # A power of ten where the working writes the name in one unit: a slip.
-        (10.0531, 0.0100531, "1.00531e-2*1000", "", False, False),
+        (10.0531, 0.0100531, "1.00531e-2*1000", "", None, False),
+        (10.0531, 0.0100531, "1.00531e-2*1000", "", ("W", "W"), False),
+        # The wrong way round: m/s to km/h is × 3.6, never ÷ 3.6 (review of #3119).
+        (6.944, 25.0, "25/3.6", "", ("m/s", "km/h"), False),
         # A rounded value carried, within the rounding the step writes.
-        (10.1, 0.0100531, "(1.01e-2)*1000", "", True, True),
+        (10.1, 0.0100531, "(1.01e-2)*1000", "", ("m^3/s", "L/s"), True),
         # A sum is no product: "10 + 90" carries no 10.
-        (100.0, 10.0, "10+90", "", True, False),
-        # A factor the chain already worked with (the 10 kg of 10 × 9.8 × 3), or g.
-        (2940.0, 294.0, "98*3*10", "a 10 kg box is lifted 3 m", False, False),
-        (16.0, 8.0, "8*2", "a 2 kg cart at 4 m/s^2", False, False),
-        (98.0, 10.0, "10*9.8", "take g = 9.8 for 3 days", False, False),
+        (100.0, 10.0, "10+90", "", ("A", "mA"), False),
+        # A factor the chain worked with, or g, is no count.
+        (2940.0, 294.0, "98*3*10", "a 10 kg box is lifted 3 m", None, False),
+        (16.0, 8.0, "8*2", "a 2 kg cart at 4 m/s^2", None, False),
+        (98.0, 10.0, "10*9.8", "take g = 9.8 for 3 days", None, False),
         # A power is one factor: the 3 of 10^3 is no count.
-        (3000.0, 1.0, "1*10**3", "3 days", False, False),
+        (3000.0, 1.0, "1*10**3", "3 days", None, False),
     ],
 )
 def test_converts(
-    value: float, before: float, plain: str, question: str, renamed: bool, expected: bool
+    value: float,
+    before: float,
+    plain: str,
+    question: str,
+    units: tuple[str, str] | None,
+    expected: bool,
 ) -> None:
-    counts = counted_numbers(question)
-    assert converts(value, before, plain, counts, unit_change=renamed) is expected
+    reply, at = _units("Q", *units) if units else ("", 0)
+    steps = Steps.of(question, reply)
+    assert steps.converts(value, before, plain, name="Q", at=at, used="") is expected
+
+
+def test_a_count_the_working_used_is_never_new() -> None:
+    """Review of #3119: "a = 20/4", then "a = 5 × 4": the 4 seconds again is a slip."""
+    steps = Steps.of("A car speeds up by 20 m/s in 4 seconds. Acceleration?", "")
+    assert not steps.converts(20.0, 5.0, "5*4", name="a", at=0, used="\\frac{20}{4}")
+    assert steps.converts(20.0, 5.0, "5*4", name="a", at=0, used="10/2")
 
 
 def test_only_counts_and_durations_are_counted() -> None:
@@ -261,15 +279,22 @@ def test_only_counts_and_durations_are_counted() -> None:
         "boxes, g = 9.8, 3 m/s^2, 10^3 Pa, Q3."
     )
     assert counts == {"5.0", "30.0", "4.0"}
+    # Masses, weights and powers are no counts; nor the 500 of "1,500 days" (review of #3119).
+    for words in ("2 tonnes", "150 pounds", "70 kilos", "5 lbs", "1500 kilowatts", "1,500 days"):
+        assert counted_numbers(f"A {words} thing.") == frozenset(), words
 
 
 def test_scaled_by_the_question() -> None:
-    keys = counted_numbers("for 30 days")
-    assert scaled_by_the_question(300.0, 10.0, keys)
-    assert scaled_by_the_question(1 / 3, 10.0, keys)
-    assert not scaled_by_the_question(310.0, 10.0, keys)
+    steps = Steps.of("for 30 days", "")
+    assert steps.scaled(300.0, 10.0, "2*5")
+    assert steps.scaled(1 / 3, 10.0, "2*5")
+    assert not steps.scaled(310.0, 10.0, "2*5")
+    # A count the working already used is no new quantity.
+    assert not steps.scaled(300.0, 10.0, "300/30")
     # g, a mass or a power is never a count: a card ten times its chain is a slip.
-    assert not scaled_by_the_question(25.0, 2.5, counted_numbers("take g = 10, a 10 kg mass"))
+    assert not Steps.of("take g = 10, a 10 kg mass", "").scaled(25.0, 2.5, "50/20")
+    # A card that copies a given is no total of it.
+    assert not Steps.of("20 m/s in 4 seconds", "").scaled(20.0, 5.0, "10/2")
 
 
 @pytest.mark.parametrize(
@@ -328,6 +353,33 @@ def test_a_line_that_breaks_its_value_still_takes_the_step_note() -> None:
             "  \n$P = 200\\,\\mathrm{W}$",
             "",
         ),
+        # Review of #3119, round 2. A unit changed later on the name changes nothing here.
+        (
+            "**Substitution**  \n$W = 10 \\times 9.8 \\times 3$  \n$W = 98 \\times 3 \\times 10$"
+            "  \n$W = 2940\\,\\mathrm{J}$  \n$W = 2.94\\,\\mathrm{kJ}$",
+            "A 10 kg box is lifted 3 m. Work done?",
+        ),
+        (
+            "**Substitution**  \n$P = 4 \\times 5\\,\\mathrm{W}$  \n$P = 4 \\times 5 \\times 10$"
+            "  \n$P = 200\\,\\mathrm{W}$  \n$P = 0.2\\,\\mathrm{kW}$",
+            "",
+        ),
+        # A unit's factor the wrong way round.
+        (
+            "**Substitution**  \n$v = 12.5 \\times 2\\,\\mathrm{m/s}$  \n$v = 25 / 3.6$  \n"
+            "$v = 6.94\\,\\mathrm{km/h}$",
+            "",
+        ),
+        # A count the working already used, times again.
+        (
+            "**Substitution**  \n$a = \\frac{20}{4}$  \n$a = 5 \\times 4$  \n"
+            "$a = 20\\,\\mathrm{m/s^2}$",
+            "A car speeds up by 20 m/s in 4 seconds. Acceleration?",
+        ),
+        (
+            "**Substitution**  \n$x = \\frac{120}{4}$  \n$x = 30 \\times 4$  \n$x = 120$",
+            "4 friends share a bill of 120 dollars. How much does each pay?",
+        ),
     ],
 )
 def test_a_real_slip_still_takes_the_step_note(reply: str, question: str) -> None:
@@ -372,3 +424,33 @@ def test_the_live_finalize_pass_keeps_another_quantity(reply: str, question: str
 def test_the_same_step_on_one_line_is_no_slip() -> None:
     reply = "**Substitution**  \n$E = 2 \\times 5 = 10 \\times 30$  \n$E = 300\\,\\mathrm{kWh}$"
     assert wrong_steps(reply, _HEATER_Q) == []
+
+
+@pytest.mark.parametrize(
+    ("reply", "question", "wrong"),
+    [
+        # A card that copies a given is corrected (review of #3119, round 2).
+        (
+            "**Substitution**  \n$a = \\frac{20}{4}$  \n$a = 5\\,\\mathrm{m/s^2}$"
+            + _card("20\\,\\mathrm{m/s^2}"),
+            "A car speeds up by 20 m/s in 4 seconds. Acceleration?",
+            "20",
+        ),
+        (
+            "**Substitution**  \n$v = \\frac{25}{10}$  \n$v = 2.5\\,\\mathrm{m/s}$"
+            + _card("25\\,\\mathrm{m/s}"),
+            "A cyclist covers 25 m in 10 seconds. Speed?",
+            "25",
+        ),
+        # A mass is no count.
+        (
+            "**Substitution**  \n$F = 2000 \\times 3$  \n$F = 6000\\,\\mathrm{N}$"
+            + _card("12000\\,\\mathrm{N}"),
+            "A 2 tonnes car accelerates at 3 m/s^2. Net force?",
+            "12000",
+        ),
+    ],
+)
+def test_a_card_that_is_no_total_is_still_corrected(reply: str, question: str, wrong: str) -> None:
+    text = checked_working(reply, question, school=True, laid_out=True, decimal_comma=False)
+    assert not _card_of(text).startswith(wrong)

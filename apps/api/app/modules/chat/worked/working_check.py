@@ -26,7 +26,7 @@ from operator import attrgetter
 
 from app.modules.chat.prose_arithmetic import statement_spans
 from app.modules.chat.worked.either_pi import slips_on_both
-from app.modules.chat.worked.new_quantity import another_quantity, counted_numbers, renamed
+from app.modules.chat.worked.new_quantity import Steps
 from app.modules.chat.worked.question_values import question_decimals
 from app.modules.chat.worked.statement_sides import names_a_value as names_a_value
 
@@ -159,9 +159,7 @@ class _Memory:
     # Where a given is written: the question's decimals, and the givens the working stated.
     question: frozenset[str] = frozenset()
     givens: set[str] = field(default_factory=set)
-    # The question's counts and durations; the names written in two units (``new_quantity``).
-    counts: frozenset[str] = frozenset()
-    renamed: frozenset[str] = frozenset()
+    steps: Steps = field(default_factory=Steps)  # another quantity (``new_quantity``)
 
     def stands_for_a_range(self, number: str) -> bool:
         """A number that may be rounded: anything but a given. Only the question's numbers, a
@@ -259,7 +257,7 @@ def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
 def _wrong_steps(reply: str, question: str) -> list[WrongStep]:
     found: list[WrongStep] = []
     memory = _Memory(question=frozenset(question_decimals(question)))
-    memory.counts, memory.renamed = counted_numbers(question), renamed(reply)
+    memory.steps = Steps.of(question, reply)
     # 0.8660 written for cos 30° is cos 30° (``working_exact``): a line right on it is right.
     memory.rounded.update(standard_values(reply, question))
     last = ""
@@ -285,15 +283,16 @@ def _wrong_steps(reply: str, question: str) -> list[WrongStep]:
             if right is None or left == right:
                 continue
             step = _slip_branches(left_tex, right_tex, relations[index] != "=", memory)
-            if step is not None and not _another(step, right_tex, name, memory):
-                found.append(_placed(step, starts[index + 1], name))
+            at = starts[index + 1]
+            if step is not None and not _another(step, right_tex, name, memory, at, left_tex):
+                found.append(_placed(step, at, name))
         memory.note_givens(parts)
     return found
 
 
-def _another(step: WrongStep, later: str, name: str, memory: _Memory) -> bool:
+def _another(step: WrongStep, later: str, name: str, memory: _Memory, at: int, used: str) -> bool:
     """``later`` works the step's value into another quantity (``new_quantity``): no slip."""
-    return another_quantity(step.value, later, memory.counts, unit_change=name in memory.renamed)
+    return memory.steps.another(step.value, later, name=name, at=at, used=used)
 
 
 def _placed(step: WrongStep, start: int, name: str) -> WrongStep:
@@ -596,7 +595,8 @@ def _chain(
         step = _slip_branches(
             before.expression, first_tex, relations[0] != "=", memory, first=before.first
         )
-        if step is not None and not _another(step, first_tex, name, memory):
+        used = before.expression
+        if step is not None and not _another(step, first_tex, name, memory, starts[1], used):
             found.append(_placed(step, starts[1], name if names_a_value(name, NAME) else ""))
     worked = [part.strip() for part in parts[1:] if plain_branches(part.strip()) is not None]
     exprs = [part for part in worked if _worked_out(part)]

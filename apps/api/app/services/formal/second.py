@@ -2,9 +2,10 @@
 
 The first reader (``ROUTING.physics_setup``) may write the same wrong equations the reply's
 model did: two readings by one model are no tie-break. The second is another company's
-model (``ROUTING.physics_setup_second``), the reader ``physics.cross_check`` asks on a doubt,
-and it has as long as the first had (``formal_wait_seconds``): a reading still out then is
-none.
+model (``ROUTING.physics_setup_second``), the reader ``physics.cross_check`` asks on a doubt
+and ``chat.formal_tiebreak`` asks on a contested worked card, in maths and physics. It starts
+at finalize and has ``formal_wait_seconds`` from then (the first ran beside the whole
+streamed reply): a reading still out then is none.
 """
 
 from __future__ import annotations

@@ -11,14 +11,22 @@ unit, gives the corrected value. Two steps broke that and wrote false "Corrected
   30 days was "corrected" to 10 kWh.
 
 So a step is another quantity only when its arithmetic is a product that carries the value
-before it whole and adds factors to it, each of them a count or a duration the question states
-("30 days", "4 people"), or a unit's factor (``step_units.unit_factor``: a power of ten, 60,
-3600, 3.6, …) where the working writes the name in another unit. A factor the chain already
-used (the mass of "W = 98 × 3 × 10" after "W = 10 × 9.8 × 3"), g, a mass, a sum ("10 + 90")
-or a digit of an exponent never is: those steps stay slips (review of #3119). The carried value
-is compared within the rounding of the numbers the step writes ("1.01 × 10⁻² × 1000" carries
-0.0100531). A card that states its chain's value times or over a count or a duration the
-question states answers another quantity too (``chain_cards``, ``held_cards``).
+before it whole and adds factors to it, each one of:
+
+- a count or a duration the question states ("30 days", "4 people"), never a mass, a power or
+  any other unit's amount ("2 tonnes"), and never one the name's own working already used,
+  or its reciprocal ("a = 20/4", then "a = 5 × 4" is a slip);
+- a unit's factor, only where this step changes the unit the name is written in (the unit
+  before the step against the unit at or after it), and only the right way round: m/s to km/h
+  is × 3.6, never ÷ 3.6 (``working_units.converted``; a unit Pint cannot read leaves the
+  loose test, ``step_units.unit_factor``).
+
+A sum ("10 + 90") or a digit of an exponent never is. The carried value is compared within the
+rounding of the numbers the step writes ("1.01 × 10⁻² × 1000" carries 0.0100531). A card that
+states its chain's value times or over a count or a duration the question states answers
+another quantity too (``chain_cards``, ``working_cards``), unless the card is a number the
+question gives (a car's "20 m/s in 4 seconds" carded 20 for its 5 m/s²) or the count is one
+the working already used. Each review example of #3119 is a test (``test_new_quantity``).
 """
 
 from __future__ import annotations
@@ -27,31 +35,44 @@ import itertools
 import math
 import re
 from collections.abc import Collection, Iterator
+from dataclasses import dataclass
+from functools import cached_property
 
-from app.modules.chat.worked.question_values import key_of
+from app.modules.chat.worked.question_values import key_of, question_numbers
 from app.modules.chat.worked.step_units import unit_factor
 from app.modules.chat.worked.tex_arithmetic import evaluate, is_unit_word, plain_arithmetic
 
 # A count or a duration a question states: a number, at most one word, then a time's unit or a
 # plural noun that names things ("30 days", "4 people", "6 identical boxes", "2 h").
-_COUNTED = re.compile(
-    r"(?<![\w.])(\d+(?:\.\d+)?)\s+(?:[a-z]+\s+)?"
-    r"(?:(?:second|minute|hour|day|week|month|year|night|shift|session|lesson)s?|h|hrs?|min"
+_TIMES = (
+    r"(?:second|minute|hour|day|week|month|year|night|shift|session|lesson)s?|h|hrs?|min"
     r"|people|persons|children|men|women|students|pupils|workers|friends|members|guests"
-    r"|(?:[a-z]{2,}(?<!s)s))\b",
+)
+_COUNTED = re.compile(
+    rf"(?<![\w.,])(\d+(?:\.\d+)?)\s+(?:[a-z]+\s+)?((?:{_TIMES})\b|[a-z]{{2,}}(?<!s)s\b)",
     re.IGNORECASE,
 )
-# Plural words that are units or kinds of quantity, never a count of things.
-_NOT_COUNTED = frozenset(
-    {"metres", "meters", "grams", "kilograms", "newtons", "joules", "watts", "volts", "amps",
-     "ohms", "pascals", "litres", "liters", "degrees", "radians", "units", "kilometres",
-     "kilometers", "centimetres", "centimeters", "kelvins", "moles", "decibels", "times"}
-)  # fmt: skip
+_TIME_WORD = re.compile(rf"(?:{_TIMES})", re.IGNORECASE)
+# Plural words that are kinds of quantity, never a count of things.
+_NOT_COUNTED = frozenset({"units", "times", "kilos", "lbs", "degrees", "radians"})
 # The most factors a step is split into: a school step writes a handful.
 _MOST_FACTORS = 8
 # How near two values are when the step writes no rounded number: float residue and a
 # rounding of the last place a number in the working may carry.
 _EDGE = 1e-3
+# A number written in a step or a working, standalone: never a digit of a name ("Q3", "m^2").
+_WRITTEN = re.compile(r"(?<![\w.^_])(?<![\^_]\{)\d+(?:\.\d+)?(?![\w.])")
+
+
+def _a_unit(word: str) -> bool:
+    """``word``, or its singular, is a unit Pint reads ("tonnes", "pounds", "kilowatts")."""
+    from app.modules.chat.worked.working_units import quantity_unit
+
+    lowered = word.lower()
+    return any(
+        quantity_unit(each) is not None or is_unit_word(each)
+        for each in {lowered, lowered[:-1], lowered.removesuffix("es")}
+    )
 
 
 def counted_numbers(question: str) -> frozenset[str]:
@@ -59,10 +80,17 @@ def counted_numbers(question: str) -> frozenset[str]:
     found = set()
     for match in _COUNTED.finditer(question):
         words = match.group(0).split()[1:]
-        # "4 kg boxes" are boxes of 4 kg: a unit between the number and the noun counts nothing.
-        if words[-1].lower() not in _NOT_COUNTED and not any(is_unit_word(w) for w in words[:-1]):
+        noun = match.group(2)
+        if any(is_unit_word(word) for word in words[:-1]):
+            continue  # "4 kg boxes" are boxes of 4 kg
+        if _TIME_WORD.fullmatch(noun) or (noun.lower() not in _NOT_COUNTED and not _a_unit(noun)):
             found.add(key_of(match.group(1)))
     return frozenset(found)
+
+
+def numbers_in(text: str) -> frozenset[str]:
+    """The standalone numbers ``text`` (TeX or plain) writes, as keys."""
+    return frozenset(key_of(found.group()) for found in _WRITTEN.finditer(text))
 
 
 def _outer(plain: str) -> str:
@@ -140,75 +168,111 @@ def added_factors(value: float, before: float, plain: str) -> list[float] | None
     return None
 
 
-def converts(
-    value: float,
-    before: float | None,
-    plain: str,
-    counts: Collection[str],
-    *,
-    unit_change: bool,
-) -> bool:
-    """The step ``plain`` (plain arithmetic) works ``before`` into ``value`` by factors it adds,
-    each a count or a duration the question states (``counts``) or, where the working writes
-    the name in another unit (``unit_change``), a unit's factor ("2e-3 * 1000 * 60" for m³/s
-    in L/min): another quantity under the same name (the module docstring)."""
-    if before is None:
-        return False
-    added = added_factors(value, before, plain)
-    return bool(added) and all(
-        _counted(factor, counts) or (unit_change and unit_factor(abs(factor)))
-        for factor in added or ()
-    )
-
-
-def _counted(factor: float, counts: Collection[str]) -> bool:
+def _counted(factor: float, counts: Collection[str], used: Collection[str]) -> bool:
+    """``factor`` (or its reciprocal) is a count the question states the working never used."""
     size = abs(factor)
-    return key_of(repr(size)) in counts or (size < 1 and key_of(repr(1 / size)) in counts)
+    keys = {key_of(repr(size)), key_of(repr(1 / size))} if size else set()
+    return bool(keys & set(counts)) and not keys & set(used)
 
 
-def another_quantity(
-    before: float, later: str, counts: Collection[str], *, unit_change: bool
-) -> bool:
-    """The line ``later`` (TeX) works a name's value ``before`` into another quantity ("E = 2 ×
-    5", then "E = 2 × 5 × 30" for 30 days): no slip (``working_check``)."""
-    plain = plain_arithmetic(later)
-    value = evaluate(plain) if plain is not None else None
-    return (
-        value is not None
-        and plain is not None
-        and converts(value, before, plain, counts, unit_change=unit_change)
-    )
+def _right_way(factors: list[float], units: tuple[str, str]) -> bool:
+    """``factors`` together turn a value in ``units[0]`` into one in ``units[1]``."""
+    from app.modules.chat.worked.working_units import converted, quantity_unit
+
+    start, end = (quantity_unit(unit) for unit in units)
+    factor = converted(1.0, start, end) if start is not None and end is not None else None
+    if factor is None:
+        # A unit Pint cannot read, or one read only in part ("\\text{m}^3/\\text{s}" as s):
+        # the loose test.
+        return all(unit_factor(abs(each)) for each in factors)
+    return math.isclose(abs(math.prod(factors)), factor, rel_tol=_EDGE * 5)
 
 
-def scaled_by_the_question(value: float, before: float, counts: Collection[str]) -> bool:
-    """``value`` is ``before`` times or over a count or a duration the question states (30
-    days, 4 people): a total or a share of it, another quantity. Never g, a mass or a power."""
-    if before == 0:
-        return False
-    ratio = abs(value / before)
-    for key in counts:
-        factor = abs(float(key))
-        if factor not in (0.0, 1.0) and any(
-            math.isclose(ratio, each, rel_tol=_EDGE) for each in (factor, 1 / factor)
-        ):
+@dataclass(frozen=True)
+class Steps:
+    """What tells a step that makes another quantity from a slip: the question's counts and
+    durations, and the units the reply writes each name in, by place."""
+
+    counts: frozenset[str] = frozenset()
+    reply: str = ""
+    question: frozenset[str] = frozenset()
+
+    @classmethod
+    def of(cls, question: str, reply: str) -> Steps:
+        return cls(counted_numbers(question), reply, question_numbers(question))
+
+    @cached_property
+    def _units(self) -> dict[str, list[tuple[int, str]]]:
+        """Each name's units as the reply writes them, with where."""
+        from app.modules.chat.worked.statement_sides import plain_name, statement_parts
+        from app.modules.chat.worked.tex_arithmetic import math_statement_spans
+        from app.modules.chat.worked.working_units import unit_after
+
+        found: dict[str, list[tuple[int, str]]] = {}
+        for segment, _follows, at in math_statement_spans(self.reply):
+            parts, starts = statement_parts(segment, at)
+            if len(parts) < 2 or not (name := plain_name(parts[0])):
+                continue
+            for part, start in zip(parts[1:], starts[1:], strict=False):
+                if unit := unit_after(part.strip()):
+                    # Read only in part ("\\text{m}^3/\\text{s}" as s): no way round is sure.
+                    first = re.search(r"\\(?:mathrm|text|textrm|rm)\s*\{", part)
+                    slash = first is not None and "/" in part[first.start() :]
+                    partial = slash and "/" not in unit
+                    found.setdefault(name, []).append((start, f"?{unit}" if partial else unit))
+        return found
+
+    def unit_change(self, name: str, at: int) -> tuple[str, str] | None:
+        """The unit ``name`` is written in before ``at`` and the one at or after it, when the
+        working changes it there."""
+        from app.modules.chat.worked.statement_sides import plain_name
+
+        written = self._units.get(plain_name(name), [])
+        before = [unit for start, unit in written if start < at]
+        after = [unit for start, unit in written if start >= at]
+        if before and after and before[-1] != after[0]:
+            return before[-1], after[0]
+        return None
+
+    def converts(
+        self, value: float, before: float | None, plain: str, *, name: str, at: int, used: str
+    ) -> bool:
+        """The step ``plain`` (plain arithmetic) at ``at`` works ``before`` into ``value`` by
+        factors it adds (the module docstring); ``used`` is the name's working before it."""
+        if before is None:
+            return False
+        added = added_factors(value, before, plain)
+        if not added:
+            return False
+        kept = numbers_in(used)
+        rest = [factor for factor in added if not _counted(factor, self.counts, kept)]
+        if not rest:
             return True
-    return False
+        units = self.unit_change(name, at)
+        return units is not None and _right_way(rest, units)
 
+    def another(self, before: float, later: str, *, name: str, at: int, used: str) -> bool:
+        """The line ``later`` (TeX) works a name's value ``before`` into another quantity
+        ("E = 2 × 5", then "E = 2 × 5 × 30" for 30 days): no slip (``working_check``)."""
+        plain = plain_arithmetic(later)
+        value = evaluate(plain) if plain is not None else None
+        return (
+            value is not None
+            and plain is not None
+            and self.converts(value, before, plain, name=name, at=at, used=used)
+        )
 
-def renamed(reply: str) -> frozenset[str]:
-    """The names ``reply``'s working writes in more than one unit ("Q = … m³/s", then "Q = …
-    L/s"), as written and as plain names: a unit's factor on one of them is a conversion
-    (``converts``)."""
-    from app.modules.chat.worked.statement_sides import plain_name, statement_parts
-    from app.modules.chat.worked.tex_arithmetic import math_statement_spans
-    from app.modules.chat.worked.working_units import unit_after
-
-    units: dict[str, set[str]] = {}
-    for segment, _follows, at in math_statement_spans(reply):
-        parts, _starts = statement_parts(segment, at)
-        names = {parts[0].strip(), plain_name(parts[0])} if len(parts) > 1 else set()
-        for part in parts[1:]:
-            unit = unit_after(part.strip())
-            for name in names - {""} if unit else ():
-                units.setdefault(name, set()).add(unit)
-    return frozenset(name for name, written in units.items() if len(written) > 1)
+    def scaled(self, value: float, before: float, used: str) -> bool:
+        """A card's ``value`` is ``before`` times or over a count or a duration the question
+        states (30 days, 4 people) the working never used: a total or a share of it, another
+        quantity. Never a number the question gives ("20 m/s in 4 seconds" carded 20)."""
+        if before == 0 or key_of(repr(abs(value))) in self.question:
+            return False
+        ratio = abs(value / before)
+        kept = numbers_in(used)
+        return any(
+            _counted(float(key), self.counts, kept)
+            and any(math.isclose(ratio, each, rel_tol=_EDGE) for each in (f, 1 / f))
+            for key in self.counts
+            if (f := abs(float(key))) not in (0.0, 1.0)
+        )

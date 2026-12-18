@@ -37,7 +37,7 @@ import math
 from dataclasses import dataclass
 
 from app.modules.chat.picture_fences import APP_PICTURES
-from app.modules.chat.worked.new_quantity import counted_numbers, scaled_by_the_question
+from app.modules.chat.worked.new_quantity import Steps
 from app.modules.chat.worked.tex_arithmetic import plain_arithmetic
 from app.modules.chat.worked.working_cards import closing_end, counted, repeats, said_again
 from app.modules.chat.worked.working_chain import (
@@ -103,8 +103,8 @@ def held_to_chains(
     """``text`` with each card its working's chain contradicts set to the chain's value and
     the wrong value said again after it set the same, and the notes (the module docstring)."""
     reading = read_chains(text, question)
-    counts = counted_numbers(question)
-    fixes = [fix for card in reading.cards if (fix := _corrected(card, reading, precision, counts))]
+    steps = Steps.of(question, text)
+    fixes = [fix for card in reading.cards if (fix := _corrected(card, reading, precision, steps))]
     for fix in reversed(fixes):
         text = _applied(text, fix)
     notes = ChainNotes(
@@ -117,7 +117,7 @@ def held_to_chains(
 
 
 def _corrected(
-    card: CardRead, reading: Reading, precision: Precision, counts: frozenset[str]
+    card: CardRead, reading: Reading, precision: Precision, steps: Steps
 ) -> Corrected | None:
     precision = for_card(precision, card.unit_tex)  # a unit's nearest, for its cards only
     chain = card.chain
@@ -134,7 +134,7 @@ def _corrected(
     kind = SLIP if slip else DRIFT
     if _states_another(shown, reading.chains, card, chain):
         return None
-    if scaled_by_the_question(shown[0], value, counts):
+    if steps.scaled(shown[0], value, chain.method):
         return None  # a total or a share of the chain's value: another quantity
     if kind == DRIFT and chain.written is not None and _holds(shown, *chain.written):
         # Right on the rounded numbers the working wrote: rounding carried, no slip.

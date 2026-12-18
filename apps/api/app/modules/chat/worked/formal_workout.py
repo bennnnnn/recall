@@ -12,6 +12,7 @@ import math
 import re
 
 from app.modules.chat.worked.question_values import key_of, question_numbers
+from app.modules.chat.worked.statement_sides import plain_name
 from app.services.formal.answer import FormalAnswer, FormalValue, unit_latex
 from app.services.formal.money import currency_mark, money_latex
 from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER
@@ -60,10 +61,12 @@ _EMPTY_SUBSCRIPT = re.compile(r"_\{\s*\}")
 # A number as a working writes it, whole: "9.8", "9,81" (a decimal comma), "1{,}500" and
 # "1,500" (thousands), "3 \\times 10^{8}", "6.6743 \\cdot 10^{-11}", "3e8".
 _NUMBER = re.compile(
-    r"(?P<sign>-?)(?P<whole>\d{1,3}(?:(?:\{,\}|,)\d{3})+|\d+)(?:[.,](?P<part>\d+))?(?![\d.])"
+    r"(?P<sign>-?)(?P<whole>\d{1,3}(?:(?:\{,\}|,)\d{3})+|\d+)(?:[.,](?P<part>\d+))?(?!\d|[.,]\d)"
     r"(?:\s*(?:\\times|\\cdot|×)\s*10\s*\^\s*\{?\s*(?P<power>[-−]?\d+)\s*\}?"
     r"|e(?P<e>[-+]?\d+))?"
 )
+# A name the reply sets ("g = ", "v_{s} = ", "\\lambda = "), the number after it.
+_ASSIGNED = re.compile(r"(?<![\w\\])(?P<name>\\?[A-Za-z]+(?:_\{?[\w,]+\}?)?)\s*=\s*(?=[-\d])")
 # How near the reply's value of a setup's constant must be: the working's six figures.
 _SAME_CONSTANT = 5e-6
 
@@ -97,8 +100,11 @@ def rebuild_fits(answer: FormalAnswer, question: str, reply: str) -> bool:
         setup = _value(number)
         if key_of(repr(setup)) in stated or key_of(number[0]) in stated:
             continue
-        said = re.escape(name.strip())
-        for written in re.finditer(rf"(?<![\w\\]){said}\s*=\s*", reply):
+        # Names compared plainly: the setup's SymPy "v_{s}" is the reply's "v_s".
+        said = plain_name(name.strip())
+        for written in _ASSIGNED.finditer(reply):
+            if plain_name(written["name"]) != said:
+                continue
             other = _NUMBER.match(reply, written.end())
             if other is not None and not math.isclose(_value(other), setup, rel_tol=_SAME_CONSTANT):
                 return False
