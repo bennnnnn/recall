@@ -7,14 +7,15 @@ from __future__ import annotations
 import json
 
 import pytest
-from sympy import Rational, sqrt, symbols
+from sympy import Rational, cos, exp, sqrt, symbols
 
 from app.services.formal.answer import answer_of
 from app.services.formal.problem import Asked, FormalProblem, Given, PercentageChange, Unknown
 from app.services.formal.solve import solve_formal
-from app.services.formal.working import _plugged_rows
+from app.services.formal.working import _number, _plugged_rows
 
 p1, p0, r, v, u, a, t, g, h, f, f1, f2 = symbols("p_1 p_0 r v u a t g h F F_1 F_2")
+n, n0, k, x, b, fx, theta = symbols("N N_0 k x b F_x theta")
 
 
 @pytest.mark.parametrize(
@@ -49,10 +50,38 @@ p1, p0, r, v, u, a, t, g, h, f, f1, f2 = symbols("p_1 p_0 r v u a t g h F F_1 F_
         (v, a * t, {a: 3.0, t: 4.0}, (r"v = 3 \times 4",)),
         # A side still holding an unknown is shown with the givens in, nothing worked out.
         (Rational(1, 2) * v * t, h, {h: 10.0, t: 2.0}, (r"\frac{2 \times v}{2} = 10",)),
+        # Review of #3115: a decay keeps its exponential, a negative coefficient is a sign, a
+        # cube root stays a root.
+        (
+            n,
+            n0 * exp(-k * t),
+            {n0: 80.0, k: 0.2, t: 10.0},
+            (r"N = 80 \times e^{- 0.2 \times 10}", r"N = 80 \times 0.13533528"),
+        ),
+        (
+            x,
+            -k * (a - b),
+            {k: 200.0, a: 0.3, b: 0.1},
+            (r"x = - 200 \times \left(0.3 - 0.1\right)", r"x = -200 \times 0.2"),
+        ),
+        (
+            x,
+            (a + b) ** Rational(1, 3),
+            {a: 20.0, b: 7.0},
+            (r"x = \sqrt[3]{20 + 7}", r"x = \sqrt[3]{27}"),
+        ),
     ],
 )
 def test_the_formula_is_shown_with_its_values_then_worked(lhs, rhs, values, rows) -> None:
-    assert _plugged_rows(lhs, rhs, values) == rows
+    names = {symbol: _number(value) for symbol, value in values.items()}
+    assert _plugged_rows(lhs, rhs, values, names) == rows
+
+
+def test_an_angle_given_in_degrees_is_written_in_degrees() -> None:
+    rows = _plugged_rows(
+        fx, f * cos(theta), {f: 10.0, theta: 0.5235987756}, {f: "10", theta: r"30^{\circ}"}
+    )
+    assert rows[0] == r"F_{x} = 10 \times \cos{\left(30^{\circ} \right)}"
 
 
 def test_a_rise_in_price_shows_the_values_before_the_answer() -> None:
