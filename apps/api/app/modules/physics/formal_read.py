@@ -16,6 +16,8 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
+from pint.errors import PintError
+
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.modules.physics.ask import ask_clause, asked_dimensions, asked_unit, result_reading
@@ -209,7 +211,7 @@ def _converted(value: FormalValue, unit: str, question: str) -> FormalValue | No
                 written, wanted = _difference(written), _difference(wanted)
         convert = _registry_conversion(written, wanted)
         numbers = [convert(number) for number in (value.value, value.low, value.high)]
-    except Exception:
+    except (PintError, ValueError, ArithmeticError):  # a unit pint cannot read or convert
         return None
     if not all(math.isfinite(number) for number in numbers):
         return None
