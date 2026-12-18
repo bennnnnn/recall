@@ -7,7 +7,7 @@ import json
 import pytest
 
 from app.services.formal.answer import card_maths_of
-from app.services.formal.money import currency_mark, money_latex
+from app.services.formal.money import currency_key, currency_mark, money_latex
 from app.services.formal.problem import FormalProblem
 from app.services.formal.solve import solve_formal
 
@@ -90,3 +90,45 @@ def test_a_sum_of_money_is_shown_to_the_cent(value: float, mark: str, shown: str
 )
 def test_the_currency_a_unit_names(unit: str, mark: str | None) -> None:
     assert currency_mark(unit) == mark
+
+
+def test_a_currency_word_in_its_two_forms_is_one_currency() -> None:
+    """ "Nine pens at 1.50 dollars each, paid with a 20 dollar bill": the setup wrote
+    "currency:dollars" and "currency:dollar", and was refused as two currencies, so its
+    check was lost (live STEM check, 2026-12-18)."""
+    question = "I bought nine pens at 1.50 dollars each and paid with a 20 dollar bill. Change?"
+    setup = FormalProblem.model_validate(
+        {
+            "givens": [
+                {"symbol": "n", "value": "9", "unit": "", "quote": "nine pens"},
+                {
+                    "symbol": "p",
+                    "value": "1.50",
+                    "unit": "currency:dollars",
+                    "quote": "1.50 dollars",
+                },
+                {"symbol": "b", "value": "20", "unit": "currency:dollar", "quote": "20 dollar"},
+            ],
+            "unknowns": [{"symbol": "c", "unit": "currency:dollars"}],
+            "equations": ["c = b - n*p"],
+            "asked": [{"symbol": "c", "unit": "currency:dollars", "answer": 6.5}],
+        }
+    )
+    result = json.loads(solve_formal(setup.model_dump_json(), question))
+    assert result["solved"] and result["answers"][0]["value"] == 6.5
+
+
+@pytest.mark.parametrize(
+    ("one", "other", "same"),
+    [
+        ("dollar", "dollars", True),
+        ("Euro", "euros", True),
+        ("рубль", "рублей", True),
+        ("$", "$", True),
+        ("$", "dollar", False),
+        ("ETB", "birr", False),
+        ("€", "£", False),
+    ],
+)
+def test_currency_key_names_one_currency_by_its_word(one: str, other: str, same: bool) -> None:
+    assert (currency_key(one) == currency_key(other)) is same
