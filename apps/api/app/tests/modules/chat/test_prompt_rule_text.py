@@ -298,9 +298,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # 2026-12-17).
 # then the meeting scene: two bodies a stated distance apart moving toward each other
 # (SCENE_VOCABULARY, VECTORS_DRAW_CONTRACT; physics round, 2026-12-17).
+# then the hanging spring scene, a mass bobbing on one spring (SCENE_VOCABULARY; physics
+# round, 2026-12-17).
 _RULES = 294
-_RULE_GRAMS = 22_926
-_RULE_GRAMS_SHA = "d9dcc519b89347b0"
+_RULE_GRAMS = 22_964
+_RULE_GRAMS_SHA = "d2c177002e2fa3c3"
 
 
 def _rules() -> list[str]:
