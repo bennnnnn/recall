@@ -27,6 +27,7 @@ student sees.
 from __future__ import annotations
 
 import ast
+import copy
 import json
 import keyword
 import logging
@@ -187,18 +188,54 @@ def _plain(node: ast.AST) -> bool:
     return float(value) in _PLAIN_NUMBERS
 
 
-def _equation(text: str, symbols: dict[str, Any]) -> tuple[Any, Any]:
+def _equation(
+    text: str, symbols: dict[str, Any], *, degrees: frozenset[str] = frozenset()
+) -> tuple[Any, Any]:
     from app.services.law_binding.expression import parse
 
     if len(text) > _MAX_EQUATION_CHARS or text.count("=") != 1:
         raise ValueError("one '=' per equation")
     left, right = (part.strip().replace("^", "**") for part in text.split("="))
     trees = [parse(left), parse(right)]
+    if degrees:
+        trees = [_in_radians(tree, degrees) for tree in trees]
     if any(isinstance(node, ast.IfExp | ast.Compare) for tree in trees for node in ast.walk(tree)):
         raise ValueError("no conditions")
     if not all(_plain(node) for tree in trees for node in ast.walk(tree)):
         raise ValueError("a value written into an equation, not given")
     return sympy_tree(trees[0], symbols), sympy_tree(trees[1], symbols)
+
+
+_INVERSE_TRIG = frozenset({"asin", "acos", "atan"})
+
+
+def _in_radians(tree: ast.expr, degrees: frozenset[str]) -> ast.expr:
+    """A setup holds an angle in degrees in radians (pint's base): a side that converts one
+    itself, ``sin(theta*pi/180)`` with ``theta`` in ``degrees``, or ``atan(r)*180/pi``, has
+    its 180 read as the pi radians it is, so the conversion is 1 and the angle is converted
+    once. Only a side that writes pi beside a symbol in degrees or an inverse function is
+    read so; any other 180 stays a value it may not write (Haiku wrote ``theta*pi/180`` for
+    the cliff question, refused, 2026-12-18)."""
+    nodes = list(ast.walk(tree))
+    names = {node.id for node in nodes if isinstance(node, ast.Name)}
+    inverse = any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in _INVERSE_TRIG
+        for node in nodes
+    )
+    if "pi" not in names or not (names & degrees or inverse):
+        return tree
+
+    class _HalfTurn(ast.NodeTransformer):
+        def visit_Constant(self, node: ast.Constant) -> ast.AST:
+            value = node.value
+            if isinstance(value, int | float) and not isinstance(value, bool) and value == 180:
+                return ast.copy_location(ast.Name(id="pi", ctx=ast.Load()), node)
+            return node
+
+    # A copy: ``parse`` caches its trees, which other setups read.
+    return ast.fix_missing_locations(_HalfTurn().visit(copy.deepcopy(tree)))
 
 
 def _dimensions_agree(sides: tuple[Any, Any], units: dict[Any, Any]) -> bool:
@@ -397,7 +434,9 @@ def _read_setup(problem: FormalProblem, question: str) -> Setup:
         setup.equations = (
             relation_equations(problem, question, setup)
             if problem.relations
-            else [_equation(text, symbols) for text in problem.equations]
+            else [
+                _equation(text, symbols, degrees=_in_degrees(setup)) for text in problem.equations
+            ]
         )
     except Exception as exc:  # the tree refused it: not plain arithmetic
         logger.info("formal setup: equation refused (%s)", type(exc).__name__)
@@ -410,6 +449,13 @@ def _read_setup(problem: FormalProblem, question: str) -> Setup:
     if not all(_dimensions_agree(sides, setup.units) for sides in setup.equations):
         raise _Refused("units of an equation")
     return setup
+
+
+def _in_degrees(setup: Setup) -> frozenset[str]:
+    """The names of the setup's givens and unknowns written in degrees."""
+    return frozenset(
+        str(symbol) for symbol, unit in setup.written_units.items() if str(unit) == "degree"
+    )
 
 
 def _solutions(setup: Setup, values: dict[Any, float]) -> tuple[list[Any], list[dict[Any, Any]]]:

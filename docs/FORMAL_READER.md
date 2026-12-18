@@ -351,6 +351,12 @@ maths alike (`chat/formal_turn.py`):
   wrote a ramp's right equations and guessed 7.07 and 6.15 m/s for 6.32 and 5 (live,
   2026-12-18). Those guesses still decide, as before, which values may replace a card: a card
   that disagrees is replaced only by a value whose setup's own answer agrees, unchecked.
+- **Angles a reader converts itself:** the server holds an angle in degrees in radians, so
+  a side that writes pi beside an angle in degrees or an inverse function (`sin(theta*pi/180)`,
+  `atan(r)*180/pi`) has its 180 read as pi radians and converts once (`solve._in_radians`); any
+  other 180 is still a value an equation may not write. The physics prompt asks for no
+  conversion. Haiku wrote `pi/180` on the cliff question and every reading was refused (live,
+  2026-12-18).
 - **What it cannot catch:** a misreading that uses every number and that both models make
   (a "from rest" read as a constant speed, d = vt, by both). Agreement of two companies makes
   it rarer; it does not make it impossible.

@@ -8,6 +8,7 @@ tries anything that is not plain arithmetic.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -685,3 +686,80 @@ def test_a_time_of_day_quoted_without_its_words() -> None:
     assert not _a_time_of_day("2 saat", "60 km/saat 2 saat boyunca gider")
     # A long part of the day before the hour (review of #3032).
     assert _a_time_of_day("3 ሰዓት", "አንድ ባቡር ከሰዓት በኋላ 3 ሰዓት ላይ ይነሳል")
+
+
+_CLIFF = (
+    "A ball is thrown from the top of a 45 m high cliff at 20 m/s, at 30° above the horizontal."
+    " Take g = 10 m/s². Find (a) how long it takes to hit the ground below and (b) the angle"
+    " its velocity makes with the ground at impact."
+)
+
+
+def _cliff(*equations: str, angle_unit: str = "degree") -> dict[str, Any]:
+    return {
+        "givens": [
+            {"symbol": "h", "value": "45", "unit": "m", "quote": "45 m high cliff"},
+            {"symbol": "v0", "value": "20", "unit": "m/s", "quote": "20 m/s"},
+            {"symbol": "theta", "value": "30", "unit": angle_unit, "quote": "30°"},
+            {"symbol": "g", "value": "10", "unit": "m/s^2", "quote": "g = 10 m/s²"},
+        ],
+        "unknowns": [
+            {"symbol": "t", "unit": "s"},
+            {"symbol": "vx", "unit": "m/s"},
+            {"symbol": "vy", "unit": "m/s"},
+            {"symbol": "vf", "unit": "m/s"},
+            {"symbol": "phi", "unit": "degree"},
+        ],
+        "equations": list(equations),
+        "asked": [
+            {"part": "a", "symbol": "t", "unit": "s", "answer": 4.16},
+            {"part": "b", "symbol": "phi", "unit": "degree", "answer": 61.29},
+        ],
+    }
+
+
+_CONVERTS = (
+    "vx = v0*cos(theta*pi/180)",
+    "vy = v0*sin(pi*theta/180)",
+    "-h = vy*t - g/2*t**2",
+    "vf = vy - g*t",
+    "phi = atan(-vf/vx)*180/pi",
+)
+
+
+@pytest.mark.parametrize(
+    "equations",
+    [
+        _CONVERTS,
+        (
+            "vx = v0*cos(theta)",
+            "vy = v0*sin(theta)",
+            "-h = vy*t - g/2*t**2",
+            "vf = vy - g*t",
+            "phi = atan(-vf/vx)",
+        ),
+    ],
+    ids=["converted-by-the-model", "converted-by-the-server"],
+)
+def test_an_angle_the_setup_converts_itself_is_converted_once(equations: tuple[str, ...]) -> None:
+    """Haiku wrote ``theta*pi/180`` and ``atan(...)*180/pi`` for the cliff question, and the
+    180 was refused as a value (2026-12-18). The server holds a degree in radians, so its 180
+    is the pi radians it is: the conversion is 1, and both setups give 4.16 s and 61.29°."""
+    result = json.loads(solve_formal(json.dumps(_cliff(*equations)), _CLIFF))
+    assert result["solved"], result["reason"]
+    time, angle = (answer["value"] for answer in result["answers"])
+    assert time == pytest.approx(1 + math.sqrt(10), rel=1e-6)
+    assert angle == pytest.approx(61.2895, rel=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("equation", "angle_unit"),
+    [
+        ("phi = 180 - atan(-vf/vx)", "degree"),  # a 180 with no pi is a value it may not write
+        ("phi = atan(-vf/vx)*180/pi", ""),  # no angle in degrees: 180 is no half turn
+    ],
+)
+def test_a_180_that_converts_no_degree_is_still_refused(equation: str, angle_unit: str) -> None:
+    setup = _cliff(*_CONVERTS[:4], equation, angle_unit=angle_unit)
+    result = json.loads(solve_formal(json.dumps(setup), _CLIFF))
+    assert not result["solved"]
