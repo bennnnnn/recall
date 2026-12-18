@@ -1,6 +1,6 @@
 # ruff: noqa: RUF002 -- the questions quoted write the times and minus signs.
 """The form a question asks its answer in, read beside the precision it asks
-(``rounding_rule.asked_precision``): scientific notation, or interval notation.
+(``rounding_rule.asked_precision``): scientific notation, interval notation, or a verdict.
 
 Maths QA round (2026-12-02): "Calculate (3.2 × 10^5)(4 × 10^-2) and write the answer in
 scientific notation" worked to 1.28 × 10^4 and carded "P = 12800"; "Solve 5 − 2x > 11 and
@@ -76,3 +76,24 @@ def asks_for_hint(text: str) -> bool:
         ):
             return True
     return False
+
+
+# A verdict asked: a choice between two ("constructive or destructive?", in the app's
+# languages' "or"), a yes or no, "whether", "which is larger", or a question opening on its
+# verb ("Does the block float?", "Is the ladder safe?"); never a request ("Can you find").
+_CHOICE = re.compile(r"\b\w+\s+(?:or|o|ou|или|या|ወይስ)\s+(?:\w+\s+){0,2}\w+\s*[?؟]", re.IGNORECASE)
+_VERDICT = re.compile(
+    r"\byes\s*(?:or|/)\s*no\b|\bwhether\b"
+    r"|\bwhich\b[^.?!\n]{0,40}\b(?:larger|greater|bigger|smaller|less|more|faster|slower"
+    r"|heavier|lighter|higher|lower|longer|shorter|stronger|weaker|first|safer|better)\b"
+    r"|(?:^|[.?!\n]\s*)(?:is|are|was|were|does|do|did|will|would|can|could|should|has|have)"
+    r"\b(?!\s+(?:you|u|we|someone|anyone)\b)[^.?!\n]{0,120}\?",
+    re.IGNORECASE,
+)
+
+
+def asks_a_verdict(text: str) -> bool:
+    """The question asks a verdict a number alone does not state: which of two, yes or no,
+    whether, which is larger (``chat.worked.formal_workout``: a rebuilt working states only
+    numbers, so it never replaces a reply that answers one)."""
+    return _CHOICE.search(text) is not None or _VERDICT.search(text) is not None

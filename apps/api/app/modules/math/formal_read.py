@@ -111,12 +111,15 @@ async def read_math_setup(
     )
 
 
-async def formal_answer(question: str, settings: Settings) -> FormalAnswer | None:
+async def formal_answer(
+    question: str, settings: Settings, *, model_alias: str | None = None
+) -> FormalAnswer | None:
     """The server's answers to the problem, worked out from the model's setup; None with no
     read or a setup the server refuses. A part whose setup answer is not the server's is
-    left out: that reading is not to be trusted."""
+    left out: that reading is not to be trusted. ``model_alias``: the reader,
+    ``ROUTING.physics_setup`` unless named."""
     started = time.monotonic()
-    setup = await read_math_setup(settings, question)
+    setup = await read_math_setup(settings, question, model_alias=model_alias)
     if setup is None:
         logger.info("maths setup: no read after %.2f s", time.monotonic() - started)
         return None

@@ -16,7 +16,13 @@ answers are its cards, and then:
 - a single-part scalar physics reply with an accepted setup and worked rows uses the
   server's givens, equations, substitutions and answer together (``formal_workout``), unless
   the reply's own working reaches its answer card and the setup is no relation the server
-  checked against the question (``from_relations``): a worked answer stands.
+  checked against the question (``from_relations``): a worked answer stands; nor when the
+  question asks a verdict a number does not state, or the setup's constant is not the one the
+  reply wrote (``formal_workout.rebuild_fits``).
+- a worked card the server's value contradicts is never passed over in silence: a second,
+  independent reading settles it (``formal_tiebreak``). Sided with the server, the server's
+  working takes the reply's place under one line saying so; otherwise the reply stands,
+  unchecked.
   Closed app pictures already attached to the reply are preserved.
 - for other replies, each card is held to the server's value for its part, card to card,
   in any unit of its kind (``formal_cards``). A card within its rounding of the server's value,
@@ -51,6 +57,7 @@ from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
+from app.modules.chat.formal_tiebreak import settled
 from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_prep.clauses import (
@@ -59,8 +66,13 @@ from app.modules.chat.turn_prep.clauses import (
     is_request,
     request_body,
 )
-from app.modules.chat.worked.formal_cards import held_to_server, working_reaches_its_answer
-from app.modules.chat.worked.formal_workout import formal_workout
+from app.modules.chat.worked.formal_cards import (
+    CONTESTED,
+    held_to_server,
+    judged,
+    working_reaches_its_answer,
+)
+from app.modules.chat.worked.formal_workout import formal_workout, rebuild_fits
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
@@ -274,6 +286,8 @@ def _can_rebuild(
 ) -> bool:
     if answer.working is None or (layout is not None and layout.column_vectors):
         return False
+    if not rebuild_fits(answer, question, reply):
+        return False
     if answer.from_relations:
         return _covers_requests(question, answer, reply)
     return (
@@ -321,23 +335,40 @@ async def attach_formal(state: FinalizeState) -> str:
         worked_kept = (
             working_reaches_its_answer(state.text, answer.values) and not answer.from_relations
         )
-        if not worked_kept and _can_rebuild(
-            subject, answer, layout, ctx.user_message_content or "", state.text
-        ):
-            workout = formal_workout(
-                answer,
-                asked,
-                answer_only=asks_answer_only(ctx.user_message_content or ""),
-            )
+        question = ctx.user_message_content or ""
+        check = subject == "math"
+        rebuilt: str | None = None
+        if not worked_kept and _can_rebuild(subject, answer, layout, question, state.text):
+            rebuilt = formal_workout(answer, asked, answer_only=asks_answer_only(question))
+        elif contested := [
+            (card, value)
+            for card, value, held in judged(state.text, answer.values, asked, check=check)
+            if held == CONTESTED
+        ]:
+            # A worked card the server's value contradicts: a second reading settles it.
+            formal = subject_adapter(subject).formal
+            if formal is not None and (layout is None or not layout.column_vectors):
+                rebuilt = await settled(
+                    formal,
+                    answer,
+                    contested,
+                    question=question,
+                    reply=state.text,
+                    settings=state.settings,
+                    asked=asked,
+                    line=line,
+                    signed=check,
+                )
+        if rebuilt is not None:
             # The drawing passes have already attached their pictures.
             pictures = [
                 state.text[fence.start : fence.end].strip()
                 for fence in iter_fences(state.text)
                 if fence.closed and fence.lang in APP_PICTURES
             ]
-            text = "\n\n".join([workout, *pictures])
+            text = "\n\n".join([rebuilt, *pictures])
         else:
-            text = held_to_server(state.text, answer.values, line, asked, check=subject == "math")
+            text = held_to_server(state.text, answer.values, line, asked, check=check)
     if text != state.text:
         # Committed, so a later pass that falls back keeps the server's value.
         state.committed = fallback_text(text, server_text=state.server_text)

@@ -26,7 +26,8 @@ from operator import attrgetter
 
 from app.modules.chat.prose_arithmetic import statement_spans
 from app.modules.chat.worked.either_pi import slips_on_both
-from app.modules.chat.worked.question_values import question_decimals
+from app.modules.chat.worked.new_quantity import another_quantity
+from app.modules.chat.worked.question_values import question_decimals, question_numbers
 from app.modules.chat.worked.statement_sides import names_a_value as names_a_value
 
 # statement_parts is re-exported: the chain reader takes it with NAME and OPERATOR.
@@ -152,6 +153,7 @@ class _Memory:
     # Where a given is written: the question's decimals, and the givens the working stated.
     question: frozenset[str] = frozenset()
     givens: set[str] = field(default_factory=set)
+    counts: frozenset[str] = frozenset()  # every number of the question (``new_quantity``)
 
     def stands_for_a_range(self, number: str) -> bool:
         """A number that may be rounded: anything but a given. Only the question's numbers, a
@@ -249,6 +251,7 @@ def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
 def _wrong_steps(reply: str, question: str) -> list[WrongStep]:
     found: list[WrongStep] = []
     memory = _Memory(question=frozenset(question_decimals(question)))
+    memory.counts = question_numbers(question)
     # 0.8660 written for cos 30° is cos 30° (``working_exact``): a line right on it is right.
     memory.rounded.update(standard_values(reply, question))
     last = ""
@@ -580,7 +583,7 @@ def _chain(
         step = _slip_branches(
             before.expression, first_tex, relations[0] != "=", memory, first=before.first
         )
-        if step is not None:
+        if step is not None and not another_quantity(step.value, first_tex, memory.counts):
             found.append(_placed(step, starts[1], name if names_a_value(name, NAME) else ""))
     worked = [part.strip() for part in parts[1:] if plain_branches(part.strip()) is not None]
     exprs = [part for part in worked if _worked_out(part)]

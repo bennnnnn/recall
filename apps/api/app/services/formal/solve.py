@@ -553,7 +553,10 @@ def solve_formal(problem_json: str, question: str) -> str:
         if not conflicts
         and (
             problem.relations
-            or (len(problem.asked) == len(answers) == 1 and answers[0].agrees is True)
+            or (
+                len(problem.asked) == len(answers)
+                and all(answer.agrees is True for answer in answers)
+            )
         )
         else None
     )

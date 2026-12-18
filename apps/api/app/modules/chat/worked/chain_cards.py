@@ -22,9 +22,11 @@ exactly the unit its chain last wrote (the same unit, the same prefix), read for
 neither writes one: a card in kJ under a chain in J, in °C under one in K, or in rad/s, %
 or rev/min, stands. No unit is ever converted. A card stands too when it states another
 value its part worked out (the largest of five accelerations is no slip of the last), its
-size without the sign, a count rounded as asked (4 buses for 3.75), or the server's value;
-and with no unit on either, when it is more than 1.5 times off, which may be a unit the
-working never named.
+size without the sign, a count rounded as asked (4 buses for 3.75), the server's value, or
+its chain's value times or over a number the question states (a day's 10 kWh carded as the
+300 kWh of 30 days: another quantity, ``new_quantity``); and with no unit on either,
+when it is more than 1.5 times off, which may be a unit the working never named. So a card is
+corrected only on the server's own arithmetic of the same quantity, in the same unit.
 
 The card stays unchecked: the server checked arithmetic, not the method.
 """
@@ -35,6 +37,8 @@ import math
 from dataclasses import dataclass
 
 from app.modules.chat.picture_fences import APP_PICTURES
+from app.modules.chat.worked.new_quantity import scaled_by_the_question
+from app.modules.chat.worked.question_values import question_numbers
 from app.modules.chat.worked.tex_arithmetic import plain_arithmetic
 from app.modules.chat.worked.working_cards import closing_end, counted, repeats, said_again
 from app.modules.chat.worked.working_chain import (
@@ -100,7 +104,8 @@ def held_to_chains(
     """``text`` with each card its working's chain contradicts set to the chain's value and
     the wrong value said again after it set the same, and the notes (the module docstring)."""
     reading = read_chains(text, question)
-    fixes = [fix for card in reading.cards if (fix := _corrected(card, reading, precision))]
+    counts = question_numbers(question)
+    fixes = [fix for card in reading.cards if (fix := _corrected(card, reading, precision, counts))]
     for fix in reversed(fixes):
         text = _applied(text, fix)
     notes = ChainNotes(
@@ -112,7 +117,9 @@ def held_to_chains(
     return text, notes
 
 
-def _corrected(card: CardRead, reading: Reading, precision: Precision) -> Corrected | None:
+def _corrected(
+    card: CardRead, reading: Reading, precision: Precision, counts: frozenset[str]
+) -> Corrected | None:
     precision = for_card(precision, card.unit_tex)  # a unit's nearest, for its cards only
     chain = card.chain
     if chain is None or card.server or not _one_unit(chain.unit, unit_after(card.unit_tex)):
@@ -128,6 +135,8 @@ def _corrected(card: CardRead, reading: Reading, precision: Precision) -> Correc
     kind = SLIP if slip else DRIFT
     if _states_another(shown, reading.chains, card, chain):
         return None
+    if scaled_by_the_question(shown[0], value, counts):
+        return None  # a total or a share of the chain's value: another quantity
     if kind == DRIFT and chain.written is not None and _holds(shown, *chain.written):
         # Right on the rounded numbers the working wrote: rounding carried, no slip.
         return None

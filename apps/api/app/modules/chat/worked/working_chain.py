@@ -19,7 +19,8 @@ its own line, or the form before it, wrote but not at full precision is drift ("
 chain that uses the wrong number, or a wrong form of it ("\\frac{3.27}{\\pi}"), gets the right
 one: the reply's own method with the arithmetic redone, never another law.
 
-Units are never converted: a chain that goes on in another unit ends there, and a part that
+Units are never converted: a chain that goes on in another unit ends there, so does one a step
+works by a unit's factor or a number the question states (``new_quantity``), and a part that
 names a unit the chain has not ("375 kJ" after "½ × 1200 × 25²") is held only when within a
 slip's reach of its value or it follows the part before it. Nothing after an end is held.
 
@@ -35,6 +36,7 @@ from dataclasses import dataclass, field
 from app.modules.chat.formula_inputs import aligned_names
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.either_pi import reading_on_both
+from app.modules.chat.worked.new_quantity import converts
 from app.modules.chat.worked.question_values import key_of, question_numbers
 from app.modules.chat.worked.tex_arithmetic import (
     FLOAT_EDGE,
@@ -536,6 +538,11 @@ def _hold(chain: Chain, part: str, unit: str, env: _Env) -> None:
     # Float's residue of the terms worked with is no slip: 300(0) holds 300 cos 90°.
     residue = FLOAT_EDGE * max(chain.size, magnitude(whole) or 0.0, abs(chain.value))
     if abs(value - chain.value) <= (reach + chain.reach) * (1 + 1e-9) + residue:
+        return
+    if converts(value, chain.value, written, env.question):
+        # "Q = 1.005 × 10⁻² × 1000" (m³/s in L/s), "E = 10 × 30" (a day's in a month's):
+        # another quantity under the same name, never a slip, so nothing after it is held.
+        chain.broken = True
         return
     pattern = _form_pattern(part)
     if pattern is not None:
