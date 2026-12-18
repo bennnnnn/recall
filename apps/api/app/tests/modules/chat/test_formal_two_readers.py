@@ -12,10 +12,12 @@ from typing import Any
 
 import pytest
 
-from app.modules.chat import formal_turn
+from app.models import model_catalog
+from app.models.routing_lanes import ROUTING, lane_aliases
 from app.modules.physics import formal_read
 from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.left_out import numbers_left_out
+from app.services.formal.readers import first_reader, tiebreak_reader
 from app.services.formal.solve import solve_formal
 from app.tests.modules.chat.test_formal_turn import (
     _RANGE,
@@ -24,6 +26,7 @@ from app.tests.modules.chat.test_formal_turn import (
     _ctx,
     _finalized,
     _read,
+    _settings,
     _value,
 )
 
@@ -54,7 +57,37 @@ def _reads_as(monkeypatch: pytest.MonkeyPatch, answer: FormalAnswer) -> list[str
     ],
 )
 def test_the_reader_is_of_another_company_than_the_reply(reply: str | None, reader: str) -> None:
-    assert formal_turn._reader_for(reply) == reader
+    assert first_reader(reply) == reader
+
+
+@pytest.mark.parametrize(
+    ("reply", "first", "second"),
+    [
+        ("qwen-4", "smart-chat", "free-chat"),
+        ("hy4-flash", "smart-chat", "free-chat"),
+        ("smart-chat", "free-chat", None),  # Pro's maths lane: no third company on the lanes
+        ("free-chat", "smart-chat", None),
+        (None, "smart-chat", None),  # an unknown reply's company is no other company
+        ("qwen-4", "image-gen-model", None),  # a reader with no company is none
+    ],
+)
+def test_the_tiebreak_reader_is_of_a_third_company(
+    reply: str | None, first: str, second: str | None
+) -> None:
+    assert tiebreak_reader(reply, first) == second
+
+
+def test_every_model_lane_that_reads_or_replies_names_its_company() -> None:
+    """A company is what makes two readings independent: every alias the lanes name for
+    text has one, so none counts as another company's by having none (review of #3129)."""
+    text_lanes = {
+        alias
+        for _where, alias in lane_aliases(ROUTING)
+        if model_catalog.get(alias).context_tokens > 0
+    }
+    assert {"smart-chat", "free-chat", "qwen-4", "hy4-flash"} <= text_lanes
+    assert all(model_catalog.company(alias) for alias in text_lanes)
+    assert model_catalog.company("image-gen-model") is None  # served only by the router
 
 
 async def test_two_companies_agreeing_check_the_card(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -159,6 +192,10 @@ async def test_a_card_rounded_past_the_server_s_value_stays_unchecked(
         ("A car moving east at 4 m/s, west positive.", [-4], ()),
         ("A jacket costs $80, then $40 more is paid.", [80], ("40",)),
         ("The rope pulls with 20 N for 3 s on a 2 kg box.", [20, 2], ("3",)),
+        # Each value reads one place: a 10 written twice and used once left one out.
+        ("Rides 10 km at 20 km/h and returns at 10 km/h.", [20, 10], ("10",)),
+        ("Rides 10 km at 20 km/h and returns at 10 km/h.", [10, 20, 10], ()),
+        ("Two 10 Ω resistors in series with 10 V.", [10, 10, 10], ()),
     ],
 )
 def test_the_numbers_a_reading_left_out(question: str, used: list[float], left: tuple) -> None:
@@ -207,3 +244,33 @@ def test_a_setup_that_uses_every_number_has_no_doubt() -> None:
     }
     answer = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
     assert answer is not None and answer.doubts == ()
+
+
+async def test_a_reading_of_another_kind_than_asked_checks_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The question asks a speed and the reading solved only a length, its own guess at it
+    off: no value to replace a card with, and none of the asked kind to check one by. The
+    asked-kind filter holds for the values it may check by too (review of #3129)."""
+    from app.services.formal.problem import FormalProblem
+    from app.services.formal.reader import FormalReading
+
+    question = "A ball is thrown straight up at 20 m/s. How fast is it moving after 1 s? g = 10."
+    setup = {
+        "givens": [
+            {"symbol": "u", "value": "20", "unit": "m/s", "quote": "20 m/s"},
+            {"symbol": "t", "value": "1", "unit": "s", "quote": "after 1 s"},
+            {"symbol": "g", "value": "10", "unit": "m/s^2", "quote": "g = 10"},
+        ],
+        "unknowns": [{"symbol": "h", "unit": "m"}],
+        "equations": ["h = u*t - g*t**2/2"],
+        "asked": [{"symbol": "h", "unit": "m", "answer": 20}],
+    }
+    result = json.loads(solve_formal(json.dumps(setup), question))
+
+    async def reading(*_args: Any, **_kwargs: Any) -> FormalReading:
+        return FormalReading(FormalProblem.model_validate(setup), result)
+
+    monkeypatch.setattr(formal_read, "formal_reading", reading)
+    assert answer_of(result) is not None and not answer_of(result).values  # type: ignore[union-attr]
+    assert await formal_read.formal_answer(question, _settings()) is None

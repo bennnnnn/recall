@@ -188,15 +188,14 @@ def test_lookalikes_are_not_read_as_place_and_size(question: str) -> None:
             False,
         ),
         (
+            # A diverging lens has its ray diagram too (physics round, 2026-12-17, T10 #7).
             "An object is placed 30 cm from a concave lens of focal length 10 cm. Find the "
             "image distance and the magnification.",
-            False,
+            True,
         ),
     ],
 )
-def test_a_converging_element_s_image_is_drawn_a_diverging_one_s_not(
-    question: str, drawn: bool
-) -> None:
+def test_a_lens_s_image_is_drawn_a_convex_mirror_s_not(question: str, drawn: bool) -> None:
     intent = extract_physics_intent(question)
     assert intent is not None and intent.physics_op == "image_place_and_size"
     assert bool(solve_physics(intent).simulation_specs) is drawn

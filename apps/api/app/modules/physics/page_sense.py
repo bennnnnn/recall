@@ -1,0 +1,207 @@
+"""Which way a magnetic picture turns, as the question's words set it: a charge's circle in a
+field and a wire's field circles, seen with the page.
+
+These are picture facts no law's equation holds, so they ride on the intent's
+``scene_setup`` (``request_context``), never as a value of the law: a hidden value there
+was bound by the counts and sizes the question states (review of #3126).
+
+Every reading here is conservative. A direction it does not read, a charge of no known
+sign, or a page direction its words do not tie to the thing it sets (the field round a
+moving charge, the current in a wire) gives no sense, and no picture: a circle turning the
+wrong way beside a checked radius is worse than none.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from typing import Literal
+
+from app.modules.physics.field_lines.stated import stated_charges
+
+# A page direction: into it, or out of it toward whoever looks at it.
+_PAGE = r"(?:the\s+)?(?:page|paper|screen|plane|board|diagram)"
+_LOOKER = r"(?:the\s+)?(?:viewer|reader|observer|you|us)"
+_INTO = re.compile(
+    rf"\binto\s+{_PAGE}\b|\baway\s+from\s+{_LOOKER}\b|(?<![\w+])-\s?z\b"
+    r"|\bnegative\s+z\b",
+    re.IGNORECASE,
+)
+_OUT_OF = re.compile(
+    rf"\bout\s+of\s+{_PAGE}\b|\btowards?\s+{_LOOKER}\b|(?<![\w-])\+\s?z\b|\bpositive\s+z\b",
+    re.IGNORECASE,
+)
+# A direction in the page: up it, across it, a compass point, an axis in it. "At right
+# angles" is no direction.
+_IN_PAGE_WAY = (
+    r"\b(?:upwards?|downwards?|north\w*|south\w*|east\w*|west\w*|left|right(?!\s*-?\s*angle)"
+    r"|horizontal\w*|vertical\w*|[xy]\s*-?\s*(?:axis|direction))\b|(?<![\w+-])[+-]\s?[xy]\b"
+    rf"|\b(?:along|across|parallel\s+to|in\s+the\s+plane\s+of|(?:up|down)\s+){_PAGE}\b"
+)
+_IN_PAGE = re.compile(_IN_PAGE_WAY, re.IGNORECASE)
+# Another direction a field may be said to have: no page direction, so no picture.
+_OTHER_WAY = re.compile(
+    rf"\b(?:directions?|directed|pointing|points?)\b|{_IN_PAGE_WAY}", re.IGNORECASE
+)
+# A sentence ends at a stop followed by a space or the end: never a decimal point.
+_SENTENCE = re.compile(r"[.?!;](?=\s|$)")
+# A clause a conjunction opens ("…, and the field there goes into the page").
+_CLAUSE = re.compile(r"\b(?:and|but|while|whereas|where|which|so)\b", re.IGNORECASE)
+# A clause whose subject is the field: a direction in it is the field's at a point, never the
+# current's, whatever current its words name on the way ("The magnetic field at P, 4 cm
+# from a wire carrying 10 A, is into the page").
+_FIELD_SUBJECT = re.compile(
+    r"\s*(?:(?:the|a|its|this|that)\s+)?(?:(?:uniform|resulting|net)\s+)?(?:magnetic\s+)?"
+    r"(?:field|flux)\b",
+    re.IGNORECASE,
+)
+# A charge's sign: a named particle; else the sign its stated charge gives in its own phrase.
+_NEGATIVE_PARTICLE = re.compile(r"\belectrons?\b|\banti-?protons?\b", re.IGNORECASE)
+_POSITIVE_PARTICLE = re.compile(r"(?<!anti-)\bprotons?\b|\balpha\b|\bpositrons?\b", re.I)
+# What a page direction is said of, the nearest such word before it in its sentence.
+_CUES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "current",
+        re.compile(
+            r"\bcurrents?\b|\bcarr(?:y|ies|ying|ied)\b|\bflow\w*|\bruns?\b|\brunning\b"
+            r"|\bgoing\b|\bgoes\b|\d\s*(?:[mkμµ]?a|amps?|amperes?)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # A field's own verbs count as the field: "the field … carrying 3 A points into the page".
+    (
+        "field",
+        re.compile(
+            r"\bfields?\b|\bB\b|\blines?\b|\bflux\b|\bpoints?\b|\bpointing\b|\bdirected\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # A moving charge's own direction, or its force's: never the field's.
+    (
+        "motion",
+        re.compile(
+            r"\bmov(?:e|es|ed|ing)\b|\btravel\w*|\bvelocit(?:y|ies)\b|\bspeeds?\b|\bforces?\b"
+            r"|\bfired\b|\bshot\b|\bprojected\b|\benter(?:s|ed|ing)?\b|\bheads?\b|\bheading\b"
+            r"|\bm/s\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+# A sense the question states: "moves in a clockwise circle", "circles anticlockwise".
+_STATED_TURN = re.compile(r"\b(?:(anti|counter)[\s-]?)?clockwise\b", re.IGNORECASE)
+
+Turning = Literal["turns_clockwise", "turns_anticlockwise"]
+Running = Literal["current_out_of_page", "current_into_page"]
+_Way = Literal["into", "out"]
+_WAYS: tuple[tuple[re.Pattern[str], _Way], ...] = ((_INTO, "into"), (_OUT_OF, "out"))
+
+
+def charge_sign(text: str) -> int | None:
+    """+1 or -1 as the words give the charge's sign; None when they give both or none. A
+    named particle, or a charge whose own phrase or written sign gives one ("-2e-6 C", "a
+    negative charge of 2 nC"); the negative of "the negative x direction" is no charge's
+    (``field_lines.stated``). A charge written with no sign is positive."""
+    signs = {
+        sign
+        for pattern, sign in ((_NEGATIVE_PARTICLE, -1), (_POSITIVE_PARTICLE, 1))
+        if pattern.search(text)
+    }
+    charges = [charge for charge in stated_charges([text]) if charge.kind == "unit"]
+    signs |= {charge.sign for charge in charges if charge.named}
+    if signs:
+        return signs.pop() if len(signs) == 1 else None
+    return 1 if charges else None
+
+
+def turning(text: str) -> Turning | None:
+    """Which way a charge goes round in a field, as the page sees it. A positive charge in a
+    field into the page turns anticlockwise (F = qv cross B); a negative one, or a field out of
+    it, the other way. A sense the question states is the picture's, and one its field and
+    charge contradict gives none. With no direction of the field stated, any sense is some
+    field's and the picture turns anticlockwise; a direction it does not read, or a stated one
+    with a charge of no known sign, has none."""
+    stated: set[Turning] = {
+        "turns_anticlockwise" if m.group(1) else "turns_clockwise"
+        for m in _STATED_TURN.finditer(text)
+    }
+    if len(stated) > 1:
+        return None
+    said = stated.pop() if stated else None
+    way = _field_way(text)
+    if way == "unread":
+        return None
+    if way == "unstated":
+        return said or "turns_anticlockwise"
+    sign = charge_sign(text)
+    if sign is None:
+        return said
+    read: Turning = "turns_anticlockwise" if (way == "into") == (sign > 0) else "turns_clockwise"
+    return read if said in (None, read) else None
+
+
+def _field_way(text: str) -> _Way | Literal["unstated", "unread"]:
+    """The field's page direction, when every page direction the words give is the field's;
+    "unread" when one is the charge's own or its force's, or another direction is said."""
+    ways = set()
+    for sentence, match, way in _page_directions(text):
+        if _said_of(sentence[: match.start()]) != "field":
+            return "unread"
+        ways.add(way)
+    if len(ways) > 1:
+        return "unread"
+    if ways:
+        return ways.pop()
+    return "unread" if _OTHER_WAY.search(text) else "unstated"
+
+
+def running(text: str) -> Running | None:
+    """Which way a wire's current runs as its picture sees it end-on. A page direction the
+    nearest cue before it in its sentence ties to the current ("carrying 20 A into the page")
+    sets it; one tied to the field, said in a clause about the field, or tied to nothing, or
+    two that disagree, gives no picture, nor does a current said to run in the page ("along
+    the page from left to right"). With none stated, the picture shows it out of the page."""
+    senses: set[Running] = set()
+    for sentence, match, way in _page_directions(text):
+        before = sentence[: match.start()]
+        if _field_subject(before) or _said_of(before) != "current":
+            return None
+        senses.add("current_into_page" if way == "into" else "current_out_of_page")
+    for sentence in _sentences(text):
+        for match in _IN_PAGE.finditer(sentence):
+            if _said_of(sentence[: match.start()]) == "current":
+                return None
+    if len(senses) > 1:
+        return None
+    return senses.pop() if senses else "current_out_of_page"
+
+
+def _sentences(text: str) -> Iterator[str]:
+    start = 0
+    for end in [*(m.end() for m in _SENTENCE.finditer(text)), len(text)]:
+        yield text[start:end]
+        start = end
+
+
+def _page_directions(text: str) -> Iterator[tuple[str, re.Match[str], _Way]]:
+    """Each page direction the words give, with its sentence and which way it goes."""
+    for sentence in _sentences(text):
+        for pattern, way in _WAYS:
+            for match in pattern.finditer(sentence):
+                yield sentence, match, way
+
+
+def _field_subject(before: str) -> bool:
+    """The clause a direction is said in, up to it, has the field as its subject."""
+    opens = [m.end() for m in _CLAUSE.finditer(before)]
+    return _FIELD_SUBJECT.match(before, max(opens, default=0)) is not None
+
+
+def _said_of(before: str) -> str | None:
+    """What the words before a page direction say it of: the kind of the nearest cue (the
+    current, the field, or a charge's motion), or None with none."""
+    nearest = [
+        (max((m.end() for m in pattern.finditer(before)), default=-1), kind)
+        for kind, pattern in _CUES
+    ]
+    end, kind = max(nearest)
+    return kind if end >= 0 else None

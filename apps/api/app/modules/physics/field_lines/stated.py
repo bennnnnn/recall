@@ -21,17 +21,18 @@ from app.services.stem.question_parts import PART_LETTER
 from app.services.text.number_text import fold_scientific
 
 _CHARGE_DIMENSION = "[current]^1 * [time]^1"
-_MINUS = frozenset({"-", "\u2212"})
+# A minus, or an en dash standing for one (text pasted from Word or a PDF, U+2013).
+_MINUS = frozenset({"-", "\u2212", "\u2013"})
 # "+2q", "-q", "2q", "q": a multiple of q, never the q of "q1" or "quark". Each optional part
 # is at most one character apart, so the scan stays linear.
-_IN_Q = re.compile(r"(?<![\w.])([+\-\u2212])?(?:[ \t]?(\d+(?:\.\d+)?))?[ \t]?q(?!\w)")
+_IN_Q = re.compile(r"(?<![\w.])([+\-\u2212\u2013])?(?:[ \t]?(\d+(?:\.\d+)?))?[ \t]?q(?!\w)")
 
 # A sign word in a charge's own phrase ("a negative charge of 2 nC", "a 2 nC negative
-# charge"), never a test charge's ("the force on a positive test charge").
-_SIGN_IN_PHRASE = re.compile(r"\b(positive|negative)(?:ly)?\b(?![ \t]+test\b)", re.IGNORECASE)
-_SIGN_AFTER = re.compile(
-    r"[ \t]*(?:point[ \t]+)?(positive|negative)(?:ly)?\b(?![ \t]+test\b)", re.I
-)
+# charge"), never a test charge's ("the force on a positive test charge") nor a direction's
+# ("moves in the negative x direction").
+_NO_CHARGE = r"(?![ \t]+(?:test|[xyz]|direction)\b)"
+_SIGN_IN_PHRASE = re.compile(rf"\b(positive|negative)(?:ly)?\b{_NO_CHARGE}", re.IGNORECASE)
+_SIGN_AFTER = re.compile(rf"[ \t]*(?:point[ \t]+)?(positive|negative)(?:ly)?\b{_NO_CHARGE}", re.I)
 _CLAUSE_END = re.compile(r"[.;:?!](?!\d)")
 _SENTENCE_END = re.compile(r"[.?!](?!\d)")
 # A sign word for several charges: "negative charges of 3 nC and 2 nC".
@@ -229,7 +230,7 @@ def held_to(
 # the signs a question names in words, each as many times as its count says.
 _SIGN_WORD = re.compile(
     r"\b(?:(?P<count>two|three|2|3)[ \t]+(?:[a-z]+[ \t]+)?)?(?P<sign>positive|negative)(?:ly)?\b"
-    r"(?![ \t]+test\b)",
+    + _NO_CHARGE,
     re.IGNORECASE,
 )
 # A sentence that asks for an explanation, not the setup: its sign words name no charge.

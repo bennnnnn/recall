@@ -11,7 +11,7 @@ The server reads the situation itself (``physics.force_pictures``: a slope, a le
 a rope, a push, a hanging body, a body in the air, a pulley rig, a curve) and draws its own
 free-body diagram only when the forces it reads are exactly the ones named: two readings that
 agree. A ball "held on a slope ... let go" reads as held still to the server and sliding to
-the read, so nothing is drawn. A body the server does not draw (a ladder against a wall), or a
+the read, so nothing is drawn. A body the server does not draw (a bridge, a crane's jib), or a
 force either reading lacks, draws nothing.
 """
 
@@ -25,6 +25,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.modules.physics.force_drawn import sliding
+from app.modules.physics.force_floating import UPTHRUST
 from app.modules.physics.force_joined import THE_PULL
 from app.modules.physics.force_pictures import force_picture
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
@@ -32,7 +34,7 @@ from app.modules.physics.schemas import SimulationBlockSpec
 
 logger = logging.getLogger(__name__)
 
-Force = Literal["weight", "normal", "friction", "tension", "push", "drag"]
+Force = Literal["weight", "normal", "friction", "tension", "push", "drag", "buoyancy"]
 
 
 class _Forces(BaseModel):
@@ -54,10 +56,17 @@ _LABELS: dict[str, Force] = {
     "m₁g": "weight",
     "m₂g": "weight",
     "N": "normal",
+    # A ladder against a wall (``force_ladder``): its weight, the ground's and the wall's
+    # normal forces, and the friction at its foot and, on a rough wall, its top.
+    "W": "weight",
+    "N₁": "normal",
+    "N₂": "normal",
+    "f₂": "friction",
     "f": "friction",
     "T": "tension",
     "F": "push",
     "drag": "drag",
+    UPTHRUST: "buoyancy",
 }
 _KINDS: dict[str, Force] = {"gravity": "weight", "normal": "normal", "friction": "friction"}
 # One arrow that is two forces: a vehicle's "friction and air resistance f backward".
@@ -110,6 +119,7 @@ def described_forces(body: str, texts: Sequence[str]) -> list[SimulationBlockSpe
     if picture is None:
         logger.info("described forces not drawn: no situation the server draws")
         return []
+    picture = sliding(picture, question)
     specs = [picture.spec, *picture.also]
     drawn: set[Force] | None = set()
     for spec in specs:

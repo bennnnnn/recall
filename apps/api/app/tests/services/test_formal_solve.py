@@ -790,6 +790,42 @@ def test_a_quote_is_held_to_the_question_s_words(quote: str, held: str) -> None:
     assert held_quote(quote, _RAMP) == held
 
 
+_TWO_CARS = "Car A moves at 20 m/s and car B moves at 30 m/s. How far apart are they after 4 s?"
+
+
+@pytest.mark.parametrize(
+    ("quote", "held"),
+    [
+        # "B" is the question's name for the other car: the quote names car A's 20 as B's,
+        # and is kept whole, so the reading is refused (review of #3129).
+        ("car B moves at 20 m/s", "car B moves at 20 m/s"),
+        ("the car A moves at 30 m/s", "the car A moves at 30 m/s"),
+        # A word the question writes beside the run, or one it never writes, points nowhere.
+        ("the car A moves at 20 m/s", "car A moves at 20 m/s"),
+        ("red car B moves at 30 m/s", "car B moves at 30 m/s"),
+    ],
+)
+def test_a_left_out_word_never_names_another_value(quote: str, held: str) -> None:
+    from app.services.formal.quotes import held_quote
+
+    assert held_quote(quote, _TWO_CARS) == held
+
+
+def test_a_quote_that_names_another_value_refuses_the_reading() -> None:
+    setup = {
+        "givens": [
+            {"symbol": "vA", "value": "30", "unit": "m/s", "quote": "car A moves at 30 m/s"},
+            {"symbol": "vB", "value": "20", "unit": "m/s", "quote": "car B moves at 20 m/s"},
+            {"symbol": "t", "value": "4", "unit": "s", "quote": "after 4 s"},
+        ],
+        "unknowns": [{"symbol": "d", "unit": "m"}],
+        "equations": ["d = (vA - vB)*t"],
+        "asked": [{"symbol": "d", "unit": "m", "answer": 40}],
+    }
+    result = json.loads(solve_formal(json.dumps(setup), _TWO_CARS))
+    assert not result["solved"]
+
+
 def _ramp_setup(height_quote: str) -> dict[str, Any]:
     given = [
         ("m", "2", "kg", "A 2 kg block"),
@@ -940,3 +976,32 @@ def test_a_setup_naming_no_asked_value_is_refused() -> None:
     setup["asked"] = setup["asked"][1:]
     result = json.loads(solve_formal(json.dumps(setup), _KICKED))
     assert not result["solved"]
+
+
+def test_a_working_needs_one_solution_behind_every_answer() -> None:
+    """Review of #3119: t = 3 from one branch and v = +10 from the other made a working whose
+    rows contradict each other (g·t = 30); with no one solution behind both, no working."""
+    question = (
+        "A ball is thrown up at 20 m/s, g = 10. When is it 15 m high, and how fast is it moving "
+        "then?"
+    )
+    setup: dict[str, Any] = {
+        "givens": [
+            {"symbol": "u", "value": "20", "unit": "m/s", "quote": "20 m/s"},
+            {"symbol": "g", "value": "10", "unit": "m/s^2", "quote": "g = 10"},
+            {"symbol": "h", "value": "15", "unit": "m", "quote": "15 m"},
+        ],
+        "unknowns": [{"symbol": "t", "unit": "s"}, {"symbol": "v", "unit": "m/s"}],
+        "equations": ["h = u*t - g*t**2/2", "v = u - g*t"],
+        "asked": [
+            {"symbol": "t", "unit": "s", "answer": 3},
+            {"symbol": "v", "unit": "m/s", "answer": 10},
+        ],
+    }
+    result = json.loads(solve_formal(json.dumps(setup), question))
+    assert [answer["value"] for answer in result["answers"]] == [3.0, 10.0]
+    assert result["working"] is None
+    # One branch behind both (t = 1, v = 10): its working is built.
+    setup["asked"][0]["answer"] = 1
+    result = json.loads(solve_formal(json.dumps(setup), question))
+    assert result["working"] is not None

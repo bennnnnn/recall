@@ -33,7 +33,6 @@ import keyword
 import logging
 import math
 import re
-import unicodedata
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -41,6 +40,7 @@ from app.services.formal.answer import FormalValue, FormalWorking, StatedConflic
 from app.services.formal.asked_end import chain_end
 from app.services.formal.checks import broken_checks
 from app.services.formal.constants import TOLERANCE, is_standard, standard_value
+from app.services.formal.doubts import reading_doubts
 from app.services.formal.evidence import fold_evidence, number_tokens, parse_number
 from app.services.formal.maths import (
     Setup,
@@ -51,6 +51,7 @@ from app.services.formal.maths import (
     sympy_tree,
     unit_registry,
 )
+from app.services.formal.ordinals import written_as_ordinal
 from app.services.formal.problem import (
     Asked,
     AverageMotion,
@@ -58,7 +59,7 @@ from app.services.formal.problem import (
     FormalRelation,
     PercentageChange,
 )
-from app.services.formal.quotes import with_held_quotes
+from app.services.formal.quotes import folded, with_held_quotes
 from app.services.formal.relations import relation_equations, solutions_in_domain
 from app.services.formal.spoken_values import spoken_numbers
 from app.services.formal.working import solved_working
@@ -116,16 +117,16 @@ _CLOCK_TIME = re.compile(
 def _a_time_of_day(quote: str, question: str) -> bool:
     """The quote, read with the question's words around it ("un train part à 15 h" quoted as
     "15 h"), is a time of day."""
-    folded, said = _folded(question), _folded(quote)
+    text, said = folded(question), folded(quote)
     # The quote where it stands whole, never inside a longer number ("5 h" in "à 15 h").
-    found = re.search(rf"(?<![\d.,]){re.escape(said)}", folded)
+    found = re.search(rf"(?<![\d.,]){re.escape(said)}", text)
     if found is None:
         return _CLOCK_TIME.search(quote) is not None
     at = found.start()
     # Read over the whole question, so a long part of the day ("ከሰዓት በኋላ 3") is seen; the
     # time read must hold the quote: "pendant 3 h, arrive à 18 h" is no time for "3 h".
     end = at + len(said)
-    return any(found.start() < end and found.end() > at for found in _CLOCK_TIME.finditer(folded))
+    return any(found.start() < end and found.end() > at for found in _CLOCK_TIME.finditer(text))
 
 
 @dataclass
@@ -147,16 +148,12 @@ def _refused(reason: str) -> str:
     return json.dumps(asdict(FormalResult(solved=False, reason=reason)))
 
 
-def _folded(text: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
-
-
 def grounded(value: float, quote: str, question: str, *, count: bool = False) -> bool:
     """The given's words are in the question and say its number. Words with no digits say
     only a state's zero ("from rest", "desde el reposo") or, for a pure number (``count``),
     a whole count up to twelve ("two resistors", "dos resistencias"): a time, a length or a
     speed takes its number from the question's digits, never from any words it holds."""
-    if not quote.strip() or _folded(quote) not in _folded(question):
+    if not quote.strip() or folded(quote) not in folded(question):
         return False
     numbers = [parse_number(match.group()) for match in _NUMBER.finditer(quote)]
     if any(n is not None and math.isclose(n, value, rel_tol=1e-9) for n in numbers):
@@ -354,7 +351,7 @@ def _held_currency(problem: FormalProblem) -> None:
     given = {currency_mark(g.unit) for g in problem.givens if not g.constant} - {None}
     for g in problem.givens:
         mark = currency_mark(g.unit)
-        if mark is not None and _folded(mark) not in _folded(g.quote):
+        if mark is not None and folded(mark) not in folded(g.quote):
             raise _Refused(f"currency of {g.symbol} is not in its words")
     used = given | {currency_mark(u.unit) for u in problem.unknowns}
     used |= {currency_mark(a.unit) for a in problem.asked}
@@ -383,6 +380,8 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
         elif base.check("[time]") and _a_time_of_day(given.quote, question):
             # A time only: "71 pm" may be picometres and "1:50" a scale (review of #3032).
             raise _Refused(f"{given.symbol} is a time of day")
+        elif not base.dimensionless and written_as_ordinal(number, given.quote):
+            raise _Refused(f"{given.symbol} is a position, not an amount")  # "3rd second"
         setup.values[symbol] = float(base.magnitude)
         setup.written[symbol] = number
         setup.units[symbol] = base.units
@@ -574,14 +573,21 @@ def solve_formal(problem_json: str, question: str) -> str:
     except _Refused as refused:
         return _refused(str(refused))
     answers, reasons = [], []
-    matching: list[dict[Any, Any]] = []
+    matching: list[dict[Any, Any]] | None = None
     for asked in problem.asked:
         resolved = _answer(setup, asked, system, solutions)
         if isinstance(resolved, str):
             reasons.append(resolved)
         else:
-            answer, matching = resolved
+            answer, supports = resolved
             answers.append(answer)
+            # One solution must support every answer: "15 m high at t = 3, and how fast then"
+            # took t from one branch and the speed from the other (review of #3119).
+            matching = (
+                supports
+                if matching is None
+                else [one for one in matching if any(one is two for two in supports)]
+            )
     if problem.relations and len(answers) != len(problem.asked):
         return _refused("the named relations did not answer every requested quantity")
     conflicts = broken_checks(problem.checks, setup, solutions, answers)
@@ -590,9 +596,13 @@ def solve_formal(problem_json: str, question: str) -> str:
     working = (
         solved_working(setup, problem, matching, answers)
         if not conflicts
+        and matching
         and (
             problem.relations
-            or (len(problem.asked) == len(answers) == 1 and answers[0].agrees is True)
+            or (
+                len(problem.asked) == len(answers)
+                and all(answer.agrees is True for answer in answers)
+            )
         )
         else None
     )
@@ -602,35 +612,16 @@ def solve_formal(problem_json: str, question: str) -> str:
         conflicts=conflicts,
         working=working,
         from_relations=bool(problem.relations),
-        doubts=_doubts(setup, problem, answers, question) + ["a broken check"] * bool(conflicts),
+        doubts=reading_doubts(
+            setup,
+            problem,
+            answers,
+            [_uses(setup, setup.symbols[answer.symbol]) for answer in answers],
+            question,
+        )
+        + ["a broken check"] * bool(conflicts),
     )
     return json.dumps(asdict(result), default=str)
-
-
-def _doubts(
-    setup: Setup, problem: FormalProblem, answers: list[FormalValue], question: str
-) -> list[str]:
-    """Why this reading may share a reply's misreading, so that agreeing with it checks
-    nothing (``chat.formal_turn``): each number the question writes that none of
-    ``answers`` is worked out from (a standard constant it states, g = 10, is used), and a
-    percentage written into an equation, not a named relation the server holds to the
-    question's words (a price before a 20% discount read as 80 * (1 + 0.2) by two models
-    alike)."""
-    from app.services.formal.left_out import numbers_left_out
-
-    used = [value for answer in answers for value in answer.uses]
-    used += [setup.written[constant] for constant in setup.constants if constant in setup.written]
-    doubts = [f"left out {number}" for number in numbers_left_out(question, used)]
-    if not problem.relations:
-        in_equations = {s for left, right in setup.equations for s in (left - right).free_symbols}
-        percents = [
-            symbol
-            for symbol in setup.values
-            if symbol in in_equations and str(setup.written_units.get(symbol, "")) == "percent"
-        ]
-        if percents:
-            doubts.append("a percentage in an equation")
-    return doubts
 
 
 def _asked_at_the_end(

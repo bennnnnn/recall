@@ -91,7 +91,7 @@ def _magnetism_givens(cleaned: str, lower: str) -> _MagnetismGivens:
     )
     area = find_value_with_specific_unit(cleaned, AREA_PATTERN)
     radius = find_value_with_specific_unit(
-        cleaned, LENGTH_UNIT_PATTERN, ("distance", "from", "radius"), require_keyword=True
+        cleaned, LENGTH_UNIT_PATTERN, ("distance", "from", "radius", "away"), require_keyword=True
     )
 
     if charge is None and re.search(r"\b(?:proton|electron)\b", cleaned, re.IGNORECASE):

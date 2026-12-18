@@ -14,8 +14,9 @@ coordinate:
 
 Every distance must be a length the question states (each statement used once), or the
 letter of one it asks for ("x"); every force a force the question states, with the direction
-written beside it in its sentence, a mass hung there (its weight is down), or the letter of an
-unknown force the question writes. Every force and mass the question states must be drawn: a
+written beside it in its sentence or a weight its words name (a person, a load: down, unless a
+verb applies it, "lifts", "pushes"), a mass hung there (its weight is down), or the letter of
+an unknown force the question writes. Every force and mass the question states must be drawn: a
 bar missing a force says something else. One value that does not check draws nothing. The
 server lays the bar out to scale, the arrows at their points, the distances as dimension lines.
 """
@@ -32,7 +33,18 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.modules.physics.display import GIVEN_FIGURES, plain_quantity
-from app.modules.physics.scene_drawing.values import Stated, dimension_of
+from app.modules.physics.scene_drawing.beam_direction import (
+    PART_STOP,
+    direction,
+    part_of,
+    said_direction,
+)
+from app.modules.physics.scene_drawing.values import (
+    Stated,
+    dimension_of,
+    own_weight_after,
+    own_weight_before,
+)
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationBody, SimulationVector
 from app.services.law_binding.givens import Given
 
@@ -44,18 +56,11 @@ _LENGTH = dimension_of("m")
 _G = 9.81
 # One letter the question writes for an unknown: "a distance x", "a force F".
 _LETTER = re.compile(r"[A-Za-z]")
-# A direction a sentence gives a force: up or down, as a bar's forces are.
-_DIRECTION = re.compile(r"\b(?:up|upward|upwards|down|downward|downwards)\b", re.IGNORECASE)
-_SENTENCE_END = re.compile(r"[.;?!](?!\d)")
 # Where a force's clause ends: a stop or a comma, never "and" ("B = 10 N downwards and C =
 # 10 N upwards both act at point X" is one clause of X's).
 _CLAUSE_STOP = re.compile(r"[.;?!,](?!\d)")
-# A force's own part of its clause: up to a stop, a comma or an "and".
-_PART_STOP = re.compile(r"[.;?!,](?!\d)|\band\b", re.IGNORECASE)
 # A value written straight after "the" names one stated elsewhere ("the 8 N force").
 _THE = re.compile(r"\bthe[ \t]+$", re.IGNORECASE)
-# Where a clause of one sentence ends: a comma or "and" between two forces.
-_CLAUSE_END = re.compile(r"[.;?!,](?!\d)|\band\b", re.IGNORECASE)
 # The arrows and dimension lines a scene draws (``SimulationBlockSpec.vectors``).
 _MOST_VECTORS = 6
 _MOST_POINTS = 4
@@ -76,6 +81,10 @@ class _Mark(BaseModel):
     gap: str | None = Field(default=None, max_length=30)
     at: str | None = Field(default=None, max_length=30)
     pivot: bool = False
+    # A support the bar rests on: its force up, unknown, drawn by the server (R₁, R₂).
+    support: bool = False
+    # The middle of a uniform bar, where its own weight acts.
+    centre: bool = False
     forces: list[_BeamForce] = Field(default_factory=list, max_length=3)
 
 
@@ -116,8 +125,9 @@ class _Load:
     up: bool
 
 
-# Each mark's place along the bar, the dimension lines and each mark's forces.
-_Layout = tuple[list[float], list[_Measure], list[list[_Load]]]
+# Each mark's place along the bar, the dimension lines, each mark's forces, and whether every
+# place is one the question states.
+_Layout = tuple[list[float], list[_Measure], list[list[_Load]], bool]
 
 
 def described_beam(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec]:
@@ -130,11 +140,12 @@ def described_beam(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec]
     if not isinstance(data, dict) or data.get("kind") != "beam":
         return []
     try:
-        described = _Beam.model_validate(data)
+        described = _Beam.model_validate(_unnamed_ends(data))
     except ValidationError as exc:
         logger.info("described beam not read: %s", exc.errors()[0].get("loc"))
         return []
     stated = Stated.of(texts[0] if texts else "")
+    described = _to_the_ends(described, stated)
     laid = _laid_out(described, stated)
     if laid is None:
         return []
@@ -162,9 +173,19 @@ def _laid_out(described: _Beam, stated: Stated) -> _Layout | None:
         if length is None:
             return _refused("a distance the question does not state")
         lengths.append(length)
-    places = _places(described.marks[1:], lengths)
-    if places is None:
+    if not _from_their_ends(described.marks, lengths, stated.text):
+        return _refused("a distance from an end measured from another mark")
+    middle = _middle(described.marks, lengths, stated)
+    if middle is False:
+        return _refused("a middle that is not a uniform bar's")
+    laid = _places(described.marks[1:], lengths, middle)
+    if laid is None:
         return _refused("marks out of order")
+    places, stated_places = laid
+    if middle is not None and abs(places[-1] - 2 * middle) > 1e-9 * max(1.0, places[-1]):
+        return _refused("a middle the marks do not reach end to end")
+    if any(mark.support for mark in described.marks) and _SUPPORTED.search(stated.text) is None:
+        return _refused("a support the question does not name")
     measures = [
         _Measure(index if mark.at is None else 0, index + 1, length.label)
         for index, (mark, length) in enumerate(zip(described.marks[1:], lengths, strict=True))
@@ -183,36 +204,161 @@ def _laid_out(described: _Beam, stated: Stated) -> _Layout | None:
         return _refused("a stated force or mass left out")
     if not any(loads):
         return _refused("no force")
-    return places, measures, loads
+    # Every support pushes up, a load at it or not (a load hung at a supported end).
+    reactions = [index for index, mark in enumerate(described.marks) if mark.support]
+    for count, index in enumerate(reactions, start=1):
+        label = "R" if len(reactions) == 1 else f"R{chr(0x2080 + count)}"
+        loads[index].append(_Load(None, label, up=True))
+    return places, measures, loads, stated_places
 
 
-def _places(marks: Sequence[_Mark], lengths: Sequence[_Length]) -> list[float] | None:
-    """Each mark's place from the first, in metres: a gap from the mark before, an "at" from
-    the first. A distance the question asks for is drawn between its neighbours (midway to
-    the next mark placed from the first, else one typical gap on); None when the marks go
-    backwards."""
+def _from_their_ends(marks: Sequence[_Mark], lengths: Sequence[_Length], text: str) -> bool:
+    """A distance the question measures from an end is measured from that end: "1 m from the
+    left end" is the first gap or an "at" (from the first mark), "1 m from the right end" the
+    last mark's gap (review of #3125: a person 1 m from the right end was drawn 1 m right of
+    the middle)."""
+    last = len(marks) - 1
+    for index, (mark, length) in enumerate(zip(marks[1:], lengths, strict=True), start=1):
+        side = _FROM_AN_END.match(text, length.span[1]) if length.span else None
+        if side is None:
+            continue
+        if side.group(1).lower() == "left":
+            fits = mark.at is not None or index == 1
+        else:
+            fits = mark.gap is not None and index == last
+        if not fits:
+            return False
+    return True
+
+
+def _places(
+    marks: Sequence[_Mark], lengths: Sequence[_Length], middle: float | None = None
+) -> tuple[list[float], bool] | None:
+    """Each mark's place from the first, in metres, and whether the question's distances
+    give every one: a gap from the mark before, an "at" from the first, a uniform bar's
+    middle at ``middle`` (before the gaps measured from it: review of #3125), and a mark no
+    distance places, a stated gap before one whose place is known ("1 m from the right end"
+    of a uniform bar, the end at twice its middle). Any other mark is drawn between its
+    neighbours (midway to the next mark placed from the first, else one typical gap on);
+    None when the marks go backwards."""
     stated = [length.si for length in lengths if length.si is not None]
     typical = sum(stated) / len(stated) if stated else 1.0
+    last = len(marks) - 1
+    fixed = [
+        middle
+        if mark.centre and middle is not None
+        else 2 * middle
+        if index == last and middle is not None
+        else length.si
+        if mark.at is not None
+        else None
+        for index, (mark, length) in enumerate(zip(marks, lengths, strict=True))
+    ]
     places: list[float] = [0.0]
+    every = True
     for index, (mark, length) in enumerate(zip(marks, lengths, strict=True)):
-        if length.si is not None:
+        before = _before(marks, lengths, fixed, index + 1)
+        if mark.centre and middle is not None:
+            place = middle
+        elif length.si is not None:
             place = places[-1] + length.si if mark.gap is not None else length.si
+        elif before is not None:
+            place = before
         else:
-            ahead = next(
-                (
-                    later.si
-                    for later_mark, later in zip(
-                        marks[index + 1 :], lengths[index + 1 :], strict=True
-                    )
-                    if later.si is not None and later_mark.at is not None
-                ),
-                None,
-            )
+            every = False
+            ahead = next((at for at in fixed[index + 1 :] if at is not None), None)
             place = (places[-1] + ahead) / 2 if ahead is not None else places[-1] + typical
         if place <= places[-1]:
             return None
         places.append(place)
-    return places
+    return places, every
+
+
+def _before(
+    marks: Sequence[_Mark], lengths: Sequence[_Length], fixed: Sequence[float | None], at: int
+) -> float | None:
+    """The place a stated gap puts a mark before mark ``at``, whose place is known."""
+    if at >= len(marks) or marks[at].gap is None:
+        return None
+    place, gap = fixed[at], lengths[at].si
+    return None if place is None or gap is None else place - gap
+
+
+def _unnamed_ends(data: dict[str, object]) -> dict[str, object]:
+    """The block with a mark named by words ("left end") unnamed: a mark's name is a letter
+    the question writes, and a phrase is none (the read named a support "left end")."""
+    marks = data.get("marks")
+    if not isinstance(marks, list):
+        return data
+    plain = [
+        {**mark, "name": None}
+        if isinstance(mark, dict) and isinstance(mark.get("name"), str) and len(mark["name"]) > 3
+        else mark
+        for mark in marks
+    ]
+    return {**data, "marks": plain}
+
+
+# A bar resting on supports at both its ends.
+# Plural only: "hinged at the end", "40 N at the end of a spanner" is one end, a pivot
+# (review of #3125).
+_AT_ITS_ENDS = re.compile(
+    r"\b(?:at|on)\s+(?:its|both|the(?:\s+two)?)\s+ends\b|\b(?:at|on)\s+(?:each|either|both)\s+ends?\b",
+    re.IGNORECASE,
+)
+
+
+def _to_the_ends(described: _Beam, stated: Stated) -> _Beam:
+    """The read's marks with a uniform bar's middle at no distance of its own (its place is
+    the middle, whatever the read worked out for it), and a last support with no distance at
+    the far end of a bar the words support at its ends, the bar's stated length away."""
+    # Supported at its ends: the plural, and a word that supports it (review of #3125).
+    ends = (
+        _AT_ITS_ENDS.search(stated.text) is not None and _SUPPORTED.search(stated.text) is not None
+    )
+    marks = [
+        mark.model_copy(update={"gap": None, "at": None}) if mark.centre else mark
+        for mark in described.marks
+    ]
+    # An end of a bar supported at its ends, read as a pivot with no force, is a support.
+    for index in (0, len(marks) - 1):
+        if ends and marks[index].pivot and not marks[index].forces:
+            marks[index] = marks[index].model_copy(update={"pivot": False, "support": True})
+    last = marks[-1]
+    if last.support and last.gap is None and last.at is None and ends:
+        whole = next(
+            (
+                stated.text[given.start : given.end] + (f" {given.unit}" if given.unit else "")
+                for given in stated.left
+                if given.dimension == _LENGTH and _WHOLE.match(stated.text, given.end)
+            ),
+            None,
+        )
+        if whole is not None:
+            marks[-1] = last.model_copy(update={"at": whole})
+    return described.model_copy(update={"marks": marks})
+
+
+def _middle(
+    marks: Sequence[_Mark], lengths: Sequence[_Length], stated: Stated
+) -> float | Literal[False] | None:
+    """Where a middle mark sits: half the whole length of a uniform bar the question states
+    as the bar's ("a 4 m uniform beam … supported at its ends"); None with no middle mark,
+    False when a middle is anything else (a first mark, a bar not uniform, its whole length
+    unstated or stated twice over)."""
+    middles = [index for index, mark in enumerate(marks) if mark.centre]
+    if not middles:
+        return None
+    if middles[0] == 0:
+        return False
+    whole = {
+        given.si
+        for given in [*stated.left, *stated.taken]
+        if given.dimension == _LENGTH and given.si and _WHOLE.match(stated.text, given.end)
+    }
+    if _UNIFORM.search(stated.text) is None or lengths[-1].si is None or len(whole) != 1:
+        return False
+    return whole.pop() / 2
 
 
 def _refused(why: str) -> _Layout | None:
@@ -255,8 +401,31 @@ _SIDE = re.compile(
     r"^[\w\s]{0,20}?\b(?:to\s+(?:the|its|their)\s+|on\s+the\s+)?(left|right)\b", re.IGNORECASE
 )
 _SIDE_REACH = 30
-# A length that is the whole bar's: "30 cm long", "45 cm in length".
-_WHOLE = re.compile(r"\s*(?:[a-zμ]{1,3}\s+)?(?:long\b|in\s+length\b)", re.IGNORECASE)
+_FROM_AN_END = re.compile(
+    r"\s*(?:\S{1,4}\s+)?from\s+(?:the\s+|its\s+)?(left|right)\b", re.IGNORECASE
+)
+# A length that is the whole bar's: "30 cm long", "45 cm in length", "a 4 m uniform beam".
+_BARS = (
+    r"(?:beam|rod|bar|plank|board|pole|see-?saw|bridge|girder|shelf|metre\s+rule"
+    r"|meter\s+rule|rule|ruler|stick)s?"
+)
+_WHOLE = re.compile(
+    r"\s*(?:[a-zμ]{1,3}\s+)?(?:long\b|in\s+length\b"
+    r"|(?:-?\s*long\s+)?(?:(?:uniform|light|heavy|wooden|steel|metal|horizontal|thin)\s+){0,3}"
+    rf"{_BARS}\b)",
+    re.IGNORECASE,
+)
+# The bar's own weight beside its value: "a uniform beam weighing 200 N", "the rod's mass is
+# 2 kg", "a 200 N beam"; never "a rod carrying a mass of 3 kg" (``own_weight_before``).
+_WEIGHT_BEFORE = own_weight_before(_BARS)
+_BAR_AFTER = own_weight_after(_BARS)
+_UNIFORM = re.compile(r"\buniform\b", re.IGNORECASE)
+# What the bar rests on: "supported at its ends", "rests on two trestles".
+_SUPPORTED = re.compile(
+    r"\bsupport\w*|\brests?\s+on\b|\btrestles?\b|\bprops?\b|\bpillars?\b|\bpiers?\b"
+    r"|\bknife[- ]edges?\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -298,18 +467,27 @@ class _Ties:
     def _measured(self, at: int, after: int) -> int:
         """The mark a distance belongs to: mark ``at`` (whose distance it is), or the mark
         before it when the words say the measured thing is to the left."""
-        side = _SIDE.match(self.text[after : after + _SIDE_REACH])
-        gap = self.marks[at].at is None
-        if side is not None and gap and side.group(1).lower() == "left":
+        window = self.text[after : after + _SIDE_REACH]
+        # "1 m from the left end": the end is where it is measured from, not its side; the
+        # thing measured from the right end is on its left (the last gap's mark before it).
+        end = _FROM_AN_END.match(window)
+        if end is not None:
+            left = end.group(1).lower() == "right"
+        else:
+            side = _SIDE.match(window)
+            left = side is not None and side.group(1).lower() == "left"
+        if left and self.marks[at].at is None:
             return at - 1
         return at
 
     def hold(self, start: int, end: int) -> bool:
+        if self.marks[self.index].centre:
+            return self._own_weight(start, end)
         # Its own part of the sentence first ("a 6 N force at its left end and a 9 N force at
         # its right end": each between its "and"s), else the clause between commas ("B = 10
         # N downwards and C = 10 N upwards both act at point X").
         evidence: list[tuple[int, int, int]] = []
-        for stops in (_PART_STOP, _CLAUSE_STOP):
+        for stops in (PART_STOP, _CLAUSE_STOP):
             begin = max((m.end() for m in stops.finditer(self.text, 0, start)), default=0)
             stop = stops.search(self.text, end)
             finish = stop.start() if stop else len(self.text)
@@ -324,6 +502,17 @@ class _Ties:
         distance = max(nearest[0] - end, start - nearest[1])
         rivals = {item[2] for item in evidence if max(item[0] - end, start - item[1]) == distance}
         return rivals == {self.index}
+
+    def _own_weight(self, start: int, end: int) -> bool:
+        """A uniform bar's own weight acts at its middle: the value is the one its words make
+        the bar's weight or mass, "a beam weighing 200 N", "the rod's mass is 2 kg", "a
+        200 N beam", never another value of the same part ("a beam weighing 200 N carries a
+        500 N load": review of #3125)."""
+        begin, finish = part_of(self.text, start, end)
+        return (
+            _WEIGHT_BEFORE.search(self.text, begin, start) is not None
+            or _BAR_AFTER.match(self.text[end:finish]) is not None
+        )
 
 
 def _letter_spans(text: str, length: _Length) -> list[tuple[int, int]]:
@@ -343,7 +532,7 @@ def _load(stated: Stated, force: _BeamForce, ties: _Ties) -> _Load | None:
         )
         if at is None:
             return None
-        said = _said_direction(stated.text, at.start(), at.end())
+        said = said_direction(stated.text, at.start(), at.end())
         if said is not None and said != up:
             return None
         return _Load(None, _named(force.name, letter), up)
@@ -356,7 +545,7 @@ def _load(stated: Stated, force: _BeamForce, ties: _Ties) -> _Load | None:
         agreeing = [
             given
             for given in candidates
-            if (kind == _MASS or _said_direction(stated.text, given.start, given.end) == up)
+            if (kind == _MASS or direction(stated.text, given.start, given.end) == up)
             and ties.hold(given.start, given.end)
         ]
         if not agreeing:
@@ -368,21 +557,6 @@ def _load(stated: Stated, force: _BeamForce, ties: _Ties) -> _Load | None:
         stated.taken.append(given)
         newtons = (given.si or given.value) * (_G if kind == _MASS else 1.0)
         return _Load(newtons, _named(force.name, _label(given)), up)
-    return None
-
-
-def _said_direction(text: str, start: int, end: int) -> bool | None:
-    """Up (True) or down (False): the direction word of the value's own clause ("50 N acts
-    downwards at A, 80 N acts upwards at B": each between its commas), else the nearest in
-    its sentence; None when its sentence gives none."""
-    for stops in (_CLAUSE_END, _SENTENCE_END):
-        begin = max((m.end() for m in stops.finditer(text, 0, start)), default=0)
-        stop = stops.search(text, end)
-        finish = stop.start() if stop else len(text)
-        words = list(_DIRECTION.finditer(text, begin, finish))
-        if words:
-            nearest = min(words, key=lambda m: min(abs(m.start() - end), abs(start - m.end())))
-            return nearest.group().lower().startswith("up")
     return None
 
 
@@ -399,22 +573,52 @@ def _label(given: Given) -> str:
     return plain_quantity(given.value, given.unit, GIVEN_FIGURES)
 
 
+def _reactions(xs: Sequence[float], loads: Sequence[Sequence[_Load]]) -> dict[int, float]:
+    """Two unknown support forces' sizes, by moments, when every other force is known: the
+    arrows then stand to scale (their labels stay R₁ and R₂, the question's unknowns). A
+    size that comes out negative or any other unknown leaves them at a typical size."""
+    unknown = [
+        (x, load) for x, mark in zip(xs, loads, strict=True) for load in mark if load.si is None
+    ]
+    if len(unknown) != 2 or not all(load.up for _, load in unknown):
+        return {}
+    (x1, first), (x2, second) = unknown
+    if x1 == x2:
+        return {}
+    known = [
+        (x, load.si * (1.0 if load.up else -1.0))
+        for x, mark in zip(xs, loads, strict=True)
+        for load in mark
+        if load.si is not None
+    ]
+    # About the first support: R₂(x₂ - x₁) + Σ F(x - x₁) = 0; then the forces balance.
+    second_size = -sum(force * (x - x1) for x, force in known) / (x2 - x1)
+    first_size = -sum(force for _, force in known) - second_size
+    if first_size <= 0 or second_size <= 0:
+        return {}
+    return {id(first): first_size, id(second): second_size}
+
+
 def _scene(
     described: _Beam,
     places: list[float],
     lines: list[_Measure],
     loads: list[list[_Load]],
+    stated_places: bool,
 ) -> SimulationBlockSpec:
     span = places[-1]
     mid = span / 2
     xs = [place - mid for place in places]
     known = [load.si for mark in loads for load in mark if load.si is not None]
     typical = sum(known) / len(known) if known else 1.0
+    # A place the question does not state is drawn between its neighbours: moments about it
+    # would size the supports for a place it never says (review of #3125).
+    sizes = _reactions(xs, loads) if stated_places else {}
     vectors = [
         SimulationVector(
             anchor=[x, 0.0],
             dx=0.0,
-            dy=(load.si or typical) * (1.0 if load.up else -1.0),
+            dy=(load.si or sizes.get(id(load)) or typical) * (1.0 if load.up else -1.0),
             label=load.label,
             role="force",
         )

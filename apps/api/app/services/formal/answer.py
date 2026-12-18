@@ -148,7 +148,8 @@ def answer_of(result: dict[str, Any]) -> FormalAnswer | None:
             equations=tuple(raw_work["equations"]),
             substitutions=tuple(raw_work["substitutions"]),
         )
-        if raw_work and (from_relations or (trusted and len(values) == 1))
+        # Every value asked, each the setup's own answer: one working shows them all.
+        if raw_work and (from_relations or trusted)
         else None
     )
     if not values and not conflicts and not solved:

@@ -4,20 +4,24 @@ The formula needs each party's speed with a sign (toward the other is
 positive), so the reading is by role. A party the question calls stationary
 has speed 0 and the one stated speed belongs to the other. "Moves at 20 m/s"
 with no direction, two speeds for one role, or a direction the words do not
-settle all decline. A stated speed of sound replaces the 343 m/s default.
+settle all decline. A stated speed of sound, with or without its unit ("speed of sound 340"),
+replaces the 343 m/s default (``stated_constant``); one stated in a unit nothing reads declines.
 """
 
 from __future__ import annotations
 
 import re
 
+from app.modules.physics.extractors.stated_constant import (
+    SOUND_SPEED,
+    stated_spans,
+    value_or_default,
+)
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
 from app.modules.physics.extractors.unit_patterns import NUMBER, VELOCITY_UNIT_PATTERN
 from app.modules.physics.schemas import PhysicsIntent
 
 SOUND_SOURCE = r"siren|ambulance|police|horn|whistle|train|engine|speaker|source"
-
-_SPEED_OF_SOUND = 343.0
 
 _APPROACHING_RE = re.compile(
     r"\bapproach\w*\b|\btowards?\b|\bcoming\s+(?:at|toward)\b|\bnearing\b", re.IGNORECASE
@@ -28,12 +32,6 @@ _RECEDING_RE = re.compile(
 _OBSERVER_ROLE_RE = re.compile(r"\b(?:observer|listener)\b", re.IGNORECASE)
 _ROLE_SPEED_RE = re.compile(
     rf"\b(source|observer|listener)\b.{{0,60}}?({NUMBER})\s*({VELOCITY_UNIT_PATTERN})\b",
-    re.IGNORECASE,
-)
-# "The speed of sound is 340 m/s." The window stops at a sentence end or a digit.
-_STATED_SOUND_RE = re.compile(
-    r"\b(?:(?:speed|velocity)\s+of\s+sound|sound\s+(?:speed|travels\s+at))\b"
-    rf"[^.\d]{{0,30}}?({NUMBER})\s*m/s\b",
     re.IGNORECASE,
 )
 _STILL = r"stationary|parked|standing\s+still|at\s+rest"
@@ -54,7 +52,10 @@ def doppler_intent(cleaned: str, freq: _Speed | None) -> PhysicsIntent | None:
     """The source and observer speeds this question states, signed, or None."""
     if freq is None:
         return None
-    sound, rest = _without_stated_sound(cleaned)
+    stated = _without_stated_sound(cleaned)
+    if stated is None:
+        return None
+    sound, rest = stated
     still_observer = _STILL_OBSERVER_RE.search(rest) is not None
     still_source = _STILL_SOURCE_RE.search(rest) is not None
     if still_observer and still_source:
@@ -74,13 +75,15 @@ def doppler_intent(cleaned: str, freq: _Speed | None) -> PhysicsIntent | None:
     return _intent(freq, sound, source=signed, observer=None)
 
 
-def _without_stated_sound(cleaned: str) -> tuple[_Speed, str]:
-    """The speed of sound, and the text with its statement blanked out."""
-    match = _STATED_SOUND_RE.search(cleaned)
-    if match is None:
-        return (_SPEED_OF_SOUND, "m/s"), cleaned
-    blank = " " * (match.end() - match.start())
-    return (float(match.group(1)), "m/s"), cleaned[: match.start()] + blank + cleaned[match.end() :]
+def _without_stated_sound(cleaned: str) -> tuple[_Speed, str] | None:
+    """The speed of sound, and the text with its statement blanked out; None when it is
+    stated in a unit nothing reads as a speed."""
+    sound = value_or_default(cleaned, SOUND_SPEED)
+    if sound is None:
+        return None
+    for start, end in stated_spans(cleaned, SOUND_SPEED):
+        cleaned = cleaned[:start] + " " * (end - start) + cleaned[end:]
+    return (sound, "m/s"), cleaned
 
 
 def _signed(speed: _Speed, window: str) -> _Speed | None:

@@ -52,7 +52,8 @@ _NOT_THE_SUBSTANCE = frozenset(
     {"bond", "bonds", "bonding", "atom", "atoms", "atomic", "ion", "ions", "isotope", "isotopes"}
 )
 _COMPOUND_WORD = re.compile(r"[a-z]+(?:ide|ate|ite)|acid", re.IGNORECASE)
-_ROMAN = r"(?:\s*\(\s*[IVXivx]+\s*\))?"
+# A Stock name's charge after its element, "copper(II)", "iron (III)": optional.
+STOCK_NUMERAL = r"(?:\s*\(\s*[IVXivx]+\s*\))?"
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,7 +70,7 @@ def _name_pattern() -> re.Pattern[str]:
     """Compound names and element names, longest first, with the word after each."""
     names = longest_first({*NAMED_COMPOUNDS, *ELEMENT_NAMES})
     return re.compile(
-        r"\b(?P<name>" + names + rf")\b(?P<roman>{_ROMAN})"
+        r"\b(?P<name>" + names + rf")\b(?P<roman>{STOCK_NUMERAL})"
         r"(?=\s+(?P<next>[A-Za-z]+))?",
         re.IGNORECASE,
     )

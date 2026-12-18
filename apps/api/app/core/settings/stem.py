@@ -79,17 +79,30 @@ class StemSettings(BaseModel):
     draw_descriptions_enabled: bool = True
     # A physics turn the solvers did not answer: a model writes the question down as maths
     # beside the reply, the server solves it (``physics.formal_read``, ``services.formal``),
-    # and finalize waits at most ``formal_wait_seconds`` for it. A reply whose final value
-    # differs gets the server's (docs/FORMAL_READER.md). Off: the reply stands as written.
+    # and finalize waits at most ``formal_wait_seconds`` for it from the stream's end, the
+    # second reader on a worked card it contests included (``chat.formal_tiebreak``). A reply
+    # whose final value differs gets the server's (docs/FORMAL_READER.md). Off: the reply
+    # stands as written.
     formal_reader_enabled: bool = True
     # A maths word problem (prices, proportions, rates, percents of an amount, ages): the
     # same reading, with maths' prompt (``math.formal_read``), in place of the rules on its
     # words. Agreement can normalize a card's format. Off means the reply stands.
     math_formal_reader_enabled: bool = True
     formal_read_timeout_seconds: float = 6.0
-    # Beside the reply, so the wait only holds its final card: 4 s since 2026-12-18 (owner),
-    # as the second reader, of another company, was often out at 2 s and its check lost.
+    # The most a worked reply is held after its stream ends for the server's answer, both
+    # readings together (a worked reply's text is held whole until finalize): 4 s since
+    # 2026-12-18 (owner), as the first reader, of another company than the reply's, was
+    # sometimes out at 2 s. Main held 2 s for the first reading and 2 s more for a second,
+    # so the worst case is unchanged; 411 of 413 logged waits were under 0.9 s (2026-12-17).
     formal_wait_seconds: float = 4.0
+    # The second reader of a contested worked card (``chat.formal_tiebreak``) waits at most
+    # this, and never past ``formal_wait_seconds`` from the stream's end.
+    formal_tiebreak_wait_seconds: float = 2.0
+    # A card is checked (green) when a model of another company than the reply's wrote the
+    # question down, the server solved it to the card's value and nothing put the reading in
+    # doubt (owner, 2026-12-18; ``chat.formal_turn``, docs/FORMAL_READER.md). Off: no formal
+    # reading checks a card, as before; the readings still correct and replace as they did.
+    formal_two_reader_check_enabled: bool = True
     # A practice card's question is solved by the checked solvers (``chat.quiz_check``): a
     # card none of whose options is the server's answer goes, and a key on another option
     # moves only when the card's own working reaches the server's. Finalize waits at most

@@ -19,13 +19,14 @@ from app.modules.physics.solvers.si import params_in_si
 from app.services.solving import SolveServiceError
 
 
-def _orbit_scene(
+def orbit_scene(
     r: float,
     *,
     planet: tuple[float, str | None] | None = None,
     arrow_labels: dict[str, str] | None = None,
     tether: bool = False,
     alt: str | None = None,
+    clockwise: bool = False,
 ) -> SimulationBlockSpec:
     """One lap, sampled at a constant angular step.
 
@@ -36,13 +37,14 @@ def _orbit_scene(
     angular step is a constant speed, which is what uniform circular motion is.
 
     ``planet`` (radius, name) draws what an orbit goes round, at true scale;
-    ``tether`` the string a ball on a string turns on.
+    ``tether`` the string a ball on a string turns on; ``clockwise`` turns it the other way.
     """
     n_points = 96
+    turn = -1.0 if clockwise else 1.0
     path = [
         [
             r * math.cos(2 * math.pi * i / (n_points - 1)),
-            r * math.sin(2 * math.pi * i / (n_points - 1)),
+            turn * r * math.sin(2 * math.pi * i / (n_points - 1)),
         ]
         for i in range(n_points)
     ]
@@ -148,7 +150,7 @@ def _circle_scene(r: float, v: float, asked: str, value: str) -> list[Simulation
     if asked:
         labels["centripetal"] = value
     return [
-        _orbit_scene(
+        orbit_scene(
             r,
             arrow_labels=labels,
             alt=f"Something going round a circle of radius {shown_r} m at {shown_v} m/s.",

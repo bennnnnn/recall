@@ -618,3 +618,43 @@ def test_the_element_a_question_asks_about_is_not_its_compound(question: str) ->
 def test_a_compound_named_from_its_elements_still_binds(question: str, formula: str) -> None:
     intent = _bound(question)
     assert (intent.chemistry_op, intent.formula) == ("moles_to_mass", formula)
+
+
+@pytest.mark.parametrize(
+    ("question", "op", "formula", "answer"),
+    [
+        # A Stock name is the compound's ion, never the element asked (review of #3129: main
+        # answered both of these, and the element check declined them).
+        (
+            "How many moles of copper(II) sulfate are in 25.0 g of CuSO4?",
+            "mass_to_moles",
+            "CuSO4",
+            "0.1566 mol",
+        ),
+        ("Find the moles of copper(II) oxide in 7.95 g of CuO", "mass_to_moles", "CuO", "0.09994"),
+        (
+            "How many moles of iron(III) oxide are in 32.0 g of Fe2O3?",
+            "mass_to_moles",
+            "Fe2O3",
+            "0.2004",
+        ),
+        (
+            "What is the mass of 0.250 mol of lead(II) nitrate, Pb(NO3)2?",
+            "moles_to_mass",
+            "Pb(NO3)2",
+            "82.8 g",
+        ),
+        (
+            "How many moles of iron (III) chloride are in 16.2 g of FeCl3?",
+            "mass_to_moles",
+            "FeCl3",
+            "0.09988",
+        ),
+    ],
+)
+def test_a_stock_name_is_the_compound_not_its_element(
+    question: str, op: str, formula: str, answer: str
+) -> None:
+    intent = _bound(question)
+    assert (intent.chemistry_op, intent.formula) == (op, formula)
+    assert answer in (solve_chemistry(intent).answer or "")

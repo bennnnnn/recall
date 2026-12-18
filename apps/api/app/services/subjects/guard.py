@@ -369,6 +369,16 @@ class GuardedFormal:
             lambda: self._inner.answer(question, settings, model_alias=model_alias),
         )
 
+    async def second(
+        self, question: str, settings: Settings, *, model_alias: str, wait: float
+    ) -> FormalAnswer | None:
+        return await _neutral_async(
+            self._subject,
+            "formal.second",
+            None,
+            lambda: self._inner.second(question, settings, model_alias=model_alias, wait=wait),
+        )
+
 
 class GuardedSubject:
     """A registered subject as chat asks it, each member answering neutrally if it raises."""

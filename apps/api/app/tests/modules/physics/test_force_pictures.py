@@ -7,7 +7,8 @@ import pytest
 from app.core.config import get_settings
 from app.modules.physics.extract import needs_physics
 from app.modules.physics.fence import validate_physics_fences
-from app.modules.physics.force_pictures import force_picture, force_picture_block
+from app.modules.physics.force_drawn import force_picture_block
+from app.modules.physics.force_pictures import force_picture
 from app.modules.physics.prompt import solve_physics_request
 from app.tests.behavior.harness import is_picture_only
 
@@ -372,14 +373,20 @@ def test_a_body_at_rest_on_a_table_keeps_its_picture(text: str) -> None:
         "A ball rolls along a rough floor. Draw the forces acting on it.",
         "Find the friction and normal forces that act on the ladder resting on the ground.",
         # The ladder's "mass" is no body of its own (review of #2603, round 2): the base
-        # code drew both as a box on level ground.
-        "Draw the forces acting on a uniform ladder of mass 20 kg resting on rough ground "
-        "against a smooth wall.",
+        # code drew it as a box on level ground.
         "A ladder of mass 15 kg rests on rough ground. Draw the forces that act on the ladder.",
     ],
 )
 def test_a_body_this_file_does_not_draw_gets_no_box(text: str) -> None:
     assert force_picture(text) is None
+
+
+def test_a_ladder_against_a_wall_is_drawn_as_a_ladder_never_a_box() -> None:
+    picture = force_picture(
+        "Draw the forces acting on a uniform ladder of mass 20 kg resting on rough ground "
+        "against a smooth wall."
+    )
+    assert picture is not None and picture.spec.bodies == [] and picture.spec.beam is not None
 
 
 @pytest.mark.parametrize(
