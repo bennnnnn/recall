@@ -40,6 +40,9 @@ SCENE_VOCABULARY = (
     "- concave_mirror (one concave mirror): focal_length*, object_distance*, object_height;\n"
     "- meeting (two bodies a stated distance apart moving toward each other on one line, "
     "each at a steady speed, until they meet): distance*, speed1*, speed2*;\n"
+    "- hanging_spring (a mass hanging from one spring, bobbing up and down): mass*, stretch "
+    "(how far its weight stretches the spring), spring_constant, amplitude (how far it is "
+    "pulled down or swings), g;\n"
     "- banked_curve (a car on a banked road, seen from behind): angle* (of the bank);\n"
     "- table_pulley (a block on a smooth level table pulled over a pulley at its edge by a "
     "hanging mass): mass1* (of the block on the table), mass2* (of the hanging mass).\n"
@@ -56,8 +59,9 @@ SCENE_VOCABULARY = (
     "or a motion with a Mermaid flowchart or boxes and arrows.\n"
     "Any other situation (two lenses, a projectile landing on a slope or launched "
     "downward, a block pushed or sliding up, a block at rest, a pulley on a slope or with "
-    "its own mass, two moving bodies colliding head-on, a 2-D collision, a spring, a wave, "
-    "a loop, a conical pendulum, a charge in a magnetic field) gets no scene block."
+    "its own mass, two moving bodies colliding head-on, a 2-D collision, a spring lying "
+    "flat or two springs, a wave, a loop, a conical pendulum, a charge in a magnetic field) "
+    "gets no scene block."
 )
 
 SCENE_DRAW_CONTRACT = (

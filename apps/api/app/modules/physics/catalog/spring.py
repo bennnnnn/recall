@@ -35,6 +35,15 @@ OTHER_PENDULUMS = (
     "double pendulum",
 )
 # A spring's stretch; its amplitude is the stretch at the turning point (``labels``).
+# Only a mass said to be on a spring is drawn on one: a pendulum bob, a piston and a tuning
+# fork's prong swing the same curve.
+_ON_SPRING = var(
+    "on_spring",
+    "spring",
+    dimensionless=True,
+    visible=False,
+    implied=(("spring", 1.0),),
+)
 _EXTENSION = var("x", "x", "meter", words=("amplitude",))
 # An energy balance names a later state, not the stretch stated: conservation and the
 # work-energy theorem (the energy extractor's sentences, ``extractors.oscillations``).
@@ -205,6 +214,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             var("period", "T", "second"),
             var("k", "k", "newton / meter"),
             var("m", "m", "kilogram"),
+            _ON_SPRING,
         ),
     ),
     # Any body in simple harmonic motion passes its centre at Aω, with ω = 2π/T = 2πf.
@@ -227,15 +237,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             # "For 10 s" is how long it swung, not its period.
             var("period", "T", "second", words=LABELS["period"], needs_words=True),
             var("freq", "f", "hertz"),
-            # Only a mass said to be on a spring is drawn on one: a pendulum bob, a piston
-            # and a tuning fork's prong swing the same curve.
-            var(
-                "on_spring",
-                "spring",
-                dimensionless=True,
-                visible=False,
-                implied=(("spring", 1.0),),
-            ),
+            _ON_SPRING,
         ),
         binding=Binding(
             asks=_MAX_SPEED_ASKS,

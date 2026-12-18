@@ -34,7 +34,12 @@ def _displacement_samples(t_period: float, amplitude: float) -> list[list[float]
 
 
 def _spring_scene(
-    samples: list[list[float]], amplitude: float, *, stated: bool, period: float
+    samples: list[list[float]],
+    amplitude: float,
+    *,
+    stated: bool,
+    period: float,
+    hanging: bool = False,
 ) -> SimulationBlockSpec:
     """The mass walks the same displacement the graph plotted.
 
@@ -53,6 +58,8 @@ def _spring_scene(
     xs = [point[1] for point in samples if point[0] <= period * (1 + 1e-9)] or [
         point[1] for point in samples
     ]
+    if hanging:
+        return _hanging_scene(xs, amplitude, stated=stated, period=period)
     radius = max(amplitude * 0.16, 0.02)
     wall = min(xs) - amplitude
     pad = amplitude * 0.45
@@ -75,6 +82,38 @@ def _spring_scene(
         ground=True,
         anchor=[wall, round(radius, 4)],
         alt=f"A mass on a spring sliding{swing} back and forth every {shown} s.",
+    )
+
+
+def _hanging_scene(
+    xs: list[float], amplitude: float, *, stated: bool, period: float
+) -> SimulationBlockSpec:
+    """A mass hanging from a spring fixed above it, bobbing up and down about where it hangs
+    at rest: the displacement downward, from the lowest point it is released at. "a spring
+    stretches 4 cm when a 200 g mass hangs from it … pulled down and released" was drawn
+    sliding on a floor, or not at all (physics round, 2026-12-17, T8 #3). The spring's
+    length at rest is a display size, as an unstated amplitude is."""
+    # Every size is the swing's, so the box never rises to its support (review of #3127).
+    rest = amplitude * 3
+    radius = amplitude * 0.3
+    path = [[0.0, round(-(rest + x), 4)] for x in xs]
+    lowest = min(y for _, y in path)
+    swing = (
+        f" {plain_number(amplitude, GIVEN_FIGURES)} m above and below where it hangs at rest,"
+        if stated
+        else " up and down"
+    )
+    return SimulationBlockSpec(
+        type="spring",
+        title_key="spring",
+        bodies=[SimulationBody(path=path, radius=radius, shape="box")],
+        x_min=-rest * 0.9,
+        x_max=rest * 0.9,
+        y_min=lowest - radius * 2 - amplitude * 0.4,
+        y_max=amplitude * 0.4,
+        ground=False,
+        anchor=[0.0, 0.0],
+        alt=f"A mass hanging on a spring bobs{swing} once every {plain_number(period)} s.",
     )
 
 
@@ -141,20 +180,25 @@ def _oscillation_curve(t_period: float, amplitude: float | None) -> GraphBlockSp
 
 
 def _motion(
-    t_period: float, amplitude: float | None
+    t_period: float, amplitude: float | None, *, hanging: bool = False, spring: bool = True
 ) -> tuple[GraphBlockSpec, list[SimulationBlockSpec]]:
-    """The displacement graph and the spring that makes it.
+    """The displacement graph and the spring that makes it: hanging from above when the words
+    hang it, and none for an oscillation not said to be on a spring.
 
     A normalised plot uses A = 1 so the shape is visible; the scene then
     draws its swing at a display size with no number on it.
     """
     graph = _oscillation_curve(t_period, amplitude)
+    if not spring:
+        return graph, []
     stated = bool(amplitude)
     shown = abs(amplitude) if amplitude else 1.0
-    return graph, [_spring_scene(graph.points, shown, stated=stated, period=t_period)]
+    return graph, [
+        _spring_scene(graph.points, shown, stated=stated, period=t_period, hanging=hanging)
+    ]
 
 
-def _shm_max_speed(p: dict[str, float]) -> PhysicsResult:
+def _shm_max_speed(p: dict[str, float], *, hanging: bool = False) -> PhysicsResult:
     """v_max = Aω, from ω itself, the period (2πA/T) or the frequency (2πAf)."""
     amplitude = p["amplitude"]
     if "period" in p:
@@ -176,7 +220,7 @@ def _shm_max_speed(p: dict[str, float]) -> PhysicsResult:
     graph = _oscillation_curve(period, amplitude)
     # The curve is any simple harmonic motion's; the spring only one said to be on a spring.
     scene = (
-        [_spring_scene(graph.points, amplitude, stated=True, period=period)]
+        [_spring_scene(graph.points, amplitude, stated=True, period=period, hanging=hanging)]
         if p.get("on_spring")
         else []
     )
@@ -200,11 +244,12 @@ def solve_spring(intent: PhysicsIntent) -> PhysicsResult:
         return _pendulum_period(p)
     # Like the pendulum above, these need no spring constant, so they are
     # answered before the k lookup rather than after it.
+    hanging = intent.scene_setup == "hanging_spring"
     if op == "shm_frequency":
-        return _shm_frequency(p)
+        return _shm_frequency(p, hanging=hanging)
 
     if op == "shm_max_speed":
-        return _shm_max_speed(p)
+        return _shm_max_speed(p, hanging=hanging)
 
     k = p["k"]
     if k <= 0:
@@ -230,7 +275,7 @@ def solve_spring(intent: PhysicsIntent) -> PhysicsResult:
             rf"\approx {t_period:.2f} \text{{ s}}"
         )
 
-        graph, scene = _motion(t_period, p.get("amplitude"))
+        graph, scene = _motion(t_period, p.get("amplitude"), hanging=hanging)
         return PhysicsResult(
             answer=answer,
             formulas=(r"T = 2\pi\sqrt{\frac{m}{k}}",),
@@ -267,7 +312,7 @@ def _pendulum_period(p: dict[str, float]) -> PhysicsResult:
     )
 
 
-def _shm_frequency(p: dict[str, float]) -> PhysicsResult:
+def _shm_frequency(p: dict[str, float], *, hanging: bool = False) -> PhysicsResult:
     """An oscillation's frequency, f = 1/T from a stated period, else f = √(k/m)/2π."""
     if "period" in p:
         t_period = p["period"]
@@ -294,7 +339,10 @@ def _shm_frequency(p: dict[str, float]) -> PhysicsResult:
             rf"\frac{{1}}{{2\pi}}\sqrt{{\frac{{{spring_k:g}}}{{{mass:g}}}}} "
             rf"\approx {freq:.2f} \text{{ Hz}}"
         )
-    graph, scene = _motion(t_period, p.get("x"))
+    # A period alone is any oscillation's (a pendulum's, a wave's source): only a mass on a
+    # spring, by its stiffness or by the words (``on_spring``), is drawn on one.
+    on_spring = "period" not in p or bool(p.get("on_spring"))
+    graph, scene = _motion(t_period, p.get("x"), hanging=hanging, spring=on_spring)
     return PhysicsResult(
         answer=shown,
         formulas=(formula,),

@@ -73,6 +73,7 @@ class PhysicsIntent(BaseModel):
         Literal[
             "vertical_drop",
             "concave_mirror",
+            "hanging_spring",
             "turns_clockwise",
             "turns_anticlockwise",
             "current_out_of_page",

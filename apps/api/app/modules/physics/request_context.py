@@ -7,7 +7,7 @@ import re
 from app.modules.physics.motion import read_motion
 from app.modules.physics.page_sense import Running, Turning, running, turning
 from app.modules.physics.release import is_vertical_release
-from app.modules.physics.scene_drawing.guards import names_concave_mirror
+from app.modules.physics.scene_drawing.guards import hangs_from_a_spring, names_concave_mirror
 from app.modules.physics.schemas import PhysicsIntent
 
 # A graph asked is the motion's graph, never its scene in place of it.
@@ -36,6 +36,10 @@ def _with_suvat_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
             "physics_units": {**(intent.physics_units or {}), **dict.fromkeys(flags, "")},
         }
     )
+
+
+# The oscillations a mass on a spring answers, each drawn on its spring.
+_SPRING_OPS = frozenset({"shm_period", "shm_frequency", "shm_max_speed"})
 
 
 def _with_page_sense(intent: PhysicsIntent, text: str) -> PhysicsIntent:
@@ -67,4 +71,8 @@ def with_request_context(intent: PhysicsIntent, text: str) -> PhysicsIntent:
         and not _ASKS_A_GRAPH.search(text)
     ):
         return intent.model_copy(update={"scene_setup": "vertical_drop"})
+    # Its picture only: a mass the words hang from the spring bobs below its support
+    # (``solvers/oscillations``); the law's values are the same either way.
+    if intent.physics_op in _SPRING_OPS and hangs_from_a_spring(text):
+        return intent.model_copy(update={"scene_setup": "hanging_spring"})
     return intent
