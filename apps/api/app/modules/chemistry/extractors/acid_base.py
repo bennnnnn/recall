@@ -15,9 +15,11 @@ from app.modules.chemistry.schemas import ChemistryIntent
 from app.services.law_binding.ask import ask_clause
 
 # A second value right after a stated one: "from pH 6 to 4", "pH 2 and 4". A unit after it
-# ("pH 4 and 25 °C", "to 3 mL") makes it another quantity.
+# makes it another quantity, in either case ("pH 4 and 25 °C", "to 3 mL", "to 2 SF", "25 C",
+# "25 Celsius"; review of #3109, round 2); a capitalised word is no unit ("pH 2 and 4 Which").
 _NEXT_VALUE = re.compile(
-    rf"\s*(?:to|and|or|then|vs\.?|versus|→|->)\s*({_N})(?!\.?\d)(?!\s*(?:[a-zµ°%]|M\b|mM|K\b|L\b))"
+    rf"\s*(?:to|and|or|then|vs\.?|versus|→|->)\s*({_N})(?!\.?\d)"
+    r"(?!\s*(?:[a-zµ°%]|[A-Z](?![a-z])|(?i:celsius|kelvin|fahrenheit)\b))"
 )
 
 
@@ -25,9 +27,14 @@ _NEXT_VALUE = re.compile(
 _REFERENCE = re.compile(r"\bneutral\b|\bpure\s+water\b", re.IGNORECASE)
 # The solution changed after its value was stated: the asked one is the new solution's
 # ("A solution has pH 3. It is diluted 100-fold. What is the new [H+]?", review of #3109).
+# Only a verb acting on the solution, or the value asked of the changed one ("the new [H+]",
+# "the final pH", "[H+] now"): "then" and "final" alone change nothing ("If the pH is 4,
+# then what is [H+]?", "Find the pH, then the pOH", "final answer to 2 s.f."; round 2).
 _CHANGED = re.compile(
-    r"\b(?:dilut\w*|\w*fold|add(?:s|ed|ing)?|mix(?:es|ed|ing)?|evaporat\w*|new|now|after|then|"
-    r"final|resulting)\b",
+    r"\b(?:dilut\w*|added|add(?:s|ing)?\s+(?:\d|water|more|some|acid|base)|mix(?:es|ed|ing)?"
+    r"|evaporat\w*|neutrali[sz]\w*)\b"
+    r"|\b(?:new|final|resulting)\s+(?:pH|pOH|\[|concentration|molarity|hydrogen|hydroxide)"
+    r"|(?:\bpH|\bpOH|\]|\bconcentration)\s+(?:is\s+)?now\b",
     re.IGNORECASE,
 )
 _SENTENCE_END = re.compile(r"[.?!](?=\s|$)")

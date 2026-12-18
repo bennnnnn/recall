@@ -44,7 +44,7 @@ from app.modules.turn_reading.turn import current_turn_reading, teaching_of
 from app.modules.turn_reading.vector_notation import writes_column_vectors
 from app.services.solving import SubjectName
 from app.services.stem.question_parts import labelled_part_texts
-from app.services.stem.school_rounding import asked_rounding
+from app.services.stem.rounding_rule import rounding_asked
 from app.services.stem.student_claim import only_checks_stated_results
 
 # Every registered subject's line is a calculation's when it states one.
@@ -75,11 +75,10 @@ def worked_layout(
         return None
     if not _calculation(content, subject) or only_checks_stated_results(content):
         return None
-    figures, places, _ = asked_rounding(content)
     _stem, parts = labelled_part_texts(content)
     return WorkedLayout(
         law_heading=subject == "physics",
-        asked=(figures, places),
+        asked=rounding_asked(content),
         question_parts=parts or _one_problem_questions(content),
         column_vectors=writes_column_vectors(content),
         subject_notes=_subject_notes(subject),

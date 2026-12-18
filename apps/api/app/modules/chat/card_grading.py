@@ -8,7 +8,7 @@ itself, then wrote "I must follow this instruction" and graded the learner wrong
 Right answers were marked wrong four more times (p-a#10, #59, #78, #92; m-a#42).
 
 So each card the message answers is solved by the checked solvers, as it was when it was shown
-(``quiz_check``), for at most ``_WAIT_SECONDS``:
+(``quiz_check``), for at most ``card_grading_wait_seconds``:
 
 - the server's option is the key: the verdict is the app's, said as checked;
 - the server's option is another: the answer is graded against the server's option, and the
@@ -44,8 +44,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# The longest the turn waits for the server's solves before the reply begins.
-_WAIT_SECONDS = 2.0
 # An option's words, cut to this many characters in a verdict.
 OPTION_CHARS = 120
 # An option that is a letter a learner could count to.
@@ -132,7 +130,7 @@ async def answered_cards(
     if not answered or not settings.quiz_check_enabled:
         # No solver runs; a card with nothing to work out still has its key (review of #2965).
         return [AnsweredCard(card, pick, _standing(card, None, subject)) for card, pick in answered]
-    wait = min(settings.quiz_check_wait_seconds, _WAIT_SECONDS)
+    wait = min(settings.quiz_check_wait_seconds, settings.card_grading_wait_seconds)
     quick = settings.model_copy(update={"quiz_check_wait_seconds": wait})
     try:
         verdicts = await server_verdicts([_as_card(card) for card, _ in answered], quick)

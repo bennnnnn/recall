@@ -197,6 +197,7 @@ def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | N
         reworked=_reworked(ctx),
         asked_back=_asked_back(ctx),
         rewritten=getattr(ctx, "followup_problem", None),
+        drawn_from=ctx.figure_lines,
     )
     return asyncio.create_task(task)
 
@@ -308,6 +309,7 @@ async def _draw(
     reworked: bool = False,
     asked_back: bool = False,
     rewritten: str | None = None,
+    drawn_from: list[str] | None = None,
 ) -> str | None:
     # Waited on, never awaited: the reply may cancel the read when it stops waiting for it.
     await asyncio.wait([read])
@@ -345,6 +347,8 @@ async def _draw(
             return None
         line, recent = rewritten, []
     topic = await _topic(settings, read, line, recent)
+    if drawn_from is not None:
+        drawn_from[:] = [line, *topic]
     fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")
     # A picture no one asked for teaches only what it names: "What is the formula for the
     # area of a circle?" got a bare circle, nothing on it (live, 2026-11-21). Nor does one of
@@ -655,7 +659,10 @@ async def attach_figure(state: FinalizeState) -> str:
         if not figure.adds_to(_without(reply, drawn), fence):
             logger.info("figure left out: the reply already shows it")
             continue
-        if contradicts_the_reply(fence, reply, ctx.user_message_content or ""):
+        # Judged against the lines it was drawn from with the reply: "Find the diagonal"
+        # after "A rectangle is 4 cm by 5 cm" draws the rectangle's own 4 and 5 cm.
+        question = "\n".join(ctx.figure_lines) or ctx.user_message_content or ""
+        if contradicts_the_reply(fence, reply, question):
             logger.info("figure left out: its values are not the reply's")
             continue
         kept.append(fence)

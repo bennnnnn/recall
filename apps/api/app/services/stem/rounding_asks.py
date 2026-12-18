@@ -49,14 +49,17 @@ _COUNTS = {
     "ስድስት": 6,
 }
 _COUNT = "|".join(sorted(_COUNTS, key=len, reverse=True))
+# Each noun in the singular too: a count of one ("una cifra significativa", "une décimale",
+# "uma casa decimal", "1 decimal") asks as any other (review of #3109, round 2).
 _FIGURES = (
-    rf"cifras{_H}+significativas|chiffres{_H}+significatifs|algarismos{_H}+significativos"
-    rf"|ጉልህ{_H}+አ[ሃኃ]ዞች"
+    rf"cifras?{_H}+significativas?|chiffres?{_H}+significatifs?"
+    rf"|algarismos?{_H}+significativos?|ጉልህ{_H}+አ[ሃኃ](?:ዞች|ዝ)"
 )
 _PLACES = (
-    rf"(?:cifras{_H}+|lugares{_H}+)?decimales|décimales|chiffres{_H}+après{_H}+la{_H}+virgule"
-    rf"|casas{_H}+decimais"
+    rf"(?:cifras?{_H}+|lugares?{_H}+)?decimal(?:es)?|décimales?"
+    rf"|chiffres?{_H}+après{_H}+la{_H}+virgule|casas?{_H}+decima(?:is|l)"
 )
+
 # "al entero más cercano", "au degré près", "ao décimo mais próximo": the places of each.
 _NEAREST_WORDS = {
     0: r"entero|grado|kelvin|unidad|l['’]unité|l['’]entier|degré|inteiro|grau|unidade",
@@ -81,6 +84,11 @@ OTHER_ROUNDING = re.compile(
 )
 
 
+# "Con un decimal", "redondea a un decimal": a bare "decimal" after a count in words is a
+# place only after these.
+_WITH = re.compile(r"(?:con|redonde\w*)\b", re.IGNORECASE)
+
+
 # A precision with where it is said: (significant figures, decimal places, (start, end)).
 Asked = tuple[int, int, tuple[int, int]]
 
@@ -96,6 +104,9 @@ def other_roundings(text: str) -> list[Asked]:
             found.append((0, nearest, span))
             continue
         said = match.group("count").lower()
+        places = match.group("places") or ""
+        if places.lower() == "decimal" and not said.isdigit() and not _WITH.match(match.group(0)):
+            continue  # "convierte 3/4 a un decimal" asks a decimal number, not a place
         count = int(said) if said.isdigit() else _COUNTS[said]
         found.append((count, -1, span) if match.group("figures") else (0, count, span))
     return found

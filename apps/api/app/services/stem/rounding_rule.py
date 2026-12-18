@@ -73,8 +73,10 @@ class Precision:
     data: bool = False
     # "In scientific notation": a power of ten at any size (``question_form``).
     power: bool = False
-    # "To the nearest degree", "kelvin", "percent": a precision of the cards in that unit
-    # only (``for_card``); "" for every card.
+    # "To the nearest degree", "kelvin", "percent": a whole number of that unit, for the cards
+    # in it only. Its figures and places are the rule's: only ``for_card`` gives a card in the
+    # unit its whole number, so a reader that never asks the card reads the rule, never one
+    # card's precision on every card (review of #3109).
     unit: str = ""
 
 
@@ -91,11 +93,12 @@ _CARD_UNITS = {
 
 def for_card(precision: Precision, value: str) -> Precision:
     """The precision a card writing ``value`` takes: one asked of a unit ("to the nearest
-    degree") is the rule's for a card in another (a height of 4.583 m beside the angle asked
-    was carded 5 m; review of #3109)."""
-    if not precision.unit or _CARD_UNITS[precision.unit].search(value):
+    degree") is that unit's whole number for a card in it, and the rule's for a card in
+    another (a height of 4.583 m beside the angle asked was carded 5 m; review of #3109)."""
+    if not precision.unit:
         return precision
-    return replace(RULE, power=precision.power)
+    places = 0 if _CARD_UNITS[precision.unit].search(value) else -1
+    return replace(RULE, places=places, power=precision.power)
 
 
 def without_form(precision: Precision) -> Precision:
@@ -208,13 +211,41 @@ def asked_precision(text: str) -> Precision:
 def _asked_rounding(text: str) -> Precision:
     if _UNROUNDED.search(text):
         return Precision(unrounded=True)
-    figures, places, span = asked_rounding(text)
-    if figures == 0 and places < 0 and _DATA_FIGURES.search(text):
+    rounding = _rounding(text)
+    if rounding is not None:
+        return _capped(rounding[1])
+    if _DATA_FIGURES.search(text):
         return Precision(data=True)
-    if figures == 0 and places < 0:
-        return precision_only(text) or RULE
-    unit = nearest_unit(text[span[0] : span[1]]) if span else ""
-    return Precision(figures=min(figures, MOST_DIGITS), places=min(places, MOST_DIGITS), unit=unit)
+    return precision_only(text) or RULE
+
+
+def rounding_asked(text: str) -> Precision:
+    """Only the rounding ``text`` asks (figures, places, or a unit's nearest), as written,
+    with no cap; the rule's for none. No unrounded, data or form: the worked layout's card
+    reads these apart (``worked_figures.card_answer``)."""
+    rounding = _rounding(text)
+    return rounding[1] if rounding is not None else RULE
+
+
+def _rounding(text: str) -> tuple[tuple[int, int], Precision] | None:
+    """Where ``text`` asks a rounding (``school_rounding.asked_rounding``), and which."""
+    figures, places, span = asked_rounding(text)
+    if span is None:
+        return None
+    if unit := nearest_unit(text[span[0] : span[1]]):
+        return span, Precision(unit=unit)
+    if figures > 0 or places >= 0:
+        return span, Precision(figures=figures, places=places)
+    return None
+
+
+def _capped(precision: Precision) -> Precision:
+    """No more digits than a card keeps (``MOST_DIGITS``)."""
+    return replace(
+        precision,
+        figures=min(precision.figures, MOST_DIGITS),
+        places=min(precision.places, MOST_DIGITS),
+    )
 
 
 def precision_only(text: str) -> Precision | None:
@@ -235,9 +266,9 @@ def _precision_said(text: str) -> tuple[tuple[int, int], Precision] | None:
     """Where ``text`` says a precision, and which."""
     if (unrounded := _NOT_ROUNDED.search(text)) is not None:
         return unrounded.span(), Precision(unrounded=True)
-    figures, places, span = asked_rounding(text)
-    if span is not None and (figures > 0 or places >= 0):
-        return span, Precision(figures=min(figures, MOST_DIGITS), places=min(places, MOST_DIGITS))
+    rounding = _rounding(text)
+    if rounding is not None:
+        return rounding[0], _capped(rounding[1])
     said = _SAID_ALONE.search(text)
     if said is None:
         return None

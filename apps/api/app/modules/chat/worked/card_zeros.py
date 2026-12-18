@@ -29,7 +29,7 @@ from app.services.stem.rounding_rule import RULE, Precision, asked_precision, fo
 from app.services.stem.school_rounding import format_places
 
 # A decimal the question writes: "14.00", "3.20" (a decimal comma's too: "9,00").
-_QUESTION_DECIMAL = re.compile(r"(?<![\d.,])\d+[.,](\d+)(?!\d|[.,]\d)")
+_QUESTION_DECIMAL = re.compile(r"(?<![\d.,])(\d+)[.,](\d+)(?!\d|[.,]\d)")
 
 
 # What a question that asks no precision reads as.
@@ -37,8 +37,16 @@ _UNASKED = (RULE, Precision(data=True))
 
 
 def _question_places(question: str) -> int:
-    """The most decimal places any value of the question is written to."""
-    return max((len(found) for found in _QUESTION_DECIMAL.findall(question)), default=0)
+    """The most places any value of the question carries: its decimals, and for a value below
+    one its significant digits, its leading zeros none (0.0010 M carries two, so a pH from it
+    is 3.00, never its working's 3.000; review of #3109, round 2)."""
+    return max(
+        (
+            len(decimals.lstrip("0")) if whole.strip("0") == "" else len(decimals)
+            for whole, decimals in _QUESTION_DECIMAL.findall(question)
+        ),
+        default=0,
+    )
 
 
 def working_zeros(text: str, question: str, written_again: Callable[[str], object]) -> str:

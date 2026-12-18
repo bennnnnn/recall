@@ -142,6 +142,7 @@ def test_a_balance_asked_still_balances(question: str) -> None:
         "A solution has pH 2. Water is added until its volume doubles. What is [H+] now?",
         "A solution has [H+] = 1e-3 M. It is diluted tenfold. What is the pH after dilution?",
         "A solution has pH 4. After mixing it with an equal volume of water, what is [H+]?",
+        "A solution has pH 3. It is neutralised with NaOH. What is the final pH?",
     ],
 )
 def test_a_solution_changed_after_its_ph_is_no_conversion(question: str) -> None:
@@ -200,3 +201,24 @@ def test_review_look_alikes_are_answered(question: str, operation: str, answer: 
     assert intent is not None and intent.chemistry_op == operation
     if answer is not None:
         assert solve_chemistry(intent).answer == answer
+
+
+# Review of #3109, round 2: "then" and "final" change no solution, and a unit in capitals is
+# no second value.
+
+
+@pytest.mark.parametrize(
+    ("question", "operation"),
+    [
+        ("If the pH is 4, then what is [H+]?", "h_from_ph"),
+        ("If [H+] = 1e-3 M, then what is the pH?", "ph_from_h"),
+        ("What is the pH if [H+] = 1e-3 M? Show the steps, then box the answer.", "ph_from_h"),
+        ("[H+] = 1e-3 M. Find the pH, then the pOH.", "ph_from_h"),
+        ("What is [H+] at pH 3? Give the final answer to 2 s.f.", "h_from_ph"),
+        ("What is [H+] at pH 4.5 to 2 SF?", "h_from_ph"),
+        ("What is [H+] at pH 4 and 25 C?", "h_from_ph"),
+    ],
+)
+def test_one_value_converted_is_answered(question: str, operation: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and intent.chemistry_op == operation

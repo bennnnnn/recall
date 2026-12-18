@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 from app.modules.physics.display import GIVEN_FIGURES, plain_quantity
 from app.modules.physics.expression import taking_stated
-from app.modules.physics.schemas import PhysicsIntent
+from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
 from app.modules.physics.solvers.circuits import solve_circuit
 from app.modules.physics.solvers.circular import solve_circular
 from app.modules.physics.solvers.energy import solve_energy
@@ -154,7 +154,9 @@ def solve_physics(intent: PhysicsIntent) -> PhysicsResult:
         from app.modules.physics.solvers.motion_scenes import side_by_side_scene
 
         together = side_by_side_scene(intent.beside, params_in_si(intent))
-        if together is not None:
+        # The bodies side by side, unless the solve's own picture measures the answer and they
+        # do not (a range's R): a picture never loses the answer's measure.
+        if together is not None and not _measures_the_answer(result, together):
             result = replace(result, simulation_specs=[together])
     # A law solved as arithmetic has no solver of its own to draw it.
     if result.quantities and not result.simulation_specs and not result.graph_specs:
@@ -164,3 +166,22 @@ def solve_physics(intent: PhysicsIntent) -> PhysicsResult:
         if scene:
             result = replace(result, simulation_specs=scene)
     return result
+
+
+def _measures_the_answer(result: PhysicsResult, together: SimulationBlockSpec) -> bool:
+    """The solve's picture measures the answer ("R = 10.10 m") and ``together`` does not."""
+    if not result.quantities:
+        return False
+    quantity = result.quantities[0]
+    shown = plain_quantity(quantity.value, quantity.unit)
+    ours = {label for label in _measures(result.simulation_specs) if shown in label}
+    return bool(ours) and not ours & _measures([together])
+
+
+def _measures(scenes: Sequence[SimulationBlockSpec]) -> set[str]:
+    return {
+        vector.label or ""
+        for scene in scenes
+        for vector in scene.vectors or ()
+        if vector.role == "measure"
+    }

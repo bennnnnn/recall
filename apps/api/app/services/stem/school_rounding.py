@@ -159,7 +159,7 @@ _ROUNDING = re.compile(
 # The most significant figures or decimal places an answer is worked to; more is no
 # precision a card keeps ("to 30 d.p." would ask Decimal for more digits than it holds).
 MOST_DIGITS = 15
-# A whole unit of what the card measures (a degree, a kelvin, a percent) is no decimal place.
+# The places of a nearest; a unit's nearest (a degree) is read apart (``nearest_unit``).
 _NEAREST = {"tenth": 1, "hundredth": 2, "thousandth": 3}
 
 
@@ -167,10 +167,17 @@ def asked_rounding(text: str) -> tuple[int, int, tuple[int, int] | None]:
     """The precision ``text`` asks an answer to: (significant figures, decimal places, the
     span that asks), 0 and -1 for neither ("to 4 s.f." is (4, -1), "to the nearest tenth"
     is (0, 1)), in English or another app language (``rounding_asks``). Of several, the
-    answer's, never the working's (``rounding_asks.answer_precision``)."""
+    answer's, never the working's (``rounding_asks.answer_precision``). A nearest of a unit
+    ("to the nearest degree") is no count of any card's places: (0, -1, its span), the unit
+    read from the span (``nearest_unit``) and kept to that unit's cards by
+    ``rounding_rule.for_card`` (h = 4.625 m beside the angle was carded 5 m; review of #3109)."""
     found = [*_english_roundings(text), *other_roundings(text)]
     chosen = answer_precision(text, found)
-    return chosen if chosen is not None else (0, -1, None)
+    if chosen is None:
+        return (0, -1, None)
+    if nearest_unit(text[chosen[2][0] : chosen[2][1]]):
+        return (0, -1, chosen[2])
+    return chosen
 
 
 def _english_roundings(text: str) -> list[tuple[int, int, tuple[int, int]]]:

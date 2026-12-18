@@ -2,8 +2,9 @@
 
 Bare ``pa`` is a petayear and bare ``c`` is the speed of light, so every
 chemistry unit goes through this alias table before Pint sees it. A bare ``C`` is no
-unit here either, as in the givens' table (``given_units``): in chemistry it is carbon or
-the coulomb, never a Celsius reading, which needs its degree sign (owner, 2026-12-03).
+unit here either, as in the givens' table (``given_units``): it is carbon or the coulomb. A
+question's bare C that reads as a temperature is written °C before any reader sees it
+(``services/text/bare_celsius``, owner 2026-12-17).
 """
 
 from __future__ import annotations

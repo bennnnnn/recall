@@ -384,8 +384,8 @@ _SCENES: dict[str, Callable[[dict[str, float], float], Scenes]] = {
 }
 
 
-def _moving(body: LineBody, t_end: float, alt: str) -> Scenes:
-    scene = line_scene([body], t_end, alt=alt)
+def _moving(bodies: LineBody | list[LineBody], t_end: float, alt: str) -> Scenes:
+    scene = line_scene(bodies if isinstance(bodies, list) else [bodies], t_end, alt=alt)
     return [scene] if scene is not None else []
 
 
@@ -402,6 +402,14 @@ _LINE_MOTION: dict[str, Callable[[dict[str, float], float], Scenes]] = {
         value,
         f"A body moving at a steady {_given(p['v'])} m/s takes {plain_number(value)} s "
         f"to cover {_given(p['d'])} m.",
+    ),
+    # Head-on: the second body starts the gap away and moves back toward the first, and both
+    # meet at the time found.
+    "meeting_time": lambda p, value: _moving(
+        [LineBody(p["v1"]), LineBody(-p["v2"], x0=p["d"])],
+        value,
+        f"Two bodies {_given(p['d'])} m apart move toward each other at {_given(p['v1'])} m/s "
+        f"and {_given(p['v2'])} m/s, and meet after {plain_number(value)} s.",
     ),
     "speed_from_net_force": lambda p, value: _moving(
         LineBody(0.0, p["F"] / p["m"], label=_kg(p["m"])),

@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { MATH_FONT, mathFace } from "@/lib/theme/fonts";
 import { SCRIPT_RATIO, type MathLayout } from "@/lib/math/layout";
 import {
+  glyphRoom,
   scaled,
   scriptTextStyle,
   type RenderCtx,
@@ -60,7 +61,7 @@ export function renderFractionalScript(
       key={key}
       testID="math-fractional-sup"
       style={{
-        width: scaled(node?.width ?? scriptSize * 2, ctx.fontScale),
+        ...glyphRoom(node?.width ?? scriptSize * 2, ctx.fontScale),
         height: scaled(node?.height ?? scriptSize * 2, ctx.fontScale),
         paddingBottom: scaled(raise, ctx.fontScale),
         alignItems: "center",

@@ -338,7 +338,8 @@ def _target(text: str, equation: str) -> str | None:
 
 
 _PRESSURE_UNIT = r"(?:kPa|Pa|mmHg|torr|atm|bar)"
-# A bare "C" is carbon or the coulomb, never a Celsius reading (``quantity``).
+# A bare "C" is no unit here (carbon, the coulomb); one that reads as a temperature was already
+# written °C (``services/text/bare_celsius``).
 _TEMPERATURE_UNIT = r"(?:°\s*C|deg\s*C|celsius|(?-i:K))"
 _CANONICAL_PRESSURE = {
     "kpa": "kPa",

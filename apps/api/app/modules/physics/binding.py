@@ -27,6 +27,7 @@ from app.modules.physics.ask import (
     asked_end,
     asked_unit,
     told_ask,
+    told_second_ask,
 )
 from app.modules.physics.binding_values import fallback_value, light_starts_inside, si_unit
 from app.modules.physics.bodies import names_only_water
@@ -101,7 +102,9 @@ _SECOND_REQUEST = re.compile(
 def _second_request(text: str) -> bool:
     """A second request beside the one the law answers; never the ask itself told by its
     verb ("and tell me its final speed", "and show how far she goes": ``ask.told_ask``)."""
-    return any(not told_ask(text, request.end()) for request in _SECOND_REQUEST.finditer(text))
+    return told_second_ask(text) or any(
+        not told_ask(text, request.end()) for request in _SECOND_REQUEST.finditer(text)
+    )
 
 
 # "Calculate his average speed and write the correct unit of speed" (a Class 8 book,

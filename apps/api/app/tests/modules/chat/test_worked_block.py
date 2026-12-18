@@ -785,6 +785,13 @@ def test_roots_worked_then_valued_lay_out_with_no_number_as_a_unit() -> None:
         ("kg mass", "kg"),
         ("metres total distance travelled", "metres"),
         ("km per hour", "km per hour"),
+        # Two words the units table knows nothing of are a unit and a word about the value
+        # (review of #3109, round 2).
+        ("newtons downward", "newtons"),
+        ("joules total", "joules"),
+        ("metres east", "metres"),
+        ("electron volts", "electron volts"),
+        ("square metres", "square metres"),
     ],
 )
 def test_an_answer_unit_in_words_keeps_its_unit(unit: str, kept: str) -> None:

@@ -35,6 +35,7 @@ import math
 import re
 from itertools import product
 
+from app.modules.physics.ask_words import SIGNED_QUANTITIES
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.givens import Given, scan_givens
 from app.modules.physics.numbers import quantity_unit_at
@@ -171,17 +172,22 @@ def _directions_unread(spec: FormulaSpec, params: dict[str, float], text: str) -
     )
 
 
-# An ask of a size, which no axis signs: a speed, a distance, a magnitude. A velocity, a
-# displacement or a value asked "with sign" is signed.
-_SIZE_ASK = re.compile(r"\bspeeds?\b|\bhow\s+fast\b|\bmagnitudes?\b|\bdistance\b")
-_SIGNED_ASK = re.compile(r"\bvelocit|\bdisplacement\b|\bsign(?:ed)?\b")
+# A value asked "with sign" is signed whatever its quantity.
+_SIGN_ASKED = re.compile(r"\bsign(?:ed)?\b", re.IGNORECASE)
 
 
-def _asks_a_size(text: str) -> bool:
-    from app.modules.physics.ask import ask_clause
+def _asks_signed(text: str) -> bool:
+    """The asked quantity is one an axis signs (``SIGNED_QUANTITIES``: a velocity, a
+    displacement, a force), not named as its magnitude. A time, an energy, a height or a
+    distance is the same whatever the axis, so the axis changes no answer of them."""
+    from app.modules.physics.ask import ask_clause, asked_phrases, names_magnitude
 
-    clause = (ask_clause(text) or text).lower()
-    return _SIZE_ASK.search(clause) is not None and _SIGNED_ASK.search(clause) is None
+    phrases = asked_phrases(text)
+    if not phrases:
+        return True
+    clause = ask_clause(text) or text
+    signed = any(phrase.lower() in SIGNED_QUANTITIES for phrase in phrases)
+    return _SIGN_ASKED.search(clause) is not None or (signed and not names_magnitude(clause))
 
 
 # The laws that sign their result by a convention of their own: a fall's velocity and
@@ -195,7 +201,7 @@ def _against_the_stated_axis(intent: PhysicsIntent, specs: list[FormulaSpec], te
     read +4 with east positive), or one value of it read as two signs at once (two equal
     speeds that cannot be told apart), or a law up positive under "take down as positive"."""
     axes = dict(_AXES[way] for way in stated_positive(text) if way in _AXES)
-    if not axes or _asks_a_size(text):
+    if not axes or not _asks_signed(text):
         return False
     if (
         intent.kind == "kinematics"
