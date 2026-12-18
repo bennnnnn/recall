@@ -75,3 +75,15 @@ def test_a_drawing_is_asked_for_in_drawing_words(line: str, drawing: bool) -> No
     """ "Show me that" after a solve asks for the working; only drawing words ask for the
     figure alone (review, 2026-11-10)."""
     assert asks_for_a_drawing(line) is drawing
+
+
+@pytest.mark.parametrize(
+    ("line", "still"),
+    [("draw it", True), ("graph it", True), ("animate it", False), ("please simulate it", False)],
+)
+def test_a_still_picture_answers_no_request_to_see_it_move(line: str, still: bool) -> None:
+    """Review of #3117: "animate it" after "graph y = sin(x)" got the same still graph."""
+    from app.modules.turn_reading.see_request import asks_to_see, asks_to_see_still
+
+    assert asks_to_see(line)
+    assert asks_to_see_still(line) is still

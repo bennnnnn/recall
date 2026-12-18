@@ -154,7 +154,7 @@ def ask_clause(text: str) -> str | None:
     "A rock falls from a 15 m cliff, ignore air. speed just before it hits the ground"
     names no verb and no "?" either, and was answered with the fall's time.
     """
-    text = _without_a_closing_look(text)
+    text = without_a_closing_look(text)
     clause = _verb_ask_clause(text)
     # A direct question beats an order; an order names the ask only when nothing else asks
     # ("Animate the cart and tell me its final speed"). One naming another quantity beside a
@@ -178,17 +178,20 @@ def ask_clause(text: str) -> str | None:
 
 
 # The message's last sentence, after its last stop: "… maximum compression? draw it".
-_LAST_SENTENCE = re.compile(r"(?:^|(?<=[.?!])\s+)(?P<last>[^.?!]*[.?!]?)\s*$")
+# Each run read once (a stop then 2,000 blanks took 12 s, review of #3117).
+_LAST_SENTENCE = re.compile(r"(?:^|(?<=[.?!])\s++)(?P<last>[^.?!]*+[.?!]?)\s*$")
 
 
-def _without_a_closing_look(text: str) -> str:
-    """``text`` without a closing request to see what it asks of ("draw it", "animate it"):
-    it asks no quantity, and read as the last question it hid the one before it ("… maximum
-    compression? animate it" asked nothing, live STEM round 2026-12-17)."""
-    last = _LAST_SENTENCE.search(text)
-    if last is None or last.start("last") == 0 or not asks_to_see(last["last"]):
-        return text
-    return text[: last.start("last")].rstrip()
+def without_a_closing_look(text: str) -> str:
+    """``text`` without the closing requests to see what it asks of ("draw it", "animate
+    it", however many follow one another): they ask no quantity, and read as the last
+    question they hid the one before them ("… maximum compression? animate it" asked
+    nothing, live STEM round 2026-12-17)."""
+    while True:
+        last = _LAST_SENTENCE.search(text)
+        if last is None or last.start("last") == 0 or not asks_to_see(last["last"]):
+            return text
+        text = text[: last.start("last")].rstrip()
 
 
 # The last phrase of the message, after its last stop or comma: "..., ignore air. speed

@@ -254,11 +254,19 @@ def read_physics_request(text: str) -> PhysicsRequest | None:
 def _extract_physics_intent(text: str) -> PhysicsIntent | None:
     """The question's intent, marked ``shown`` when it asks to see the motion, with the
     bodies it sends off together (``side_by_side``)."""
+    from app.modules.physics.ask import without_a_closing_look
     from app.modules.physics.side_by_side import side_by_side
     from app.modules.physics.solvers.line_scenes import SEES_MOTION
     from app.modules.physics.vertical_work import travels_vertically
 
     intent = _read_physics_intent(text)
+    if intent is None:
+        # A closing request to see it ("… find (a) the max height (b) the range. draw it")
+        # asks no quantity of its own: the question is read without it, and every reader
+        # then reads the question it closes; the request still shows it (live STEM round,
+        # 2026-12-17, and review of #3117).
+        question = without_a_closing_look(text)
+        intent = _read_physics_intent(question) if question != text else None
     if intent is None:
         return None
     # Shown on a level line only: a drop or a lift moves up or down (``vertical_scene``).
