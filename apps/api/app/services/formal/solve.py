@@ -40,7 +40,7 @@ from app.services.formal.answer import FormalValue, FormalWorking, StatedConflic
 from app.services.formal.asked_end import chain_end
 from app.services.formal.checks import broken_checks
 from app.services.formal.constants import TOLERANCE, is_standard, standard_value
-from app.services.formal.evidence import fold_evidence, number_tokens
+from app.services.formal.evidence import fold_evidence, number_tokens, parse_number
 from app.services.formal.maths import (
     Setup,
     as_quantity,
@@ -135,26 +135,13 @@ class FormalResult:
     conflicts: list[StatedConflict] = field(default_factory=list)
     working: FormalWorking | None = None
     from_relations: bool = False
+    # Why the reading is no independent second one (``_doubts``): a number the question
+    # writes that no answer is worked out from, a percentage change in an equation.
+    doubts: list[str] = field(default_factory=list)
 
 
 def _refused(reason: str) -> str:
     return json.dumps(asdict(FormalResult(solved=False, reason=reason)))
-
-
-def parse_number(text: str) -> float | None:
-    """A number as a person writes it: "1,200", "2,5" (a decimal comma), "3e8", "3 x 10^8"."""
-    text = re.sub(r"^(?:negative|minus)\s+", "-", text.strip(), flags=re.IGNORECASE)
-    raw = unicodedata.normalize("NFKC", text).strip().replace("\u2212", "-").replace(" ", "")
-    power = re.fullmatch("(-?[\\d.,]+)(?:[\u00d7x*]10\\^?\\*{0,2}|[eE])([-+]?\\d+)", raw)
-    mantissa, exponent = (power.group(1), int(power.group(2))) if power else (raw, 0)
-    if re.fullmatch(r"-?\d{1,3}(?:,\d{3})+(?:\.\d+)?", mantissa):
-        mantissa = mantissa.replace(",", "")
-    elif re.fullmatch(r"-?\d+,\d+", mantissa):
-        mantissa = mantissa.replace(",", ".")
-    try:
-        return float(mantissa) * 10.0**exponent
-    except ValueError:
-        return None
 
 
 def _folded(text: str) -> str:
@@ -563,8 +550,35 @@ def solve_formal(problem_json: str, question: str) -> str:
         conflicts=conflicts,
         working=working,
         from_relations=bool(problem.relations),
+        doubts=_doubts(setup, problem, answers, question) + ["a broken check"] * bool(conflicts),
     )
     return json.dumps(asdict(result), default=str)
+
+
+def _doubts(
+    setup: Setup, problem: FormalProblem, answers: list[FormalValue], question: str
+) -> list[str]:
+    """Why this reading may share a reply's misreading, so that agreeing with it checks
+    nothing (``chat.formal_turn``): each number the question writes that none of
+    ``answers`` is worked out from (a standard constant it states, g = 10, is used), and a
+    percentage written into an equation, not a named relation the server holds to the
+    question's words (a price before a 20% discount read as 80 * (1 + 0.2) by two models
+    alike)."""
+    from app.services.formal.left_out import numbers_left_out
+
+    used = [value for answer in answers for value in answer.uses]
+    used += [setup.written[constant] for constant in setup.constants if constant in setup.written]
+    doubts = [f"left out {number}" for number in numbers_left_out(question, used)]
+    if not problem.relations:
+        in_equations = {s for left, right in setup.equations for s in (left - right).free_symbols}
+        percents = [
+            symbol
+            for symbol in setup.values
+            if symbol in in_equations and str(setup.written_units.get(symbol, "")) == "percent"
+        ]
+        if percents:
+            doubts.append("a percentage in an equation")
+    return doubts
 
 
 def _asked_at_the_end(

@@ -167,7 +167,8 @@ percent change between two numbers, a ratio to simplify, rounding, sequences, se
 - **When:** a turn the read calls maths that no solver answered; a typed word problem asks no
   model before the reply (the pre-reply translation and extraction are skipped).
 - A maths answer based on a model's interpretation stays unverified even when the
-  calculation agrees with the draft. Matching money answers still use the source currency.
+  calculation agrees with the draft, unless two models of different companies read it
+  alike (below). Matching money answers still use the source currency.
 - The reader can bind source quantities to server-owned percentage changes or
   one-dimensional average motion. Linear problems can also bind a multiplier and a
   fixed adjustment, including source numbers written as words. The server builds the equations and requires a
@@ -322,3 +323,35 @@ What stays:
   unless that arithmetic is right on its own numbers (the owner's rule: the server never
   stamps its value over a right worked answer; a slip, such as a value rounded too soon, is
   the server's to correct).
+
+## Two models agreeing (owner, 2026-12-18)
+
+One model's reading never checks a card: a reply and a setup by one model can share one
+misreading. Two models of different companies reading the question alike can, physics and
+maths alike (`chat/formal_turn.py`):
+
+- **The reader:** the setup lane (`ROUTING.physics_setup`), or its second
+  (`physics_setup_second`) when the setup lane's company (the catalog's `provider`) wrote the
+  reply, chosen once the read has set the reply's lane (`_reader_for`). The answer names it
+  (`FormalAnswer.reader`); finalize compares it with the model that actually wrote the reply,
+  so a fallback to the reader's company only costs the check.
+- **No doubt of the reading** (`services/formal/solve.py` `_doubts`, `FormalAnswer.doubts`):
+  every number the question writes is one an answer is worked out from, a standard constant
+  it states included (`services/formal/left_out.py`: an item's number, a unit's power, a
+  digit in a name such as H2O, the precision asked and a sine, cosine or tangent written for
+  an angle the setup used are no values), and no percentage given is written into a bare
+  equation instead of the server's named relation: two models read "$80 after a 20%
+  discount" as 80 × 1.2 alike (`test_matching_model_equations_cannot_verify_a_wrong_answer`),
+  and no value the question gives breaks a relation the setup states.
+- **The card:** the card states a value the server solved from that setup to the card's own
+  places, signed, the server's own value and not a constant's range (`formal_cards._exactly`;
+  a card of one place, 31.1 for 31.07, stays unchecked, and so does 36.10 for 36.06 m/s at
+  g = 10, live 2026-12-18). It is then `verified: true`, worked or not, and never replaced
+  (`held_to_server`'s `solved`). The reader's own guessed numbers are not asked: two readers
+  wrote a ramp's right equations and guessed 7.07 and 6.15 m/s for 6.32 and 5 (live,
+  2026-12-18). Those guesses still decide, as before, which values may replace a card: a card
+  that disagrees is replaced only by a value whose setup's own answer agrees, unchecked.
+- **What it cannot catch:** a misreading that uses every number and that both models make
+  (a "from rest" read as a constant speed, d = vt, by both). Agreement of two companies makes
+  it rarer; it does not make it impossible.
+

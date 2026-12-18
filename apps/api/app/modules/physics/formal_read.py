@@ -11,6 +11,7 @@ compared.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
@@ -151,12 +152,18 @@ async def formal_reading(
     return await solved_reading(setup, question, settings, label="physics")
 
 
-async def formal_answer(question: str, settings: Settings) -> FormalAnswer | None:
-    """The server's answers to the question, worked out from the model's setup, and the
-    checks its values break; None with no read or a setup the server refuses. A part whose
-    setup answer is not the server's is left out: that reading is not to be trusted."""
-    reading = await formal_reading(question, settings)
+async def formal_answer(
+    question: str, settings: Settings, *, model_alias: str | None = None
+) -> FormalAnswer | None:
+    """The server's answers to the question, worked out from the setup ``model_alias`` (the
+    setup lane when None) writes, and the checks its values break; None with no read or a
+    setup the server refuses. A part whose setup answer is not the server's is left out:
+    that reading is not to be trusted."""
+    reader = model_alias or ROUTING.physics_setup
+    reading = await formal_reading(question, settings, model_alias=reader)
     answer = None if reading is None else answer_of(reading.result)
+    if answer is not None:
+        answer = replace(answer, reader=reader)
     if answer is None or not answer.values:
         return answer
     dimensions = set(asked_dimensions(question))

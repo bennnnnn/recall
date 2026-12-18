@@ -112,7 +112,7 @@ def answer(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The server's answer, stood in for; the questions it was asked."""
     asked: list[str] = []
 
-    async def worked(question: str, settings: Settings) -> FormalAnswer | None:
+    async def worked(question: str, settings: Settings, **_kw: object) -> FormalAnswer | None:
         asked.append(question)
         return _RANGE
 
@@ -267,7 +267,7 @@ async def test_the_conflict_line_is_in_the_reply_s_language(
 
 
 def _answered(monkeypatch: pytest.MonkeyPatch, answer: FormalAnswer) -> None:
-    async def worked(question: str, settings: Settings) -> FormalAnswer:
+    async def worked(question: str, settings: Settings, **_kw: object) -> FormalAnswer:
         return answer
 
     monkeypatch.setattr(formal_read, "formal_answer", worked)
@@ -369,7 +369,7 @@ async def test_a_turn_the_read_calls_no_subject_is_left_alone(answer: list[str])
 
 
 async def test_finalize_waits_no_longer_than_its_cap(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def slow(question: str, settings: Settings) -> FormalAnswer:
+    async def slow(question: str, settings: Settings, **_kw: object) -> FormalAnswer:
         await asyncio.sleep(5)
         return _RANGE
 

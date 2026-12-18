@@ -1,0 +1,204 @@
+"""A card is checked when two models of different companies read the question alike (owner's
+rule, 2026-12-18): the setup is written by a model of another company than the reply's, the
+server solves it (its reader's own guessed numbers aside), has no doubt of the reading (no
+number left out, no percentage change as a bare equation, no broken relation), and the card
+states the server's value to its own places. A checked card is never replaced"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from typing import Any
+
+import pytest
+
+from app.modules.chat import formal_turn
+from app.modules.physics import formal_read
+from app.services.formal.answer import FormalAnswer, answer_of
+from app.services.formal.left_out import numbers_left_out
+from app.services.formal.solve import solve_formal
+from app.tests.modules.chat.test_formal_turn import (
+    _RANGE,
+    _answer,
+    _card,
+    _ctx,
+    _finalized,
+    _read,
+    _value,
+)
+
+_REPLY = "Kicked at 18 m/s at 35°:\n\n**Answer**\n\n"
+
+
+def _reads_as(monkeypatch: pytest.MonkeyPatch, answer: FormalAnswer) -> list[str | None]:
+    """The server's answer, named as read by the model the turn asks for; those models."""
+    readers: list[str | None] = []
+
+    async def worked(question: str, settings: Any, *, model_alias: str | None = None) -> Any:
+        readers.append(model_alias)
+        solved = answer.solved or answer.values
+        return replace(answer, reader=model_alias or "", solved=solved)
+
+    monkeypatch.setattr(formal_read, "formal_answer", worked)
+    return readers
+
+
+@pytest.mark.parametrize(
+    ("reply", "reader"),
+    [
+        ("smart-chat", "free-chat"),  # the setup lane's company wrote the reply
+        ("qwen-4", "smart-chat"),
+        ("free-chat", "smart-chat"),
+        (None, "smart-chat"),
+        ("no-such-model", "smart-chat"),
+    ],
+)
+def test_the_reader_is_of_another_company_than_the_reply(reply: str | None, reader: str) -> None:
+    assert formal_turn._reader_for(reply) == reader
+
+
+async def test_two_companies_agreeing_check_the_card(monkeypatch: pytest.MonkeyPatch) -> None:
+    readers = _reads_as(monkeypatch, _RANGE)
+    reply = _REPLY + _card("31.07\\ \\mathrm{m}")
+    text = await _finalized(_ctx(live_read=_read()), reply)
+    assert readers == ["free-chat"]
+    assert text == _REPLY + "```answer\nverified: true\n31.07\\ \\mathrm{m}\n```"
+
+
+async def test_a_worked_card_two_companies_agree_on_is_checked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _reads_as(monkeypatch, _RANGE)
+    reply = "$R = \\frac{18^2 \\sin(2 \\times 35°)}{9.81} = 31.07$\n\n**Answer**\n\n" + _card(
+        "31.07\\ \\mathrm{m}"
+    )
+    text = await _finalized(_ctx(live_read=_read()), reply)
+    assert text.endswith("```answer\nverified: true\n31.07\\ \\mathrm{m}\n```")
+
+
+async def test_one_company_reading_twice_checks_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def same(question: str, settings: Any, *, model_alias: str | None = None) -> Any:
+        return replace(_RANGE, reader="smart-chat", solved=_RANGE.values)
+
+    monkeypatch.setattr(formal_read, "formal_answer", same)
+    reply = _REPLY + _card("31.07\\ \\mathrm{m}")
+    assert await _finalized(_ctx(live_read=_read()), reply) == reply
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        replace(_RANGE, doubts=("left out 4",)),
+        replace(_RANGE, doubts=("a percentage in an equation",)),
+        replace(_RANGE, doubts=("a broken check",)),
+    ],
+    ids=["left-out", "percentage", "broken-check"],
+)
+async def test_a_doubted_reading_checks_nothing(
+    monkeypatch: pytest.MonkeyPatch, answer: FormalAnswer
+) -> None:
+    _reads_as(monkeypatch, answer)
+    reply = _REPLY + _card("31.07\\ \\mathrm{m}")
+    assert await _finalized(_ctx(live_read=_read()), reply) == reply
+
+
+async def test_a_reader_s_own_wrong_guess_does_not_cost_the_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two readers wrote a ramp's right equations and guessed 7.07 and 6.15 m/s for 6.32 and
+    5 (2026-12-18): their equations are the reading, their guesses mental arithmetic. The
+    value is never used to replace a card, only to check one that states it."""
+    guessed = replace(_value(31.07, "m", uses=(18.0, 35.0)), agrees=False)
+    _reads_as(monkeypatch, FormalAnswer(solved=(guessed,)))
+    reply = _REPLY + _card("31.07\\ \\mathrm{m}")
+    text = await _finalized(_ctx(live_read=_read()), reply)
+    assert text.endswith("```answer\nverified: true\n31.07\\ \\mathrm{m}\n```")
+    wrong = _REPLY + _card("32.4\\ \\mathrm{m}")
+    assert await _finalized(_ctx(live_read=_read()), wrong) == wrong
+
+
+async def test_a_replaced_card_is_never_checked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The reply's card disagrees: the server's value replaces it, unchecked, as the two
+    readings do not agree."""
+    _reads_as(monkeypatch, _RANGE)
+    text = await _finalized(_ctx(live_read=_read()), _REPLY + _card("32.4\\ \\mathrm{m}"))
+    assert _card("31.07\\ \\mathrm{m}") in text and "verified: true" not in text
+
+
+async def test_a_card_inside_a_constant_s_range_is_not_checked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """36.10 m/s stands within g's range of the server's 36.06 (a book's g is an assumption),
+    but it is no exact statement of it: no check (live, 2026-12-18)."""
+    _reads_as(monkeypatch, _answer(_value(36.0555, "m/s", band=(35.9, 36.2), uses=(18.0, 35.0))))
+    reply = _REPLY + _card("36.10\\ \\mathrm{m/s}")
+    assert await _finalized(_ctx(live_read=_read()), reply) == reply
+
+
+async def test_a_card_rounded_past_the_server_s_value_stays_unchecked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One place is no statement of 31.07 to its own places: the card stands, unchecked."""
+    _reads_as(monkeypatch, _RANGE)
+    reply = _REPLY + _card("31.1\\ \\mathrm{m}")
+    assert await _finalized(_ctx(live_read=_read()), reply) == reply
+
+
+@pytest.mark.parametrize(
+    ("question", "used", "left"),
+    [
+        ("A stone falls from 45 m. g = 10 m/s^2. Find the time to 2 decimal places.", [45, 10], ()),
+        ("Q2. 5.0 g of H2O warms by 10 °C. Round to 3 s.f.", [5.0, 10], ()),
+        ("A block on a 37° slope (sin 37° = 0.6, cos 37° = 0.8) slides 5 m.", [37, 5], ()),
+        ("A block on a 37° slope (sin 37° = 0.6, cos 37° = 0.8) slides 5 m.", [0.6, 0.8, 5], ()),
+        ("A car moving east at 4 m/s, west positive.", [-4], ()),
+        ("A jacket costs $80, then $40 more is paid.", [80], ("40",)),
+        ("The rope pulls with 20 N for 3 s on a 2 kg box.", [20, 2], ("3",)),
+    ],
+)
+def test_the_numbers_a_reading_left_out(question: str, used: list[float], left: tuple) -> None:
+    assert numbers_left_out(question, used) == left
+
+
+def test_a_setup_that_drops_a_number_is_doubted() -> None:
+    question = "A 2 kg box is pushed with 10 N for 3 s from rest. What is its acceleration?"
+    setup = {
+        "givens": [
+            {"symbol": "m", "value": "2", "unit": "kg", "quote": "2 kg"},
+            {"symbol": "F", "value": "10", "unit": "N", "quote": "10 N"},
+            {"symbol": "t", "value": "3", "unit": "s", "quote": "3 s"},
+        ],
+        "unknowns": [{"symbol": "a", "unit": "m/s^2"}],
+        "equations": ["a = F/m"],
+        "asked": [{"symbol": "a", "unit": "m/s^2", "answer": 5}],
+    }
+    answer = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
+    assert answer is not None and answer.doubts == ("left out 3",)
+
+
+def test_a_percentage_change_as_an_equation_is_doubted() -> None:
+    """Two models read a price before a 20% discount as 80 * 1.2 alike (the owner's
+    ``test_matching_model_equations_cannot_verify_a_wrong_answer``)."""
+    from app.tests.services.test_formal_relations import DISCOUNT_QUESTION, discount_problem
+
+    problem = discount_problem()
+    problem.relations = []
+    problem.equations = ["original = sale * (1 + rate)"]
+    answer = answer_of(json.loads(solve_formal(problem.model_dump_json(), DISCOUNT_QUESTION)))
+    assert answer is not None and answer.doubts == ("a percentage in an equation",)
+
+
+def test_a_setup_that_uses_every_number_has_no_doubt() -> None:
+    question = "A car speeds up from 10 m/s to 30 m/s in 4 s. How far does it go?"
+    setup = {
+        "givens": [
+            {"symbol": "u", "value": "10", "unit": "m/s", "quote": "10 m/s"},
+            {"symbol": "v", "value": "30", "unit": "m/s", "quote": "30 m/s"},
+            {"symbol": "t", "value": "4", "unit": "s", "quote": "4 s"},
+        ],
+        "unknowns": [{"symbol": "d", "unit": "m"}],
+        "equations": ["d = (u + v)/2*t"],
+        "asked": [{"symbol": "d", "unit": "m", "answer": 80}],
+    }
+    answer = answer_of(json.loads(solve_formal(json.dumps(setup), question)))
+    assert answer is not None and answer.doubts == ()

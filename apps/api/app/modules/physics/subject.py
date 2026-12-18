@@ -306,10 +306,12 @@ class PhysicsFormal:
     server solves it (``physics.formal_read``): each part whose setup answer agrees with the
     server's, and the relations its values break; None with neither."""
 
-    async def answer(self, question: str, settings: Settings) -> FormalAnswer | None:
+    async def answer(
+        self, question: str, settings: Settings, *, model_alias: str | None = None
+    ) -> FormalAnswer | None:
         from app.modules.physics import formal_read
 
-        return await formal_read.formal_answer(question, settings)
+        return await formal_read.formal_answer(question, settings, model_alias=model_alias)
 
 
 def _read_graph_facts(text: str) -> GraphFacts:

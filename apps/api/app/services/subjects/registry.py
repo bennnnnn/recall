@@ -391,9 +391,13 @@ class SubjectFigure(Protocol):
 class SubjectFormal(Protocol):
     """The subject's answer to a question its solvers did not read: a model writes it down as
     maths, the server solves it (``services.formal``): each part whose setup answer agrees
-    with the server's, and the relations its values break; None with neither."""
+    with the server's, and the relations its values break; None with neither. ``model_alias``
+    is the model that writes the question down (the subject's own lane when None); the
+    answer names it (``FormalAnswer.reader``)."""
 
-    async def answer(self, question: str, settings: Settings) -> FormalAnswer | None: ...
+    async def answer(
+        self, question: str, settings: Settings, *, model_alias: str | None = None
+    ) -> FormalAnswer | None: ...
 
 
 class SubjectAdapter(Protocol):

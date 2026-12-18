@@ -407,10 +407,12 @@ class MathFormal:
     server solves it (``math.formal_read``): each part whose setup answer agrees with the
     server's; None with none."""
 
-    async def answer(self, question: str, settings: Settings) -> FormalAnswer | None:
+    async def answer(
+        self, question: str, settings: Settings, *, model_alias: str | None = None
+    ) -> FormalAnswer | None:
         from app.modules.math import formal_read
 
-        return await formal_read.formal_answer(question, settings)
+        return await formal_read.formal_answer(question, settings, model_alias=model_alias)
 
 
 def curve_request(text: str) -> bool:

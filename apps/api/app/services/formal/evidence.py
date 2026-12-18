@@ -85,3 +85,19 @@ def quoted_number(
                 if (left, span[1]) in spans and source.startswith(prefix, left):
                     return match, (left, span[1])
     return None
+
+
+def parse_number(text: str) -> float | None:
+    """A number as a person writes it: "1,200", "2,5" (a decimal comma), "3e8", "3 x 10^8"."""
+    text = re.sub(r"^(?:negative|minus)\s+", "-", text.strip(), flags=re.IGNORECASE)
+    raw = unicodedata.normalize("NFKC", text).strip().replace("\u2212", "-").replace(" ", "")
+    power = re.fullmatch("(-?[\\d.,]+)(?:[\u00d7x*]10\\^?\\*{0,2}|[eE])([-+]?\\d+)", raw)
+    mantissa, exponent = (power.group(1), int(power.group(2))) if power else (raw, 0)
+    if re.fullmatch(r"-?\d{1,3}(?:,\d{3})+(?:\.\d+)?", mantissa):
+        mantissa = mantissa.replace(",", "")
+    elif re.fullmatch(r"-?\d+,\d+", mantissa):
+        mantissa = mantissa.replace(",", ".")
+    try:
+        return float(mantissa) * 10.0**exponent
+    except ValueError:
+        return None

@@ -268,7 +268,9 @@ async def _in_process(fn: Any, *args: Any, **_kwargs: Any) -> Any:
 async def test_the_server_s_answer_is_used_only_when_the_setup_s_own_agrees(
     own: float | None, kept: bool
 ) -> None:
-    """A setup whose own answer is another than the server's is no answer: the reply stands."""
+    """A setup whose own answer is another than the server's replaces no card: the reply
+    stands. The server's value is kept only to check a card two companies read alike
+    (``FormalAnswer.solved``)."""
     from app.core.config import Settings
     from app.modules.physics import formal_read
     from app.services.formal.problem import FormalProblem
@@ -279,10 +281,10 @@ async def test_the_server_s_answer_is_used_only_when_the_setup_s_own_agrees(
         patch("app.core.sympy_executor.run_sympy", _in_process),
     ):
         answer = await formal_read.formal_answer(CAR, Settings(_env_file=None))  # type: ignore[call-arg]
-    assert (answer is not None) is kept
-    if answer is not None:
-        value = answer.values[0]
-        assert value.value == pytest.approx(3.4722, rel=1e-4) and value.unit == "m/s^2"
+    assert answer is not None and bool(answer.values) is kept
+    (value,) = answer.solved
+    assert value.value == pytest.approx(3.4722, rel=1e-4) and value.unit == "m/s^2"
+    assert answer.values == ((value,) if kept else ())
 
 
 @pytest.mark.asyncio

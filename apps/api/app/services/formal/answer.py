@@ -75,6 +75,14 @@ class FormalAnswer:
     conflicts: tuple[StatedConflict, ...] = ()
     working: FormalWorking | None = None
     from_relations: bool = False
+    # Why the reading may share the reply's misreading (``formal.solve._doubts``).
+    doubts: tuple[str, ...] = ()
+    # The model alias that wrote the setup down ("" when unknown).
+    reader: str = ""
+    # Every value the server worked out from the setup, the setup's own answer agreeing or
+    # not: a reader's own number is mental arithmetic, its equations the reading. Only a card
+    # two companies read alike is held to these (``chat.formal_turn``), and only to check it.
+    solved: tuple[FormalValue, ...] = ()
 
 
 def card_maths_of(value: float, unit: str) -> str:
@@ -120,11 +128,11 @@ def answer_of(result: dict[str, Any]) -> FormalAnswer | None:
     if not result.get("solved"):
         return None
     from_relations = result.get("from_relations") is True
-    values = tuple(
+    solved = tuple(
         FormalValue(**{**value, "uses": tuple(value.get("uses") or ())})
         for value in result.get("answers") or []
-        if from_relations or value.get("agrees") is True
     )
+    values = tuple(value for value in solved if from_relations or value.agrees is True)
     # A broken check is said only of a setup whose own answers all agree with the server's:
     # a misread setup (the wrong arms) would open a right reply with a false contradiction.
     agreed = [value.get("agrees") for value in result.get("answers") or []]
@@ -143,4 +151,7 @@ def answer_of(result: dict[str, Any]) -> FormalAnswer | None:
         if raw_work and (from_relations or (trusted and len(values) == 1))
         else None
     )
-    return FormalAnswer(values, conflicts, working, from_relations) if values or conflicts else None
+    if not values and not conflicts and not solved:
+        return None
+    doubts = tuple(str(doubt) for doubt in result.get("doubts") or ())
+    return FormalAnswer(values, conflicts, working, from_relations, doubts, solved=solved)

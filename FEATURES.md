@@ -723,7 +723,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   disagreements the server was right every time), with a line in the reply's language and the
   card marked "not checked", unless the reply's own arithmetic works its card out: the server
   never stamps its value over a worked answer (owner's rule, 2026-11-26). On 120 translated questions, Free's replies go from 86% to 98%
-  right. See [docs/FORMAL_READER.md](./docs/FORMAL_READER.md).
+  right. A card is checked (green) only when two models of different companies read the
+  question alike: the setup is written by a model of another company than the reply's, it
+  uses every number the question writes, and the card states the server's exact value (owner,
+  2026-12-18; maths word problems too). See [docs/FORMAL_READER.md](./docs/FORMAL_READER.md).
 - ✅ **Chemistry (typed verified pipeline)** — `ChemistryIntent` extraction and deterministic
   solvers, one module per topic for each, share one species model: formula, composition,
   charge, and phase. The catalog (`catalog.py`) is the one list of operations. Labelled

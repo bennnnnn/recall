@@ -30,9 +30,17 @@ answers are its cards, and then:
   value, with a line in the reply's language saying where it comes from. A card is never
   added: a second "Answer" card under an identical first one (50 Ω twice, G8 round) is gone.
 
-Formal cards are unverified because the model interprets the source. On a maths word
-problem, agreement still lets the server format the amount in the source currency. A complete
-calculation using named server relations can rebuild the working and answer.
+Formal cards are unverified because a model interprets the source, and two readings by
+one model can share one misreading. The one exception is two models agreeing (owner's rule,
+2026-12-18): the setup is written by a model of another company than the reply's
+(``_reader_for``: the setup lane, else its second), and a card is checked when the server
+solved that setup (its reader's own guessed numbers aside), has no doubt of the reading (it
+used every number the question writes, ``services.formal.left_out``, wrote no percentage
+change as a bare equation, as two models read a price before a 20% discount as 80 * 1.2
+alike, and no value breaks a relation), and the card states the server's value to its own
+places (``held_to_server``'s ``certify``). On a maths word problem, agreement still lets
+the server format the amount in the source currency. A complete calculation using named
+server relations can rebuild the working and answer.
 """
 
 from __future__ import annotations
@@ -41,12 +49,14 @@ import asyncio
 import logging
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 from app.core.aio import settled_result
 from app.core.config import Settings
+from app.models import model_catalog
+from app.models.routing_lanes import ROUTING
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
@@ -118,7 +128,9 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
         or asks_for_hint(line)
     ):
         return None
-    return asyncio.create_task(_work_out(settings, ctx.live_read, line, fallback=fallback))
+    return asyncio.create_task(
+        _work_out(settings, ctx.live_read, line, fallback=fallback, reply=lambda: ctx.model)
+    )
 
 
 # The subjects a model's setup is read for: physics, and a maths word problem
@@ -168,6 +180,7 @@ async def _work_out(
     line: str,
     *,
     fallback: SubjectName | None,
+    reply: Callable[[], str | None] = lambda: None,
 ) -> Any:
     if read is not None:
         # Waited on, never awaited: the reply may cancel the read when it stops waiting.
@@ -176,7 +189,41 @@ async def _work_out(
     formal = subject_adapter(subject).formal if subject is not None else None
     if formal is None:
         return None
-    return await formal.answer(line, settings)
+    # The read has set the reply's lane by now; a later fallback only costs the check.
+    return await formal.answer(line, settings, model_alias=_reader_for(reply()))
+
+
+def _provider(alias: str | None) -> str | None:
+    if not alias or alias not in model_catalog.known_ids():
+        return None
+    return model_catalog.get(alias).provider
+
+
+def _reader_for(reply: str | None) -> str:
+    """The model that writes the question down: the setup lane, or its second when the
+    setup lane's company wrote the reply, so the two readings are independent."""
+    first, second = ROUTING.physics_setup, ROUTING.physics_setup_second
+    company = _provider(reply)
+    if company is not None and _provider(first) == company and _provider(second) != company:
+        return second
+    return first
+
+
+def _certifies(answer: FormalAnswer, reply: str | None) -> bool:
+    """Two models of different companies read the question alike, as the module docstring
+    says: the reader is named and not the reply's company, the server solved its setup and
+    has no doubt of the reading (``FormalAnswer.doubts``). The reader's own numbers are not
+    asked: two readers wrote a ramp's right equations and guessed 7.07 and 6.15 m/s for
+    6.32 and 5 (2026-12-18)."""
+    reader, company = _provider(answer.reader), _provider(reply)
+    return (
+        reader is not None
+        and company is not None
+        and reader != company
+        and not answer.doubts
+        and not answer.conflicts
+        and bool(answer.solved)
+    )
 
 
 def stop_formal(ctx: StreamContext) -> None:
@@ -337,7 +384,24 @@ async def attach_formal(state: FinalizeState) -> str:
             ]
             text = "\n\n".join([workout, *pictures])
         else:
-            text = held_to_server(state.text, answer.values, line, asked, check=subject == "math")
+            certify = _certifies(answer, ctx.model)
+            reader, doubts = answer.reader or "?", len(answer.doubts)
+            logger.info(
+                "formal answer: read by %s for a reply by %s, %d doubts, certify=%s",
+                reader,
+                ctx.model,
+                doubts,
+                certify,
+            )
+            # Checked against every value solved; replaced only by those that agree.
+            text = held_to_server(
+                state.text,
+                answer.values,
+                line,
+                asked,
+                check=subject == "math",
+                solved=answer.solved if certify else (),
+            )
     if text != state.text:
         # Committed, so a later pass that falls back keeps the server's value.
         state.committed = fallback_text(text, server_text=state.server_text)
