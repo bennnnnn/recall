@@ -149,8 +149,14 @@ def _keeps_stated_gravity(setup: FormalProblem, question: str) -> bool:
     return True
 
 
-# Earth's g as a setup may write it unstated: 9.8, 9.81, 10 and between.
-_NEAR_EARTH_G = (8.5, 10.5)
+# Earth's g as a setup writes it unstated, and only these: a range took Venus's 8.87 and
+# Saturn's 10.4 for Earth's (review of the change).
+_EARTH_G_WRITTEN = frozenset({9.8, 9.81, 9.807, 9.8067, 9.80665, 10.0})
+# A world other than Earth: its g is its own, never the house's.
+_ANOTHER_WORLD = re.compile(
+    r"\b(?:moon|mars|jupiter|sun|venus|mercury|saturn|uranus|neptune|pluto|planet|asteroid)s?\b",
+    re.IGNORECASE,
+)
 
 
 def _school_gravity(setup: FormalProblem, question: str) -> FormalProblem:
@@ -158,7 +164,7 @@ def _school_gravity(setup: FormalProblem, question: str) -> FormalProblem:
     (``reply_policy``): the setup wrote 9.8 for a skier's potential energy, so its working
     differed from the reply's "g = 9.81", the rebuild was refused (``rebuild_fits``), and the
     reply's 3600 J stood against the server's 11 760 J (live STEM check, 2026-12-18)."""
-    if stated_gravity(question) is not None:
+    if stated_gravity(question) is not None or _ANOTHER_WORLD.search(question):
         return setup
     acceleration = result_reading("m/s^2")
     givens = []
@@ -171,7 +177,7 @@ def _school_gravity(setup: FormalProblem, question: str) -> FormalProblem:
             and acceleration is not None
             and kind[0] == acceleration[0]
             and value is not None
-            and _NEAR_EARTH_G[0] <= value <= _NEAR_EARTH_G[1]
+            and value in _EARTH_G_WRITTEN
         )
         givens.append(
             given.model_copy(update={"value": str(SCHOOL_GRAVITY["earth"]), "unit": "m/s^2"})

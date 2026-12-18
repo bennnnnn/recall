@@ -17,7 +17,7 @@ from app.modules.chemistry.formula import parse_formula
 from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, FORMULA_END
 from app.modules.chemistry.quantity import to_atm, to_kelvin, to_liters
 from app.modules.chemistry.schemas import ChemistryIntent
-from app.services.text.number_text import NUMBER_WORDS
+from app.services.text.number_text import NUMBER_WORDS, count_word_pattern
 
 _HOW_MUCH = re.compile(r"\bhow\s+(?:many|much)\b", re.IGNORECASE)
 # Units a chain answers in; None is the unit the amount is given in.
@@ -53,18 +53,30 @@ def extract_mass_chain(text: str) -> ChemistryIntent | None:
     if not states_a_yield(text):
         return _mass_chain(text)
     fraction = stated_yield(text)
-    intent = None if fraction is None else _mass_chain(text)
+    # "the theoretical yield" asks the amount before the yield is taken: not read here.
+    if fraction is None or _THEORETICAL.search(text):
+        return None
+    intent = _mass_chain(text)
     if intent is None or intent.chemistry_op not in _YIELDED_OPS or not _makes(intent):
         return None
     return intent.model_copy(update={"params": {**intent.params, "yield": fraction}})
 
 
+_THEORETICAL = re.compile(r"\btheoretical\b", re.IGNORECASE)
+
+
 def _makes(intent: ChemistryIntent) -> bool:
-    """The amount asked is a product's: a yield is what forms, never what is used."""
+    """A reactant's amount, and a product's asked: a yield is what forms, never what is
+    used, and a product's stated amount already formed at that yield."""
     from app.modules.chemistry.equations import balance_equation
 
     balanced = balance_equation(intent.equation or "")
-    return balanced.balanced and intent.target in balanced.products
+    return (
+        balanced.balanced
+        and intent.target in balanced.products
+        and bool(intent.species)
+        and all(formula in balanced.reactants for formula in intent.species)
+    )
 
 
 def _mass_chain(text: str) -> ChemistryIntent | None:
@@ -154,47 +166,73 @@ def states_a_yield(text: str) -> bool:
 
 
 _TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
-_STATED_NUMBER = re.compile(
-    rf"\b(?P<tens>{_TENS})(?:[\s-]++(?P<unit>one|two|three|four|five|six|seven|eight|nine))?\b"
-    rf"|\b(?P<word>{'|'.join(NUMBER_WORDS)})\b"
-    r"|(?P<num>\d++(?:\.\d++)?|\.\d++)(?:\s*+/\s*+(?P<den>\d++))?",
+_UNITS = "one|two|three|four|five|six|seven|eight|nine"
+
+
+def _yield_number(tag: str) -> str:
+    """A stated yield's number, its parts named ``<tag>_…``: "seventy five" and
+    "seventy-five" (the tens and their unit), a number word, digits or a fraction. Digits
+    never continue a formula or a number before them ("H2\nYield: 60%" is 60, not 2)."""
+    words = count_word_pattern(low=0, high=90)
+    return (
+        rf"(?:\b(?P<{tag}_tens>{_TENS})(?:[\s-]++(?P<{tag}_unit>{_UNITS}))?\b"
+        rf"|\b(?P<{tag}_word>{words})\b"
+        rf"|(?<![\w.])(?P<{tag}_num>\d++(?:\.\d++)?|\.\d++)"
+        rf"(?:\s*+/\s*+(?P<{tag}_den>\d++))?)"
+    )
+
+
+# A reaction's yield and its number, both read inside one match: "75% yield", "a seventy
+# five percent yield", "the percent yield is 60", "yield = 3/4", "a yield of 1%". The number
+# was read by scanning back from the match, and took a digit before it: "Yield: 60%" on the
+# line after "… excess H2" read 2% (review of the change). An efficiency is the reaction's
+# yield only when the reaction is what is efficient ("the reaction is 85% efficient", "an 85%
+# efficient reaction", "the reaction efficiency is 85%"); a stove's or an engine's ("a 40%
+# efficient stove") is not, and the question declines (``states_a_yield``).
+_YIELD_READ = re.compile(
+    rf"{_yield_number('a')}[\s-]*+{_PERCENT_SIGN}(?:\s++\w++)?\s++yield"
+    rf"|\breaction\s++(?:is|was)\s++(?:an?\s++)?{_yield_number('c')}[\s-]*+{_PERCENT_SIGN}"
+    r"\s++efficient\b"
+    rf"|{_yield_number('d')}[\s-]*+{_PERCENT_SIGN}\s++efficient\s++reaction\b"
+    r"|\b(?:yield|reaction\s++efficiency)\s*+(?:is|was|of|=|:)\s*+(?:about\s++)?"
+    rf"{_yield_number('b')}(?P<b_pct>\s*+{_PERCENT_SIGN})?+"
+    rf"(?!\d|\.\d|\s*+/|\s*+{_AMOUNT_UNIT})",
     re.IGNORECASE,
 )
 
 
+_PARTS = ("tens", "word", "num")
+
+
 def stated_yield(text: str) -> float | None:
     """The yield ``states_a_yield`` finds, as a fraction: "75%", "seventy-five percent",
-    "0.75", "3/4" and "the percent yield is 60" are 0.75 or 0.6. None for two yields, or a
-    value that is no fraction of what could form (0, or more than all of it)."""
+    "0.75", "3/4" and "the percent yield is 60" are 0.75 or 0.6. None for two yields, an
+    efficiency, or a value that is no fraction of what could form (0, or more than all of it)."""
     read = stated_yield_span(text)
     return None if read is None else read[2]
 
 
 def stated_yield_span(text: str) -> tuple[int, int, float] | None:
     """Where ``stated_yield``'s words are, and its fraction."""
-    found = list(_STATED_YIELD.finditer(text))
+    found = list(_YIELD_READ.finditer(text))
     if len(found) != 1:
         return None
     match = found[0]
-    # A number word's tens ("seventy-" of "seventy-five") sits before the match.
-    start = text.rfind(" ", 0, match.start()) + 1 if match.group(0)[0].isalpha() else match.start()
-    number = _STATED_NUMBER.search(text, start, match.end())
-    if number is None:
-        return None
-    if number.group("tens"):
-        value = float(NUMBER_WORDS[number.group("tens").lower()])
-        if number.group("unit"):
-            value += NUMBER_WORDS[number.group("unit").lower()]
-    elif number.group("word"):
-        value = float(NUMBER_WORDS[number.group("word").lower()])
+    tag = next(t for t in "acdb" if t == "b" or any(match.group(f"{t}_{p}") for p in _PARTS))
+    if match.group(f"{tag}_tens"):
+        value = float(NUMBER_WORDS[match.group(f"{tag}_tens").lower()])
+        if match.group(f"{tag}_unit"):
+            value += NUMBER_WORDS[match.group(f"{tag}_unit").lower()]
+    elif match.group(f"{tag}_word"):
+        value = float(NUMBER_WORDS[match.group(f"{tag}_word").lower()])
     else:
-        value = float(number.group("num"))
-        if number.group("den"):
-            denominator = float(number.group("den"))
+        value = float(match.group(f"{tag}_num"))
+        if match.group(f"{tag}_den"):
+            denominator = float(match.group(f"{tag}_den"))
             value = value / denominator if denominator else 0.0
-    percent = re.search(_PERCENT_SIGN, match.group(0), re.IGNORECASE) is not None
+    percent = tag != "b" or match.group("b_pct") is not None
     fraction = value / 100 if percent or value > 1 else value
-    return (start, match.end(), fraction) if 0 < fraction <= 1 else None
+    return (match.start(), match.end(), fraction) if 0 < fraction <= 1 else None
 
 
 @lru_cache(maxsize=128)

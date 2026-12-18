@@ -39,6 +39,10 @@ def _setup(value: str, *, constant: bool = True, quote: str = "") -> FormalProbl
         # The question's own g, and another body's, stay as written.
         ("Take g = 10 m/s². A 60 kg skier descends 20 m. Her energy loss?", "10", "10"),
         ("On the Moon a 60 kg astronaut falls 20 m. His energy loss?", "1.62", "1.62"),
+        # Another world's g in Earth's neighbourhood is its own (review of the change).
+        ("A ball is dropped from 45 m on Venus. How long does it fall?", "8.87", "8.87"),
+        ("A probe drops a rock 45 m on Saturn. How long does it fall?", "10.4", "10.4"),
+        ("A ball is dropped from 45 m. How long does it fall?", "8.87", "8.87"),
     ],
 )
 def test_an_unstated_earth_g_is_the_replies_value(question: str, written: str, taken: str) -> None:

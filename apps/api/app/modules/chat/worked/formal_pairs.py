@@ -92,7 +92,12 @@ def plain_label(text: str) -> str:
 
 # What makes a card's name a formula: an operation, a bracket, a fraction or root, or a
 # number times a letter ("2n", "2\\cdot n").
-_FORMULA = re.compile(r"[-+*/^()\u00b7\u00d7\u2212]|\\(?:cdot|times|frac|sqrt)\b|\d\s*[A-Za-z]")
+# An operator: brackets and a hyphen between letters are a label's own ("v(max)", "P(A)",
+# "x-coordinate" name the asked value, review of the change); "n-2" and "x - y" are sums.
+_FORMULA = re.compile(
+    r"[+*/^\u00b7\u00d7\u2212]|(?<![A-Za-z])-|-(?=\s*[\d\\])"
+    r"|\\(?:cdot|times|frac|sqrt)\b|\d\s*[A-Za-z]"
+)
 # LaTeX that only lays a formula out: a break between names, never a name of its own.
 _LAYOUT = re.compile(r"\\(?:frac|dfrac|sqrt|cdot|times|left|right|mathrm|text)\b|[{}()\\]")
 

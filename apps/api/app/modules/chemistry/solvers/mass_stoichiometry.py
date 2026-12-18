@@ -423,7 +423,7 @@ def solve_excess_left(intent: ChemistryIntent) -> ChemistryResult:
         value = f"{shown} {find}"
     return verified(
         "Verified excess reagent",
-        compared.given,
+        (*compared.given, *_yield_given(intent)),
         f"{_required(find, target)} left over",
         *stated(intent.chemistry_op),
         steps,

@@ -98,6 +98,12 @@ def test_a_card_named_by_a_formula_in_the_servers_symbol_is_left_alone() -> None
         ("A", "x", False),
         ("x+y", "n", False),
         ("n+1", "n_1", False),
+        ("n-2", "n", True),
+        ("x - 2", "x", True),
+        ("v(max)", "v", False),
+        ("P(A)", "P", False),
+        ("f(2)", "f", False),
+        ("x-coordinate", "x", False),
     ],
 )
 def test_names_another_reads_a_formula_in_the_symbol(
