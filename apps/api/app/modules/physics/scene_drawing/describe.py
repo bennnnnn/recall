@@ -32,7 +32,7 @@ from app.modules.physics.scene_drawing.values import Stated, stated_texts
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
 from app.modules.physics.solvers.si import to_si
-from app.modules.turn_reading.see_request import asks_to_see
+from app.modules.turn_reading.see_request import asks_for_a_drawing, asks_to_see
 from app.services.law_binding.givens import Given
 
 logger = logging.getLogger(__name__)
@@ -167,22 +167,39 @@ def _setup_sentences(text: str) -> str:
     sentences is still the question's: one the scene does not take draws nothing
     (``_values``). "" when every sentence asks."""
     sentences = [part for part in _SENTENCES.split(text) if part.strip()]
-    kept = [s for s in sentences if not has_ask(s) and not asks_to_see(s)]
+    kept = [s for s in sentences if not has_ask(s) and not _asks_for_the_picture(s)]
     dropped = [s for s in sentences if s not in kept]
     # A dropped sentence must ask and change nothing: "what if the first car were twice as
     # fast?" or "if instead they drive away from each other?" is another motion, and its
-    # words, with no value in them, would never reach the checks (review of #3124).
-    if any(_CHANGES_THE_SETUP.search(sentence) for sentence in dropped):
+    # words, with no value in them, would never reach the checks (review of #3124). A
+    # request to see it is held only to the words that set a condition or compare: "draw
+    # it with labels" or "draw it, but bigger" asks how to show the setup, never another one
+    # (review of #3124, round 2).
+    if any(_changes_the_setup(sentence) for sentence in dropped):
         return ""
     return " ".join(kept) if dropped else ""
 
 
-# A clause that sets a condition, or a comparison, in an asking sentence.
-_CHANGES_THE_SETUP = re.compile(
-    r"\b(?:if|unless|suppos\w*|assum\w*|given|instead|with|without|while|after|before|once"
-    r"|but|except|twice|half|double\w*|tripl\w*|times|faster|slower|than|rather)\b",
+# A condition or a comparison, in an asking sentence or a request to see.
+_CONDITION_OR_COMPARISON = re.compile(
+    r"\b(?:if|unless|suppos\w*|assum\w*|given|instead|rather|twice|half|double\w*|tripl\w*"
+    r"|times|faster|slower|quicker|than)\b",
     re.IGNORECASE,
 )
+# A clause that may set a condition in an asking sentence: "when do they meet with ...".
+_CLAUSE = re.compile(r"\b(?:with|without|while|after|before|once|but|except)\b", re.IGNORECASE)
+
+
+def _changes_the_setup(sentence: str) -> bool:
+    if _CONDITION_OR_COMPARISON.search(sentence) is not None:
+        return True
+    return not _asks_for_the_picture(sentence) and _CLAUSE.search(sentence) is not None
+
+
+def _asks_for_the_picture(sentence: str) -> bool:
+    """The student's request to see the setup, however it says how to show it: "draw it",
+    "draw it with labels", "animate it with the cars"."""
+    return asks_to_see(sentence) or asks_for_a_drawing(sentence)
 
 
 def _si(drawn: Quantities, param: str) -> float | None:
