@@ -23,6 +23,7 @@ import pytest
 from app.core.config import Settings
 from app.gateways import speech_gateway, transcription_gateway
 from app.modules.speech import service as speech_service
+from app.modules.speech.schemas import SPEECH_MAX_AUDIO_BYTES
 from app.modules.speech.service import resolve_stt_model, stt_routes_for, transcribe_audio
 from app.services.quota import spend
 
@@ -59,6 +60,11 @@ def _response(status_code: int, body: dict | None = None, text: str = "") -> Mag
         side_effect=RuntimeError(f"HTTP {status_code}") if status_code >= 400 else None
     )
     return response
+
+
+def _clip(rate: float) -> float:
+    """A test clip's estimate: ``b"audio-bytes"`` is the smallest share of its route's rate."""
+    return rate * speech_service._SMALLEST_CLIP_SHARE
 
 
 def _client(*responses: MagicMock) -> MagicMock:
@@ -123,7 +129,7 @@ async def test_a_whisper_language_posts_base64_json_to_openrouter_and_names_no_l
         "format": "m4a",
     }
     openai.post.assert_not_awaited()
-    assert spent == [spend.STT_WHISPER_SPEND_USD]
+    assert spent == [_clip(spend.STT_WHISPER_SPEND_USD)]
 
 
 @pytest.mark.asyncio
@@ -144,7 +150,7 @@ async def test_hindi_or_no_language_goes_to_openai(language, code):
     assert call.args[0] == _OPENAI_URL
     assert call.kwargs["data"]["model"] == "gpt-4o-mini-transcribe"
     assert call.kwargs["data"].get("language") == code
-    assert spent == [spend.STT_OPENAI_SPEND_USD]
+    assert spent == [_clip(spend.STT_OPENAI_SPEND_USD)]
 
 
 @pytest.mark.asyncio
@@ -168,7 +174,7 @@ async def test_amharic_goes_to_gpt_4o_transcribe_and_its_refused_code_is_sent_as
     assert first["model"] == second["model"] == "gpt-4o-transcribe"
     assert first["language"] == "am"
     assert "language" not in second and "prompt" not in second
-    assert spent == [spend.STT_GEMINI_SPEND_USD, spend.STT_OPENAI_LARGE_SPEND_USD]
+    assert spent == [_clip(spend.STT_GEMINI_SPEND_USD), _clip(spend.STT_OPENAI_LARGE_SPEND_USD)]
 
 
 @pytest.mark.asyncio
@@ -200,9 +206,9 @@ async def test_a_gpt_4o_transcribe_failure_is_asked_of_mini():
     models = [call.kwargs["data"]["model"] for call in openai.post.call_args_list]
     assert models == ["gpt-4o-transcribe", "gpt-4o-mini-transcribe"]
     assert spent == [
-        spend.STT_GEMINI_SPEND_USD,
-        spend.STT_OPENAI_LARGE_SPEND_USD,
-        spend.STT_OPENAI_SPEND_USD,
+        _clip(spend.STT_GEMINI_SPEND_USD),
+        _clip(spend.STT_OPENAI_LARGE_SPEND_USD),
+        _clip(spend.STT_OPENAI_SPEND_USD),
     ]
 
 
@@ -226,7 +232,7 @@ async def test_a_whisper_failure_is_asked_of_openai_and_both_are_spent():
     assert whisper.post.await_count == 1 and openai.post.await_count == 1
     assert openai.post.call_args.kwargs["data"]["language"] == "es"
     assert calls == ["on_call"]  # once, before the first provider
-    assert spent == [spend.STT_WHISPER_SPEND_USD, spend.STT_OPENAI_SPEND_USD]
+    assert spent == [_clip(spend.STT_WHISPER_SPEND_USD), _clip(spend.STT_OPENAI_SPEND_USD)]
 
 
 @pytest.mark.asyncio
@@ -329,7 +335,7 @@ async def test_a_hanging_whisper_host_still_leaves_openai_time():
 
     assert text == "hello"
     assert time.monotonic() - started < 0.5
-    assert spent == [spend.STT_WHISPER_SPEND_USD, spend.STT_OPENAI_SPEND_USD]
+    assert spent == [_clip(spend.STT_WHISPER_SPEND_USD), _clip(spend.STT_OPENAI_SPEND_USD)]
 
 
 @pytest.mark.wall_clock
@@ -392,7 +398,7 @@ def test_the_endpoint_records_both_estimates_when_both_fail():
     assert status == 502
     record.assert_awaited_once()
     assert record.await_args.args[1] == pytest.approx(
-        spend.STT_WHISPER_SPEND_USD + spend.STT_OPENAI_SPEND_USD
+        _clip(spend.STT_WHISPER_SPEND_USD) + _clip(spend.STT_OPENAI_SPEND_USD)
     )
 
 
@@ -406,7 +412,7 @@ def test_the_endpoint_records_only_the_route_that_answered():
         status, record = _post_clip("es")
 
     assert status == 200
-    assert record.await_args.args[1] == pytest.approx(spend.STT_WHISPER_SPEND_USD)
+    assert record.await_args.args[1] == pytest.approx(_clip(spend.STT_WHISPER_SPEND_USD))
 
 
 @pytest.mark.asyncio
@@ -480,7 +486,7 @@ async def test_amharic_is_read_by_gemini_through_openrouter_told_no_language():
     assert body["model"] == "google/gemini-3.5-transcribe"
     assert "language" not in body
     openai.post.assert_not_called()
-    assert spent == [spend.STT_GEMINI_SPEND_USD]
+    assert spent == [_clip(spend.STT_GEMINI_SPEND_USD)]
 
 
 @pytest.mark.parametrize("language", ["en", "pt", "am", "hi", None])
@@ -490,3 +496,17 @@ def test_a_live_talk_utterance_goes_to_gemini_first_then_its_languages_routes(la
     assert routes[1:] == [
         r.alias for r in stt_routes_for(language) if r.alias != "speech-stt-gemini-model"
     ]
+
+
+@pytest.mark.parametrize(
+    ("size", "share"),
+    [
+        (40_000, 0.02),
+        (1_000_000, 1_000_000 / SPEECH_MAX_AUDIO_BYTES),
+        (SPEECH_MAX_AUDIO_BYTES, 1.0),
+    ],
+)
+def test_a_clips_spend_follows_its_size(size: int, share: float) -> None:
+    """A 2 s live talk turn counted the largest upload's estimate (S23, 2026-12-18)."""
+    route = speech_service.live_talk_routes("en")[0]
+    assert speech_service.clip_spend(route, size) == pytest.approx(route.spend_usd * share)

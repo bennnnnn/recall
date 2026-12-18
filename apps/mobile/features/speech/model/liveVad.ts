@@ -26,8 +26,17 @@ const BARGE_IN_READINGS = 3;
 const END_SILENCE_MS = 700;
 /** The longest turn: the recorder's own cap (`VOICE_MAX_RECORDING_MS`), under the upload's size limit. */
 const MAX_TURN_MS = 45_000;
-/** A listen with no speech this long starts its recording over. */
+/** A listen with no speech this long starts its recording over, once it is quiet. */
 const QUIET_RESTART_MS = 20_000;
+/**
+ * Any sound at all, speech or not: a restart waits for `RESTART_QUIET_MS` without one. On the
+ * S23 a sentence that began under the speech level was cut by the restart, and only its last
+ * words were sent ("And show the steps please.", 2026-12-18).
+ */
+const SOUND_LEVEL = 0.22;
+const RESTART_QUIET_MS = 1_500;
+/** A room never quiet still starts over here, under the recorder's 45 s cap. */
+const NOISY_RESTART_MS = 40_000;
 
 export type VadState = {
   /** When this recording started. */
@@ -38,6 +47,8 @@ export type VadState = {
   speechAt: number | null;
   /** The last loud reading once speech began: where the user stopped. */
   lastVoiceAt: number | null;
+  /** The last reading with any sound (`SOUND_LEVEL`), before speech: a restart waits for quiet. */
+  lastSoundAt?: number;
 };
 
 export type VadSettings = { level: number; readings: number };
@@ -83,14 +94,18 @@ export function vadLevel(
 ): { state: VadState; outcome: VadOutcome } {
   const loud = level >= settings.level;
   const loudRun = loud ? state.loudRun + 1 : 0;
-  let next: VadState = { ...state, loudRun };
+  let next: VadState = { ...state, loudRun, ...(level >= SOUND_LEVEL ? { lastSoundAt: at } : {}) };
   if (state.speechAt == null) {
     if (loudRun >= settings.readings) {
       // The run's first reading is where the speech began.
       next = { ...next, speechAt: at - (loudRun - 1) * READING_MS, lastVoiceAt: at };
       return { state: next, outcome: { type: "speech_started" } };
     }
-    if (at - state.startedAt >= QUIET_RESTART_MS) return { state: next, outcome: { type: "no_speech" } };
+    const listened = at - state.startedAt;
+    const quiet = at - (next.lastSoundAt ?? state.startedAt) >= RESTART_QUIET_MS;
+    if ((listened >= QUIET_RESTART_MS && quiet) || listened >= NOISY_RESTART_MS) {
+      return { state: next, outcome: { type: "no_speech" } };
+    }
     return { state: next, outcome: { type: "none" } };
   }
   if (loud) next = { ...next, lastVoiceAt: at };

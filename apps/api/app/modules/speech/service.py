@@ -74,6 +74,17 @@ class SttRoute:
     try_seconds: float | None = None
 
 
+# A clip's spend estimate: its route's (made for the largest upload) in proportion to its size,
+# never under this share. Every live talk turn counted the largest upload's $0.025 against the
+# user's daily ceiling, where a 2 s turn costs about $0.0002 (S23, 2026-12-18).
+_SMALLEST_CLIP_SHARE = 0.02
+
+
+def clip_spend(route: SttRoute, size: int) -> float:
+    """The estimated cost of one clip of ``size`` bytes on ``route``."""
+    return route.spend_usd * max(_SMALLEST_CLIP_SHARE, min(1.0, size / SPEECH_MAX_AUDIO_BYTES))
+
+
 # The phone stops waiting for /speech/transcribe at 25 s (``features/speech/api.ts``): every
 # try, a fallback included, ends by this, leaving the upload a few seconds.
 STT_DEADLINE_SECONDS = 20.0
@@ -198,7 +209,7 @@ async def transcribe_audio(
             on_call()
         asked = True
         if on_spend is not None:
-            on_spend(route.spend_usd)
+            on_spend(clip_spend(route, len(audio_bytes)))
         budget = min(left, route.try_seconds) if route.try_seconds else left
         try:
             async with asyncio.timeout(budget):

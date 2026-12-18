@@ -68,6 +68,23 @@ describe("liveVad", () => {
     expect(outcomes[0]?.type).toBe("no_speech");
   });
 
+  it("never starts over while a sound under the speech level goes on, and does once it is quiet", () => {
+    // A sentence that began softly was cut by the restart, and only its end was sent (S23,
+    // 2026-12-18): the restart waits for quiet.
+    const soft = Array<number>(Math.ceil(3_000 / READING_MS)).fill(0.3);
+    const before = quietFor(QUIET_RESTART_MS - 1_000);
+    const { outcomes } = feed([...before, ...soft]);
+    expect(outcomes).toEqual([]);
+    const after = feed([...before, ...soft, ...quietFor(1_500 + READING_MS)]).outcomes;
+    expect(after[0]?.type).toBe("no_speech");
+  });
+
+  it("starts over at 40 s in a room that is never quiet", () => {
+    const noisy = Array<number>(Math.ceil(40_000 / READING_MS) + 1).fill(0.3);
+    expect(feed(noisy).outcomes[0]).toMatchObject({ type: "no_speech" });
+    expect(feed(noisy.slice(0, -2)).outcomes).toEqual([]);
+  });
+
   it("ends a turn that runs past the longest one", () => {
     const { outcomes } = feed(Array<number>(Math.ceil(MAX_TURN_MS / READING_MS) + 1).fill(LOUD));
     expect(outcomes.map((o) => o.type)).toContain("turn_ended");
