@@ -30,6 +30,7 @@ from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
 from app.modules.chat.prompt_constants.multi_part import question_in_parts_note
 from app.modules.chat.prompt_constants.worked import (
+    ANSWER_ONLY_NOTE,
     RESULT_CHECK_CONTRACT,
     WORKED_BLOCK_CONTRACT,
     WORKED_COLUMN_VECTORS_NOTE,
@@ -43,6 +44,7 @@ from app.modules.turn_reading.school_question import is_school_exercise
 from app.modules.turn_reading.turn import current_turn_reading, teaching_of
 from app.modules.turn_reading.vector_notation import writes_column_vectors
 from app.services.solving import SubjectName
+from app.services.stem.question_form import asks_answer_only
 from app.services.stem.question_parts import labelled_part_texts
 from app.services.stem.rounding_rule import rounding_asked
 from app.services.stem.student_claim import only_checks_stated_results
@@ -75,6 +77,8 @@ def worked_layout(
         return None
     if not _calculation(content, subject) or only_checks_stated_results(content):
         return None
+    if asks_answer_only(content) and subject in _ANSWER_ALONE:
+        return None  # the answer alone (``with_layout_contract``)
     _stem, parts = labelled_part_texts(content)
     return WorkedLayout(
         law_heading=subject == "physics",
@@ -165,6 +169,49 @@ def with_worked_contract(
     return messages
 
 
+# The subjects whose "just the answer" drops the worked block (STEM live QA, 2026-12-17);
+# maths keeps its own.
+_ANSWER_ALONE = frozenset({"physics", "chemistry"})
+
+
+def asks_its_answer_alone(
+    content: str, subject: str | None, *, lightweight: bool = False, several_requests: bool = False
+) -> bool:
+    """A calculation ``worked_layout`` would lay out, but for its ask of the answer alone: on
+    a light turn, or one message of several requests (a sum and a poem), never, as there it
+    lays out none either (review of #3116)."""
+    return (
+        not (lightweight or several_requests)
+        and subject in _ANSWER_ALONE
+        and asks_answer_only(content)
+        and _calculation(content, subject)
+        and not only_checks_stated_results(content)
+    )
+
+
+def with_layout_contract(
+    messages: list[dict[str, str]],
+    layout: WorkedLayout | None,
+    content: str,
+    subject: str | None,
+    *,
+    lightweight: bool = False,
+    several_requests: bool = False,
+) -> list[dict[str, str]]:
+    """The prompt with the turn's ```worked contract (``layout``), or, for a calculation
+    whose student asks for its answer alone (``asks_its_answer_alone``), the note that says
+    so (``ANSWER_ONLY_NOTE``), once; else as it is."""
+    if layout is not None:
+        return with_worked_contract(messages, layout)
+    alone = asks_its_answer_alone(
+        content, subject, lightweight=lightweight, several_requests=several_requests
+    )
+    if not alone or any(message.get("content") == ANSWER_ONLY_NOTE for message in messages):
+        return messages
+    note_prompt_rule("subject.answer_only")
+    return inject_before_last_user(messages, ANSWER_ONLY_NOTE)
+
+
 def with_question_in_parts_note(
     messages: list[dict[str, str]], questions: Sequence[str]
 ) -> list[dict[str, str]]:
@@ -181,9 +228,14 @@ def with_result_check_contract(messages: list[dict[str, str]]) -> list[dict[str,
 
 
 def without_worked_contract(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The prompt without it (and its notes): a tool verified the turn after it was
-    built."""
-    notes = {WORKED_BLOCK_CONTRACT, WORKED_COLUMN_VECTORS_NOTE, *_all_subject_notes()}
+    """The prompt without it (and its notes, the answer-only note among them): a tool
+    verified the turn after it was built, or the read asks for no result worked out."""
+    notes = {
+        WORKED_BLOCK_CONTRACT,
+        WORKED_COLUMN_VECTORS_NOTE,
+        ANSWER_ONLY_NOTE,
+        *_all_subject_notes(),
+    }
 
     def contract(content: Any) -> bool:
         # A note is a string; a message with a photo holds a list of parts, which a set

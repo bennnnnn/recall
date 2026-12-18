@@ -294,9 +294,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # diverging lens and a head-on hit of a body at rest (physics round, 2026-12-17).
 # then the pictures a request names by kind narrowed to physics kinds after "the", "its" or
 # "this" (see_request; review of #3120, round 2).
-_RULES = 293
-_RULE_GRAMS = 22_860
-_RULE_GRAMS_SHA = "6d2055832a97978f"
+# Then the note for a calculation asked for its answer alone (ANSWER_ONLY_NOTE, STEM live QA,
+# 2026-12-17).
+_RULES = 294
+_RULE_GRAMS = 22_885
+_RULE_GRAMS_SHA = "098a7aab81a7fd07"
 
 
 def _rules() -> list[str]:

@@ -38,9 +38,9 @@ from app.modules.chemistry.tex import chemistry_tex, law_symbols, symbol_tex
         ("c1V1 = c2V2", "c_{1} V_{1} = c_{2} V_{2}"),
         # Avogadro's constant is N_A, though text can only write it Nₐ.
         ("N = nNₐ", "N = n N_{A}"),
-        # "Ae^" is A times e to a power; "MIt" is M·I·t.
+        # "Ae^" is A times e to a power; "MIt" is M·I·t, over (n F), never (MIt/n)·F.
         ("k = Ae^(−Ea/(RT))", "k = Ae^{-E_{a}/(R T)}"),
-        ("m = MIt / nF", "m = M I t / n F"),
+        ("m = MIt / nF", "m = M I t / (n F)"),
     ],
 )
 def test_a_formula_row_is_maths(row: str, tex: str) -> None:

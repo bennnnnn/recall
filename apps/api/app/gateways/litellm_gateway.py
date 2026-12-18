@@ -8,6 +8,7 @@ from app.core.background_tasks import create_background_task
 from app.core.config import Settings
 from app.gateways import llm_spend, mock_llm, provider_call
 from app.gateways.content_filter import log_filtered
+from app.gateways.control_chars import ControlChars
 from app.gateways.prompt_cache import with_cache_breakpoint
 from app.gateways.provider_call import ModelUnavailableError as ModelUnavailableError
 from app.gateways.stream_signals import (
@@ -317,6 +318,7 @@ def _read_chunk(
     stripper: ThinkStripper,
     calls: StreamedToolCalls | None = None,
     text_calls: TextToolCalls | None = None,
+    controls: ControlChars | None = None,
 ) -> _ChunkRead:
     """What one provider chunk shows. ``calls`` is None when the request offered no
     tools: a stray call is not read. ``text_calls`` holds a call written as text."""
@@ -331,7 +333,8 @@ def _read_chunk(
     delta = getattr(choices[0], "delta", None)
     reasoning = reasoning_delta(delta)
     content = getattr(delta, "content", None) or "" if delta is not None else ""
-    text = stripper.feed(content) if content else ""
+    shown = controls.feed(content) if content and controls is not None else content
+    text = stripper.feed(shown) if shown else ""
     if text and text_calls is not None:
         found_before = text_calls.found
         text = text_calls.feed(text)
@@ -381,7 +384,7 @@ async def _stream_chat_once(
     think = as_attempt(thinking)
     answer_by = think.answer_by()
     kwargs, calls = _call_kwargs(settings, route, think, tools)
-    stripper = ThinkStripper()
+    stripper, controls = ThinkStripper(), ControlChars()  # ``control_chars``: no stray escapes
     text_calls = TextToolCalls(calls)
     # Signature kept so WS/SSE callers stay unchanged; CoT is not forwarded.
     _ = on_reasoning
@@ -429,6 +432,7 @@ async def _stream_chat_once(
                 stripper=stripper,
                 calls=calls,
                 text_calls=text_calls,
+                controls=controls,
             )
             if attempt is not None:
                 attempt.saw(delta=read.delta, finish=read.finish, text=read.text)
@@ -438,7 +442,8 @@ async def _stream_chat_once(
                 await _tell_thinking(on_thinking, model_alias)
             if read.text:
                 yield read.text
-        tail = text_calls.feed(stripper.flush()) + text_calls.flush()
+        held = stripper.feed(controls.flush()) + stripper.flush()
+        tail = text_calls.feed(held) + text_calls.flush()
         if tail:
             yield tail
         if tool_calls is not None and calls is not None:
