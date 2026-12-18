@@ -8,6 +8,7 @@ made up, and the setup is refused.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 TOLERANCE = 0.03
@@ -43,6 +44,33 @@ CONSTANTS: tuple[tuple[float, str], ...] = (
     (7.35e22, "kg"),  # the Moon's mass
     (1.496e11, "m"),  # one astronomical unit
 )
+
+
+# A constant a question relies on only where it names the medium it belongs to: air's (or a
+# vacuum's) refractive index, 1, beside light it refracts ("from water (n=1.33) into air"
+# left the setup refused, and a reply's "sin θ₂ = 0.855 has no solution" stood, live physics
+# round, 2026-12-18). A bare dimensionless 1 anywhere else is a ratio the model made up.
+_NAMED: tuple[tuple[float, re.Pattern[str]], ...] = (
+    (
+        1.0,
+        re.compile(
+            r"(?=[\s\S]*\b(?:air|vacuum)\b)"
+            r"(?=[\s\S]*\b(?:refract\w*|refractive|light|rays?|lens|snell)\b)",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+
+def is_named_standard(magnitude: float, units: Any, question: str) -> bool:
+    """``magnitude`` is a dimensionless constant the question's own words name the medium of
+    (``_NAMED``)."""
+    if not units.dimensionless:
+        return False
+    return any(
+        abs(magnitude - value) <= TOLERANCE * value and names.match(question)
+        for value, names in _NAMED
+    )
 
 
 def is_standard(magnitude: float, units: Any, registry: Any) -> bool:

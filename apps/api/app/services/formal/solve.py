@@ -39,7 +39,12 @@ from typing import Any
 from app.services.formal.answer import FormalValue, FormalWorking, StatedConflict
 from app.services.formal.asked_end import chain_end
 from app.services.formal.checks import broken_checks
-from app.services.formal.constants import TOLERANCE, is_standard, standard_value
+from app.services.formal.constants import (
+    TOLERANCE,
+    is_named_standard,
+    is_standard,
+    standard_value,
+)
 from app.services.formal.evidence import fold_evidence, number_tokens
 from app.services.formal.maths import (
     Setup,
@@ -365,7 +370,10 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
         if base is None or number is None:
             raise _Refused(f"value of {given.symbol}")
         if given.constant:
-            if not is_standard(base.magnitude, base.units, registry):
+            if not (
+                is_standard(base.magnitude, base.units, registry)
+                or is_named_standard(base.magnitude, base.units, question)
+            ):
                 raise _Refused(f"constant {given.symbol} is no standard value")
             setup.constants.add(symbol)
         elif problem.relations and not _structured_grounded(number, given.quote):

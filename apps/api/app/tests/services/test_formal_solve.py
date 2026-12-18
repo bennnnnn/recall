@@ -712,3 +712,60 @@ def test_a_working_needs_one_solution_behind_every_answer() -> None:
     setup["asked"][0]["answer"] = 1
     result = json.loads(solve_formal(json.dumps(setup), question))
     assert result["working"] is not None
+
+
+# Live physics round, 2026-12-18: light "into air" refracts by air's index, 1, which no
+# question states. It is a constant only beside light and air or a vacuum: a bare 1 anywhere
+# else (a friction coefficient "ignore air resistance" never gave) is still made up.
+_INTO_AIR = "Light goes from water (n=1.33) into air at 40° to the normal. refraction angle?"
+
+
+def _snell(answer: float | None) -> dict[str, Any]:
+    return {
+        "givens": [
+            {"symbol": "n_1", "value": "1.33", "quote": "n=1.33"},
+            {"symbol": "n_2", "value": "1", "constant": True},
+            {"symbol": "theta_1", "value": "40", "unit": "degree", "quote": "40°"},
+        ],
+        "unknowns": [{"symbol": "theta_2", "unit": "degree"}],
+        "asked": [{"symbol": "theta_2", "unit": "degree", "answer": answer}],
+        "equations": ["n_1*sin(theta_1) = n_2*sin(theta_2)"],
+    }
+
+
+def test_air_s_index_is_a_constant_beside_light_in_air() -> None:
+    result = json.loads(solve_formal(json.dumps(_snell(58.75)), _INTO_AIR))
+    assert result["solved"], result
+    assert result["answers"][0]["value"] == pytest.approx(58.75, abs=0.01)
+
+
+_PUSHED = "A 2 kg box is pushed along a floor at 3 m/s; ignore air resistance. Find the force."
+_MADE_UP_MU = {
+    "givens": [
+        {"symbol": "m", "value": "2", "unit": "kg", "quote": "2 kg"},
+        {"symbol": "mu", "value": "1", "constant": True},
+        _g(),
+    ],
+    "unknowns": [{"symbol": "F", "unit": "N"}],
+    "asked": [{"symbol": "F", "unit": "N", "answer": 19.62}],
+    "equations": ["F = mu*m*g"],
+}
+
+
+@pytest.mark.parametrize(
+    ("setup", "question", "constant"),
+    [
+        (_MADE_UP_MU, _PUSHED, "mu"),
+        (
+            _snell(58.75),
+            "Light goes from water (n=1.33) into oil at 40° to the normal. refraction angle?",
+            "n_2",
+        ),
+    ],
+)
+def test_a_dimensionless_one_is_no_constant_elsewhere(
+    setup: dict[str, Any], question: str, constant: str
+) -> None:
+    result = json.loads(solve_formal(json.dumps(setup), question))
+    assert not result["solved"]
+    assert result["reason"] == f"constant {constant} is no standard value"
