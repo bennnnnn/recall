@@ -9,9 +9,13 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chat.worked.chain_cards import held_to_chains
-from app.modules.chat.worked.new_quantity import converts, scaled_by_the_question
-from app.modules.chat.worked.question_values import question_numbers
-from app.modules.chat.worked.working_check import working_note
+from app.modules.chat.worked.new_quantity import (
+    converts,
+    counted_numbers,
+    scaled_by_the_question,
+)
+from app.modules.chat.worked.working_check import working_note, wrong_steps
+from app.modules.chat.worked.working_pass import checked_working
 
 
 def _card(value: str) -> str:
@@ -221,26 +225,51 @@ def test_a_real_slip_is_still_corrected() -> None:
 
 
 @pytest.mark.parametrize(
-    ("value", "before", "plain", "question", "expected"),
+    ("value", "before", "plain", "question", "renamed", "expected"),
     [
-        (10.0531, 0.0100531, "1.00531e-2*1000", "", True),
-        (36.0, 10.0, "10*3.6", "", True),
-        (1.25, 75.0, "75/60", "", True),
-        (300.0, 10.0, "10*30", "for 30 days", True),
-        (300.0, 10.0, "10*30", "", False),  # 30 is no unit's factor and not stated
-        (12.0, 10.0, "10*1.2", "", False),
-        (10.0, 10.0, "10*1000", "", False),
+        (10.0531, 0.0100531, "1.00531e-2*1000", "", True, True),
+        (36.0, 10.0, "10*3.6", "", True, True),
+        (1.25, 75.0, "75/60", "", True, True),
+        (300.0, 10.0, "10*30", "for 30 days", False, True),
+        (300.0, 10.0, "10*30", "", True, False),  # 30 is no unit's factor and not stated
+        (12.0, 10.0, "10*1.2", "", True, False),
+        (10.0, 10.0, "10*1000", "", True, False),
+        # A power of ten where the working writes the name in one unit: a slip.
+        (10.0531, 0.0100531, "1.00531e-2*1000", "", False, False),
+        # A rounded value carried, within the rounding the step writes.
+        (10.1, 0.0100531, "(1.01e-2)*1000", "", True, True),
+        # A sum is no product: "10 + 90" carries no 10.
+        (100.0, 10.0, "10+90", "", True, False),
+        # A factor the chain already worked with (the 10 kg of 10 × 9.8 × 3), or g.
+        (2940.0, 294.0, "98*3*10", "a 10 kg box is lifted 3 m", False, False),
+        (16.0, 8.0, "8*2", "a 2 kg cart at 4 m/s^2", False, False),
+        (98.0, 10.0, "10*9.8", "take g = 9.8 for 3 days", False, False),
+        # A power is one factor: the 3 of 10^3 is no count.
+        (3000.0, 1.0, "1*10**3", "3 days", False, False),
     ],
 )
-def test_converts(value: float, before: float, plain: str, question: str, expected: bool) -> None:
-    assert converts(value, before, plain, question_numbers(question)) is expected
+def test_converts(
+    value: float, before: float, plain: str, question: str, renamed: bool, expected: bool
+) -> None:
+    counts = counted_numbers(question)
+    assert converts(value, before, plain, counts, unit_change=renamed) is expected
+
+
+def test_only_counts_and_durations_are_counted() -> None:
+    counts = counted_numbers(
+        "A 2 kW heater runs 5 hours a day for 30 days; 4 people share it. A 10 kg box, 4 kg "
+        "boxes, g = 9.8, 3 m/s^2, 10^3 Pa, Q3."
+    )
+    assert counts == {"5.0", "30.0", "4.0"}
 
 
 def test_scaled_by_the_question() -> None:
-    keys = question_numbers("for 30 days")
+    keys = counted_numbers("for 30 days")
     assert scaled_by_the_question(300.0, 10.0, keys)
     assert scaled_by_the_question(1 / 3, 10.0, keys)
     assert not scaled_by_the_question(310.0, 10.0, keys)
+    # g, a mass or a power is never a count: a card ten times its chain is a slip.
+    assert not scaled_by_the_question(25.0, 2.5, counted_numbers("take g = 10, a 10 kg mass"))
 
 
 @pytest.mark.parametrize(
@@ -252,7 +281,7 @@ def test_scaled_by_the_question() -> None:
             "a 2 kW heater runs 5 hours a day for 30 days",
         ),
         (
-            "**Substitution**  \n$Q = 5 \\times 2 \\times 10^{-3}$  \n"
+            "**Substitution**  \n$Q = 5 \\times 2 \\times 10^{-3}\\,\\text{m}^3/\\text{s}$  \n"
             "$Q = 5 \\times 2 \\times 10^{-3} \\times 1000$  \n$Q = 10\\,\\text{L/s}$",
             "",
         ),
@@ -272,3 +301,74 @@ def test_a_line_working_the_same_name_into_another_quantity_takes_no_step_note(
 def test_a_line_that_breaks_its_value_still_takes_the_step_note() -> None:
     reply = "**Substitution**  \n$E = 2 \\times 5$  \n$E = 2 + 9$  \n$E = 11\\,\\mathrm{kWh}$"
     assert working_note(reply, "a heater runs 5 hours a day") is not None
+
+
+@pytest.mark.parametrize(
+    ("reply", "question"),
+    [
+        # A factor the chain already worked with: the 10 kg moved, 294 J became 2940 J.
+        (
+            "**Substitution**  \n$W = 10 \\times 9.8 \\times 3$  \n$W = 98 \\times 3 \\times 10$"
+            "  \n$W = 2940\\,\\mathrm{J}$",
+            "A 10 kg box is lifted 3 m. Work done?",
+        ),
+        (
+            "**Substitution**  \n$F = 2 \\times 4$  \n$F = 8 \\times 2$  \n$F = 16\\,\\mathrm{N}$",
+            "A 2 kg cart accelerates at 4 m/s^2. Net force?",
+        ),
+        # A denominator lost: "10 + 90" carries no 10 to multiply.
+        (
+            "**Substitution**  \n$I = \\frac{10 + 90}{10}$  \n$I = 10 + 90$  \n"
+            "$I = 100\\,\\mathrm{A}$",
+            "",
+        ),
+        # A power of ten with no unit change written: a slip.
+        (
+            "**Substitution**  \n$P = 4 \\times 5\\,\\mathrm{W}$  \n$P = 4 \\times 5 \\times 10$"
+            "  \n$P = 200\\,\\mathrm{W}$",
+            "",
+        ),
+    ],
+)
+def test_a_real_slip_still_takes_the_step_note(reply: str, question: str) -> None:
+    """Through the pass finalize runs: each was corrected or named on main, and the first
+    version of the conversion rule let them stand."""
+    card = reply.rsplit("= ", 1)[1].rstrip("$")  # the last line's value, as it is carded
+    text = checked_working(
+        reply + _card(card), question, school=True, laid_out=True, decimal_comma=False
+    )
+    assert "Corrected" in text or "Check this step" in text
+
+
+def test_a_card_ten_times_its_chain_by_g_is_still_corrected() -> None:
+    reply = "**Substitution**  \n$h = \\frac{50}{2 \\times 10}$  \n$h = 2.5\\,\\mathrm{m}$" + _card(
+        "25\\,\\mathrm{m}"
+    )
+    text, notes = held_to_chains(reply, "A ball is thrown up at 10 m/s; take g = 10. Height?")
+    assert _card_of(text) == "2.50\\,\\mathrm{m}"
+    assert notes.changed
+
+
+def test_a_rounded_conversion_is_no_slip() -> None:
+    reply = (
+        "**Substitution**  \n$Q = 1.0053 \\times 10^{-2}\\,\\text{m}^3/\\text{s}$  \n"
+        "$Q = 1.01 \\times 10^{-2} \\times 1000$  \n$Q = 10.1\\,\\text{L/s}$"
+        + _card("10.1\\,\\mathrm{L/s}")
+    )
+    text, notes = held_to_chains(reply, "")
+    assert _card_of(text) == "10.1\\,\\mathrm{L/s}"
+    assert notes.corrected is None
+
+
+@pytest.mark.parametrize(("reply", "question"), [*_COUNTS, (_FLOW, _FLOW_Q)])
+def test_the_live_finalize_pass_keeps_another_quantity(reply: str, question: str) -> None:
+    """Through the pass finalize runs (``working_pass.checked_working``): the last-step rule
+    (``held_cards``) keeps the card too, and the prose saying it."""
+    text = checked_working(reply, question, school=True, laid_out=True, decimal_comma=False)
+    assert _card_of(text) == _card_of(reply)
+    assert "Corrected" not in text and "Check this step" not in text
+
+
+def test_the_same_step_on_one_line_is_no_slip() -> None:
+    reply = "**Substitution**  \n$E = 2 \\times 5 = 10 \\times 30$  \n$E = 300\\,\\mathrm{kWh}$"
+    assert wrong_steps(reply, _HEATER_Q) == []

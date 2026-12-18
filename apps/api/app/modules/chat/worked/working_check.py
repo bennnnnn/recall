@@ -26,8 +26,8 @@ from operator import attrgetter
 
 from app.modules.chat.prose_arithmetic import statement_spans
 from app.modules.chat.worked.either_pi import slips_on_both
-from app.modules.chat.worked.new_quantity import another_quantity
-from app.modules.chat.worked.question_values import question_decimals, question_numbers
+from app.modules.chat.worked.new_quantity import another_quantity, counted_numbers, renamed
+from app.modules.chat.worked.question_values import question_decimals
 from app.modules.chat.worked.statement_sides import names_a_value as names_a_value
 
 # statement_parts is re-exported: the chain reader takes it with NAME and OPERATOR.
@@ -44,7 +44,12 @@ from app.modules.chat.worked.tex_arithmetic import (
 from app.modules.chat.worked.tex_spread import half_place, spread
 from app.modules.chat.worked.working_align import Piece, pieces
 from app.modules.chat.worked.working_exact import standard_values
-from app.modules.chat.worked.working_numbers import precise_like, shown_like, shown_number
+from app.modules.chat.worked.working_numbers import (
+    precise_like,
+    reached_value,
+    shown_like,
+    shown_number,
+)
 from app.modules.chat.worked.working_systems import unheld_equations
 from app.modules.chat.worked.working_units import conversions
 from app.services.part.answer_cards import ANSWER_BOLD
@@ -153,7 +158,9 @@ class _Memory:
     # Where a given is written: the question's decimals, and the givens the working stated.
     question: frozenset[str] = frozenset()
     givens: set[str] = field(default_factory=set)
-    counts: frozenset[str] = frozenset()  # every number of the question (``new_quantity``)
+    # The question's counts and durations; the names written in two units (``new_quantity``).
+    counts: frozenset[str] = frozenset()
+    renamed: frozenset[str] = frozenset()
 
     def stands_for_a_range(self, number: str) -> bool:
         """A number that may be rounded: anything but a given. Only the question's numbers, a
@@ -251,7 +258,7 @@ def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
 def _wrong_steps(reply: str, question: str) -> list[WrongStep]:
     found: list[WrongStep] = []
     memory = _Memory(question=frozenset(question_decimals(question)))
-    memory.counts = question_numbers(question)
+    memory.counts, memory.renamed = counted_numbers(question), renamed(reply)
     # 0.8660 written for cos 30° is cos 30° (``working_exact``): a line right on it is right.
     memory.rounded.update(standard_values(reply, question))
     last = ""
@@ -277,10 +284,15 @@ def _wrong_steps(reply: str, question: str) -> list[WrongStep]:
             if right is None or left == right:
                 continue
             step = _slip_branches(left_tex, right_tex, relations[index] != "=", memory)
-            if step is not None:
+            if step is not None and not _another(step, right_tex, name, memory):
                 found.append(_placed(step, starts[index + 1], name))
         memory.note_givens(parts)
     return found
+
+
+def _another(step: WrongStep, later: str, name: str, memory: _Memory) -> bool:
+    """``later`` works the step's value into another quantity (``new_quantity``): no slip."""
+    return another_quantity(step.value, later, memory.counts, unit_change=name in memory.renamed)
 
 
 def _placed(step: WrongStep, start: int, name: str) -> WrongStep:
@@ -576,14 +588,14 @@ def _chain(
         and before.expression == before.worked
         # A line that reached a value, then a new expression to work: the second root, never
         # the same value carried on ("x = 1/2" then "x = 0.6" is still held to it).
-        and not (_reached_value(before.expression) and _worked_out(first_tex))
+        and not (reached_value(before.expression) and _worked_out(first_tex))
         and not _branches(before.expression, first_tex)
         and _restates_side(before.expression, first_tex)
     ):
         step = _slip_branches(
             before.expression, first_tex, relations[0] != "=", memory, first=before.first
         )
-        if step is not None and not another_quantity(step.value, first_tex, memory.counts):
+        if step is not None and not _another(step, first_tex, name, memory):
             found.append(_placed(step, starts[1], name if names_a_value(name, NAME) else ""))
     worked = [part.strip() for part in parts[1:] if plain_branches(part.strip()) is not None]
     exprs = [part for part in worked if _worked_out(part)]
@@ -594,27 +606,6 @@ def _chain(
     else:
         first = _values(exprs[0], memory)
     return _Line(name, exprs[-1], worked[-1], first)
-
-
-# A number, or a fraction of two whole numbers, its brackets dropped: "1/2", "0.5", "-8/4".
-_PLAIN_VALUE = re.compile(r"(?P<top>-?\d+(?:\.\d+)?)(?:/(?P<bottom>-?\d+))?")
-
-
-def _reached_value(tex: str) -> bool:
-    """The line ended on a value, a fraction included: the same name on the next line is
-    another case. A quadratic's roots worked one after the other, "x = 2/4", "x = 1/2", then
-    "x = (-3-5)/4", got "Check this step: 1/2 = 0.50, not (-3-5)/4" under a right lesson
-    (QA chat, 2026-12-12)."""
-    plain = plain_arithmetic(tex)
-    value = _PLAIN_VALUE.fullmatch(re.sub(r"[()\s]", "", plain)) if plain is not None else None
-    if value is None:
-        return False
-    if value["bottom"] is None:
-        return True
-    # A fraction is a value only in lowest terms: "45/9" then "4" is a slip to catch, and so
-    # is "-8/4" then "-3" (review of #3026).
-    top, bottom = value["top"], int(value["bottom"])
-    return "." not in top and abs(bottom) > 1 and math.gcd(int(top), bottom) == 1
 
 
 def _worked_out(tex: str) -> bool:

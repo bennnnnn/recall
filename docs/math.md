@@ -357,8 +357,12 @@ The server then recomputes the working (`modules/chat/worked/working_check.py`):
 - **What it leaves alone:** variables, a prefix step after a number (≈ 4.5 MJ), percents,
   a sine with no degree sign past a full turn, "e^2" alone (a name squared), every fence
   and the server's cards. A power of ten between two worked forms is no prefix step and is
-  held (`\frac{70}{50000 + 240000}` for 70/290 is a slip). A given's conversion it reads
-  with Pint, so "r = 9.00 cm = 0.09 m" is exact.
+  held (`\frac{70}{50000 + 240000}` for 70/290 is a slip), unless the working writes that
+  name in two units: then a step that carries the value before it whole and adds a unit's
+  factor (×1000 for m³/s in L/s, ×3.6, ×60) is a conversion, and so is one that adds a
+  count or a duration the question states ("for 30 days"); either is another quantity and
+  ends the chain unheld (`new_quantity.py`). A given's conversion it reads with Pint, so
+  "r = 9.00 cm = 0.09 m" is exact.
 - **Measured:** on 5,896 corpus replies it raised no false alarm, and it caught every slip
   injected into server-written working.
 
@@ -387,8 +391,10 @@ SymPy pool):
   named, a rounding carried that no line shows says nothing (2026-12-02). One that holds it more coarsely (56.6 for 56.58) takes it with no line, so the rule
   rounds it once, but only under the rule's own precision and when the chain knows the value
   more finely than the card. A card stands when it states another value of its part (the
-  largest of several), its size without the sign, a count, the server's value, or a value
-  right on the rounded numbers its own working wrote.
+  largest of several), its size without the sign, a count, the server's value, a value
+  right on the rounded numbers its own working wrote, or its chain's value times or over a
+  count or a duration the question states (the 300 kWh of 30 days of a day's 10 kWh;
+  never g, a mass or a power: `new_quantity.py`).
 - **Units, never converted** (`working_units.py`). A card and its chain are compared only
   when the card writes exactly the unit the chain last wrote on one of its own parts (same unit,
   same prefix), read for certain, or neither writes one. A card in kJ under a chain in J, in

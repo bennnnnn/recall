@@ -9,11 +9,14 @@ company's, ``services.formal.second``), reads the question, and the server solve
 
 - it sides with the server on every contested card: the reply's working goes and the
   server's takes its place (``formal_workout``), under one line saying it was worked out again
-  from the question, when that working answers every card the reply ends a part on and fits
-  the chat's terms (``formal_workout.rebuild_fits``); else the reply stands, unchecked;
+  from the question. Only a reply the server may rebuild at all is asked (the one test
+  ``formal_turn`` rebuilds by: what the question asks, its parts, the chat's terms), and only
+  when every card the reply ends on pairs with a server value: a card the server's working
+  does not answer is never deleted for one it does (review of #3119);
 - it sides with the reply: the reply stands;
-- anything else (no reading in time, a third value, the cards split): the reply stands,
-  unchecked, and nothing is marked verified.
+- anything else (no reading in time, a third value, the cards split, a second reading whose
+  values break a relation the question states): the reply stands, unchecked, and nothing is
+  marked verified.
 
 The server's working replaces the reply whole, never a card under working that contradicts
 it: no server value is stamped over a working (owner's rule).
@@ -22,14 +25,14 @@ it: no server value is stamped over a working (owner's rule).
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from collections.abc import Sequence
 from typing import Literal
 
 from app.core.config import Settings
-from app.modules.chat.worked.card_walk import answer_cards
-from app.modules.chat.worked.formal_cards import ReplyCard, agrees
+from app.modules.chat.worked.formal_cards import CONTESTED, ReplyCard, agrees, card_pairs
 from app.modules.chat.worked.formal_pairs import unit_kind
-from app.modules.chat.worked.formal_workout import formal_workout, rebuild_fits
+from app.modules.chat.worked.formal_workout import formal_workout
 from app.services.formal.answer import FormalAnswer, FormalValue
 from app.services.stem.rounding_rule import Precision
 from app.services.subjects.registry import SubjectFormal
@@ -60,8 +63,8 @@ def side_of(
 ) -> Side:
     """Whom the second reading sides with on every contested card: its value is the reply's
     card's, or the first reading's, by the same comparison a card is held to (``agrees``)."""
-    if second is None or not contested:
-        return "undecided"
+    if second is None or second.conflicts or not contested:
+        return "undecided"  # a reading whose own values contradict the question settles nothing
     sides: set[Side] = set()
     for card, value in contested:
         other = _same_ask(second.values, value)
@@ -76,10 +79,24 @@ def side_of(
     return sides.pop() if len(sides) == 1 else "undecided"
 
 
+def _answers_every_card(reply: str, values: Sequence[FormalValue]) -> bool:
+    """Each card the reply ends on is one a server value answers: paired with it, or left over
+    with a value of its own kind left over too (the crowbar's mechanical advantage). A card of
+    a kind no value is ("a" beside a server's "v") is never deleted by a rebuild."""
+    cards, paired, every_card = card_pairs(reply, values)
+    if len(cards) != every_card:
+        return False
+    taken = {id(card) for card, _ in paired}
+    kinds = Counter(str(unit_kind(value.unit)) for value in values)
+    kinds.subtract(str(unit_kind(value.unit)) for _, value in paired)
+    kinds.subtract(str(unit_kind(card.unit)) for card in cards if id(card) not in taken)
+    return all(count >= 0 for count in kinds.values())
+
+
 async def settled(
     formal: SubjectFormal,
     answer: FormalAnswer,
-    contested: Sequence[tuple[ReplyCard, FormalValue]],
+    cards: Sequence[tuple[ReplyCard, FormalValue, str]],
     *,
     question: str,
     reply: str,
@@ -87,17 +104,20 @@ async def settled(
     asked: Precision,
     line: str,
     signed: bool = False,
+    answer_only: bool = False,
 ) -> str | None:
     """The reply rebuilt from the server's working when a second reading sides with the
-    server and the working answers all the reply did; None when the reply stands."""
-    if not rebuild_fits(answer, question, reply):
-        logger.info("formal answer: a worked card disagrees; no working to put in its place")
+    server on its contested cards (``cards``, as ``formal_cards.judged`` judged them) and
+    every card pairs with a server value; None when the reply stands. The caller asks only
+    for a reply it may rebuild (``formal_turn``)."""
+    contested = [(card, value) for card, value, held in cards if held == CONTESTED]
+    if not contested:
         return None
-    if sum(1 for _ in answer_cards(reply)) > len(answer.values):
-        logger.info("formal answer: a worked card disagrees; the server answers less")
+    if not _answers_every_card(reply, answer.values):
+        logger.info("formal answer: a worked card disagrees; a card the server does not answer")
         return None
     side = side_of(await formal.second(question, settings), contested, asked, signed=signed)
     logger.info("formal answer: a worked card disagrees; the second reading: %s", side)
     if side != "server":
         return None
-    return f"{line}\n\n{formal_workout(answer, asked)}"
+    return f"{line}\n\n{formal_workout(answer, asked, answer_only=answer_only)}"

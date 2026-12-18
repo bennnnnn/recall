@@ -37,8 +37,7 @@ import math
 from dataclasses import dataclass
 
 from app.modules.chat.picture_fences import APP_PICTURES
-from app.modules.chat.worked.new_quantity import scaled_by_the_question
-from app.modules.chat.worked.question_values import question_numbers
+from app.modules.chat.worked.new_quantity import counted_numbers, scaled_by_the_question
 from app.modules.chat.worked.tex_arithmetic import plain_arithmetic
 from app.modules.chat.worked.working_cards import closing_end, counted, repeats, said_again
 from app.modules.chat.worked.working_chain import (
@@ -104,7 +103,7 @@ def held_to_chains(
     """``text`` with each card its working's chain contradicts set to the chain's value and
     the wrong value said again after it set the same, and the notes (the module docstring)."""
     reading = read_chains(text, question)
-    counts = question_numbers(question)
+    counts = counted_numbers(question)
     fixes = [fix for card in reading.cards if (fix := _corrected(card, reading, precision, counts))]
     for fix in reversed(fixes):
         text = _applied(text, fix)

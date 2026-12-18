@@ -20,11 +20,9 @@ chain that uses the wrong number, or a wrong form of it ("\\frac{3.27}{\\pi}"), 
 one: the reply's own method with the arithmetic redone, never another law.
 
 Units are never converted: a chain that goes on in another unit ends there, so does one a step
-works by a unit's factor or a number the question states (``new_quantity``), and a part that
-names a unit the chain has not ("375 kJ" after "½ × 1200 × 25²") is held only when within a
-slip's reach of its value or it follows the part before it. Nothing after an end is held.
-
-Nothing is eval-ed (``tex_arithmetic.evaluate``). Pure: no IO.
+turns into another quantity (``new_quantity``), and a part that names a unit the chain has not
+("375 kJ" after "½ × 1200 × 25²") is held only when within a slip's reach of its value or it
+follows the part before it. Nothing after an end is held. Nothing is eval-ed. Pure: no IO.
 """
 
 from __future__ import annotations
@@ -36,7 +34,7 @@ from dataclasses import dataclass, field
 from app.modules.chat.formula_inputs import aligned_names
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.either_pi import reading_on_both
-from app.modules.chat.worked.new_quantity import converts
+from app.modules.chat.worked.new_quantity import converts, counted_numbers, renamed
 from app.modules.chat.worked.question_values import key_of, question_numbers
 from app.modules.chat.worked.tex_arithmetic import (
     FLOAT_EDGE,
@@ -152,6 +150,9 @@ class _Env:
 
     question: frozenset[str]
     standard: dict[str, float]
+    # The counts and durations the question states; the names written in two units.
+    counts: frozenset[str] = frozenset()
+    renamed: frozenset[str] = frozenset()
     # A carried number's value and the figures it was written to.
     numbers: dict[str, tuple[float, int]] = field(default_factory=dict)
     clashed: set[str] = field(default_factory=set)
@@ -230,6 +231,7 @@ def read_chains(reply: str, question: str = "") -> Reading:
 
 def _read_chains(reply: str, question: str) -> Reading:
     env = _Env(question_numbers(question), standard_values(reply, question))
+    env.counts, env.renamed = counted_numbers(question), renamed(reply)
     unknowns = solved_for(reply)
     reading = Reading([], [], [])
     cards = _cards(reply)
@@ -539,9 +541,9 @@ def _hold(chain: Chain, part: str, unit: str, env: _Env) -> None:
     residue = FLOAT_EDGE * max(chain.size, magnitude(whole) or 0.0, abs(chain.value))
     if abs(value - chain.value) <= (reach + chain.reach) * (1 + 1e-9) + residue:
         return
-    if converts(value, chain.value, written, env.question):
-        # "Q = 1.005 × 10⁻² × 1000" (m³/s in L/s), "E = 10 × 30" (a day's in a month's):
-        # another quantity under the same name, never a slip, so nothing after it is held.
+    if converts(value, chain.value, written, env.counts, unit_change=chain.name in env.renamed):
+        # "Q = 1.005 × 10⁻² × 1000" (m³/s in L/s), "E = 10 × 30" (30 days): another
+        # quantity under the same name (``new_quantity``), so nothing after it is held.
         chain.broken = True
         return
     pattern = _form_pattern(part)

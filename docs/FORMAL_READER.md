@@ -115,7 +115,8 @@ answer disagreed with the server's: that is why finalize requires them to agree.
   each with a few words saying why. A part whose setup answer is not the server's is left
   out.
 - **At finalize** (`formal_answer` pass, after `working_check` has made the reply's answers
-  cards), waiting at most `formal_wait_seconds` (2 s), one authority for the answer
+  cards), waiting at most `formal_wait_seconds` (2 s), twice that on a worked card it
+  contests (the second reader's wait, below), one authority for the answer
   (`chat/worked/formal_cards.py`, G8 round 2026-11-18):
   - the question's values break a check (a lever "used to balance" 1200 N by 80 N at 2 m
     and 3 m): the reply opens with one line per broken relation in the reply's language
@@ -150,11 +151,15 @@ answer disagreed with the server's: that is why finalize requires them to agree.
     swapped, stood under the server's 81.8 N). A second reader independent of the first and
     of the reply's model (`physics_setup_second`, another company's, the reader the cross-check
     asks on a doubt, `services/formal/second.py`) reads the question within
-    `formal_wait_seconds`. Sided with the server on every contested card, the server's working
-    takes the reply's place whole, under "Worked out again from the values in the question:",
-    when it answers every card the reply ends a part on and fits the chat's terms; sided with
-    the reply, or undecided (no reading in time, a third value, the cards split), the reply
-    stands, unchecked. A server value is never stamped over a working.
+    another `formal_wait_seconds`. It is asked only for a reply the server may rebuild at all
+    (the one test both rebuilds pass: a working, the chat's terms, every request the question
+    makes answered, so an "Explain why …" beside the value keeps the reply), and only when
+    every card the reply ends on pairs with a server value. Sided with the server on every
+    contested card, the server's working takes the reply's place whole (the answer alone when
+    the question asks for just the answer), under "Worked out again from the values in the
+    question:"; sided with the reply, or undecided (no reading in time, a third value, the
+    cards split, a second reading whose values break a stated relation), the reply stands,
+    unchecked. A server value is never stamped over a working.
 - **Wait and cost** (130 turns, smart-chat): median 0.99 s, p90 1.5 s, max 3.6 s for the
   setup read; $0.18 per 1,000 turns. It runs beside a streamed reply that usually takes
   longer, so finalize rarely waits; the wait it does take is logged (`formal answer: reply

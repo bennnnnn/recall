@@ -7,7 +7,8 @@ writes the question down as maths beside the reply, in any wording and any langu
 givens, what each part asks, the equations, and the relations the values must keep. The
 server solves it (``physics.formal_read``); a part whose setup answer is not the server's
 is left out. Finalize waits at most ``formal_wait_seconds`` for it, once the reply's own
-answers are its cards, and then:
+answers are its cards (twice that on a worked card it contests, for the second reader), and
+then:
 
 - the question's values break a relation they must keep (a lever said to balance whose
   moments differ, a mechanical advantage above the velocity ratio): the reply opens with
@@ -67,7 +68,6 @@ from app.modules.chat.turn_prep.clauses import (
     request_body,
 )
 from app.modules.chat.worked.formal_cards import (
-    CONTESTED,
     held_to_server,
     judged,
     working_reaches_its_answer,
@@ -277,6 +277,32 @@ def _covers_requests(question: str, answer: FormalAnswer, reply: str) -> bool:
     )
 
 
+def _answers_every_ask(question: str, answer: FormalAnswer) -> bool:
+    """The server's values answer every request the question makes: each labelled part, or
+    each ask written one after another ("effort needed? mechanical advantage?"). An "Explain
+    why …" beside the asked value is a request no working of the server's answers, and a
+    rebuild would delete the reply's answer to it (review of #3119)."""
+    parts = part_labels(question, inline=True)
+    if parts and any(value.part for value in answer.values):
+        return [part.name for part in parts] == [value.part for value in answer.values]
+    asks = max(_request_count(question) or 0, question.count("?") + question.count("؟"))
+    return asks <= len(answer.values)
+
+
+def _rebuildable(
+    answer: FormalAnswer, layout: WorkedLayout | None, question: str, reply: str
+) -> bool:
+    """The one test both rebuilds pass, the direct one and the second reading's
+    (``formal_tiebreak``): a working, not in column vectors, in the chat's terms
+    (``rebuild_fits``), answering every request the question makes."""
+    return (
+        answer.working is not None
+        and not (layout is not None and layout.column_vectors)
+        and rebuild_fits(answer, question, reply)
+        and _answers_every_ask(question, answer)
+    )
+
+
 def _can_rebuild(
     subject: SubjectName,
     answer: FormalAnswer,
@@ -284,9 +310,9 @@ def _can_rebuild(
     question: str,
     reply: str,
 ) -> bool:
-    if answer.working is None or (layout is not None and layout.column_vectors):
-        return False
-    if not rebuild_fits(answer, question, reply):
+    """A rebuild with no second reading: relations the server checked against the question,
+    or one physics value set out in a worked layout."""
+    if not _rebuildable(answer, layout, question, reply):
         return False
     if answer.from_relations:
         return _covers_requests(question, answer, reply)
@@ -338,27 +364,25 @@ async def attach_formal(state: FinalizeState) -> str:
         question = ctx.user_message_content or ""
         check = subject == "math"
         rebuilt: str | None = None
+        # One test for both rebuilds: what the question asks, its parts, the chat's terms.
+        answer_only = asks_answer_only(question)
+        formal = subject_adapter(subject).formal
         if not worked_kept and _can_rebuild(subject, answer, layout, question, state.text):
-            rebuilt = formal_workout(answer, asked, answer_only=asks_answer_only(question))
-        elif contested := [
-            (card, value)
-            for card, value, held in judged(state.text, answer.values, asked, check=check)
-            if held == CONTESTED
-        ]:
+            rebuilt = formal_workout(answer, asked, answer_only=answer_only)
+        elif formal is not None and _rebuildable(answer, layout, question, state.text):
             # A worked card the server's value contradicts: a second reading settles it.
-            formal = subject_adapter(subject).formal
-            if formal is not None and (layout is None or not layout.column_vectors):
-                rebuilt = await settled(
-                    formal,
-                    answer,
-                    contested,
-                    question=question,
-                    reply=state.text,
-                    settings=state.settings,
-                    asked=asked,
-                    line=line,
-                    signed=check,
-                )
+            rebuilt = await settled(
+                formal,
+                answer,
+                judged(state.text, answer.values, asked, check=check),
+                question=question,
+                reply=state.text,
+                settings=state.settings,
+                asked=asked,
+                line=line,
+                signed=check,
+                answer_only=answer_only,
+            )
         if rebuilt is not None:
             # The drawing passes have already attached their pictures.
             pictures = [

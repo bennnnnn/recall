@@ -383,9 +383,122 @@ def test_the_working_carries_six_figures() -> None:
         ("time to max height for a ball kicked at 18 m/s at 50°, to 3 s.f.", False),
         ("pressure at the bottom of a 3 m deep pool? include atmospheric pressure 101 kPa", False),
         ("What is the force on a 2 kg mass accelerating at 3 m/s^2?", False),
+        # Review of #3119: a decimal inside a verb-led verdict.
+        ("Does a 0.5 kg block of density 800 kg/m^3 float in water?", True),
+        ("Is the 2.5 kg block in equilibrium?", True),
+        # A relative "which" opens no verdict, nor does a choice of units.
+        ("A stone falls from a cliff which is 20 m higher than the ground. Find the time.", False),
+        ("Find the speed of the ball which leaves the table first at 2.5 m/s after 0.4 s.", False),
+        ("What is the current in amps or milliamps?", False),
+        ("Give the distance in metres or kilometres?", False),
     ],
 )
 def test_asks_a_verdict(question: str, verdict: bool) -> None:
     from app.services.stem.question_form import asks_a_verdict
 
     assert asks_a_verdict(question) is verdict
+
+
+async def test_an_explanation_asked_beside_the_value_keeps_the_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review of #3119: the reply worked to 2500 N then explained; a rebuild of 125 N alone
+    would have lost the explanation the question asks."""
+    question, setup, reply = _WRONG_WORKINGS[0]
+    question += " Explain why a longer effort arm makes lifting easier."
+    reply += "\n\nA longer effort arm gives a larger moment for the same effort."
+    right = _reading(question, setup)
+    _readers(monkeypatch, right, right)
+    ctx = _ctx(question, live_read=_read(), worked=WorkedLayout(law_heading=True))
+    text = await _finalized(ctx, reply)
+    assert "longer effort arm gives" in text and _LINE not in text
+
+
+async def test_a_card_the_server_does_not_answer_keeps_the_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Codex on #3119: a reply carding distance and acceleration, a server answering distance
+    and final speed: a rebuild would delete the acceleration for an unasked speed."""
+    question = (
+        "A car starts from rest and accelerates uniformly for 5 s over a distance it covers "
+        "at 20 m/s at the end. How far does it go? What is its acceleration?"
+    )
+    setup = {
+        "givens": [_given("v", "20", "m/s"), _given("t", "5", "s")],
+        "unknowns": [{"symbol": "d", "unit": "m"}, {"symbol": "w", "unit": "m/s"}],
+        "equations": ["d = v*t/2", "w = v"],
+        "asked": [
+            {"symbol": "d", "unit": "m", "answer": 50},
+            {"symbol": "w", "unit": "m/s", "answer": 20},
+        ],
+    }
+    right = _reading(question, setup)
+    _readers(monkeypatch, right, right)
+    reply = (
+        "**Substitution**  \n$d = 20 \\times 5$  \n$d = 100\\,\\mathrm{m}$\n\n**Answer**\n\n"
+        + _card("100\\,\\mathrm{m}")
+        + "\n\n$a = \\frac{20}{5}$  \n$a = 4\\,\\mathrm{m/s^2}$\n\n**Answer**\n\n"
+        + _card("4\\,\\mathrm{m/s^2}")
+    )
+    text = await _finalized(_ctx(question, live_read=_read()), reply)
+    assert "4\\,\\mathrm{m/s^2}" in text and _LINE not in text
+
+
+async def test_a_second_reading_whose_values_conflict_settles_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Codex on #3119: a second reading that finds the question's values break a relation
+    is no confirmation of the first."""
+    question, setup, reply = _WRONG_WORKINGS[0]
+    right = _reading(question, setup)
+    from dataclasses import replace
+
+    from app.services.formal.answer import StatedConflict
+
+    conflict = StatedConflict(relation="", left="1", broken="\\neq", right="2", meaning="")
+    _readers(monkeypatch, right, replace(right, conflicts=(conflict,)))
+    ctx = _ctx(question, live_read=_read(), worked=WorkedLayout(law_heading=True))
+    text = await _finalized(ctx, reply)
+    assert text == reply
+
+
+async def test_just_the_answer_is_rebuilt_as_just_the_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review of #3119: the tie-break's rebuild keeps the ask for the answer alone."""
+    question, setup, reply = _WRONG_WORKINGS[0]
+    question = question.replace("What effort", "Just the answer: what effort")
+    right = _reading(question, setup)
+    _readers(monkeypatch, right, right)
+    ctx = _ctx(question, live_read=_read(), worked=WorkedLayout(law_heading=True))
+    text = await _finalized(ctx, reply)
+    assert text.startswith(_LINE) and "2500" not in text
+    assert "**Substitution**" not in text
+
+
+@pytest.mark.parametrize(
+    ("setup_row", "reply_line", "fits"),
+    [
+        # The same constant, however the reply writes it.
+        ("c = 299792000\\, \\mathrm{m/s}", "$c = 299792458\\,\\mathrm{m/s}$", True),
+        ("c = 300000000\\, \\mathrm{m/s}", "$c = 3 \\times 10^{8}\\,\\mathrm{m/s}$", True),
+        ("G = 6.6743 \\times 10^{-11}", "$G = 0.000000000066743$", True),
+        ("L = 334000\\, \\mathrm{J/kg}", "$L = 3.34 \\times 10^{5}\\,\\mathrm{J/kg}$", True),
+        ("g = 9.81\\, \\mathrm{m/s^{2}}", "$g = 9,81\\,\\mathrm{m/s^2}$", True),
+        ("m_c = 1500\\, \\mathrm{kg}", "$m_c = 1{,}500\\,\\mathrm{kg}$", True),
+        # Another constant: 9.8 is no 9.81, 3e8 no 299792458.
+        ("g = 9.8\\, \\mathrm{m/s^{2}}", "$g = 9.81\\,\\mathrm{m/s^2}$", False),
+        ("c = 299792000\\, \\mathrm{m/s}", "$c = 3 \\times 10^{8}\\,\\mathrm{m/s}$", False),
+    ],
+)
+def test_a_constant_is_compared_whole(setup_row: str, reply_line: str, fits: bool) -> None:
+    from dataclasses import replace
+
+    from app.modules.chat.worked.formal_workout import rebuild_fits
+
+    question, setup, _reply = _WRONG_WORKINGS[0]
+    answer = _reading(question, setup)
+    assert answer.working is not None
+    working = replace(answer.working, givens=(setup_row,))
+    reply = f"**Given**  \n{reply_line}\n\n**Answer**\n\n" + _card("1")
+    assert rebuild_fits(replace(answer, working=working), question, reply) is fits

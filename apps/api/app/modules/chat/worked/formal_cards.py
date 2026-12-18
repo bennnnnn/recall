@@ -508,6 +508,20 @@ def held_to_server(
 EXACT, REPLACED, CONTESTED, STANDS = "exact", "replaced", "contested", "stands"
 
 
+def card_pairs(
+    text: str, values: Sequence[FormalValue]
+) -> tuple[list[ReplyCard], list[tuple[ReplyCard, FormalValue]], int]:
+    """The reply's cards, each paired with the server value it answers, and how many answer
+    cards the reply ends on: a card no value pairs with answers something the server's
+    working does not (``formal_tiebreak``)."""
+    from app.services.formal.money import currency_mark
+
+    marks = [mark for value in values if (mark := currency_mark(value.unit)) is not None]
+    cards = reply_cards(text, marks)
+    every_card = sum(1 for _ in answer_cards(text))
+    return cards, pairs(cards, values, every_card=every_card), every_card
+
+
 def judged(
     text: str, values: Sequence[FormalValue], asked: Precision = RULE, *, check: bool = False
 ) -> list[tuple[ReplyCard, FormalValue, str]]:
@@ -515,13 +529,9 @@ def judged(
     to the card's places (a maths card, ``check``); REPLACED, a card the server's value
     contradicts and no working reaches; CONTESTED, one its own working reaches, which the
     server never stamps over (``formal_tiebreak`` asks a second reading); STANDS, any other."""
-    from app.services.formal.money import currency_mark
 
     numbers = written_numbers(text)
-    marks = [mark for value in values if (mark := currency_mark(value.unit)) is not None]
-    cards = reply_cards(text, marks)
-    every_card = sum(1 for _ in answer_cards(text))
-    paired = pairs(cards, values, every_card=every_card)
+    cards, paired, every_card = card_pairs(text, values)
     if (
         check
         and not paired
