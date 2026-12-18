@@ -30,6 +30,7 @@ from typing import Any
 
 from app.modules.chat.worked.bracket_form import other_form
 from app.modules.chat.worked.card_walk import answer_cards
+from app.modules.chat.worked.padded_card import padded_digits
 from app.modules.chat.worked.working_numbers import half_last_place
 from app.modules.chat.worked.working_reach import ROUNDING, SIDES, works_out, written_numbers
 from app.services.formal.answer import FormalValue
@@ -42,6 +43,7 @@ from app.services.stem.answer_fence import (
 )
 from app.services.stem.latex_markup import without_markup
 from app.services.stem.rounding_rule import RULE, Precision, for_card
+from app.services.stem.school_rounding import format_places
 
 logger = logging.getLogger(__name__)
 
@@ -173,6 +175,12 @@ _NOTE = re.compile(r"(?<!\s)\s*\((?:[^()\d\n]|\([^()\d\n]*\))*\)\s*$")
 # A direction or a label in words after the maths: "$10\,\mathrm{m/s}$ east".
 _WORDS_AFTER = re.compile(r"^(.*[}$])\s+[A-Za-z][A-Za-z ]*$")
 _UNIT_GROUP = re.compile(r"\\(?:text|mathrm)\s*\{([^{}]*)\}")
+# An angle's direction in words, in its unit or after it: "\text{deg below the horizontal}",
+# "14.90° above the vertical" (live, 2026-12-18): the angle is read without it.
+_ANGLE_SIDE = re.compile(
+    r"\b(?:below|above|under|over)\s+(?:the\s+)?(?:horizontal|vertical|ground)\b"
+)
+_EMPTY_GROUP = re.compile(r"\\(?:text|mathrm)\s*\{\s*\}")
 # Two unit letters a space or a thin space joins are a product: "N m", "N\,m" is N·m.
 _JOINED_UNITS = re.compile(r"(?<=[A-Za-zΩ])(?:\s+|\\,|\\ )(?=[A-Za-zΩ])")
 
@@ -181,7 +189,7 @@ def _plain_value(body: str) -> str:
     """The card's body with a note after its value dropped and a product of units kept
     whole ("N m" read as one N·m, not nanometres)."""
     lines = body.rstrip("\n").split("\n")
-    value = lines[-1]
+    value = _EMPTY_GROUP.sub("", _ANGLE_SIDE.sub("", lines[-1])).rstrip()
     for _ in range(3):
         value = _NOTE.sub("", value).strip()
         value = _WORDS_AFTER.sub(r"\1", value).strip().strip("$").strip()
@@ -447,10 +455,16 @@ def held_to_server(
         if _read_it_so(value, numbers)
         and _exactly(card, replace(value, low=value.value, high=value.value), asked)
     }
-    # None: agrees and checked; True: agrees, unchecked; False: replaced.
-    changes: list[tuple[ReplyCard, FormalValue, bool | None]] = [
+    # None: agrees and checked; True: agrees, unchecked; False: replaced; digits: a padded
+    # card given the server's at its places (``padded_card``).
+    changes: list[tuple[ReplyCard, FormalValue, bool | str | None]] = [
         (card, value, None) for card, value in checked.values()
     ]
+    for card, value in _paired(text, solved or values, asked, check=check):
+        digits = None if card.body_start in checked else _unpadded(text, card, value, asked, check)
+        if digits is not None and _read_it_so(value, numbers):
+            changes.append((card, value, digits))
+            checked[card.body_start] = (card, value)
     for card, value in _paired(text, values, asked, check=check):
         if card.body_start in checked:
             continue
@@ -473,6 +487,10 @@ def held_to_server(
             changes.append((card, value, False))
     for card, value, agreed in sorted(changes, key=lambda change: -change[0].body_start):
         written = text[card.body_start : card.body_end]
+        if isinstance(agreed, str):
+            shown = answer_fence_value(written).replace(_card_number(card), agreed, 1)
+            text = f"{text[: card.body_start]}{UNCHECKED_ANSWER_MARKER}\n{shown}\n{text[card.body_end :]}"
+            continue
         if agreed is not False:
             mark = VERIFIED_ANSWER_MARKER if agreed is None else UNCHECKED_ANSWER_MARKER
             body = f"{mark}\n{_checked_value(written, value)}\n"
@@ -483,6 +501,41 @@ def held_to_server(
         body = f"{UNCHECKED_ANSWER_MARKER}\n{named}\n"
         text = f"{text[:opener]}{line}\n\n{text[opener : card.body_start]}{body}{text[card.body_end :]}"
     return text
+
+
+def _card_number(card: ReplyCard) -> str:
+    """The card's number as it writes it, unsigned ("14.90")."""
+    return format_places(abs(card.value), card.places or 0)
+
+
+def _unpadded(
+    text: str, card: ReplyCard, value: FormalValue, asked: Precision, check: bool
+) -> str | None:
+    """The server's digits for a card whose trailing zeros its working never wrote
+    (``padded_card``); None for any other card, or one of a precision the question asked."""
+    if asked != RULE or not card.places or _in_words(card):
+        return None
+    written = _card_number(card)
+    body = text[card.body_start : card.body_end]
+    if written not in body or written in text[: card.body_start]:
+        return None  # the working wrote the zero: it was worked out
+    try:
+        # Each way the card may write the value (an angle: degrees, or a pure number), its
+        # constants' whole range.
+        forms = zip(
+            *(_in_card_unit(end, value, card) for end in (value.low, value.value, value.high)),
+            strict=True,
+        )
+    except Exception as exc:  # pint: kinds that do not convert
+        logger.info("formal answer: kinds that do not convert (%s)", type(exc).__name__)
+        return None
+    signed = f"-{written}" if card.value < 0 else written
+    found = {
+        digits
+        for form in forms
+        if (digits := padded_digits(signed, form, signed=check)) is not None
+    }
+    return found.pop().lstrip("-") if len(found) == 1 else None
 
 
 def _paired(

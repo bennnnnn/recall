@@ -399,13 +399,8 @@ def _read_setup(problem: FormalProblem, question: str) -> Setup:
             written = as_quantity(1.0, unknown.unit)
             setup.units[symbols[unknown.symbol]] = written.to_base_units().units
             setup.written_units[symbols[unknown.symbol]] = written.units
-        for asked in problem.asked:
-            target = symbols.get(asked.symbol)
-            if target is None or target in setup.values:
-                raise _Refused("an asked value is no unknown")
-            kind = as_quantity(1.0, asked.unit).to_base_units().dimensionality
-            if kind != setup.units[target].dimensionality:
-                raise _Refused("asked unit")
+        if any(symbols.get(asked.symbol) in setup.values for asked in problem.asked):
+            raise _Refused("an asked value is no unknown")
     except _Refused:
         raise
     except Exception as exc:  # pint: a unit it cannot read
@@ -428,9 +423,37 @@ def _read_setup(problem: FormalProblem, question: str) -> Setup:
         raise _Refused("a symbol no equation gives the kind of")
     setup.unknowns = [symbols[u.symbol] for u in problem.unknowns] + sorted(extra, key=str)
     setup.written_units |= {symbol: setup.units[symbol] for symbol in extra}
+    _asked_units(problem, setup)
     if not all(_dimensions_agree(sides, setup.units) for sides in setup.equations):
         raise _Refused("units of an equation")
     return setup
+
+
+def _asked_units(problem: FormalProblem, setup: Setup) -> None:
+    """Each asked value the setup names, declared or only in an equation, is asked in a unit
+    of its kind; one it names nowhere is left to ``_answerable``."""
+    try:
+        for asked in problem.asked:
+            target = setup.symbols.get(asked.symbol)
+            if target is None:
+                continue
+            kind = as_quantity(1.0, asked.unit).to_base_units().dimensionality
+            if kind != setup.units[target].dimensionality:
+                raise _Refused("asked unit")
+    except _Refused:
+        raise
+    except Exception as exc:  # pint: a unit it cannot read
+        logger.info("formal setup: asked unit not read (%s)", type(exc).__name__)
+        raise _Refused(f"unit ({type(exc).__name__})") from exc
+
+
+def _answerable(problem: FormalProblem, setup: Setup) -> FormalProblem:
+    """The asked values less any the setup names nowhere ("rising or falling" read as a symbol
+    no equation uses lost 2 of 6 whole readings, live 2026-12-18); relations answer all."""
+    kept = [asked for asked in problem.asked if asked.symbol in setup.symbols]
+    if not kept or (problem.relations and len(kept) != len(problem.asked)):
+        raise _Refused("an asked value is no unknown")
+    return problem.model_copy(update={"asked": kept})
 
 
 def _in_degrees(setup: Setup) -> frozenset[str]:
@@ -541,6 +564,7 @@ def solve_formal(problem_json: str, question: str) -> str:
     problem = with_held_quotes(_cleaned(problem), question)
     try:
         setup = _read_setup(problem, question)
+        problem = _answerable(problem, setup)
         system, solutions = _solutions(setup, setup.values)
         if problem.relations:
             solutions = solutions_in_domain(problem.relations, setup, solutions)

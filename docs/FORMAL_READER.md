@@ -368,6 +368,18 @@ maths alike (`chat/formal_turn.py`):
   `maths.infer_units`). Live on the ramp question, 2 of 8 Haiku readings were refused on a
   stitched quote and 3 of 10 readings on an undeclared fall time or acceleration
   (2026-12-18); those saved readings all solve now.
+- **A part with a word for its answer:** a part the setup names nowhere ("is it rising or
+  falling", read as a symbol no equation uses) is dropped from that reading, and the other
+  parts are still answered (`solve._answerable`); an asked symbol only an equation uses is an
+  unknown of its own. A reading that names no asked value, or the named relations missing
+  one, is still refused. Two of six readings of a kicked ball's six parts were refused whole
+  before (live, 2026-12-18).
+- **A card padded with zeros:** a card whose last places are zeros its working never wrote
+  ("alpha = 14.9°" carded 14.90°, Free and Pro alike, for the true 14.93°) takes the server's
+  digits at its places, unchecked, when the server's value, across its constants' range,
+  rounds to the figures the card does know (`worked/padded_card.py`). The working's 14.9 is
+  not contradicted, so the owner's rule on working still holds; a zero the working wrote
+  ("t = 2.40 s") and a precision the question asked keep the card as written.
 - **What it cannot catch:** a misreading that uses every number and that both models make
   (a "from rest" read as a constant speed, d = vt, by both). Agreement of two companies makes
   it rarer; it does not make it impossible.

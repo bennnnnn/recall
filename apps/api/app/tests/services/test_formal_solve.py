@@ -883,3 +883,60 @@ def test_two_undeclared_symbols_in_one_equation_give_neither_a_kind() -> None:
     result = json.loads(solve_formal(json.dumps(setup), _RAMP))
     assert not result["solved"]
     assert result["reason"] == "a symbol no equation gives the kind of"
+
+
+_KICKED = (
+    "A 0.5 kg ball is kicked from ground level at 25 m/s, at 53° above the horizontal, toward "
+    "a wall 36 m away. Take g = 10 m/s², sin 53° = 0.8 and cos 53° = 0.6. Find (a) how long "
+    "the ball takes to reach the wall, (b) whether it is rising or falling at that moment."
+)
+
+
+def _kicked(asked_d: str, *, declared: bool = True) -> dict[str, Any]:
+    given = [
+        ("v0", "25", "m/s", "25 m/s"),
+        ("d", "36", "m", "36 m away"),
+        ("g", "10", "m/s^2", "g = 10 m/s²"),
+        ("s", "0.8", "", "sin 53° = 0.8"),
+        ("c", "0.6", "", "cos 53° = 0.6"),
+    ]
+    return {
+        "givens": [
+            {"symbol": sym, "value": value, "unit": unit, "quote": quote}
+            for sym, value, unit, quote in given
+        ],
+        "unknowns": [{"symbol": "t", "unit": "s"}]
+        + ([{"symbol": "vy", "unit": "m/s"}] if declared else []),
+        "equations": ["d = v0*c*t", "vy = v0*s - g*t"],
+        "asked": [
+            {"part": "a", "symbol": "t", "unit": "s", "answer": 2.4},
+            {"part": "b", "symbol": asked_d, "unit": "m/s", "answer": -4},
+        ],
+    }
+
+
+def test_a_part_the_setup_names_nowhere_costs_that_part_only() -> None:
+    """A word answer ("rising or falling") read as a symbol no equation uses refused the
+    whole reading (2 of 6 live readings, 2026-12-18)."""
+    result = json.loads(solve_formal(json.dumps(_kicked("vyf")), _KICKED))
+    assert result["solved"], result["reason"]
+    assert [(a["part"], round(a["value"], 4)) for a in result["answers"]] == [("a", 2.4)]
+
+
+def test_an_asked_symbol_only_an_equation_uses_is_answered() -> None:
+    result = json.loads(solve_formal(json.dumps(_kicked("vy", declared=False)), _KICKED))
+    assert result["solved"], result["reason"]
+    assert [round(a["value"], 4) for a in result["answers"]] == [2.4, -4.0]
+
+
+def test_an_asked_given_still_refuses_the_reading() -> None:
+    result = json.loads(solve_formal(json.dumps(_kicked("d")), _KICKED))
+    assert not result["solved"]
+    assert result["reason"] == "an asked value is no unknown"
+
+
+def test_a_setup_naming_no_asked_value_is_refused() -> None:
+    setup = _kicked("vyf")
+    setup["asked"] = setup["asked"][1:]
+    result = json.loads(solve_formal(json.dumps(setup), _KICKED))
+    assert not result["solved"]
