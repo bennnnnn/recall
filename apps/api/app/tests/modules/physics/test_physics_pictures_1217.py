@@ -297,3 +297,15 @@ def test_a_supply_that_is_no_one_cells_emf_draws_no_cell(question: str) -> None:
         "resistors": ["2.5 Ω"],
     }
     assert _drawn(block, question, []) == []
+
+
+def test_a_setup_after_a_claim_lead_is_still_the_setup() -> None:
+    """Review of #3120, round 2: "My textbook says" before the setup's own values left none
+    stated, and the circuit base drew was drawn no more. A claimed result (T11 #10) is held
+    out by the circuit reader itself (``apparatus._circuit``)."""
+    question = (
+        "My textbook says R1 = 6 Ω and R2 = 3 Ω are in series with a 12 V battery. Draw the circuit"
+    )
+    block = {"kind": "circuit", "arrangement": "series", "supply": "12 V",
+             "resistors": ["6 Ω", "3 Ω"]}  # fmt: skip
+    assert len(_drawn(block, question, [])) == 1
