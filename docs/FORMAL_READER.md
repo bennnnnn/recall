@@ -71,8 +71,9 @@ picture for Free: 101 (84%) today and 118 (98%) with the server's answer.
 
 Refusals, by count over both writers and all sets: `no setup` (the model left out the
 target), a symbol no equation gives the kind of, `no real solution`, units of an equation, a
-constant outside the table (`n_air`, a spring's `k` taken for Coulomb's), a quote the
-question does not hold, a unit pint does not read.
+constant outside the table (`n_air` then; since 2026-12-18 air's or a vacuum's index, 1, is
+accepted when the given quotes the medium's name in a refraction question; a spring's `k`
+taken for Coulomb's), a quote the question does not hold, a unit pint does not read.
 
 ## Disagreements: who was right (owner's condition, 2026-11-16)
 

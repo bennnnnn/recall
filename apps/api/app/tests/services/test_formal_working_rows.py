@@ -153,3 +153,45 @@ def test_an_angle_in_degrees_is_written_in_degrees(
     assert any(shown in row for row in rows), rows
     # No row works a degree out in radians.
     assert not any("0.52359878" in row or "0.87266463" in row for row in rows), rows
+
+
+@pytest.mark.parametrize(
+    ("question", "givens", "equation", "unknown", "kept", "gone"),
+    [
+        (
+            "A siren gives 900 Hz and drives away at 25 m/s; sound travels at 335 m/s. "
+            "What frequency is heard?",
+            [
+                ("f_s", "900", "Hz", "900 Hz"),
+                ("v_s", "25", "m/s", "25 m/s"),
+                ("v", "335", "m/s", "335 m/s"),
+            ],
+            "f_o = f_s*v/(v + v_s)",
+            ("f_o", "Hz", 837.5),
+            (),
+            ("1 / s", "1/s"),
+        ),
+        (
+            "A 12 N force pushes a box 50 cm. How much work does it do?",
+            [("F", "12", "N", "12 N"), ("d", "50", "cm", "50 cm")],
+            "W = F*d",
+            ("W", "J", 6),
+            (r"0.5\, \mathrm{m}",),
+            ("kg",),
+        ),
+    ],
+)
+def test_a_given_is_converted_only_when_its_number_changes(
+    question, givens, equation, unknown, kept, gone
+) -> None:
+    problem = FormalProblem(
+        givens=[Given(symbol=s, value=v, unit=u, quote=q) for s, v, u, q in givens],
+        unknowns=[Unknown(symbol=unknown[0], unit=unknown[1])],
+        asked=[Asked(symbol=unknown[0], unit=unknown[1], answer=unknown[2])],
+        equations=[equation],
+    )
+    answer = answer_of(json.loads(solve_formal(problem.model_dump_json(), question)))
+    assert answer is not None and answer.working is not None
+    rows = " ".join(answer.working.givens)
+    assert all(text in rows for text in kept), answer.working.givens
+    assert not any(text in rows for text in gone), answer.working.givens
