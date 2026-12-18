@@ -278,10 +278,10 @@ def _before(
     marks: Sequence[_Mark], lengths: Sequence[_Length], fixed: Sequence[float | None], at: int
 ) -> float | None:
     """The place a stated gap puts a mark before mark ``at``, whose place is known."""
-    if at >= len(marks) or fixed[at] is None or marks[at].gap is None:
+    if at >= len(marks) or marks[at].gap is None:
         return None
-    gap = lengths[at].si
-    return None if gap is None else fixed[at] - gap
+    place, gap = fixed[at], lengths[at].si
+    return None if place is None or gap is None else place - gap
 
 
 def _unnamed_ends(data: dict[str, object]) -> dict[str, object]:

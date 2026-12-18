@@ -211,10 +211,10 @@ def _friction_at(text: str) -> bool | None:
         for given in scan_givens(sentence):
             if given.dimension is not None:
                 continue
-            surface = _coefficients_surface(sentence, given.start, given.end)
-            if surface is None:
+            given_at = _coefficients_surface(sentence, given.start, given.end)
+            if given_at is None:
                 return None
-            said[surface].add(given.value > 0)
+            said[given_at].add(given.value > 0)
     if False in said["ground"] or len(said["wall"]) > 1:
         return None
     if said["wall"]:
