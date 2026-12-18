@@ -251,12 +251,14 @@ def _claims_agree(
     if described.horizontal:
         return False
     if scene in ("lens", "concave_mirror"):
-        # Never a diverging element, and never a mirror the reader read drawn as a lens. A
-        # mirror's image height is read with no mirror flag (review of #2782): its guard
-        # holds the words to one concave mirror, and its scene draws one itself.
-        if params.get("diverging") == 1.0:
-            return False
-        return scene == "concave_mirror" or params.get("mirror") != 1.0
+        # Never a mirror the reader read drawn as a lens, nor a diverging element drawn as a
+        # concave mirror; a lens is drawn as the reader reads it, converging or diverging
+        # (physics round, 2026-12-17, T10 #7). A mirror's image height is read with no
+        # mirror flag (review of #2782): its guard holds the words to one concave mirror,
+        # and its scene draws one itself.
+        if scene == "concave_mirror":
+            return params.get("diverging") != 1.0
+        return params.get("mirror") != 1.0
     if scene == "incline":
         angle, mu = params.get("angle"), params.get("mu")
         if params.get("motion_sign", 1.0) != 1.0 or angle is None or mu is None:

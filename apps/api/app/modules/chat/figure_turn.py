@@ -469,29 +469,39 @@ async def _topic(
     if decision is not None and decision.follow == "none":
         return []
     problem: str | None = None
+    last: str | None = None
     if shows_it(decision) or asks_for_a_referent(line):
         referent = await referent_for_turn(settings, line, recent, asked=shows_it(decision))
         problem = referent.problem if referent is not None else None
+        last = referent.last if referent is not None else None
     elif adds_to_problem(line):
         problem = await continuation_for_turn(settings, line, recent)
     # A named problem is looked for further back than the plain window: "Draw it" after the
     # problem and three follow-ups found no start in the last three and lost the follow-ups
     # (a review, 2026-11-21); ``topic_lines`` keeps the problem and at most ``_TOPIC`` lines.
     users = list(reversed(earlier_user_lines(recent, line, _TOPIC if problem else _EARLIER)))
-    return topic_lines(users, problem) if problem else users
+    return topic_lines(users, problem, last) if problem else users
 
 
-def topic_lines(users: Sequence[str], problem: str) -> list[str]:
+def topic_lines(users: Sequence[str], problem: str, last: str | None = None) -> list[str]:
     """The user's messages from the one that set ``problem`` to the latest, oldest first:
-    the problem and every follow-up since ("Find the diagonal", then "Draw it"). A problem
-    that names no message of these is given whole."""
+    the problem and every follow-up since ("Find the diagonal", then "Draw it"), up to
+    ``last``, the latest message the referent read keeps in it, when it names one: a new
+    problem after it is none of its lines. A problem that names no message of these is
+    given whole."""
     whole = collapse_ws(problem)
     # The problem's text begins with the message that set it (later pieces are added after):
     # the latest message it begins with, so a short "5" inside it is never taken for its start.
     for index in range(len(users) - 1, -1, -1):
         text = collapse_ws(users[index])
         if text and whole.startswith(text):
-            return list(users[index:])[-_TOPIC:]
+            lines = list(users[index:])
+            ends = [
+                at
+                for at, line in enumerate(lines)
+                if last and collapse_ws(line) == collapse_ws(last)
+            ]
+            return (lines[: ends[-1] + 1] if ends else lines)[-_TOPIC:]
     return [problem]
 
 

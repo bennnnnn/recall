@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from app.core.readings import reading
+from app.modules.physics.claims import read_claims
 from app.modules.physics.extractors.cues import FROM_REST_RE
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.givens import PHYSICS_UNITS
@@ -65,11 +66,18 @@ class Stated:
 
     @classmethod
     def of(cls, text: str) -> Stated:
+        """The quantities ``text`` states. A value the student or someone else claims as a
+        result ("my teacher says total is 18 Ω", "I got 19.8 m/s") is a value to check,
+        never one of the setup's: three 6 Ω resistors in parallel beside a claimed 18 Ω
+        were read as a fourth resistor, and "draw it" drew nothing (physics round,
+        2026-12-17, T11 #10)."""
         plain = _plain(text)
+        claimed = [(claim.start, claim.end) for claim in read_claims(plain)]
         quantities = [
             given
             for given in read_givens(plain, PHYSICS_UNITS)
-            if given.dimension is not None or "." in plain[given.start : given.end]
+            if (given.dimension is not None or "." in plain[given.start : given.end])
+            and not any(start <= given.start < end for start, end in claimed)
         ]
         return cls(plain, quantities)
 
@@ -184,6 +192,10 @@ class Stated:
         """Where the words after ``given``'s unit start."""
         at = self.text.find(given.unit, given.end) if given.unit else -1
         return given.end if at < 0 or at > given.end + 2 else at + len(given.unit)
+
+    def asks(self, given: Given) -> bool:
+        """``given`` is in a sentence that asks about it (``_asks``)."""
+        return self._asks(given)
 
     def _asks(self, given: Given) -> bool:
         """``given`` is in a sentence that asks ("How fast is it after 3 s?"): a time the

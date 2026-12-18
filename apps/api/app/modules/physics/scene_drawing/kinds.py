@@ -108,6 +108,16 @@ def _concave_mirror(values: Quantities) -> Scenes:
     return _solved("optics", "image_distance")({**values, "mirror": (1.0, "")})
 
 
+def _lens(values: Quantities) -> Scenes:
+    """The lens's image as its solve draws it: a diverging lens's by the reading that holds
+    its flag (``image_place_and_size``), a converging one's by its image distance."""
+    if values.get("diverging", (0.0, ""))[0] == 1.0:
+        return _solved("optics", "image_place_and_size")(values)
+    return _solved("optics", "image_distance")(
+        {name: value for name, value in values.items() if name != "diverging"}
+    )
+
+
 def _table_pulley(values: Quantities) -> Scenes:
     """A block on a level table pulled over a pulley at its edge by a hanging mass: the rig
     ``force_pictures`` draws for a request to see its forces, each body labelled with the
@@ -221,10 +231,10 @@ SCENES: dict[str, SceneKind] = {
             "object_distance": Part("d_obj", _LENGTH),
             "object_height": Part("", _LENGTH, required=False),
         },
-        _solved("optics", "image_distance"),
+        _lens,
         reads=_IMAGED,
         ask="Where is the image formed?",
-        setup=("focal", "d_obj"),
+        setup=("focal", "d_obj", "diverging"),
     ),
     "concave_mirror": SceneKind(
         {

@@ -154,7 +154,7 @@ def ask_clause(text: str) -> str | None:
     "A rock falls from a 15 m cliff, ignore air. speed just before it hits the ground"
     names no verb and no "?" either, and was answered with the fall's time.
     """
-    text = _without_a_closing_look(text)
+    text = without_a_closing_look(text)
     clause = _verb_ask_clause(text)
     # A direct question beats an order; an order names the ask only when nothing else asks
     # ("Animate the cart and tell me its final speed"). One naming another quantity beside a
@@ -181,7 +181,7 @@ def ask_clause(text: str) -> str | None:
 _LAST_SENTENCE = re.compile(r"(?:^|(?<=[.?!])\s+)(?P<last>[^.?!]*[.?!]?)\s*$")
 
 
-def _without_a_closing_look(text: str) -> str:
+def without_a_closing_look(text: str) -> str:
     """``text`` without a closing request to see what it asks of ("draw it", "animate it"):
     it asks no quantity, and read as the last question it hid the one before it ("… maximum
     compression? animate it" asked nothing, live STEM round 2026-12-17)."""

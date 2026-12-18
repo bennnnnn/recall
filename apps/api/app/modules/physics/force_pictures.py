@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass
 
 from app.modules.physics.extractors.cues import no_friction_acts
+from app.modules.physics.force_floating import FLUID, floating_picture
 from app.modules.physics.force_joined import joined_blocks
 from app.modules.physics.force_mentions import air_resistance_set_aside
 from app.modules.physics.force_rigs import ANGLE, ROUND_BODY, SLOPE, listed, rig_picture
@@ -53,7 +54,7 @@ _BODY = re.compile(
     r"\b(?:box|block|crate|mass|object|cart|sled|sledge|ball|book|brick|skier|person|"
     r"man|woman|child|kid|load|weight|package|parcel|trolley|wagon|cylinder|(?<!free\s)"
     r"(?<!free-)body|bob|lamp|sign|picture|chandelier|bucket|stone|rock|apple|puck|suitcase|"
-    rf"chair|bag|toy|{_VEHICLE_WORDS}){_PLURAL}\b",
+    rf"chair|bag|toy|balloon|{_VEHICLE_WORDS}){_PLURAL}\b",
     re.IGNORECASE,
 )
 # A body that rolls on a surface rather than slides.
@@ -256,6 +257,10 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
             return ForcePicture(first, shows, tuple(rest))
     if several or rig is not None or _TOO_MANY.search(text) is not None:
         return None
+    if FLUID.search(text) is not None:
+        # Held up by the fluid it is in: its weight and the upthrust (``force_floating``).
+        floating = floating_picture(text)
+        return ForcePicture(*floating) if floating is not None else None
     # At rest, or sliding at a constant velocity with nothing driving it: a lone friction
     # arrow would leave the picture's forces unbalanced.
     still = _AT_REST.search(text) is not None or _STEADY.search(text) is not None

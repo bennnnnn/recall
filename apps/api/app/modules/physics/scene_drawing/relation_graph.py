@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 from collections.abc import Sequence
 from typing import Literal
@@ -146,12 +147,25 @@ def _checked(relation: _Relation, text: str) -> Curve | None:
 def _leaves_out(stated: Stated, law: Law) -> bool:
     """A stated value of a kind the law's parts take that the block left out: a second
     state at 300 kPa beside 2 L at 100 kPa, an 80 g the curve does not start from. Such a
-    value is a point the curve would contradict (review of #2898); a time the question asks
-    about ("after 20 days?") is no such point."""
+    value is a point the curve would contradict (review of #2898). A value the question
+    asks about is a point on the curve ("after 20 days?", "how long until only 5 g is
+    left?"), and one a part took, said again, is that part ("draw the decay curve for that
+    80 g sample", physics round, 2026-12-17, T16 #8): neither is such a point."""
     kinds = {dimension_of(sample) for samples, _ in _PARTS[law].values() for sample in samples}
     kinds.discard(None)
-    own = [given for given in stated.left if given.dimension in kinds]
+    own = [
+        given
+        for given in stated.left
+        if given.dimension in kinds and not stated.asks(given) and not _said_again(given, stated)
+    ]
     return Stated(stated.text, own, stated.taken).leaves_out(())
+
+
+def _said_again(given: Given, stated: Stated) -> bool:
+    return any(
+        used.dimension == given.dimension and math.isclose(si(used), si(given), rel_tol=1e-9)
+        for used in stated.taken
+    )
 
 
 def _along(relation: _Relation, law: Law) -> str | None:

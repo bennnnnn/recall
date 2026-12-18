@@ -57,6 +57,7 @@ _HEAD_ON = re.compile(
 )
 _SIDES = re.compile(r"\b(east|west|north|south|left|right)\b", re.IGNORECASE)
 _DIVERGING = re.compile(r"\b(?:diverging|concave)\b", re.IGNORECASE)
+_CONVERGING = re.compile(r"\b(?:converging|convex)\b", re.IGNORECASE)
 _FROM = re.compile(r"\bfrom\b", re.IGNORECASE)
 _INTO = re.compile(r"\b(?:into|enters?|to)\b", re.IGNORECASE)
 _HANGING = re.compile(r"\b(?:hang|hangs|hanging|hung|vertical|vertically|suspended)\b", re.I)
@@ -100,12 +101,17 @@ def _incline(stated: Stated, held: Mapping[str, Given]) -> bool:
 
 def _collision(stated: Stated, held: Mapping[str, Given]) -> bool:
     """Both on one line, the same way, the first catching the second: never head-on, never
-    named opposite sides, never a second body running away from the first."""
-    if _HEAD_ON.search(stated.text) is not None or _HANGING.search(stated.text) is not None:
-        return True  # head-on, or a block hanging on a string that swings up (a pendulum)
+    named opposite sides, never a second body running away from the first. A body at rest
+    goes no way: "2 kg at 5 m/s hits 3 kg at rest head-on" is the first catching the second
+    (physics round, 2026-12-17, T6 #3)."""
+    if _HANGING.search(stated.text) is not None:
+        return True  # a block hanging on a string that swings up (a pendulum)
+    first, second = held.get("speed1"), held.get("speed2")
+    at_rest = second is None or second.value == 0
+    if not at_rest and _HEAD_ON.search(stated.text) is not None:
+        return True
     if len({side.lower() for side in _SIDES.findall(stated.text)}) > 1:
         return True
-    first, second = held.get("speed1"), held.get("speed2")
     if first is None or second is None or second.value == 0:
         return False
     # Both moving: the words must say they go the same way, the first the faster.
@@ -144,8 +150,11 @@ def _refraction(stated: Stated, held: Mapping[str, Given]) -> bool:
 
 
 def _lens(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """One lens, converging or diverging as the reading reads it: a mirror, or a converging
+    and a diverging lens named together (two lenses), is another picture."""
     text = stated.text
-    return _DIVERGING.search(text) is not None or _MIRROR.search(text) is not None
+    both = _DIVERGING.search(text) is not None and _CONVERGING.search(text) is not None
+    return both or _MIRROR.search(text) is not None
 
 
 def _concave_mirror(stated: Stated, held: Mapping[str, Given]) -> bool:

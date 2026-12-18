@@ -16,7 +16,11 @@ from app.modules.physics.schemas import (
     SimulationAngle,
     SimulationBlockSpec,
 )
-from app.modules.physics.solvers.optics_virtual import virtual_lens_scene, virtual_mirror_scene
+from app.modules.physics.solvers.optics_virtual import (
+    diverging_lens_scene,
+    virtual_lens_scene,
+    virtual_mirror_scene,
+)
 
 
 def lens_scene(u: float, f: float, v: float, unit: str) -> list[SimulationBlockSpec]:
@@ -215,10 +219,8 @@ def optics_scene(
     op: str, p: dict[str, float], given: dict[str, float], unit: str, value: float
 ) -> list[SimulationBlockSpec]:
     """The picture for one optics answer, or nothing for one with no geometry."""
-    # An image's place and size asked together: the same picture, for a converging element
-    # (``extractors.optics_image``).
-    if op == "image_place_and_size" and given.get("diverging") == 1.0:
-        return []
+    if given.get("diverging") == 1.0 or op == "diverging_lens_image_distance":
+        return _diverging(op, p, given, unit, value)
     if op in ("image_distance", "image_place_and_size"):
         shown = unit if unit in ("cm", "mm") else "m"
         u, f = (given["d_obj"], given["focal"]) if shown != "m" else (p["d_obj"], p["focal"])
@@ -262,3 +264,17 @@ def optics_scene(
             ),
         )
     return []
+
+
+def _diverging(
+    op: str, p: dict[str, float], given: dict[str, float], unit: str, value: float
+) -> list[SimulationBlockSpec]:
+    """A diverging lens's image, from its distances as the question writes them."""
+    if op not in ("image_distance", "image_place_and_size", "diverging_lens_image_distance"):
+        return []
+    if given.get("mirror") == 1.0 or "focal" not in p or "d_obj" not in p:
+        return []
+    shown = unit if unit in ("cm", "mm") else "m"
+    written = shown != "m" and "focal" in given and "d_obj" in given
+    u, f = (given["d_obj"], given["focal"]) if written else (p["d_obj"], p["focal"])
+    return diverging_lens_scene(u, abs(f), value, shown)

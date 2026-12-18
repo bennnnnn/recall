@@ -104,7 +104,30 @@ def _shown_object(line: str) -> str | None:
     return (rest[picture.end() :] if picture else rest).strip()
 
 
+# An object that names only the kind of picture, of the chat's own subject: "draw the ray
+# diagram", "draw the circuit", "show the forces on the block", "draw the path", "show the
+# field lines around the wire", "draw the heating curve". Each, after a worked problem, got
+# "I couldn't draw this diagram." (physics round, 2026-12-17): only "it" named the chat's
+# problem. A value of its own ("the forces on a 5 kg box") is a subject of its own.
+_PICTURE_KIND = (
+    r"(?:diagrams?|graphs?|curves?|plots?|pictures?|figures?|sketch|circuits?|forces|paths?"
+    r"|trajector(?:y|ies)|field(?:\s+lines)?|setup|scene|situation|motion|animation"
+    r"|simulation|collision|rays)"
+)
+_NAMES_A_PICTURE = re.compile(
+    rf"(?:(?:the|its|their|a|an|this|that)\s+)?(?:[a-z][\w-]*\s+){{0,2}}{_PICTURE_KIND}"
+    r"(?:\s+(?:on|of|for|around|in|acting\s+on|through)\s+(?:the|that|this|it|its|them)"
+    r"(?:\s+[a-z]+){0,2})?"
+)
+
+
 def asks_to_see(line: str) -> bool:
-    """ "Draw it", "graph this", "Plot", "show it", "can I see that?", "a picture of it": a
-    request to see something the chat named, and nothing of its own."""
-    return _shown_object(line) in _PRONOUN_OBJECTS
+    """ "Draw it", "graph this", "Plot", "show it", "can I see that?", "a picture of it",
+    "draw the ray diagram": a request to see something the chat named, and nothing of its
+    own."""
+    shown = _shown_object(line)
+    if shown is None:
+        return False
+    return shown in _PRONOUN_OBJECTS or (
+        not any(char.isdigit() for char in shown) and _NAMES_A_PICTURE.fullmatch(shown) is not None
+    )
