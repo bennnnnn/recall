@@ -15,6 +15,7 @@ import type { LiveTalkGate, LiveTalkPhase } from "@/features/speech/model/liveTa
 import { createLivePlayback, type LivePlayback } from "@/features/speech/model/livePlayback";
 import {
   connectLiveTalk,
+  LiveTalkConnectError,
   type LiveTalkConnection,
   type LiveTalkFrame,
   type LiveTalkReady,
@@ -27,6 +28,7 @@ import {
   type LiveCallEvent,
   type LiveCallState,
 } from "@/features/speech/model/liveTalkTurnState";
+import { freshAccessToken } from "@/lib/api/client";
 import { reportFailure } from "@/lib/sentry";
 import { deleteVoiceRecording, readRecordingBase64 } from "@/lib/speech/voiceAudio";
 
@@ -229,9 +231,12 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
     connection: null,
   };
   run = runner(parts, options, pending, dispatch);
+  // An hour-old token is refreshed first, as the chat socket's is (NET-12): sent as it was, the
+  // server refused the call with "unauthorized" and the phone said it couldn't connect.
+  const token = (await freshAccessToken(options.token)) ?? options.token;
   const { connection, ready } = await connectLiveTalk({
     chatId: options.chatId,
-    token: options.token,
+    token,
     clientTimezone: options.clientTimezone,
     language: options.language,
     model: options.model,
@@ -240,15 +245,18 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
     onDropped: () => dispatch({ type: "dropped" }),
   });
   parts.connection = connection;
-  if (ready.remaining_seconds <= 0) {
-    connection.end();
-    throw Object.assign(new Error("live_talk_minutes_used"), { status: 429, code: "live_talk_minutes_used" });
-  }
   const listenEar = await openTranscriber(connection, earHandlers, () => {
     // The transcriber failed mid-call: the clip ear takes over, listening if the call was.
     parts.ear = createLiveEar(earHandlers);
     dispatch({ type: "no_speech" });
   });
+  if (options.signal?.aborted) {
+    // Hung up while the transcriber opened: no "ready", so the mic never opens after the end
+    // chime; the hook hears the abort as any connect's.
+    void listenEar?.close();
+    connection.end();
+    throw new LiveTalkConnectError("aborted");
+  }
   if (state.phase === "closed") {
     // The call ended while the transcriber opened (the socket dropped): let its mic go.
     void listenEar?.close();

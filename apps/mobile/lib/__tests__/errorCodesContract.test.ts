@@ -13,7 +13,7 @@ import { ApiRequestError } from "@/lib/api/client";
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
 import { refusalCode, resolveChatError, resolvePictureRefusal } from "@/features/chat/model/errorMessage";
 import { memoryFailure, memoryFailureKey } from "@/features/memory/model/memoryFailure";
-import { liveTalkErrorGate, liveTalkGateMessageKey } from "@/features/speech/model/liveTalkLogic";
+import { liveTalkCodeGate, liveTalkErrorGate, liveTalkGateMessageKey } from "@/features/speech/model/liveTalkLogic";
 import { dictationFailureKey, dictationNeedsPlan, voiceRefusalKey } from "@/features/speech/model/voiceRefusal";
 
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "http://test.local" }));
@@ -169,6 +169,19 @@ it.each([
 
 it("sends a refused consent to the consent step, not the plans", () => {
   expect(liveTalkErrorGate(refused("consent_required"))).toBe("consent");
+});
+
+// The socket's refusals, by the code the server sends: renamed on one side, the phone said
+// "couldn't connect" while both halves of the contract still passed (review of #3111).
+it.each([
+  ["live_talk_minutes_used", "limit"],
+  ["live_talk_rate_limited", "rate_limited"],
+  ["live_talk_spend_cap", "paused"],
+  ["live_talk_not_available", "off"],
+  ["live_talk_not_in_plan", "upgrade"],
+  ["live_talk_consent_required", "consent"],
+])("gates a live talk socket refusal by its code: %s", (name, gate) => {
+  expect(liveTalkCodeGate(String(refused(name).code))).toBe(gate);
 });
 
 it.each([

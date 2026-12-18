@@ -18,6 +18,8 @@ import { reportFailure } from "@/lib/sentry";
 const WS_OPEN = 1;
 /** The socket and its `ready` both come within this, or the call does not start. */
 const LIVE_TALK_CONNECT_TIMEOUT_MS = 10_000;
+/** After `end`: the server's two 20 s waits (the transcriber, then a turn still saving), and a margin. */
+const LIVE_TALK_END_WAIT_MS = 45_000;
 
 export type LiveTalkReady = { type: "ready"; remaining_seconds: number; limit_seconds: number };
 
@@ -36,12 +38,11 @@ export type LiveTalkFrame =
     }
   | { type: "status"; remaining_seconds: number; limit_seconds: number }
   | { type: "error"; turn_id?: string | null; code: string; message?: string; ends_call: boolean }
-  | { type: "pong" }
   | { type: "listen_answer"; sdp: string }
   | { type: "listen_failed" };
 
 const FRAME_TYPES = new Set<string>([
-  "ready", "transcript", "no_speech", "audio", "turn_end", "status", "error", "pong",
+  "ready", "transcript", "no_speech", "audio", "turn_end", "status", "error",
   "listen_answer", "listen_failed",
 ]);
 
@@ -92,8 +93,9 @@ type ConnectOptions = {
 };
 
 /** Why a connect failed before `ready`: the server's error frame, or no answer. */
-class LiveTalkConnectError extends Error {
-  constructor(readonly code: string, readonly status?: number) {
+/** A call that never became ready; its `code` is the gate (`liveTalkLogic.liveTalkCodeGate`). */
+export class LiveTalkConnectError extends Error {
+  constructor(readonly code: string) {
     super(code);
   }
 }
@@ -109,26 +111,13 @@ function sendJson(socket: WebSocket, frame: Record<string, unknown>): boolean {
   }
 }
 
-/** An error frame's code as the status the API would have answered, for `liveTalkErrorGate`. */
-const CODE_STATUS: Readonly<Record<string, number>> = {
-  live_talk_minutes_used: 429,
-  rate_limited: 429,
-  voice_spend_cap: 429,
-  user_spend_cap: 429,
-  quota_exceeded: 429,
-  unavailable: 503,
-};
-
-function liveTalkCodeStatus(code: string): number | undefined {
-  return CODE_STATUS[code];
-}
-
 /** Open the call's socket, authenticate and wait for `ready`. */
 export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: LiveTalkConnection; ready: LiveTalkReady }> {
   const url = withAppVersion(withRequestId(liveTalkWebSocketUrl(options.chatId), newRequestId()));
   const socket = (options.createSocket ?? ((target: string) => new WebSocket(target)))(url);
   let endedByUser = false;
   let settled = false;
+  let endTimer: ReturnType<typeof setTimeout> | undefined;
   /** Waits for the server's answer to the transcriber's offer (null: it could not open one). */
   let listenAnswer: ((sdp: string | null) => void) | null = null;
   const answerListen = (sdp: string | null) => {
@@ -170,8 +159,11 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
       end: () => {
         endedByUser = true;
         sendJson(socket, { type: "end" });
-        // The server closes after its last frame; a socket that hangs on is closed here.
-        setTimeout(() => socket.close(), 1_000);
+        // The server lets a turn still saving finish (`_CLOSE_WAIT_SECONDS`, after the
+        // transcriber's own close) and sends its `turn_end`, then `status`, then closes. Closed
+        // a second after `end`, the phone lost that `turn_end` and kept the turn's placeholders
+        // until a reload; a socket that hangs on past both waits is closed here.
+        endTimer = setTimeout(() => socket.close(), LIVE_TALK_END_WAIT_MS);
       },
     };
     socket.onopen = () => {
@@ -195,7 +187,7 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
           options.signal?.removeEventListener("abort", onAbort);
           resolve({ connection, ready: frame });
         } else if (frame.type === "error") {
-          fail(new LiveTalkConnectError(frame.code, liveTalkCodeStatus(frame.code)));
+          fail(new LiveTalkConnectError(frame.code));
         }
         return;
       }
@@ -204,9 +196,12 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
         return;
       }
       options.onFrame(frame);
+      // After `end`, the server's `status` is its last frame.
+      if (endedByUser && frame.type === "status") socket.close();
     };
     socket.onerror = () => fail(new LiveTalkConnectError("connect_failed"));
     socket.onclose = () => {
+      clearTimeout(endTimer);
       if (!settled) {
         fail(new LiveTalkConnectError("connect_failed"));
         return;

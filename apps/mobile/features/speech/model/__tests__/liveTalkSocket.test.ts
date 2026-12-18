@@ -94,6 +94,35 @@ describe("liveTalkSocket", () => {
     expect(onDropped).toHaveBeenCalledTimes(1);
   });
 
+  it("after a hang-up, keeps the socket for a turn still saving until the server's status", async () => {
+    jest.useFakeTimers();
+    const { pending, socket, frames } = connect();
+    socket.open();
+    socket.receive({ type: "ready", remaining_seconds: 600, limit_seconds: 3600 });
+    const { connection } = await pending;
+    connection.end();
+    // The server gives a turn still saving up to 20 s before its `turn_end`.
+    jest.advanceTimersByTime(15_000);
+    expect(socket.closed).toBe(false);
+    socket.receive({ type: "turn_end", turn_id: "c-1", interrupted: true, remaining_seconds: 500 });
+    expect(frames.map((frame) => frame.type)).toEqual(["turn_end"]);
+    socket.receive({ type: "status", remaining_seconds: 500, limit_seconds: 3600 });
+    expect(socket.closed).toBe(true);
+  });
+
+  it("closes a hung-up socket the server never closes, once its waits are over", async () => {
+    jest.useFakeTimers();
+    const { pending, socket } = connect();
+    socket.open();
+    socket.receive({ type: "ready", remaining_seconds: 600, limit_seconds: 3600 });
+    const { connection } = await pending;
+    connection.end();
+    jest.advanceTimersByTime(44_000);
+    expect(socket.closed).toBe(false);
+    jest.advanceTimersByTime(1_000);
+    expect(socket.closed).toBe(true);
+  });
+
   it("does not call a hang-up a drop", async () => {
     const { pending, socket, onDropped } = connect();
     socket.open();
@@ -104,11 +133,11 @@ describe("liveTalkSocket", () => {
     expect(onDropped).not.toHaveBeenCalled();
   });
 
-  it("refuses the call with the server's code, as a status the gates read", async () => {
+  it("refuses the call with the server's code, the gate it maps to", async () => {
     const { pending, socket } = connect();
     socket.open();
     socket.receive({ type: "error", code: "live_talk_minutes_used", message: "used", ends_call: true });
-    await expect(pending).rejects.toMatchObject({ code: "live_talk_minutes_used", status: 429 });
+    await expect(pending).rejects.toMatchObject({ code: "live_talk_minutes_used" });
     expect(socket.closed).toBe(true);
   });
 
@@ -135,7 +164,8 @@ describe("liveTalkSocket", () => {
     socket.onmessage?.({ data: "not json" });
     socket.onmessage?.({ data: 42 });
     socket.receive({ type: "pong" });
-    expect(frames).toEqual([{ type: "pong" }]);
+    socket.receive({ type: "status", remaining_seconds: 500, limit_seconds: 3600 });
+    expect(frames).toEqual([{ type: "status", remaining_seconds: 500, limit_seconds: 3600 }]);
   });
 
   it("sends a turn the transcriber wrote as its words, not a clip", async () => {

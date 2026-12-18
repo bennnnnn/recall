@@ -55,8 +55,10 @@ beforeEach(() => {
 // The owner, 2026-12-06: no speed (read-aloud plays at 1×). One voice for Listen and live talk.
 it("has one voice row and no speed row", async () => {
   const view = await render(<VoiceSettingsScreen />);
-  expect(view.getByLabelText("settings.voice_reply, Heart")).toBeTruthy();
-  expect(view.queryByText("settings.voice_live")).toBeNull();
+  // Each voice row is labelled by its key and the voice it holds ("settings.voice_reply, Heart").
+  expect(view.getAllByLabelText(/^settings\.voice_\w+, /).map((row) => row.props.accessibilityLabel)).toEqual([
+    "settings.voice_reply, Heart",
+  ]);
   expect(view.queryByText(/speed/i)).toBeNull();
 });
 
