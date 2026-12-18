@@ -16,8 +16,10 @@ the live OpenAI model", and fast). It is Raylem's own chat turn, said aloud:
    fallback, gpt-4o-transcribe for Amharic.
 3. **Think** (server). The words run as the chat's own turn (`chat.run_spoken_turn` over
    `stream_entry.stream_chat_response`): the same model choice, memory, history, checked
-   answers, quota, spend limits and save as a typed message, with `VOICE_TURN_NOTE` beside the
-   line (`chat/prompt_constants/voice.py`), on Auto's everyday lane with thinking off unless the
+   answers, quota, spend limits and save as a typed message, with `VOICE_TURN_NOTE` in the
+   user's line of each model call (`chat/prompt_constants/voice.py`,
+   `prompt_inject.with_note_in_user_line`; the prompt kept, which the read, the search's query
+   and finalize use, holds only the user's words), on Auto's everyday lane with thinking off unless the
    read calls it maths, physics or chemistry (owner, 2026-12-17: `spoken_turn`,
    `model_routing.decided.fast_effort`), and without the features a voice cannot say (the
    worked layout, figures, charts, a lesson's card: `spoken_turn.spoken_settings`).

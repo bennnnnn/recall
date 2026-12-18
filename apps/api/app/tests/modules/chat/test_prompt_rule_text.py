@@ -300,7 +300,7 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (SCENE_VOCABULARY, VECTORS_DRAW_CONTRACT; physics round, 2026-12-17).
 # then the hanging spring scene, a mass bobbing on one spring (SCENE_VOCABULARY; physics
 # round, 2026-12-17).
-# then live talk's voice note beside a spoken turn's line (VOICE_TURN_NOTE; owner, 2026-12-15).
+# then live talk's voice note in a spoken turn's line (VOICE_TURN_NOTE; owner, 2026-12-15).
 _RULES = 295
 _RULE_GRAMS = 23_097
 _RULE_GRAMS_SHA = "b974286992a65271"

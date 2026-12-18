@@ -33,8 +33,6 @@ from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.figure_turn import start_figure
 from app.modules.chat.formal_turn import start_formal
 from app.modules.chat.model_routing.thinking import thinking_level
-from app.modules.chat.prompt.prompt_inject import append_after_history
-from app.modules.chat.prompt_constants.voice import VOICE_TURN_NOTE
 from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
 from app.modules.chat.transport.turn_stops import (
@@ -123,10 +121,9 @@ def _attach_reads(
 ) -> None:
     """The turn's read, its one search budget and what the intercepts missed, on the
     context; the picture a maths question asks to see starts here, beside the reply
-    (``chat.figure_turn``). A spoken turn (``spoken_turn``) gets its voice note."""
+    (``chat.figure_turn``). A spoken turn (``spoken_turn``) gets no steps card: a voice
+    cannot say one (its voice note rides in each call's user line, ``stream_paths``)."""
     if settings.spoken_turn:
-        ctx.prompt_messages = append_after_history(ctx.prompt_messages, VOICE_TURN_NOTE)
-        # No steps card: its hint would land after the note, and a voice cannot say a card.
         ctx.steps_open = False
     ctx.search_budget = search_budget
     ctx.live_read = live_read

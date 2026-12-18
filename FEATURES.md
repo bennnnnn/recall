@@ -428,8 +428,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   goes up the socket for the server's recorded-clip transcribers (Whisper turbo;
   gpt-4o-mini-transcribe for Hindi; gpt-4o-transcribe for Amharic). **Think:** the words run as the chat's **own turn** (`chat.run_spoken_turn`): the
   same model choice, memory, history, checked answers, quota, spend limits and save as a typed
-  message, with one voice note beside the line (`prompt_constants/voice.py`: short spoken
-  sentences, no markdown, maths and units in words, the user's language) and without the
+  message, with one voice note in the user's line of each model call (`prompt_constants/voice.py`:
+  short spoken sentences, no markdown, maths and units in words, the user's language; a system
+  message after the history reaches Claude as the system prompt's, where Haiku laid out 9 of 9
+  spoken replies, against 0 of 12 with the note in the line, 2026-12-18) and without the
   worked layout, drawn figures, charts and a lesson's card, which a voice cannot say. The turn
   is saved to the chat like a typed one, post-turn jobs included. **Speak:** the reply is cut
   into sentences as it streams (`modules/speech/sentences.py`: abbreviations, decimals, units

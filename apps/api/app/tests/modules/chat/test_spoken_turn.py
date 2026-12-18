@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from app.core.config import Settings
-from app.modules.chat.prompt.prompt_inject import append_after_history
+from app.modules.chat.prompt.prompt_inject import with_note_in_user_line
 from app.modules.chat.prompt_constants.voice import VOICE_TURN_NOTE
 from app.modules.chat.transport import spoken_turn
 
@@ -84,13 +84,29 @@ async def test_spoken_turn_stop_ends_the_reply_and_keeps_what_was_said() -> None
     assert finished == [True]
 
 
-def test_voice_note_goes_last_beside_the_user_line() -> None:
+def test_voice_note_rides_in_the_user_line_and_the_kept_prompt_is_untouched() -> None:
+    """A system message after the history reached Claude as the system prompt's: Haiku laid
+    out 9 of 9 spoken replies with the note there, 0 of 6 with it in the line (2026-12-18)."""
     messages = [
         {"role": "system", "content": "rules"},
+        {"role": "user", "content": "Hi"},
         {"role": "assistant", "content": "hi"},
         {"role": "system", "content": "contracts"},
         {"role": "user", "content": "Why?"},
     ]
-    placed = append_after_history(messages, VOICE_TURN_NOTE)
-    assert placed[-2] == {"role": "system", "content": VOICE_TURN_NOTE}
-    assert placed[-1]["role"] == "user"
+    placed = with_note_in_user_line(messages, VOICE_TURN_NOTE)
+    assert placed[-1] == {"role": "user", "content": f"Why?\n\n[{VOICE_TURN_NOTE}]"}
+    assert placed[1] == {"role": "user", "content": "Hi"}
+    assert messages[-1] == {"role": "user", "content": "Why?"}
+    assert not any(m["role"] == "system" and m["content"] == VOICE_TURN_NOTE for m in placed)
+
+
+def test_voice_note_after_a_tool_round_still_rides_in_the_user_line() -> None:
+    messages: list[dict[str, Any]] = [
+        {"role": "user", "content": [{"type": "text", "text": "Why?"}]},
+        {"role": "assistant", "content": None, "tool_calls": [{"id": "1"}]},
+        {"role": "tool", "content": "results", "tool_call_id": "1"},
+    ]
+    placed = with_note_in_user_line(messages, VOICE_TURN_NOTE)
+    assert placed[0]["content"][-1] == {"type": "text", "text": f"[{VOICE_TURN_NOTE}]"}
+    assert placed[1:] == messages[1:]

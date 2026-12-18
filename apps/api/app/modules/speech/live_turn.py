@@ -6,7 +6,7 @@
    language routing (``service.transcribe_audio``: Whisper, gpt-4o-mini-transcribe for Hindi,
    gpt-4o-transcribe for Amharic).
 2. **Think.** The words run as the chat's own turn (``chat.run_spoken_turn``): the same model,
-   memory, checked answers and save as a typed message, with a voice note beside the line.
+   memory, checked answers and save as a typed message, with a voice note in the user's line.
 3. **Speak.** The reply is cut into sentences as it streams (``sentences``), each said as words
    (``spoken_reply``) and sent to text-to-speech at once, several side by side, the clips
    going back in order (``speech_queue``), so the first audio follows the first sentence.
