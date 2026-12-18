@@ -93,3 +93,38 @@ export function vadLevel(
 export function vadTap(state: VadState, at: number): VadOutcome {
   return ended(state, at);
 }
+
+/** What one reading means for an ear: a barge-in, a fresh start over Raylem's voice, or the VAD's outcome. */
+export type EarReading = { vad: VadState } & (
+  | { type: "barge_in" }
+  | { type: "restart" }
+  | { type: "outcome"; outcome: VadOutcome }
+);
+
+/**
+ * One level reading for an ear listening in `settings`. Over Raylem's voice (`OVER_PLAYBACK`)
+ * speech starting is a barge-in, and a long quiet is no utterance: the ear starts over.
+ */
+export function readEarLevel(vad: VadState, settings: VadSettings, level: number, at: number): EarReading {
+  const step = vadLevel(vad, level, at, settings);
+  const over = settings === OVER_PLAYBACK;
+  if (over && step.outcome.type === "speech_started") return { vad: step.state, type: "barge_in" };
+  if (over && step.outcome.type === "no_speech") return { vad: startVad(at), type: "restart" };
+  return { vad: step.state, type: "outcome", outcome: step.outcome };
+}
+
+/** An ear's take: its VAD, the settings it listens with, and whether it has ended. */
+export type EarTake = { vad: VadState; settings: VadSettings; done: boolean };
+
+/** What an ear does with a reading (`readEarLevel`). */
+export type EarActs = { bargeIn: () => void; restart: () => void; finish: (outcome: VadOutcome) => void };
+
+/** One reading for an ear's take, while it is the take now listening (`live`). */
+export function onEarLevel(take: EarTake, live: boolean, level: number, at: number, acts: EarActs): void {
+  if (take.done || !live) return;
+  const reading = readEarLevel(take.vad, take.settings, level, at);
+  take.vad = reading.vad;
+  if (reading.type === "barge_in") acts.bargeIn();
+  else if (reading.type === "restart") acts.restart();
+  else acts.finish(reading.outcome);
+}

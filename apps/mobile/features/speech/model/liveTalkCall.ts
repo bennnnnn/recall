@@ -39,6 +39,8 @@ type CallOptions = {
   model: string | null;
   clientTimezone: string | null;
   signal?: AbortSignal;
+  /** Whether the user muted while the call connected: it starts muted then. */
+  mutedAtStart?: () => boolean;
   onView: (view: LiveCallView) => void;
   onThread: (turnId: string, event: LiveTalkSpeakEvent) => void;
   onSay: (key: string) => void;
@@ -247,7 +249,13 @@ export async function startLiveTalkCall(options: CallOptions): Promise<LiveTalkC
     parts.ear = createLiveEar(earHandlers);
     dispatch({ type: "no_speech" });
   });
-  if (listenEar) parts.ear = listenEar;
+  if (state.phase === "closed") {
+    // The call ended while the transcriber opened (the socket dropped): let its mic go.
+    void listenEar?.close();
+  } else if (listenEar) {
+    parts.ear = listenEar;
+  }
+  if (options.mutedAtStart?.()) dispatch({ type: "mute", muted: true });
   dispatch({ type: "ready" });
   return {
     ready,

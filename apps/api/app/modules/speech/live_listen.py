@@ -9,7 +9,7 @@ VAD ends each turn and commits it (``docs/LIVE_TALK.md``).
 
 As with live dictation, the server mints the session's secret and keeps it, opens the call with
 the phone's offer, so no OpenAI key or secret reaches the phone (Golden Rule 1), and hangs it
-up: when the call's socket closes, or by the ``dictation_hangup`` job at the call's limit
+up: when the call's socket closes, or by the ``dictation_hangup`` job after an hour
 whatever the phone does. The session takes none of the day's voice inputs; the call's minutes
 are charged as before (the user's speech and the reply spoken). Its own seconds and cost are
 logged per call (``live_talk_listen``) and counted toward the voice spend.
@@ -35,8 +35,8 @@ logger = logging.getLogger(__name__)
 # gpt-live-transcribe bills the audio streamed to it: about $0.017 a minute of call
 # (dictation's own estimate, ``dictation._DICTATION_SPEND_USD``).
 USD_PER_MINUTE = 0.017
-# The hang-up job runs this long after the call's own limit (the minutes left when it opened,
-# at most OpenAI's session length): a phone that never hangs up stops costing then.
+# The hang-up job runs this long after OpenAI's session length: a phone that never hangs up
+# stops costing then.
 _HANGUP_GRACE_SECONDS = 30
 _SESSION_MAX_SECONDS = 3600
 
@@ -61,7 +61,6 @@ async def open_listener(
     *,
     offer_sdp: str,
     language: str | None,
-    seconds_left: int,
 ) -> tuple[Listener, str] | None:
     """Open the call's transcriber with the phone's offer: the listener and OpenAI's answer,
     or None when it could not be opened (the phone records each turn instead)."""
@@ -80,7 +79,9 @@ async def open_listener(
     if call is None:
         return None
     listener = Listener(session_id=f"live-{secrets.token_urlsafe(16)}")
-    limit = min(max(0, seconds_left), _SESSION_MAX_SECONDS) + _HANGUP_GRACE_SECONDS
+    # By wall time, not the minutes left: a call's pauses cost no minutes, so a session cut
+    # at the minutes left would fall silent while the user still has some.
+    limit = _SESSION_MAX_SECONDS + _HANGUP_GRACE_SECONDS
     try:
         await dictation.hold_call(
             redis, settings, user_id, listener.session_id, call.call_id, hang_up_after=limit

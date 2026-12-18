@@ -55,8 +55,8 @@ null): the phone's VAD ends each turn and commits it (`input_audio_buffer.commit
 turn clears what the session holds (`input_audio_buffer.clear`), Raylem's own voice included.
 
 The server hangs the session up when the call's socket closes, and the `dictation_hangup` job
-hangs it up at the call's limit whatever the phone does (the minutes left when it opened, at
-most an hour, plus 30 s). It takes none of the day's voice inputs. Its cost, about $0.017 a
+hangs it up after an hour and 30 s whatever the phone does (by wall time: the call's pauses
+cost no minutes, so the minutes left would cut it off early). It takes none of the day's voice inputs. Its cost, about $0.017 a
 minute of call, is logged per call (`live_talk_listen seconds= usd=`) and counted toward the
 voice spend; switch: `LIVE_TALK_LIVE_TRANSCRIPTION_ENABLED` (on).
 

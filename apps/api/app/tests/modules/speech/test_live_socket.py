@@ -17,6 +17,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core import spend_counter
 from app.core.config import Settings
 from app.main import create_app
 from app.modules.chat.transport.spoken_turn import SpokenTurn
@@ -426,3 +427,59 @@ def test_text_turn_speech_is_held_to_its_words_and_its_time(
     ask.max_speech_seconds = since
     assert ask.speech_seconds() == charged
     assert ask.path == "live"
+
+
+def test_live_talk_interrupt_while_the_last_clips_are_made_still_ends_the_turn() -> None:
+    """The model has finished and the last clips are being made when the user speaks over
+    it: the turn still ends (interrupted, its rows sent), and the new one is answered."""
+
+    async def reply(redis: Any, settings: Settings, **kw: Any) -> SpokenTurn:
+        if kw["content"] == "first":
+            await kw["on_token"]("A sentence the voice is still making. ")
+        return SpokenTurn(message_id="a", stopped=False, first_token_at=0.0, user_saved=True)
+
+    async def slow_synthesize(settings: Settings, text: str, **kw: Any) -> tuple[bytes, str]:
+        await asyncio.sleep(30)
+        return _ONE_SECOND_WAV, "audio/wav"
+
+    with (
+        _call(user=_pro_user(), reply=AsyncMock(side_effect=reply), synthesize=slow_synthesize),
+        _listening(),
+    ):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            socket.receive_json()
+            socket.send_json({"type": "listen_offer", "sdp": "v=0 offer"})
+            socket.receive_json()
+            socket.send_json(_text_frame("t1", "first"))
+            assert socket.receive_json()["type"] == "transcript"
+            socket.send_json(_text_frame("t2", "second"))
+            first = _until(socket, "turn_end")
+            second = _until(socket, "turn_end")
+        finally:
+            ws.__exit__(None, None, None)
+    assert first[-1]["turn_id"] == "t1" and first[-1]["interrupted"] is True
+    assert second[-1]["turn_id"] == "t2"
+
+
+def test_live_talk_call_open_reads_the_users_own_spend_cap() -> None:
+    """Everyone's spend is past Free's cap but under Pro's: a Pro call still opens."""
+    seen: dict[str, Any] = {}
+
+    async def gate(redis: Any, settings: Settings) -> None:
+        spender = spend_counter.current_spender()
+        seen["plan"] = spender.plan if spender else None
+
+    with (
+        _call(user=_pro_user(), reply=AsyncMock()),
+        patch(f"{_SOCKET}.require_voice_spend_ok", gate),
+    ):
+        client = TestClient(create_app())
+        ws, socket = _open(client, str(uuid4()))
+        try:
+            ready = socket.receive_json()
+        finally:
+            ws.__exit__(None, None, None)
+    assert ready["type"] == "ready"
+    assert seen["plan"] == "pro"

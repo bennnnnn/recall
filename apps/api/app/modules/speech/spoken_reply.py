@@ -99,10 +99,29 @@ _UNIT_WORDS = (
     ("Ω", "ohms"),
     ("%", "percent"),
 )
+# Units that are also ordinary text after a number: a capital letter before a word ("2 A
+# grades", "Grade 7 B students") and the s of a decade ("the 1990s", "80s music").
+_AMBIGUOUS_UNIT = {
+    "A": r"(?!\s+[a-z])",
+    "N": r"(?!\s+[a-z])",
+    "J": r"(?!\s+[a-z])",
+    "W": r"(?!\s+[a-z])",
+    "V": r"(?!\s+[a-z])",
+    "L": r"(?!\s+[a-z])",
+    "s": "",
+}
+
+
+def _unit_pattern(unit: str) -> str:
+    if unit == "s":
+        return r"(?<!0)s"
+    return re.escape(unit) + _AMBIGUOUS_UNIT.get(unit, "")
+
+
 # A unit right after a number ("45 km/h", "9.8m/s²", "20%"), never inside a word.
 _UNIT_AFTER_NUMBER = re.compile(
     r"(?<=\d)\s?("
-    + "|".join(re.escape(unit) for unit, _ in sorted(_UNIT_WORDS, key=lambda u: -len(u[0])))
+    + "|".join(_unit_pattern(unit) for unit, _ in sorted(_UNIT_WORDS, key=lambda u: -len(u[0])))
     + r")(?![\w/²³^])"
 )
 _UNIT_SAY = dict(_UNIT_WORDS)

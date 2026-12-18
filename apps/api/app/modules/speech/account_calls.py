@@ -5,8 +5,9 @@ job hangs it up when its time runs out. A deleted account's sweep purges both, e
 key and every job naming the user, and its sessions are already gone, so the phone cannot end
 a call either: a call open at the delete ran on until OpenAI's own limit, on a server that no
 longer knew it. The sweep runs this before it purges anything
-(``account.lifecycle.sweep_deleted_account``). Live talk holds no OpenAI call: it runs on
-the server's own socket, which a deleted account's sessions close.
+(``account.lifecycle.sweep_deleted_account``). Live talk's transcriber is kept the same way
+(``live_listen``), so this hangs it up too; the rest of live talk runs on the server's own
+socket, which a deleted account's sessions close.
 """
 
 from __future__ import annotations

@@ -10,6 +10,7 @@
  */
 import { withAppVersion } from "@/lib/api/appVersionHeader";
 import { liveTalkWebSocketUrl } from "@/lib/api/connectivity";
+import { CONSENT_REQUIRED_CODE, notifyConsentRequired } from "@/lib/api/consentRefusal";
 import { newRequestId, withRequestId } from "@/lib/api/requestId";
 import type { Message } from "@/lib/api/types";
 import { reportFailure } from "@/lib/sentry";
@@ -185,6 +186,8 @@ export function connectLiveTalk(options: ConnectOptions): Promise<{ connection: 
     socket.onmessage = (event: { data?: unknown }) => {
       const frame = parseLiveTalkFrame(event.data);
       if (!frame) return;
+      // The consent screen opens as for any refused request (`lib/api/client.ts`).
+      if (frame.type === "error" && frame.code === CONSENT_REQUIRED_CODE) notifyConsentRequired();
       if (!settled) {
         if (frame.type === "ready") {
           settled = true;

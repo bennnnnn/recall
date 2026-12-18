@@ -17,7 +17,6 @@ from app.modules.todos.repository import DEFAULT_TOPIC
 from app.services.time import day_planning as day_planning_service
 from app.services.time import time_context as time_context_service
 
-# Voice inject stays shorter than typed-chat prompt_limit (48).
 _QUERY_STOP_TERMS = {
     "from",
     "list",

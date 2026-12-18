@@ -63,4 +63,12 @@ describe("liveTalkEvents", () => {
     rows = applyLiveTalkChatEvent(rows, "t1", { type: "done", user_message: null, assistant_message: null });
     expect(rows.map((row) => row.content)).toEqual(["Hi"]);
   });
+
+  it("adds a saved reply no voice was sent for, right after its user line", () => {
+    const shown = applyLiveTalkChatEvent([], "t1", { type: "user", text: "hi" });
+    const user = { id: "u1", role: "user" as const, content: "hi", model: null, created_at: "2026-12-17T00:00:00Z" };
+    const reply = { id: "a1", role: "assistant" as const, content: "Hello!", model: null, created_at: "2026-12-17T00:00:01Z" };
+    const after = applyLiveTalkChatEvent(shown, "t1", { type: "done", user_message: user, assistant_message: reply });
+    expect(after.map((row) => row.id)).toEqual(["u1", "a1"]);
+  });
 });

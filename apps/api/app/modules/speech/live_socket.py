@@ -83,6 +83,8 @@ _ENDS_CALL = frozenset(
         "not_in_plan",
         "live_talk_minutes_used",
         "not_available",
+        # The call's token expired or was signed out: no later turn could pass.
+        "unauthorized",
     }
 )
 # A turn still saving when the socket closes gets this long to finish.
@@ -134,6 +136,8 @@ async def _gate(redis: Redis, settings: Settings, user: User | None) -> tuple[Us
         raise SpeechRefusedError(
             str(ConsentRequiredError()), status_code=403, code="consent_required"
         )
+    # The spend gates read this user's plan and ceiling (Pro runs past Free's cap).
+    bind_spender(user.id, user.plan)
     await require_voice_spend_ok(redis, settings)
     cycle = quota_service.live_talk_cycle(user, settings)
     left = await quota_service.live_talk_seconds_left(redis, user.id, cycle)
@@ -236,9 +240,9 @@ class _Call:
     ) -> None:
         call = self.call
         if after is not None and not after.done():
-            try:
-                await asyncio.wait_for(asyncio.shield(after), _BARGE_IN_WAIT_SECONDS)
-            except TimeoutError:
+            # ``wait`` neither raises the old turn's own end nor cancels it.
+            _done, slow = await asyncio.wait({after}, timeout=_BARGE_IN_WAIT_SECONDS)
+            if slow:
                 logger.warning("Live talk barge-in: the turn before was still saving")
         with bound_log_ids(chat_id=call.chat_id, turn=ask.turn_id, transport="live_talk"):
             try:
@@ -283,7 +287,9 @@ class _Call:
             )
         await call.send({"type": "transcript", "turn_id": ask.turn_id, "text": words})
         # The reply stops where the minutes do, as a typed Stop (``SpokenReply.over``).
-        reply = SpokenReply(call, user, ask, budget_seconds=left - speech, on_over=stop.set)
+        reply = SpokenReply(
+            call, user, ask, budget_seconds=left - speech, on_over=stop.set, heard=words
+        )
         self.reply = reply
         try:
             turn = await answer(call, ask, words, reply, stop)
@@ -331,14 +337,13 @@ class _Call:
         call = self.call
         try:
             user = await _load_user(call.user_id)
-            _user, left = await _gate(call.redis, call.settings, user)
+            await _gate(call.redis, call.settings, user)
             opened = await open_listener(
                 call.redis,
                 call.settings,
                 call.user_id,
                 offer_sdp=sdp,
                 language=call.language,
-                seconds_left=left,
             )
         except Exception as exc:
             logger.info("Live talk transcriber refused: %s", type(exc).__name__)
@@ -409,7 +414,6 @@ async def _authenticate(
         logger.info("Live talk call refused: %s", type(exc).__name__)
         await send(_refusal(exc))
         return None
-    bind_spender(user.id, user.plan)
     zone, language, model = (frame.get(key) for key in ("client_timezone", "language", "model"))
     call = LiveCall(
         redis=redis,

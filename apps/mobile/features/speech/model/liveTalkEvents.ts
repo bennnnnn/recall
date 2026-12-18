@@ -52,12 +52,17 @@ export function applyLiveTalkChatEvent(
   if (event.type !== "done") return messages;
   // A late persistence response must replace its placeholders where they
   // already are, not move an old turn below the next live utterance.
-  if (event.user_message || event.assistant_message) {
-    return messages.flatMap((row) => {
-      if (row.id === ids.user) return event.user_message ? [event.user_message] : [row];
-      if (row.id === ids.assistant) return event.assistant_message ? [event.assistant_message] : [row];
-      return [row];
-    });
-  }
-  return messages;
+  if (!event.user_message && !event.assistant_message) return messages;
+  const placed = messages.flatMap((row) => {
+    if (row.id === ids.user) return event.user_message ? [event.user_message] : [row];
+    if (row.id === ids.assistant) return event.assistant_message ? [event.assistant_message] : [row];
+    return [row];
+  });
+  // A reply no voice was sent for (stopped before its first clip, nothing to say aloud) had no
+  // placeholder: it goes right after its user line. A turn this thread does not show stays out.
+  const reply = event.assistant_message;
+  if (!reply || placed.some((row) => row.id === reply.id)) return placed;
+  const userAt = placed.findIndex((row) => row.id === (event.user_message?.id ?? ids.user));
+  if (userAt < 0) return placed;
+  return [...placed.slice(0, userAt + 1), reply, ...placed.slice(userAt + 1)];
 }

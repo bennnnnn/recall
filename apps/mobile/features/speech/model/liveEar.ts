@@ -10,8 +10,8 @@ import { Platform } from "react-native";
 import {
   LISTENING,
   OVER_PLAYBACK,
+  onEarLevel,
   startVad,
-  vadLevel,
   vadTap,
   type VadOutcome,
   type VadSettings,
@@ -102,21 +102,13 @@ export function createLiveEar(handlers: EarHandlers, now: () => number = Date.no
     handlers.onUtterance({ file }, outcome.endedAt, outcome.speechMs);
   };
 
-  const onLevel = (current: Take, level: number) => {
-    if (current.done || take !== current) return;
-    const step = vadLevel(current.vad, level, now(), current.settings);
-    current.vad = step.state;
-    if (step.outcome.type === "speech_started" && current.settings === OVER_PLAYBACK) {
-      handlers.onBargeIn();
-      return;
-    }
-    if (step.outcome.type === "no_speech" && current.settings === OVER_PLAYBACK) {
-      // Over Raylem's voice a long quiet is no utterance either: start the recording over.
-      current.vad = startVad(now());
-      return;
-    }
-    void finish(current, step.outcome);
-  };
+  const onLevel = (current: Take, level: number) =>
+    onEarLevel(current, take === current, level, now(), {
+      bargeIn: handlers.onBargeIn,
+      // Over Raylem's voice a long quiet is no utterance: the recording goes on, its VAD fresh.
+      restart: () => undefined,
+      finish: (outcome) => void finish(current, outcome),
+    });
 
   const stop = async () => {
     generation += 1;

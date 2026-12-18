@@ -126,6 +126,8 @@ def _attach_reads(
     (``chat.figure_turn``). A spoken turn (``spoken_turn``) gets its voice note."""
     if settings.spoken_turn:
         ctx.prompt_messages = append_after_history(ctx.prompt_messages, VOICE_TURN_NOTE)
+        # No steps card: its hint would land after the note, and a voice cannot say a card.
+        ctx.steps_open = False
     ctx.search_budget = search_budget
     ctx.live_read = live_read
     ctx.photo_missed = "photo" in misses

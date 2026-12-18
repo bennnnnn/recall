@@ -182,7 +182,14 @@ function onTap(state: LiveCallState): LiveCallStep {
 }
 
 export function liveCallReduce(state: LiveCallState, event: LiveCallEvent): LiveCallStep {
-  if (state.phase === "closed") return { state, commands: [] };
+  if (state.phase === "closed") {
+    // A turn still saving at hang-up: its saved rows still take its lines' place.
+    if (event.type === "frame" && event.frame.type === "turn_end") {
+      const { turn_id: turnId, user_message: user, assistant_message: assistant } = event.frame;
+      return { state, commands: [{ type: "thread", turnId, event: { type: "done", user_message: user, assistant_message: assistant } }] };
+    }
+    return { state, commands: [] };
+  }
   switch (event.type) {
     case "ready":
       return state.phase === "connecting" ? listening(state) : { state, commands: [] };

@@ -50,7 +50,7 @@ async def test_live_listen_opens_a_call_the_hangup_job_holds(fake_redis: Any) ->
         patch("app.modules.speech.dictation.jobs.schedule_job", schedule),
     ):
         opened = await live_listen.open_listener(
-            fake_redis, _settings(), user_id, offer_sdp="v=0 o", language="en", seconds_left=600
+            fake_redis, _settings(), user_id, offer_sdp="v=0 o", language="en"
         )
     assert opened is not None
     listener, answer = opened
@@ -59,8 +59,8 @@ async def test_live_listen_opens_a_call_the_hangup_job_holds(fake_redis: Any) ->
         b"rtc_1",
         "rtc_1",
     }
-    # Hung up by the job at the call's limit, whatever the phone does.
-    assert schedule.call_args.kwargs["delay_s"] == 600 + 30
+    # Hung up by the job at the session's longest, whatever the phone does.
+    assert schedule.call_args.kwargs["delay_s"] == 3600 + 30
     # No voice input of the day was taken.
     assert not await fake_redis.keys("dictation_slot:*")
 
@@ -81,7 +81,7 @@ async def test_live_listen_that_cannot_schedule_its_hangup_hangs_up_now(fake_red
         patch(f"{_GATEWAY}.hangup_realtime_call", hangup),
     ):
         opened = await live_listen.open_listener(
-            fake_redis, _settings(), uuid4(), offer_sdp="v=0 o", language="en", seconds_left=60
+            fake_redis, _settings(), uuid4(), offer_sdp="v=0 o", language="en"
         )
     assert opened is None
     hangup.assert_awaited_once()

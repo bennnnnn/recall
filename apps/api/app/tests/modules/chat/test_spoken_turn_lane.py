@@ -113,6 +113,10 @@ async def test_fast_turn_with_no_read_goes_unthinking_unless_the_readers_claim_s
     spoken = _turn(question, None, thinking="deep")
     await decide_from_the_read(spoken, _SPOKEN)
     assert spoken.thinking == "off"
+    # On the lane an everyday question with no effort gets, not the rules' model.
+    calm = _turn(question, _read("everyday", False, False))
+    await decide_from_the_read(calm, _TYPED)
+    assert spoken.model == calm.model
     claimed = SimpleNamespace(reads=lambda *_a, **_k: True, solve_subject="maths")
     monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: claimed)
     stem = _turn("solve 2x + 5 = 17", None, thinking="hard")

@@ -91,7 +91,10 @@ class SpeechQueue:
         self._closed = True
         self._more.set()
         if self._sender is not None:
-            await self._sender
+            # An interrupt (``cancel``) ends the sending: that is the turn's end, not an error.
+            await asyncio.wait({self._sender})
+            if not self._sender.cancelled():
+                self._sender.result()
 
     async def cancel(self) -> None:
         """Stop every clip still being made and send nothing more."""

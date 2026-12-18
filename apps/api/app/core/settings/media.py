@@ -42,7 +42,8 @@ class MediaSettings(BaseModel):
     # plan: monthly_live_talk_minutes, live_talk_trial_minutes (plans.py), counted from the
     # call's audio (the user's speech and the reply spoken).
     speech_live_talk_enabled: bool = True
-    # A call is refused when fewer than this many seconds of the month's minutes remain.
+    # The phone starts no call with fewer than this many seconds of the month's minutes left
+    # (``/speech/live``); the server refuses a call or turn only with none left.
     live_talk_min_session_seconds: int = 60
     # Sentences spoken at once: the clips of one reply made side by side, played in order.
     live_talk_tts_parallel: int = 3

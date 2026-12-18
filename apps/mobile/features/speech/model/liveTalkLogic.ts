@@ -142,6 +142,8 @@ const CODE_GATES: ReadonlyMap<unknown, LiveTalkGate> = new Map<unknown, LiveTalk
   ["speech_rate_limited", "rate_limited"],
   ["rate_limited", "rate_limited"],
   ["voice_spend_cap", "paused"],
+  // The live talk socket's everyone-cap refusal (the REST routes say `voice_spend_cap`).
+  ["spend_cap", "paused"],
   ["user_spend_cap", "spent"],
   ["quota_exceeded", "spent"],
   ["not_available", "off"],
@@ -149,6 +151,8 @@ const CODE_GATES: ReadonlyMap<unknown, LiveTalkGate> = new Map<unknown, LiveTalk
   [CONSENT_REQUIRED_CODE, "consent"],
   ["unavailable", "outage"],
   ["chat_not_found", "no_chat"],
+  // The live talk socket's: the chat was deleted, here or on another device.
+  ["not_found", "no_chat"],
   ["mic_unavailable", "mic_unavailable"],
 ]);
 

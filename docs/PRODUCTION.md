@@ -291,7 +291,7 @@ exact production web origin and only the headers used by presigned uploads.
 | `REVENUECAT_ENTITLEMENT_ID` | no (default `recall_pro`) | Pro's entitlement; the monthly and the yearly product both grant it. The app holds the same id (`PRO_ENTITLEMENT_ID`, `features/billing/model/purchases.ts`) |
 | `TAVILY_API_KEY` | if web search | |
 | `TRUST_X_FORWARDED_FOR` | yes (set in `fly.toml` `[env]`) | `true` behind Fly. Unset, every per-IP rate limit keys on Fly's proxy address and becomes one global bucket; production boot logs a warning. |
-| `DAILY_GLOBAL_SPEND_USD` | yes | UTC-day provider $ cap (every model call, images, voice; not live talk, whose only limit is its minutes); must be > 0. At the cap new chat turns are refused: see [Load and abuse limits](#load-and-abuse-limits) |
+| `DAILY_GLOBAL_SPEND_USD` | yes | UTC-day provider $ cap (every model call, images, voice, live talk's calls); must be > 0. At the cap new chat turns are refused: see [Load and abuse limits](#load-and-abuse-limits) |
 | R2 vars | yes | See §3 |
 | `RESEND_API_KEY` | if email | Without it nothing is emailed (§8) |
 
@@ -518,10 +518,11 @@ reply. The server charges each turn as it ends, finished or failed
 between what the clip's size allows at 16 and 256 kbit/s; a text turn's: the phone's length,
 held to at least what its words take to say and at most the time since the turn before) plus
 the reply's audio sent. A reply stops at the month's minutes, as a typed Stop, and the call ends
-after it. Silence and the wait for a reply are not charged. A call needs
-`LIVE_TALK_MIN_SESSION_SECONDS` (60) left to start; a turn with nothing left is refused and ends
+after it. Silence and the wait for a reply are not charged. The phone starts no call with
+less than `LIVE_TALK_MIN_SESSION_SECONDS` (60) left (`/speech/live`); the server refuses a call
+with none left, and a turn with nothing left is refused and ends
 the call. The call's transcriber (`modules/speech/live_listen.py`) is hung up when the socket
-closes and by the `dictation_hangup` job at the call's limit; nothing else runs once the
+closes and by the `dictation_hangup` job after an hour; nothing else runs once the
 socket closes, except the turn still saving its reply.
 
 Live talk's cost is its parts, each counted as those calls are elsewhere, toward everyone's
@@ -1279,8 +1280,8 @@ Each finalized chat turn logs `turn_cost … est_cost_usd=…` and accumulates
 (not quota-weighted). Apply migration `0061_usage_daily_est_cost_usd` before
 relying on the column. It holds chat turns only: background model calls,
 images and voice count on the Redis spend counter
-([Spend and daily tokens](#spend-and-daily-tokens)), and live talk on its own
-(`spend_live_musd:<day>`, read by no limit), not here.
+([Spend and daily tokens](#spend-and-daily-tokens)), live talk's transcription and voice
+among them, not here.
 
 **Spend for one user in the current UTC month:**
 

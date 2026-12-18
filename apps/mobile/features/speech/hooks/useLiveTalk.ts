@@ -121,6 +121,7 @@ export function useLiveTalk({
   useKeepAwakeWhile("live-talk", visible);
   const [phase, setPhase] = useState<LiveTalkPhase>("idle");
   const [muted, setMuted] = useState(false);
+  const mutedNow = useLatestRef(muted);
   /** The reply's audio is playing on the phone: the only time the orb moves. */
   const [voicePlaying, setVoicePlaying] = useState(false);
   const callRef = useRef<LiveTalkCall | null>(null);
@@ -219,6 +220,7 @@ export function useLiveTalk({
         model,
         clientTimezone: getDeviceTimezone(),
         signal: connecting.signal,
+        mutedAtStart: () => mutedNow.current,
         onView,
         onThread,
         onSay: (key) => reportRecoverableError(feedback, t(key)),
@@ -229,15 +231,12 @@ export function useLiveTalk({
         },
       });
       if (connectingRef.current === connecting) connectingRef.current = null;
-      if (!current()) {
-        call.hangUp();
-        return;
-      }
+      if (!current()) return call.hangUp();
       callRef.current = call;
     } catch (error) {
       leave(liveTalkErrorGate(error), error);
     }
-  }, [token, isOffline, chatId, model, alertForGate, ensureChatId, onView, onThread, feedback, t]);
+  }, [token, isOffline, chatId, model, alertForGate, ensureChatId, onView, onThread, feedback, t, mutedNow]);
 
   const toggleMute = useCallback(() => {
     const next = !muted;

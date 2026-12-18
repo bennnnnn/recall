@@ -24,8 +24,8 @@ import type { EarHandlers, LiveEar } from "@/features/speech/model/liveEar";
 import {
   LISTENING,
   OVER_PLAYBACK,
+  onEarLevel,
   startVad,
-  vadLevel,
   vadTap,
   type VadOutcome,
   type VadSettings,
@@ -176,22 +176,13 @@ export async function openListenEar(options: {
     else handlers.onNoSpeech();
   };
 
-  const onLevel = (current: Take, level: number) => {
-    if (current.done || take !== current) return;
-    const step = vadLevel(current.vad, level, now(), current.settings);
-    current.vad = step.state;
-    if (step.outcome.type === "speech_started" && current.settings === OVER_PLAYBACK) {
-      handlers.onBargeIn();
-      return;
-    }
-    if (step.outcome.type === "no_speech" && current.settings === OVER_PLAYBACK) {
-      // Over Raylem's voice a long quiet is no utterance: start the turn over.
-      current.vad = startVad(now());
-      words.fresh(peer);
-      return;
-    }
-    void finish(current, step.outcome);
-  };
+  const onLevel = (current: Take, level: number) =>
+    onEarLevel(current, take === current, level, now(), {
+      bargeIn: handlers.onBargeIn,
+      // Over Raylem's voice a long quiet is no utterance: the turn starts over.
+      restart: () => words.fresh(peer),
+      finish: (outcome) => void finish(current, outcome),
+    });
 
   const meter = setInterval(() => {
     const current = take;

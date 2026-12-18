@@ -47,7 +47,7 @@ from app.modules.speech.schemas import ListenReading
 from app.modules.speech.sentences import SentenceSplitter
 from app.modules.speech.speech_queue import Clip, SpeechQueue
 from app.modules.speech.spoken_reply import spoken
-from app.modules.speech.text_language import lead_language
+from app.modules.speech.text_language import lead_language, text_language
 from app.services import quota as quota_service
 
 logger = logging.getLogger(__name__)
@@ -134,6 +134,7 @@ class SpokenReply:
         *,
         budget_seconds: float = float("inf"),
         on_over: Callable[[], None] = lambda: None,
+        heard: str = "",
     ) -> None:
         self._call = call
         self._user = user
@@ -143,6 +144,9 @@ class SpokenReply:
         self._budget = budget_seconds
         self._on_over = on_over
         self.over = False
+        # A lead too short to tell ("Sure!") is read in the language the user spoke, when
+        # their words tell it, else the app's.
+        self._expected = text_language(heard) or call.language
         self._splitter = SentenceSplitter()
         self._language: str | None = None
         self._reading: ListenReading | None = None
@@ -156,10 +160,10 @@ class SpokenReply:
         if self._reading is None:
             # The first piece decides the reply's language and engine, as Listen's lead clip
             # does: every clip after it plays in that one voice.
-            self._language = lead_language(piece, self._call.language)
+            self._language = lead_language(piece, self._expected)
             said = spoken(piece, self._language)
             language, aliases = speech_service.listen_plan(
-                self._call.settings, said, self._call.language, None
+                self._call.settings, said, self._expected, None
             )
             self._language = language
             if aliases:
