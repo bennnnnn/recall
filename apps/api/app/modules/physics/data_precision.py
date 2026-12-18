@@ -15,10 +15,11 @@ chemistry counts one (``chemistry.sig_figs``): 25 °C is 298 K, three figures.
 from __future__ import annotations
 
 import math
+import re
 
 from app.modules.physics.accounting import param_readings
 from app.modules.physics.catalog import formula_spec
-from app.modules.physics.givens import scan_givens
+from app.modules.physics.givens import Given, scan_givens
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.stem.latex_markup import without_markup
 from app.services.stem.rounding_rule import (
@@ -50,10 +51,41 @@ def own_card_precision(question: str) -> Precision | None:
     from app.modules.physics.extract import kept_physics_intent
 
     intent = kept_physics_intent(question)
-    if intent is None or not graded_law(intent.physics_op):
+    if intent is None or intent.physics_op is None:
+        figures = _gas_figures(question)  # no law read: a gas law's, by the question's words
+    elif graded_law(intent.physics_op):
+        figures = data_figures(intent, question, graded=True)
+    else:
         return None
-    figures = data_figures(intent, question, graded=True)
     return Precision(figures=figures) if figures else None
+
+
+# A gas the question names, and its pressure or volume: a gas law's question.
+_GAS = re.compile(r"\bgas(?:es)?\b|\b(?:boyle|charles|gay-lussac|avogadro)'?s?\s+law\b", re.I)
+_GAS_DIMENSIONS = frozenset({"[length]^3", "[length]^-1 * [mass]^1 * [time]^-2"})
+
+
+def _gas_figures(question: str) -> int:
+    """A gas law's data's figures, graded, when the turn read no law at all: "a gas occupies
+    2.5 L at 27 C and 1 atm" was solved by the model alone, and its own card kept 1.67 L, the
+    rule's, where the gas law's figures give 1.7 L (STEM live QA, 2026-12-17). 0 for a
+    question of no gas, or one stating no pressure or volume."""
+    text = without_markup(question)
+    if _GAS.search(text) is None:
+        return 0
+    givens = [given for given in scan_givens(text) if given.unit and given.si is not None]
+    if not any(str(given.dimension) in _GAS_DIMENSIONS for given in givens):
+        return 0
+    counts = [figures for given in givens if (figures := _graded_count(text, given))]
+    return graded_figures(min(counts)) if counts else 0
+
+
+def _graded_count(text: str, given: Given) -> int:
+    """A given's figures as a gas law counts them (``bound_figures``), 0 for none."""
+    digits = text[given.start : given.end].replace(",", "").lstrip("+-\u2212")
+    if _celsius(given.value, given.si):
+        return kelvin_figures(given.si or 0.0, digits)  # 1 °C is 274 K, a reading
+    return 0 if digits == "1" else mantissa_figures(digits)
 
 
 def bound_figures(intent: PhysicsIntent | None, question: str, *, graded: bool = False) -> int:
@@ -81,14 +113,9 @@ def bound_figures(intent: PhysicsIntent | None, question: str, *, graded: bool =
         ):
             continue
         literal = text[given.start : given.end].replace(",", "")
-        digits = literal.lstrip("+-\u2212")
         # Graded, a whole number's zeros count, as chemistry counts them: 300 K is three figures,
         # as 27 °C is (review of #2743); ungraded, "3000" may hold places only.
-        figures = mantissa_figures(digits) if graded else written_figures(literal)
-        if graded and _celsius(given.value, given.si):
-            figures = kelvin_figures(given.si or 0.0, digits)  # 1 °C is 274 K, a reading
-        elif graded and digits == "1":
-            continue
+        figures = _graded_count(text, given) if graded else written_figures(literal)
         if figures:
             counts.append(figures)
     return min(counts, default=0)

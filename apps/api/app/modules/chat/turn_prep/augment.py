@@ -45,10 +45,11 @@ from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.whole_question import whole_question_fetch
 from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.chat.worked.worked_turn import (
+    asks_its_answer_alone,
     checks_stated_results,
+    with_layout_contract,
     with_question_in_parts_note,
     with_result_check_contract,
-    with_worked_contract,
     worked_layout,
 )
 from app.modules.turn_reading.plan import TurnPlan, solved_parts
@@ -403,9 +404,12 @@ async def augment_after_prompt(
     augmented.followup_problem = (
         followup.problem_of(owner) if owner is not None else None
     ) or followup.asked
-    if augmented.worked is not None:
-        augmented.prompt_messages = with_worked_contract(
-            augmented.prompt_messages, augmented.worked
+    if augmented.worked is not None or (
+        not (answered or lightweight or plan.several_requests)
+        and asks_its_answer_alone(request.content, subject)
+    ):
+        augmented.prompt_messages = with_layout_contract(
+            augmented.prompt_messages, augmented.worked, request.content, subject
         )
     elif plan.one_problem and instant_reply is None and augmented.verified_subject is not None:
         augmented.prompt_messages = with_question_in_parts_note(

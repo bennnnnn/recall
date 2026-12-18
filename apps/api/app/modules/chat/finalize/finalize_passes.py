@@ -42,6 +42,7 @@ from app.core.loop_budget import (
     run_bounded,
 )
 from app.core.timezone import local_today
+from app.gateways.control_chars import without_control_chars
 from app.modules.chat.chart_turn import attach_chart
 from app.modules.chat.claim_check import cut_unsupported_claims
 from app.modules.chat.control_tokens import drop_control_tokens, strip_control_tokens
@@ -71,6 +72,7 @@ from app.modules.chat.finalize.finalize_parts import (
 )
 from app.modules.chat.finalize.finalize_subjects import (
     CHEMISTRY_ENRICH,
+    card_left_answers,
     check_math_fences,
     check_working,
     draw_formula_charts,
@@ -251,6 +253,13 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         kind=TEXT,
         before=EVERY_OTHER,
     ),
+    # No control character but a newline is saved: "\x0crac" is "\frac" (``control_chars``).
+    FinalizePass(
+        "control_chars",
+        lambda s: without_control_chars(s.text),
+        closed=without_control_chars,
+        kind=TEXT,
+    ),
     # Model text before any server card is added to it.
     FinalizePass(
         "prepare_model_reply",
@@ -364,6 +373,8 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         )
     ),
     FinalizePass("server_answer_cards", mark_server_cards, kind=TEXT),
+    # After every subject's cards: a checked turn's Answer its subject left uncarded.
+    FinalizePass("left_answers", card_left_answers, kind=TEXT),
     FinalizePass("unverified_notes", tidy_and_drop_unverified_notes, kind=TEXT),
     # A section of working that opens on a bare "=" gets the left side it continues, before
     # the check reads its chains: "= (3^2 + 3) - (1^2 + 1)" under **Substitution** (owner,

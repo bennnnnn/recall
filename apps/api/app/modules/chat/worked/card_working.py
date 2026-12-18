@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 
 from app.services.stem.answer_check import Number, read_verified_value
+from app.services.stem.rounding_rule import LOG_QUANTITY
 from app.services.stem.school_rounding import round_places
 
 _INLINE_MATHS = re.compile(r"\$([^$\n]+)\$")
@@ -36,6 +37,23 @@ def worked_value(above: str) -> Number | None:
     while len(lines) > 1 and line_value(lines[-1]) is None:
         lines.pop()
     return line_value(lines[-1]) if lines else None
+
+
+# What a line of maths names before its first "=": "pH" of "pH = 11.778", set upright or not.
+_BARE = re.compile(r"-?[\d.]+")
+
+
+def log_quantity(value: str, above: str) -> str:
+    """The log-scale quantity (``LOG_QUANTITY``) a card's bare ``value`` is: the one its
+    working's last value line names ("pH = 11.778" over a card of 11.78), "" for any other.
+    A bare 11.78 under a pH working was graded by the data's figures as a concentration and
+    carded 12 (STEM live QA, 2026-12-17)."""
+    if not _BARE.fullmatch(value.strip()):
+        return ""
+    lines = [line for line in _INLINE_MATHS.findall(above) if line_value(line) is not None]
+    named = lines[-1].partition("=")[0].strip() if lines else ""
+    quantity = named.removeprefix("\\mathrm{").removesuffix("}").strip()
+    return quantity if LOG_QUANTITY.fullmatch(quantity) else ""
 
 
 def line_value(line: str) -> Number | None:

@@ -81,6 +81,9 @@ class Precision:
 
 
 RULE = Precision()
+# A quantity on a log scale: pH, pOH, pKa, pKb, pKw ("pK_a", "pK_{a1}"). Its precision is its
+# decimal places, as many as its data's significant figures (``chemistry.card_figures``).
+LOG_QUANTITY = re.compile(r"p(?:H|OH|K(?:_?\{?[abw]\d?\}?)?)")
 
 
 # A card's value in each unit a nearest names: "24.85\,^\circ\mathrm{C}", "298\,\mathrm{K}".

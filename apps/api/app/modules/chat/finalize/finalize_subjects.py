@@ -26,7 +26,11 @@ from app.modules.chat.worked.working_check import is_worked_solution
 from app.modules.chat.worked.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import reply_writes_decimal_comma as writes_comma
 from app.modules.turn_reading.turn import current_turn_reading
-from app.services.part.answer_cards import one_answer_heading, own_line_part_answers
+from app.services.part.answer_cards import (
+    land_part_answer_cards,
+    one_answer_heading,
+    own_line_part_answers,
+)
 from app.services.part.fences import keep_part_fences
 from app.services.part.part_cards import land_part_cards, parts_conflict
 from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
@@ -333,6 +337,32 @@ def mark_server_cards(state: FinalizeState) -> str:
     certifies nothing (``uncheck_cards``)."""
     text = mark_server_answer_fences(state.text) if state.server_text else state.text
     return uncheck_cards(text) if state.ctx.photo_uncertain is True else text
+
+
+def card_left_answers(state: FinalizeState) -> str:
+    """A checked turn's Answer left as a plain line of maths gets its card, as an unchecked
+    reply's does (``working_pass``): the subject's pass cards only what it checked, so a
+    part it did not solve, or an answer it did not place, kept "**Answer**" over a bare
+    "$350\\,\\mathrm{m/s}$" with no card (STEM live QA, 2026-12-17: maths, physics and
+    chemistry, in English, French and Amharic). The card is the reply's own value, marked
+    not checked: never the server's value over the reply's."""
+    ctx = state.ctx
+    if state.server_text or state.was_cancelled or ctx.verified_subject is None:
+        return state.text
+    text = state.text
+    landed = land_part_answer_cards(text) or land_answer_card(text, None, school=True)
+    # A value in words around its maths ("Vertex: $(2, -9)$" over the intercepts' line) is
+    # no card's: half the answer would sit in it, the rest under it.
+    new = _card_bodies(landed) - _card_bodies(text)
+    return text if any("$" in body for body in new) else landed
+
+
+def _card_bodies(text: str) -> set[str]:
+    return {
+        text[fence.body_start : fence.body_end]
+        for fence in iter_fences(text)
+        if fence.lang in ANSWER_FENCE_LANGS
+    }
 
 
 # The scenes a solver samples: drawn from what may be a misread problem, they are no

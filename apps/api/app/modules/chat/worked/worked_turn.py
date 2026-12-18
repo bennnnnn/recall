@@ -30,6 +30,7 @@ from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
 from app.modules.chat.prompt_constants.multi_part import question_in_parts_note
 from app.modules.chat.prompt_constants.worked import (
+    ANSWER_ONLY_NOTE,
     RESULT_CHECK_CONTRACT,
     WORKED_BLOCK_CONTRACT,
     WORKED_COLUMN_VECTORS_NOTE,
@@ -43,6 +44,7 @@ from app.modules.turn_reading.school_question import is_school_exercise
 from app.modules.turn_reading.turn import current_turn_reading, teaching_of
 from app.modules.turn_reading.vector_notation import writes_column_vectors
 from app.services.solving import SubjectName
+from app.services.stem.question_form import asks_answer_only
 from app.services.stem.question_parts import labelled_part_texts
 from app.services.stem.rounding_rule import rounding_asked
 from app.services.stem.student_claim import only_checks_stated_results
@@ -75,6 +77,8 @@ def worked_layout(
         return None
     if not _calculation(content, subject) or only_checks_stated_results(content):
         return None
+    if asks_answer_only(content):
+        return None  # the answer alone (``with_layout_contract``)
     _stem, parts = labelled_part_texts(content)
     return WorkedLayout(
         law_heading=subject == "physics",
@@ -163,6 +167,31 @@ def with_worked_contract(
     for note in layout.subject_notes if layout is not None else ():
         messages = inject_before_last_user(messages, note)
     return messages
+
+
+def asks_its_answer_alone(content: str, subject: str | None) -> bool:
+    """A calculation ``worked_layout`` would lay out, but for its ask of the answer alone."""
+    return (
+        asks_answer_only(content)
+        and _calculation(content, subject)
+        and not only_checks_stated_results(content)
+    )
+
+
+def with_layout_contract(
+    messages: list[dict[str, str]], layout: WorkedLayout | None, content: str, subject: str | None
+) -> list[dict[str, str]]:
+    """The prompt with the turn's ```worked contract (``layout``), or, for a calculation
+    whose student asks for its answer alone, the note that says so (``ANSWER_ONLY_NOTE``),
+    once; else as it is."""
+    if layout is not None:
+        return with_worked_contract(messages, layout)
+    if not asks_its_answer_alone(content, subject) or any(
+        message.get("content") == ANSWER_ONLY_NOTE for message in messages
+    ):
+        return messages
+    note_prompt_rule("subject.answer_only")
+    return inject_before_last_user(messages, ANSWER_ONLY_NOTE)
 
 
 def with_question_in_parts_note(

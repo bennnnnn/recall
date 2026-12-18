@@ -80,6 +80,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
     ]
     assert [name for name, *_ in order] == [
         "control_tokens",
+        "control_chars",
         "prepare_model_reply",
         "worked_again",
         "loose_draft",
@@ -108,6 +109,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "figure",
         "data_chart",
         "server_answer_cards",
+        "left_answers",
         "unverified_notes",
         "working_left_side",
         "working_check",
@@ -410,6 +412,7 @@ def test_the_safety_passes_are_declared_and_run_on_a_stopped_reply_too() -> None
     safety = {name for name, finalize_pass in _REAL_PASSES.items() if finalize_pass.closed}
     assert safety == {
         "control_tokens",
+        "control_chars",
         "prepare_model_reply",
         "untrusted_media",
         "reply_links",

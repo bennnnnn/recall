@@ -3,25 +3,23 @@
 wrote the card: a subject's solver, the worked layout, the formal check or the model; a
 chemistry solver's checked card and a gas law's are the exceptions (below).
 
-A card that states plain values (``P = 109324.04\\,\\mathrm{Pa}``, ``x = 2 or x = -3``,
-``1.09 \\times 10^{5}\\,\\mathrm{Pa}``) has each number written again by the rule, in the
-precision the question asks for. A card holding one value the working above it reached
-unrounded (the working's last line, the card's value a rounding of it, in the same unit)
-shows the working's value rounded once: the model's own "3 significant figures" made
-109324.04 Pa a card of 1.09 × 10⁵ (the owner's chat, 2026-11-18). An expression, a fraction,
-a sum of money and a pH are left as written: a pH keeps the decimals its concentration's
-figures give it. An exact value gains the decimal a question asks for (``card_decimals``).
+A card that states plain values (``P = 109324.04\\,\\mathrm{Pa}``, ``x = 2 or x = -3``) has
+each number written again by the rule, in the precision the question asks for. A card holding
+one value the working above it reached unrounded shows the working's value rounded once: the
+model's own "3 significant figures" made 109324.04 Pa a card of 1.09 × 10⁵ (the owner's chat,
+2026-11-18). An expression, a fraction, a sum of money and a pH are left as written: a pH keeps
+the decimals its data's figures give it. An exact value gains a decimal asked (``card_decimals``).
 
-A chemistry solver's checked cards keep the significant figures of the question's data, the
-rule chemistry textbooks teach (``chemistry.sig_figs``; owner, 2026-11-23); only a precision
-the question asks for rounds them again here. The model's own unchecked card on a chemistry
-turn, solved or not, takes the same rule from its subject (``card_precision``): "14.30 g"
-from 10.0 g of iron is 14.3 g (chemistry round, 2026-12-02).
+A chemistry solver's checked cards keep the significant figures of the question's data
+(``chemistry.sig_figs``; owner, 2026-11-23); only a precision asked rounds them again here,
+its notation's too (``card_chemistry``). The model's own unchecked card on a chemistry turn
+takes the same rule from its subject (``card_precision``): "14.30 g" from 10.0 g of iron is
+14.3 g (chemistry round, 2026-12-02).
 
 A gas law is graded the same way whichever subject reads it (owner, 2026-12-03): physics'
 checked card of one keeps the data's figures its solve read (``graded_figures``), never more
 than the working above it knows, and a card in °C keeps the rule; the model's own card on a
-gas-law physics turn takes them from its subject (``card_precision``).
+gas-law turn takes them from its subject (``card_precision``).
 """
 
 from __future__ import annotations
@@ -38,6 +36,7 @@ from app.core.aio import settled_result
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.formal_lines import server_valued
 from app.modules.chat.money_cards import is_money, money_to_the_cent
+from app.modules.chat.worked.card_chemistry import asked_of_chemistry_card
 from app.modules.chat.worked.card_decimals import with_asked_decimals
 from app.modules.chat.worked.card_intervals import interval_cards
 from app.modules.chat.worked.card_lists import known_value, listed_values
@@ -45,6 +44,7 @@ from app.modules.chat.worked.card_question import card_question
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.card_working import (
     ROUNDED_TO,
+    log_quantity,
     measured,
     unrounded,
     unrounded_each,
@@ -137,11 +137,8 @@ def _subject_precision(
     verified = state.ctx.verified_subject
     live = getattr(state.ctx, "live_read", None)
     decision = settled_result(live) if isinstance(live, asyncio.Future) else None
-    name = (
-        verified.subject
-        if verified is not None
-        else READ_SUBJECTS.get(getattr(decision, "subject", None) or "")
-    )
+    read = READ_SUBJECTS.get(getattr(decision, "subject", None) or "")
+    name = verified.subject if verified is not None else read
     if name is None:
         return None
     fence = subject_adapter(name).fence
@@ -203,16 +200,14 @@ def card_numbers(
     checked: Precision | None = None,
     comma: bool = False,
 ) -> str:
-    """``keep_checked``: a card the server checked keeps its solver's precision, and takes a
-    precision the question asks for only when the working knows the value to it (a card of
-    2.4 is no 2.400). ``solver_numbers``: the solver's answers' numbers, which an unchecked
-    card that is the solver's (a photo read uncertainly) holds. The model's own unchecked
-    card on that turn takes ``own`` when given, else the rule. ``model_cards``: the unchecked cards are the model's
-    own writing, not the worked layout's (``_written_digits``). ``own``: the turn's subject's
-    rounding of the model's own unchecked cards (``_subject_precision``). ``checked``: the
-    precision a card the server checked takes, when the question asks none (a gas law's
-    data's figures). ``comma``: the reply's language writes a decimal comma; a card that
-    writes one is left as written (``writes_a_decimal_comma``)."""
+    """``keep_checked``: a checked card keeps its solver's precision, taking one asked only
+    when the working knows the value to it (2.4 is no 2.400). ``solver_numbers``: the solver's
+    numbers, held by an unchecked card that is the solver's (a photo read uncertainly); the
+    model's own takes ``own`` there, else the rule. ``model_cards``: the unchecked cards are
+    the model's, not the layout's (``_written_digits``). ``own``: the subject's rounding of
+    the model's unchecked cards (``_subject_precision``). ``checked``: a checked card's
+    precision when none is asked (a gas law's data's figures). ``comma``: a card in a
+    decimal-comma language that writes one is left as written."""
     changes: list[tuple[int, int, str]] = []
     asked = precision
     for card in answer_cards(text):
@@ -221,7 +216,11 @@ def card_numbers(
         if writes_a_decimal_comma(body, comma):
             continue
         precision = for_card(asked, answer_header_and_value(body)[1])
-        mine = own if without_form(precision) in _UNASKED else None
+        unasked = without_form(precision) in _UNASKED
+        mine = own if unasked else None
+        if not unasked and (chemistry := asked_of_chemistry_card(body, precision)) is not None:
+            changes.append((fence.body_start, fence.body_end, chemistry))  # a precision asked
+            continue
         decimals = with_asked_decimals(body, precision)
         if decimals != body:
             # An exact value keeps its form and gains the decimal asked (``card_decimals``).
@@ -304,20 +303,20 @@ def _own_precision(body: str, above: str, own: OwnPrecision) -> Precision | None
     if len(WRITTEN_NUMBER.findall(value)) > 1:
         return None  # several values, each its own (``_listed_precisions``)
     number = read.numbers[0]
-    return _number_precision(number, unrounded(number, above), own)
+    # A bare 11.78 under "pH = 11.778" is a pH (``card_working.log_quantity``).
+    return _number_precision(number, unrounded(number, above), own, log_quantity(value, above))
 
 
-def _number_precision(number: Number, worked: Number | None, own: OwnPrecision) -> Precision | None:
-    """The subject's precision for one number of a model's unchecked card: each value of a
-    card of several takes its own (0.411 mol and 0.371 mol from 10.0 g, chemistry round 2,
-    2026-12-02), never the rule's two places for all."""
+def _number_precision(
+    number: Number, worked: Number | None, own: OwnPrecision, quantity: str = ""
+) -> Precision | None:
+    """The subject's precision for one number of a model's unchecked card, each value of a
+    card of several its own (0.411 mol and 0.371 mol from 10.0 g, 2026-12-02); never padded
+    past the figures its working, or the card, knows: 58.4 g is no 58.40 g (review of #2706)."""
     if number.places is None:
         return None
     known = worked or number
-    precision = own(float(known.value), max(number.places, 0), number.unit)
-    # The card is never padded past the figures its working (or, with none, the card itself)
-    # knows: 58.4 g is no 58.40 g, the true 58.44 says otherwise, and a working of 3.0 g no
-    # 3.000 g (review of #2706).
+    precision = own(float(known.value), max(number.places, 0), number.unit or quantity)
     return None if precision is None else _no_padding(precision, known)
 
 

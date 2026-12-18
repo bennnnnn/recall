@@ -208,3 +208,12 @@ RESULT_CHECK_CONTRACT = (
     "and no ```worked block. Close with one line on how they did. Open with the first line, "
     "not a heading or a title."
 )
+
+# A calculation the student asks to see the answer of alone ("tension? just the answer"): no
+# ```worked block (``chat.worked.worked_turn``), the answer in its card. The read's "work it
+# out" gave a physics and a chemistry one a whole Given/Required working (STEM live QA,
+# 2026-12-17), as maths' answer-only reply never does.
+ANSWER_ONLY_NOTE = (
+    "Give the final answer alone, in one ```answer block with its unit, and nothing else: "
+    "no Given, no working, no steps, no ```worked block."
+)

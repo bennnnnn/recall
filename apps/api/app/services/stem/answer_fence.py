@@ -43,6 +43,7 @@ from app.services.stem.card_text import (
 from app.services.stem.card_value import final_answer_only
 from app.services.stem.final_value import is_final_value
 from app.services.stem.remark_after_answer import split_tail
+from app.services.stem.workout import ANSWER_WORDS
 from app.services.text.md_fence_scan import fence_lang as fence_lang
 from app.services.text.md_fence_scan import map_closed_fences, read_fence_marker
 
@@ -264,9 +265,12 @@ def demote_answer_fences(text: str) -> str:
 _HEADING_LINE = "**Answer**"
 # **Answer**, **Answer:**, **Answer**:, ## Answer, Answer: — the value may follow on the
 # line. One anchored match per line; "Answer the question" has no colon, so it is prose.
+# The word in any app language: "**Réponse**" heads a French reply's answer (STEM live QA,
+# 2026-12-17: chem #16 kept its value as a plain line, no card).
 _ANSWER_HEADING = re.compile(
-    r"(?P<atx>#{1,4}[ \t]+)?(?P<bold>\*\*)?answer(?P<inner>:)?(?(bold)\*\*)(?P<outer>:)?"
-    r"(?P<rest>.*)",
+    r"(?P<atx>#{1,4}[ \t]+)?(?P<bold>\*\*)?(?P<word>"
+    + "|".join(ANSWER_WORDS)
+    + r")(?P<inner>:)?(?(bold)\*\*)(?P<outer>:)?(?P<rest>.*)",
     re.IGNORECASE,
 )
 _LIST_MARKER = re.compile(r"(?:[-*+•]|\d{1,3}[.)])[ \t]+")
@@ -642,7 +646,10 @@ def land_answer_card(
     while before and (not before[-1].strip() or answer_heading(before[-1]) == ""):
         before.pop()
     block = [*steps, *([""] if steps else []), *([above, ""] if above else [])]
-    block += [_HEADING_LINE, "", card, *(["", said] if said else [])]  # what's said, under it
+    # The heading in the reply's own word ("**Réponse**"), English when none was written.
+    word = _ANSWER_HEADING.fullmatch(lines[heading].strip()) if heading < len(lines) else None
+    title = f"**{word.group('word')}**" if word is not None else _HEADING_LINE
+    block += [title, "", card, *(["", said] if said else [])]  # what's said, under it
     after = lines[end + 1 :]
     if after and after[0].strip():
         after = ["", *after]

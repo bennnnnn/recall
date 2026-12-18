@@ -102,7 +102,7 @@ from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.chat.turn_trace import note_decision, note_prompt_rule, note_route
 from app.modules.chat.worked.worked_turn import (
     states_a_quantity,
-    with_worked_contract,
+    with_layout_contract,
     without_worked_contract,
     worked_layout,
 )
@@ -497,9 +497,8 @@ def _worked_layout(ctx: StreamContext, settings: Settings, read: TurnDecision) -
         lightweight=ctx.lightweight_turn,
         several_requests=plan_of(content, settings).several_requests,
     )
-    if layout is not None:
-        ctx.worked = layout
-        ctx.prompt_messages = with_worked_contract(ctx.prompt_messages, layout)
+    ctx.worked = layout
+    ctx.prompt_messages = with_layout_contract(ctx.prompt_messages, layout, content, subject)
 
 
 def _goes_on_with_the_lesson(
