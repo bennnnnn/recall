@@ -63,6 +63,7 @@ _CONVERGING = re.compile(r"\b(?:converging|convex)\b", re.IGNORECASE)
 _FROM = re.compile(r"\bfrom\b", re.IGNORECASE)
 _INTO = re.compile(r"\b(?:into|enters?|to)\b", re.IGNORECASE)
 _HANGING = re.compile(r"\b(?:hang|hangs|hanging|hung|vertical|vertically|suspended)\b", re.I)
+_SPRINGS = re.compile(r"\b(?:springs|two\s+springs?|in\s+(?:series|parallel))\b", re.I)
 _MIRROR = re.compile(r"\bmirrors?\b", re.IGNORECASE)
 _CONCAVE_MIRROR = re.compile(
     r"\bconcave\s+(?:\w+\s+){0,2}?mirrors?\b|\bconverging\s+mirrors?\b", re.IGNORECASE
@@ -243,6 +244,13 @@ def _meeting(stated: Stated, held: Mapping[str, Given]) -> bool:
     return _SAME_WAY.search(text) is not None or _TOWARD.search(text) is None
 
 
+def _hanging_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """One mass hanging from one spring: a spring the words never hang, or two springs
+    (in series, in parallel), is another oscillator."""
+    text = stated.text
+    return _HANGING.search(text) is None or _SPRINGS.search(text) is not None
+
+
 def _none(stated: Stated, held: Mapping[str, Given]) -> bool:
     return False
 
@@ -259,6 +267,7 @@ GUARDS: dict[str, Guard] = {
     "atwood": _atwood,
     "orbit": _none,
     "meeting": _meeting,
+    "hanging_spring": _hanging_spring,
     "banked_curve": _none,
     "table_pulley": _table_pulley,
 }

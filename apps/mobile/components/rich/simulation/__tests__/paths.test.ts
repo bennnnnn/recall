@@ -52,6 +52,13 @@ describe("simulation paths", () => {
     expect(commands(wallPath({ px: 10, py: 50 }, 80))[1]).toEqual(["L", 10, 66]);
   });
 
+  it("lays a ceiling across the anchor of a spring hanging below it", () => {
+    expect(commands(wallPath({ px: 10, py: 50 }, null, true))).toEqual([
+      ["M", -6, 50],
+      ["L", 26, 50],
+    ]);
+  });
+
   it("hangs a pivot's triangle below its point", () => {
     const drop = PIVOT_SIZE * 1.4;
     expect(commands(pivotPath({ px: 100, py: 40 }))).toEqual([

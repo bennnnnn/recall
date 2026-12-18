@@ -168,6 +168,9 @@ def _extract_shm_intent(cleaned: str) -> PhysicsIntent | None:
     )
 
 
+_HANGS = re.compile(r"\b(?:hang|hangs|hanging|hung|suspended)\b|\bvertical(?:ly)?\b")
+
+
 def _spring_constant(cleaned: str) -> tuple[float, str] | None:
     """The spring constant with the unit it is written in, as the givens scan reads it.
 
@@ -246,6 +249,9 @@ def _extract_spring_intent(cleaned: str) -> PhysicsIntent | None:
     if mass is not None:
         params["m"] = mass[0]
         units["m"] = mass[1] or "kg"
+    if op in {"shm_period", "shm_frequency"} and _HANGS.search(lower):
+        # Drawn hanging below its support (``catalog/spring.py``).
+        params["hanging"], units["hanging"] = 1.0, ""
     return PhysicsIntent(
         kind="spring",
         physics_op=op,

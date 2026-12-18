@@ -7,9 +7,8 @@ in, the readings of the physics readers that read its setup (``reads``: the oper
 from (``setup``). A scene is drawn from the reader's own reading of the question: its launch
 height and direction, its collision's type, its media's order, its planet. The reply's
 description only has to agree with it. A kind no reader confirms is not listed: a spring
-(the reader does not say whether it hangs or lies flat) is not drawn, and a standing wave
-(the reader does not tell a string from a pipe) is the asked read's own block, held to the
-words (``standing``).
+lying flat is drawn only by its own solve, and a standing wave (the reader does not tell a
+string from a pipe) is the asked read's own block, held to the words (``standing``).
 """
 
 from __future__ import annotations
@@ -122,6 +121,29 @@ def _lens(values: Quantities) -> Scenes:
     return _solved("optics", "image_distance")(
         {name: value for name, value in values.items() if name != "diverging"}
     )
+
+
+def _hanging_spring(values: Quantities) -> Scenes:
+    """A mass bobbing on a spring it hangs from, by the oscillation's solve: the stiffness
+    stated, or the one its weight's stretch gives, k = mg/x."""
+    si = {
+        name: to_si(value, unit, expected_key=name) if unit else value
+        for name, (value, unit) in values.items()
+    }
+    mass = si.get("m")
+    stiffness = si.get("k")
+    if stiffness is None and mass is not None and si.get("x"):
+        stiffness = mass * si.get("g", 9.81) / si["x"]
+    if mass is None or stiffness is None:
+        return []
+    drawn: dict[str, tuple[float, str]] = {
+        "m": (mass, "kg"),
+        "k": (stiffness, "N/m"),
+        "hanging": (1.0, ""),
+    }
+    if "amplitude" in si:
+        drawn["amplitude"] = (si["amplitude"], "m")
+    return _solved("spring", "shm_period")(drawn)
 
 
 def _table_pulley(values: Quantities) -> Scenes:
@@ -278,6 +300,22 @@ SCENES: dict[str, SceneKind] = {
         ask="When do they meet?",
         setup=("d", "v1", "v2"),
         unordered=("speed1", "speed2"),
+    ),
+    # A mass hanging from a spring, bobbing below its support: "a spring stretches 4 cm when a
+    # 200 g mass hangs from it" then "animate it" drew nothing (physics round, 2026-12-17,
+    # T8 #3). The stiffness stated, or its weight's stretch.
+    "hanging_spring": SceneKind(
+        {
+            "mass": Part("m", _MASS),
+            "stretch": Part("x", _LENGTH, required=False),
+            "spring_constant": Part("k", "N/m", required=False),
+            "amplitude": Part("amplitude", _LENGTH, required=False),
+            "g": _G,
+        },
+        _hanging_spring,
+        reads=frozenset({"spring_constant_hanging", "shm_period", "shm_frequency"}),
+        ask="What is the spring constant?",
+        setup=("m", "x", "k", "amplitude", "g"),
     ),
     "banked_curve": SceneKind(
         {"angle": Part("angle", _ANGLE), "g": _G},

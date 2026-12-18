@@ -153,9 +153,13 @@ export function sceneAnchors(
     spec.type === "spring" && spec.anchor
       ? worldToScreen(spec.anchor.x, spec.anchor.y, transform)
       : null;
+  // A mass hanging below its spring's support: every point of its path under the anchor.
+  const support = spec.type === "spring" ? spec.anchor : undefined;
+  const hanging =
+    support !== undefined && (spec.bodies[0]?.path.every(([, y]) => y < support.y) ?? false);
   const wheel = layout.pulley
     ? { cx: layout.pulley.centre.px, cy: layout.pulley.centre.py, radius: layout.pulley.radius }
     : null;
-  return { centre, groundY, surface, wedge, slope, beam, pivot, anchor, wheel };
+  return { centre, groundY, surface, wedge, slope, beam, pivot, anchor, hanging, wheel };
 }
 

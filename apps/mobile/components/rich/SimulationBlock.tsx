@@ -60,11 +60,8 @@ export function SimulationBlock({ content }: Props) {
   }
 
   const { tracks, closed, maxSpeed, floorY, obstacles } = layout;
-  const { centre, groundY, surface, wedge, slope, beam, pivot, anchor, wheel } = sceneAnchors(
-    spec,
-    transform,
-    layout,
-  );
+  const { centre, groundY, surface, wedge, slope, beam, pivot, anchor, hanging, wheel } =
+    sceneAnchors(spec, transform, layout);
   const bodyColor = (role: "primary" | "secondary") =>
     role === "primary" ? theme.primary : theme.graphSeries[1];
   const fluid = theme.isDark ? FLUID_TINT.dark : FLUID_TINT.light;
@@ -151,7 +148,7 @@ export function SimulationBlock({ content }: Props) {
           {pivot ? <Path path={pivotPath(pivot)} color={theme.textSecondary} /> : null}
           {anchor ? (
             <Path
-              path={wallPath(anchor, spec.ground ? groundY : null)}
+              path={wallPath(anchor, spec.ground ? groundY : null, hanging)}
               color={theme.textSecondary}
               style="stroke"
               strokeWidth={2}

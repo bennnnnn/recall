@@ -931,9 +931,13 @@ concave-mirror words hold, with no lens, convex or plane mirror beside it (an im
 read with no mirror flag; the scene sets it). An object inside F gets the virtual image
 (`solvers/optics_virtual.py`): the rays spread from the lens or mirror and are traced back,
 dashed, to the upright image on the object's side of a lens or behind a mirror, a solve's
-picture too. A spring and a standing wave are not scenes: no reader says whether a spring hangs
-or lies flat, or tells a string from a pipe (a standing wave asked to be seen is the read's own
-block, above). A solve's own scene wins; a question gets one picture of its setup. A block on
+picture too. A mass hanging from one spring (`hanging_spring`) is a scene: it bobs below a
+ceiling, released from its lowest point, at the period of its stated stiffness or of the one its
+weight's stretch gives (k = mg/x); a spring the words never hang, or two springs, is another
+oscillator. A hanging mass's own solve draws it hanging too (the reader's `hanging` flag), a
+spring lying flat slides on the floor, and a period alone (a pendulum's, a wave's) draws no
+spring. A standing wave is not a scene: no reader tells a string from a pipe (a standing wave
+asked to be seen is the read's own block, above). A solve's own scene wins; a question gets one picture of its setup. A block on
 a level table pulled over a pulley by a hanging mass
 (`table_pulley`) is drawn from the reader's two masses with the rig `force_rigs.py` draws. Two bodies a
 stated distance apart moving toward each other (`meeting`) are walked by the meeting solve's
