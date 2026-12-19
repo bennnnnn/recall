@@ -43,6 +43,7 @@ from app.services.stem.card_text import (
 from app.services.stem.card_value import final_answer_only
 from app.services.stem.final_value import is_final_value
 from app.services.stem.remark_after_answer import split_tail
+from app.services.stem.restated import card_holds, restates_values
 from app.services.stem.workout import ANSWER_WORDS
 from app.services.text.md_fence_scan import fence_lang as fence_lang
 from app.services.text.md_fence_scan import map_closed_fences, read_fence_marker
@@ -369,11 +370,11 @@ def _answer_values(
         opened = _opener(lines[index])
         if opened is not None:
             card = fence_lang(opened[2]) in ANSWER_FENCE_LANGS
-            return values, end, card and _card_holds(lines, index, values)
+            return values, end, card and card_holds(lines, index, values)
         line = lines[index]
         if _ends_section(line) or (values and not _continues(line, values, labelled)):
             break
-        if values and _restates_values(lines[index], values):
+        if values and restates_values(lines[index], values):
             # "**x = 3** and **y = 1**" under "$x = 3$" and "$y = 1$" says the values again:
             # it stays a line under the card, never a third value on it ("$y = 1$, x = 3 and
             # y = 1", 2026-12-14).
@@ -395,26 +396,6 @@ def _answer_values(
     return values, end, False
 
 
-_NUMBER = re.compile(r"\d+(?:\.\d+)?")
-
-
-def _card_holds(lines: list[str], opener: int, values: list[tuple[int, str]]) -> bool:
-    """Whether the answer card opening at ``opener`` holds the values above it: none above,
-    or one of their numbers in it. A card of something else (a remark set as a sentence card,
-    "i = 1 because sugar is no electrolyte") leaves 0.93 °C above it to be carded, never a
-    loose line (chemistry round, 2026-12-18)."""
-    if not values:
-        return True
-    body: list[str] = []
-    for line in lines[opener + 1 :]:
-        if line.lstrip().startswith("```"):
-            break
-        body.append(line)
-    above = {float(n) for _, value in values for n in _NUMBER.findall(value)}
-    held = {float(n) for n in _NUMBER.findall("\n".join(body))}
-    return not above or bool(above & held)
-
-
 # A value named by a short label: "Time in the air: $5.08\,\mathrm{s}$".
 _LABELLED = re.compile(r"[A-Za-z][\w ()'-]{0,40}:[ \t]*\$([^$\n]+)\$")
 
@@ -428,32 +409,6 @@ def _continues(line: str, values: list[tuple[int, str]], labelled: bool) -> bool
     pair = [_LABELLED.fullmatch(text) for text in (_value_line(line), values[-1][1])]
     final = all(match and is_final_value(approx_as_equals(match.group(1))) for match in pair)
     return labelled and final
-
-
-# "x = 3", "$y_1 = -1.5$", "**P = 14**": a name and the number it is.
-_NAMED_NUMBER = re.compile(r"([A-Za-z][A-Za-z0-9_{}]*)\s*=\s*(-?\d+(?:\.\d+)?)(?![\d.])")
-
-
-def _named_numbers(text: str) -> set[tuple[str, str]]:
-    plain = re.sub(r"[$*\\]|\s+", " ", text)
-    return {(name, number) for name, number in _NAMED_NUMBER.findall(plain)}
-
-
-def _restates_values(line: str, values: list[tuple[int, str]]) -> bool:
-    """A line that names two or more values and says them again: each one above it already
-    ("**x = 3** and **y = 1**" under "$x = 3$" and "$y = 1$"), or, written in words, one
-    above it and others no value above names ("x = 3 and y = 1" under part (b)'s "$y = 1$").
-    A line that adds a value of a name above ("$x = 2$ or $x = -2$" under "$x = 2$") or is all
-    maths ("$x = 3, y = 1$") is the answer itself."""
-    said = _named_numbers(line)
-    above = set().union(*(_named_numbers(value) for _, value in values))
-    if len(said) < 2 or not said & above:
-        return False
-    if said <= above:
-        return True
-    named_above = {name for name, _ in above}
-    added = {name for name, _ in said - above}
-    return not added & named_above and "$" not in line and "\\(" not in line
 
 
 def _card_start(values: list[tuple[int, str]]) -> int:
