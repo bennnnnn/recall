@@ -222,3 +222,17 @@ it("replaces the page's view when the system ends its web process, and offers Re
   await act(async () => fireEvent.press(view.getByTestId("preview-lost-retry")));
   await view.findByTestId("pdf-webview");
 });
+
+it("opens again with no losses counted: the viewer stays mounted between files", async () => {
+  const view = await render(viewer(true));
+  await view.findByTestId("pdf-webview");
+  await act(async () => (lastProps().onRenderProcessGone as () => void)());
+  await view.findByTestId("pdf-webview");
+  await act(async () => (lastProps().onRenderProcessGone as () => void)());
+  expect(view.getByTestId("preview-lost")).toBeTruthy();
+
+  await view.rerender(viewer(false));
+  await view.rerender(viewer(true));
+  await view.findByTestId("pdf-webview");
+  expect(view.queryByTestId("preview-lost")).toBeNull();
+});
