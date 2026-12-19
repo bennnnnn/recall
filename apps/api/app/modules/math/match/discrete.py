@@ -226,30 +226,47 @@ _COUNTING_QUESTION = re.compile(
     r"|number\s+of\s+(?:different\s+|possible\s+)?(?:ways|arrangements|selections|combinations))\b",
     re.IGNORECASE,
 )
-# The order counts: arranging, seating, lining up, ranking.
-_ORDER_WORDS = re.compile(
-    r"\b(?:arrange[ds]?|arranging|arrangements?|sit|seated|seat|line\s+up|lined\s+up|"
-    r"stand|order(?:ed)?|in\s+a\s+row|in\s+a\s+line|rank(?:ed)?|first|second|third|"
-    r"1st|2nd|3rd|president|vice[\s-]?president|secretary|treasurer|captain|vice[\s-]?captain|"
-    r"chair(?:man|person|woman)?|gold|silver|bronze)\b",
-    re.IGNORECASE,
+# Posts each filled by one of the group: naming them orders who fills which.
+_NAMED_POSTS = (
+    r"first|second|third|1st|2nd|3rd|president|vice[\s-]?president|secretary|treasurer|"
+    r"captain|vice[\s-]?captain|chair(?:man|person|woman)?|gold|silver|bronze"
 )
 # Places named only as places: they may be alike ("3 identical prizes") or not ("3
 # positions" on a team), so whether order counts is not in the words (review of #3134:
 # "4 positions filled from 9 candidates" read as C(9, 4)).
-_LIKE_PLACES = re.compile(r"\b(?:prizes?|positions?|posts?|offices?|roles?|places?|spots?)\b", re.I)
-# Places or posts some of the group fills: arranged within a selection, never the whole
-# group's order. "12 members pick a president, a vice-president and a secretary" is P(12, 3);
-# with no count of places in digits the reader does not know k (round 2026-12-18: 12!).
-_PLACE_WORDS = re.compile(
-    r"\b(?:first|second|third|1st|2nd|3rd|president|vice[\s-]?president|secretary|treasurer|"
-    r"captain|vice[\s-]?captain|chair(?:man|person|woman)?|gold|silver|bronze|prizes?|"
-    r"positions?|posts?|offices?|roles?|places?)\b",
+_LIKE = r"prizes?|positions?|posts?|roles?|places?|spots?|offices?"
+# The order counts: arranging, seating, lining up, ranking, or posts named.
+_ORDER_WORDS = re.compile(
+    r"\b(?:arrange[ds]?|arranging|arrangements?|sit|seated|seat|line\s+up|lined\s+up|"
+    rf"stand|order(?:ed)?|in\s+a\s+row|in\s+a\s+line|rank(?:ed)?|{_NAMED_POSTS})\b",
+    re.IGNORECASE,
+)
+_POSTS = re.compile(rf"\b(?:{_NAMED_POSTS})\b", re.IGNORECASE)
+_LIKE_PLACES = re.compile(rf"\b(?:{_LIKE})\b", re.IGNORECASE)
+# Places or posts some of the group fills: a selection, never the whole group's order.
+# "12 members pick a president, a vice-president and a secretary" is P(12, 3); with no
+# count of places in digits the reader does not know k (round 2026-12-18: 12!). Built from
+# the two lists above, so it cannot drift from them ("spots", review of #3134).
+_PLACE_WORDS = re.compile(rf"\b(?:{_NAMED_POSTS}|{_LIKE})\b", re.IGNORECASE)
+# A whole group ranked end to end names its places only as its ends.
+_END_TO_END = re.compile(r"\bfirst\s+to\s+last\b|\bfrom\s+first\s+to\s+last\b", re.IGNORECASE)
+# An office somewhere is a building ("line up at the ticket office"), never a post to fill
+# ("the top three offices", review of #3137).
+_AT_A_BUILDING = re.compile(
+    r"\b(?:at|in|to|outside|from|near|by)\s+(?:the|a|an)\s+(?:[a-z']+\s+)?office\b",
     re.IGNORECASE,
 )
 _SELECTS = re.compile(
     r"\b(?:pick(?:s|ed)?|choose[sn]?|chosen|chose|select(?:s|ed)?|elect(?:s|ed)?|appoint(?:s|ed)?|"
     r"fill(?:s|ed)?|award(?:s|ed)?|gives?|gave)\b",
+    re.IGNORECASE,
+)
+# A count written in words ("the top three finishers", "both", "a pair"): the group's own
+# size is then not the only count, so its n! is no answer (review of #3137, round 2: "rank 8
+# runners to give medals to the top three" read 40,320 for 336).
+_COUNT_WORD = re.compile(
+    r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|twenty|"
+    r"top|both|pairs?|couple|half|trio|first\s+few|last\s+few|some|several)\b",
     re.IGNORECASE,
 )
 # Around a circle only the order around counts, (n - 1)! ways (and a necklace turned over
@@ -273,7 +290,14 @@ _JOINED = re.compile(
 # next to each other"): the whole group's n! counts orders it rules out (review of #3134).
 _CONDITION = re.compile(
     r"\b(?:if|must|unless|except|so\s+that|such\s+that|provided|but|together|next\s+to|"
-    r"adjacent|apart|not|never|always|only|between|beside|ends?|cannot)\b|n't\b",
+    r"adjacent|apart|not|never|always|only|between|beside|ends?|cannot|"
+    # Repeats allowed count n^k, not P(n, k) ("3 digits from 10 with repetition": 1,000).
+    r"repeat\w*|repetitions?|replacement|reus\w+|again|more\s+than\s+once|twice|"
+    # A size bounded, not exact, sums every size ("a committee of at least 3": 968).
+    r"at\s+(?:least|most)|or\s+(?:more|fewer|less)|(?:more|fewer|less)\s+than|"
+    # "Up to 4 of them", never "line up to give blood".
+    r"up\s+to\s+(?:\d|one|two|three|four|five|six|seven|eight|nine|ten)|"
+    r"max(?:imum)?|min(?:imum)?)\b|n't\b",
     re.IGNORECASE,
 )
 
@@ -337,26 +361,35 @@ def counting_word_signal(text: str) -> tuple[CombinatoricsOp, int, int | None] |
     ):
         return None
     numbers = [int(run) for run in re.findall(r"[\d.]+", text) if run.isdecimal()]
-    ordered = _ORDER_WORDS.search(text) is not None
-    if not ordered and _LIKE_PLACES.search(text):
+    # "Ranked first to last" orders the whole group; it names no place some of it fills.
+    places = _AT_A_BUILDING.sub(" ", _END_TO_END.sub(" ", text))
+    # "First to last" orders whoever it ranks, though it names no place to fill.
+    ordered = _ORDER_WORDS.search(places) is not None or _END_TO_END.search(text) is not None
+    if not ordered and _LIKE_PLACES.search(places):
         return None
+    posts = {" ".join(post.lower().replace("-", " ").split()) for post in _POSTS.findall(places)}
     k_of_n = _K_OF_N.search(text)
+    group = _FROM_GROUP.search(text)
     if k_of_n is not None and len(numbers) == 2:
         k, n = int(k_of_n.group(1)), int(k_of_n.group(2))
-        if not 0 <= k <= n <= 1000:
-            return None
-        return ("permutations" if ordered else "combinations"), n, k
-    group = _FROM_GROUP.search(text)
-    if group is not None and len(numbers) == 2:
+    elif group is not None and len(numbers) == 2:
         n = int(group.group(1))
         k = numbers[0] if numbers[1] == n else numbers[1]
-        if not 0 <= k <= n <= 1000:
-            return None
-        return ("permutations" if ordered else "combinations"), n, k
-    whole_group = not (_PLACE_WORDS.search(text) or _SELECTS.search(text))
-    if group is None and len(numbers) == 1 and ordered and whole_group and 1 <= numbers[0] <= 20:
-        return "factorial", numbers[0], None
-    return None
+    else:
+        whole_group = not (
+            _PLACE_WORDS.search(places) or _SELECTS.search(text) or _COUNT_WORD.search(places)
+        )
+        lone = numbers[0] if group is None and len(numbers) == 1 else 0
+        if ordered and whole_group and 1 <= lone <= 20:
+            return "factorial", lone, None
+        return None
+    if not 0 <= k <= n <= 1000:
+        return None
+    # Posts set the order only when there is one for each of the k: "a committee of 3 with a
+    # chairperson" is C(10, 3) times 3, never P(10, 3) (review of #3134).
+    if posts and len(posts) != k:
+        return None
+    return ("permutations" if ordered else "combinations"), n, k
 
 
 def combinatorics_signal(text: str) -> tuple[CombinatoricsOp, int, int | None] | None:
