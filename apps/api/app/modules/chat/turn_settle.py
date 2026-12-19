@@ -81,7 +81,8 @@ async def seed_usage_from_db(redis: Redis, session: AsyncSession, user_id: UUID)
 class _TurnCharge:
     """What one turn costs, in the units each record keeps."""
 
-    # Raw tokens: the message row shows these, and they price the turn.
+    # Raw tokens: the message row shows these; they price the turn only where no cost was
+    # reported (``est_cost``), and always price ``catalog_cost``.
     input_tokens: int
     output_tokens: int
     multiplier: float
@@ -292,8 +293,8 @@ async def _settle_quota(
                 "mark_usage_needs_heal failed after adjust_usage; heal may not run",
                 exc_info=True,
             )
-    # Global spend is not added here: the gateway metered every call of the turn at its own
-    # model's price as it ran (``gateways/llm_spend``).
+    # Global spend is not added here: the gateway metered every call of the turn as it ran,
+    # at the cost OpenRouter reported, else its own model's catalog price (``gateways/llm_spend``).
     if used is None or daily_limit is None or ctx.user is None:
         return None
     try:

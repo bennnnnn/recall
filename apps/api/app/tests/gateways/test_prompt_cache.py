@@ -237,9 +237,14 @@ _TOKENS = {"prompt_tokens": 5000, "completion_tokens": 40, "total_tokens": 5040}
         (
             "free-chat",
             True,
-            {**_TOKENS, "prompt_tokens_details": {"cached_tokens": 4096, "cache_write_tokens": 0}},
+            {
+                **_TOKENS,
+                "prompt_tokens_details": {"cached_tokens": 4096, "cache_write_tokens": 0},
+                # What OpenRouter charged: the turn is charged it, not the catalog's price.
+                "cost": 0.0031,
+            },
             True,
-            {"cached_input": 4096},
+            {"cached_input": 4096, stream_usage.COST: stream_usage.nano_usd(0.0031)},
         ),
         (
             "free-chat",
@@ -283,7 +288,10 @@ async def test_through_litellm_the_request_carries_the_mark_and_the_reply_its_ca
             )
         ]
     assert "".join(reply) == "Hello there"
-    assert _tokens(totals) == {"input": 5000, "output": 40, **counts}
+    reported = {key: value for key, value in counts.items() if key == stream_usage.COST}
+    assert _tokens(totals) == {"input": 5000, "output": 40, **_tokens(counts)}
+    if reported:
+        assert totals[stream_usage.COST] == reported[stream_usage.COST]
     (request,) = sent
     assert request.url.host == "openrouter.ai"
     body = json.loads(request.content)
@@ -480,3 +488,33 @@ async def test_a_tool_selection_sends_the_chat_prompt_marked() -> None:
     assert sent[0]["content"][0]["cache_control"] == EPHEMERAL
     assert sent[1:3] == _PROMPT[1:]
     assert sent[-1]["role"] == "system" and isinstance(sent[-1]["content"], str)
+
+
+async def test_a_tool_selection_leaves_the_history_unmarked() -> None:
+    """The selection offers other tools than the reply, so a history mark there would pay
+    the cache write for a prefix the reply never reads."""
+    from app.gateways.tool_completion import NO_TOOL_NAME, complete_with_tools
+
+    call = {"id": "c1", "type": "function", "function": {"name": NO_TOOL_NAME, "arguments": "{}"}}
+    message = SimpleNamespace(content=None, tool_calls=[call])
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(message=message, finish_reason="tool_calls")],
+        usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2),
+    )
+    acompletion = AsyncMock(return_value=response)
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    history = [
+        *_PROMPT[:2],
+        {"role": "user", "content": "first"},
+        {"role": "assistant", "content": "an earlier reply"},
+        {"role": "user", "content": "hi"},
+    ]
+    with patch("app.gateways.provider_call.acompletion", acompletion):
+        await complete_with_tools(
+            settings=settings, model_alias="free-chat", messages=history, tools=[], max_tokens=8
+        )
+    assert acompletion.await_args is not None
+    sent = acompletion.await_args.kwargs["messages"]
+    assert sent[0]["content"][0]["cache_control"] == EPHEMERAL
+    assert sent[1:5] == history[1:]
+    assert isinstance(sent[-1]["content"], str)

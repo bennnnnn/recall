@@ -12,7 +12,8 @@ that is not read again pays the cache write (1.25x) for nothing. The last reply 
 turn's line is marked too (``prompt_cache_history_breakpoint_enabled``, on): the next turn
 repeats the history up to it, and measured on Claude through OpenRouter the mark is read
 (46% of input from the cache, 16% without it; 2026-12-09). A turn's tool-selection call
-sends the same prompt and is marked the same way.
+sends the same prompt with its stable message marked and its history not: its tools differ
+from the reply's, and Anthropic's cached prefix opens with the tools.
 
 A one-shot read (``structured_completion``: a word problem, a figure, a chart, a money
 request written down) sends its fixed instructions as a lone system message and the text

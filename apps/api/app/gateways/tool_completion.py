@@ -172,13 +172,15 @@ async def complete_with_tools(
     if route.model.startswith("openrouter/"):
         # Otherwise OpenRouter may silently ignore an unsupported tool_choice.
         kwargs["extra_body"]["provider"]["require_parameters"] = True
-    # The chat's own prompt, marked as the reply's is: its stable message and history are
-    # read from the cache by the next turn's selection on Claude.
+    # The chat's stable message is marked for Claude: a later selection with the same tools
+    # reads it (Anthropic's cache prefix opens with the tools, so the reply, which offers
+    # other tools, never does). The history goes unmarked: a selection runs on few turns
+    # and its tools change with them, so a history write would seldom be read.
     selection_messages = with_cache_breakpoint(
         [*messages, {"role": "system", "content": _TOOL_SELECTION_INSTRUCTION}],
         route,
         enabled=settings.prompt_cache_breakpoints_enabled,
-        history=settings.prompt_cache_history_breakpoint_enabled,
+        history=False,
     )
     try:
         # An explicit unsupported-parameter retry shares this entire deadline.
