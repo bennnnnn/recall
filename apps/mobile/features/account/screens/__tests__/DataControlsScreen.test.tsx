@@ -55,7 +55,10 @@ jest.mock("@/lib/reportRecoverableError", () => ({
   reportRecoverableError: (...args: unknown[]) => mockReportError(...args),
 }));
 jest.mock("@/lib/deviceLocation", () => ({
-  getDeviceLocationLabel: (...args: unknown[]) => mockLocationLabel(...args),
+  requestDeviceGeo: async () => {
+    const label: unknown = await mockLocationLabel();
+    return typeof label === "string" ? { status: "granted", geo: { label } } : { status: "no_fix" };
+  },
 }));
 jest.mock("@/lib/expoRuntime", () => ({ canUseDeviceLocation: () => true }));
 jest.mock("@/ui/controls/StackBackButton", () => ({

@@ -619,7 +619,7 @@ describe("push token failures are reported, routine states stay quiet", () => {
     error: jest.fn(),
     dismiss: jest.fn(),
   };
-  const UNAVAILABLE = "Push notifications aren't working on this device right now.";
+  const UNAVAILABLE = "Notifications aren't working on this phone right now.";
 
   /** A fresh module per test: the report is once per app run. */
   function load() {
