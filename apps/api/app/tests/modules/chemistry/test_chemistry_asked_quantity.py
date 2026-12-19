@@ -319,6 +319,10 @@ def test_the_review_s_single_value_conversions_are_answered(question: str) -> No
         "How many grams of sodium are found in 2.5 mol of Na2SO4?",
         "How many grams of sodium does 2.5 mol of Na2SO4 have?",
         "How many grams of sodium are in 250 mL of a 0.10 M Na2SO4 solution?",
+        # Review of #3138, round 2: k's unit stated in the next sentence, and "mins".
+        "A second-order reaction: [A]0 = 0.30 M, k = 0.50. The unit of k is M^-1 min^-1. "
+        "If t = 20 s, what is [A]?",
+        "A zero-order reaction: [A]0 = 0.30 M, k = 0.001 M/mins, t = 20 s. What is [A]?",
         # A k with no unit of its own beside a time ("over 2 h"): no unit for its half-life.
         "A second-order reaction has k = 0.040 over 2 h and [A]0 = 0.30 M. What is its half-life?",
     ],
@@ -388,6 +392,15 @@ def test_a_reading_of_another_quantity_is_declined(question: str) -> None:
         ),
         ("How many grams are in 2.0 mol of CO2? (CO2 has two O atoms in every molecule.)", "88 g"),
         ("How many grams of Na2SO4 are in 250 mL of a 0.10 M Na2SO4 solution?", "3.6 g"),
+        # "Ms^-1" is molar seconds, never milliseconds (review of #3138, round 2: "40 ms").
+        (
+            "A zero-order reaction has k = 0.010 Ms^-1 and [A]0 = 0.80 M. Find its half-life.",
+            "t₁/₂ = 40 (in the time unit of k)",
+        ),
+        (
+            "A second-order reaction has k = 0.54 1/Ms and [A]0 = 0.20 M. What is the half-life?",
+            "t₁/₂ = 9.3 (in the time unit of k)",
+        ),
     ],
 )
 def test_the_asked_quantity_still_reads(question: str, shown: str) -> None:

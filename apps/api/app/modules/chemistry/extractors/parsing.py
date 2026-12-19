@@ -18,9 +18,10 @@ from app.services.text.number_text import TEXT_NUMBER
 _N = TEXT_NUMBER
 
 
+# "ms" only in lower case: "Ms^-1" is molar seconds, never milliseconds (review of #3138).
 TIME_UNIT_PATTERN = (
-    r"(?:milliseconds?|msecs?|seconds?|minutes?|hours?|days?|years?|secs?|mins?|hrs?|yrs?|"
-    r"ms|h|d|s)"
+    r"(?:milliseconds?|(?-i:msecs?|ms)|seconds?|minutes?|hours?|days?|years?|secs?|mins?|hrs?|"
+    r"yrs?|h|d|s)"
 )
 # unit word -> (label used in answers, seconds per unit)
 TIME_UNITS: dict[str, tuple[str, float]] = {
@@ -95,9 +96,11 @@ _K_UNIT = re.compile(
 # What follows k's number up to the next comma or sentence end: the clause k's unit may be
 # written anywhere in ("k = 1.2 in M^-1 min^-1, t = 20 s"); "0.80" is no sentence end.
 _K_CLAUSE = re.compile(rf"\bk\s*=\s*{_N}(?P<clause>(?:[^,;.]|\.(?=\d))*)", re.IGNORECASE)
+# Up to the next comma, across sentences: where a conflict of k's time with t's may be
+# written ("k = 0.50. The unit of k is M^-1 min^-1. If t = 20 s").
+_K_REACH = re.compile(rf"\bk\s*=\s*{_N}(?P<clause>[^,;]*)", re.IGNORECASE)
 # A time word stands alone: the H of "H2O" or the D of "D2O" is no hour or day.
 _TIME_WORD = re.compile(rf"(?<![A-Za-z])({TIME_UNIT_PATTERN})(?![A-Za-z0-9])", re.IGNORECASE)
-_TIME_TOKEN = re.compile(r"\b(?:min|minutes?|h|hr|hours?|d|days?|yr|years?)\b", re.IGNORECASE)
 # A unit the answer is asked in: "half-life in minutes", "give your answer in seconds",
 # "how many seconds", "(seconds)". Never "in H2O" (hours) or "in D2O" (days).
 _ASKED_TIME = re.compile(
@@ -129,8 +132,8 @@ def k_time_unit_conflict(text: str) -> bool:
     """True when k's clause, up to the next comma, names a time unit other than seconds: k
     per minute cannot be combined with t in seconds unchecked. Its whole clause, not only its
     unit's own words: "k = 1.2 in M^-1 min^-1, t = 20 s" (review)."""
-    match = _K_CLAUSE.search(text)
-    return match is not None and _TIME_TOKEN.search(match.group("clause")) is not None
+    match = _K_REACH.search(text)
+    return match is not None and bool(_time_units(match.group("clause")) - {"s"})
 
 
 def asked_time_units(text: str) -> set[str]:
