@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from app.modules.math.ode import solve_ode
@@ -145,6 +147,13 @@ def test_a_percent_change_is_answered_in_the_direction_it_names(
     assert intent is not None and intent.school_op == op
     block = _verified_block_arithmetic(intent, get_settings(), [])
     assert block is not None and block.text.endswith(f"Verified result: {answer}")
+    # The working names the asked direction and comes to the same sign (review of #3134):
+    # a decrease divides start - end, never end - start.
+    working = next(line for line in block.text.splitlines() if line.startswith("Working:"))
+    named = op.removeprefix("percent_").removesuffix("_from")
+    assert f"\\text{{{named}}} = " in working
+    shown = re.search(r"= \\frac\{(-?\d+)\}", working)
+    assert shown is not None and (int(shown.group(1)) < 0) == answer.startswith("-")
 
 
 def test_a_named_direction_its_numbers_contradict_is_declined() -> None:
