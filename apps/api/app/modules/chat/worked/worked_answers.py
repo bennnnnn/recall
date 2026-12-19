@@ -251,6 +251,9 @@ def answer_lines(answers: Sequence[Answer], layout: WorkedLayout) -> str:
         if not _NO_VALUE.fullmatch(one.value)
     ]
     sentences = [sentence_answer(answer) for answer in answers]
+    if None in sentences and any(sentence is not None for sentence in sentences):
+        answers = _remarks_as_notes(answers, sentences)
+        sentences = [None] * len(answers)
     values = _HARD_BREAK.join(
         _answer_line(answer, layout)
         for answer, sentence in zip(answers, sentences, strict=True)
@@ -258,6 +261,27 @@ def answer_lines(answers: Sequence[Answer], layout: WorkedLayout) -> str:
     )
     cards = [_sentence_card(sentence) for sentence in sentences if sentence is not None]
     return "\n\n".join(block for block in (values, *cards) if block)
+
+
+def _remarks_as_notes(answers: Sequence[Answer], sentences: Sequence[str | None]) -> list[Answer]:
+    """A part's value answers, each sentence beside them the last value's note.
+
+    A sentence answer next to a value is a remark on it, never the answer: "answer: ΔT_f |
+    0.93 | °C" then "answer: | Sugar is no electrolyte, so i = 1 | |" carded the sentence
+    and left 0.93 °C a loose line above it (chemistry round, 2026-12-18, 3 runs of 3). As
+    the value's note it goes under the value's card, as one written on its line does. A
+    sentence is the card only when the part has no value (``_sentence_card``)."""
+    values = [
+        answer for answer, sentence in zip(answers, sentences, strict=True) if sentence is None
+    ]
+    remarks = " ".join(
+        answer.value.strip()
+        for answer, sentence in zip(answers, sentences, strict=True)
+        if sentence is not None
+    )
+    last = values[-1]
+    note = f"{last.note.strip()} {remarks}".strip()
+    return [*values[:-1], last.model_copy(update={"note": note})]
 
 
 def _sentence_card(sentence: str) -> str:

@@ -73,13 +73,27 @@ def rate_constant(text: str, label: str = "k") -> tuple[float, str | None] | Non
     return float(match.group(1)), TIME_UNITS[word.lower()][0]
 
 
-_TIME_TOKEN = re.compile(r"\b(?:min|minutes?|h|hr|hours?|d|days?|yr|years?)\b", re.IGNORECASE)
+# k's own unit: what follows its number up to the clause's end ("k = 0.54 M^-1 s^-1 and
+# [A]0 = …", "k = 0.20 L mol⁻¹ min⁻¹. What …"), never a time the rest of the line names.
+_K_UNIT = re.compile(
+    rf"\bk\s*=\s*{_N}(?P<unit>[^,;?\n]*?)"
+    r"(?=[,;?\n]|\.(?:\s|$)|\s+(?:and|with|at|for|when|if|in|after)\b|$)",
+    re.IGNORECASE,
+)
+_TIME_WORD = re.compile(rf"(?<![A-Za-z])({TIME_UNIT_PATTERN})(?![A-Za-z])", re.IGNORECASE)
+
+
+def k_time_unit(text: str) -> str | None:
+    """The time unit k's own unit names, normalised ("M^-1 s^-1" is "s", "1/(M·min)" is
+    "min"); ``None`` when k names none. Any order's k: per second, per M per minute, …"""
+    match = _K_UNIT.search(text)
+    unit = None if match is None else _TIME_WORD.search(match.group("unit"))
+    return None if unit is None else TIME_UNITS[unit.group(1).lower()][0]
 
 
 def k_time_unit_conflict(text: str) -> bool:
-    """True when the phrase after ``k = …`` names a time unit other than seconds."""
-    match = re.search(rf"\bk\s*=\s*{_N}([^,;]*)", text, re.IGNORECASE)
-    return match is not None and _TIME_TOKEN.search(match.group(1)) is not None
+    """True when k's own unit names a time unit other than seconds."""
+    return k_time_unit(text) not in (None, "s")
 
 
 def temperature_kelvin(text: str, label: str = "T") -> float | bool | None:

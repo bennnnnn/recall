@@ -11,6 +11,7 @@ from app.modules.chemistry.extractors.parsing import (
     TIME_UNITS,
     _floats,
     _search,
+    k_time_unit,
     k_time_unit_conflict,
     rate_constant,
     seconds_per,
@@ -102,24 +103,37 @@ _INTEGRATED_ORDERS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+# "What is the half-life in minutes?": the unit the half-life is asked in.
+_HALF_LIFE_IN = re.compile(
+    rf"half[- ]life\b[^.?]{{0,40}}?\bin\s+({TIME_UNIT_PATTERN})(?![A-Za-z])", re.IGNORECASE
+)
+
+
 def _extract_rate_laws(text: str) -> ChemistryIntent | None:
     for order, name, half_life_name in _INTEGRATED_ORDERS:
         if not re.search(rf"\b{order}[- ]order\b", text, re.IGNORECASE):
             continue
         initial = _search(rf"\[A\](?:0|₀)\s*=\s*({_N})", text, flags=0)
         rate = _search(rf"\bk\s*=\s*({_N})", text)
-        if k_time_unit_conflict(text):
-            return None  # k per minute with t in seconds cannot be combined unchecked
         if (
             initial is not None
             and rate is not None
             and re.search(r"half[- ]life", text, re.IGNORECASE)
         ):
+            # The half-life is in k's time unit, whichever it is (chemistry round,
+            # 2026-12-18: "9.3 (in the time unit of k)" for k in M^-1 s^-1).
+            unit = k_time_unit(text)
+            asked = _HALF_LIFE_IN.search(text)
+            if asked is not None and TIME_UNITS[asked.group(1).lower()][0] != unit:
+                return None  # asked in another unit than k's: no conversion here
             return ChemistryIntent(
                 kind="kinetics",
                 chemistry_op=half_life_name,
                 params={"initial": initial, "rate_constant": rate},
+                units={} if unit is None else {"rate_constant_time": unit},
             )
+        if k_time_unit_conflict(text):
+            return None  # k per minute with t in seconds cannot be combined unchecked
         elapsed = timed(text, r"\bt")
         if initial is not None and rate is not None and elapsed is not None and elapsed[1] == "s":
             return ChemistryIntent(

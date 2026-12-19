@@ -131,8 +131,13 @@ def solve_kinetics(intent: ChemistryIntent) -> ChemistryResult:
 _NEGATIVE = "kinetics inputs are missing or negative"
 
 
-# The half-life question gives k without a time unit, so the answer is in that unit.
+# A half-life is in k's time unit; a k written with none leaves it named so.
 _TIME_OF_K = " (in the time unit of k)"
+
+
+def _in_time_of_k(intent: ChemistryIntent) -> str:
+    unit = intent.units.get("rate_constant_time")
+    return f" {unit}" if unit else _TIME_OF_K
 
 
 def solve_zero_order(intent: ChemistryIntent) -> ChemistryResult:
@@ -185,7 +190,7 @@ def solve_zero_half_life(intent: ChemistryIntent) -> ChemistryResult:
         positive=True,
         message="half-life inputs must be positive",
     )
-    shown = f"t₁/₂ = {num(initial / (2 * rate))}{_TIME_OF_K}"
+    shown = f"t₁/₂ = {num(initial / (2 * rate))}{_in_time_of_k(intent)}"
     return verified(
         "Verified zero-order half-life",
         (f"[A]₀ = {inp(initial)} mol/L", f"k = {inp(rate)}"),
@@ -205,7 +210,7 @@ def solve_second_half_life(intent: ChemistryIntent) -> ChemistryResult:
         positive=True,
         message="half-life inputs must be positive",
     )
-    shown = f"t₁/₂ = {num(1 / (rate * initial))}{_TIME_OF_K}"
+    shown = f"t₁/₂ = {num(1 / (rate * initial))}{_in_time_of_k(intent)}"
     return verified(
         "Verified second-order half-life",
         (f"[A]₀ = {inp(initial)} mol/L", f"k = {inp(rate)}"),

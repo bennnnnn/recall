@@ -274,3 +274,39 @@ def test_balancing_said_on_the_way_answers_the_amount(question: str, answer: str
 def test_the_review_s_single_value_conversions_are_answered(question: str) -> None:
     intent = extract_chemistry_intent(question)
     assert intent is not None and intent.chemistry_op in {"h_from_ph", "ph_from_h"}
+
+
+# Chemistry round, 2026-12-18: each was a checked answer to another quantity.
+@pytest.mark.parametrize(
+    "question",
+    [
+        # One element inside the compound, answered for the whole compound (360 g of Na2SO4).
+        "How many grams of sodium are in 2.5 mol of Na2SO4?",
+        "How many hydrogen atoms are in 9.0 g of water?",
+        # A solubility asked by mass, answered as the molar solubility.
+        "BaSO4 has Ksp = 1.1e-10 at 25 C. What is its solubility in g/L?",
+        "The Ksp of AgCl is 1.8e-10. Find its solubility in mg per litre.",
+        # An unclosed bracket is no formula.
+        "molar mass of K4[Fe(CN)6",
+    ],
+)
+def test_a_reading_of_another_quantity_is_declined(question: str) -> None:
+    assert extract_chemistry_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "shown"),
+    [
+        # A formula with a bracketed complex is read whole, never its first symbols (156.39).
+        ("Molar mass of K4[Fe(CN)6]?", "368.35 g/mol"),
+        ("molar mass of [Cu(NH3)4]SO4", "227.73 g/mol"),
+        # The compound itself, or an element its reader names, still reads.
+        ("How many grams are in 2.5 mol of Na2SO4?", "3.6 × 10^2 g"),
+        ("How many grams of oxygen are in 10 g of H2O?", "8.9 g"),
+        ("The Ksp of AgCl is 1.8e-10. Find its molar solubility.", "1.3 × 10^-5"),
+    ],
+)
+def test_the_asked_quantity_still_reads(question: str, shown: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None
+    assert solve_chemistry(intent).answer_value == shown

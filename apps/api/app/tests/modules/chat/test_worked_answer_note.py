@@ -84,3 +84,36 @@ def test_the_load_answer_lays_out_its_value() -> None:
     answer = text.split("**Answer**", 1)[1]
     assert answer.strip().startswith("$2.40\\,\\Omega$")
     assert "```answer\nverified: false\n$R_3$ is the load" not in text
+
+
+_DEPRESSION = (
+    "required: \\Delta T_f | freezing point depression\n"
+    "formula: Freezing point depression | \\Delta T_f = K_f m\n"
+    "substitution: \\Delta T_f = 1.86 \\times 0.50\nsubstitution: \\Delta T_f = 0.93\\,°C\n"
+)
+_REMARK = "Sugar is not an electrolyte, so its van 't Hoff factor is $i = 1$."
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        f"answer: \\Delta T_f | 0.93 | °C\nanswer: | {_REMARK} | |",
+        f"answer: | {_REMARK} | |\nanswer: \\Delta T_f | 0.93 | °C",
+    ],
+)
+def test_a_sentence_beside_a_value_is_its_remark(answers: str) -> None:
+    """Chemistry round, 2026-12-18 (3 runs of 3): the remark took the card and 0.93 °C was a
+    loose line. Beside a value, a sentence answer is the value's note, as on its own line."""
+    reply = ReplyFilter(StreamAccum(), WorkedLayout(law_heading=True))
+    text = reply.feed(f"```worked\n{_DEPRESSION}{answers}\n```\n") + reply.flush()
+    answer = text.split("**Answer**", 1)[1].strip()
+    assert answer.startswith("$0.93\\,^\\circ\\mathrm{C}$")
+    assert "```answer" not in text
+
+
+def test_a_sentence_alone_is_still_the_card() -> None:
+    """A part answered in words alone keeps its sentence card."""
+    reply = ReplyFilter(StreamAccum(), WorkedLayout(law_heading=True))
+    block = f"{_DEPRESSION}answer: | The freezing point falls by $0.93$ °C below zero | |"
+    text = reply.feed(f"```worked\n{block}\n```\n") + reply.flush()
+    assert "```answer\nverified: false\nThe freezing point falls by $0.93$" in text

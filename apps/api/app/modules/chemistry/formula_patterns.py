@@ -23,8 +23,12 @@ CHEMICAL_FORMULA = (
     r"(?:\((?:aq|s|l|g)\))?)"
 )
 # A formula has ended: no letter, digit or subscript ("CO_x") follows, and no hydrate dot
-# carries it on. A reader without hydrates declines CuSO4·5H2O, never reading its CuSO4.
-FORMULA_END = rf"(?![A-Za-z0-9_{HYDRATE_DOT}])"
+# or square bracket carries it on. A reader without hydrates declines CuSO4·5H2O, never
+# reading its CuSO4; nor is K4[Fe(CN)6] its K4 (chemistry round, 2026-12-18: 156.39 g/mol).
+FORMULA_END = rf"(?![A-Za-z0-9_{HYDRATE_DOT}\[\]])"
+# A formula with a square-bracketed complex, read whole by ``formula.parse_formula``:
+# K4[Fe(CN)6], [Cu(NH3)4]SO4. Bounded: a bracket run is at most 40 characters.
+BRACKETED_FORMULA = r"(?-i:(?=[A-Za-z0-9()]*\[)\[?[A-Z][A-Za-z0-9()\[\]]{1,40})"
 # A formula with the water (or second salt) of a hydrate: CuSO4·5H2O, Na2CO3·10H2O. The input
 # reader (``input_text``) writes every hydrate dot as this one character.
 SAMPLE_FORMULA = (
