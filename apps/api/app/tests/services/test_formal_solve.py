@@ -603,7 +603,7 @@ def test_a_time_of_day_is_no_amount_of_time() -> None:
      ("3 h", False), ("2 hours", False), ("90 min", False), ("3 pmol", False)],
 )  # fmt: skip
 def test_what_reads_as_a_time_of_day(quote: str, clock: bool) -> None:
-    from app.services.formal.solve import _CLOCK_TIME
+    from app.services.formal.clock_time import _CLOCK_TIME
 
     assert (_CLOCK_TIME.search(quote) is not None) is clock
 
@@ -666,7 +666,7 @@ def test_picometres_and_a_scale_are_no_time_of_day() -> None:
 def test_a_time_of_day_in_the_apps_languages(quote: str, clock: bool) -> None:
     """iPhone's curly apostrophe and the app's other languages; a two-decimal duration
     ("0.50 s") is no time of day (review of #3032)."""
-    from app.services.formal.solve import _CLOCK_TIME
+    from app.services.formal.clock_time import _CLOCK_TIME
 
     assert (_CLOCK_TIME.search(quote) is not None) is clock
 
@@ -674,7 +674,7 @@ def test_a_time_of_day_in_the_apps_languages(quote: str, clock: bool) -> None:
 def test_a_time_of_day_quoted_without_its_words() -> None:
     """ "un train part à 15 h" quoted as "15 h" is a time of day; "pendant 3 h" is not
     (review of #3032)."""
-    from app.services.formal.solve import _a_time_of_day
+    from app.services.formal.clock_time import a_time_of_day as _a_time_of_day
 
     question = "un train part à 15 h à 60 km/h et roule pendant 3 h"
     assert _a_time_of_day("15 h", question)
