@@ -376,7 +376,8 @@ def test_the_turn_cost_line_shows_the_cache(caplog: pytest.LogCaptureFixture) ->
         _log_turn_cost(ctx, _turn_charge(ctx, "Hello", usage))  # type: ignore[arg-type]
     assert "input_tokens=5000 output_tokens=40" in caplog.text
     assert "cached_input_tokens=4096 cache_write_tokens=12" in caplog.text
-    assert "cost_usd=0.000520 catalog_cost_usd=0.000520" in caplog.text
+    # No call reported a cost: the whole turn was priced from the catalog.
+    assert "cost_usd=0.000520 catalog_cost_usd=0.000520 cost_estimated_calls=1" in caplog.text
 
 
 def test_the_turn_is_charged_what_the_provider_reported(caplog: pytest.LogCaptureFixture) -> None:
@@ -391,7 +392,20 @@ def test_the_turn_is_charged_what_the_provider_reported(caplog: pytest.LogCaptur
     assert charge.est_cost == pytest.approx(0.0021)
     with caplog.at_level(logging.INFO, logger="app.modules.chat.turn_settle"):
         _log_turn_cost(ctx, charge)  # type: ignore[arg-type]
-    assert "cost_usd=0.002100 catalog_cost_usd=0.000520" in caplog.text
+    assert "cost_usd=0.002100 catalog_cost_usd=0.000520 cost_estimated_calls=0" in caplog.text
+
+
+def test_a_turn_with_one_catalog_priced_call_logs_it(caplog: pytest.LogCaptureFixture) -> None:
+    """A reported reply and a read that reported none: one call priced from the catalog,
+    so the turn is left out of ``context_cache_eval logs``' drift."""
+    from app.gateways.stream_usage import COST, ESTIMATED, nano_usd
+    from app.modules.chat.turn_settle import _log_turn_cost, _turn_charge
+
+    ctx = SimpleNamespace(user_id=uuid4(), model="free-chat", prompt_messages=[])
+    usage = {"input": 5000, "output": 40, COST: nano_usd(0.0021), ESTIMATED: 1}
+    with caplog.at_level(logging.INFO, logger="app.modules.chat.turn_settle"):
+        _log_turn_cost(ctx, _turn_charge(ctx, "Hello", usage))  # type: ignore[arg-type]
+    assert "cost_estimated_calls=1" in caplog.text
 
 
 def test_a_tool_call_message_with_no_content_is_counted_as_empty() -> None:
@@ -511,6 +525,7 @@ async def test_a_structured_read_with_no_reported_cost_prices_the_turn_at_the_ca
     catalog = model_catalog.estimate_cost_usd("free-chat", input_tokens=1000, output_tokens=200)
     assert catalog
     assert usage[stream_usage.COST] == stream_usage.nano_usd(catalog)
+    assert usage[stream_usage.ESTIMATED] == 1
 
 
 @pytest.mark.parametrize("breakpoints", [True, False])

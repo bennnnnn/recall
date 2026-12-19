@@ -189,9 +189,11 @@ async def test_a_private_fact_is_kept_when_its_line_asks_to_keep_it(monkeypatch)
 
 async def test_a_passing_restatement_of_a_forget_is_not_written(monkeypatch):
     calls: list[str] = []
+    options: list[dict[str, object]] = []
 
-    async def answer(_settings, rules, texts, **_options):
+    async def answer(_settings, rules, texts, **given):
         calls.append(rules)
+        options.append(given)
         # The night shift is a restatement; the exam both reads call news.
         return [True if "night" in text else False for text in texts]
 
@@ -246,6 +248,8 @@ async def test_a_passing_restatement_of_a_forget_is_not_written(monkeypatch):
         "User works at Sip & Grind",
     ]
     assert _JOB in calls[0]
+    # The rules quote the user's forget lines: never marked for the prompt cache.
+    assert options[0] == {"fixed_rules": False}
     # With nothing forgotten, nothing is read.
     calls.clear()
     nothing = await pass_reads.without_restated(object(), writes, forgotten=[], sources=[])
@@ -258,8 +262,11 @@ async def test_a_hold_ends_only_on_news_naming_its_line(monkeypatch):
     forgotten = ["stop mentioning my job", "forget about my dog"]
     seen: list[list[str]] = []
 
-    async def name(_settings, rules, texts):
+    options: list[dict[str, object]] = []
+
+    async def name(_settings, rules, texts, **given):
         seen.append(list(texts))
+        options.append(given)
         return [frozenset({2}) if "puppy" in text else frozenset() for text in texts]
 
     async def notes(_settings, lines):
@@ -288,6 +295,8 @@ async def test_a_hold_ends_only_on_news_naming_its_line(monkeypatch):
     assert retired == ["forget about my dog"]
     # The facts alone: a message may mention a forgotten thing in passing.
     assert seen == [["User has a puppy named Max", "User does not want their job mentioned"]]
+    # The rules quote the user's notes: never marked for the prompt cache.
+    assert options == [{"fixed_rules": False}]
     # A pass that reads a forget line itself ends no hold, whatever else it says.
     seen.clear()
     beside = [*puppy, SourceLine(text=forgotten[0])]

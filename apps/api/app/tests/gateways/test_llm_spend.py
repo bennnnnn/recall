@@ -275,8 +275,11 @@ async def test_a_discarded_attempts_reported_cost_stays_out_of_the_turns_usage(
 async def test_an_attempt_without_usage_counts_its_prompt_and_text(model_spend_redis) -> None:
     empty = _Stream([_delta_chunk("   ")])  # ran, ended with no text and no usage
     answered = _Stream([_delta_chunk("Hello, world")])  # 12 characters: 3 tokens
+    usage: dict[str, int] = {}
 
-    assert await _stream_reply([empty, answered], {}) == "Hello, world"
+    assert await _stream_reply([empty, answered], usage) == "Hello, world"
+    # The kept attempt reported no cost: priced from the catalog, and counted so.
+    assert usage[ESTIMATED] == 1
 
     # Each call rounds up to a micro-dollar on its own.
     expected = _cost("smart-chat", 1_000, 0) + _cost("free-chat", 1_000, 3)

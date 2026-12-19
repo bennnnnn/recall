@@ -199,7 +199,8 @@ async def retired_forgets(
     notes = await forget_notes(settings, forgotten)
     if notes is None:
         return []
-    named = await both_name_lines(settings, retires_forget_rules(notes), items)
+    # The rules hold the user's forget notes: this call's own, so not marked for the cache.
+    named = await both_name_lines(settings, retires_forget_rules(notes), items, fixed_rules=False)
     return list(
         dict.fromkeys(
             forgotten[n - 1] for lines in named for n in sorted(lines) if 0 < n <= len(forgotten)

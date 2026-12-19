@@ -263,10 +263,12 @@ def _same_lines(count: int, reads: Sequence[_Picks | None]) -> list[frozenset[in
 
 
 async def both_name_lines(
-    settings: Settings, rules: str, texts: Sequence[str]
+    settings: Settings, rules: str, texts: Sequence[str], *, fixed_rules: bool = True
 ) -> list[frozenset[int]]:
-    """For each text, the line numbers both reads named; none offline or with none read."""
+    """For each text, the line numbers both reads named; none offline or with none read.
+    ``fixed_rules``: False when ``rules`` holds this call's own text (no cache mark)."""
     if not texts or mock_llm.should_mock_llm(settings):
         return [frozenset()] * len(texts)
     folded = [" ".join(text.split()) for text in texts]
-    return await read_twice(folded, partial(_read, settings, rules, _Picks), _same_lines)
+    read = partial(_read, settings, rules, _Picks, fixed_rules=fixed_rules)
+    return await read_twice(folded, read, _same_lines)
