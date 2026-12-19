@@ -60,6 +60,7 @@ _MODULES = (
     # The safety net a failed pass falls back on, which runs unbounded.
     "app.modules.chat.control_tokens",
     "app.modules.chat.prompt.prompt_leaks",
+    "app.modules.chat.proper_case",
     "app.modules.chat.reply_links",
     "app.modules.chat.untrusted_media",
     # The pool's readers this rewrite touched.

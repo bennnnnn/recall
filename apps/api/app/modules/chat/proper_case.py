@@ -17,6 +17,7 @@ beside a compound that can be nothing else (h₂o, co₂, c₆h₁₂o₆).
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from functools import lru_cache
 
 from app.services.text.md_fence_scan import iter_fences
@@ -45,13 +46,69 @@ _MAX_RUN = 8
 _DEGREE = re.compile(r"°([cf])\b")
 # "0 k", "273 k": a unit after a spaced number, not "2k + 1" or "2 k + 1".
 _KELVIN = re.compile(r"(\d)(\s)k\b(?![\w'])(?!\s*[-+*/=^])")
-# Left exactly as written: code, maths, quotes, links, paths, emails.
+# Left exactly as written: code, maths, quotes, links, paths, emails. A span that opens on
+# $$, \(, \[ or a curly quote is matched by its opener alone (a named group) and closed by
+# ``_Closers``: with a lazy ``.*?`` after each opener the pattern read on to the reply's end
+# from every \( no \) followed (to its line's end from every “ no ” closed), so a reply of
+# unclosed openers took the square of its length (104,000 characters: about 3 s).
 _KEPT = re.compile(
-    r"`[^`\n]*`|\$\$.*?\$\$|\$[^$\n]*\$|\\\(.*?\\\)|\\\[.*?\\\]"
-    r"|\"[^\"\n]*\"|\u201c[^\u201d\n]*\u201d|\u2018[^\u2019\n]*\u2019|(?<!\w)'[^'\n]{1,80}'(?!\w)"
-    r"|(?<!\S)[^\s/@\\]*[/@\\]\S*|\bwww\.\S+",
-    re.DOTALL,
+    r"`[^`\n]*`|(?P<dollars>\$\$)|\$[^$\n]*\$|(?P<paren>\\\()|(?P<bracket>\\\[)"
+    r"|\"[^\"\n]*\"|(?P<double>\u201c)|(?P<single>\u2018)|(?<!\w)'[^'\n]{1,80}'(?!\w)"
+    r"|(?<!\S)[^\s/@\\]*[/@\\]\S*|\bwww\.\S+"
 )
+# What the alternatives after an opener match where its span does not close: an unclosed $$
+# is kept as a $ span of nothing, and an opener after a blank may start a path ("\(a/b").
+_AFTER_OPENER = re.compile(
+    r"\$[^$\n]*\$|\"[^\"\n]*\"|(?<!\w)'[^'\n]{1,80}'(?!\w)"
+    r"|(?<!\S)[^\s/@\\]*[/@\\]\S*|\bwww\.\S+"
+)
+# Each opener's closer: anywhere after it, or (the quotes) before its line ends.
+_CLOSER = {"dollars": "$$", "paren": "\\)", "bracket": "\\]"}
+_LINE_CLOSER = {"double": "\u201d", "single": "\u2019"}
+
+
+class _Closers:
+    """The next of each closer from a point, each read once: an opener with no closer after
+    it has none after any later opener either, and the scan asks from points that only move
+    forward, so a closer found answers every opener before it."""
+
+    def __init__(self, text: str) -> None:
+        self._text = text
+        self._found: dict[str, tuple[int, int]] = {}
+
+    def next(self, mark: str, start: int) -> int:
+        asked, found = self._found.get(mark, (-1, -1))
+        if not (asked != -1 and asked <= start and (found == -1 or found >= start)):
+            found = self._text.find(mark, start)
+            self._found[mark] = (start, found)
+        return found
+
+
+def _close(found: re.Match[str], closers: _Closers) -> int | None:
+    """Where the span an opener starts ends; None when nothing closes it."""
+    kind, start = found.lastgroup or "", found.start()
+    if kind in _LINE_CLOSER:
+        close = closers.next(_LINE_CLOSER[kind], start + 1)
+        line_end = closers.next("\n", start + 1)
+        return None if close == -1 or -1 < line_end < close else close + 1
+    close = closers.next(_CLOSER[kind], start + 2)
+    return None if close == -1 else close + 2
+
+
+def _kept_spans(text: str) -> Iterator[tuple[int, int]]:
+    """What ``_KEPT`` held when its openers searched on: each span, left to right."""
+    closers = _Closers(text)
+    at = 0
+    while (found := _KEPT.search(text, at)) is not None:
+        start, end = found.start(), found.end() if found.lastgroup is None else None
+        if end is None and (end := _close(found, closers)) is None:
+            after = _AFTER_OPENER.match(text, start)
+            end = after.end() if after is not None else None
+        if end is None:
+            at = start + 1
+            continue
+        yield start, end
+        at = end
 
 
 # Bounded: every lowercase word in every reply reaches here, so an unbounded cache grew
@@ -125,11 +182,22 @@ def _prose(text: str, kelvin: bool, indexed: frozenset[str], chemistry: bool) ->
 
 def _outside_kept(text: str, kelvin: bool, indexed: frozenset[str], chemistry: bool) -> str:
     pieces, at = [], 0
-    for span in _KEPT.finditer(text):
-        pieces.append(_prose(text[at : span.start()], kelvin, indexed, chemistry))
-        pieces.append(span.group(0))
-        at = span.end()
+    for start, end in _kept_spans(text):
+        pieces.append(_prose(text[at:start], kelvin, indexed, chemistry))
+        pieces.append(text[start:end])
+        at = end
     pieces.append(_prose(text[at:], kelvin, indexed, chemistry))
+    return "".join(pieces)
+
+
+def _without_kept(text: str) -> str:
+    """``text`` with each kept span a blank."""
+    pieces: list[str] = []
+    at = 0
+    for start, end in _kept_spans(text):
+        pieces += (text[at:start], " ")
+        at = end
+    pieces.append(text[at:])
     return "".join(pieces)
 
 
@@ -139,7 +207,7 @@ def restore_proper_case(text: str) -> str:
         return text  # a bare JSON reply is data the user asked for
     kelvin = "kelvin" in text.casefold()
     indexed = frozenset(letters.casefold() for letters in _INDEXED.findall(text))
-    chemistry = _has_compound(_KEPT.sub(" ", text), indexed)
+    chemistry = _has_compound(_without_kept(text), indexed)
     pieces, at = [], 0
     for fence in iter_fences(text):
         pieces.append(_outside_kept(text[at : fence.start], kelvin, indexed, chemistry))
