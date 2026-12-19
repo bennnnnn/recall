@@ -217,6 +217,55 @@ _PERCENT_CHANGE_FROM = re.compile(
 )
 
 
+# The direction a question names its change by: a decrease asked is answered by its size
+# ("fell from 18000 to 13500, the percentage decrease" is 25, never -25); "percent change"
+# names none and keeps its sign.
+_NAMES_DECREASE = re.compile(
+    r"\b(?:decrease[ds]?|decreasing|fell|falls?|dropped|drops?|went\s+down|reduc(?:ed|tion)|"
+    r"lost|loss|depreciat\w*|declined?)\b",
+    re.IGNORECASE,
+)
+_NAMES_INCREASE = re.compile(
+    r"\b(?:increase[ds]?|increasing|rose|rises?|risen|grew|grow(?:s|n)?|went\s+up|gain(?:ed)?)\b",
+    re.IGNORECASE,
+)
+
+
+# The percentage the question asks for, by its own phrase: "the signed percentage change"
+# after "fell" asks the change, never the decrease (review of #3134).
+_ASKED_PERCENT = re.compile(
+    r"\bpercent(?:age)?\s+(change|increase|decrease|rise|fall|drop|reduction|gain|loss)\b",
+    re.IGNORECASE,
+)
+_ASKED_OP = {
+    "change": "percent_change_from",
+    "increase": "percent_increase_from",
+    "rise": "percent_increase_from",
+    "gain": "percent_increase_from",
+    "decrease": "percent_decrease_from",
+    "fall": "percent_decrease_from",
+    "drop": "percent_decrease_from",
+    "reduction": "percent_decrease_from",
+    "loss": "percent_decrease_from",
+}
+
+
+def _asked_direction(cleaned: str) -> str:
+    """The op the question asks by: its percentage phrase, else the one direction its words
+    name, else the signed change."""
+    asked = {_ASKED_OP[m.group(1).lower()] for m in _ASKED_PERCENT.finditer(cleaned)}
+    if len(asked) == 1:
+        return asked.pop()
+    if asked:
+        return "percent_change_from"
+    decrease, increase = _NAMES_DECREASE.search(cleaned), _NAMES_INCREASE.search(cleaned)
+    if decrease and not increase:
+        return "percent_decrease_from"
+    if increase and not decrease:
+        return "percent_increase_from"
+    return "percent_change_from"
+
+
 def extract_percent_change_from(cleaned: str, lower: str) -> MathIntent | None:
     if "%" in cleaned:
         return None
@@ -225,11 +274,19 @@ def extract_percent_change_from(cleaned: str, lower: str) -> MathIntent | None:
     values = _exactly_n_numbers(cleaned, 2)
     if values is None:
         return None
+    start, end = values
+    if start <= 0:
+        return None  # a change of a negative or zero start has no size in percent of it
+    op = _asked_direction(cleaned)
+    if (op == "percent_decrease_from" and end > start) or (
+        op == "percent_increase_from" and end < start
+    ):
+        return None  # a direction its own numbers contradict: the model answers it
     return MathIntent(
         kind="arithmetic",
-        school_op="percent_change_from",
-        percent_base=values[0],
-        percent_rate=values[1],
+        school_op=op,
+        percent_base=start,
+        percent_rate=end,
         operation="solve",
     )
 
@@ -303,14 +360,22 @@ def _block_percent_change_from(intent: MathIntent, lines: list[str]) -> Verified
 
     if intent.percent_base is None or intent.percent_rate is None:
         return None
-    answer = math_formulas.percent_change_from(intent.percent_base, intent.percent_rate)
-    lines.append(
-        f"Percent change from {intent.percent_base:g} to {intent.percent_rate:g} = {answer}"
-    )
     start, end = f"{intent.percent_base:g}", f"{intent.percent_rate:g}"
-    change = f"{intent.percent_rate - intent.percent_base:g}"
+    if intent.school_op == "percent_decrease_from":
+        # A decrease asked: its size, the start less the end over the start.
+        answer = math_formulas.percent_decrease_from(intent.percent_base, intent.percent_rate)
+        name, top, change = (
+            "decrease",
+            f"{start} - {end}",
+            f"{intent.percent_base - intent.percent_rate:g}",
+        )
+    else:
+        answer = math_formulas.percent_change_from(intent.percent_base, intent.percent_rate)
+        name = "increase" if intent.school_op == "percent_increase_from" else "change"
+        top, change = f"{end} - {start}", f"{intent.percent_rate - intent.percent_base:g}"
+    lines.append(f"Percent {name} from {start} to {end} = {answer}")
     working = (
-        rf"\text{{change}} = \frac{{{end} - {start}}}{{{start}}} \times 100\% = "
+        rf"\text{{{name}}} = \frac{{{top}}}{{{start}}} \times 100\% = "
         rf"\frac{{{change}}}{{{start}}} \times 100\%"
     )
     return _with_working(lines, working, answer)
