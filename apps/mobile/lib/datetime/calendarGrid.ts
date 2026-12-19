@@ -1,5 +1,6 @@
 /**
- * Month grid, week start and year range for the date picker (`ui/pickers`).
+ * Calendar days on the phone's clock: where a day starts, how two days compare, and the date
+ * picker's month grid, week start and year range (`ui/pickers`).
  * Months are 0-based like `Date`. Days compare by calendar date, never time.
  */
 
@@ -50,6 +51,11 @@ export function monthGrid(year: number, month: number, weekStart: Weekday): (num
 export function addMonths(at: YearMonth, delta: number): YearMonth {
   const index = at.year * 12 + at.month + delta;
   return { year: Math.floor(index / 12), month: ((index % 12) + 12) % 12 };
+}
+
+/** The start of `date`'s calendar day on the phone's clock, or of the day `addDays` from it. */
+export function startOfDay(date: Date, addDays = 0): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + addDays);
 }
 
 /** Negative, zero or positive as `a` falls before, on or after `b`'s calendar day. */

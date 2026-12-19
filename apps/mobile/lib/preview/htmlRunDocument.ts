@@ -1,3 +1,4 @@
+import { escapeHtml } from "@/lib/preview/htmlEntities";
 import { disarmMetaPragmas } from "@/lib/preview/htmlMetaPragmas";
 import {
   PREVIEW_CSP_LIVE,
@@ -111,11 +112,6 @@ function preparePage(html: string): string {
   return disarmMetaPragmas(page, cspTag);
 }
 
-/** Escape for a double-quoted attribute: the parser decodes it back exactly. */
-function escapeAttribute(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-}
-
 /** The whole Run tab document for `source={{ html }}`. */
 export function prepareHtmlRunDocument(html: string): string {
   return (
@@ -123,7 +119,7 @@ export function prepareHtmlRunDocument(html: string): string {
     cspMetaTag(PREVIEW_CSP_LIVE) +
     `<meta name="viewport" content="${PREVIEW_VIEWPORT}">` +
     `<style>${WRAPPER_CSS}</style></head><body>` +
-    `<iframe sandbox="${HTML_RUN_FRAME_SANDBOX}" srcdoc="${escapeAttribute(preparePage(html))}"></iframe>` +
+    `<iframe sandbox="${HTML_RUN_FRAME_SANDBOX}" srcdoc="${escapeHtml(preparePage(html))}"></iframe>` +
     `<script>${RELAY_JS}</script></body></html>`
   );
 }

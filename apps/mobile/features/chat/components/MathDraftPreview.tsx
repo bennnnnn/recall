@@ -1,6 +1,8 @@
 import { createContext, memo, useContext, useMemo, useRef, type ReactElement } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
+import { reportMathDraftCrash } from "@/lib/sentry";
 import { DraftRadical } from "@/features/chat/components/DraftRadical";
 import { MathComposerCaret } from "@/features/chat/components/MathComposerCaret";
 import { MathText } from "@/components/rich/MathText";
@@ -76,7 +78,40 @@ type Props = {
   sent?: boolean;
 };
 
-export const MathDraftPreview = memo(function MathDraftPreview({
+/**
+ * The draft drawn as maths. A draft the drawing cannot take reads as typed: the composer and
+ * the sent bubble keep the user's words, never a crashed screen.
+ */
+export const MathDraftPreview = memo(function MathDraftPreview(props: Props) {
+  return (
+    <ResettableErrorBoundary
+      area="math_draft"
+      resetKey={props.input}
+      report={reportMathDraftCrash}
+      fallback={<DraftAsTyped input={props.input} sent={props.sent ?? false} />}
+    >
+      <DrawnDraft {...props} />
+    </ResettableErrorBoundary>
+  );
+});
+
+function DraftAsTyped({ input, sent }: { input: string; sent: boolean }) {
+  const theme = useTheme();
+  const s = useMemo(() => makeStyles(theme), [theme]);
+  return (
+    <View
+      style={[s.wrap, sent && s.sent]}
+      testID="math-draft-as-typed"
+      // As the drawing: hidden in the composer (its text field reads the draft), spoken when sent.
+      // The words as typed: none of the drawing's code, which may be what threw.
+      {...(sent ? { accessible: true, accessibilityRole: "text", accessibilityLabel: input } : READER_SKIPS)}
+    >
+      <Text style={{ color: theme.text, fontSize: DRAFT_TEXT_SIZE }}>{input}</Text>
+    </View>
+  );
+}
+
+function DrawnDraft({
   input,
   caret = 0,
   onMoveCaret,
@@ -146,7 +181,7 @@ export const MathDraftPreview = memo(function MathDraftPreview({
       )}
     </View>
   );
-});
+}
 
 function DraftAtom({
   piece,

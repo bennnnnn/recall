@@ -7,7 +7,7 @@ import { SelectMenu } from "@/ui/overlay/SelectMenu";
 import { makeTodosStyles } from "@/features/todos/components/todosStyles";
 import type { TodoDue } from "@/features/todos/model/dueDate";
 import type { RecurrenceRule, Todo } from "@/lib/api";
-import { isSameDay } from "@/lib/datetime/calendarGrid";
+import { isSameDay, startOfDay } from "@/lib/datetime/calendarGrid";
 import { formatDate } from "@/lib/datetime/format";
 import { findOverlappingReminder } from "@/features/todos/model/reminderOverlap";
 import {
@@ -194,7 +194,7 @@ export function TodoDateFields({
         visible={timeOpen && !disabled}
         value={timeFromDate(due?.hasTime ? due.date : defaultDueDate())}
         onConfirm={(time) => answer(timeOpen, () => {
-          onDueChange({ date: withTimeOfDay(due?.date ?? startOfToday(), time), hasTime: true });
+          onDueChange({ date: withTimeOfDay(due?.date ?? startOfDay(new Date()), time), hasTime: true });
           setTimeOpen(false);
         })}
         onCancel={() => setTimeOpen(false)}
@@ -234,11 +234,6 @@ export function TodoDateFields({
       />
       </>
     );
-}
-
-function startOfToday(): Date {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 function ReviewRow({

@@ -2,6 +2,8 @@ import { memo, useMemo, type ReactNode } from "react";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
+import { reportMathDraftCrash } from "@/lib/sentry";
 import { AccessibleElementChildren } from "@/components/rich/accessibleElement";
 import { useFlashWhenClipped } from "@/components/rich/clippedScroll";
 import { MathText, mathHeight } from "@/components/rich/MathText";
@@ -89,10 +91,25 @@ function AnswerScroll({ children }: { children: ReactNode }) {
  * of `2±1`), worked on the phone (`lib/math/live/answer.ts`), in the green accent whatever
  * accent the app wears. An answer wider than the row scrolls sideways.
  */
-export const MathLiveAnswer = memo(function MathLiveAnswer({ input, onUseResult }: {
-  input: string;
-  onUseResult?: (expression: string) => void;
-}) {
+export const MathLiveAnswer = memo(function MathLiveAnswer(props: LiveAnswerProps) {
+  // A value the row cannot draw shows no value in the same place (the row keeps its height and
+  // Send its side); Send still asks the server.
+  const empty = (
+    <>
+      {props.onUseResult ? <View style={mathCardStyles.answerBalance} /> : null}
+      <View style={styles.line} testID="math-live-answer-none" />
+    </>
+  );
+  return (
+    <ResettableErrorBoundary area="math_draft" resetKey={props.input} fallback={empty} report={reportMathDraftCrash}>
+      <LiveAnswerRow {...props} />
+    </ResettableErrorBoundary>
+  );
+});
+
+type LiveAnswerProps = { input: string; onUseResult?: (expression: string) => void };
+
+function LiveAnswerRow({ input, onUseResult }: LiveAnswerProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const undefinedWord = t("chat.math_live_undefined");
@@ -137,7 +154,7 @@ export const MathLiveAnswer = memo(function MathLiveAnswer({ input, onUseResult 
       ) : null}
     </>
   );
-});
+}
 
 const styles = StyleSheet.create({
   line: {

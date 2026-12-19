@@ -1,4 +1,4 @@
-import { decodeAttributeEntities } from "@/lib/preview/htmlEntities";
+import { decodeAttributeEntities, escapeHtml } from "@/lib/preview/htmlEntities";
 
 describe("decodeAttributeEntities", () => {
   it.each([
@@ -47,5 +47,19 @@ describe("decodeAttributeEntities", () => {
 
   it("leaves plain text untouched", () => {
     expect(decodeAttributeEntities("https://example.com/?q=1")).toBe("https://example.com/?q=1");
+  });
+});
+
+describe("escapeHtml", () => {
+  it("writes every markup character as a reference", () => {
+    expect(escapeHtml(`<a href="x" title='y'>&amp;</a>`)).toBe(
+      "&lt;a href=&quot;x&quot; title='y'&gt;&amp;amp;&lt;/a&gt;",
+    );
+  });
+
+  it("reads back exactly as an attribute value", () => {
+    for (const text of [`a & b`, `"quoted" 'single'`, `<p onclick="x">&#106;</p>`, `&amp;lt;`, ""]) {
+      expect(decodeAttributeEntities(escapeHtml(text))).toBe(text);
+    }
   });
 });

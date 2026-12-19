@@ -1,3 +1,4 @@
+import { decodeAttributeEntities } from "@/lib/preview/htmlEntities";
 import {
   CHART_PREVIEW_CSP,
   HTML_EXPORT_CSP,
@@ -18,7 +19,7 @@ const RUN_CSP_TAG = `<meta http-equiv="Content-Security-Policy" content="${PREVI
 function runPage(html: string): string {
   const frame = /<iframe [^>]*srcdoc="([^"]*)"><\/iframe>/.exec(prepareHtmlRunDocument(html));
   if (!frame) throw new Error("no page frame");
-  return frame[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  return decodeAttributeEntities(frame[1]);
 }
 
 /**

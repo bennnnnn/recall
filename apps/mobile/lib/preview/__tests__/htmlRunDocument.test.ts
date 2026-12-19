@@ -1,3 +1,4 @@
+import { decodeAttributeEntities } from "@/lib/preview/htmlEntities";
 import { prepareHtmlRunDocument } from "@/lib/preview/htmlRunDocument";
 import { PREVIEW_CSP_LIVE, cspMetaTag } from "@/lib/preview/previewSandbox";
 
@@ -12,7 +13,7 @@ function pageFrame(doc: string): { sandbox: string[]; page: string } {
   // could close the attribute fails the round trip below.
   const frame = /<iframe sandbox="([^"]*)" srcdoc="([^"]*)"><\/iframe>/.exec(doc);
   if (!frame) throw new Error("no sandboxed page frame");
-  const page = frame[2].replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  const page = decodeAttributeEntities(frame[2]);
   return { sandbox: frame[1].split(/\s+/).filter(Boolean), page };
 }
 
@@ -72,6 +73,10 @@ describe("prepareHtmlRunDocument", () => {
     const { page } = pageFrame(doc);
     expect(page).toContain(hostile);
     expect(wrapper(doc)).not.toContain("top.location");
+    // Every markup character of the page is a reference in the attribute.
+    const srcdoc = /srcdoc="([^"]*)"/.exec(doc)?.[1] ?? "";
+    expect(srcdoc).not.toMatch(/[<>]/);
+    expect(srcdoc).toContain("&lt;/iframe&gt;");
   });
 
   it("carries none of the location / window.open overrides that never worked", () => {

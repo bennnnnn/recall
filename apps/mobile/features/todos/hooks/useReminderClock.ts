@@ -4,6 +4,7 @@ import type { Todo } from "@/lib/api";
 import { reminderGoesOutAt } from "@/features/todos/model/reminderBadge";
 import { overdueAt } from "@/features/todos/model/dueDate";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
+import { startOfDay } from "@/lib/datetime/calendarGrid";
 
 /** Older than this, the clock reads again before it schedules the next change. */
 const STALE_MS = 1000;
@@ -34,7 +35,7 @@ export function nextReminderChange(todos: Todo[], now: Date): number | null {
     }
   }
   if (dated) {
-    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    const midnight = startOfDay(now, 1).getTime();
     if (next === null || midnight < next) next = midnight;
   }
   return next;
