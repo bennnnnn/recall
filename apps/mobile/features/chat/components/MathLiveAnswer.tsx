@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native"
 import { useTranslation } from "react-i18next";
 
 import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
+import { reportMathDraftCrash } from "@/lib/sentry";
 import { AccessibleElementChildren } from "@/components/rich/accessibleElement";
 import { useFlashWhenClipped } from "@/components/rich/clippedScroll";
 import { MathText, mathHeight } from "@/components/rich/MathText";
@@ -100,7 +101,7 @@ export const MathLiveAnswer = memo(function MathLiveAnswer(props: LiveAnswerProp
     </>
   );
   return (
-    <ResettableErrorBoundary area="math_draft" resetKey={props.input} fallback={empty}>
+    <ResettableErrorBoundary area="math_draft" resetKey={props.input} fallback={empty} report={reportMathDraftCrash}>
       <LiveAnswerRow {...props} />
     </ResettableErrorBoundary>
   );

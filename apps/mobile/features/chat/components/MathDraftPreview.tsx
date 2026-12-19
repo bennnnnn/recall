@@ -2,6 +2,7 @@ import { createContext, memo, useContext, useMemo, useRef, type ReactElement } f
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
+import { reportMathDraftCrash } from "@/lib/sentry";
 import { DraftRadical } from "@/features/chat/components/DraftRadical";
 import { MathComposerCaret } from "@/features/chat/components/MathComposerCaret";
 import { MathText } from "@/components/rich/MathText";
@@ -86,6 +87,7 @@ export const MathDraftPreview = memo(function MathDraftPreview(props: Props) {
     <ResettableErrorBoundary
       area="math_draft"
       resetKey={props.input}
+      report={reportMathDraftCrash}
       fallback={<DraftAsTyped input={props.input} sent={props.sent ?? false} />}
     >
       <DrawnDraft {...props} />
@@ -101,7 +103,8 @@ function DraftAsTyped({ input, sent }: { input: string; sent: boolean }) {
       style={[s.wrap, sent && s.sent]}
       testID="math-draft-as-typed"
       // As the drawing: hidden in the composer (its text field reads the draft), spoken when sent.
-      {...(sent ? { accessible: true, accessibilityRole: "text", accessibilityLabel: spokenDraft(input) } : READER_SKIPS)}
+      // The words as typed: none of the drawing's code, which may be what threw.
+      {...(sent ? { accessible: true, accessibilityRole: "text", accessibilityLabel: input } : READER_SKIPS)}
     >
       <Text style={{ color: theme.text, fontSize: DRAFT_TEXT_SIZE }}>{input}</Text>
     </View>

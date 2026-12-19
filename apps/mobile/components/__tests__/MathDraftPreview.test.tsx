@@ -361,7 +361,7 @@ describe("a draft the composer cannot draw", () => {
   it("reads as typed, reports once, and draws again once the draft changes", async () => {
     // React logs every caught render error; the report below is the point.
     const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
-    const report = jest.spyOn(sentry, "reportBoundaryError").mockImplementation(() => {});
+    const report = jest.spyOn(sentry, "reportMathDraftCrash").mockImplementation(() => {});
     const nodes = jest.spyOn(draftNodes, "findDraftNodes").mockImplementation(() => {
       throw new Error("cannot draw this draft");
     });
@@ -371,9 +371,7 @@ describe("a draft the composer cannot draw", () => {
       expect(view.getByText("x^{2}")).toBeTruthy();
       // As the drawing: the composer's text field reads the draft, so this is no second stop.
       expect(view.queryByText("x^{2}", READER)).toBeNull();
-      expect(report.mock.calls.map(([area, error]) => [area, error.message])).toEqual([
-        ["math_draft", "cannot draw this draft"],
-      ]);
+      expect(report.mock.calls.map(([error]) => (error as Error).message)).toEqual(["cannot draw this draft"]);
       nodes.mockRestore();
       await view.rerender(<MathDraftPreview input="x^{3}" />);
       expect(view.queryByTestId("math-draft-as-typed")).toBeNull();
@@ -385,9 +383,26 @@ describe("a draft the composer cannot draw", () => {
     }
   });
 
+  it("keeps a sent bubble's words, spoken as typed", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    const report = jest.spyOn(sentry, "reportMathDraftCrash").mockImplementation(() => {});
+    const nodes = jest.spyOn(draftNodes, "findDraftNodes").mockImplementation(() => {
+      throw new Error("cannot draw this draft");
+    });
+    try {
+      const view = await render(<MathDraftPreview input="$x^{2}$" sent showCaret={false} />);
+      expect(view.getByLabelText("$x^{2}$", READER)).toBeTruthy();
+      expect(view.getByText("$x^{2}$")).toBeTruthy();
+    } finally {
+      nodes.mockRestore();
+      report.mockRestore();
+      consoleError.mockRestore();
+    }
+  });
+
   it("shows no live value rather than taking the composer down", async () => {
     const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
-    const report = jest.spyOn(sentry, "reportBoundaryError").mockImplementation(() => {});
+    const report = jest.spyOn(sentry, "reportMathDraftCrash").mockImplementation(() => {});
     const answer = jest.spyOn(liveAnswer, "liveAnswer").mockImplementation(() => {
       throw new Error("cannot work this out");
     });
@@ -396,7 +411,7 @@ describe("a draft the composer cannot draw", () => {
       expect(view.queryByTestId("math-live-answer")).toBeNull();
       // The row keeps its middle, so Send stays on its side.
       expect(view.getByTestId("math-live-answer-none")).toBeTruthy();
-      expect(report.mock.calls.map(([area]) => area)).toEqual(["math_draft"]);
+      expect(report).toHaveBeenCalledTimes(1);
     } finally {
       answer.mockRestore();
       report.mockRestore();
