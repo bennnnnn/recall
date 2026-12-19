@@ -377,6 +377,27 @@ describe("resolveClientGeoForQuery", () => {
       expect(result).toEqual({ ok: true, clientGeo: null });
     });
 
+    it.each([["denied"], ["blocked"]])(
+      "with Location on, a %s phone clears the saved place before the turn goes",
+      async (status) => {
+        // A lapsed one-time grant: the server would answer from the place just refused.
+        (requestDeviceGeo as jest.Mock).mockResolvedValue({ status });
+        const order: string[] = [];
+        persistLocation.mockImplementation(async (patch) => {
+          order.push(JSON.stringify(patch));
+        });
+        const result = await resolveClientGeoForQuery(token, "restaurants near me", t, persistLocation, "on");
+        expect(order).toEqual([JSON.stringify({ location: null })]);
+        expect(result).toEqual({ ok: true, clientGeo: null });
+      },
+    );
+
+    it("with Location never chosen, a no clears nothing", async () => {
+      (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "denied" });
+      await resolveClientGeoForQuery(token, "restaurants near me", t, persistLocation, "never_chosen");
+      expect(persistLocation).not.toHaveBeenCalled();
+    });
+
     it("notes a place name that came after the turn once it is saved", async () => {
       let named!: (label: string | null) => void;
       (requestDeviceGeo as jest.Mock).mockResolvedValue({

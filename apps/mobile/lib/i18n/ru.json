@@ -1213,7 +1213,7 @@
   "chat.unreachable_card_plain": "Сейчас не удаётся связаться с Raylem. Попробуйте ещё раз чуть позже.",
   "settings.sign_out_all_body": "Здесь тоже придётся войти заново.",
   "settings.revoke_session_body": "На нём придётся войти заново.",
-  "settings.archive_all_body": "Они будут в разделе «Архив чатов».",
+  "settings.archive_all_body": "Они будут в разделе «Архивные чаты».",
   "settings.shared_links_delete_all_title": "Удалить все общие ссылки?",
   "settings.location_not_found": "Не удалось определить ваше местоположение. Попробуйте ещё раз.",
   "settings.location_no_fix": "Не удалось определить местоположение. Проверьте, что геолокация включена.",

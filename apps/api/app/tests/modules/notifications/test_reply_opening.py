@@ -57,6 +57,23 @@ from app.modules.notifications.reply_opening import reply_opening
             "Answer: α = 30° is the angle at the base.",
         ),
         ("It costs $5 and $10 here.", "It costs $5 and $10 here."),
+        # Written as a student types it (``latex_markup.without_markup``).
+        ("It is $\\frac{1}{2}$ of the cake.", "It is (1/2) of the cake."),
+        ("The angle is $30^\\circ$ here.", "The angle is 30° here."),
+        ("The side is $\\sqrt{2}$ metres.", "The side is sqrt(2) metres."),
+        # A fence's own lines are code, never a heading or a rule; the words after it stay.
+        (
+            "Here's the config:\n\n```yaml\n---\nname: app\nsecret: abc\n```\n\nSave it as app.yml.",
+            "Here's the config: Save it as app.yml.",
+        ),
+        (
+            "Run this:\n\n```python\nprint(1)\n```\n---\n\nThat prints one.",
+            "Run this: That prints one.",
+        ),
+        ("Title\n=\n\nThe train runs daily.", "The train runs daily."),
+        # Marks inside a word are code or a name, never a bold left open.
+        ("In Python, `2**3` is 8.", "In Python, 2**3 is 8."),
+        ("Open my__notes.txt first.", "Open my__notes.txt first."),
         # The whole heading line is left out, a numbered one too.
         (
             "## 1. Overview\n\nThe answer is that trains run daily.",

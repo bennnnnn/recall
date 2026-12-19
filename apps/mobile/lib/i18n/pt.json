@@ -1166,7 +1166,7 @@
   "upgrade.see_all_benefits": "Ver todos os benefícios do {{plan}}",
   "share.link_creating": "Criando link…",
   "share.link_failed": "Não foi possível criar o link. Tente de novo.",
-  "share.link_limit": "Links compartilhados demais. Apague alguns em Ajustes → Controles de dados.",
+  "share.link_limit": "Links compartilhados demais. Apague alguns em Configurações → Controle de dados.",
   "share.link_rate_limited": "Links demais de uma vez. Tente mais tarde.",
   "share.link_unavailable": "O compartilhamento de links não está disponível agora.",
   "share.link_confirm_title": "Compartilhar este chat?",

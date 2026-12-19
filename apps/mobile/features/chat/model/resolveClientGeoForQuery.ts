@@ -11,7 +11,7 @@ type ClientGeoResolveResult =
   | { ok: true; clientGeo: ClientGeo | null }
   | { ok: false };
 
-type LocationPatch = { location?: string; location_enabled?: true };
+type LocationPatch = { location?: string | null; location_enabled?: true };
 
 type PersistLocation = (patch: LocationPatch) => Promise<void>;
 
@@ -99,6 +99,21 @@ async function saveFixPlace(patch: LocationPatch, persist: PersistLocation, acco
 }
 
 /**
+ * The phone said no while Location is on: the saved place is not the phone's to give now,
+ * and a turn sent without a fix would be answered from it (the server's fallback). It is
+ * cleared first, as the sync on opening clears it after a denial (`useLocationSync`).
+ */
+async function forgetSavedPlace(locationSwitch: LocationSwitch, persist: PersistLocation): Promise<void> {
+  if (locationSwitch !== "on") return;
+  try {
+    await persist({ location: null });
+  } catch {
+    // Not cleared: this turn may still be answered from the old place, the next sync clears it.
+    console.warn("[location] saved place not cleared");
+  }
+}
+
+/**
  * Resolve device geo for nearby / where-am-I asks.
  * Show the system permission sheet immediately — do not ask the model for a city,
  * and do not insert an in-app "Turn on" alert in front of the OS prompt.
@@ -162,6 +177,7 @@ export async function resolveClientGeoForQuery(
   // without a place as after a fresh no (the server asks where), never handed back unsent.
   if (result.status === "blocked") {
     void offerSettings("location");
+    await forgetSavedPlace(locationSwitch, persistLocation);
     return { ok: true, clientGeo: null };
   }
 
@@ -180,5 +196,6 @@ export async function resolveClientGeoForQuery(
 
   // "Don't Allow" on the sheet just shown is an answer: the turn goes without a place (the
   // server asks where), never bounced to Settings and never handed back unsent.
+  await forgetSavedPlace(locationSwitch, persistLocation);
   return { ok: true, clientGeo: null };
 }

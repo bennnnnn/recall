@@ -1166,7 +1166,7 @@
   "upgrade.see_all_benefits": "Voir tous les avantages {{plan}}",
   "share.link_creating": "Création du lien…",
   "share.link_failed": "Impossible de créer le lien. Réessayez.",
-  "share.link_limit": "Trop de liens partagés. Supprimez-en dans Réglages → Contrôle des données.",
+  "share.link_limit": "Trop de liens partagés. Supprimez-en dans Paramètres → Contrôle des données.",
   "share.link_rate_limited": "Trop de liens d’un coup. Réessayez plus tard.",
   "share.link_unavailable": "Le partage de liens n'est pas disponible pour le moment.",
   "share.link_confirm_title": "Partager ce chat ?",
