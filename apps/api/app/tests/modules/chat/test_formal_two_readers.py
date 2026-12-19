@@ -200,6 +200,13 @@ async def test_a_card_rounded_past_the_server_s_value_stays_unchecked(
         ),
         ("A car travels 30 m in 0.5 s, then turns 60°. Find its speed.", [30, 0.5], ("60",)),
         ("A block on a 30° slope slides 0.5 m.", [0.5, 0.5], ("30",)),
+        # A temperature is no angle, however it is written: only the 60° slope is excused.
+        ("Water at 60 °C runs down a 60° slope (cos 60° = 0.5) for 3 m.", [0.5, 3], ("60",)),
+        (
+            "Water at 60 degrees Celsius runs down a 60° slope (cos 60° = 0.5) for 3 m.",
+            [0.5, 3],
+            ("60",),
+        ),
         ("A car moving east at 4 m/s, west positive.", [-4], ()),
         ("A jacket costs $80, then $40 more is paid.", [80], ("40",)),
         ("The rope pulls with 20 N for 3 s on a 2 kg box.", [20, 2], ("3",)),

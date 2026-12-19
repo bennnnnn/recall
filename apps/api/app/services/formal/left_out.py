@@ -84,8 +84,13 @@ _RATIO_REACH = 24
 # "37 grados", "37 graus", "37 градусов", "37 derece", "37 डिग्री", "37 ዲግሪ"), never a
 # temperature ("60 °C", "60 degrees Celsius").
 _DEGREES_AFTER = re.compile(
-    r"\s*(?:°|\^?\s*\{?\s*\\circ|deg\w*|grad\w*|grau\w*|градус\w*|derece|डिग्री|ዲግሪ)"
-    r"(?!\s*(?:[cfk](?![a-z])|cel|fah))"
+    # Each optional part opens on its own sign, never a space, so no two space runs meet
+    # (three met: cubic backtracking on a run of spaces, the slow-regex check).
+    r"\s*(?:°|(?:\^\s*)?(?:\{\s*)?\\circ|(?:deg|grad|grau|градус)\w*(?!\w)|derece|डिग्री|ዲግሪ)"
+    r"(?!\s*(?:[cfk](?![a-z])|cel|fah))",
+    # "60 °C" and "60 degrees Celsius" are temperatures, capital or not; a degree word is
+    # read whole, so "degree" never leaves "s Celsius" after it.
+    re.IGNORECASE,
 )
 
 
