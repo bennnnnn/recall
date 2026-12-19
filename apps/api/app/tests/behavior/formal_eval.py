@@ -180,6 +180,7 @@ async def formal(settings: Any, alias: str, question: Question) -> dict[str, Any
     import time
 
     from app.core.sympy_executor import run_sympy
+    from app.gateways import stream_usage
     from app.models.model_catalog import estimate_cost_usd
     from app.modules.physics.formal_read import read_physics_setup
     from app.services.formal.solve import solve_formal
@@ -188,8 +189,14 @@ async def formal(settings: Any, alias: str, question: Question) -> dict[str, Any
     started = time.monotonic()
     setup = await read_physics_setup(settings, question.prompt, model_alias=alias, usage=usage)
     seconds = time.monotonic() - started
-    cost = estimate_cost_usd(
-        alias, input_tokens=usage.get("input", 0), output_tokens=usage.get("output", 0)
+    # What the provider charged when it said (``usage.cost``), as live counts it: the
+    # catalog's list price put a DeepSeek read at about a quarter of its charge.
+    cost = (
+        stream_usage.usd(usage[stream_usage.COST])
+        if stream_usage.COST in usage
+        else estimate_cost_usd(
+            alias, input_tokens=usage.get("input", 0), output_tokens=usage.get("output", 0)
+        )
     )
     timing = {"seconds": seconds, "cost": cost or 0.0, "tokens": dict(usage)}
     if setup is None:

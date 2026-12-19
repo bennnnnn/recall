@@ -1297,13 +1297,20 @@ PDF read from its text layer gets the slot back.
 ## Cost telemetry dashboard queries
 
 Each finalized chat turn logs `turn_cost … cost_usd=… catalog_cost_usd=…` and accumulates
-`usage_daily.est_cost_usd` from `cost_usd`: what OpenRouter reported charging for the turn's
+`usage_daily.est_cost_usd` from `cost_usd`. The turn's usage holds the reply's own calls: the
+stream attempt it kept, the tool-selection rounds (`chat/tool_loop/rounds.py`) and the claim
+check (`chat/claim_check.py`). `cost_usd` is what OpenRouter reported charging for those
 calls (`usage.cost`, the serving endpoint's own price with its cache reads and writes), or
 catalog prices × **raw** input/output tokens (not quota-weighted) for a call that reported
-none. `catalog_cost_usd` is the catalog's price for the same tokens;
-`context_cache_eval logs` prints their ratio per model on turns with no cache reads or
-writes (the charge prices those, the catalog cost does not), so a catalog price that
-drifted shows. Apply migration `0061_usage_daily_est_cost_usd` before
+none (`cost_estimated_calls` counts them). The turn's read (`chat/decision/decider_read.py`)
+and the side readers (formal, figure, chart and money) are not in it: they count on the
+Redis spend counter only. `catalog_cost_usd` prices all of the turn's tokens at the reply
+model's catalog rate, its tool-selection and claim-check calls included.
+`context_cache_eval logs` prints the ratio of the two per model on turns with no cache reads
+or writes (the charge prices those, the catalog cost does not) and every call's cost
+reported, so a reply model's catalog price that drifted shows; a turn whose tool round or
+claim check ran on another model mixes that model's price in. Apply migration
+`0061_usage_daily_est_cost_usd` before
 relying on the column. It holds chat turns only: background model calls,
 images and voice count on the Redis spend counter
 ([Spend and daily tokens](#spend-and-daily-tokens)), live talk's transcription and voice

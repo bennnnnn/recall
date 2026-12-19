@@ -74,3 +74,33 @@ def test_formal_eval_uses_a_relation_result_with_no_model_answer() -> None:
     row.formal[READERS[0]] = {**server, "from_relations": False}
     row.formal[READERS[-1]] = server
     assert choose(row, "draft", READERS[0], escalate=True) is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reported", "cost"),
+    [
+        # The provider said what it charged: that is the read's cost, as live counts it.
+        ({"input": 1000, "output": 100, "cost_nano_usd": 2_500_000}, 0.0025),
+        # It said nothing: the catalog prices the tokens.
+        ({"input": 1_000_000, "output": 0}, 0.15),
+    ],
+)
+async def test_a_reads_cost_is_its_charge_when_the_provider_reported_one(
+    monkeypatch, reported, cost
+) -> None:
+    """#3146 review: the eval priced every read at the catalog's list price, which put a
+    DeepSeek read at about a quarter of what live now counts."""
+    from app.core.config import Settings
+    from app.modules.physics import formal_read
+    from app.tests.behavior import formal_eval
+
+    async def read(_settings, _prompt, *, model_alias, usage: dict[str, int]):
+        usage.update(reported)
+        return None
+
+    monkeypatch.setattr(formal_read, "read_physics_setup", read)
+    question = formal_eval.Question(id="q", set="s", prompt="A ball falls", answer=(1.0, "m"))
+    result = await formal_eval.formal(Settings(_env_file=None), "smart-chat", question)
+    assert result["solved"] is False
+    assert result["cost"] == pytest.approx(cost)
