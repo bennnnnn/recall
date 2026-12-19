@@ -84,7 +84,7 @@ export function useChatBulkActions({
           ]);
           if (failed.length > 0) {
             reloadChats();
-            if (currentView()) reportRecoverableError(feedback, t("chat.archive_failed"));
+            if (currentView()) reportRecoverableError(feedback, t("drawer.bulk_archive_failed", { count: failed.length }));
           } else if (currentView()) {
             if (archivedCount > 0) {
               showActionBanner(t("drawer.bulk_archived_toast", { count: archivedCount }), "archive");
@@ -131,7 +131,7 @@ export function useChatBulkActions({
           }
           if (deletedIds.length !== targets.length) {
             reloadChats();
-            if (currentView()) reportRecoverableError(feedback, t("common.delete_failed"));
+            if (currentView()) reportRecoverableError(feedback, t("drawer.bulk_delete_failed", { count: targets.length - deletedIds.length }));
           } else if (currentView()) {
             notifyDestructive();
             showActionBanner(t("drawer.bulk_deleted_toast", { count: deletedIds.length }), "trash");

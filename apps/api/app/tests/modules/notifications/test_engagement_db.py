@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.models.orm import Chat, Message, PushToken, User
+from app.modules.conversation import history as conversation_history
 from app.modules.memory.models import Memory
 from app.modules.notifications import engagement
 from app.modules.notifications.engagement_copy import engagement_text
@@ -289,20 +290,55 @@ async def test_a_private_chat_title_keeps_a_harmless_answer_off_the_lock_screen(
     assert "Porto" not in push.body
 
 
-async def test_an_answer_in_another_language_keeps_its_words_off_the_lock_screen(
-    db_session, fake_redis
-):
-    """The sensitivity check knows English words only: an answer written in Spanish, plain
-    ASCII and all, gets the plain line."""
+async def _reply_after(db_session, fake_redis, *, title, question, answer):
+    """A reply to ``question`` in a chat titled ``title``, unseen for two minutes."""
     user = await _user(db_session)
-    _chat_row, reply = await _chat(db_session, user, "Health", idle=timedelta(minutes=3))
-    reply.content = (
-        "Si, la prueba de VIH negativa a las seis semanas es fiable y no hace falta repetirla."
-    )
+    chat, reply = await _chat(db_session, user, title, idle=timedelta(minutes=3))
+    asked = (await conversation_history.messages_before(db_session, chat.id, reply, limit=1))[0]
+    asked.content = question
+    reply.content = answer
     await db_session.flush()
     await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
     [push] = (await _answer_ready(db_session, fake_redis)).pushes
+    return push
+
+
+@pytest.mark.parametrize(
+    "title, question, answer",
+    [
+        # All ASCII, and read as English by the title's check; too long not to name English.
+        (
+            "Trains",
+            "Is there a night train?",
+            "Oui, le train de nuit circule tous les jours entre Lisbonne et Porto.",
+        ),
+        # A harmless title and answer; the question is private.
+        (
+            "Weekend trip to Lisbon",
+            "I'm 8 weeks pregnant, can I drink port on the trip?",
+            "No, it's best to skip alcohol entirely while you're expecting, even one glass.",
+        ),
+        # No title yet, and a question that was only a photo: the subject is unknown.
+        (
+            None,
+            "[Image: /attachments/abc/photo.jpg]",
+            "Yes, that is a basil seedling, and it needs sun.",
+        ),
+    ],
+)
+async def test_an_answer_whose_subject_or_language_the_check_cannot_clear_shows_no_words(
+    db_session, fake_redis, title, question, answer
+):
+    push = await _reply_after(db_session, fake_redis, title=title, question=question, answer=answer)
     assert (push.title, push.body) == engagement_text("answer_ready", "en", detail=None)
+
+
+async def test_a_short_english_answer_still_shows_its_words(db_session, fake_redis):
+    """Too short for the language read to name English, and nothing in it says otherwise."""
+    push = await _reply_after(
+        db_session, fake_redis, title=None, question="Is 17 prime?", answer="Yes, 17 is prime."
+    )
+    assert push.body == "Yes, 17 is prime."
 
 
 @pytest.mark.parametrize(

@@ -125,7 +125,7 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
       await updateUser({ reminder_lead_minutes: normalized });
     } catch {
       if (sameAccount()) setReminderLeadMinutesState(previous);
-      reportError("common.save_failed");
+      reportError("settings.setting_save_failed");
     } finally { finish(request); }
   }, [begin, reminderLeadMinutes, updateUser, sameAccount, reportError, finish]);
 
@@ -152,7 +152,7 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
           await updateUser({ quiet_hours_end_minute: minutes });
         }
       } catch {
-        reportError("common.save_failed");
+        reportError("settings.setting_save_failed");
       } finally {
         finish(request);
       }

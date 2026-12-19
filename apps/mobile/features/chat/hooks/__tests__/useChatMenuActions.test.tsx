@@ -63,6 +63,16 @@ it.each([
   expect(mockError).toHaveBeenCalledWith(message);
 });
 
+// The message guide review, 2026-12-19: a failed unpin said "Couldn't pin".
+it("pins again and says the unpin failed when an unpin fails", async () => {
+  (api.setPin as jest.Mock).mockRejectedValueOnce(new Error("offline"));
+  await render(<Probe />);
+  await act(async () => { current.showRowMenu({ ...chat, pinned: true }); });
+  await act(async () => { await current.togglePinChat(); });
+  expect(patch).toHaveBeenLastCalledWith("one", { pinned: true });
+  expect(mockError).toHaveBeenCalledWith("chat.unpin_failed");
+});
+
 it("ignores failed rename completion after account switch", async () => {
   let fail!: (error: Error) => void;
   (api.renameChat as jest.Mock).mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));

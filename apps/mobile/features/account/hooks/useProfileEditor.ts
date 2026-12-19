@@ -170,7 +170,7 @@ export function useProfileEditor() {
     } catch (error) {
       cancelUpload();
       if (isCurrent(revision)) {
-        publish({ ...editor.current, error: photo ? profilePhotoFailureMessage(error, t, { isPaid: planOf(user) !== "free" }) : t("common.save_failed") });
+        publish({ ...editor.current, error: photo ? profilePhotoFailureMessage(error, t, { isPaid: planOf(user) !== "free" }) : t("settings.profile_save_failed") });
       }
     } finally {
       if (isCurrent(revision)) publish({ ...editor.current, saving: false });

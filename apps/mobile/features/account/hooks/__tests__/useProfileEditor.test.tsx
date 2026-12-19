@@ -204,7 +204,7 @@ it("keeps a failed name edit open with actionable feedback", async () => {
   mockUpdateUser.mockRejectedValue(new Error("offline"));
   await setup();
   await act(async () => { editor.setName("New name"); await editor.save(); });
-  expect(editor).toMatchObject({ visible: true, name: "New name", saving: false, error: "common.save_failed" });
+  expect(editor).toMatchObject({ visible: true, name: "New name", saving: false, error: "settings.profile_save_failed" });
 });
 
 it.each([

@@ -68,9 +68,10 @@ export function usePageEdit({ document, editFact, deleteFact, isCurrentView, fee
       }
       if (goes) left -= 1;
     }
+    const failed = failure ? await memoryFailureKey(failure, "memory.save_failed") : null;
     setSaving(false);
-    if (failure) {
-      if (isCurrentView()) reportRecoverableError(feedback, t(memoryFailureKey(failure, "common.save_failed")));
+    if (failed) {
+      if (isCurrentView()) reportRecoverableError(feedback, t(failed));
       return;
     }
     setDraft(null);

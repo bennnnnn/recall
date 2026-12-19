@@ -28,7 +28,7 @@ export function SettingsProposalCard({ proposal, disabled }: Props) {
     if (busy || done || disabled) return;
     setError(null);
     if (!(await confirm())) {
-      setError(t("common.save_failed"));
+      setError(t("settings.setting_save_failed"));
     }
   };
 

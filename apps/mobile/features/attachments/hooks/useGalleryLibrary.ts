@@ -29,7 +29,7 @@ import { queueComposerAttachment } from "@/features/attachments/model/pendingCom
 import { pendingFromLibraryItem } from "@/features/attachments/model/pendingFromLibraryItem";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { shareOneAtATime } from "@/lib/share/file";
-import { libraryActionMessage } from "@/features/attachments/model/attachmentErrors";
+import { libraryFailureMessage } from "@/features/attachments/model/attachmentErrors";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { useLatestRef } from "@/lib/latestRef";
 
@@ -115,8 +115,8 @@ export function useGalleryLibrary(
         });
         if (isCurrent(version)) setActionItem((current) => current?.id === item.id ? null : current);
       } catch (shareError) {
-        if (!isCurrent(version)) return;
-        reportRecoverableError(feedback, libraryActionMessage(shareError, "common.share_failed", t));
+        const message = await libraryFailureMessage(shareError, "common.share_failed", t);
+        if (isCurrent(version)) reportRecoverableError(feedback, message);
       }
     },
     [t, token, feedback, isCurrent],
@@ -147,8 +147,8 @@ export function useGalleryLibrary(
         if (router.canGoBack()) router.back();
         else router.replace("/");
       } catch (attachError) {
-        if (!isCurrent(version)) return;
-        reportRecoverableError(feedback, libraryActionMessage(attachError, "chat.attach_failed", t));
+        const message = await libraryFailureMessage(attachError, "chat.attach_failed", t);
+        if (isCurrent(version)) reportRecoverableError(feedback, message);
       } finally {
         attachingRef.current = false;
         setBusyItemId((current) => (current === item.id ? null : current));
@@ -177,8 +177,8 @@ export function useGalleryLibrary(
         setFileItem((current) => (current?.id === item.id ? null : current));
         setActionItem((current) => (current?.id === item.id ? null : current));
       } catch (deleteError) {
-        if (!isCurrent(version)) return;
-        reportRecoverableError(feedback, libraryActionMessage(deleteError, "common.delete_failed", t));
+        const message = await libraryFailureMessage(deleteError, "gallery.delete_failed", t);
+        if (isCurrent(version)) reportRecoverableError(feedback, message);
       } finally {
         deletingRef.current.delete(item.id);
       }

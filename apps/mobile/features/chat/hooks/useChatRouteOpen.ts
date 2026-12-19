@@ -24,6 +24,7 @@ import { chatHasThreadContent, shouldProbePreviousChat } from "@/features/chat/m
 import { getChatMutationRevision } from "@/features/chat/drawer/drawer";
 import type { useDraftChat } from "@/features/chat/hooks/useDraftChat";
 import type { EditThread } from "@/features/chat/model/threadEdit";
+import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 
 type Composer = ReturnType<typeof useComposerDraftApiOptional>;
 
@@ -52,7 +53,7 @@ type Options = {
   /** One read that waits for a new chat's title (useChatTitle). */
   awaitTitle: (token: string, chatId: string) => unknown;
   startNewChat: (opts?: { force?: boolean }) => void;
-  showActionBanner: (message: string, icon?: IconName) => void;
+  showActionBanner: (message: string, icon?: IconName, tone?: ActionFeedbackTone) => void;
   t: (key: string) => string;
 };
 
@@ -215,7 +216,7 @@ async function readOpenedChat(
         reportFailure("chat_load", error);
         // No answer with the connection down is no popup: the chat's offline card says it, and the
         // chat is read again once the API answers (useChatPageReconnect).
-        sayUnlessOffline(error, () => { if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle"); });
+        sayUnlessOffline(error, () => { if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle", "error"); });
       }
     }
   } finally {

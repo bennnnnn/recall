@@ -70,7 +70,7 @@ export function useTodoBatchActions(
         const kept = new Set(rows.map((row) => row.id));
         return [...rows, ...done.filter((row) => !kept.has(row.id))];
       });
-      reportError(todoErrorKey(error, "common.delete_failed"));
+      reportError(todoErrorKey(error, "todos.error_clear_done"));
     } finally {
       setQuietTodoMutation(mutations, CLEAR_DONE_KEY, false);
       // Read again: "Show older completed" has nothing left to show.
@@ -86,7 +86,7 @@ export function useTodoBatchActions(
       const deleted = await mutateRow(id, () => null, async () => {
         await api.deleteTodo(token, id);
         return null;
-      }, "common.delete_failed");
+      }, "todos.error_delete");
       deletedAll &&= deleted;
       if (deleted) deletedCount += 1;
     }

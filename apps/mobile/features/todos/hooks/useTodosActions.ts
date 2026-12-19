@@ -49,7 +49,7 @@ export function useTodosActions(params: TodosActionsParams) {
       const deleted = await mutateRow(todo.id, () => null, async () => {
         await api.deleteTodo(token, todo.id);
         return null;
-      }, "common.delete_failed");
+      }, "todos.error_delete");
       if (!deleted) return;
       notifyDestructive();
       tell(t("todos.toast_deleted"), "trash");

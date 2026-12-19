@@ -195,14 +195,15 @@ it.each([
   ["memory_rate_limited", "limited", "memory.limited"],
   // A fact edited down to no words: it said "Could not save memory. Try again." forever.
   ["memory_empty", "empty", "memory.edit_empty"],
-])("words a refused memory edit: %s", (name, failure, words) => {
+])("words a refused memory edit: %s", async (name, failure, words) => {
   expect(memoryFailure(refused(name))).toBe(failure);
-  expect(memoryFailureKey(memoryFailure(refused(name)), "common.save_failed")).toBe(words);
+  await expect(memoryFailureKey(memoryFailure(refused(name)), "memory.save_failed")).resolves.toBe(words);
 });
 
-it("words a memory edit that never reached the server as no connection, not a server fault", () => {
+it("words a memory edit that never reached the server as no connection, not a server fault", async () => {
   expect(memoryFailure(new Error("Network request failed"))).toBe("unreachable");
-  expect(memoryFailureKey("unreachable", "common.save_failed")).toBe("common.unreachable");
+  await expect(memoryFailureKey("unreachable", "memory.save_failed")).resolves.toBe("common.unreachable");
+  await expect(memoryFailureKey("failed", "memory.save_failed")).resolves.toBe("memory.save_failed");
 });
 
 it("words a chat turn the API could not serve", () => {

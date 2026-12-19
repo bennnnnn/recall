@@ -290,7 +290,7 @@ describe("MemoryDocumentScreen", () => {
 
     expect(mockEditFact).toHaveBeenCalledTimes(1);
     expect(mockEditFact).toHaveBeenCalledWith("f1", "Builds Recall");
-    expect(mockFeedback.error).toHaveBeenCalledWith("common.save_failed");
+    expect(mockFeedback.error).toHaveBeenCalledWith("memory.save_failed");
     expect(ui.getByTestId("memory-field-f1").props.value).toBe("Builds Recall");
     expect(ui.getByTestId("memory-field-f2").props.value).toBe("Recall uses Neon");
     expect(ui.getByTestId("memory-edit-save")).toBeTruthy();

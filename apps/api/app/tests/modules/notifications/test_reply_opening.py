@@ -99,6 +99,25 @@ from app.modules.notifications.reply_opening import reply_opening
         ),
         ("See the docs (https://www.python.org/3/library).", "See the docs (python.org)."),
         ("Read [the guide](https://x.com/a) first.", "Read the guide first."),
+        # An address with brackets in pairs, bare or in a markdown link.
+        (
+            "See https://en.wikipedia.org/wiki/Mercury_(planet) and it is small.",
+            "See en.wikipedia.org and it is small.",
+        ),
+        (
+            "Read [Mercury](https://en.wikipedia.org/wiki/Mercury_(planet)) for more.",
+            "Read Mercury for more.",
+        ),
+        # Maths in dollars with no LaTeX mark, by pandoc's rule; money stays money.
+        (
+            "First isolate $x$. The expression $2x + 3$ is equal to $7$, so x is 2.",
+            "First isolate x. The expression 2x + 3 is equal to 7, so x is 2.",
+        ),
+        (
+            "The vertex is at $(2, -3)$ and $f(x)$ falls to $-5$ there.",
+            "The vertex is at (2, -3) and f(x) falls to -5 there.",
+        ),
+        ("Prices run $5-$10 a night.", "Prices run $5-$10 a night."),
     ],
 )
 def test_the_opening_is_plain_words(reply, opening):

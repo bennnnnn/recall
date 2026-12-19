@@ -49,6 +49,7 @@ from app.modules.notifications.engagement_state import (
 )
 from app.modules.notifications.push import OutboundPush, append_outbound
 from app.modules.notifications.reply_opening import reply_opening
+from app.services.text.attachment_refs import without_attachment_refs
 from app.services.text.text_language import text_language
 
 # An answer waits this long after it saved before its push: the phone may come back.
@@ -145,18 +146,36 @@ async def _answer_ready_for(
     chat = await conversation_history.get_chat(session, message.chat_id, user.id)
     if chat is None:
         return "drop"
-    # The chat's subject is held to the same check as the answer: "HIV test window" makes a
-    # harmless opening ("Yes, a negative result at 6 weeks…") private too.
+    # The answer's subject is held to the same check as the answer: the chat's title ("HIV
+    # test window") and the question it answers ("I'm 8 weeks pregnant, can I drink port on
+    # the trip?" under "Weekend trip to Lisbon") make a harmless opening private too. With
+    # neither to read (an untitled chat asked only a photo), the subject is unknown: no words.
     title = (chat.title or "").strip()
-    private = bool(title) and not shows_on_lock_screen(title, user.locale)
+    subject = [line for line in (title, await _question_of(session, message)) if line]
+    private = not subject or not all(shows_on_lock_screen(line, user.locale) for line in subject)
     opening = None if private else reply_opening(message.content or "", min_chars=DETAIL_MAX_CHARS)
-    # A sentence long enough to tell must read as English: the sensitivity check knows English
-    # words only, and "Si, la prueba de VIH negativa…" is all ASCII.
-    if opening and text_language(opening) != "en":
+    # An opening with words enough to tell must read as English: the sensitivity check knows
+    # English words only, and "Oui, le train de nuit circule…" is all ASCII. A shorter one (a
+    # short reply: "Yes, 17 is prime.") is held to ``shows_on_lock_screen``'s own reading.
+    if opening and len(opening.split()) >= _TELLS_LANGUAGE and text_language(opening) != "en":
         opening = None
     return _push(
         user, "answer_ready", chat.id, detail=opening, last_turn_at=message.created_at, now=now
     )
+
+
+# Words from which an answer's opening that does not read as English is taken for another
+# language (``text_language`` names nine in ten English openings of a push's length).
+_TELLS_LANGUAGE = 8
+
+
+async def _question_of(session: AsyncSession, reply: Message) -> str:
+    """The user's words the reply answers, without its picture and file markers; "" when the
+    line before it is not theirs or holds no words."""
+    before = await conversation_history.messages_before(session, reply.chat_id, reply, limit=1)
+    if not before or before[-1].role != "user":
+        return ""
+    return without_attachment_refs(before[-1].content or "").strip()
 
 
 async def answer_ready_pushes(

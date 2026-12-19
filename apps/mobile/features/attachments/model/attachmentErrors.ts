@@ -4,6 +4,7 @@ import { MAX_ATTACHMENT_MEGABYTES } from "@/features/attachments/model/attachmen
 import { PASTE_MAX_PAGES } from "@/features/attachments/model/pastedText";
 import { shareFailureKey } from "@/lib/share/unavailable";
 import type { Translate } from "@/lib/i18n/translate";
+import { noAnswerKey } from "@/lib/network/connectionLine";
 
 /** Why an attachment could not be picked or uploaded. Each reason has one message. */
 export type AttachmentFailure =
@@ -113,14 +114,27 @@ export function openedFileErrorMessage(error: unknown, t: Translate): string {
  * build that cannot share files says to update the app; any other failure on this phone
  * (a file it could not fetch, open or share) is the action's own. Their English showed too:
  * "Could not reach the Recall server…", "Could not attach", "Could not open this
- * attachment.", "Network request failed".
+ * attachment.", "Network request failed". `unreachableKey`: the no-answer line the caller
+ * found (`noAnswerKey`: offline or Raylem out of reach).
  */
-export function libraryActionMessage(error: unknown, fallbackKey: string, t: Translate): string {
+export function libraryActionMessage(
+  error: unknown,
+  fallbackKey: string,
+  t: Translate,
+  unreachableKey = "common.unreachable",
+): string {
   if (error instanceof ApiRequestError) {
     if (error.code === "rate_limited") return t("common.rate_limited");
     return t(isServiceUnavailable(error) ? "common.service_unavailable" : fallbackKey);
   }
-  return t(shareFailureKey(error, isServerUnreachable(error) ? "common.unreachable" : fallbackKey));
+  return t(shareFailureKey(error, isServerUnreachable(error) ? unreachableKey : fallbackKey));
+}
+
+/** `libraryActionMessage`, with a request that got no answer checked against the connection
+ * first (`noAnswerKey`): offline, it says so, not that Raylem could not be reached. */
+export async function libraryFailureMessage(error: unknown, fallbackKey: string, t: Translate): Promise<string> {
+  const noAnswer = !(error instanceof ApiRequestError) && isServerUnreachable(error);
+  return libraryActionMessage(error, fallbackKey, t, noAnswer ? await noAnswerKey() : undefined);
 }
 
 /**

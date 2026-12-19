@@ -170,7 +170,7 @@ describe("the photo viewer follows the photo on screen", () => {
     ["rate_limited", "common.rate_limited"],
     ["refresh_rate_limited", "common.rate_limited"],
     ["service_unavailable", "common.service_unavailable"],
-    ["not_found", "common.delete_failed"],
+    ["not_found", "gallery.delete_failed"],
   ] as const)("words a delete refused by %s in the phone's language", async (name, line) => {
     const { api } = jest.requireMock("@/lib/api") as { api: { deleteAttachment: jest.Mock } };
     const refusal = name === "not_found"

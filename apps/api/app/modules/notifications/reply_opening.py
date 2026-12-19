@@ -35,13 +35,14 @@ _READ_AT_MOST = 4_000
 _HEADING = re.compile(r"^[ \t]*#{1,6}[ \t]")
 _RULE = re.compile(r"^[ \t]*(?:-{3,}|\*{3,}|_{3,}|={3,})[ \t]*$")
 _UNDERLINE = re.compile(r"^[ \t]*(?:=+|-{3,})[ \t]*$")
-# Maths in dollars, unwrapped before its LaTeX is written plainly: a span holding a LaTeX
-# mark ("$\\frac{1}{2}$", "$30^\\circ$"), as ``spoken`` reads one, or a lone letter, word or
-# number ("Let $x$ be…"). "$5 and $10" holds no mark and a space, so it stays money.
-# A "$$" span is display maths only when it holds a mark: "($$) or ($$$)" is a price range.
+# Maths in dollars, unwrapped before its LaTeX is written plainly, by pandoc's rule: no
+# space just inside either dollar and no digit just after the closing one ("Let $x$ be…",
+# "$2x + 3$", "$(2, -3)$", "$\\frac{1}{2}$"). "$5 and $10" (a space before the second dollar)
+# and "$5-$10" (a digit after it) stay money. A "$$" span is display maths only when it holds
+# a LaTeX mark: "($$) or ($$$)" is a price range.
 _DOLLAR_MATHS = re.compile(
     r"\$\$([^$]*[\\^_{}=][^$]*)\$\$"
-    r"|(?<![\w$])\$([^$\n]*[\\^_{}=][^$\n]*|[A-Za-z]\w*|\d+(?:\.\d+)?)\$(?![\w$])"
+    r"|(?<![\w$\\])\$([^$\s](?:[^$\n]*[^$\s\\])?)\$(?![\d$])"
 )
 # Held out of ``spoken``'s reach in private-use characters, put back at the end: a dollar
 # sign that is no maths, and each inline code span's words (``_CODE_BASE`` + its index).
@@ -49,9 +50,11 @@ _DOLLAR = "\ue000"
 _CODE_BASE = 0xE100
 _HELD = re.compile("[\ue000\ue100-\ue8ff]")
 _CODE_SPAN = re.compile(r"`([^`\n]+)`")
-# A bare link, in brackets or not: written as its site. A markdown link's address (after
-# "](") is left to ``spoken``, which keeps the link's words.
-_BARE_URL = re.compile(r"(?<!\]\()https?://(?:www\.)?([^\s/?#)]+)[^\s)]*?(?=[.,;:!?)]*(?:\s|$))")
+# An address may hold brackets in pairs (".../wiki/Mercury_(planet)").
+_ADDRESS = r"(?:[^\s()]|\([^\s()]*\))*"
+# A markdown link: its words. A bare link, in brackets or not: its site.
+_MARKDOWN_LINK = re.compile(rf"!?\[([^\]]*)\]\({_ADDRESS}\)")
+_BARE_URL = re.compile(rf"https?://(?:www\.)?([^\s/?#()]+){_ADDRESS}?(?=[.,;:!?)]*(?:\s|$))")
 # A list bullet or a quote mark that opens a piece: joined after the piece before it, it
 # no longer starts a line, where ``spoken`` finds such marks ("- **Pack light**: …").
 _LINE_MARK = re.compile(r"^\s*(?:[-*+•]\s+|>\s?)")
@@ -117,7 +120,7 @@ def _plain_head(text: str, held: list[str]) -> str:
     spans and the dollars that are no maths held (``_restored`` puts them back)."""
     head = _HELD.sub("", text[:_READ_AT_MOST])
     head = _held_code(without_attachment_refs(head).replace("\\$", _DOLLAR), held)
-    head = _BARE_URL.sub(r"\1", _without_titles(head))
+    head = _BARE_URL.sub(r"\1", _MARKDOWN_LINK.sub(r"\1", _without_titles(head)))
     return without_markup(_DOLLAR_MATHS.sub(_unwrapped, head)).replace("$", _DOLLAR)
 
 
