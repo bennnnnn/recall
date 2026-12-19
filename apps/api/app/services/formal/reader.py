@@ -31,7 +31,10 @@ async def read_setup(
     label: str = "formal",
 ) -> FormalProblem | None:
     """The model's setup of ``question`` under ``prompt``, or None when there is no read
-    (the spend cap, a failure, a timeout: a read is a hint)."""
+    (the spend cap, a failure, a timeout: a read is a hint). Only ``model_alias`` reads: a
+    reading is named by its reader's company (``chat.formal_turn``), so a backup model that
+    stood in for a refusal would be a reading of a company nobody chose, maybe the reply's
+    own (review of #3129)."""
     from app.core.redis import get_redis_client
     from app.gateways.structured_completion import complete_structured
     from app.services import quota as quota_service
@@ -51,6 +54,7 @@ async def read_setup(
             usage=usage,
             timeout_seconds=settings.formal_read_timeout_seconds,
             allow_fallback=False,
+            refusal_fallback=False,
             quiet_timeout=True,
         )
     except Exception as exc:  # A read is a hint: any failure reads nothing.

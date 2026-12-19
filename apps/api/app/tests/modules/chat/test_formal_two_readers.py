@@ -274,3 +274,36 @@ async def test_a_reading_of_another_kind_than_asked_checks_nothing(
     monkeypatch.setattr(formal_read, "formal_reading", reading)
     assert answer_of(result) is not None and not answer_of(result).values  # type: ignore[union-attr]
     assert await formal_read.formal_answer(question, _settings()) is None
+
+
+@pytest.mark.parametrize("status", [429, 503])
+async def test_only_the_chosen_reader_writes_the_setup(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    """A reading is named by the model the turn chose, so no backup stands in for it: a
+    rate-limited or failing free-chat reader read through the fallback lane would be a
+    reading of another company, maybe the reply's own, named free-chat's (review of #3129)."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from app.gateways import structured_completion
+    from app.services import quota
+    from app.services.formal.problem import FormalProblem
+
+    class Refused(Exception):
+        status_code = status
+
+    asked: list[str] = []
+
+    async def once(*, model_alias: str, **_kwargs: Any) -> FormalProblem:
+        asked.append(model_alias)
+        if model_alias == "free-chat":
+            raise Refused("refused")
+        return FormalProblem.model_construct()
+
+    monkeypatch.setattr(structured_completion, "_complete_structured_once", once)
+    monkeypatch.setattr("app.core.redis.get_redis_client", MagicMock())
+    monkeypatch.setattr(quota, "global_spend_exceeded", AsyncMock(return_value=False))
+    settings = _settings(openrouter_api_key="sk-test", formal_read_timeout_seconds=10.0)
+    assert structured_completion.fallback_alias(settings, "free-chat") is not None
+    read = await formal_read.read_physics_setup(settings, "A 2 kg box…", model_alias="free-chat")
+    assert read is None and asked == ["free-chat"]
