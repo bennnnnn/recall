@@ -370,7 +370,10 @@ reading checks a card and the readings correct and replace as before):
   (`openrouter`) has none, and an alias with none never counts as another company's (every
   text lane names one, `test_every_model_lane_that_reads_or_replies_names_its_company`). The
   answer names its reader (`FormalAnswer.reader`); finalize compares it with the model that
-  actually wrote the reply, so a fallback to the reader's company only costs the check.
+  actually wrote the reply, so a fallback to the reader's company only costs the check. No
+  backup stands in for the reader: a read that is refused or rate-limited reads nothing
+  (`services/formal/reader.py`, the refusal fallback off), as a backup of another company,
+  maybe the reply's, would be named the chosen reader's (review of #3129).
 - **The tie-break** of a contested worked card (above) is read by a third company's model:
   neither the reply's nor the first reader's (`tiebreak_reader`). The lanes hold two reader
   companies, so a smart-chat reply (Pro's maths lane), read first by free-chat, gets no
@@ -378,9 +381,10 @@ reading checks a card and the readings correct and replace as before):
 - **No doubt of the reading** (`services/formal/solve.py` `_doubts`, `FormalAnswer.doubts`):
   every number the question writes is one an answer is worked out from, a standard constant
   it states included (`services/formal/left_out.py`: an item's number, a unit's power, a
-  digit in a name such as H2O and the precision asked are no values; an angle is excused by
-  the sine, cosine or tangent the question states for it, but a stated ratio is a value of its
-  own: Haiku read "sin 37° = 0.6" and used the exact sine, and every ramp value moved from the
+  digit in a name such as H2O and the precision asked are no values; an angle written in
+  degrees is excused by the sine, cosine or tangent the question states beside its name and the
+  setup used, never by a ratio it merely happens to have (a 60 s wait is no angle for cos 60° =
+  0.5 s; review of #3129), but a stated ratio is a value of its own: Haiku read "sin 37° = 0.6" and used the exact sine, and every ramp value moved from the
   book's, 6.34 for 6.32 m/s, live 2026-12-18; the physics prompt asks for the stated ratio), and no percentage given is written into a bare
   equation instead of the server's named relation: two models read "$80 after a 20%
   discount" as 80 × 1.2 alike (`test_matching_model_equations_cannot_verify_a_wrong_answer`),
@@ -403,7 +407,10 @@ reading checks a card and the readings correct and replace as before):
 - **The card:** the card states a value the server solved from that setup to the card's own
   places, signed, the server's own value and not a constant's range (`formal_cards._exactly`;
   a card of one place, 31.1 for 31.07, stays unchecked, and so does 36.10 for 36.06 m/s at
-  g = 10, live 2026-12-18). It is then `verified: true`, worked or not, and never replaced
+  g = 10, live 2026-12-18). A second form of the value in brackets is held to it too, at
+  its own places: "84.00 % (0.848)" states 84.8 % beside 84 % and stays unchecked
+  (`formal_cards._every_form_exactly`, review of #3129). It is then `verified: true`, worked
+  or not, and never replaced
   (`held_to_server`'s `solved`). The reader's own guessed numbers are not asked: two readers
   wrote a ramp's right equations and guessed 7.07 and 6.15 m/s for 6.32 and 5 (live,
   2026-12-18). Those guesses still decide, as before, which values may replace a card: a card
