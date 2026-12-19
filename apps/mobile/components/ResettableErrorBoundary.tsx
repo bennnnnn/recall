@@ -18,7 +18,7 @@ type State = { failed: boolean; resetKey: string };
 
 /**
  * Keeps a render error inside one part of the screen (a reply, one block of it, a chat row,
- * the HTML preview): that part draws its fallback until its `resetKey` changes, and the
+ * the follow-up questions under a reply, the HTML preview): that part draws its fallback until its `resetKey` changes, and the
  * crash goes to Sentry once. A development build also logs it; a release build logs nothing.
  * A route's crash is Expo Router's `ErrorBoundary` (`ScreenErrorBoundary`), not this.
  */

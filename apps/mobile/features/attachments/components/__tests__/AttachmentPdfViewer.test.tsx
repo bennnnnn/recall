@@ -38,12 +38,18 @@ jest.mock("@/lib/theme/colors", () => ({
 }));
 
 const mockWebViewProps: Record<string, unknown>[] = [];
+// Mounts, not renders: a view replaced after its process died is a new mount.
+let mockWebViewMounts = 0;
 jest.mock("@/lib/webView", () => ({
   ...jest.requireActual("@/lib/webView"),
   getPreviewWebView: () => ({
     mode: "rnc",
     Component: (props: Record<string, unknown>) => {
       mockWebViewProps.push(props);
+      const { useEffect: useMockEffect } = jest.requireActual<typeof import("react")>("react");
+      useMockEffect(() => {
+        mockWebViewMounts += 1;
+      }, []);
       const { View: MockView } = jest.requireActual<typeof import("react-native")>("react-native");
       return <MockView testID="pdf-webview" />;
     },
@@ -71,6 +77,7 @@ async function shownPage(): Promise<{ html: string; props: Record<string, unknow
 
 beforeEach(() => {
   mockWebViewProps.length = 0;
+  mockWebViewMounts = 0;
   jest.mocked(readAsStringAsync).mockClear();
   jest.mocked(getInfoAsync).mockReset().mockResolvedValue({
     exists: true, isDirectory: false, size: 3, uri: "file:///cache/att-1-2-doc.pdf", modificationTime: 0,
@@ -211,16 +218,17 @@ it("replaces the page's view when the system ends its web process, and offers Re
   // Android: the dead WebView "can't be used, and should be removed"; iOS leaves it blank.
   expect(typeof first.onRenderProcessGone).toBe("function");
   expect(typeof first.onContentProcessDidTerminate).toBe("function");
-  const mounts = mockWebViewProps.length;
+  expect(mockWebViewMounts).toBe(1);
 
   await act(async () => (first.onRenderProcessGone as () => void)());
   await view.findByTestId("pdf-webview");
-  expect(mockWebViewProps.length).toBeGreaterThan(mounts);
+  expect(mockWebViewMounts).toBe(2);
 
   await act(async () => (lastProps().onContentProcessDidTerminate as () => void)());
   expect(view.queryByTestId("pdf-webview")).toBeNull();
   await act(async () => fireEvent.press(view.getByTestId("preview-lost-retry")));
   await view.findByTestId("pdf-webview");
+  expect(mockWebViewMounts).toBe(3);
 });
 
 it("opens again with no losses counted: the viewer stays mounted between files", async () => {

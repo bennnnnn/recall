@@ -18,7 +18,10 @@ jest.mock("@/lib/api", () => ({ api: { getSharedChat: (...args: unknown[]) => mo
 jest.mock("@/components/markdown/MarkdownContent", () => {
   const { Text: MockText } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
-    MarkdownContent: ({ content }: { content: string }) => <MockText testID="user-markdown">{content}</MockText>,
+    MarkdownContent: ({ content }: { content: string }) => {
+      if (content === "cannot be drawn") throw new Error("renderer failed");
+      return <MockText testID="user-markdown">{content}</MockText>;
+    },
   };
 });
 jest.mock("@/components/markdown/ReplyMarkdown", () => {
@@ -84,6 +87,27 @@ it("keeps a message that cannot be drawn to itself: the rest of the chat stays",
   try {
     const ui = await render(<SharedChatScreen />);
     expect(ui.getByText("Quadratics")).toBeTruthy();
+    expect(ui.getByTestId("fallback-markdown").props.children).toBe("cannot be drawn");
+    expect(ui.getByTestId("reply-markdown").props.children).toBe("**x = 2**");
+  } finally {
+    consoleError.mockRestore();
+  }
+});
+
+it("keeps a question that cannot be drawn to itself: the replies stay", async () => {
+  const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+  mockGet.mockResolvedValue({
+    id: ID,
+    title: "Quadratics",
+    locale: "en",
+    created_at: "2026-11-30T10:00:00Z",
+    messages: [
+      { role: "user", content: "cannot be drawn" },
+      { role: "assistant", content: "**x = 2**" },
+    ],
+  });
+  try {
+    const ui = await render(<SharedChatScreen />);
     expect(ui.getByTestId("fallback-markdown").props.children).toBe("cannot be drawn");
     expect(ui.getByTestId("reply-markdown").props.children).toBe("**x = 2**");
   } finally {

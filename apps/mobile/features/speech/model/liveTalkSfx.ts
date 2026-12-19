@@ -2,6 +2,7 @@ import { EncodingType, cacheDirectory, writeAsStringAsync } from "expo-file-syst
 
 import { encodePcm16Wav } from "@/lib/audio/wav";
 import { notifySuccess, tap } from "@/lib/haptics";
+import { sleep } from "@/lib/scheduleTimeout";
 import { loadExpoAudio } from "@/lib/speech/voiceAudio";
 
 type LiveTalkCue = "start" | "end";
@@ -120,9 +121,7 @@ export async function playLiveTalkCue(kind: LiveTalkCue): Promise<void> {
     const player = Audio.createAudioPlayer(uri) as CuePlayer;
     cuePlayer = player;
     player.play();
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, liveTalkCueDurationMs(kind) + CUE_RELEASE_PAD_MS);
-    });
+    await sleep(liveTalkCueDurationMs(kind) + CUE_RELEASE_PAD_MS);
   } catch {
     /* UI cue is best-effort; Live Talk must still connect. */
   } finally {

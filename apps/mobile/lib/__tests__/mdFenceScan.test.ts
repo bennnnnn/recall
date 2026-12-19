@@ -80,7 +80,9 @@ describe("mapClosedFences", () => {
     const pieces = ["```", "````", "```js", "````py", "~~~", "~~~~", "~~~ts", "``` | ```java", "text", "", "  ```", "`````"];
     let seed = 7;
     const next = () => {
-      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      // 32-bit arithmetic: a float product past 2^53 lost its low bits and drew only a
+      // few of the pieces.
+      seed = (Math.imul(seed, 1_103_515_245) + 12_345) >>> 0;
       return seed;
     };
     for (let round = 0; round < 2_000; round += 1) {
