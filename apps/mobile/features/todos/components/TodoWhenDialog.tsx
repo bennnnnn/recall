@@ -19,6 +19,7 @@ import { IconSize } from "@/ui/icons/sizes";
 import { SelectMenu } from "@/ui/overlay/SelectMenu";
 import { DatePickerDialog } from "@/ui/pickers/DatePickerDialog";
 import { TimePickerDialog } from "@/ui/pickers/TimePickerDialog";
+import { startOfDay } from "@/lib/datetime/calendarGrid";
 
 type Props = {
   visible: boolean;
@@ -37,11 +38,6 @@ function repeatOptions(t: Translate) {
     { key: "none", label: t("todos.repeat_none") },
     ...RECURRENCE_RULES.map((rule) => ({ key: rule, label: t(repeatMessageKey(rule)) })),
   ];
-}
-
-function startOfToday(): Date {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 /**
@@ -73,7 +69,7 @@ export function TodoWhenDialog({ visible, due, repeat, onConfirm, onClose }: Pro
       setStep(null);
       return;
     }
-    setPending({ date: due?.date ?? startOfToday(), hasTime: due?.hasTime ?? false, repeat });
+    setPending({ date: due?.date ?? startOfDay(new Date()), hasTime: due?.hasTime ?? false, repeat });
     setStep("date");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- each opening starts from the to-do as it is
   }, [visible]);

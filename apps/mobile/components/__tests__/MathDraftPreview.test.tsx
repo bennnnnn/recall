@@ -1,6 +1,10 @@
 import { configure, fireEvent, render, within } from "@testing-library/react-native";
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
+import { MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
+import * as draftNodes from "@/lib/math/keyboard/draftNodes";
+import * as liveAnswer from "@/lib/math/live/answer";
+import * as sentry from "@/lib/sentry";
 import { sentMessageShowsMathPreview, spacedDraftMath } from "@/lib/math/keyboard/draftText";
 import { lightTheme } from "@/lib/theme/colors";
 
@@ -350,5 +354,49 @@ describe("MathDraftPreview: one piece per draft node", () => {
     await fireEvent.press(num, press(30));
     await fireEvent.press(getByTestId("math-slot-den"), press(0));
     expect(onMoveCaret.mock.calls).toEqual([[9], [7], [9], [11]]);
+  });
+});
+
+describe("a draft the composer cannot draw", () => {
+  it("reads as typed, reports once, and draws again once the draft changes", async () => {
+    // React logs every caught render error; the report below is the point.
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    const report = jest.spyOn(sentry, "reportBoundaryError").mockImplementation(() => {});
+    const nodes = jest.spyOn(draftNodes, "findDraftNodes").mockImplementation(() => {
+      throw new Error("cannot draw this draft");
+    });
+    try {
+      const view = await render(<MathDraftPreview input="x^{2}" />);
+      expect(view.getByTestId("math-draft-as-typed")).toBeTruthy();
+      expect(view.getByText("x^{2}")).toBeTruthy();
+      expect(report.mock.calls.map(([area, error]) => [area, error.message])).toEqual([
+        ["math_draft", "cannot draw this draft"],
+      ]);
+      nodes.mockRestore();
+      await view.rerender(<MathDraftPreview input="x^{3}" />);
+      expect(view.queryByTestId("math-draft-as-typed")).toBeNull();
+      expect(view.getByTestId("math-draft-preview")).toBeTruthy();
+    } finally {
+      nodes.mockRestore();
+      report.mockRestore();
+      consoleError.mockRestore();
+    }
+  });
+
+  it("shows no live value rather than taking the composer down", async () => {
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    const report = jest.spyOn(sentry, "reportBoundaryError").mockImplementation(() => {});
+    const answer = jest.spyOn(liveAnswer, "liveAnswer").mockImplementation(() => {
+      throw new Error("cannot work this out");
+    });
+    try {
+      const view = await render(<MathLiveAnswer input="3+1" />);
+      expect(view.queryByTestId("math-live-answer")).toBeNull();
+      expect(report.mock.calls.map(([area]) => area)).toEqual(["math_draft"]);
+    } finally {
+      answer.mockRestore();
+      report.mockRestore();
+      consoleError.mockRestore();
+    }
   });
 });

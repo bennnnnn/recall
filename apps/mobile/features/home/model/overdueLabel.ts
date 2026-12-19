@@ -1,6 +1,7 @@
 import i18n from "@/lib/i18n";
 import { formatDate } from "@/lib/datetime/format";
 import type { TodoDue } from "@/features/todos/model/dueDate";
+import { startOfDay } from "@/lib/datetime/calendarGrid";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -11,9 +12,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * year: a weekday's name ("Tuesday") would not say which week.
  */
 export function overdueLabel(due: TodoDue, now: Date = new Date()): string {
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfDue = new Date(due.date.getFullYear(), due.date.getMonth(), due.date.getDate());
-  const daysAgo = Math.round((startOfToday.getTime() - startOfDue.getTime()) / DAY_MS);
+  const daysAgo = Math.round((startOfDay(now).getTime() - startOfDay(due.date).getTime()) / DAY_MS);
 
   if (daysAgo <= 0) {
     return due.hasTime

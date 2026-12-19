@@ -204,6 +204,7 @@ export type BoundaryArea =
   | "markdown_fallback"
   | "message_row"
   | "related_prompts"
+  | "math_draft"
   | "screen"
   | "html_preview"
   | "fence";

@@ -1,4 +1,4 @@
-import { decodeAttributeEntities } from "@/lib/preview/htmlEntities";
+import { decodeAttributeEntities, escapeHtml } from "@/lib/preview/htmlEntities";
 import { disarmMetaPragmas } from "@/lib/preview/htmlMetaPragmas";
 import { isInlineRasterDataUrl } from "@/lib/images/inlineRaster";
 
@@ -118,5 +118,5 @@ export function stripScripts(html: string): string {
     if (next === out) return disarmMetaPragmas(out);
     out = next;
   }
-  return html.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return escapeHtml(html);
 }

@@ -1,5 +1,6 @@
 import type { Todo } from "@/lib/api/types";
 import { localDayKey } from "@/lib/datetime/dayKey";
+import { startOfDay } from "@/lib/datetime/calendarGrid";
 
 /**
  * A to-do's due date, and whether it has a time. A date alone (`due_has_time` false) has
@@ -35,7 +36,7 @@ export function defaultDueDate(): Date {
 
 /** `date`'s day alone, held at its start on the phone's clock. */
 export function dateOnly(date: Date): TodoDue {
-  return { date: new Date(date.getFullYear(), date.getMonth(), date.getDate()), hasTime: false };
+  return { date: startOfDay(date), hasTime: false };
 }
 
 /**
@@ -65,8 +66,7 @@ export function sameDue(a: TodoDue | null, b: TodoDue | null): boolean {
 export function overdueAt(todo: DueFields): number | null {
   const due = dueOfTodo(todo);
   if (!due) return null;
-  const day = due.date;
-  return due.hasTime ? day.getTime() : new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+  return due.hasTime ? due.date.getTime() : startOfDay(due.date, 1).getTime();
 }
 
 /** A date alone: no time, and nothing reminds of it. */

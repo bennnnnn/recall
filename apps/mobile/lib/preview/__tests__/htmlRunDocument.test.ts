@@ -1,3 +1,4 @@
+import { decodeAttributeEntities } from "@/lib/preview/htmlEntities";
 import { prepareHtmlRunDocument } from "@/lib/preview/htmlRunDocument";
 import { PREVIEW_CSP_LIVE, cspMetaTag } from "@/lib/preview/previewSandbox";
 
@@ -12,7 +13,7 @@ function pageFrame(doc: string): { sandbox: string[]; page: string } {
   // could close the attribute fails the round trip below.
   const frame = /<iframe sandbox="([^"]*)" srcdoc="([^"]*)"><\/iframe>/.exec(doc);
   if (!frame) throw new Error("no sandboxed page frame");
-  const page = frame[2].replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  const page = decodeAttributeEntities(frame[2]);
   return { sandbox: frame[1].split(/\s+/).filter(Boolean), page };
 }
 

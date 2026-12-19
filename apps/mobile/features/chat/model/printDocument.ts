@@ -10,14 +10,7 @@ import { fenceToCopyText } from "@/lib/markdown/plain";
 import { looksLikePipeRow } from "@/lib/markdown/streamTableHold";
 import { latexToHtmlSvg } from "@/lib/math/svgMath";
 import { restoreMathEscapes } from "@/lib/math/textMarkers";
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+import { escapeHtml } from "@/lib/preview/htmlEntities";
 
 const PRINT_STYLES = `
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 28px; color: #111827; line-height: 1.55; }

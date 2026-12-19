@@ -5,6 +5,7 @@ import {
   firstDayOfWeek,
   monthGrid,
   monthYearLabel,
+  startOfDay,
   weekdayLabels,
   withDay,
   yearRange,
@@ -77,6 +78,14 @@ describe("month and day arithmetic", () => {
     expect(compareDays(new Date(2026, 8, 26, 23), new Date(2026, 8, 26, 1))).toBe(0);
     expect(compareDays(new Date(2026, 8, 25), new Date(2026, 8, 26))).toBeLessThan(0);
     expect(compareDays(new Date(2027, 0, 1), new Date(2026, 11, 31))).toBeGreaterThan(0);
+  });
+
+  it("starts a day at its midnight, any number of days away, across a month and a year", () => {
+    const at = new Date(2026, 11, 31, 18, 45, 12, 300);
+    expect(startOfDay(at)).toEqual(new Date(2026, 11, 31));
+    expect(startOfDay(at, 1)).toEqual(new Date(2027, 0, 1));
+    expect(startOfDay(at, -31)).toEqual(new Date(2026, 10, 30));
+    expect(startOfDay(new Date(2026, 2, 1, 0, 0, 0, 1), -1)).toEqual(new Date(2026, 1, 28));
   });
 
   it("keeps the time when picking a day", () => {
