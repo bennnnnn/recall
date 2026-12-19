@@ -1165,7 +1165,7 @@
   "upgrade.start_trial_year_other": "Essai gratuit de {{count, number}} ans",
   "upgrade.welcome_title": "Merci d'être passé à {{plan}} !",
   "notifications.trial_ends_title": "Votre essai gratuit se termine dans 2 jours",
-  "notifications.trial_ends_body": "Ensuite, Pro se renouvelle à {{price}}.",
+  "notifications.trial_ends_body": "Sauf si vous l’annulez, Pro se renouvelle ensuite à {{price}}.",
   "upgrade.see_all_benefits": "Voir tous les avantages {{plan}}",
   "share.link_creating": "Création du lien…",
   "share.link_failed": "Impossible de créer le lien. Réessayez.",

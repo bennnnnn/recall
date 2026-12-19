@@ -147,7 +147,9 @@ it("haptics only after confirmed session revocation succeeds", async () => {
 
   await fireEvent.press(ui.getByText("settings.revoke_session"));
   expect(mockDestructive).not.toHaveBeenCalled();
-  const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)[2];
+  const [title, message, buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1);
+  expect([title, message]).toEqual(["settings.revoke_session_confirm", "settings.revoke_session_body"]);
+  expect(buttons.map((button: { text: string }) => button.text)).toEqual(["common.cancel", "settings.sign_out"]);
   const confirm = buttons.find(
     (button: { style?: string }) => button.style === "destructive",
   ).onPress;
@@ -156,6 +158,16 @@ it("haptics only after confirmed session revocation succeeds", async () => {
 
   await act(async () => { pending.resolve(); });
   expect(mockDestructive).toHaveBeenCalledTimes(1);
+});
+
+it("asks before signing out every other device, saying what that does", async () => {
+  mockListSessions.mockResolvedValue({ sessions: [] });
+  const ui = await render(<SecuritySettingsScreen />);
+
+  await fireEvent.press(ui.getByText("settings.sign_out_all"));
+  const [title, message, buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1);
+  expect([title, message]).toEqual(["settings.sign_out_all_confirm", "settings.sign_out_all_body"]);
+  expect(buttons.map((button: { text: string }) => button.text)).toEqual(["common.cancel", "settings.sign_out"]);
 });
 
 it("says when a device was last active in the app's date format, or that it is unknown", async () => {

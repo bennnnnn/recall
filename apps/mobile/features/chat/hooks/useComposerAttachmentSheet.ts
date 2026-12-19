@@ -9,13 +9,11 @@ import {
   discardDraftAttachment,
   NativePickerBusyError,
   NativePickerTimeoutError,
-  PhotoLibraryPermissionError,
   pickDocument,
   pickFromPhotoLibrary,
   type PendingAttachment,
 } from "@/features/attachments/model/attachments";
 import { getSessionGeneration } from "@/lib/auth/session";
-import { offerSettings } from "@/ui/overlay/dialogs";
 import type { Translate } from "@/lib/i18n/translate";
 
 type Options = {
@@ -91,11 +89,9 @@ export function useComposerAttachmentSheet({
         else discardDraftAttachment(null, picked);
       } catch (error) {
         if (!current()) return;
-        if (error instanceof PhotoLibraryPermissionError) {
-          // Refused before, only Settings can turn it back on: ask before leaving the app. A no on
-          // the phone's prompt just now is the user's answer.
-          if (error.needsSettings) void offerSettings("photos");
-        } else if (error instanceof NativePickerBusyError || error instanceof NativePickerTimeoutError) {
+        // The composer's photos come from the system Photos picker, which asks no library
+        // permission (only the profile photo's square crop does, `useProfileEditor`).
+        if (error instanceof NativePickerBusyError || error instanceof NativePickerTimeoutError) {
           feedback?.error(t("chat.picker_busy"));
         } else {
           feedback?.error(attachmentErrorMessage(error, t));

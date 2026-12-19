@@ -27,6 +27,13 @@ from app.modules.notifications.reply_opening import reply_opening
             "Yes, you can bring a laptop on the plane, but it must be in your carry-on bag."
             " Here is why.",
         ),
+        # A list or a quote after the first line shows no marks (review of #3145).
+        (
+            "Here are three tips:\n\n- **Pack light**: only a carry-on.\n- Bring water.",
+            "Here are three tips: Pack light: only a carry-on. Bring water.",
+        ),
+        ("Two ways:\n\n* Walk.\n* Take the bus.", "Two ways: Walk. Take the bus."),
+        ("He said:\n\n> Be early.\n> Bring ID.", "He said: Be early. Bring ID."),
         # The whole heading line is left out, a numbered one too.
         (
             "## 1. Overview\n\nThe answer is that trains run daily.",

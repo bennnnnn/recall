@@ -1145,7 +1145,7 @@
   "upgrade.start_trial_year_other": "የ{{count, number}} ዓመታት ነፃ ሙከራ ይጀምሩ",
   "upgrade.welcome_title": "{{plan}}ን ስለመረጡ እናመሰግናለን!",
   "notifications.trial_ends_title": "ነፃ ሙከራዎ በ2 ቀናት ውስጥ ያበቃል",
-  "notifications.trial_ends_body": "ከዚያ Pro በ{{price}} ይታደሳል።",
+  "notifications.trial_ends_body": "ካልሰረዙት ከዚያ Pro በ{{price}} ይታደሳል።",
   "upgrade.see_all_benefits": "ሁሉንም የ{{plan}} ጥቅሞች ይመልከቱ",
   "share.link_creating": "ሊንክ በመፍጠር ላይ…",
   "share.link_failed": "ሊንክ መፍጠር አልተቻለም። እንደገና ይሞክሩ።",

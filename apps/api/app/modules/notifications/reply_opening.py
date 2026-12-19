@@ -22,6 +22,9 @@ _READ_AT_MOST = 4_000
 # A heading is a title, not the answer: "## Lisbon" above "Yes, the night train runs daily."
 # The whole line goes before the reply is cut ("## 1. Overview" would be cut after "1.").
 _HEADING_LINE = re.compile(r"^[ \t]*#{1,6}[ \t][^\n]*\n?", re.MULTILINE)
+# A list bullet or a quote mark that opens a piece: joined after the piece before it, it
+# no longer starts a line, where ``spoken`` finds such marks ("- **Pack light**: …").
+_LINE_MARK = re.compile(r"^\s*(?:[-*+•]\s+|>\s?)")
 # Emphasis marks whose pair falls past the opening's end: "**Yes, you can," cut before "**".
 _LEFT_EMPHASIS = re.compile(r"\*\*|__")
 
@@ -39,7 +42,7 @@ def reply_opening(text: str, *, min_chars: int) -> str:
         for piece in pieces:
             # Made plain together, not piece by piece: a bold span the cut split in two is
             # still one pair ("**Yes, you can bring it, but in your carry-on.**").
-            raw = f"{raw} {piece.strip()}".strip()
+            raw = f"{raw} {_LINE_MARK.sub('', piece.strip())}".strip()
             opening = _LEFT_EMPHASIS.sub("", spoken(raw, None)).strip()
             if len(opening) >= min_chars:
                 return opening

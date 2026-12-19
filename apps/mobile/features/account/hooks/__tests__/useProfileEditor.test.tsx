@@ -230,6 +230,15 @@ it("asks before opening Settings for photo library access, and opens them on Ope
   expect(editor).toMatchObject({ picking: false, error: null });
 });
 
+it("says nothing after a no on the phone's photo prompt just now", async () => {
+  jest.mocked(pickProfilePhoto).mockRejectedValue(new PhotoLibraryPermissionError(false));
+  await setup();
+  await act(async () => { await editor.choosePhoto(); });
+  expect(Alert.alert).not.toHaveBeenCalled();
+  expect(Linking.openSettings).not.toHaveBeenCalled();
+  expect(editor).toMatchObject({ picking: false, error: null });
+});
+
 it("locks cancellation while picking and discards a late selection after an account switch", async () => {
   const selection = deferred<PendingAttachment | null>();
   jest.mocked(pickProfilePhoto).mockReturnValue(selection.promise);

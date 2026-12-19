@@ -1185,7 +1185,7 @@
   "upgrade.start_trial_year_other": "Начать: {{count, number}} года бесплатно",
   "upgrade.welcome_title": "Спасибо, что выбрали {{plan}}!",
   "notifications.trial_ends_title": "Пробный период закончится через 2 дня",
-  "notifications.trial_ends_body": "Затем Pro продлится за {{price}}.",
+  "notifications.trial_ends_body": "Если не отменить, Pro затем продлится за {{price}}.",
   "upgrade.see_all_benefits": "Все преимущества {{plan}}",
   "share.link_creating": "Создаём ссылку…",
   "share.link_failed": "Не удалось создать ссылку. Попробуйте ещё раз.",

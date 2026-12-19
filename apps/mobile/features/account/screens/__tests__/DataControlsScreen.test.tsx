@@ -154,6 +154,13 @@ it("archives every chat and drops the rows the drawer shows with the list", asyn
   const view = await render(<DataControlsScreen />);
   await fireEvent.press(view.getByText("settings.archive_all_chats"));
   await waitFor(() => expect(invalidateChatListCache).toHaveBeenCalledWith({ rowsRemoved: true }));
+  expect(mockConfirm).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: "settings.archive_all_confirm",
+      message: "settings.archive_all_body",
+      confirmLabel: "chat.archive",
+    }),
+  );
 });
 
 it("keeps every chat when the clear is cancelled", async () => {

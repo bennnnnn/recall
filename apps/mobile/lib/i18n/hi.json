@@ -1145,7 +1145,7 @@
   "upgrade.start_trial_year_other": "{{count, number}} साल का मुफ़्त ट्रायल शुरू करें",
   "upgrade.welcome_title": "{{plan}} लेने के लिए धन्यवाद!",
   "notifications.trial_ends_title": "आपका मुफ़्त ट्रायल 2 दिन में खत्म हो रहा है",
-  "notifications.trial_ends_body": "इसके बाद Pro {{price}} पर रिन्यू होगा।",
+  "notifications.trial_ends_body": "अगर आप रद्द नहीं करते, तो इसके बाद Pro {{price}} पर रिन्यू होगा।",
   "upgrade.see_all_benefits": "{{plan}} के सभी फ़ायदे देखें",
   "share.link_creating": "लिंक बनाया जा रहा है…",
   "share.link_failed": "लिंक नहीं बन पाया। फिर से कोशिश करें।",

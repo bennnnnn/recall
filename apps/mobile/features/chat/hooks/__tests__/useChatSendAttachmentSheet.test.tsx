@@ -1,6 +1,6 @@
 import React, { useLayoutEffect } from "react";
 import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
-import { Alert, Linking, Text } from "react-native";
+import { Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
@@ -8,7 +8,6 @@ import { AttachmentError } from "@/features/attachments/model/attachmentErrors";
 import {
   NativePickerBusyError,
   NativePickerTimeoutError,
-  PhotoLibraryPermissionError,
   pickDocument,
   pickFromPhotoLibrary,
 } from "@/features/attachments/model/attachments";
@@ -42,13 +41,6 @@ jest.mock("@/features/attachments/model/attachments", () => ({
   discardDraftAttachment: jest.fn(),
   NativePickerBusyError: class extends Error {},
   NativePickerTimeoutError: class extends Error {},
-  PhotoLibraryPermissionError: class extends Error {
-    readonly needsSettings: boolean;
-    constructor(needsSettings: boolean) {
-      super("PHOTO_LIBRARY_PERMISSION");
-      this.needsSettings = needsSettings;
-    }
-  },
 }));
 jest.mock("@/lib/api", () => ({ api: { imageIntent: jest.fn() } }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn(), notifyWarning: jest.fn() }));
@@ -143,14 +135,6 @@ it("asks the composer for its math keyboard and closes the sheet", async () => {
   expect(pickDocument).not.toHaveBeenCalled();
 });
 
-it("a no on the phone's photo prompt just now is an answer: nothing more is said", async () => {
-  (pickFromPhotoLibrary as jest.Mock).mockRejectedValueOnce(new PhotoLibraryPermissionError(false));
-  await render(<Probe />);
-  await select("photo");
-  expect(mockFeedback.error).not.toHaveBeenCalled();
-  expect(current.pendingAttachment).toBeNull();
-});
-
 it.each([
   ["a busy picker", new NativePickerBusyError(), "error", "chat.picker_busy"],
   ["a picker timeout", new NativePickerTimeoutError(), "error", "chat.picker_busy"],
@@ -180,23 +164,6 @@ it("a pick being prepared shows as attachPicking until it lands", async () => {
   });
   expect(current.attachPicking).toBe(false);
   expect(current.pendingAttachment).toEqual(photo);
-});
-
-// It opened Settings at once, leaving the app without asking, under a toast.
-it("asks before sending a denied photo permission to Settings", async () => {
-  const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
-  const denied = new PhotoLibraryPermissionError(true);
-  (pickFromPhotoLibrary as jest.Mock).mockRejectedValueOnce(denied);
-  await render(<Probe />);
-  await select("photo");
-  expect(openSettings).not.toHaveBeenCalled();
-  expect(alert).toHaveBeenCalledWith("permissions.photos_title", "permissions.photos_body", expect.any(Array));
-  expect(mockFeedback.error).not.toHaveBeenCalled();
-  await act(async () => { alert.mock.calls[0]?.[2]?.[1]?.onPress?.(); });
-  expect(openSettings).toHaveBeenCalledTimes(1);
-  openSettings.mockRestore();
-  alert.mockRestore();
 });
 
 it("ignores a pick while a reply streams or signed out", async () => {

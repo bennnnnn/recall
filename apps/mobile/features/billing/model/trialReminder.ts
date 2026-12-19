@@ -1,7 +1,9 @@
 /**
  * The plans page promises a reminder two days before a free trial ends: this keeps it. It
- * is a notification on this phone for that moment, saying what the plan then costs (short,
- * owner 2026-12-19: no line on where to cancel). One trial at a time, so a new one replaces it.
+ * is a notification on this phone for that moment, saying what the plan then costs unless
+ * cancelled: a user who cancelled in the store and never opened Raylem again still has it
+ * (short, owner 2026-12-19: no line on where to cancel). One trial at a time, so a new one
+ * replaces it.
  *
  * The moment is the store's: when RevenueCat says the trial expires (`StoreTrial`), never
  * this phone's clock plus the trial's length, which a changed clock or a store that counts
