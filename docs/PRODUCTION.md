@@ -88,8 +88,14 @@ which asks for the cheapest host at fp8 or better (`provider_call.STEM_HOSTS`: `
 "price"`, `quantizations` fp8/fp16/bf16/fp32; owner, 2026-12-19: "stem slow and chat fast").
 Measured that day on three long worked answers: fastest 1–3 s whole at $0.002–0.005, cheapest
 8–12 s at $0.0003–0.0008, the first word as soon (about 0.4 s) either way; half of DeepSeek's
-cheapest hosts ran fp4, which the filter leaves out. Background calls keep OpenRouter's
-default (price-weighted) routing.
+cheapest hosts ran fp4, which the filter leaves out. Hard questions with thinking on
+(low and high) began their answer text in 2–14 s there (1–4 s on the fastest), about 135
+reasoning tokens a second at the slowest host: far inside the 75 s thinking ceiling. If no
+host matches the filter (a 404 "No endpoints found"), the same model is asked again at once
+on its usual hosts (`litellm_gateway._StemHosts`). Probe it too after a catalog change: the
+same tiny request with `"provider": {"sort": "price", "quantizations": ["fp8", "fp16",
+"bf16", "fp32"], "data_collection": "deny"}` to DeepSeek must answer. Background calls keep
+OpenRouter's default (price-weighted) routing.
 
 ---
 

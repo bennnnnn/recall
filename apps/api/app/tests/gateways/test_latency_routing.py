@@ -183,6 +183,44 @@ async def test_a_stem_stream_sends_its_routing_on_every_attempt() -> None:
     assert sent == [_CHEAPEST_FULL_PRECISION, {"sort": "latency", "data_collection": "deny"}]
 
 
+@pytest.mark.asyncio
+async def test_stem_hosts_refused_ask_the_same_model_on_its_usual_hosts() -> None:
+    """None of DeepSeek's hosts left matching the filter: OpenRouter answers 404 "No
+    endpoints found". The same model is asked once more, on its usual hosts, before any
+    backup; a second refusal there hands on as any refused request does."""
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    sent: list[tuple[str, dict[str, object]]] = []
+
+    class NoEndpoints(Exception):
+        status_code = 404
+
+    async def completion(**kwargs):
+        provider = kwargs["extra_body"]["provider"]
+        sent.append((kwargs["model"], provider))
+        if provider.get("sort") == "price":
+            raise NoEndpoints("No endpoints found matching your data policy")
+        return _one_chunk("ok")
+
+    with patch("app.gateways.provider_call.acompletion", completion):
+        tokens = [
+            token
+            async for token in litellm_gateway.stream_chat_completion(
+                settings=settings,
+                model_alias="smart-chat",
+                messages=[{"role": "user", "content": "Solve 2x + 5 = 17"}],
+                max_tokens=10,
+                fallback_aliases=["free-chat"],
+                stem=True,
+            )
+        ]
+    assert tokens == ["ok"]
+    deepseek = provider_call.resolve_route("smart-chat").model
+    assert sent == [
+        (deepseek, _CHEAPEST_FULL_PRECISION),
+        (deepseek, {"sort": "latency", "data_collection": "deny"}),
+    ]
+
+
 def _one_chunk(text: str):
     class OneChunk:
         def __init__(self) -> None:

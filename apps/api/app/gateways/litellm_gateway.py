@@ -81,7 +81,7 @@ async def stream_chat_completion(
     aliases = [model_alias, *(fallback_aliases or [])]
     shape = prompt_shape(messages)
     last_error: ModelUnavailableError | None = None
-    plan = ThinkingPlan(settings, thinking)
+    plan, hosts = ThinkingPlan(settings, thinking), _StemHosts(stem)
 
     for index, alias in enumerate(aliases):
         has_next = index < len(aliases) - 1
@@ -115,7 +115,7 @@ async def stream_chat_completion(
                 on_thinking=on_thinking,
                 tools=ToolOffer(tools, require_tool) if tools else None,
                 tool_calls=attempt_calls,
-                stem=stem,
+                stem=hosts.wanted(alias),
             ):
                 for piece in lead.release(token):
                     yield piece
@@ -131,7 +131,7 @@ async def stream_chat_completion(
             # Text already shown: a fallback would join two replies into one saved reply.
             if lead.started:
                 raise
-            if _hands_on(exc, aliases, index, route, plan, attempt, settings, stream_meta):
+            if _hands_on(exc, aliases, index, route, plan, hosts, attempt, settings, stream_meta):
                 continue
             failed = exc.failed_alias or alias
             if stream_meta is not None:
@@ -143,6 +143,30 @@ async def stream_chat_completion(
 
     if last_error is not None:
         raise last_error
+
+
+class _StemHosts:
+    """A STEM reply's cheapest full-precision hosts (``provider_call.STEM_HOSTS``), given up
+    for a model whose request they refused (a 4xx: none left matching the filter answers
+    "No endpoints found"): that model is asked once more, at once, on its usual hosts."""
+
+    def __init__(self, stem: bool) -> None:
+        self.stem = stem
+        self.given_up: set[str] = set()
+
+    def wanted(self, alias: str) -> bool:
+        return self.stem and alias not in self.given_up
+
+    def refused(
+        self, exc: ModelUnavailableError, aliases: list[str], index: int, route: ChatModel
+    ) -> bool:
+        alias = aliases[index]
+        if exc.cause != REQUEST_FAULT or not self.wanted(alias) or not route.stem_hosts_by_price:
+            return False
+        self.given_up.add(alias)
+        aliases.insert(index + 1, alias)
+        logger.warning("Chat stream %s: STEM hosts refused; trying its usual hosts", alias)
+        return True
 
 
 def _note_filtered(alias: str, *, started: bool, has_next: bool) -> None:
@@ -181,12 +205,16 @@ def _hands_on(
     index: int,
     route: ChatModel,
     plan: ThinkingPlan,
+    hosts: _StemHosts,
     attempt: StreamAttempt,
     settings: Settings,
     stream_meta: dict[str, str] | None,
 ) -> bool:
-    """Whether a model that failed before its text hands the reply on: to itself without
-    its thinking, to the next model, or to itself once more (``_try_again``)."""
+    """Whether a model that failed before its text hands the reply on: to itself on its usual
+    hosts (``_StemHosts``) or without its thinking, to the next model, or to itself once more
+    (``_try_again``)."""
+    if hosts.refused(exc, aliases, index, route):
+        return True
     has_next = index < len(aliases) - 1
     if exc.cause == THOUGHT_OUT and plan.drop(aliases, route, last=not has_next):
         return True
