@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
 import { AccessibleElementChildren } from "@/components/rich/accessibleElement";
 import { RichMathBody } from "@/components/rich/RichMathBody";
 import {
@@ -24,8 +25,20 @@ type Props = {
  * dotted underline under its words, the way a link reads, so it looks tappable
  * without a rule between rows. VoiceOver reads each row as it is drawn: its maths in
  * words ("v sub f equals 36 km/h"), never the LaTeX source.
+ *
+ * The lines are a model's words drawn as maths, beside the reply's row rather than inside
+ * it, so the row's boundary does not hold them: lines that cannot be drawn leave the reply
+ * without follow-ups, never reach the screen's boundary, which replaces the whole chat.
  */
 export function RelatedPromptLines({ prompts, onSelect }: Props) {
+  return (
+    <ResettableErrorBoundary area="related_prompts" resetKey={prompts.join("\n")} fallback={null}>
+      <RelatedPromptRows prompts={prompts} onSelect={onSelect} />
+    </ResettableErrorBoundary>
+  );
+}
+
+function RelatedPromptRows({ prompts, onSelect }: Props) {
   const theme = useTheme();
   const s = makeStyles(theme);
 

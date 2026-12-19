@@ -198,7 +198,14 @@ export function initMobileSentry(): void {
  * Where a boundary sits: a reply's markdown, its plain-text last resort, a chat row, a route,
  * the HTML preview, or one block of a reply (reported by `reportFenceCrash`).
  */
-export type BoundaryArea = "markdown" | "markdown_fallback" | "message_row" | "screen" | "html_preview" | "fence";
+export type BoundaryArea =
+  | "markdown"
+  | "markdown_fallback"
+  | "message_row"
+  | "related_prompts"
+  | "screen"
+  | "html_preview"
+  | "fence";
 
 /**
  * A render crash an error boundary kept inside one message or one screen (one

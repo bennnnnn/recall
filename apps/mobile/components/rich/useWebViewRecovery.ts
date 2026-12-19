@@ -1,8 +1,9 @@
 /**
  * A preview WebView whose web process the system ended (memory pressure, a crash in the
- * page's engine). iOS leaves the card blank and Android, with no handler, ends the app,
- * so every preview card (chart, Mermaid, chemistry, the HTML Run tab) passes both
- * handlers here: a loss loads the page again under a new key, and a second loss within
+ * page's engine). iOS leaves the card blank, and on Android the view "can't be used, and
+ * should be removed from the view hierarchy" (`WebViewClient.onRenderProcessGone`;
+ * react-native-webview 14 answers that it was handled either way), so every preview (chart,
+ * Mermaid, chemistry, the HTML Run tab, the PDF viewer) passes both handlers here: a loss loads the page again under a new key, and a second loss within
  * `PREVIEW_LOSS_WINDOW_MS` shows the card's Retry (`PreviewLostNote`), which starts over.
  * Counted in time, not reset by a load: a page that loads and then runs out of memory
  * would otherwise reload forever, and a chart that sat through two trips to the

@@ -3,6 +3,7 @@ import { useEffect } from "react";
 
 import { encodePcm16Wav } from "@/lib/audio/wav";
 import { loadExpoAudio } from "@/lib/speech/voiceAudio";
+import { sleep } from "@/lib/scheduleTimeout";
 
 type SwitchDirection = -1 | 1;
 type CuePlayer = {
@@ -38,8 +39,6 @@ const cueWrites: Partial<Record<SwitchDirection, Promise<string | null>>> = {};
 /** Cues still in their silent warm-up play; a real switch takes the cue over from it. */
 const warming = new Set<CuePlayer>();
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
 /**
  * One silent play as the scanner opens. The first sound after the scanner opened was lost
  * while the audio output woke, whichever tab was tapped first; later switches played
@@ -50,12 +49,12 @@ async function warmCue(player: CuePlayer, epoch: number): Promise<void> {
   // warm-up then leaves it alone rather than muting it.
   warming.add(player);
   for (let waited = 0; player.isLoaded === false && waited < LOAD_WAIT_MS; waited += LOAD_POLL_MS) {
-    await wait(LOAD_POLL_MS);
+    await sleep(LOAD_POLL_MS);
   }
   if (!warming.has(player) || epoch !== cueEpoch) return;
   player.volume = 0;
   player.play();
-  await wait(WARM_MS);
+  await sleep(WARM_MS);
   // A real switch took the cue over while it warmed: leave it playing.
   if (!warming.delete(player) || epoch !== cueEpoch) return;
   player.pause();

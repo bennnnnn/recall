@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { getInfoAsync, readAsStringAsync } from "expo-file-system/legacy";
 import { Linking, StyleSheet } from "react-native";
 import { createOnShouldStartLoadWithRequest } from "react-native-webview/lib/WebViewShared";
@@ -202,4 +202,23 @@ it("lays the pages out across the screen: nothing above the page shrinks it", as
     expect(align === undefined || align === "stretch").toBe(true);
     node = node.parent;
   }
+});
+
+it("replaces the page's view when the system ends its web process, and offers Retry after a second", async () => {
+  const view = await render(viewer(true));
+  await view.findByTestId("pdf-webview");
+  const first = lastProps();
+  // Android: the dead WebView "can't be used, and should be removed"; iOS leaves it blank.
+  expect(typeof first.onRenderProcessGone).toBe("function");
+  expect(typeof first.onContentProcessDidTerminate).toBe("function");
+  const mounts = mockWebViewProps.length;
+
+  await act(async () => (first.onRenderProcessGone as () => void)());
+  await view.findByTestId("pdf-webview");
+  expect(mockWebViewProps.length).toBeGreaterThan(mounts);
+
+  await act(async () => (lastProps().onContentProcessDidTerminate as () => void)());
+  expect(view.queryByTestId("pdf-webview")).toBeNull();
+  await act(async () => fireEvent.press(view.getByTestId("preview-lost-retry")));
+  await view.findByTestId("pdf-webview");
 });

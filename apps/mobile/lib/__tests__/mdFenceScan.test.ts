@@ -1,4 +1,5 @@
 import {
+  closesFence,
   dropFences,
   mapClosedFences,
   readFenceMarker,
@@ -50,6 +51,43 @@ describe("mapClosedFences", () => {
     expect(seen).toEqual([]);
     expect(out).toContain("```math\na");
     expect(out).toContain("```math\nb");
+  });
+
+  it("finds the same fences as searching from every opener did", () => {
+    // The walk before it skipped openers it knew had no closer: every opener searched on.
+    const searchEveryOpener = (text: string) => {
+      const lines = text.split("\n");
+      const out: string[] = [];
+      for (let i = 0; i < lines.length; ) {
+        const marker = readFenceMarker(lines[i]!);
+        let end = -1;
+        if (marker && !marker.info.includes("|")) {
+          for (let j = i + 1; j < lines.length && end < 0; j += 1) {
+            const inner = readFenceMarker(lines[j]!);
+            if (inner && closesFence(inner, marker)) end = j;
+          }
+        }
+        if (end < 0) {
+          out.push(lines[i]!);
+          i += 1;
+        } else {
+          out.push(`<${marker!.info}|${lines.slice(i + 1, end).join("\n")}>`);
+          i = end + 1;
+        }
+      }
+      return out.join("\n");
+    };
+    const pieces = ["```", "````", "```js", "````py", "~~~", "~~~~", "~~~ts", "``` | ```java", "text", "", "  ```", "`````"];
+    let seed = 7;
+    const next = () => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return seed;
+    };
+    for (let round = 0; round < 2_000; round += 1) {
+      const text = Array.from({ length: 1 + (next() % 14) }, () => pieces[next() % pieces.length]).join("\n");
+      const marked = mapClosedFences(text, (info, body) => `<${info}|${body}>`);
+      expect(marked).toBe(searchEveryOpener(text));
+    }
   });
 });
 

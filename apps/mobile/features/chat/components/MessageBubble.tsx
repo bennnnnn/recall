@@ -12,7 +12,7 @@ import { SearchSourcesStack } from "@/features/chat/components/SearchSourcesStac
 import { LazyCircularClockBlock } from "@/components/rich/LazyHeavyRich";
 import { ClarifyMessageScope } from "@/components/rich/clarifyContext";
 import { ReplyMarkdown } from "@/components/markdown/ReplyMarkdown";
-import { MarkdownErrorBoundary } from "@/features/chat/components/MarkdownErrorBoundary";
+import { MarkdownErrorBoundary } from "@/components/markdown/MarkdownErrorBoundary";
 import { RecallTypingIndicator } from "@/features/chat/components/RecallTypingIndicator";
 import { StreamProgressLabel } from "@/features/chat/components/StreamProgressLabel";
 import { MessageAuthorLabel } from "@/features/chat/components/MessageAuthorLabel";

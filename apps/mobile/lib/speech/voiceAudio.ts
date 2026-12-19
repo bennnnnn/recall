@@ -3,6 +3,7 @@
 import type { PermissionResponse } from "expo-audio";
 import { Platform, requireOptionalNativeModule } from "expo-modules-core";
 import { deleteAsync, getInfoAsync, readAsStringAsync } from "expo-file-system/legacy";
+import { sleep } from "@/lib/scheduleTimeout";
 
 
 type ExpoAudioModule = typeof import("expo-audio");
@@ -118,7 +119,7 @@ async function waitForRecordingFile(uri: string, attempts = 5): Promise<number |
     } catch {
       /* retry */
     }
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    await sleep(120);
   }
   return null;
 }

@@ -1,3 +1,4 @@
+import { clamp } from "@/lib/number";
 import { withAlpha, type Theme } from "@/lib/theme/colors";
 
 /** Extra height below chrome so list content fades out gradually (matches drawer). */
@@ -35,10 +36,6 @@ export function composerGapFadeColors(bg: string): [string, string] {
   return [withAlpha(bg, 0.92), bg];
 }
 
-function clampUnit(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
 /**
  * Drawer header veil. Solid through the status bar, then dissolves across the
  * Recall / search row so chat titles blur as they slide underneath.
@@ -53,8 +50,8 @@ export function drawerHeaderFade(
   locations: readonly [number, number, number, number];
 } {
   const span = Math.max(1, fadeHeight);
-  const start = clampUnit(solidUntil / span, 0, 0.75);
-  const mid = clampUnit(headerBottom / span, start + 0.08, 0.92);
+  const start = clamp(solidUntil / span, 0, 0.75);
+  const mid = clamp(headerBottom / span, start + 0.08, 0.92);
   return {
     locations: [0, start, mid, 1],
     colors: [
