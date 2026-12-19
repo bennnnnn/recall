@@ -366,23 +366,6 @@ def counting_word_signal(text: str) -> tuple[CombinatoricsOp, int, int | None] |
     if posts and len(posts) != k:
         return None
     return ("permutations" if ordered else "combinations"), n, k
-    k_of_n = _K_OF_N.search(text)
-    if k_of_n is not None and len(numbers) == 2:
-        k, n = int(k_of_n.group(1)), int(k_of_n.group(2))
-        if not 0 <= k <= n <= 1000:
-            return None
-        return ("permutations" if ordered else "combinations"), n, k
-    group = _FROM_GROUP.search(text)
-    if group is not None and len(numbers) == 2:
-        n = int(group.group(1))
-        k = numbers[0] if numbers[1] == n else numbers[1]
-        if not 0 <= k <= n <= 1000:
-            return None
-        return ("permutations" if ordered else "combinations"), n, k
-    whole_group = not (_PLACE_WORDS.search(text) or _SELECTS.search(text))
-    if group is None and len(numbers) == 1 and ordered and whole_group and 1 <= numbers[0] <= 20:
-        return "factorial", numbers[0], None
-    return None
 
 
 def combinatorics_signal(text: str) -> tuple[CombinatoricsOp, int, int | None] | None:
