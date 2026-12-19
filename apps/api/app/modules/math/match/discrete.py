@@ -258,7 +258,15 @@ _AT_A_BUILDING = re.compile(
 )
 _SELECTS = re.compile(
     r"\b(?:pick(?:s|ed)?|choose[sn]?|chosen|chose|select(?:s|ed)?|elect(?:s|ed)?|appoint(?:s|ed)?|"
-    r"fill(?:s|ed)?|award(?:s|ed)?)\b",
+    r"fill(?:s|ed)?|award(?:s|ed)?|gives?|gave)\b",
+    re.IGNORECASE,
+)
+# A count written in words ("the top three finishers", "both", "a pair"): the group's own
+# size is then not the only count, so its n! is no answer (review of #3137, round 2: "rank 8
+# runners to give medals to the top three" read 40,320 for 336).
+_COUNT_WORD = re.compile(
+    r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|twenty|"
+    r"top|both|pairs?|couple|half|trio|first\s+few|last\s+few|some|several)\b",
     re.IGNORECASE,
 )
 # Around a circle only the order around counts, (n - 1)! ways (and a necklace turned over
@@ -355,7 +363,8 @@ def counting_word_signal(text: str) -> tuple[CombinatoricsOp, int, int | None] |
     numbers = [int(run) for run in re.findall(r"[\d.]+", text) if run.isdecimal()]
     # "Ranked first to last" orders the whole group; it names no place some of it fills.
     places = _AT_A_BUILDING.sub(" ", _END_TO_END.sub(" ", text))
-    ordered = _ORDER_WORDS.search(places) is not None
+    # "First to last" orders whoever it ranks, though it names no place to fill.
+    ordered = _ORDER_WORDS.search(places) is not None or _END_TO_END.search(text) is not None
     if not ordered and _LIKE_PLACES.search(places):
         return None
     posts = {" ".join(post.lower().replace("-", " ").split()) for post in _POSTS.findall(places)}
@@ -367,7 +376,9 @@ def counting_word_signal(text: str) -> tuple[CombinatoricsOp, int, int | None] |
         n = int(group.group(1))
         k = numbers[0] if numbers[1] == n else numbers[1]
     else:
-        whole_group = not (_PLACE_WORDS.search(places) or _SELECTS.search(text))
+        whole_group = not (
+            _PLACE_WORDS.search(places) or _SELECTS.search(text) or _COUNT_WORD.search(places)
+        )
         lone = numbers[0] if group is None and len(numbers) == 1 else 0
         if ordered and whole_group and 1 <= lone <= 20:
             return "factorial", lone, None

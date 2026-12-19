@@ -624,6 +624,11 @@ class TestCombinatoricsSignal:
             "In how many ways can a committee of at least 3 be chosen from 10 people?",
             "In how many ways can a committee of at most 3 be chosen from 10 people?",
             "In how many ways can up to 4 books be chosen from 9?",
+            # Review of #3137, round 2: a count in words means n! is no answer; giving is
+            # choosing whoever gets it.
+            "How many ways can 8 runners be ranked to give medals to the top three finishers?",
+            "How many ways can 4 people be arranged in a row for a photo, one at a time?",
+            "In how many ways can 6 people line up to give blood",
             "factorial of 5 + 3",
             "evaluate 8C3 ** 2",
             "8C3 + -6P2",
@@ -663,12 +668,13 @@ class TestCombinatoricsSignal:
                 "In how many ways can the 8 finalists be ranked first to last",
                 ("factorial", 8, None),
             ),
-            ("In how many ways can 6 people line up to give blood", ("factorial", 6, None)),
             (
                 "how many ways can 5 people line up at the ticket office to get tickets",
                 ("factorial", 5, None),
             ),
             ("5 factorial", ("factorial", 5, None)),
+            # "From first to last" orders the 3 who finish (P(7, 3) = 210, never C(7, 3)).
+            ("How many ways can 3 of 7 runners finish from first to last?", ("permutations", 7, 3)),
             # An office somewhere is a building, not a post.
             ("how many ways can 4 people line up at the post office", ("factorial", 4, None)),
         ],
