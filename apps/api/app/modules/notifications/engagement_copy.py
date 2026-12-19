@@ -8,6 +8,7 @@ law, relationships, ``memory.is_sensitive_memory_text``) gets the kind's plain l
 
 from __future__ import annotations
 
+import re
 from typing import NamedTuple
 
 from app.modules.memory import is_sensitive_memory_text
@@ -146,21 +147,29 @@ def _clipped(detail: str) -> str:
 
 
 # Characters past ASCII an English reply writes: dashes, quotes, the ellipsis and maths signs.
-_ENGLISH_SIGNS = frozenset("—–‘’“”…°²³×÷±≈≠≤≥√π∞→·")
+_ENGLISH_SIGNS = frozenset(
+    "—–‘’“”…°²³×÷±≈≠≤≥√π∞→·−£€¹⁰⁴⁵⁶⁷⁸⁹⁺⁻₀₁₂₃₄₅₆₇₈₉αβγδεζηθικλμνξοπρσςτυφχψωΓΔΘΛΞΠΣΦΨΩ"
+)
+# Greek letters a maths, physics or chemistry answer writes one at a time ("α = 30°", "Δx",
+# "ω₀"); two together are a word of Greek, which the English check cannot read.
+_GREEK_WORD = re.compile(r"[\u0370-\u03ff]{2,}")
 
 
 def shows_on_lock_screen(detail: str | None, locale: str | None = "en") -> bool:
     """The detail may be written on the push: there is one, the sensitivity check can read
-    it, and it is not sensitive. That check knows English words only, so a detail is named
-    only to an English-language user, only when every character is plain ASCII or one of
-    the signs an English reply writes (``_ENGLISH_SIGNS``: "—", "°", "²"), and only when it
-    can be English (``lead_language``: no word of another listed language in it): "Mi
-    depresión", "¿Tienes depresión?", "Plan de estudio para el examen" or a Cyrillic title
-    get the kind's plain line."""
+        it, and it is not sensitive. That check knows English words only, so a detail is named
+        only to an English-language user, only when every character is plain ASCII or one of
+        the signs an English reply writes (``_ENGLISH_SIGNS``: "—", "°", "²", "£", "H₂O", a Greek
+    letter alone: "α = 30°"), and only when it
+        can be English (``lead_language``: no word of another listed language in it): "Mi
+        depresión", "¿Tienes depresión?", "Plan de estudio para el examen" or a Cyrillic title
+        get the kind's plain line."""
     text = (detail or "").strip()
     if not text or normalize_locale_code(locale) != "en":
         return False
     if any(not char.isascii() and char not in _ENGLISH_SIGNS for char in text):
+        return False
+    if _GREEK_WORD.search(text):
         return False
     if lead_language(text, "en") != "en":
         return False

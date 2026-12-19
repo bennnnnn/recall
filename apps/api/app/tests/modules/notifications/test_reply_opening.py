@@ -124,6 +124,21 @@ def test_the_opening_is_plain_words(reply, opening):
     assert reply_opening(reply, min_chars=120) == opening
 
 
+@pytest.mark.parametrize(
+    "reply, opening",
+    [
+        # A command no reader writes as a sign ends the opening before its sentence (review
+        # of #3145): the push never shows LaTeX source.
+        ("The integral is $\\int_0^1 x^2\\,dx = \\frac{1}{3}$, by the power rule.", ""),
+        ("Good question. The sum is $\\sum_{k=1}^n k$.", "Good question."),
+        ("Take $\\vec{v}$ along the slope.", ""),
+        ("Paths like `C:\\Users\\me` are code.", "Paths like C:\\Users\\me are code."),
+    ],
+)
+def test_the_opening_never_shows_latex_source(reply, opening):
+    assert reply_opening(reply, min_chars=60) == opening
+
+
 def test_the_opening_stops_once_long_enough():
     reply = " ".join(f"Sentence number {n} is here." for n in range(2_000))
     opening = reply_opening(reply, min_chars=60)

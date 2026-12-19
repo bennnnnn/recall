@@ -54,6 +54,10 @@ async function notificationPermissionState(): Promise<"granted" | "denied" | "as
  */
 type NotificationAsk = "granted" | "declined" | "blocked";
 let nativeRequest: Promise<NotificationAsk> | null = null;
+// A no on the phone's prompt is an answer: no caller (a reminder's save, a trial reminder,
+// the Notifications switch) shows the prompt again until the next launch. Android 13+ would
+// show it again, and a second no there is for good; iOS would follow it with Settings.
+let declinedThisLaunch = false;
 
 /**
  * Asks with the phone's own Allow prompt, at the moment the user does something that needs it
@@ -71,12 +75,19 @@ async function requestOnce(): Promise<NotificationAsk> {
   await ensureReminderChannel();
   const state = await notificationPermissionState();
   if (state === "granted") return "granted";
+  if (declinedThisLaunch) return "declined";
   if (state === "denied") return "blocked";
   const { status } = await Notifications.requestPermissionsAsync();
   trackProductEvent("push_permission", {
     status: status === "granted" ? "granted" : "denied",
   });
+  declinedThisLaunch = status !== "granted";
   return status === "granted" ? "granted" : "declined";
+}
+
+/** For tests: a new launch, whose prompt may be shown again. */
+export function resetNotificationAskForTest(): void {
+  declinedThisLaunch = false;
 }
 
 /** `requestNotificationPermission`, for a caller that needs only whether alerts can show. */

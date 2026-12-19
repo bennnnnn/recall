@@ -4,14 +4,16 @@ or table, LaTeX as a student types it), never the marks that draw it.
 
 The reply is cut as live talk cuts it (``sentences.SentenceSplitter``) and each piece made
 plain (``spoken_reply.spoken``, with no language, so maths keeps its signs: "x^2 + 1"),
-heading and rule lines left out. LaTeX is first written as a student types it
-(``latex_markup.without_markup``: a Greek letter's command is its letter, "^\\circ" a degree
-sign), and a lone letter or number in dollars ("Let $x$ be…") loses them. What is no maths
-is held as written, out of ``spoken``'s reach: a code span's words without the backticks
-("`__init__`" stays "__init__", never read as bold), and a dollar sign, escaped ("\\$773")
-or not ("($$)" for a price range). A bare link, read on a screen, keeps its site
-("visit example.com for details"). Only the reply's start is read, ``_CHUNK`` characters at
-a time, until the opening is long enough: a long reply costs no more than a short one.
+heading and rule lines left out; the opening ends before a sentence whose LaTeX no reader
+writes as signs ("\\int", "\\vec"), never showing its source. LaTeX is first written as a
+student types it (``latex_markup.without_markup``: a Greek letter's command is its letter,
+"^\\circ" a degree sign), and a lone letter or number in dollars ("Let $x$ be…") loses
+them. What is no maths is held as written, out of ``spoken``'s reach: a code span's words
+without the backticks ("`__init__`" stays "__init__", never read as bold), and a dollar
+sign, escaped ("\\$773") or not ("($$)" for a price range). A bare link, read on a screen,
+keeps its site ("visit example.com for details"). Only the reply's start is read, ``_CHUNK``
+characters at a time, until the opening is long enough: a long reply costs no more than a
+short one.
 """
 
 from __future__ import annotations
@@ -61,6 +63,9 @@ _LINE_MARK = re.compile(r"^\s*(?:[-*+•]\s+|>\s?)")
 # An emphasis mark whose pair falls past the opening's end: "**Yes, you can," cut before
 # "**". Only one opening a word: "2**3" and "my__notes" are code and names.
 _LEFT_EMPHASIS = re.compile(r"(?<![\w*_])(?:\*\*|__)(?=\S)")
+# A LaTeX command no reader writes as a sign ("\int", "\sum", "\vec"): a sentence holding
+# one would show its source, so the opening ends before it (code spans are held apart).
+_LATEX_COMMAND = re.compile(r"\\[A-Za-z]+")
 
 
 def _without_titles(text: str) -> str:
@@ -143,7 +148,10 @@ def reply_opening(text: str, *, min_chars: int) -> str:
             # Made plain together, not piece by piece: a bold span the cut split in two is
             # still one pair ("**Yes, you can bring it, but in your carry-on.**").
             raw = f"{raw} {_LINE_MARK.sub('', piece.strip())}".strip()
-            opening = _restored(_LEFT_EMPHASIS.sub("", spoken(raw, None)), held).strip()
+            plain = _LEFT_EMPHASIS.sub("", spoken(raw, None))
+            if _LATEX_COMMAND.search(plain):
+                return opening
+            opening = _restored(plain, held).strip()
             if len(opening) >= min_chars:
                 return opening
     return opening

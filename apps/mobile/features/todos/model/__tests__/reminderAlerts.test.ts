@@ -3,13 +3,9 @@ import {
   resetAlertsOffNoticeForTest,
   shouldTellAlertsOff,
 } from "@/features/todos/model/reminderAlerts";
-import {
-  getNotificationPermissionGranted,
-  requestNotificationPermission,
-} from "@/features/notifications/model/pushNotifications";
+import { requestNotificationPermission } from "@/features/notifications/model/pushNotifications";
 
 jest.mock("@/features/notifications/model/pushNotifications", () => ({
-  getNotificationPermissionGranted: jest.fn(),
   requestNotificationPermission: jest.fn(),
 }));
 
@@ -29,15 +25,6 @@ it.each([
   await expect(allowReminderAlerts()).resolves.toBe(alerts);
 });
 
-it("after a no, no save asks again this launch: it reads whether Settings turned alerts on", async () => {
-  jest.mocked(requestNotificationPermission).mockResolvedValue("declined");
-  await expect(allowReminderAlerts()).resolves.toBe("declined");
-  jest.mocked(getNotificationPermissionGranted).mockResolvedValue(false);
-  await expect(allowReminderAlerts()).resolves.toBe("declined");
-  jest.mocked(getNotificationPermissionGranted).mockResolvedValue(true);
-  await expect(allowReminderAlerts()).resolves.toBe("on");
-  expect(requestNotificationPermission).toHaveBeenCalledTimes(1);
-});
 
 it("a failed ask counts as off, never as an error", async () => {
   jest.mocked(requestNotificationPermission).mockRejectedValue(new Error("native"));
