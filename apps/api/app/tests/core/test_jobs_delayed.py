@@ -104,6 +104,29 @@ async def test_safe_dead_letters_come_back_by_themselves(fake_redis: Any) -> Non
     assert await fake_redis.xlen(jobs.JOBS_DLQ_STREAM) == 3
 
 
+@pytest.mark.parametrize("job_type", ["transactional_email", "attachment_index"])
+async def test_a_job_its_handler_discarded_is_never_auto_replayed(
+    fake_redis: Any, job_type: str
+) -> None:
+    """A deleted user's welcome email, and a file whose parse ran out its budget ("not
+    retried: the same file would time out the same way"), came back three more times, an
+    hour apart: the auto-replay read every dead letter of a safe type as an outage's."""
+
+    async def refuses(_settings: Settings, _payload: dict[str, Any]) -> None:
+        raise jobs.JobDiscardError("refused for good")
+
+    jobs.register(job_type, refuses)
+    await worker._ensure_group(fake_redis)
+    fields = {"type": job_type, "payload": "{}"}
+    entry_id = await fake_redis.xadd(jobs.JOBS_STREAM, fields)
+    await fake_redis.xreadgroup(jobs.JOBS_GROUP, "w", {jobs.JOBS_STREAM: ">"}, count=1)
+    await worker._process_entries(fake_redis, Settings(), [(entry_id, fields)])
+    [(_id, dead)] = await fake_redis.xrange(jobs.JOBS_DLQ_STREAM)
+    assert dead["discarded"] == "1"
+    assert await admin.replay_safe_dlq_entries(fake_redis, now=time.time() + 7_200) == 0
+    assert await fake_redis.xlen(jobs.JOBS_DLQ_STREAM) == 1
+
+
 async def test_auto_replay_runs_from_one_worker_an_hour_and_in_batches(fake_redis: Any) -> None:
     await _dead_letter(fake_redis, "storage_sweep", age_s=7_300)
     await _dead_letter(fake_redis, "storage_sweep", age_s=7_200)
