@@ -75,7 +75,7 @@ class FormalAnswer:
     conflicts: tuple[StatedConflict, ...] = ()
     working: FormalWorking | None = None
     from_relations: bool = False
-    # Why the reading may share the reply's misreading (``formal.solve._doubts``).
+    # Why the reading may share the reply's misreading (``formal.doubts.reading_doubts``).
     doubts: tuple[str, ...] = ()
     # The model alias that wrote the setup down ("" when unknown).
     reader: str = ""

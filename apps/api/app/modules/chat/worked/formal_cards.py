@@ -222,12 +222,23 @@ def _read_it_so(value: FormalValue, numbers: Sequence[float]) -> bool:
     )
 
 
-def _in_card_unit(server: float, value: FormalValue, card: ReplyCard) -> list[float]:
+def _in_card_unit(
+    server: float, value: FormalValue, card: ReplyCard, *, strict: bool = False
+) -> list[float]:
     """The server's ``server`` (in its asked unit) as the card would write it: in the
-    card's unit, or, for a card with no unit, both the bare number and the pure number."""
+    card's unit, or, for a card with no unit, both the bare number and the pure number.
+    ``strict``, to certify a card: one that writes a unit pint reads states the server's
+    value in that unit only. An angle's radians or a percent's fraction may leave a card
+    standing, but 0.26° is no statement of 14.93°, nor 0.84 % of 84 % (review of #3129)."""
     from app.services.formal.maths import as_quantity
 
     quantity = as_quantity(server, value.unit)
+    if (
+        strict
+        and card.unit
+        and (_units_of(value.unit) != "dimensionless" or _units_of(card.unit) in _MEASURED_PURE)
+    ):
+        return [float(quantity.to(as_quantity(1.0, card.unit).units).magnitude)]
     if not card.unit or quantity.dimensionless:
         # A card with no unit, or a count a card names in words ("4000 turns": pint reads
         # a turn as an angle): the bare number, and the pure number (90% is 0.9).
@@ -238,6 +249,21 @@ def _in_card_unit(server: float, value: FormalValue, card: ReplyCard) -> list[fl
                 bare += _in_unit_if_pure(quantity, card.unit)
         return bare
     return [float(quantity.to(as_quantity(1.0, card.unit).units).magnitude)]
+
+
+# A pure number's units a card states a measure in, never a count named in words: a plain
+# count the server solved (0.26, a reader's radians) is no 0.26° either.
+_MEASURED_PURE = frozenset(
+    {"percent", "permille", "degree", "radian", "arcminute", "arcsecond", "gradian"}
+)
+
+
+def _units_of(unit: str) -> str:
+    """The unit pint reads ``unit`` as: "dimensionless" for a plain count, whose card may
+    name what it counts in words ("4000 turns", which pint reads as an angle)."""
+    from app.services.formal.maths import as_quantity
+
+    return str(as_quantity(1.0, unit).units)
 
 
 def _card_label(body: str) -> str:
@@ -405,10 +431,10 @@ def _unpadded(
     if written not in text[card.body_start : card.body_end] or written in text[: card.body_start]:
         return None  # the working wrote the zero: it was worked out
     try:
-        # Each way the card may write the value (an angle: degrees, or a pure number), across
-        # its constants' range.
+        # Each way the card may write the value (in its own unit; with none, the number or the
+        # pure number), across its constants' range: the digits put in are the card's unit's.
         ends = (value.low, value.value, value.high)
-        forms = zip(*(_in_card_unit(end, value, card) for end in ends), strict=True)
+        forms = zip(*(_in_card_unit(end, value, card, strict=True) for end in ends), strict=True)
     except Exception as exc:  # pint: kinds that do not convert
         logger.info("formal answer: kinds that do not convert (%s)", type(exc).__name__)
         return None
@@ -532,7 +558,7 @@ def _exactly(card: ReplyCard, value: FormalValue, asked: Precision) -> bool:
     if _in_words(card):
         return _same_number(card, value, asked, exact=True)
     try:
-        ends = [_in_card_unit(end, value, card) for end in (value.low, value.high)]
+        ends = [_in_card_unit(end, value, card, strict=True) for end in (value.low, value.high)]
     except Exception as exc:  # pint: kinds that do not convert
         logger.info("formal answer: kinds that do not convert (%s)", type(exc).__name__)
         return False
@@ -562,7 +588,7 @@ def _every_form_exactly(text: str, card: ReplyCard, value: FormalValue, asked: P
     if form.unit:
         return _exactly(form, value, asked)
     try:  # a bare number: the server's value as a pure one too (84 % is 0.84)
-        shown = _in_card_unit(value.value, value, form)
+        shown = _in_card_unit(value.value, value, form, strict=True)
     except Exception as exc:  # pint: kinds that do not convert
         logger.info("formal answer: a card's other form not read (%s)", type(exc).__name__)
         return False

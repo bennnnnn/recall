@@ -196,6 +196,9 @@ class StreamContext:
     chart: asyncio.Task[str | None] | None = None
     drawing: ReplyDrawing | None = None
     formal: asyncio.Task[Any] | None = None
+    # Set once the read has chosen the reply's lane (``decide_from_the_read``), or the turn
+    # takes none: the formal reader is of another company than the lane's (``formal_turn``).
+    lane_chosen: asyncio.Event = field(default_factory=asyncio.Event)
     # A retry's tools after a denial of live data (``tool_loop.live_denial``, settled reads).
     denial_retry_tools: list[dict[str, Any]] = field(default_factory=list)
     # The last reply asked with a clarify card: this reply may not ask again.

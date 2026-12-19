@@ -161,7 +161,8 @@ answer disagreed with the server's: that is why finalize requires them to agree.
     `physics_setup_second` and `physics_setup` whose company is neither the reply's nor the
     first reader's; with none, no tie-break runs and the reply stands, unchecked; a smart-chat
     reply, read first by free-chat, has none), within `formal_tiebreak_wait_seconds` (2 s)
-    and what is left of `formal_wait_seconds`. It is asked only for a reply the server may
+    and what is left of `formal_wait_seconds` on the deadline every wait beside the reply
+    shares (a figure's wait spends it too). It is asked only for a reply the server may
     rebuild at all (the one test both rebuilds pass: a working, the chat's terms, every request the question
     makes answered, so an "Explain why …" beside the value keeps the reply), and only when
     every card the reply ends on pairs with a server value. Sided with the server on every
@@ -378,13 +379,15 @@ reading checks a card and the readings correct and replace as before):
   neither the reply's nor the first reader's (`tiebreak_reader`). The lanes hold two reader
   companies, so a smart-chat reply (Pro's maths lane), read first by free-chat, gets no
   tie-break and stands, unchecked: a company re-reading its own reading settles nothing.
-- **No doubt of the reading** (`services/formal/solve.py` `_doubts`, `FormalAnswer.doubts`):
+- **No doubt of the reading** (`services/formal/doubts.py` `reading_doubts`, `FormalAnswer.doubts`):
   every number the question writes is one an answer is worked out from, a standard constant
   it states included (`services/formal/left_out.py`: an item's number, a unit's power, a
   digit in a name such as H2O and the precision asked are no values; an angle written in
   degrees is excused by the sine, cosine or tangent the question states beside its name and the
-  setup used, never by a ratio it merely happens to have (a 60 s wait is no angle for cos 60° =
-  0.5 s; review of #3129), but a stated ratio is a value of its own: Haiku read "sin 37° = 0.6" and used the exact sine, and every ramp value moved from the
+  setup used, and only the angle that ratio is stated for: never one whose ratio it merely
+  happens to be (a 60 s wait is no angle for cos 60° = 0.5 s, a rope's 53° none for the 0.6
+  stated as sin 37°; nor is water at 60 degrees centigrade, "grados centígrados" or "градусах
+  Цельсия"; review of #3129), but a stated ratio is a value of its own: Haiku read "sin 37° = 0.6" and used the exact sine, and every ramp value moved from the
   book's, 6.34 for 6.32 m/s, live 2026-12-18; the physics prompt asks for the stated ratio), and no percentage given is written into a bare
   equation instead of the server's named relation: two models read "$80 after a 20%
   discount" as 80 × 1.2 alike (`test_matching_model_equations_cannot_verify_a_wrong_answer`),
@@ -400,16 +403,24 @@ reading checks a card and the readings correct and replace as before):
   - A number written as an ordinal ("the 3rd second", "3e seconde", "3-ю секунду") is a
     position, never an amount: a setup that takes it for t = 3 s solves the first three
     seconds (9 m for the 3rd second's 5 m) and is refused, as a time of day is
-    (`services/formal/ordinals.py`). A pure count may still take it ("the 10th term").
+    (`services/formal/ordinals.py`). A pure count may still take it ("the 10th term"), and an
+    ending that is the given's own unit is that unit: "charge 2e" in e is two elementary
+    charges.
   - A quote held to a run of the question's words leaves no word out that the question writes
     elsewhere: "car B moves at 20 m/s" for "car A moves at 20 m/s and car B moves at 30 m/s"
-    is kept whole, and refused (`services/formal/quotes.py`).
+    is kept whole, and refused (`services/formal/quotes.py`); so is one whose left-out word
+    stands only in another sentence ("Two cars, A and B, …"), and one whose one-letter name
+    is not the word right beside its value ("Q at 60 km/h" of "P at 60 km/h and Q at 40").
+    A quote or a run is in the question only on its numbers' boundaries: "5 m above the
+    ground" is not in "15 m above the ground".
 - **The card:** the card states a value the server solved from that setup to the card's own
   places, signed, the server's own value and not a constant's range (`formal_cards._exactly`;
   a card of one place, 31.1 for 31.07, stays unchecked, and so does 36.10 for 36.06 m/s at
   g = 10, live 2026-12-18). A second form of the value in brackets is held to it too, at
   its own places: "84.00 % (0.848)" states 84.8 % beside 84 % and stays unchecked
-  (`formal_cards._every_form_exactly`, review of #3129). It is then `verified: true`, worked
+  (`formal_cards._every_form_exactly`, review of #3129). A card that writes a unit states the
+  server's value in that unit only: 0.26° is no statement of 14.93° (its radians), nor
+  0.84 % of 84 % (`formal_cards._in_card_unit`'s `strict`). It is then `verified: true`, worked
   or not, and never replaced
   (`held_to_server`'s `solved`). The reader's own guessed numbers are not asked: two readers
   wrote a ramp's right equations and guessed 7.07 and 6.15 m/s for 6.32 and 5 (live,

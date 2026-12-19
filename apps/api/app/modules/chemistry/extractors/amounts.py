@@ -435,16 +435,15 @@ def _percents(text: str) -> dict[str, float]:
     return found
 
 
-_SPECIES = rf"(?:{'|'.join(re.escape(name) for name in NAMED_COMPOUNDS)}|{CHEMICAL_FORMULA})"
-
-
 # The sample in grams ("in 10 g of H2O") or in moles ("in 1 mol of water").
 _ELEMENT_IN = re.compile(
     r"\b(?:how\s+many\s+grams\s+of|what\s+mass\s+of|"
     r"(?:what|find|calculate|determine)\s+(?:is\s+)?the\s+mass\s+of)"
     r"\s+(?P<element>[A-Za-z]+)\s+(?:(?:is|are)\s+)?(?:there\s+)?(?:present\s+|contained\s+)?"
     rf"in\s+(?:an?\s+)?(?:(?P<mass>{_N})\s*(?:g|grams?)|(?P<moles>{_N})\s*mol(?:e|es)?)\s+"
-    rf"(?:sample\s+)?of\s+(?:the\s+)?(?P<species>{_SPECIES})(?![A-Za-z0-9])",
+    # A hydrate is read whole or not at all: CuSO4·5H2O's oxygen is 144 g a mole, never its
+    # CuSO4's 64 (review of #3129).
+    rf"(?:sample\s+)?of\s+(?:the\s+)?(?P<species>(?:{_NAMED})(?![A-Za-z0-9])|{SAMPLE_FORMULA}{FORMULA_END})",
     re.IGNORECASE,
 )
 

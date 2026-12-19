@@ -249,6 +249,7 @@ async def _produce_reply(
     await write_for_a_picture(ctx, settings)
     await instant_reply_by_read(ctx, settings)
     if ctx.instant_reply:
+        ctx.lane_chosen.set()  # no lane to choose: nothing waits on one
         async for token in run_instant_reply_path(ctx, should_cancel=should_cancel, accum=accum):
             yield token
         return
@@ -267,6 +268,8 @@ async def _produce_reply(
     finally:
         if ctx.timing is not None:
             ctx.timing.mark_phase("tool_loop_done")
+    if _is_terminal_image(ctx) or ctx.instant_reply:
+        ctx.lane_chosen.set()  # no lane to choose: nothing waits on one
     if _is_terminal_image(ctx):
         return
     if ctx.instant_reply:

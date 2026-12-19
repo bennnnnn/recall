@@ -66,7 +66,7 @@ from app.services.formal.problem import (
     FormalRelation,
     PercentageChange,
 )
-from app.services.formal.quotes import folded, with_held_quotes
+from app.services.formal.quotes import folded, stands_in, with_held_quotes
 from app.services.formal.relations import relation_equations, solutions_in_domain
 from app.services.formal.spoken_values import spoken_numbers
 from app.services.formal.working import solved_working
@@ -102,8 +102,8 @@ class FormalResult:
     conflicts: list[StatedConflict] = field(default_factory=list)
     working: FormalWorking | None = None
     from_relations: bool = False
-    # Why the reading is no independent second one (``_doubts``): a number the question
-    # writes that no answer is worked out from, a percentage change in an equation.
+    # Why the reading is no independent second one (``doubts.reading_doubts``): a number the
+    # question writes that no answer is worked out from, a percentage change in an equation.
     doubts: list[str] = field(default_factory=list)
     # What the question does not give that the answer needs (``FormalProblem.missing``).
     missing: list[str] = field(default_factory=list)
@@ -136,7 +136,7 @@ def grounded(value: float, quote: str, question: str, *, count: bool = False) ->
     only a state's zero ("from rest", "desde el reposo") or, for a pure number (``count``),
     a whole count up to twelve ("two resistors", "dos resistencias"): a time, a length or a
     speed takes its number from the question's digits, never from any words it holds."""
-    if not quote.strip() or folded(quote) not in folded(question):
+    if not quote.strip() or not stands_in(folded(quote), folded(question)):
         return False
     numbers = [parse_number(match.group()) for match in _NUMBER.finditer(quote)]
     if any(n is not None and math.isclose(n, value, rel_tol=1e-9) for n in numbers):
@@ -372,7 +372,7 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
         elif base.check("[time]") and a_time_of_day(given.quote, question):
             # A time only: "71 pm" may be picometres and "1:50" a scale (review of #3032).
             raise _Refused(f"{given.symbol} is a time of day")
-        elif not base.dimensionless and written_as_ordinal(number, given.quote):
+        elif not base.dimensionless and written_as_ordinal(number, given.quote, given.unit):
             raise _Refused(f"{given.symbol} is a position, not an amount")  # "3rd second"
         setup.values[symbol] = float(base.magnitude)
         setup.written[symbol] = number

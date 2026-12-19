@@ -599,12 +599,52 @@ def test_every_law_promises_inputs_its_solver_answers(law: object) -> None:
     [
         # Live QA, 2026-12-18: bound to the water's m = nM, a checked 18 g for the oxygen's 16 g.
         "What mass of oxygen is in 1 mol of water?",
-        "How much oxygen is in 1 mol of water?",
+        # Main bound each of these to the compound's own mass (review of #3129).
+        "What is the mass of hydrogen in 2 mol water?",
         "What is the mass of hydrogen in 2 mol of H2O?",
+        "Find the mass of O in 2 mol water",  # the element by its symbol
+        "mass of the oxygen in 2 mol of CO2",
+        "How much oxygen (in grams) is in 2 mol of CO2?",
     ],
 )
 def test_the_element_a_question_asks_about_is_not_its_compound(question: str) -> None:
     assert bind_chemistry_intent(question) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "formula", "answer"),
+    [
+        # A salt named from its metal and its hydrogen: the salt, never the sodium (review of
+        # #3129: the element check declined these, which main answered).
+        (
+            "How many moles of sodium hydrogen carbonate are in 8.4 g of NaHCO3?",
+            "NaHCO3",
+            "0.09999",
+        ),
+        (
+            "How many moles of potassium hydrogen carbonate are in 10 g of KHCO3?",
+            "KHCO3",
+            "0.09989",
+        ),
+        ("How many moles of sodium hydrogen sulfate are in 12 g of NaHSO4?", "NaHSO4", "0.09996"),
+        (
+            "How many moles of sodium dihydrogen phosphate are in 12 g of NaH2PO4?",
+            "NaH2PO4",
+            "0.1 mol",
+        ),
+        (
+            "How many moles of potassium hydrogen phthalate are in 2.04 g of KHC8H4O4?",
+            "KHC8H4O4",
+            "0.009989",
+        ),
+    ],
+)
+def test_a_salt_named_from_its_elements_is_the_salt(
+    question: str, formula: str, answer: str
+) -> None:
+    intent = _bound(question)
+    assert intent.formula == formula
+    assert answer in (solve_chemistry(intent).answer or "")
 
 
 @pytest.mark.parametrize(
@@ -657,4 +697,21 @@ def test_a_stock_name_is_the_compound_not_its_element(
 ) -> None:
     intent = _bound(question)
     assert (intent.chemistry_op, intent.formula) == (op, formula)
+    assert answer in (solve_chemistry(intent).answer or "")
+
+
+@pytest.mark.parametrize(
+    ("question", "op", "answer"),
+    [
+        # A hydrate is read whole: its water's oxygen counts, and its molar mass is the
+        # hydrate's (review of #3129: read as its CuSO4, a checked 64 g and 10 g).
+        ("What mass of oxygen is in 1 mol of CuSO4·5H2O?", "element_mass_moles", "1.4 × 10^2 g"),
+        ("What mass of oxygen is in 1 mol of CuSO4.5H2O?", "element_mass_moles", "1.4 × 10^2 g"),
+        ("What mass of copper is in 25 g of CuSO4·5H2O?", "element_mass", "m(Cu) = 6.4 g"),
+        ("How many grams of copper are in 25 g of CuSO4·5H2O?", "element_mass", "m(Cu) = 6.4 g"),
+    ],
+)
+def test_an_element_of_a_hydrate_is_the_hydrate_s(question: str, op: str, answer: str) -> None:
+    intent = extract_chemistry_intent(question)
+    assert intent is not None and (intent.chemistry_op, intent.formula) == (op, "CuSO4·5H2O")
     assert answer in (solve_chemistry(intent).answer or "")

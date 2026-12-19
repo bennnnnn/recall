@@ -83,17 +83,21 @@ _SECOND_REQUEST = re.compile(
     r"(?:tell|explain|show|write|give|draw|plot|describe)\b",
     re.IGNORECASE,
 )
-# "the mass of oxygen in", "moles of hydrogen", "atoms of carbon": an element the question asks
-# about, and the word after it ("carbon dioxide" names a compound, not the carbon).
+# "the mass of oxygen in", "moles of hydrogen", "atoms of carbon", "mass of the O", "how much
+# oxygen": an element the question asks about, by name or symbol, and the words after it
+# ("carbon dioxide" names a compound, not the carbon).
 _ELEMENT_ASKED = re.compile(
-    r"\b(?:mass|grams?|moles?|amount|atoms?)\s+of\s+(?P<word>[A-Za-z]+)"
+    r"\b(?:(?:mass|grams?|moles?|amount|atoms?)\s+of|how\s+much(?:\s+of)?)\s+(?:the\s+)?"
+    r"(?P<word>[A-Za-z]+)(?![A-Za-z0-9])"
     # A Stock name's charge sits between the element and the word that names the compound:
     # "copper(II) sulfate" is the salt, never the copper (review of #3129).
-    rf"{STOCK_NUMERAL}(?:\s+(?P<next>[A-Za-z]+))?",
+    rf"{STOCK_NUMERAL}(?P<rest>(?:\s+[A-Za-z]+(?![A-Za-z0-9])){{0,3}})",
     re.IGNORECASE,
 )
 # "sodium chloride", "calcium carbonate", "sodium nitrite": the element word starts a salt's name.
 _SALT_WORD = re.compile(r"(?:ide|ate|ite)$", re.IGNORECASE)
+# "dihydrogen" of "sodium dihydrogen phosphate": an element word a salt's name counts.
+_COUNTED = re.compile(r"^(?:mono|di|tri|tetra|penta|hexa)", re.IGNORECASE)
 # Water's normal boiling and freezing points in kelvin, for "the boiling point" of a solution.
 _WATER_POINTS = {
     "solvent_boiling_point": CELSIUS_OFFSET_K + 100,
@@ -394,18 +398,28 @@ def _misses_asked_element(text: str, intent: ChemistryIntent) -> bool:
     except ValueError:
         return False
     for match in _ELEMENT_ASKED.finditer(text):
-        symbol = ELEMENT_NAMES.get(match.group("word").lower())
-        after = match.group("next") or ""
-        if symbol is None or (after and _names_compound(match.group("word"), after)):
+        word = match.group("word")
+        symbol = element_symbol(word)
+        if symbol is None or _names_compound(word, match.group("rest").split()):
             continue
-        if symbol in atoms and set(atoms) != {symbol} and intent.target != symbol:
+        # A binder reading is the compound's (``_bind_laws`` names no element target).
+        if symbol in atoms and set(atoms) != {symbol}:
             return True
     return False
 
 
-def _names_compound(word: str, after: str) -> bool:
-    """ "carbon dioxide", "sodium chloride": the element word is the start of a compound's name."""
-    return f"{word} {after}".lower() in NAMED_COMPOUNDS or _SALT_WORD.search(after) is not None
+def _names_compound(word: str, after: list[str]) -> bool:
+    """ "carbon dioxide", "sodium chloride", "sodium hydrogen carbonate", "sodium dihydrogen
+    phosphate": the element word starts a compound's name, over any element words (hydrogen,
+    counted or not) to its salt word (review of #3129: "sodium hydrogen" read as the sodium)."""
+    name = word
+    for following in after:
+        name = f"{name} {following}"
+        if name.lower() in NAMED_COMPOUNDS or _SALT_WORD.search(following) is not None:
+            return True
+        if ELEMENT_NAMES.get(_COUNTED.sub("", following).lower()) is None:
+            return False
+    return False
 
 
 def _bind_laws(text: str, laws: tuple[ChemistryLaw, ...]) -> ChemistryIntent | None:

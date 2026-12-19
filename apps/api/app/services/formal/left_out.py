@@ -12,9 +12,11 @@ power ("m/s^2"), a digit inside a name ("H2O", "v0"), the precision an answer is
 ("to 2 decimal places"), the angle a stated ratio names ("37" in "sin 37° = 0.6"), and an
 angle in degrees whose sine, cosine or tangent the question states and the setup used (the
 slope's "37°" when the setup uses the question's "sin 37° = 0.6"). Only a ratio the question
-writes beside its name excuses an angle, and only a number written in degrees is one: a
-wait of 60 s is no angle because cos 60° is a 0.5 s the setup used (review of #3129).
-Never the reverse: a
+writes beside its name excuses an angle, and only the angle it is stated for: a rope's 53°
+is no slope's 37° because cos 53° is the 0.6 stated for sin 37° (an angle in symbols, "sin θ
+= 0.6", may be any whose ratio it is). Only a number written in degrees is an angle: a
+wait of 60 s is no angle because cos 60° is a 0.5 s the setup used, nor water at 60 degrees
+centigrade (review of #3129). Never the reverse: a
 setup that takes sin 37° itself for the question's 0.6 works another value (a ramp's 6.34
 m/s for the book's 6.32; Haiku, 2026-12-18).
 """
@@ -44,7 +46,7 @@ def numbers_left_out(question: str, used: Iterable[float]) -> tuple[str, ...]:
     sizes = [abs(value) for value in used]
     unread = list(sizes)
     text = _without_roundings(fold_evidence(question))
-    ratios = [ratio for ratio in _stated_ratios(text) if _among(ratio, sizes)]
+    ratios = [(angle, ratio) for angle, ratio in _stated_ratios(text) if _among(ratio, sizes)]
     left: list[str] = []
     for token in number_tokens(text):
         start, end = token.span()
@@ -58,7 +60,7 @@ def numbers_left_out(question: str, used: Iterable[float]) -> tuple[str, ...]:
         if number is None:
             left.append(token.group())
         elif not _take(abs(number), unread) and not (
-            _DEGREES_AFTER.match(text, end) and any(_trig_pair(abs(number), r) for r in ratios)
+            _DEGREES_AFTER.match(text, end) and any(_states(pair, abs(number)) for pair in ratios)
         ):
             left.append(token.group())
     return tuple(left)
@@ -87,27 +89,40 @@ _DEGREES_AFTER = re.compile(
     # Each optional part opens on its own sign, never a space, so no two space runs meet
     # (three met: cubic backtracking on a run of spaces, the slow-regex check).
     r"\s*(?:°|(?:\^\s*)?(?:\{\s*)?\\circ|(?:deg|grad|grau|градус)\w*(?!\w)|derece|डिग्री|ዲግሪ)"
-    r"(?!\s*(?:[cfk](?![a-z])|cel|fah))",
-    # "60 °C" and "60 degrees Celsius" are temperatures, capital or not; a degree word is
-    # read whole, so "degree" never leaves "s Celsius" after it.
+    r"(?!\s*(?:[cfk](?![a-z])|cel|fah|kel|cent[ií]grad|santigrat|цельс|фаренг|кельв"
+    r"|सेल्सियस|फ़ॉरेनहाइट|फ़ारेनहाइट|फारेनहाइट|केल्विन|ሴልሺየስ|ፋራናይት|ኬልቪን))",
+    # "60 °C", "60 degrees Celsius", "degrees centigrade", "grados centígrados", "градусах
+    # Цельсия" are temperatures, capital or not; a degree word is read whole, so "degree"
+    # never leaves "s Celsius" after it.
     re.IGNORECASE,
 )
 
 
-def _stated_ratios(text: str) -> list[float]:
-    """Each sine, cosine or tangent value the question states: the first number after the
-    ratio's name that is not its angle in degrees."""
-    ratios: list[float] = []
+def _stated_ratios(text: str) -> list[tuple[float | None, float]]:
+    """Each sine, cosine or tangent value the question states, with the angle in degrees it
+    is stated for (None for one in symbols, "sin θ"): the first number after the ratio's
+    name that is not its angle in degrees."""
+    ratios: list[tuple[float | None, float]] = []
     for name in _RATIO.finditer(text):
         window = text[name.end() : name.end() + _RATIO_REACH]
+        angle: float | None = None
         for token in number_tokens(window):
-            if _DEGREES_AFTER.match(window, token.end()):
-                continue  # the angle the ratio names
             number = parse_number(token.group())
+            if _DEGREES_AFTER.match(window, token.end()):
+                angle = None if number is None else abs(number)  # the angle the ratio names
+                continue
             if number is not None:
-                ratios.append(abs(number))
+                ratios.append((angle, abs(number)))
             break
     return ratios
+
+
+def _states(pair: tuple[float | None, float], angle: float) -> bool:
+    """The ratio ``pair`` is stated for ``angle`` degrees: named for it ("sin 37° = 0.6" is
+    the 37° slope's, never a 53° rope's whose cosine is 0.6 too, review of #3129), or, stated
+    for an angle in symbols ("sin θ = 0.6"), the sine, cosine or tangent of it."""
+    named, ratio = pair
+    return _among(angle, (named,)) if named is not None else _trig_pair(angle, ratio)
 
 
 def _among(number: float, values: Iterable[float]) -> bool:

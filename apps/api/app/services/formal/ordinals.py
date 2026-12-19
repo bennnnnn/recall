@@ -11,7 +11,10 @@ may still take it ("the 10th term": n = 10).
 
 An ordinal is written as the app's languages write one after the digits: 3rd, 3e, 1er, 3ème,
 3º/3ª (NFKC: 3o/3a), 3.º, 3er, 3-й, 3-я, 3-е, 3. saniye, 3'üncü, 3वें, 3ኛ. A number with a
-unit ("3 s") or alone is an amount.
+unit ("3 s") or alone is an amount, and so is one whose ending is the given's own unit: an
+alpha particle's "charge 2e" in e is two elementary charges, never the French "2e" (review
+of #3129). Only the unit itself: "2nd second" stays an ordinal though pint reads "nd" as a
+nanoday, as "2e" read in coulombs does.
 """
 
 from __future__ import annotations
@@ -36,10 +39,15 @@ _ORDINAL = re.compile(
 )
 
 
-def written_as_ordinal(value: float, quote: str) -> bool:
-    """``quote`` writes ``value`` and every place it writes it is an ordinal."""
+def written_as_ordinal(value: float, quote: str, unit: str = "") -> bool:
+    """``quote`` writes ``value`` and every place it writes it is an ordinal, its ending not
+    the given's own ``unit``."""
     text = unicodedata.normalize("NFKC", quote)
-    ordinals = {match.start("number") for match in _ORDINAL.finditer(text)}
+    ordinals = {
+        match.start("number")
+        for match in _ORDINAL.finditer(text)
+        if not _the_unit(match.group(0)[len(match.group("number")) :], unit)
+    }
     places = [
         token.start()
         for token in number_tokens(text)
@@ -47,3 +55,18 @@ def written_as_ordinal(value: float, quote: str) -> bool:
         and math.isclose(number, value, rel_tol=1e-9)
     ]
     return bool(places) and all(at in ordinals for at in places)
+
+
+def _the_unit(ending: str, unit: str) -> bool:
+    """``ending`` ("e" of "2e") is ``unit`` itself, as pint reads both; False when either
+    does not read."""
+    from pint.errors import PintError
+
+    from app.services.formal.maths import as_quantity
+
+    if not unit.strip():
+        return False
+    try:
+        return bool(as_quantity(1.0, ending.lstrip(".")).units == as_quantity(1.0, unit).units)
+    except (PintError, AttributeError, TypeError, ValueError, SyntaxError):
+        return False  # an ending pint does not read ("ème") is no unit

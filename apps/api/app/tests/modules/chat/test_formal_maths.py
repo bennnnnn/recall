@@ -78,6 +78,7 @@ def _server(monkeypatch: pytest.MonkeyPatch, value: FormalValue) -> list[str]:
 async def _finalized(ctx: StreamContext, reply: str, settings: Settings | None = None) -> str:
     settings = settings or _settings()
     ctx.formal = formal_turn.start_formal(settings, ctx)
+    ctx.lane_chosen.set()  # as the turn's read does before the reply streams
     state = FinalizeState(
         deps=turn_deps(),
         settings=settings,

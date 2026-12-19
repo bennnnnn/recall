@@ -4,5 +4,8 @@
   {"id": "em-03", "area": "amounts", "prompt": "How many grams of hydrogen are in 3 mol of H2O?", "expect": "answer", "answers": [[6.048, "g"]], "note": "3 mol x 2 H x 1.008 g/mol"},
   {"id": "em-04", "area": "amounts", "prompt": "Find the mass of carbon in 0.5 mol of glucose", "expect": "answer", "answers": [[36.033, "g"]], "note": "0.5 mol x 6 C x 12.011 g/mol"},
   {"id": "em-05", "area": "amounts", "prompt": "What is the mass of 2 mol of carbon dioxide?", "expect": "answer", "answers": [[88.018, "g"]], "note": "look-alike: the whole compound is asked. 2 x 44.009"},
-  {"id": "em-06", "area": "amounts", "prompt": "What is the mass of 0.5 mol of sodium chloride?", "expect": "answer", "answers": [[29.22, "g"]], "note": "look-alike: a salt named from its elements. 0.5 x 58.44"}
+  {"id": "em-06", "area": "amounts", "prompt": "What is the mass of 0.5 mol of sodium chloride?", "expect": "answer", "answers": [[29.22, "g"]], "note": "look-alike: a salt named from its elements. 0.5 x 58.44"},
+  {"id": "em-07", "area": "amounts", "prompt": "What mass of oxygen is in 1 mol of CuSO4·5H2O?", "expect": "answer", "answers": [[143.991, "g"]], "note": "review of #3129: read as CuSO4, a checked 64 g. 1 mol x 9 O x 15.999 g/mol"},
+  {"id": "em-08", "area": "amounts", "prompt": "What mass of copper is in 25 g of CuSO4·5H2O?", "expect": "answer", "answers": [[6.363, "g"]], "note": "review of #3129: read as CuSO4, a checked 10 g. 25 x 63.546 / 249.68"},
+  {"id": "em-09", "area": "amounts", "prompt": "How many moles of sodium hydrogen carbonate are in 8.4 g of NaHCO3?", "expect": "answer", "answers": [[0.09999, "mol"]], "note": "look-alike: a salt named from its metal and its hydrogen. 8.4 / 84.007"}
 ]

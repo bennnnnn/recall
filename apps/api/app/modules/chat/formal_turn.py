@@ -7,7 +7,8 @@ writes the question down as maths beside the reply, in any wording and any langu
 givens, what each part asks, the equations, and the relations the values must keep. The
 server solves it (``physics.formal_read``); a part whose setup answer is not the server's
 is left out. Finalize waits at most ``formal_wait_seconds`` for it, once the reply's own
-answers are its cards (twice that on a worked card it contests, for the second reader), and
+answers are its cards, from the one deadline every wait beside the reply shares (the second
+reader of a worked card it contests included, within ``formal_tiebreak_wait_seconds``), and
 then:
 
 - the question's values break a relation they must keep (a lever said to balance whose
@@ -44,7 +45,8 @@ then:
 Formal cards are unverified because a model interprets the source, and two readings by
 one model can share one misreading. The one exception is two models agreeing (owner's rule,
 2026-12-18): the setup is written by a model of another company than the reply's
-(``_reader_for``: the setup lane, else its second), and a card is checked when the server
+(``services.formal.readers.first_reader``: the setup lane, else its second, chosen once the
+read has moved the reply's lane), and a card is checked when the server
 solved that setup (its reader's own guessed numbers aside), has no doubt of the reading (it
 used every number the question writes, ``services.formal.left_out``, wrote no percentage
 change as a bare equation, as two models read a price before a 20% discount as 80 * 1.2
@@ -57,6 +59,7 @@ server relations can rebuild the working and answer.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import re
 import time
@@ -226,7 +229,14 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
     ):
         return None
     return asyncio.create_task(
-        _work_out(settings, ctx.live_read, line, fallback=fallback, reply=lambda: ctx.model)
+        _work_out(
+            settings,
+            ctx.live_read,
+            line,
+            fallback=fallback,
+            reply=lambda: ctx.model,
+            lane=ctx.lane_chosen,
+        )
     )
 
 
@@ -271,6 +281,11 @@ def _subject(
     return None
 
 
+# How long the reader waits for the reply's lane before it reads for the lane as it stands: a
+# lane is chosen before the reply streams, so only a turn that never chose one waits this out.
+_LANE_WAIT_SECONDS = 60.0
+
+
 async def _work_out(
     settings: Settings,
     read: asyncio.Task[TurnDecision | None] | None,
@@ -278,6 +293,7 @@ async def _work_out(
     *,
     fallback: SubjectName | None,
     reply: Callable[[], str | None] = lambda: None,
+    lane: asyncio.Event | None = None,
 ) -> Any:
     if read is not None:
         # Waited on, never awaited: the reply may cancel the read when it stops waiting.
@@ -286,7 +302,14 @@ async def _work_out(
     formal = subject_adapter(subject).formal if subject is not None else None
     if formal is None:
         return None
-    # The read has set the reply's lane by now; a later fallback only costs the check.
+    if lane is not None:
+        # The read moves the reply's lane only after the tool loop (``decide_from_the_read``):
+        # a reader picked before it may be of the moved lane's own company, a reading that can
+        # certify nothing (review of #3129).
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(_LANE_WAIT_SECONDS):
+                await lane.wait()
+    # A later fallback only costs the check.
     return await formal.answer(line, settings, model_alias=first_reader(reply()))
 
 
@@ -449,7 +472,6 @@ async def _held(
     answer: FormalAnswer,
     subject: SubjectName,
     language: str,
-    held_since: float,
 ) -> str:
     """The reply rebuilt from the server's working, or its cards held to the server's values
     (replaced, or checked when two companies read alike), as the module docstring says."""
@@ -484,7 +506,10 @@ async def _held(
     ):
         # A worked card the server's value contradicts: a second reading, by a third
         # company's model, settles it, within what is left of the turn's wait.
-        left = state.settings.formal_wait_seconds - (time.monotonic() - held_since)
+        # The one deadline every wait beside the reply shares (``FinalizeState.wait_beside``):
+        # what the figure and chart waits used is gone from it too.
+        since = state.beside_waits_from if state.beside_waits_from is not None else time.monotonic()
+        left = max(0.0, state.settings.formal_wait_seconds - (time.monotonic() - since))
         rebuilt = await settled(
             formal,
             answer,
@@ -540,7 +565,6 @@ async def attach_formal(state: FinalizeState) -> str:
     if state.was_cancelled or subject is None:
         stop_formal(ctx)
         return state.text
-    held_since = time.monotonic()
     answer = await _waited(state)
     if answer is None:
         return state.text
@@ -555,7 +579,7 @@ async def attach_formal(state: FinalizeState) -> str:
         logger.info("formal answer: %d stated values conflict", len(answer.conflicts))
         text = stated_conflicts(state.text, answer.conflicts, language)
     else:
-        text = await _held(state, answer, subject, language, held_since)
+        text = await _held(state, answer, subject, language)
     if text != state.text:
         # Committed, so a later pass that falls back keeps the server's value.
         state.committed = fallback_text(text, server_text=state.server_text)
