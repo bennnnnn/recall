@@ -169,7 +169,7 @@ async def _dispatch_with_retries(
         await _release_dedupe(redis, dedupe_key)
     except JobDiscardError as exc:
         logger.warning("Discarding job id=%s: %s", entry_id, exc)
-        await _dead_letter(redis, entry_id, fields, dedupe_key, str(exc))
+        await _dead_letter(redis, entry_id, fields, dedupe_key, str(exc), discarded=True)
     except UnknownJobTypeError as exc:
         await hold_unknown_type(redis, entry_id, fields, dedupe_key, str(exc))
     except Exception as exc:
@@ -190,11 +190,17 @@ async def _dispatch_with_retries(
 
 
 async def _dead_letter(
-    redis: Redis, entry_id: str, fields: dict[str, Any], dedupe_key: str | None, error: str
+    redis: Redis,
+    entry_id: str,
+    fields: dict[str, Any],
+    dedupe_key: str | None,
+    error: str,
+    *,
+    discarded: bool = False,
 ) -> None:
     # Release so a future re-enqueue / DLQ replay can retry.
     await _release_dedupe(redis, dedupe_key)
-    await _move_to_dlq(redis, entry_id, fields, error)
+    await _move_to_dlq(redis, entry_id, fields, error, discarded=discarded)
 
 
 async def _ack_entry(redis: Redis, entry_id: str) -> None:

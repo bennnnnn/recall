@@ -77,18 +77,26 @@ def _trim_line(line: str) -> str:
 
 def _pairs(line: str) -> list[str]:
     """The body of each ``$…$`` pair the phone reads in ``line``, in order."""
-    bodies: list[str] = []
+    return [line[start + 1 : end - 1] for start, end in maths_pairs(line)]
+
+
+def maths_pairs(line: str) -> list[tuple[int, int]]:
+    """(start, end) of each ``$…$`` pair the phone reads in ``line``, left to right, as
+    ``maths_pair_end`` pairs it; a dollar inside inline code is no maths."""
+    found: list[tuple[int, int]] = []
     index = 0
     while index < len(line):
         code_end = read_inline_code_span(line, index) if line[index] == "`" else None
-        end = code_end if code_end is not None else maths_pair_end(line, index)
+        if code_end is not None:
+            index = code_end
+            continue
+        end = maths_pair_end(line, index) if line[index] == "$" else None
         if end is None:
             index += 1
             continue
-        if code_end is None:
-            bodies.append(line[index + 1 : end - 1])
+        found.append((index, end))
         index = end
-    return bodies
+    return found
 
 
 def maths_span_end(line: str, start: int) -> int | None:
@@ -134,8 +142,11 @@ def _opens_price(line: str, dollar: int, body: str) -> bool:
         return True
     if not line[dollar - 1 : dollar].isspace() or not body.lstrip()[:1].isdigit():
         return False
-    # Spaces or tabs, then a digit: "$ 5". Scanned, not matched, so a long run is one pass.
-    after = len(line) - len(line[dollar + 1 :].lstrip(" \t"))
+    # Spaces or tabs, then a digit: "$ 5". Scanned, not matched, so a long run is one pass;
+    # walked, not copied: a copy of the rest of the line was one line's length a dollar.
+    after = dollar + 1
+    while after < len(line) and line[after] in " \t":
+        after += 1
     return after > dollar + 1 and line[after : after + 1].isdigit()
 
 

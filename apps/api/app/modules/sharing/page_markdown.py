@@ -17,41 +17,15 @@ from dataclasses import dataclass
 from app.modules.sharing.page_copy import CopyKey
 from app.modules.sharing.page_inline import inline_html, math_html
 from app.modules.sharing.snapshot import FILE_LINE, HIDDEN_FENCE_LANGS, PHOTO_LINE
+from app.services.text.draft_fences import DRAFT_LANGS
 from app.services.text.md_fence_scan import iter_fences
 
 _MATH_LANGS = frozenset({"math", "latex", "tex"})
 _ANSWER_LANGS = frozenset({"answer", "result", "final"})
 # Cards whose body is text the reader reads as it is (``body: "prose"`` in the phone's
 # fence registry, ``apps/mobile/lib/fence/registry.ts``).
-_PROSE_LANGS = frozenset(
-    {
-        "email",
-        "quote",
-        "blockquote",
-        "tip",
-        "note",
-        "warning",
-        "info",
-        "important",
-        "callout",
-        "copy",
-        "sms",
-        "message",
-        "reply",
-        "twitter",
-        "tweet",
-        "x",
-        "linkedin",
-        "facebook",
-        "fb",
-        "instagram",
-        "insta",
-        "ig",
-        "tiktok",
-        "threads",
-        "caption",
-        "social",
-    }
+_PROSE_LANGS = DRAFT_LANGS | frozenset(
+    {"quote", "blockquote", "tip", "note", "warning", "info", "important", "callout"}
 )
 # Cards drawn from data only the app draws (the registry's ``body: "data"`` fences).
 _APP_ONLY_LANGS = frozenset(

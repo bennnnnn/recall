@@ -7,7 +7,7 @@ For production ops, use ``scripts/replay_dlq.py`` instead.
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, field_validator
 from redis.asyncio import Redis
 
 from app.core import jobs
@@ -27,6 +27,14 @@ class DlqEntry(BaseModel):
     payload: str
     error: str
     failed_at: str
+    # Its handler refused it for good: the hourly replay leaves it, a hand replay runs it.
+    discarded: bool = False
+
+    @field_validator("discarded", mode="before")
+    @classmethod
+    def _marked(cls, value: object) -> bool:
+        # The dead letter stores "1" or nothing; pydantic reads no empty string as a bool.
+        return value is True or value == "1"
 
 
 class DlqReplayResult(BaseModel):
