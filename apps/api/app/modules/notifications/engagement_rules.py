@@ -16,7 +16,7 @@ another message (owner, 2026-11-30). The owner's design, 2026-11-28.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
@@ -104,7 +104,7 @@ def push_hour_open(user: User, now: datetime) -> bool:
     return FIRST_PUSH_HOUR <= hour < LAST_PUSH_HOUR and not in_quiet_hours(user, now)
 
 
-# How finely ``next_push_open`` steps through the user's day, and how far it looks.
+# How finely ``next_answer_hour`` steps through the user's day, and how far it looks.
 _OPEN_STEP = timedelta(minutes=15)
 _OPEN_HORIZON = timedelta(days=2)
 
@@ -114,15 +114,13 @@ def answer_hour_open(user: User, now: datetime) -> bool:
     return not in_quiet_hours(user, now)
 
 
-def next_push_open(
-    user: User, now: datetime, opens: Callable[[User, datetime], bool] = push_hour_open
-) -> datetime:
-    """The first moment from ``now`` a push may arrive (``opens``: a nudge's hours by
-    default), to the quarter hour; two days on when it never opens (then the reply has
+def next_answer_hour(user: User, now: datetime) -> datetime:
+    """The first moment from ``now`` an answer-ready push may arrive (the end of the user's
+    quiet hours), to the quarter hour; two days on when it never opens (then the reply has
     aged out)."""
     at = now
     while at - now < _OPEN_HORIZON:
-        if opens(user, at):
+        if answer_hour_open(user, at):
             return at
         at += _OPEN_STEP
     return now + _OPEN_HORIZON
@@ -137,7 +135,8 @@ def pushed_today(user: User, history: PushHistory, now: datetime) -> bool:
 def may_push(
     user: User, history: PushHistory, *, last_turn_at: datetime | None, now: datetime
 ) -> bool:
-    """Any engagement push: the hour, the one a day, and the stop after three unanswered."""
+    """A nudge's own rules: its hours, one a day, and the stop after three unanswered. The
+    answer-ready push has none of them, only quiet hours (``answer_hour_open``)."""
     if not push_hour_open(user, now) or pushed_today(user, history, now):
         return False
     return history.engagement_unanswered < UNANSWERED_STOP or answered_since_push(

@@ -212,11 +212,12 @@ export async function requestDeviceGeo(
 }
 
 /**
- * City/region label from device GPS + reverse geocode, or null if unavailable.
- * `ask: false` shows nothing: no permission sheet (`runWithLocationPermission`) and no
- * "turn on location" dialog (`newFix`).
+ * City/region label from device GPS + reverse geocode, or null if unavailable, for a read
+ * nobody asked for (the sync on opening): it shows nothing, no permission sheet
+ * (`runWithLocationPermission`) and no "turn on location" dialog (`newFix`). A read the user
+ * asked for (the Location switch, a chat send) is `requestDeviceGeo`.
  */
-export async function getDeviceLocationLabel(options: { ask?: boolean } = {}): Promise<string | null> {
-  const result = await requestDeviceGeo({ ask: options.ask });
+export async function getDeviceLocationLabel(): Promise<string | null> {
+  const result = await requestDeviceGeo({ ask: false });
   return result.status === "granted" ? result.geo.label : null;
 }

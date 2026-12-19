@@ -56,9 +56,13 @@ it("offers Settings only when the phone will not ask again", async () => {
   expect(mockReportError).not.toHaveBeenCalled();
 });
 
-it.each([[{ status: "no_fix" }], [{ status: "error" }]])("says no place was found for %p", async (result) => {
+it.each([
+  // Location off (a no to Android's "Turn on location") or a weak signal: try again won't help.
+  [{ status: "no_fix" }, "settings.location_no_fix"],
+  [{ status: "error" }, "settings.location_not_found"],
+])("says no place was found for %p", async (result, key) => {
   await turnOn(result);
-  expect(mockReportError).toHaveBeenCalledWith(null, "settings.location_not_found");
+  expect(mockReportError).toHaveBeenCalledWith(null, key);
   expect(mockOfferSettings).not.toHaveBeenCalled();
 });
 

@@ -94,7 +94,9 @@ jest.mock("@/features/notifications/model/registeredPushToken", () => ({
   rememberRegisteredPushToken: async (token: string | null) => { mockRegisteredToken = token; },
 }));
 
-// Recall's explanation before the phone's prompt: Continue (true) or Not now (false).
+// A guard, not a stand-in: Raylem shows no dialog of its own before the phone's prompt
+// (owner, 2026-12-19). One brought back would call this, and "asks with the phone's own
+// prompt" fails.
 const mockConfirm = jest.fn(async (_options: unknown) => true);
 jest.mock("@/ui/overlay/dialogs", () => ({
   confirmDialog: (options: unknown) => mockConfirm(options),
@@ -175,14 +177,12 @@ describe("push gating on user.push_notifications_enabled", () => {
     expect(registerMock).not.toHaveBeenCalled();
     expect(updateMeMock).not.toHaveBeenCalled();
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-    expect(mockConfirm).not.toHaveBeenCalled();
   });
 
   it("requests permission directly and shares the native prompt across simultaneous taps", async () => {
     (Notifications.getPermissionsAsync as jest.Mock).mockResolvedValue({ status: "undetermined", canAskAgain: true });
     const results = await Promise.all([requestNotificationPermission(), requestNotificationPermission()]);
     expect(results).toEqual(["granted", "granted"]);
-    expect(mockConfirm).not.toHaveBeenCalled();
     expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
   });
 
@@ -195,7 +195,6 @@ describe("push gating on user.push_notifications_enabled", () => {
     await expect(requestNotificationPermission()).resolves.toBe("blocked");
     await expect(requestNotificationPermission()).resolves.toBe("granted");
     expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
-    expect(mockConfirm).not.toHaveBeenCalled();
   });
 
   it("asks with the phone's own prompt and nothing of Recall's before it", async () => {
@@ -276,7 +275,6 @@ describe("push gating on user.push_notifications_enabled", () => {
     const cleanup = attachPushForegroundSync("tok", true);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
-    expect(mockConfirm).not.toHaveBeenCalled();
     expect(updateMeMock).not.toHaveBeenCalled();
     expect(registerMock).not.toHaveBeenCalled();
     cleanup();

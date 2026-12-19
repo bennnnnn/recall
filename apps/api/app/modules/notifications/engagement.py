@@ -24,7 +24,11 @@ from app.models.orm import Message, PushToken, User
 from app.modules.conversation import history as conversation_history
 from app.modules.memory import courses
 from app.modules.memory.switch import memory_switch_on
-from app.modules.notifications.engagement_copy import DETAIL_MAX_CHARS, engagement_text
+from app.modules.notifications.engagement_copy import (
+    DETAIL_MAX_CHARS,
+    engagement_text,
+    shows_on_lock_screen,
+)
 from app.modules.notifications.engagement_repository import nudge_candidates, record_push
 from app.modules.notifications.engagement_rules import (
     EngagementKind,
@@ -33,7 +37,7 @@ from app.modules.notifications.engagement_rules import (
     answer_hour_open,
     history_after_push,
     may_nudge,
-    next_push_open,
+    next_answer_hour,
     pick_nudge,
 )
 from app.modules.notifications.engagement_state import (
@@ -136,11 +140,15 @@ async def _answer_ready_for(
         return "drop"
     # The answer to a question just asked: no nudge's hours or daily cap, only quiet hours.
     if not answer_hour_open(user, now):
-        return next_push_open(user, now, answer_hour_open)
+        return next_answer_hour(user, now)
     chat = await conversation_history.get_chat(session, message.chat_id, user.id)
     if chat is None:
         return "drop"
-    opening = reply_opening(message.content or "", min_chars=DETAIL_MAX_CHARS)
+    # The chat's subject is held to the same check as the answer: "HIV test window" makes a
+    # harmless opening ("Yes, a negative result at 6 weeks…") private too.
+    title = (chat.title or "").strip()
+    private = bool(title) and not shows_on_lock_screen(title, user.locale)
+    opening = None if private else reply_opening(message.content or "", min_chars=DETAIL_MAX_CHARS)
     return _push(
         user, "answer_ready", chat.id, detail=opening, last_turn_at=message.created_at, now=now
     )

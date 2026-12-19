@@ -11,6 +11,7 @@ import pytest
 from app.models.orm import Chat, Message, PushToken, User
 from app.modules.memory.models import Memory
 from app.modules.notifications import engagement
+from app.modules.notifications.engagement_copy import engagement_text
 from app.modules.notifications.engagement_state import (
     follow_up_entry,
     note_chat_read,
@@ -271,6 +272,19 @@ async def test_an_answer_saved_after_the_phone_left_is_pushed_a_minute_later(
     assert push.data == {"kind": "answer_ready", "chat_id": str(chat.id)}
     # The push carries its entry: the cycle forgets it once the push was tried.
     assert (push.entry, batch.settled, batch.deferred) == (str(reply.id), [], {})
+
+
+async def test_a_private_chat_title_keeps_a_harmless_answer_off_the_lock_screen(
+    db_session, fake_redis
+):
+    """The chat's subject is held to the sensitivity check too: its answer's opening may
+    name nothing private while the title does."""
+    user = await _user(db_session)
+    _chat_row, reply = await _chat(db_session, user, "My depression", idle=timedelta(minutes=3))
+    await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
+    [push] = (await _answer_ready(db_session, fake_redis)).pushes
+    assert (push.title, push.body) == engagement_text("answer_ready", "en", detail=None)
+    assert "Porto" not in push.body
 
 
 @pytest.mark.parametrize(

@@ -14,6 +14,7 @@ import re
 
 from app.services.spoken.sentences import SentenceSplitter
 from app.services.spoken.spoken_reply import spoken
+from app.services.text.attachment_refs import without_attachment_refs
 
 _CHUNK = 400
 # Past this much of a reply without a sentence worth showing (a long code block first),
@@ -32,13 +33,18 @@ _LEFT_EMPHASIS = re.compile(r"\*\*|__")
 def reply_opening(text: str, *, min_chars: int) -> str:
     """The reply's first sentences in plain words, at least ``min_chars`` long when the
     reply has that much (the caller cuts it to fit); "" when it has none."""
-    head = _HEADING_LINE.sub("", text[:_READ_AT_MOST])
+    # A picture's marker line (``[Image: /attachments/…/file]``) is no words.
+    head = _HEADING_LINE.sub("", without_attachment_refs(text[:_READ_AT_MOST]))
+    cut = len(text) > _READ_AT_MOST
     splitter = SentenceSplitter()
     raw = ""
     opening = ""
     for start in range(0, len(head), _CHUNK):
         last = start + _CHUNK >= len(head)
-        pieces = splitter.feed(head[start : start + _CHUNK]) + (splitter.flush() if last else [])
+        pieces = splitter.feed(head[start : start + _CHUNK])
+        # The piece left at the end of a reply cut short is half a sentence: not shown.
+        if last and not cut:
+            pieces += splitter.flush()
         for piece in pieces:
             # Made plain together, not piece by piece: a bold span the cut split in two is
             # still one pair ("**Yes, you can bring it, but in your carry-on.**").

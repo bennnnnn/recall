@@ -34,6 +34,13 @@ from app.modules.notifications.reply_opening import reply_opening
         ),
         ("Two ways:\n\n* Walk.\n* Take the bus.", "Two ways: Walk. Take the bus."),
         ("He said:\n\n> Be early.\n> Bring ID.", "He said: Be early. Bring ID."),
+        # A picture's marker is no words; a reply of pictures alone has no opening.
+        (
+            "[Image: /attachments/6f1c2d3e-0000-4000-8000-000000000000/file]\n\n"
+            "The Eiffel Tower is 330 m tall.",
+            "The Eiffel Tower is 330 m tall.",
+        ),
+        ("[Image: /attachments/6f1c2d3e-0000-4000-8000-000000000000/file]", ""),
         # The whole heading line is left out, a numbered one too.
         (
             "## 1. Overview\n\nThe answer is that trains run daily.",
@@ -62,3 +69,12 @@ def test_an_opening_cut_inside_a_bold_span_shows_no_marks():
     opening = reply_opening(reply, min_chars=20)
     assert "*" not in opening
     assert opening.startswith("Yes, you can bring a laptop")
+
+
+def test_a_reply_cut_at_the_reading_limit_never_ends_on_half_a_sentence():
+    reply = (
+        "```\n" + "x = 1\n" * 658 + "```\n" + "Here is how it works: the loop adds one each time."
+    )
+    assert len(reply) > 4_000
+    # Only half its sentence is read, so nothing worth showing is left.
+    assert reply_opening(reply, min_chars=120) == ""

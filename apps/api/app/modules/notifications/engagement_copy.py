@@ -1,7 +1,8 @@
 """What an engagement push says, in the user's language.
 
-The body names its chat's title, its follow-up question or its course when there is one
-and it is safe on a lock screen; anything memory would call sensitive (health, money,
+The body names its detail when there is one and it is safe on a lock screen: an answer's
+opening (whose chat title is safe too, ``engagement``), a nudge's follow-up question or its
+course; anything memory would call sensitive (health, money,
 law, relationships, ``memory.is_sensitive_memory_text``) gets the kind's plain line.
 """
 

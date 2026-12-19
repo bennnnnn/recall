@@ -200,6 +200,11 @@ it.each([
   expect(memoryFailureKey(memoryFailure(refused(name)), "common.save_failed")).toBe(words);
 });
 
+it("words a memory edit that never reached the server as no connection, not a server fault", () => {
+  expect(memoryFailure(new Error("Network request failed"))).toBe("unreachable");
+  expect(memoryFailureKey("unreachable", "common.save_failed")).toBe("common.unreachable");
+});
+
 it("words a chat turn the API could not serve", () => {
   const error = refused("service_unavailable");
   expect(resolveChatError({ message: error.message, code: error.code ?? undefined, isPaid: false, t }))

@@ -45,6 +45,9 @@ export function useLocationSwitch(): { on: boolean; toggle: (enabled: boolean) =
         if (label) save({ location_enabled: true, location: label });
         else if (!isCurrent()) return;
         else if (result.status === "blocked") void offerSettings("location");
+        // No fix: Location is off (on Android, a no to the phone's "Turn on location") or the
+        // signal is weak. Saying "try again" would not help while it is off.
+        else if (result.status === "no_fix") reportRecoverableError(feedback, t("settings.location_no_fix"));
         else if (result.status !== "denied") reportRecoverableError(feedback, t("settings.location_not_found"));
       })
       .finally(() => {
