@@ -992,3 +992,30 @@ async def test_two_missing_values_are_named_together(
     line = "A ball is kicked at 20 m/s. How far does it go?"
     text = await _finalized(_ctx(line, live_read=_read()), _card("40.77\\,\\mathrm{m}"))
     assert text.startswith("The question doesn't state the launch angle or the launch height,")
+
+
+@pytest.mark.parametrize(
+    ("missing", "asked_unit", "card"),
+    [
+        # Review of #3133: the symbol stuck to the number is no unit prefix (9.81 mN, 49.05 hJ).
+        ("the mass of the block", "N", "W = 9.81m\\,\\mathrm{N}"),
+        ("the height", "J", "E = 49.05h\\,\\mathrm{J}"),
+    ],
+)
+async def test_a_card_in_terms_of_a_symbol_stands(
+    monkeypatch: pytest.MonkeyPatch, missing: str, asked_unit: str, card: str
+) -> None:
+    _answered(monkeypatch, FormalAnswer(missing=(missing,), asked_unit=asked_unit))
+    line = "A block hangs from a rope. What is its weight?"
+    reply = "No value is given.\n\n" + _card(card)
+    assert await _finalized(_ctx(line, live_read=_read()), reply) == reply
+
+
+async def test_a_missing_symbol_is_said_as_maths(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review of #3133: "\\mu_k" read as "muk"; the line is markdown, its symbols maths."""
+    _answered(
+        monkeypatch, FormalAnswer(missing=("\\mu_k", "the angle \\theta"), asked_unit="m/s**2")
+    )
+    line = "A box slides down a rough incline. What is its acceleration?"
+    text = await _finalized(_ctx(line, live_read=_read()), _card("2.37\\,\\mathrm{m/s^2}"))
+    assert text.startswith("The question doesn't state $\\mu_k$ or the angle $\\theta$,")

@@ -172,8 +172,9 @@ def law_constant_spans(text: str) -> list[tuple[int, int]]:
     wavelength was a second energy the law left unused."""
     spans: list[tuple[int, int]] = []
     for key, _value, (start, end), _by_symbol in _statements(text):
-        unit = own_unit_length(text[end:], _STATED_NAMES[key][2])
-        if key not in _PARTICLE_SETTINGS and unit is not None:
+        # ``_statements`` yields only a constant written in its own unit, so it measures.
+        unit = own_unit_length(text[end:], _STATED_NAMES[key][2]) or 0
+        if key not in _PARTICLE_SETTINGS:
             # The verb that sets it goes with it: "Use μ0 = …" leaves no "Use" asking nothing.
             lead = _SETTING_LEAD.search(text, 0, start)
             spans.append((start if lead is None else lead.start(), end + unit))

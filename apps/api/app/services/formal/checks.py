@@ -117,18 +117,20 @@ def _relation_latex(sides: list[Any], relation: str) -> str:
     return f"{left} {_HOLDS[relation]} {right}"
 
 
-# The most one given's written rounding may count for: "1 m" is half a metre either way by
-# its last place, which would excuse any contradiction; a school question means its values.
+# The most the givens' written rounding may excuse, all of them together: "1 m" is half a
+# metre either way by its last place, and four givens' rounding added up (a lever's two
+# loads and arms) excused a 17% gap (review of #3133); a school question means its values.
 _MOST_PRECISION = 0.05
 
 
 def _slack(sides: list[Any], setup: Setup, values: dict[Any, float]) -> float:
     """How far a check may be off and still hold: ``SLACK``, or what the givens' written
     rounding carries through each side, whichever is more. Each given counts its precision
-    (at most ``_MOST_PRECISION``) times how strongly the side moves with it (its power: a
-    speed squared counts twice). "Dropped from 12 m, it lands at 15 m/s" is 15.3 m/s written
-    to two figures, never a contradiction (review)."""
-    return max(SLACK, sum(_carried(side, setup, values) for side in sides))
+    times how strongly the side moves with it (its power: a speed squared counts twice), and
+    the whole is at most ``_MOST_PRECISION``. "Dropped from 12 m, it lands at 15 m/s" is
+    15.3 m/s written to two figures, never a contradiction (review)."""
+    carried = sum(_carried(side, setup, values) for side in sides)
+    return max(SLACK, min(carried, _MOST_PRECISION))
 
 
 def _carried(side: Any, setup: Setup, values: dict[Any, float]) -> float:

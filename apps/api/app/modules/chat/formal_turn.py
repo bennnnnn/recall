@@ -150,16 +150,36 @@ _NOR = {
 }
 
 
+# LaTeX written bare in a missing item ("\\mu_k", "v_0", "the angle \\theta"), set as maths.
+_BARE_TEX = re.compile(
+    r"\\[A-Za-z]+(?:\s*[_^]\s*(?:\{[^{}]*\}|\w))?|(?<![A-Za-z])[A-Za-z]\s*[_^]\s*(?:\{[^{}]*\}|\w)"
+)
+# A number with a symbol stuck to it before its unit: "9.81m\\,\\mathrm{N}" is 9.81 times m,
+# never 9.81 mN (review of #3133).
+_IN_A_SYMBOL = re.compile(
+    r"\d(?:[A-Za-z]|\\[A-Za-z]+)[\w{}^]*\s*(?:\\[,;! ]\s*)*\\(?:mathrm|text)\s*\{"
+)
+
+
+def _as_maths(item: str) -> str:
+    """A missing item as the line shows it: its symbols as maths ("$\\mu_k$"), never source
+    ("\\mu_k") nor letters run together ("muk"); one already in ``$…$`` as it is."""
+    item = " ".join(item.split())
+    return item if "$" in item else _BARE_TEX.sub(lambda symbol: f"${symbol.group()}$", item)
+
+
 def said_missing(text: str, missing: Sequence[str], language: str, asked_unit: str) -> str:
     """The reply opened by one line naming what the question does not give, when its answer
     still states a value of the asked quantity: a card of ``asked_unit``'s kind. A reply
-    that answers with the formula in terms of it (``a = 40/m``, read as 40 per metre, or
-    ``a = g(\\sin\\theta - \\mu\\cos\\theta)``) already says so, and stands."""
-    from app.services.formal.checks import plain_words
-
-    # The model's words as plain text: "the angle \\theta" never shows LaTeX source (review).
-    missing = [words for item in missing if (words := plain_words(item))]
-    if not missing or not any(_of_kind(card.unit, asked_unit) for card in reply_cards(text)):
+    that answers with the formula in terms of it (``a = 40/m``, read as 40 per metre,
+    ``W = 9.81m N`` or ``a = g(\\sin\\theta - \\mu\\cos\\theta)``) already says so, and stands."""
+    missing = [words for item in missing if (words := _as_maths(item))]
+    valued = (
+        card
+        for card in reply_cards(text)
+        if not _IN_A_SYMBOL.search(text[card.body_start : card.body_end])
+    )
+    if not missing or not any(_of_kind(card.unit, asked_unit) for card in valued):
         return text
     template = _MISSING.get(language, _MISSING["en"])
     nor = _NOR.get(language, _NOR["en"])

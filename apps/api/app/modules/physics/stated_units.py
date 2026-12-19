@@ -39,7 +39,8 @@ def own_unit_length(after: str, unit: str) -> int | None:
         if len(tokens) == _TOKENS_AFTER:
             break
         token = found.group()
-        word = token.rstrip(".,;:)")
+        # A question ending on the unit ("… T m/A?") ends it as a full stop does (review).
+        word = token.rstrip(".,;:)?!]")
         if not word or word.lower() in _PROSE:
             break
         tokens.append(word.translate(_WRITTEN).replace("⁻¹", "**-1"))

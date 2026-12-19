@@ -561,7 +561,7 @@ def solve_formal(problem_json: str, question: str) -> str:
     if not problem.solvable and problem.missing and len(problem.asked) == 1:
         # Said only of a question asking one value: in parts, one part may lack it alone.
         missing = [item.strip() for item in problem.missing if item.strip()]
-        return _refused("missing", missing, problem.asked[0].unit if problem.asked else "")
+        return _refused("missing", missing, problem.asked[0].unit)
     if not problem.solvable or not (problem.equations or problem.relations) or not problem.asked:
         return _refused("no setup")
     problem = _cleaned(problem)

@@ -251,3 +251,18 @@ def test_mu_0_before_a_full_stop_is_folded() -> None:
     from app.modules.physics.numbers import fold_written_mu_0
 
     assert "4π" not in fold_written_mu_0("carrying 10 A? μ0 = 4π × 10^-7.".replace("10^-7", "1e-7"))
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Review of #3133: a question ending right after the constant's unit, on "?".
+        "What is the magnetic field 5 cm from a long straight wire carrying 10 A if "
+        "μ0 = 4π × 10^-7 T m/A?",
+        "What is the energy of a photon of wavelength 500 nm if h = 6.63 × 10^-34 J s?",
+    ],
+)
+def test_a_constant_stated_last_before_a_question_mark_is_set_aside(question: str) -> None:
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    assert solve_physics(intent) is not None

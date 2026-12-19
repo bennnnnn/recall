@@ -144,6 +144,19 @@ class FormalProblem(BaseModel):
     asked: list[Asked] = Field(default_factory=list, max_length=MAX_PARTS)
     checks: list[Check] = Field(default_factory=list, max_length=MAX_CHECKS)
 
+    @field_validator("missing", mode="before")
+    @classmethod
+    def _missing_items(cls, missing: Any) -> Any:
+        """The reader's JSON mode holds it to no schema: ``null``, one string, a fourth item
+        or a long one is read as what it says, never a failed reading (review of #3133)."""
+        if missing is None:
+            return []
+        if isinstance(missing, str):
+            missing = [missing]
+        if not isinstance(missing, list):
+            return missing
+        return [item[:80] for item in missing if isinstance(item, str)][:3]
+
     @field_validator("checks", mode="before")
     @classmethod
     def _relations(cls, checks: Any) -> Any:
