@@ -1188,5 +1188,9 @@
   "upgrade.benefit_live": "Sesli sohbet",
   "upgrade.tool_calculator": "Matematik hesap makinesi",
   "upgrade.tool_scanner": "Sorularını tara",
-  "upgrade.benefit_speed": "En hızlı yanıtlar"
+  "upgrade.benefit_speed": "En hızlı yanıtlar",
+  "chat.offline_waiting": "Gönderilmeyi bekliyor",
+  "chat.offline_card": "Çevrimdışı görünüyorsunuz. Mesaj göndermek için yeniden bağlanın.",
+  "chat.unreachable_card": "Şu anda Raylem'e ulaşılamıyor. Mesajınız bağlantı gelince gönderilecek.",
+  "chat.unreachable_card_plain": "Şu anda Raylem'e ulaşılamıyor. Birazdan tekrar deneyin."
 }

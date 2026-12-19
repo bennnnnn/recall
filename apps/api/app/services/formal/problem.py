@@ -128,6 +128,11 @@ class FormalProblem(BaseModel):
     # False when the message asks no value from one setup (a concept, an explanation,
     # unrelated questions, data missing).
     solvable: bool = True
+    # Why a setup is not solvable, when it lacks a value the answer needs or would rest on
+    # an assumption the question does not make or doubts: each such value or assumption in
+    # a few words in the question's language ("the coefficient of friction"). Said to the
+    # student above a reply that still gives a number (``chat.formal_turn``).
+    missing: list[Annotated[str, Field(max_length=80)]] = Field(default_factory=list, max_length=3)
     givens: list[Given] = Field(default_factory=list, max_length=MAX_SYMBOLS)
     unknowns: list[Unknown] = Field(default_factory=list, max_length=MAX_SYMBOLS)
     # "lhs = rhs" in the symbols above: Python/SymPy syntax (*, /, **, sqrt, sin, cos, tan,
@@ -138,6 +143,19 @@ class FormalProblem(BaseModel):
     # What the question asks, one entry per part.
     asked: list[Asked] = Field(default_factory=list, max_length=MAX_PARTS)
     checks: list[Check] = Field(default_factory=list, max_length=MAX_CHECKS)
+
+    @field_validator("missing", mode="before")
+    @classmethod
+    def _missing_items(cls, missing: Any) -> Any:
+        """The reader's JSON mode holds it to no schema: ``null``, one string, a fourth item
+        or a long one is read as what it says, never a failed reading (review of #3133)."""
+        if missing is None:
+            return []
+        if isinstance(missing, str):
+            missing = [missing]
+        if not isinstance(missing, list):
+            return missing
+        return [item[:80] for item in missing if isinstance(item, str)][:3]
 
     @field_validator("checks", mode="before")
     @classmethod

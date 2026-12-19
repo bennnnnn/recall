@@ -125,7 +125,7 @@ export function useChatSendRoute({
       const restoreImageDraft = () => {
         if (!send.isCurrentSession() || send.leavesComposer) return;
         if (!send.isCurrentView() || getThreadKey() !== send.threadKey) {
-          stashFailedDraftForThread(send.threadKey, send.composerText);
+          if (send.waited) stashFailedDraftForThread(send.threadKey, send.composerText, true); else stashFailedDraftForThread(send.threadKey, send.composerText);
           return;
         }
         if (!pendingAttachmentRef.current && shouldRestoreFailedSend(inputRef.current, send.composerText)) {

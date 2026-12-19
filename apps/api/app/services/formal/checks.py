@@ -9,8 +9,9 @@ numbers gives four right sums and never says the question is broken.
 The model that writes the setup also writes the relations the question's words or a law
 require of its values (``FormalProblem.checks``): a stated balance, an equilibrium, a bound
 (an efficiency at most 100%). The server tests each on the givens and its own solution,
-here, with no word list: a relation broken by more than ``SLACK`` is reported with its two
-sides, in the units the setup writes them in.
+here, with no word list: a relation broken by more than ``SLACK``, or by more than the
+rounding its givens are written to carries through it (``_slack``), is reported with its
+two sides, in the units the setup writes them in.
 """
 
 from __future__ import annotations
@@ -95,10 +96,10 @@ def _broken(check: Check, setup: Setup, values: dict[Any, float]) -> StatedConfl
         return None  # a symbol the setup never declared
     left, right = (float(side.subs(values).evalf()) for side in sides)
     relation = relations[0]
-    if not _breaks(left, right, relation):
+    if not _breaks(left, right, relation, _slack(sides, setup, values)):
         return None
     return StatedConflict(
-        meaning=_meaning(check.meaning),
+        meaning=plain_words(check.meaning),
         relation=_relation_latex(sides, relation),
         left=_side(sides[0], left_text, left, setup),
         broken=_BROKEN[relation],
@@ -116,16 +117,51 @@ def _relation_latex(sides: list[Any], relation: str) -> str:
     return f"{left} {_HOLDS[relation]} {right}"
 
 
-def _breaks(left: float, right: float, relation: str) -> bool:
+# The most the givens' written rounding may excuse, all of them together: "1 m" is half a
+# metre either way by its last place, and four givens' rounding added up (a lever's two
+# loads and arms) excused a 17% gap (review of #3133); a school question means its values.
+_MOST_PRECISION = 0.05
+
+
+def _slack(sides: list[Any], setup: Setup, values: dict[Any, float]) -> float:
+    """How far a check may be off and still hold: ``SLACK``, or what the givens' written
+    rounding carries through each side, whichever is more. Each given counts its precision
+    times how strongly the side moves with it (its power: a speed squared counts twice), and
+    the whole is at most ``_MOST_PRECISION``. "Dropped from 12 m, it lands at 15 m/s" is
+    15.3 m/s written to two figures, never a contradiction (review)."""
+    carried = sum(_carried(side, setup, values) for side in sides)
+    return max(SLACK, min(carried, _MOST_PRECISION))
+
+
+def _carried(side: Any, setup: Setup, values: dict[Any, float]) -> float:
+    """The relative rounding ``side`` carries from the givens in it: each one's precision
+    times the side's sensitivity to it, |x/f · ∂f/∂x|, at the setup's values."""
+    import sympy
+
+    total = 0.0
+    at = float(side.subs(values).evalf())
+    for symbol in side.free_symbols:
+        precision = min(setup.precision.get(symbol, 0.0), _MOST_PRECISION)
+        if not precision or not at:
+            continue
+        try:
+            slope = float(sympy.diff(side, symbol).subs(values).evalf())
+        except (TypeError, ValueError):
+            continue
+        total += precision * abs(values[symbol] * slope / at)
+    return total
+
+
+def _breaks(left: float, right: float, relation: str, slack: float = SLACK) -> bool:
     size = max(abs(left), abs(right))
     if size == 0:
         return False
     gap = (left - right) / size
     if relation in {"=", "=="}:
-        return abs(gap) > SLACK
+        return abs(gap) > slack
     if relation in {"<=", "<"}:
-        return gap > SLACK
-    return -gap > SLACK
+        return gap > slack
+    return -gap > slack
 
 
 def _side(expression: Any, text: str, value: float, setup: Setup) -> str:
@@ -168,6 +204,6 @@ def _power(symbol: str, power: float) -> str:
     return symbol if power == 1 else f"{symbol}**{power:g}"
 
 
-def _meaning(words: str) -> str:
+def plain_words(words: str) -> str:
     """The model's few words, as plain text: no markup, no maths, no trailing stop."""
     return " ".join(_MEANING_MARKS.sub("", words).split()).rstrip(" .;:")

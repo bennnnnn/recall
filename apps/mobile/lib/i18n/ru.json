@@ -1228,5 +1228,9 @@
   "upgrade.benefit_live": "Голосовой чат",
   "upgrade.tool_calculator": "Математический калькулятор",
   "upgrade.tool_scanner": "Сканируйте свои вопросы",
-  "upgrade.benefit_speed": "Самые быстрые ответы"
+  "upgrade.benefit_speed": "Самые быстрые ответы",
+  "chat.offline_waiting": "Ожидает отправки",
+  "chat.offline_card": "Похоже, нет подключения к интернету. Подключитесь, чтобы отправлять сообщения.",
+  "chat.unreachable_card": "Сейчас не удаётся связаться с Raylem. Сообщение отправится, когда связь вернётся.",
+  "chat.unreachable_card_plain": "Сейчас не удаётся связаться с Raylem. Попробуйте ещё раз чуть позже."
 }

@@ -10,7 +10,7 @@ import {
   type ChatScreenBodyProps,
 } from "@/features/chat/components/ChatScreenBody";
 import { useChatLayoutMetrics } from "@/features/chat/hooks/useChatLayoutMetrics";
-import { CHAT_FLOAT_GAP, connectionNoticeSpace } from "@/features/chat/model/composerLogic";
+import { CHAT_FLOAT_GAP } from "@/features/chat/model/composerLogic";
 import type { Message } from "@/lib/api";
 import { lightTheme } from "@/lib/theme/colors";
 
@@ -98,6 +98,11 @@ jest.mock("@/features/scanner/components/MathEquationScanner", () => ({
 }));
 jest.mock("@/features/billing/components/UpgradeSheet", () => ({ UpgradeSheet: () => null }));
 jest.mock("@/features/chat/components/HomeFoot", () => ({ HomeFoot: () => null }));
+// The waiting message's bubble is the sent message's own body (`UserMessageContent`'s tests).
+jest.mock("@/features/chat/components/UserMessageContent", () => {
+  const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  return { UserMessageContent: ({ message }: { message: { content: string } }) => <Text>{message.content}</Text> };
+});
 jest.mock("@/features/chat/components/ChatInlineError", () => ({
   ChatInlineError: (props: unknown) => {
     mockInlineError(props);
@@ -147,7 +152,6 @@ const baseProps: ChatScreenBodyProps = {
     theme: lightTheme,
     restingComposerClearance: 96,
     headerInset: 72,
-    listTopInset: 72,
     restingListBottomPad: 104,
     keyboardLift,
     emptyHeight: 500,
@@ -288,23 +292,41 @@ describe("ChatScreenBody", () => {
     expect((await render(<>{footer}</>)).queryByTestId("chat-quota-reply")).toBeNull();
   });
 
-  // The owner, 2026-12-14: a lost connection is said in the chat's body, never in the
-  // composer; the list moves down so nothing at its top sits under the line.
-  it("says a lost connection in the chat's body and makes room for it", async () => {
-    mockNetworkStatus = "no_internet";
-    try {
-      const space = connectionNoticeSpace();
-      const layout = { ...baseProps.layout, listTopInset: 72 + space };
-      const { getByTestId } = await render(
-        <ChatScreenBody {...baseProps} layout={layout} composer={{ ...baseProps.composer, isOffline: true }} />,
-      );
-      expect(getByTestId("chat-connection-notice")).toBeTruthy();
-      expect(mockChatMessageList).toHaveBeenLastCalledWith(
-        expect.objectContaining({ headerInset: 72 + space }),
-      );
-    } finally {
-      mockNetworkStatus = "online";
-    }
+  // The owner, 2026-12-18, after ChatGPT: nothing shows until a send is tried; then the message
+  // waits at the thread's end with "Waiting to send" and a card saying why, with Retry.
+  it("says a message waiting for the connection at the thread's end", async () => {
+    const onRetry = jest.fn();
+    const offlineFoot = { text: "Hi", cardKey: "chat.offline_card", checking: false, onRetry };
+    await render(<ChatScreenBody {...baseProps} chrome={{ ...baseProps.chrome, offlineFoot }} />);
+    const { footer } = mockChatMessageList.mock.lastCall?.[0] ?? {};
+    const foot = await render(<>{footer}</>);
+    // Drawn as the sent message will be (its body and column), "Waiting to send" under it.
+    expect(foot.getByTestId("chat-offline-waiting-text")).toHaveTextContent(/Hi/);
+    expect(foot.getByText("chat.offline_waiting")).toBeTruthy();
+    expect(foot.getByTestId("chat-offline-card").props.children).toBe("chat.offline_card");
+    fireEvent.press(foot.getByTestId("chat-offline-retry"));
+    expect(onRetry).toHaveBeenCalled();
+  });
+
+  it("shows a message that only waits for the chat with no card", async () => {
+    const offlineFoot = { text: "Hi", cardKey: null, checking: false, onRetry: jest.fn() };
+    await render(<ChatScreenBody {...baseProps} chrome={{ ...baseProps.chrome, offlineFoot }} />);
+    const { footer } = mockChatMessageList.mock.lastCall?.[0] ?? {};
+    const foot = await render(<>{footer}</>);
+    expect(foot.getByTestId("chat-offline-waiting-text")).toBeTruthy();
+    expect(foot.queryByTestId("chat-offline-card")).toBeNull();
+  });
+
+  it("says it on an empty chat as its reply, and says nothing online", async () => {
+    const offlineFoot = { cardKey: "chat.unreachable_card", checking: false, onRetry: jest.fn() };
+    await render(
+      <ChatScreenBody {...baseProps} list={{ ...baseProps.list, messages: [] }} chrome={{ ...baseProps.chrome, offlineFoot }} />,
+    );
+    const { emptyReply } = mockChatMessageList.mock.lastCall?.[0] ?? {};
+    expect((await render(<>{emptyReply}</>)).getByTestId("chat-offline-card").props.children).toBe("chat.unreachable_card");
+    await render(<ChatScreenBody {...baseProps} />);
+    const online = mockChatMessageList.mock.lastCall?.[0] ?? {};
+    expect((await render(<>{online.footer}</>)).queryByTestId("chat-offline-foot")).toBeNull();
   });
 
   // The bar while dictating: its Send and Cancel reach the composer (a dropped prop left a
@@ -461,15 +483,14 @@ async function layOut(mock: jest.Mock, height: number) {
 }
 
 /** The screen's own layout hook feeding the body, as ChatScreen wires it. */
-function LaidOutChat({ nudge, offline = false, fontScale = 1, out = false, isPaid = false }: { nudge: boolean; offline?: boolean; fontScale?: number; out?: boolean; isPaid?: boolean }) {
+function LaidOutChat({ nudge, fontScale = 1, out = false, isPaid = false }: { nudge: boolean; fontScale?: number; out?: boolean; isPaid?: boolean }) {
   const metrics = useChatLayoutMetrics({
     insetsTop: 62, insetsBottom: 34, windowHeight: 956, fontScale, keyboardHeight: 0, composerHeight: 64,
-    attachmentExtra: 0, messagesLength: 1, streaming: false, lastMessageId: "message-1", connectionNotice: offline,
+    attachmentExtra: 0, messagesLength: 1, streaming: false, lastMessageId: "message-1",
   });
   const layout = useMemo(() => ({
     ...baseProps.layout,
     headerInset: metrics.headerInset,
-    listTopInset: metrics.listTopInset,
     restingComposerClearance: metrics.restingComposerClearance,
     restingListBottomPad: metrics.restingListBottomPad,
     emptyHeight: metrics.emptyHeight,
@@ -555,26 +576,5 @@ describe("ChatScreenBody: the banner over the composer", () => {
     const resting = mockChatMessageList.mock.calls.at(-1)?.[0];
     expect(resting.listBottomPad).toBe(list.listBottomPad - 44 - CHAT_FLOAT_GAP);
     expect(resting.emptyHeight).toBe(list.emptyHeight + 44 + CHAT_FLOAT_GAP);
-  });
-
-  // Offline, the connection line under the header moved the list down while the home kept its
-  // height: the home ran past the window and its last-chat card slid behind the composer.
-  it.each([1, 3])("keeps the home's foot clear while the connection line shows (text size %s)", async (fontScale) => {
-    mockNetworkStatus = "no_internet";
-    try {
-      const view = await render(<LaidOutChat nudge offline fontScale={fontScale} />);
-      await layOut(mockQuotaNudge, 44);
-      const bannerTop = mockQuotaNudge.mock.calls.at(-1)?.[0].bottomOffset + 44;
-      const list = mockChatMessageList.mock.calls.at(-1)?.[0];
-      expect(list.headerInset + list.emptyHeight).toBeLessThanOrEqual(956 - bannerTop);
-
-      await view.rerender(<LaidOutChat nudge offline={false} fontScale={fontScale} />);
-      const online = mockChatMessageList.mock.calls.at(-1)?.[0];
-      const space = connectionNoticeSpace(fontScale);
-      expect(online.headerInset).toBe(list.headerInset - space);
-      expect(online.emptyHeight).toBe(list.emptyHeight + space);
-    } finally {
-      mockNetworkStatus = "online";
-    }
   });
 });

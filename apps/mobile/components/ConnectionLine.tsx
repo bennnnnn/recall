@@ -10,7 +10,7 @@ import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
 /**
  * The quiet line on a screen with no composer (sign-in) while the connection is down; it goes
- * by itself once it is back. The chat says the same in its body (`ChatConnectionNotice`).
+ * by itself once it is back. The chat shows nothing until the user tries (its offline card, `ChatOfflineFoot`).
  */
 export function ConnectionLine() {
   const { status } = useNetwork();

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from app.modules.math.ode import solve_ode
@@ -112,3 +114,63 @@ def test_vector_angle_never_rounds_to_a_whole_angle_it_is_not(
     from app.modules.math import formulas as math_formulas
 
     assert math_formulas.vector_angle_degrees(a, b) == angle
+
+
+@pytest.mark.parametrize(
+    ("question", "op", "answer"),
+    [
+        # A decrease asked is answered by its size (maths round, 2026-12-18: -25).
+        (
+            "the value of a car fell from 18000 to 13500, find the percentage decrease",
+            "percent_decrease_from",
+            "25",
+        ),
+        ("percentage increase from 40 to 50", "percent_increase_from", "25"),
+        # "Percent change" names no direction and keeps its sign.
+        ("percentage change from 50 to 40", "percent_change_from", "-20"),
+        # The asked phrase wins over the story's verb.
+        (
+            "the price fell from 50 to 40, what is the signed percentage change?",
+            "percent_change_from",
+            "-20",
+        ),
+    ],
+)
+def test_a_percent_change_is_answered_in_the_direction_it_names(
+    question: str, op: str, answer: str
+) -> None:
+    from app.core.config import get_settings
+    from app.modules.math.tools.school.arithmetic import _verified_block_arithmetic
+    from app.modules.math.tools.school.percentages import extract_percent_change_from
+
+    intent = extract_percent_change_from(question, question.lower())
+    assert intent is not None and intent.school_op == op
+    block = _verified_block_arithmetic(intent, get_settings(), [])
+    assert block is not None and block.text.endswith(f"Verified result: {answer}")
+    # The working names the asked direction and comes to the same sign (review of #3134):
+    # a decrease divides start - end, never end - start.
+    working = next(line for line in block.text.splitlines() if line.startswith("Working:"))
+    named = op.removeprefix("percent_").removesuffix("_from")
+    assert f"\\text{{{named}}} = " in working
+    shown = re.search(r"= \\frac\{(-?\d+)\}", working)
+    assert shown is not None and (int(shown.group(1)) < 0) == answer.startswith("-")
+
+
+def test_a_named_direction_its_numbers_contradict_is_declined() -> None:
+    from app.modules.math.tools.school.percentages import extract_percent_change_from
+
+    question = "the price rose from 50 to 40, what is the percentage increase?"
+    assert extract_percent_change_from(question, question.lower()) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "the temperature fell from -5 to -10, find the percentage decrease",
+        "percentage increase from -10 to -5",
+    ],
+)
+def test_a_change_of_a_negative_start_is_declined(question: str) -> None:
+    from app.modules.math.tools.school.percentages import extract_percent_change_from
+
+    assert extract_percent_change_from(question, question.lower()) is None

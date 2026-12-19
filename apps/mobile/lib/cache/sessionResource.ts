@@ -41,9 +41,9 @@ export function asError(caught: unknown): Error {
 }
 
 /**
- * Failures the user already hears about elsewhere: offline or timed out (the chat
- * chat body's connection line, `ChatConnectionNotice`), and a sign-in that
- * ended or changed (the app signs out).
+ * Failures a screen does not say itself: offline or timed out (said, if anywhere, by the
+ * chat's offline card, `ChatOfflineFoot`, or the sign-in screen's line; a list such as Memory
+ * or the Library keeps what it showed), and a sign-in that ended or changed (the app signs out).
  */
 export function isExpectedReadFailure(error: Error): boolean {
   if (isAbortError(error) || error.name === "SessionChangedError") return true;

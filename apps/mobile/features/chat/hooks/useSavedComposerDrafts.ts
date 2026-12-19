@@ -4,9 +4,13 @@ import { useAccountSession } from "@/contexts/accountSession";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
+import { joinWaitingWords } from "@/features/chat/model/composerThreadDraft";
 
 /** The file layer loads expo-file-system: only a read or a write needs it. */
 const draftFile = () => import("@/features/chat/model/composerDraftFile");
+
+/** A message waiting to send (`useOfflineRetry`): its words, and the thread they were typed in. */
+export type WaitingWords = { key: string; text: string };
 
 /** Typing writes the file this long after the last key. */
 const SAVE_AFTER_MS = 800;
@@ -44,6 +48,8 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
   const edited = useRef(new Set<string>());
   const noteEdited = useCallback((key: string) => { edited.current.add(key); }, []);
   const [loaded, setLoaded] = useState(false);
+  // Words that left the field to wait for the connection: in their thread's draft, first.
+  const waitingRef = useRef<WaitingWords | null>(null);
 
   const saveNow = useCallback(() => {
     const state = file.current;
@@ -55,6 +61,8 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     // The open thread's text is the field's, and the newest.
     drafts.delete(threadKeyRef.current);
     drafts.set(threadKeyRef.current, inputRef.current);
+    const waiting = waitingRef.current;
+    if (waiting) drafts.set(waiting.key, joinWaitingWords(drafts.get(waiting.key) ?? "", waiting.text));
     const owner = state.owner;
     void draftFile().then((stored) => stored.writeComposerDrafts(owner, drafts));
   }, [draftsRef, threadKeyRef, inputRef, accountRef]);
@@ -65,6 +73,14 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     state.timer = now ? null : setTimeout(saveNow, SAVE_AFTER_MS);
     if (now) saveNow();
   }, [saveNow]);
+
+  /** Words waiting to send, or none once they go: written at once (`save: false` on a sign-out). */
+  const holdWaitingWords = useCallback((words: WaitingWords | null, { save = true } = {}) => {
+    const held = waitingRef.current;
+    waitingRef.current = words;
+    if (words) noteEdited(words.key);
+    if (save && (words || held)) saveSoon(true);
+  }, [noteEdited, saveSoon]);
 
   useEffect(() => {
     const token = account ? getToken() : null;
@@ -105,5 +121,5 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
   // So does leaving the chat screen.
   useEffect(() => saveNow, [saveNow]);
 
-  return { saveSoon, noteEdited, loaded };
+  return { saveSoon, noteEdited, loaded, holdWaitingWords };
 }

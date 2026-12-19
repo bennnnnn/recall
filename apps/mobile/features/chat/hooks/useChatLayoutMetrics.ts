@@ -17,8 +17,6 @@ type Options = {
   messagesLength: number;
   streaming: boolean;
   lastMessageId?: string;
-  /** The connection line shows under the header: the list starts below it. */
-  connectionNotice?: boolean;
 };
 
 export function useChatLayoutMetrics(options: Options) {
@@ -55,7 +53,6 @@ export function useChatLayoutMetrics(options: Options) {
       messagesLength: options.messagesLength,
       streaming: options.streaming,
       lastMessageId: options.lastMessageId,
-      connectionNotice: options.connectionNotice,
       measuredHeaderHeight, bannerExtra,
     }),
     [
@@ -70,7 +67,6 @@ export function useChatLayoutMetrics(options: Options) {
       options.messagesLength,
       options.streaming,
       options.lastMessageId,
-      options.connectionNotice,
       measuredHeaderHeight,
       bannerExtra,
     ],
