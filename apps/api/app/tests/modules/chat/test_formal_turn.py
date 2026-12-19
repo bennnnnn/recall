@@ -930,3 +930,92 @@ async def test_a_worked_step_card_does_not_keep_a_slipped_answer(
     text = await _finalized(ctx, reply)
     assert "50" in text.split("```answer")[-1]
     assert "= 100" not in text
+
+
+# Physics round, 2026-12-18: "a rough 25° incline" worked with a friction coefficient of 0.20
+# the reply made up, and "thrown at 15 m/s" at a 45° it assumed, each said as the answer.
+_NO_FRICTION = FormalAnswer(missing=("the coefficient of friction",), asked_unit="m/s**2")
+
+
+async def test_a_number_the_question_cannot_give_is_said_to_rest_on_an_assumption(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _answered(monkeypatch, _NO_FRICTION)
+    line = "A 3 kg box slides down a rough 25° incline. What is its acceleration?"
+    reply = "$a = 9.81(\\sin 25° - 0.2\\cos 25°)$\n\n" + _card("2.37\\,\\mathrm{m/s^2}")
+    text = await _finalized(_ctx(line, live_read=_read()), reply)
+    assert text == (
+        "The question doesn't state the coefficient of friction, so the number below rests "
+        "on an assumption.\n\n" + reply
+    )
+
+
+async def test_an_answer_in_terms_of_what_is_missing_stands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _answered(monkeypatch, _NO_FRICTION)
+    line = "A 3 kg box slides down a rough 25° incline. What is its acceleration?"
+    reply = "No coefficient is given.\n\n" + _card("9.81(0.4226 - 0.9063\\mu)\\,\\mathrm{m/s^2}")
+    assert await _finalized(_ctx(line, live_read=_read()), reply) == reply
+
+
+async def test_the_missing_line_is_in_the_reply_s_language(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _answered(monkeypatch, FormalAnswer(missing=("el ángulo de lanzamiento",), asked_unit="m"))
+    line = "Se lanza una piedra a 15 m/s desde suelo plano. ¿Cuál es su alcance?"
+    text = await _finalized(_ctx(line, locale="es", live_read=_read()), _card("22.96 m"))
+    assert text.startswith("La pregunta no indica el ángulo de lanzamiento, así que")
+
+
+async def test_a_formula_card_read_as_a_value_of_another_kind_stands(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ "a = 40/m" reads as 40 per metre: no acceleration, so no value of the asked quantity,
+    and the line that the number rests on an assumption is false above it (live, 2026-12-18)."""
+    _answered(
+        monkeypatch,
+        FormalAnswer(missing=("the mass of the sled",), asked_unit="m/s**2"),
+    )
+    line = "A sled is pushed across snow with a force of 40 N. Find its acceleration."
+    reply = "The mass is not given.\n\n" + _card("a = \\frac{40}{m}")
+    assert await _finalized(_ctx(line, live_read=_read()), reply) == reply
+
+
+async def test_two_missing_values_are_named_together(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _answered(
+        monkeypatch,
+        FormalAnswer(missing=("the launch angle", "the launch height"), asked_unit="m"),
+    )
+    line = "A ball is kicked at 20 m/s. How far does it go?"
+    text = await _finalized(_ctx(line, live_read=_read()), _card("40.77\\,\\mathrm{m}"))
+    assert text.startswith("The question doesn't state the launch angle or the launch height,")
+
+
+@pytest.mark.parametrize(
+    ("missing", "asked_unit", "card"),
+    [
+        # Review of #3133: the symbol stuck to the number is no unit prefix (9.81 mN, 49.05 hJ).
+        ("the mass of the block", "N", "W = 9.81m\\,\\mathrm{N}"),
+        ("the height", "J", "E = 49.05h\\,\\mathrm{J}"),
+    ],
+)
+async def test_a_card_in_terms_of_a_symbol_stands(
+    monkeypatch: pytest.MonkeyPatch, missing: str, asked_unit: str, card: str
+) -> None:
+    _answered(monkeypatch, FormalAnswer(missing=(missing,), asked_unit=asked_unit))
+    line = "A block hangs from a rope. What is its weight?"
+    reply = "No value is given.\n\n" + _card(card)
+    assert await _finalized(_ctx(line, live_read=_read()), reply) == reply
+
+
+async def test_a_missing_symbol_is_said_as_maths(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review of #3133: "\\mu_k" read as "muk"; the line is markdown, its symbols maths."""
+    _answered(
+        monkeypatch, FormalAnswer(missing=("\\mu_k", "the angle \\theta"), asked_unit="m/s**2")
+    )
+    line = "A box slides down a rough incline. What is its acceleration?"
+    text = await _finalized(_ctx(line, live_read=_read()), _card("2.37\\,\\mathrm{m/s^2}"))
+    assert text.startswith("The question doesn't state $\\mu_k$ or the angle $\\theta$,")

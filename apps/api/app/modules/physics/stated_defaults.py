@@ -70,7 +70,10 @@ def held_setting_spans(intents: Sequence[PhysicsIntent], text: str) -> list[tupl
             readings.append(params_in_si(intent))
         except SolveServiceError:
             return []
-    spans: list[tuple[int, int]] = []
+    from app.modules.physics.expression import law_constant_spans
+
+    # A law's own constant ("h = 6.63e-34 J s") is a setting every solve takes as stated.
+    spans: list[tuple[int, int]] = law_constant_spans(text)
     for setting in SETTINGS:
         own = [si[name] for si in readings for name in _filled_by(setting) if name in si]
         stated = stated_value(text, setting)

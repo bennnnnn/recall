@@ -714,6 +714,35 @@ def test_a_working_needs_one_solution_behind_every_answer() -> None:
     assert result["working"] is not None
 
 
+def test_a_setup_missing_a_value_says_what_is_missing() -> None:
+    """Not solvable for want of a value: the server solves nothing and passes on what the
+    setup says is missing (``FormalProblem.missing``), which the reply is told."""
+    from app.services.formal.answer import answer_of
+
+    setup = {
+        "solvable": False,
+        "missing": ["the launch angle", " "],
+        "givens": [{"symbol": "v", "value": "15", "unit": "m/s", "quote": "15 m/s"}],
+        "equations": ["R = v**2*sin(2*theta)/g"],
+        "asked": [{"part": "", "symbol": "R", "unit": "m", "answer": None}],
+    }
+    result = json.loads(solve_formal(json.dumps(setup), "A stone is thrown at 15 m/s. Range?"))
+    assert result["solved"] is False
+    assert result["missing"] == ["the launch angle"]
+    answer = answer_of(result)
+    assert answer is not None
+    assert answer.missing == ("the launch angle",)
+    assert answer.asked_unit == "m"
+    assert answer.values == ()
+
+
+def test_a_setup_not_solvable_for_another_reason_answers_nothing() -> None:
+    from app.services.formal.answer import answer_of
+
+    setup = {"solvable": False, "givens": [], "equations": [], "asked": []}
+    assert answer_of(json.loads(solve_formal(json.dumps(setup), "What is inertia?"))) is None
+
+
 # Live physics round, 2026-12-18: light "into air" refracts by air's index, 1, which no
 # question states. It is a constant only beside light and air or a vacuum: a bare 1 anywhere
 # else (a friction coefficient "ignore air resistance" never gave) is still made up.
@@ -836,3 +865,123 @@ def test_air_s_index_is_exact_and_beside_a_stated_constant() -> None:
         "speed of light in the glass (c = 3.0 × 10^8 m/s)."
     )
     assert json.loads(solve_formal(json.dumps(setup), question))["solved"]
+
+
+@pytest.mark.parametrize(
+    ("text", "number", "precision"),
+    [
+        ("15", 15.0, 0.5 / 15),
+        ("9.80", 9.8, 0.005 / 9.8),
+        ("3 × 10^8", 3e8, 0.5 / 3),
+        ("2,5", 2.5, 0.0),
+    ],
+)
+def test_a_given_s_precision_is_half_its_last_written_place(
+    text: str, number: float, precision: float
+) -> None:
+    from app.services.formal.solve import written_precision
+
+    assert written_precision(text, number) == pytest.approx(precision)
+
+
+def _fall(height: str, speed: str) -> dict[str, Any]:
+    return {
+        "givens": [
+            {"symbol": "h", "value": height, "unit": "m", "quote": f"{height} m"},
+            {"symbol": "v", "value": speed, "unit": "m/s", "quote": f"{speed} m/s"},
+            {"symbol": "m", "value": "1", "unit": "kg", "quote": "1 kg"},
+            _g("9.8"),
+        ],
+        "unknowns": [{"symbol": "K", "unit": "J"}],
+        "equations": ["K = m*v**2/2"],
+        "asked": [{"part": "", "symbol": "K", "unit": "J", "answer": float(speed) ** 2 / 2}],
+        "checks": [{"relation": "v**2 = 2*g*h", "meaning": "a free fall from rest"}],
+    }
+
+
+@pytest.mark.parametrize(
+    ("height", "speed", "breaks"),
+    [
+        # 15 m/s written to two figures for 15.3: rounding, never a contradiction (review).
+        ("12", "15", False),
+        # A 5 m fall lands at 9.9 m/s, never 15: the values contradict (physics round).
+        ("5", "15", True),
+    ],
+)
+def test_a_check_allows_the_rounding_its_values_are_written_to(
+    height: str, speed: str, breaks: bool
+) -> None:
+    question = f"A 1 kg ball falls from rest from {height} m and lands at {speed} m/s. Its KE?"
+    result = json.loads(solve_formal(json.dumps(_fall(height, speed)), question))
+    assert bool(result.get("conflicts")) is breaks
+
+
+@pytest.mark.parametrize(
+    ("height", "speed"),
+    [
+        # A one-digit height is no licence: 81 against 19.6 is a contradiction (review).
+        ("1", "9"),
+        ("2", "15"),
+    ],
+)
+def test_one_given_s_rounding_never_excuses_a_contradiction(height: str, speed: str) -> None:
+    question = f"A 1 kg ball falls from rest from {height} m and lands at {speed} m/s. Its KE?"
+    result = json.loads(solve_formal(json.dumps(_fall(height, speed)), question))
+    assert result.get("conflicts")
+
+
+def test_four_givens_rounding_never_adds_up_to_excuse_a_contradiction() -> None:
+    """Review of #3133: a lever "balanced" with moments of 12 and 10 N m is a 17% gap. Each of
+    its four one-figure givens' rounding added up came to 0.20 and excused it; the whole is
+    capped at ``_MOST_PRECISION``."""
+    setup = {
+        "givens": [
+            {"symbol": "L", "value": "4", "unit": "N", "quote": "4 N"},
+            {"symbol": "d_L", "value": "3", "unit": "m", "quote": "3 m"},
+            {"symbol": "E", "value": "5", "unit": "N", "quote": "5 N"},
+            {"symbol": "d_E", "value": "2", "unit": "m", "quote": "2 m"},
+        ],
+        "unknowns": [{"symbol": "M", "unit": "N*m"}],
+        "equations": ["M = L*d_L"],
+        "asked": [{"part": "", "symbol": "M", "unit": "N*m", "answer": 12.0}],
+        "checks": [{"relation": "L*d_L = E*d_E", "meaning": "a balanced lever"}],
+    }
+    question = "A lever balances a 4 N load 3 m from the pivot with 5 N at 2 m. The load's moment?"
+    result = json.loads(solve_formal(json.dumps(setup), question))
+    assert result.get("conflicts")
+
+
+@pytest.mark.parametrize(
+    ("missing", "read"),
+    [
+        (None, []),
+        ("the launch angle", ["the launch angle"]),
+        (["a", "b", "c", "d"], ["a", "b", "c"]),
+        (["x" * 120], ["x" * 80]),
+    ],
+)
+def test_a_missing_list_out_of_shape_is_read_never_failed(missing: Any, read: list[str]) -> None:
+    """Review of #3133: the reader's JSON mode holds ``missing`` to no schema."""
+    from app.services.formal.problem import FormalProblem
+
+    assert FormalProblem.model_validate({"missing": missing}).missing == read
+
+
+def test_a_question_in_parts_is_never_said_to_miss_a_value() -> None:
+    """One part may lack a value alone: a setup asking two values says nothing missing."""
+    from app.services.formal.answer import answer_of
+
+    setup = {
+        "solvable": False,
+        "missing": ["the launch angle"],
+        "givens": [{"symbol": "v", "value": "15", "unit": "m/s", "quote": "15 m/s"}],
+        "equations": ["R = v**2*sin(2*theta)/g", "T = 2*v*sin(theta)/g"],
+        "asked": [
+            {"part": "a", "symbol": "R", "unit": "m", "answer": None},
+            {"part": "b", "symbol": "T", "unit": "s", "answer": None},
+        ],
+    }
+    question = "A stone is thrown at 15 m/s. (a) Range? (b) Time of flight?"
+    result = json.loads(solve_formal(json.dumps(setup), question))
+    assert result["reason"] == "no setup"
+    assert answer_of(result) is None
