@@ -82,7 +82,7 @@ def everyday_for_language(
     (Qwen4, fast and thinking-free like the everyday model) included (review of #3044). Only
     the read's lane moves (``decided_turn._follow_the_lane``), which never moves a photo turn
     off the photo lane nor a regenerate (review 2 of #3044); the caller notes the move."""
-    from app.modules.speech.text_language import text_language
+    from app.services.text.text_language import text_language
 
     if alias != ROUTING.everyday:
         return alias

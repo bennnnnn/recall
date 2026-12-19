@@ -289,6 +289,22 @@ async def test_a_private_chat_title_keeps_a_harmless_answer_off_the_lock_screen(
     assert "Porto" not in push.body
 
 
+async def test_an_answer_in_another_language_keeps_its_words_off_the_lock_screen(
+    db_session, fake_redis
+):
+    """The sensitivity check knows English words only: an answer written in Spanish, plain
+    ASCII and all, gets the plain line."""
+    user = await _user(db_session)
+    _chat_row, reply = await _chat(db_session, user, "Health", idle=timedelta(minutes=3))
+    reply.content = (
+        "Si, la prueba de VIH negativa a las seis semanas es fiable y no hace falta repetirla."
+    )
+    await db_session.flush()
+    await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
+    [push] = (await _answer_ready(db_session, fake_redis)).pushes
+    assert (push.title, push.body) == engagement_text("answer_ready", "en", detail=None)
+
+
 @pytest.mark.parametrize(
     "columns, read, settled",
     [

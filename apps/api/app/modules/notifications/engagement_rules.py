@@ -42,7 +42,8 @@ SHORTEST_NUDGE_IDLE = min(NUDGE_IDLE.values())
 # Past the longest nudge's idle and a margin for push hours and the daily cap, no new nudge
 # can follow one already sent since the last turn: such a user waits for their next turn.
 NEW_NUDGE_HORIZON = max(NUDGE_IDLE.values()) + timedelta(days=3)
-# The hours of the user's day a push may arrive in: from 10:00 until 20:00.
+# The hours of the user's day a nudge may arrive in: from 10:00 until 20:00 (an answer-ready
+# push keeps only to quiet hours, ``answer_hour_open``).
 FIRST_PUSH_HOUR = 10
 LAST_PUSH_HOUR = 20
 # Two nudges in any seven days: the one before the last is a week old.

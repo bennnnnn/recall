@@ -104,6 +104,10 @@ def test_a_detail_the_check_cannot_read_gets_the_plain_line(kind, locale, detail
         ("It’s 20°C", True),  # nor a curly apostrophe or a degree sign
         ("x² + 1 = 5", True),
         ("Mi depresión", False),  # a letter the English check cannot read
+        ("¿Tienes depresion? Es normal sentirse asi", False),  # a sign no English writes
+        ("Tienes depresion? Es normal sentirse asi a veces, y hablar ayuda", False),  # Spanish
+        ("Plan de estudio para el examen", False),
+        ("Yes, the night train to Porto runs daily from Lisbon", True),
     ],
 )
 def test_only_letters_the_check_cannot_read_keep_a_detail_off_the_lock_screen(detail, shown):

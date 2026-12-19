@@ -6,9 +6,12 @@ The reply is cut as live talk cuts it (``sentences.SentenceSplitter``) and each 
 plain (``spoken_reply.spoken``, with no language, so maths keeps its signs: "x^2 + 1"),
 heading and rule lines left out. LaTeX is first written as a student types it
 (``latex_markup.without_markup``: a Greek letter's command is its letter, "^\\circ" a degree
-sign), and a lone letter or number in dollars ("Let $x$ be…") loses them. Only the reply's
-start is read, ``_CHUNK`` characters at a time, until the opening is long enough: a long
-reply costs no more than a short one.
+sign), and a lone letter or number in dollars ("Let $x$ be…") loses them. What is no maths
+is held as written, out of ``spoken``'s reach: a code span's words without the backticks
+("`__init__`" stays "__init__", never read as bold), and a dollar sign, escaped ("\\$773")
+or not ("($$)" for a price range). A bare link, read on a screen, keeps its site
+("visit example.com for details"). Only the reply's start is read, ``_CHUNK`` characters at
+a time, until the opening is long enough: a long reply costs no more than a short one.
 """
 
 from __future__ import annotations
@@ -35,10 +38,20 @@ _UNDERLINE = re.compile(r"^[ \t]*(?:=+|-{3,})[ \t]*$")
 # Maths in dollars, unwrapped before its LaTeX is written plainly: a span holding a LaTeX
 # mark ("$\\frac{1}{2}$", "$30^\\circ$"), as ``spoken`` reads one, or a lone letter, word or
 # number ("Let $x$ be…"). "$5 and $10" holds no mark and a space, so it stays money.
+# A "$$" span is display maths only when it holds a mark: "($$) or ($$$)" is a price range.
 _DOLLAR_MATHS = re.compile(
-    r"\$\$(.+?)\$\$"
+    r"\$\$([^$]*[\\^_{}=][^$]*)\$\$"
     r"|(?<![\w$])\$([^$\n]*[\\^_{}=][^$\n]*|[A-Za-z]\w*|\d+(?:\.\d+)?)\$(?![\w$])"
 )
+# Held out of ``spoken``'s reach in private-use characters, put back at the end: a dollar
+# sign that is no maths, and each inline code span's words (``_CODE_BASE`` + its index).
+_DOLLAR = "\ue000"
+_CODE_BASE = 0xE100
+_HELD = re.compile("[\ue000\ue100-\ue8ff]")
+_CODE_SPAN = re.compile(r"`([^`\n]+)`")
+# A bare link, in brackets or not: written as its site. A markdown link's address (after
+# "](") is left to ``spoken``, which keeps the link's words.
+_BARE_URL = re.compile(r"(?<!\]\()https?://(?:www\.)?([^\s/?#)]+)[^\s)]*?(?=[.,;:!?)]*(?:\s|$))")
 # A list bullet or a quote mark that opens a piece: joined after the piece before it, it
 # no longer starts a line, where ``spoken`` finds such marks ("- **Pack light**: …").
 _LINE_MARK = re.compile(r"^\s*(?:[-*+•]\s+|>\s?)")
@@ -76,12 +89,43 @@ def _unwrapped(match: re.Match[str]) -> str:
     return match.group(1) if match.group(1) is not None else match.group(2)
 
 
+def _held_code(text: str, held: list[str]) -> str:
+    """``text`` with each inline code span outside a fence held in ``held``."""
+
+    def hold(match: re.Match[str]) -> str:
+        held.append(match.group(1))
+        return chr(_CODE_BASE + len(held) - 1)
+
+    fences = line_fences(text)
+    lines = text.split("\n")
+    return "\n".join(
+        line if fences[index] is not None else _CODE_SPAN.sub(hold, line)
+        for index, line in enumerate(lines)
+    )
+
+
+def _restored(text: str, held: list[str]) -> str:
+    def back(match: re.Match[str]) -> str:
+        char = match.group(0)
+        return "$" if char == _DOLLAR else held[ord(char) - _CODE_BASE]
+
+    return _HELD.sub(back, text)
+
+
+def _plain_head(text: str, held: list[str]) -> str:
+    """The reply's start with no picture markers, titles, LaTeX or bare links; its code
+    spans and the dollars that are no maths held (``_restored`` puts them back)."""
+    head = _HELD.sub("", text[:_READ_AT_MOST])
+    head = _held_code(without_attachment_refs(head).replace("\\$", _DOLLAR), held)
+    head = _BARE_URL.sub(r"\1", _without_titles(head))
+    return without_markup(_DOLLAR_MATHS.sub(_unwrapped, head)).replace("$", _DOLLAR)
+
+
 def reply_opening(text: str, *, min_chars: int) -> str:
     """The reply's first sentences in plain words, at least ``min_chars`` long when the
     reply has that much (the caller cuts it to fit); "" when it has none."""
-    # A picture's marker line (``[Image: /attachments/…/file]``) is no words.
-    head = _without_titles(without_attachment_refs(text[:_READ_AT_MOST]))
-    head = without_markup(_DOLLAR_MATHS.sub(_unwrapped, head))
+    held: list[str] = []
+    head = _plain_head(text, held)
     cut = len(text) > _READ_AT_MOST
     splitter = SentenceSplitter()
     raw = ""
@@ -96,7 +140,7 @@ def reply_opening(text: str, *, min_chars: int) -> str:
             # Made plain together, not piece by piece: a bold span the cut split in two is
             # still one pair ("**Yes, you can bring it, but in your carry-on.**").
             raw = f"{raw} {_LINE_MARK.sub('', piece.strip())}".strip()
-            opening = _LEFT_EMPHASIS.sub("", spoken(raw, None)).strip()
+            opening = _restored(_LEFT_EMPHASIS.sub("", spoken(raw, None)), held).strip()
             if len(opening) >= min_chars:
                 return opening
     return opening

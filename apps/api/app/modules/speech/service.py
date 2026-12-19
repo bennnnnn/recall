@@ -21,11 +21,11 @@ from app.models import model_catalog
 from app.models.model_catalog import openrouter_slug
 from app.models.voice_catalog import voice_for
 from app.modules.speech.schemas import SPEECH_MAX_AUDIO_BYTES, ListenReading
-from app.modules.speech.text_language import lead_language
 from app.modules.speech.transcript_validation import sanitize_transcript
 from app.services import model_health
 from app.services.quota import spend as quota_spend
 from app.services.spoken.spoken_text import without_emoji
+from app.services.text.text_language import lead_language
 
 logger = logging.getLogger(__name__)
 

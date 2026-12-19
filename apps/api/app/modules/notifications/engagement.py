@@ -49,6 +49,7 @@ from app.modules.notifications.engagement_state import (
 )
 from app.modules.notifications.push import OutboundPush, append_outbound
 from app.modules.notifications.reply_opening import reply_opening
+from app.services.text.text_language import text_language
 
 # An answer waits this long after it saved before its push: the phone may come back.
 ANSWER_READY_WAIT_SECONDS = 60
@@ -149,6 +150,10 @@ async def _answer_ready_for(
     title = (chat.title or "").strip()
     private = bool(title) and not shows_on_lock_screen(title, user.locale)
     opening = None if private else reply_opening(message.content or "", min_chars=DETAIL_MAX_CHARS)
+    # A sentence long enough to tell must read as English: the sensitivity check knows English
+    # words only, and "Si, la prueba de VIH negativa…" is all ASCII.
+    if opening and text_language(opening) != "en":
+        opening = None
     return _push(
         user, "answer_ready", chat.id, detail=opening, last_turn_at=message.created_at, now=now
     )

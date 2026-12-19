@@ -79,6 +79,26 @@ from app.modules.notifications.reply_opening import reply_opening
             "## 1. Overview\n\nThe answer is that trains run daily.",
             "The answer is that trains run daily.",
         ),
+        # A dollar that is no maths stays a dollar: escaped, a price range, plain money.
+        (
+            r"The payment is about \$773, and you pay \$278,280 in all.",
+            "The payment is about $773, and you pay $278,280 in all.",
+        ),
+        (r"It costs \$12.50 a month.", "It costs $12.50 a month."),
+        ("Try Cafe Rio ($$) or Bistro Lux ($$$).", "Try Cafe Rio ($$) or Bistro Lux ($$$)."),
+        ("It costs $5 and $10 more.", "It costs $5 and $10 more."),
+        ("The answer is $$\\frac{1}{2}$$ of it.", "The answer is (1/2) of it."),
+        # A code span's words as written, its marks never read as bold.
+        ("Define `__init__` on the class.", "Define __init__ on the class."),
+        ("Use `**kwargs` for named ones.", "Use **kwargs for named ones."),
+        ("Set `$HOME` first.", "Set $HOME first."),
+        # A bare link keeps its site; a markdown link its words.
+        (
+            "Yes. You can visit https://example.com/page for details.",
+            "Yes. You can visit example.com for details.",
+        ),
+        ("See the docs (https://www.python.org/3/library).", "See the docs (python.org)."),
+        ("Read [the guide](https://x.com/a) first.", "Read the guide first."),
     ],
 )
 def test_the_opening_is_plain_words(reply, opening):

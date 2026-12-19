@@ -13,6 +13,7 @@ from typing import NamedTuple
 from app.modules.memory import is_sensitive_memory_text
 from app.modules.notifications.engagement_rules import EngagementKind
 from app.services.text.locale import normalize_locale_code
+from app.services.text.text_language import lead_language
 
 
 class PushCopy(NamedTuple):
@@ -144,16 +145,24 @@ def _clipped(detail: str) -> str:
     return f"{cut}…"
 
 
+# Characters past ASCII an English reply writes: dashes, quotes, the ellipsis and maths signs.
+_ENGLISH_SIGNS = frozenset("—–‘’“”…°²³×÷±≈≠≤≥√π∞→·")
+
+
 def shows_on_lock_screen(detail: str | None, locale: str | None = "en") -> bool:
     """The detail may be written on the push: there is one, the sensitivity check can read
     it, and it is not sensitive. That check knows English words only, so a detail is named
-    only to an English-language user and only when its letters are all plain ASCII ("—",
-    "°" and "²" are no letters): "Mi depresión" or "Терапия и тревога" get the kind's plain
-    line."""
+    only to an English-language user, only when every character is plain ASCII or one of
+    the signs an English reply writes (``_ENGLISH_SIGNS``: "—", "°", "²"), and only when it
+    can be English (``lead_language``: no word of another listed language in it): "Mi
+    depresión", "¿Tienes depresión?", "Plan de estudio para el examen" or a Cyrillic title
+    get the kind's plain line."""
     text = (detail or "").strip()
     if not text or normalize_locale_code(locale) != "en":
         return False
-    if any(char.isalpha() and not char.isascii() for char in text):
+    if any(not char.isascii() and char not in _ENGLISH_SIGNS for char in text):
+        return False
+    if lead_language(text, "en") != "en":
         return False
     return not is_sensitive_memory_text(text)
 

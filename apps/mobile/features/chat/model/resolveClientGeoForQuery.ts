@@ -99,12 +99,14 @@ async function saveFixPlace(patch: LocationPatch, persist: PersistLocation, acco
 }
 
 /**
- * The phone said no while Location is on: the saved place is not the phone's to give now,
- * and a turn sent without a fix would be answered from it (the server's fallback). It is
- * cleared first, as the sync on opening clears it after a denial (`useLocationSync`).
+ * The phone said no while Location is on, or may be (`unknown`: the server has not said
+ * yet): the saved place is not the phone's to give now, and a turn sent without a fix would
+ * be answered from it (the server's fallback). It is cleared first, as the sync on opening
+ * clears it after a denial (`useLocationSync`). Off, the server uses no place; never chosen,
+ * none was saved.
  */
 async function forgetSavedPlace(locationSwitch: LocationSwitch, persist: PersistLocation): Promise<void> {
-  if (locationSwitch !== "on") return;
+  if (locationSwitch === "off" || locationSwitch === "never_chosen") return;
   try {
     await persist({ location: null });
   } catch {

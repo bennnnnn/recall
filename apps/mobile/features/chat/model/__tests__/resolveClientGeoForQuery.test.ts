@@ -1,3 +1,4 @@
+import { waitFor } from "@testing-library/react-native";
 import { Alert, Linking } from "react-native";
 
 import { locationSwitchOf, resolveClientGeoForQuery } from "@/features/chat/model/resolveClientGeoForQuery";
@@ -377,18 +378,35 @@ describe("resolveClientGeoForQuery", () => {
       expect(result).toEqual({ ok: true, clientGeo: null });
     });
 
-    it.each([["denied"], ["blocked"]])(
-      "with Location on, a %s phone clears the saved place before the turn goes",
-      async (status) => {
+    it.each([
+      ["denied", "on"],
+      ["blocked", "on"],
+      ["denied", "unknown"],
+      ["blocked", "unknown"],
+    ] as const)(
+      "a %s phone with Location %s clears the saved place before the turn goes",
+      async (status, locationSwitch) => {
         // A lapsed one-time grant: the server would answer from the place just refused.
         (requestDeviceGeo as jest.Mock).mockResolvedValue({ status });
-        const order: string[] = [];
-        persistLocation.mockImplementation(async (patch) => {
-          order.push(JSON.stringify(patch));
-        });
-        const result = await resolveClientGeoForQuery(token, "restaurants near me", t, persistLocation, "on");
-        expect(order).toEqual([JSON.stringify({ location: null })]);
-        expect(result).toEqual({ ok: true, clientGeo: null });
+        let saved: () => void = () => undefined;
+        persistLocation.mockImplementationOnce(
+          () =>
+            new Promise<void>((resolve) => {
+              saved = resolve;
+            }),
+        );
+        let settled = false;
+        const turn = resolveClientGeoForQuery(token, "restaurants near me", t, persistLocation, locationSwitch).then(
+          (result) => {
+            settled = true;
+            return result;
+          },
+        );
+        await waitFor(() => expect(persistLocation).toHaveBeenCalledWith({ location: null }));
+        // The turn waits for the place to be cleared.
+        expect(settled).toBe(false);
+        saved();
+        expect(await turn).toEqual({ ok: true, clientGeo: null });
       },
     );
 

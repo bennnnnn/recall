@@ -468,7 +468,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   look ahead and blink every 3 to 6 s; with reduce motion on, nothing moves. No OpenAI key or
   secret on the phone; it works in Expo Go too, on recorded clips.
 - ✅ **Listen (TTS; "read aloud" in code)** — the reply's own language picks the engine, not
-  the app's (`modules/speech/text_language.py`), and which engine reads each language is one
+  the app's (`services/text/text_language.py`), and which engine reads each language is one
   setting (`speech_tts_engine_by_language`, `core/settings/media.py`): **Kokoro 82M** on
   OpenRouter (`hexgrad/kokoro-82m`, $0.99 per 1M characters at DeepInfra, asked first; $4 at
   Together, its fallback; first audio 0.43-0.55 s) for English, Spanish, French, Hindi and
