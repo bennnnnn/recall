@@ -99,10 +99,12 @@ class _TurnCharge:
     # catalog has no price for the model.
     est_cost: float | None
     # RAW tokens x the reply model's catalog prices, logged beside the charge so a catalog
-    # price that drifted from what the endpoints charge shows (``context_cache_eval logs``).
+    # price that drifted from what the endpoints charge shows (``context_cache_eval logs``,
+    # on turns with no cache reads or writes, which the charge prices and this does not).
     catalog_cost: float | None = None
     # Of input_tokens: read from the provider's prompt cache, and written to it.
-    # Logged so production can see cache hits; prices and quota ignore them.
+    # Logged so production can see cache hits. The token quota ignores them; a reported
+    # cost (``est_cost``) already prices them.
     cached_input_tokens: int = 0
     cache_write_tokens: int = 0
     # The prompt's tokens as ``estimate_tokens`` counts them, logged beside the provider's

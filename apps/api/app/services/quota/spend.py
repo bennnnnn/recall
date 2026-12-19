@@ -2,9 +2,9 @@
 
 The counters are ``core/spend_counter.py``: everyone's, and each user's beside it. Every
 model call, a chat turn's tool rounds and reply stream included, is priced by the gateway
-that makes it at its own model's rate (``gateways/llm_spend.py``), whether or not a reply
-saves. The prices below are for calls without a token count: images, photo lookup, web
-search, scan reads, voice and live talk.
+that makes it at the cost OpenRouter reports, else its own model's catalog rate
+(``gateways/llm_spend.py``), whether or not a reply saves. The prices below are for calls
+without a token count: images, photo lookup, web search, scan reads, voice and live talk.
 
 Two limits stop paid work (``spend_stop``), each the plan's (``billing.entitlements``):
 everyone's spend reaching the plan's cap (Free's is ``DAILY_GLOBAL_SPEND_USD``, the guard

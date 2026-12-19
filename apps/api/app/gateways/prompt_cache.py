@@ -17,9 +17,10 @@ from the reply's, and Anthropic's cached prefix opens with the tools.
 
 A one-shot read (``structured_completion``: a word problem, a figure, a chart, a money
 request written down) sends its fixed instructions as a lone system message and the text
-it reads as the user's: the instructions are the same for every user and every turn, so
-they are marked (``with_instructions_breakpoint``) and read from the cache by the next
-call of that read within the cache's five minutes, whoever's turn it is.
+it reads as the user's: the instructions are fixed per read (a dated read's per day: the
+turn read's backup on Claude opens with "Today is …", memory's fallback has its dates
+rule), so they are marked (``with_instructions_breakpoint``) and read from the cache by
+the next call of that read within the cache's five minutes, whoever's turn it is.
 """
 
 from __future__ import annotations

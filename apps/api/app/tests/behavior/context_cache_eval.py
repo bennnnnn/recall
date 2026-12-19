@@ -14,7 +14,8 @@ is a new text of the measured size.
 ``logs`` reads ``turn_cost`` lines (the API log) and prints, per model, the tokens sent,
 the share the provider read from its cache and wrote to it, the app's estimate against
 the provider's count, and what the turn was charged against the reply model's catalog
-price (a turn's other calls, a tool round or a claim check, are in the charge too)
+price on turns with no cache reads or writes (a turn's other calls, a tool round or a
+claim check, are in the charge too)
 (FLY_APP: ``scripts/fly-app-name.sh``).
 
     fly logs -a "$FLY_APP" | uv run python -m app.tests.behavior.context_cache_eval logs
@@ -391,7 +392,8 @@ class _ModelLog:
     cached: int = 0
     written: int = 0
     ratios: list[float] = field(default_factory=list)
-    # What the provider charged over the catalog's price for the same tokens.
+    # What the provider charged over the catalog's price for the same tokens, on turns that
+    # read nothing from the cache and wrote nothing to it.
     charged: list[float] = field(default_factory=list)
 
 
@@ -418,7 +420,10 @@ def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
             _dollars(fields.get("cost_usd")),
             _dollars(fields.get("catalog_cost_usd")),
         )
-        if charged is not None and catalog:
+        # Only a turn with no cache activity: the charge prices cache reads and writes, the
+        # catalog cost raw tokens, so a cached turn's ratio would read as a price drift.
+        cache_used = number("cached_input_tokens") or number("cache_write_tokens")
+        if charged is not None and catalog and not cache_used:
             entry.charged.append(charged / catalog)
     return dict(by_model)
 

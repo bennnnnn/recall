@@ -444,8 +444,18 @@ def test_only_instructions_before_the_read_text_are_marked(messages: list[dict[s
     assert with_instructions_breakpoint(messages, model_catalog.get("free-chat")) is messages
 
 
-@pytest.mark.parametrize("alias, marked", [("free-chat", True), ("memory-model", False)])
-async def test_a_structured_read_sends_its_instructions_marked(alias: str, marked: bool) -> None:
+@pytest.mark.parametrize(
+    "alias, breakpoints, marked",
+    [
+        ("free-chat", True, True),
+        ("memory-model", True, False),
+        # The kill switch reaches the read too.
+        ("free-chat", False, False),
+    ],
+)
+async def test_a_structured_read_sends_its_instructions_marked(
+    alias: str, breakpoints: bool, marked: bool
+) -> None:
     from app.gateways.structured_completion import complete_structured
     from app.models.schemas import ConversationReference
 
@@ -455,7 +465,11 @@ async def test_a_structured_read_sends_its_instructions_marked(alias: str, marke
         usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2),
     )
     acompletion = AsyncMock(return_value=response)
-    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    settings = Settings(
+        mock_llm_enabled=False,
+        openrouter_api_key="sk-or-test",
+        prompt_cache_breakpoints_enabled=breakpoints,
+    )
     with patch("app.gateways.provider_call.acompletion", acompletion):
         await complete_structured(
             settings=settings, model_alias=alias, messages=_READ, schema=ConversationReference
@@ -466,9 +480,38 @@ async def test_a_structured_read_sends_its_instructions_marked(alias: str, marke
     assert sent[1:] == _READ[1:]
 
 
-async def test_a_tool_selection_sends_the_chat_prompt_marked() -> None:
+async def test_a_structured_read_with_no_reported_cost_prices_the_turn_at_the_catalog() -> None:
+    """A read whose response reports no cost still prices the turn's ``usage``: else
+    finalize, which prices a turn by its reported cost when any call reported one, would
+    leave this read out."""
+    from app.gateways.structured_completion import complete_structured
+    from app.models.schemas import ConversationReference
+
+    message = SimpleNamespace(content='{"chat_id": null}')
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(message=message, finish_reason="stop")],
+        usage=SimpleNamespace(prompt_tokens=1000, completion_tokens=200),
+    )
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    usage: dict[str, int] = {}
+    with patch("app.gateways.provider_call.acompletion", AsyncMock(return_value=response)):
+        await complete_structured(
+            settings=settings,
+            model_alias="free-chat",
+            messages=_READ,
+            schema=ConversationReference,
+            usage=usage,
+        )
+    catalog = model_catalog.estimate_cost_usd("free-chat", input_tokens=1000, output_tokens=200)
+    assert catalog
+    assert usage[stream_usage.COST] == stream_usage.nano_usd(catalog)
+
+
+@pytest.mark.parametrize("breakpoints", [True, False])
+async def test_a_tool_selection_sends_the_chat_prompt_marked(breakpoints: bool) -> None:
     """Tool selection sends the turn's own chat prompt: on Claude its stable message is
-    marked as the reply's is, and its own instruction follows unmarked."""
+    marked as the reply's is (unless the kill switch is off), and its own instruction
+    follows unmarked."""
     from app.gateways.tool_completion import NO_TOOL_NAME, complete_with_tools
 
     call = {"id": "c1", "type": "function", "function": {"name": NO_TOOL_NAME, "arguments": "{}"}}
@@ -478,14 +521,21 @@ async def test_a_tool_selection_sends_the_chat_prompt_marked() -> None:
         usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2),
     )
     acompletion = AsyncMock(return_value=response)
-    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    settings = Settings(
+        mock_llm_enabled=False,
+        openrouter_api_key="sk-or-test",
+        prompt_cache_breakpoints_enabled=breakpoints,
+    )
     with patch("app.gateways.provider_call.acompletion", acompletion):
         await complete_with_tools(
             settings=settings, model_alias="free-chat", messages=_PROMPT, tools=[], max_tokens=8
         )
     assert acompletion.await_args is not None
     sent = acompletion.await_args.kwargs["messages"]
-    assert sent[0]["content"][0]["cache_control"] == EPHEMERAL
+    if breakpoints:
+        assert sent[0]["content"][0]["cache_control"] == EPHEMERAL
+    else:
+        assert sent[0] == _PROMPT[0]
     assert sent[1:3] == _PROMPT[1:]
     assert sent[-1]["role"] == "system" and isinstance(sent[-1]["content"], str)
 

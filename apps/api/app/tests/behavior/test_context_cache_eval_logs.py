@@ -8,7 +8,7 @@ from app.tests.behavior.context_cache_eval import read_logs
 
 _LINE = (
     "2026-12-19 12:00:00,000 INFO [app.modules.chat.turn_settle] turn_cost user_id=u "
-    "model={model} input_tokens=4000 output_tokens=100 cached_input_tokens=3000 "
+    "model={model} input_tokens=4000 output_tokens=100 cached_input_tokens={cached} "
     "cache_write_tokens=0 est_prompt_tokens=4100 cost_usd={cost} catalog_cost_usd={catalog} "
     "quota_multiplier=1.0"
 )
@@ -16,21 +16,28 @@ _LINE = (
 
 def test_the_charge_is_read_against_the_catalog_price() -> None:
     lines = [
-        _LINE.format(model="smart-chat", cost="0.002400", catalog="0.000600"),
-        _LINE.format(model="smart-chat", cost="0.001200", catalog="0.000600"),
+        _LINE.format(model="smart-chat", cost="0.002400", catalog="0.000600", cached=0),
+        _LINE.format(model="smart-chat", cost="0.001200", catalog="0.000600", cached=0),
         # A model the catalog has no price for: no ratio, never a crash.
-        _LINE.format(model="free-chat", cost="0.000500", catalog="unknown"),
+        _LINE.format(model="free-chat", cost="0.000500", catalog="unknown", cached=0),
         "an unrelated line",
     ]
     by_model = read_logs(lines)
     assert by_model["smart-chat"].charged == pytest.approx([4.0, 2.0])
-    assert by_model["smart-chat"].cached == 6000
+    assert by_model["smart-chat"].cached == 0
     assert by_model["free-chat"].charged == []
     assert by_model["free-chat"].turns == 1
 
 
 def test_a_line_from_before_the_charge_was_logged_has_no_ratio() -> None:
     old = _LINE.replace("cost_usd={cost} catalog_cost_usd={catalog}", "est_cost_usd=0.000600")
-    by_model = read_logs([old.format(model="hy4-flash")])
+    by_model = read_logs([old.format(model="hy4-flash", cached=3000)])
     assert by_model["hy4-flash"].charged == []
     assert by_model["hy4-flash"].input == 4000
+
+
+def test_a_cached_turn_has_no_ratio_its_discount_is_no_price_drift() -> None:
+    line = _LINE.format(model="free-chat", cost="0.000200", catalog="0.000600", cached=3000)
+    by_model = read_logs([line])
+    assert by_model["free-chat"].charged == []
+    assert by_model["free-chat"].cached == 3000

@@ -75,8 +75,9 @@ def meter_model_call(alias: str, response: object) -> None:
 
 
 def charge_response(alias: str, response: object, usage: dict[str, int] | None) -> None:
-    """One whole response's bill: its tokens and cost onto the caller's ``usage`` (a turn's
-    own, charged to the user at finalize), and its cost to today's global spend."""
+    """One whole response's bill: its tokens and cost (reported, else catalog) onto the
+    caller's ``usage`` (a turn's own: finalize logs it and adds it to ``usage_daily``), and
+    the cost to today's spend, everyone's and the user's (``_meter``), as the call ends."""
     cost = response_cost_usd(alias, response)
     apply_usage(usage, response)
     if usage is not None and reported_cost_usd(response) is None:
@@ -112,7 +113,8 @@ def settle_stream_attempt(
     reply_usage: dict[str, int] | None,
 ) -> None:
     """One chat stream attempt's bill, from its own usage alone (``billed_tokens``):
-    counted toward today's global spend at its model's price, every attempt, and added to
+    counted toward today's spend at its reported cost (else its model's catalog price),
+    every attempt, and added to
     the reply's usage (``reply_usage``) when the reply kept any of it.
 
     The provider billed each attempt whatever the turn did next: a fallback, a retry, one
