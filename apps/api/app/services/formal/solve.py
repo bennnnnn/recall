@@ -34,6 +34,7 @@ import math
 import re
 import unicodedata
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from app.services.formal.answer import FormalValue, FormalWorking, StatedConflict
@@ -140,10 +141,30 @@ class FormalResult:
     conflicts: list[StatedConflict] = field(default_factory=list)
     working: FormalWorking | None = None
     from_relations: bool = False
+    # What the question does not give that the answer needs (``FormalProblem.missing``).
+    missing: list[str] = field(default_factory=list)
+    # The asked quantity's unit beside ``missing``: a reply's card of that kind states a value
+    # of it, one of another kind ("a = 40/m" read as 40 per metre) is a formula.
+    asked_unit: str = ""
 
 
-def _refused(reason: str) -> str:
-    return json.dumps(asdict(FormalResult(solved=False, reason=reason)))
+def _refused(reason: str, missing: list[str] | None = None, asked_unit: str = "") -> str:
+    result = FormalResult(solved=False, reason=reason, missing=missing or [], asked_unit=asked_unit)
+    return json.dumps(asdict(result))
+
+
+def written_precision(text: str, number: float) -> float:
+    """Half the last place ``text`` writes ``number`` to, over its size: "15" is 0.5/15,
+    "9.80" 0.005/9.8, "3e8" 0.5e8/3e8; 0 for a number it cannot read that way."""
+    digits = re.sub(r"\s+", "", text.replace("\u2212", "-"))
+    digits = re.sub(r"[\u00d7xX*]10\^", "e", digits)
+    try:
+        exponent = Decimal(digits).as_tuple().exponent
+    except (InvalidOperation, ValueError):
+        return 0.0
+    if not isinstance(exponent, int) or number == 0:
+        return 0.0
+    return 0.5 * 10.0**exponent / abs(number)
 
 
 def parse_number(text: str) -> float | None:
@@ -393,6 +414,8 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
             raise _Refused(f"{given.symbol} is a time of day")
         setup.values[symbol] = float(base.magnitude)
         setup.written[symbol] = number
+        if not given.constant:
+            setup.precision[symbol] = written_precision(given.value, number)
         setup.units[symbol] = base.units
         setup.written_units[symbol] = as_quantity(1.0, given.unit).units
 
@@ -535,6 +558,10 @@ def _answer(
 def solve_formal(problem_json: str, question: str) -> str:
     """The checked solution of the setup, as ``FormalResult`` JSON. Runs in the SymPy pool."""
     problem = FormalProblem.model_validate_json(problem_json)
+    if not problem.solvable and problem.missing and len(problem.asked) == 1:
+        # Said only of a question asking one value: in parts, one part may lack it alone.
+        missing = [item.strip() for item in problem.missing if item.strip()]
+        return _refused("missing", missing, problem.asked[0].unit)
     if not problem.solvable or not (problem.equations or problem.relations) or not problem.asked:
         return _refused("no setup")
     problem = _cleaned(problem)

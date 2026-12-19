@@ -132,6 +132,9 @@ class Setup:
     # Constants the question names rather than a table holds (air's index 1): exact, so no
     # tolerance band widens what a card may say.
     named_constants: set[Any] = field(default_factory=set)
+    # Each given's relative precision as the question writes it: half its last place over
+    # its size ("15" is 0.5/15), what a check on it may be off by (``checks``).
+    precision: dict[Any, float] = field(default_factory=dict)
 
 
 def in_unit(values: list[float], unit: str) -> list[float]:
