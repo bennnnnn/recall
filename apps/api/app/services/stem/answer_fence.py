@@ -368,7 +368,8 @@ def _answer_values(
             index = follow
         opened = _opener(lines[index])
         if opened is not None:
-            return values, end, fence_lang(opened[2]) in ANSWER_FENCE_LANGS
+            card = fence_lang(opened[2]) in ANSWER_FENCE_LANGS
+            return values, end, card and _card_holds(lines, index, values)
         line = lines[index]
         if _ends_section(line) or (values and not _continues(line, values, labelled)):
             break
@@ -392,6 +393,26 @@ def _answer_values(
         end = index
         index += 1
     return values, end, False
+
+
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+
+def _card_holds(lines: list[str], opener: int, values: list[tuple[int, str]]) -> bool:
+    """Whether the answer card opening at ``opener`` holds the values above it: none above,
+    or one of their numbers in it. A card of something else (a remark set as a sentence card,
+    "i = 1 because sugar is no electrolyte") leaves 0.93 °C above it to be carded, never a
+    loose line (chemistry round, 2026-12-18)."""
+    if not values:
+        return True
+    body: list[str] = []
+    for line in lines[opener + 1 :]:
+        if line.lstrip().startswith("```"):
+            break
+        body.append(line)
+    above = {float(n) for _, value in values for n in _NUMBER.findall(value)}
+    held = {float(n) for n in _NUMBER.findall("\n".join(body))}
+    return not above or bool(above & held)
 
 
 # A value named by a short label: "Time in the air: $5.08\,\mathrm{s}$".

@@ -288,6 +288,24 @@ def test_the_review_s_single_value_conversions_are_answered(question: str) -> No
         "The Ksp of AgCl is 1.8e-10. Find its solubility in mg per litre.",
         # An unclosed bracket is no formula.
         "molar mass of K4[Fe(CN)6",
+        # Review: a complex ion's charge is no subscript ([Fe(CN)6]4 was 847.81 g/mol).
+        "What is the molar mass of [Fe(CN)6]4-?",
+        "molar mass of [Cu(NH3)4]2+",
+        "molar mass of the [Fe(H2O)6]3+ ion",
+        # Review: an element inside, asked with "does … contain" or with its charge.
+        "How many grams of sodium does 2.5 mol of Na2SO4 contain?",
+        "How many grams of Na+ are in 2.5 mol of Na2SO4?",
+        # Review: k per minute, its unit anywhere in its clause, with t in seconds.
+        "A second-order reaction: [A]0 = 0.30 M, k = 1.2 in M^-1 min^-1, t = 20 s. What is [A]?",
+        "A second-order reaction: [A]0 = 0.30 M, k = 1.2 with units of M^-1 min^-1, t = 20 s. "
+        "What is [A]?",
+        "A zero-order reaction: [A]0 = 0.30 M, k = 0.001 in M/min, t = 20 s. What is [A]?",
+        # Review: a half-life asked in another unit than k's, however it is asked.
+        "A second-order reaction has k = 0.54 M^-1 min^-1 and [A]0 = 0.20 M. What is its "
+        "half-life? Give your answer in seconds.",
+        "A second-order reaction has k = 0.54 M^-1 min^-1 and [A]0 = 0.20 M. How many seconds "
+        "is the half-life?",
+        "A first-order reaction has k = 0.0123 s^-1. What is its half-life in minutes?",
     ],
 )
 def test_a_reading_of_another_quantity_is_declined(question: str) -> None:
@@ -304,6 +322,35 @@ def test_a_reading_of_another_quantity_is_declined(question: str) -> None:
         ("How many grams are in 2.5 mol of Na2SO4?", "3.6 × 10^2 g"),
         ("How many grams of oxygen are in 10 g of H2O?", "8.9 g"),
         ("The Ksp of AgCl is 1.8e-10. Find its molar solubility.", "1.3 × 10^-5"),
+        # A charge written apart from the complex, or none after it, still reads.
+        ("molar mass of [Fe(CN)6]^4-", "211.95 g/mol"),
+        ("molar mass of [Ag(NH3)2]+", "141.93 g/mol"),
+        ("molar mass of [Co(NH3)6]Cl3", "267.47 g/mol"),
+        ("molar mass of Na[Al(OH)4]", "118.00 g/mol"),
+        # A half-life is in k's own time unit; one asked in that unit stays.
+        (
+            "A second-order reaction has k = 0.54 M^-1 s^-1 and [A]0 = 0.20 M. What is its "
+            "half-life?",
+            "t₁/₂ = 9.3 s",
+        ),
+        (
+            "A zero-order reaction has [A]0 = 0.80 M and k = 0.010 M/min. Find its half-life.",
+            "t₁/₂ = 40 min",
+        ),
+        (
+            "A second-order reaction has k = 1.2 1/(M·h) and [A]0 = 0.5 M. Find the half-life.",
+            "t₁/₂ = 1.7 h",
+        ),
+        (
+            "A first-order reaction has k = 0.25 min^-1. What is its half-life in minutes?",
+            "2.8 min",
+        ),
+        # A k with no unit of its own: "over 2 h" is no unit of k's.
+        (
+            "A second-order reaction has k = 0.040 over 2 h and [A]0 = 0.30 M. What is its "
+            "half-life?",
+            "t₁/₂ = 83 (in the time unit of k)",
+        ),
     ],
 )
 def test_the_asked_quantity_still_reads(question: str, shown: str) -> None:

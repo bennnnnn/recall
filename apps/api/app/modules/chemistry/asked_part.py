@@ -14,11 +14,15 @@ from app.modules.chemistry.elements import BY_NAME as ELEMENT_NAMES
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.formula import parse_formula
 
+# The element after "grams of", with any charge it is written with ("Na+", "Cl⁻").
+_PART = r"(?P<part>[A-Za-z]{1,12})(?:\^?\d?[+\-\u2212\u207a\u207b])?"
 _ASKED_PART = re.compile(
     r"\b(?:grams?|g|kilograms?|kg|mass|moles?|mol|number|atoms?|ions?)\s+of\s+"
-    r"(?P<part>[A-Za-z]{1,12})(?:\s+(?:atoms?|ions?))?\s+"
-    r"(?:are\s+|is\s+|will\s+be\s+|would\s+be\s+)?(?:there\s+)?"
+    rf"{_PART}(?:\s+(?:atoms?|ions?))?\s+"
+    r"(?:(?:are\s+|is\s+|will\s+be\s+|would\s+be\s+)?(?:there\s+)?"
     r"(?:in|inside|contained\s+in|present\s+in)\b"
+    # "How many grams of sodium does 2.5 mol of Na2SO4 contain?"
+    r"|(?:does|do|did|will|would|can)\b(?:[^.?!\n]|\.(?=\d)){0,60}?\bcontain)"
     r"|\b(?P<counted>[A-Za-z]{1,12})\s+(?:atoms?|ions?)\s+(?:are\s+)?(?:there\s+)?(?:in|inside)\b",
     re.IGNORECASE,
 )
