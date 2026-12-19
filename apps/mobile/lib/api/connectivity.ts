@@ -9,6 +9,12 @@ export function chatWebSocketUrl(chatId: string) {
   return `${base}${apiPath`/ws/chats/${chatId}`}`;
 }
 
+/** Live talk's socket for a chat: the user's turns go up, the reply's voice comes down. */
+export function liveTalkWebSocketUrl(chatId: string) {
+  const base = getApiUrl().replace(/^http/, "ws");
+  return `${base}${apiPath`/ws/live-talk/${chatId}`}`;
+}
+
 /**
  * Whether the API can serve: its database and Redis answer too. /health is liveness only and
  * answered 200 through their outage while every read failed, so the check found "online": no

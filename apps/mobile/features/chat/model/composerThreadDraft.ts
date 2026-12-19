@@ -57,16 +57,37 @@ export function shouldRestoreFailedSend(
   return current.length === 0 || current === failedText.trim();
 }
 
-/** Stash a failed send onto another thread unless that slot already has newer text. */
+/**
+ * Stash a failed send onto another thread unless that slot already has newer text. With `join`
+ * (a message that waited offline, its words nowhere else), newer text keeps them too: the
+ * failed words first, then the newer ones.
+ */
 export function stashFailedSendDraft(
   drafts: Map<string, string>,
   key: string,
   failedText: string,
+  join = false,
 ): void {
   const stored = drafts.get(key) ?? "";
   if (shouldRestoreFailedSend(stored, failedText)) {
     writeDraft(drafts, key, failedText);
+  } else if (join) {
+    const joined = joinWaitingWords(stored, failedText);
+    if (joined !== stored) writeDraft(drafts, key, joined);
   }
+}
+
+/**
+ * A draft that keeps words waiting to send (a message sent offline): those words first, then
+ * the draft. A draft that is those words, or already begins with them as a whole, is kept as it
+ * is: whole drafts are compared, so "ok" waiting never counts "I'm ok with that" as holding it.
+ */
+export function joinWaitingWords(draft: string, words: string): string {
+  const waiting = words.trim();
+  const typed = draft.trim();
+  if (!typed) return words;
+  if (!waiting || typed === waiting || typed.startsWith(`${waiting}\n\n`)) return draft;
+  return `${waiting}\n\n${typed}`;
 }
 
 /** Account change — drop every thread slot so the next sign-in cannot inherit text. */

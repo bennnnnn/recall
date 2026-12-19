@@ -83,6 +83,118 @@ def test_snell_refraction_angle_declines_light_that_starts_in_a_medium(text: str
     assert _answer(text) is None
 
 
+# Live physics round, 2026-12-18: light leaving water or glass "into air" takes air's index,
+# and a quantity asked by its name alone, its head noun last ("refraction angle?"), is asked.
+@pytest.mark.parametrize(
+    ("text", "operation", "value", "unit"),
+    [
+        (
+            "Light goes from water (n=1.33) into air at 40° to the normal. refraction angle?",
+            "snell_refraction_angle",
+            58.75,
+            "°",
+        ),
+        (
+            "Light passes from water, n = 1.33, into air. The angle of incidence is 40°. "
+            "Find the angle of refraction.",
+            "snell_refraction_angle",
+            58.75,
+            "°",
+        ),
+        (
+            "Light travels from glass of refractive index 1.5 into the air at an angle of "
+            "incidence of 30 degrees. Find the angle of refraction.",
+            "snell_refraction_angle",
+            48.59,
+            "°",
+        ),
+        # Air's index written beside it binds as written.
+        (
+            "Light goes from glass (n=1.5) into air (n=1) at 30° to the normal. Find the "
+            "angle of refraction.",
+            "snell_refraction_angle",
+            48.59,
+            "°",
+        ),
+        # Light into glass that later comes back out into air: the asked angle is the first.
+        (
+            "Light goes from air into glass (n = 1.5) at 30° to the normal, then back out "
+            "into air. Find the angle of refraction.",
+            "snell_refraction_angle",
+            19.47,
+            "°",
+        ),
+        (
+            "Light goes from air into water (n=1.33) at 40° to the normal. refracted angle?",
+            "snell_refraction_angle",
+            28.90,
+            "°",
+        ),
+        (
+            "a coil of 200 turns, area 0.01 m^2, is in a field that drops from 0.5 T to 0 in "
+            "0.1 s. What is the average induced emf?",
+            "faraday_emf",
+            10.0,
+            "V",
+        ),
+        (
+            "A planet has mass 6e24 kg and radius 6.4e6 m. escape velocity?",
+            "escape_velocity",
+            11186.6,
+            "m/s",
+        ),
+    ],
+)
+def test_light_into_air_and_a_quantity_named_alone(
+    text: str, operation: str, value: float, unit: str
+) -> None:
+    _assert_answer(text, operation, value, unit)
+
+
+def test_light_that_cannot_leave_into_air_gets_no_angle() -> None:
+    # 1.5 sin 50° is 1.15: the ray is reflected inside the glass, and no angle is the answer.
+    assert (
+        _answer("A ray goes from glass (n = 1.5) into air at 50° to the normal. refracted angle?")
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Light in air that strikes glass; "back into the air" is a reflection (review of
+        # #3128: these took air's index for the medium entered and answered 74.62°, 41.68°).
+        "A laser beam in air at 40° to the normal strikes a glass block (n = 1.5); part of "
+        "it reflects back into the air. Find the angle of refraction.",
+        "Light in air hits water (n = 1.33) at 30° to the normal; some is reflected back "
+        "into air. Find the angle of refraction.",
+        "Light strikes a glass block (n = 1.5) at 30° to the normal and later emerges into "
+        "air. Find the angle of refraction.",
+        # Another medium between: glass into water first (review of #3128: 48.59° for 34.33°).
+        "Light goes from glass (n = 1.5) into water and then into air at 30° to the normal. "
+        "Find the angle of refraction.",
+        "Light goes from glass (n = 1.5) into an unknown liquid, and then into air at 30° to "
+        "the normal. Find the angle of refraction.",
+        "A ray from glass (n = 1.5) hits the surface at 30° to the normal; part reflects and "
+        "part goes into air. Find the angle of refraction.",
+        # A compound name no law is asked by: never its head noun alone (25 m for 1 m).
+        "A 1000 kg car accelerates from rest at 2 m/s^2 for 5 s. first-second distance?",
+        "A 1000 kg car accelerates from rest at 2 m/s^2 for 5 s. halfway distance?",
+        # A mean is an average: never v = u + at's end speed (10 m/s for 5).
+        "A 1000 kg car accelerates from rest at 2 m/s^2 for 5 s. mean speed?",
+        "A 1000 kg car accelerates from rest at 2 m/s^2 for 5 s. What is its mean speed?",
+        # A whole quantity's name only: never "units of force?" read as a force.
+        "A 1000 kg car goes from 10 m/s to 20 m/s in 5 s. units of force?",
+        "A 1000 kg car goes from 10 m/s to 20 m/s in 5 s. with double mass?",
+        "A 1000 kg car goes from 10 m/s to 20 m/s in 5 s. percentage of energy?",
+        "A 2 ohm and a 4 ohm resistor are in series across 12 V. share of voltage?",
+        "A 1000 kg car moves at 20 m/s. at double speed?",
+    ],
+)
+def test_air_named_elsewhere_and_words_before_a_quantity_ask_nothing(question: str) -> None:
+    assert _answer(question) is None
+
+
 @pytest.mark.parametrize(
     ("lower", "from_air"),
     [

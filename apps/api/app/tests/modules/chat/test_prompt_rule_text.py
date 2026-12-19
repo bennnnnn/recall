@@ -298,9 +298,14 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # 2026-12-17).
 # then the meeting scene: two bodies a stated distance apart moving toward each other
 # (SCENE_VOCABULARY, VECTORS_DRAW_CONTRACT; physics round, 2026-12-17).
-_RULES = 294
-_RULE_GRAMS = 22_926
-_RULE_GRAMS_SHA = "d9dcc519b89347b0"
+# then the hanging spring scene, a mass bobbing on one spring (SCENE_VOCABULARY; physics
+# round, 2026-12-17).
+# then live talk's voice note in a spoken turn's line (VOICE_TURN_NOTE; owner, 2026-12-15).
+# then the givens-only rule with its idealisations (WORKED_GIVENS_ONLY), signs along a stated axis (PHYSICS_SIGNS;
+# physics round, 2026-12-18).
+_RULES = 296
+_RULE_GRAMS = 23_327
+_RULE_GRAMS_SHA = "ca48368c7be5237e"
 
 
 def _rules() -> list[str]:

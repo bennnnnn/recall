@@ -459,6 +459,11 @@ export type FailureArea =
    * dropped mid-take (what was heard landed).
    */
   | "live_dictation"
+  /**
+   * A live talk call's part failed and the call went on: a frame it could not read or send, a
+   * clip it could not write or release, a recording it could not stop.
+   */
+  | "live_talk"
   /** The launch's install check (reinstall, or the secure store's one-time move) could not run; the next call tries again. */
   | "install_check"
   /** The secure store could not read or keep this install's id; push registers without one. */

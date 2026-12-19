@@ -97,6 +97,16 @@ describe("stashFailedSendDraft", () => {
     stashFailedSendDraft(drafts, "a", "hello");
     expect(drafts.get("a")).toBe("follow-up");
   });
+
+  // Review 1 of #3132: a message that waited offline, its chat left while the next was typed,
+  // was dropped behind that newer draft. Its words exist nowhere else: both are kept.
+  it("joins words that exist nowhere else to a newer draft, once", () => {
+    const drafts = new Map<string, string>([["a", "follow-up"]]);
+    stashFailedSendDraft(drafts, "a", "hello", true);
+    expect(drafts.get("a")).toBe("hello\n\nfollow-up");
+    stashFailedSendDraft(drafts, "a", "hello", true);
+    expect(drafts.get("a")).toBe("hello\n\nfollow-up");
+  });
 });
 
 describe("clearAllComposerDrafts", () => {

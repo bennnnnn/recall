@@ -14,6 +14,10 @@ then:
   moments differ, a mechanical advantage above the velocity ratio): the reply opens with
   one plain line per broken relation, its two sides in numbers, and no card changes, as no
   value answers a question that contradicts itself (live, 2026-11-18);
+- the setup lacks a value its one asked quantity needs, or would rest on an assumption the
+  question doubts (``FormalAnswer.missing``), and the reply still states a value of that
+  quantity: it opens with one line naming what the question does not give
+  (``said_missing``); a reply in terms of it stands (physics round, 2026-12-18);
 - a single-part scalar physics reply with an accepted setup and worked rows uses the
   server's givens, equations, substitutions and answer together (``formal_workout``), unless
   the reply's own working reaches its answer card and the setup is no relation the server
@@ -79,6 +83,7 @@ from app.modules.chat.turn_prep.clauses import (
 from app.modules.chat.worked.formal_cards import (
     held_to_server,
     judged,
+    reply_cards,
     working_reaches_its_answer,
 )
 from app.modules.chat.worked.formal_workout import formal_workout, rebuild_fits
@@ -125,6 +130,85 @@ _CONFLICTS_BARE = {
     "am": "እነዚህ እሴቶች ሁሉም ትክክል ሊሆኑ አይችሉም፦ {relation} መሆን አለበት፣ ግን እዚህ {sides}።",
     "hi": "ये सभी मान एक साथ सही नहीं हो सकते: {relation} होना चाहिए, पर यहाँ {sides}।",
 }
+
+
+# A question the setup found a value missing from ({missing} in the setup's words), above a
+# reply that still gives a number: "a rough incline" worked with a friction coefficient of
+# 0.20 the reply made up, a kick at a 45° it assumed (physics round, 2026-12-18).
+_MISSING = {
+    "en": "The question doesn't state {missing}, so the number below rests on an assumption.",
+    "es": "La pregunta no indica {missing}, así que el número de abajo depende de una suposición.",
+    "fr": "La question n'indique pas {missing}, donc le nombre ci-dessous repose sur une hypothèse.",
+    "pt": "A pergunta não informa {missing}, então o número abaixo depende de uma suposição.",
+    "ru": "В вопросе не указано {missing}, поэтому число ниже основано на допущении.",
+    "tr": "Soru {missing} bilgisini vermiyor, bu yüzden aşağıdaki sayı bir varsayıma dayanıyor.",
+    "am": "ጥያቄው {missing} አይገልጽም፣ ስለዚህ ከታች ያለው ቁጥር በግምት ላይ የተመሰረተ ነው።",
+    "hi": "प्रश्न में {missing} नहीं दिया गया है, इसलिए नीचे की संख्या एक मान्यता पर आधारित है।",
+}
+
+
+# The word joining two things the question does not give, after its negation.
+_NOR = {
+    "en": "or",
+    "es": "ni",
+    "fr": "ni",
+    "pt": "nem",
+    "ru": "и",
+    "tr": "ve",
+    "am": "እና",
+    "hi": "या",
+}
+
+
+# LaTeX written bare in a missing item ("\\mu_k", "v_0", "the angle \\theta"), set as maths.
+_BARE_TEX = re.compile(
+    r"\\[A-Za-z]+(?:\s*[_^]\s*(?:\{[^{}]*\}|\w))?|(?<![A-Za-z])[A-Za-z]\s*[_^]\s*(?:\{[^{}]*\}|\w)"
+)
+# A number with a symbol stuck to it before its unit: "9.81m\\,\\mathrm{N}" is 9.81 times m,
+# never 9.81 mN (review of #3133).
+_IN_A_SYMBOL = re.compile(
+    r"\d(?:[A-Za-z]|\\[A-Za-z]+)[\w{}^]*\s*(?:\\[,;! ]\s*)*\\(?:mathrm|text)\s*\{"
+)
+
+
+def _as_maths(item: str) -> str:
+    """A missing item as the line shows it: its symbols as maths ("$\\mu_k$"), never source
+    ("\\mu_k") nor letters run together ("muk"); one already in ``$…$`` as it is."""
+    item = " ".join(item.split())
+    return item if "$" in item else _BARE_TEX.sub(lambda symbol: f"${symbol.group()}$", item)
+
+
+def said_missing(text: str, missing: Sequence[str], language: str, asked_unit: str) -> str:
+    """The reply opened by one line naming what the question does not give, when its answer
+    still states a value of the asked quantity: a card of ``asked_unit``'s kind. A reply
+    that answers with the formula in terms of it (``a = 40/m``, read as 40 per metre,
+    ``W = 9.81m N`` or ``a = g(\\sin\\theta - \\mu\\cos\\theta)``) already says so, and stands."""
+    missing = [words for item in missing if (words := _as_maths(item))]
+    valued = (
+        card
+        for card in reply_cards(text)
+        if not _IN_A_SYMBOL.search(text[card.body_start : card.body_end])
+    )
+    if not missing or not any(_of_kind(card.unit, asked_unit) for card in valued):
+        return text
+    template = _MISSING.get(language, _MISSING["en"])
+    nor = _NOR.get(language, _NOR["en"])
+    named = ", ".join(missing[:-1]) + f" {nor} {missing[-1]}" if len(missing) > 1 else missing[0]
+    return f"{template.format(missing=named)}\n\n{text}"
+
+
+def _of_kind(unit: str, asked_unit: str) -> bool:
+    """Whether ``unit`` measures what ``asked_unit`` does; False when either does not read."""
+    from pint.errors import PintError
+
+    from app.services.formal.maths import as_quantity
+
+    try:
+        return bool(
+            as_quantity(1.0, unit).dimensionality == as_quantity(1.0, asked_unit).dimensionality
+        )
+    except (PintError, AttributeError, TypeError, ValueError, SyntaxError):
+        return False  # a unit that does not read ("/m" from "40/m") is no value's
 
 
 def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | None:
@@ -377,7 +461,11 @@ async def attach_formal(state: FinalizeState) -> str:
         return state.text
     locale = ctx.user.locale if ctx.user is not None else None
     language = line_language(ctx.user_message_content or "", locale, state.text)
-    if answer.conflicts:
+    if answer.missing and not answer.values:
+        # The question lacks a value its answer needs: no value is the answer, no card changes.
+        logger.info("formal answer: %d values missing", len(answer.missing))
+        text = said_missing(state.text, answer.missing, language, answer.asked_unit)
+    elif answer.conflicts:
         # The question's values cannot all hold: no value is the answer, so no card changes.
         logger.info("formal answer: %d stated values conflict", len(answer.conflicts))
         text = stated_conflicts(state.text, answer.conflicts, language)

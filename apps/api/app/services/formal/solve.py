@@ -34,12 +34,18 @@ import logging
 import math
 import re
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from app.services.formal.answer import FormalValue, FormalWorking, StatedConflict
 from app.services.formal.asked_end import chain_end
 from app.services.formal.checks import broken_checks
-from app.services.formal.constants import TOLERANCE, is_standard, standard_value
+from app.services.formal.constants import (
+    TOLERANCE,
+    is_named_standard,
+    is_standard,
+    standard_value,
+)
 from app.services.formal.doubts import reading_doubts
 from app.services.formal.evidence import fold_evidence, number_tokens, parse_number
 from app.services.formal.maths import (
@@ -142,10 +148,30 @@ class FormalResult:
     # Why the reading is no independent second one (``_doubts``): a number the question
     # writes that no answer is worked out from, a percentage change in an equation.
     doubts: list[str] = field(default_factory=list)
+    # What the question does not give that the answer needs (``FormalProblem.missing``).
+    missing: list[str] = field(default_factory=list)
+    # The asked quantity's unit beside ``missing``: a reply's card of that kind states a value
+    # of it, one of another kind ("a = 40/m" read as 40 per metre) is a formula.
+    asked_unit: str = ""
 
 
-def _refused(reason: str) -> str:
-    return json.dumps(asdict(FormalResult(solved=False, reason=reason)))
+def _refused(reason: str, missing: list[str] | None = None, asked_unit: str = "") -> str:
+    result = FormalResult(solved=False, reason=reason, missing=missing or [], asked_unit=asked_unit)
+    return json.dumps(asdict(result))
+
+
+def written_precision(text: str, number: float) -> float:
+    """Half the last place ``text`` writes ``number`` to, over its size: "15" is 0.5/15,
+    "9.80" 0.005/9.8, "3e8" 0.5e8/3e8; 0 for a number it cannot read that way."""
+    digits = re.sub(r"\s+", "", text.replace("\u2212", "-"))
+    digits = re.sub(r"[\u00d7xX*]10\^", "e", digits)
+    try:
+        exponent = Decimal(digits).as_tuple().exponent
+    except (InvalidOperation, ValueError):
+        return 0.0
+    if not isinstance(exponent, int) or number == 0:
+        return 0.0
+    return 0.5 * 10.0**exponent / abs(number)
 
 
 def grounded(value: float, quote: str, question: str, *, count: bool = False) -> bool:
@@ -346,15 +372,19 @@ def _held_currency(problem: FormalProblem) -> None:
     """Each sum of money is in the currency the question writes beside it, one for the
     whole setup, and every value in money (an unknown, an answer) is in that one
     (``formal.money``)."""
-    from app.services.formal.money import currency_mark
+    from app.services.formal.money import currency_key, currency_mark
 
-    given = {currency_mark(g.unit) for g in problem.givens if not g.constant} - {None}
+    def key(unit: str) -> str | None:
+        mark = currency_mark(unit)
+        return None if mark is None else currency_key(mark)
+
+    given = {key(g.unit) for g in problem.givens if not g.constant} - {None}
     for g in problem.givens:
         mark = currency_mark(g.unit)
         if mark is not None and folded(mark) not in folded(g.quote):
             raise _Refused(f"currency of {g.symbol} is not in its words")
-    used = given | {currency_mark(u.unit) for u in problem.unknowns}
-    used |= {currency_mark(a.unit) for a in problem.asked}
+    used = given | {key(u.unit) for u in problem.unknowns}
+    used |= {key(a.unit) for a in problem.asked}
     if len(given) > 1 or not (used - {None}) <= given:
         raise _Refused("currency")
 
@@ -369,7 +399,12 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
             raise _Refused(f"value of {given.symbol}")
         if given.constant:
             if not is_standard(base.magnitude, base.units, registry):
-                raise _Refused(f"constant {given.symbol} is no standard value")
+                if not is_named_standard(base.magnitude, base.units, given.quote, question) or (
+                    # One medium named per setup: two made-up indices of 1 answered any angle.
+                    setup.named_constants
+                ):
+                    raise _Refused(f"constant {given.symbol} is no standard value")
+                setup.named_constants.add(symbol)
             setup.constants.add(symbol)
         elif problem.relations and not _structured_grounded(number, given.quote):
             raise _Refused(f"{given.symbol} does not match its source value")
@@ -384,6 +419,8 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
             raise _Refused(f"{given.symbol} is a position, not an amount")  # "3rd second"
         setup.values[symbol] = float(base.magnitude)
         setup.written[symbol] = number
+        if not given.constant:
+            setup.precision[symbol] = written_precision(given.value, number)
         setup.units[symbol] = base.units
         setup.written_units[symbol] = as_quantity(1.0, given.unit).units
 
@@ -502,7 +539,7 @@ def _band(setup: Setup, target: Any, unit: str, value: float, uses: set[Any]) ->
     """The asked value with each standard constant it uses at either end of its tolerance:
     g as 9.8 or 10 gives a value just as right as 9.81's (an assumption, not an error)."""
     found = [value]
-    for constant in sorted(uses & setup.constants, key=str):
+    for constant in sorted(uses & (setup.constants - setup.named_constants), key=str):
         for factor in (1 - TOLERANCE, 1 + TOLERANCE):
             changed = setup.values | {constant: setup.values[constant] * factor}
             try:
@@ -558,6 +595,10 @@ def _answer(
 def solve_formal(problem_json: str, question: str) -> str:
     """The checked solution of the setup, as ``FormalResult`` JSON. Runs in the SymPy pool."""
     problem = FormalProblem.model_validate_json(problem_json)
+    if not problem.solvable and problem.missing and len(problem.asked) == 1:
+        # Said only of a question asking one value: in parts, one part may lack it alone.
+        missing = [item.strip() for item in problem.missing if item.strip()]
+        return _refused("missing", missing, problem.asked[0].unit)
     if not problem.solvable or not (problem.equations or problem.relations) or not problem.asked:
         return _refused("no setup")
     problem = with_held_quotes(_cleaned(problem), question)

@@ -17,6 +17,7 @@ export function SceneMarkers({
   beam,
   pivot,
   spring,
+  ceiling = false,
   reduceMotion,
   stages,
 }: {
@@ -27,6 +28,8 @@ export function SceneMarkers({
   beam: boolean;
   pivot: boolean;
   spring: boolean;
+  /** The hatched ceiling a hanging spring is fixed to. */
+  ceiling?: boolean;
   reduceMotion: boolean;
   /** A scene built in stages: a marker for it, and each vector's turn. */
   stages: SceneStages | null;
@@ -47,6 +50,7 @@ export function SceneMarkers({
       {pivot ? marker("simulation-pivot") : null}
       {centre ? marker("simulation-centre") : null}
       {spring ? marker("simulation-spring") : null}
+      {ceiling ? marker("simulation-ceiling") : null}
       {reduceMotion ? marker("simulation-static") : null}
       {stages ? marker(`simulation-stages-${stages.count}`) : null}
       {layout.pulley ? marker("simulation-pulley") : null}

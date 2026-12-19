@@ -216,11 +216,10 @@ async def test_build_chemistry_augmentation_stoichiometry() -> None:
     "yield_words",
     ["a 75% yield", "a 75 per cent yield", "a seventy-five percent yield", "a yield of 0.75"],
 )
-async def test_a_stated_yield_is_no_checked_amount_and_the_hint_says_to_apply_it(
-    yield_words: str,
-) -> None:
-    # The live chat's question got a checked 36 g, its 75% yield ignored (2026-12-07); the
-    # hint told the model the question gave no amounts (review of #2957).
+async def test_a_stated_yield_is_applied_to_the_checked_amount(yield_words: str) -> None:
+    # The live chat's question got a checked 36 g, its 75% yield ignored (2026-12-07); then,
+    # declined, the model answered 54 g alone (live STEM check, 2026-12-18). 35.744 g x 0.75 =
+    # 26.808 g, to the data's two figures (4.0 g).
     question = (
         f"2H2 + O2 -> 2H2O. 4.0 g of H2 and 40.0 g of O2 react with {yield_words}. "
         "How many grams of H2O form?"
@@ -228,9 +227,24 @@ async def test_a_stated_yield_is_no_checked_amount_and_the_hint_says_to_apply_it
     block, verified, _declined, _ = await chemistry_context.build_chemistry_augmentation(
         question, _SETTINGS
     )
+    assert verified is not None and "35.74 g × 0.75 = 27 g" in verified.text
+    assert "Limiting reagent = H2; 27 g H2O" in verified.text
+    assert block is not None
+
+
+async def test_a_yield_on_a_reactant_asked_is_no_checked_amount_and_the_hint_says_what_it_is() -> (
+    None
+):
+    """A yield is what forms: the reactant needed for a product at a yield is not that
+    fraction of anything, so the chain declines and the hint says what a yield is."""
+    question = (
+        "2H2 + O2 -> 2H2O. How many grams of H2 are needed to make 36.0 g of H2O at a 75% yield?"
+    )
+    block, verified, _declined, _ = await chemistry_context.build_chemistry_augmentation(
+        question, _SETTINGS
+    )
     assert verified is None
-    assert block is not None and "multiply it by the stated yield" in block
-    assert "does not supply" not in block
+    assert block is not None and "fraction of the theoretical amount of product" in block
 
 
 async def test_build_chemistry_augmentation_stoichiometry_with_amount() -> None:

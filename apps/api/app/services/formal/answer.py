@@ -83,6 +83,11 @@ class FormalAnswer:
     # not: a reader's own number is mental arithmetic, its equations the reading. Only a card
     # two companies read alike is held to these (``chat.formal_turn``), and only to check it.
     solved: tuple[FormalValue, ...] = ()
+    # What the question does not give that its answer needs, read where the setup was not
+    # solvable: no value then, only these (``FormalProblem.missing``).
+    missing: tuple[str, ...] = ()
+    # The unit of the value the question asks for, beside ``missing``.
+    asked_unit: str = ""
 
 
 def card_maths_of(value: float, unit: str) -> str:
@@ -124,9 +129,12 @@ def unit_latex(unit: str) -> str:
 
 
 def answer_of(result: dict[str, Any]) -> FormalAnswer | None:
-    """A solved setup's ``FormalResult`` JSON as the answer a reply is held to."""
+    """A solved setup's ``FormalResult`` JSON as the answer a reply is held to; for one the
+    setup could not solve for want of a value, only what is missing."""
     if not result.get("solved"):
-        return None
+        missing = tuple(str(item) for item in result.get("missing") or [] if str(item).strip())
+        unit = str(result.get("asked_unit") or "")
+        return FormalAnswer(missing=missing, asked_unit=unit) if missing else None
     from_relations = result.get("from_relations") is True
     solved = tuple(
         FormalValue(**{**value, "uses": tuple(value.get("uses") or ())})

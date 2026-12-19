@@ -1,28 +1,32 @@
-import { speechApi } from "@/features/speech/api";
-
 const SDP_EXCHANGE_TIMEOUT_MS = 15_000;
 
-/** A route that trades a minted session's offer for OpenAI's answer. */
-export type SdpExchange = typeof speechApi.connectRealtimeSession;
+/**
+ * A route that trades a minted session's offer for OpenAI's answer: live dictation's
+ * `speechApi.connectDictationSession`, or live talk's socket (`listen_offer`).
+ */
+export type SdpExchange = (
+  token: string,
+  body: { callId: string; sdp: string },
+  timeoutMs: number,
+  signal?: AbortSignal,
+) => Promise<{ sdp: string }>;
 
 /**
- * Trades the phone's WebRTC offer for OpenAI's answer through Recall's API
- * (`POST /speech/live/connect`). The server opens the call with the session's
- * short-lived secret, which never reaches the phone, so it knows the call and
- * hangs it up itself when the session ends or its minutes run out. Only the
+ * Trades the phone's WebRTC offer for OpenAI's answer through Recall's API (live dictation's
+ * `POST /speech/dictation/connect`). The server opens the call with the session's short-lived
+ * secret, which never reaches the phone, so it knows the call and hangs it up itself. Only the
  * media then flows directly between the phone and OpenAI.
  *
- * A refusal keeps the server's status and code: its `upstream_failed` (OpenAI
- * opened no call) reads as a failed connection, `live_talk_session_ended` as
- * the session being over. A hang-up (`signal`) cancels the request: the server never opens a
- * call for a phone that left. Live dictation passes its own route (`exchange`).
+ * A refusal keeps the server's status and code: its `upstream_failed` (OpenAI opened no call)
+ * reads as a failed connection. A hang-up (`signal`) cancels the request: the server never opens
+ * a call for a phone that left.
  */
 export async function exchangeRealtimeSdp(
   token: string,
   sessionId: string,
   localSdp: string,
-  signal?: AbortSignal,
-  exchange: SdpExchange = speechApi.connectRealtimeSession,
+  signal: AbortSignal | undefined,
+  exchange: SdpExchange,
 ): Promise<string> {
   const { sdp: answerSdp } = await exchange(
     token,

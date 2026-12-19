@@ -5,7 +5,7 @@
  */
 import { render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
 import { ChatMessageList } from "@/features/chat/components/ChatMessageList";
 import type { Message } from "@/lib/api";
@@ -18,9 +18,11 @@ jest.mock("@shopify/flash-list", () => {
       renderItem: (info: { item: Message }) => ReactNode;
       accessibilityElementsHidden?: boolean;
       importantForAccessibility?: "auto" | "no-hide-descendants";
+      style?: object;
     }) => (
       <MockView
         testID="thread"
+        style={props.style}
         accessibilityElementsHidden={props.accessibilityElementsHidden}
         importantForAccessibility={props.importantForAccessibility}
       >
@@ -63,4 +65,14 @@ it("hides the thread, not the header, from a screen reader while live talk cover
   expect(screen.queryByText("hello")).toBeNull();
   expect(screen.getByText("hello", { includeHiddenElements: true })).toBeTruthy();
   expect(screen.getByText("header")).toBeTruthy();
+});
+
+it("does not draw the thread under a call: the header strip above it is see-through", async () => {
+  const opacity = () => StyleSheet.flatten(screen.getByTestId("thread", { includeHiddenElements: true }).props.style).opacity;
+  await render(list(false));
+  expect(opacity()).not.toBe(0);
+  await screen.rerender(list(true));
+  expect(opacity()).toBe(0);
+  await screen.rerender(list(false));
+  expect(opacity()).not.toBe(0);
 });

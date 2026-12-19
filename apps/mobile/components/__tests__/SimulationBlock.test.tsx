@@ -126,6 +126,24 @@ describe("SimulationBlock", () => {
     expect(queryByTestId("simulation-arrow-gravity", HIDDEN)).toBeNull();
   });
 
+  it("hangs a spring's mass from a ceiling, never from a wall", async () => {
+    const hanging = JSON.stringify({
+      type: "spring",
+      bodies: [{ shape: "box", radius: 0.3, role: "primary", path: [[0, -4], [0, -3], [0, -2]] }],
+      x_min: -2.7,
+      x_max: 2.7,
+      y_min: -5,
+      y_max: 0.4,
+      ground: false,
+      anchor: [0, 0],
+    });
+    const { getByTestId, queryByTestId } = await render(<SimulationBlock content={hanging} />);
+    expect(getByTestId("simulation-ceiling", HIDDEN)).toBeTruthy();
+    expect(queryByTestId("simulation-ground", HIDDEN)).toBeNull();
+    const flat = await render(<SimulationBlock content={SPRING} />);
+    expect(flat.queryByTestId("simulation-ceiling", HIDDEN)).toBeNull();
+  });
+
   it("renders an orbit with its centre and a centripetal arrow", async () => {
     // The kind that drew nothing at all before this ticket.
     const { getByTestId, queryByTestId } = await render(<SimulationBlock content={ORBIT} />);

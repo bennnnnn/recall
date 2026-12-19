@@ -240,13 +240,16 @@ def _another_language(text: str, code: str) -> bool:
 
 
 def reply_language_hint(
-    query: str, prior: Sequence[tuple[str, str]], locale: Any, instructions: Any
+    query: str, prior: Sequence[tuple[str, str]], instructions: Any
 ) -> str | None:
-    """'Write this reply in English …' when the message is plainly in the app's language."""
-    app = normalize_locale_code(locale if isinstance(locale, str) else None)
-    if message_reply_language(query, prior, instructions) != app:
+    """'Write this reply in English …' when the message is plainly in one of the app's
+    languages, the app's own or another: the message's language comes before a saved memory
+    or an earlier reply. Said only for the app's language until 2026-12-18, when an Amharic
+    voice question in an English app was answered half in English (live talk on the S23)."""
+    code = message_reply_language(query, prior, instructions)
+    name = LOCALE_NAMES.get(code or "")
+    if name is None:
         return None
-    name = LOCALE_NAMES.get(app, "English")
     return (
         f"Write this reply in {name}, the language of the user's message, whatever a saved "
         "memory or an earlier reply says."

@@ -41,7 +41,7 @@ import { useChatSend } from "@/features/chat/hooks/useChatSend";
 import { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 import { useDraftReturnSlot, useReturnedDraft } from "@/features/chat/hooks/useReturnedDraft";
 import { useDraftChat } from "@/features/chat/hooks/useDraftChat";
-import { useOfflineRetry } from "@/features/chat/hooks/useOfflineRetry";
+import { useOfflineRetry, useSendWaiting } from "@/features/chat/hooks/useOfflineRetry";
 import { useUpgradeSheet } from "@/features/chat/hooks/useUpgradeSheet";
 import { useModels } from "@/hooks/useModels";
 import { useNetwork } from "@/contexts/NetworkContext";
@@ -115,13 +115,13 @@ function ChatScreen() {
   const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
   const { isOffline } = useNetwork(), upgrade = useUpgradeSheet();
   const reportUploadFailure = useUploadFailureReport({ isPaid, onChatError: errors.handleChatError, openUpgrade: upgrade.open });
-  const { notifyOfflineBlocked, notifyOfflineTap } = useOfflineRetry(chatId);
+  const offline = useOfflineRetry(chatId, { onShow: scroll.scrollToLatest });
   const ensureChatId = useEnsureChatId({
     chatId, selectedModel, draft, setChatId, setChatTitle: metadata.setChatTitle, router,
   });
   const imageGen = useChatImageGeneration({
     token, ensureChatId, editThread, streaming: llmBusy, isPaid, isOffline, onOpenUpgrade: upgrade.open,
-    onDayRefused: quotaNudge.markRefusedDay, onOfflineBlocked: notifyOfflineBlocked,
+    onDayRefused: quotaNudge.markRefusedDay, onOfflineBlocked: offline.notifyOfflineBlocked,
     onScrollToLatest: scroll.scrollToLatest, newMessageCountRef: scroll.newMessageCountRef, t,
   });
   const streamActive = llmBusy || imageGen.generating;
@@ -146,17 +146,17 @@ function ChatScreen() {
     // A reply that is only saving (after `stream_end`) does not hold the next send.
     streaming: (streaming && !finalizing) || imageGen.generating,
     sendMessage: chat.sendMessage, sendStart: chat.sendStart, editThread, messages, selectedModel, updateUser,
-    locationSwitch, t, onStreamBusy: errors.handleStreamBusy, onOfflineBlocked: notifyOfflineBlocked, isOffline, quotaBlocked: quotaNudge.outOfMessages,
+    locationSwitch, t, onStreamBusy: errors.handleStreamBusy, onOfflineBlocked: offline.notifyOfflineBlocked, onOfflineQueued: offline.queueOfflineSend, isOffline, quotaBlocked: quotaNudge.outOfMessages,
     // A send shows the newest message, scrolled up or not; from an old highlighted message's window, the newest page first.
     beforeSend: newerPage ? () => jumpToLatest().then(scroll.scrollToLatest) : async () => scroll.scrollToLatest(),
     imageGenerating: imageGen.generating,
     onGenerateImage: (request) => void imageGen.submitPrompt(request), reportUploadFailure,
   });
-  const { sendPhase, sendTappedLine } = send;
+  const { sendPhase, sendTappedLine } = send; useSendWaiting({ ...offline, isOffline, ready: !historyPending && !streamActive && sendPhase === "idle" });
   useReturnedDraft({ slot: draftReturn, chatId, settled: !streamActive && sendPhase === "idle", typing: composerActive, composer: send });
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
-    token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline,
+    token, user, routeChatId, chatId, selectedModel, send, scroll, ensureChatId, editThread, isOffline,
     openUpgrade: upgrade.open, t,
     onFirstReply: (id) => void title.handleFirstReply({
       chatId: id ?? chatId, firstUserText: firstUserText(messages), titleOnStream: false,
@@ -196,7 +196,7 @@ function ChatScreen() {
     insetsTop: insets.top, insetsBottom: insets.bottom, windowHeight, fontScale,
     keyboardHeight: keyboard.keyboardHeight, composerHeight: COMPOSER_HEIGHT + composerWiring.composerInputExtra,
     attachmentExtra: composerAttachmentExtra(send.pendingAttachment), mathBarExtra: composerWiring.mathChromeExtra,
-    messagesLength: messages.length, streaming: streamActive, lastMessageId: messages[messages.length - 1]?.id, connectionNotice: isOffline,
+    messagesLength: messages.length, streaming: streamActive, lastMessageId: messages[messages.length - 1]?.id,
   });
 
   const menuOverlayOpen = isComposerMenuOverlayOpen(send.attachSheetOpen);
@@ -206,7 +206,7 @@ function ChatScreen() {
     messages, chatTitle: metadata.chatTitle, titleGenerating: title.titleGenerating,
     routeLoader, messageList, chatActions, menuOverlayOpen, menuAnchorRef,
     handleSend: send.handleSend, wiring: composerWiring, quotaNudge, errors, retryChatError, upgrade, isPaid,
-    isOffline, onOfflineBlocked: notifyOfflineTap, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
+    isOffline, onOfflineBlocked: offline.notifyOfflineTap, offlineFoot: offline.offlineFoot, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
     sendStatus: sendStatusLine(sendPhase, upload, t), stopGeneration: stopTurn,
     liveTalkActive: liveTalk.visible,
   });

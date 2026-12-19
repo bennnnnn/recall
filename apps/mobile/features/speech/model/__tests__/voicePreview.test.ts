@@ -18,25 +18,25 @@ beforeEach(() => {
 });
 
 it("asks for a voice's clip once and plays it on every pick", async () => {
-  expect(await previewVoice("tok", "reply", "af_heart", "en")).toBe(true);
-  expect(await previewVoice("tok", "reply", "af_heart", "en")).toBe(true);
+  expect(await previewVoice("tok", "af_heart", "en")).toBe(true);
+  expect(await previewVoice("tok", "af_heart", "en")).toBe(true);
   expect(mockVoicePreview).toHaveBeenCalledTimes(1);
-  expect(mockVoicePreview).toHaveBeenCalledWith("tok", { voice: "af_heart", kind: "reply" });
+  expect(mockVoicePreview).toHaveBeenCalledWith("tok", "af_heart");
   expect(mockPlay).toHaveBeenCalledTimes(2);
   expect(mockPlay).toHaveBeenCalledWith("SUQz", "audio/mpeg");
 });
 
-it("keeps a clip per kind, voice and app language", async () => {
-  await previewVoice("tok", "live", "cedar", "en");
-  await previewVoice("tok", "live", "cedar", "fr");
-  await previewVoice("tok", "reply", "coral", "ru");
+it("keeps a clip per voice and app language", async () => {
+  await previewVoice("tok", "af_heart", "en");
+  await previewVoice("tok", "af_heart", "fr");
+  await previewVoice("tok", "kore", "ru");
   expect(mockVoicePreview).toHaveBeenCalledTimes(3);
 });
 
 it("plays nothing, and keeps nothing, when the server has no clip", async () => {
   mockVoicePreview.mockRejectedValueOnce(new Error("502"));
-  expect(await previewVoice("tok", "reply", "af_heart", "en")).toBe(false);
+  expect(await previewVoice("tok", "af_heart", "en")).toBe(false);
   expect(mockPlay).not.toHaveBeenCalled();
-  expect(await previewVoice("tok", "reply", "af_heart", "en")).toBe(true);
+  expect(await previewVoice("tok", "af_heart", "en")).toBe(true);
   expect(mockVoicePreview).toHaveBeenCalledTimes(2);
 });

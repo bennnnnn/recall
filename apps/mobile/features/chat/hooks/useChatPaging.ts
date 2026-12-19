@@ -38,7 +38,7 @@ type Options = {
 
 /** A page that could not be read: Sentry hears of it, and the view that asked, still open (after
  * the connection check too), says so, unless it got no answer with the connection down (the
- * chat body's connection line says that). */
+ * chat's offline card says that, `useOfflineRetry`). */
 function pageReadFailed(
   error: unknown, read: Pick<LatestRead, "isCurrent" | "inView">, { showActionBanner, t }: Pick<Options, "showActionBanner" | "t">, chatId: string,
 ) {
@@ -46,7 +46,8 @@ function pageReadFailed(
   const shown = read.isCurrent();
   if (shown && forgetChatIfGone(chatId, error)) return;
   reportFailure("chat_page", error);
-  if (shown) sayUnlessOffline(error, () => { if (read.inView()) showActionBanner(t("chat.load_failed"), "alert-circle"); });
+  // A page the reader asked for where they are: the offline card does not pull them away.
+  if (shown) sayUnlessOffline(error, () => { if (read.inView()) showActionBanner(t("chat.load_failed"), "alert-circle"); }, { inPlace: true });
 }
 
 /** The API's 422 for a page anchored on a message the chat no longer holds (a regenerate

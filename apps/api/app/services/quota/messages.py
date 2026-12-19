@@ -67,9 +67,6 @@ LIVE_TALK_MINUTES_USED_MESSAGE = (
     "You've used your live talk minutes. They renew with your plan's next month."
 )
 LIVE_TALK_RATE_LIMIT_MESSAGE = "Too many live talk requests. Please wait a moment and try again."
-LIVE_TALK_SAVES_USED_MESSAGE = (
-    "This live talk call can't save more turns. Hang up and start a new call to keep going."
-)
 
 VOICE_SPEND_CAP_MESSAGE = "Voice is temporarily unavailable. Try again later."
 

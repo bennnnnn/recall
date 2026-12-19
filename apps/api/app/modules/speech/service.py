@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways import (
+    gemini_speech_gateway,
     mock_llm,
     openrouter_speech_gateway,
     speech_gateway,
@@ -34,9 +35,7 @@ _MOCK_MP3_BYTES = b"\xff\xfb\x90\x00" + b"\x00" * 64
 _STT_ALIAS = "speech-stt-model"
 _STT_OPENAI_ALIAS = "speech-stt-openai-model"
 _STT_OPENAI_LARGE_ALIAS = "speech-stt-openai-large-model"
-TTS_QUALITY_ALIAS = "speech-tts-model"
-TTS_FAST_ALIAS = "speech-tts-fast-model"
-LIVE_TALK_ALIAS = "live-talk-model"
+_STT_GEMINI_ALIAS = "speech-stt-gemini-model"
 
 
 @dataclass(frozen=True)
@@ -59,29 +58,8 @@ class ListenClip:
 _TRIES_PER_MODEL = 2
 # Every try of a clip ends within this, from the clip's first ask: the phone gives up on a clip
 # at 60 s (``TTS_JSON_TIMEOUT_MS``) and asks again, so work past it is paid for and unheard.
-# A provider that hangs (tts-1's own timeout is 60 s) gets no second try past it either.
+# A provider that hangs gets no second try past it either.
 LISTEN_CLIP_DEADLINE_SECONDS = 50.0
-
-
-def normalize_tts_alias(raw: str | None) -> str:
-    alias = (raw or "").strip()
-    if alias in {"tts-model", TTS_QUALITY_ALIAS, ""}:
-        return TTS_QUALITY_ALIAS
-    if alias == TTS_FAST_ALIAS:
-        return TTS_FAST_ALIAS
-    return TTS_QUALITY_ALIAS
-
-
-def resolve_tts_model(settings: Settings, *, alias: str | None = None) -> str:
-    """The OpenAI model Listen asks: tts-1, or an operator's OpenAI override; a stale
-    non-OpenAI override is ignored."""
-    chosen = normalize_tts_alias(alias)
-    if chosen == TTS_FAST_ALIAS:
-        return openrouter_slug(TTS_FAST_ALIAS)
-    raw = (settings.speech_tts_model or openrouter_slug(TTS_QUALITY_ALIAS)).strip()
-    if speech_gateway.can_speak_with(raw):
-        return raw
-    return openrouter_slug(TTS_QUALITY_ALIAS)
 
 
 @dataclass(frozen=True)
@@ -96,6 +74,17 @@ class SttRoute:
     try_seconds: float | None = None
 
 
+# A clip's spend estimate: its route's (made for the largest upload) in proportion to its size,
+# never under this share. Every live talk turn counted the largest upload's $0.025 against the
+# user's daily ceiling, where a 2 s turn costs about $0.0002 (S23, 2026-12-18).
+_SMALLEST_CLIP_SHARE = 0.02
+
+
+def clip_spend(route: SttRoute, size: int) -> float:
+    """The estimated cost of one clip of ``size`` bytes on ``route``."""
+    return route.spend_usd * max(_SMALLEST_CLIP_SHARE, min(1.0, size / SPEECH_MAX_AUDIO_BYTES))
+
+
 # The phone stops waiting for /speech/transcribe at 25 s (``features/speech/api.ts``): every
 # try, a fallback included, ends by this, leaving the upload a few seconds.
 STT_DEADLINE_SECONDS = 20.0
@@ -103,18 +92,27 @@ STT_DEADLINE_SECONDS = 20.0
 
 # Tried in order; a clip goes to every route that takes its language until one answers.
 # Whisper read English and Spanish right and Amharic as garbage, and misspelt Hindi
-# (2026-11-24): it takes only the languages below. gpt-4o-mini-transcribe wrote Amharic in
-# Latin letters and gpt-4o-transcribe in Ethiopic, so Amharic goes to the larger one.
-# gpt-4o-mini-transcribe takes the rest, a clip with no language, and any clip the routes
-# before it failed.
+# (2026-11-24): it takes only the languages below. Amharic goes to Gemini 3.5 Transcribe, the
+# one of seven that wrote it right and in Ethiopic (2026-12-18), then to gpt-4o-transcribe,
+# which writes Ethiopic too (mini writes Latin letters). gpt-4o-mini-transcribe takes the
+# rest, a clip with no language, and any clip the routes before it failed.
+_GEMINI_ROUTE = SttRoute(
+    _STT_GEMINI_ALIAS,
+    frozenset({"am"}),
+    quota_spend.STT_GEMINI_SPEND_USD,
+    # Clips of 5 to 7 s took 1.4 to 2.3 s (2026-12-18): a hang leaves the routes after it time.
+    try_seconds=8.0,
+)
+_WHISPER_ROUTE = SttRoute(
+    _STT_ALIAS,
+    frozenset({"en", "es", "fr", "pt", "ru", "tr"}),
+    quota_spend.STT_WHISPER_SPEND_USD,
+    # A 43 s clip took at most 3.2 s (2026-11-24): a hanging host leaves OpenAI 12 s.
+    try_seconds=8.0,
+)
 STT_ROUTES: tuple[SttRoute, ...] = (
-    SttRoute(
-        _STT_ALIAS,
-        frozenset({"en", "es", "fr", "pt", "ru", "tr"}),
-        quota_spend.STT_WHISPER_SPEND_USD,
-        # A 43 s clip took at most 3.2 s (2026-11-24): a hanging host leaves OpenAI 12 s.
-        try_seconds=8.0,
-    ),
+    _WHISPER_ROUTE,
+    _GEMINI_ROUTE,
     SttRoute(
         _STT_OPENAI_LARGE_ALIAS,
         frozenset({"am"}),
@@ -134,6 +132,18 @@ def stt_routes_for(language: str | None) -> tuple[SttRoute, ...]:
     return tuple(
         route for route in STT_ROUTES if route.languages is None or code in route.languages
     )
+
+
+def live_talk_routes(language: str | None) -> tuple[SttRoute, ...]:
+    """A live talk utterance's routes (owner, 2026-12-18): Whisper first in its languages,
+    0.4 to 1.1 s a sentence at about $0.0005 a minute of speech, then Gemini; Gemini first in
+    every other, Amharic and Hindi included, which Whisper writes wrong; then the clip's own.
+    The call listened through gpt-live-transcribe, $0.017 a minute of the call silent or not,
+    which wrote Portuguese and Amharic wrong; a clip bills only what was said."""
+    rest = [route for route in stt_routes_for(language) if route is not _GEMINI_ROUTE]
+    if rest and rest[0] is _WHISPER_ROUTE:
+        return (_WHISPER_ROUTE, _GEMINI_ROUTE, *rest[1:])
+    return (_GEMINI_ROUTE, *rest)
 
 
 def resolve_stt_model(settings: Settings, alias: str = _STT_ALIAS) -> str:
@@ -158,7 +168,7 @@ async def _transcribe_with(
     # The catalog entry's key names the provider, and so the gateway that calls it.
     if model_catalog.get(route.alias).api_key_field == model_catalog.OPENROUTER_KEY:
         return await transcription_gateway.transcribe_via_openrouter(
-            settings, audio_bytes, filename=filename, model=model
+            settings, audio_bytes, filename=filename, model=model, heard_in=route.languages
         )
     return await speech_gateway.transcribe_via_openai(
         settings, audio_bytes, filename=filename, model=model, language=language
@@ -173,10 +183,12 @@ async def transcribe_audio(
     language: str | None = None,
     on_call: Callable[[], None] | None = None,
     on_spend: Callable[[float], None] | None = None,
+    routes: tuple[SttRoute, ...] | None = None,
 ) -> str | None:
     """The transcript, or None on a failure. ``on_call`` runs just before the provider
     is first asked (the mock counts as one): from then on the call may be billed.
-    ``on_spend`` gets each asked transcriber's estimated cost (``STT_ROUTES``)."""
+    ``on_spend`` gets each asked transcriber's estimated cost (``STT_ROUTES``); ``routes``
+    replaces the language's own (``live_talk_routes``)."""
     if not settings.speech_transcription_enabled:
         return None
     if not audio_bytes or len(audio_bytes) > SPEECH_MAX_AUDIO_BYTES:
@@ -193,7 +205,7 @@ async def transcribe_audio(
     loop = asyncio.get_running_loop()
     deadline = loop.time() + STT_DEADLINE_SECONDS
     asked = False
-    for route in stt_routes_for(language):
+    for route in routes if routes is not None else stt_routes_for(language):
         if not model_health.is_available(model_catalog.get(route.alias), settings):
             continue
         left = deadline - loop.time()
@@ -203,7 +215,7 @@ async def transcribe_audio(
             on_call()
         asked = True
         if on_spend is not None:
-            on_spend(route.spend_usd)
+            on_spend(clip_spend(route, len(audio_bytes)))
         budget = min(left, route.try_seconds) if route.try_seconds else left
         try:
             async with asyncio.timeout(budget):
@@ -252,7 +264,6 @@ async def synthesize_speech(
     text: str,
     *,
     language: str | None = None,
-    model_alias: str | None = None,
     reply_voice: str | None = None,
     reading: ListenReading | None = None,
     on_call: Callable[[], None] | None = None,
@@ -260,12 +271,14 @@ async def synthesize_speech(
 ) -> tuple[bytes, str] | None:
     """Return (audio_bytes, content_type) of ``text`` played aloud.
 
-    A lead clip's own language picks the model (``text_language``): Kokoro for the languages
-    it reads, tts-1 for the rest and for a text whose language is unclear. ``reading`` is the
-    voice the reading's earlier clips played in, and a rest clip keeps it (``listen_plan``).
-    Each model gets two tries, all within ``LISTEN_CLIP_DEADLINE_SECONDS``; when both fail, its
-    backup (tts-1) reads the clip, and the ``ListenClip`` says so, so the rest of the
-    reading stays on the backup. ``language`` is
+    A lead clip's own language picks the engine (``text_language``, then the engine settings
+    name for it, ``model_catalog.read_aloud_aliases``): Kokoro for en/es/fr/hi/pt, Gemini TTS
+    for the rest and for a text whose language is unclear. ``reading`` is the voice the
+    reading's earlier clips played in, and a rest clip keeps it (``listen_plan``). Each engine
+    gets two tries, all within ``LISTEN_CLIP_DEADLINE_SECONDS``; when both fail, its backup
+    reads the clip (Kokoro's is Gemini Flash-Lite, whose is Gemini Flash), and the
+    ``ListenClip`` says so, so the rest of the reading stays on the backup. Live talk speaks
+    its sentences through here too (``speech.live_turn``). ``language`` is
     the app's locale and ``reply_voice`` the reply voice the user picked (``voice_catalog``).
     ``on_call`` runs just before the first provider is asked (the mock counts as one), and
     ``on_played`` with what played the clip (``ListenClip``)."""
@@ -299,8 +312,7 @@ async def synthesize_speech(
                 return None
             try:
                 audio = await asyncio.wait_for(
-                    _synthesize_with(settings, alias, plain, speaker, language, model_alias),
-                    timeout=left,
+                    speak_with(settings, alias, plain, speaker), timeout=left
                 )
             except TimeoutError:
                 audio = None
@@ -319,23 +331,16 @@ async def synthesize_speech(
     return None
 
 
-async def _synthesize_with(
-    settings: Settings,
-    alias: str,
-    text: str,
-    voice: str,
-    language: str | None,
-    model_alias: str | None,
+async def speak_with(
+    settings: Settings, alias: str, text: str, voice: str
 ) -> tuple[bytes, str] | None:
-    """One Listen model's audio of ``text``, by its catalog provider; None when it fails."""
-    if model_catalog.get(alias).provider == "openrouter":
-        return await openrouter_speech_gateway.synthesize_via_openrouter(
+    """One voice engine's audio of ``text`` in ``voice``, by its catalog provider: the one
+    seam every spoken clip goes through (Listen, live talk, the voice preview). None when it
+    fails."""
+    if model_catalog.get(alias).provider == "gemini":
+        return await gemini_speech_gateway.synthesize_via_gemini(
             settings, text, model=openrouter_slug(alias), voice=voice
         )
-    return await speech_gateway.synthesize_via_openai(
-        settings,
-        text,
-        model=resolve_tts_model(settings, alias=model_alias),
-        voice=voice,
-        language=language,
+    return await openrouter_speech_gateway.synthesize_via_openrouter(
+        settings, text, model=openrouter_slug(alias), voice=voice
     )

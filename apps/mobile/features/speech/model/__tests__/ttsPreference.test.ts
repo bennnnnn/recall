@@ -5,9 +5,8 @@ import {
   normalizeTtsModel,
   resetTtsModelForTest,
   setTtsModel,
+  TTS_CLOUD_MODEL,
   TTS_DEVICE_MODEL,
-  TTS_FAST_MODEL,
-  TTS_QUALITY_MODEL,
 } from "@/features/speech/model/ttsPreference";
 
 jest.mock("expo-secure-store", () => ({
@@ -36,25 +35,21 @@ describe("ttsPreference", () => {
     writeAsStringAsync.mockReset();
   });
 
-  it("defaults to OpenAI and preserves an explicit on-device choice", () => {
-    expect(normalizeTtsModel(null)).toBe(TTS_QUALITY_MODEL);
-    expect(normalizeTtsModel("nope")).toBe(TTS_QUALITY_MODEL);
+  it("defaults to the natural voice and keeps an explicit on-device choice", () => {
+    expect(normalizeTtsModel(null)).toBe(TTS_CLOUD_MODEL);
+    expect(normalizeTtsModel("nope")).toBe(TTS_CLOUD_MODEL);
     expect(normalizeTtsModel(TTS_DEVICE_MODEL)).toBe(TTS_DEVICE_MODEL);
-    expect(normalizeTtsModel(TTS_FAST_MODEL)).toBe(TTS_QUALITY_MODEL);
-    expect(normalizeTtsModel(TTS_QUALITY_MODEL)).toBe(TTS_QUALITY_MODEL);
+    expect(normalizeTtsModel(TTS_CLOUD_MODEL)).toBe(TTS_CLOUD_MODEL);
   });
 
-  it("migrates the legacy Kokoro alias to OpenAI", async () => {
+  it("reads an older file's model name as the natural voice", async () => {
     getInfoAsync.mockResolvedValue({ exists: true });
-    readAsStringAsync.mockResolvedValue(TTS_FAST_MODEL);
-    await expect(getTtsModel()).resolves.toBe(TTS_QUALITY_MODEL);
+    readAsStringAsync.mockResolvedValue("speech-tts-fast-model");
+    await expect(getTtsModel()).resolves.toBe(TTS_CLOUD_MODEL);
   });
 
-  it("writes the selected alias", async () => {
-    await setTtsModel(TTS_FAST_MODEL);
-    expect(writeAsStringAsync).toHaveBeenCalledWith(
-      "file:///docs/recall.tts-model.txt",
-      TTS_FAST_MODEL,
-    );
+  it("writes the choice", async () => {
+    await setTtsModel(TTS_DEVICE_MODEL);
+    expect(writeAsStringAsync).toHaveBeenCalledWith("file:///docs/recall.tts-model.txt", TTS_DEVICE_MODEL);
   });
 });

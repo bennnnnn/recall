@@ -59,7 +59,7 @@ async def test_next_turn_history_includes_pending_assistant_after_finalize():
         patch("app.modules.chat.turn_resources.reserve_turn_quota", AsyncMock(return_value=100)),
         patch("app.modules.chat.transport.stream_entry.top_up_reserve_for_prompt", AsyncMock()),
         patch("app.modules.chat.transport.stream_entry.prepare_chat_turn", prepare),
-        patch("app.modules.chat.transport.stream_entry.await_user_message_persist", AsyncMock()),
+        patch("app.modules.chat.transport.turn_stops.await_user_message_persist", AsyncMock()),
         patch("app.modules.chat.transport.stream_entry.stream_and_finalize", fake_stream),
     ):
         tokens = [

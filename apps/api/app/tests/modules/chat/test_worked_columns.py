@@ -291,3 +291,32 @@ def test_round_column(tex: str, shown: str | None) -> None:
     from app.services.stem.rounding_rule import number_latex
 
     assert round_column(tex, number_latex) == shown
+
+
+@pytest.mark.parametrize(
+    ("text", "states"),
+    [
+        # A unit ending on "°" or "%" is a quantity too (physics round, 2026-12-18: a ray "at
+        # 30° to the normal" stated nothing, and its refraction got no working).
+        ("A ray hits the water surface at 30° to the normal. Angle in the air?", True),
+        ("meets at 30°.", True),
+        ("Тело массой 5 кг движется со скоростью 3 м/с.", True),
+        ("የነዋሪዎች ብዛት ከ80 ወደ 100 ጨመረ።", True),
+        ("5 किलो का पिंड 3 मी/से से चलता है।", True),
+        ("20°C", True),
+        # A bare percent is an answer, not a problem: "100%" as a yes to a practice offer.
+        ("yes 100%", False),
+        ("50%off", False),
+        ("How fast is sound at 20°c?", True),
+        ("Сколько атомов в молекуле Н2О?", False),
+        ("I got 85% on the quiz", False),
+        ("36 cm", True),
+        ("at 10am", False),
+        ("CH3CH2OH", False),
+        ("grade 11", False),
+    ],
+)
+def test_states_a_quantity(text: str, states: bool) -> None:
+    from app.modules.chat.worked.worked_turn import states_a_quantity
+
+    assert states_a_quantity(text) is states

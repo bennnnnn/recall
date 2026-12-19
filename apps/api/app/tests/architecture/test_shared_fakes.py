@@ -31,7 +31,7 @@ _BARE_REDIS = re.compile(
 )
 # The bare mocks left; lower these when a change replaces some.
 _BARE_SESSIONS = 116
-_BARE_USERS = 126
+_BARE_USERS = 114
 
 
 def _test_sources() -> dict[Path, str]:

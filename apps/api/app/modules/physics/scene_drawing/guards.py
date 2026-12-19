@@ -63,6 +63,22 @@ _CONVERGING = re.compile(r"\b(?:converging|convex)\b", re.IGNORECASE)
 _FROM = re.compile(r"\bfrom\b", re.IGNORECASE)
 _INTO = re.compile(r"\b(?:into|enters?|to)\b", re.IGNORECASE)
 _HANGING = re.compile(r"\b(?:hang|hangs|hanging|hung|vertical|vertically|suspended)\b", re.I)
+_HUNG = re.compile(r"\b(?:hang|hangs|hanging|hung|suspended)\b", re.I)
+_VERTICAL_SPRING = re.compile(
+    r"\boscillat\w*\s+vertically\b|\bvertical(?:ly)?\s+(?:oscillat|bob)\w*|\bbob\w*\s+up\s+and\s+down\b"
+    r"|\bvertical\s+spring\b",
+    re.I,
+)
+# A surface or rig the mass is on instead: a block on a table tied to a spring on a wall, a
+# hanging mass over a pulley (review of #3127). Only a surface the mass is on: "a horizontal
+# ceiling", "near the Earth's surface" or "above the floor" hang it still (round 2).
+_NOT_HUNG = re.compile(
+    r"\b(?:on|along|across|up|down)\s+(?:a|an|the)\s+(?:[\w-]+\s+){0,2}?"
+    r"(?:table|floor|surface|incline|slope|ramp|ground|track|bench)\b"
+    r"|\bpulley|\bhorizontal\s+spring\b|\b(?:lies|lying|laid)\s+flat\b",
+    re.I,
+)
+_SPRINGS = re.compile(r"\b(?:springs|two\s+springs?|in\s+(?:series|parallel))\b", re.I)
 _MIRROR = re.compile(r"\bmirrors?\b", re.IGNORECASE)
 _CONCAVE_MIRROR = re.compile(
     r"\bconcave\s+(?:\w+\s+){0,2}?mirrors?\b|\bconverging\s+mirrors?\b", re.IGNORECASE
@@ -231,6 +247,22 @@ def _meeting(stated: Stated, held: Mapping[str, Given]) -> bool:
     )
 
 
+def hangs_from_a_spring(text: str) -> bool:
+    """The words hang a mass from a spring ("hangs from", "suspended", "oscillates
+    vertically"), on no table, floor, slope or pulley. The one hang rule: the guard below and
+    the solve's picture (``request_context``) both ask it."""
+    return (
+        _HUNG.search(text) is not None or _VERTICAL_SPRING.search(text) is not None
+    ) and _NOT_HUNG.search(text) is None
+
+
+def _hanging_spring(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """One mass hanging from one spring: a spring the words never hang, or two springs
+    (in series, in parallel), is another oscillator."""
+    text = stated.text
+    return not hangs_from_a_spring(text) or _SPRINGS.search(text) is not None
+
+
 def _none(stated: Stated, held: Mapping[str, Given]) -> bool:
     return False
 
@@ -247,6 +279,7 @@ GUARDS: dict[str, Guard] = {
     "atwood": _atwood,
     "orbit": _none,
     "meeting": _meeting,
+    "hanging_spring": _hanging_spring,
     "banked_curve": _none,
     "table_pulley": _table_pulley,
 }

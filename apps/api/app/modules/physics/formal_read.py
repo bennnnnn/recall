@@ -21,8 +21,9 @@ from pint.errors import PintError
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.modules.physics.ask import ask_clause, asked_dimensions, asked_unit, result_reading
+from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.device_ratings import without_device_ratings
-from app.modules.physics.extractors.surface_gravity import stated_gravity
+from app.modules.physics.extractors.surface_gravity import names_a_gravity, stated_gravity
 from app.services.formal.answer import FormalAnswer, FormalValue, answer_of
 from app.services.formal.maths import as_quantity, unit_registry
 from app.services.formal.problem import FormalProblem
@@ -42,7 +43,10 @@ PROMPT = (
     'a rising body: W = -F*d). A direction the question takes as positive ("take up as '
     'positive", "with east positive") signs every vector along it: a value stated the '
     "other way gets a minus in the equations (4 m/s west, east positive: p = m*(-v)), and so "
-    "does gravity when up is positive. Apply absolute value to a requested magnitude after "
+    "does gravity when up is positive. An acceleration said as speeding up has the "
+    "velocity's sign, one slowing it down (braking, decelerating) the opposite sign: west "
+    "at 8 m/s speeding up at 0.5 m/s^2, east positive, is v0 = -8 and a = -0.5. Apply "
+    "absolute value to a requested magnitude after "
     "computing the signed quantity. With no axis stated for horizontal "
     "forces, take right/east as positive and left/west as negative in the net force and "
     "acceleration.\n"
@@ -54,7 +58,9 @@ PROMPT = (
     'state it, copied exactly, in the question\'s language, e.g. "100 km/h"). A count '
     'written in words is a given too ("two resistors" -> value 2). A standard constant the '
     "question does not state (g, c, G, the speed of sound, water's density or specific "
-    "heat) is a given with its standard value, constant true and no quote. Never invent "
+    "heat) is a given with its standard value, constant true and no quote; air's or a "
+    "vacuum's refractive index in a refraction question is value 1, constant true, quoted "
+    'by the medium\'s name as the question writes it ("air"). Never invent '
     "any other value; when a value the answer needs is missing, solvable is false.\n"
     "Respect the interval over which a law applies. Braking ends at rest unless the body "
     "is driven in reverse. Use the stopped state for the remaining time. Equipment ratings "
@@ -96,13 +102,26 @@ PROMPT = (
     "asked.answer. For any other setup use relations: [] and write equations as usual.\n"
     "checks: each relation the question's values must keep that no equation already "
     "uses: a balance, an equilibrium or a constant speed the question states (a lever "
-    "said to balance: load times its arm = effort times its arm), or a bound a law sets on "
+    "said to balance: load times its arm = effort times its arm), a law its stated "
+    "conditions impose between stated values (a fall from rest with no air resistance "
+    "from h, said to land at v: v**2 = 2*g*h), or a bound a law sets on "
     "a value the question asks or gives (a machine's mechanical advantage at most its "
     'velocity ratio). Each is relation ("lhs = rhs", or with <=, >=) in the symbols, and '
     "meaning: why it must hold, in a few words in the question's language. [] when there "
     "is none. Never write an equation the answers need as a check.\n"
     "solvable: false when the message asks no value (a concept, an explanation), asks "
-    "values of unrelated setups, or lacks a value the answer needs.\n"
+    "values of unrelated setups, lacks a value the answer needs, or would rest on an "
+    "assumption the question does not make or doubts. A question whose values "
+    "contradict each other is still solvable: write its equations and the check they "
+    "break.\n"
+    "missing: only when solvable is false because the question lacks a value the answer "
+    "needs, or the answer would rest on an assumption the question does not make or says "
+    "may not hold: each such value or assumption as a short noun phrase in the question's "
+    'language, never a sentence ("the coefficient of friction", "the launch angle", "whether '
+    'the acceleration was constant"), and never one the question states; else []. '
+    "A standard constant (g, c) is never missing, "
+    "nor a textbook idealisation the question leaves unsaid (no air resistance, a smooth "
+    "or light part, a constant acceleration its wording implies).\n"
     "\n"
     'Example: "A car speeds up from 10 m/s to 30 m/s in 4 s. How far does it go?" -> '
     '{"solvable": true, "givens": [{"symbol": "u", "value": "10", "unit": "m/s", "quote": '
@@ -152,6 +171,40 @@ def _keeps_stated_gravity(setup: FormalProblem, question: str) -> bool:
     return True
 
 
+# Earth's g as a setup writes it unstated, and only these: a range took Venus's 8.87 and
+# Saturn's 10.4 for Earth's (review of the change).
+_EARTH_G_WRITTEN = frozenset({9.8, 9.81, 9.807, 9.8067, 9.80665, 10.0})
+
+
+def _school_gravity(setup: FormalProblem, question: str) -> FormalProblem:
+    """g the question does not state is the one every reply takes, 9.81 m/s²
+    (``reply_policy``): the setup wrote 9.8 for a skier's potential energy, so its working
+    differed from the reply's "g = 9.81", the rebuild was refused (``rebuild_fits``), and the
+    reply's 3600 J stood against the server's 11 760 J (live STEM check, 2026-12-18)."""
+    # A g it states, or a world of its own (the Moon, Mars, another planet): its g is its own.
+    if stated_gravity(question) is not None or names_a_gravity(question):
+        return setup
+    acceleration = result_reading("m/s^2")
+    givens = []
+    for given in setup.givens:
+        kind = result_reading(given.unit)
+        value = stated_gravity(f"g = {given.value} {given.unit}")
+        earth = (
+            given.constant
+            and kind is not None
+            and acceleration is not None
+            and kind[0] == acceleration[0]
+            and value is not None
+            and value in _EARTH_G_WRITTEN
+        )
+        givens.append(
+            given.model_copy(update={"value": str(SCHOOL_GRAVITY["earth"]), "unit": "m/s^2"})
+            if earth
+            else given
+        )
+    return setup.model_copy(update={"givens": givens})
+
+
 async def formal_reading(
     question: str, settings: Settings, *, model_alias: str | None = None
 ) -> FormalReading | None:
@@ -160,7 +213,9 @@ async def formal_reading(
     setup = await read_physics_setup(settings, question, model_alias=model_alias)
     if setup is None or not _keeps_stated_gravity(setup, question):
         return None
-    return await solved_reading(setup, question, settings, label="physics")
+    return await solved_reading(
+        _school_gravity(setup, question), question, settings, label="physics"
+    )
 
 
 async def formal_answer(

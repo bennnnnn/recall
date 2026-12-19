@@ -52,7 +52,7 @@ it("says uploads switched off as unavailable, never as a connection problem", as
   expect(onChatError).not.toHaveBeenCalled();
 });
 
-// The owner, 2026-12-07: a lost connection is never a popup; the composer's line says it.
+// The owner, 2026-12-07: a lost connection is never a popup; the chat's offline card says it.
 it.each([
   ["down", "no_internet", 0],
   ["up", "online", 1],

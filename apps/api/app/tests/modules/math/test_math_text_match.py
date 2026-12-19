@@ -589,6 +589,70 @@ class TestCombinatoricsSignal:
         op, _n, _k = mtm.combinatorics_signal(text)
         assert op == expected_op
 
+    @pytest.mark.parametrize(
+        "text",
+        [
+            # Places some of the group fills: P(12, 3), not 12! (maths round, 2026-12-18).
+            "a club of 12 members picks a president, a vice-president and a secretary. "
+            "In how many ways can this be done?",
+            "In how many ways can gold, silver and bronze be awarded to 8 runners?",
+            # Around a circle only the order around counts: (n - 1)!, not n!.
+            "In how many ways can 5 people be seated around a round table?",
+            "how many ways can 6 beads be arranged on a necklace",
+            # A token inside more arithmetic is not the question alone.
+            "evaluate 8C3 + 6P2",
+            # Review of #3134: arithmetic in words or a middle dot, round as a preposition or
+            # with a word before "table", a condition or like places in any branch.
+            "evaluate 8C3 plus 6P2",
+            "evaluate 8C3 times 6P2",
+            "8C3 \u00b7 6P2",
+            "what is 5 factorial times 2",
+            "how many ways can 6 people sit round a table",
+            "how many ways can 6 people sit around the dinner table",
+            "5 people seated at a round dinner table, how many ways",
+            "in how many ways can a committee of 3 be chosen from 10 people if Alice must be on it",
+            "In how many ways can 4 positions be filled from 9 candidates",
+            "how many ways can 3 prizes be given to 10 students",
+            "factorial of 5 + 3",
+            "evaluate 8C3 ** 2",
+            "8C3 + -6P2",
+            # A condition rules out some of the whole group's orders.
+            "How many ways can 5 people sit in a row if Alice and Bob must sit together?",
+            "C(5,2) x C(4,1)",
+        ],
+    )
+    def test_a_counting_question_it_cannot_read_whole_is_declined(self, text):
+        assert mtm.combinatorics_signal(text) is None
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("how many ways can 5 people sit in a row", ("factorial", 5, None)),
+            (
+                "Given 5 people, how many ways can they be arranged in a row?",
+                ("factorial", 5, None),
+            ),
+            ("how many ways can 4 children line up for a photo", ("factorial", 4, None)),
+            (
+                "in how many ways can 3 of 7 runners finish first, second and third",
+                ("permutations", 7, 3),
+            ),
+            (
+                "in how many ways can a committee of 3 be chosen from 10 people",
+                ("combinations", 10, 3),
+            ),
+            # Named posts are ordered; notation alone still reads.
+            (
+                "in how many ways can a president and a secretary be chosen from 2 of 12 members",
+                ("permutations", 12, 2),
+            ),
+            ("what is 8C3", ("combinations", 8, 3)),
+            ("5 factorial", ("factorial", 5, None)),
+        ],
+    )
+    def test_a_whole_group_or_a_stated_selection_still_reads(self, text, expected):
+        assert mtm.combinatorics_signal(text) == expected
+
     def test_combinatorics_factorial_k_is_none(self):
         op, _n, k = mtm.combinatorics_signal("5!")
         assert op == "factorial"

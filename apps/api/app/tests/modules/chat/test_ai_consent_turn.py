@@ -134,7 +134,7 @@ async def test_a_cached_user_that_agreed_on_another_machine_is_read_again() -> N
             AsyncMock(return_value=False),
         ),
         patch("app.modules.chat.transport.stream_entry.top_up_reserve_for_prompt", AsyncMock()),
-        patch("app.modules.chat.transport.stream_entry.await_user_message_persist", AsyncMock()),
+        patch("app.modules.chat.transport.turn_stops.await_user_message_persist", AsyncMock()),
     ):
         tokens = [token async for token in _turn("new", _deps(fakes), user=cached)]
 

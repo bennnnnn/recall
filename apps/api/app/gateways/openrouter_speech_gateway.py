@@ -2,7 +2,7 @@
 
 ``POST /api/v1/audio/speech`` is OpenAI's speech request with OpenRouter's ``provider``
 routing (OpenRouter's API reference, "Create speech"): it answers with the audio bytes,
-``audio/mpeg`` for ``mp3``, the format the phone plays from tts-1 too. It is billed by the
+``audio/mpeg`` for ``mp3``, the format the phone plays from every engine. It is billed by the
 character read; the response's ``X-Generation-Id`` names the call in OpenRouter's log.
 """
 
@@ -23,8 +23,8 @@ logger = logging.getLogger(__name__)
 _OPENROUTER_SPEECH_URL = "https://openrouter.ai/api/v1/audio/speech"
 # A clip is about 150 characters (the phone's ``ttsLead.ts``): Kokoro answered one in about
 # half a second (2026-11-24). A clip waits at most this long a try; after a second failed try
-# tts-1 plays it and the rest of the reading (``ListenReading``), so a hang delays one clip,
-# not every one.
+# the language's backup engine (``ROUTING.read_aloud``) plays it and the rest of the reading
+# (``ListenReading``), so a hang delays one clip, not every one.
 _TTS_TIMEOUT = 6.0
 # DeepInfra serves Kokoro at $0.99 per 1M characters, Together at $4: ask DeepInfra first,
 # and let OpenRouter fall back to Together when DeepInfra is down.

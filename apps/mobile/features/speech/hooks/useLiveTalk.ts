@@ -13,30 +13,30 @@ import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
 import { api } from "@/lib/api";
 import type { Message } from "@/lib/api";
+import { speechLanguageHint } from "@/features/speech/api";
 import { applyLiveTalkChatEvent, type LiveTalkSpeakEvent } from "@/features/speech/model/liveTalkEvents";
-import { createInOrder, createLiveTalkTurns } from "@/features/speech/model/liveTalkTurns";
 import {
   liveTalkErrorGate,
-  liveTalkGateMessageKey,
-  liveTalkSessionLimitMs,
   liveTalkGate,
+  liveTalkGateMessageKey,
   liveTalkShouldAttachSession,
   liveTalkShouldCloseOnAppState,
   liveTalkShouldCloseOnChatChange,
-  liveTalkTimeUpKey,
   type LiveTalkGate,
   type LiveTalkPhase,
-  type LiveTalkStatus,
 } from "@/features/speech/model/liveTalkLogic";
+import type { LiveTalkCall } from "@/features/speech/model/liveTalkCall";
 import { stopReadAloud } from "@/features/speech/model/readAloudSession";
-import type { RealtimeVoiceSession } from "@/features/speech/model/realtimeVoice";
-import { sayUnlessOffline } from "@/lib/network/connectionLine";
+import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
 import { useLatestRef } from "@/lib/latestRef";
+import { sayUnlessOffline } from "@/lib/network/connectionLine";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
+import { reportFailure } from "@/lib/sentry";
+import { loadExpoAudio, requestVoicePermission } from "@/lib/speech/voiceAudio";
 import { offerSettings } from "@/ui/overlay/dialogs";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
-import { useLiveTalkPersistence, type CompletedTurn } from "@/features/speech/hooks/useLiveTalkPersistence";
 import { useLiveTalkEvents } from "@/features/speech/hooks/useLiveTalkEvents";
+import { useLiveTalkPersistence } from "@/features/speech/hooks/useLiveTalkPersistence";
 
 /**
  * What live talk takes from the chat screen it runs on: the chat a turn lands in and
@@ -46,6 +46,8 @@ import { useLiveTalkEvents } from "@/features/speech/hooks/useLiveTalkEvents";
 type Options = {
   token: string | null;
   chatId: string | null;
+  /** The model a typed message here would be sent with: a spoken turn is the same chat turn. */
+  model: string | null;
   /** The open chat's id, or a new chat made the open one; null when none could be made (no call then). */
   ensureChatId: () => Promise<string | null>;
   /** Changes the thread on screen, which the chat owns: live talk's turns, named "live_talk". */
@@ -58,16 +60,9 @@ type Options = {
   t: (key: string) => string;
 };
 
-
-function clearTimer(timer: MutableRefObject<ReturnType<typeof setTimeout> | null>): void {
-  if (timer.current != null) clearTimeout(timer.current);
-  timer.current = null;
-}
-
-// The WebRTC session, its turn state and the chimes load when Live Talk is
-// started, not with the chat screen. The hook itself stays static.
-function loadRealtimeVoice() {
-  return import("@/features/speech/model/realtimeVoice");
+// The call's parts load when live talk starts, not with the chat screen.
+function loadLiveTalkCall() {
+  return import("@/features/speech/model/liveTalkCall");
 }
 
 /** Best-effort, as the cue itself is: a chime that cannot load never fails Live Talk. */
@@ -100,9 +95,27 @@ function showLiveTalkGate(
   reportRecoverableError(feedback, t(liveTalkGateMessageKey(gate)));
 }
 
+/** The microphone, asked for before the call connects: no minutes go to a call that cannot hear. */
+/**
+ * The microphone, checked before the call's face shows: the OS prompt sends the app to the
+ * background (Android), which closes an open call screen (`liveTalkShouldCloseOnAppState`).
+ */
+async function micGate(): Promise<LiveTalkGate> {
+  const mod = loadExpoAudio();
+  if (!mod) return "unavailable";
+  try {
+    const permission = await requestVoicePermission(mod);
+    return permission.granted ? "ok" : "mic_permission";
+  } catch (error) {
+    reportFailure("live_talk", error);
+    return "unavailable";
+  }
+}
+
 export function useLiveTalk({
   token,
   chatId,
+  model,
   ensureChatId,
   editThread,
   isOffline,
@@ -118,27 +131,18 @@ export function useLiveTalk({
   useKeepAwakeWhile("live-talk", visible);
   const [phase, setPhase] = useState<LiveTalkPhase>("idle");
   const [muted, setMuted] = useState(false);
+  const mutedNow = useLatestRef(muted);
   /** The reply's audio is playing on the phone: the only time the orb moves. */
   const [voicePlaying, setVoicePlaying] = useState(false);
-  const [status, setStatus] = useState<LiveTalkStatus | null>(null);
-  const sessionRef = useRef<RealtimeVoiceSession | null>(null);
-  const callIdRef = useRef<string | null>(null);
+  const callRef = useRef<LiveTalkCall | null>(null);
   const turnChatIdRef = useRef<string | null>(null);
-  const sourcesRef = useRef<Message["search_sources"]>([]);
   const visibleRef = useRef(false);
   /** The start chime of this call has begun: its close plays the end one. */
   const startCuedRef = useRef(false);
   const sessionGenRef = useRef(0);
-  const finishTurnRef = useRef<(completed: CompletedTurn) => Promise<void>>(async () => {});
-  // eslint-disable-next-line react-hooks/refs -- a turn is saved, with the chat and call it was spoken in, as it ends: never in render
-  const [turns] = useState(() => createLiveTalkTurns((turn) => {
-    void finishTurnRef.current({ ...turn, chatId: turnChatIdRef.current, callId: callIdRef.current });
-  }));
-  // The saves, and the hang-up's end after them, go one at a time (createInOrder).
-  const [inOrder] = useState(createInOrder);
-  const sessionLimitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeRef = useRef<() => void>(() => {});
-  /** Aborts the call still connecting: a hang-up gives its route, mic and minutes back at once. */
+  /** Aborts the call still connecting: a hang-up leaves nothing half open. A call that ends
+   * itself (`onClosed`) closes only while it is still the one open (`sessionGenRef`). */
   const connectingRef = useRef<AbortController | null>(null);
 
   const alertForGate = useCallback(
@@ -147,61 +151,47 @@ export function useLiveTalk({
   );
 
   const applyEvent = useCallback(
-    (event: LiveTalkSpeakEvent, turnId: string) => {
-      editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk");
-    },
+    (event: LiveTalkSpeakEvent, turnId: string) =>
+      editThread((prev) => applyLiveTalkChatEvent(prev, turnId, event), "live_talk"),
     [editThread],
   );
-
-  const finishTurn = useLiveTalkPersistence({
-    token, status, setStatus, inOrder, callIdRef, closeRef, newMessageCountRef,
-    onScrollToLatest, onFirstReply, applyEvent, alertForGate, feedback, t,
+  const settle = useLiveTalkPersistence({
+    turnChatIdRef, newMessageCountRef, onScrollToLatest, onFirstReply, applyEvent,
   });
-  const handleRealtimeEvent = useLiveTalkEvents({
-    visibleRef, sourcesRef, turns, applyEvent, setVoicePlaying, setPhase, closeRef, alertForGate, feedback, t,
-  });
+  const { onView, onThread } = useLiveTalkEvents({ visibleRef, applyEvent, settle, setPhase, setVoicePlaying });
 
   const close = useCallback(() => {
     sessionGenRef.current += 1;
     connectingRef.current?.abort();
     connectingRef.current = null;
     // The end chime answers the start one: a call closed before its chime played ends quietly.
-    const shouldCueEnd = startCuedRef.current || sessionRef.current != null;
+    const shouldCueEnd = startCuedRef.current || callRef.current != null;
     startCuedRef.current = false;
     visibleRef.current = false;
-    clearTimer(sessionLimitTimerRef);
-    // Every turn still open is saved, under this call's id, before it is let go.
-    turns.finishAll();
-    sessionRef.current?.close();
-    // Settle this month's minutes to the time actually used (best-effort: a
-    // session never reported stays charged for its whole reservation).
-    const endedCallId = callIdRef.current;
-    if (token && endedCallId) {
-      void inOrder(() => api.endRealtimeSession(token, endedCallId))
-        .then((next) => setStatus(next))
-        .catch(() => {});
-    }
-    sessionRef.current = null;
-    callIdRef.current = null;
+    const call = callRef.current;
+    callRef.current = null;
+    call?.hangUp();
     setMuted(false);
     setVoicePlaying(false);
     setPhase("idle");
     setVisible(false);
     if (shouldCueEnd) void playCue("end");
-  }, [inOrder, token, turns]);
-  // Bound once the render commits: the turns and timers made before these call through them.
-  useLayoutEffect(() => { finishTurnRef.current = finishTurn; closeRef.current = close; });
+  }, []);
+  // Bound once the render commits: the call's callbacks reach it through the ref.
+  useLayoutEffect(() => { closeRef.current = close; });
 
   const open = useCallback(async () => {
     if (!token) return;
     if (isOffline) return; // The composer routes an offline tap to its own check; its line says why.
     const gen = sessionGenRef.current + 1;
     sessionGenRef.current = gen;
+    const current = () => liveTalkShouldAttachSession(gen, sessionGenRef.current);
+    const mic = await micGate();
+    if (!current()) return;
+    if (mic !== "ok") return alertForGate(mic);
     // The face shows on the tap, connecting; the checks and the connect run behind it.
-    // The chat on screen is the call's until one is made, so opening another closes it.
     turnChatIdRef.current = chatId;
-    // A reply still read aloud stops as the call takes over: a clip that failed then fell back
-    // to the phone's voice, which reset the audio mode under the call.
+    // A reply still read aloud stops as the call takes over the audio.
     stopReadAloud();
     visibleRef.current = true;
     setMuted(false);
@@ -209,78 +199,65 @@ export function useLiveTalk({
     setVisible(true);
     /** Leaves the screen, saying why, unless the call was closed meanwhile. */
     const leave = (gate: LiveTalkGate, error?: unknown) => {
-      if (!liveTalkShouldAttachSession(gen, sessionGenRef.current)) return;
-      // A call that never connected has no end chime, as before: a later close stays quiet.
+      if (!current()) return;
       startCuedRef.current = false;
       visibleRef.current = false;
       setVisible(false);
       setPhase("idle");
-      // Down: the composer's line says it. Up: said, unless another call has started since.
+      // Down: the chat's offline card says it. Up: said, unless another call has started since.
       sayUnlessOffline(error, () => { if (sessionGenRef.current === gen) alertForGate(gate); });
     };
     try {
-      const voice = await loadRealtimeVoice().catch(() => null);
-      if (!voice?.isRealtimeVoiceAvailable()) return leave("unavailable");
-      const next = await api.liveTalkStatus(token);
-      if (!liveTalkShouldAttachSession(gen, sessionGenRef.current)) return;
-      setStatus(next);
-      const gate = liveTalkGate(next);
+      const status = await api.liveTalkStatus(token);
+      if (!current()) return;
+      const gate = liveTalkGate(status);
       if (gate !== "ok") return leave(gate);
       const activeChatId = await ensureChatId();
-      if (!liveTalkShouldAttachSession(gen, sessionGenRef.current)) return;
-      // Its turns are saved to this chat: without one, a call spent minutes and kept nothing.
+      if (!current()) return;
+      // Its turns are saved to this chat: without one, a call would keep nothing.
       if (!activeChatId) return leave("no_chat");
       turnChatIdRef.current = activeChatId;
-      // Finish and release the open chime before getUserMedia. A leftover
-      // expo-audio player keeps the session in playback and WebRTC is mute.
       startCuedRef.current = true;
       await playCue("start");
-      if (!liveTalkShouldAttachSession(gen, sessionGenRef.current)) return;
+      if (!current()) return;
       const connecting = new AbortController();
       connectingRef.current = connecting;
-      const session = await voice.createRealtimeVoiceSession({
-        token,
+      const { startLiveTalkCall } = await loadLiveTalkCall();
+      const call = await startLiveTalkCall({
         chatId: activeChatId,
-        onEvent: handleRealtimeEvent,
+        token,
+        language: speechLanguageHint() ?? null,
+        model,
+        clientTimezone: getDeviceTimezone(),
         signal: connecting.signal,
+        mutedAtStart: () => mutedNow.current,
+        onView,
+        onThread,
+        onSay: (key) => reportRecoverableError(feedback, t(key)),
+        onClosed: (closedGate) => {
+          if (!current()) return;
+          closeRef.current();
+          if (closedGate) alertForGate(closedGate);
+        },
       });
       if (connectingRef.current === connecting) connectingRef.current = null;
-      if (!liveTalkShouldAttachSession(gen, sessionGenRef.current)) {
-        session.close();
-        if (session.callId) void api.endRealtimeSession(token, session.callId).catch(() => {});
-        return;
-      }
-      sessionRef.current = session;
-      callIdRef.current = session.callId;
-      clearTimer(sessionLimitTimerRef);
-      const limitMs = liveTalkSessionLimitMs(session.maxDurationSeconds);
-      sessionLimitTimerRef.current = setTimeout(() => {
-        sessionLimitTimerRef.current = null;
-        closeRef.current();
-        // It hung up with no word: say whether the month's minutes or only this call ran out.
-        reportRecoverableError(feedback, t(liveTalkTimeUpKey(next, limitMs)));
-      }, limitMs);
-      setPhase("recording");
+      if (!current()) return call.hangUp();
+      callRef.current = call;
     } catch (error) {
       leave(liveTalkErrorGate(error), error);
     }
-  }, [token, isOffline, chatId, alertForGate, ensureChatId, handleRealtimeEvent, feedback, t]);
+  }, [token, isOffline, chatId, model, alertForGate, ensureChatId, onView, onThread, feedback, t, mutedNow]);
 
   const toggleMute = useCallback(() => {
     const next = !muted;
     setMuted(next);
-    sessionRef.current?.setMuted(next);
+    callRef.current?.setMuted(next);
   }, [muted]);
 
-  // Half-duplex: VAD still chunks speech; the client starts each reply.
-  // interrupt_response stays off so echo cannot barge into playback.
-  const toggle = useCallback(async () => {
-    // While the call connects the face is thinking too, with no reply to cancel: a tap keeps it.
-    if (phase === "thinking" && sessionRef.current) {
-      sessionRef.current?.cancelResponse();
-      setPhase("idle");
-    }
-  }, [phase]);
+  // The face: listening, a tap sends what was said; thinking or speaking, a tap interrupts.
+  const toggle = useCallback(() => {
+    callRef.current?.tap();
+  }, []);
 
   // Added once when the call opens, so the drawer, opened over it later, hears Back first; and
   // asked only while the chat is the screen on top (AndroidBackScreen).
@@ -300,15 +277,11 @@ export function useLiveTalk({
   }, [visible]);
 
   useEffect(() => {
-    // Fast Refresh preserves `visible` and drops the native peer. A leftover
-    // overlay with no session looks like Live Talk is on and hears nothing.
-    if (committedVisible.current && !sessionRef.current) {
-      visibleRef.current = false;
-      setVisible(false);
-      setPhase("idle");
-    }
+    // Fast Refresh keeps `visible` and drops the call: a face with no call hears nothing.
+    if (committedVisible.current && !callRef.current && !connectingRef.current) close();
+    // Leaving the screen hangs up: no mic is left open.
     return () => closeRef.current();
-  }, [committedVisible]);
+  }, [committedVisible, close]);
 
   return {
     visible,

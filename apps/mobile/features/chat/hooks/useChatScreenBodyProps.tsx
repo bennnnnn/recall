@@ -22,6 +22,7 @@ import type { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoade
 import type { ChatListScroll, useChatScroll } from "@/features/chat/hooks/useChatScroll";
 import type { useQuotaNudge } from "@/features/chat/hooks/useQuotaNudge";
 import type { useUpgradeSheet } from "@/features/chat/hooks/useUpgradeSheet";
+import type { OfflineFoot } from "@/features/chat/hooks/useOfflineRetry";
 import { useSheetsProps } from "@/features/chat/hooks/useSheetsProps";
 import type { Message } from "@/lib/api";
 import { openDrawer } from "@/features/chat/drawer/drawer";
@@ -42,7 +43,7 @@ type Params = {
   routeChatId?: string;
   insetsTop: number;
   router: Pick<ReturnType<typeof useRouter>, "push">;
-  layout: Pick<ReturnType<typeof useChatLayoutMetrics>, "headerMinimumHeight" | "headerInset" | "listTopInset" |
+  layout: Pick<ReturnType<typeof useChatLayoutMetrics>, "headerMinimumHeight" | "headerInset" |
     "onHeaderHeightChange" | "emptyHeight" | "listBottomPad" | "restingComposerClearance" | "restingListBottomPad" |
     "onBannerExtraChange">;
   keyboard: { keyboardLift: SharedValue<number>; composerKeyboard?: ComposerKeyboard };
@@ -73,8 +74,10 @@ type Params = {
   isPaid: boolean;
   isOffline: boolean;
   /** Offline, the mic and Live talk buzz and check the connection instead of starting; the
-   * chat body's connection line says why (`lib/network/connectionLine.ts`). */
+   * thread's offline card says why (`useOfflineRetry`). */
   onOfflineBlocked?: () => void;
+  /** A message waiting to send, or a stopped tap: the thread's offline card (`useOfflineRetry`). */
+  offlineFoot: OfflineFoot | null;
   /** The day's limit is reached (any plan by a refusal, Free by its count): Send is off. */
   quotaBlocked?: boolean;
   streaming: boolean;
@@ -197,10 +200,11 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
       // A send refused for the day's messages is said in the chat too, never as the banner.
       chatError: outOfMessages && chatError?.outOfMessages ? null : chatError,
       isPaid, onUpgrade, onRetryChatError: retryChatError, onChangeModel, onDismissChatError: dismissChatError,
+      offlineFoot: p.offlineFoot,
     }),
     [actionBanner, dismissActionBanner, showScrollToBottom, scrollAwayCount, scrollToLatest, quotaNudgeVisible,
       quotaLabel, quotaOutLabel, onQuotaUpgrade, quotaDismiss, outOfMessages, chatError, isPaid, onUpgrade, retryChatError, onChangeModel,
-      dismissChatError],
+      dismissChatError, p.offlineFoot],
   );
 }
 
@@ -209,7 +213,7 @@ export function useChatScreenBodyProps(p: Params): ChatScreenBodyProps {
   const { styles, theme, upgrade } = p;
   const { keyboardLift } = p.keyboard;
   const {
-    restingComposerClearance, headerInset, listTopInset, restingListBottomPad, emptyHeight, listBottomPad, onBannerExtraChange,
+    restingComposerClearance, headerInset, restingListBottomPad, emptyHeight, listBottomPad, onBannerExtraChange,
   } = p.layout;
   const { listBottomPadRef } = p.scroll;
   useLayoutEffect(() => {
@@ -218,10 +222,10 @@ export function useChatScreenBodyProps(p: Params): ChatScreenBodyProps {
 
   const layout = useMemo(
     (): ChatScreenLayoutProps => ({
-      styles, theme, restingComposerClearance, headerInset, listTopInset, restingListBottomPad, keyboardLift,
+      styles, theme, restingComposerClearance, headerInset, restingListBottomPad, keyboardLift,
       emptyHeight, onBannerExtraChange,
     }),
-    [styles, theme, restingComposerClearance, headerInset, listTopInset, restingListBottomPad, keyboardLift,
+    [styles, theme, restingComposerClearance, headerInset, restingListBottomPad, keyboardLift,
       emptyHeight, onBannerExtraChange],
   );
   const header = useHeader(p);

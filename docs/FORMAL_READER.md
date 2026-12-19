@@ -71,8 +71,9 @@ picture for Free: 101 (84%) today and 118 (98%) with the server's answer.
 
 Refusals, by count over both writers and all sets: `no setup` (the model left out the
 target), a symbol no equation gives the kind of, `no real solution`, units of an equation, a
-constant outside the table (`n_air`, a spring's `k` taken for Coulomb's), a quote the
-question does not hold, a unit pint does not read.
+constant outside the table (`n_air` then; since 2026-12-18 air's or a vacuum's index, 1, is
+accepted when the given quotes the medium's name in a refraction question; a spring's `k`
+taken for Coulomb's), a quote the question does not hold, a unit pint does not read.
 
 ## Disagreements: who was right (owner's condition, 2026-11-16)
 
@@ -121,7 +122,14 @@ answer disagreed with the server's: that is why finalize requires them to agree.
   - the question's values break a check (a lever "used to balance" 1200 N by 80 N at 2 m
     and 3 m): the reply opens with one line per broken relation in the reply's language
     ("These values can't all be right: a balanced lever has equal moments on each side,
-    but here 2400 N·m ≠ 240 N·m."), and no card changes;
+    but here 2400 N·m ≠ 240 N·m."), and no card changes; a check holds within the rounding
+    its givens are written to (each capped at 5%), "dropped from 12 m, it lands at 15 m/s"
+    being 15.3 to two figures;
+  - the setup lacks a value its one asked quantity needs, or rests on an assumption the
+    question doubts (`missing`), and the reply still states a value of that quantity: it
+    opens with one line naming what the question does not give ("The question doesn't
+    state the coefficient of friction, so the number below rests on an assumption."); a
+    reply answering in terms of it stands;
   - a single-part scalar physics reply with an accepted setup and worked rows uses the
     server's givens, equations, substitutions and answer, unless its own working reaches its
     answer card and the setup is no relation the server checked against the question

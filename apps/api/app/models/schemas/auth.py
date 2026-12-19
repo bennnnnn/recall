@@ -27,7 +27,6 @@ from app.models.schemas.common import (
     ModelChoice,
     ReplyVoice,
     ResponseTone,
-    UserVoice,
 )
 from app.models.schemas.text import UserText
 from app.models.voice_catalog import reply_voice_for_app
@@ -69,7 +68,6 @@ class UserOut(BaseModel):
     push_reminders_enabled: bool = True
     # Engagement pushes (an answer ready, a nudge back), under the master switch above.
     push_engagement_enabled: bool = True
-    tts_voice: str | None = None
     reminder_lead_minutes: int = 10
     quiet_hours_enabled: bool = True
     quiet_hours_start_minute: int = 1320
@@ -181,8 +179,6 @@ class UserUpdate(BaseModel):
     push_notifications_enabled: bool | None = None
     push_reminders_enabled: bool | None = None
     push_engagement_enabled: bool | None = None
-    # Live talk's voice; null puts back the first voice (``voice_catalog.DEFAULT_LIVE_VOICE``).
-    tts_voice: UserVoice | None = None
     # A reply's voice (``voice_catalog``); null when never picked: the app language's first voice.
     reply_voice: ReplyVoice | None = None
     reminder_lead_minutes: int | None = Field(default=None, ge=5, le=60)

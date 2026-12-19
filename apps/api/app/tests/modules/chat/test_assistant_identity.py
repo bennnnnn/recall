@@ -18,7 +18,7 @@ import pytest
 from app.modules.chat.prompt_constants.capabilities import CAPABILITIES_FORMAT_HINT
 from app.modules.chat.prompt_constants.conversation import ASSISTANT_IDENTITY
 from app.modules.chat.prompt_constants.privacy import PRIVACY_HINT
-from app.modules.speech.live_talk import _REALTIME_INSTRUCTIONS
+from app.modules.chat.prompt_constants.voice import VOICE_TURN_NOTE
 from app.tests.modules.chat.test_prompt_cache_layout import _real_prompt
 
 
@@ -43,8 +43,9 @@ def test_who_are_you_and_what_can_you_do_lead_with_learning() -> None:
 
 
 def test_live_talk_is_the_same_learning_app() -> None:
-    assert "learning app" in _REALTIME_INSTRUCTIONS
-    assert "personal voice assistant" not in _REALTIME_INSTRUCTIONS
+    """Live talk runs the chat's own turn: its note names no other assistant."""
+    assert "You are" not in VOICE_TURN_NOTE
+    assert "personal voice assistant" not in VOICE_TURN_NOTE
 
 
 @pytest.mark.asyncio

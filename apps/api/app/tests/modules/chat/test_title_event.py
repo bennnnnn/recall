@@ -208,3 +208,33 @@ def test_get_chat_reads_the_row_again_when_no_title_was_announced() -> None:
     assert response.status_code == 200
     assert response.json()["title"] == "Written, not announced"
     assert reads.await_count == 2
+
+
+async def test_the_title_wait_reads_the_user_before_its_rollback_expires_them() -> None:
+    """A rollback expires the session's rows: the user's id, read after it, is a lazy load the
+    async session refuses (``MissingGreenlet``), and the phone got a 500 for a new chat."""
+    from app.modules.chat import service
+
+    chat_id, user_id = uuid4(), uuid4()
+    expired = {"now": False}
+
+    class _User:
+        @property
+        def id(self) -> Any:
+            if expired["now"]:
+                raise RuntimeError("expired row read after the rollback")
+            return user_id
+
+    session = MagicMock()
+    session.rollback = AsyncMock(side_effect=lambda: expired.update(now=True))
+    titled = _untitled_chat(chat_id)
+    titled.title = "Written, not announced"
+    reads = AsyncMock(side_effect=[_untitled_chat(chat_id), titled])
+    with (
+        patch("app.modules.conversation.history.get_chat", reads),
+        patch.object(service, "await_title", AsyncMock(return_value=None)),
+    ):
+        chat = await service.get_chat_awaiting_title(session, _redis(), _User(), chat_id)  # type: ignore[arg-type]
+
+    assert chat.title == "Written, not announced"
+    assert [c.args[2] for c in reads.await_args_list] == [user_id, user_id]

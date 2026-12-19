@@ -23,7 +23,7 @@ import { meteringLevel } from "@/lib/speech/voiceAudio";
 
 /**
  * Live dictation: the composer mic streams to an OpenAI transcription session over WebRTC,
- * as live talk does, and the words come back on the call's data channel while the user
+ * and the words come back on the call's data channel while the user
  * speaks. Recall's API mints the session (one of the day's voice inputs) and opens the call
  * with a secret it keeps (`POST /speech/dictation/session`, `/connect`); no OpenAI key or
  * secret reaches the phone. The stop commits the last words and waits for their final text,

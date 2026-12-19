@@ -115,7 +115,6 @@ def _harness(plan: str, settings: Settings) -> Iterator[Dictation]:
         patch(f"{gateway}.create_transcription_client_secret", mint),
         patch(f"{gateway}.create_realtime_call", open_call),
         patch(f"{gateway}.hangup_realtime_call", hang_up),
-        patch("app.modules.speech.live_call.openai_speech_gateway.hangup_realtime_call", hang_up),
     ):
         yield state
 

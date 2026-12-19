@@ -24,7 +24,7 @@ def test_me_reports_the_new_settings_with_defaults() -> None:
     assert body["push_reminders_enabled"] is True
     assert "push_email_suggestions_enabled" not in body
     assert "push_calendar_enabled" not in body
-    assert body["tts_voice"] is None
+    assert "tts_voice" not in body
 
 
 def test_patch_turns_reminder_pushes_off() -> None:
@@ -44,35 +44,21 @@ def test_patch_ignores_retired_email_and_calendar_push_switches() -> None:
     assert "push_calendar_enabled" not in update.await_args.kwargs
 
 
-def test_patch_saves_a_voice() -> None:
-    response, update = _patch_me({"tts_voice": "cedar"}, tts_voice="cedar")
+def test_patch_drops_the_retired_live_talk_voice() -> None:
+    """Live talk speaks in the reply voice now: an older app's live talk voice is not saved."""
+    response, update = _patch_me({"tts_voice": "cedar"})
     assert response.status_code == 200
-    assert response.json()["tts_voice"] == "cedar"
-    assert update.await_args.kwargs["tts_voice"] == "cedar"
+    assert "tts_voice" not in update.await_args.kwargs
 
 
-def test_patch_null_voice_puts_the_default_back() -> None:
-    response, update = _patch_me({"tts_voice": None})
-    assert response.status_code == 200
-    assert update.await_args.kwargs["tts_voice"] is None
-
-
-@pytest.mark.parametrize("voice", ["fable", "onyx", "Kore", ""])
-def test_patch_rejects_a_voice_live_talk_cannot_speak(voice: str) -> None:
-    response, update = _patch_me({"tts_voice": voice})
-    assert response.status_code == 422
-    update.assert_not_awaited()
-
-
-def test_patch_saves_a_reply_voice_apart_from_the_live_talk_voice() -> None:
+def test_patch_saves_a_reply_voice() -> None:
     response, update = _patch_me({"reply_voice": "bm_george"}, reply_voice="bm_george")
     assert response.status_code == 200
     assert response.json()["reply_voice"] == "bm_george"
     assert update.await_args.kwargs["reply_voice"] == "bm_george"
-    assert "tts_voice" not in update.await_args.kwargs
 
 
-@pytest.mark.parametrize("voice", ["marin", "af_alloy", "Kore", ""])
+@pytest.mark.parametrize("voice", ["marin", "coral", "af_alloy", "Kore", ""])
 def test_patch_rejects_a_voice_no_reply_model_has(voice: str) -> None:
     response, update = _patch_me({"reply_voice": voice})
     assert response.status_code == 422

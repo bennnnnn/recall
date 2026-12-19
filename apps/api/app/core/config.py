@@ -86,12 +86,11 @@ def _warn_proxy_trust_misconfig(settings: Settings) -> None:
 
 
 def _openai_voice_switches(settings: Settings) -> list[str]:
-    """The voice switches that are on and call OpenAI directly (live talk, dictation,
-    read-aloud's tts-1, the recorded clip's fallback transcription)."""
+    """The voice switches that are on and call OpenAI directly (dictation, and the recorded
+    clip's transcription in Hindi and Amharic, live talk's turns included)."""
     switches = {
         "SPEECH_LIVE_TALK_ENABLED": settings.speech_live_talk_enabled,
         "SPEECH_LIVE_DICTATION_ENABLED": settings.speech_live_dictation_enabled,
-        "SPEECH_TTS_ENABLED": settings.speech_tts_enabled,
         "SPEECH_TRANSCRIPTION_ENABLED": settings.speech_transcription_enabled,
     }
     return [name for name, on in switches.items() if on]

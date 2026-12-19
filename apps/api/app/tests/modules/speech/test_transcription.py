@@ -23,6 +23,7 @@ import pytest
 from app.core.config import Settings
 from app.gateways import speech_gateway, transcription_gateway
 from app.modules.speech import service as speech_service
+from app.modules.speech.schemas import SPEECH_MAX_AUDIO_BYTES
 from app.modules.speech.service import resolve_stt_model, stt_routes_for, transcribe_audio
 from app.services.quota import spend
 
@@ -61,6 +62,11 @@ def _response(status_code: int, body: dict | None = None, text: str = "") -> Mag
     return response
 
 
+def _clip(rate: float) -> float:
+    """A test clip's estimate: ``b"audio-bytes"`` is the smallest share of its route's rate."""
+    return rate * speech_service._SMALLEST_CLIP_SHARE
+
+
 def _client(*responses: MagicMock) -> MagicMock:
     client = MagicMock()
     client.post = AsyncMock(side_effect=list(responses))
@@ -76,8 +82,14 @@ def _client(*responses: MagicMock) -> MagicMock:
         ("pt_BR", ["speech-stt-model", "speech-stt-openai-model"]),
         ("ru", ["speech-stt-model", "speech-stt-openai-model"]),
         ("tr", ["speech-stt-model", "speech-stt-openai-model"]),
-        ("am", ["speech-stt-openai-large-model", "speech-stt-openai-model"]),
-        ("am-ET", ["speech-stt-openai-large-model", "speech-stt-openai-model"]),
+        (
+            "am",
+            ["speech-stt-gemini-model", "speech-stt-openai-large-model", "speech-stt-openai-model"],
+        ),
+        (
+            "am-ET",
+            ["speech-stt-gemini-model", "speech-stt-openai-large-model", "speech-stt-openai-model"],
+        ),
         ("hi-IN", ["speech-stt-openai-model"]),
         ("de", ["speech-stt-openai-model"]),
         (None, ["speech-stt-openai-model"]),
@@ -117,7 +129,7 @@ async def test_a_whisper_language_posts_base64_json_to_openrouter_and_names_no_l
         "format": "m4a",
     }
     openai.post.assert_not_awaited()
-    assert spent == [spend.STT_WHISPER_SPEND_USD]
+    assert spent == [_clip(spend.STT_WHISPER_SPEND_USD)]
 
 
 @pytest.mark.asyncio
@@ -138,7 +150,7 @@ async def test_hindi_or_no_language_goes_to_openai(language, code):
     assert call.args[0] == _OPENAI_URL
     assert call.kwargs["data"]["model"] == "gpt-4o-mini-transcribe"
     assert call.kwargs["data"].get("language") == code
-    assert spent == [spend.STT_OPENAI_SPEND_USD]
+    assert spent == [_clip(spend.STT_OPENAI_SPEND_USD)]
 
 
 @pytest.mark.asyncio
@@ -151,7 +163,8 @@ async def test_amharic_goes_to_gpt_4o_transcribe_and_its_refused_code_is_sent_as
     )
     spent: list[float] = []
 
-    with patch(_WHISPER_CLIENT, return_value=_client()), patch(_OPENAI_CLIENT, return_value=openai):
+    gemini = _client(_response(502, text="down"))
+    with patch(_WHISPER_CLIENT, return_value=gemini), patch(_OPENAI_CLIENT, return_value=openai):
         text = await transcribe_audio(
             _settings(), b"audio-bytes", language="am-ET", on_spend=spent.append
         )
@@ -161,7 +174,7 @@ async def test_amharic_goes_to_gpt_4o_transcribe_and_its_refused_code_is_sent_as
     assert first["model"] == second["model"] == "gpt-4o-transcribe"
     assert first["language"] == "am"
     assert "language" not in second and "prompt" not in second
-    assert spent == [spend.STT_OPENAI_LARGE_SPEND_USD]
+    assert spent == [_clip(spend.STT_GEMINI_SPEND_USD), _clip(spend.STT_OPENAI_LARGE_SPEND_USD)]
 
 
 @pytest.mark.asyncio
@@ -181,9 +194,10 @@ async def test_a_code_openai_refused_before_is_sent_as_nothing_and_never_as_a_pr
 @pytest.mark.asyncio
 async def test_a_gpt_4o_transcribe_failure_is_asked_of_mini():
     openai = _client(_response(500, text="down"), _response(200, {"text": "ሰላም"}))
+    gemini = _client(_response(502, text="down"))
     spent: list[float] = []
 
-    with patch(_WHISPER_CLIENT, return_value=_client()), patch(_OPENAI_CLIENT, return_value=openai):
+    with patch(_WHISPER_CLIENT, return_value=gemini), patch(_OPENAI_CLIENT, return_value=openai):
         text = await transcribe_audio(
             _settings(), b"audio-bytes", language="am", on_spend=spent.append
         )
@@ -191,7 +205,11 @@ async def test_a_gpt_4o_transcribe_failure_is_asked_of_mini():
     assert text == "ሰላም"
     models = [call.kwargs["data"]["model"] for call in openai.post.call_args_list]
     assert models == ["gpt-4o-transcribe", "gpt-4o-mini-transcribe"]
-    assert spent == [spend.STT_OPENAI_LARGE_SPEND_USD, spend.STT_OPENAI_SPEND_USD]
+    assert spent == [
+        _clip(spend.STT_GEMINI_SPEND_USD),
+        _clip(spend.STT_OPENAI_LARGE_SPEND_USD),
+        _clip(spend.STT_OPENAI_SPEND_USD),
+    ]
 
 
 @pytest.mark.asyncio
@@ -214,7 +232,7 @@ async def test_a_whisper_failure_is_asked_of_openai_and_both_are_spent():
     assert whisper.post.await_count == 1 and openai.post.await_count == 1
     assert openai.post.call_args.kwargs["data"]["language"] == "es"
     assert calls == ["on_call"]  # once, before the first provider
-    assert spent == [spend.STT_WHISPER_SPEND_USD, spend.STT_OPENAI_SPEND_USD]
+    assert spent == [_clip(spend.STT_WHISPER_SPEND_USD), _clip(spend.STT_OPENAI_SPEND_USD)]
 
 
 @pytest.mark.asyncio
@@ -317,7 +335,7 @@ async def test_a_hanging_whisper_host_still_leaves_openai_time():
 
     assert text == "hello"
     assert time.monotonic() - started < 0.5
-    assert spent == [spend.STT_WHISPER_SPEND_USD, spend.STT_OPENAI_SPEND_USD]
+    assert spent == [_clip(spend.STT_WHISPER_SPEND_USD), _clip(spend.STT_OPENAI_SPEND_USD)]
 
 
 @pytest.mark.wall_clock
@@ -380,7 +398,7 @@ def test_the_endpoint_records_both_estimates_when_both_fail():
     assert status == 502
     record.assert_awaited_once()
     assert record.await_args.args[1] == pytest.approx(
-        spend.STT_WHISPER_SPEND_USD + spend.STT_OPENAI_SPEND_USD
+        _clip(spend.STT_WHISPER_SPEND_USD) + _clip(spend.STT_OPENAI_SPEND_USD)
     )
 
 
@@ -394,7 +412,7 @@ def test_the_endpoint_records_only_the_route_that_answered():
         status, record = _post_clip("es")
 
     assert status == 200
-    assert record.await_args.args[1] == pytest.approx(spend.STT_WHISPER_SPEND_USD)
+    assert record.await_args.args[1] == pytest.approx(_clip(spend.STT_WHISPER_SPEND_USD))
 
 
 @pytest.mark.asyncio
@@ -448,3 +466,106 @@ def test_every_route_names_a_catalog_alias_and_the_last_takes_any_language():
     for route in speech_service.STT_ROUTES:
         assert speech_service.model_catalog.get(route.alias)
     assert speech_service.STT_ROUTES[-1].languages is None
+
+
+@pytest.mark.asyncio
+async def test_amharic_is_read_by_gemini_through_openrouter_told_no_language():
+    """Gemini 3.5 Transcribe wrote an Amharic clip right and in Ethiopic, the only one of
+    seven; told "en" it wrote Latin letters, so it is told nothing (2026-12-18)."""
+    gemini = _client(_response(200, {"text": "ሰላም አዲስ አበባ", "usage": {"seconds": 2.0}}))
+    openai = _client()
+    spent: list[float] = []
+
+    with patch(_WHISPER_CLIENT, return_value=gemini), patch(_OPENAI_CLIENT, return_value=openai):
+        text = await transcribe_audio(
+            _settings(), b"audio-bytes", language="am", on_spend=spent.append
+        )
+
+    assert text == "ሰላም አዲስ አበባ"
+    body = gemini.post.call_args.kwargs["json"]
+    assert body["model"] == "google/gemini-3.5-transcribe"
+    assert "language" not in body
+    openai.post.assert_not_called()
+    assert spent == [_clip(spend.STT_GEMINI_SPEND_USD)]
+
+
+@pytest.mark.parametrize("language", ["am", "hi", None])
+def test_a_live_talk_utterance_goes_to_gemini_first_then_its_languages_routes(language):
+    """Whisper writes Amharic in Latin letters and misspells Hindi (2026-12-18)."""
+    routes = [route.alias for route in speech_service.live_talk_routes(language)]
+    assert routes[0] == "speech-stt-gemini-model"
+    assert routes[1:] == [
+        r.alias for r in stt_routes_for(language) if r.alias != "speech-stt-gemini-model"
+    ]
+
+
+@pytest.mark.parametrize("language", ["en", "es", "fr", "pt", "ru", "tr"])
+def test_a_live_talk_utterance_in_whispers_languages_goes_to_whisper_then_gemini(language):
+    """Whisper reads these right, fastest and cheapest; Gemini is its backup (owner, 2026-12-18)."""
+    routes = [route.alias for route in speech_service.live_talk_routes(language)]
+    assert routes == [
+        "speech-stt-model",
+        "speech-stt-gemini-model",
+        *(r.alias for r in stt_routes_for(language)[1:]),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("size", "share"),
+    [
+        (40_000, 0.02),
+        (1_000_000, 1_000_000 / SPEECH_MAX_AUDIO_BYTES),
+        (SPEECH_MAX_AUDIO_BYTES, 1.0),
+    ],
+)
+def test_a_clips_spend_follows_its_size(size: int, share: float) -> None:
+    """A 2 s live talk turn counted the largest upload's estimate (S23, 2026-12-18)."""
+    route = speech_service.live_talk_routes("en")[0]
+    assert speech_service.clip_spend(route, size) == pytest.approx(route.spend_usd * share)
+
+
+@pytest.mark.asyncio
+async def test_a_live_talk_clip_whisper_hears_in_a_language_it_misreads_goes_on_to_gemini():
+    """Amharic said with the app in English: Whisper wrote it in Latin letters and called it
+    Swahili (S23, 2026-12-18). Its text is dropped and Gemini reads the clip."""
+    openrouter = _client(
+        _response(200, {"text": "Salam. Adisa Baba ya Ethiopia", "language": "sw"}),
+        _response(200, {"text": "ሰላም አዲስ አበባ"}),
+    )
+    with patch(_WHISPER_CLIENT, return_value=openrouter):
+        text = await transcribe_audio(
+            _settings(),
+            b"audio-bytes",
+            language="en",
+            routes=speech_service.live_talk_routes("en"),
+        )
+
+    assert text == "ሰላም አዲስ አበባ"
+    whisper, gemini = (call.kwargs["json"] for call in openrouter.post.call_args_list)
+    assert whisper["model"] == "openai/whisper-large-v3-turbo"
+    assert whisper["response_format"] == "verbose_json"
+    assert gemini["model"] == "google/gemini-3.5-transcribe"
+    assert "response_format" not in gemini
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ({"text": "Hola, ¿qué tal?", "language": "es"}, "Hola, ¿qué tal?"),
+        ({"text": "Hello there", "language": "EN"}, "Hello there"),
+        ({"text": "Hello there"}, "Hello there"),
+        ({"text": "", "language": "sw"}, ""),
+    ],
+)
+async def test_whisper_keeps_a_clip_in_its_languages_with_none_named_or_silent(body, expected):
+    client = _client(_response(200, body))
+    with patch(_WHISPER_CLIENT, return_value=client):
+        text = await transcription_gateway.transcribe_via_openrouter(
+            _settings(),
+            b"audio-bytes",
+            filename="speech.m4a",
+            model="openai/whisper-large-v3-turbo",
+            heard_in=frozenset({"en", "es"}),
+        )
+    assert text == expected

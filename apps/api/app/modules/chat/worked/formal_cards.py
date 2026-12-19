@@ -31,7 +31,7 @@ from typing import Any
 
 from app.modules.chat.worked.bracket_form import other_form
 from app.modules.chat.worked.card_walk import answer_cards
-from app.modules.chat.worked.formal_pairs import pairs, plain_label, unit_kind
+from app.modules.chat.worked.formal_pairs import names_another, pairs, plain_label, unit_kind
 from app.modules.chat.worked.padded_card import padded_digits
 from app.modules.chat.worked.working_numbers import half_last_place
 from app.modules.chat.worked.working_reach import ROUNDING, SIDES, works_out, written_numbers
@@ -473,6 +473,9 @@ def judged(
     numbers = written_numbers(text)
     found: list[tuple[ReplyCard, FormalValue, str]] = []
     for card, value in _paired(text, values, asked, check=check):
+        if names_another(card.label, value.symbol):
+            logger.info("formal answer: the card names another quantity, which stands")
+            continue
         if not _read_it_so(value, numbers):
             logger.info("formal answer: the reply read a part another way")
             continue

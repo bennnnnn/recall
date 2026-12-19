@@ -16,6 +16,8 @@ jest.mock("@/features/todos/context/TodosContext", () => ({
 jest.mock("@/features/todos/hooks/useTodosActions", () => ({
   useTodosActions: () => ({ handleMarkDone: jest.fn() }),
 }));
+// The offline foot's bubble is the sent message's own body (`UserMessageContent`'s tests).
+jest.mock("@/features/chat/components/UserMessageContent", () => ({ UserMessageContent: () => null }));
 jest.mock("@/features/chat/components/HomeFoot", () => {
   const { Text: MockText } = jest.requireActual("react-native") as typeof import("react-native");
   return { HomeFoot: () => <MockText>home foot</MockText> };

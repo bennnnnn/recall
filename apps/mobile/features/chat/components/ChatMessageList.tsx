@@ -52,13 +52,17 @@ type Props = {
   footer?: ReactElement | null;
   /**
    * Live talk's call is drawn over the thread, under the header: a screen reader skips the
-   * messages it covers, as it skips a page under a sheet.
+   * messages it covers, as it skips a page under a sheet, and the thread is not drawn, since
+   * the header strip is see-through and the call's turns scrolled up behind it (owner,
+   * 2026-12-18). It stays mounted, so it is where it was when the call ends.
    */
   covered?: boolean;
   /** What sits under the home's greeting: the screen's `HomeFoot`. */
   homeFoot?: ReactNode;
   /** A reply on an empty thread, visible even while the composer holds a draft. */
   emptyReply?: ReactNode;
+  /** The empty thread's reply holds a message (one waiting to send): no home under it. */
+  emptyHasMessage?: boolean;
 };
 
 /** What the list draws beyond the screen, and how many rows it keeps off it for reuse. */
@@ -87,7 +91,7 @@ function ChatMessageListComponent({
   footer,
   covered = false,
   homeFoot,
-  emptyReply,
+  emptyReply, emptyHasMessage = false,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -126,7 +130,7 @@ function ChatMessageListComponent({
         ref={listRef}
         data={messages}
         // An opened chat is drawn once it sits at its end, never top-then-jump.
-        style={scroll?.hidden ? s.listHidden : s.list}
+        style={scroll?.hidden || covered ? s.listHidden : s.list}
         {...LIST_WINDOW}
         maintainVisibleContentPosition={maintainVisibleContentPosition}
         keyExtractor={messageListKey}
@@ -164,7 +168,7 @@ function ChatMessageListComponent({
         }
         ListEmptyComponent={
           <EmptyChat height={emptyHeight} loading={chatLoading && Boolean(routeChatId)}
-            homeFoot={homeFoot} reply={emptyReply} />
+            homeFoot={homeFoot} reply={emptyReply} hasMessage={emptyHasMessage} />
         }
       />
 
@@ -175,12 +179,15 @@ function ChatMessageListComponent({
 
 export const ChatMessageList = memo(ChatMessageListComponent);
 
-/** Home chrome follows draft activity; a quota explanation is the thread's own reply. */
-function EmptyChat({ height, loading, homeFoot, reply }: { height: number; loading: boolean; homeFoot: ReactNode; reply: ReactNode }) {
+/** Home chrome follows draft activity; a quota explanation is the thread's own reply. A message
+ * waiting to send (`hasMessage`) clears the home, as a sent one does. */
+function EmptyChat({ height, loading, homeFoot, reply, hasMessage }: {
+  height: number; loading: boolean; homeFoot: ReactNode; reply: ReactNode; hasMessage: boolean;
+}) {
   const composerActive = useComposerDraftActivity();
   return (
     <View style={[emptyStyle, { height }]}>
-      {loading ? <SkeletonChatBubbles /> : <><HomeContent composerActive={composerActive} footer={homeFoot} />{reply}</>}
+      {loading ? <SkeletonChatBubbles /> : <><HomeContent composerActive={composerActive || hasMessage} footer={homeFoot} />{reply}</>}
     </View>
   );
 }

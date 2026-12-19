@@ -42,7 +42,6 @@ _ALLOWED = {
     ("modules/chat/finalize/finalize_passes.py", "name"): "a finalize pass's name",
     ("modules/chat/post_turn.py", "name"): "a post-turn job's name",
     ("modules/chat/tool_loop/calls.py", "name"): "the called tool's name",
-    ("modules/speech/live_talk_tools.py", "name"): "the called tool's name",
     ("process_bootstrap.py", "name"): "a shutdown step's name",
 }
 
