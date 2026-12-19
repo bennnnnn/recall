@@ -3,7 +3,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.core.config import Settings
-from app.gateways import litellm_gateway, provider_call
+from app.gateways import litellm_gateway, provider_call, stream_signals
+from app.gateways.provider_call import ModelUnavailableError
 from app.gateways.stream_signals import StreamAttempt
 
 
@@ -335,6 +336,57 @@ async def test_a_stem_hosts_failure_asks_the_usual_hosts_and_leaves_the_model_he
         (True, True, False),
         (False, False, False),
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_model_not_priced_on_the_stem_hosts_counts_its_failure() -> None:
+    """#3147 review: Free's maths model on a STEM turn runs on its usual hosts, so its
+    failure is its own and counts against its health (no ``stem_hosts`` mark)."""
+    attempts: list[StreamAttempt] = []
+    sent: list[dict[str, object]] = []
+
+    async def completion(**kwargs):
+        sent.append(kwargs["extra_body"]["provider"])
+        raise _ServerDown("upstream error")
+
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    assert not provider_call.resolve_route("free-chat").stem_hosts_by_price
+    with patch("app.gateways.provider_call.acompletion", completion):
+        with pytest.raises(ModelUnavailableError):
+            async for _token in litellm_gateway.stream_chat_completion(
+                settings=settings,
+                model_alias="free-chat",
+                messages=[{"role": "user", "content": "Solve 2x + 5 = 17"}],
+                max_tokens=10,
+                fallback_aliases=[],
+                attempts=attempts,
+                stem=True,
+            ):
+                pass
+    assert all(provider.get("sort") == "latency" for provider in sent)
+    assert attempts and all(not a.stem_hosts and a.model_failed for a in attempts)
+
+
+@pytest.mark.asyncio
+async def test_a_one_model_stem_attempt_gives_way_to_its_usual_hosts() -> None:
+    """#3147 review: a one-model user's STEM attempt was the list's last, so it got no
+    first-reply cap and the last model's long open wait: a stalled cheap host held the
+    student about 30 s. It gives way like an attempt with a model after it."""
+    gives_way: list[bool] = []
+    real_cap = stream_signals.first_reply_cap
+
+    def cap(*args, has_next: bool, **kwargs):
+        gives_way.append(has_next)
+        return real_cap(*args, has_next=has_next, **kwargs)
+
+    async def completion(**kwargs):
+        if kwargs["extra_body"]["provider"].get("sort") == "price":
+            raise _ServerDown("upstream error")
+        return _one_chunk("ok")
+
+    with patch.object(litellm_gateway, "first_reply_cap", cap):
+        assert await _stem_reply(completion, []) == ["ok"]
+    assert gives_way == [True, False]
 
 
 def _one_chunk(text: str):

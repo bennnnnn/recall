@@ -82,6 +82,29 @@ async def test_a_solvers_verdict_outweighs_the_read_calling_it_everyday(field: s
     assert turn_lane.stem_reply(ctx, _SETTINGS) is True
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("subject", "stem"), [("physics", True), ("everyday", False)])
+async def test_a_read_settled_after_prep_still_decides_the_host(
+    monkeypatch: pytest.MonkeyPatch, subject: str, stem: bool
+) -> None:
+    """#3147 review: a turn that did not wait for the read (Auto off, a dispute) has no
+    ``routed_subject``; the read settled by the reply's start decides, not prep's timing."""
+    ctx = _turn("explain why d/dx sin x = cos x", _read(subject))
+    assert ctx.routed_subject is None
+    monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: None)
+    assert turn_lane.stem_reply(ctx, _SETTINGS) is stem
+
+
+@pytest.mark.asyncio
+async def test_a_spoken_turn_stays_on_the_fastest_hosts() -> None:
+    """#3147 review: live talk speaks its first sentence when the reply's text begins; the
+    cheap hosts' 2-14 s start would be silence in the call. A spoken turn is never STEM."""
+    spoken = isolated_settings(spoken_turn=True)
+    ctx = _turn("A hard physics question", _read("physics"))
+    ctx.verified_subject = SimpleNamespace()  # type: ignore[assignment]
+    assert turn_lane.stem_reply(ctx, spoken) is False
+
+
 def test_with_no_read_the_subject_readers_decide(monkeypatch: pytest.MonkeyPatch) -> None:
     ctx = _turn("Solve 2x + 5 = 17", None)
     monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: None)

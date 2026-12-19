@@ -16,6 +16,7 @@ from app.gateways.stream_signals import (
     REQUEST_FAULT,
     THOUGHT_OUT,
     FirstReplyWatch,
+    PromptShape,
     StreamAttempt,
     first_reply_cap,
     prompt_shape,
@@ -92,9 +93,9 @@ async def stream_chat_completion(
         # Only a kept attempt merges into `usage`; a discarded one counts as global spend.
         attempt_usage: dict[str, int] = {}
         attempt_calls: list[dict[str, Any]] = []
-        think = plan.attempt(route := provider_call.resolve_route(alias), has_next=has_next)
-        cap = first_reply_cap(settings, alias, think.level, has_next=has_next, prompt=shape)
-        attempt = StreamAttempt(alias, stem_hosts=hosts.wanted(alias))
+        route, attempt, think, cap, open_wait = _attempt_plan(
+            settings, alias, plan, hosts, has_next=has_next, shape=shape
+        )
         if attempts is not None:
             attempts.append(attempt)
         try:
@@ -110,7 +111,7 @@ async def stream_chat_completion(
                 stream_meta=stream_meta,
                 thinking=think,
                 first_content_timeout_seconds=cap,
-                open_timeout_seconds=_open_wait(settings, has_next=has_next),
+                open_timeout_seconds=open_wait,
                 attempt=attempt,
                 on_thinking=on_thinking,
                 tools=ToolOffer(tools, require_tool) if tools else None,
@@ -145,6 +146,34 @@ async def stream_chat_completion(
         raise last_error
 
 
+class _AttemptPlan(NamedTuple):
+    route: ChatModel
+    attempt: StreamAttempt
+    think: AttemptThinking
+    cap: float | None
+    open_wait: float
+
+
+def _attempt_plan(
+    settings: Settings,
+    alias: str,
+    plan: ThinkingPlan,
+    hosts: "_StemHosts",
+    *,
+    has_next: bool,
+    shape: PromptShape,
+) -> _AttemptPlan:
+    """One attempt's route, record, thinking, first-reply cap and open wait. An attempt on the
+    STEM hosts gives way like one with a model after it: failing there, it hands on to the
+    same model's usual hosts (``_StemHosts.gave_up``)."""
+    route = provider_call.resolve_route(alias)
+    attempt = StreamAttempt(alias, stem_hosts=hosts.wanted(alias, route))
+    gives_way = has_next or attempt.stem_hosts
+    think = plan.attempt(route, has_next=gives_way)
+    cap = first_reply_cap(settings, alias, think.level, has_next=gives_way, prompt=shape)
+    return _AttemptPlan(route, attempt, think, cap, _open_wait(settings, has_next=gives_way))
+
+
 class _StemHosts:
     """A STEM reply's cheapest full-precision hosts (``provider_call.STEM_HOSTS``), given up
     for a model whose attempt failed there before its text (none left matching the filter
@@ -159,14 +188,16 @@ class _StemHosts:
         # of the model's usual hosts, so no use of a one-model user's one retry (``_try_again``).
         self.failed_at: set[int] = set()
 
-    def wanted(self, alias: str) -> bool:
-        return self.stem and alias not in self.given_up
+    def wanted(self, alias: str, route: ChatModel) -> bool:
+        """This attempt goes to the STEM hosts: a STEM reply, on a model priced there
+        (``stem_hosts_by_price``), not yet given up. Any other runs on its usual hosts."""
+        return self.stem and route.stem_hosts_by_price and alias not in self.given_up
 
     def gave_up(
         self, exc: ModelUnavailableError, aliases: list[str], index: int, route: ChatModel
     ) -> bool:
         alias = aliases[index]
-        if exc.cause in _ANY_HOST_CAUSES or not self.wanted(alias) or not route.stem_hosts_by_price:
+        if exc.cause in _ANY_HOST_CAUSES or not self.wanted(alias, route):
             return False
         self.given_up.add(alias)
         self.failed_at.add(index)
@@ -218,7 +249,7 @@ def _hands_on(
     index: int,
     route: ChatModel,
     plan: ThinkingPlan,
-    hosts: _StemHosts,
+    hosts: "_StemHosts",
     attempt: StreamAttempt,
     settings: Settings,
     stream_meta: dict[str, str] | None,
@@ -268,7 +299,7 @@ def _try_again(
     attempt: StreamAttempt,
     settings: Settings,
     stream_meta: dict[str, str] | None,
-    hosts: _StemHosts,
+    hosts: "_StemHosts",
 ) -> bool:
     """The last model failed before any text: it is tried once more (appended to ``aliases``),
     as a one-model user has no backup. Not when the provider refused or rate-limited the

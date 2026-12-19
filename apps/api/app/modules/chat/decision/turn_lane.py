@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from app.core.aio import settled_result
 from app.core.config import Settings
 from app.modules.billing import plan as plan_service
 from app.modules.billing.entitlements import has_strong_everyday_model
@@ -101,9 +102,17 @@ def stem_reply(ctx: StreamContext, settings: Settings) -> bool:
     """A maths, physics or chemistry reply, which a model that allows it sends from its
     cheapest full-precision host (owner, 2026-12-19: "stem slow and chat fast";
     ``provider_call.STEM_HOSTS``): one a subject solver answered or declined, the read
-    routed as one, or the subject readers claimed when the read gave no answer."""
+    routed as one (or, on a turn that did not wait for it, the read settled as one by the
+    time the reply starts), or the subject readers claimed when the read gave no answer.
+    Never a spoken turn: live talk waits on its first sentence in silence, and stays on the
+    fastest hosts ("chat fast")."""
+    if settings.spoken_turn:
+        return False
     if ctx.verified_subject is not None or ctx.unverified_subject is not None:
         return True
-    if ctx.routed_subject is not None:
-        return ctx.routed_subject in READ_SUBJECTS
+    subject = ctx.routed_subject
+    if subject is None and (read := settled_result(ctx.live_read)) is not None:
+        subject = read.subject if read.effort is not None else None
+    if subject is not None:
+        return subject in READ_SUBJECTS
     return _claimed_subject(ctx, settings, whole=True) is not None
