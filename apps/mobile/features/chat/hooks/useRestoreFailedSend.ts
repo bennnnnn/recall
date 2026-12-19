@@ -3,7 +3,7 @@ import { useCallback, type MutableRefObject } from "react";
 import { useActionFeedbackOptional } from "@/contexts/ActionFeedbackContext";
 import { useComposerDraftApi } from "@/features/chat/context/ComposerDraftContext";
 import { discardDraftAttachment, type PendingAttachment } from "@/features/attachments/model/attachments";
-import { shouldRestoreFailedSend } from "@/features/chat/model/composerThreadDraft";
+import { joinWaitingWords, shouldRestoreFailedSend } from "@/features/chat/model/composerThreadDraft";
 import { clearPendingChatTtft } from "@/features/chat/model/latency";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 
@@ -19,6 +19,10 @@ export type SendTurn = {
   isCurrentSend: () => boolean;
   /** A tapped line (a follow-up, a card's answer): the composer's draft and file never went with it. */
   leavesComposer?: boolean;
+  /** A message that waited offline: it went out without touching the composer, which may hold the
+   * next one. Its words exist nowhere else, so refused they come back, and a newer draft keeps
+   * them too, joined to it, never dropped (`joinWaitingWords`). */
+  waited?: boolean;
 };
 
 type Options = {
@@ -37,7 +41,8 @@ type Options = {
 /**
  * Takes the bubble back and returns the draft (text as typed, and file) to the
  * thread it was typed in. Newer text or a file already there stays put, and the
- * user is told this draft could not come back.
+ * user is told this draft could not come back; a message that waited offline, whose words
+ * exist nowhere else, is joined to that text instead.
  */
 export function useRestoreFailedSend({
   token,
@@ -62,7 +67,8 @@ export function useRestoreFailedSend({
       }
       // The attachment travels with the text: uploaded, it keeps its id for the next send.
       const stash = () => {
-        stashFailedDraftForThread(turn.threadKey, turn.composerText);
+        if (turn.waited) stashFailedDraftForThread(turn.threadKey, turn.composerText, true);
+        else stashFailedDraftForThread(turn.threadKey, turn.composerText);
         stashAttachmentForThread(turn.threadKey, getThreadKey(), attached);
       };
       if (turn.isCurrentView()) {
@@ -76,6 +82,9 @@ export function useRestoreFailedSend({
       } else if (!pendingAttachmentRef.current && shouldRestoreFailedSend(inputRef.current, turn.composerText)) {
         setInput(turn.composerText);
         setPendingAttachment(attached);
+      } else if (turn.waited) {
+        // Typed since, and the waited words exist nowhere else: they go first, the new words stay.
+        setInput(joinWaitingWords(inputRef.current, turn.composerText));
       } else {
         discardDraftAttachment(token, attached);
         feedback?.error(t("chat.restore_draft_blocked"));

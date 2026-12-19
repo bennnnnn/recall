@@ -1721,6 +1721,45 @@ it("checks the connection once for a socket that meets an outage, and shows the 
   if (process.env.CENSUS) console.log(steps.map((s) => `${s.title}\n  ${s.requests.join("\n  ")}`).join("\n"));
 });
 
+// The owner, 2026-12-18, after ChatGPT; review 1 of #3132 (nothing held the screen's wiring): a
+// send with the API out waits in the thread with its card, and goes out once the API is back.
+it("keeps a send made with the API out waiting in the thread, and sends it once the API is back", async () => {
+  steps.length = 0;
+  mockSecure.clear();
+  mockFiles.clear();
+  mockSecure.set("recall_session_v1", JSON.stringify({ accessToken: accessToken(NOW_S + 3600), refreshToken: "r" }));
+  mockFiles.set("file:///cache/cached-user.json", JSON.stringify({
+    id: USER_ID, name: "Ann", avatar_url: null, plan: "free", ai_data_consent_at: NOW, locale: "en",
+  }));
+  mockParams = {};
+  const app = await launch();
+  await settle(10_000);
+  await openChat(app, 20, 20_000);
+
+  // A draft's first character opens the socket, which meets the outage: the screen learns of it.
+  const since = statusChanges.length;
+  outage = "down";
+  await typeDraft(app);
+  await settle(10_000);
+  expect(statusChanges.slice(since).some((c) => c.status === "api_unreachable")).toBe(true);
+
+  const before = replies;
+  await send(app, "Waiting words");
+  await settle(1000);
+  expect(app.ui.getByTestId("chat-offline-foot")).toBeTruthy();
+  expect(app.ui.getByText("chat.offline_waiting")).toBeTruthy();
+  expect(app.ui.getByTestId("chat-offline-card")).toBeTruthy();
+  expect(app.ui.getByTestId("chat-composer-input").props.value).toBe("");
+  expect(replies).toBe(before);
+
+  outage = null;
+  await untilBannerClears();
+  await settle(15_000);
+  expect(app.ui.queryByTestId("chat-offline-foot")).toBeNull();
+  // Sent once, and answered.
+  expect(replies).toBe(before + 1);
+});
+
 /**
  * A link can carry any text as its chat (`raylem://?chatId=..%2Fchats`, which expo-router
  * reads as `../chats`). Taken as a chat, its tidy on New chat sent DELETE /chats/../chats,

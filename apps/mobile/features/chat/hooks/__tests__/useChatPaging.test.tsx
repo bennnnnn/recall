@@ -126,7 +126,7 @@ it("says so when the window cannot be read", async () => {
   expect(banner).toHaveBeenCalledWith("chat.load_failed", "alert-circle");
 });
 
-// The owner, 2026-12-07: a lost connection is never a popup; the composer's line says it.
+// The owner, 2026-12-07: a lost connection is never a popup; the chat's offline card says it.
 it.each([
   ["down", "no_internet", 0],
   ["up", "online", 1],

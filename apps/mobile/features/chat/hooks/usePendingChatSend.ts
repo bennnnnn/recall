@@ -13,6 +13,8 @@ type PendingChatSend = ReturnType<typeof buildPendingSendAfterCreate> & {
   session: number;
   originViewVersion: number;
   isCurrentSend: () => boolean;
+  /** A message that waited offline (`SendTurn.waited`): its words join a newer draft, never dropped. */
+  waited?: boolean;
 };
 
 type Options = {
@@ -49,7 +51,8 @@ export function usePendingChatSend({
     ) {
       if (session === pendingSend.session) {
         if (!pendingSend.leavesComposer) {
-          stashFailedDraftForThread(pendingSend.chatId, pendingSend.composerDraft.text);
+          if (pendingSend.waited) stashFailedDraftForThread(pendingSend.chatId, pendingSend.composerDraft.text, true);
+          else stashFailedDraftForThread(pendingSend.chatId, pendingSend.composerDraft.text);
           stashAttachmentForThread(pendingSend.chatId, getThreadKey(), pendingSend.composerDraft.attachment);
         }
       } else discardDraftAttachment(null, pendingSend.composerDraft.attachment);
@@ -75,6 +78,7 @@ export function usePendingChatSend({
         composerDraft,
         model,
         leavesComposer,
+        waited,
       } = pendingSend;
       setPendingSend(null);
       const sending = sendMessage(text, {
@@ -104,6 +108,7 @@ export function usePendingChatSend({
         isCurrentView: () => isCurrentSession() && getThreadKey() === chatId,
         isCurrentSend: pendingSend.isCurrentSend,
         leavesComposer,
+        waited,
       };
       void sending.then((sent) => {
         if (!sent) restoreFailedSend(turn, trackSendingMessageId, composerDraft.attachment);

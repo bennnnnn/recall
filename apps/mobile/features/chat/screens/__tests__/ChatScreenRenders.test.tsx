@@ -217,6 +217,7 @@ jest.mock("expo-router", () => ({
   Redirect: () => null,
   useLocalSearchParams: () => ({}),
   useNavigation: () => ({ isFocused: () => mockScreen.onTop }),
+  useIsFocused: () => mockScreen.onTop,
   useRouter: () => mockRouter,
 }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => mockAuth, useAuthOptional: () => mockAuth }));

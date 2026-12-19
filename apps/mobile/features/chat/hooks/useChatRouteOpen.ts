@@ -213,7 +213,7 @@ async function readOpenedChat(
         options.startNewChat({ force: true });
       } else {
         reportFailure("chat_load", error);
-        // No answer with the connection down is no popup: the composer's line says it, and the
+        // No answer with the connection down is no popup: the chat's offline card says it, and the
         // chat is read again once the API answers (useChatPageReconnect).
         sayUnlessOffline(error, () => { if (isCurrent()) options.showActionBanner(options.t("chat.load_failed"), "alert-circle"); });
       }

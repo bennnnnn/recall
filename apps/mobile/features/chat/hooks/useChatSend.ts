@@ -31,6 +31,7 @@ import { useViewOwner } from "@/features/chat/hooks/useViewOwner";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { hideSendUpload } from "@/features/chat/model/sendUpload";
 import type { Translate } from "@/lib/i18n/translate";
+import type { OfflineQueued } from "@/features/chat/hooks/useOfflineRetry";
 import type { useChatViewVersion } from "@/features/chat/hooks/useChatViewVersion";
 
 type Router = ReturnType<typeof useRouter>;
@@ -66,9 +67,11 @@ type Options = {
   locationSwitch?: LocationSwitch;
   t: Translate;
   onStreamBusy?: () => void;
-  /** Soft offline cue (toast) — prefer over a blocking Alert; draft stays in the composer. */
-  /** Says why a send stopped offline; `retry` sends it again once the connection is back. */
+  /** Says why a send stopped offline (the thread's offline card); `retry` sends it again once the
+   * connection is back. A send that waits in the thread instead goes to `onOfflineQueued`. */
   onOfflineBlocked?: (retry?: () => void) => void;
+  /** A message sent offline waits in the thread (`useOfflineRetry`). */
+  onOfflineQueued?: (queued: OfflineQueued) => boolean;
   isOffline: boolean;
   /** The day's limit is reached (any plan by a refusal, Free by its count): no send leaves (the banner says why). */
   quotaBlocked?: boolean;
@@ -115,7 +118,7 @@ export function useChatSend({
   locationSwitch = "unknown",
   t,
   onStreamBusy,
-  onOfflineBlocked,
+  onOfflineBlocked, onOfflineQueued,
   isOffline, quotaBlocked = false,
   beforeSend,
   onGenerateImage,
@@ -216,7 +219,7 @@ export function useChatSend({
           adopt: adoptComposerThread,
         });
         if (!id) giveBack();
-        else queueNewChatSend({ chatId: id, session, originViewVersion: send.version, isCurrentSend: send.isCurrentSend, ...pending });
+        else queueNewChatSend({ chatId: id, session, originViewVersion: send.version, isCurrentSend: send.isCurrentSend, waited: send.waited, ...pending });
       } catch {
         giveBack();
         if (send.isCurrentView()) feedback?.error(t("chat.not_sent"));
@@ -234,7 +237,7 @@ export function useChatSend({
   const { handleSend, sendTappedLine } = useChatSendAdmission({
     session, viewRef, mounted, inputRef, getThreadKey, pendingAttachmentRef, sendInFlightRef,
     creatingRef, attachPickInFlightRef, token, chatId, routeChatId, chatLoading, isOffline,
-    quotaBlocked, streaming, onStreamBusy, onOfflineBlocked, beforeSend, clearComposer,
+    quotaBlocked, streaming, onStreamBusy, onOfflineBlocked, onOfflineQueued, beforeSend, clearComposer,
     paintUserTurn, routeSend, restoreFailedSend, setSendPhase,
   });
 

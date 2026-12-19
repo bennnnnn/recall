@@ -33,8 +33,8 @@ export function hideSendUpload(): void {
 
 /**
  * The composer's status line: while a send waits, its location or how far its file has got.
- * A lost connection is said in the chat's body, never in the composer
- * (`ChatConnectionNotice`, the owner, 2026-12-14).
+ * A lost connection is said in the thread, never in the composer
+ * (`ChatOfflineFoot`, the owner, 2026-12-18).
  */
 export function sendStatusLine(phase: string, upload: SendUpload | null, t: Translate): string | undefined {
   if (phase === "locating") return t("chat.locating");
