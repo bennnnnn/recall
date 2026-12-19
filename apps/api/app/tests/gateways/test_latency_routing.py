@@ -4,6 +4,7 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways import litellm_gateway, provider_call
+from app.gateways.stream_signals import StreamAttempt
 
 
 def test_latency_sensitive_openrouter_kwargs_prefer_low_ttft_provider() -> None:
@@ -157,12 +158,13 @@ def test_a_stem_reply_goes_to_the_cheapest_full_precision_host_where_allowed(
 @pytest.mark.asyncio
 async def test_a_stem_stream_sends_its_routing_on_every_attempt() -> None:
     """Each attempt's call carries the STEM flag: DeepSeek asks for its cheapest
-    full-precision host, and its backup (Haiku, which does not allow it) for the fastest."""
+    full-precision host, then (down there) its usual hosts, and its backup (which does not
+    allow it) the fastest."""
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
-    sent: list[dict[str, object]] = []
+    sent: list[tuple[str, dict[str, object]]] = []
 
     async def completion(**kwargs):
-        sent.append(kwargs["extra_body"]["provider"])
+        sent.append((kwargs["model"], kwargs["extra_body"]["provider"]))
         if "deepseek" in kwargs["model"]:
             raise RuntimeError("provider down")
         return _one_chunk("ok")
@@ -180,7 +182,9 @@ async def test_a_stem_stream_sends_its_routing_on_every_attempt() -> None:
             )
         ]
     assert tokens == ["ok"]
-    assert sent == [_CHEAPEST_FULL_PRECISION, {"sort": "latency", "data_collection": "deny"}]
+    deepseek, backup = (provider_call.resolve_route(a).model for a in ("smart-chat", "free-chat"))
+    usual = {"sort": "latency", "data_collection": "deny"}
+    assert sent == [(deepseek, _CHEAPEST_FULL_PRECISION), (deepseek, usual), (backup, usual)]
 
 
 @pytest.mark.asyncio
@@ -287,6 +291,50 @@ async def test_a_stem_hosts_refusal_leaves_a_one_model_user_their_retry() -> Non
     assert await _stem_reply(completion, []) == ["ok"]
     usual = {"sort": "latency", "data_collection": "deny"}
     assert sent == [_CHEAPEST_FULL_PRECISION, usual, usual]
+
+
+class _RateLimited(Exception):
+    status_code = 429
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [_RateLimited("busy"), _ServerDown("upstream error")])
+async def test_a_stem_hosts_failure_asks_the_usual_hosts_and_leaves_the_model_healthy(
+    error: Exception,
+) -> None:
+    """#3147 review: every cheap host answering 429 (or failing) left a one-model user an
+    error, and its sample opened smart-chat's breaker for chat turns too. A failure of the
+    STEM pool asks the same model on its usual hosts, and is not counted against it."""
+    sent: list[dict[str, object]] = []
+    attempts: list[StreamAttempt] = []
+
+    async def completion(**kwargs):
+        provider = kwargs["extra_body"]["provider"]
+        sent.append(provider)
+        if provider.get("sort") == "price":
+            raise error
+        return _one_chunk("ok")
+
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    with patch("app.gateways.provider_call.acompletion", completion):
+        tokens = [
+            token
+            async for token in litellm_gateway.stream_chat_completion(
+                settings=settings,
+                model_alias="smart-chat",
+                messages=[{"role": "user", "content": "Solve 2x + 5 = 17"}],
+                max_tokens=10,
+                fallback_aliases=[],
+                attempts=attempts,
+                stem=True,
+            )
+        ]
+    assert tokens == ["ok"]
+    assert sent == [_CHEAPEST_FULL_PRECISION, {"sort": "latency", "data_collection": "deny"}]
+    assert [(a.stem_hosts, a.failed, a.model_failed) for a in attempts] == [
+        (True, True, False),
+        (False, False, False),
+    ]
 
 
 def _one_chunk(text: str):

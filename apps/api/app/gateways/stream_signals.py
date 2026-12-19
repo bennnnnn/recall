@@ -182,6 +182,9 @@ class StreamAttempt:
     # The answer's text it streamed, in characters: its output when the provider reported
     # no usage (a Stop or a cut ends the stream before the usage chunk, ``llm_spend``).
     text_chars: int = 0
+    # It ran on a STEM reply's cheapest hosts (``provider_call.STEM_HOSTS``), not the model's
+    # usual ones that chat and routing use.
+    stem_hosts: bool = False
     _started: float = field(default_factory=time.monotonic, init=False, repr=False)
 
     def _ms(self) -> int:
@@ -190,7 +193,10 @@ class StreamAttempt:
     @property
     def model_failed(self) -> bool:
         """It failed, and not over the request, a content filter or a question it thought
-        on without end: the failure counts against the model."""
+        on without end, nor on a STEM reply's cheapest hosts (the model's usual hosts are
+        asked next, and say how it is): the failure counts against the model."""
+        if self.stem_hosts:
+            return False
         return self.failed and self.cause not in (REQUEST_FAULT, THOUGHT_OUT, CONTENT_FILTER)
 
     def delta(self) -> None:

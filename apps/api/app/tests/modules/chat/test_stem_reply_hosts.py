@@ -69,6 +69,19 @@ def test_a_turn_a_subject_solver_answered_or_declined_is_stem(field: str) -> Non
     assert turn_lane.stem_reply(ctx, _SETTINGS) is True
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("field", ["verified_subject", "unverified_subject"])
+async def test_a_solvers_verdict_outweighs_the_read_calling_it_everyday(field: str) -> None:
+    """#3147 review: a turn the read calls everyday that a subject solver answered or
+    declined is still a STEM reply; the solver is asked first."""
+    begin_turn_trace("new")
+    ctx = _turn("Solve 2x + 5 = 17", _read("everyday"))
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.routed_subject == "everyday"
+    setattr(ctx, field, SimpleNamespace() if field == "verified_subject" else "math")
+    assert turn_lane.stem_reply(ctx, _SETTINGS) is True
+
+
 def test_with_no_read_the_subject_readers_decide(monkeypatch: pytest.MonkeyPatch) -> None:
     ctx = _turn("Solve 2x + 5 = 17", None)
     monkeypatch.setattr(turn_lane, "current_turn_reading", lambda: None)

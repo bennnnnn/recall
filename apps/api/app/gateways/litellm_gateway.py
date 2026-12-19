@@ -94,7 +94,7 @@ async def stream_chat_completion(
         attempt_calls: list[dict[str, Any]] = []
         think = plan.attempt(route := provider_call.resolve_route(alias), has_next=has_next)
         cap = first_reply_cap(settings, alias, think.level, has_next=has_next, prompt=shape)
-        attempt = StreamAttempt(alias)
+        attempt = StreamAttempt(alias, stem_hosts=hosts.wanted(alias))
         if attempts is not None:
             attempts.append(attempt)
         try:
@@ -115,7 +115,7 @@ async def stream_chat_completion(
                 on_thinking=on_thinking,
                 tools=ToolOffer(tools, require_tool) if tools else None,
                 tool_calls=attempt_calls,
-                stem=hosts.wanted(alias),
+                stem=attempt.stem_hosts,
             ):
                 for piece in lead.release(token):
                     yield piece
@@ -147,30 +147,39 @@ async def stream_chat_completion(
 
 class _StemHosts:
     """A STEM reply's cheapest full-precision hosts (``provider_call.STEM_HOSTS``), given up
-    for a model whose request they refused (a 4xx: none left matching the filter answers
-    "No endpoints found"): that model is asked once more, at once, on its usual hosts."""
+    for a model whose attempt failed there before its text (none left matching the filter
+    answers 404 "No endpoints found"; or a 429, a stall past the first-reply cap, a timeout, a
+    5xx): that model is asked once more, at once, on its usual hosts. A content filter or a
+    question thought on without end would fail on any host, and hands on as it always does."""
 
     def __init__(self, stem: bool) -> None:
         self.stem = stem
         self.given_up: set[str] = set()
-        # The places in the reply's model list whose attempt the STEM hosts refused: no try
-        # of the model's own, so no use of a one-model user's one retry (``_try_again``).
-        self.refused_at: set[int] = set()
+        # The places in the reply's model list whose attempt failed on the STEM hosts: no try
+        # of the model's usual hosts, so no use of a one-model user's one retry (``_try_again``).
+        self.failed_at: set[int] = set()
 
     def wanted(self, alias: str) -> bool:
         return self.stem and alias not in self.given_up
 
-    def refused(
+    def gave_up(
         self, exc: ModelUnavailableError, aliases: list[str], index: int, route: ChatModel
     ) -> bool:
         alias = aliases[index]
-        if exc.cause != REQUEST_FAULT or not self.wanted(alias) or not route.stem_hosts_by_price:
+        if exc.cause in _ANY_HOST_CAUSES or not self.wanted(alias) or not route.stem_hosts_by_price:
             return False
         self.given_up.add(alias)
-        self.refused_at.add(index)
+        self.failed_at.add(index)
         aliases.insert(index + 1, alias)
-        logger.warning("Chat stream %s: STEM hosts refused; trying its usual hosts", alias)
+        logger.warning(
+            "Chat stream %s: STEM hosts failed (%s); trying its usual hosts", alias, exc.cause
+        )
         return True
+
+
+# Failures another host of the same model would repeat: the reply's text was filtered, or
+# the model thought on without end (``ThinkingPlan`` answers that).
+_ANY_HOST_CAUSES = frozenset({CONTENT_FILTER, THOUGHT_OUT})
 
 
 def _note_filtered(alias: str, *, started: bool, has_next: bool) -> None:
@@ -217,7 +226,7 @@ def _hands_on(
     """Whether a model that failed before its text hands the reply on: to itself on its usual
     hosts (``_StemHosts``) or without its thinking, to the next model, or to itself once more
     (``_try_again``)."""
-    if hosts.refused(exc, aliases, index, route):
+    if hosts.gave_up(exc, aliases, index, route):
         return True
     has_next = index < len(aliases) - 1
     if exc.cause == THOUGHT_OUT and plan.drop(aliases, route, last=not has_next):
@@ -265,9 +274,9 @@ def _try_again(
     as a one-model user has no backup. Not when the provider refused or rate-limited the
     request, ended the reply itself, a wait timed out past the connect timeout (a hung provider
     kept a one-model user 60 to 120 s, 2026-11-01), or it ran longer than a stalled start; nor
-    twice (a try before it, unless the STEM hosts refused that one: ``_StemHosts``)."""
+    twice (a try before it, unless that one failed on the STEM hosts: ``_StemHosts``)."""
     alias = attempt.alias
-    tried = len(aliases) > 1 and aliases[-2] == alias and len(aliases) - 2 not in hosts.refused_at
+    tried = len(aliases) > 1 and aliases[-2] == alias and len(aliases) - 2 not in hosts.failed_at
     if exc.cause in _NO_RETRY_CAUSES or tried:
         return False
     if stream_meta is not None and stream_meta.get("finish_reason") in _FINAL_FINISH_REASONS:
