@@ -21,6 +21,7 @@ from app.modules.chat.turn_prep.context import StreamContext
 from app.services.part.answer_cards import ANSWER_BOLD
 from app.services.stem.answer_fence import ANSWER_FENCE_LANGS, answer_fence_value
 from app.services.stem.question_parts import PART_LETTER
+from app.services.text.draft_fences import DRAFT_LANGS
 from app.services.text.md_fence_scan import iter_fences
 
 logger = logging.getLogger(__name__)
@@ -46,28 +47,6 @@ _JSON_FENCE_LANGS = frozenset({"graph", "geometry", "sources"})
 _WORKING_LINE = re.compile(r"[^\S\n]*\$[^$\n]+\$[^\S\n]*")
 # The heading a card sits under: "**Answer**", "**Answer (a)**".
 _ANSWER_HEADING = re.compile(rf"[^\S\n]*{ANSWER_BOLD}(?: \({PART_LETTER}\))?:?\*\*[^\S\n]*")
-_DRAFT_FENCE_LANGS = frozenset(
-    {
-        "email",
-        "message",
-        "sms",
-        "reply",
-        "twitter",
-        "tweet",
-        "x",
-        "linkedin",
-        "facebook",
-        "fb",
-        "instagram",
-        "insta",
-        "ig",
-        "tiktok",
-        "threads",
-        "caption",
-        "social",
-        "copy",
-    }
-)
 
 _DRAFT_INSTRUCTION_PATTERNS = (
     re.compile(r"^fence!?\b", re.IGNORECASE),
@@ -156,7 +135,7 @@ def _collect_format_signals(text: str) -> list[QualitySignal]:
     signals: list[QualitySignal] = []
 
     for fence in fences:
-        if fence.lang not in _DRAFT_FENCE_LANGS or not fence.closed:
+        if fence.lang not in DRAFT_LANGS or not fence.closed:
             continue
         body = " ".join(fence.body.split())
         if body and any(pattern.search(body) for pattern in _DRAFT_INSTRUCTION_PATTERNS):
