@@ -388,3 +388,22 @@ async def test_extract_equation_failure_logs_at_warning_not_debug(caplog):
         "Vision LLM" in record.message and record.levelno == logging.WARNING
         for record in caplog.records
     )
+
+
+@pytest.mark.asyncio
+async def test_a_bad_extract_logs_why_the_model_stopped(caplog: pytest.LogCaptureFixture):
+    """API audit 2026-12-19: both photo models' invalid JSON gave no cause. The warning
+    says why each stopped and how much it wrote, so a reply cut at max_tokens ("length")
+    shows as that, not as bad JSON."""
+    cut = _fake_response('{"lhs":"2*x+3","rhs":"7","source_text":"2*x+3=7 and a long')
+    cut.choices[0].finish_reason = "length"
+    completion = AsyncMock(return_value=cut)
+    with (
+        patch("app.gateways.provider_call.acompletion", completion),
+        caplog.at_level("WARNING", logger="app.modules.math.image_extract"),
+    ):
+        result = await _extract(_real_path_settings(), content_type="image/jpeg", data=b"fake")
+    assert result is None
+    lines = [r.getMessage() for r in caplog.records if "invalid JSON" in r.getMessage()]
+    assert len(lines) == 2
+    assert all("finish_reason=length" in line and "chars=58" in line for line in lines)
