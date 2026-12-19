@@ -444,6 +444,91 @@ def _can_rebuild(
     )
 
 
+async def _held(
+    state: FinalizeState,
+    answer: FormalAnswer,
+    subject: SubjectName,
+    language: str,
+    held_since: float,
+) -> str:
+    """The reply rebuilt from the server's working, or its cards held to the server's values
+    (replaced, or checked when two companies read alike), as the module docstring says."""
+    ctx = state.ctx
+    line = _LINES.get(language, _LINES["en"])
+    # No solver read the question's values: the data's figures are unknown here.
+    asked = data_precision(asked_precision(ctx.user_message_content or ""), 0)
+    # Model interpretations can agree on the same wrong equation.
+    layout = ctx.worked
+    # The owner's rule (2026-11-18, 2026-11-30): a model's reading of the question never
+    # replaces a worked answer. A reply whose own arithmetic reaches its card keeps its
+    # working and its card, unchecked, over a solve of equations a model wrote (a "from
+    # rest to 20 m/s in 5 s" reply worked to 50 m was rebuilt as d = vt = 100 m,
+    # 2026-12-17). Relations the server checked clause by clause against the question
+    # (``from_relations``) still correct a worked slip of formula (80(1 + 0.2) for a
+    # price before a 20% discount).
+    worked_kept = (
+        working_reaches_its_answer(state.text, answer.values) and not answer.from_relations
+    )
+    question = ctx.user_message_content or ""
+    check = subject == "math"
+    rebuilt: str | None = None
+    # One test for both rebuilds: what the question asks, its parts, the chat's terms.
+    answer_only = asks_answer_only(question)
+    formal = subject_adapter(subject).formal
+    if not worked_kept and _can_rebuild(subject, answer, layout, question, state.text):
+        rebuilt = formal_workout(answer, asked, answer_only=answer_only)
+    elif (
+        formal is not None
+        and (second := tiebreak_reader(ctx.model, answer.reader)) is not None
+        and _rebuildable(answer, layout, question, state.text)
+    ):
+        # A worked card the server's value contradicts: a second reading, by a third
+        # company's model, settles it, within what is left of the turn's wait.
+        left = state.settings.formal_wait_seconds - (time.monotonic() - held_since)
+        rebuilt = await settled(
+            formal,
+            answer,
+            judged(state.text, answer.values, asked, check=check),
+            question=question,
+            reply=state.text,
+            settings=state.settings,
+            reader=second,
+            wait=min(state.settings.formal_tiebreak_wait_seconds, left),
+            asked=asked,
+            line=line,
+            signed=check,
+            answer_only=answer_only,
+        )
+    if rebuilt is not None:
+        # The drawing passes have already attached their pictures.
+        pictures = [
+            state.text[fence.start : fence.end].strip()
+            for fence in iter_fences(state.text)
+            if fence.closed and fence.lang in APP_PICTURES
+        ]
+        text = "\n\n".join([rebuilt, *pictures])
+    else:
+        certify = _certifies(answer, ctx.model, state.settings)
+        reader, doubts = answer.reader or "?", len(answer.doubts)
+        logger.info(
+            "formal answer: read by %s for a reply by %s, %d doubts, certify=%s",
+            reader,
+            ctx.model,
+            doubts,
+            certify,
+        )
+        # Checked against every value solved; replaced only by those that agree.
+        text = held_to_server(
+            state.text,
+            answer.values,
+            line,
+            asked,
+            check=check,
+            solved=answer.solved if certify else (),
+        )
+    return text
+
+
 async def attach_formal(state: FinalizeState) -> str:
     """The reply held to the server's answer, as the module docstring says."""
     ctx = state.ctx
@@ -470,78 +555,7 @@ async def attach_formal(state: FinalizeState) -> str:
         logger.info("formal answer: %d stated values conflict", len(answer.conflicts))
         text = stated_conflicts(state.text, answer.conflicts, language)
     else:
-        line = _LINES.get(language, _LINES["en"])
-        # No solver read the question's values: the data's figures are unknown here.
-        asked = data_precision(asked_precision(ctx.user_message_content or ""), 0)
-        # Model interpretations can agree on the same wrong equation.
-        layout = ctx.worked
-        # The owner's rule (2026-11-18, 2026-11-30): a model's reading of the question never
-        # replaces a worked answer. A reply whose own arithmetic reaches its card keeps its
-        # working and its card, unchecked, over a solve of equations a model wrote (a "from
-        # rest to 20 m/s in 5 s" reply worked to 50 m was rebuilt as d = vt = 100 m,
-        # 2026-12-17). Relations the server checked clause by clause against the question
-        # (``from_relations``) still correct a worked slip of formula (80(1 + 0.2) for a
-        # price before a 20% discount).
-        worked_kept = (
-            working_reaches_its_answer(state.text, answer.values) and not answer.from_relations
-        )
-        question = ctx.user_message_content or ""
-        check = subject == "math"
-        rebuilt: str | None = None
-        # One test for both rebuilds: what the question asks, its parts, the chat's terms.
-        answer_only = asks_answer_only(question)
-        formal = subject_adapter(subject).formal
-        if not worked_kept and _can_rebuild(subject, answer, layout, question, state.text):
-            rebuilt = formal_workout(answer, asked, answer_only=answer_only)
-        elif (
-            formal is not None
-            and (second := tiebreak_reader(ctx.model, answer.reader)) is not None
-            and _rebuildable(answer, layout, question, state.text)
-        ):
-            # A worked card the server's value contradicts: a second reading, by a third
-            # company's model, settles it, within what is left of the turn's wait.
-            left = state.settings.formal_wait_seconds - (time.monotonic() - held_since)
-            rebuilt = await settled(
-                formal,
-                answer,
-                judged(state.text, answer.values, asked, check=check),
-                question=question,
-                reply=state.text,
-                settings=state.settings,
-                reader=second,
-                wait=min(state.settings.formal_tiebreak_wait_seconds, left),
-                asked=asked,
-                line=line,
-                signed=check,
-                answer_only=answer_only,
-            )
-        if rebuilt is not None:
-            # The drawing passes have already attached their pictures.
-            pictures = [
-                state.text[fence.start : fence.end].strip()
-                for fence in iter_fences(state.text)
-                if fence.closed and fence.lang in APP_PICTURES
-            ]
-            text = "\n\n".join([rebuilt, *pictures])
-        else:
-            certify = _certifies(answer, ctx.model, state.settings)
-            reader, doubts = answer.reader or "?", len(answer.doubts)
-            logger.info(
-                "formal answer: read by %s for a reply by %s, %d doubts, certify=%s",
-                reader,
-                ctx.model,
-                doubts,
-                certify,
-            )
-            # Checked against every value solved; replaced only by those that agree.
-            text = held_to_server(
-                state.text,
-                answer.values,
-                line,
-                asked,
-                check=check,
-                solved=answer.solved if certify else (),
-            )
+        text = await _held(state, answer, subject, language, held_since)
     if text != state.text:
         # Committed, so a later pass that falls back keeps the server's value.
         state.committed = fallback_text(text, server_text=state.server_text)
