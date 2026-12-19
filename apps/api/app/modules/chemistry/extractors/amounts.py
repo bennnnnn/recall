@@ -14,6 +14,7 @@ from app.modules.chemistry.extractors.parsing import (
 )
 from app.modules.chemistry.formula import parse_formula
 from app.modules.chemistry.formula_patterns import (
+    BRACKETED_FORMULA,
     CHEMICAL_FORMULA,
     EQUATION_RE,
     FORMULA_END,
@@ -151,7 +152,10 @@ _MOLES_IN_UNIT = re.compile(
 # "the molar mass of Ca(NO3)2", "the molar mass of glucose": a formula, or a compound's name.
 _MOLAR_MASS_OF = re.compile(
     r"(?:molar\s+mass|molecular\s+weight)\s+(?:of\s+)?(?:the\s+)?"
+    # A complex ion's charge is no subscript: "[Fe(CN)6]4-" is no [Fe(CN)6]4 (review).
     rf"(?P<formula>{SAMPLE_FORMULA}{FORMULA_END}|"
+    # The charge in any spelling: "4-", "4^-", "2 +", a dash (review of #3138).
+    rf"{BRACKETED_FORMULA}{FORMULA_END}(?!(?<=\d)\s?\^?\s?[+\-\u2010-\u2015\u2212\u207a\u207b])|"
     + "|".join(rf"\b{re.escape(name)}\b" for name in sorted(NAMED_COMPOUNDS, key=len, reverse=True))
     + ")",
     re.IGNORECASE,
@@ -195,6 +199,8 @@ def _extract_amounts(text: str) -> ChemistryIntent | None:
     mass_formula = _MOLAR_MASS_OF.search(text)
     if mass_formula:
         token = mass_formula.group("formula")
+        if ("[" in token or "]" in token) and not parse_formula(token):
+            return None  # brackets that do not close into one formula (it reads as none)
         return ChemistryIntent(
             kind="amounts",
             chemistry_op="molar_mass",

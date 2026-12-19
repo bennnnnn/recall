@@ -11,7 +11,10 @@ from app.modules.chemistry.extractors.parsing import (
     TIME_UNITS,
     _floats,
     _search,
+    asked_time_units,
+    k_time_unit,
     k_time_unit_conflict,
+    k_time_unread,
     rate_constant,
     seconds_per,
     temperature_kelvin,
@@ -39,6 +42,8 @@ def _extract_first_order(text: str) -> ChemistryIntent | None:
         # The half-life is in the time unit of k, so a k with no unit has no answer unit.
         rate = rate_constant(text)
         if rate is not None and rate[1] is not None:
+            if asked_time_units(text) - {rate[1]}:
+                return None  # "half-life in minutes" of k per second: no conversion here
             return ChemistryIntent(
                 kind="kinetics",
                 chemistry_op="first_order_half_life",
@@ -108,18 +113,26 @@ def _extract_rate_laws(text: str) -> ChemistryIntent | None:
             continue
         initial = _search(rf"\[A\](?:0|₀)\s*=\s*({_N})", text, flags=0)
         rate = _search(rf"\bk\s*=\s*({_N})", text)
-        if k_time_unit_conflict(text):
-            return None  # k per minute with t in seconds cannot be combined unchecked
         if (
             initial is not None
             and rate is not None
             and re.search(r"half[- ]life", text, re.IGNORECASE)
         ):
+            # The half-life is in k's time unit, whichever it is (chemistry round,
+            # 2026-12-18: "9.3 (in the time unit of k)" for k in M^-1 s^-1).
+            unit = k_time_unit(text)
+            if unit is None and k_time_unread(text):
+                return None  # k's clause names a time its unit did not say is k's
+            if asked_time_units(text) - {unit}:
+                return None  # asked in another unit than k's: no conversion here
             return ChemistryIntent(
                 kind="kinetics",
                 chemistry_op=half_life_name,
                 params={"initial": initial, "rate_constant": rate},
+                units={} if unit is None else {"rate_constant_time": unit},
             )
+        if k_time_unit_conflict(text):
+            return None  # k per minute with t in seconds cannot be combined unchecked
         elapsed = timed(text, r"\bt")
         if initial is not None and rate is not None and elapsed is not None and elapsed[1] == "s":
             return ChemistryIntent(
