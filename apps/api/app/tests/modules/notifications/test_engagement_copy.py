@@ -95,3 +95,16 @@ def test_a_detail_the_check_cannot_read_gets_the_plain_line(kind, locale, detail
     assert not shows_on_lock_screen(detail, locale)
     _title, body = engagement_text(kind, locale, detail=detail, lesson=2)
     assert detail not in body
+
+
+@pytest.mark.parametrize(
+    "detail, shown",
+    [
+        ("Trip — Lisbon to Porto", True),  # a dash is no letter
+        ("It’s 20°C", True),  # nor a curly apostrophe or a degree sign
+        ("x² + 1 = 5", True),
+        ("Mi depresión", False),  # a letter the English check cannot read
+    ],
+)
+def test_only_letters_the_check_cannot_read_keep_a_detail_off_the_lock_screen(detail, shown):
+    assert shows_on_lock_screen(detail, "en") is shown

@@ -20,6 +20,18 @@ from app.modules.notifications.reply_opening import reply_opening
         ("The answer is $x^2 + 1$.", "The answer is x^2 + 1."),
         ("", ""),
         ("```python\nprint(1)\n```", ""),
+        # A bold span the cut splits in two is still one pair (review of #3145).
+        (
+            "**Yes, you can bring a laptop on the plane, but it must be in your carry-on bag.**"
+            " Here is why.",
+            "Yes, you can bring a laptop on the plane, but it must be in your carry-on bag."
+            " Here is why.",
+        ),
+        # The whole heading line is left out, a numbered one too.
+        (
+            "## 1. Overview\n\nThe answer is that trains run daily.",
+            "The answer is that trains run daily.",
+        ),
     ],
 )
 def test_the_opening_is_plain_words(reply, opening):
@@ -36,3 +48,10 @@ def test_the_opening_stops_once_long_enough():
 def test_a_reply_that_opens_on_a_long_code_block_has_no_opening():
     reply = "```\n" + "x = 1\n" * 2_000 + "```\nDone."
     assert reply_opening(reply, min_chars=120) == ""
+
+
+def test_an_opening_cut_inside_a_bold_span_shows_no_marks():
+    reply = "**Yes, you can bring a laptop on the plane, but it must be in your carry-on bag.**"
+    opening = reply_opening(reply, min_chars=20)
+    assert "*" not in opening
+    assert opening.startswith("Yes, you can bring a laptop")

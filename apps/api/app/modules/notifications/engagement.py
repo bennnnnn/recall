@@ -52,7 +52,7 @@ ANSWER_READY_WAIT_SECONDS = 60
 COURSE_IN_PROGRESS = timedelta(days=30)
 # Quiet users read per page of the nudge cycle.
 NUDGE_PAGE_ROWS = 500
-# Not delivered within the hour (the phone was off): dropped, not shown at night.
+# Not delivered within the hour (the phone was off): dropped, never shown long after.
 ENGAGEMENT_TTL_SECONDS = 60 * 60
 # Not urgent: an engagement push does not wake a phone in Doze.
 ENGAGEMENT_PRIORITY = "normal"
@@ -74,10 +74,11 @@ class EngagementPush:
 @dataclass
 class AnswerReadyBatch:
     pushes: list[EngagementPush] = field(default_factory=list)
-    # The unseen replies that owe no push (read, pushes off, the day's push sent, gone).
+    # The unseen replies that owe no push (read, the user still in the app, pushes off, gone).
     settled: list[str] = field(default_factory=list)
-    # Replies waiting for the user's push hours, each with the score it is due again at
-    # (the next open moment): a waiting entry is not read again every minute until then.
+    # Replies waiting, each with the score it is due again at: through the user's quiet
+    # hours (their end), or behind another of theirs pushed this minute (the next minute).
+    # A waiting entry is not read again every minute until then.
     deferred: dict[str, float] = field(default_factory=dict)
 
 
@@ -113,9 +114,9 @@ def _reaches(user: User | None) -> bool:
 async def _answer_ready_for(
     session: AsyncSession, redis: Redis, message: Message | None, now: datetime
 ) -> EngagementPush | datetime | Literal["drop"]:
-    """The push an unseen reply owes now; or when it may be owed (the user's next push
-    hour); or ``drop`` (read since, the day's push already sent, the account or chat gone,
-    pushes off)."""
+    """The push an unseen reply owes now; or when it may be owed (the end of the user's
+    quiet hours); or ``drop`` (read since, the user still in the app, the account or chat
+    gone, pushes off)."""
     if message is None or message.role != "assistant" or message.user_id is None:
         return "drop"
     # A wait for the morning never makes a day-old reply news.
@@ -148,8 +149,8 @@ async def _answer_ready_for(
 async def answer_ready_pushes(
     session: AsyncSession, redis: Redis, *, now: datetime
 ) -> AnswerReadyBatch:
-    """The pushes the unseen replies a minute old owe: one a user, the newest skipped
-    when several of theirs are due (the day's one push goes to the first)."""
+    """The pushes the unseen replies a minute old owe: one a user a minute; another of
+    theirs due in the same minute (two held through quiet hours) waits for the next."""
     batch = AnswerReadyBatch()
     pushed: set[UUID] = set()
     for raw in await unseen_replies_due(redis, now=now, wait_seconds=ANSWER_READY_WAIT_SECONDS):
@@ -160,7 +161,7 @@ async def answer_ready_pushes(
             continue
         message = await conversation_history.message_by_id(session, message_id)
         if message is not None and message.user_id in pushed:
-            batch.settled.append(raw)
+            batch.deferred[raw] = now.timestamp() + 60 - ANSWER_READY_WAIT_SECONDS
             continue
         owed = await _answer_ready_for(session, redis, message, now)
         if isinstance(owed, datetime):

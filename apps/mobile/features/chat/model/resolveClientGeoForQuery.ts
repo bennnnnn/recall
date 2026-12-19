@@ -176,6 +176,7 @@ export async function resolveClientGeoForQuery(
     return { ok: false };
   }
 
-  // Soft deny on the system sheet — don't bounce the user to Settings.
-  return { ok: false };
+  // "Don't Allow" on the sheet just shown is an answer: the turn goes without a place (the
+  // server asks where), never bounced to Settings and never handed back unsent.
+  return { ok: true, clientGeo: null };
 }

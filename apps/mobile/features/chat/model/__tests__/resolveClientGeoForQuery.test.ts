@@ -129,7 +129,7 @@ describe("resolveClientGeoForQuery", () => {
     expect(Linking.openSettings).toHaveBeenCalled();
   });
 
-  it("does not alert when the user soft-denies the system sheet", async () => {
+  it("sends the turn without a place, and says nothing, when the user says no on the system sheet", async () => {
     (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "denied" });
 
     const result = await resolveClientGeoForQuery(
@@ -140,8 +140,24 @@ describe("resolveClientGeoForQuery", () => {
       "never_chosen",
     );
 
-    expect(result).toEqual({ ok: false });
+    expect(result).toEqual({ ok: true, clientGeo: null });
     expect(Alert.alert).not.toHaveBeenCalled();
+    expect(persistLocation).not.toHaveBeenCalled();
+  });
+
+  it("says the place could not be found when the phone fails to read it", async () => {
+    (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "error" });
+
+    const result = await resolveClientGeoForQuery(
+      "tok",
+      "Best coffee shops near me",
+      t,
+      persistLocation,
+      "never_chosen",
+    );
+
+    expect(result).toEqual({ ok: false });
+    expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe("settings.location_not_found");
   });
 
   it("alerts in Expo Go instead of sending without a fix", async () => {

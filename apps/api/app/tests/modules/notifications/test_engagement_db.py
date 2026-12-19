@@ -20,11 +20,12 @@ from app.repositories import users as users_repo
 
 # 16:00 UTC, far from rows another test may leave: the nudge scan reads every user.
 NOW = datetime(2033, 6, 1, 16, 0, tzinfo=UTC)
-# Quiet hours around NOW: 15:00 to 18:00 UTC.
+# Quiet hours around NOW: 15:00 to 21:00 UTC. They end past a nudge's hours (10:00 to
+# 20:00): an answer held through them goes at their end, not at the next nudge hour.
 QUIET = {
     "quiet_hours_enabled": True,
     "quiet_hours_start_minute": 15 * 60,
-    "quiet_hours_end_minute": 18 * 60,
+    "quiet_hours_end_minute": 21 * 60,
 }
 
 
@@ -320,13 +321,30 @@ async def test_an_answer_goes_at_any_hour_and_after_another_push(db_session, fak
     assert push.entry == str(reply.id)
 
 
+async def test_a_second_answer_due_in_the_same_minute_goes_the_next_minute(db_session, fake_redis):
+    """One push a user a minute: the other answer waits a minute, never dropped."""
+    user = await _user(db_session)
+    _trip, first = await _chat(db_session, user, "Trip", idle=timedelta(minutes=3))
+    _food, second = await _chat(db_session, user, "Groceries", idle=timedelta(minutes=3))
+    for reply in (first, second):
+        await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
+    batch = await _answer_ready(db_session, fake_redis)
+    [push] = batch.pushes
+    [(waiting, due)] = batch.deferred.items()
+    assert {push.entry, waiting} == {str(first.id), str(second.id)}
+    assert due == NOW.timestamp() + 60 - engagement.ANSWER_READY_WAIT_SECONDS
+    assert batch.settled == []
+
+
 async def test_a_reply_in_quiet_hours_is_due_again_when_they_end(db_session, fake_redis):
     user = await _user(db_session, **QUIET)
     _chat_row, reply = await _chat(db_session, user, "Trip", idle=timedelta(minutes=3))
     await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
     batch = await _answer_ready(db_session, fake_redis)
-    six = NOW + timedelta(hours=2)
-    assert batch.deferred == {str(reply.id): six.timestamp() - engagement.ANSWER_READY_WAIT_SECONDS}
+    nine = NOW + timedelta(hours=5)
+    assert batch.deferred == {
+        str(reply.id): nine.timestamp() - engagement.ANSWER_READY_WAIT_SECONDS
+    }
 
 
 async def _keep_follow_up(redis, *, user_id, chat_id, message_id, question) -> None:
