@@ -144,7 +144,8 @@
       "ws@7": "7.5.14",
       "ws@8": "8.23.0",
       "css-what": "8.1.0",
-      "terser@5": "5.51.4"
+      "terser@5": "5.51.4",
+      "semver@>=7.0.0 <7.8.6": "7.8.6"
     },
     "patchedDependencies": {
       "react-native-gesture-handler@3.3.0": "patches/react-native-gesture-handler@3.3.0.patch",
