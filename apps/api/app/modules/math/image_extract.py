@@ -206,7 +206,15 @@ async def vision_extract_equation(
             try:
                 return _read_extract(response)
             except (ValueError, ValidationError):
-                logger.warning("math image extract returned invalid JSON alias=%s", alias)
+                # Why it stopped, and how much it wrote: "length" at the cap says the
+                # transcription outgrew max_tokens, not that the model wrote bad JSON.
+                choice = response.choices[0]
+                logger.warning(
+                    "math image extract returned invalid JSON alias=%s finish_reason=%s chars=%s",
+                    alias,
+                    getattr(choice, "finish_reason", None),
+                    len(choice.message.content or ""),
+                )
         return None
     except Exception:
         # Was logger.debug — silently swallowed a real OCR outage (bad
