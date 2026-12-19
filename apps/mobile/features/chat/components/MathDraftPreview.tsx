@@ -97,7 +97,12 @@ function DraftAsTyped({ input, sent }: { input: string; sent: boolean }) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   return (
-    <View style={[s.wrap, sent && s.sent]} testID="math-draft-as-typed">
+    <View
+      style={[s.wrap, sent && s.sent]}
+      testID="math-draft-as-typed"
+      // As the drawing: hidden in the composer (its text field reads the draft), spoken when sent.
+      {...(sent ? { accessible: true, accessibilityRole: "text", accessibilityLabel: spokenDraft(input) } : READER_SKIPS)}
+    >
       <Text style={{ color: theme.text, fontSize: DRAFT_TEXT_SIZE }}>{input}</Text>
     </View>
   );

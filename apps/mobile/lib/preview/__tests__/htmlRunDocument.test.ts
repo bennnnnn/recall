@@ -73,6 +73,10 @@ describe("prepareHtmlRunDocument", () => {
     const { page } = pageFrame(doc);
     expect(page).toContain(hostile);
     expect(wrapper(doc)).not.toContain("top.location");
+    // Every markup character of the page is a reference in the attribute.
+    const srcdoc = /srcdoc="([^"]*)"/.exec(doc)?.[1] ?? "";
+    expect(srcdoc).not.toMatch(/[<>]/);
+    expect(srcdoc).toContain("&lt;/iframe&gt;");
   });
 
   it("carries none of the location / window.open overrides that never worked", () => {

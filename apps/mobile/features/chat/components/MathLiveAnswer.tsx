@@ -91,9 +91,16 @@ function AnswerScroll({ children }: { children: ReactNode }) {
  * accent the app wears. An answer wider than the row scrolls sideways.
  */
 export const MathLiveAnswer = memo(function MathLiveAnswer(props: LiveAnswerProps) {
-  // A value the row cannot draw shows no value; Send still asks the server.
+  // A value the row cannot draw shows no value in the same place (the row keeps its height and
+  // Send its side); Send still asks the server.
+  const empty = (
+    <>
+      {props.onUseResult ? <View style={mathCardStyles.answerBalance} /> : null}
+      <View style={styles.line} testID="math-live-answer-none" />
+    </>
+  );
   return (
-    <ResettableErrorBoundary area="math_draft" resetKey={props.input} fallback={null}>
+    <ResettableErrorBoundary area="math_draft" resetKey={props.input} fallback={empty}>
       <LiveAnswerRow {...props} />
     </ResettableErrorBoundary>
   );

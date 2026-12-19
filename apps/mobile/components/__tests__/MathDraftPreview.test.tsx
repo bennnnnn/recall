@@ -369,6 +369,8 @@ describe("a draft the composer cannot draw", () => {
       const view = await render(<MathDraftPreview input="x^{2}" />);
       expect(view.getByTestId("math-draft-as-typed")).toBeTruthy();
       expect(view.getByText("x^{2}")).toBeTruthy();
+      // As the drawing: the composer's text field reads the draft, so this is no second stop.
+      expect(view.queryByText("x^{2}", READER)).toBeNull();
       expect(report.mock.calls.map(([area, error]) => [area, error.message])).toEqual([
         ["math_draft", "cannot draw this draft"],
       ]);
@@ -392,6 +394,8 @@ describe("a draft the composer cannot draw", () => {
     try {
       const view = await render(<MathLiveAnswer input="3+1" />);
       expect(view.queryByTestId("math-live-answer")).toBeNull();
+      // The row keeps its middle, so Send stays on its side.
+      expect(view.getByTestId("math-live-answer-none")).toBeTruthy();
       expect(report.mock.calls.map(([area]) => area)).toEqual(["math_draft"]);
     } finally {
       answer.mockRestore();

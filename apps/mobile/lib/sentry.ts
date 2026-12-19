@@ -196,8 +196,8 @@ export function initMobileSentry(): void {
 
 /**
  * Where a boundary sits: a reply's markdown, its plain-text last resort, a chat row, the
- * follow-up questions under a reply, a route, the HTML preview, or one block of a reply
- * (reported by `reportFenceCrash`).
+ * follow-up questions under a reply, the composer's drawn maths draft and its live value, a
+ * route, the HTML preview, or one block of a reply (reported by `reportFenceCrash`).
  */
 export type BoundaryArea =
   | "markdown"

@@ -86,6 +86,7 @@ describe("month and day arithmetic", () => {
     expect(startOfDay(at, 1)).toEqual(new Date(2027, 0, 1));
     expect(startOfDay(at, -31)).toEqual(new Date(2026, 10, 30));
     expect(startOfDay(new Date(2026, 2, 1, 0, 0, 0, 1), -1)).toEqual(new Date(2026, 1, 28));
+    expect(startOfDay(new Date(2028, 2, 1, 9), -1)).toEqual(new Date(2028, 1, 29));
   });
 
   it("keeps the time when picking a day", () => {
