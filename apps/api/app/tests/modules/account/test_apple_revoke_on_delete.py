@@ -38,6 +38,7 @@ def delete_steps() -> Iterator[list[str]]:
         for target, name in (
             ("schedule_job", "backstop_sweep"),
             ("users_repo.delete_user", "delete_user"),
+            ("record_deleted", "record_deleted"),
             ("tokens_service.purge_user_sessions", "purge_sessions"),
             ("attachments_service.delete_account_files", "delete_files"),
             ("enqueue", "enqueue_sweep"),
@@ -67,6 +68,7 @@ async def test_delete_revokes_the_apple_grant_after_the_account_is_gone(delete_s
     assert delete_steps == [
         "backstop_sweep",
         "delete_user",
+        "record_deleted",
         "purge_sessions",
         "delete_files",
         "enqueue_sweep",
@@ -176,3 +178,15 @@ def test_production_boot_refuses_without_the_apple_key():
     with pytest.raises(RuntimeError, match="APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY"):
         validate_production_settings(production_settings(apple_private_key=""))
     validate_production_settings(production_settings())
+
+
+@pytest.mark.asyncio
+async def test_a_deletion_ledger_redis_refuses_never_fails_the_committed_delete(delete_steps):
+    """Review of #3136: the delete notes the account as it commits, so a restore before the
+    sweep runs still deletes it again; Redis refusing the note leaves it to the sweep."""
+    with patch(
+        "app.modules.account.lifecycle.record_deleted",
+        AsyncMock(side_effect=ConnectionError("down")),
+    ):
+        await lifecycle.delete_account(AsyncMock(), AsyncMock(), Settings(), _user(apple_sub=None))
+    assert delete_steps[-1] == "enqueue_sweep"
