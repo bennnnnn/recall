@@ -15,11 +15,13 @@ from uuid import uuid4
 import fakeredis.aioredis
 import pytest
 
+from app.background import data_retention_scheduler
 from app.modules.account import replay_deletions
 from app.modules.account.deletion_ledger import (
     KEEP_SECONDS,
     LEDGER_KEY,
     deleted_since,
+    drop_expired,
     record_deleted,
 )
 from app.tests.fakes import FakeSessionCM, fake_session
@@ -53,6 +55,7 @@ async def test_records_older_than_every_backup_are_dropped() -> None:
     old, new = uuid4(), uuid4()
     await record_deleted(redis, old, now=1_000 * _DAY)
     await record_deleted(redis, new, now=1_000 * _DAY + KEEP_SECONDS + 1)
+    assert await drop_expired(redis, now=1_000 * _DAY + KEEP_SECONDS + 1) == 1
     assert await redis.zcard(LEDGER_KEY) == 1
     assert await deleted_since(redis, 0) == [new]
 
@@ -89,3 +92,28 @@ async def test_replay_deletes_only_accounts_the_restore_brought_back(apply: bool
 def test_replay_refuses_a_time_without_its_zone() -> None:
     with pytest.raises(SystemExit):
         replay_deletions.main(["2026-12-12T04:00:00"])
+
+
+@pytest.mark.asyncio
+async def test_records_expire_without_another_deletion() -> None:
+    """Review of #3136: the 35 days hold even when nobody else deletes an account."""
+    redis = fakeredis.aioredis.FakeRedis()
+    await record_deleted(redis, uuid4(), now=1_000 * _DAY)
+    assert await drop_expired(redis, now=1_000 * _DAY + KEEP_SECONDS - 1) == 0
+    assert await drop_expired(redis, now=1_000 * _DAY + KEEP_SECONDS + 1) == 1
+    assert await redis.zcard(LEDGER_KEY) == 0
+
+
+@pytest.mark.asyncio
+async def test_the_hourly_retention_cycle_trims_the_ledger() -> None:
+    redis = fakeredis.aioredis.FakeRedis()
+    await record_deleted(redis, uuid4(), now=0)
+    with patch.object(data_retention_scheduler, "get_redis_client", lambda: redis):
+        assert await data_retention_scheduler.trim_deletion_ledger() == 1
+
+
+@pytest.mark.asyncio
+async def test_a_trim_redis_refuses_waits_for_the_next_cycle() -> None:
+    broken = SimpleNamespace(zremrangebyscore=AsyncMock(side_effect=ConnectionError("down")))
+    with patch.object(data_retention_scheduler, "get_redis_client", lambda: broken):
+        assert await data_retention_scheduler.trim_deletion_ledger() == 0

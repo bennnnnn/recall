@@ -200,20 +200,21 @@ project's production branch.
 
      The connection string stays the same, so no secret changes. (Repointing
      `DATABASE_URL` at the restore branch with `fly secrets set` works too, but
-     moves production onto a branch.) Then `fly scale count app=2 worker=1 --app
-     "$FLY_APP"`. Every write after that time is lost; say so to affected users.
+     moves production onto a branch.) Keep the app and worker stopped: first delete
+     again every account deleted after the restored time, or a restored shared link is
+     readable and a deleted account can sign in again. From your machine, with
+     production's `DATABASE_URL` and `REDIS_URL` in the shell (`apps/api/.env.production`):
+     `cd apps/api && uv run python -m app.modules.account.replay_deletions <restored
+     time, e.g. 2026-12-01T09:30:00Z>` lists them, and again with `--apply` deletes them
+     (each delete notes its account in Redis for 35 days, `deletion_ledger.py`). Only then
+     `fly scale count app=2 worker=1 --app "$FLY_APP"`. Every write after that time is
+     lost; say so to affected users.
 5. Run `alembic current` against the restored database: a restore to before a
    migration needs the matching image (or `alembic upgrade head`) next.
 6. Clear the cached user rows: `redis-cli --scan --pattern 'usergen:*' | xargs
    redis-cli del` against production Redis ([PRODUCTION.md §2](PRODUCTION.md#2-redis-upstash)).
    Redis itself is not restored: quota counters and queued jobs stay as they are.
-7. Delete again every account deleted after the restored time: the privacy pages promise a
-   backup never brings one back. From a Fly machine (production's database and Redis),
-   `fly ssh console --app "$FLY_APP" -C "python -m app.modules.account.replay_deletions
-   <restored time, e.g. 2026-12-01T09:30:00Z>"` lists them; run it again with `--apply`.
-   The worker's sweep notes each deleted account in Redis for 35 days
-   (`modules/account/deletion_ledger.py`), as long as any backup is kept.
-8. Delete the restore branch once production is confirmed (`neon branches delete
+7. Delete the restore branch once production is confirmed (`neon branches delete
    restore-<date>`); keep `production-before-restore-<date>` for a week.
 
 R2 attachments are not versioned: deleted objects do not come back with a

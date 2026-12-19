@@ -9,5 +9,12 @@ serve data controls.
 """
 
 # Seams the chat turn uses to read location and propose settings changes, and
-# the outside-AI consent gate that chat, speech and scan reads stand behind.
-_MODULE_EXPORTS = ("consent", "profile", "settings_intent", "settings_proposal")
+# the outside-AI consent gate that chat, speech and scan reads stand behind, and the
+# deleted-account record the worker's retention cycle trims.
+_MODULE_EXPORTS = (
+    "consent",
+    "deletion_ledger",
+    "profile",
+    "settings_intent",
+    "settings_proposal",
+)

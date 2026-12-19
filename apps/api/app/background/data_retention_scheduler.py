@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
@@ -30,6 +31,7 @@ from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.redis import get_redis_client
 from app.gateways.storage_gateway import UnconfiguredStorageGateway, get_storage_gateway
+from app.modules.account import deletion_ledger
 from app.modules.conversation import service as conversation_service
 from app.modules.images import photo_cache
 from app.modules.memory import fade_stale_facts, invalidate_memory_block
@@ -113,6 +115,17 @@ async def _retention_cycle(settings: Settings, lock: CycleLock) -> None:
     await run_retention(settings, lock.refresh)
     await sweep_shared_photos(settings, lock.refresh)
     await fade_memories(settings, lock.refresh)
+    await trim_deletion_ledger()
+
+
+async def trim_deletion_ledger() -> int:
+    """Drop deleted-account records older than every backup (35 days, as the deletion page
+    says); a failure waits for the next cycle."""
+    try:
+        return await deletion_ledger.drop_expired(get_redis_client(), now=time.time())
+    except Exception:
+        logger.warning("Deletion ledger trim failed", exc_info=True)
+        return 0
 
 
 async def sweep_shared_photos(

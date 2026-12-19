@@ -209,6 +209,11 @@ async def delete_account(
     await quota_carryover.save_on_delete(redis, settings, user)
     sweep, storage_keys = await _erase_account(session, redis, user_id)
     try:
+        # At once, so a restore before the sweep runs still deletes it again.
+        await record_deleted(redis, user_id, now=time.time())
+    except Exception:
+        logger.warning("Deletion ledger write failed; the sweep records it", exc_info=True)
+    try:
         await tokens_service.purge_user_sessions(redis, user_id, settings)
     except Exception:
         logger.warning("Session purge after delete failed; its sweep ends them", exc_info=True)
@@ -290,8 +295,8 @@ async def sweep_deleted_account(
     async with SessionLocal() as session:
         if await users_repo.get_by_id(session, user_id) is not None:
             raise JobSkipped("account still exists")
-    # Gone for good: noted outside the database, so a restore from an older backup deletes
-    # it again (``deletion_ledger``). Before the rest, so a failure retries it with them.
+    # Noted again (the delete noted it; this covers Redis failing then): a restore from an
+    # older backup deletes it again (``deletion_ledger``). First, so a failure retries it.
     await record_deleted(redis, user_id, now=time.time())
     open_calls: OpenCallsUnconfirmedError | None = None
     try:
