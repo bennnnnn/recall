@@ -1295,9 +1295,13 @@ PDF read from its text layer gets the slot back.
 
 ## Cost telemetry dashboard queries
 
-Each finalized chat turn logs `turn_cost … est_cost_usd=…` and accumulates
-`usage_daily.est_cost_usd` from catalog prices × **raw** input/output tokens
-(not quota-weighted). Apply migration `0061_usage_daily_est_cost_usd` before
+Each finalized chat turn logs `turn_cost … cost_usd=… catalog_cost_usd=…` and accumulates
+`usage_daily.est_cost_usd` from `cost_usd`: what OpenRouter reported charging for the turn's
+calls (`usage.cost`, the serving endpoint's own price with its cache reads and writes), or
+catalog prices × **raw** input/output tokens (not quota-weighted) for a call that reported
+none. `catalog_cost_usd` is the catalog's price for the same tokens;
+`context_cache_eval logs` prints the two side by side per model, so a catalog price that
+drifted shows. Apply migration `0061_usage_daily_est_cost_usd` before
 relying on the column. It holds chat turns only: background model calls,
 images and voice count on the Redis spend counter
 ([Spend and daily tokens](#spend-and-daily-tokens)), live talk's transcription and voice

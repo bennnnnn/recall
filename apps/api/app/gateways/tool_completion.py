@@ -17,9 +17,9 @@ from typing import Any
 from app.core.config import Settings
 from app.gateways import llm_spend, mock_llm, provider_call
 from app.gateways.content_filter import log_filtered
+from app.gateways.prompt_cache import with_cache_breakpoint
 from app.gateways.provider_call import ModelUnavailableError
 from app.gateways.stream_signals import CONTENT_FILTER, provider_fault
-from app.gateways.stream_usage import apply_usage
 
 logger = logging.getLogger(__name__)
 
@@ -172,10 +172,14 @@ async def complete_with_tools(
     if route.model.startswith("openrouter/"):
         # Otherwise OpenRouter may silently ignore an unsupported tool_choice.
         kwargs["extra_body"]["provider"]["require_parameters"] = True
-    selection_messages = [
-        *messages,
-        {"role": "system", "content": _TOOL_SELECTION_INSTRUCTION},
-    ]
+    # The chat's own prompt, marked as the reply's is: its stable message and history are
+    # read from the cache by the next turn's selection on Claude.
+    selection_messages = with_cache_breakpoint(
+        [*messages, {"role": "system", "content": _TOOL_SELECTION_INSTRUCTION}],
+        route,
+        enabled=settings.prompt_cache_breakpoints_enabled,
+        history=settings.prompt_cache_history_breakpoint_enabled,
+    )
     try:
         # An explicit unsupported-parameter retry shares this entire deadline.
         async with asyncio.timeout(timeout_seconds):
@@ -202,9 +206,8 @@ async def complete_with_tools(
                     raise
                 # Apply once, including a completed but rejected/truncated
                 # decision. No early abort means no lost usage-only trailer.
-                apply_usage(usage, response)
                 # Global spend at the selector's own price, whatever the turn does next.
-                llm_spend.meter_model_call(model_alias, response)
+                llm_spend.charge_response(model_alias, response, usage)
                 return _tool_selection_result(response, tools=tools, model_alias=model_alias)
     except TimeoutError as exc:
         raise ModelUnavailableError.for_alias(model_alias) from exc

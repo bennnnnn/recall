@@ -1,8 +1,10 @@
 """What each model call cost, added to the global spend counter.
 
 Every completion and embedding passes through a gateway, so this is the one
-place that prices them all: catalog price x the provider's reported tokens, at
-the price of the model that ran the call. Memory jobs, titles, compression,
+place that prices them all: what OpenRouter says it charged (``usage.cost``: the
+endpoint that served the call, its cache reads and writes included), or, for a call
+that reported none (a stream cut off before its usage chunk), catalog price x the
+tokens, at the price of the model that ran the call. Memory jobs, titles, compression,
 follow-up questions, OCR, embeddings, the query classifiers, a chat turn's tool
 selection rounds and every attempt of its reply's stream are all metered here,
 whether or not the turn then saves a reply: a turn stopped, refused or failed
@@ -25,7 +27,14 @@ from app.core.background_tasks import create_background_task
 from app.core.redis import get_redis_client
 from app.core.spend_counter import record_global_spend
 from app.gateways.stream_signals import CONTENT_FILTER, REQUEST_FAULT, StreamAttempt
-from app.gateways.stream_usage import merge_attempt_usage
+from app.gateways.stream_usage import (
+    COST,
+    apply_usage,
+    merge_attempt_usage,
+    nano_usd,
+    reported_cost_usd,
+    usd,
+)
 from app.models.model_catalog import estimate_cost_usd
 
 logger = logging.getLogger(__name__)
@@ -46,7 +55,11 @@ def _tokens(value: object) -> int:
 
 
 def response_cost_usd(alias: str, response: object) -> float:
-    """Catalog price x the response's token usage; 0 when either is unknown."""
+    """What the response says it was charged, else catalog price x its token usage; 0
+    when neither is known."""
+    reported = reported_cost_usd(response)
+    if reported is not None:
+        return reported
     usage = getattr(response, "usage", None)
     input_tokens = _tokens(getattr(usage, "prompt_tokens", None))
     output_tokens = _tokens(getattr(usage, "completion_tokens", None))
@@ -59,6 +72,16 @@ def response_cost_usd(alias: str, response: object) -> float:
 def meter_model_call(alias: str, response: object) -> None:
     """Add one provider response's cost to today's global spend, off the call's path."""
     _meter(alias, response_cost_usd(alias, response))
+
+
+def charge_response(alias: str, response: object, usage: dict[str, int] | None) -> None:
+    """One whole response's bill: its tokens and cost onto the caller's ``usage`` (a turn's
+    own, charged to the user at finalize), and its cost to today's global spend."""
+    cost = response_cost_usd(alias, response)
+    apply_usage(usage, response)
+    if usage is not None and reported_cost_usd(response) is None:
+        usage[COST] = usage.get(COST, 0) + nano_usd(cost)
+    _meter(alias, cost)
 
 
 def billed_tokens(
@@ -100,9 +123,13 @@ def settle_stream_attempt(
     billed = billed_tokens(attempt_usage, prompt_chars, attempt.cause, attempt.text_chars)
     if billed is None:
         return
-    merge_attempt_usage(reply_usage, {**attempt_usage, "input": billed[0], "output": billed[1]})
-    cost = estimate_cost_usd(alias, input_tokens=billed[0], output_tokens=billed[1])
-    _meter(alias, cost or 0.0)
+    if COST in attempt_usage:
+        cost = usd(attempt_usage[COST])
+    else:  # no usage chunk came: the tokens are estimates, and so is their price
+        cost = estimate_cost_usd(alias, input_tokens=billed[0], output_tokens=billed[1]) or 0.0
+    billed_usage = {**attempt_usage, "input": billed[0], "output": billed[1], COST: nano_usd(cost)}
+    merge_attempt_usage(reply_usage, billed_usage)
+    _meter(alias, cost)
 
 
 def meter_reported_cost(alias: str, cost: float) -> None:

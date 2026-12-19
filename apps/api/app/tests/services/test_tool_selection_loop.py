@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.core.config import Settings
-from app.gateways import litellm_gateway, provider_call
+from app.gateways import litellm_gateway, provider_call, stream_usage
 from app.gateways.litellm_gateway import ModelUnavailableError
 from app.gateways.mcp import registry as mcp_registry
 from app.modules.chat.tool_loop import rounds
@@ -66,7 +66,11 @@ async def test_truncated_complete_json_never_invokes_a_tool():
     invoke.assert_not_awaited()
     assert out == [*messages, rounds._tool_selection_unavailable_message()]
     # The cut-off decision was asked once more, of the second selector; both bill.
-    assert usage == {"input": 100, "output": 2048}
+    assert {key: value for key, value in usage.items() if key != stream_usage.COST} == {
+        "input": 100,
+        "output": 2048,
+    }
+    assert usage[stream_usage.COST] > 0
     assert verified is terminal is None
     assert hits == []
 

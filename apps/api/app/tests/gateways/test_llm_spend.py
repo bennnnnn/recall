@@ -18,9 +18,16 @@ from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
 from app.core.spend_counter import get_global_spend_micro_usd, usd_to_micro_usd
 from app.gateways import embedding_gateway, litellm_gateway, llm_spend, provider_call
+from app.gateways.stream_usage import COST, nano_usd
 from app.gateways.tool_completion import NO_TOOL_NAME
 from app.models.model_catalog import estimate_cost_usd
 from app.models.schemas import ConversationReference
+
+
+def _tokens(usage: dict[str, int]) -> dict[str, int]:
+    """The usage's token counts, without the cost charged beside them (``stream_usage.COST``)."""
+    return {key: value for key, value in usage.items() if key != COST}
+
 
 _SETTINGS = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
 
@@ -164,7 +171,7 @@ async def test_a_chat_turns_tool_round_is_metered_at_the_selectors_price(model_s
             usage=usage,
         )
 
-    assert usage == {"input": 3_000, "output": 40}
+    assert _tokens(usage) == {"input": 3_000, "output": 40}
     assert await _metered(model_spend_redis) == _cost("free-chat", 3_000, 40)
 
 
@@ -241,7 +248,7 @@ async def test_every_stream_attempt_counts_toward_global_spend(model_spend_redis
 
     assert await _stream_reply([empty, answered], usage) == "Hello."
 
-    assert usage == {"input": 4_000, "output": 3}  # the user's quota: the kept attempt
+    assert _tokens(usage) == {"input": 4_000, "output": 3}  # the user's quota: the kept attempt
     assert await _metered(model_spend_redis) == _cost("smart-chat", 5_000, 7) + _cost(
         "free-chat", 4_000, 3
     )
@@ -275,7 +282,7 @@ async def test_a_reply_cut_off_after_its_text_is_metered(model_spend_redis) -> N
     with pytest.raises(litellm_gateway.ModelUnavailableError):
         await _stream_reply([broken], usage)
 
-    assert usage == {"input": 5_000, "output": 2}  # the user's quota: finalize's
+    assert _tokens(usage) == {"input": 5_000, "output": 2}  # the user's quota: finalize's
     assert await _metered(model_spend_redis) == _cost("smart-chat", 5_000, 2)
 
 
@@ -309,7 +316,7 @@ async def test_a_reply_stopped_mid_stream_is_metered_and_charged_from_its_text(
     sent = await _stop_after_first_chunk(usage, "x" * 400)
 
     # The prompt, and the text the client was sent (a few characters may be held back).
-    assert usage == {"input": 1_000, "output": len(sent) // 4}
+    assert _tokens(usage) == {"input": 1_000, "output": len(sent) // 4}
     assert usage["output"] >= 90
     metered = await _metered(model_spend_redis)
     assert metered == _cost("smart-chat", 1_000, usage["output"])
@@ -321,7 +328,7 @@ async def test_a_stopped_answer_adds_its_own_output_to_the_turns_earlier_calls()
     usage = {"input": 2_000, "output": 7}
     sent = await _stop_after_first_chunk(usage, "z" * 3_000)
 
-    assert usage == {"input": 3_000, "output": 7 + len(sent) // 4}
+    assert _tokens(usage) == {"input": 3_000, "output": 7 + len(sent) // 4}
     assert usage["output"] >= 7 + 700
 
 
@@ -351,3 +358,66 @@ async def test_completion_calls_disable_litellm_and_sdk_retries(model_spend_redi
     assert fake.await_args is not None
     kwargs = fake.await_args.kwargs
     assert (kwargs["num_retries"], kwargs["max_retries"]) == (0, 0)
+
+
+# ── what the provider reported it charged ────────────────────────────────────
+
+
+def _charged(response: SimpleNamespace, cost: Any) -> SimpleNamespace:
+    response.usage.cost = cost
+    return response
+
+
+def test_a_reported_cost_is_used_over_the_catalog_price() -> None:
+    """OpenRouter's ``usage.cost`` is what the serving endpoint charged, its cache reads and
+    writes included: DeepSeek's fastest endpoints cost four times its catalog price
+    (2026-12-19). A cost that is no number is not one."""
+    response = _completion("t", prompt=1_000, completion=200)
+    catalog = llm_spend.response_cost_usd("smart-chat", response)
+    assert llm_spend.response_cost_usd("smart-chat", _charged(response, 0.0042)) == 0.0042
+    for broken in (None, True, "0.1", float("nan")):
+        assert llm_spend.response_cost_usd("smart-chat", _charged(response, broken)) == catalog
+
+
+async def test_a_reported_cost_is_metered_and_charged_to_the_turn(model_spend_redis) -> None:
+    usage: dict[str, int] = {}
+    response = _charged(_completion("{}", prompt=1_000, completion=200), 0.0042)
+    llm_spend.charge_response("memory-model", response, usage)
+
+    assert usage == {"input": 1_000, "output": 200, COST: nano_usd(0.0042)}
+    assert await _metered(model_spend_redis) == usd_to_micro_usd(0.0042)
+
+
+async def test_a_response_with_no_cost_charges_the_turn_its_catalog_price(
+    model_spend_redis,
+) -> None:
+    usage: dict[str, int] = {}
+    llm_spend.charge_response("memory-model", _completion("{}"), usage)
+
+    assert usage[COST] == nano_usd(llm_spend.response_cost_usd("memory-model", _completion("{}")))
+    assert await _metered(model_spend_redis) == _cost("memory-model", 1_000, 200)
+
+
+async def test_a_streamed_reply_is_charged_its_reported_cost(model_spend_redis) -> None:
+    """The usage chunk's cost is the attempt's bill: global spend and the user's turn."""
+    usage_chunk = _delta_chunk(None, _usage(4_000, 3))
+    usage_chunk.usage.cost = 0.0031
+    answered = _Stream([_delta_chunk("Hello."), usage_chunk])
+    usage: dict[str, int] = {}
+
+    assert await _stream_reply([answered], usage) == "Hello."
+
+    assert usage == {"input": 4_000, "output": 3, COST: nano_usd(0.0031)}
+    assert await _metered(model_spend_redis) == usd_to_micro_usd(0.0031)
+
+
+async def test_a_stream_cut_before_its_usage_is_charged_the_catalog_estimate() -> None:
+    answered = _Stream([_delta_chunk("Hello, world")])  # no usage chunk: 1,000 + 3 tokens
+    usage: dict[str, int] = {}
+
+    assert await _stream_reply([answered], usage) == "Hello, world"
+
+    expected = estimate_cost_usd(
+        "smart-chat", input_tokens=usage["input"], output_tokens=usage["output"]
+    )
+    assert usage[COST] == nano_usd(expected or 0.0)

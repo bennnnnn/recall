@@ -12,8 +12,10 @@ is a new text of the measured size.
     uv run python -m app.tests.behavior.context_cache_eval sim
 
 ``logs`` reads ``turn_cost`` lines (the API log) and prints, per model, the tokens sent,
-the share the provider read from its cache and wrote to it, and the app's estimate
-against the provider's count (FLY_APP: ``scripts/fly-app-name.sh``).
+the share the provider read from its cache and wrote to it, the app's estimate against
+the provider's count, and what the turn was charged against the reply model's catalog
+price (a turn's other calls, a tool round or a claim check, are in the charge too)
+(FLY_APP: ``scripts/fly-app-name.sh``).
 
     fly logs -a "$FLY_APP" | uv run python -m app.tests.behavior.context_cache_eval logs
     uv run python -m app.tests.behavior.context_cache_eval logs tmp/api.log
@@ -389,6 +391,8 @@ class _ModelLog:
     cached: int = 0
     written: int = 0
     ratios: list[float] = field(default_factory=list)
+    # What the provider charged over the catalog's price for the same tokens.
+    charged: list[float] = field(default_factory=list)
 
 
 def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
@@ -410,7 +414,20 @@ def read_logs(lines: Iterable[str]) -> dict[str, _ModelLog]:
         estimated = number("est_prompt_tokens")
         if estimated and number("input_tokens"):
             entry.ratios.append(estimated / number("input_tokens"))
+        charged, catalog = (
+            _dollars(fields.get("cost_usd")),
+            _dollars(fields.get("catalog_cost_usd")),
+        )
+        if charged is not None and catalog:
+            entry.charged.append(charged / catalog)
     return dict(by_model)
+
+
+def _dollars(value: str | None) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except ValueError:  # "unknown": the catalog has no price
+        return None
 
 
 def _share(part: int, whole: int) -> str:
@@ -423,14 +440,15 @@ def _print_logs(by_model: dict[str, _ModelLog]) -> None:
         return
     print(
         "| model | turns | input/turn | read from cache | written to cache | "
-        "estimate / provider (median) |"
+        "estimate / provider (median) | charged / catalog (median) |"
     )
-    print("|---|---|---|---|---|---|")
+    print("|---|---|---|---|---|---|---|")
     for model, e in sorted(by_model.items(), key=lambda item: -item[1].input):
         ratio = f"{statistics.median(e.ratios):.2f}" if e.ratios else "n/a"
+        charged = f"{statistics.median(e.charged):.2f}" if e.charged else "n/a"
         print(
             f"| {model} | {e.turns} | {e.input // max(1, e.turns):,} | "
-            f"{_share(e.cached, e.input)} | {_share(e.written, e.input)} | {ratio} |"
+            f"{_share(e.cached, e.input)} | {_share(e.written, e.input)} | {ratio} | {charged} |"
         )
 
 

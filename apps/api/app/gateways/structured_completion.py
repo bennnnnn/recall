@@ -21,8 +21,8 @@ from app.core.redis_counters import hincr_with_ttl
 from app.gateways import llm_spend, mock_llm, provider_call
 from app.gateways.content_filter import log_filtered
 from app.gateways.model_output import parse_model_json
+from app.gateways.prompt_cache import with_instructions_breakpoint
 from app.gateways.stream_signals import CONTENT_FILTER, provider_fault
-from app.gateways.stream_usage import apply_usage
 from app.models import model_catalog
 
 logger = logging.getLogger(__name__)
@@ -123,13 +123,14 @@ async def _complete_structured_once[T: BaseModel](
     async with asyncio.timeout(timeout):
         response = await provider_call.acompletion(  # provider/network errors propagate for retry
             model=route.model,
-            messages=messages,
+            messages=with_instructions_breakpoint(
+                messages, route, enabled=settings.prompt_cache_breakpoints_enabled
+            ),
             max_tokens=max_tokens,
             response_format={"type": "json_object"},
             **kwargs,
         )
-    apply_usage(usage, response)
-    llm_spend.meter_model_call(model_alias, response)
+    llm_spend.charge_response(model_alias, response, usage)
     choice = response.choices[0]
     content = choice.message.content or "{}"
     try:

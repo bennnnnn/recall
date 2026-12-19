@@ -16,8 +16,18 @@ from litellm.llms.openrouter.chat.transformation import OpenrouterConfig
 
 from app.core.config import Settings
 from app.gateways import litellm_gateway, stream_usage
-from app.gateways.prompt_cache import EPHEMERAL, with_cache_breakpoint
+from app.gateways.prompt_cache import (
+    EPHEMERAL,
+    with_cache_breakpoint,
+    with_instructions_breakpoint,
+)
 from app.models import model_catalog
+
+
+def _tokens(usage: dict[str, int]) -> dict[str, int]:
+    """The usage's token counts, without the cost charged beside them (``stream_usage.COST``)."""
+    return {key: value for key, value in usage.items() if key != stream_usage.COST}
+
 
 _PROMPT = [
     {"role": "system", "content": "Stable instructions"},
@@ -273,7 +283,7 @@ async def test_through_litellm_the_request_carries_the_mark_and_the_reply_its_ca
             )
         ]
     assert "".join(reply) == "Hello there"
-    assert totals == {"input": 5000, "output": 40, **counts}
+    assert _tokens(totals) == {"input": 5000, "output": 40, **counts}
     (request,) = sent
     assert request.url.host == "openrouter.ai"
     body = json.loads(request.content)
@@ -297,7 +307,12 @@ def test_cached_and_written_prompt_tokens_are_counted() -> None:
     usage: dict[str, int] = {}
     stream_usage.apply_usage(usage, _usage(cached_tokens=4096, cache_write_tokens=0))
     stream_usage.apply_usage(usage, _usage(cached_tokens=0, cache_write_tokens=4096))
-    assert usage == {"input": 10_000, "output": 80, "cached_input": 4096, "cache_write": 4096}
+    assert _tokens(usage) == {
+        "input": 10_000,
+        "output": 80,
+        "cached_input": 4096,
+        "cache_write": 4096,
+    }
 
 
 def test_a_provider_without_cache_details_adds_no_cache_counts() -> None:
@@ -312,13 +327,13 @@ def test_a_provider_without_cache_details_adds_no_cache_counts() -> None:
             )
         ),
     )
-    assert usage == {"input": 5001, "output": 41}
+    assert _tokens(usage) == {"input": 5001, "output": 41}
 
 
 def test_a_kept_attempt_carries_its_cache_counts() -> None:
     usage = {"input": 10, "output": 2}
     stream_usage.merge_attempt_usage(usage, {"input": 5000, "output": 40, "cached_input": 4096})
-    assert usage == {"input": 5010, "output": 42, "cached_input": 4096}
+    assert _tokens(usage) == {"input": 5010, "output": 42, "cached_input": 4096}
 
 
 @pytest.mark.asyncio
@@ -341,7 +356,7 @@ async def test_the_streamed_reply_reports_the_cache_hit() -> None:
             usage=usage,
         ):
             pass
-    assert usage == {"input": 5000, "output": 40, "cached_input": 4096}
+    assert _tokens(usage) == {"input": 5000, "output": 40, "cached_input": 4096}
 
 
 def test_the_turn_cost_line_shows_the_cache(caplog: pytest.LogCaptureFixture) -> None:
@@ -353,7 +368,22 @@ def test_the_turn_cost_line_shows_the_cache(caplog: pytest.LogCaptureFixture) ->
         _log_turn_cost(ctx, _turn_charge(ctx, "Hello", usage))  # type: ignore[arg-type]
     assert "input_tokens=5000 output_tokens=40" in caplog.text
     assert "cached_input_tokens=4096 cache_write_tokens=12" in caplog.text
-    assert "est_cost_usd=0.000520" in caplog.text
+    assert "cost_usd=0.000520 catalog_cost_usd=0.000520" in caplog.text
+
+
+def test_the_turn_is_charged_what_the_provider_reported(caplog: pytest.LogCaptureFixture) -> None:
+    """A turn's calls that reported ``usage.cost`` are charged that, not the catalog's
+    price: the endpoint OpenRouter picked may cost several times the catalog's."""
+    from app.gateways.stream_usage import COST, nano_usd
+    from app.modules.chat.turn_settle import _log_turn_cost, _turn_charge
+
+    ctx = SimpleNamespace(user_id=uuid4(), model="free-chat", prompt_messages=[])
+    usage = {"input": 5000, "output": 40, COST: nano_usd(0.0021)}
+    charge = _turn_charge(ctx, "Hello", usage)  # type: ignore[arg-type]
+    assert charge.est_cost == pytest.approx(0.0021)
+    with caplog.at_level(logging.INFO, logger="app.modules.chat.turn_settle"):
+        _log_turn_cost(ctx, charge)  # type: ignore[arg-type]
+    assert "cost_usd=0.002100 catalog_cost_usd=0.000520" in caplog.text
 
 
 def test_a_tool_call_message_with_no_content_is_counted_as_empty() -> None:
@@ -369,3 +399,84 @@ def test_a_tool_call_message_with_no_content_is_counted_as_empty() -> None:
     ctx = SimpleNamespace(user_id=uuid4(), model="free-chat", prompt_messages=messages)
     charge = _turn_charge(ctx, "In Paris.", {"input": 100, "output": 5})  # type: ignore[arg-type]
     assert charge.input_tokens == 100 and charge.est_prompt_tokens > 0
+
+
+# ── one-shot reads and tool selection ────────────────────────────────────────
+
+_READ = [
+    {"role": "system", "content": "Write the word problem down as JSON: ..."},
+    {"role": "user", "content": "Ana has 3 apples and buys 4 more."},
+]
+
+
+def test_a_reads_fixed_instructions_are_marked_for_a_model_that_needs_the_mark() -> None:
+    """A one-shot read's instructions are the same for every turn and every user: marked,
+    the next call of that read on Claude reads them from the cache."""
+    marked = with_instructions_breakpoint(_READ, model_catalog.get("free-chat"))
+    assert marked[0]["content"] == [
+        {"type": "text", "text": _READ[0]["content"], "cache_control": EPHEMERAL}
+    ]
+    assert marked[1:] == _READ[1:]
+    for alias in ("qwen-4", "smart-chat", "hy4-flash"):
+        assert with_instructions_breakpoint(_READ, model_catalog.get(alias)) is _READ
+    assert (
+        with_instructions_breakpoint(_READ, model_catalog.get("free-chat"), enabled=False) is _READ
+    )
+
+
+@pytest.mark.parametrize(
+    "messages",
+    [
+        [{"role": "user", "content": "x"}],
+        [{"role": "user", "content": "x"}, {"role": "assistant", "content": "y"}],
+        _PROMPT,  # a chat prompt: its stable message is ``with_cache_breakpoint``'s
+    ],
+)
+def test_only_instructions_before_the_read_text_are_marked(messages: list[dict[str, Any]]) -> None:
+    assert with_instructions_breakpoint(messages, model_catalog.get("free-chat")) is messages
+
+
+@pytest.mark.parametrize("alias, marked", [("free-chat", True), ("memory-model", False)])
+async def test_a_structured_read_sends_its_instructions_marked(alias: str, marked: bool) -> None:
+    from app.gateways.structured_completion import complete_structured
+    from app.models.schemas import ConversationReference
+
+    message = SimpleNamespace(content='{"chat_id": null}')
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(message=message, finish_reason="stop")],
+        usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2),
+    )
+    acompletion = AsyncMock(return_value=response)
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    with patch("app.gateways.provider_call.acompletion", acompletion):
+        await complete_structured(
+            settings=settings, model_alias=alias, messages=_READ, schema=ConversationReference
+        )
+    assert acompletion.await_args is not None
+    sent = acompletion.await_args.kwargs["messages"]
+    assert isinstance(sent[0]["content"], list) is marked
+    assert sent[1:] == _READ[1:]
+
+
+async def test_a_tool_selection_sends_the_chat_prompt_marked() -> None:
+    """Tool selection sends the turn's own chat prompt: on Claude its stable message is
+    marked as the reply's is, and its own instruction follows unmarked."""
+    from app.gateways.tool_completion import NO_TOOL_NAME, complete_with_tools
+
+    call = {"id": "c1", "type": "function", "function": {"name": NO_TOOL_NAME, "arguments": "{}"}}
+    message = SimpleNamespace(content=None, tool_calls=[call])
+    response = SimpleNamespace(
+        choices=[SimpleNamespace(message=message, finish_reason="tool_calls")],
+        usage=SimpleNamespace(prompt_tokens=10, completion_tokens=2),
+    )
+    acompletion = AsyncMock(return_value=response)
+    settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
+    with patch("app.gateways.provider_call.acompletion", acompletion):
+        await complete_with_tools(
+            settings=settings, model_alias="free-chat", messages=_PROMPT, tools=[], max_tokens=8
+        )
+    assert acompletion.await_args is not None
+    sent = acompletion.await_args.kwargs["messages"]
+    assert sent[0]["content"][0]["cache_control"] == EPHEMERAL
+    assert sent[1:3] == _PROMPT[1:]
+    assert sent[-1]["role"] == "system" and isinstance(sent[-1]["content"], str)

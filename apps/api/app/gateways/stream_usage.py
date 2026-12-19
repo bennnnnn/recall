@@ -1,10 +1,34 @@
-"""Tokens a provider reports for a call: prompt, completion and its prompt cache."""
+"""Tokens a provider reports for a call: prompt, completion and its prompt cache, and
+what the call was charged."""
 
+import math
 from typing import Any
 
 # Of the prompt tokens: those the provider read from its prompt cache, and those it
 # wrote to it (LiteLLM's names for OpenRouter's usage.prompt_tokens_details).
 CACHE_DETAILS = (("cached_input", "cached_tokens"), ("cache_write", "cache_write_tokens"))
+# What the calls were charged, in billionths of a dollar: OpenRouter's ``usage.cost``, the
+# endpoint's own price with its cache reads and writes (a catalog price is a guess: on
+# 2026-12-19 DeepSeek's fastest endpoints cost four times its catalog price), or the
+# catalog's estimate for a call that reported none (``llm_spend``).
+COST = "cost_nano_usd"
+_NANO = 1_000_000_000
+
+
+def reported_cost_usd(source: Any) -> float | None:
+    """The cost a response or stream chunk reports (``usage.cost``); None when it has none."""
+    cost = getattr(getattr(source, "usage", None), "cost", None)
+    if isinstance(cost, bool) or not isinstance(cost, int | float) or not math.isfinite(cost):
+        return None
+    return max(0.0, float(cost))
+
+
+def nano_usd(usd: float) -> int:
+    return round(usd * _NANO)
+
+
+def usd(nano: int) -> float:
+    return nano / _NANO
 
 
 def apply_usage(usage: dict[str, int] | None, source: Any) -> None:
@@ -25,6 +49,9 @@ def apply_usage(usage: dict[str, int] | None, source: Any) -> None:
         count = getattr(details, field, None)
         if isinstance(count, int) and not isinstance(count, bool) and count > 0:
             usage[key] = usage.get(key, 0) + count
+    cost = reported_cost_usd(source)
+    if cost is not None:
+        usage[COST] = usage.get(COST, 0) + nano_usd(cost)
 
 
 def merge_attempt_usage(usage: dict[str, int] | None, attempt: dict[str, int]) -> None:
@@ -33,6 +60,6 @@ def merge_attempt_usage(usage: dict[str, int] | None, attempt: dict[str, int]) -
         return
     usage["input"] = usage.get("input", 0) + attempt.get("input", 0)
     usage["output"] = usage.get("output", 0) + attempt.get("output", 0)
-    for key, _field in CACHE_DETAILS:
+    for key in (*(key for key, _field in CACHE_DETAILS), COST):
         if key in attempt:
             usage[key] = usage.get(key, 0) + attempt[key]

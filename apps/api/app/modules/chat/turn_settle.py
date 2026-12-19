@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import pool_liveness
 from app.core.config import Settings
+from app.gateways import stream_usage
 from app.models import model_catalog
 from app.modules.chat.context_window import estimate_tokens
 from app.modules.chat.finalize.finalize_registry import clear_pending_finalize
@@ -91,9 +92,14 @@ class _TurnCharge:
     weighted_input: int
     weighted_output: int
     weighted_total: int
-    # Dollars from RAW tokens x catalog prices (not quota-weighted); None when
-    # the catalog has no price for the model.
+    # Dollars the turn's calls were charged (``stream_usage.COST``: what OpenRouter
+    # reported, a catalog estimate for a call that reported none); for a turn whose usage
+    # holds no cost, RAW tokens x catalog prices (not quota-weighted), None when the
+    # catalog has no price for the model.
     est_cost: float | None
+    # RAW tokens x the reply model's catalog prices, logged beside the charge so a catalog
+    # price that drifted from what the endpoints charge shows (``context_cache_eval logs``).
+    catalog_cost: float | None = None
     # Of input_tokens: read from the provider's prompt cache, and written to it.
     # Logged so production can see cache hits; prices and quota ignore them.
     cached_input_tokens: int = 0
@@ -112,6 +118,9 @@ def _turn_charge(ctx: StreamContext, assistant_text: str, usage: dict[str, int])
     usage_output = usage.get("output")
     output_tokens = usage_output if usage_output is not None else estimate_tokens(assistant_text)
     multiplier = model_catalog.quota_multiplier(ctx.model)
+    catalog_cost = model_catalog.estimate_cost_usd(
+        ctx.model, input_tokens=input_tokens, output_tokens=output_tokens
+    )
     return _TurnCharge(
         input_tokens=input_tokens,
         output_tokens=output_tokens,
@@ -119,11 +128,10 @@ def _turn_charge(ctx: StreamContext, assistant_text: str, usage: dict[str, int])
         weighted_input=math.ceil(input_tokens * multiplier),
         weighted_output=math.ceil(output_tokens * multiplier),
         weighted_total=math.ceil((input_tokens + output_tokens) * multiplier),
-        est_cost=model_catalog.estimate_cost_usd(
-            ctx.model,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-        ),
+        est_cost=stream_usage.usd(usage[stream_usage.COST])
+        if stream_usage.COST in usage
+        else catalog_cost,
+        catalog_cost=catalog_cost,
         cached_input_tokens=usage.get("cached_input", 0),
         cache_write_tokens=usage.get("cache_write", 0),
         est_prompt_tokens=est_prompt_tokens,
@@ -131,11 +139,13 @@ def _turn_charge(ctx: StreamContext, assistant_text: str, usage: dict[str, int])
 
 
 def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
-    est_cost = f"{charge.est_cost:.6f}" if charge.est_cost is not None else "unknown"
+    def dollars(value: float | None) -> str:
+        return f"{value:.6f}" if value is not None else "unknown"
+
     logger.info(
         "turn_cost user_id=%s model=%s input_tokens=%s output_tokens=%s "
-        "cached_input_tokens=%s cache_write_tokens=%s est_prompt_tokens=%s est_cost_usd=%s "
-        "quota_multiplier=%s",
+        "cached_input_tokens=%s cache_write_tokens=%s est_prompt_tokens=%s cost_usd=%s "
+        "catalog_cost_usd=%s quota_multiplier=%s",
         ctx.user_id,
         ctx.model,
         charge.input_tokens,
@@ -143,7 +153,8 @@ def _log_turn_cost(ctx: StreamContext, charge: _TurnCharge) -> None:
         charge.cached_input_tokens,
         charge.cache_write_tokens,
         charge.est_prompt_tokens,
-        est_cost,
+        dollars(charge.est_cost),
+        dollars(charge.catalog_cost),
         charge.multiplier,
     )
 
