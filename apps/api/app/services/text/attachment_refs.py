@@ -19,6 +19,9 @@ def is_file_ref_line(line: str) -> bool:
     return s.startswith("[File:") and s.endswith("]") and len(s) > len("[File:]")
 
 
+# The server's own notes beside a file ("[File attached: application/zip. Recall can't read
+# this file type yet — tell the user…]", "[File note: only the first 30 pages…]"): words
+# for the model, never the user's.
 _SERVER_NOTE_PREFIXES = ("[File attached:", "[File note:")
 
 

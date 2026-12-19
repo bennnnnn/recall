@@ -60,8 +60,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   moment: later messages are not in it. The copy keeps the user and assistant messages as
   their reader sees them (no system rows, control cards or web sources; a photo or file is a
   `[photo]` / `[file]` line) with the title and the sharer's language (`modules/sharing/`).
-  The link opens in the OS share sheet; the first share on a phone says "Anyone with the link
-  can read this chat. Your memory, files and other chats are not included." A link that
+  The link opens in the OS share sheet; the first share on a phone asks "Share this chat?":
+  "Anyone with the link can read it. Your memory, files and other chats stay private." A link that
   cannot be made is a toast saying why, with Retry only when asking again can work (not at
   the 200 links' cap, past the hour's links, for a deleted chat or with sharing off). Anyone holding the link reads it without signing in:
   in a browser as a server-rendered page (`GET /s/{id}`: markdown, tables, code and KaTeX
@@ -1209,7 +1209,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Free counts only messages** (owner, 2026-11-24) — Free's photo and document uploads,
   web searches and photo lookups have no daily count (`FOLLOW_MESSAGES`): an upload is
   allowed while a message is left and uses none (with none left: the chat's own line,
-  "You've used up your free messages for today", said in the thread with Upgrade and the
+  "You've used today's free messages. Upgrade, or come back after …", said in the thread with Upgrade and the
   time they come back, never a banner or an automatic plans sheet; owner, 2026-12-14).
   The explanation stays visible with a draft in an empty chat. An ambiguous token-or-message
   refusal keeps the last reported message count and says the daily limit was reached.

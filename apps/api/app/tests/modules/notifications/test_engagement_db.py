@@ -13,7 +13,9 @@ from app.modules.memory.models import Memory
 from app.modules.notifications import engagement
 from app.modules.notifications.engagement_copy import engagement_text
 from app.modules.notifications.engagement_state import (
+    defer_unseen_replies,
     follow_up_entry,
+    forget_unseen_replies,
     note_chat_read,
     note_unseen_reply,
 )
@@ -348,6 +350,13 @@ async def test_a_second_answer_due_in_the_same_minute_goes_the_next_minute(db_se
     assert {push.entry, waiting} == {str(first.id), str(second.id)}
     assert due == NOW.timestamp() + 60 - engagement.ANSWER_READY_WAIT_SECONDS
     assert batch.settled == []
+    # What the cycle does with the batch (engagement_push_scheduler), then a minute on.
+    assert await engagement.record_sent(db_session, [push]) == 1
+    await forget_unseen_replies(fake_redis, [push.entry])
+    await defer_unseen_replies(fake_redis, batch.deferred)
+    later = await _answer_ready(db_session, fake_redis, NOW + timedelta(minutes=1))
+    [next_push] = later.pushes
+    assert (next_push.entry, later.deferred, later.settled) == (waiting, {}, [])
 
 
 async def test_a_reply_in_quiet_hours_is_due_again_when_they_end(db_session, fake_redis):

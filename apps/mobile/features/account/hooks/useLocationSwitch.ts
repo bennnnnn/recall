@@ -41,9 +41,12 @@ export function useLocationSwitch(): { on: boolean; toggle: (enabled: boolean) =
     setShown(true);
     void requestDeviceGeo()
       .then((result) => {
-        const label = result.status === "granted" ? result.geo.label : null;
-        if (label) save({ location_enabled: true, location: label });
-        else if (!isCurrent()) return;
+        if (result.status === "granted") {
+          // A fix whose place name failed (offline, a geocoder error) still turns Location
+          // on, as a chat's fix does; the sync on opening names the place.
+          const label = result.geo.label?.trim() || null;
+          save(label ? { location_enabled: true, location: label } : { location_enabled: true });
+        } else if (!isCurrent()) return;
         else if (result.status === "blocked") void offerSettings("location");
         // No fix: Location is off (on Android, a no to the phone's "Turn on location") or the
         // signal is weak. Saying "try again" would not help while it is off.

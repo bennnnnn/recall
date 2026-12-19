@@ -41,6 +41,22 @@ from app.modules.notifications.reply_opening import reply_opening
             "The Eiffel Tower is 330 m tall.",
         ),
         ("[Image: /attachments/6f1c2d3e-0000-4000-8000-000000000000/file]", ""),
+        # A rule between a reply's parts, and a setext heading, are no words.
+        (
+            "It is sunny and 20 degrees today.\n\n---\n\nIt is 3 pm in Tokyo now.",
+            "It is sunny and 20 degrees today. It is 3 pm in Tokyo now.",
+        ),
+        ("Overview\n========\n\nThe train runs daily.", "The train runs daily."),
+        # LaTeX as a student types it; a lone letter loses its dollars, money keeps its own.
+        (
+            "Let $x$ be the number of apples, and $y$ the pears.",
+            "Let x be the number of apples, and y the pears.",
+        ),
+        (
+            "**Answer:** $\\alpha = 30^\\circ$ is the angle at the base.",
+            "Answer: α = 30° is the angle at the base.",
+        ),
+        ("It costs $5 and $10 here.", "It costs $5 and $10 here."),
         # The whole heading line is left out, a numbered one too.
         (
             "## 1. Overview\n\nThe answer is that trains run daily.",

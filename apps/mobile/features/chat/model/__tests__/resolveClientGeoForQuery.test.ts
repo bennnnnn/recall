@@ -112,7 +112,8 @@ describe("resolveClientGeoForQuery", () => {
       "never_chosen",
     );
 
-    expect(result).toEqual({ ok: false });
+    // Refused before: Settings offered, and the turn still goes, as after a fresh no.
+    expect(result).toEqual({ ok: true, clientGeo: null });
     expect(Alert.alert).toHaveBeenCalledWith(
       "permissions.location_title",
       "permissions.location_body",
@@ -373,7 +374,7 @@ describe("resolveClientGeoForQuery", () => {
       (requestDeviceGeo as jest.Mock).mockResolvedValue({ status: "blocked" });
       const result = await resolveClientGeoForQuery(token, "What's the weather tomorrow?", t, persistLocation, "on");
       expect(requestDeviceGeo).toHaveBeenCalled();
-      expect(result).toEqual({ ok: false });
+      expect(result).toEqual({ ok: true, clientGeo: null });
     });
 
     it("notes a place name that came after the turn once it is saved", async () => {

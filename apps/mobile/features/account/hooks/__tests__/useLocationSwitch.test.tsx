@@ -76,3 +76,9 @@ it("still saves a place found after the visit ended, but says nothing else then"
   expect(mockOfferSettings).not.toHaveBeenCalled();
   expect(mockReportError).not.toHaveBeenCalled();
 });
+
+it("turns Location on with a fix whose place name failed", async () => {
+  await turnOn({ status: "granted", geo: { label: null, latitude: 45.76, longitude: 4.84 } });
+  expect(mockSave).toHaveBeenCalledWith({ location_enabled: true });
+  expect(mockReportError).not.toHaveBeenCalled();
+});

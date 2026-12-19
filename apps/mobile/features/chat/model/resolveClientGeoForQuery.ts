@@ -158,9 +158,11 @@ export async function resolveClientGeoForQuery(
     return { ok: true, clientGeo };
   }
 
+  // Refused before: the phone asks no more, so Settings is offered, and the turn goes
+  // without a place as after a fresh no (the server asks where), never handed back unsent.
   if (result.status === "blocked") {
     void offerSettings("location");
-    return { ok: false };
+    return { ok: true, clientGeo: null };
   }
 
   if (result.status === "expo_go") {

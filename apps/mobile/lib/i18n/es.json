@@ -104,7 +104,6 @@
   "chat.live_talk_listening_a11y": "Live talk, escuchando",
   "chat.live_talk_mic_unavailable": "Otra app está usando el micrófono. Ciérrala e inténtalo de nuevo.",
   "chat.live_talk_mute_a11y": "Silenciar micrófono",
-  "chat.live_talk_no_chat": "No se pudo iniciar Live talk. Inténtalo de nuevo.",
   "chat.live_talk_off": "Live talk no está disponible ahora mismo.",
   "chat.live_talk_paused": "Live talk está en pausa. Inténtalo más tarde.",
   "chat.live_talk_rate_limited": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",

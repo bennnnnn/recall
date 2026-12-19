@@ -1225,7 +1225,7 @@ counter (`spendu:<user>:<date>`): every cost below is added to the global counte
 the counter of the user it was spent for (the signed-in user of the request or turn, or
 the user a background job was queued for; `core/spend_counter.bind_spender`, carried on
 job entries). A user at their ceiling gets `user_spend_cap` on every paid action (the
-phone words it: "You've reached today's usage limit for your account…"); nobody else is
+phone words it: "You've hit today's limit. It resets at …"); nobody else is
 touched. What adds to them:
 
 - every model call, priced from its own tokens at its own model's price by the gateway

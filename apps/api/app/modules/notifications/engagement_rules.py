@@ -200,16 +200,18 @@ def history_after_push(
     now: datetime,
 ) -> PushHistory:
     """The row's history once a push of ``kind`` for ``chat_id`` went out at ``now``."""
-    unanswered = (
-        1 if answered_since_push(history, last_turn_at) else history.engagement_unanswered + 1
-    )
+    answered = answered_since_push(history, last_turn_at)
     if kind == "answer_ready":
+        # An answer to the user's own question is no nudge left unanswered: it never counts
+        # toward the stop (three answers pushed after one evening's questions would), though
+        # the turn it answers still answers the nudges before it.
         return PushHistory(
             now,
-            unanswered,
+            0 if answered else history.engagement_unanswered,
             history.nudge_pushed_at,
             history.nudge_prev_pushed_at,
             history.nudge_chat_id,
             history.nudge_kind,
         )
+    unanswered = 1 if answered else history.engagement_unanswered + 1
     return PushHistory(now, unanswered, now, history.nudge_pushed_at, chat_id, kind)

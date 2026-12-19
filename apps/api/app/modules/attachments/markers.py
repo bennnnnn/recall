@@ -157,8 +157,3 @@ def strip_attachment_from_content(content: str, attachment_id: UUID) -> str:
 def _strip_image_markers(text: str) -> str:
     lines = [line for line in text.splitlines() if not is_image_marker_line(line)]
     return "\n".join(lines).strip()
-
-
-# The server's own notes beside a file ("[File attached: application/zip. Recall can't read
-# this file type yet — tell the user…]", "[File note: only the first 30 pages…]"): words
-# for the model, never the user's.
