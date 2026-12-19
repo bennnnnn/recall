@@ -20,6 +20,7 @@ import { PASTED_TEXT_DIRECTORY } from "@/lib/accountFiles";
 import { charCount } from "@/lib/charCount";
 import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth/session";
 import { cameraPermissionNeedsSettings } from "@/lib/cameraPermission";
+import { sleep } from "@/lib/scheduleTimeout";
 
 export type AttachmentKind = "image" | "file";
 
@@ -65,10 +66,6 @@ export class PhotoLibraryPermissionError extends Error {
     this.name = "PhotoLibraryPermissionError";
     this.needsSettings = needsSettings;
   }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function isPickerConflictError(error: unknown): boolean {

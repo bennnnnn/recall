@@ -3,6 +3,7 @@ import { reportFailure } from "@/lib/sentry";
 import { deleteVoiceRecording, VOICE_MAX_RECORDING_MS } from "@/lib/speech/voiceAudio";
 import type { LiveDictation } from "@/features/speech/model/liveDictation";
 import { liveDictationFallsBack, liveDictationUnavailable } from "@/features/speech/model/voiceRefusal";
+import { sleep } from "@/lib/scheduleTimeout";
 
 /** How a take's text landed: `cut` when its start was lost, so the user should check it. */
 export type TakeLanding = { cut: boolean };
@@ -179,7 +180,7 @@ async function waitForSeam(host: LiveTakeHost, stillOwn: () => boolean): Promise
     const { quiet, db } = host.meter();
     heard.push(db == null ? null : Math.round(db));
     if (quiet) break;
-    await new Promise((resolve) => setTimeout(resolve, SEAM_POLL_MS));
+    await sleep(SEAM_POLL_MS);
   }
   return heard;
 }

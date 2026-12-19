@@ -20,6 +20,7 @@ import {
 import { abortError, untilAborted } from "@/lib/api/deadline";
 import { isPhysicalDevice } from "@/lib/expoRuntime";
 import { meteringLevel } from "@/lib/speech/voiceAudio";
+import { sleep } from "@/lib/scheduleTimeout";
 
 /**
  * Live dictation: the composer mic streams to an OpenAI transcription session over WebRTC,
@@ -257,7 +258,7 @@ export async function startLiveDictation(options: {
     handlers.onDropped(error, transcriptText(call.transcript));
   };
   const finish = async (): Promise<string> => {
-    await new Promise((resolve) => setTimeout(resolve, STOP_TAIL_MS));
+    await sleep(STOP_TAIL_MS);
     // The commit closes the take: nothing said after the stop goes with it.
     for (const track of audioTracks) track.enabled = false;
     await commitAndWait(call, peer);

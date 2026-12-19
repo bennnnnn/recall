@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Text } from "react-native";
 import { render } from "@testing-library/react-native";
 
-import { MarkdownErrorBoundary } from "@/features/chat/components/MarkdownErrorBoundary";
+import { MarkdownErrorBoundary } from "@/components/markdown/MarkdownErrorBoundary";
 import { reportBoundaryError } from "@/lib/sentry";
 
 jest.mock("@/lib/sentry", () => ({ reportBoundaryError: jest.fn() }));

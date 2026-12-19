@@ -42,6 +42,7 @@ import {
   webRtcMicConstraints,
 } from "@/features/speech/model/realtimePeer";
 import { meteringLevel } from "@/lib/speech/voiceAudio";
+import { sleep } from "@/lib/scheduleTimeout";
 
 /** How often the call's mic level is read for the VAD. */
 const LEVEL_POLL_MS = 100;
@@ -176,7 +177,7 @@ export async function openListenEar(options: {
     if (take === current) take = null;
     if (outcome.type === "no_speech") return handlers.onNoSpeech();
     ending = outcome;
-    await new Promise((resolve) => setTimeout(resolve, STOP_TAIL_MS));
+    await sleep(STOP_TAIL_MS);
     if (closed) return;
     setMic(false);
     const text = await words.commit(peer);

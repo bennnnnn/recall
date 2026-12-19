@@ -12,6 +12,7 @@ import { placeEmoji } from "@/features/chat/model/emojiPlacement";
 import { guessLang, highlightPlainChunk } from "@/lib/codeTokenize";
 import { looksLikeCode } from "@/lib/copyBlock";
 import { spokenWithoutEmoji } from "@/lib/emoji";
+import { mapClosedFences } from "@/lib/fence/scan";
 import { parseQuizFence } from "@/lib/lesson/lessonFences";
 import { markdownToCopyText } from "@/lib/markdown/plain";
 import { preprocessMarkdown } from "@/lib/markdown/preprocess";
@@ -46,6 +47,11 @@ function expectFast(read: () => unknown): void {
 }
 
 describe("a long run is read once", () => {
+  it("closed fences: openers that never close, each searched to the end (old 1,000 ms)", () => {
+    const text = Array.from({ length: 20_000 }, (_, i) => (i % 2 ? "```js" : "prose")).join("\n");
+    expectFast(() => mapClosedFences(text, (_info, _body, original) => original));
+  });
+
   it("emoji placement: spaces before a closing marker (old 650 ms)", () => {
     expectFast(() => placeEmoji(`🧠 **x**${"\t".repeat(20_000)}a`, "off", false));
   });

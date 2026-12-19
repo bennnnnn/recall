@@ -1,6 +1,7 @@
 import { reportFailure } from "@/lib/sentry";
 import type { VoiceRecorder } from "@/lib/speech/voiceAudio";
 import type { PreRoll } from "@/features/speech/model/liveTake";
+import { sleep } from "@/lib/scheduleTimeout";
 
 /** A level at or over this is speech (the waveform's 0 to 1 scale). */
 const SPEECH_LEVEL = 0.28;
@@ -58,7 +59,7 @@ export function createTapRecorder(): TapRecorder {
       const heard = heardSpeech();
       const active = detach();
       if (!active) return { heardSpeech: false, file: Promise.resolve(null) };
-      const file = new Promise((resolve) => setTimeout(resolve, afterMs))
+      const file = sleep(afterMs)
         .then(() => active.stop({ keepAudioMode: true }))
         .catch((error: unknown) => {
           reportFailure("live_dictation", error);

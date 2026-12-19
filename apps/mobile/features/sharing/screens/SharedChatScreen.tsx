@@ -4,6 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { MarkdownContent } from "@/components/markdown/MarkdownContent";
+import { MarkdownErrorBoundary } from "@/components/markdown/MarkdownErrorBoundary";
 import { ReplyMarkdown } from "@/components/markdown/ReplyMarkdown";
 import { useAuth } from "@/contexts/AuthContext";
 import { routeShareId, sharedMessageMarkdown } from "@/features/sharing/model/sharedMessage";
@@ -110,14 +111,20 @@ function SharedMessageRow({ message, s }: { message: SharedMessage; s: Styles })
     return (
       <View style={s.userRow} accessibilityLabel={t("share.role_user")}>
         <View style={s.bubble}>
-          <MarkdownContent content={content} compact />
+          <MarkdownErrorBoundary resetKey={content} content={content}>
+            <MarkdownContent content={content} compact />
+          </MarkdownErrorBoundary>
         </View>
       </View>
     );
   }
   return (
     <View style={s.reply}>
-      <ReplyMarkdown content={content} streaming={false} presented userText={null} sources={[]} />
+      {/* As in the chat (MessageBubble): a message that cannot be drawn reads as plain text,
+          and the rest of the shared chat stays. */}
+      <MarkdownErrorBoundary resetKey={content} content={content}>
+        <ReplyMarkdown content={content} streaming={false} presented userText={null} sources={[]} />
+      </MarkdownErrorBoundary>
     </View>
   );
 }
