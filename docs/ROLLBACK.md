@@ -229,7 +229,7 @@ a time an hour ago, never step 4, and time it:
 
 | Date | Who | Restore window seen | Branch ready in | Dump restored | Notes |
 |------|-----|---------------------|-----------------|---------------|-------|
-| — | — | — | — | — | Not rehearsed yet (owner, before launch) |
+| 2026-12-19 | Claude (owner's ask) | 7 days (`history_retention_seconds` 604800) | ~1 s | — (no dump outside Neon yet) | Project `recall-prod` (dawn-truth-41798447). Branch `restore-drill-2026-12-19` from production at 2026-12-14T00:00Z resolved to its last write (2026-12-12 15:29Z): schema `0144`, 15 tables, 61 indexes, and without the `pg_stat_statements` added that day, so the past state. `alembic upgrade head` on it ran `0144` to `0150` in 6 s and `alembic check` found no difference from the models. Production has no users yet, so no row was compared. The branch expired on its own (`expires_at`). |
 
 ## Worker and job recovery
 

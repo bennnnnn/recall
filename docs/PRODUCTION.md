@@ -111,6 +111,22 @@ expand/contract ([ROLLBACK.md](ROLLBACK.md#schema-changes-expand-then-contract))
 
 ### Backups and restore (owner, before launch)
 
+**State on 2026-12-19** (project `recall-prod`, dawn-truth-41798447, Launch plan, PG 18,
+`us-east-1`; branch `production` br-calm-boat-bcz7bo9w, endpoint ep-bold-field-bcalf6r6):
+
+- Restore window: 7 days.
+- The production branch is **protected** (it cannot be deleted or reset by mistake).
+- **Snapshots** on a schedule: daily at 04:00 UTC kept 14 days, and weekly on Sundays kept
+  35 days, outside the restore window (`neon` console → Backup & restore).
+- `pg_stat_statements` is installed, so slow queries show in the console's monitoring.
+- Indexes: every foreign key has one (an account deletion's cascade never scans a
+  table), and the worker's minute scans have partial indexes (`ix_todo_push_due`,
+  `ix_attachments_unlinked_created`, `ix_users_engagement_scan`).
+- A restore was rehearsed, and the migrations from `0144` checked on the restored copy
+  ([ROLLBACK.md](ROLLBACK.md#rehearsal-before-launch-then-every-quarter)).
+- Still open: a spending alert on the org, the compute's size and scale to zero at
+  launch, and the copy outside Neon below.
+
 The rollback runbook and the `0103` downgrade both assume a restorable copy of
 the database. Neon keeps one through its restore window (point-in-time restore
 from the write-ahead log); nothing in this repository takes backups.
