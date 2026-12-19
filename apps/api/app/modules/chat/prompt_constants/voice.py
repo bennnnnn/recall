@@ -9,7 +9,7 @@ realtime model was told (gpt-realtime-2.1, until 2026-12-15): speak naturally, s
 sentences unless asked for detail, no markdown, no punctuation read aloud, the user's
 language; and adds what a written reply would otherwise carry: maths and units in words, no
 card, table or fence. The server's spoken-text pass is the net under it
-(``speech.spoken_reply``).
+(``services.spoken.spoken_reply``).
 """
 
 VOICE_TURN_NOTE = (

@@ -44,11 +44,11 @@ from app.modules.chat import SpokenTurn, run_spoken_turn
 from app.modules.conversation import history as chat_history
 from app.modules.speech import service as speech_service
 from app.modules.speech.schemas import ListenReading
-from app.modules.speech.sentences import SentenceSplitter
 from app.modules.speech.speech_queue import Clip, SpeechQueue
-from app.modules.speech.spoken_reply import spoken
 from app.modules.speech.text_language import lead_language, text_language
 from app.services import quota as quota_service
+from app.services.spoken.sentences import SentenceSplitter
+from app.services.spoken.spoken_reply import spoken
 
 logger = logging.getLogger(__name__)
 

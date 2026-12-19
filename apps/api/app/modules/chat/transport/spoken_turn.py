@@ -44,7 +44,7 @@ OnToken = Callable[[str], Awaitable[None]]
 # the reply at finalize, after its words were said: a formal reading's value, a cut claim, a
 # practice card's key; the saved reply would differ from what was heard. A spoken turn goes
 # without them. What is checked before it speaks stays: a solver's checked value is said
-# (``speech.sentences``), and the cross-check only takes back a saved card's check.
+# (``services.spoken.sentences``), and the cross-check only takes back a saved card's check.
 _UNSPOKEN_FEATURES = (
     "worked_layout_enabled",
     "figure_read_enabled",

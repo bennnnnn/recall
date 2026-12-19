@@ -15,7 +15,7 @@ export const EMOJI =
 
 /**
  * Pictographs a voice reads by name even shown as text (❤, ✔, ☀), and flags: the ranges the
- * API strips from every Listen clip (`apps/api/app/modules/speech/spoken_text.py`). U+2776–2793
+ * API strips from every Listen clip (`apps/api/app/services/spoken/spoken_text.py`). U+2776–2793
  * (❶–➓) are numbers, kept.
  */
 const PICTOGRAPH =

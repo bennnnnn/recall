@@ -5,16 +5,18 @@ read it since. Three nudges back after a quiet spell, in this order of preferenc
 next lesson of a course in progress (``lesson``, no turn for 3 days), the last reply's
 follow-up question (``follow_up``, 4 days), the last chat (``pick_up``, 2 days).
 
-Every push goes out only between 10:00 and 20:00 on the user's clock, never in their
-quiet hours, and at most one a day; three in a row that no turn followed stop them until
-the user's next turn. A nudge also keeps to two a week and never opens the chat the last
+A nudge goes out only between 10:00 and 20:00 on the user's clock, never in their quiet
+hours, and at most one a day; three in a row that no turn followed stop them until the
+user's next turn. An answer-ready push is the answer to a question the user just asked
+and left, as ChatGPT sends it (owner, 2026-12-19): at any hour but their quiet hours,
+whatever else went out that day. A nudge also keeps to two a week and never opens the chat the last
 nudge opened, but for the follow-up question after a "pick up where you left off": that is
 another message (owner, 2026-11-30). The owner's design, 2026-11-28.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
@@ -107,12 +109,20 @@ _OPEN_STEP = timedelta(minutes=15)
 _OPEN_HORIZON = timedelta(days=2)
 
 
-def next_push_open(user: User, now: datetime) -> datetime:
-    """The first moment from ``now`` a push may arrive (``push_hour_open``), to the quarter
-    hour; two days on when quiet hours never open (then the reply has aged out)."""
+def answer_hour_open(user: User, now: datetime) -> bool:
+    """An answer-ready push may arrive: outside the user's quiet hours."""
+    return not in_quiet_hours(user, now)
+
+
+def next_push_open(
+    user: User, now: datetime, opens: Callable[[User, datetime], bool] = push_hour_open
+) -> datetime:
+    """The first moment from ``now`` a push may arrive (``opens``: a nudge's hours by
+    default), to the quarter hour; two days on when it never opens (then the reply has
+    aged out)."""
     at = now
     while at - now < _OPEN_HORIZON:
-        if push_hour_open(user, at):
+        if opens(user, at):
             return at
         at += _OPEN_STEP
     return now + _OPEN_HORIZON

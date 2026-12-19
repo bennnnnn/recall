@@ -438,7 +438,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   spoken replies, against 0 of 12 with the note in the line, 2026-12-18) and without the
   worked layout, drawn figures, charts and a lesson's card, which a voice cannot say. The turn
   is saved to the chat like a typed one, post-turn jobs included. **Speak:** the reply is cut
-  into sentences as it streams (`modules/speech/sentences.py`: abbreviations, decimals, units
+  into sentences as it streams (`services/spoken/sentences.py`: abbreviations, decimals, units
   and maths never end one; the first may end at a clause), each said as words
   (`spoken_reply.py`) and sent to text-to-speech at once, three side by side, the clips going
   back in order (`speech_queue.py`), so the first audio follows the first sentence. The voice
@@ -483,7 +483,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   rest of that reading stays on the backup. A lead too plain to name its language by its words
   ("Divide both sides by 3.") plays in the app's language when nothing contests it. No voice
   is given an emoji: the phone's read-aloud text drops them (`lib/emoji.ts`) and the server
-  again before any provider (`modules/speech/spoken_text.py`). The phone sends a reply in clips
+  again before any provider (`services/spoken/spoken_text.py`). The phone sends a reply in clips
   (`POST /speech/tts` lead then rest, rest bound to the lead hash): the lead is the first
   sentence (60-140 characters), each later clip ~120-160 characters, fetched while the one
   before plays. **One reading, one voice:** the lead decides the engine, language and voice
@@ -1358,17 +1358,18 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Engagement pushes** (owner, 2026-11-28; replaced the to-do reminder email) — four kinds,
   built from what the server already keeps, no model call (`modules/notifications/engagement*.py`,
   `background/engagement_push_scheduler.py`). **Your answer is ready**: a reply (or a picture)
-  that saved after the phone's stream had gone and that nobody read since, a minute later, titled
-  by its chat. **Pick up where you left off** (no turn for 2 days, the last chat's title), **Want
+  that saved after the phone's stream had gone and that nobody read since, a minute later, showing
+  the answer's opening in plain words (`notifications/reply_opening.py`), at any hour but quiet hours
+  and whatever else went out that day, as ChatGPT sends it (owner, 2026-12-19). **Pick up where you left off** (no turn for 2 days, the last chat's title), **Want
   to know more?** (4 days, the last reply's first follow-up question; tapping opens the chat with
   it in the composer, unsent) and **Keep learning** (3 days, a lesson in progress: "Ready for
-  lesson N+1 of X?", memory on only). One a day, two nudges a week, only 10:00–20:00 on the
+  lesson N+1 of X?", memory on only). Nudges: one a day, two a week, only 10:00–20:00 on the
   user's clock and never in quiet hours; the most relevant nudge (lesson, then follow-up, then
   last chat) and never the chat the last one opened, but for a follow-up question after a pick-up
   there (owner, 2026-11-30); three in a row with no turn stop them until
-  the next turn. A sensitive title, question or subject gets the kind's plain line, and so does
-  any outside English (the check reads English words only). Every app
-  language; Settings → Notifications → Reply updates and occasional nudges (`push_engagement_enabled`); its
+  the next turn. A sensitive answer, title, question or subject gets the kind's plain line, and so
+  does any outside English (the check reads English words only). Every app
+  language; Settings → Notifications → Updates (`push_engagement_enabled`); its
   own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
   are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`

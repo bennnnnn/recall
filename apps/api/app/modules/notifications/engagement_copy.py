@@ -146,10 +146,13 @@ def _clipped(detail: str) -> str:
 def shows_on_lock_screen(detail: str | None, locale: str | None = "en") -> bool:
     """The detail may be written on the push: there is one, the sensitivity check can read
     it, and it is not sensitive. That check knows English words only, so a detail is named
-    only to an English-language user and only when it is written in plain ASCII: "Mi
-    depresión" or "Терапия и тревога" get the kind's plain line."""
+    only to an English-language user and only when its letters are all plain ASCII ("—",
+    "°" and "²" are no letters): "Mi depresión" or "Терапия и тревога" get the kind's plain
+    line."""
     text = (detail or "").strip()
-    if not text or normalize_locale_code(locale) != "en" or not text.isascii():
+    if not text or normalize_locale_code(locale) != "en":
+        return False
+    if any(char.isalpha() and not char.isascii() for char in text):
         return False
     return not is_sensitive_memory_text(text)
 

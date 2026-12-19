@@ -24,19 +24,17 @@ from app.models.orm import Message, PushToken, User
 from app.modules.conversation import history as conversation_history
 from app.modules.memory import courses
 from app.modules.memory.switch import memory_switch_on
-from app.modules.notifications.engagement_copy import engagement_text
+from app.modules.notifications.engagement_copy import DETAIL_MAX_CHARS, engagement_text
 from app.modules.notifications.engagement_repository import nudge_candidates, record_push
 from app.modules.notifications.engagement_rules import (
     EngagementKind,
     Nudge,
     PushHistory,
+    answer_hour_open,
     history_after_push,
     may_nudge,
-    may_push,
     next_push_open,
     pick_nudge,
-    push_hour_open,
-    pushed_today,
 )
 from app.modules.notifications.engagement_state import (
     UNSEEN_MAX_AGE_SECONDS,
@@ -46,6 +44,7 @@ from app.modules.notifications.engagement_state import (
     unseen_replies_due,
 )
 from app.modules.notifications.push import OutboundPush, append_outbound
+from app.modules.notifications.reply_opening import reply_opening
 
 # An answer waits this long after it saved before its push: the phone may come back.
 ANSWER_READY_WAIT_SECONDS = 60
@@ -134,18 +133,16 @@ async def _answer_ready_for(
     active_at = await in_app_at(redis, user.id)
     if active_at is not None and active_at >= saved:
         return "drop"
-    history = PushHistory.of(user)
-    if pushed_today(user, history, now):
-        return "drop"
-    if not push_hour_open(user, now):
-        return next_push_open(user, now)
-    turned = message.created_at
-    if not may_push(user, history, last_turn_at=turned, now=now):
-        return "drop"
+    # The answer to a question just asked: no nudge's hours or daily cap, only quiet hours.
+    if not answer_hour_open(user, now):
+        return next_push_open(user, now, answer_hour_open)
     chat = await conversation_history.get_chat(session, message.chat_id, user.id)
     if chat is None:
         return "drop"
-    return _push(user, "answer_ready", chat.id, detail=chat.title, last_turn_at=turned, now=now)
+    opening = reply_opening(message.content or "", min_chars=DETAIL_MAX_CHARS)
+    return _push(
+        user, "answer_ready", chat.id, detail=opening, last_turn_at=message.created_at, now=now
+    )
 
 
 async def answer_ready_pushes(
