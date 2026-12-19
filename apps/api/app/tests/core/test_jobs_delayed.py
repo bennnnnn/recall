@@ -121,9 +121,11 @@ async def test_a_job_its_handler_discarded_is_never_auto_replayed(
     entry_id = await fake_redis.xadd(jobs.JOBS_STREAM, fields)
     await fake_redis.xreadgroup(jobs.JOBS_GROUP, "w", {jobs.JOBS_STREAM: ">"}, count=1)
     await worker._process_entries(fake_redis, Settings(), [(entry_id, fields)])
-    [(_id, dead)] = await fake_redis.xrange(jobs.JOBS_DLQ_STREAM)
+    [(dead_id, dead)] = await fake_redis.xrange(jobs.JOBS_DLQ_STREAM)
     assert dead["discarded"] == "1"
-    assert await admin.replay_safe_dlq_entries(fake_redis, now=time.time() + 7_200) == 0
+    # Two hours after it was dead-lettered: past the hour every replay waits.
+    later = int(dead_id.split("-")[0]) / 1000 + 7_200
+    assert await admin.replay_safe_dlq_entries(fake_redis, now=later) == 0
     assert await fake_redis.xlen(jobs.JOBS_DLQ_STREAM) == 1
 
 
