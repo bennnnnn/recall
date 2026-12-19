@@ -70,9 +70,13 @@ PROMPT = (
     'equations: the physics that joins them, one relation per entry, "lhs = rhs" in the '
     "symbols, with * / ** and sqrt sin cos tan asin acos atan exp log pi. Put no given "
     "value into an equation as a number: use its symbol (small factors like 2 or 1/2 are "
-    "fine). An angle in degrees is a given in degree; a temperature change is in delta_degC "
-    "or K, a temperature in degC or K. A mirror or a lens is real-is-positive: its focal "
-    "length is its size signed by the element, + for a concave mirror or a converging lens "
+    "fine). An angle in degrees is a given in degree, and sin, cos and tan take it as it is; "
+    "an angle asked in degrees is an unknown in degree, asin, acos or atan giving it as it is: "
+    "never convert with pi/180 or 180/pi, the server converts. A value the question states "
+    "for the sine, cosine or tangent of an angle (sin 37° = 0.6) is a given of its own, quoted, "
+    "and the equations use it in place of that function of the angle. A temperature change is in "
+    "delta_degC or K, a temperature in degC or K. A mirror or a lens is real-is-positive: its "
+    "focal length is its size signed by the element, + for a concave mirror or a converging lens "
     "and - for a convex mirror or a diverging lens, whatever sign the question writes (in "
     "the equation, 1/(-f) = 1/d_o + 1/d_i for a diverging one); with no kind named, a minus "
     "the question writes means diverging. A virtual image's distance comes out negative.\n"
@@ -217,20 +221,24 @@ async def formal_reading(
 async def formal_answer(
     question: str, settings: Settings, *, model_alias: str | None = None
 ) -> FormalAnswer | None:
-    """The server's answers to the question, worked out from the model's setup, and the
-    checks its values break; None with no read or a setup the server refuses. A part whose
-    setup answer is not the server's is left out: that reading is not to be trusted.
-    ``model_alias``: the reader, ``ROUTING.physics_setup`` unless named."""
-    reading = await formal_reading(question, settings, model_alias=model_alias)
+    """The server's answers to the question, worked out from the setup ``model_alias`` (the
+    setup lane when None) writes, and the checks its values break; None with no read or a
+    setup the server refuses. A part whose setup answer is not the server's is left out:
+    that reading is not to be trusted."""
+    reader = model_alias or ROUTING.physics_setup
+    reading = await formal_reading(question, settings, model_alias=reader)
     answer = None if reading is None else answer_of(reading.result)
-    if answer is None or not answer.values:
-        return answer
+    if answer is None:
+        return None
+    answer = replace(answer, reader=reader)
     dimensions = set(asked_dimensions(question))
-    if dimensions and len(answer.values) == 1:
-        units = result_reading(answer.values[0].unit)
+    # A reading whose one value is of a kind the question does not ask read another question:
+    # held to that for the values it may replace a card with and those it may check one by.
+    for values in (answer.values, answer.solved):
+        units = result_reading(values[0].unit) if dimensions and len(values) == 1 else None
         if units is not None and units[0] not in dimensions:
             return None
-    return _in_the_asked_unit(answer, question)
+    return _in_the_asked_unit(answer, question) if answer.values else answer
 
 
 def _in_the_asked_unit(answer: FormalAnswer, question: str) -> FormalAnswer:

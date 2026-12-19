@@ -28,7 +28,7 @@ from functools import lru_cache, partial
 
 from app.modules.chemistry.dilution import fit_dilution
 from app.modules.chemistry.elements import BY_SYMBOL
-from app.modules.chemistry.formula import LEADING_GROUP
+from app.modules.chemistry.formula import LEADING_GROUP, parse_formula
 from app.modules.chemistry.formula_laws import FORMULA_LAWS
 from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.given_units import CHEMISTRY_UNITS
@@ -50,6 +50,7 @@ from app.modules.chemistry.species_facts import (
     is_formula,
     longest_first,
 )
+from app.modules.chemistry.species_words import STOCK_NUMERAL
 from app.modules.chemistry.stoichiometry import molar_mass
 from app.modules.chemistry.temperature import (
     stated_temperature,
@@ -82,6 +83,21 @@ _SECOND_REQUEST = re.compile(
     r"(?:tell|explain|show|write|give|draw|plot|describe)\b",
     re.IGNORECASE,
 )
+# "the mass of oxygen in", "moles of hydrogen", "atoms of carbon", "mass of the O", "how much
+# oxygen": an element the question asks about, by name or symbol, and the words after it
+# ("carbon dioxide" names a compound, not the carbon).
+_ELEMENT_ASKED = re.compile(
+    r"\b(?:(?:mass|grams?|moles?|amount|atoms?)\s+of|how\s+much(?:\s+of)?)\s+(?:the\s+)?"
+    r"(?P<word>[A-Za-z]+)(?![A-Za-z0-9])"
+    # A Stock name's charge sits between the element and the word that names the compound:
+    # "copper(II) sulfate" is the salt, never the copper (review of #3129).
+    rf"{STOCK_NUMERAL}(?P<rest>(?:\s+[A-Za-z]+(?![A-Za-z0-9])){{0,3}})",
+    re.IGNORECASE,
+)
+# "sodium chloride", "calcium carbonate", "sodium nitrite": the element word starts a salt's name.
+_SALT_WORD = re.compile(r"(?:ide|ate|ite)$", re.IGNORECASE)
+# "dihydrogen" of "sodium dihydrogen phosphate": an element word a salt's name counts.
+_COUNTED = re.compile(r"^(?:mono|di|tri|tetra|penta|hexa)", re.IGNORECASE)
 # Water's normal boiling and freezing points in kelvin, for "the boiling point" of a solution.
 _WATER_POINTS = {
     "solvent_boiling_point": CELSIUS_OFFSET_K + 100,
@@ -363,10 +379,47 @@ def _bind(text: str) -> ChemistryIntent | None:
     if _SECOND_REQUEST.search(text):
         return None
     intent = _bind_laws(text, LAWS)
-    if intent is not None:
-        return intent
-    standard = without_standard_acid_base_temperature(text)
-    return None if standard is None else _bind_laws(standard, _ACID_BASE_LAWS)
+    if intent is None:
+        standard = without_standard_acid_base_temperature(text)
+        intent = None if standard is None else _bind_laws(standard, _ACID_BASE_LAWS)
+    return None if intent is None or _misses_asked_element(text, intent) else intent
+
+
+def _misses_asked_element(text: str, intent: ChemistryIntent) -> bool:
+    """The question asks about one element of a compound and the law read the whole compound:
+    "What mass of oxygen is in 1 mol of water?" bound to the water's m = nM checked 18 g, where
+    the oxygen is 16 g (live QA, 2026-12-18). A reading of the compound is no answer to its
+    element, so the binder declines; the element readers (``extractors.amounts``) answer the
+    wordings they know, and the model the rest."""
+    if not intent.formula:
+        return False
+    try:
+        atoms = parse_formula(intent.formula)
+    except ValueError:
+        return False
+    for match in _ELEMENT_ASKED.finditer(text):
+        word = match.group("word")
+        symbol = element_symbol(word)
+        if symbol is None or _names_compound(word, match.group("rest").split()):
+            continue
+        # A binder reading is the compound's (``_bind_laws`` names no element target).
+        if symbol in atoms and set(atoms) != {symbol}:
+            return True
+    return False
+
+
+def _names_compound(word: str, after: list[str]) -> bool:
+    """ "carbon dioxide", "sodium chloride", "sodium hydrogen carbonate", "sodium dihydrogen
+    phosphate": the element word starts a compound's name, over any element words (hydrogen,
+    counted or not) to its salt word (review of #3129: "sodium hydrogen" read as the sodium)."""
+    name = word
+    for following in after:
+        name = f"{name} {following}"
+        if name.lower() in NAMED_COMPOUNDS or _SALT_WORD.search(following) is not None:
+            return True
+        if ELEMENT_NAMES.get(_COUNTED.sub("", following).lower()) is None:
+            return False
+    return False
 
 
 def _bind_laws(text: str, laws: tuple[ChemistryLaw, ...]) -> ChemistryIntent | None:

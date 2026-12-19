@@ -5,12 +5,15 @@ as SymPy, a side's kind, and the checked setup itself. ``formal.solve`` solves w
 from __future__ import annotations
 
 import ast
+import logging
 import math
 import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
 _MAX_SYMBOL = 24
+
+logger = logging.getLogger(__name__)
 
 
 def unit_registry() -> Any:
@@ -108,10 +111,59 @@ def kind_of(expression: Any, units: dict[Any, Any]) -> Any:
     functions |= {name: getattr(np, inverse) for name, inverse in _NUMPY_INVERSE.items()}
     functions |= {"Abs": abs, "pi": math.pi}
     order = sorted(expression.free_symbols, key=str)
-    value = sympy.lambdify(order, expression, modules=[functions])(
-        *(registry.Quantity(1.0, units[symbol]) for symbol in order)
-    )
+    # Each symbol is 1 of its unit, so a sqrt of a difference may be of a negative number:
+    # only the unit counts, never the number.
+    with np.errstate(invalid="ignore", divide="ignore"):
+        value = sympy.lambdify(order, expression, modules=[functions])(
+            *(registry.Quantity(1.0, units[symbol]) for symbol in order)
+        )
     return value if hasattr(value, "dimensionality") else registry.Quantity(value)
+
+
+def infer_units(equations: list[tuple[Any, Any]], units: dict[Any, Any], extra: set[Any]) -> bool:
+    """A symbol the setup uses without declaring takes the kind of what it equals: alone on
+    one side (``v_y = v*sin(theta)``), or solved for when it is the equation's only symbol
+    still without a kind (``t`` in ``h = g*t**2/2`` is ``sqrt(2*h/g)``, a time). False when
+    one is left whose kind no equation gives."""
+    left_to_find = set(extra)
+    progress = True
+    while left_to_find and progress:
+        progress = False
+        for sides in equations:
+            alone = _kind_source(sides, left_to_find)
+            if alone is None:
+                continue
+            symbol, other = alone
+            try:
+                units[symbol] = kind_of(other, units).to_base_units().units
+            except Exception as exc:  # pint: a sum mixes kinds, a function's argument has one
+                logger.info("formal setup: no kind for a symbol (%s)", type(exc).__name__)
+                return False
+            left_to_find.discard(symbol)
+            progress = True
+    return not left_to_find
+
+
+def _kind_source(sides: tuple[Any, Any], left_to_find: set[Any]) -> tuple[Any, Any] | None:
+    """The symbol still without a kind that ``sides`` gives one, and what it equals."""
+    for alone, other in (sides, sides[::-1]):
+        if alone in left_to_find and not (other.free_symbols & left_to_find):
+            return alone, other
+    missing = (sides[0].free_symbols | sides[1].free_symbols) & left_to_find
+    if len(missing) != 1:
+        return None
+    (symbol,) = missing
+    import sympy
+
+    try:
+        roots = sympy.solve(sympy.Eq(*sides), symbol)
+    except Exception as exc:  # SymPy: no closed form (a symbol inside a function and outside it)
+        logger.info("formal setup: no root for a symbol's kind (%s)", type(exc).__name__)
+        return None
+    for root in roots:
+        if not root.free_symbols & left_to_find:
+            return symbol, root
+    return None
 
 
 @dataclass

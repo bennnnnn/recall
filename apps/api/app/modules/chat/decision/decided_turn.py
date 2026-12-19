@@ -145,7 +145,15 @@ def _asked_question(reply: str) -> str | None:
 
 
 async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
-    """The read's answer, applied to the turn; the word rules' choices when it has none."""
+    """The read's answer, applied to the turn; the word rules' choices when it has none. The
+    reply's lane is chosen once it returns, or raises (``StreamContext.lane_chosen``)."""
+    try:
+        await _decide(ctx, settings)
+    finally:
+        ctx.lane_chosen.set()
+
+
+async def _decide(ctx: StreamContext, settings: Settings) -> None:
     # One wait for the read, shared by Auto's lane and a picture's contract.
     deadline = asyncio.get_running_loop().time() + settings.live_read_wait_seconds
     read = await _the_read(ctx, settings)

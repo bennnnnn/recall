@@ -1,6 +1,6 @@
 """The row of a chemistry law that is one line of arithmetic.
 
-``formula_laws`` and ``stated_laws`` both build their rows with ``_law``, and ``formula_laws``
+``formula_laws`` and ``stated_laws`` both build their rows with ``law``, and ``formula_laws``
 merges the two tables, so the record lives in neither.
 """
 
@@ -35,7 +35,7 @@ class FormulaLaw:
     not_above: tuple[tuple[str, str], ...] = ()
 
 
-def _law(
+def law(
     op: str,
     kind: str,
     law_name: str,

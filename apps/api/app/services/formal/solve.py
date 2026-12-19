@@ -27,12 +27,12 @@ student sees.
 from __future__ import annotations
 
 import ast
+import copy
 import json
 import keyword
 import logging
 import math
 import re
-import unicodedata
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -40,21 +40,25 @@ from typing import Any
 from app.services.formal.answer import FormalValue, FormalWorking, StatedConflict
 from app.services.formal.asked_end import chain_end
 from app.services.formal.checks import broken_checks
+from app.services.formal.clock_time import a_time_of_day
 from app.services.formal.constants import (
     TOLERANCE,
     is_named_standard,
     is_standard,
     standard_value,
 )
-from app.services.formal.evidence import fold_evidence, number_tokens
+from app.services.formal.doubts import reading_doubts
+from app.services.formal.evidence import fold_evidence, number_tokens, parse_number
 from app.services.formal.maths import (
     Setup,
     as_quantity,
     in_unit,
+    infer_units,
     kind_of,
     sympy_tree,
     unit_registry,
 )
+from app.services.formal.ordinals import written_as_ordinal
 from app.services.formal.problem import (
     Asked,
     AverageMotion,
@@ -62,6 +66,7 @@ from app.services.formal.problem import (
     FormalRelation,
     PercentageChange,
 )
+from app.services.formal.quotes import folded, stands_in, with_held_quotes
 from app.services.formal.relations import relation_equations, solutions_in_domain
 from app.services.formal.spoken_values import spoken_numbers
 from app.services.formal.working import solved_working
@@ -87,50 +92,6 @@ _NUMBER = re.compile(
 )
 
 
-# A time of day: "3 pm", "4:30 a.m.", "15:30", "7 o'clock" (QA chat, 2026-12-12: trains
-# leaving at 3 pm and 4 pm were read as 3 h and 4 h, and the server's 7, meaning 7 pm,
-# replaced the reply's right 3 h as "t = 7 h").
-_CLOCK_TIME = re.compile(
-    r"\b\d{1,2}(?::\d{2})?\s*(?:[ap]\.?\s?m\b\.?|o['\u2019]?clock\b)|\b\d{1,2}:\d{2}\b"
-    # In the app's other languages: "à 15 h", "a las 3", "às 15h", "3 de la tarde", "saat 15'te",
-    # "в 15 часов", "3 बजे" (review of #3032).
-    r"|\b(?:à|às)\s+\d{1,2}\s*(?:h(?:\d{2})?|heures?|horas?)\b|\ba\s+las?\s+\d{1,2}\b(?!\s*horas?\b)"
-    # Amharic: the part of the day before the hour ("ከጠዋቱ 3 ሰዓት", 3 in the morning).
-    r"|(?:ከጠዋቱ|ከቀኑ|ከሰዓት\s+በኋላ|ከምሽቱ|ከሌሊቱ)\s*\d{1,2}"
-    r"|\b\d{1,2}\s*(?:de\s+la\s+(?:mañana|tarde|noche)|da\s+(?:manhã|tarde|noite)"
-    r"|du\s+(?:matin|soir)|बजे|час(?:\u0430|ов)?\s+(?:утра|дня|вечера))"
-    # Turkish "saat 15" and never a speed's "km/saat 2 saat boyunca" (review of #3032).
-    # Turkish "saat 15'te", "saat 3'te": the hour with its case ending, never a duration's
-    # "3 saat 60 km/h" or "2 saat 30 dakika" (review of #3032).
-    r"|(?<!/)\bsaat\s+\d{1,2}['\u2019](?:de|da|te|ta|e|a)\b|\bв\s+\d{1,2}\s*час"
-    # A bare hour after "at", with no unit after it ("leaves at 3 going 60 km/h"; "at 3 s" is
-    # a time taken), one of the day's parts ("3 in the afternoon"), and French "vers 15 h"
-    # (review of #3032).
-    r"|\bat\s+\d{1,2}\b(?!\s*(?:[.,:]\d|[mnpµμu]?s\b|(?:milli|micro|nano|pico)?secs?\b"
-    r"|(?:milli|micro|nano|pico)?seconds?\b|mins?\b|minutes?\b"
-    r"|h\b|hrs?\b|hours?\b|days?\b|w(?:ee)?ks?\b|months?\b|mo\b|y(?:ea)?rs?\b|decades?\b"
-    r"|centur(?:y|ies)\b|m\b|cm\b|mm\b|km\b|kg\b|g\b|mph\b|m/s|km/h|°|%))"
-    r"|\b\d{1,2}\s+(?:in\s+the\s+(?:morning|afternoon|evening)|at\s+night)\b"
-    r"|\b(?:vers|dès)\s+\d{1,2}\s*h\b",
-    re.IGNORECASE,
-)
-
-
-def _a_time_of_day(quote: str, question: str) -> bool:
-    """The quote, read with the question's words around it ("un train part à 15 h" quoted as
-    "15 h"), is a time of day."""
-    folded, said = _folded(question), _folded(quote)
-    # The quote where it stands whole, never inside a longer number ("5 h" in "à 15 h").
-    found = re.search(rf"(?<![\d.,]){re.escape(said)}", folded)
-    if found is None:
-        return _CLOCK_TIME.search(quote) is not None
-    at = found.start()
-    # Read over the whole question, so a long part of the day ("ከሰዓት በኋላ 3") is seen; the
-    # time read must hold the quote: "pendant 3 h, arrive à 18 h" is no time for "3 h".
-    end = at + len(said)
-    return any(found.start() < end and found.end() > at for found in _CLOCK_TIME.finditer(folded))
-
-
 @dataclass
 class FormalResult:
     solved: bool
@@ -141,6 +102,9 @@ class FormalResult:
     conflicts: list[StatedConflict] = field(default_factory=list)
     working: FormalWorking | None = None
     from_relations: bool = False
+    # Why the reading is no independent second one (``doubts.reading_doubts``): a number the
+    # question writes that no answer is worked out from, a percentage change in an equation.
+    doubts: list[str] = field(default_factory=list)
     # What the question does not give that the answer needs (``FormalProblem.missing``).
     missing: list[str] = field(default_factory=list)
     # The asked quantity's unit beside ``missing``: a reply's card of that kind states a value
@@ -167,32 +131,12 @@ def written_precision(text: str, number: float) -> float:
     return 0.5 * 10.0**exponent / abs(number)
 
 
-def parse_number(text: str) -> float | None:
-    """A number as a person writes it: "1,200", "2,5" (a decimal comma), "3e8", "3 x 10^8"."""
-    text = re.sub(r"^(?:negative|minus)\s+", "-", text.strip(), flags=re.IGNORECASE)
-    raw = unicodedata.normalize("NFKC", text).strip().replace("\u2212", "-").replace(" ", "")
-    power = re.fullmatch("(-?[\\d.,]+)(?:[\u00d7x*]10\\^?\\*{0,2}|[eE])([-+]?\\d+)", raw)
-    mantissa, exponent = (power.group(1), int(power.group(2))) if power else (raw, 0)
-    if re.fullmatch(r"-?\d{1,3}(?:,\d{3})+(?:\.\d+)?", mantissa):
-        mantissa = mantissa.replace(",", "")
-    elif re.fullmatch(r"-?\d+,\d+", mantissa):
-        mantissa = mantissa.replace(",", ".")
-    try:
-        return float(mantissa) * 10.0**exponent
-    except ValueError:
-        return None
-
-
-def _folded(text: str) -> str:
-    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
-
-
 def grounded(value: float, quote: str, question: str, *, count: bool = False) -> bool:
     """The given's words are in the question and say its number. Words with no digits say
     only a state's zero ("from rest", "desde el reposo") or, for a pure number (``count``),
     a whole count up to twelve ("two resistors", "dos resistencias"): a time, a length or a
     speed takes its number from the question's digits, never from any words it holds."""
-    if not quote.strip() or _folded(quote) not in _folded(question):
+    if not quote.strip() or not stands_in(folded(quote), folded(question)):
         return False
     numbers = [parse_number(match.group()) for match in _NUMBER.finditer(quote)]
     if any(n is not None and math.isclose(n, value, rel_tol=1e-9) for n in numbers):
@@ -226,18 +170,54 @@ def _plain(node: ast.AST) -> bool:
     return float(value) in _PLAIN_NUMBERS
 
 
-def _equation(text: str, symbols: dict[str, Any]) -> tuple[Any, Any]:
+def _equation(
+    text: str, symbols: dict[str, Any], *, degrees: frozenset[str] = frozenset()
+) -> tuple[Any, Any]:
     from app.services.law_binding.expression import parse
 
     if len(text) > _MAX_EQUATION_CHARS or text.count("=") != 1:
         raise ValueError("one '=' per equation")
     left, right = (part.strip().replace("^", "**") for part in text.split("="))
     trees = [parse(left), parse(right)]
+    if degrees:
+        trees = [_in_radians(tree, degrees) for tree in trees]
     if any(isinstance(node, ast.IfExp | ast.Compare) for tree in trees for node in ast.walk(tree)):
         raise ValueError("no conditions")
     if not all(_plain(node) for tree in trees for node in ast.walk(tree)):
         raise ValueError("a value written into an equation, not given")
     return sympy_tree(trees[0], symbols), sympy_tree(trees[1], symbols)
+
+
+_INVERSE_TRIG = frozenset({"asin", "acos", "atan"})
+
+
+def _in_radians(tree: ast.expr, degrees: frozenset[str]) -> ast.expr:
+    """A setup holds an angle in degrees in radians (pint's base): a side that converts one
+    itself, ``sin(theta*pi/180)`` with ``theta`` in ``degrees``, or ``atan(r)*180/pi``, has
+    its 180 read as the pi radians it is, so the conversion is 1 and the angle is converted
+    once. Only a side that writes pi beside a symbol in degrees or an inverse function is
+    read so; any other 180 stays a value it may not write (Haiku wrote ``theta*pi/180`` for
+    the cliff question, refused, 2026-12-18)."""
+    nodes = list(ast.walk(tree))
+    names = {node.id for node in nodes if isinstance(node, ast.Name)}
+    inverse = any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in _INVERSE_TRIG
+        for node in nodes
+    )
+    if "pi" not in names or not (names & degrees or inverse):
+        return tree
+
+    class _HalfTurn(ast.NodeTransformer):
+        def visit_Constant(self, node: ast.Constant) -> ast.AST:
+            value = node.value
+            if isinstance(value, int | float) and not isinstance(value, bool) and value == 180:
+                return ast.copy_location(ast.Name(id="pi", ctx=ast.Load()), node)
+            return node
+
+    # A copy: ``parse`` caches its trees, which other setups read.
+    return ast.fix_missing_locations(_HalfTurn().visit(copy.deepcopy(tree)))
 
 
 def _dimensions_agree(sides: tuple[Any, Any], units: dict[Any, Any]) -> bool:
@@ -249,26 +229,6 @@ def _dimensions_agree(sides: tuple[Any, Any], units: dict[Any, Any]) -> bool:
         return False
     left, right = kinds
     return left is None or right is None or bool(left.dimensionality == right.dimensionality)
-
-
-def _infer_units(equations: list[tuple[Any, Any]], units: dict[Any, Any], extra: set[Any]) -> bool:
-    """A symbol the setup uses without declaring (``v_y = v*sin(theta)``) takes the kind of
-    what it equals. False when one is left whose kind no equation gives."""
-    left_to_find = set(extra)
-    progress = True
-    while left_to_find and progress:
-        progress = False
-        for sides in equations:
-            for alone, other in (sides, sides[::-1]):
-                if alone in left_to_find and not (other.free_symbols & left_to_find):
-                    try:
-                        units[alone] = kind_of(other, units).to_base_units().units
-                    except Exception as exc:  # pint, as above
-                        logger.info("formal setup: no kind for a symbol (%s)", type(exc).__name__)
-                        return False
-                    left_to_find.discard(alone)
-                    progress = True
-    return not left_to_find
 
 
 def _target_values(
@@ -378,7 +338,7 @@ def _held_currency(problem: FormalProblem) -> None:
     given = {key(g.unit) for g in problem.givens if not g.constant} - {None}
     for g in problem.givens:
         mark = currency_mark(g.unit)
-        if mark is not None and _folded(mark) not in _folded(g.quote):
+        if mark is not None and folded(mark) not in folded(g.quote):
             raise _Refused(f"currency of {g.symbol} is not in its words")
     used = given | {key(u.unit) for u in problem.unknowns}
     used |= {key(a.unit) for a in problem.asked}
@@ -409,9 +369,11 @@ def _read_givens(problem: FormalProblem, question: str, setup: Setup) -> None:
             number, given.quote, question, count=bool(base.dimensionless)
         ):
             raise _Refused(f"{given.symbol} is not in the question")
-        elif base.check("[time]") and _a_time_of_day(given.quote, question):
+        elif base.check("[time]") and a_time_of_day(given.quote, question):
             # A time only: "71 pm" may be picometres and "1:50" a scale (review of #3032).
             raise _Refused(f"{given.symbol} is a time of day")
+        elif not base.dimensionless and written_as_ordinal(number, given.quote, given.unit):
+            raise _Refused(f"{given.symbol} is a position, not an amount")  # "3rd second"
         setup.values[symbol] = float(base.magnitude)
         setup.written[symbol] = number
         if not given.constant:
@@ -430,13 +392,8 @@ def _read_setup(problem: FormalProblem, question: str) -> Setup:
             written = as_quantity(1.0, unknown.unit)
             setup.units[symbols[unknown.symbol]] = written.to_base_units().units
             setup.written_units[symbols[unknown.symbol]] = written.units
-        for asked in problem.asked:
-            target = symbols.get(asked.symbol)
-            if target is None or target in setup.values:
-                raise _Refused("an asked value is no unknown")
-            kind = as_quantity(1.0, asked.unit).to_base_units().dimensionality
-            if kind != setup.units[target].dimensionality:
-                raise _Refused("asked unit")
+        if any(symbols.get(asked.symbol) in setup.values for asked in problem.asked):
+            raise _Refused("an asked value is no unknown")
     except _Refused:
         raise
     except Exception as exc:  # pint: a unit it cannot read
@@ -447,19 +404,56 @@ def _read_setup(problem: FormalProblem, question: str) -> Setup:
         setup.equations = (
             relation_equations(problem, question, setup)
             if problem.relations
-            else [_equation(text, symbols) for text in problem.equations]
+            else [
+                _equation(text, symbols, degrees=_in_degrees(setup)) for text in problem.equations
+            ]
         )
     except Exception as exc:  # the tree refused it: not plain arithmetic
         logger.info("formal setup: equation refused (%s)", type(exc).__name__)
         raise _Refused(f"equation: {str(exc)[:60]}") from exc
     extra = set(symbols.values()) - declared
-    if not _infer_units(setup.equations, setup.units, extra):
+    if not infer_units(setup.equations, setup.units, extra):
         raise _Refused("a symbol no equation gives the kind of")
     setup.unknowns = [symbols[u.symbol] for u in problem.unknowns] + sorted(extra, key=str)
     setup.written_units |= {symbol: setup.units[symbol] for symbol in extra}
+    _asked_units(problem, setup)
     if not all(_dimensions_agree(sides, setup.units) for sides in setup.equations):
         raise _Refused("units of an equation")
     return setup
+
+
+def _asked_units(problem: FormalProblem, setup: Setup) -> None:
+    """Each asked value the setup names, declared or only in an equation, is asked in a unit
+    of its kind; one it names nowhere is left to ``_answerable``."""
+    try:
+        for asked in problem.asked:
+            target = setup.symbols.get(asked.symbol)
+            if target is None:
+                continue
+            kind = as_quantity(1.0, asked.unit).to_base_units().dimensionality
+            if kind != setup.units[target].dimensionality:
+                raise _Refused("asked unit")
+    except _Refused:
+        raise
+    except Exception as exc:  # pint: a unit it cannot read
+        logger.info("formal setup: asked unit not read (%s)", type(exc).__name__)
+        raise _Refused(f"unit ({type(exc).__name__})") from exc
+
+
+def _answerable(problem: FormalProblem, setup: Setup) -> FormalProblem:
+    """The asked values less any the setup names nowhere ("rising or falling" read as a symbol
+    no equation uses lost 2 of 6 whole readings, live 2026-12-18); relations answer all."""
+    kept = [asked for asked in problem.asked if asked.symbol in setup.symbols]
+    if not kept or (problem.relations and len(kept) != len(problem.asked)):
+        raise _Refused("an asked value is no unknown")
+    return problem.model_copy(update={"asked": kept})
+
+
+def _in_degrees(setup: Setup) -> frozenset[str]:
+    """The names of the setup's givens and unknowns written in degrees."""
+    return frozenset(
+        str(symbol) for symbol, unit in setup.written_units.items() if str(unit) == "degree"
+    )
 
 
 def _solutions(setup: Setup, values: dict[Any, float]) -> tuple[list[Any], list[dict[Any, Any]]]:
@@ -564,9 +558,10 @@ def solve_formal(problem_json: str, question: str) -> str:
         return _refused("missing", missing, problem.asked[0].unit)
     if not problem.solvable or not (problem.equations or problem.relations) or not problem.asked:
         return _refused("no setup")
-    problem = _cleaned(problem)
+    problem = with_held_quotes(_cleaned(problem), question)
     try:
         setup = _read_setup(problem, question)
+        problem = _answerable(problem, setup)
         system, solutions = _solutions(setup, setup.values)
         if problem.relations:
             solutions = solutions_in_domain(problem.relations, setup, solutions)
@@ -615,6 +610,14 @@ def solve_formal(problem_json: str, question: str) -> str:
         conflicts=conflicts,
         working=working,
         from_relations=bool(problem.relations),
+        doubts=reading_doubts(
+            setup,
+            problem,
+            answers,
+            [_uses(setup, setup.symbols[answer.symbol]) for answer in answers],
+            question,
+        )
+        + ["a broken check"] * bool(conflicts),
     )
     return json.dumps(asdict(result), default=str)
 

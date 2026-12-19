@@ -381,6 +381,7 @@ async def _rebuilt(
     monkeypatch.setattr(formal_read, "read_math_setup", setup)
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
     ctx.formal = formal_turn.start_formal(settings, ctx)
+    ctx.lane_chosen.set()  # as the turn's read does before the reply streams
     state = FinalizeState(
         deps=turn_deps(),
         settings=settings,

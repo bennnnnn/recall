@@ -7,7 +7,8 @@ writes the question down as maths beside the reply, in any wording and any langu
 givens, what each part asks, the equations, and the relations the values must keep. The
 server solves it (``physics.formal_read``); a part whose setup answer is not the server's
 is left out. Finalize waits at most ``formal_wait_seconds`` for it, once the reply's own
-answers are its cards (twice that on a worked card it contests, for the second reader), and
+answers are its cards, from the one deadline every wait beside the reply shares (the second
+reader of a worked card it contests included, within ``formal_tiebreak_wait_seconds``), and
 then:
 
 - the question's values break a relation they must keep (a lever said to balance whose
@@ -41,23 +42,34 @@ then:
   value, with a line in the reply's language saying where it comes from. A card is never
   added: a second "Answer" card under an identical first one (50 Ω twice, G8 round) is gone.
 
-Formal cards are unverified because the model interprets the source. On a maths word
-problem, agreement still lets the server format the amount in the source currency. A complete
-calculation using named server relations can rebuild the working and answer.
+Formal cards are unverified because a model interprets the source, and two readings by
+one model can share one misreading. The one exception is two models agreeing (owner's rule,
+2026-12-18): the setup is written by a model of another company than the reply's
+(``services.formal.readers.first_reader``: the setup lane, else its second, chosen once the
+read has moved the reply's lane), and a card is checked when the server
+solved that setup (its reader's own guessed numbers aside), has no doubt of the reading (it
+used every number the question writes, ``services.formal.left_out``, wrote no percentage
+change as a bare equation, as two models read a price before a 20% discount as 80 * 1.2
+alike, and no value breaks a relation), and the card states the server's value to its own
+places (``held_to_server``'s ``certify``). On a maths word problem, agreement still lets
+the server format the amount in the source currency. A complete calculation using named
+server relations can rebuild the working and answer.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 
 from app.core.aio import settled_result
 from app.core.config import Settings
+from app.models.model_catalog import company
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
@@ -81,6 +93,7 @@ from app.modules.chat.worked.formal_workout import formal_workout, rebuild_fits
 from app.modules.turn_reading.answer_form import orders_the_answer
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.formal.answer import FormalAnswer, StatedConflict
+from app.services.formal.readers import first_reader, tiebreak_reader
 from app.services.solving import SubjectName
 from app.services.stem.question_form import asks_answer_only, asks_for_hint
 from app.services.stem.question_parts import part_labels
@@ -215,7 +228,16 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
         or asks_for_hint(line)
     ):
         return None
-    return asyncio.create_task(_work_out(settings, ctx.live_read, line, fallback=fallback))
+    return asyncio.create_task(
+        _work_out(
+            settings,
+            ctx.live_read,
+            line,
+            fallback=fallback,
+            reply=lambda: ctx.model,
+            lane=ctx.lane_chosen,
+        )
+    )
 
 
 # The subjects a model's setup is read for: physics, and a maths word problem
@@ -259,12 +281,19 @@ def _subject(
     return None
 
 
+# How long the reader waits for the reply's lane before it reads for the lane as it stands: a
+# lane is chosen before the reply streams, so only a turn that never chose one waits this out.
+_LANE_WAIT_SECONDS = 60.0
+
+
 async def _work_out(
     settings: Settings,
     read: asyncio.Task[TurnDecision | None] | None,
     line: str,
     *,
     fallback: SubjectName | None,
+    reply: Callable[[], str | None] = lambda: None,
+    lane: asyncio.Event | None = None,
 ) -> Any:
     if read is not None:
         # Waited on, never awaited: the reply may cancel the read when it stops waiting.
@@ -273,7 +302,33 @@ async def _work_out(
     formal = subject_adapter(subject).formal if subject is not None else None
     if formal is None:
         return None
-    return await formal.answer(line, settings)
+    if lane is not None:
+        # The read moves the reply's lane only after the tool loop (``decide_from_the_read``):
+        # a reader picked before it may be of the moved lane's own company, a reading that can
+        # certify nothing (review of #3129).
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(_LANE_WAIT_SECONDS):
+                await lane.wait()
+    # A later fallback only costs the check.
+    return await formal.answer(line, settings, model_alias=first_reader(reply()))
+
+
+def _certifies(answer: FormalAnswer, reply: str | None, settings: Settings) -> bool:
+    """Two models of different companies read the question alike, as the module docstring
+    says: the reader is of a company and not the reply's, the server solved its setup and
+    has no doubt of the reading (``FormalAnswer.doubts``). The reader's own numbers are not
+    asked: two readers wrote a ramp's right equations and guessed 7.07 and 6.15 m/s for
+    6.32 and 5 (2026-12-18)."""
+    reader, replied = company(answer.reader), company(reply)
+    return (
+        settings.formal_two_reader_check_enabled
+        and reader is not None
+        and replied is not None
+        and reader != replied
+        and not answer.doubts
+        and not answer.conflicts
+        and bool(answer.solved)
+    )
 
 
 def stop_formal(ctx: StreamContext) -> None:
@@ -412,6 +467,93 @@ def _can_rebuild(
     )
 
 
+async def _held(
+    state: FinalizeState,
+    answer: FormalAnswer,
+    subject: SubjectName,
+    language: str,
+) -> str:
+    """The reply rebuilt from the server's working, or its cards held to the server's values
+    (replaced, or checked when two companies read alike), as the module docstring says."""
+    ctx = state.ctx
+    line = _LINES.get(language, _LINES["en"])
+    # No solver read the question's values: the data's figures are unknown here.
+    asked = data_precision(asked_precision(ctx.user_message_content or ""), 0)
+    # Model interpretations can agree on the same wrong equation.
+    layout = ctx.worked
+    # The owner's rule (2026-11-18, 2026-11-30): a model's reading of the question never
+    # replaces a worked answer. A reply whose own arithmetic reaches its card keeps its
+    # working and its card, unchecked, over a solve of equations a model wrote (a "from
+    # rest to 20 m/s in 5 s" reply worked to 50 m was rebuilt as d = vt = 100 m,
+    # 2026-12-17). Relations the server checked clause by clause against the question
+    # (``from_relations``) still correct a worked slip of formula (80(1 + 0.2) for a
+    # price before a 20% discount).
+    worked_kept = (
+        working_reaches_its_answer(state.text, answer.values) and not answer.from_relations
+    )
+    question = ctx.user_message_content or ""
+    check = subject == "math"
+    rebuilt: str | None = None
+    # One test for both rebuilds: what the question asks, its parts, the chat's terms.
+    answer_only = asks_answer_only(question)
+    formal = subject_adapter(subject).formal
+    if not worked_kept and _can_rebuild(subject, answer, layout, question, state.text):
+        rebuilt = formal_workout(answer, asked, answer_only=answer_only)
+    elif (
+        formal is not None
+        and (second := tiebreak_reader(ctx.model, answer.reader)) is not None
+        and _rebuildable(answer, layout, question, state.text)
+    ):
+        # A worked card the server's value contradicts: a second reading, by a third
+        # company's model, settles it, within what is left of the turn's wait.
+        # The one deadline every wait beside the reply shares (``FinalizeState.wait_beside``):
+        # what the figure and chart waits used is gone from it too.
+        since = state.beside_waits_from if state.beside_waits_from is not None else time.monotonic()
+        left = max(0.0, state.settings.formal_wait_seconds - (time.monotonic() - since))
+        rebuilt = await settled(
+            formal,
+            answer,
+            judged(state.text, answer.values, asked, check=check),
+            question=question,
+            reply=state.text,
+            settings=state.settings,
+            reader=second,
+            wait=min(state.settings.formal_tiebreak_wait_seconds, left),
+            asked=asked,
+            line=line,
+            signed=check,
+            answer_only=answer_only,
+        )
+    if rebuilt is not None:
+        # The drawing passes have already attached their pictures.
+        pictures = [
+            state.text[fence.start : fence.end].strip()
+            for fence in iter_fences(state.text)
+            if fence.closed and fence.lang in APP_PICTURES
+        ]
+        text = "\n\n".join([rebuilt, *pictures])
+    else:
+        certify = _certifies(answer, ctx.model, state.settings)
+        reader, doubts = answer.reader or "?", len(answer.doubts)
+        logger.info(
+            "formal answer: read by %s for a reply by %s, %d doubts, certify=%s",
+            reader,
+            ctx.model,
+            doubts,
+            certify,
+        )
+        # Checked against every value solved; replaced only by those that agree.
+        text = held_to_server(
+            state.text,
+            answer.values,
+            line,
+            asked,
+            check=check,
+            solved=answer.solved if certify else (),
+        )
+    return text
+
+
 async def attach_formal(state: FinalizeState) -> str:
     """The reply held to the server's answer, as the module docstring says."""
     ctx = state.ctx
@@ -437,53 +579,7 @@ async def attach_formal(state: FinalizeState) -> str:
         logger.info("formal answer: %d stated values conflict", len(answer.conflicts))
         text = stated_conflicts(state.text, answer.conflicts, language)
     else:
-        line = _LINES.get(language, _LINES["en"])
-        # No solver read the question's values: the data's figures are unknown here.
-        asked = data_precision(asked_precision(ctx.user_message_content or ""), 0)
-        # Model interpretations can agree on the same wrong equation.
-        layout = ctx.worked
-        # The owner's rule (2026-11-18, 2026-11-30): a model's reading of the question never
-        # replaces a worked answer. A reply whose own arithmetic reaches its card keeps its
-        # working and its card, unchecked, over a solve of equations a model wrote (a "from
-        # rest to 20 m/s in 5 s" reply worked to 50 m was rebuilt as d = vt = 100 m,
-        # 2026-12-17). Relations the server checked clause by clause against the question
-        # (``from_relations``) still correct a worked slip of formula (80(1 + 0.2) for a
-        # price before a 20% discount).
-        worked_kept = (
-            working_reaches_its_answer(state.text, answer.values) and not answer.from_relations
-        )
-        question = ctx.user_message_content or ""
-        check = subject == "math"
-        rebuilt: str | None = None
-        # One test for both rebuilds: what the question asks, its parts, the chat's terms.
-        answer_only = asks_answer_only(question)
-        formal = subject_adapter(subject).formal
-        if not worked_kept and _can_rebuild(subject, answer, layout, question, state.text):
-            rebuilt = formal_workout(answer, asked, answer_only=answer_only)
-        elif formal is not None and _rebuildable(answer, layout, question, state.text):
-            # A worked card the server's value contradicts: a second reading settles it.
-            rebuilt = await settled(
-                formal,
-                answer,
-                judged(state.text, answer.values, asked, check=check),
-                question=question,
-                reply=state.text,
-                settings=state.settings,
-                asked=asked,
-                line=line,
-                signed=check,
-                answer_only=answer_only,
-            )
-        if rebuilt is not None:
-            # The drawing passes have already attached their pictures.
-            pictures = [
-                state.text[fence.start : fence.end].strip()
-                for fence in iter_fences(state.text)
-                if fence.closed and fence.lang in APP_PICTURES
-            ]
-            text = "\n\n".join([rebuilt, *pictures])
-        else:
-            text = held_to_server(state.text, answer.values, line, asked, check=check)
+        text = await _held(state, answer, subject, language)
     if text != state.text:
         # Committed, so a later pass that falls back keeps the server's value.
         state.committed = fallback_text(text, server_text=state.server_text)

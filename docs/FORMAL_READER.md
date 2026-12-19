@@ -116,8 +116,8 @@ answer disagreed with the server's: that is why finalize requires them to agree.
   each with a few words saying why. A part whose setup answer is not the server's is left
   out.
 - **At finalize** (`formal_answer` pass, after `working_check` has made the reply's answers
-  cards), waiting at most `formal_wait_seconds` (2 s), twice that on a worked card it
-  contests (the second reader's wait, below), one authority for the answer
+  cards), waiting at most `formal_wait_seconds` (4 s since 2026-12-18; 2 s before) from the
+  stream's end, the second reader below included, one authority for the answer
   (`chat/worked/formal_cards.py`, G8 round 2026-11-18):
   - the question's values break a check (a lever "used to balance" 1200 N by 80 N at 2 m
     and 3 m): the reply opens with one line per broken relation in the reply's language
@@ -157,10 +157,13 @@ answer disagreed with the server's: that is why finalize requires them to agree.
   - a worked card the server's value contradicts is never passed over in silence
     (`chat/formal_tiebreak.py`; physics round 2026-12-17: a crowbar's 9900 N, its arms
     swapped, stood under the server's 81.8 N). A second reader independent of the first and
-    of the reply's model (`physics_setup_second`, another company's, the reader the cross-check
-    asks on a doubt, `services/formal/second.py`) reads the question within
-    another `formal_wait_seconds`. It is asked only for a reply the server may rebuild at all
-    (the one test both rebuilds pass: a working, the chat's terms, every request the question
+    of the reply's model reads the question (`services/formal/readers.py`: the first of
+    `physics_setup_second` and `physics_setup` whose company is neither the reply's nor the
+    first reader's; with none, no tie-break runs and the reply stands, unchecked; a smart-chat
+    reply, read first by free-chat, has none), within `formal_tiebreak_wait_seconds` (2 s)
+    and what is left of `formal_wait_seconds` on the deadline every wait beside the reply
+    shares (a figure's wait spends it too). It is asked only for a reply the server may
+    rebuild at all (the one test both rebuilds pass: a working, the chat's terms, every request the question
     makes answered, so an "Explain why …" beside the value keeps the reply), and only when
     every card the reply ends on pairs with a server value. Sided with the server on every
     contested card, the server's working takes the reply's place whole (the answer alone when
@@ -171,7 +174,10 @@ answer disagreed with the server's: that is why finalize requires them to agree.
 - **Wait and cost** (130 turns, smart-chat): median 0.99 s, p90 1.5 s, max 3.6 s for the
   setup read; $0.18 per 1,000 turns. It runs beside a streamed reply that usually takes
   longer, so finalize rarely waits; the wait it does take is logged (`formal answer: reply
-  …, waited … s`).
+  …, waited … s`). A worked reply's text is held whole until finalize,
+  so this wait is the first text's too: logged on main (2026-12-17), finalize waited 0 s on 369
+  of 413 turns, under 0.9 s on 411 and the 2 s then allowed on 2. The 4 s since 2026-12-18
+  covers both readings: main's worst case (2 s, and 2 s more for a second reader) is unchanged.
 - **The adapter:** `SubjectAdapter.formal` (`SubjectFormal`, guarded), so chat reaches it
   through the registry; maths has its word problems' reader (below), chemistry answers None.
 
@@ -194,7 +200,8 @@ percent change between two numbers, a ratio to simplify, rounding, sequences, se
 - **When:** a turn the read calls maths that no solver answered; a typed word problem asks no
   model before the reply (the pre-reply translation and extraction are skipped).
 - A maths answer based on a model's interpretation stays unverified even when the
-  calculation agrees with the draft. Matching money answers still use the source currency.
+  calculation agrees with the draft, unless two models of different companies read it
+  alike (below). Matching money answers still use the source currency.
 - The reader can bind source quantities to server-owned percentage changes or
   one-dimensional average motion. Linear problems can also bind a multiplier and a
   fixed adjustment, including source numbers written as words. The server builds the equations and requires a
@@ -259,7 +266,7 @@ reader's reading of the same question (`modules/physics/cross_check.py`):
 
 - **When:** a physics turn a solver answered with numbers (`PhysicsSubject.solve`), before
   the reply is written. The setup read starts once the solve verifies (the solve takes
-  milliseconds) and the turn waits at most `formal_wait_seconds` (2 s) for it, and as long
+  milliseconds) and the turn waits at most `cross_check_wait_seconds` (2 s) for it, and as long
   again for the second reader on the rare turn it is asked (below). Each
   separate question of a message is read on its own, one after another, as it is solved
   (the SymPy pool runs one solve per user at a time).
@@ -349,3 +356,107 @@ What stays:
   unless that arithmetic is right on its own numbers (the owner's rule: the server never
   stamps its value over a right worked answer; a slip, such as a value rounded too soon, is
   the server's to correct).
+
+## Two models agreeing (owner, 2026-12-18)
+
+One model's reading never checks a card: a reply and a setup by one model can share one
+misreading. Two models of different companies reading the question alike can, physics and
+maths alike (`chat/formal_turn.py`; `formal_two_reader_check_enabled`, on: off, no
+reading checks a card and the readings correct and replace as before):
+
+- **The reader:** the setup lane (`ROUTING.physics_setup`), or its second
+  (`physics_setup_second`) when the setup lane's company wrote the reply, chosen once the read
+  has set the reply's lane (`services/formal/readers.py`, `first_reader`). A company is the
+  catalog entry's `provider` (`model_catalog.company`); an entry served only by the router
+  (`openrouter`) has none, and an alias with none never counts as another company's (every
+  text lane names one, `test_every_model_lane_that_reads_or_replies_names_its_company`). The
+  answer names its reader (`FormalAnswer.reader`); finalize compares it with the model that
+  actually wrote the reply, so a fallback to the reader's company only costs the check. No
+  backup stands in for the reader: a read that is refused or rate-limited reads nothing
+  (`services/formal/reader.py`, the refusal fallback off), as a backup of another company,
+  maybe the reply's, would be named the chosen reader's (review of #3129).
+- **The tie-break** of a contested worked card (above) is read by a third company's model:
+  neither the reply's nor the first reader's (`tiebreak_reader`). The lanes hold two reader
+  companies, so a smart-chat reply (Pro's maths lane), read first by free-chat, gets no
+  tie-break and stands, unchecked: a company re-reading its own reading settles nothing.
+- **No doubt of the reading** (`services/formal/doubts.py` `reading_doubts`, `FormalAnswer.doubts`):
+  every number the question writes is one an answer is worked out from, a standard constant
+  it states included (`services/formal/left_out.py`: an item's number, a unit's power, a
+  digit in a name such as H2O and the precision asked are no values; an angle written in
+  degrees is excused by the sine, cosine or tangent the question states beside its name and the
+  setup used, and only the angle that ratio is stated for: never one whose ratio it merely
+  happens to be (a 60 s wait is no angle for cos 60° = 0.5 s, a rope's 53° none for the 0.6
+  stated as sin 37°; nor is water at 60 degrees centigrade, "grados centígrados" or "градусах
+  Цельсия"; review of #3129), but a stated ratio is a value of its own: Haiku read "sin 37° = 0.6" and used the exact sine, and every ramp value moved from the
+  book's, 6.34 for 6.32 m/s, live 2026-12-18; the physics prompt asks for the stated ratio), and no percentage given is written into a bare
+  equation instead of the server's named relation: two models read "$80 after a 20%
+  discount" as 80 × 1.2 alike (`test_matching_model_equations_cannot_verify_a_wrong_answer`),
+  and no value the question gives breaks a relation the setup states (`services/formal/doubts.py`).
+- **Shared misreadings** (review of #3129, `test_formal_shared_misreadings.py`): the right
+  numbers in an equation of another quantity, which the server solves as well as any.
+  - Each place a number is written counts: "rides 10 km at 20 km/h and returns at 10 km/h"
+    read as (20 + 10)/2 used one 10 and left the 10 km out (`left_out.py`).
+  - An answer of a quotient kind (a speed, a price per kilo, a density) that is the plain mean
+    of the givens of its kind it is worked from is an average of rates by count, right only
+    when what each is per (each leg's time) is equal: "walks to school at 6 km/h and back at
+    4 km/h" averages 4.8, not 5. It costs a right mean of rates its check, never its value.
+  - A number written as an ordinal ("the 3rd second", "3e seconde", "3-ю секунду") is a
+    position, never an amount: a setup that takes it for t = 3 s solves the first three
+    seconds (9 m for the 3rd second's 5 m) and is refused, as a time of day is
+    (`services/formal/ordinals.py`). A pure count may still take it ("the 10th term"), and an
+    ending that is the given's own unit is that unit: "charge 2e" in e is two elementary
+    charges.
+  - A quote held to a run of the question's words leaves no word out that the question writes
+    elsewhere: "car B moves at 20 m/s" for "car A moves at 20 m/s and car B moves at 30 m/s"
+    is kept whole, and refused (`services/formal/quotes.py`); so is one whose left-out word
+    stands only in another sentence ("Two cars, A and B, …"), and one whose one-letter name
+    is not the word right beside its value ("Q at 60 km/h" of "P at 60 km/h and Q at 40").
+    A quote or a run is in the question only on its numbers' boundaries: "5 m above the
+    ground" is not in "15 m above the ground".
+- **The card:** the card states a value the server solved from that setup to the card's own
+  places, signed, the server's own value and not a constant's range (`formal_cards._exactly`;
+  a card of one place, 31.1 for 31.07, stays unchecked, and so does 36.10 for 36.06 m/s at
+  g = 10, live 2026-12-18). A second form of the value in brackets is held to it too, at
+  its own places: "84.00 % (0.848)" states 84.8 % beside 84 % and stays unchecked
+  (`formal_cards._every_form_exactly`, review of #3129). A card that writes a unit states the
+  server's value in that unit only: 0.26° is no statement of 14.93° (its radians), nor
+  0.84 % of 84 % (`formal_cards._in_card_unit`'s `strict`). It is then `verified: true`, worked
+  or not, and never replaced
+  (`held_to_server`'s `solved`). The reader's own guessed numbers are not asked: two readers
+  wrote a ramp's right equations and guessed 7.07 and 6.15 m/s for 6.32 and 5 (live,
+  2026-12-18). Those guesses still decide, as before, which values may replace a card: a card
+  that disagrees is replaced only by a value whose setup's own answer agrees, unchecked.
+- **Angles a reader converts itself:** the server holds an angle in degrees in radians, so
+  a side that writes pi beside an angle in degrees or an inverse function (`sin(theta*pi/180)`,
+  `atan(r)*180/pi`) has its 180 read as pi radians and converts once (`solve._in_radians`); any
+  other 180 is still a value an equation may not write. The physics prompt asks for no
+  conversion. Haiku wrote `pi/180` on the cliff question and every reading was refused (live,
+  2026-12-18).
+- **Quotes and in-between symbols:** a quote whose words are stitched ("table top, which is
+  1.25 m" where the question says "the table, which is …") is held to its longest run of the
+  question's own words that holds its number (`services/formal/quotes.py`), so the number is
+  still grounded and a number the question lacks is still refused. A symbol the setup uses
+  without declaring takes its kind from an equation it is alone in, or from solving the one
+  equation where it is the only symbol without one (`t` in `h = g*t**2/2`;
+  `maths.infer_units`). Live on the ramp question, 2 of 8 Haiku readings were refused on a
+  stitched quote and 3 of 10 readings on an undeclared fall time or acceleration
+  (2026-12-18); those saved readings all solve now.
+- **A part with a word for its answer:** a part the setup names nowhere ("is it rising or
+  falling", read as a symbol no equation uses) is dropped from that reading, and the other
+  parts are still answered (`solve._answerable`); an asked symbol only an equation uses is an
+  unknown of its own. A reading that names no asked value, or the named relations missing
+  one, is still refused. Two of six readings of a kicked ball's six parts were refused whole
+  before (live, 2026-12-18).
+- **A card padded with zeros:** a card whose last places are zeros its working never wrote
+  ("alpha = 14.9°" carded 14.90°, Free and Pro alike, for the true 14.93°) takes the server's
+  digits at its places, unchecked, when the server's value, across its constants' range,
+  rounds to the figures the card does know (`worked/padded_card.py`). The working's 14.9 is
+  not contradicted, so the owner's rule on working still holds; a zero the working wrote
+  ("t = 2.40 s") and a precision the question asked keep the card as written.
+- **What it cannot catch:** a misreading that uses every number in an equation of the right
+  kinds and that both models make: a "from rest" read as a constant speed, d = vt, by both;
+  "falls freely for 4 s, how far in the last second?" read as the whole fall, h = gt²/2 =
+  80 m for 35 m (kept as a strict expected failure in `test_formal_shared_misreadings.py`).
+  Nothing in such a setup shows it; only the question's words do. Agreement of two companies
+  makes it rarer; it does not make it impossible.
+

@@ -67,7 +67,7 @@ def _settings(**overrides: Any) -> Settings:
 def _server(monkeypatch: pytest.MonkeyPatch, value: FormalValue) -> list[str]:
     asked: list[str] = []
 
-    async def worked(question: str, settings: Settings) -> FormalAnswer:
+    async def worked(question: str, settings: Settings, **_kw: object) -> FormalAnswer:
         asked.append(question)
         return FormalAnswer(values=(value,))
 
@@ -78,6 +78,7 @@ def _server(monkeypatch: pytest.MonkeyPatch, value: FormalValue) -> list[str]:
 async def _finalized(ctx: StreamContext, reply: str, settings: Settings | None = None) -> str:
     settings = settings or _settings()
     ctx.formal = formal_turn.start_formal(settings, ctx)
+    ctx.lane_chosen.set()  # as the turn's read does before the reply streams
     state = FinalizeState(
         deps=turn_deps(),
         settings=settings,
@@ -311,7 +312,7 @@ async def test_a_numeric_relation_keeps_a_requested_explanation(
     answer = answer_of(json.loads(solve_formal(multipart_trip_problem().model_dump_json(), line)))
     assert answer is not None and answer.from_relations and answer.working is not None
 
-    async def worked(question, settings):
+    async def worked(question, settings, **_kw):
         return answer
 
     monkeypatch.setattr(physics_reader, "formal_answer", worked)

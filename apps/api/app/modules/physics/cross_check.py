@@ -22,7 +22,7 @@ speeds after a collision), and a partial solve answers less than the reading ask
 - ``agree``: every kind both sides hold is covered so.
 - ``disagree``: a kind is not, or the two share no kind (the reading asked another
   quantity: it read another question).
-- ``unread``: no reading to hold it to: none in ``formal_wait_seconds``, a failed or capped
+- ``unread``: no reading to hold it to: none in ``cross_check_wait_seconds``, a failed or capped
   read, a setup that asks no value, or units neither side can read. The check stands, as it
   did before: every such answer measured was right (all late reads), and dropping them removed
   no wrong one (``app/tests/behavior/cross_check_eval.py``, docs/FORMAL_READER.md). A setup the
@@ -264,12 +264,12 @@ def drop_reading(task: asyncio.Task[Any] | None) -> None:
 async def _reading_in_time(
     question: str, settings: Settings, alias: str, under_way: asyncio.Task[Any] | None = None
 ) -> Any | None:
-    """One reader's formal reading of ``question``, or None after ``formal_wait_seconds``
+    """One reader's formal reading of ``question``, or None after ``cross_check_wait_seconds``
     (``under_way``: the reading, already started)."""
     from app.modules.physics.formal_read import formal_reading
 
     task = under_way or asyncio.create_task(formal_reading(question, settings, model_alias=alias))
-    return await result_in_time(task, settings.formal_wait_seconds)
+    return await result_in_time(task, settings.cross_check_wait_seconds)
 
 
 def _solved_verdict(answers: list[tuple[float, str]], reading: Any, question: str) -> Verdict:
@@ -292,7 +292,7 @@ async def cross_check(
 
     One reader, as a rule. Only when the server could not solve its setup and the reader's own
     arithmetic disagrees is a second reader, from another company, asked after it (each waited
-    on at most ``formal_wait_seconds``, so a turn with a doubt, about 2% of them, waits up to
+    on at most ``cross_check_wait_seconds``, so a turn with a doubt, about 2% of them, waits up to
     twice that): that doubt alone never drops a check, a second solved reading against it
     does. Measured on 422 casual questions' kept readings: 273 right
     checks kept and no wrong one, with a second read on 5 of 279 checked answers

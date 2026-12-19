@@ -359,14 +359,24 @@ class GuardedFormal:
         self._inner = inner
         self._subject = subject
 
-    async def answer(self, question: str, settings: Settings) -> FormalAnswer | None:
+    async def answer(
+        self, question: str, settings: Settings, *, model_alias: str | None = None
+    ) -> FormalAnswer | None:
         return await _neutral_async(
-            self._subject, "formal.answer", None, lambda: self._inner.answer(question, settings)
+            self._subject,
+            "formal.answer",
+            None,
+            lambda: self._inner.answer(question, settings, model_alias=model_alias),
         )
 
-    async def second(self, question: str, settings: Settings) -> FormalAnswer | None:
+    async def second(
+        self, question: str, settings: Settings, *, model_alias: str, wait: float
+    ) -> FormalAnswer | None:
         return await _neutral_async(
-            self._subject, "formal.second", None, lambda: self._inner.second(question, settings)
+            self._subject,
+            "formal.second",
+            None,
+            lambda: self._inner.second(question, settings, model_alias=model_alias, wait=wait),
         )
 
 

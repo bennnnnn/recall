@@ -120,6 +120,9 @@ _EARLIER_CASES: tuple[tuple[str, str, str], ...] = (
         "rate(H2) / rate(O2) = 3.984",
     ),
     ("How many grams of oxygen are in 10.0 g of H2O?", "element_mass", "m(O) = 8.88 g"),
+    ("What mass of oxygen is in 1 mol of water?", "element_mass_moles", "m(O) = 16 g"),
+    ("What is the mass of oxygen in 2 mol of CO2?", "element_mass_moles", "m(O) = 64 g"),
+    ("How many grams of hydrogen are in 3 mol of H2O?", "element_mass_moles", "m(H) = 6.0 g"),
     (
         "How many oxygen atoms are in 2.0 mol of CO2?",
         "element_atoms",

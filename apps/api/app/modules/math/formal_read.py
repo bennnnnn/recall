@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import replace
 
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
@@ -116,12 +117,12 @@ async def read_math_setup(
 async def formal_answer(
     question: str, settings: Settings, *, model_alias: str | None = None
 ) -> FormalAnswer | None:
-    """The server's answers to the problem, worked out from the model's setup; None with no
-    read or a setup the server refuses. A part whose setup answer is not the server's is
-    left out: that reading is not to be trusted. ``model_alias``: the reader,
-    ``ROUTING.physics_setup`` unless named."""
+    """The server's answers to the problem, worked out from the setup ``model_alias`` (the
+    setup lane when None) writes; None with no read or a setup the server refuses. A part
+    whose setup answer is not the server's is left out: that reading is not to be trusted."""
     started = time.monotonic()
-    setup = await read_math_setup(settings, question, model_alias=model_alias)
+    reader = model_alias or ROUTING.physics_setup
+    setup = await read_math_setup(settings, question, model_alias=reader)
     if setup is None:
         logger.info("maths setup: no read after %.2f s", time.monotonic() - started)
         return None
@@ -131,4 +132,5 @@ async def formal_answer(
         "solved" if result.get("solved") else f"refused ({result.get('reason')})",
         time.monotonic() - started,
     )
-    return answer_of(result)
+    answer = answer_of(result)
+    return None if answer is None else replace(answer, reader=reader)

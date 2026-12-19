@@ -7,14 +7,14 @@ A missing input declines. ``formula_laws.FORMULA_LAWS`` merges this dict in.
 
 from __future__ import annotations
 
-from app.modules.chemistry.formula_record import FormulaLaw, _law
+from app.modules.chemistry.formula_record import FormulaLaw, law
 
 _LOG10 = "log(10)"
 
 STATED_LAWS: dict[str, FormulaLaw] = {
     law.op: law
     for law in (
-        _law(
+        law(
             "neutron_count",
             "nuclear",
             "Neutron count",
@@ -25,7 +25,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             (("mass_number", "A", ""), ("atomic_number", "Z", "")),
             "N = {mass_number.value} − {atomic_number.value}",
         ),
-        _law(
+        law(
             "ion_charge",
             "structure",
             "Ion charge",
@@ -37,7 +37,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "q = {atomic_number.value} − {electron_count.value}",
             signed=frozenset({"electron_count"}),
         ),
-        _law(
+        law(
             "shell_capacity",
             "structure",
             "Shell capacity",
@@ -48,7 +48,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             (("shell_n", "n", ""),),
             "N = 2({shell_n.value})²",
         ),
-        _law(
+        law(
             "bond_order",
             "structure",
             "Bond order",
@@ -60,7 +60,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "BO = ({bonding.value} − {antibonding.value}) / 2",
             non_negative=frozenset({"bonding", "antibonding"}),
         ),
-        _law(
+        law(
             "wavenumber",
             "spectroscopy",
             "Wavenumber",
@@ -71,7 +71,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             (("wavelength", "λ", "nm"),),
             "ν̃ = 10^7 / {wavelength.value}",
         ),
-        _law(
+        law(
             "quantum_yield",
             "spectroscopy",
             "Quantum yield",
@@ -82,7 +82,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             (("events", "events", ""), ("photons", "photons", "")),
             "Φ = {events.value} / {photons.value}",
         ),
-        _law(
+        law(
             "tetrahedral_splitting",
             "inorganic",
             "Tetrahedral splitting",
@@ -93,7 +93,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             (("delta_o", "Δo", "kJ/mol"),),
             "Δt = (4/9)({delta_o.value})",
         ),
-        _law(
+        law(
             "base_buffer_poh",
             "acid_base",
             "Base buffer",
@@ -108,7 +108,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "pOH = {pkb.value} + log10({conjugate.value}/{base.value})",
         ),
-        _law(
+        law(
             "molar_heat",
             "thermochemistry",
             "Molar heat",
@@ -124,7 +124,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "q = ({moles.value})({heat_capacity.value})({delta_t.value})",
             signed=frozenset({"delta_t"}),
         ),
-        _law(
+        law(
             "electron_moles",
             "electrochemistry",
             "Moles of electrons",
@@ -135,7 +135,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             (("current", "I", "A"), ("time", "t", "s")),
             "n = ({current.value})({time.value}) / F",
         ),
-        _law(
+        law(
             "hill_saturation",
             "biochemistry",
             "Hill equation",
@@ -151,7 +151,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "θ = {ligand.value}^{hill_n.value}"
             " / ({dissociation.value}^{hill_n.value} + {ligand.value}^{hill_n.value})",
         ),
-        _law(
+        law(
             "freundlich",
             "analytical",
             "Freundlich isotherm",
@@ -166,7 +166,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "q = ({coefficient.value})({concentration.value})^(1/{exponent.value})",
         ),
-        _law(
+        law(
             "degree_of_polymerization",
             "organic",
             "Degree of polymerization",
@@ -180,7 +180,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "DP = {polymer_mass.value} / {repeat_mass.value}",
         ),
-        _law(
+        law(
             "polydispersity",
             "organic",
             "Polydispersity",
@@ -194,7 +194,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "Đ = {weight_average.value} / {number_average.value}",
         ),
-        _law(
+        law(
             "carothers",
             "organic",
             "Carothers equation",
@@ -206,7 +206,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "Xn = 1 / (1 − {extent.value})",
             non_negative=frozenset({"extent"}),
         ),
-        _law(
+        law(
             "polymerization_rate",
             "kinetics",
             "Polymerization rate",
@@ -221,7 +221,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "Rp = ({rate_constant.value})({monomer.value})({radical.value})",
         ),
-        _law(
+        law(
             "butler_volmer",
             "electrochemistry",
             "Butler–Volmer equation",
@@ -243,7 +243,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             " ({overpotential.value}) / (R {temperature.value}))]",
             signed=frozenset({"overpotential"}),
         ),
-        _law(
+        law(
             "tafel",
             "electrochemistry",
             "Tafel equation",
@@ -259,7 +259,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "η = {intercept.value} + ({slope.value}) log10({current.value})",
             signed=frozenset({"intercept", "slope"}),
         ),
-        _law(
+        law(
             "electrochemical_potential",
             "electrochemistry",
             "Electrochemical potential",
@@ -276,7 +276,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             " F ({electric_potential.value})",
             signed=frozenset({"chemical_potential", "charge_number", "electric_potential"}),
         ),
-        _law(
+        law(
             "chemical_potential",
             "thermochemistry",
             "Chemical potential",
@@ -292,7 +292,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "μ = {standard_potential.value} + R({temperature.value}) ln({activity.value})",
             signed=frozenset({"standard_potential"}),
         ),
-        _law(
+        law(
             "activity",
             "solutions",
             "Activity",
@@ -307,7 +307,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "a = ({gamma.value})({concentration.value}) / {standard_concentration.value}",
         ),
-        _law(
+        law(
             "larmor",
             "spectroscopy",
             "Larmor frequency",
@@ -321,7 +321,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "ω = ({gyromagnetic.value})({field.value})",
         ),
-        _law(
+        law(
             "chemical_shift",
             "spectroscopy",
             "Chemical shift",
@@ -337,7 +337,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "δ = ({sample_freq.value} − {reference_freq.value}) / {spectrometer_freq.value} × 10^6",
             signed=frozenset({"sample_freq", "reference_freq"}),
         ),
-        _law(
+        law(
             "magnetic_sector",
             "spectroscopy",
             "Magnetic-sector mass-to-charge",
@@ -352,7 +352,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "m/q = ({field.value})² ({radius.value})² / (2 {voltage.value})",
         ),
-        _law(
+        law(
             "cubic_spacing",
             "inorganic",
             "Cubic interplanar spacing",
@@ -369,7 +369,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "d = {lattice.value} / √({miller_h.value}² + {miller_k.value}² + {miller_l.value}²)",
             non_negative=frozenset({"miller_h", "miller_k", "miller_l"}),
         ),
-        _law(
+        law(
             "lever_alpha",
             "thermochemistry",
             "Lever rule",
@@ -385,7 +385,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "fα = ({beta_composition.value} − {overall.value})"
             " / ({beta_composition.value} − {alpha_composition.value})",
         ),
-        _law(
+        law(
             "lever_beta",
             "thermochemistry",
             "Lever rule",
@@ -401,7 +401,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "fβ = ({overall.value} − {alpha_composition.value})"
             " / ({beta_composition.value} − {alpha_composition.value})",
         ),
-        _law(
+        law(
             "mean_square_displacement",
             "kinetics",
             "Mean-square displacement",
@@ -415,7 +415,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "⟨x²⟩ = 2({diffusion.value})({time.value})",
         ),
-        _law(
+        law(
             "stokes_einstein",
             "kinetics",
             "Stokes–Einstein equation",
@@ -430,7 +430,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "D = k({temperature.value}) / (6 π ({viscosity.value}) ({radius.value} nm))",
         ),
-        _law(
+        law(
             "relative_standard_deviation",
             "analytical",
             "Relative standard deviation",
@@ -444,7 +444,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "RSD = {deviation.value} / {mean.value} × 100",
         ),
-        _law(
+        law(
             "conjugate_fraction",
             "acid_base",
             "Monoprotic conjugate fraction",
@@ -458,7 +458,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "αA− = {ka.value} / ({ka.value} + {hydrogen.value})",
         ),
-        _law(
+        law(
             "acid_fraction",
             "acid_base",
             "Monoprotic acid fraction",
@@ -472,7 +472,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "αHA = {hydrogen.value} / ({ka.value} + {hydrogen.value})",
         ),
-        _law(
+        law(
             "conjugate_fraction_ph",
             "acid_base",
             "Monoprotic conjugate fraction",
@@ -486,7 +486,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "αA− = {ka.value} / ({ka.value} + 10^(−{ph.value}))",
         ),
-        _law(
+        law(
             "acid_fraction_ph",
             "acid_base",
             "Monoprotic acid fraction",
@@ -500,7 +500,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             ),
             "αHA = 10^(−{ph.value}) / ({ka.value} + 10^(−{ph.value}))",
         ),
-        _law(
+        law(
             "molarity_from_mass",
             "solutions",
             "Molarity from mass",
@@ -516,7 +516,7 @@ STATED_LAWS: dict[str, FormulaLaw] = {
             "c = ({solute_mass} / {molar_mass}) / {volume_l}",
         ),
         # "5.85 g/L NaCl": solute per litre, never a density (extractors/mass_concentration).
-        _law(
+        law(
             "molarity_from_mass_concentration",
             "solutions",
             "Molarity from mass concentration",

@@ -391,14 +391,20 @@ class SubjectFigure(Protocol):
 class SubjectFormal(Protocol):
     """The subject's answer to a question its solvers did not read: a model writes it down as
     maths, the server solves it (``services.formal``): each part whose setup answer agrees
-    with the server's, and the relations its values break; None with neither."""
+    with the server's, and the relations its values break; None with neither. ``model_alias``
+    is the model that writes the question down (the subject's own lane when None); the
+    answer names it (``FormalAnswer.reader``)."""
 
-    async def answer(self, question: str, settings: Settings) -> FormalAnswer | None: ...
+    async def answer(
+        self, question: str, settings: Settings, *, model_alias: str | None = None
+    ) -> FormalAnswer | None: ...
 
-    async def second(self, question: str, settings: Settings) -> FormalAnswer | None:
-        """The same, read by a second reader independent of the first (another company's
-        model, ``services.formal.second``), within ``formal_wait_seconds``; None with none
-        in time. Asked only when the first reading and a worked reply disagree."""
+    async def second(
+        self, question: str, settings: Settings, *, model_alias: str, wait: float
+    ) -> FormalAnswer | None:
+        """The same, read by ``model_alias``, a reader of a company neither the reply's nor
+        the first reader's (``services.formal.readers``), within ``wait`` seconds; None with
+        none in time. Asked only when the first reading and a worked reply disagree."""
         ...
 
 

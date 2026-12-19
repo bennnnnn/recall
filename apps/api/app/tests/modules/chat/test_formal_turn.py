@@ -112,7 +112,7 @@ def answer(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """The server's answer, stood in for; the questions it was asked."""
     asked: list[str] = []
 
-    async def worked(question: str, settings: Settings) -> FormalAnswer | None:
+    async def worked(question: str, settings: Settings, **_kw: object) -> FormalAnswer | None:
         asked.append(question)
         return _RANGE
 
@@ -122,6 +122,7 @@ def answer(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 async def _finalized(ctx: StreamContext, reply: str, settings: Settings | None = None) -> str:
     ctx.formal = formal_turn.start_formal(settings or _settings(), ctx)
+    ctx.lane_chosen.set()  # as the turn's read does before the reply streams
     return await formal_turn.attach_formal(_state(ctx, reply, settings))
 
 
@@ -267,7 +268,7 @@ async def test_the_conflict_line_is_in_the_reply_s_language(
 
 
 def _answered(monkeypatch: pytest.MonkeyPatch, answer: FormalAnswer) -> None:
-    async def worked(question: str, settings: Settings) -> FormalAnswer:
+    async def worked(question: str, settings: Settings, **_kw: object) -> FormalAnswer:
         return answer
 
     monkeypatch.setattr(formal_read, "formal_answer", worked)
@@ -369,7 +370,7 @@ async def test_a_turn_the_read_calls_no_subject_is_left_alone(answer: list[str])
 
 
 async def test_finalize_waits_no_longer_than_its_cap(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def slow(question: str, settings: Settings) -> FormalAnswer:
+    async def slow(question: str, settings: Settings, **_kw: object) -> FormalAnswer:
         await asyncio.sleep(5)
         return _RANGE
 
@@ -787,6 +788,7 @@ async def test_recognized_motion_corrects_the_reply_without_a_live_subject(
 
     route.context.live_read = asyncio.create_task(everyday()) if has_live_read else None
     route.context.formal = start_formal(settings, route.context)
+    route.context.lane_chosen.set()  # as the turn's read does before the reply streams
     assert route.context.formal is not None
     wrong = (
         "**Given**\n60 m east and 60 m west in 20 s."

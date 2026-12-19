@@ -8,6 +8,7 @@ tries anything that is not plain arithmetic.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -268,7 +269,9 @@ async def _in_process(fn: Any, *args: Any, **_kwargs: Any) -> Any:
 async def test_the_server_s_answer_is_used_only_when_the_setup_s_own_agrees(
     own: float | None, kept: bool
 ) -> None:
-    """A setup whose own answer is another than the server's is no answer: the reply stands."""
+    """A setup whose own answer is another than the server's replaces no card: the reply
+    stands. The server's value is kept only to check a card two companies read alike
+    (``FormalAnswer.solved``)."""
     from app.core.config import Settings
     from app.modules.physics import formal_read
     from app.services.formal.problem import FormalProblem
@@ -279,10 +282,10 @@ async def test_the_server_s_answer_is_used_only_when_the_setup_s_own_agrees(
         patch("app.core.sympy_executor.run_sympy", _in_process),
     ):
         answer = await formal_read.formal_answer(CAR, Settings(_env_file=None))  # type: ignore[call-arg]
-    assert (answer is not None) is kept
-    if answer is not None:
-        value = answer.values[0]
-        assert value.value == pytest.approx(3.4722, rel=1e-4) and value.unit == "m/s^2"
+    assert answer is not None and bool(answer.values) is kept
+    (value,) = answer.solved
+    assert value.value == pytest.approx(3.4722, rel=1e-4) and value.unit == "m/s^2"
+    assert answer.values == ((value,) if kept else ())
 
 
 @pytest.mark.asyncio
@@ -600,7 +603,7 @@ def test_a_time_of_day_is_no_amount_of_time() -> None:
      ("3 h", False), ("2 hours", False), ("90 min", False), ("3 pmol", False)],
 )  # fmt: skip
 def test_what_reads_as_a_time_of_day(quote: str, clock: bool) -> None:
-    from app.services.formal.solve import _CLOCK_TIME
+    from app.services.formal.clock_time import _CLOCK_TIME
 
     assert (_CLOCK_TIME.search(quote) is not None) is clock
 
@@ -663,7 +666,7 @@ def test_picometres_and_a_scale_are_no_time_of_day() -> None:
 def test_a_time_of_day_in_the_apps_languages(quote: str, clock: bool) -> None:
     """iPhone's curly apostrophe and the app's other languages; a two-decimal duration
     ("0.50 s") is no time of day (review of #3032)."""
-    from app.services.formal.solve import _CLOCK_TIME
+    from app.services.formal.clock_time import _CLOCK_TIME
 
     assert (_CLOCK_TIME.search(quote) is not None) is clock
 
@@ -671,7 +674,7 @@ def test_a_time_of_day_in_the_apps_languages(quote: str, clock: bool) -> None:
 def test_a_time_of_day_quoted_without_its_words() -> None:
     """ "un train part à 15 h" quoted as "15 h" is a time of day; "pendant 3 h" is not
     (review of #3032)."""
-    from app.services.formal.solve import _a_time_of_day
+    from app.services.formal.clock_time import a_time_of_day as _a_time_of_day
 
     question = "un train part à 15 h à 60 km/h et roule pendant 3 h"
     assert _a_time_of_day("15 h", question)
@@ -683,6 +686,296 @@ def test_a_time_of_day_quoted_without_its_words() -> None:
     assert not _a_time_of_day("2 saat", "60 km/saat 2 saat boyunca gider")
     # A long part of the day before the hour (review of #3032).
     assert _a_time_of_day("3 ሰዓት", "አንድ ባቡር ከሰዓት በኋላ 3 ሰዓት ላይ ይነሳል")
+
+
+_CLIFF = (
+    "A ball is thrown from the top of a 45 m high cliff at 20 m/s, at 30° above the horizontal."
+    " Take g = 10 m/s². Find (a) how long it takes to hit the ground below and (b) the angle"
+    " its velocity makes with the ground at impact."
+)
+
+
+def _cliff(*equations: str, angle_unit: str = "degree") -> dict[str, Any]:
+    return {
+        "givens": [
+            {"symbol": "h", "value": "45", "unit": "m", "quote": "45 m high cliff"},
+            {"symbol": "v0", "value": "20", "unit": "m/s", "quote": "20 m/s"},
+            {"symbol": "theta", "value": "30", "unit": angle_unit, "quote": "30°"},
+            {"symbol": "g", "value": "10", "unit": "m/s^2", "quote": "g = 10 m/s²"},
+        ],
+        "unknowns": [
+            {"symbol": "t", "unit": "s"},
+            {"symbol": "vx", "unit": "m/s"},
+            {"symbol": "vy", "unit": "m/s"},
+            {"symbol": "vf", "unit": "m/s"},
+            {"symbol": "phi", "unit": "degree"},
+        ],
+        "equations": list(equations),
+        "asked": [
+            {"part": "a", "symbol": "t", "unit": "s", "answer": 4.16},
+            {"part": "b", "symbol": "phi", "unit": "degree", "answer": 61.29},
+        ],
+    }
+
+
+_CONVERTS = (
+    "vx = v0*cos(theta*pi/180)",
+    "vy = v0*sin(pi*theta/180)",
+    "-h = vy*t - g/2*t**2",
+    "vf = vy - g*t",
+    "phi = atan(-vf/vx)*180/pi",
+)
+
+
+@pytest.mark.parametrize(
+    "equations",
+    [
+        _CONVERTS,
+        (
+            "vx = v0*cos(theta)",
+            "vy = v0*sin(theta)",
+            "-h = vy*t - g/2*t**2",
+            "vf = vy - g*t",
+            "phi = atan(-vf/vx)",
+        ),
+    ],
+    ids=["converted-by-the-model", "converted-by-the-server"],
+)
+def test_an_angle_the_setup_converts_itself_is_converted_once(equations: tuple[str, ...]) -> None:
+    """Haiku wrote ``theta*pi/180`` and ``atan(...)*180/pi`` for the cliff question, and the
+    180 was refused as a value (2026-12-18). The server holds a degree in radians, so its 180
+    is the pi radians it is: the conversion is 1, and both setups give 4.16 s and 61.29°."""
+    result = json.loads(solve_formal(json.dumps(_cliff(*equations)), _CLIFF))
+    assert result["solved"], result["reason"]
+    time, angle = (answer["value"] for answer in result["answers"])
+    assert time == pytest.approx(1 + math.sqrt(10), rel=1e-6)
+    assert angle == pytest.approx(61.2895, rel=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("equation", "angle_unit"),
+    [
+        ("phi = 180 - atan(-vf/vx)", "degree"),  # a 180 with no pi is a value it may not write
+        ("phi = atan(-vf/vx)*180/pi", ""),  # no angle in degrees: 180 is no half turn
+    ],
+)
+def test_a_180_that_converts_no_degree_is_still_refused(equation: str, angle_unit: str) -> None:
+    setup = _cliff(*_CONVERTS[:4], equation, angle_unit=angle_unit)
+    result = json.loads(solve_formal(json.dumps(setup), _CLIFF))
+    assert not result["solved"]
+
+
+_RAMP = (
+    "A 2 kg block is released from rest at the top of a ramp 5 m long, inclined at 37° to the"
+    " horizontal. The coefficient of kinetic friction between the block and every surface is"
+    " 0.25. At the bottom of the ramp the block slides 3 m along a rough horizontal table top"
+    " and then leaves the edge of the table, which is 1.25 m above the floor. Take g = 10 m/s²,"
+    " sin 37° = 0.6 and cos 37° = 0.8. Find (a) the block's speed at the bottom of the ramp,"
+    " (b) its speed as it leaves the table and (c) how far from the foot of the table it lands."
+)
+
+
+@pytest.mark.parametrize(
+    ("quote", "held"),
+    [
+        ("table top, which is 1.25 m above the floor", "which is 1.25 m above the floor"),
+        ("a ramp 5 m long", "a ramp 5 m long"),  # whole in the question
+        ("from rest", "from rest"),  # no digits: whole, or nothing
+        ("a ramp 7 m long", "a ramp 7 m long"),  # no run with its digit is in the question
+    ],
+)
+def test_a_quote_is_held_to_the_question_s_words(quote: str, held: str) -> None:
+    from app.services.formal.quotes import held_quote
+
+    assert held_quote(quote, _RAMP) == held
+
+
+_TWO_CARS = "Car A moves at 20 m/s and car B moves at 30 m/s. How far apart are they after 4 s?"
+
+
+@pytest.mark.parametrize(
+    ("quote", "held"),
+    [
+        # "B" is the question's name for the other car: the quote names car A's 20 as B's,
+        # and is kept whole, so the reading is refused (review of #3129).
+        ("car B moves at 20 m/s", "car B moves at 20 m/s"),
+        ("the car A moves at 30 m/s", "the car A moves at 30 m/s"),
+        # A word the question writes beside the run, or one it never writes, points nowhere.
+        ("the car A moves at 20 m/s", "car A moves at 20 m/s"),
+        ("red car B moves at 30 m/s", "car B moves at 30 m/s"),
+    ],
+)
+def test_a_left_out_word_never_names_another_value(quote: str, held: str) -> None:
+    from app.services.formal.quotes import held_quote
+
+    assert held_quote(quote, _TWO_CARS) == held
+
+
+def test_a_quote_that_names_another_value_refuses_the_reading() -> None:
+    setup = {
+        "givens": [
+            {"symbol": "vA", "value": "30", "unit": "m/s", "quote": "car A moves at 30 m/s"},
+            {"symbol": "vB", "value": "20", "unit": "m/s", "quote": "car B moves at 20 m/s"},
+            {"symbol": "t", "value": "4", "unit": "s", "quote": "after 4 s"},
+        ],
+        "unknowns": [{"symbol": "d", "unit": "m"}],
+        "equations": ["d = (vA - vB)*t"],
+        "asked": [{"symbol": "d", "unit": "m", "answer": 40}],
+    }
+    result = json.loads(solve_formal(json.dumps(setup), _TWO_CARS))
+    assert not result["solved"]
+
+
+def _ramp_setup(height_quote: str) -> dict[str, Any]:
+    given = [
+        ("m", "2", "kg", "A 2 kg block"),
+        ("L", "5", "m", "a ramp 5 m long"),
+        ("mu", "0.25", "", "every surface is 0.25"),
+        ("d", "3", "m", "slides 3 m"),
+        ("h", "1.25", "m", height_quote),
+        ("g", "10", "m/s^2", "g = 10 m/s²"),
+        ("s", "0.6", "", "sin 37° = 0.6"),
+        ("c", "0.8", "", "cos 37° = 0.8"),
+    ]
+    return {
+        "givens": [
+            {"symbol": sym, "value": value, "unit": unit, "quote": quote}
+            for sym, value, unit, quote in given
+        ],
+        "unknowns": [
+            {"symbol": "v1", "unit": "m/s"},
+            {"symbol": "v2", "unit": "m/s"},
+            {"symbol": "x", "unit": "m"},
+        ],
+        "equations": [
+            "v1**2 = 2*g*L*(s - mu*c)",
+            "v2**2 = v1**2 - 2*mu*g*d",
+            "x = v2*sqrt(2*h/g)",
+        ],
+        "asked": [
+            {"part": "a", "symbol": "v1", "unit": "m/s", "answer": 6.32},
+            {"part": "b", "symbol": "v2", "unit": "m/s", "answer": 5},
+            {"part": "c", "symbol": "x", "unit": "m", "answer": 2.5},
+        ],
+    }
+
+
+def test_a_quote_with_a_stitched_word_still_grounds_its_number() -> None:
+    """Haiku quoted "table top, which is 1.25 m above the floor" (the question says "the
+    table, which is …"), and the whole ramp reading was refused (2026-12-18)."""
+    setup = _ramp_setup("table top, which is 1.25 m above the floor")
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert result["solved"], result["reason"]
+    assert [round(a["value"], 4) for a in result["answers"]] == [6.3246, 5.0, 2.5]
+
+
+def test_a_quote_whose_number_is_not_in_the_question_is_still_refused() -> None:
+    setup = _ramp_setup("table top, which is 1.25 m above the floor")
+    setup["givens"][4] |= {"value": "1.5", "quote": "table top, which is 1.5 m above the floor"}
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert not result["solved"]
+
+
+@pytest.mark.parametrize(
+    "fall, landing",
+    [
+        # Haiku and DeepSeek named the fall time without declaring it (2026-12-18).
+        (["h = 1/2*g*t**2", "x = v2*t"], "t"),
+        (["h = g*t_fall**2/2", "x = v2*t_fall"], "t_fall"),
+    ],
+)
+def test_an_undeclared_symbol_takes_its_kind_from_the_equation_solved_for_it(
+    fall: list[str], landing: str
+) -> None:
+    setup = _ramp_setup("1.25 m above the floor")
+    setup["equations"] = [*setup["equations"][:2], *fall]
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert result["solved"], result["reason"]
+    assert [round(a["value"], 4) for a in result["answers"]] == [6.3246, 5.0, 2.5]
+
+
+def test_an_undeclared_symbol_inside_a_force_balance_takes_an_acceleration() -> None:
+    setup = _ramp_setup("1.25 m above the floor")
+    setup["equations"] = [
+        "m*g*s - mu*m*g*c = m*a",
+        "v1**2 = 2*a*L",
+        *setup["equations"][1:],
+    ]
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert result["solved"], result["reason"]
+    assert round(result["answers"][0]["value"], 4) == 6.3246
+
+
+def test_an_undeclared_symbol_still_refuses_when_its_kind_mixes() -> None:
+    setup = _ramp_setup("1.25 m above the floor")
+    setup["equations"] = [*setup["equations"][:2], "h = g*t**2/2 + t", "x = v2*t"]
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert not result["solved"]
+
+
+def test_two_undeclared_symbols_in_one_equation_give_neither_a_kind() -> None:
+    setup = _ramp_setup("1.25 m above the floor")
+    setup["equations"] = [*setup["equations"], "h = k*t**2"]
+    result = json.loads(solve_formal(json.dumps(setup), _RAMP))
+    assert not result["solved"]
+    assert result["reason"] == "a symbol no equation gives the kind of"
+
+
+_KICKED = (
+    "A 0.5 kg ball is kicked from ground level at 25 m/s, at 53° above the horizontal, toward "
+    "a wall 36 m away. Take g = 10 m/s², sin 53° = 0.8 and cos 53° = 0.6. Find (a) how long "
+    "the ball takes to reach the wall, (b) whether it is rising or falling at that moment."
+)
+
+
+def _kicked(asked_d: str, *, declared: bool = True) -> dict[str, Any]:
+    given = [
+        ("v0", "25", "m/s", "25 m/s"),
+        ("d", "36", "m", "36 m away"),
+        ("g", "10", "m/s^2", "g = 10 m/s²"),
+        ("s", "0.8", "", "sin 53° = 0.8"),
+        ("c", "0.6", "", "cos 53° = 0.6"),
+    ]
+    return {
+        "givens": [
+            {"symbol": sym, "value": value, "unit": unit, "quote": quote}
+            for sym, value, unit, quote in given
+        ],
+        "unknowns": [{"symbol": "t", "unit": "s"}]
+        + ([{"symbol": "vy", "unit": "m/s"}] if declared else []),
+        "equations": ["d = v0*c*t", "vy = v0*s - g*t"],
+        "asked": [
+            {"part": "a", "symbol": "t", "unit": "s", "answer": 2.4},
+            {"part": "b", "symbol": asked_d, "unit": "m/s", "answer": -4},
+        ],
+    }
+
+
+def test_a_part_the_setup_names_nowhere_costs_that_part_only() -> None:
+    """A word answer ("rising or falling") read as a symbol no equation uses refused the
+    whole reading (2 of 6 live readings, 2026-12-18)."""
+    result = json.loads(solve_formal(json.dumps(_kicked("vyf")), _KICKED))
+    assert result["solved"], result["reason"]
+    assert [(a["part"], round(a["value"], 4)) for a in result["answers"]] == [("a", 2.4)]
+
+
+def test_an_asked_symbol_only_an_equation_uses_is_answered() -> None:
+    result = json.loads(solve_formal(json.dumps(_kicked("vy", declared=False)), _KICKED))
+    assert result["solved"], result["reason"]
+    assert [round(a["value"], 4) for a in result["answers"]] == [2.4, -4.0]
+
+
+def test_an_asked_given_still_refuses_the_reading() -> None:
+    result = json.loads(solve_formal(json.dumps(_kicked("d")), _KICKED))
+    assert not result["solved"]
+    assert result["reason"] == "an asked value is no unknown"
+
+
+def test_a_setup_naming_no_asked_value_is_refused() -> None:
+    setup = _kicked("vyf")
+    setup["asked"] = setup["asked"][1:]
+    result = json.loads(solve_formal(json.dumps(setup), _KICKED))
+    assert not result["solved"]
 
 
 def test_a_working_needs_one_solution_behind_every_answer() -> None:

@@ -268,8 +268,8 @@ _REWRITTEN: tuple[tuple[str, str, str, str], ...] = (
     ("a value's unit", "chat.worked.working_systems:_TRAILING_UNIT", "search", _RUN + "1"),
     ("times ten to a power", "chat.worked.tex_arithmetic:_SCIENTIFIC", "sub", _DIGITS),
     ("a formula's power of ten", "chat.formula_inputs:_SCIENTIFIC", "sub", _DIGITS),
-    ("a card's power of ten", "chat.worked.formal_cards:_POWER", "sub", _DIGITS),
-    ("one number", "chat.worked.formal_cards:_ONE_NUMBER", "fullmatch", _DIGITS + "\n"),
+    ("a card's power of ten", "chat.worked.working_reach:_POWER", "sub", _DIGITS),
+    ("one number", "chat.worked.working_reach:_ONE_NUMBER", "fullmatch", _DIGITS + "\n"),
     ("a part's heading", "chat.worked.formal_cards:_PART_HEADING", "sub", "\n" * _N + "\x00"),
     ("a value's other form", "~chat.worked.bracket_form:other_form", "call", "1 " + "\t" * _N),
     ("a vector component", "chat.worked.working_cards:_COMPONENT", "sub", _DIGITS + "1"),
@@ -471,7 +471,7 @@ _READS_AS_BEFORE: tuple[tuple[str, str, str, object], ...] = (
     ("todos.read_asks:_CLAUSE", "split", "today —   also tomorrow", ["today", "", "tomorrow"]),
     # A power of ten right after another one's digits.
     (
-        "chat.worked.formal_cards:_POWER",
+        "chat.worked.working_reach:_POWER",
         "findall",
         "0.0 \\cdot 10^48.2.0 × 10^3",
         [("0.0", "48"), ("2.0", "3")],
