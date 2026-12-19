@@ -280,8 +280,6 @@ def test_the_review_s_single_value_conversions_are_answered(question: str) -> No
 @pytest.mark.parametrize(
     "question",
     [
-        # One element inside the compound, answered for the whole compound (360 g of Na2SO4).
-        "How many grams of sodium are in 2.5 mol of Na2SO4?",
         "How many hydrogen atoms are in 9.0 g of water?",
         # A solubility asked by mass, answered as the molar solubility.
         "BaSO4 has Ksp = 1.1e-10 at 25 C. What is its solubility in g/L?",
@@ -392,6 +390,9 @@ def test_a_reading_of_another_quantity_is_declined(question: str) -> None:
         ),
         ("How many grams are in 2.0 mol of CO2? (CO2 has two O atoms in every molecule.)", "88 g"),
         ("How many grams of Na2SO4 are in 250 mL of a 0.10 M Na2SO4 solution?", "3.6 g"),
+        # One element inside the compound: its own mass (2.5 x 2 x 22.99 g), never the
+        # compound's 360 g, which the binder once gave and #3138 declined.
+        ("How many grams of sodium are in 2.5 mol of Na2SO4?", "1.1 × 10^2 g"),
         # "Ms^-1" is molar seconds, never milliseconds (review of #3138, round 2: "40 ms").
         (
             "A zero-order reaction has k = 0.010 Ms^-1 and [A]0 = 0.80 M. Find its half-life.",
