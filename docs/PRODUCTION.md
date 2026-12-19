@@ -1228,8 +1228,9 @@ job entries). A user at their ceiling gets `user_spend_cap` on every paid action
 phone words it: "You've reached today's usage limit for your account…"); nobody else is
 touched. What adds to them:
 
-- every model call, priced from its own tokens at its own model's price by the gateway
-  that makes it, whether or not a reply saves (`gateways/llm_spend.py`): a chat turn's
+- every model call, at what OpenRouter reports it charged (`usage.cost`, the serving
+  endpoint's price with its cache reads and writes), else its own tokens at its own model's
+  catalog price, by the gateway that makes it, whether or not a reply saves (`gateways/llm_spend.py`): a chat turn's
   reply stream (every attempt, and a stopped one from the text it sent) and its tool
   selection rounds, memory extraction and consolidation, titles,
   compression, follow-up questions, attachment OCR, embeddings,

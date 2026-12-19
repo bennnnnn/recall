@@ -235,7 +235,7 @@ async def _write_reply_rows(
         # re-seeds correctly after an eviction (see _TurnCharge).
         input_tokens=charge.weighted_input,
         output_tokens=charge.weighted_output,
-        # Cost is raw-token based; 0 when catalog prices are missing.
+        # The reported cost, else raw tokens x catalog prices; 0 when neither is known.
         est_cost_usd=charge.est_cost if charge.est_cost is not None else 0.0,
         commit=False,
     )
