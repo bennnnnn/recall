@@ -244,7 +244,7 @@ _PLACE_WORDS = re.compile(
 )
 _SELECTS = re.compile(
     r"\b(?:pick(?:s|ed)?|choose[sn]?|chosen|chose|select(?:s|ed)?|elect(?:s|ed)?|appoint(?:s|ed)?|"
-    r"fill(?:s|ed)?|award(?:s|ed)?|give[sn]?|gave)\b",
+    r"fill(?:s|ed)?|award(?:s|ed)?|gives?|gave)\b",
     re.IGNORECASE,
 )
 # Around a circle only the order around counts, (n - 1)! ways (and a necklace turned over
@@ -257,7 +257,16 @@ _CIRCULAR = re.compile(
 )
 # A notation token joined to more arithmetic ("8C3 + 6P2", "5C2 x 2"): the token alone is
 # not the question (round 2026-12-18: 8C3 + 6P2 answered 56).
-_JOINED = re.compile(r"[)\d!]\s*[-+\u2212\u00d7x*/\u00f7^]\s*(?:[(\d]|[CcPp]\s*\()")
+_JOINED = re.compile(
+    r"[)\d!]\s*(?:\*\*|[-+\u2212\u00d7x*/\u00f7^])\s*[-+\u2212]?\s*(?:[(\d]|[CcPp]\s*\()"
+)
+# A condition on the arrangement ("if Alice and Bob must sit together", "the vowels not
+# next to each other"): the whole group's n! counts orders it rules out (review of #3134).
+_CONDITION = re.compile(
+    r"\b(?:if|must|unless|except|so\s+that|such\s+that|provided|but|together|next\s+to|"
+    r"adjacent|apart|not|never|always|only|between|beside|ends?|cannot)\b|n't\b",
+    re.IGNORECASE,
+)
 
 # "3 of 7 runners", "2 of the 9 books".
 _K_OF_N = re.compile(r"\b(\d+)\s+of\s+(?:the\s+|these\s+)?(\d+)\b", re.IGNORECASE)
@@ -326,7 +335,9 @@ def counting_word_signal(text: str) -> tuple[CombinatoricsOp, int, int | None] |
         if not 0 <= k <= n <= 1000:
             return None
         return ("permutations" if ordered else "combinations"), n, k
-    whole_group = not _PLACE_WORDS.search(text) and not _SELECTS.search(text)
+    whole_group = not (
+        _PLACE_WORDS.search(text) or _SELECTS.search(text) or _CONDITION.search(text)
+    )
     if group is None and len(numbers) == 1 and ordered and whole_group and 1 <= numbers[0] <= 20:
         return "factorial", numbers[0], None
     return None

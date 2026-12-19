@@ -126,6 +126,12 @@ def test_vector_angle_never_rounds_to_a_whole_angle_it_is_not(
         ("percentage increase from 40 to 50", "percent_increase_from", "25"),
         # "Percent change" names no direction and keeps its sign.
         ("percentage change from 50 to 40", "percent_change_from", "-20"),
+        # The asked phrase wins over the story's verb.
+        (
+            "the price fell from 50 to 40, what is the signed percentage change?",
+            "percent_change_from",
+            "-20",
+        ),
     ],
 )
 def test_a_percent_change_is_answered_in_the_direction_it_names(
@@ -145,4 +151,17 @@ def test_a_named_direction_its_numbers_contradict_is_declined() -> None:
     from app.modules.math.tools.school.percentages import extract_percent_change_from
 
     question = "the price rose from 50 to 40, what is the percentage increase?"
+    assert extract_percent_change_from(question, question.lower()) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "the temperature fell from -5 to -10, find the percentage decrease",
+        "percentage increase from -10 to -5",
+    ],
+)
+def test_a_change_of_a_negative_start_is_declined(question: str) -> None:
+    from app.modules.math.tools.school.percentages import extract_percent_change_from
+
     assert extract_percent_change_from(question, question.lower()) is None

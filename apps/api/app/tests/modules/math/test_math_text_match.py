@@ -601,7 +601,11 @@ class TestCombinatoricsSignal:
             "how many ways can 6 beads be arranged on a necklace",
             # A token inside more arithmetic is not the question alone.
             "evaluate 8C3 + 6P2",
-            "5! + 3!",
+            "factorial of 5 + 3",
+            "evaluate 8C3 ** 2",
+            "8C3 + -6P2",
+            # A condition rules out some of the whole group's orders.
+            "How many ways can 5 people sit in a row if Alice and Bob must sit together?",
             "C(5,2) x C(4,1)",
         ],
     )
@@ -612,6 +616,10 @@ class TestCombinatoricsSignal:
         ("text", "expected"),
         [
             ("how many ways can 5 people sit in a row", ("factorial", 5, None)),
+            (
+                "Given 5 people, how many ways can they be arranged in a row?",
+                ("factorial", 5, None),
+            ),
             ("how many ways can 4 children line up for a photo", ("factorial", 4, None)),
             (
                 "in how many ways can 3 of 7 runners finish first, second and third",

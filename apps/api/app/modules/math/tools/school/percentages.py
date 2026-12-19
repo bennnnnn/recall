@@ -231,6 +231,41 @@ _NAMES_INCREASE = re.compile(
 )
 
 
+# The percentage the question asks for, by its own phrase: "the signed percentage change"
+# after "fell" asks the change, never the decrease (review of #3134).
+_ASKED_PERCENT = re.compile(
+    r"\bpercent(?:age)?\s+(change|increase|decrease|rise|fall|drop|reduction|gain|loss)\b",
+    re.IGNORECASE,
+)
+_ASKED_OP = {
+    "change": "percent_change_from",
+    "increase": "percent_increase_from",
+    "rise": "percent_increase_from",
+    "gain": "percent_increase_from",
+    "decrease": "percent_decrease_from",
+    "fall": "percent_decrease_from",
+    "drop": "percent_decrease_from",
+    "reduction": "percent_decrease_from",
+    "loss": "percent_decrease_from",
+}
+
+
+def _asked_direction(cleaned: str) -> str:
+    """The op the question asks by: its percentage phrase, else the one direction its words
+    name, else the signed change."""
+    asked = {_ASKED_OP[m.group(1).lower()] for m in _ASKED_PERCENT.finditer(cleaned)}
+    if len(asked) == 1:
+        return asked.pop()
+    if asked:
+        return "percent_change_from"
+    decrease, increase = _NAMES_DECREASE.search(cleaned), _NAMES_INCREASE.search(cleaned)
+    if decrease and not increase:
+        return "percent_decrease_from"
+    if increase and not decrease:
+        return "percent_increase_from"
+    return "percent_change_from"
+
+
 def extract_percent_change_from(cleaned: str, lower: str) -> MathIntent | None:
     if "%" in cleaned:
         return None
@@ -240,12 +275,9 @@ def extract_percent_change_from(cleaned: str, lower: str) -> MathIntent | None:
     if values is None:
         return None
     start, end = values
-    decrease, increase = _NAMES_DECREASE.search(cleaned), _NAMES_INCREASE.search(cleaned)
-    op = "percent_change_from"
-    if decrease and not increase:
-        op = "percent_decrease_from"
-    elif increase and not decrease:
-        op = "percent_increase_from"
+    if start <= 0:
+        return None  # a change of a negative or zero start has no size in percent of it
+    op = _asked_direction(cleaned)
     if (op == "percent_decrease_from" and end > start) or (
         op == "percent_increase_from" and end < start
     ):
